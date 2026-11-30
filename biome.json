@@ -13,7 +13,9 @@
       "!**/routeTree.gen.ts",
       "!**/worker-configuration.d.ts",
       "!**/.wrangler",
-      "!**/.tanstack"
+      "!**/.tanstack",
+      "!**/test-results",
+      "!**/playwright-report"
     ]
   },
   "formatter": {
