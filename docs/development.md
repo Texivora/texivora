@@ -19,3 +19,25 @@ Semantic versions and release changelogs for SDK and plugins; Changesets candida
 ## Documentation maintenance
 
 Update relevant docs alongside code, record decisions and alternatives, keep examples marked conceptual until verified. Avoid claiming APIs or commands exist until implemented. Use AGENTS.md for agent constraints; roadmap acceptance criteria define done. No client production changes or public publishing without explicit approval.
+
+## Current Stage 1 commands
+
+Shared UI components live in `packages/ui`, with shadcn registry sources, package exports and `components.json` configuration. Studio also has a `components.json` that targets the shared package. Prefer these components over native form controls and custom interactive widgets. Colocate app-specific layouts and page implementations with their routes: auth and Studio shells use `src/routes/_auth/-layout.tsx` and `src/routes/_studio/-layout.tsx`; page-only components use the owning route's `-components/` directory. The `-` prefix excludes supporting files from route discovery. Login and signup retain separate routes under the shared auth shell. Shared source attribution is retained in `packages/ui/LICENSE.shadcn`.
+
+Use Node.js 24 or newer and the pnpm version declared in the root manifest. `pnpm install --frozen-lockfile` installs workspace dependencies. With Docker's Linux engine running, `pnpm setup:local` starts PostgreSQL 17 and Mailpit, creates the dedicated `platform_test` database, generates local environment configuration if missing, and applies committed migrations to the local development database. It does not deploy or access production. `pnpm dev` starts Studio on port 3000. Invitation emails are visible at `http://localhost:8025`.
+
+```sh
+pnpm format:check
+pnpm typecheck
+pnpm test
+pnpm build
+pnpm test:integration
+pnpm exec playwright install chromium
+pnpm test:e2e
+```
+
+Integration tests require PostgreSQL and default to the local `platform_test` database. Override `TEST_DATABASE_URL` for a dedicated test database; its name must end in `_test`. Tests apply migrations and create isolated fixture IDs without truncating existing data. Browser tests use local Studio and Mailpit, create test accounts and applications, and reuse an existing local dev server outside CI. Playwright starts Studio when necessary. Failed browser traces may contain local test session cookies and invitation tokens; keep `test-results` private and ignored. No production credentials or real customer data belong in these tests.
+
+Generate schema changes with `pnpm --filter @management-platform/database db:generate`, review SQL ordering and constraints, then apply with `pnpm --filter @management-platform/database db:migrate` and an explicitly selected `DATABASE_URL`. Migration execution is separate from application startup. The initial generated scope-constraint migration required placing its unique constraint before the referencing foreign key; fresh-database integration tests cover this ordering.
+
+CI retains the existing affected-package format/typecheck/unit/build checks and adds a PostgreSQL/browser acceptance job. These workflows are configured in the repository; a remote CI run is not implied by successful local checks.

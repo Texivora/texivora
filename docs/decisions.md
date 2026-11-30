@@ -10,19 +10,48 @@ Cloudflare Workers + external PostgreSQL/Hyperdrive, Drizzle, Better Auth, R2/Qu
 
 ## Open decisions and spikes
 
-| Decision | Needed before | Validation |
-|---|---|---|
-| Brand, domain, GitHub/npm namespace, trademark | Public identity | Exact product/registry/domain checks and legal clearance as appropriate |
-| PostgreSQL provider, Cloudflare integration, cost | Production alpha | Connection pooling, transaction/RLS behavior, measured cost and latency |
-| Auth provider and grant inheritance | Stage 1 | Invitation, revocation, tenant isolation tests |
-| Execution context, outbox and changeset semantics | Stage 2 | Failure/retry/concurrency tests |
-| SDK schema/inference and package boundaries | Stage 3 | Reference plugin and contract tests |
-| Dynamic executable runtime | Stage 3 spike | Independent version activation, isolation, quotas, deployment cost; no arbitrary eval |
-| Dependency/peer/optional resolution and version coexistence | Stage 3 | Conflicts, cycles, two-app version test |
-| Settings merge, stable IDs, resolver timing and extension precedence | Stage 3 | Overrides, reset, migration, conflict and authorization tests |
-| Plugin-owned data and migrations | Stage 3/6 | Scope-aware access, rollback limitations, dynamic model benchmark |
-| AI provider policy and cost limits | Stage 5 | BYOK security, approvals, prompt injection and budget tests |
-| Client parity and privacy obligations | Migration | Actual repo review, data inventory, vendor/legal assessment |
-| Native distribution | Later | Store rules, signing, remote code and economics |
+| Decision                                                             | Needed before    | Validation                                                                            |
+| -------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------- |
+| Brand, domain, GitHub/npm namespace, trademark                       | Public identity  | Exact product/registry/domain checks and legal clearance as appropriate               |
+| PostgreSQL provider, Cloudflare integration, cost                    | Production alpha | Connection pooling, transaction/RLS behavior, measured cost and latency               |
+| Auth provider and grant inheritance                                  | Stage 1          | Invitation, revocation, tenant isolation tests                                        |
+| Execution context, outbox and changeset semantics                    | Stage 2          | Failure/retry/concurrency tests                                                       |
+| SDK schema/inference and package boundaries                          | Stage 3          | Reference plugin and contract tests                                                   |
+| Dynamic executable runtime                                           | Stage 3 spike    | Independent version activation, isolation, quotas, deployment cost; no arbitrary eval |
+| Dependency/peer/optional resolution and version coexistence          | Stage 3          | Conflicts, cycles, two-app version test                                               |
+| Settings merge, stable IDs, resolver timing and extension precedence | Stage 3          | Overrides, reset, migration, conflict and authorization tests                         |
+| Plugin-owned data and migrations                                     | Stage 3/6        | Scope-aware access, rollback limitations, dynamic model benchmark                     |
+| AI provider policy and cost limits                                   | Stage 5          | BYOK security, approvals, prompt injection and budget tests                           |
+| Client parity and privacy obligations                                | Migration        | Actual repo review, data inventory, vendor/legal assessment                           |
+| Native distribution                                                  | Later            | Store rules, signing, remote code and economics                                       |
 
-No current vendor pricing, availability, trademark or runtime capability research was performed for this bundle. No code, deployment or repository changes were made. Update this register as decisions are validated.
+The original planning bundle did not validate vendor pricing, availability, trademarks or runtime capabilities. The dated records below distinguish later implementation evidence from that original proposal.
+
+## 2026-11-30 — Stage 1 implementation decisions
+
+The initial Stage 1 implementation plan was approved for development. The user additionally requires TanStack DB, TanStack Form, React Layout and create-error; Multi-step Form is included when a flow actually needs multiple steps. These choices do not authorize later-stage features or production deployment.
+
+| Decision                      | Choice and rationale                                                                                                                                       | Evidence / remaining limits                                                                                                                                                                                                                    |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Workspace/toolchain           | Retain pnpm, Vite+, TypeScript, Biome/ESLint and the existing affected-package CI; replace the unused web starter with Studio.                             | Local package scripts exercise the actual workspace; separate Node test configuration avoids running unit tests through the Workers plugin.                                                                                                    |
+| Studio                        | React 19, TanStack Start/Router/Query/DB/Form, Tailwind 4 and React Layout 4.3.0 with its Zod adapter.                                                     | Start client/server Workers builds and browser integration are exercised locally. TanStack DB is pinned to the installed `1.0.0-rc.1.6`; its Query adapter and collection lifecycle are validated by the browser journey.                      |
+| Error/input contracts         | Zod input schemas and create-error 0.2.1 domain error family in kernel.                                                                                    | Boundary validation and authorization tests; transports expose safe messages and structured failure codes.                                                                                                                                     |
+| Identity                      | Better Auth email/password with 12-character minimum, required verified email and disabled session cookie cache.                                           | Local registration, verification and sign-out journey; production recovery/delivery/security settings remain release gates.                                                                                                                    |
+| Stage 1 roles                 | One workspace owner and explicit application-only read client grants; no implicit workspace membership.                                                    | PostgreSQL negative tests and direct server-function request denial under a client's session. Custom roles, groups and ownership transfer are deferred.                                                                                        |
+| Invitation semantics          | 48-hour single-use recipient-bound hashed tokens; verified recipient required; row-locked transactional acceptance; revocation invalidates pending copies. | Expiry, wrong/unverified recipient, replay, revocation and concurrent acceptance tests against PostgreSQL.                                                                                                                                     |
+| Development persistence/email | PostgreSQL 17 and Mailpit in Compose, loopback ports 55432 and 8025; reviewed Drizzle migrations run explicitly.                                           | Setup and fresh-test-database migration checks. Production database/provider and email transport are not selected.                                                                                                                             |
+| Package boundaries            | Private internal `@management-platform/kernel` and `@management-platform/database`; Studio composes the current server services.                           | Lint enforces kernel/client import restrictions, and framework server-only markers protect implementation modules. No public namespace reservation is implied. Additional repository interfaces wait for a concrete reusable service boundary. |
+| Mutation audit                | Audit inserts share the mutation transaction; safe operation metadata and server-generated execution IDs, plus structured failure codes.                   | Integration tests cover redaction, scope constraints and mutation rollback when audit insertion fails. Full audit views, outbox and changesets remain Stage 2.                                                                                 |
+| Production isolation          | Server authorization and scoped queries are implemented; RLS and least-privilege database roles remain explicit alpha gates.                               | No claim of validated pooled RLS or production tenant isolation is made from local superuser-backed tests.                                                                                                                                     |
+
+See [Stage 1 status](stage-one.md) for implemented behavior and remaining release gates. No public publishing, client migration or deployment has been performed.
+
+## 2026-11-30 — Auth routes and shared UI revision
+
+This revision supersedes the earlier verified-email requirement and deferred shared-UI package decision at the explicit request of the user. Email verification is temporarily disabled for signup, login, session access and invitation acceptance. Signup signs in immediately. Recipient email matching, hashed expiring single-use invitation tokens, scoped authorization and revocation remain enforced; existing auth verification fields are retained without falsifying their values.
+
+Login and signup have dedicated `/login` and `/signup` routes. A separate React Layout auth definition owns their persistent shell, shared configuration and semantic Card regions; each page creates its resource-specific layout. Studio uses a separate persistent React Layout shell with shadcn Sidebar navigation.
+
+`packages/ui` now owns shared shadcn components, hooks, utilities and theme styles, exposed through explicit package exports. Prefer these controls, fields, cards, alerts and navigation components across all application screens; retain native elements where they provide document semantics or structure without a shadcn counterpart. App-specific layout composition and feature logic stay in Studio. TanStack Form remains responsible for form state and validation; shadcn FieldError renders validation feedback.
+
+Route-owned files are colocated with their routes rather than separated into top-level `features` and `layouts` directories. Auth and Studio definitions live in their route families as `-layout.tsx`; page implementations, sharing UI and shell components live in the nearest owning `-components/` directory. The router's non-route prefix preserves the public URL tree. Cross-route server services and reusable `packages/ui` primitives retain their shared scope.

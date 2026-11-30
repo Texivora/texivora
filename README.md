@@ -25,4 +25,18 @@ Create a workspace, register an application, invite a client to that application
 
 ## Status
 
-Planning only; no application code or repository changes are included. Examples are proposed contracts, not implemented APIs. The working title is not a cleared brand. An independent GitHub organization and npm namespace are preferred, subject to naming checks.
+Stage 1 local development is underway. Studio supports email/password accounts, workspace and external application management, application-only invitations, revocation and minimal transactional audit records. The working title is not a cleared brand. The later-stage examples in these documents remain proposed contracts, not implemented APIs.
+
+## Run locally
+
+Install Node.js 24 or newer, pnpm as declared in `package.json`, and Docker with its Linux engine running. From the repository root:
+
+```sh
+pnpm install --frozen-lockfile
+pnpm setup:local
+pnpm dev
+```
+
+Open Studio at `http://localhost:3000`. Use `/signup` to create an account or `/login` to sign in. Email verification is temporarily disabled. Application invitations are captured in the local inbox at `http://localhost:8025` and are not delivered to real recipients. PostgreSQL is bound to `127.0.0.1:55432`; its data persists in the Compose volume. Setup generates an ignored `apps/studio/.dev.vars` with a random auth secret and preserves an existing file.
+
+Create a workspace, register two applications, and share one with a second account. The client receives read access to that application only. See [development](docs/development.md) for checks and [Stage 1 implementation status](docs/stage-one.md) for boundaries and remaining alpha work.

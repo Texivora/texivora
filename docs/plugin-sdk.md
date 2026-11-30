@@ -10,10 +10,14 @@ Proposed packages: `@<brand>/plugin-sdk` initially; later plugin-react, plugin-t
 
 ```ts
 export default definePlugin({
-  id: "support",
-  scopes: ["application", "workspace"],
+  id: 'support',
+  scopes: ['application', 'workspace'],
   settings: defineSettings({ schema, defaults, sections }),
-  permissions, dataModels, actions, queries, events,
+  permissions,
+  dataModels,
+  actions,
+  queries,
+  events,
   contributions: {
     management: { navigation: resolveNavigation, routes: resolveRoutes },
     application: { components: resolveComponents },
@@ -27,11 +31,13 @@ Version belongs in generated package metadata, not the implementation. Static va
 
 ```ts
 const createNote = defineAction({
-  id: "notes.create", input: noteInput, permission: "notes.create",
+  id: 'notes.create',
+  input: noteInput,
+  permission: 'notes.create',
   execute: async (ctx, input) => {
     const note = await ctx.data.notes.create(input);
-    ctx.logger.info("Note created", { noteId: note.id });
-    await ctx.events.emit("notes.created", { noteId: note.id });
+    ctx.logger.info('Note created', { noteId: note.id });
+    await ctx.events.emit('notes.created', { noteId: note.id });
     return note;
   },
 });

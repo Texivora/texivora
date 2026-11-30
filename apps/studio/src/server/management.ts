@@ -1,0 +1,142 @@
+import '@tanstack/react-start/server-only';
+
+import type { Database } from '@management-platform/database';
+
+import { applications, applicationGrants, auditEvents, workspaces } from '@management-platform/database/schema';
+
+import { AccessDeniedError, authorizeApplication, applicationInput, workspaceInput } from '@management-platform/kernel';
+
+import { and, eq, exists, or } from 'drizzle-orm';
+
+export function createManagement(db: Database, actorId: string, executionId = crypto.randomUUID()) {
+  async function requireWorkspaceOwner(workspaceId: string) {
+    const [workspace] = await db
+      .select()
+      .from(workspaces)
+      .where(and(eq(workspaces.id, workspaceId), eq(workspaces.ownerId, actorId)));
+
+    if (!workspace) {
+      throw new AccessDeniedError(undefined);
+    }
+
+    return workspace;
+  }
+
+  async function requireApplication(applicationId: string, permission: 'read' | 'manage' | 'share') {
+    const [record] = await db
+      .select({ application: applications, ownerId: workspaces.ownerId })
+      .from(applications)
+      .innerJoin(workspaces, eq(applications.workspaceId, workspaces.id))
+      .where(eq(applications.id, applicationId));
+
+    if (!record) {
+      throw new AccessDeniedError(undefined);
+    }
+
+    const [grant] = await db
+      .select()
+      .from(applicationGrants)
+      .where(and(eq(applicationGrants.applicationId, applicationId), eq(applicationGrants.userId, actorId)));
+    authorizeApplication({ isWorkspaceOwner: record.ownerId === actorId, applicationRole: grant?.role ?? null }, permission);
+
+    return record.application;
+  }
+
+  async function listWorkspaces() {
+    return db.select({ id: workspaces.id, name: workspaces.name }).from(workspaces).where(eq(workspaces.ownerId, actorId));
+  }
+
+  async function listApplications() {
+    return db
+      .select({
+        id: applications.id,
+        workspaceId: applications.workspaceId,
+        name: applications.name,
+        description: applications.description,
+        externalUrl: applications.externalUrl,
+      })
+      .from(applications)
+      .innerJoin(workspaces, eq(applications.workspaceId, workspaces.id))
+      .where(
+        or(
+          eq(workspaces.ownerId, actorId),
+          exists(
+            db
+              .select()
+              .from(applicationGrants)
+              .where(and(eq(applicationGrants.applicationId, applications.id), eq(applicationGrants.userId, actorId))),
+          ),
+        ),
+      );
+  }
+
+  async function saveWorkspace(input: unknown, id?: string) {
+    const value = workspaceInput.parse(input);
+    const workspaceId = id ?? crypto.randomUUID();
+
+    if (id) {
+      await requireWorkspaceOwner(id);
+    }
+
+    return db.transaction(async (tx) => {
+      const [workspace] = id
+        ? await tx
+            .update(workspaces)
+            .set(value)
+            .where(and(eq(workspaces.id, id), eq(workspaces.ownerId, actorId)))
+            .returning()
+        : await tx
+            .insert(workspaces)
+            .values({ ...value, id: workspaceId, ownerId: actorId })
+            .returning();
+      await tx.insert(auditEvents).values({
+        id: crypto.randomUUID(),
+        actorId,
+        workspaceId,
+        operation: id ? 'workspace.updated' : 'workspace.created',
+        executionId,
+      });
+
+      return workspace;
+    });
+  }
+
+  async function saveApplication(workspaceId: string, input: unknown, id?: string) {
+    const value = applicationInput.parse(input);
+    await requireWorkspaceOwner(workspaceId);
+
+    if (id) {
+      const application = await requireApplication(id, 'manage');
+
+      if (application.workspaceId !== workspaceId) {
+        throw new AccessDeniedError(undefined);
+      }
+    }
+
+    return db.transaction(async (tx) => {
+      const applicationId = id ?? crypto.randomUUID();
+      const [application] = id
+        ? await tx
+            .update(applications)
+            .set(value)
+            .where(and(eq(applications.id, id), eq(applications.workspaceId, workspaceId)))
+            .returning()
+        : await tx
+            .insert(applications)
+            .values({ ...value, id: applicationId, workspaceId })
+            .returning();
+      await tx.insert(auditEvents).values({
+        id: crypto.randomUUID(),
+        actorId,
+        workspaceId,
+        applicationId,
+        operation: id ? 'application.updated' : 'application.created',
+        executionId,
+      });
+
+      return application;
+    });
+  }
+
+  return { listWorkspaces, listApplications, saveWorkspace, saveApplication, requireApplication };
+}

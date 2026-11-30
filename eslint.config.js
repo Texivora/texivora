@@ -3,9 +3,10 @@ import stylistic from '@stylistic/eslint-plugin';
 import typescriptEslint from 'typescript-eslint';
 
 export default [
+  { ignores: ['**/dist/**', '**/routeTree.gen.ts', '**/worker-configuration.d.ts', '**/.wrangler/**', '**/.tanstack/**'] },
   {
-    files: ['**/*.{js,mjs,cjs,ts,mts,cts}'],
-    languageOptions: { parser: typescriptEslint.parser },
+    files: ['**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}'],
+    languageOptions: { parser: typescriptEslint.parser, parserOptions: { ecmaFeatures: { jsx: true } } },
     plugins: { '@stylistic': stylistic },
     rules: {
       curly: ['error', 'all'],
@@ -16,6 +17,72 @@ export default [
         { blankLine: 'always', prev: '*', next: 'return' },
         { blankLine: 'always', prev: 'block-like', next: '*' },
         { blankLine: 'always', prev: '*', next: 'block-like' },
+      ],
+    },
+  },
+  {
+    files: ['packages/kernel/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            'react',
+            'react-dom',
+            'drizzle-orm',
+            'drizzle-orm/*',
+            'postgres',
+            'cloudflare:*',
+            '@management-platform/database',
+            '@management-platform/database/*',
+            '@management-platform/ui',
+            '@management-platform/ui/*',
+            '**/apps/**',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['apps/studio/src/**/*.{ts,tsx}'],
+    ignores: ['apps/studio/src/server/**', 'apps/studio/src/routes/api/**'],
+    rules: {
+      'no-restricted-syntax': [
+        'error',
+        {
+          selector: 'JSXOpeningElement[name.name=/^(button|input|textarea|select|label)$/]',
+          message: 'Use the shared shadcn components from @management-platform/ui.',
+        },
+      ],
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            '@management-platform/database',
+            '@management-platform/database/*',
+            '**/server/context',
+            '**/server/management',
+            '**/server/sharing',
+            '**/server/email',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['packages/ui/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            '@management-platform/database',
+            '@management-platform/database/*',
+            '@management-platform/kernel',
+            '@management-platform/kernel/*',
+            '**/apps/**',
+          ],
+        },
       ],
     },
   },
