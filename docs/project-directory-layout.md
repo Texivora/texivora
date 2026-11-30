@@ -26,14 +26,15 @@ management-platform/
 │       │   │   ├── -components/
 │       │   │   ├── _auth/
 │       │   │   │   ├── -layout.tsx
-│       │   │   │   ├── login/-components/
-│       │   │   │   └── signup/-components/
+│       │   │   │   ├── login.tsx
+│       │   │   │   └── signup.tsx
 │       │   │   ├── _studio/
 │       │   │   │   ├── -layout.tsx
 │       │   │   │   ├── -components/
-│       │   │   │   ├── index/-components/
-│       │   │   │   └── workspaces/-components/
-│       │   │   └── invitations/-components/
+│       │   │   │   ├── index.tsx
+│       │   │   │   ├── index/-components/sharing.tsx
+│       │   │   │   └── workspaces.tsx
+│       │   │   └── invitations.tsx
 │       │   ├── server/
 │       │   ├── lib/
 │       │   └── styles/
@@ -89,7 +90,8 @@ This is a proposed starting tree, not an assertion that files or commands alread
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/studio`       | TanStack Start management UI and initial server entrypoints. Workspace switcher, application management, invitations and settings.            |
 | `src/routes`        | Routing, loaders and route-level composition; delegate business logic.                                                                        |
-| Route `-components` | Route-owned page implementations and supporting UI; shared route-shell components live at the nearest common route ancestor.                  |
+| Route modules       | Primary page components inline beside route configuration and page-specific hooks; no thin wrappers importing separate page files.            |
+| Route `-components` | Supporting UI only; shared route-shell components live at the nearest common route ancestor.                                                  |
 | Route `-layout.tsx` | App-specific React Layout definitions for the owning auth or Studio route family.                                                             |
 | `packages/ui`       | Shared shadcn components, hooks, utilities and theme styles, imported through explicit package exports.                                       |
 | `src/server`        | Server-only authentication adapters, request context, capability/service invocation and transport mapping. Never import from browser modules. |

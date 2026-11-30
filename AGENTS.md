@@ -38,7 +38,7 @@ Read README.md, docs/roadmap.md, docs/decisions.md and the relevant subsystem do
 
 ## Workflow
 
-Colocate route-owned layouts, pages, components and utilities with their routes. Use `-layout.tsx`, `-components/` and `-utils/` for supporting files so TanStack Router does not register them as routes. For example, the auth layout belongs in `src/routes/_auth/-layout.tsx`, and login-only components belong in `src/routes/_auth/login/-components/`. Keep genuinely shared UI in `packages/ui` and cross-route server services at their shared scope.
+Keep each route's primary page component inline in its route file; do not extract it behind a thin route wrapper or a redundant `page.tsx` folder. Colocate shared layouts with their route family, such as `src/routes/_auth/-layout.tsx` beside `login.tsx` and `signup.tsx`. Reserve `-components/` and `-utils/` for actual supporting components and utilities at the nearest owning route; their prefix excludes them from TanStack Router discovery. Keep genuinely shared UI in `packages/ui` and cross-route server services at their shared scope. Follow `jf-coding-conventions` for this distinction.
 
 1. Select the smallest unfinished milestone from docs/roadmap.md; identify acceptance tests and affected decisions.
 2. Implement a vertical slice with migrations, authorization, UI/API and tests as applicable. Avoid speculative abstractions and unnecessary packages.

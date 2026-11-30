@@ -49,7 +49,9 @@ Let TypeScript infer return types unless a public contract, overload, assertion 
 
 Keep one component, hook, or cohesive helper concern per file. In apps, import from defining files instead of creating barrel or compatibility re-exports. Libraries may use deliberate public entry points and exports. Keep framework-independent logic separate from framework adapters when both exist.
 
-Keep route-private components and utilities beside their route in `components/` and `utils/` directories, respecting the router's non-route directory convention. Name files within their enclosing context instead of repeating the directory name.
+Define a route's primary page component directly in its route file, alongside its route configuration and page-specific hooks. Do not create a thin route wrapper that imports its sole page from a `page.tsx` file or a route-named component directory. This route module is one cohesive concern and is the exception to splitting configuration and components into separate files.
+
+Colocate shared route layouts with their route family: for example, `routes/_auth/-layout.tsx`, `routes/_auth/login.tsx` and `routes/_auth/signup.tsx`. Keep login and signup page components inline in their respective route files. Reserve route-private `components/` and `utils/` directories for genuine supporting components and utilities, respecting the router's non-route convention (`-components/`, `-utils/` for TanStack Router). Put support files at the nearest owning route, name them within that context, and avoid redundant page folders. Keep genuinely reusable UI in the shared UI package rather than duplicating it under routes.
 
 ## React composition
 
