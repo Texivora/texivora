@@ -1,0 +1,33 @@
+# Architecture and infrastructure
+
+## System boundaries
+
+```mermaid
+flowchart TD
+  UI[Studio / customer UI / SDK / API / AI / workflows] --> C[Capability engine]
+  C --> P[Plugin runtime and extension resolution]
+  C --> D[Data and integration services]
+  P --> K[Kernel: identity, scopes, grants, events, jobs, secrets]
+  D --> K
+  R[Registry and package manager] --> P
+  S[Settings and composition engine] --> P
+  K --> O[Audit, tracing, changesets]
+```
+
+Kernel owns identity, workspace/application lifecycle, authorization, resource scope, execution context, events, jobs, secrets and infrastructure. Capability engine validates inputs, authorizes, executes, logs and returns typed results. Plugin runtime resolves installed releases, dependencies, extensions and lifecycle. Settings engine provides validated configuration and contributions. Application runtime renders optional frontend surfaces from versioned manifests. Integration engine manages external connections, webhooks and service identities. Workflow engine consumes events and invokes capabilities. AI harness discovers permitted capabilities through the same engine.
+
+## Proposed stack
+
+React, TanStack Start/Query, Tailwind v4, shadcn/ui, existing React Layout and Multi-step Form libraries; TypeScript, Hono where useful, Drizzle, PostgreSQL, Better Auth candidate; pnpm, Vitest and Playwright. Cloudflare Workers, R2 for artifacts/assets, Queues for async work, Workflows for durable orchestration, Hyperdrive for external managed PostgreSQL connectivity. D1 is SQLite, not PostgreSQL. KV only for suitable non-sensitive cache; Durable Objects when coordination needs justify them. Provider selection, current Cloudflare runtime capabilities, cost and auth integration require validation. Convex migration is motivated by anticipated cost/control, not a measured cost comparison; replace reactive queries, scheduled work and sync deliberately.
+
+## Data model (logical, not finalized SQL)
+
+Core: users, workspaces, memberships, applications, application_versions, domains, roles, permissions, role_permissions, access_grants, invitations, service_identities, connections, integration_credentials, audit_events, changesets, executions, outbox_events. Registry and installations: see registry.md. Settings: scoped configuration revisions, overrides and effective snapshots. Plugin-owned tables or validated dynamic models carry application/workspace scope. Use scope-aware foreign keys and indexes; avoid cross-scope joins without explicit authorization. PostgreSQL RLS is defense in depth; pooled connections require transaction-local context and tests against leakage. Dynamic model storage (typed tables vs JSONB vs hybrid) is an open decision. Do not give plugins unrestricted SQL.
+
+## Headless and connections
+
+An application need not have a frontend. CMS can expose public explicitly published content or private scoped APIs. Application connections grant specific capabilities to a consumer service identity; external integrations use scoped keys or OAuth. Never ship private keys in browser code. Example: SW Mirsky CMS supplies books to a separately hosted site or an authorized platform application. A future typed client might expose `client.cms.collection("books").list()`; React hooks and generated types follow. Page builder data sources can map authorized plugin queries or external API fields to components. Connections are revocable, audited, and not implicit cross-application access.
+
+## Distribution
+
+Versioned application manifests describe routes, layout, components, data sources and configuration; deployment is separate from application identity. PWA first; later Capacitor mobile and Tauri desktop are candidates for branded native builds. Signing, app-store policies, remote code constraints and distribution economics are unverified. Register existing external apps before attempting to host or rebuild them.

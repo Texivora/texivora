@@ -17,3 +17,29 @@ Read each skill before the work it describes:
 - [jf-naming-conventions](.agents/skills/jf-naming-conventions/SKILL.md): Choose names for files, directories, packages, functions, types, and public APIs in jfdevelops projects. Read before adding or renaming these elements.
 
 <!-- jfdevelops:end -->
+
+---
+
+# Coding agent instructions
+
+Read README.md, docs/roadmap.md, docs/decisions.md and the relevant subsystem document before coding. Inspect actual repository conventions, package scripts and tests before editing. Treat agreed product requirements as constraints; proposed APIs and infrastructure choices are not settled implementation facts.
+
+## Non-negotiable engineering rules
+
+- Never bypass server-side authorization, scope isolation or capability grants. Derive trusted scope from authenticated context, not client input. Test cross-tenant denial.
+- Keep business features out of the kernel. First-party plugins use the same documented standalone SDK and publishing/install contracts as third-party plugins. No private platform imports or special-case client code.
+- Register operations once through typed capability contracts; UI, API, AI and workflows reuse them. Exposure is explicit, not automatic for sensitive operations.
+- Keep AI optional. No provider keys or secrets in browser bundles, model context or logs.
+- Published plugin artifacts are immutable; resolve and pin releases. Never silently upgrade installations. Keep changelogs and compatibility metadata.
+- Defaults are first-class; user configuration is separate, scoped, validated, versioned and inspectable. Dynamic contributions must have stable IDs. Visibility is not authorization.
+- Audit mutations and sensitive operations; correlate execution IDs and traces. Do not log raw secrets or sensitive payloads.
+- Treat config rollback separately from data migrations and external side effects. Use idempotency and transactional outbox where appropriate.
+- Do not execute arbitrary customer code in the trusted runtime. Do not claim isolation, compliance or compatibility without tests.
+
+## Workflow
+
+1. Select the smallest unfinished milestone from docs/roadmap.md; identify acceptance tests and affected decisions.
+2. Implement a vertical slice with migrations, authorization, UI/API and tests as applicable. Avoid speculative abstractions and unnecessary packages.
+3. Run repository lint, typecheck, unit/integration tests and relevant browser tests. Record failures and what was not run; never claim unverified success.
+4. Update relevant docs and decision register, including compatibility and migration implications. Use release changesets for published packages.
+5. Report changed files, test results, blockers and next slice. Do not deploy, publish, migrate production or change client repositories without authorization.

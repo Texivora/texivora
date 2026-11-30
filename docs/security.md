@@ -1,0 +1,11 @@
+# Identity, sharing and security
+
+Scope hierarchy: workspace → application → plugin installation → resource. Membership does not imply unrestricted access. Support user/group principals, roles and scoped grants; use relationship checks for customer-owned records. Ownership transfer is a distinct audited operation. Application-only clients cannot enumerate siblings or workspace secrets. Workspace aggregation includes only authorized applications. Explicit sharing can grant access without duplicating data.
+
+Proposed grant shape: `AccessGrant { principalId, principalType, scopeType, scopeId, roleId }`. Roles map to stable plugin-registered permissions. Resolve trusted scope on the server, validate ownership and enforce grants at every query/action, including AI, workflows, exports, background jobs and connections. Deny by default. Do not rely on hidden UI, client-supplied tenant IDs or cached permissions. Revoke sessions/credentials appropriately on grant changes.
+
+Plugin grants are separate from user grants: data access, actions, events, network and secret access must be explicitly allowed. Third-party backend code requires isolated execution with quotas, network policy, dependency controls and secret handles. Frontend custom code requires an isolated origin/sandbox and a narrow message API; do not load untrusted scripts into Studio. Declarative expressions must be validated and bounded. Remote plugins authenticate and use scoped APIs. First-party trusted code still uses public contracts.
+
+Protect artifacts with checksums, immutable versions, publisher authorization and provenance; add signing and scanning before public executable publishing. Encrypt credentials, redact logs, enforce retention and access controls. Rate-limit public APIs and support forms; validate uploads and webhook signatures; use idempotency for retries. Threat-model prompt injection, cross-tenant leakage, supply-chain compromise, confused deputy and privilege escalation.
+
+Healthcare/nutrition data may be sensitive. Assess data categories, jurisdiction, contracts, vendor agreements and applicable privacy/HIPAA obligations before migration or AI exposure. No compliance claim is made. Test negative cases: sibling application read/write, revoked grants, unauthorized extension, direct API bypass, secret disclosure and cross-scope cache reuse.

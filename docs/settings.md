@@ -1,0 +1,30 @@
+# Settings and dynamic composition
+
+Marketplace packages provide configurable functionality, not fixed application experiences. A shared settings engine serves platform, workspace, application, plugin, extension and AI provider settings. SDK declares schema, defaults, sections, fields, conditional visibility, validation, dynamic options/data sources, permissions and optional custom components. Platform renders, persists, validates, audits and versions settings. Defaults must produce a working installation without manual configuration unless required setup is explicitly declared.
+
+## Layers
+
+Immutable published definition → scoped installation configuration → resolved instance. Proposed inheritance: plugin defaults, workspace defaults, application overrides, authorized user display preferences. Declare allowed override scopes per field; security policies cannot be weakened by preferences. Decide merge semantics (arrays, null, deletion, reset), extension precedence and migration behavior explicitly. Preserve user overrides across releases; distinguish default changes from explicit values. Store configuration revisions and schema version; preview effective config and reset-to-default behavior.
+
+```ts
+settings: defineSettings({
+  schema: supportSchema,
+  defaults: { features: { tickets: true, liveChat: false, analytics: true },
+    terminology: { support: "Support" } },
+  sections: { general: generalSection, tickets: resolveTicketSection },
+}),
+contributions: {
+  management: {
+    navigation: ctx => [ticketsNav, ...(ctx.config.features.analytics ? [analyticsNav] : [])],
+    routes: resolveRoutes,
+  },
+}
+```
+
+Static and dynamic contributions coexist. Stable IDs (support.tickets, support.analytics) allow label/order/enabled overrides, replacement at supported extension points and upgrade compatibility. Resolve based on installation, dependencies, extensions, scope, permission, feature flags, surface and environment. Static identity at load; installation/dependency contributions on config/graph change; contextual visibility per request/session; reactive counts via authorized queries; strategies at execution. Cache only appropriate scope/revision/permission keyed results; no unrestricted database access in resolvers. Bound execution and detect conflicts. Dynamic visibility never replaces authorization.
+
+## User-facing customization
+
+Installation wizard optional, using defaults and schema-driven fields (existing multi-step form library candidate). Settings page dynamically generated, with field permissions, validation, conditional fields, dynamic options and preview. Customize navigation, widget placement/appearance, page composition, custom fields, business rules, workflows and extensions without forking. Extension settings can appear in parent plugin settings while owned and validated by the extension. Declarative safe expression rules and developer resolvers normalize to the same contribution contracts. Example `visibleWhen: { "configuration.features.analytics": true }` is illustrative, not an expression specification.
+
+MVP: basic form controls, schema/defaults, scoped persistence, stable IDs, conditional sections, settings capability, changeset/audit and one extension settings example. Later: arbitrary custom settings components, visual editors, advanced inheritance and reactive resolution. AI can inspect schemas and propose authorized settings changes, not rewrite package code. Exact API, merge rules and resolver scheduling remain open.
