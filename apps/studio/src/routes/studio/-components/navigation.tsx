@@ -13,7 +13,7 @@ export function StudioNavigation() {
       <SidebarMenu>
         <SidebarMenuItem>
           <SidebarMenuButton asChild isActive={pathname === '/studio' || pathname === '/studio/'}>
-            <Link to="/studio" onClick={() => setOpenMobile(false)}>
+            <Link to="/studio" search={(previous) => ({ workspace: previous.workspace })} onClick={() => setOpenMobile(false)}>
               <Boxes />
               <span>Applications</span>
             </Link>
@@ -21,7 +21,7 @@ export function StudioNavigation() {
         </SidebarMenuItem>
         <SidebarMenuItem>
           <SidebarMenuButton asChild isActive={pathname === '/studio/workspaces'}>
-            <Link to="/studio/workspaces" onClick={() => setOpenMobile(false)}>
+            <Link to="/studio/workspaces" search={(previous) => ({ workspace: previous.workspace })} onClick={() => setOpenMobile(false)}>
               <Building2 />
               <span>Workspaces</span>
             </Link>

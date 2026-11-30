@@ -33,6 +33,8 @@ import { authClient } from '../../../lib/auth-client';
 
 import { StudioNavigation } from './navigation';
 
+import { WorkspaceSwitcher } from './workspace-switcher';
+
 export function StudioFrame({ children }: { children: ReactNode }) {
   const { user } = useRouteContext({ from: '/studio' });
   const queryClient = useQueryClient();
@@ -57,6 +59,7 @@ export function StudioFrame({ children }: { children: ReactNode }) {
               ALPHA
             </Badge>
           </Link>
+          <WorkspaceSwitcher />
         </SidebarHeader>
         <SidebarContent>
           <SidebarGroup>

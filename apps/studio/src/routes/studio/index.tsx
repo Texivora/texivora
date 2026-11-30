@@ -8,7 +8,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useForm } from '@tanstack/react-form';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { AppWindow, ArrowUpRight, Plus } from 'lucide-react';
 
@@ -49,6 +49,7 @@ export const Route = createFileRoute('/studio/')({ component: ApplicationsPage }
 
 function ApplicationsPage() {
   const { user } = Route.useRouteContext();
+  const { workspace: selectedWorkspace } = Route.useSearch();
   const actorId = user.id;
   const queryClient = useQueryClient();
   const [collection] = useState(() =>
@@ -69,6 +70,8 @@ function ApplicationsPage() {
   const [isOpen, setIsOpen] = useState(false);
   const [error, setError] = useState('');
   const [sharing, setSharing] = useState<{ id: string; name: string }>();
+  const applications = selectedWorkspace ? live.data.filter((application) => application.workspaceId === selectedWorkspace) : live.data;
+  const workspaceName = workspaceQuery.data?.find((workspace) => workspace.id === selectedWorkspace)?.name;
   const form = useForm({
     defaultValues: { workspaceId: '', name: '', description: '', externalUrl: '' },
     validators: { onSubmit: applicationInput.extend({ workspaceId: applicationInput.shape.name }) },
@@ -86,10 +89,18 @@ function ApplicationsPage() {
     },
   });
 
+  useEffect(() => {
+    setIsOpen(false);
+    setSharing(undefined);
+  }, [selectedWorkspace]);
+
   function openCreate() {
     setEditingId(undefined);
     form.reset();
-    form.setFieldValue('workspaceId', workspaceQuery.data?.[0]?.id ?? '');
+    form.setFieldValue(
+      'workspaceId',
+      workspaceQuery.data?.find((workspace) => workspace.id === selectedWorkspace)?.id ?? workspaceQuery.data?.[0]?.id ?? '',
+    );
     setError('');
     setIsOpen(true);
   }
@@ -106,8 +117,8 @@ function ApplicationsPage() {
       }
     >
       <div className="mb-4 flex justify-between text-xs text-muted-foreground">
-        <span>All applications</span>
-        <span>{live.data.length} total</span>
+        <span>{selectedWorkspace ? (workspaceName ?? 'Workspace unavailable') : 'All applications'}</span>
+        <span>{applications.length} total</span>
       </div>
       {live.isLoading ? (
         <p role="status">Loading applications…</p>
@@ -122,7 +133,7 @@ function ApplicationsPage() {
         </Alert>
       ) : (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-          {live.data.map((application) => {
+          {applications.map((application) => {
             const canManage = workspaceQuery.data?.some((workspace) => workspace.id === application.workspaceId);
 
             return (
@@ -182,7 +193,7 @@ function ApplicationsPage() {
               </Card>
             );
           })}
-          {live.data.length === 0 ? (
+          {applications.length === 0 ? (
             <Empty className="col-span-full border">
               <EmptyHeader>
                 <EmptyMedia variant="icon">

@@ -151,3 +151,44 @@ test('the public homepage is separate from the protected Studio', async ({ page 
   await expect(page).toHaveURL(/\/login$/);
   await expect(page.getByRole('heading', { name: 'Welcome back.' })).toBeVisible();
 });
+
+test('sidebar workspace selection filters applications and survives navigation and refresh', async ({ page }) => {
+  test.setTimeout(60000);
+  const suffix = crypto.randomUUID().slice(0, 8);
+  await register(page, `switcher-${suffix}@example.test`, 'Workspace owner');
+
+  for (const name of ['First', 'Second']) {
+    await page.getByRole('link', { name: 'Workspaces', exact: true }).click();
+    await page.getByRole('button', { name: 'New workspace', exact: true }).click();
+    await page.getByLabel('Workspace name').fill(`${name} ${suffix}`);
+    await page.getByRole('button', { name: 'Save workspace' }).click();
+    await expect(page.getByRole('heading', { name: `${name} ${suffix}` })).toBeVisible();
+    await page.getByRole('combobox', { name: 'Switch workspace' }).click();
+    await page.getByRole('option', { name: `${name} ${suffix}`, exact: true }).click();
+    await expect(page.getByRole('heading', { name: 'Applications', exact: true })).toBeVisible();
+    await page.getByRole('button', { name: 'Register application', exact: true }).first().click();
+    await expect(page.getByRole('combobox', { name: 'Workspace', exact: true })).toContainText(`${name} ${suffix}`);
+    await page.getByLabel('Application name').fill(`${name} application ${suffix}`);
+    await page.getByRole('button', { name: 'Save application' }).click();
+    await expect(page.getByRole('heading', { name: `${name} application ${suffix}` })).toBeVisible();
+  }
+
+  await expect(page.getByRole('heading', { name: `First application ${suffix}` })).toHaveCount(0);
+  await page.reload();
+  await expect(page.getByRole('combobox', { name: 'Switch workspace' })).toContainText(`Second ${suffix}`);
+  await expect(page.getByRole('heading', { name: `Second application ${suffix}` })).toBeVisible();
+  await page.getByRole('link', { name: 'Workspaces', exact: true }).click();
+  await page.getByRole('link', { name: 'Applications', exact: true }).click();
+  await expect(page.getByRole('heading', { name: `First application ${suffix}` })).toHaveCount(0);
+  await page.getByRole('combobox', { name: 'Switch workspace' }).click();
+  await page.getByRole('option', { name: 'All applications', exact: true }).click();
+  await expect(page.getByRole('heading', { name: `First application ${suffix}` })).toBeVisible();
+  await expect(page.getByRole('heading', { name: `Second application ${suffix}` })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
+  await page.getByRole('combobox', { name: 'Switch workspace' }).click();
+  await page.getByRole('option', { name: `First ${suffix}`, exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: `Second application ${suffix}` })).toHaveCount(0);
+  await expect(page.getByRole('heading', { name: `First application ${suffix}` })).toBeVisible();
+});
