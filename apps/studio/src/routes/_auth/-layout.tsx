@@ -6,7 +6,7 @@ import { z } from 'zod';
 
 import { Link } from '@tanstack/react-router';
 
-import { Layers3 } from 'lucide-react';
+import { Brand } from '@management-platform/ui/components/brand';
 
 import { Badge } from '@management-platform/ui/components/badge';
 
@@ -25,15 +25,12 @@ export const { Shell: AuthShell, createResourceLayout: createAuthLayout } = defi
         <main className="grid min-h-svh lg:grid-cols-2">
           <div className="flex flex-col p-6 md:p-10">
             <Link to="/" className="flex items-center gap-2 text-xl font-semibold text-primary">
-              <Layers3 />
-              Studio
+              <Brand />
             </Link>
             <div className="flex flex-1 items-center justify-center py-12">{children}</div>
           </div>
           <aside className="m-5 hidden flex-col justify-center rounded-2xl bg-accent p-16 lg:flex">
-            <Badge variant="outline" className="w-fit">
-              A home for your applications
-            </Badge>
+            <Badge className="w-fit border-transparent bg-brand-orange text-brand-ink">A home for your applications</Badge>
             <h2 className="my-8 text-6xl font-semibold tracking-tight text-primary">
               A clear view.
               <br />A solid foundation.

@@ -1,5 +1,9 @@
 # Decision register
 
+## Texivora visual identity
+
+The imported `brand/brand.json` and SVG assets supply the early application identity: navy `#1B2A4A`, ink `#081B2D`, paper `#F5F7FB` and orange `#FF9E48`. Shared shadcn theme tokens in `packages/ui` map these to accessible surfaces and controls, including dark-theme values. Orange is an accent rather than light text on a light surface. Auth and Studio share the supplied logo and Texivora name. The brand export specifies no typography, so the existing font stack remains until typography is selected.
+
 ## Agreed product requirements
 
 Central workspace/application management and scoped sharing; independent application identity and headless APIs/connections; modular first-party and customer plugins; standalone SDK built early and dogfooded; early npm-like registry/store with immutable releases, changelogs and scoped installations; dynamic contributions and defaults; marketplace-configurable settings and extension settings; opt-in AI with OpenRouter and BYOK; proper logging, auditing and changesets; Support plugin with customer and management surfaces; early usable MVP; rebuild existing client sites on platform. PostgreSQL preferred over Convex for this platform. Independent brand/org preferred, not finalized.

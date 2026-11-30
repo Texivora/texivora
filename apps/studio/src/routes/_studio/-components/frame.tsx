@@ -4,7 +4,9 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import type { ReactNode } from 'react';
 
-import { Layers3, LogOut } from 'lucide-react';
+import { LogOut } from 'lucide-react';
+
+import { Brand } from '@management-platform/ui/components/brand';
 
 import { Avatar, AvatarFallback } from '@management-platform/ui/components/avatar';
 
@@ -50,8 +52,7 @@ export function StudioFrame({ children }: { children: ReactNode }) {
       <Sidebar>
         <SidebarHeader className="p-6">
           <Link className="flex items-center gap-2 text-xl font-semibold text-primary" to="/">
-            <Layers3 />
-            Studio
+            <Brand />
             <Badge variant="outline" className="ml-auto text-[10px]">
               ALPHA
             </Badge>
@@ -84,7 +85,7 @@ export function StudioFrame({ children }: { children: ReactNode }) {
         <header className="flex h-16 items-center gap-3 border-b px-6">
           <SidebarTrigger />
           <Separator orientation="vertical" className="h-4" />
-          <span className="text-sm text-muted-foreground">Management Platform</span>
+          <span className="text-sm text-muted-foreground">Texivora</span>
           <Badge variant="secondary" className="ml-auto">
             Private workspace
           </Badge>
