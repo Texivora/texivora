@@ -45,7 +45,7 @@ const ApplicationsLayout = createResourceLayout({
   description: 'Your applications, connected in one place.',
 });
 
-export const Route = createFileRoute('/_studio/')({ component: ApplicationsPage });
+export const Route = createFileRoute('/studio/')({ component: ApplicationsPage });
 
 function ApplicationsPage() {
   const { user } = Route.useRouteContext();
@@ -202,7 +202,7 @@ function ApplicationsPage() {
                   <Button onClick={openCreate}>Register application</Button>
                 ) : (
                   <Button variant="outline" asChild>
-                    <a href="/workspaces">View workspaces</a>
+                    <a href="/studio/workspaces">View workspaces</a>
                   </Button>
                 )}
               </EmptyContent>

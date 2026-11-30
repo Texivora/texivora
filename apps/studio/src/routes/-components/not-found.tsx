@@ -13,7 +13,7 @@ export function NotFound() {
         </CardHeader>
         <CardContent>
           <Button asChild>
-            <a href="/">Return to Studio</a>
+            <a href="/studio">Return to Studio</a>
           </Button>
         </CardContent>
       </Card>

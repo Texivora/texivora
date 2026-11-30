@@ -35,7 +35,7 @@ const WorkspacesLayout = createResourceLayout({
   description: 'Organize your applications around the people you work with.',
 });
 
-export const Route = createFileRoute('/_studio/workspaces')({ component: WorkspacesPage });
+export const Route = createFileRoute('/studio/workspaces')({ component: WorkspacesPage });
 
 function WorkspacesPage() {
   const { user } = Route.useRouteContext();

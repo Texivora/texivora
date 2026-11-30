@@ -29,10 +29,16 @@ TanStack Query transports authenticated queries. TanStack DB's Query collection 
 ## Remaining private-alpha release gates
 
 - Select production PostgreSQL, verify Workers/Hyperdrive connectivity and measure transaction/pooling behavior, latency and cost.
-- Replace the loopback-only Mailpit transport with an approved production email adapter and validate invitation delivery and failure handling.
+- Configure and validate production invitation delivery when external email infrastructure is ready. The Cloudflare binding adapter is implemented and tested with a fake binding, but remains inactive; actual domain setup, delivery and provider failure behavior are not validated.
 - Validate production session/cookie configuration, trusted IP handling and durable rate limiting; the current Better Auth limiter is not a production distributed rate-limit guarantee.
 - Decide and test PostgreSQL RLS defense in depth with transaction-local scope, use a least-privilege application database role, and enforce append-only audit permissions. Current isolation relies on server policy, scoped queries and database constraints.
 - Validate backups/restore, retention, environment separation and a deployment smoke test. No deployment or production migration has been performed.
 - Resolve development-only React Layout inspection-attribute hydration warnings if still present with the selected release; production behavior must also be checked independently.
 
 Stages 2–9 remain deferred as described in [roadmap](roadmap.md). SDK/registry, plugins, AI, generalized settings/changesets/events, CMS, runtime rendering, booking and client migrations are not prerequisites for this local management slice.
+
+## Public site and delivery readiness
+
+The public homepage at `/` introduces the current management alpha using the shared Texivora brand and shadcn components. Studio is a protected route family at `/studio`, with applications at `/studio` and workspace management at `/studio/workspaces`. Login, signup and invitation acceptance redirect into Studio. This URL change replaces the previous dashboard homepage and `/workspaces` path; no database migration is required.
+
+Email delivery supports disabled, local Mailpit and explicitly enabled Cloudflare modes. No production binding or sender is configured in the repository. Existing loopback Mailpit configurations continue capturing invitations locally, while environments with no delivery settings reject sending. A delivery failure continues revoking the newly created invitation. Email verification remains disabled independently of transport readiness.

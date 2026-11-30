@@ -12,16 +12,16 @@ export function StudioNavigation() {
     <nav aria-label="Main navigation">
       <SidebarMenu>
         <SidebarMenuItem>
-          <SidebarMenuButton asChild isActive={pathname === '/'}>
-            <Link to="/" onClick={() => setOpenMobile(false)}>
+          <SidebarMenuButton asChild isActive={pathname === '/studio' || pathname === '/studio/'}>
+            <Link to="/studio" onClick={() => setOpenMobile(false)}>
               <Boxes />
               <span>Applications</span>
             </Link>
           </SidebarMenuButton>
         </SidebarMenuItem>
         <SidebarMenuItem>
-          <SidebarMenuButton asChild isActive={pathname === '/workspaces'}>
-            <Link to="/workspaces" onClick={() => setOpenMobile(false)}>
+          <SidebarMenuButton asChild isActive={pathname === '/studio/workspaces'}>
+            <Link to="/studio/workspaces" onClick={() => setOpenMobile(false)}>
               <Building2 />
               <span>Workspaces</span>
             </Link>

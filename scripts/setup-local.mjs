@@ -47,6 +47,7 @@ if (!existsSync(configPath)) {
       `DATABASE_URL="${databaseUrl}"`,
       `BETTER_AUTH_SECRET="${randomBytes(32).toString('hex')}"`,
       'BETTER_AUTH_URL="http://localhost:3000"',
+      'EMAIL_DELIVERY="mailpit"',
       'MAILPIT_URL="http://127.0.0.1:8025"',
       '',
     ].join('\n'),

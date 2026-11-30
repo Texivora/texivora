@@ -34,7 +34,7 @@ import { authClient } from '../../../lib/auth-client';
 import { StudioNavigation } from './navigation';
 
 export function StudioFrame({ children }: { children: ReactNode }) {
-  const { user } = useRouteContext({ from: '/_studio' });
+  const { user } = useRouteContext({ from: '/studio' });
   const queryClient = useQueryClient();
   const navigate = useNavigate();
 

@@ -14,12 +14,12 @@ import { env } from 'cloudflare:workers';
 
 import { parseEnvironment } from './environment';
 
-import { createLocalMailer } from './email';
+import { createMailer } from './email';
 
 export function createContext() {
   const config = parseEnvironment(env);
   const database = createDatabase(config.DATABASE_URL);
-  const sendEmail = createLocalMailer(config.MAILPIT_URL);
+  const sendEmail = createMailer(config);
   const auth = betterAuth({
     secret: config.BETTER_AUTH_SECRET,
     baseURL: config.BETTER_AUTH_URL,

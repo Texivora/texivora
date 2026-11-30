@@ -99,7 +99,7 @@ test('owner management, application-only invitation, direct denial and revocatio
   await page.getByRole('button', { name: 'Refresh access', exact: true }).click();
   await page.getByRole('button', { name: 'Revoke access', exact: true }).click();
   await expect(page.getByRole('status')).toHaveText('Access revoked.');
-  await clientPage.goto('/');
+  await clientPage.goto('/studio');
   await expect(clientPage.getByRole('heading', { name: 'Your next project starts here' })).toBeVisible();
   await expect(clientPage.getByRole('heading', { name: `Updated ${suffix}` })).toHaveCount(0);
   await clientPage.goto(invitationLink);
@@ -136,4 +136,18 @@ test('login and signup have dedicated routes in the same auth shell', async ({ p
   await expect(page.getByLabel('Your name')).toHaveCount(0);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.screenshot({ path: 'test-results/login-mobile.png', fullPage: true });
+});
+
+test('the public homepage is separate from the protected Studio', async ({ page }) => {
+  await page.goto('/');
+  await expect(page).toHaveURL(/\/$/);
+  await expect(page.getByRole('heading', { name: 'Your applications. One connected workspace.' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Create your workspace' })).toHaveAttribute('href', '/signup');
+  await page.screenshot({ path: 'test-results/landing.png', fullPage: true });
+  await page.setViewportSize({ width: 390, height: 844 });
+  expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+  await page.screenshot({ path: 'test-results/landing-mobile.png', fullPage: true });
+  await page.getByRole('navigation', { name: 'Account navigation' }).getByRole('link', { name: 'Open Studio' }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect(page.getByRole('heading', { name: 'Welcome back.' })).toBeVisible();
 });

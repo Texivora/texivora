@@ -1,5 +1,13 @@
 # Decision register
 
+## 2026-11-30 — Public homepage and inactive production email
+
+The public homepage lives at `/`; the authenticated management application lives at `/studio`, with workspaces at `/studio/workspaces`. Auth success and invitation acceptance enter Studio. Route modules, the persistent React Layout shell and its supporting components stay colocated under `routes/studio`. The landing page uses existing shared brand tokens and shadcn primitives and describes only implemented Stage 1 behavior.
+
+Cloudflare Email Service's native Workers binding is the initial production delivery adapter, matching the selected runtime without adding a provider SDK or browser credentials. It is implemented against generated Workers `SendEmail` types and the current structured binding API. External delivery requires an explicit `cloudflare` mode, sender and binding; active Wrangler configuration includes none of these. No external setup or delivery is authorized by this change. Mailpit remains local-only; absent delivery configuration disables sending. Provider errors expose a safe message, and the existing invitation-revocation-on-failure behavior remains. External delivery validation and provider readiness remain Stage 1 release gates; durable delivery/outbox stays Stage 2. Email verification remains temporarily disabled.
+
+The adapter follows the [Cloudflare Workers email API](https://developers.cloudflare.com/email-service/api/send-emails/workers-api/) and [send binding restrictions](https://developers.cloudflare.com/email-service/configuration/send-bindings/), checked on 2026-11-30. No provider account, domain or DNS changes were made.
+
 ## Texivora visual identity
 
 The imported `brand/brand.json` and SVG assets supply the early application identity: navy `#1B2A4A`, ink `#081B2D`, paper `#F5F7FB` and orange `#FF9E48`. Shared shadcn theme tokens in `packages/ui` map these to accessible surfaces and controls, including dark-theme values. Orange is an accent rather than light text on a light surface. Auth and Studio share the supplied logo and Texivora name. The brand export specifies no typography, so the existing font stack remains until typography is selected.

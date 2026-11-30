@@ -29,7 +29,7 @@ function InvitationPage() {
 
     try {
       await acceptInvitation({ data: { token } });
-      await navigate({ to: '/' });
+      await navigate({ to: '/studio' });
     } catch {
       setError('This invitation is expired, revoked, already used, or belongs to a different email address.');
     } finally {
@@ -72,7 +72,7 @@ function InvitationPage() {
             </Alert>
           ) : null}
           <Button variant="link" asChild>
-            <Link to="/">Return to Studio</Link>
+            <Link to="/studio">Return to Studio</Link>
           </Button>
         </CardContent>
       </Card>
