@@ -22,8 +22,17 @@ import { ApplicationForm } from '../-components/application-form';
 
 import { SharingPanel } from './-components/sharing';
 
-const ApplicationLayoutResource = createResourceLayout({ resource: 'applications', name: 'ApplicationLayoutResource' });
-const ApplicationLayout = ApplicationLayoutResource.makeComposable({ name: 'ApplicationLayout' });
+const ApplicationLayout = createResourceLayout({
+  resource: 'applications',
+  name: 'ApplicationLayout',
+  title: 'Application',
+  description: 'Application overview.',
+  notFoundActions: (
+    <Button asChild variant="outline">
+      <Link to="/studio/applications">View applications</Link>
+    </Button>
+  ),
+});
 const searchSchema = z.object({ panel: z.enum(['edit', 'sharing']).optional().catch(undefined) });
 
 export const Route = createFileRoute('/studio/applications/$applicationId')({
@@ -42,16 +51,16 @@ function ApplicationPage() {
   const workspace = workspaces.data?.find((item) => item.id === application?.workspaceId);
 
   return (
-    <ApplicationLayout>
-      <ApplicationLayout.Header>
-        <ApplicationLayout.Heading>
-          <ApplicationLayout.Title>
-            {query.isPending ? 'Application' : (application?.name ?? 'Application unavailable')}
-          </ApplicationLayout.Title>
-          <ApplicationLayout.Description>{application?.description || 'Application overview.'}</ApplicationLayout.Description>
-        </ApplicationLayout.Heading>
-        {application && workspace ? (
-          <ApplicationLayout.Actions>
+    <ApplicationLayout
+      title={query.isPending ? 'Application' : (application?.name ?? 'Application unavailable')}
+      description={application?.description || 'Application overview.'}
+      pending={query.isPending}
+      failed={query.isError}
+      notFound={!application}
+      onRetry={() => void query.refetch()}
+      actions={
+        application && workspace ? (
+          <>
             <Button variant="outline" asChild>
               <Link
                 to="/studio/applications/$applicationId"
@@ -74,39 +83,30 @@ function ApplicationPage() {
                 <span className="hidden sm:inline">Manage application</span>
               </Link>
             </Button>
-            <ApplicationLayout.Menu>
-              <DropdownMenuItem asChild>
-                <Link to="/studio/workspaces/$workspaceId" params={{ workspaceId: workspace.id }}>
-                  View workspace
-                </Link>
-              </DropdownMenuItem>
-              <DropdownMenuItem asChild>
-                <Link to="/studio/applications/$applicationId" params={{ applicationId }} target="_blank" rel="noreferrer">
-                  Open in new tab
-                </Link>
-              </DropdownMenuItem>
-            </ApplicationLayout.Menu>
-          </ApplicationLayout.Actions>
+          </>
         ) : application ? (
           <Badge variant="secondary">Application access only</Badge>
-        ) : null}
-      </ApplicationLayout.Header>
-      <ApplicationLayout.Content>
-        {query.isPending ? (
-          <ApplicationLayoutResource.Loading />
-        ) : query.isError ? (
-          <ApplicationLayoutResource.Error>
-            <Button variant="link" onClick={() => void query.refetch()}>
-              Try again
-            </Button>
-          </ApplicationLayoutResource.Error>
-        ) : !application ? (
-          <ApplicationLayoutResource.NotFound>
-            <Button asChild variant="outline">
-              <Link to="/studio/applications">View applications</Link>
-            </Button>
-          </ApplicationLayoutResource.NotFound>
-        ) : workspace && panel === 'edit' ? (
+        ) : null
+      }
+      menu={
+        application && workspace ? (
+          <>
+            <DropdownMenuItem asChild>
+              <Link to="/studio/workspaces/$workspaceId" params={{ workspaceId: workspace.id }}>
+                View workspace
+              </Link>
+            </DropdownMenuItem>
+            <DropdownMenuItem asChild>
+              <Link to="/studio/applications/$applicationId" params={{ applicationId }} target="_blank" rel="noreferrer">
+                Open in new tab
+              </Link>
+            </DropdownMenuItem>
+          </>
+        ) : null
+      }
+    >
+      {application ? (
+        workspace && panel === 'edit' ? (
           <ApplicationForm
             key={application.id}
             actorId={user.id}
@@ -155,8 +155,8 @@ function ApplicationPage() {
               )}
             </CardContent>
           </Card>
-        )}
-      </ApplicationLayout.Content>
+        )
+      ) : null}
     </ApplicationLayout>
   );
 }

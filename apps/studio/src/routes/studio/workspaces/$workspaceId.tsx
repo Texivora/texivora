@@ -10,8 +10,6 @@ import { createResourceLayout } from '../-layout';
 
 import { Button } from '@texivora/ui/components/button';
 
-import { Alert, AlertDescription } from '@texivora/ui/components/alert';
-
 import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from '@texivora/ui/components/empty';
 
 import { listApplications, listWorkspaces } from '../../../server/functions';
@@ -28,8 +26,17 @@ import { WorkspaceImageEditor } from './-components/image-editor';
 
 import { DropdownMenuItem } from '@texivora/ui/components/dropdown-menu';
 
-const WorkspaceLayoutResource = createResourceLayout({ resource: 'workspaces', name: 'WorkspaceLayoutResource' });
-const WorkspaceLayout = WorkspaceLayoutResource.makeComposable({ name: 'WorkspaceLayout' });
+const WorkspaceLayout = createResourceLayout({
+  resource: 'workspaces',
+  name: 'WorkspaceLayout',
+  title: 'Workspace',
+  description: 'Applications in this workspace.',
+  notFoundActions: (
+    <Button asChild variant="outline">
+      <Link to="/studio/workspaces">View workspaces</Link>
+    </Button>
+  ),
+});
 const searchSchema = z.object({ panel: z.enum(['edit', 'create-application', 'delete']).optional().catch(undefined) });
 
 export const Route = createFileRoute('/studio/workspaces/$workspaceId')({
@@ -48,14 +55,15 @@ function WorkspacePage() {
   const applications = query.data?.filter((item) => item.workspaceId === workspaceId) ?? [];
 
   return (
-    <WorkspaceLayout>
-      <WorkspaceLayout.Header>
-        <WorkspaceLayout.Heading>
-          <WorkspaceLayout.Title>{workspaces.isPending ? 'Workspace' : (workspace?.name ?? 'Workspace unavailable')}</WorkspaceLayout.Title>
-          <WorkspaceLayout.Description>Applications in this workspace.</WorkspaceLayout.Description>
-        </WorkspaceLayout.Heading>
-        {workspace ? (
-          <WorkspaceLayout.Actions>
+    <WorkspaceLayout
+      title={workspaces.isPending ? 'Workspace' : (workspace?.name ?? 'Workspace unavailable')}
+      pending={workspaces.isPending || (!!workspace && !panel && query.isPending)}
+      failed={workspaces.isError || (!!workspace && !panel && query.isError)}
+      notFound={!workspace}
+      onRetry={() => void (workspaces.isError ? workspaces.refetch() : query.refetch())}
+      actions={
+        workspace ? (
+          <>
             <Button variant="outline" asChild>
               <Link to="/studio/workspaces/$workspaceId" params={{ workspaceId }} search={{ panel: 'edit' }} aria-label="Edit workspace">
                 <Settings2 />
@@ -73,43 +81,34 @@ function WorkspacePage() {
                 <span className="hidden sm:inline">Register application</span>
               </Link>
             </Button>
-            <WorkspaceLayout.Menu>
-              <DropdownMenuItem asChild variant="destructive">
-                <Link to="/studio/workspaces/$workspaceId" params={{ workspaceId }} search={{ panel: 'delete' }}>
-                  <Trash2 />
-                  Delete workspace
-                </Link>
-              </DropdownMenuItem>
-            </WorkspaceLayout.Menu>
-          </WorkspaceLayout.Actions>
-        ) : null}
-      </WorkspaceLayout.Header>
-      <WorkspaceLayout.Content>
-        {workspace && panel === 'delete' ? (
-          <DeleteWorkspace
-            workspace={workspace}
-            actorId={user.id}
-            onCancel={() => void navigate({ search: {} })}
-            onDeleted={async () => {
-              await navigate({ to: '/studio/workspaces' });
-            }}
-          />
-        ) : null}
-        {workspaces.isPending ? (
-          <WorkspaceLayoutResource.Loading />
-        ) : workspaces.isError ? (
-          <WorkspaceLayoutResource.Error>
-            <Button variant="link" onClick={() => void workspaces.refetch()}>
-              Try again
-            </Button>
-          </WorkspaceLayoutResource.Error>
-        ) : !workspace ? (
-          <WorkspaceLayoutResource.NotFound>
-            <Button asChild variant="outline">
-              <Link to="/studio/workspaces">View workspaces</Link>
-            </Button>
-          </WorkspaceLayoutResource.NotFound>
-        ) : panel === 'edit' ? (
+          </>
+        ) : null
+      }
+      menu={
+        workspace ? (
+          <>
+            <DropdownMenuItem asChild variant="destructive">
+              <Link to="/studio/workspaces/$workspaceId" params={{ workspaceId }} search={{ panel: 'delete' }}>
+                <Trash2 />
+                Delete workspace
+              </Link>
+            </DropdownMenuItem>
+          </>
+        ) : null
+      }
+    >
+      {workspace && panel === 'delete' ? (
+        <DeleteWorkspace
+          workspace={workspace}
+          actorId={user.id}
+          onCancel={() => void navigate({ search: {} })}
+          onDeleted={async () => {
+            await navigate({ to: '/studio/workspaces' });
+          }}
+        />
+      ) : null}
+      {workspace ? (
+        panel === 'edit' ? (
           <div className="max-w-xl space-y-6">
             <WorkspaceImageEditor workspace={workspace} actorId={user.id} />
             <WorkspaceForm
@@ -141,17 +140,6 @@ function WorkspacePage() {
             }}
             onCancel={() => void navigate({ search: {} })}
           />
-        ) : query.isPending ? (
-          <p role="status">Loading applications…</p>
-        ) : query.isError ? (
-          <Alert variant="destructive">
-            <AlertDescription>
-              Unable to load applications.{' '}
-              <Button variant="link" onClick={() => void query.refetch()}>
-                Try again
-              </Button>
-            </AlertDescription>
-          </Alert>
         ) : applications.length ? (
           <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
             {applications.map((application) => (
@@ -167,8 +155,8 @@ function WorkspacePage() {
               <EmptyDescription>Register an application to add it to this workspace and your sidebar.</EmptyDescription>
             </EmptyHeader>
           </Empty>
-        )}
-      </WorkspaceLayout.Content>
+        )
+      ) : null}
     </WorkspaceLayout>
   );
 }

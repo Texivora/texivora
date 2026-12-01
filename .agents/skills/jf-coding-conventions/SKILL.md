@@ -59,6 +59,8 @@ For TanStack Router routes, always define search validation as a Zod schema in i
 
 Prefer composable shared UI primitives with children, className and native element props. Keep content, ordering and presentation regions under the caller's control. For example, compose PageHeader, PageTitle, PageDescription, PageActions and PageContent inside Page instead of accepting title/description/actions props on a fixed Page template. Domain data and event callbacks remain appropriate on feature-specific components; do not turn reusable presentation into a closed configuration API.
 
+When React Layout is selected, compose recurring resource-page structure once in its shared renderer. Use schema-backed options with props.include for page configuration and props.custom for runtime data/state. Preserve caller composition through React node slots. Use generated resource pages for this standard structure; reserve makeComposable for actual structural customization rather than copying the shared header/content template into every route.
+
 When React is present, put conditional class-name logic in the project's `cn` utility rather than directly in `className`. Reuse existing UI primitives and keep presentation independent of data fetching. Apply framework-specific guidance only when that framework is selected in the project.
 
 ## Verification

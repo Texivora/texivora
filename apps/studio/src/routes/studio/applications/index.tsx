@@ -12,8 +12,6 @@ import { createResourceLayout } from '../-layout';
 
 import { Button } from '@texivora/ui/components/button';
 
-import { Alert, AlertDescription } from '@texivora/ui/components/alert';
-
 import { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent } from '@texivora/ui/components/empty';
 
 import { ApplicationCard } from '../-components/application-card';
@@ -22,8 +20,23 @@ import { listApplications, listWorkspaces } from '../../../server/functions';
 
 import { DropdownMenuItem } from '@texivora/ui/components/dropdown-menu';
 
-const ApplicationsLayout = createResourceLayout({ resource: 'applications', name: 'ApplicationsLayoutResource' }).makeComposable({
+const ApplicationsLayout = createResourceLayout({
+  resource: 'applications',
   name: 'ApplicationsLayout',
+  title: 'Applications',
+  description: 'Your managed and shared applications.',
+  actions: (
+    <Button variant="outline" asChild>
+      <Link to="/studio/workspaces">Manage workspaces</Link>
+    </Button>
+  ),
+  menu: (
+    <DropdownMenuItem asChild>
+      <Link to="/studio/applications" target="_blank" rel="noreferrer">
+        Open in new tab
+      </Link>
+    </DropdownMenuItem>
+  ),
 });
 
 export const Route = createFileRoute('/studio/applications/')({ component: ApplicationsPage });
@@ -47,67 +60,36 @@ function ApplicationsPage() {
   const workspaces = useQuery({ queryKey: ['workspaces', user.id], queryFn: () => listWorkspaces() });
 
   return (
-    <ApplicationsLayout>
-      <ApplicationsLayout.Header>
-        <ApplicationsLayout.Heading>
-          <ApplicationsLayout.Title>Applications</ApplicationsLayout.Title>
-          <ApplicationsLayout.Description>Your managed and shared applications.</ApplicationsLayout.Description>
-        </ApplicationsLayout.Heading>
-        <ApplicationsLayout.Actions>
-          <Button variant="outline" asChild>
-            <Link to="/studio/workspaces">Manage workspaces</Link>
-          </Button>
-          <ApplicationsLayout.Menu>
-            <DropdownMenuItem asChild>
-              <Link to="/studio/applications" target="_blank" rel="noreferrer">
-                Open in new tab
+    <ApplicationsLayout pending={live.isLoading} failed={live.isLoadingError} onRetry={() => void collection.utils.refetch()}>
+      {live.data.length ? (
+        <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          {live.data.map((application) => (
+            <ApplicationCard
+              key={application.id}
+              application={application}
+              canManage={Boolean(workspaces.data?.some((workspace) => workspace.id === application.workspaceId))}
+            />
+          ))}
+        </div>
+      ) : (
+        <Empty className="border bg-card">
+          <EmptyHeader>
+            <EmptyTitle>
+              <h2>Your next project starts here</h2>
+            </EmptyTitle>
+            <EmptyDescription>
+              Create a workspace to register your applications, or accept an invitation to a shared application.
+            </EmptyDescription>
+          </EmptyHeader>
+          <EmptyContent>
+            <Button asChild>
+              <Link to="/studio/workspaces" search={{ editor: 'new' }}>
+                Create workspace
               </Link>
-            </DropdownMenuItem>
-          </ApplicationsLayout.Menu>
-        </ApplicationsLayout.Actions>
-      </ApplicationsLayout.Header>
-      <ApplicationsLayout.Content>
-        {live.isLoading ? (
-          <p role="status">Loading applications…</p>
-        ) : live.isLoadingError ? (
-          <Alert variant="destructive">
-            <AlertDescription>
-              Unable to load applications.{' '}
-              <Button variant="link" onClick={() => void collection.utils.refetch()}>
-                Try again
-              </Button>
-            </AlertDescription>
-          </Alert>
-        ) : live.data.length ? (
-          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-            {live.data.map((application) => (
-              <ApplicationCard
-                key={application.id}
-                application={application}
-                canManage={Boolean(workspaces.data?.some((workspace) => workspace.id === application.workspaceId))}
-              />
-            ))}
-          </div>
-        ) : (
-          <Empty className="border bg-card">
-            <EmptyHeader>
-              <EmptyTitle>
-                <h2>Your next project starts here</h2>
-              </EmptyTitle>
-              <EmptyDescription>
-                Create a workspace to register your applications, or accept an invitation to a shared application.
-              </EmptyDescription>
-            </EmptyHeader>
-            <EmptyContent>
-              <Button asChild>
-                <Link to="/studio/workspaces" search={{ editor: 'new' }}>
-                  Create workspace
-                </Link>
-              </Button>
-            </EmptyContent>
-          </Empty>
-        )}
-      </ApplicationsLayout.Content>
+            </Button>
+          </EmptyContent>
+        </Empty>
+      )}
     </ApplicationsLayout>
   );
 }
