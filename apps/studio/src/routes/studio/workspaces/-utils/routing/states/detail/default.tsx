@@ -55,7 +55,7 @@ export const detailState = createRenderState({
         actions={
           <>
             <Button variant="outline" asChild>
-              <Link to="/studio/workspaces/$workspaceId" params={{ workspaceId }} search={{ panel: 'edit' }} aria-label="Edit workspace">
+              <Link to="/studio/settings/workspaces/$workspaceId" params={{ workspaceId }} aria-label="Edit workspace">
                 <Settings2 />
                 <span className="hidden sm:inline">Edit workspace</span>
               </Link>

@@ -69,8 +69,16 @@ Email delivery supports disabled, local Mailpit and explicitly enabled Cloudflar
 
 ## Dialogs and cached navigation
 
-Workspace creation/settings, application registration/settings and sharing open in shadcn dialogs above the current page. Search parameters remain the source of truth; dismissing a dialog clears its search state, and browser Back/Forward restores it. Destructive workspace deletion continues to use AlertDialog.
+Workspace creation, application registration and sharing open in focused shadcn dialogs above the current page. Workspace and application editing use the shared settings overlay described below. Search parameters remain the source of truth; dismissing a dialog clears its search state, and browser Back/Forward restores it. Destructive workspace deletion continues to use AlertDialog.
 
 Studio loaders return cached actor-scoped lists immediately and revalidate stale data in the background; cold loads still await the server. List freshness is 30 seconds, mutations invalidate affected queries, and the sidebar continues polling applications. Session reads are cached for 30 seconds during navigation; unauthenticated results are removed immediately and sign-out clears the query cache. Every server operation still checks authenticated identity and authorization. These changes require no database migration.
 
 Dialog editors derive identity and open state from the route and resolve records through the query cache. Form content has no nested Card or duplicate heading, and route-owned editor, sharing, image and deletion components do not receive URL-derived identity or navigation callbacks from their parent page.
+
+## Studio settings
+
+The account menu opens a shared settings overlay with Workspaces and Applications sections. Each section lists the resources the current actor owns, with URL-backed name filtering. Selecting a row or using Edit workspace / Manage application opens that resource's settings directly. Top breadcrumbs provide section navigation and identify the selected resource. Workspace settings include name, image and confirmed deletion; application settings include name, description and external URL. Creation and sharing remain focused dialogs.
+
+The overlay shell persists across section and resource navigation, with React Layout supplying the common frame and scrolling content. The desktop sidebar becomes horizontal section navigation on mobile. Settings use dedicated `/studio/settings/workspaces/:workspaceId` and `/studio/settings/applications/:applicationId` routes, with URL-validated `settingsQuery` for filtering. The obsolete `panel=edit` option is removed. Escape, Close and Cancel clear overlay search state. Existing mutations, cache invalidation and server-side access checks are reused; no migration is needed.
+
+Settings page actions use a fixed bottom-right footer outside the scrolling content. Form actions remain connected to their TanStack Form subscriptions through a composable action slot and explicit HTML form associations. Workspace and application forms use their shared Zod input schemas for blur and submit validation; server boundaries still revalidate every mutation.

@@ -88,12 +88,7 @@ export function WorkspaceSwitcher({ children }: { children: ReactElement }) {
                 </ContextMenuItem>
                 <ContextMenuSeparator />
                 <ContextMenuItem asChild>
-                  <Link
-                    to="/studio/workspaces/$workspaceId"
-                    params={{ workspaceId: workspace.id }}
-                    search={{ panel: 'edit' }}
-                    onClick={closeMenus}
-                  >
+                  <Link to="/studio/settings/workspaces/$workspaceId" params={{ workspaceId: workspace.id }} onClick={closeMenus}>
                     <Settings2 />
                     Workspace settings
                   </Link>

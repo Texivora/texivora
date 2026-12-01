@@ -110,7 +110,7 @@ test('dedicated application routes enforce invitation scope, direct denial and r
   await page.reload();
   await expect(page.getByRole('heading', { name: firstName, level: 1, exact: true })).toBeVisible();
   await pageAction(page, 'Manage application');
-  await expect(page).toHaveURL(/panel=edit/);
+  await expect(page).toHaveURL(/\/studio\/settings\/(workspaces|applications)\//);
   await expect(page.getByLabel('Application name')).toHaveValue(firstName);
   const updatedName = `Updated ${suffix}`;
   await page.getByLabel('Application name').fill(updatedName);
@@ -120,7 +120,7 @@ test('dedicated application routes enforce invitation scope, direct denial and r
   const siblingName = `Sibling ${suffix}`;
   const siblingUrl = await createApplication(page, siblingName);
   await pageAction(page, 'Manage application');
-  await expect(page).toHaveURL(/panel=edit/);
+  await expect(page).toHaveURL(/\/studio\/settings\/(workspaces|applications)\//);
   await expect(page.getByLabel('Application name')).toHaveValue(siblingName);
   const privateName = `Private sibling ${suffix}`;
   await page.getByLabel('Application name').fill(privateName);
@@ -156,6 +156,17 @@ test('dedicated application routes enforce invitation scope, direct denial and r
   await expect(clientPage).toHaveURL(firstUrl);
   await expect(clientPage.getByRole('link', { name: 'Manage application' })).toHaveCount(0);
   await expect(clientPage.getByRole('button', { name: 'More actions' })).toHaveCount(0);
+  await clientPage.goto(firstUrl.replace('/studio/applications/', '/studio/settings/applications/'));
+  const clientSettings = clientPage.getByRole('dialog', { name: 'Settings', exact: true });
+  await expect(clientSettings.getByText('You need workspace owner access to manage this application.')).toBeVisible();
+  await expect(clientSettings.getByLabel('Application name')).toHaveCount(0);
+  await clientSettings
+    .getByRole('navigation', { name: 'Settings sections' })
+    .getByRole('link', { name: /Applications/ })
+    .click();
+  await expect(clientSettings.getByText('No applications found.')).toBeVisible();
+  await clientPage.keyboard.press('Escape');
+
   await expect(clientPage.getByRole('link', { name: 'Add application', exact: true })).toHaveCount(0);
   const denied = await clientPage.request.post(ownerMutation.url(), {
     headers: { 'content-type': ownerMutation.headers()['content-type'] ?? 'application/json', origin: 'http://localhost:3000' },
@@ -276,14 +287,14 @@ test('sidebar lists only the selected workspace applications and preserves the S
   await page.goBack();
   await expect(page).toHaveURL(firstWorkspaceUrl);
   await pageAction(page, 'Edit workspace');
-  await expect(page).toHaveURL(/panel=edit/);
+  await expect(page).toHaveURL(/\/studio\/settings\/(workspaces|applications)\//);
   await page.reload();
   await expect(page.getByLabel('Workspace name')).toHaveValue(firstWorkspace);
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await page.goBack();
   await expect(page.getByLabel('Workspace name')).toHaveValue(firstWorkspace);
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await expect(page.getByRole('dialog', { name: 'Edit workspace', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Settings', exact: true })).toHaveCount(0);
   await page.screenshot({ path: 'test-results/studio-workspace.png', fullPage: true });
   await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
   await expect(page.locator('[data-slot="workspace-heading"]')).toHaveCount(0);
@@ -336,12 +347,12 @@ test('workspace images persist privately, fall back to initials, and switcher me
   await expect(contextMenu.getByRole('menuitem', { name: 'Open in new tab', exact: true })).toHaveAttribute('target', '_blank');
   await expect(contextMenu.getByRole('menuitem', { name: 'Workspace settings', exact: true })).toHaveAttribute(
     'href',
-    `${workspaceUrl}?panel=edit`,
+    workspaceUrl.replace('/studio/workspaces/', '/studio/settings/workspaces/'),
   );
   await contextMenu.getByRole('menuitem', { name: 'Workspace settings', exact: true }).click();
   await expect(page.locator('[data-slot="dropdown-menu-content"]')).toHaveCount(0);
   await expect(contextMenu).toHaveCount(0);
-  await expect(page).toHaveURL(/panel=edit/);
+  await expect(page).toHaveURL(/\/studio\/settings\/(workspaces|applications)\//);
   const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jG5kAAAAASUVORK5CYII=', 'base64');
   const firstUpload = page.waitForResponse(
     (response) => new URL(response.url()).pathname === endpoint && response.request().method() === 'PUT',
@@ -416,7 +427,7 @@ test('workspace CRUD supports renaming, cancellation and confirmed deletion thro
   await register(page, `crud-${suffix}@example.test`, 'Workspace owner');
   const workspaceUrl = await createWorkspace(page, `Original ${suffix}`);
   const applicationUrl = await createApplication(page, `Delete application ${suffix}`);
-  await page.goto(`${workspaceUrl}?panel=edit`);
+  await page.goto(workspaceUrl.replace('/studio/workspaces/', '/studio/settings/workspaces/'));
   const name = `Renamed ${suffix}`;
   await page.getByLabel('Workspace name').fill(name);
   await page.getByRole('button', { name: 'Save workspace' }).click();
@@ -466,6 +477,7 @@ test('loader data is rendered on the server, hydrates once, and is cleared betwe
     }
   });
   await page.goto(workspaceUrl);
+  await expect(page.getByRole('button', { name: 'Open TanStack Devtools' })).toBeVisible();
   await page.getByRole('button', { name: 'Switch workspace' }).click();
   await expect(page.getByRole('menuitem', { name, exact: true })).toBeVisible();
   expect(hydrationRequests).toEqual([]);
@@ -511,4 +523,84 @@ test('cached navigation does not show loading states or wait for server requests
   expect(requests).toBe(0);
   expect(await page.evaluate(() => Reflect.get(window, 'navigationLoading').loading)).toBe(false);
   await page.unroute('**/*_serverFn*');
+});
+
+test('settings overlay persists across sections, deep-links resources and supports history and mobile', async ({ page }) => {
+  test.setTimeout(90000);
+  const suffix = crypto.randomUUID().slice(0, 8);
+  await register(page, `settings-${suffix}@example.test`, 'Settings owner');
+  const workspaceName = `Design studio ${suffix}`;
+  await createWorkspace(page, workspaceName);
+  const applicationName = `Client portal ${suffix}`;
+  const applicationUrl = await createApplication(page, applicationName);
+  await pageAction(page, 'Manage application');
+  const dialog = page.getByRole('dialog', { name: 'Settings', exact: true });
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel('Application name')).toHaveValue(applicationName);
+  const actions = dialog.locator('[data-slot="settings-footer"]');
+  await expect(actions.getByRole('button', { name: 'Save application', exact: true })).toBeVisible();
+  const originalFooter = await actions.boundingBox();
+  const dialogBounds = await dialog.boundingBox();
+  expect(
+    Math.abs((originalFooter?.y ?? 0) + (originalFooter?.height ?? 0) - (dialogBounds?.y ?? 0) - (dialogBounds?.height ?? 0)),
+  ).toBeLessThan(2);
+  await dialog.getByLabel('Application name').fill('   ');
+  await actions.getByRole('button', { name: 'Save application', exact: true }).click();
+  await expect(dialog.locator('[data-slot="field-error"]')).toBeVisible();
+  await expect(dialog).toBeVisible();
+  await dialog.getByLabel('Application name').fill(applicationName);
+
+  const breadcrumbs = dialog.getByRole('navigation', { name: 'Settings breadcrumb' });
+  await expect(breadcrumbs).toContainText(applicationName);
+  await expect(dialog.getByRole('navigation', { name: 'Settings sections' }).getByRole('link', { name: /Applications/ })).toHaveAttribute(
+    'aria-current',
+    'page',
+  );
+  const shell = await dialog.elementHandle();
+  await dialog
+    .getByRole('navigation', { name: 'Settings sections' })
+    .getByRole('link', { name: /Workspaces/ })
+    .click();
+  await expect(page).toHaveURL(/\/studio\/settings\/workspaces/);
+  expect(await shell?.evaluate((element) => element.isConnected)).toBe(true);
+  await dialog.getByLabel('Filter settings resources').fill('not-a-workspace');
+  await expect(dialog.getByText('No workspaces found.')).toBeVisible();
+  await expect(page).toHaveURL(/settingsQuery=not-a-workspace/);
+  await dialog.getByLabel('Filter settings resources').fill('');
+  await dialog.getByRole('link', { name: new RegExp(workspaceName) }).click();
+  await expect(dialog.getByLabel('Workspace name')).toHaveValue(workspaceName);
+  await expect(dialog.locator('[data-slot="settings-footer"]').getByRole('button', { name: 'Save workspace', exact: true })).toBeVisible();
+  await expect(breadcrumbs).toContainText(workspaceName);
+  expect(await shell?.evaluate((element) => element.isConnected)).toBe(true);
+  await page.screenshot({ path: 'test-results/studio-settings-workspace.png', fullPage: true });
+  await page.reload();
+  await expect(dialog.getByLabel('Workspace name')).toHaveValue(workspaceName);
+  await page.goBack();
+  await expect(dialog.getByLabel('Filter settings resources')).toBeVisible();
+  await page.goForward();
+  await expect(dialog.getByLabel('Workspace name')).toHaveValue(workspaceName);
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(breadcrumbs).toBeVisible();
+  expect(await dialog.evaluate((element) => element.scrollWidth <= element.clientWidth)).toBe(true);
+  await expect(
+    dialog.locator('[data-slot="settings-footer"]').getByRole('button', { name: 'Save workspace', exact: true }),
+  ).toBeInViewport();
+  await page.screenshot({ path: 'test-results/studio-settings-mobile.png', fullPage: true });
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await page.getByRole('menuitem', { name: 'Settings', exact: true }).click();
+  await expect(dialog).toBeVisible();
+  await dialog
+    .getByRole('navigation', { name: 'Settings sections' })
+    .getByRole('link', { name: /Applications/ })
+    .click();
+  await expect(dialog.getByRole('link', { name: new RegExp(applicationName) })).toBeVisible();
+  await dialog.getByRole('link', { name: new RegExp(applicationName) }).click();
+  await expect(page).toHaveURL(applicationUrl.replace('/studio/applications/', '/studio/settings/applications/'));
+  await expect(dialog.getByLabel('Application name')).toHaveValue(applicationName);
+  await page.screenshot({ path: 'test-results/studio-settings-application.png', fullPage: true });
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
 });

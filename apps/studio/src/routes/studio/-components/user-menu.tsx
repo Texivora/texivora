@@ -1,7 +1,7 @@
-import { useNavigate, useRouteContext, useRouter } from '@tanstack/react-router';
+import { Link, useNavigate, useRouteContext, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
-import { LogOut } from 'lucide-react';
+import { LogOut, Settings2 } from 'lucide-react';
 import { Avatar, AvatarFallback } from '@texivora/ui/components/avatar';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -61,6 +61,12 @@ export function UserMenu() {
           <p className="truncate text-xs text-muted-foreground">{user.email}</p>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
+        <DropdownMenuItem asChild>
+          <Link to="/studio/settings/workspaces">
+            <Settings2 />
+            Settings
+          </Link>
+        </DropdownMenuItem>
         <DropdownMenuItem
           disabled={pending}
           onSelect={(event) => {

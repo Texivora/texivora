@@ -1,3 +1,4 @@
+import { FormActions } from '../../-components/form-actions';
 import { useNavigate } from '@tanstack/react-router';
 import { useWorkspace } from '../../-hooks/workspace';
 import { useForm } from '@tanstack/react-form';
@@ -16,6 +17,12 @@ export function WorkspaceForm() {
   const navigate = useNavigate();
 
   function onCancel() {
+    if (workspace) {
+      void navigate({ to: '/studio/workspaces/$workspaceId', params: { workspaceId: workspace.id } });
+
+      return;
+    }
+
     void navigate({ to: '.', search: {} });
   }
 
@@ -24,7 +31,7 @@ export function WorkspaceForm() {
   const [isHydrated, setIsHydrated] = useState(false);
   const form = useForm({
     defaultValues: { name: workspace?.name ?? '' },
-    validators: { onSubmit: workspaceInput },
+    validators: { onBlur: workspaceInput, onSubmit: workspaceInput },
     onSubmit: async ({ value }) => {
       setError('');
 
@@ -46,6 +53,7 @@ export function WorkspaceForm() {
 
   return (
     <form
+      id="workspace-form"
       onSubmit={(event) => {
         event.preventDefault();
         void form.handleSubmit();
@@ -77,18 +85,18 @@ export function WorkspaceForm() {
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           ) : null}
-          <div className="flex justify-end gap-3">
+          <FormActions>
             <Button type="button" variant="outline" onClick={onCancel}>
               Cancel
             </Button>
             <form.Subscribe selector={(state) => state.isSubmitting}>
               {(busy) => (
-                <Button type="submit" disabled={busy}>
+                <Button type="submit" form="workspace-form" disabled={busy || !isHydrated} aria-busy={busy}>
                   {busy ? 'Saving…' : 'Save workspace'}
                 </Button>
               )}
             </form.Subscribe>
-          </div>
+          </FormActions>
         </FieldGroup>
       </FieldSet>
     </form>

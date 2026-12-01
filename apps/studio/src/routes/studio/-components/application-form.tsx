@@ -1,3 +1,4 @@
+import { FormActions } from './form-actions';
 import { useNavigate } from '@tanstack/react-router';
 import { useWorkspace } from '../-hooks/workspace';
 import { useForm } from '@tanstack/react-form';
@@ -18,6 +19,12 @@ export function ApplicationForm() {
   const actorId = user.id;
 
   function onCancel() {
+    if (applicationId) {
+      void navigate({ to: '/studio/applications/$applicationId', params: { applicationId } });
+
+      return;
+    }
+
     void navigate({ to: '.', search: {} });
   }
 
@@ -30,7 +37,7 @@ export function ApplicationForm() {
       description: application?.description ?? '',
       externalUrl: application?.externalUrl ?? '',
     },
-    validators: { onSubmit: applicationInput },
+    validators: { onBlur: applicationInput, onSubmit: applicationInput },
     onSubmit: async ({ value }) => {
       setError('');
 
@@ -44,7 +51,7 @@ export function ApplicationForm() {
 
         if (saved) {
           if (applicationId) {
-            await navigate({ to: '.', search: {} });
+            await navigate({ to: '/studio/applications/$applicationId', params: { applicationId } });
           } else {
             await navigate({ to: '/studio/applications/$applicationId', params: { applicationId: saved.id } });
           }
@@ -60,6 +67,7 @@ export function ApplicationForm() {
 
   return (
     <form
+      id="application-form"
       onSubmit={(event) => {
         event.preventDefault();
         void form.handleSubmit();
@@ -123,18 +131,18 @@ export function ApplicationForm() {
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           ) : null}
-          <div className="flex justify-end gap-3">
+          <FormActions>
             <Button type="button" variant="outline" onClick={onCancel}>
               Cancel
             </Button>
             <form.Subscribe selector={(state) => state.isSubmitting}>
               {(busy) => (
-                <Button type="submit" disabled={busy}>
+                <Button type="submit" form="application-form" disabled={busy || !isHydrated} aria-busy={busy}>
                   {busy ? 'Saving…' : 'Save application'}
                 </Button>
               )}
             </form.Subscribe>
-          </div>
+          </FormActions>
         </FieldGroup>
       </FieldSet>
     </form>

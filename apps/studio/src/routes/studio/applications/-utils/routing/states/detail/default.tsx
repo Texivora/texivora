@@ -63,12 +63,7 @@ export const detailState = createRenderState({
                 </Link>
               </Button>
               <Button asChild>
-                <Link
-                  to="/studio/applications/$applicationId"
-                  params={{ applicationId }}
-                  search={{ panel: 'edit' }}
-                  aria-label="Manage application"
-                >
+                <Link to="/studio/settings/applications/$applicationId" params={{ applicationId }} aria-label="Manage application">
                   <Settings2 />
                   <span className="hidden sm:inline">Manage application</span>
                 </Link>

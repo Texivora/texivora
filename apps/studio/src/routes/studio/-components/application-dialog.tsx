@@ -7,8 +7,8 @@ export function ApplicationDialog() {
   const { panel } = useSearch({ strict: false });
   const { selected, applicationId } = useWorkspace();
   const navigate = useNavigate();
-  const title = applicationId ? 'Manage application' : 'Register application';
-  const isOpen = applicationId ? panel === 'edit' : panel === 'create-application';
+  const title = 'Register application';
+  const isOpen = !applicationId && panel === 'create-application';
 
   if (!isOpen || !selected) {
     return null;

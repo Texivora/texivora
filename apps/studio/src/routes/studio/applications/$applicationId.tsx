@@ -1,12 +1,10 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { z } from 'zod';
 import { renderApplicationsComponents } from '.';
-import {
-  loadStudioData
-} from '../-utils/queries';
+import { loadStudioData } from '../-utils/queries';
 
 const searchSchema = z.object({
-  panel: z.enum(['edit', 'sharing']).optional().catch(undefined),
+  panel: z.literal('sharing').optional().catch(undefined),
 });
 const renderComponents = renderApplicationsComponents.forResource('detail');
 export const Route = createFileRoute('/studio/applications/$applicationId')({
