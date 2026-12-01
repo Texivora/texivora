@@ -21,6 +21,7 @@ import { Route as StudioApplicationsIndexRouteImport } from './routes/studio/app
 import { Route as StudioApplicationsApplicationIdRouteImport } from './routes/studio/applications/$applicationId'
 import { Route as StudioWorkspacesIndexRouteImport } from './routes/studio/workspaces/index'
 import { Route as StudioWorkspacesWorkspaceIdRouteImport } from './routes/studio/workspaces/$workspaceId'
+import { Route as ApiWorkspacesWorkspaceIdImageRouteImport } from './routes/api/workspaces/$workspaceId/image'
 
 const IndexRoute = IndexRouteImport.update({
   id: '/',
@@ -83,6 +84,12 @@ const StudioWorkspacesWorkspaceIdRoute =
     path: '/workspaces/$workspaceId',
     getParentRoute: () => StudioRoute,
   } as any)
+const ApiWorkspacesWorkspaceIdImageRoute =
+  ApiWorkspacesWorkspaceIdImageRouteImport.update({
+    id: '/api/workspaces/$workspaceId/image',
+    path: '/api/workspaces/$workspaceId/image',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof IndexRoute
@@ -96,6 +103,7 @@ export interface FileRoutesByFullPath {
   '/studio/workspaces/$workspaceId': typeof StudioWorkspacesWorkspaceIdRoute
   '/studio/applications/': typeof StudioApplicationsIndexRoute
   '/studio/workspaces/': typeof StudioWorkspacesIndexRoute
+  '/api/workspaces/$workspaceId/image': typeof ApiWorkspacesWorkspaceIdImageRoute
 }
 export interface FileRoutesByTo {
   '/': typeof IndexRoute
@@ -108,6 +116,7 @@ export interface FileRoutesByTo {
   '/studio/workspaces/$workspaceId': typeof StudioWorkspacesWorkspaceIdRoute
   '/studio/applications': typeof StudioApplicationsIndexRoute
   '/studio/workspaces': typeof StudioWorkspacesIndexRoute
+  '/api/workspaces/$workspaceId/image': typeof ApiWorkspacesWorkspaceIdImageRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -123,6 +132,7 @@ export interface FileRoutesById {
   '/studio/workspaces/$workspaceId': typeof StudioWorkspacesWorkspaceIdRoute
   '/studio/applications/': typeof StudioApplicationsIndexRoute
   '/studio/workspaces/': typeof StudioWorkspacesIndexRoute
+  '/api/workspaces/$workspaceId/image': typeof ApiWorkspacesWorkspaceIdImageRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -138,6 +148,7 @@ export interface FileRouteTypes {
     | '/studio/workspaces/$workspaceId'
     | '/studio/applications/'
     | '/studio/workspaces/'
+    | '/api/workspaces/$workspaceId/image'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -150,6 +161,7 @@ export interface FileRouteTypes {
     | '/studio/workspaces/$workspaceId'
     | '/studio/applications'
     | '/studio/workspaces'
+    | '/api/workspaces/$workspaceId/image'
   id:
     | '__root__'
     | '/'
@@ -164,6 +176,7 @@ export interface FileRouteTypes {
     | '/studio/workspaces/$workspaceId'
     | '/studio/applications/'
     | '/studio/workspaces/'
+    | '/api/workspaces/$workspaceId/image'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -172,6 +185,7 @@ export interface RootRouteChildren {
   InvitationsRoute: typeof InvitationsRoute
   StudioRoute: typeof StudioRouteWithChildren
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
+  ApiWorkspacesWorkspaceIdImageRoute: typeof ApiWorkspacesWorkspaceIdImageRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -260,6 +274,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StudioWorkspacesWorkspaceIdRouteImport
       parentRoute: typeof StudioRoute
     }
+    '/api/workspaces/$workspaceId/image': {
+      id: '/api/workspaces/$workspaceId/image'
+      path: '/api/workspaces/$workspaceId/image'
+      fullPath: '/api/workspaces/$workspaceId/image'
+      preLoaderRoute: typeof ApiWorkspacesWorkspaceIdImageRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -300,6 +321,7 @@ const rootRouteChildren: RootRouteChildren = {
   InvitationsRoute: InvitationsRoute,
   StudioRoute: StudioRouteWithChildren,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
+  ApiWorkspacesWorkspaceIdImageRoute: ApiWorkspacesWorkspaceIdImageRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

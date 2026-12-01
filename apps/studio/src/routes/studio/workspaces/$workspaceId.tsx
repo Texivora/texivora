@@ -2,17 +2,9 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 
 import { useQuery } from '@tanstack/react-query';
 
-import { Plus, Settings2 } from 'lucide-react';
+import { Plus, Settings2, Trash2 } from 'lucide-react';
 
-import {
-  Page,
-  PageHeader,
-  PageHeading,
-  PageTitle,
-  PageDescription,
-  PageActions,
-  PageContent,
-} from '@management-platform/ui/components/page';
+import { createResourceLayout } from '../-layout';
 
 import { Button } from '@management-platform/ui/components/button';
 
@@ -28,9 +20,18 @@ import { ApplicationForm } from '../-components/application-form';
 
 import { WorkspaceForm } from './-components/form';
 
+import { DeleteWorkspace } from './-components/delete';
+
+import { WorkspaceImageEditor } from './-components/image-editor';
+
+import { WorkspaceAvatar } from '../-components/workspace-avatar';
+
+const WorkspaceLayoutResource = createResourceLayout({ resource: 'workspaces', name: 'WorkspaceLayoutResource' });
+const WorkspaceLayout = WorkspaceLayoutResource.makeComposable({ name: 'WorkspaceLayout' });
+
 export const Route = createFileRoute('/studio/workspaces/$workspaceId')({
-  validateSearch: (search: Record<string, unknown>): { panel?: 'edit' | 'create-application' | undefined } => ({
-    panel: search.panel === 'edit' || search.panel === 'create-application' ? search.panel : undefined,
+  validateSearch: (search: Record<string, unknown>): { panel?: 'edit' | 'create-application' | 'delete' | undefined } => ({
+    panel: search.panel === 'edit' || search.panel === 'create-application' || search.panel === 'delete' ? search.panel : undefined,
   }),
   component: WorkspacePage,
 });
@@ -45,75 +46,88 @@ function WorkspacePage() {
   const workspace = workspaces.data?.find((item) => item.id === workspaceId);
   const applications = query.data?.filter((item) => item.workspaceId === workspaceId) ?? [];
 
-  if (workspaces.isPending) {
-    return (
-      <Page>
-        <PageHeader>
-          <PageHeading>
-            <PageTitle>Workspace</PageTitle>
-            <PageDescription>Loading workspace…</PageDescription>
-          </PageHeading>
-        </PageHeader>
-        <PageContent>
-          <p role="status">Loading workspace…</p>
-        </PageContent>
-      </Page>
-    );
-  }
-
-  if (!workspace) {
-    return (
-      <Page>
-        <PageHeader>
-          <PageHeading>
-            <PageTitle>Workspace unavailable</PageTitle>
-            <PageDescription>This workspace is unavailable or you do not have access.</PageDescription>
-          </PageHeading>
-        </PageHeader>
-        <PageContent>
-          <Button asChild variant="outline">
-            <Link to="/studio/workspaces">View workspaces</Link>
-          </Button>
-        </PageContent>
-      </Page>
-    );
-  }
-
   return (
-    <Page>
-      <PageHeader>
-        <PageHeading>
-          <PageTitle>{workspace.name}</PageTitle>
-          <PageDescription>Applications in this workspace.</PageDescription>
-        </PageHeading>
-        <PageActions>
-          <div className="flex gap-2">
-            <Button variant="outline" asChild>
-              <Link to="/studio/workspaces/$workspaceId" params={{ workspaceId }} search={{ panel: 'edit' }}>
-                <Settings2 />
-                Edit workspace
-              </Link>
-            </Button>
-            <Button asChild>
-              <Link to="/studio/workspaces/$workspaceId" params={{ workspaceId }} search={{ panel: 'create-application' }}>
-                <Plus />
-                Register application
-              </Link>
-            </Button>
-          </div>
-        </PageActions>
-      </PageHeader>
-      <PageContent>
-        {panel === 'edit' ? (
-          <WorkspaceForm
-            key={workspace.id}
-            actorId={user.id}
-            workspace={workspace}
-            onSaved={async () => {
-              await navigate({ search: {} });
-            }}
-            onCancel={() => void navigate({ search: {} })}
+    <WorkspaceLayout>
+      <WorkspaceLayout.Header>
+        <div className="flex items-center gap-4">
+          <WorkspaceAvatar
+            name={workspaces.isPending ? 'Workspace' : (workspace?.name ?? 'Workspace unavailable')}
+            imageUrl={workspace?.imageUrl}
+            className="size-12 rounded-xl"
           />
+          <WorkspaceLayout.Heading>
+            <WorkspaceLayout.Title>
+              {workspaces.isPending ? 'Workspace' : (workspace?.name ?? 'Workspace unavailable')}
+            </WorkspaceLayout.Title>
+            <WorkspaceLayout.Description>Applications in this workspace.</WorkspaceLayout.Description>
+          </WorkspaceLayout.Heading>
+        </div>
+        <WorkspaceLayout.Actions>
+          {workspace ? (
+            <div className="flex gap-2">
+              <Button variant="outline" asChild>
+                <Link to="/studio/workspaces/$workspaceId" params={{ workspaceId }} search={{ panel: 'edit' }}>
+                  <Settings2 />
+                  Edit workspace
+                </Link>
+              </Button>
+              <Button asChild>
+                <Link to="/studio/workspaces/$workspaceId" params={{ workspaceId }} search={{ panel: 'create-application' }}>
+                  <Plus />
+                  Register application
+                </Link>
+              </Button>
+            </div>
+          ) : null}
+        </WorkspaceLayout.Actions>
+      </WorkspaceLayout.Header>
+      <WorkspaceLayout.Content>
+        {workspace && panel === 'delete' ? (
+          <DeleteWorkspace
+            workspace={workspace}
+            actorId={user.id}
+            onCancel={() => void navigate({ search: {} })}
+            onDeleted={async () => {
+              await navigate({ to: '/studio/workspaces' });
+            }}
+          />
+        ) : null}
+        {workspaces.isPending ? (
+          <WorkspaceLayoutResource.Loading />
+        ) : workspaces.isError ? (
+          <WorkspaceLayoutResource.Error>
+            <Button variant="link" onClick={() => void workspaces.refetch()}>
+              Try again
+            </Button>
+          </WorkspaceLayoutResource.Error>
+        ) : !workspace ? (
+          <WorkspaceLayoutResource.NotFound>
+            <Button asChild variant="outline">
+              <Link to="/studio/workspaces">View workspaces</Link>
+            </Button>
+          </WorkspaceLayoutResource.NotFound>
+        ) : panel === 'edit' ? (
+          <div className="max-w-xl space-y-6">
+            <WorkspaceImageEditor workspace={workspace} actorId={user.id} />
+            <WorkspaceForm
+              key={workspace?.id}
+              actorId={user.id}
+              workspace={workspace}
+              onSaved={async () => {
+                await navigate({ search: {} });
+              }}
+              onCancel={() => void navigate({ search: {} })}
+            />
+            <div className="rounded-xl border border-destructive/20 bg-card p-5">
+              <p className="mb-3 text-sm font-medium">Workspace access</p>
+              <Button variant="destructive" asChild>
+                <Link to="/studio/workspaces/$workspaceId" params={{ workspaceId }} search={{ panel: 'delete' }}>
+                  <Trash2 />
+                  Delete workspace
+                </Link>
+              </Button>
+            </div>
+          </div>
         ) : panel === 'create-application' ? (
           <ApplicationForm
             key={workspaceId}
@@ -151,7 +165,7 @@ function WorkspacePage() {
             </EmptyHeader>
           </Empty>
         )}
-      </PageContent>
-    </Page>
+      </WorkspaceLayout.Content>
+    </WorkspaceLayout>
   );
 }

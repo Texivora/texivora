@@ -58,7 +58,7 @@ $$;
 GRANT SELECT, INSERT, UPDATE, DELETE ON users, sessions, accounts, verifications TO platform_app;
 
 GRANT SELECT, INSERT ON workspaces, applications TO platform_app;
-GRANT UPDATE (name) ON workspaces TO platform_app;
+GRANT UPDATE (name, image_key, deleted_at) ON workspaces TO platform_app;
 GRANT UPDATE (name, description, external_url) ON applications TO platform_app;
 GRANT SELECT, INSERT, DELETE ON application_grants TO platform_app;
 GRANT SELECT, INSERT ON invitations TO platform_app;

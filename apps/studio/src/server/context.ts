@@ -16,7 +16,10 @@ import { parseEnvironment } from './environment';
 
 import { createMailer } from './email';
 
-export function createContext() {
+import { createOperationLogger, type Operation } from './logger';
+
+export function createContext(executionId = crypto.randomUUID(), operation: Operation = 'session.read') {
+  const logger = createOperationLogger(executionId, operation, { minimumLevel: env.LOG_LEVEL });
   const config = parseEnvironment(env);
   const database = createDatabase(config.DATABASE_URL);
   const sendEmail = createMailer(config);
@@ -27,9 +30,15 @@ export function createContext() {
     emailAndPassword: { enabled: true, minPasswordLength: 12, requireEmailVerification: false },
     session: { cookieCache: { enabled: false } },
     rateLimit: { enabled: true },
+    logger: {
+      level: 'warn',
+      log: (level) => {
+        logger.diagnostic('auth.provider_diagnostic', level === 'error' ? 'error' : 'warn');
+      },
+    },
   });
 
-  return { ...database, auth, sendEmail, baseUrl: config.BETTER_AUTH_URL, executionId: crypto.randomUUID() };
+  return { ...database, auth, sendEmail, baseUrl: config.BETTER_AUTH_URL, executionId, logger };
 }
 
 export async function requireActor(context: ReturnType<typeof createContext>, headers: Headers) {

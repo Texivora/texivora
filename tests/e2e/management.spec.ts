@@ -36,8 +36,8 @@ async function emailLink(page: Page, email: string, subject: string) {
 }
 
 async function manageWorkspaces(page: Page) {
-  await page.getByRole('combobox', { name: 'Switch workspace' }).click();
-  await page.getByRole('option', { name: 'Manage workspaces…', exact: true }).click();
+  await page.getByRole('button', { name: 'Switch workspace' }).click();
+  await page.getByRole('menuitem', { name: 'Manage workspaces…', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Workspaces', exact: true })).toBeVisible();
 }
 
@@ -138,7 +138,8 @@ test('dedicated application routes enforce invitation scope, direct denial and r
   await clientContext.close();
   await page.getByRole('button', { name: 'Close sharing' }).click();
   await page.screenshot({ path: 'test-results/studio-application.png', fullPage: true });
-  await page.getByRole('button', { name: 'Sign out' }).click();
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login$/);
 });
 test('login and signup have dedicated routes in the same auth shell', async ({ page }) => {
@@ -174,6 +175,7 @@ test('sidebar lists only the selected workspace applications and preserves the S
   test.setTimeout(90000);
   const suffix = crypto.randomUUID().slice(0, 8);
   await register(page, 'sidebar-' + suffix + '@example.test', 'Workspace owner');
+  await expect(page.getByRole('button', { name: 'Switch workspace', exact: true }).locator('img')).toBeVisible();
   const firstWorkspace = 'First ' + suffix;
   const firstWorkspaceUrl = await createWorkspace(page, firstWorkspace);
   const firstApp = 'First application ' + suffix;
@@ -189,8 +191,8 @@ test('sidebar lists only the selected workspace applications and preserves the S
   await expect(nav.getByRole('link', { name: 'Workspaces', exact: true })).toHaveCount(0);
   await expect(page.locator('[data-slot="sidebar-header"] img')).toHaveCount(0);
   const shell = await page.locator('[data-slot="sidebar-header"]').elementHandle();
-  await page.getByRole('combobox', { name: 'Switch workspace' }).click();
-  await page.getByRole('option', { name: firstWorkspace, exact: true }).click();
+  await page.getByRole('button', { name: 'Switch workspace' }).click();
+  await page.getByRole('menuitem', { name: firstWorkspace, exact: true }).click();
   await expect(page).toHaveURL(firstWorkspaceUrl);
   await expect(nav.getByRole('link', { name: firstApp, exact: true })).toBeVisible();
   await expect(nav.getByRole('link', { name: secondApp, exact: true })).toHaveCount(0);
@@ -199,7 +201,7 @@ test('sidebar lists only the selected workspace applications and preserves the S
   await expect(page).toHaveURL(firstAppUrl);
   await expect(nav.getByRole('link', { name: firstApp, exact: true })).toHaveAttribute('data-active', 'true');
   await page.reload();
-  await expect(page.getByRole('combobox', { name: 'Switch workspace' })).toContainText(firstWorkspace);
+  await expect(page.getByRole('button', { name: 'Switch workspace' })).toHaveAttribute('title', firstWorkspace);
   await page.goBack();
   await expect(page).toHaveURL(firstWorkspaceUrl);
   await page.getByRole('link', { name: 'Edit workspace', exact: true }).click();
@@ -212,10 +214,20 @@ test('sidebar lists only the selected workspace applications and preserves the S
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(page.getByRole('region', { name: 'Edit workspace', exact: true })).toHaveCount(0);
   await page.screenshot({ path: 'test-results/studio-workspace.png', fullPage: true });
+  await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
+  await expect(page.locator('[data-slot="workspace-heading"]')).toHaveCount(0);
+  await expect(page.getByRole('button', { name: 'Switch workspace' })).toBeVisible();
+  await expect(page.getByRole('link', { name: 'Back to landing', exact: true })).toBeVisible();
+  await expect(page.getByRole('button', { name: 'Account menu' })).toBeVisible();
+  await nav.getByRole('link', { name: firstApp, exact: true }).click();
+  await expect(page).toHaveURL(firstAppUrl);
+  await page.screenshot({ path: 'test-results/studio-collapsed.png', fullPage: true });
+  await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
+  await expect(page.locator('[data-slot="workspace-heading"]')).toContainText(firstWorkspace);
   await page.setViewportSize({ width: 390, height: 844 });
   await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
-  await page.getByRole('combobox', { name: 'Switch workspace' }).click();
-  await page.getByRole('option', { name: secondWorkspace, exact: true }).click();
+  await page.getByRole('button', { name: 'Switch workspace' }).click();
+  await page.getByRole('menuitem', { name: secondWorkspace, exact: true }).click();
   await expect(page).toHaveURL(secondWorkspaceUrl);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
@@ -224,4 +236,170 @@ test('sidebar lists only the selected workspace applications and preserves the S
   await expect(page.getByRole('heading', { name: secondApp, level: 1, exact: true })).toBeVisible();
   await page.screenshot({ path: 'test-results/studio-mobile.png', fullPage: true });
   expect(await page.evaluate(() => document.documentElement.scrollWidth <= window.innerWidth)).toBe(true);
+});
+
+test('workspace images persist privately, fall back to initials, and switcher menu items are links', async ({ page, browser }) => {
+  test.setTimeout(90000);
+  const suffix = crypto.randomUUID().slice(0, 8);
+  await register(page, 'image-owner-' + suffix + '@example.test', 'Image owner');
+  const name = 'Gallery ' + suffix;
+  const workspaceUrl = await createWorkspace(page, name);
+  const workspaceId = workspaceUrl.split('/').at(-1);
+  const endpoint = '/api/workspaces/' + workspaceId + '/image';
+  const switcher = page.getByRole('button', { name: 'Switch workspace' });
+  const workspaceHeading = page.locator('[data-slot="workspace-heading"]');
+  await expect(workspaceHeading.locator('[data-slot="avatar-fallback"]')).toHaveText('G');
+  await switcher.click();
+  const menuItems = page.getByRole('menuitem');
+  expect(await menuItems.count()).toBeGreaterThanOrEqual(4);
+  expect(
+    await menuItems.evaluateAll((items) =>
+      items.every((item) => item.tagName === 'A' && item.getAttribute('href')?.startsWith('/studio/')),
+    ),
+  ).toBe(true);
+  await page.getByRole('menuitem', { name, exact: true }).click({ button: 'right' });
+  const contextMenu = page.locator('[data-slot="context-menu-content"]');
+  await expect(contextMenu).toBeVisible();
+  await expect(contextMenu.getByRole('menuitem', { name: 'Open in new tab', exact: true })).toHaveAttribute('target', '_blank');
+  await expect(contextMenu.getByRole('menuitem', { name: 'Workspace settings', exact: true })).toHaveAttribute(
+    'href',
+    workspaceUrl + '?panel=edit',
+  );
+  await contextMenu.getByRole('menuitem', { name: 'Workspace settings', exact: true }).click();
+  await expect(page.locator('[data-slot="dropdown-menu-content"]')).toHaveCount(0);
+  await expect(contextMenu).toHaveCount(0);
+  await expect(page).toHaveURL(/panel=edit/);
+  const png = Buffer.from('iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jG5kAAAAASUVORK5CYII=', 'base64');
+  const firstUpload = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === endpoint && response.request().method() === 'PUT',
+  );
+  await page.getByLabel('Workspace image', { exact: true }).setInputFiles({ name: 'workspace.png', mimeType: 'image/png', buffer: png });
+  const saved = await firstUpload;
+  expect(saved.status()).toBe(200);
+  expect(saved.headers()['x-execution-id']).toMatch(/^[0-9a-f-]{36}$/);
+  const image = workspaceHeading.getByRole('img', { name: name + ' workspace image', exact: true });
+  await expect(image).toBeVisible();
+  const firstSource = await image.getAttribute('src');
+  await page.reload();
+  await expect(image).toBeVisible();
+  const read = await page.request.get(endpoint);
+  expect(read.status()).toBe(200);
+  expect(read.headers()['content-type']).toBe('image/png');
+  expect(read.headers()['cache-control']).toContain('private');
+  expect(read.headers()['x-content-type-options']).toBe('nosniff');
+  expect(await read.body()).toEqual(png);
+  const nextUpload = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === endpoint && response.request().method() === 'PUT',
+  );
+  await page.getByLabel('Workspace image', { exact: true }).setInputFiles({ name: 'replacement.png', mimeType: 'image/png', buffer: png });
+  expect((await nextUpload).status()).toBe(200);
+  await expect(image).not.toHaveAttribute('src', firstSource ?? '');
+  await page.screenshot({ path: 'test-results/studio-workspace-image.png', fullPage: true });
+  const context = await browser.newContext();
+  const other = await context.newPage();
+  await register(other, 'image-other-' + suffix + '@example.test', 'Other user');
+  expect((await other.request.get(endpoint)).status()).toBe(403);
+  expect(
+    (await other.request.put(endpoint, { headers: { origin: 'http://localhost:3000', 'content-type': 'image/png' }, data: png })).status(),
+  ).toBe(403);
+  expect((await other.request.delete(endpoint, { headers: { origin: 'http://localhost:3000' } })).status()).toBe(403);
+  await context.close();
+  const anonymous = await browser.newContext();
+  expect((await anonymous.request.get(endpoint)).status()).toBe(401);
+  await anonymous.close();
+  expect(await (await page.request.get(endpoint)).body()).toEqual(png);
+  expect(
+    (
+      await page.request.put(endpoint, { headers: { origin: 'https://untrusted.example', 'content-type': 'image/png' }, data: png })
+    ).status(),
+  ).toBe(403);
+  expect(
+    (
+      await page.request.put(endpoint, {
+        headers: { origin: 'http://localhost:3000', 'content-type': 'image/png' },
+        data: '<svg onload="alert(1)"></svg>',
+      })
+    ).status(),
+  ).toBe(400);
+  expect(
+    (
+      await page.request.put(endpoint, {
+        headers: { origin: 'http://localhost:3000', 'content-type': 'image/png' },
+        data: Buffer.alloc(1024 * 1024 + 1),
+      })
+    ).status(),
+  ).toBe(413);
+  const remove = page.waitForResponse(
+    (response) => new URL(response.url()).pathname === endpoint && response.request().method() === 'DELETE',
+  );
+  await page.getByRole('button', { name: 'Remove image', exact: true }).click();
+  expect((await remove).status()).toBe(200);
+  await expect(workspaceHeading.locator('[data-slot="avatar-fallback"]')).toHaveText('G');
+  expect((await page.request.get(endpoint)).status()).toBe(404);
+});
+
+test('workspace CRUD supports renaming, cancellation and confirmed deletion through its context menu', async ({ page }) => {
+  const suffix = crypto.randomUUID().slice(0, 8);
+  await register(page, 'crud-' + suffix + '@example.test', 'Workspace owner');
+  const workspaceUrl = await createWorkspace(page, 'Original ' + suffix);
+  const applicationUrl = await createApplication(page, 'Delete application ' + suffix);
+  await page.goto(workspaceUrl + '?panel=edit');
+  const name = 'Renamed ' + suffix;
+  await page.getByLabel('Workspace name').fill(name);
+  await page.getByRole('button', { name: 'Save workspace' }).click();
+  await expect(page.getByRole('heading', { name, level: 1, exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Switch workspace' }).click();
+  await page.getByRole('menuitem', { name, exact: true }).click({ button: 'right' });
+  await page.locator('[data-slot="context-menu-content"]').getByRole('menuitem', { name: 'Delete workspace', exact: true }).click();
+  await expect(page).toHaveURL(/panel=delete/);
+  await expect(page.getByRole('button', { name: 'Delete workspace', exact: true })).toBeDisabled();
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await page.getByRole('link', { name: 'Edit workspace', exact: true }).click();
+  await page.getByRole('link', { name: 'Delete workspace', exact: true }).click();
+  await page.getByLabel('Type the workspace name to confirm').fill(name);
+  await page.getByRole('button', { name: 'Delete workspace', exact: true }).click();
+  await expect(page).toHaveURL('/studio/workspaces');
+  await expect(page.getByRole('link', { name: 'Open ' + name, exact: true })).toHaveCount(0);
+  await page.reload();
+  await page.getByRole('button', { name: 'Switch workspace' }).click();
+  await expect(page.getByRole('menuitem', { name, exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.goto(workspaceUrl);
+  await expect(page.getByRole('heading', { name: 'Workspace unavailable' })).toBeVisible();
+  await page.goto(applicationUrl);
+  await expect(page.getByRole('heading', { name: 'Application unavailable' })).toBeVisible();
+});
+
+test('resource layout renders loading and failure states and recovers through retry', async ({ page }) => {
+  test.setTimeout(60000);
+  const suffix = crypto.randomUUID().slice(0, 8);
+  await register(page, 'layout-states-' + suffix + '@example.test', 'Layout owner');
+  const name = 'Layout workspace ' + suffix;
+  let workspaceQueryPath = '';
+  page.on('response', async (response) => {
+    const url = new URL(response.url());
+
+    if (response.request().method() === 'GET' && url.pathname.includes('_serverFn')) {
+      try {
+        if ((await response.text()).includes(name)) {
+          workspaceQueryPath = url.pathname;
+        }
+      } catch {
+        /* Navigation may cancel an unrelated response. */
+      }
+    }
+  });
+  await createWorkspace(page, name);
+  await expect.poll(() => workspaceQueryPath.length > 0).toBe(true);
+  const pattern = '**' + workspaceQueryPath + '**';
+  await page.route(pattern, (route) =>
+    route.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"Simulated unavailable"}' }),
+  );
+  await page.reload();
+  await expect(page.getByRole('status').filter({ hasText: /^Loading…$/ })).toBeVisible();
+  await expect(page.getByRole('alert').filter({ hasText: 'Unable to load this page.' })).toBeVisible({ timeout: 15000 });
+  await page.unroute(pattern);
+  await page.getByRole('button', { name: 'Try again', exact: true }).click();
+  await expect(page.getByRole('heading', { name, level: 1, exact: true })).toBeVisible();
 });

@@ -65,6 +65,8 @@ export const workspaces = pgTable(
   {
     id: text().primaryKey(),
     name: text().notNull(),
+    imageKey: text('image_key'),
+    deletedAt: timestamp('deleted_at', { withTimezone: true }),
     ownerId: text('owner_id')
       .notNull()
       .references(() => user.id),

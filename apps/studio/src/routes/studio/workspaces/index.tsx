@@ -2,17 +2,9 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 
 import { useQuery } from '@tanstack/react-query';
 
-import { Building2, ArrowUpRight, Plus } from 'lucide-react';
+import { ArrowUpRight, Plus } from 'lucide-react';
 
-import {
-  Page,
-  PageHeader,
-  PageHeading,
-  PageTitle,
-  PageDescription,
-  PageActions,
-  PageContent,
-} from '@management-platform/ui/components/page';
+import { createResourceLayout } from '../-layout';
 
 import { Button } from '@management-platform/ui/components/button';
 
@@ -25,6 +17,12 @@ import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from '@management-pl
 import { listWorkspaces } from '../../../server/functions';
 
 import { WorkspaceForm } from './-components/form';
+
+import { WorkspaceAvatar } from '../-components/workspace-avatar';
+
+const WorkspacesLayout = createResourceLayout({ resource: 'workspaces', name: 'WorkspacesLayoutResource' }).makeComposable({
+  name: 'WorkspacesLayout',
+});
 
 export const Route = createFileRoute('/studio/workspaces/')({
   validateSearch: (search: Record<string, unknown>): { editor?: 'new' | undefined } => ({
@@ -40,22 +38,22 @@ function WorkspacesPage() {
   const query = useQuery({ queryKey: ['workspaces', user.id], queryFn: () => listWorkspaces() });
 
   return (
-    <Page>
-      <PageHeader>
-        <PageHeading>
-          <PageTitle>Workspaces</PageTitle>
-          <PageDescription>A focused home for each team, client or project.</PageDescription>
-        </PageHeading>
-        <PageActions>
+    <WorkspacesLayout>
+      <WorkspacesLayout.Header>
+        <WorkspacesLayout.Heading>
+          <WorkspacesLayout.Title>Workspaces</WorkspacesLayout.Title>
+          <WorkspacesLayout.Description>A focused home for each team, client or project.</WorkspacesLayout.Description>
+        </WorkspacesLayout.Heading>
+        <WorkspacesLayout.Actions>
           <Button asChild>
             <Link to="/studio/workspaces" search={{ editor: 'new' }}>
               <Plus />
               New workspace
             </Link>
           </Button>
-        </PageActions>
-      </PageHeader>
-      <PageContent>
+        </WorkspacesLayout.Actions>
+      </WorkspacesLayout.Header>
+      <WorkspacesLayout.Content>
         {editor === 'new' ? (
           <WorkspaceForm
             actorId={user.id}
@@ -80,7 +78,7 @@ function WorkspacesPage() {
             {query.data.map((workspace) => (
               <Card role="article" key={workspace.id} className="shadow-none">
                 <CardHeader>
-                  <Building2 className="mb-4 size-6 text-primary" />
+                  <WorkspaceAvatar name={workspace.name} imageUrl={workspace.imageUrl} className="mb-4 size-12 rounded-xl" />
                   <CardTitle>
                     <h2>{workspace.name}</h2>
                   </CardTitle>
@@ -107,7 +105,7 @@ function WorkspacesPage() {
             </EmptyHeader>
           </Empty>
         )}
-      </PageContent>
-    </Page>
+      </WorkspacesLayout.Content>
+    </WorkspacesLayout>
   );
 }

@@ -2,7 +2,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 
 import { createDatabase } from '@management-platform/database';
 
-import { applicationGrants, auditEvents, invitations, user } from '@management-platform/database/schema';
+import { applicationGrants, auditEvents, invitations, user, workspaces } from '@management-platform/database/schema';
 
 import { AccessDeniedError } from '@management-platform/kernel';
 
@@ -81,6 +81,94 @@ async function fixture() {
 }
 
 describe('PostgreSQL authorization and invitations', () => {
+  it('deletes only owned workspaces, revokes grants and invitations, and preserves audit records', async () => {
+    const { owner, client, stranger, workspace, first, management, sharing } = await fixture();
+    const accepted = await sharing.invite(first.id, client.email);
+    await createSharing(database.db, client).accept(accepted.token);
+    const pending = await sharing.invite(first.id, stranger.email);
+    await expect(createManagement(database.db, stranger.id).deleteWorkspace(workspace.id)).rejects.toThrow(AccessDeniedError);
+    expect((await management.listWorkspaces()).some((item) => item.id === workspace.id)).toBe(true);
+    await management.deleteWorkspace(workspace.id);
+    expect((await management.listWorkspaces()).some((item) => item.id === workspace.id)).toBe(false);
+    expect(await management.listApplications()).toEqual([]);
+    expect(await createManagement(database.db, client.id).listApplications()).toEqual([]);
+    await expect(management.requireWorkspaceOwner(workspace.id)).rejects.toThrow(AccessDeniedError);
+    await expect(management.requireApplication(first.id, 'read')).rejects.toThrow(AccessDeniedError);
+    await expect(management.saveWorkspace({ name: 'Resurrected' }, workspace.id)).rejects.toThrow(AccessDeniedError);
+    await expect(management.saveApplication(workspace.id, { name: 'New', description: '', externalUrl: '' })).rejects.toThrow(
+      AccessDeniedError,
+    );
+    await expect(management.setWorkspaceImage(workspace.id, 'forbidden')).rejects.toThrow(AccessDeniedError);
+    await expect(createSharing(database.db, stranger).accept(pending.token)).rejects.toThrow(AccessDeniedError);
+    expect(await database.db.select().from(applicationGrants).where(eq(applicationGrants.applicationId, first.id))).toEqual([]);
+    const events = await migrationDatabase.db.select().from(auditEvents).where(eq(auditEvents.workspaceId, workspace.id));
+    expect(events.map((event) => event.operation)).toEqual(
+      expect.arrayContaining(['workspace.created', 'workspace.deleted', 'invitation.accepted']),
+    );
+    expect(events.find((event) => event.operation === 'workspace.deleted')?.actorId).toBe(owner.id);
+    expect((await database.db.select().from(workspaces).where(eq(workspaces.id, workspace.id)))[0]?.deletedAt).toBeInstanceOf(Date);
+  });
+
+  it('rolls workspace deletion, grants and invitation revocation back when audit insertion fails', async () => {
+    const { client, workspace, first, management, sharing } = await fixture();
+    const invitation = await sharing.invite(first.id, client.email);
+    await createSharing(database.db, client).accept(invitation.token);
+    await migrationDatabase.db.execute(
+      sql`ALTER TABLE audit_events ADD CONSTRAINT test_reject_workspace_delete CHECK (operation <> 'workspace.deleted') NOT VALID`,
+    );
+
+    try {
+      await expect(management.deleteWorkspace(workspace.id)).rejects.toThrow();
+      expect((await management.requireWorkspaceOwner(workspace.id)).deletedAt).toBeNull();
+      expect(await createManagement(database.db, client.id).listApplications()).toHaveLength(1);
+      expect((await database.db.select().from(invitations).where(eq(invitations.id, invitation.invitationId)))[0]?.revokedAt).toBeNull();
+    } finally {
+      await migrationDatabase.db.execute(sql`ALTER TABLE audit_events DROP CONSTRAINT test_reject_workspace_delete`);
+    }
+  });
+
+  it('serializes workspace deletion with invitation acceptance so deleted scopes retain no grants', async () => {
+    const { client, workspace, first, management, sharing } = await fixture();
+    const invitation = await sharing.invite(first.id, client.email);
+    await Promise.allSettled([createSharing(database.db, client).accept(invitation.token), management.deleteWorkspace(workspace.id)]);
+    expect((await database.db.select().from(workspaces).where(eq(workspaces.id, workspace.id)))[0]?.deletedAt).toBeInstanceOf(Date);
+    expect(await database.db.select().from(applicationGrants).where(eq(applicationGrants.applicationId, first.id))).toEqual([]);
+    expect(await createManagement(database.db, client.id).listApplications()).toEqual([]);
+  });
+
+  it('restricts workspace images to owners and audits replacement and removal without image payloads', async () => {
+    const { owner, client, workspace, management } = await fixture();
+    const firstKey = `workspaces/${workspace.id}/first-image`;
+    const secondKey = `workspaces/${workspace.id}/second-image`;
+    expect(await management.setWorkspaceImage(workspace.id, firstKey)).toBeNull();
+    expect((await management.listWorkspaces()).find((item) => item.id === workspace.id)?.imageUrl).toContain(
+      `/api/workspaces/${workspace.id}/image?v=first-image`,
+    );
+    await expect(createManagement(database.db, client.id).setWorkspaceImage(workspace.id, 'forbidden')).rejects.toThrow(AccessDeniedError);
+    expect(await management.setWorkspaceImage(workspace.id, secondKey)).toBe(firstKey);
+    expect(await management.setWorkspaceImage(workspace.id, null)).toBe(secondKey);
+    expect((await management.listWorkspaces()).find((item) => item.id === workspace.id)?.imageUrl).toBeNull();
+    const events = await migrationDatabase.db.select().from(auditEvents).where(eq(auditEvents.actorId, owner.id));
+    expect(events.map((event) => event.operation)).toEqual(expect.arrayContaining(['workspace.image_updated', 'workspace.image_removed']));
+    expect(JSON.stringify(events)).not.toContain(firstKey);
+    expect(JSON.stringify(events)).not.toContain(secondKey);
+  });
+
+  it('rolls image metadata back when its audit write fails', async () => {
+    const { workspace, management } = await fixture();
+    await management.setWorkspaceImage(workspace.id, 'existing-image');
+    await migrationDatabase.db.execute(
+      sql`ALTER TABLE audit_events ADD CONSTRAINT test_reject_image_update CHECK (operation <> 'workspace.image_updated') NOT VALID`,
+    );
+
+    try {
+      await expect(management.setWorkspaceImage(workspace.id, 'must-not-persist')).rejects.toThrow();
+      expect((await management.requireWorkspaceOwner(workspace.id)).imageKey).toBe('existing-image');
+    } finally {
+      await migrationDatabase.db.execute(sql`ALTER TABLE audit_events DROP CONSTRAINT test_reject_image_update`);
+    }
+  });
+
   it('removes previous column grants when reapplying the runtime permission baseline', async () => {
     await migrationDatabase.db.execute(sql`GRANT UPDATE (operation) ON audit_events TO platform_app`);
 

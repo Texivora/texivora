@@ -1,8 +1,24 @@
 import { defineResourceLayout } from '@jfdevelops/react-layout';
 
+import { reactNode } from '@jfdevelops/react-layout-adapter-zod';
+
+import {
+  Page,
+  PageHeader,
+  PageHeading,
+  PageTitle,
+  PageDescription,
+  PageActions,
+  PageContent,
+} from '@management-platform/ui/components/page';
+
+import { Alert, AlertDescription } from '@management-platform/ui/components/alert';
+
+import { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent } from '@management-platform/ui/components/empty';
+
 import { StudioFrame } from './-components/frame';
 
-export const { Shell: StudioShell } = defineResourceLayout.withLayout({
+export const { Shell: StudioShell, createResourceLayout } = defineResourceLayout.withLayout({
   resources: ['workspaces', 'applications'],
   shell: {
     render: function ShellRender(_props, { children }) {
@@ -10,8 +26,45 @@ export const { Shell: StudioShell } = defineResourceLayout.withLayout({
     },
   },
   layout: {
-    render: function ResourcePage({ children }) {
-      return <>{children}</>;
+    props: { custom: { children: reactNode().optional() } },
+    composables: (create) => ({
+      Layout: create({ name: ({ capitalize, resource }) => capitalize(resource) + 'Page', wrapWith: Page }),
+      Header: create({ name: ({ capitalize, resource }) => capitalize(resource) + 'Header', wrapWith: PageHeader }),
+      Heading: create({ name: ({ capitalize, resource }) => capitalize(resource) + 'Heading', wrapWith: PageHeading }),
+      Title: create({ name: ({ capitalize, resource }) => capitalize(resource) + 'Title', wrapWith: PageTitle }),
+      Description: create({ name: ({ capitalize, resource }) => capitalize(resource) + 'Description', wrapWith: PageDescription }),
+      Actions: create({ name: ({ capitalize, resource }) => capitalize(resource) + 'Actions', wrapWith: PageActions }),
+      Content: create({ name: ({ capitalize, resource }) => capitalize(resource) + 'Content', wrapWith: PageContent }),
+    }),
+    render: {
+      default: function ResourcePage({ children }, { composables }) {
+        return <composables.Layout>{children}</composables.Layout>;
+      },
+      Loading: function ResourceLoading() {
+        return (
+          <p role="status" className="py-8 text-sm text-muted-foreground">
+            Loading…
+          </p>
+        );
+      },
+      Error: function ResourceError({ children }) {
+        return (
+          <Alert variant="destructive">
+            <AlertDescription>Unable to load this page. {children}</AlertDescription>
+          </Alert>
+        );
+      },
+      NotFound: function ResourceNotFound({ children }) {
+        return (
+          <Empty className="border bg-card">
+            <EmptyHeader>
+              <EmptyTitle>Resource unavailable</EmptyTitle>
+              <EmptyDescription>This resource is unavailable or you do not have access.</EmptyDescription>
+            </EmptyHeader>
+            <EmptyContent>{children}</EmptyContent>
+          </Empty>
+        );
+      },
     },
   },
 });

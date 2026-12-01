@@ -2,97 +2,99 @@ import { createServerFn } from '@tanstack/react-start';
 
 import { getRequestHeaders } from '@tanstack/react-start/server';
 
-import { applicationInput, PlatformError, workspaceInput } from '@management-platform/kernel';
+import { applicationInput, workspaceInput } from '@management-platform/kernel';
 
 import { z } from 'zod';
 
-import { createContext, requireActor } from './context';
+import { requireActor } from './context';
+
+import type { createContext } from './context';
+
+import { withServerContext } from './request';
+
+import { validateRequestInput } from './input';
+
+import type { Operation } from './logger';
 
 import { createManagement } from './management';
 
 import { createSharing } from './sharing';
 
-async function withManagement<T>(handler: (management: ReturnType<typeof createManagement>) => Promise<T>) {
-  const context = createContext();
-
-  try {
+async function withManagement<T>(operation: Operation, handler: (management: ReturnType<typeof createManagement>) => Promise<T>) {
+  return withServerContext(operation, async (context) => {
     const actor = await requireActor(context, getRequestHeaders());
 
-    return await handler(createManagement(context.db, actor.id, context.executionId));
-  } catch (error) {
-    console.warn(
-      JSON.stringify({
-        event: 'request.failed',
-        executionId: context.executionId,
-        code: error instanceof PlatformError ? error.code : 'internal_error',
-      }),
-    );
-
-    if (error instanceof PlatformError) {
-      throw new Error(error.message);
-    }
-
-    throw new Error('Your request could not be completed. Please try again.');
-  } finally {
-    await context.close();
-  }
+    return handler(createManagement(context.db, actor.id, context.executionId));
+  });
 }
 
-export const getSession = createServerFn({ method: 'GET' }).handler(async () => {
-  const context = createContext();
+export const getSession = createServerFn({ method: 'GET' }).handler(() =>
+  withServerContext('session.read', async (context) => {
+    const session = await context.auth.api.getSession({
+      headers: getRequestHeaders(),
+    });
 
-  try {
-    const session = await context.auth.api.getSession({ headers: getRequestHeaders() });
+    return session
+      ? {
+          id: session.user.id,
+          name: session.user.name,
+          email: session.user.email,
+        }
+      : null;
+  }),
+);
 
-    return session ? { id: session.user.id, name: session.user.name, email: session.user.email } : null;
-  } finally {
-    await context.close();
-  }
-});
-
-export const listWorkspaces = createServerFn({ method: 'GET' }).handler(() => withManagement((management) => management.listWorkspaces()));
+export const listWorkspaces = createServerFn({ method: 'GET' }).handler(() =>
+  withManagement('workspaces.list', (management) => management.listWorkspaces()),
+);
 export const listApplications = createServerFn({ method: 'GET' }).handler(() =>
-  withManagement((management) => management.listApplications()),
+  withManagement('applications.list', (management) => management.listApplications()),
 );
 export const saveWorkspace = createServerFn({ method: 'POST' })
-  .validator(z.object({ id: z.string().optional(), value: workspaceInput }))
-  .handler(({ data }) => withManagement((management) => management.saveWorkspace(data.value, data.id)));
+  .validator(validateRequestInput('workspace.save', z.object({ id: z.string().optional(), value: workspaceInput })))
+  .handler(({ data }) => withManagement('workspace.save', (management) => management.saveWorkspace(data.value, data.id)));
+
+export const deleteWorkspace = createServerFn({ method: 'POST' })
+  .validator(validateRequestInput('workspace.delete', z.object({ id: z.string().min(1) })))
+  .handler(({ data }) => withManagement('workspace.delete', (management) => management.deleteWorkspace(data.id)));
 export const saveApplication = createServerFn({ method: 'POST' })
-  .validator(z.object({ id: z.string().optional(), workspaceId: z.string(), value: applicationInput }))
-  .handler(({ data }) => withManagement((management) => management.saveApplication(data.workspaceId, data.value, data.id)));
+  .validator(
+    validateRequestInput(
+      'application.save',
+      z.object({
+        id: z.string().optional(),
+        workspaceId: z.string(),
+        value: applicationInput,
+      }),
+    ),
+  )
+  .handler(({ data }) =>
+    withManagement('application.save', (management) => management.saveApplication(data.workspaceId, data.value, data.id)),
+  );
 
 async function withSharing<T>(
+  operation: Operation,
   handler: (sharing: ReturnType<typeof createSharing>, context: ReturnType<typeof createContext>) => Promise<T>,
 ) {
-  const context = createContext();
-
-  try {
+  return withServerContext(operation, async (context) => {
     const actor = await requireActor(context, getRequestHeaders());
 
-    return await handler(createSharing(context.db, actor, context.executionId), context);
-  } catch (error) {
-    console.warn(
-      JSON.stringify({
-        event: 'request.failed',
-        executionId: context.executionId,
-        code: error instanceof PlatformError ? error.code : 'internal_error',
-      }),
-    );
-
-    if (error instanceof PlatformError) {
-      throw new Error(error.message);
-    }
-
-    throw new Error('Your request could not be completed. Please try again.');
-  } finally {
-    await context.close();
-  }
+    return handler(createSharing(context.db, actor, context.executionId), context);
+  });
 }
 
 export const inviteClient = createServerFn({ method: 'POST' })
-  .validator(z.object({ applicationId: z.string().min(1), email: z.email().transform((value) => value.toLowerCase()) }))
+  .validator(
+    validateRequestInput(
+      'invitation.create',
+      z.object({
+        applicationId: z.string().min(1),
+        email: z.email().transform((value) => value.toLowerCase()),
+      }),
+    ),
+  )
   .handler(({ data }) =>
-    withSharing(async (sharing, context) => {
+    withSharing('invitation.create', async (sharing, context) => {
       const invitation = await sharing.invite(data.applicationId, data.email);
       const link = new URL('/invitations', context.baseUrl);
       link.hash = invitation.token;
@@ -104,14 +106,10 @@ export const inviteClient = createServerFn({ method: 'POST' })
           `Sign in with this email address and accept your invitation: ${link.href}\nThis invitation expires in 48 hours.`,
         );
       } catch (error) {
-        console.warn(
-          JSON.stringify({
-            event: 'request.failed',
-            executionId: context.executionId,
-            code: error instanceof PlatformError ? error.code : 'internal_error',
-          }),
-        );
-        await sharing.revoke(data.applicationId, { invitationId: invitation.invitationId });
+        context.logger.diagnostic('email.delivery_failed');
+        await sharing.revoke(data.applicationId, {
+          invitationId: invitation.invitationId,
+        });
 
         throw error;
       }
@@ -121,17 +119,26 @@ export const inviteClient = createServerFn({ method: 'POST' })
   );
 
 export const acceptInvitation = createServerFn({ method: 'POST' })
-  .validator(z.object({ token: z.string().min(60).max(200) }))
-  .handler(({ data }) => withSharing((sharing) => sharing.accept(data.token)));
+  .validator(validateRequestInput('invitation.accept', z.object({ token: z.string().min(60).max(200) })))
+  .handler(({ data }) => withSharing('invitation.accept', (sharing) => sharing.accept(data.token)));
 
 export const listApplicationAccess = createServerFn({ method: 'GET' })
-  .validator(z.object({ applicationId: z.string().min(1) }))
-  .handler(({ data }) => withSharing((sharing) => sharing.listAccess(data.applicationId)));
+  .validator(validateRequestInput('application_access.list', z.object({ applicationId: z.string().min(1) })))
+  .handler(({ data }) => withSharing('application_access.list', (sharing) => sharing.listAccess(data.applicationId)));
 
 export const revokeApplicationAccess = createServerFn({ method: 'POST' })
   .validator(
-    z
-      .object({ applicationId: z.string().min(1), userId: z.string().optional(), invitationId: z.string().optional() })
-      .refine((value) => Boolean(value.userId) !== Boolean(value.invitationId)),
+    validateRequestInput(
+      'application_access.revoke',
+      z
+        .object({
+          applicationId: z.string().min(1),
+          userId: z.string().optional(),
+          invitationId: z.string().optional(),
+        })
+        .refine((value) => Boolean(value.userId) !== Boolean(value.invitationId)),
+    ),
   )
-  .handler(({ data: { applicationId, ...target } }) => withSharing((sharing) => sharing.revoke(applicationId, target)));
+  .handler(({ data: { applicationId, ...target } }) =>
+    withSharing('application_access.revoke', (sharing) => sharing.revoke(applicationId, target)),
+  );

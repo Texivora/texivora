@@ -8,15 +8,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useState } from 'react';
 
-import {
-  Page,
-  PageHeader,
-  PageHeading,
-  PageTitle,
-  PageDescription,
-  PageActions,
-  PageContent,
-} from '@management-platform/ui/components/page';
+import { createResourceLayout } from '../-layout';
 
 import { Button } from '@management-platform/ui/components/button';
 
@@ -27,6 +19,10 @@ import { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent } from '
 import { ApplicationCard } from '../-components/application-card';
 
 import { listApplications, listWorkspaces } from '../../../server/functions';
+
+const ApplicationsLayout = createResourceLayout({ resource: 'applications', name: 'ApplicationsLayoutResource' }).makeComposable({
+  name: 'ApplicationsLayout',
+});
 
 export const Route = createFileRoute('/studio/applications/')({ component: ApplicationsPage });
 
@@ -49,19 +45,19 @@ function ApplicationsPage() {
   const workspaces = useQuery({ queryKey: ['workspaces', user.id], queryFn: () => listWorkspaces() });
 
   return (
-    <Page>
-      <PageHeader>
-        <PageHeading>
-          <PageTitle>Applications</PageTitle>
-          <PageDescription>Your managed and shared applications.</PageDescription>
-        </PageHeading>
-        <PageActions>
+    <ApplicationsLayout>
+      <ApplicationsLayout.Header>
+        <ApplicationsLayout.Heading>
+          <ApplicationsLayout.Title>Applications</ApplicationsLayout.Title>
+          <ApplicationsLayout.Description>Your managed and shared applications.</ApplicationsLayout.Description>
+        </ApplicationsLayout.Heading>
+        <ApplicationsLayout.Actions>
           <Button variant="outline" asChild>
             <Link to="/studio/workspaces">Manage workspaces</Link>
           </Button>
-        </PageActions>
-      </PageHeader>
-      <PageContent>
+        </ApplicationsLayout.Actions>
+      </ApplicationsLayout.Header>
+      <ApplicationsLayout.Content>
         {live.isLoading ? (
           <p role="status">Loading applications…</p>
         ) : live.isLoadingError ? (
@@ -102,7 +98,7 @@ function ApplicationsPage() {
             </EmptyContent>
           </Empty>
         )}
-      </PageContent>
-    </Page>
+      </ApplicationsLayout.Content>
+    </ApplicationsLayout>
   );
 }

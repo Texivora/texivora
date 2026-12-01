@@ -11,6 +11,10 @@ const createPlatformError = createError({
 
 export const PlatformError = createPlatformError.Error;
 
+export class PayloadTooLargeError extends createPlatformError({ code: 'payload_too_large', status: 413 })
+  .defineContext(z.undefined())
+  .implement(() => 'The request payload exceeds the allowed size.') {}
+
 export class AccessDeniedError extends createPlatformError({ code: 'access_denied', status: 403 })
   .defineContext(z.undefined())
   .implement(() => 'You do not have access to this resource.') {}

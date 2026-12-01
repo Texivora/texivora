@@ -1,0 +1,88 @@
+import { useNavigate, useRouteContext } from '@tanstack/react-router';
+
+import { useQueryClient } from '@tanstack/react-query';
+
+import { useState } from 'react';
+
+import { LogOut } from 'lucide-react';
+
+import { Avatar, AvatarFallback } from '@management-platform/ui/components/avatar';
+
+import { Button } from '@management-platform/ui/components/button';
+
+import {
+  DropdownMenu,
+  DropdownMenuTrigger,
+  DropdownMenuContent,
+  DropdownMenuLabel,
+  DropdownMenuSeparator,
+  DropdownMenuItem,
+} from '@management-platform/ui/components/dropdown-menu';
+
+import { Alert, AlertDescription } from '@management-platform/ui/components/alert';
+
+import { authClient } from '../../../lib/auth-client';
+
+export function UserMenu() {
+  const { user } = useRouteContext({ from: '/studio' });
+  const queryClient = useQueryClient();
+  const navigate = useNavigate();
+  const [error, setError] = useState(false);
+  const [pending, setPending] = useState(false);
+
+  async function signOut() {
+    setError(false);
+    setPending(true);
+
+    try {
+      const result = await authClient.signOut();
+
+      if (result.error) {
+        setError(true);
+
+        return;
+      }
+
+      queryClient.clear();
+      await navigate({ to: '/login' });
+    } catch {
+      setError(true);
+    } finally {
+      setPending(false);
+    }
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon" className="size-10 rounded-full" aria-label="Account menu">
+          <Avatar className="size-9 ring-4 ring-accent">
+            <AvatarFallback className="bg-primary text-primary-foreground">{user.name.slice(0, 1).toUpperCase()}</AvatarFallback>
+          </Avatar>
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent side="right" align="end" className="w-64">
+        <DropdownMenuLabel>
+          <p className="text-sm font-medium text-foreground">{user.name}</p>
+          <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+        </DropdownMenuLabel>
+        <DropdownMenuSeparator />
+        <DropdownMenuItem
+          disabled={pending}
+          onSelect={(event) => {
+            event.preventDefault();
+            void signOut();
+          }}
+        >
+          <LogOut />
+          Sign out
+        </DropdownMenuItem>
+        {error ? (
+          <Alert variant="destructive">
+            <AlertDescription>Unable to sign out. Please try again.</AlertDescription>
+          </Alert>
+        ) : null}
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}

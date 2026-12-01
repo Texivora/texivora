@@ -4,15 +4,7 @@ import { useQuery } from '@tanstack/react-query';
 
 import { ArrowUpRight, Settings2, Users } from 'lucide-react';
 
-import {
-  Page,
-  PageHeader,
-  PageHeading,
-  PageTitle,
-  PageDescription,
-  PageActions,
-  PageContent,
-} from '@management-platform/ui/components/page';
+import { createResourceLayout } from '../-layout';
 
 import { Button } from '@management-platform/ui/components/button';
 
@@ -25,6 +17,9 @@ import { listApplications, listWorkspaces } from '../../../server/functions';
 import { ApplicationForm } from '../-components/application-form';
 
 import { SharingPanel } from './-components/sharing';
+
+const ApplicationLayoutResource = createResourceLayout({ resource: 'applications', name: 'ApplicationLayoutResource' });
+const ApplicationLayout = ApplicationLayoutResource.makeComposable({ name: 'ApplicationLayout' });
 
 export const Route = createFileRoute('/studio/applications/$applicationId')({
   validateSearch: (search: Record<string, unknown>): { panel?: 'edit' | 'sharing' | undefined } => ({
@@ -43,49 +38,17 @@ function ApplicationPage() {
   const application = query.data?.find((item) => item.id === applicationId);
   const workspace = workspaces.data?.find((item) => item.id === application?.workspaceId);
 
-  if (query.isPending) {
-    return (
-      <Page>
-        <PageHeader>
-          <PageHeading>
-            <PageTitle>Application</PageTitle>
-            <PageDescription>Loading application…</PageDescription>
-          </PageHeading>
-        </PageHeader>
-        <PageContent>
-          <p role="status">Loading application…</p>
-        </PageContent>
-      </Page>
-    );
-  }
-
-  if (!application) {
-    return (
-      <Page>
-        <PageHeader>
-          <PageHeading>
-            <PageTitle>Application unavailable</PageTitle>
-            <PageDescription>This application is unavailable or you do not have access.</PageDescription>
-          </PageHeading>
-        </PageHeader>
-        <PageContent>
-          <Button variant="outline" asChild>
-            <Link to="/studio/applications">View applications</Link>
-          </Button>
-        </PageContent>
-      </Page>
-    );
-  }
-
   return (
-    <Page>
-      <PageHeader>
-        <PageHeading>
-          <PageTitle>{application.name}</PageTitle>
-          <PageDescription>{application.description || 'Application overview.'}</PageDescription>
-        </PageHeading>
-        <PageActions>
-          {workspace ? (
+    <ApplicationLayout>
+      <ApplicationLayout.Header>
+        <ApplicationLayout.Heading>
+          <ApplicationLayout.Title>
+            {query.isPending ? 'Application' : (application?.name ?? 'Application unavailable')}
+          </ApplicationLayout.Title>
+          <ApplicationLayout.Description>{application?.description || 'Application overview.'}</ApplicationLayout.Description>
+        </ApplicationLayout.Heading>
+        <ApplicationLayout.Actions>
+          {application && workspace ? (
             <div className="flex gap-2">
               <Button variant="outline" asChild>
                 <Link to="/studio/applications/$applicationId" params={{ applicationId }} search={{ panel: 'sharing' }}>
@@ -100,13 +63,27 @@ function ApplicationPage() {
                 </Link>
               </Button>
             </div>
-          ) : (
+          ) : application ? (
             <Badge variant="secondary">Application access only</Badge>
-          )}
-        </PageActions>
-      </PageHeader>
-      <PageContent>
-        {workspace && panel === 'edit' ? (
+          ) : null}
+        </ApplicationLayout.Actions>
+      </ApplicationLayout.Header>
+      <ApplicationLayout.Content>
+        {query.isPending ? (
+          <ApplicationLayoutResource.Loading />
+        ) : query.isError ? (
+          <ApplicationLayoutResource.Error>
+            <Button variant="link" onClick={() => void query.refetch()}>
+              Try again
+            </Button>
+          </ApplicationLayoutResource.Error>
+        ) : !application ? (
+          <ApplicationLayoutResource.NotFound>
+            <Button asChild variant="outline">
+              <Link to="/studio/applications">View applications</Link>
+            </Button>
+          </ApplicationLayoutResource.NotFound>
+        ) : workspace && panel === 'edit' ? (
           <ApplicationForm
             key={application.id}
             actorId={user.id}
@@ -156,7 +133,7 @@ function ApplicationPage() {
             </CardContent>
           </Card>
         )}
-      </PageContent>
-    </Page>
+      </ApplicationLayout.Content>
+    </ApplicationLayout>
   );
 }

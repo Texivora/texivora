@@ -2,7 +2,7 @@ import '@tanstack/react-start/server-only';
 
 import type { Database } from '@management-platform/database';
 
-import { applications, applicationGrants, auditEvents, invitations, user } from '@management-platform/database/schema';
+import { applications, applicationGrants, auditEvents, invitations, user, workspaces } from '@management-platform/database/schema';
 
 import { AccessDeniedError } from '@management-platform/kernel';
 
@@ -26,6 +26,7 @@ export function createSharing(db: Database, actor: { id: string; email: string }
     const invitationId = crypto.randomUUID();
 
     await db.transaction(async (tx) => {
+      await management.requireWorkspaceOwner(application.workspaceId, tx);
       await tx.insert(invitations).values({
         id: invitationId,
         applicationId,
@@ -50,6 +51,18 @@ export function createSharing(db: Database, actor: { id: string; email: string }
     const tokenHash = await hashInvitationToken(token);
 
     return db.transaction(async (tx) => {
+      const [scope] = await tx
+        .select({ workspaceId: workspaces.id })
+        .from(invitations)
+        .innerJoin(applications, eq(invitations.applicationId, applications.id))
+        .innerJoin(workspaces, eq(applications.workspaceId, workspaces.id))
+        .where(and(eq(invitations.tokenHash, tokenHash), eq(invitations.email, actor.email.toLowerCase()), isNull(workspaces.deletedAt)))
+        .for('share', { of: workspaces });
+
+      if (!scope) {
+        throw new AccessDeniedError(undefined);
+      }
+
       const [invitation] = await tx.select().from(invitations).where(eq(invitations.tokenHash, tokenHash)).for('update');
 
       if (
@@ -105,6 +118,8 @@ export function createSharing(db: Database, actor: { id: string; email: string }
     const application = await management.requireApplication(applicationId, 'share');
 
     await db.transaction(async (tx) => {
+      await management.requireWorkspaceOwner(application.workspaceId, tx);
+
       if (target.userId) {
         const [recipient] = await tx.select({ email: user.email }).from(user).where(eq(user.id, target.userId));
 
