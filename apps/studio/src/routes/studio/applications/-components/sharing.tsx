@@ -1,26 +1,27 @@
+import { getRouteApi } from '@tanstack/react-router';
 import { useForm } from '@tanstack/react-form';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useState } from 'react';
 import { z } from 'zod';
 import { inviteClient, listApplicationAccess, revokeApplicationAccess } from '../../../../server/functions';
 import { Button } from '@texivora/ui/components/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@texivora/ui/components/card';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { Separator } from '@texivora/ui/components/separator';
 
-export function SharingPanel({
-  applicationId,
-  name,
-  actorId,
-  onClose,
-}: {
-  applicationId: string;
-  name: string;
-  actorId: string;
-  onClose: () => void;
-}) {
+const route = getRouteApi('/studio/applications/$applicationId');
+
+export function SharingPanel() {
+  const { applicationId } = route.useParams();
+  const { user } = route.useRouteContext();
+  const actorId = user.id;
+  const navigate = route.useNavigate();
+
+  function onClose() {
+    void navigate({ search: {} });
+  }
+
   const queryClient = useQueryClient();
   const queryKey = ['application-access', actorId, applicationId];
   const access = useQuery({ queryKey, queryFn: () => listApplicationAccess({ data: { applicationId } }) });
@@ -61,100 +62,93 @@ export function SharingPanel({
   }
 
   return (
-    <Card role="region" aria-label="Application sharing" className="mt-8 max-w-xl">
-      <CardHeader>
-        <CardTitle>
-          <h2>Share {name}</h2>
-        </CardTitle>
-        <CardDescription>
-          Clients can view this application only. They cannot manage your workspace or see other applications.
-        </CardDescription>
-      </CardHeader>
-      <CardContent className="space-y-5">
-        <Button variant="outline" size="sm" onClick={() => void access.refetch()}>
-          Refresh access
-        </Button>
-        <form
-          onSubmit={(event) => {
-            event.preventDefault();
-            void form.handleSubmit();
-          }}
-        >
-          <FieldGroup>
-            <form.Field name="email">
-              {(field) => (
-                <Field data-invalid={field.state.meta.errors.length > 0}>
-                  <FieldLabel htmlFor="client-email">Client email</FieldLabel>
-                  <Input
-                    id="client-email"
-                    type="email"
-                    required
-                    value={field.state.value}
-                    onBlur={field.handleBlur}
-                    onChange={(event) => field.handleChange(event.target.value)}
-                  />
-                  <FieldError errors={field.state.meta.errors} />
-                </Field>
-              )}
-            </form.Field>
-            <form.Subscribe selector={(state) => state.isSubmitting}>
-              {(busy) => (
-                <Button type="submit" disabled={busy}>
-                  {busy ? 'Sending…' : 'Send invitation'}
-                </Button>
-              )}
-            </form.Subscribe>
-          </FieldGroup>
-        </form>
-        {message ? (
-          <Alert role="status">
-            <AlertDescription>{message}</AlertDescription>
-          </Alert>
-        ) : null}
-        {error ? (
-          <Alert variant="destructive">
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        ) : null}
-        <Separator />
-        {access.isPending ? (
-          <p role="status">Loading access…</p>
-        ) : access.isError ? (
-          <Alert variant="destructive">
-            <AlertDescription>Unable to load access.</AlertDescription>
-          </Alert>
-        ) : (
-          <div className="divide-y">
-            {access.data.grants.map((grant) => (
-              <div className="flex items-center justify-between gap-3 py-3" key={grant.userId}>
-                <div className="min-w-0">
-                  <p className="truncate text-sm">{grant.email}</p>
-                  <p className="text-xs text-muted-foreground">Client access</p>
-                </div>
-                <Button variant="outline" size="sm" disabled={isRevoking} onClick={() => void revoke({ userId: grant.userId })}>
-                  Revoke access
-                </Button>
+    <div className="space-y-5">
+      <p className="text-sm text-muted-foreground">
+        Clients can view this application only. They cannot manage your workspace or see other applications.
+      </p>
+      <Button variant="outline" size="sm" onClick={() => void access.refetch()}>
+        Refresh access
+      </Button>
+      <form
+        onSubmit={(event) => {
+          event.preventDefault();
+          void form.handleSubmit();
+        }}
+      >
+        <FieldGroup>
+          <form.Field name="email">
+            {(field) => (
+              <Field data-invalid={field.state.meta.errors.length > 0}>
+                <FieldLabel htmlFor="client-email">Client email</FieldLabel>
+                <Input
+                  id="client-email"
+                  type="email"
+                  required
+                  value={field.state.value}
+                  onBlur={field.handleBlur}
+                  onChange={(event) => field.handleChange(event.target.value)}
+                />
+                <FieldError errors={field.state.meta.errors} />
+              </Field>
+            )}
+          </form.Field>
+          <form.Subscribe selector={(state) => state.isSubmitting}>
+            {(busy) => (
+              <Button type="submit" disabled={busy}>
+                {busy ? 'Sending…' : 'Send invitation'}
+              </Button>
+            )}
+          </form.Subscribe>
+        </FieldGroup>
+      </form>
+      {message ? (
+        <Alert role="status">
+          <AlertDescription>{message}</AlertDescription>
+        </Alert>
+      ) : null}
+      {error ? (
+        <Alert variant="destructive">
+          <AlertDescription>{error}</AlertDescription>
+        </Alert>
+      ) : null}
+      <Separator />
+      {access.isPending ? (
+        <p role="status">Loading access…</p>
+      ) : access.isError ? (
+        <Alert variant="destructive">
+          <AlertDescription>Unable to load access.</AlertDescription>
+        </Alert>
+      ) : (
+        <div className="divide-y">
+          {access.data.grants.map((grant) => (
+            <div className="flex items-center justify-between gap-3 py-3" key={grant.userId}>
+              <div className="min-w-0">
+                <p className="truncate text-sm">{grant.email}</p>
+                <p className="text-xs text-muted-foreground">Client access</p>
               </div>
-            ))}
-            {access.data.pending.map((invitation) => (
-              <div className="flex items-center justify-between gap-3 py-3" key={invitation.id}>
-                <div className="min-w-0">
-                  <p className="truncate text-sm">{invitation.email}</p>
-                  <p className="text-xs text-muted-foreground">
-                    {new Date(invitation.expiresAt) <= new Date() ? 'Expired invitation' : 'Invitation pending'}
-                  </p>
-                </div>
-                <Button variant="outline" size="sm" disabled={isRevoking} onClick={() => void revoke({ invitationId: invitation.id })}>
-                  Revoke invitation
-                </Button>
+              <Button variant="outline" size="sm" disabled={isRevoking} onClick={() => void revoke({ userId: grant.userId })}>
+                Revoke access
+              </Button>
+            </div>
+          ))}
+          {access.data.pending.map((invitation) => (
+            <div className="flex items-center justify-between gap-3 py-3" key={invitation.id}>
+              <div className="min-w-0">
+                <p className="truncate text-sm">{invitation.email}</p>
+                <p className="text-xs text-muted-foreground">
+                  {new Date(invitation.expiresAt) <= new Date() ? 'Expired invitation' : 'Invitation pending'}
+                </p>
               </div>
-            ))}
-          </div>
-        )}
-        <Button variant="ghost" onClick={onClose}>
-          Close sharing
-        </Button>
-      </CardContent>
-    </Card>
+              <Button variant="outline" size="sm" disabled={isRevoking} onClick={() => void revoke({ invitationId: invitation.id })}>
+                Revoke invitation
+              </Button>
+            </div>
+          ))}
+        </div>
+      )}
+      <Button variant="ghost" onClick={onClose}>
+        Close sharing
+      </Button>
+    </div>
   );
 }

@@ -1,3 +1,5 @@
+import { getRouteApi } from '@tanstack/react-router';
+import { useWorkspace } from '../../-hooks/workspace';
 import { useState } from 'react';
 import { useForm } from '@tanstack/react-form';
 import { useQueryClient } from '@tanstack/react-query';
@@ -16,24 +18,25 @@ import { Input } from '@texivora/ui/components/input';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { deleteWorkspace } from '../../../../server/functions';
 
-export function DeleteWorkspace({
-  workspace,
-  actorId,
-  onCancel,
-  onDeleted,
-}: {
-  workspace: { id: string; name: string };
-  actorId: string;
-  onCancel: () => void;
-  onDeleted: () => Promise<void>;
-}) {
+const route = getRouteApi('/studio/workspaces/$workspaceId');
+
+export function DeleteWorkspace() {
+  const { selected: workspace, user } = useWorkspace();
+  const { panel } = route.useSearch();
+  const navigate = route.useNavigate();
+  const actorId = user.id;
+
+  function onCancel() {
+    void navigate({ search: {} });
+  }
+
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
   const form = useForm({ defaultValues: { confirmation: '' }, onSubmit: remove });
 
   async function remove() {
-    if (form.state.values.confirmation !== workspace.name) {
+    if (!workspace || form.state.values.confirmation !== workspace.name) {
       return;
     }
 
@@ -46,11 +49,15 @@ export function DeleteWorkspace({
         queryClient.invalidateQueries({ queryKey: ['workspaces', actorId] }),
         queryClient.invalidateQueries({ queryKey: ['applications', actorId] }),
       ]);
-      await onDeleted();
+      await navigate({ to: '/studio/workspaces' });
     } catch {
       setError('Unable to delete this workspace. Please try again.');
       setBusy(false);
     }
+  }
+
+  if (panel !== 'delete' || !workspace) {
+    return null;
   }
 
   return (

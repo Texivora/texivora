@@ -1,3 +1,4 @@
+import { useWorkspace } from '../../-hooks/workspace';
 import { useState } from 'react';
 import { useQueryClient } from '@tanstack/react-query';
 import { Upload, Trash2 } from 'lucide-react';
@@ -7,18 +8,18 @@ import { Field, FieldLabel, FieldDescription } from '@texivora/ui/components/fie
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { WorkspaceAvatar } from '../../-components/workspace-avatar';
 
-export function WorkspaceImageEditor({
-  workspace,
-  actorId,
-}: {
-  workspace: { id: string; name: string; imageUrl: string | null };
-  actorId: string;
-}) {
+export function WorkspaceImageEditor() {
+  const { selected: workspace, user } = useWorkspace();
+  const actorId = user.id;
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
 
   async function update(file?: File) {
+    if (!workspace) {
+      return;
+    }
+
     if (file && (file.size > 1024 * 1024 || !['image/png', 'image/jpeg', 'image/webp'].includes(file.type))) {
       setError('Choose a PNG, JPEG or WebP image up to 1 MB.');
 
@@ -46,6 +47,10 @@ export function WorkspaceImageEditor({
     } finally {
       setBusy(false);
     }
+  }
+
+  if (!workspace) {
+    return null;
   }
 
   return (

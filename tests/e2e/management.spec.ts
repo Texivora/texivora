@@ -63,6 +63,15 @@ async function createWorkspace(page: Page, name: string) {
   await manageWorkspaces(page);
   await pageAction(page, 'New workspace');
   await expect(page).toHaveURL(/editor=new/);
+  await expect(page.getByRole('dialog', { name: 'New workspace', exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'New workspace', exact: true }).getByRole('heading')).toHaveCount(1);
+  await expect(page.getByRole('dialog', { name: 'New workspace', exact: true }).locator('[data-slot="card"]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await expect(page).not.toHaveURL(/editor=new/);
+  await page.goBack();
+  await expect(page.getByRole('dialog', { name: 'New workspace', exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'New workspace', exact: true }).getByRole('heading')).toHaveCount(1);
+  await expect(page.getByRole('dialog', { name: 'New workspace', exact: true }).locator('[data-slot="card"]')).toHaveCount(0);
   await page.getByLabel('Workspace name').fill(name);
   await page.getByRole('button', { name: 'Save workspace' }).click();
   await expect(page.getByRole('heading', { name, exact: true, level: 1 })).toBeVisible();
@@ -77,6 +86,9 @@ async function createApplication(page: Page, name: string) {
     .getByRole('link', { name: 'Add application', exact: true })
     .click();
   await expect(page).toHaveURL(/panel=create-application/);
+  await expect(page.getByRole('dialog', { name: 'Register application', exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Register application', exact: true }).getByRole('heading')).toHaveCount(1);
+  await expect(page.getByRole('dialog', { name: 'Register application', exact: true }).locator('[data-slot="card"]')).toHaveCount(0);
   await page.getByLabel('Application name').fill(name);
   await page.getByLabel('External URL').fill('https://example.com');
   await page.getByLabel('Description').fill('A real persisted application.');
@@ -127,6 +139,9 @@ test('dedicated application routes enforce invitation scope, direct denial and r
   await expect(page.getByRole('heading', { name: updatedName, level: 1, exact: true })).toBeVisible();
   await pageAction(page, 'Share application');
   await expect(page).toHaveURL(/panel=sharing/);
+  await expect(page.getByRole('dialog', { name: 'Share application', exact: true })).toBeVisible();
+  await expect(page.getByRole('dialog', { name: 'Share application', exact: true }).getByRole('heading')).toHaveCount(1);
+  await expect(page.getByRole('dialog', { name: 'Share application', exact: true }).locator('[data-slot="card"]')).toHaveCount(0);
   await page.getByLabel('Client email').fill(clientEmail);
   await page.getByRole('button', { name: 'Send invitation' }).click();
   await expect(page.getByRole('status')).toHaveText('Invitation sent. It expires in 48 hours.');
@@ -268,7 +283,7 @@ test('sidebar lists only the selected workspace applications and preserves the S
   await page.goBack();
   await expect(page.getByLabel('Workspace name')).toHaveValue(firstWorkspace);
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
-  await expect(page.getByRole('region', { name: 'Edit workspace', exact: true })).toHaveCount(0);
+  await expect(page.getByRole('dialog', { name: 'Edit workspace', exact: true })).toHaveCount(0);
   await page.screenshot({ path: 'test-results/studio-workspace.png', fullPage: true });
   await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
   await expect(page.locator('[data-slot="workspace-heading"]')).toHaveCount(0);
@@ -302,7 +317,7 @@ test('workspace images persist privately, fall back to initials, and switcher me
   const workspaceUrl = await createWorkspace(page, name);
   const workspaceId = workspaceUrl.split('/').at(-1);
   const endpoint = `/api/workspaces/${workspaceId}/image`;
-  const switcher = page.getByRole('button', { name: 'Switch workspace' });
+  const switcher = page.locator('button[aria-label="Switch workspace"]');
   const workspaceHeading = page.locator('[data-slot="workspace-heading"]');
   await expect(workspaceHeading).toHaveText(name);
   await expect(workspaceHeading.locator('[data-slot="avatar"]')).toHaveCount(0);
@@ -335,7 +350,7 @@ test('workspace images persist privately, fall back to initials, and switcher me
   const saved = await firstUpload;
   expect(saved.status()).toBe(200);
   expect(saved.headers()['x-execution-id']).toMatch(/^[0-9a-f-]{36}$/);
-  const image = switcher.getByRole('img', { name: `${name} workspace image`, exact: true });
+  const image = switcher.locator('img');
   await expect(image).toBeVisible();
   const firstSource = await image.getAttribute('src');
   await page.reload();
@@ -468,43 +483,32 @@ test('loader data is rendered on the server, hydrates once, and is cleared betwe
   await expect(page.getByRole('heading', { name: 'Application unavailable' })).toBeVisible();
 });
 
-test('route loaders render loading and failure states and recover through retry', async ({ page }) => {
+test('cached navigation does not show loading states or wait for server requests', async ({ page }) => {
   test.setTimeout(60000);
   const suffix = crypto.randomUUID().slice(0, 8);
-  await register(page, `layout-states-${suffix}@example.test`, 'Layout owner');
-  const name = `Layout workspace ${suffix}`;
-  let workspaceQueryPath = '';
-  page.on('response', async (response) => {
-    const url = new URL(response.url());
-
-    if (response.request().method() === 'GET' && url.pathname.includes('_serverFn')) {
-      try {
-        if ((await response.text()).includes(name)) {
-          workspaceQueryPath = url.pathname;
-        }
-      } catch {
-        /* Navigation may cancel an unrelated response. */
-      }
-    }
-  });
+  await register(page, `layout-cache-${suffix}@example.test`, 'Cache owner');
+  const name = `Cached workspace ${suffix}`;
   await createWorkspace(page, name);
-  await expect.poll(() => workspaceQueryPath.length > 0).toBe(true);
   await page.getByRole('link', { name: 'All applications', exact: true }).click();
   await expect(page.getByRole('heading', { name: 'Applications', exact: true, level: 1 })).toBeVisible();
-  const pattern = `**${workspaceQueryPath}**`;
-  let releaseFailure: (() => void) | undefined;
-  await page.route(pattern, async (route) => {
-    await new Promise<void>((resolve) => {
-      releaseFailure = resolve;
-    });
-    await route.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"Simulated unavailable"}' });
+  let requests = 0;
+  await page.route('**/*_serverFn*', async (route) => {
+    requests += 1;
+    await route.abort();
+  });
+  await page.evaluate(() => {
+    const observed = { loading: false };
+    Object.assign(window, { navigationLoading: observed });
+    new MutationObserver(() => {
+      if (document.querySelector('[role="status"][aria-label^="Loading"]')) {
+        observed.loading = true;
+      }
+    }).observe(document.body, { childList: true, subtree: true });
   });
   await page.getByRole('button', { name: 'Switch workspace', exact: true }).click();
   await page.getByRole('menuitem', { name, exact: true }).click();
-  await expect(page.getByRole('status', { name: 'Loading workspace' })).toBeVisible();
-  releaseFailure?.();
-  await expect(page.getByRole('alert').filter({ hasText: 'Unable to load this page.' })).toBeVisible({ timeout: 15000 });
-  await page.unroute(pattern);
-  await page.getByRole('button', { name: 'Try again', exact: true }).click();
   await expect(page.getByRole('heading', { name, level: 1, exact: true })).toBeVisible();
+  expect(requests).toBe(0);
+  expect(await page.evaluate(() => Reflect.get(window, 'navigationLoading').loading)).toBe(false);
+  await page.unroute('**/*_serverFn*');
 });

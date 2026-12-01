@@ -10,7 +10,6 @@ export function useWorkspace() {
     ...applicationQueryOptions(user.id),
     refetchInterval: 15000,
     placeholderData: keepPreviousData,
-    initialData: [],
   });
   const selectedId = workspaceId ?? applications.data?.find((application) => application.id === applicationId)?.workspaceId;
 
