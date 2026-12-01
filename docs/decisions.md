@@ -1,5 +1,13 @@
 # Decision register
 
+## Stage 1 runtime database privileges
+
+Local runtime uses the non-owner `platform_app` login with no superuser, role/database creation, replication, RLS bypass or role memberships. The migration owner applies schema changes and an explicit runtime grant script through `MIGRATION_DATABASE_URL`; runtime `DATABASE_URL` is never a migration fallback. These are separate processes and credentials. Privilege setup is repeatable and grants no automatic access to new tables. Column-level UPDATE grants exclude ownership, application scope and invitation identity/expiry. Audit access is INSERT-only for runtime, and integration tests prove PostgreSQL permission denials rather than relying on UI restrictions.
+
+Auth tables retain the CRUD permissions required by Better Auth. This is a trusted server-runtime boundary, not isolation from arbitrary customer SQL or code. Server-side authorization and scoped queries still enforce tenants; RLS with authenticated transaction-local context and invitation acceptance is the next independent slice. Local tests now run services with runtime credentials and reserve the owner connection for migration, audit inspection and failure injection. Production provisioning and Workers/Hyperdrive pooling remain unvalidated. No production changes or business-data migration are performed.
+
+The grant design follows PostgreSQL 17's [privilege model](https://www.postgresql.org/docs/17/ddl-priv.html) and [column-level GRANT rules](https://www.postgresql.org/docs/17/sql-grant.html). This decision supersedes the earlier local superuser-backed test limitation without claiming completed RLS isolation.
+
 ## URL-driven navigation state
 
 Validated TanStack Router search parameters are the source of truth for navigable Studio state, including selected workspace, resource editor and sharing panel. Components derive the visible mode from the URL and resolve resource IDs against authorized data; query parameters do not establish trusted scope. Form drafts and transient request status stay local. This avoids duplicate local navigation state and makes direct links, refresh and browser history work consistently. The rule also applies to future filters, sorting and pagination when those features are introduced; none are added speculatively.

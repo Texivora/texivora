@@ -10,23 +10,53 @@ import { eq, sql } from 'drizzle-orm';
 
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 
+import { readFile } from 'node:fs/promises';
+
 import { createManagement } from '../src/server/management';
 
 import { createSharing } from '../src/server/sharing';
 
 const connectionString = process.env.TEST_DATABASE_URL;
+const migrationConnectionString = process.env.TEST_MIGRATION_DATABASE_URL;
 
-if (!connectionString || !new URL(connectionString).pathname.endsWith('_test')) {
-  throw new Error('Set TEST_DATABASE_URL to a dedicated database ending in _test.');
+if (
+  !connectionString ||
+  !migrationConnectionString ||
+  !new URL(connectionString).pathname.endsWith('_test') ||
+  !new URL(migrationConnectionString).pathname.endsWith('_test')
+) {
+  throw new Error('Set TEST_DATABASE_URL and TEST_MIGRATION_DATABASE_URL to a dedicated database ending in _test.');
+}
+
+const runtimeTarget = new URL(connectionString);
+const migrationTarget = new URL(migrationConnectionString);
+
+if (
+  runtimeTarget.host !== migrationTarget.host ||
+  runtimeTarget.pathname !== migrationTarget.pathname ||
+  runtimeTarget.username !== 'platform_app'
+) {
+  throw new Error('Integration credentials must target the same test database with platform_app as runtime.');
 }
 
 const database = createDatabase(connectionString);
+const migrationDatabase = createDatabase(migrationConnectionString);
 
 beforeAll(async () => {
-  await migrate(database.db, { migrationsFolder: '../../packages/database/migrations' });
+  await migrate(migrationDatabase.db, { migrationsFolder: '../../packages/database/migrations' });
+  await applyRuntimePrivileges();
 });
 
-afterAll(() => database.close());
+async function applyRuntimePrivileges() {
+  await migrationDatabase.db.execute(
+    sql.raw(await readFile(new URL('../../../packages/database/permissions/runtime.sql', import.meta.url), 'utf8')),
+  );
+}
+
+afterAll(async () => {
+  await database.close();
+  await migrationDatabase.close();
+});
 
 async function fixture() {
   const owner = { id: crypto.randomUUID(), email: `${crypto.randomUUID()}@example.test`, name: 'Owner', emailVerified: true };
@@ -51,6 +81,97 @@ async function fixture() {
 }
 
 describe('PostgreSQL authorization and invitations', () => {
+  it('removes previous column grants when reapplying the runtime permission baseline', async () => {
+    await migrationDatabase.db.execute(sql`GRANT UPDATE (operation) ON audit_events TO platform_app`);
+
+    try {
+      const before = await database.db.execute(
+        sql`SELECT has_column_privilege(current_user, 'audit_events', 'operation', 'UPDATE') AS allowed`,
+      );
+      expect(before[0]?.allowed).toBe(true);
+      await applyRuntimePrivileges();
+      const after = await database.db.execute(
+        sql`SELECT has_column_privilege(current_user, 'audit_events', 'operation', 'UPDATE') AS allowed`,
+      );
+      expect(after[0]?.allowed).toBe(false);
+      await expect(database.db.execute(sql`UPDATE audit_events SET operation = 'tampered' WHERE false`)).rejects.toMatchObject({
+        cause: { code: '42501' },
+      });
+    } finally {
+      await applyRuntimePrivileges();
+    }
+  });
+
+  it('uses a non-owner runtime login with no privileged role attributes or memberships', async () => {
+    const roles = await database.db.execute(
+      sql`SELECT current_user AS name, rolsuper, rolcreatedb, rolcreaterole, rolreplication, rolbypassrls FROM pg_roles WHERE rolname = current_user`,
+    );
+    expect(roles[0]).toEqual({
+      name: 'platform_app',
+      rolsuper: false,
+      rolcreatedb: false,
+      rolcreaterole: false,
+      rolreplication: false,
+      rolbypassrls: false,
+    });
+    const owned = await database.db.execute(
+      sql`SELECT c.relname FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace WHERE n.nspname IN ('public', 'drizzle') AND c.relowner = (SELECT oid FROM pg_roles WHERE rolname = current_user)`,
+    );
+    expect(owned).toHaveLength(0);
+    const memberships = await database.db.execute(
+      sql`SELECT roleid FROM pg_auth_members WHERE member = (SELECT oid FROM pg_roles WHERE rolname = current_user)`,
+    );
+    expect(memberships).toHaveLength(0);
+  });
+
+  it('denies runtime audit reads, modification, deletion, truncation and schema changes', async () => {
+    const { owner } = await fixture();
+    const before = await migrationDatabase.db.select().from(auditEvents).where(eq(auditEvents.actorId, owner.id));
+    const [migrationRole] = await migrationDatabase.db.execute(sql`SELECT current_user AS name`);
+
+    if (typeof migrationRole?.name !== 'string') {
+      throw new Error('Could not identify the migration role.');
+    }
+
+    for (const statement of [
+      sql`SELECT * FROM audit_events`,
+      sql`UPDATE audit_events SET operation = 'tampered' WHERE actor_id = ${owner.id}`,
+      sql`DELETE FROM audit_events WHERE actor_id = ${owner.id}`,
+      sql`TRUNCATE audit_events`,
+      sql`ALTER TABLE audit_events DISABLE TRIGGER ALL`,
+      sql`CREATE TABLE public.runtime_privilege_probe (id text)`,
+      sql`CREATE TEMP TABLE runtime_temp_probe (id text)`,
+      sql`CREATE SCHEMA runtime_schema_probe`,
+      sql`SELECT * FROM drizzle.__drizzle_migrations`,
+      sql`SET ROLE ${sql.identifier(migrationRole.name)}`,
+    ]) {
+      await expect(database.db.execute(statement)).rejects.toMatchObject({ cause: { code: '42501' } });
+    }
+
+    const after = await migrationDatabase.db.select().from(auditEvents).where(eq(auditEvents.actorId, owner.id));
+    expect(after).toEqual(before);
+  });
+
+  it('denies runtime ownership changes, application reassignment and invitation tampering', async () => {
+    const { owner, client, first, workspace, sharing } = await fixture();
+    const second = await fixture();
+    const invitation = await sharing.invite(first.id, client.email);
+
+    for (const statement of [
+      sql`UPDATE workspaces SET owner_id = ${client.id} WHERE id = ${workspace.id}`,
+      sql`UPDATE applications SET workspace_id = ${second.workspace.id} WHERE id = ${first.id}`,
+      sql`UPDATE invitations SET email = ${owner.email} WHERE id = ${invitation.invitationId}`,
+      sql`UPDATE invitations SET token_hash = 'tampered' WHERE id = ${invitation.invitationId}`,
+      sql`UPDATE invitations SET expires_at = now() + interval '1 year' WHERE id = ${invitation.invitationId}`,
+      sql`DELETE FROM applications WHERE id = ${first.id}`,
+    ]) {
+      await expect(database.db.execute(statement)).rejects.toMatchObject({ cause: { code: '42501' } });
+    }
+
+    await createSharing(database.db, client).accept(invitation.token);
+    expect((await createManagement(database.db, owner.id).requireApplication(first.id, 'read')).workspaceId).toBe(workspace.id);
+  });
+
   it('limits a client to one application and denies direct sibling reads and writes', async () => {
     const { owner, client, stranger, workspace, first, sibling } = await fixture();
     await database.db.insert(applicationGrants).values({ applicationId: first.id, userId: client.id, role: 'client' });
@@ -70,7 +191,7 @@ describe('PostgreSQL authorization and invitations', () => {
   it('audits mutations without storing user-supplied payloads', async () => {
     const { owner, workspace, first, management } = await fixture();
     await management.saveApplication(workspace.id, { name: 'Updated', description: 'sensitive-input-sentinel', externalUrl: '' }, first.id);
-    const events = await database.db.select().from(auditEvents).where(eq(auditEvents.actorId, owner.id));
+    const events = await migrationDatabase.db.select().from(auditEvents).where(eq(auditEvents.actorId, owner.id));
     expect(events.map((event) => event.operation)).toEqual(
       expect.arrayContaining(['workspace.created', 'application.created', 'application.updated']),
     );
@@ -80,7 +201,7 @@ describe('PostgreSQL authorization and invitations', () => {
 
   it('rolls a business mutation back when its audit write fails', async () => {
     const { first, workspace, management } = await fixture();
-    await database.db.execute(
+    await migrationDatabase.db.execute(
       sql`ALTER TABLE audit_events ADD CONSTRAINT test_reject_application_update CHECK (operation <> 'application.updated') NOT VALID`,
     );
 
@@ -90,7 +211,7 @@ describe('PostgreSQL authorization and invitations', () => {
       ).rejects.toThrow();
       expect((await management.requireApplication(first.id, 'read')).name).toBe('First');
     } finally {
-      await database.db.execute(sql`ALTER TABLE audit_events DROP CONSTRAINT test_reject_application_update`);
+      await migrationDatabase.db.execute(sql`ALTER TABLE audit_events DROP CONSTRAINT test_reject_application_update`);
     }
   });
 
@@ -129,7 +250,7 @@ describe('PostgreSQL authorization and invitations', () => {
   it('rejects expired and revoked invitations and permits one concurrent acceptance', async () => {
     const { client, first, sharing } = await fixture();
     const expired = await sharing.invite(first.id, client.email);
-    await database.db
+    await migrationDatabase.db
       .update(invitations)
       .set({ expiresAt: new Date(Date.now() - 1000) })
       .where(eq(invitations.id, expired.invitationId));
