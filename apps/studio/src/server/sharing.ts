@@ -21,7 +21,7 @@ export function createSharing(db: Database, actor: { id: string; email: string }
 
   async function invite(applicationId: string, email: string) {
     const application = await management.requireApplication(applicationId, 'share');
-    const token = crypto.randomUUID() + crypto.randomUUID();
+    const token = `${crypto.randomUUID()}${crypto.randomUUID()}`;
     const tokenHash = await hashInvitationToken(token);
     const invitationId = crypto.randomUUID();
 

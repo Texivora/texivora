@@ -45,6 +45,8 @@ A skill documents this policy; generated formatter/linter configuration and proj
 
 ## Types and file organization
 
+Use template literals for interpolated strings instead of string concatenation with +. Keep numeric addition as arithmetic. Enforce this preference with the project's lint checks.
+
 Let TypeScript infer return types unless a public contract, overload, assertion signature, recursion, or inference limitation requires an annotation. Preserve inference through schemas and factories. Validate unknown input at boundaries and narrow it before use. Fix type mismatches at their source instead of hiding them with broad casts, `any`, or disabled checks.
 
 Keep one component, hook, or cohesive helper concern per file. In apps, import from defining files instead of creating barrel or compatibility re-exports. Libraries may use deliberate public entry points and exports. Keep framework-independent logic separate from framework adapters when both exist.

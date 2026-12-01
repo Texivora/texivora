@@ -9,6 +9,7 @@ export default [
     languageOptions: { parser: typescriptEslint.parser, parserOptions: { ecmaFeatures: { jsx: true } } },
     plugins: { '@stylistic': stylistic },
     rules: {
+      'prefer-template': 'error',
       curly: ['error', 'all'],
       '@stylistic/padding-line-between-statements': [
         'error',

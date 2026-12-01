@@ -37,7 +37,7 @@ export function WorkspaceImageEditor({
 
     try {
       const response = await fetch(
-        '/api/workspaces/' + encodeURIComponent(workspace.id) + '/image',
+        `/api/workspaces/${encodeURIComponent(workspace.id)}/image`,
         file ? { method: 'PUT', headers: { 'content-type': file.type }, body: file } : { method: 'DELETE' },
       );
 

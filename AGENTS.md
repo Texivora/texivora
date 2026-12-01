@@ -26,6 +26,8 @@ Read README.md, docs/roadmap.md, docs/decisions.md and the relevant subsystem do
 
 ## Non-negotiable engineering rules
 
+- Use template literals for string interpolation instead of string concatenation with +; enforce this in lint checks.
+
 - Shared UI must favor composition. Expose structural primitives with children, className and native element props so callers control content, placement and markup. Do not hardcode page titles, descriptions, actions or other presentation regions behind content/configuration props; compose them with components such as PageHeader, PageTitle and PageActions. Feature components may accept the domain data and callbacks they need.
 - Define recurring resource-page structure once in React Layout's shared renderer. Use schema-backed options and props.include for page configuration, and props.custom for runtime data/state. Keep action content as composable React nodes. Use generated pages for the standard structure; reserve makeComposable for a page that actually rearranges or replaces semantic regions instead of repeating the shared template.
 - Prefer shadcn context menus for useful contextual actions on resource items, rows, cards and similar interactive surfaces. Keep important actions discoverable, support keyboard interaction, and use Link elements for navigation actions, including menu items.

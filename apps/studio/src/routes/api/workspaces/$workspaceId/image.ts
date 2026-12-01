@@ -62,7 +62,7 @@ async function handleImage({ request, params }: { request: Request; params: { wo
             return Response.json({ message: 'Choose a PNG, JPEG or WebP image up to 1 MB.' }, { status: 400 });
           }
 
-          uploadedKey = 'workspaces/' + workspace.id + '/' + crypto.randomUUID();
+          uploadedKey = `workspaces/${workspace.id}/${crypto.randomUUID()}`;
           await env.WORKSPACE_IMAGES.put(uploadedKey, bytes, { httpMetadata: { contentType } });
         }
 

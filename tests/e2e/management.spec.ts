@@ -90,27 +90,27 @@ async function createApplication(page: Page, name: string) {
 test('dedicated application routes enforce invitation scope, direct denial and revocation', async ({ page, browser }) => {
   test.setTimeout(90000);
   const suffix = crypto.randomUUID().slice(0, 8);
-  await register(page, 'owner-' + suffix + '@example.test', 'Test owner');
-  const workspaceName = 'Workspace ' + suffix;
+  await register(page, `owner-${suffix}@example.test`, 'Test owner');
+  const workspaceName = `Workspace ${suffix}`;
   const workspaceUrl = await createWorkspace(page, workspaceName);
-  const firstName = 'Application ' + suffix;
+  const firstName = `Application ${suffix}`;
   const firstUrl = await createApplication(page, firstName);
   await page.reload();
   await expect(page.getByRole('heading', { name: firstName, level: 1, exact: true })).toBeVisible();
   await pageAction(page, 'Manage application');
   await expect(page).toHaveURL(/panel=edit/);
   await expect(page.getByLabel('Application name')).toHaveValue(firstName);
-  const updatedName = 'Updated ' + suffix;
+  const updatedName = `Updated ${suffix}`;
   await page.getByLabel('Application name').fill(updatedName);
   await page.getByRole('button', { name: 'Save application' }).click();
   await expect(page.getByRole('heading', { name: updatedName, level: 1, exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Back to ' + workspaceName, exact: true }).click();
-  const siblingName = 'Sibling ' + suffix;
+  await page.getByRole('link', { name: `Back to ${workspaceName}`, exact: true }).click();
+  const siblingName = `Sibling ${suffix}`;
   const siblingUrl = await createApplication(page, siblingName);
   await pageAction(page, 'Manage application');
   await expect(page).toHaveURL(/panel=edit/);
   await expect(page.getByLabel('Application name')).toHaveValue(siblingName);
-  const privateName = 'Private sibling ' + suffix;
+  const privateName = `Private sibling ${suffix}`;
   await page.getByLabel('Application name').fill(privateName);
   const mutationPromise = page.waitForRequest(
     (request) => request.method() === 'POST' && decodeURIComponent(request.postData() ?? '').includes(privateName),
@@ -120,7 +120,7 @@ test('dedicated application routes enforce invitation scope, direct denial and r
   await expect(page.getByRole('heading', { name: privateName, level: 1, exact: true })).toBeVisible();
   const clientContext = await browser.newContext();
   const clientPage = await clientContext.newPage();
-  const clientEmail = 'client-' + suffix + '@example.test';
+  const clientEmail = `client-${suffix}@example.test`;
   await register(clientPage, clientEmail, 'Test client');
   await page.getByRole('navigation', { name: 'Application navigation' }).getByRole('link', { name: updatedName, exact: true }).click();
   await expect(page).toHaveURL(firstUrl);
@@ -199,9 +199,9 @@ test('the public homepage is separate from the protected Studio', async ({ page 
 test('sidebar lists only the selected workspace applications and preserves the Studio shell', async ({ page }) => {
   test.setTimeout(90000);
   const suffix = crypto.randomUUID().slice(0, 8);
-  await register(page, 'sidebar-' + suffix + '@example.test', 'Workspace owner');
+  await register(page, `sidebar-${suffix}@example.test`, 'Workspace owner');
   await expect(page.getByRole('button', { name: 'Switch workspace', exact: true }).locator('img')).toBeVisible();
-  const firstWorkspace = 'First ' + suffix;
+  const firstWorkspace = `First ${suffix}`;
   const firstWorkspaceUrl = await createWorkspace(page, firstWorkspace);
   const addApplication = page
     .getByRole('navigation', { name: 'Application navigation' })
@@ -209,12 +209,12 @@ test('sidebar lists only the selected workspace applications and preserves the S
   await expect(addApplication).toHaveText('Add application');
   await expect(page.locator('[data-slot="workspace-heading"]')).toHaveText(firstWorkspace);
   await expect(page.getByRole('button', { name: 'Switch workspace' }).locator('[data-slot="avatar-fallback"]')).toHaveText('F');
-  const firstApp = 'First application ' + suffix;
+  const firstApp = `First application ${suffix}`;
   const firstAppUrl = await createApplication(page, firstApp);
   await expect(addApplication).toHaveText('');
-  const secondWorkspace = 'Second ' + suffix;
+  const secondWorkspace = `Second ${suffix}`;
   const secondWorkspaceUrl = await createWorkspace(page, secondWorkspace);
-  const secondApp = 'Second application ' + suffix;
+  const secondApp = `Second application ${suffix}`;
   await createApplication(page, secondApp);
   const nav = page.getByRole('navigation', { name: 'Application navigation' });
   await expect(nav.getByRole('link', { name: secondApp, exact: true })).toBeVisible();
@@ -273,11 +273,11 @@ test('sidebar lists only the selected workspace applications and preserves the S
 test('workspace images persist privately, fall back to initials, and switcher menu items are links', async ({ page, browser }) => {
   test.setTimeout(90000);
   const suffix = crypto.randomUUID().slice(0, 8);
-  await register(page, 'image-owner-' + suffix + '@example.test', 'Image owner');
-  const name = 'Gallery ' + suffix;
+  await register(page, `image-owner-${suffix}@example.test`, 'Image owner');
+  const name = `Gallery ${suffix}`;
   const workspaceUrl = await createWorkspace(page, name);
   const workspaceId = workspaceUrl.split('/').at(-1);
-  const endpoint = '/api/workspaces/' + workspaceId + '/image';
+  const endpoint = `/api/workspaces/${workspaceId}/image`;
   const switcher = page.getByRole('button', { name: 'Switch workspace' });
   const workspaceHeading = page.locator('[data-slot="workspace-heading"]');
   await expect(workspaceHeading).toHaveText(name);
@@ -297,7 +297,7 @@ test('workspace images persist privately, fall back to initials, and switcher me
   await expect(contextMenu.getByRole('menuitem', { name: 'Open in new tab', exact: true })).toHaveAttribute('target', '_blank');
   await expect(contextMenu.getByRole('menuitem', { name: 'Workspace settings', exact: true })).toHaveAttribute(
     'href',
-    workspaceUrl + '?panel=edit',
+    `${workspaceUrl}?panel=edit`,
   );
   await contextMenu.getByRole('menuitem', { name: 'Workspace settings', exact: true }).click();
   await expect(page.locator('[data-slot="dropdown-menu-content"]')).toHaveCount(0);
@@ -311,7 +311,7 @@ test('workspace images persist privately, fall back to initials, and switcher me
   const saved = await firstUpload;
   expect(saved.status()).toBe(200);
   expect(saved.headers()['x-execution-id']).toMatch(/^[0-9a-f-]{36}$/);
-  const image = switcher.getByRole('img', { name: name + ' workspace image', exact: true });
+  const image = switcher.getByRole('img', { name: `${name} workspace image`, exact: true });
   await expect(image).toBeVisible();
   const firstSource = await image.getAttribute('src');
   await page.reload();
@@ -331,7 +331,7 @@ test('workspace images persist privately, fall back to initials, and switcher me
   await page.screenshot({ path: 'test-results/studio-workspace-image.png', fullPage: true });
   const context = await browser.newContext();
   const other = await context.newPage();
-  await register(other, 'image-other-' + suffix + '@example.test', 'Other user');
+  await register(other, `image-other-${suffix}@example.test`, 'Other user');
   expect((await other.request.get(endpoint)).status()).toBe(403);
   expect(
     (await other.request.put(endpoint, { headers: { origin: 'http://localhost:3000', 'content-type': 'image/png' }, data: png })).status(),
@@ -374,11 +374,11 @@ test('workspace images persist privately, fall back to initials, and switcher me
 
 test('workspace CRUD supports renaming, cancellation and confirmed deletion through its context menu', async ({ page }) => {
   const suffix = crypto.randomUUID().slice(0, 8);
-  await register(page, 'crud-' + suffix + '@example.test', 'Workspace owner');
-  const workspaceUrl = await createWorkspace(page, 'Original ' + suffix);
-  const applicationUrl = await createApplication(page, 'Delete application ' + suffix);
-  await page.goto(workspaceUrl + '?panel=edit');
-  const name = 'Renamed ' + suffix;
+  await register(page, `crud-${suffix}@example.test`, 'Workspace owner');
+  const workspaceUrl = await createWorkspace(page, `Original ${suffix}`);
+  const applicationUrl = await createApplication(page, `Delete application ${suffix}`);
+  await page.goto(`${workspaceUrl}?panel=edit`);
+  const name = `Renamed ${suffix}`;
   await page.getByLabel('Workspace name').fill(name);
   await page.getByRole('button', { name: 'Save workspace' }).click();
   await expect(page.getByRole('heading', { name, level: 1, exact: true })).toBeVisible();
@@ -394,7 +394,7 @@ test('workspace CRUD supports renaming, cancellation and confirmed deletion thro
   await page.getByLabel('Type the workspace name to confirm').fill(name);
   await page.getByRole('button', { name: 'Delete workspace', exact: true }).click();
   await expect(page).toHaveURL('/studio/workspaces');
-  await expect(page.getByRole('link', { name: 'Open ' + name, exact: true })).toHaveCount(0);
+  await expect(page.getByRole('link', { name: `Open ${name}`, exact: true })).toHaveCount(0);
   await page.reload();
   await page.getByRole('button', { name: 'Switch workspace' }).click();
   await expect(page.getByRole('menuitem', { name, exact: true })).toHaveCount(0);
@@ -408,8 +408,8 @@ test('workspace CRUD supports renaming, cancellation and confirmed deletion thro
 test('resource layout renders loading and failure states and recovers through retry', async ({ page }) => {
   test.setTimeout(60000);
   const suffix = crypto.randomUUID().slice(0, 8);
-  await register(page, 'layout-states-' + suffix + '@example.test', 'Layout owner');
-  const name = 'Layout workspace ' + suffix;
+  await register(page, `layout-states-${suffix}@example.test`, 'Layout owner');
+  const name = `Layout workspace ${suffix}`;
   let workspaceQueryPath = '';
   page.on('response', async (response) => {
     const url = new URL(response.url());
@@ -426,7 +426,7 @@ test('resource layout renders loading and failure states and recovers through re
   });
   await createWorkspace(page, name);
   await expect.poll(() => workspaceQueryPath.length > 0).toBe(true);
-  const pattern = '**' + workspaceQueryPath + '**';
+  const pattern = `**${workspaceQueryPath}**`;
   await page.route(pattern, (route) =>
     route.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"Simulated unavailable"}' }),
   );

@@ -40,14 +40,14 @@ export const studioLayouts = defineResourceLayout.withLayout({
   },
   layout: {
     composables: (create) => ({
-      Layout: create({ name: ({ capitalize, resource }) => capitalize(resource) + 'Page', wrapWith: StudioPage }),
-      Header: create({ name: ({ capitalize, resource }) => capitalize(resource) + 'Header', wrapWith: StudioPageHeader }),
-      Heading: create({ name: ({ capitalize, resource }) => capitalize(resource) + 'Heading', wrapWith: PageHeading }),
-      Title: create({ name: ({ capitalize, resource }) => capitalize(resource) + 'Title', wrapWith: PageTitle }),
-      Description: create({ name: ({ capitalize, resource }) => capitalize(resource) + 'Description', wrapWith: PageDescription }),
-      Actions: create({ name: ({ capitalize, resource }) => capitalize(resource) + 'Actions', wrapWith: PageActions }),
-      Menu: create({ name: ({ capitalize, resource }) => capitalize(resource) + 'Menu', wrapWith: StudioPageMenu }),
-      Content: create({ name: ({ capitalize, resource }) => capitalize(resource) + 'Content', wrapWith: StudioPageContent }),
+      Layout: create({ name: ({ capitalize, resource }) => `${capitalize(resource)}Page`, wrapWith: StudioPage }),
+      Header: create({ name: ({ capitalize, resource }) => `${capitalize(resource)}Header`, wrapWith: StudioPageHeader }),
+      Heading: create({ name: ({ capitalize, resource }) => `${capitalize(resource)}Heading`, wrapWith: PageHeading }),
+      Title: create({ name: ({ capitalize, resource }) => `${capitalize(resource)}Title`, wrapWith: PageTitle }),
+      Description: create({ name: ({ capitalize, resource }) => `${capitalize(resource)}Description`, wrapWith: PageDescription }),
+      Actions: create({ name: ({ capitalize, resource }) => `${capitalize(resource)}Actions`, wrapWith: PageActions }),
+      Menu: create({ name: ({ capitalize, resource }) => `${capitalize(resource)}Menu`, wrapWith: StudioPageMenu }),
+      Content: create({ name: ({ capitalize, resource }) => `${capitalize(resource)}Content`, wrapWith: StudioPageContent }),
     }),
     render: {
       default: {
