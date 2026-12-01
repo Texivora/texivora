@@ -15,7 +15,8 @@
     "test:integration": "node scripts/test-integration.mjs",
     "test:e2e": "playwright test",
     "lint": "eslint .",
-    "lint:fix": "eslint --fix ."
+    "lint:fix": "eslint --fix .",
+    "prepare": "node scripts/setup-git-hooks.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.4",
@@ -24,9 +25,17 @@
     "@playwright/test": "^1.65.1",
     "@stylistic/eslint-plugin": "^5.10.0",
     "eslint": "^10.14.0",
+    "lint-staged": "^17.6.3",
     "tsx": "^4.23.15",
     "typescript": "^6.0.3",
     "typescript-eslint": "^8.72.1",
     "vite-plus": "^1.5.0"
+  },
+  "lint-staged": {
+    "*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}": [
+      "biome check --write --linter-enabled=false --no-errors-on-unmatched",
+      "eslint --fix"
+    ],
+    "*.{json,jsonc,css}": "biome check --write --linter-enabled=false --no-errors-on-unmatched"
   }
 }

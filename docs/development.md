@@ -81,3 +81,5 @@ CI retains the existing affected-package format/typecheck/unit/build checks and 
 The command retains the repository's ESLint fix pass for coding conventions. `pnpm format:check` checks Biome formatting and ESLint; `pnpm lint` and `pnpm lint:fix` run ESLint separately.
 
 `pnpm format` also applies Biome's `organizeImports` assist to sort import sources and named imports and merge compatible duplicate imports. `pnpm format:check` rejects unsorted imports. Biome linting stays disabled in these commands; ESLint continues enforcing the repository coding rules.
+
+`pnpm install` installs the tracked pre-commit hook through the root prepare script. Commits run lint-staged, applying the same Biome formatting/import organization and ESLint fixes to staged source files. lint-staged preserves unstaged changes, including partially staged files, and stages formatter changes automatically.
