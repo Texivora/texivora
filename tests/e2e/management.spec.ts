@@ -46,6 +46,8 @@ test('owner management, application-only invitation, direct denial and revocatio
   await expect(page.getByRole('heading', { name: `Workspace ${suffix}` })).toBeVisible();
   await page.getByRole('link', { name: 'Applications', exact: true }).click();
   await page.getByRole('button', { name: 'Register application', exact: true }).first().click();
+  await expect(page).toHaveURL(/editor=new/);
+  await expect(page.getByRole('heading', { name: 'Register application', exact: true })).toBeVisible();
   await page.getByLabel('Application name').fill(`Application ${suffix}`);
   await page.getByLabel('External URL').fill('https://example.com');
   await page.getByLabel('Description').fill('A real persisted application.');
@@ -54,16 +56,20 @@ test('owner management, application-only invitation, direct denial and revocatio
   await page.reload();
   await expect(page.getByRole('heading', { name: `Application ${suffix}` })).toBeVisible();
   await page.getByRole('button', { name: 'Manage application' }).click();
+  await expect(page.getByRole('heading', { name: 'Edit application', exact: true })).toBeVisible();
   await page.getByLabel('Application name').fill(`Updated ${suffix}`);
   await page.getByRole('button', { name: 'Save application' }).click();
   await expect(page.getByRole('heading', { name: `Updated ${suffix}` })).toBeVisible();
 
   await page.getByRole('button', { name: 'Register application', exact: true }).click();
+  await expect(page).toHaveURL(/editor=new/);
+  await expect(page.getByRole('heading', { name: 'Register application', exact: true })).toBeVisible();
   await page.getByLabel('Application name').fill(`Sibling ${suffix}`);
   await page.getByRole('button', { name: 'Save application' }).click();
   const siblingCard = page.getByRole('article').filter({ has: page.getByRole('heading', { name: `Sibling ${suffix}` }) });
   await expect(siblingCard).toBeVisible();
   await siblingCard.getByRole('button', { name: 'Manage application' }).click();
+  await expect(page.getByRole('heading', { name: 'Edit application', exact: true })).toBeVisible();
   await page.getByLabel('Application name').fill(`Private sibling ${suffix}`);
   const mutationPromise = page.waitForRequest(
     (request) => request.method() === 'POST' && decodeURIComponent(request.postData() ?? '').includes(`Private sibling ${suffix}`),

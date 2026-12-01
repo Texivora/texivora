@@ -4,7 +4,7 @@ import { useForm } from '@tanstack/react-form';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { Building2, ArrowUpRight, Plus } from 'lucide-react';
 
@@ -39,6 +39,7 @@ export const Route = createFileRoute('/studio/workspaces')({
   validateSearch: (search: Record<string, unknown>): { editor?: string | undefined } => ({
     editor: typeof search.editor === 'string' && search.editor.length > 0 ? search.editor : undefined,
   }),
+  remountDeps: ({ search }) => search.editor ?? null,
   component: WorkspacesPage,
 });
 
@@ -53,7 +54,6 @@ function WorkspacesPage() {
   const editingWorkspace = query.data?.find((workspace) => workspace.id === editor);
   const editingId = editingWorkspace?.id;
   const isOpen = editor === 'new' || Boolean(editingWorkspace);
-  const initializedEditor = useRef<string | undefined>(undefined);
   const [error, setError] = useState('');
   const [isHydrated, setIsHydrated] = useState(false);
   const form = useForm({
@@ -66,7 +66,6 @@ function WorkspacesPage() {
         await saveWorkspace({ data: { value, ...(editingId ? { id: editingId } : {}) } });
         await queryClient.invalidateQueries({ queryKey });
         await closeEditor();
-        form.reset();
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : 'Unable to save workspace.');
       }
@@ -76,23 +75,6 @@ function WorkspacesPage() {
   useEffect(() => {
     setIsHydrated(true);
   }, []);
-
-  useLayoutEffect(() => {
-    if (!editor) {
-      initializedEditor.current = undefined;
-      setError('');
-
-      return;
-    }
-
-    if (!isOpen || initializedEditor.current === editor) {
-      return;
-    }
-
-    initializedEditor.current = editor;
-    setError('');
-    form.reset({ name: editingWorkspace?.name ?? '' });
-  }, [editor, isOpen, editingWorkspace, form]);
 
   async function closeEditor() {
     await navigate({ search: { workspace: selectedWorkspace }, resetScroll: false });

@@ -8,7 +8,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useForm } from '@tanstack/react-form';
 
-import { useEffect, useLayoutEffect, useRef, useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import { AppWindow, ArrowUpRight, Plus } from 'lucide-react';
 
@@ -50,6 +50,7 @@ export const Route = createFileRoute('/studio/')({
     editor: typeof search.editor === 'string' && search.editor.length > 0 ? search.editor : undefined,
     share: !search.editor && typeof search.share === 'string' && search.share.length > 0 ? search.share : undefined,
   }),
+  remountDeps: ({ search }) => ({ workspace: search.workspace, editor: search.editor }),
   component: ApplicationsPage,
 });
 
@@ -85,7 +86,6 @@ function ApplicationsPage() {
   );
   const editingId = editingApplication?.id;
   const isOpen = Boolean(editor === 'new' ? workspaceQuery.data?.length : editingApplication);
-  const initializedEditor = useRef<string | undefined>(undefined);
   const form = useForm({
     defaultValues: {
       workspaceId:
@@ -105,7 +105,6 @@ function ApplicationsPage() {
         await saveApplication({ data: { workspaceId, value, ...(editingId ? { id: editingId } : {}) } });
         await collection.utils.refetch();
         await closePanel();
-        form.reset();
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : 'Unable to save application.');
       }
@@ -115,40 +114,6 @@ function ApplicationsPage() {
   useEffect(() => {
     setIsHydrated(true);
   }, []);
-
-  useLayoutEffect(() => {
-    const key = `${selectedWorkspace ?? ''}:${editor ?? ''}`;
-
-    if (!editor) {
-      initializedEditor.current = undefined;
-      setError('');
-
-      return;
-    }
-
-    if (!isOpen || initializedEditor.current === key) {
-      return;
-    }
-
-    initializedEditor.current = key;
-    setError('');
-    form.reset(
-      editingApplication
-        ? {
-            workspaceId: editingApplication.workspaceId,
-            name: editingApplication.name,
-            description: editingApplication.description,
-            externalUrl: editingApplication.externalUrl,
-          }
-        : {
-            workspaceId:
-              workspaceQuery.data?.find((workspace) => workspace.id === selectedWorkspace)?.id ?? workspaceQuery.data?.[0]?.id ?? '',
-            name: '',
-            description: '',
-            externalUrl: '',
-          },
-    );
-  }, [editor, selectedWorkspace, isOpen, editingApplication, workspaceQuery.data, form]);
 
   async function closePanel() {
     await navigate({ search: { workspace: selectedWorkspace }, resetScroll: false });
