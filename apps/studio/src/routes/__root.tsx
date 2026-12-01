@@ -1,4 +1,6 @@
-import { createRootRouteWithContext, HeadContent, Outlet, Scripts } from '@tanstack/react-router';
+import { ClientOnly, createRootRouteWithContext, HeadContent, Outlet, Scripts } from '@tanstack/react-router';
+
+import { lazy, Suspense } from 'react';
 
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 
@@ -7,6 +9,8 @@ import stylesheet from '../styles/app.css?url';
 import { RootError } from './-components/error';
 
 import { NotFound } from './-components/not-found';
+
+const Devtools = import.meta.env.DEV ? lazy(() => import('./-components/devtools')) : null;
 
 export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
   head: () => ({
@@ -29,6 +33,13 @@ function Root() {
       <body>
         <QueryClientProvider client={queryClient}>
           <Outlet />
+          {Devtools ? (
+            <ClientOnly>
+              <Suspense fallback={null}>
+                <Devtools />
+              </Suspense>
+            </ClientOnly>
+          ) : null}
         </QueryClientProvider>
         <Scripts />
       </body>

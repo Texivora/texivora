@@ -48,6 +48,12 @@ Integration tests require PostgreSQL and default to the local `platform_test` da
 
 Generate schema changes with `pnpm --filter @management-platform/database db:generate`, review SQL ordering and constraints, then apply with `pnpm --filter @management-platform/database db:migrate` and an explicitly selected `MIGRATION_DATABASE_URL`. The command deliberately does not fall back to runtime `DATABASE_URL`. It applies reviewed migrations followed by `packages/database/permissions/runtime.sql`; provision the restricted `platform_app` login first. Migration execution is separate from application startup. The initial generated scope-constraint migration required placing its unique constraint before the referencing foreign key; fresh-database integration tests cover this ordering.
 
+## Development inspectors
+
+Run `pnpm dev` and open the TanStack Devtools button at the bottom right of any page. Its panels include TanStack Router, Query, Form, React Layout · Studio and React Layout · Auth. The layout inspectors receive the complete definition objects, so created resource pages, semantic composables and mounted activity remain visible. The React Layout Vite plugin adds development source links and temporary render-state previews; previews do not change server authorization or stored data.
+
+The inspector module loads lazily after hydration inside the root Query provider and Router context. An `import.meta.env.DEV` guard removes its dynamic import from production builds, while the Vite plugins retain their default production stripping. There is no production opt-in in this repository. This follows the [TanStack integration](https://tanstack.com/devtools/latest/docs/quick-start) and the installed React Layout devtools plugin contract.
+
 ## Workspace image storage and logging
 
 Workspace CRUD includes confirmed soft deletion from the detail page or switcher's context menu. The additive deleted_at migration is applied by local setup alongside image_key. Runtime may update this marker but cannot hard-delete workspaces or applications. Deleted scopes retain their records and image objects, while server authorization denies their applications, images and invitation acceptance. Integration tests exercise cross-owner denial, grant revocation, audit rollback and concurrent acceptance/deletion.

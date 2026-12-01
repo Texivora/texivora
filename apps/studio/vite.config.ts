@@ -8,6 +8,10 @@ import react from '@vitejs/plugin-react';
 
 import tailwindcss from '@tailwindcss/vite';
 
+import { devtools } from '@tanstack/devtools-vite';
+
+import { reactLayoutDevtools } from '@jfdevelops/react-layout-devtools-vite';
+
 export default defineConfig({
-  plugins: [cloudflare({ viteEnvironment: { name: 'ssr' } }), tanstackStart(), react(), tailwindcss()],
+  plugins: [devtools(), cloudflare({ viteEnvironment: { name: 'ssr' } }), tanstackStart(), reactLayoutDevtools(), react(), tailwindcss()],
 });

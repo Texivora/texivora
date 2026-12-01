@@ -12,7 +12,7 @@ import { Badge } from '@management-platform/ui/components/badge';
 
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@management-platform/ui/components/card';
 
-export const { Shell: AuthShell, createResourceLayout: createAuthLayout } = defineResourceLayout.withLayout({
+export const authLayouts = defineResourceLayout.withLayout({
   resources: ['login', 'signup'],
   options: {
     title: z.string(),
@@ -76,3 +76,5 @@ export const { Shell: AuthShell, createResourceLayout: createAuthLayout } = defi
     },
   },
 });
+
+export const { Shell: AuthShell, createResourceLayout: createAuthLayout } = authLayouts;

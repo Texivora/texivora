@@ -1,5 +1,9 @@
 # Decision register
 
+## Development inspectors
+
+TanStack Devtools hosts Router, Query, Form and separate React Layout inspectors for the Studio and auth definition graphs. Retain the complete definition results and derive existing shell/factory exports from them so inspection uses the same live definitions as the application. Mount the inspectors once at the root, lazily and client-only in development, with development Vite instrumentation. Production builds omit the inspector module and UI; this adds no platform capability or production observability service.
+
 ## Studio layout, workspace images and early logging
 
 The rail's Texivora mark opens the workspace switcher. A separate public-home link sits immediately above the account monogram at the bottom; the monogram opens account details and sign-out. The secondary sidebar contains only the selected workspace heading and applications, without an account footer. Collapsing it preserves the rail and moves the selected workspace's applications into compact, named icon links. On mobile the combined navigation remains a drawer.

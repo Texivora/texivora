@@ -18,7 +18,7 @@ import { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent } from '
 
 import { StudioFrame } from './-components/frame';
 
-export const { Shell: StudioShell, createResourceLayout } = defineResourceLayout.withLayout({
+export const studioLayouts = defineResourceLayout.withLayout({
   resources: ['workspaces', 'applications'],
   shell: {
     render: function ShellRender(_props, { children }) {
@@ -68,3 +68,5 @@ export const { Shell: StudioShell, createResourceLayout } = defineResourceLayout
     },
   },
 });
+
+export const { Shell: StudioShell, createResourceLayout } = studioLayouts;
