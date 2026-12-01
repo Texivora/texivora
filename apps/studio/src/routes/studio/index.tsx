@@ -8,7 +8,7 @@ import { useQuery, useQueryClient } from '@tanstack/react-query';
 
 import { useForm } from '@tanstack/react-form';
 
-import { useEffect, useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { AppWindow, ArrowUpRight, Plus } from 'lucide-react';
 
@@ -24,7 +24,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@management-platform/ui/components/empty';
 
-import { Field, FieldError, FieldGroup, FieldLabel } from '@management-platform/ui/components/field';
+import { Field, FieldError, FieldGroup, FieldLabel, FieldSet } from '@management-platform/ui/components/field';
 
 import { Input } from '@management-platform/ui/components/input';
 
@@ -45,11 +45,18 @@ const ApplicationsLayout = createResourceLayout({
   description: 'Your applications, connected in one place.',
 });
 
-export const Route = createFileRoute('/studio/')({ component: ApplicationsPage });
+export const Route = createFileRoute('/studio/')({
+  validateSearch: (search: Record<string, unknown>): { editor?: string | undefined; share?: string | undefined } => ({
+    editor: typeof search.editor === 'string' && search.editor.length > 0 ? search.editor : undefined,
+    share: !search.editor && typeof search.share === 'string' && search.share.length > 0 ? search.share : undefined,
+  }),
+  component: ApplicationsPage,
+});
 
 function ApplicationsPage() {
   const { user } = Route.useRouteContext();
-  const { workspace: selectedWorkspace } = Route.useSearch();
+  const { workspace: selectedWorkspace, editor, share } = Route.useSearch();
+  const navigate = Route.useNavigate();
   const actorId = user.id;
   const queryClient = useQueryClient();
   const [collection] = useState(() =>
@@ -66,14 +73,30 @@ function ApplicationsPage() {
   );
   const live = useLiveQuery((query) => query.from({ application: collection }).orderBy(({ application }) => application.name, 'asc'));
   const workspaceQuery = useQuery({ queryKey: ['workspaces', actorId], queryFn: () => listWorkspaces() });
-  const [editingId, setEditingId] = useState<string>();
-  const [isOpen, setIsOpen] = useState(false);
   const [error, setError] = useState('');
-  const [sharing, setSharing] = useState<{ id: string; name: string }>();
+  const [isHydrated, setIsHydrated] = useState(false);
   const applications = selectedWorkspace ? live.data.filter((application) => application.workspaceId === selectedWorkspace) : live.data;
   const workspaceName = workspaceQuery.data?.find((workspace) => workspace.id === selectedWorkspace)?.name;
+  const editingApplication = applications.find(
+    (application) => application.id === editor && workspaceQuery.data?.some((workspace) => workspace.id === application.workspaceId),
+  );
+  const sharing = applications.find(
+    (application) => application.id === share && workspaceQuery.data?.some((workspace) => workspace.id === application.workspaceId),
+  );
+  const editingId = editingApplication?.id;
+  const isOpen = Boolean(editor === 'new' ? workspaceQuery.data?.length : editingApplication);
+  const initializedEditor = useRef<string | undefined>(undefined);
   const form = useForm({
-    defaultValues: { workspaceId: '', name: '', description: '', externalUrl: '' },
+    defaultValues: {
+      workspaceId:
+        editingApplication?.workspaceId ??
+        workspaceQuery.data?.find((workspace) => workspace.id === selectedWorkspace)?.id ??
+        workspaceQuery.data?.[0]?.id ??
+        '',
+      name: editingApplication?.name ?? '',
+      description: editingApplication?.description ?? '',
+      externalUrl: editingApplication?.externalUrl ?? '',
+    },
     validators: { onSubmit: applicationInput.extend({ workspaceId: applicationInput.shape.name }) },
     onSubmit: async ({ value: { workspaceId, ...value } }) => {
       setError('');
@@ -81,7 +104,7 @@ function ApplicationsPage() {
       try {
         await saveApplication({ data: { workspaceId, value, ...(editingId ? { id: editingId } : {}) } });
         await collection.utils.refetch();
-        setIsOpen(false);
+        await closePanel();
         form.reset();
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : 'Unable to save application.');
@@ -90,19 +113,49 @@ function ApplicationsPage() {
   });
 
   useEffect(() => {
-    setIsOpen(false);
-    setSharing(undefined);
-  }, [selectedWorkspace]);
+    setIsHydrated(true);
+  }, []);
+
+  useLayoutEffect(() => {
+    const key = `${selectedWorkspace ?? ''}:${editor ?? ''}`;
+
+    if (!editor) {
+      initializedEditor.current = undefined;
+      setError('');
+
+      return;
+    }
+
+    if (!isOpen || initializedEditor.current === key) {
+      return;
+    }
+
+    initializedEditor.current = key;
+    setError('');
+    form.reset(
+      editingApplication
+        ? {
+            workspaceId: editingApplication.workspaceId,
+            name: editingApplication.name,
+            description: editingApplication.description,
+            externalUrl: editingApplication.externalUrl,
+          }
+        : {
+            workspaceId:
+              workspaceQuery.data?.find((workspace) => workspace.id === selectedWorkspace)?.id ?? workspaceQuery.data?.[0]?.id ?? '',
+            name: '',
+            description: '',
+            externalUrl: '',
+          },
+    );
+  }, [editor, selectedWorkspace, isOpen, editingApplication, workspaceQuery.data, form]);
+
+  async function closePanel() {
+    await navigate({ search: { workspace: selectedWorkspace }, resetScroll: false });
+  }
 
   function openCreate() {
-    setEditingId(undefined);
-    form.reset();
-    form.setFieldValue(
-      'workspaceId',
-      workspaceQuery.data?.find((workspace) => workspace.id === selectedWorkspace)?.id ?? workspaceQuery.data?.[0]?.id ?? '',
-    );
-    setError('');
-    setIsOpen(true);
+    void navigate({ search: { workspace: selectedWorkspace, editor: 'new' }, resetScroll: false });
   }
 
   return (
@@ -152,7 +205,11 @@ function ApplicationsPage() {
                 </CardHeader>
                 <CardContent className="flex flex-col items-start gap-2">
                   {canManage ? (
-                    <Button variant="link" className="px-0" onClick={() => setSharing({ id: application.id, name: application.name })}>
+                    <Button
+                      variant="link"
+                      className="px-0"
+                      onClick={() => void navigate({ search: { workspace: selectedWorkspace, share: application.id }, resetScroll: false })}
+                    >
                       Share application
                     </Button>
                   ) : null}
@@ -173,14 +230,7 @@ function ApplicationsPage() {
                       variant="ghost"
                       className="w-full justify-between"
                       onClick={() => {
-                        setEditingId(application.id);
-                        form.reset();
-                        form.setFieldValue('workspaceId', application.workspaceId);
-                        form.setFieldValue('name', application.name);
-                        form.setFieldValue('description', application.description);
-                        form.setFieldValue('externalUrl', application.externalUrl);
-                        setError('');
-                        setIsOpen(true);
+                        void navigate({ search: { workspace: selectedWorkspace, editor: application.id }, resetScroll: false });
                       }}
                     >
                       Manage application
@@ -222,13 +272,7 @@ function ApplicationsPage() {
         </div>
       )}
       {sharing ? (
-        <SharingPanel
-          key={sharing.id}
-          applicationId={sharing.id}
-          name={sharing.name}
-          actorId={actorId}
-          onClose={() => setSharing(undefined)}
-        />
+        <SharingPanel key={sharing.id} applicationId={sharing.id} name={sharing.name} actorId={actorId} onClose={() => void closePanel()} />
       ) : null}
       {isOpen ? (
         <Card role="region" aria-label="Application details" className="mt-8 max-w-xl">
@@ -244,101 +288,103 @@ function ApplicationsPage() {
                 void form.handleSubmit();
               }}
             >
-              <FieldGroup>
-                <form.Field name="workspaceId">
-                  {(field) => (
-                    <Field data-invalid={field.state.meta.errors.length > 0}>
-                      <FieldLabel htmlFor="application-workspace">Workspace</FieldLabel>
-                      <Select
-                        name="workspaceId"
-                        required
-                        disabled={Boolean(editingId)}
-                        value={field.state.value}
-                        onValueChange={field.handleChange}
-                      >
-                        <SelectTrigger id="application-workspace" className="w-full">
-                          <SelectValue placeholder="Select a workspace" />
-                        </SelectTrigger>
-                        <SelectContent>
-                          {workspaceQuery.data?.map((workspace) => (
-                            <SelectItem key={workspace.id} value={workspace.id}>
-                              {workspace.name}
-                            </SelectItem>
-                          ))}
-                        </SelectContent>
-                      </Select>
-                      <FieldError errors={field.state.meta.errors} />
-                    </Field>
-                  )}
-                </form.Field>
-                <form.Field name="name">
-                  {(field) => (
-                    <Field data-invalid={field.state.meta.errors.length > 0}>
-                      <FieldLabel htmlFor="application-name">Application name</FieldLabel>
-                      <Input
-                        id="application-name"
-                        autoFocus
-                        required
-                        maxLength={100}
-                        value={field.state.value}
-                        onBlur={field.handleBlur}
-                        onChange={(event) => field.handleChange(event.target.value)}
-                        placeholder="e.g. Client website"
-                      />
-                      <FieldError errors={field.state.meta.errors} />
-                    </Field>
-                  )}
-                </form.Field>
-                <form.Field name="externalUrl">
-                  {(field) => (
-                    <Field data-invalid={field.state.meta.errors.length > 0}>
-                      <FieldLabel htmlFor="application-url">External URL</FieldLabel>
-                      <Input
-                        id="application-url"
-                        type="url"
-                        value={field.state.value}
-                        onBlur={field.handleBlur}
-                        onChange={(event) => field.handleChange(event.target.value)}
-                        placeholder="https://example.com"
-                      />
-                      <FieldError errors={field.state.meta.errors} />
-                    </Field>
-                  )}
-                </form.Field>
-                <form.Field name="description">
-                  {(field) => (
-                    <Field data-invalid={field.state.meta.errors.length > 0}>
-                      <FieldLabel htmlFor="application-description">Description</FieldLabel>
-                      <Textarea
-                        id="application-description"
-                        maxLength={1000}
-                        value={field.state.value}
-                        onBlur={field.handleBlur}
-                        onChange={(event) => field.handleChange(event.target.value)}
-                        placeholder="What is this application for?"
-                      />
-                      <FieldError errors={field.state.meta.errors} />
-                    </Field>
-                  )}
-                </form.Field>
-                {error ? (
-                  <Alert variant="destructive">
-                    <AlertDescription>{error}</AlertDescription>
-                  </Alert>
-                ) : null}
-                <div className="flex justify-end gap-3">
-                  <Button type="button" variant="outline" onClick={() => setIsOpen(false)}>
-                    Cancel
-                  </Button>
-                  <form.Subscribe selector={(state) => state.isSubmitting}>
-                    {(busy) => (
-                      <Button type="submit" disabled={busy}>
-                        {busy ? 'Saving…' : 'Save application'}
-                      </Button>
+              <FieldSet disabled={!isHydrated}>
+                <FieldGroup>
+                  <form.Field name="workspaceId">
+                    {(field) => (
+                      <Field data-invalid={field.state.meta.errors.length > 0}>
+                        <FieldLabel htmlFor="application-workspace">Workspace</FieldLabel>
+                        <Select
+                          name="workspaceId"
+                          required
+                          disabled={Boolean(editingId)}
+                          value={field.state.value}
+                          onValueChange={field.handleChange}
+                        >
+                          <SelectTrigger id="application-workspace" className="w-full">
+                            <SelectValue placeholder="Select a workspace" />
+                          </SelectTrigger>
+                          <SelectContent>
+                            {workspaceQuery.data?.map((workspace) => (
+                              <SelectItem key={workspace.id} value={workspace.id}>
+                                {workspace.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                        <FieldError errors={field.state.meta.errors} />
+                      </Field>
                     )}
-                  </form.Subscribe>
-                </div>
-              </FieldGroup>
+                  </form.Field>
+                  <form.Field name="name">
+                    {(field) => (
+                      <Field data-invalid={field.state.meta.errors.length > 0}>
+                        <FieldLabel htmlFor="application-name">Application name</FieldLabel>
+                        <Input
+                          id="application-name"
+                          autoFocus
+                          required
+                          maxLength={100}
+                          value={field.state.value}
+                          onBlur={field.handleBlur}
+                          onChange={(event) => field.handleChange(event.target.value)}
+                          placeholder="e.g. Client website"
+                        />
+                        <FieldError errors={field.state.meta.errors} />
+                      </Field>
+                    )}
+                  </form.Field>
+                  <form.Field name="externalUrl">
+                    {(field) => (
+                      <Field data-invalid={field.state.meta.errors.length > 0}>
+                        <FieldLabel htmlFor="application-url">External URL</FieldLabel>
+                        <Input
+                          id="application-url"
+                          type="url"
+                          value={field.state.value}
+                          onBlur={field.handleBlur}
+                          onChange={(event) => field.handleChange(event.target.value)}
+                          placeholder="https://example.com"
+                        />
+                        <FieldError errors={field.state.meta.errors} />
+                      </Field>
+                    )}
+                  </form.Field>
+                  <form.Field name="description">
+                    {(field) => (
+                      <Field data-invalid={field.state.meta.errors.length > 0}>
+                        <FieldLabel htmlFor="application-description">Description</FieldLabel>
+                        <Textarea
+                          id="application-description"
+                          maxLength={1000}
+                          value={field.state.value}
+                          onBlur={field.handleBlur}
+                          onChange={(event) => field.handleChange(event.target.value)}
+                          placeholder="What is this application for?"
+                        />
+                        <FieldError errors={field.state.meta.errors} />
+                      </Field>
+                    )}
+                  </form.Field>
+                  {error ? (
+                    <Alert variant="destructive">
+                      <AlertDescription>{error}</AlertDescription>
+                    </Alert>
+                  ) : null}
+                  <div className="flex justify-end gap-3">
+                    <Button type="button" variant="outline" onClick={() => void closePanel()}>
+                      Cancel
+                    </Button>
+                    <form.Subscribe selector={(state) => state.isSubmitting}>
+                      {(busy) => (
+                        <Button type="submit" disabled={busy}>
+                          {busy ? 'Saving…' : 'Save application'}
+                        </Button>
+                      )}
+                    </form.Subscribe>
+                  </div>
+                </FieldGroup>
+              </FieldSet>
             </form>
           </CardContent>
         </Card>

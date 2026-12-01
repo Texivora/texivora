@@ -1,5 +1,9 @@
 # Decision register
 
+## URL-driven navigation state
+
+Validated TanStack Router search parameters are the source of truth for navigable Studio state, including selected workspace, resource editor and sharing panel. Components derive the visible mode from the URL and resolve resource IDs against authorized data; query parameters do not establish trusted scope. Form drafts and transient request status stay local. This avoids duplicate local navigation state and makes direct links, refresh and browser history work consistently. The rule also applies to future filters, sorting and pagination when those features are introduced; none are added speculatively.
+
 ## 2026-11-30 — Public homepage and inactive production email
 
 The public homepage lives at `/`; the authenticated management application lives at `/studio`, with workspaces at `/studio/workspaces`. Auth success and invitation acceptance enter Studio. Route modules, the persistent React Layout shell and its supporting components stay colocated under `routes/studio`. The landing page uses existing shared brand tokens and shadcn primitives and describes only implemented Stage 1 behavior.

@@ -4,7 +4,7 @@ import { useForm } from '@tanstack/react-form';
 
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 
-import { useState } from 'react';
+import { useEffect, useLayoutEffect, useRef, useState } from 'react';
 
 import { Building2, ArrowUpRight, Plus } from 'lucide-react';
 
@@ -20,7 +20,7 @@ import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle }
 
 import { Empty, EmptyContent, EmptyDescription, EmptyHeader, EmptyMedia, EmptyTitle } from '@management-platform/ui/components/empty';
 
-import { Field, FieldError, FieldGroup, FieldLabel } from '@management-platform/ui/components/field';
+import { Field, FieldError, FieldGroup, FieldLabel, FieldSet } from '@management-platform/ui/components/field';
 
 import { Input } from '@management-platform/ui/components/input';
 
@@ -35,19 +35,29 @@ const WorkspacesLayout = createResourceLayout({
   description: 'Organize your applications around the people you work with.',
 });
 
-export const Route = createFileRoute('/studio/workspaces')({ component: WorkspacesPage });
+export const Route = createFileRoute('/studio/workspaces')({
+  validateSearch: (search: Record<string, unknown>): { editor?: string | undefined } => ({
+    editor: typeof search.editor === 'string' && search.editor.length > 0 ? search.editor : undefined,
+  }),
+  component: WorkspacesPage,
+});
 
 function WorkspacesPage() {
   const { user } = Route.useRouteContext();
+  const { workspace: selectedWorkspace, editor } = Route.useSearch();
+  const navigate = Route.useNavigate();
   const actorId = user.id;
   const queryClient = useQueryClient();
   const queryKey = ['workspaces', actorId];
   const query = useQuery({ queryKey, queryFn: () => listWorkspaces() });
-  const [editingId, setEditingId] = useState<string>();
-  const [isOpen, setIsOpen] = useState(false);
+  const editingWorkspace = query.data?.find((workspace) => workspace.id === editor);
+  const editingId = editingWorkspace?.id;
+  const isOpen = editor === 'new' || Boolean(editingWorkspace);
+  const initializedEditor = useRef<string | undefined>(undefined);
   const [error, setError] = useState('');
+  const [isHydrated, setIsHydrated] = useState(false);
   const form = useForm({
-    defaultValues: { name: '' },
+    defaultValues: { name: editingWorkspace?.name ?? '' },
     validators: { onSubmit: workspaceInput },
     onSubmit: async ({ value }) => {
       setError('');
@@ -55,7 +65,7 @@ function WorkspacesPage() {
       try {
         await saveWorkspace({ data: { value, ...(editingId ? { id: editingId } : {}) } });
         await queryClient.invalidateQueries({ queryKey });
-        setIsOpen(false);
+        await closeEditor();
         form.reset();
       } catch (cause) {
         setError(cause instanceof Error ? cause.message : 'Unable to save workspace.');
@@ -63,11 +73,33 @@ function WorkspacesPage() {
     },
   });
 
-  function openCreate() {
-    setEditingId(undefined);
-    form.reset();
+  useEffect(() => {
+    setIsHydrated(true);
+  }, []);
+
+  useLayoutEffect(() => {
+    if (!editor) {
+      initializedEditor.current = undefined;
+      setError('');
+
+      return;
+    }
+
+    if (!isOpen || initializedEditor.current === editor) {
+      return;
+    }
+
+    initializedEditor.current = editor;
     setError('');
-    setIsOpen(true);
+    form.reset({ name: editingWorkspace?.name ?? '' });
+  }, [editor, isOpen, editingWorkspace, form]);
+
+  async function closeEditor() {
+    await navigate({ search: { workspace: selectedWorkspace }, resetScroll: false });
+  }
+
+  function openCreate() {
+    void navigate({ search: { workspace: selectedWorkspace, editor: 'new' }, resetScroll: false });
   }
 
   return (
@@ -111,10 +143,7 @@ function WorkspacesPage() {
                   variant="ghost"
                   className="w-full justify-between"
                   onClick={() => {
-                    setEditingId(workspace.id);
-                    form.setFieldValue('name', workspace.name);
-                    setError('');
-                    setIsOpen(true);
+                    void navigate({ search: { workspace: selectedWorkspace, editor: workspace.id }, resetScroll: false });
                   }}
                 >
                   Edit workspace
@@ -155,43 +184,45 @@ function WorkspacesPage() {
                 void form.handleSubmit();
               }}
             >
-              <FieldGroup>
-                <form.Field name="name">
-                  {(field) => (
-                    <Field data-invalid={field.state.meta.errors.length > 0}>
-                      <FieldLabel htmlFor="workspace-name">Workspace name</FieldLabel>
-                      <Input
-                        id="workspace-name"
-                        autoFocus
-                        required
-                        maxLength={100}
-                        value={field.state.value}
-                        onBlur={field.handleBlur}
-                        onChange={(event) => field.handleChange(event.target.value)}
-                        placeholder="e.g. jfdevelops"
-                      />
-                      <FieldError errors={field.state.meta.errors} />
-                    </Field>
-                  )}
-                </form.Field>
-                {error ? (
-                  <Alert variant="destructive">
-                    <AlertDescription>{error}</AlertDescription>
-                  </Alert>
-                ) : null}
-                <div className="flex justify-end gap-3">
-                  <Button variant="outline" type="button" onClick={() => setIsOpen(false)}>
-                    Cancel
-                  </Button>
-                  <form.Subscribe selector={(state) => state.isSubmitting}>
-                    {(busy) => (
-                      <Button disabled={busy} type="submit">
-                        {busy ? 'Saving…' : 'Save workspace'}
-                      </Button>
+              <FieldSet disabled={!isHydrated}>
+                <FieldGroup>
+                  <form.Field name="name">
+                    {(field) => (
+                      <Field data-invalid={field.state.meta.errors.length > 0}>
+                        <FieldLabel htmlFor="workspace-name">Workspace name</FieldLabel>
+                        <Input
+                          id="workspace-name"
+                          autoFocus
+                          required
+                          maxLength={100}
+                          value={field.state.value}
+                          onBlur={field.handleBlur}
+                          onChange={(event) => field.handleChange(event.target.value)}
+                          placeholder="e.g. jfdevelops"
+                        />
+                        <FieldError errors={field.state.meta.errors} />
+                      </Field>
                     )}
-                  </form.Subscribe>
-                </div>
-              </FieldGroup>
+                  </form.Field>
+                  {error ? (
+                    <Alert variant="destructive">
+                      <AlertDescription>{error}</AlertDescription>
+                    </Alert>
+                  ) : null}
+                  <div className="flex justify-end gap-3">
+                    <Button variant="outline" type="button" onClick={() => void closeEditor()}>
+                      Cancel
+                    </Button>
+                    <form.Subscribe selector={(state) => state.isSubmitting}>
+                      {(busy) => (
+                        <Button disabled={busy} type="submit">
+                          {busy ? 'Saving…' : 'Save workspace'}
+                        </Button>
+                      )}
+                    </form.Subscribe>
+                  </div>
+                </FieldGroup>
+              </FieldSet>
             </form>
           </CardContent>
         </Card>
