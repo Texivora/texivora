@@ -1,9 +1,9 @@
-import mark from '../assets/mark.svg';
+import { BrandMark } from './brand-mark';
 
 export function Brand() {
   return (
     <span className="inline-flex items-center gap-2">
-      <img src={mark} alt="" className="size-8 rounded-md" />
+      <BrandMark />
       <span>Texivora</span>
     </span>
   );
