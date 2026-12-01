@@ -2,7 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 
 import { getRequestHeaders } from '@tanstack/react-start/server';
 
-import { applicationInput, workspaceInput } from '@management-platform/kernel';
+import { applicationInput, workspaceInput } from '@texivora/kernel';
 
 import { z } from 'zod';
 

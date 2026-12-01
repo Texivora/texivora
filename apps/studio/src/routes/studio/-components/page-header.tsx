@@ -1,10 +1,10 @@
 import type { ComponentProps } from 'react';
 
-import { PageHeader } from '@management-platform/ui/components/page';
+import { PageHeader } from '@texivora/ui/components/page';
 
-import { SidebarTrigger } from '@management-platform/ui/components/sidebar';
+import { SidebarTrigger } from '@texivora/ui/components/sidebar';
 
-import { cn } from '@management-platform/ui/lib/utils';
+import { cn } from '@texivora/ui/lib/utils';
 
 export function StudioPageHeader({ className, children, ...props }: ComponentProps<typeof PageHeader>) {
   return (

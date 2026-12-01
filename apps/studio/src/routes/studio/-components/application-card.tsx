@@ -2,11 +2,11 @@ import { Link } from '@tanstack/react-router';
 
 import { AppWindow, ArrowUpRight } from 'lucide-react';
 
-import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from '@management-platform/ui/components/card';
+import { Card, CardContent, CardFooter, CardHeader, CardTitle, CardDescription } from '@texivora/ui/components/card';
 
-import { Button } from '@management-platform/ui/components/button';
+import { Button } from '@texivora/ui/components/button';
 
-import { Badge } from '@management-platform/ui/components/badge';
+import { Badge } from '@texivora/ui/components/badge';
 
 import type { listApplications } from '../../../server/functions';
 

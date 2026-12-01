@@ -4,13 +4,13 @@ import { useQueryClient } from '@tanstack/react-query';
 
 import { Upload, Trash2 } from 'lucide-react';
 
-import { Button } from '@management-platform/ui/components/button';
+import { Button } from '@texivora/ui/components/button';
 
-import { Input } from '@management-platform/ui/components/input';
+import { Input } from '@texivora/ui/components/input';
 
-import { Field, FieldLabel, FieldDescription } from '@management-platform/ui/components/field';
+import { Field, FieldLabel, FieldDescription } from '@texivora/ui/components/field';
 
-import { Alert, AlertDescription } from '@management-platform/ui/components/alert';
+import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 
 import { WorkspaceAvatar } from '../../-components/workspace-avatar';
 

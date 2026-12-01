@@ -1,10 +1,10 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 
-import { createDatabase } from '@management-platform/database';
+import { createDatabase } from '@texivora/database';
 
-import { applicationGrants, auditEvents, invitations, user, workspaces } from '@management-platform/database/schema';
+import { applicationGrants, auditEvents, invitations, user, workspaces } from '@texivora/database/schema';
 
-import { AccessDeniedError } from '@management-platform/kernel';
+import { AccessDeniedError } from '@texivora/kernel';
 
 import { eq, sql } from 'drizzle-orm';
 

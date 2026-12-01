@@ -2,11 +2,11 @@
 
 import * as React from 'react';
 
-import { cn } from '@management-platform/ui/lib/utils';
+import { cn } from '@texivora/ui/lib/utils';
 
 import { AlertDialog as AlertDialogPrimitive } from 'radix-ui';
 
-import { Button } from '@management-platform/ui/components/button';
+import { Button } from '@texivora/ui/components/button';
 
 function AlertDialog({ ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Root>) {
   return <AlertDialogPrimitive.Root data-slot="alert-dialog" {...props} />;

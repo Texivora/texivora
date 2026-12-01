@@ -1,6 +1,6 @@
 # Project directory layout
 
-Status: proposed architecture; evolve incrementally with the roadmap. The temporary project name is `management-platform`. Package names use `@platform` as a placeholder until the independent brand is selected.
+Status: proposed architecture; evolve incrementally with the roadmap. The project name is `texivora`; implemented internal packages use the private `@texivora` scope. Future package examples remain architectural proposals.
 
 ## Goals
 
@@ -15,7 +15,7 @@ See [architecture](architecture.md), [development](development.md), [roadmap](ro
 ## 1. Initial MVP (Stage 1)
 
 ```text
-management-platform/
+texivora/
 ├── README.md
 ├── AGENTS.md
 ├── docs/
@@ -108,7 +108,7 @@ The kernel defines repository interfaces; database implements them. Studio's ser
 ## 2. Target platform monorepo (incremental)
 
 ```text
-management-platform/
+texivora/
 ├── apps/
 │   ├── studio/                  # Management workspace and plugin store UI
 │   ├── runtime/                 # Customer-facing application renderer

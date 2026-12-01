@@ -6,7 +6,7 @@ if (!pnpmPath) {
   throw new Error('Run this script with pnpm test:integration.');
 }
 
-const result = spawnSync(process.execPath, [pnpmPath, '--filter', '@management-platform/studio', 'test:integration'], {
+const result = spawnSync(process.execPath, [pnpmPath, '--filter', '@texivora/studio', 'test:integration'], {
   stdio: 'inherit',
   env: {
     ...process.env,

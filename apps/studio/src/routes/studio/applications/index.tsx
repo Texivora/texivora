@@ -10,17 +10,17 @@ import { useState } from 'react';
 
 import { createResourceLayout } from '../-layout';
 
-import { Button } from '@management-platform/ui/components/button';
+import { Button } from '@texivora/ui/components/button';
 
-import { Alert, AlertDescription } from '@management-platform/ui/components/alert';
+import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 
-import { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent } from '@management-platform/ui/components/empty';
+import { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent } from '@texivora/ui/components/empty';
 
 import { ApplicationCard } from '../-components/application-card';
 
 import { listApplications, listWorkspaces } from '../../../server/functions';
 
-import { DropdownMenuItem } from '@management-platform/ui/components/dropdown-menu';
+import { DropdownMenuItem } from '@texivora/ui/components/dropdown-menu';
 
 const ApplicationsLayout = createResourceLayout({ resource: 'applications', name: 'ApplicationsLayoutResource' }).makeComposable({
   name: 'ApplicationsLayout',

@@ -2,13 +2,13 @@ import { Link } from '@tanstack/react-router';
 
 import { AppWindow, Plus } from 'lucide-react';
 
-import { SidebarGroupLabel, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@management-platform/ui/components/sidebar';
+import { SidebarGroupLabel, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@texivora/ui/components/sidebar';
 
-import { Button } from '@management-platform/ui/components/button';
+import { Button } from '@texivora/ui/components/button';
 
 import { useWorkspace } from '../-hooks/workspace';
 
-import { cn } from '@management-platform/ui/lib/utils';
+import { cn } from '@texivora/ui/lib/utils';
 
 export function StudioNavigation() {
   const { applications: query, selectedId, selected, applicationId } = useWorkspace();

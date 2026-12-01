@@ -12,15 +12,15 @@ import {
   AlertDialogDescription,
   AlertDialogFooter,
   AlertDialogCancel,
-} from '@management-platform/ui/components/alert-dialog';
+} from '@texivora/ui/components/alert-dialog';
 
-import { Button } from '@management-platform/ui/components/button';
+import { Button } from '@texivora/ui/components/button';
 
-import { Field, FieldLabel } from '@management-platform/ui/components/field';
+import { Field, FieldLabel } from '@texivora/ui/components/field';
 
-import { Input } from '@management-platform/ui/components/input';
+import { Input } from '@texivora/ui/components/input';
 
-import { Alert, AlertDescription } from '@management-platform/ui/components/alert';
+import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 
 import { deleteWorkspace } from '../../../../server/functions';
 

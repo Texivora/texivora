@@ -1,6 +1,6 @@
-import { Button } from '@management-platform/ui/components/button';
+import { Button } from '@texivora/ui/components/button';
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@management-platform/ui/components/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@texivora/ui/components/card';
 
 export function RootError() {
   return (

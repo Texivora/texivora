@@ -1,6 +1,6 @@
-import { Button } from '@management-platform/ui/components/button';
+import { Button } from '@texivora/ui/components/button';
 
-import { Card, CardContent, CardHeader, CardTitle } from '@management-platform/ui/components/card';
+import { Card, CardContent, CardHeader, CardTitle } from '@texivora/ui/components/card';
 
 export function NotFound() {
   return (

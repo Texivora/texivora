@@ -1,4 +1,4 @@
-import { Avatar, AvatarImage, AvatarFallback } from '@management-platform/ui/components/avatar';
+import { Avatar, AvatarImage, AvatarFallback } from '@texivora/ui/components/avatar';
 
 export function WorkspaceAvatar({ name, imageUrl, className }: { name: string; imageUrl?: string | null | undefined; className?: string }) {
   return (

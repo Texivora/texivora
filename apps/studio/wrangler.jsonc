@@ -1,6 +1,6 @@
 {
   "$schema": "node_modules/wrangler/config-schema.json",
-  "name": "management-platform-studio",
+  "name": "texivora-studio",
   "main": "@tanstack/react-start/server-entry",
   "compatibility_date": "2026-11-30",
   "compatibility_flags": ["nodejs_compat"],

@@ -68,7 +68,7 @@ if (!existsSync(configPath)) {
   }
 }
 
-execFileSync(process.execPath, [pnpmPath, '--filter', '@management-platform/database', 'db:migrate'], {
+execFileSync(process.execPath, [pnpmPath, '--filter', '@texivora/database', 'db:migrate'], {
   stdio: 'inherit',
   env: { ...process.env, MIGRATION_DATABASE_URL: databaseUrl },
 });

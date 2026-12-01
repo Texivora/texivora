@@ -1,10 +1,10 @@
 import '@tanstack/react-start/server-only';
 
-import { createDatabase } from '@management-platform/database';
+import { createDatabase } from '@texivora/database';
 
-import * as schema from '@management-platform/database/schema';
+import * as schema from '@texivora/database/schema';
 
-import { AuthenticationRequiredError } from '@management-platform/kernel';
+import { AuthenticationRequiredError } from '@texivora/kernel';
 
 import { betterAuth } from 'better-auth';
 

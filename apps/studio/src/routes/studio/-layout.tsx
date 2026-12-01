@@ -2,11 +2,11 @@ import { defineResourceLayout } from '@jfdevelops/react-layout';
 
 import { reactNode } from '@jfdevelops/react-layout-adapter-zod';
 
-import { PageActions, PageHeading, PageTitle, PageDescription } from '@management-platform/ui/components/page';
+import { PageActions, PageHeading, PageTitle, PageDescription } from '@texivora/ui/components/page';
 
-import { Alert, AlertDescription } from '@management-platform/ui/components/alert';
+import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 
-import { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent } from '@management-platform/ui/components/empty';
+import { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent } from '@texivora/ui/components/empty';
 
 import { StudioFrame } from './-components/frame';
 

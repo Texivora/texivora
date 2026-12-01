@@ -8,13 +8,13 @@ import { ArrowUpRight, Plus } from 'lucide-react';
 
 import { createResourceLayout } from '../-layout';
 
-import { Button } from '@management-platform/ui/components/button';
+import { Button } from '@texivora/ui/components/button';
 
-import { Card, CardHeader, CardTitle, CardDescription, CardFooter } from '@management-platform/ui/components/card';
+import { Card, CardHeader, CardTitle, CardDescription, CardFooter } from '@texivora/ui/components/card';
 
-import { Alert, AlertDescription } from '@management-platform/ui/components/alert';
+import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 
-import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from '@management-platform/ui/components/empty';
+import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from '@texivora/ui/components/empty';
 
 import { listWorkspaces } from '../../../server/functions';
 
@@ -22,7 +22,7 @@ import { WorkspaceForm } from './-components/form';
 
 import { WorkspaceAvatar } from '../-components/workspace-avatar';
 
-import { DropdownMenuItem } from '@management-platform/ui/components/dropdown-menu';
+import { DropdownMenuItem } from '@texivora/ui/components/dropdown-menu';
 
 const WorkspacesLayout = createResourceLayout({ resource: 'workspaces', name: 'WorkspacesLayoutResource' }).makeComposable({
   name: 'WorkspacesLayout',

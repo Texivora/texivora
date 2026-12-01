@@ -1,5 +1,5 @@
 {
-  "name": "management-platform",
+  "name": "texivora",
   "private": true,
   "version": "0.0.0",
   "type": "module",
@@ -10,7 +10,7 @@
     "test": "vp run -r test",
     "format": "biome format --write . && eslint --fix .",
     "format:check": "biome format . && eslint .",
-    "dev": "pnpm --filter @management-platform/studio dev",
+    "dev": "pnpm --filter @texivora/studio dev",
     "setup:local": "node scripts/setup-local.mjs",
     "test:integration": "node scripts/test-integration.mjs",
     "test:e2e": "playwright test"

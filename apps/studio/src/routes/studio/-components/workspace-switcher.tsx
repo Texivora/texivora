@@ -11,7 +11,7 @@ import {
   ContextMenuItem,
   ContextMenuLabel,
   ContextMenuSeparator,
-} from '@management-platform/ui/components/context-menu';
+} from '@texivora/ui/components/context-menu';
 
 import { Check, LayoutGrid, Settings2, Plus, Trash2 } from 'lucide-react';
 
@@ -22,11 +22,11 @@ import {
   DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-} from '@management-platform/ui/components/dropdown-menu';
+} from '@texivora/ui/components/dropdown-menu';
 
-import { Button } from '@management-platform/ui/components/button';
+import { Button } from '@texivora/ui/components/button';
 
-import { useSidebar } from '@management-platform/ui/components/sidebar';
+import { useSidebar } from '@texivora/ui/components/sidebar';
 
 import { WorkspaceAvatar } from './workspace-avatar';
 

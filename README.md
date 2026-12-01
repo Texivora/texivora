@@ -1,4 +1,4 @@
-# Management Platform (working title)
+# Texivora
 
 An AI-optional, modular application platform for creating, operating and sharing applications from one workspace. Agencies, businesses and developers install versioned plugins, configure their behavior, compose experiences and expose capabilities through APIs. jfdevelops is the first customer, not necessarily the product brand.
 

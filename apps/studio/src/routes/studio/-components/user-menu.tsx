@@ -6,9 +6,9 @@ import { useState } from 'react';
 
 import { LogOut } from 'lucide-react';
 
-import { Avatar, AvatarFallback } from '@management-platform/ui/components/avatar';
+import { Avatar, AvatarFallback } from '@texivora/ui/components/avatar';
 
-import { Button } from '@management-platform/ui/components/button';
+import { Button } from '@texivora/ui/components/button';
 
 import {
   DropdownMenu,
@@ -17,9 +17,9 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
   DropdownMenuItem,
-} from '@management-platform/ui/components/dropdown-menu';
+} from '@texivora/ui/components/dropdown-menu';
 
-import { Alert, AlertDescription } from '@management-platform/ui/components/alert';
+import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 
 import { authClient } from '../../../lib/auth-client';
 

@@ -4,25 +4,25 @@ import * as React from 'react';
 
 import { cva, type VariantProps } from 'class-variance-authority';
 
-import { cn } from '@management-platform/ui/lib/utils';
+import { cn } from '@texivora/ui/lib/utils';
 
 import { PanelLeftIcon } from 'lucide-react';
 
 import { Slot } from 'radix-ui';
 
-import { useIsMobile } from '@management-platform/ui/hooks/use-mobile';
+import { useIsMobile } from '@texivora/ui/hooks/use-mobile';
 
-import { Button } from '@management-platform/ui/components/button';
+import { Button } from '@texivora/ui/components/button';
 
-import { Input } from '@management-platform/ui/components/input';
+import { Input } from '@texivora/ui/components/input';
 
-import { Separator } from '@management-platform/ui/components/separator';
+import { Separator } from '@texivora/ui/components/separator';
 
-import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@management-platform/ui/components/sheet';
+import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@texivora/ui/components/sheet';
 
-import { Skeleton } from '@management-platform/ui/components/skeleton';
+import { Skeleton } from '@texivora/ui/components/skeleton';
 
-import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@management-platform/ui/components/tooltip';
+import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@texivora/ui/components/tooltip';
 
 const SIDEBAR_COOKIE_NAME = 'sidebar_state';
 const SIDEBAR_COOKIE_MAX_AGE = 60 * 60 * 24 * 7;

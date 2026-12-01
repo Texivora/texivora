@@ -1,4 +1,4 @@
-import { PayloadTooLargeError } from '@management-platform/kernel';
+import { PayloadTooLargeError } from '@texivora/kernel';
 
 import { expect, it } from 'vite-plus/test';
 

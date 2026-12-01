@@ -6,10 +6,10 @@
   "tailwind": { "config": "", "css": "../../packages/ui/src/styles/globals.css", "baseColor": "neutral", "cssVariables": true },
   "iconLibrary": "lucide",
   "aliases": {
-    "components": "@management-platform/ui/components",
-    "ui": "@management-platform/ui/components",
-    "utils": "@management-platform/ui/lib/utils",
-    "lib": "@management-platform/ui/lib",
-    "hooks": "@management-platform/ui/hooks"
+    "components": "@texivora/ui/components",
+    "ui": "@texivora/ui/components",
+    "utils": "@texivora/ui/lib/utils",
+    "lib": "@texivora/ui/lib",
+    "hooks": "@texivora/ui/hooks"
   }
 }

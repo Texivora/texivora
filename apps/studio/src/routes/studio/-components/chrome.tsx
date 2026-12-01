@@ -4,11 +4,11 @@ import type { ReactNode } from 'react';
 
 import { LayoutGrid, Layers, ArrowLeft } from 'lucide-react';
 
-import { Button } from '@management-platform/ui/components/button';
+import { Button } from '@texivora/ui/components/button';
 
-import { BrandMark } from '@management-platform/ui/components/brand-mark';
+import { BrandMark } from '@texivora/ui/components/brand-mark';
 
-import { Tooltip, TooltipContent, TooltipTrigger } from '@management-platform/ui/components/tooltip';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@texivora/ui/components/tooltip';
 
 import {
   Sidebar,
@@ -18,7 +18,7 @@ import {
   SidebarHeader,
   SidebarInset,
   useSidebar,
-} from '@management-platform/ui/components/sidebar';
+} from '@texivora/ui/components/sidebar';
 
 import { StudioNavigation } from './navigation';
 

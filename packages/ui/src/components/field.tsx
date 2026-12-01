@@ -4,11 +4,11 @@ import { useMemo } from 'react';
 
 import { cva, type VariantProps } from 'class-variance-authority';
 
-import { cn } from '@management-platform/ui/lib/utils';
+import { cn } from '@texivora/ui/lib/utils';
 
-import { Label } from '@management-platform/ui/components/label';
+import { Label } from '@texivora/ui/components/label';
 
-import { Separator } from '@management-platform/ui/components/separator';
+import { Separator } from '@texivora/ui/components/separator';
 
 function FieldSet({ className, ...props }: React.ComponentProps<'fieldset'>) {
   return (

@@ -33,10 +33,10 @@ export default [
             'drizzle-orm/*',
             'postgres',
             'cloudflare:*',
-            '@management-platform/database',
-            '@management-platform/database/*',
-            '@management-platform/ui',
-            '@management-platform/ui/*',
+            '@texivora/database',
+            '@texivora/database/*',
+            '@texivora/ui',
+            '@texivora/ui/*',
             '**/apps/**',
           ],
         },
@@ -51,15 +51,15 @@ export default [
         'error',
         {
           selector: 'JSXOpeningElement[name.name=/^(button|input|textarea|select|label)$/]',
-          message: 'Use the shared shadcn components from @management-platform/ui.',
+          message: 'Use the shared shadcn components from @texivora/ui.',
         },
       ],
       'no-restricted-imports': [
         'error',
         {
           patterns: [
-            '@management-platform/database',
-            '@management-platform/database/*',
+            '@texivora/database',
+            '@texivora/database/*',
             '**/server/context',
             '**/server/management',
             '**/server/sharing',
@@ -75,13 +75,7 @@ export default [
       'no-restricted-imports': [
         'error',
         {
-          patterns: [
-            '@management-platform/database',
-            '@management-platform/database/*',
-            '@management-platform/kernel',
-            '@management-platform/kernel/*',
-            '**/apps/**',
-          ],
+          patterns: ['@texivora/database', '@texivora/database/*', '@texivora/kernel', '@texivora/kernel/*', '**/apps/**'],
         },
       ],
     },

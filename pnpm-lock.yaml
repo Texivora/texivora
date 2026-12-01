@@ -53,13 +53,13 @@ importers:
       '@jfdevelops/react-layout-devtools-react':
         specifier: 1.0.0
         version: 1.0.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
-      '@management-platform/database':
+      '@texivora/database':
         specifier: workspace:*
         version: link:../../packages/database
-      '@management-platform/kernel':
+      '@texivora/kernel':
         specifier: workspace:*
         version: link:../../packages/kernel
-      '@management-platform/ui':
+      '@texivora/ui':
         specifier: workspace:*
         version: link:../../packages/ui
       '@tanstack/query-db-collection':

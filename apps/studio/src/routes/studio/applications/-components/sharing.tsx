@@ -8,17 +8,17 @@ import { z } from 'zod';
 
 import { inviteClient, listApplicationAccess, revokeApplicationAccess } from '../../../../server/functions';
 
-import { Button } from '@management-platform/ui/components/button';
+import { Button } from '@texivora/ui/components/button';
 
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@management-platform/ui/components/card';
+import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@texivora/ui/components/card';
 
-import { Field, FieldError, FieldGroup, FieldLabel } from '@management-platform/ui/components/field';
+import { Field, FieldError, FieldGroup, FieldLabel } from '@texivora/ui/components/field';
 
-import { Input } from '@management-platform/ui/components/input';
+import { Input } from '@texivora/ui/components/input';
 
-import { Alert, AlertDescription } from '@management-platform/ui/components/alert';
+import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 
-import { Separator } from '@management-platform/ui/components/separator';
+import { Separator } from '@texivora/ui/components/separator';
 
 export function SharingPanel({
   applicationId,

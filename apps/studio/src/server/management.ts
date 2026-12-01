@@ -1,10 +1,10 @@
 import '@tanstack/react-start/server-only';
 
-import type { Database } from '@management-platform/database';
+import type { Database } from '@texivora/database';
 
-import { applications, applicationGrants, auditEvents, invitations, workspaces } from '@management-platform/database/schema';
+import { applications, applicationGrants, auditEvents, invitations, workspaces } from '@texivora/database/schema';
 
-import { AccessDeniedError, authorizeApplication, applicationInput, workspaceInput } from '@management-platform/kernel';
+import { AccessDeniedError, authorizeApplication, applicationInput, workspaceInput } from '@texivora/kernel';
 
 import { and, eq, exists, or, isNull, inArray } from 'drizzle-orm';
 

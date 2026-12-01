@@ -1,6 +1,6 @@
 import type { ComponentProps } from 'react';
 
-import { cn } from '@management-platform/ui/lib/utils';
+import { cn } from '@texivora/ui/lib/utils';
 
 export function Page({ className, ...props }: ComponentProps<'section'>) {
   return <section data-slot="page" className={cn('mx-auto w-full max-w-7xl p-6 md:p-10', className)} {...props} />;

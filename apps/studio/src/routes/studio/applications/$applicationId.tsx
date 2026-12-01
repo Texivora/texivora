@@ -8,13 +8,13 @@ import { ArrowUpRight, Settings2, Users } from 'lucide-react';
 
 import { createResourceLayout } from '../-layout';
 
-import { Button } from '@management-platform/ui/components/button';
+import { Button } from '@texivora/ui/components/button';
 
-import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@management-platform/ui/components/card';
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@texivora/ui/components/card';
 
-import { Badge } from '@management-platform/ui/components/badge';
+import { Badge } from '@texivora/ui/components/badge';
 
-import { DropdownMenuItem } from '@management-platform/ui/components/dropdown-menu';
+import { DropdownMenuItem } from '@texivora/ui/components/dropdown-menu';
 
 import { listApplications, listWorkspaces } from '../../../server/functions';
 

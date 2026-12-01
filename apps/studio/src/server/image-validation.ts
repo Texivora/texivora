@@ -1,4 +1,4 @@
-import { PayloadTooLargeError } from '@management-platform/kernel';
+import { PayloadTooLargeError } from '@texivora/kernel';
 
 export const maximumWorkspaceImageBytes = 1024 * 1024;
 

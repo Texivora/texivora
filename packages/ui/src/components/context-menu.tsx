@@ -2,7 +2,7 @@
 
 import * as React from 'react';
 
-import { cn } from '@management-platform/ui/lib/utils';
+import { cn } from '@texivora/ui/lib/utils';
 
 import { CheckIcon, ChevronRightIcon, CircleIcon } from 'lucide-react';
 

@@ -6,13 +6,13 @@ import { useEffect, useState } from 'react';
 
 import { z } from 'zod';
 
-import { Button } from '@management-platform/ui/components/button';
+import { Button } from '@texivora/ui/components/button';
 
-import { Input } from '@management-platform/ui/components/input';
+import { Input } from '@texivora/ui/components/input';
 
-import { Field, FieldError, FieldGroup, FieldLabel, FieldSet } from '@management-platform/ui/components/field';
+import { Field, FieldError, FieldGroup, FieldLabel, FieldSet } from '@texivora/ui/components/field';
 
-import { Alert, AlertDescription } from '@management-platform/ui/components/alert';
+import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 
 import { createAuthLayout } from './-layout';
 

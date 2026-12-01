@@ -1,4 +1,4 @@
-import { PlatformError } from '@management-platform/kernel';
+import { PlatformError } from '@texivora/kernel';
 
 const operations = [
   'session.read',

@@ -4,7 +4,7 @@ import { setResponseHeader } from '@tanstack/react-start/server';
 
 import { env } from 'cloudflare:workers';
 
-import { PlatformError } from '@management-platform/kernel';
+import { PlatformError } from '@texivora/kernel';
 
 import { createContext } from './context';
 

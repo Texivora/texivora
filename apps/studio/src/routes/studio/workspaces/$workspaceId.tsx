@@ -8,11 +8,11 @@ import { Plus, Settings2, Trash2 } from 'lucide-react';
 
 import { createResourceLayout } from '../-layout';
 
-import { Button } from '@management-platform/ui/components/button';
+import { Button } from '@texivora/ui/components/button';
 
-import { Alert, AlertDescription } from '@management-platform/ui/components/alert';
+import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 
-import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from '@management-platform/ui/components/empty';
+import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from '@texivora/ui/components/empty';
 
 import { listApplications, listWorkspaces } from '../../../server/functions';
 
@@ -26,7 +26,7 @@ import { DeleteWorkspace } from './-components/delete';
 
 import { WorkspaceImageEditor } from './-components/image-editor';
 
-import { DropdownMenuItem } from '@management-platform/ui/components/dropdown-menu';
+import { DropdownMenuItem } from '@texivora/ui/components/dropdown-menu';
 
 const WorkspaceLayoutResource = createResourceLayout({ resource: 'workspaces', name: 'WorkspaceLayoutResource' });
 const WorkspaceLayout = WorkspaceLayoutResource.makeComposable({ name: 'WorkspaceLayout' });

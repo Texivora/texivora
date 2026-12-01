@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vite-plus/test';
 
-import { AccessDeniedError } from '@management-platform/kernel';
+import { AccessDeniedError } from '@texivora/kernel';
 
 import { createOperationLogger, type LogRecord } from '../src/server/logger';
 

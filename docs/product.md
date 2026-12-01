@@ -20,4 +20,4 @@ Workspace: organizational boundary and collaboration scope. Application: indepen
 
 ## Branding
 
-Independent product identity and GitHub organization preferred; jfdevelops can retain ownership and be the first customer. Do not assume a separate legal entity is required. Management Platform is temporary. Screen invented names for existing products, trademark conflicts, domain, GitHub and npm availability before commitment; no name is cleared here. Avoid names limited to AI, booking or CMS.
+Texivora is the selected product identity and GitHub organization; jfdevelops can retain ownership and be the first customer. Do not assume a separate legal entity is required. Name selection does not establish trademark, domain or npm availability; no legal clearance is claimed here. Avoid names limited to AI, booking or CMS.
