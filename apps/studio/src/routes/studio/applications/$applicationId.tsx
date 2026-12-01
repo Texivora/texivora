@@ -16,7 +16,9 @@ import { Badge } from '@texivora/ui/components/badge';
 
 import { DropdownMenuItem } from '@texivora/ui/components/dropdown-menu';
 
-import { listApplications, listWorkspaces } from '../../../server/functions';
+import { applicationQueryOptions, workspaceQueryOptions, loadStudioData } from '../-utils/queries';
+
+import { createRouteStates } from '../-utils/route-states';
 
 import { ApplicationForm } from '../-components/application-form';
 
@@ -37,16 +39,19 @@ const searchSchema = z.object({ panel: z.enum(['edit', 'sharing']).optional().ca
 
 export const Route = createFileRoute('/studio/applications/$applicationId')({
   validateSearch: searchSchema,
+  loader: ({ context }) => loadStudioData(context.queryClient, context.user.id),
+  ...createRouteStates(ApplicationLayout),
   component: ApplicationPage,
 });
 
 function ApplicationPage() {
   const { user } = Route.useRouteContext();
+  const initialData = Route.useLoaderData();
   const { applicationId } = Route.useParams();
   const { panel } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const query = useQuery({ queryKey: ['applications', user.id], queryFn: () => listApplications() });
-  const workspaces = useQuery({ queryKey: ['workspaces', user.id], queryFn: () => listWorkspaces() });
+  const query = useQuery({ ...applicationQueryOptions(user.id), initialData: initialData.applications });
+  const workspaces = useQuery({ ...workspaceQueryOptions(user.id), initialData: initialData.workspaces });
   const application = query.data?.find((item) => item.id === applicationId);
   const workspace = workspaces.data?.find((item) => item.id === application?.workspaceId);
 

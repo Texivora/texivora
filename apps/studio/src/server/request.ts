@@ -15,6 +15,7 @@ export async function withServerContext<T>(operation: Operation, handler: (conte
   const logger = createOperationLogger(executionId, operation, { minimumLevel: env.LOG_LEVEL });
   let context: ReturnType<typeof createContext> | undefined;
   setResponseHeader('x-execution-id', executionId);
+  setResponseHeader('cache-control', 'private, no-store');
 
   try {
     context = createContext(executionId, operation);

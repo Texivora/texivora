@@ -1,14 +1,19 @@
 import { useParams, useRouteContext } from '@tanstack/react-router';
 
-import { useQuery } from '@tanstack/react-query';
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 
-import { listApplications, listWorkspaces } from '../../../server/functions';
+import { applicationQueryOptions, workspaceQueryOptions } from '../-utils/queries';
 
 export function useWorkspace() {
   const { user } = useRouteContext({ from: '/studio' });
   const { workspaceId, applicationId } = useParams({ strict: false });
-  const workspaces = useQuery({ queryKey: ['workspaces', user.id], queryFn: () => listWorkspaces() });
-  const applications = useQuery({ queryKey: ['applications', user.id], queryFn: () => listApplications(), refetchInterval: 15000 });
+  const workspaces = useQuery(workspaceQueryOptions(user.id));
+  const applications = useQuery({
+    ...applicationQueryOptions(user.id),
+    refetchInterval: 15000,
+    placeholderData: keepPreviousData,
+    initialData: [],
+  });
   const selectedId = workspaceId ?? applications.data?.find((application) => application.id === applicationId)?.workspaceId;
 
   return {

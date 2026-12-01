@@ -2,12 +2,24 @@ import { createRouter } from '@tanstack/react-router';
 
 import { QueryClient } from '@tanstack/react-query';
 
+import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query';
+
 import { routeTree } from './routeTree.gen';
 
 export function getRouter() {
   const queryClient = new QueryClient({ defaultOptions: { queries: { staleTime: 0, retry: false } } });
 
-  return createRouter({ routeTree, context: { queryClient }, scrollRestoration: true });
+  const router = createRouter({
+    routeTree,
+    context: { queryClient },
+    scrollRestoration: true,
+    defaultPreloadStaleTime: 0,
+    defaultPendingMs: 150,
+    defaultPendingMinMs: 150,
+  });
+  setupRouterSsrQueryIntegration({ router, queryClient, wrapQueryClient: false });
+
+  return router;
 }
 
 declare module '@tanstack/react-router' {

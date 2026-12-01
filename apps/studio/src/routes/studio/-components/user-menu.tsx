@@ -1,4 +1,4 @@
-import { useNavigate, useRouteContext } from '@tanstack/react-router';
+import { useNavigate, useRouteContext, useRouter } from '@tanstack/react-router';
 
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -27,6 +27,7 @@ export function UserMenu() {
   const { user } = useRouteContext({ from: '/studio' });
   const queryClient = useQueryClient();
   const navigate = useNavigate();
+  const router = useRouter();
   const [error, setError] = useState(false);
   const [pending, setPending] = useState(false);
 
@@ -45,6 +46,7 @@ export function UserMenu() {
 
       queryClient.clear();
       await navigate({ to: '/login' });
+      router.clearCache();
     } catch {
       setError(true);
     } finally {

@@ -12,7 +12,9 @@ import { Button } from '@texivora/ui/components/button';
 
 import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from '@texivora/ui/components/empty';
 
-import { listApplications, listWorkspaces } from '../../../server/functions';
+import { applicationQueryOptions, workspaceQueryOptions, loadStudioData } from '../-utils/queries';
+
+import { createRouteStates } from '../-utils/route-states';
 
 import { ApplicationCard } from '../-components/application-card';
 
@@ -41,16 +43,19 @@ const searchSchema = z.object({ panel: z.enum(['edit', 'create-application', 'de
 
 export const Route = createFileRoute('/studio/workspaces/$workspaceId')({
   validateSearch: searchSchema,
+  loader: ({ context }) => loadStudioData(context.queryClient, context.user.id),
+  ...createRouteStates(WorkspaceLayout),
   component: WorkspacePage,
 });
 
 function WorkspacePage() {
   const { user } = Route.useRouteContext();
+  const initialData = Route.useLoaderData();
   const { workspaceId } = Route.useParams();
   const { panel } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const workspaces = useQuery({ queryKey: ['workspaces', user.id], queryFn: () => listWorkspaces() });
-  const query = useQuery({ queryKey: ['applications', user.id], queryFn: () => listApplications() });
+  const workspaces = useQuery({ ...workspaceQueryOptions(user.id), initialData: initialData.workspaces });
+  const query = useQuery({ ...applicationQueryOptions(user.id), initialData: initialData.applications });
   const workspace = workspaces.data?.find((item) => item.id === workspaceId);
   const applications = query.data?.filter((item) => item.workspaceId === workspaceId) ?? [];
 

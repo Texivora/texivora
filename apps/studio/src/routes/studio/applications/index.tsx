@@ -16,7 +16,9 @@ import { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent } from '
 
 import { ApplicationCard } from '../-components/application-card';
 
-import { listApplications, listWorkspaces } from '../../../server/functions';
+import { applicationQueryOptions, workspaceQueryOptions, loadStudioData } from '../-utils/queries';
+
+import { createRouteStates } from '../-utils/route-states';
 
 import { DropdownMenuItem } from '@texivora/ui/components/dropdown-menu';
 
@@ -39,16 +41,20 @@ const ApplicationsLayout = createResourceLayout({
   ),
 });
 
-export const Route = createFileRoute('/studio/applications/')({ component: ApplicationsPage });
+export const Route = createFileRoute('/studio/applications/')({
+  loader: ({ context }) => loadStudioData(context.queryClient, context.user.id),
+  ...createRouteStates(ApplicationsLayout),
+  component: ApplicationsPage,
+});
 
 function ApplicationsPage() {
   const { user } = Route.useRouteContext();
+  const { workspaces: initialWorkspaces, applications: initialApplications } = Route.useLoaderData();
   const queryClient = useQueryClient();
   const [collection] = useState(() =>
     createCollection(
       queryCollectionOptions({
-        queryKey: ['applications', user.id],
-        queryFn: () => listApplications(),
+        ...applicationQueryOptions(user.id),
         queryClient,
         getKey: (item) => item.id,
         gcTime: 0,
@@ -57,13 +63,14 @@ function ApplicationsPage() {
     ),
   );
   const live = useLiveQuery((query) => query.from({ application: collection }).orderBy(({ application }) => application.name, 'asc'));
-  const workspaces = useQuery({ queryKey: ['workspaces', user.id], queryFn: () => listWorkspaces() });
+  const workspaces = useQuery({ ...workspaceQueryOptions(user.id), initialData: initialWorkspaces });
+  const applications = live.isLoading ? [...initialApplications].sort((a, b) => a.name.localeCompare(b.name)) : live.data;
 
   return (
-    <ApplicationsLayout pending={live.isLoading} failed={live.isLoadingError} onRetry={() => void collection.utils.refetch()}>
-      {live.data.length ? (
+    <ApplicationsLayout failed={live.isLoadingError} onRetry={() => void collection.utils.refetch()}>
+      {applications.length ? (
         <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
-          {live.data.map((application) => (
+          {applications.map((application) => (
             <ApplicationCard
               key={application.id}
               application={application}

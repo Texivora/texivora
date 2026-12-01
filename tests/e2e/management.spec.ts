@@ -405,7 +405,46 @@ test('workspace CRUD supports renaming, cancellation and confirmed deletion thro
   await expect(page.getByRole('heading', { name: 'Application unavailable' })).toBeVisible();
 });
 
-test('resource layout renders loading and failure states and recovers through retry', async ({ page }) => {
+test('loader data is rendered on the server, hydrates once, and is cleared between accounts', async ({ page }) => {
+  test.setTimeout(60000);
+  const suffix = crypto.randomUUID().slice(0, 8);
+  await register(page, `loader-owner-${suffix}@example.test`, 'Loader owner');
+  const name = `Private workspace ${suffix}`;
+  const workspaceUrl = await createWorkspace(page, name);
+  const applicationName = `Loader application ${suffix}`;
+  const applicationUrl = await createApplication(page, applicationName);
+  const applicationResponse = await page.request.get('/studio/applications');
+  expect(await applicationResponse.text()).toContain(`>${applicationName}<`);
+  const htmlResponse = await page.request.get(workspaceUrl);
+  expect(htmlResponse.status()).toBe(200);
+  expect(await htmlResponse.text()).toContain(`>${name}<`);
+  expect(htmlResponse.headers()['cache-control']).toContain('private');
+  expect(htmlResponse.headers()['cache-control']).toContain('no-store');
+  const hydrationRequests: string[] = [];
+  page.on('request', (request) => {
+    if (request.method() === 'GET' && new URL(request.url()).pathname.includes('_serverFn')) {
+      hydrationRequests.push(request.url());
+    }
+  });
+  await page.goto(workspaceUrl);
+  await page.getByRole('button', { name: 'Switch workspace' }).click();
+  await expect(page.getByRole('menuitem', { name, exact: true })).toBeVisible();
+  expect(hydrationRequests).toEqual([]);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await register(page, `loader-other-${suffix}@example.test`, 'Another account');
+  await page.getByRole('button', { name: 'Switch workspace' }).click();
+  await expect(page.getByRole('menuitem', { name, exact: true })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await page.goto(workspaceUrl);
+  await expect(page.getByRole('heading', { name: 'Workspace unavailable' })).toBeVisible();
+  await page.goto(applicationUrl);
+  await expect(page.getByRole('heading', { name: 'Application unavailable' })).toBeVisible();
+});
+
+test('route loaders render loading and failure states and recover through retry', async ({ page }) => {
   test.setTimeout(60000);
   const suffix = crypto.randomUUID().slice(0, 8);
   await register(page, `layout-states-${suffix}@example.test`, 'Layout owner');
@@ -426,12 +465,20 @@ test('resource layout renders loading and failure states and recovers through re
   });
   await createWorkspace(page, name);
   await expect.poll(() => workspaceQueryPath.length > 0).toBe(true);
+  await page.getByRole('link', { name: 'All applications', exact: true }).click();
+  await expect(page.getByRole('heading', { name: 'Applications', exact: true, level: 1 })).toBeVisible();
   const pattern = `**${workspaceQueryPath}**`;
-  await page.route(pattern, (route) =>
-    route.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"Simulated unavailable"}' }),
-  );
-  await page.reload();
+  let releaseFailure: (() => void) | undefined;
+  await page.route(pattern, async (route) => {
+    await new Promise<void>((resolve) => {
+      releaseFailure = resolve;
+    });
+    await route.fulfill({ status: 503, contentType: 'application/json', body: '{"message":"Simulated unavailable"}' });
+  });
+  await page.getByRole('button', { name: 'Switch workspace', exact: true }).click();
+  await page.getByRole('menuitem', { name, exact: true }).click();
   await expect(page.getByRole('status').filter({ hasText: /^Loading…$/ })).toBeVisible();
+  releaseFailure?.();
   await expect(page.getByRole('alert').filter({ hasText: 'Unable to load this page.' })).toBeVisible({ timeout: 15000 });
   await page.unroute(pattern);
   await page.getByRole('button', { name: 'Try again', exact: true }).click();

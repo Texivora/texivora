@@ -14,7 +14,9 @@ import { Card, CardHeader, CardTitle, CardDescription, CardFooter } from '@texiv
 
 import { Empty, EmptyHeader, EmptyTitle, EmptyDescription } from '@texivora/ui/components/empty';
 
-import { listWorkspaces } from '../../../server/functions';
+import { workspaceQueryOptions, loadStudioData } from '../-utils/queries';
+
+import { createRouteStates } from '../-utils/route-states';
 
 import { WorkspaceForm } from './-components/form';
 
@@ -47,14 +49,17 @@ const searchSchema = z.object({ editor: z.literal('new').optional().catch(undefi
 
 export const Route = createFileRoute('/studio/workspaces/')({
   validateSearch: searchSchema,
+  loader: ({ context }) => loadStudioData(context.queryClient, context.user.id),
+  ...createRouteStates(WorkspacesLayout),
   component: WorkspacesPage,
 });
 
 function WorkspacesPage() {
   const { user } = Route.useRouteContext();
+  const { workspaces: initialWorkspaces } = Route.useLoaderData();
   const { editor } = Route.useSearch();
   const navigate = Route.useNavigate();
-  const query = useQuery({ queryKey: ['workspaces', user.id], queryFn: () => listWorkspaces() });
+  const query = useQuery({ ...workspaceQueryOptions(user.id), initialData: initialWorkspaces });
 
   return (
     <WorkspacesLayout
