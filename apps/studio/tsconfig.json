@@ -1,5 +1,8 @@
 {
   "extends": "../../tsconfig.base.json",
-  "compilerOptions": { "jsx": "react-jsx", "types": ["vite-plus/client", "node"] },
+  "compilerOptions": {
+    "jsx": "react-jsx",
+    "types": ["vite-plus/client", "node"]
+  },
   "include": ["src", "test", "vite.config.ts", "worker-configuration.d.ts"]
 }

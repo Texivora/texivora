@@ -1,10 +1,16 @@
-import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import { readFile } from 'node:fs/promises';
 import { createDatabase } from '@texivora/database';
-import { applicationGrants, auditEvents, invitations, user, workspaces } from '@texivora/database/schema';
+import {
+  applicationGrants,
+  auditEvents,
+  invitations,
+  user,
+  workspaces,
+} from '@texivora/database/schema';
 import { AccessDeniedError } from '@texivora/kernel';
 import { eq, sql } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
-import { readFile } from 'node:fs/promises';
+import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { createManagement } from '../src/server/management';
 import { createSharing } from '../src/server/sharing';
 
@@ -17,7 +23,9 @@ if (
   !new URL(connectionString).pathname.endsWith('_test') ||
   !new URL(migrationConnectionString).pathname.endsWith('_test')
 ) {
-  throw new Error('Set TEST_DATABASE_URL and TEST_MIGRATION_DATABASE_URL to a dedicated database ending in _test.');
+  throw new Error(
+    'Set TEST_DATABASE_URL and TEST_MIGRATION_DATABASE_URL to a dedicated database ending in _test.',
+  );
 }
 
 const runtimeTarget = new URL(connectionString);
@@ -28,20 +36,32 @@ if (
   runtimeTarget.pathname !== migrationTarget.pathname ||
   runtimeTarget.username !== 'platform_app'
 ) {
-  throw new Error('Integration credentials must target the same test database with platform_app as runtime.');
+  throw new Error(
+    'Integration credentials must target the same test database with platform_app as runtime.',
+  );
 }
 
 const database = createDatabase(connectionString);
 const migrationDatabase = createDatabase(migrationConnectionString);
 
 beforeAll(async () => {
-  await migrate(migrationDatabase.db, { migrationsFolder: '../../packages/database/migrations' });
+  await migrate(migrationDatabase.db, {
+    migrationsFolder: '../../packages/database/migrations',
+  });
   await applyRuntimePrivileges();
 });
 
 async function applyRuntimePrivileges() {
   await migrationDatabase.db.execute(
-    sql.raw(await readFile(new URL('../../../packages/database/permissions/runtime.sql', import.meta.url), 'utf8')),
+    sql.raw(
+      await readFile(
+        new URL(
+          '../../../packages/database/permissions/runtime.sql',
+          import.meta.url,
+        ),
+        'utf8',
+      ),
+    ),
   );
 }
 
@@ -51,9 +71,24 @@ afterAll(async () => {
 });
 
 async function fixture() {
-  const owner = { id: crypto.randomUUID(), email: `${crypto.randomUUID()}@example.test`, name: 'Owner', emailVerified: true };
-  const client = { id: crypto.randomUUID(), email: `${crypto.randomUUID()}@example.test`, name: 'Client', emailVerified: true };
-  const stranger = { id: crypto.randomUUID(), email: `${crypto.randomUUID()}@example.test`, name: 'Stranger', emailVerified: true };
+  const owner = {
+    id: crypto.randomUUID(),
+    email: `${crypto.randomUUID()}@example.test`,
+    name: 'Owner',
+    emailVerified: true,
+  };
+  const client = {
+    id: crypto.randomUUID(),
+    email: `${crypto.randomUUID()}@example.test`,
+    name: 'Client',
+    emailVerified: true,
+  };
+  const stranger = {
+    id: crypto.randomUUID(),
+    email: `${crypto.randomUUID()}@example.test`,
+    name: 'Stranger',
+    emailVerified: true,
+  };
   await database.db.insert(user).values([owner, client, stranger]);
   const management = createManagement(database.db, owner.id);
   const workspace = await management.saveWorkspace({ name: 'Workspace' });
@@ -62,43 +97,108 @@ async function fixture() {
     throw new Error('Workspace creation returned no record.');
   }
 
-  const first = await management.saveApplication(workspace.id, { name: 'First', description: '', externalUrl: 'https://example.com' });
-  const sibling = await management.saveApplication(workspace.id, { name: 'Sibling', description: '', externalUrl: '' });
+  const first = await management.saveApplication(workspace.id, {
+    name: 'First',
+    description: '',
+    externalUrl: 'https://example.com',
+  });
+  const sibling = await management.saveApplication(workspace.id, {
+    name: 'Sibling',
+    description: '',
+    externalUrl: '',
+  });
 
   if (!first || !sibling) {
     throw new Error('Application creation returned no record.');
   }
 
-  return { owner, client, stranger, workspace, first, sibling, management, sharing: createSharing(database.db, owner) };
+  return {
+    owner,
+    client,
+    stranger,
+    workspace,
+    first,
+    sibling,
+    management,
+    sharing: createSharing(database.db, owner),
+  };
 }
 
 describe('PostgreSQL authorization and invitations', () => {
   it('deletes only owned workspaces, revokes grants and invitations, and preserves audit records', async () => {
-    const { owner, client, stranger, workspace, first, management, sharing } = await fixture();
+    const { owner, client, stranger, workspace, first, management, sharing } =
+      await fixture();
     const accepted = await sharing.invite(first.id, client.email);
     await createSharing(database.db, client).accept(accepted.token);
     const pending = await sharing.invite(first.id, stranger.email);
-    await expect(createManagement(database.db, stranger.id).deleteWorkspace(workspace.id)).rejects.toThrow(AccessDeniedError);
-    expect((await management.listWorkspaces()).some((item) => item.id === workspace.id)).toBe(true);
+    await expect(
+      createManagement(database.db, stranger.id).deleteWorkspace(workspace.id),
+    ).rejects.toThrow(AccessDeniedError);
+    expect(
+      (await management.listWorkspaces()).some(
+        (item) => item.id === workspace.id,
+      ),
+    ).toBe(true);
     await management.deleteWorkspace(workspace.id);
-    expect((await management.listWorkspaces()).some((item) => item.id === workspace.id)).toBe(false);
+    expect(
+      (await management.listWorkspaces()).some(
+        (item) => item.id === workspace.id,
+      ),
+    ).toBe(false);
     expect(await management.listApplications()).toEqual([]);
-    expect(await createManagement(database.db, client.id).listApplications()).toEqual([]);
-    await expect(management.requireWorkspaceOwner(workspace.id)).rejects.toThrow(AccessDeniedError);
-    await expect(management.requireApplication(first.id, 'read')).rejects.toThrow(AccessDeniedError);
-    await expect(management.saveWorkspace({ name: 'Resurrected' }, workspace.id)).rejects.toThrow(AccessDeniedError);
-    await expect(management.saveApplication(workspace.id, { name: 'New', description: '', externalUrl: '' })).rejects.toThrow(
-      AccessDeniedError,
-    );
-    await expect(management.setWorkspaceImage(workspace.id, 'forbidden')).rejects.toThrow(AccessDeniedError);
-    await expect(createSharing(database.db, stranger).accept(pending.token)).rejects.toThrow(AccessDeniedError);
-    expect(await database.db.select().from(applicationGrants).where(eq(applicationGrants.applicationId, first.id))).toEqual([]);
-    const events = await migrationDatabase.db.select().from(auditEvents).where(eq(auditEvents.workspaceId, workspace.id));
+    expect(
+      await createManagement(database.db, client.id).listApplications(),
+    ).toEqual([]);
+    await expect(
+      management.requireWorkspaceOwner(workspace.id),
+    ).rejects.toThrow(AccessDeniedError);
+    await expect(
+      management.requireApplication(first.id, 'read'),
+    ).rejects.toThrow(AccessDeniedError);
+    await expect(
+      management.saveWorkspace({ name: 'Resurrected' }, workspace.id),
+    ).rejects.toThrow(AccessDeniedError);
+    await expect(
+      management.saveApplication(workspace.id, {
+        name: 'New',
+        description: '',
+        externalUrl: '',
+      }),
+    ).rejects.toThrow(AccessDeniedError);
+    await expect(
+      management.setWorkspaceImage(workspace.id, 'forbidden'),
+    ).rejects.toThrow(AccessDeniedError);
+    await expect(
+      createSharing(database.db, stranger).accept(pending.token),
+    ).rejects.toThrow(AccessDeniedError);
+    expect(
+      await database.db
+        .select()
+        .from(applicationGrants)
+        .where(eq(applicationGrants.applicationId, first.id)),
+    ).toEqual([]);
+    const events = await migrationDatabase.db
+      .select()
+      .from(auditEvents)
+      .where(eq(auditEvents.workspaceId, workspace.id));
     expect(events.map((event) => event.operation)).toEqual(
-      expect.arrayContaining(['workspace.created', 'workspace.deleted', 'invitation.accepted']),
+      expect.arrayContaining([
+        'workspace.created',
+        'workspace.deleted',
+        'invitation.accepted',
+      ]),
     );
-    expect(events.find((event) => event.operation === 'workspace.deleted')?.actorId).toBe(owner.id);
-    expect((await database.db.select().from(workspaces).where(eq(workspaces.id, workspace.id)))[0]?.deletedAt).toBeInstanceOf(Date);
+    expect(
+      events.find((event) => event.operation === 'workspace.deleted')?.actorId,
+    ).toBe(owner.id);
+    expect(
+      (
+        await database.db
+          .select()
+          .from(workspaces)
+          .where(eq(workspaces.id, workspace.id))
+      )[0]?.deletedAt,
+    ).toBeInstanceOf(Date);
   });
 
   it('rolls workspace deletion, grants and invitation revocation back when audit insertion fails', async () => {
@@ -111,37 +211,92 @@ describe('PostgreSQL authorization and invitations', () => {
 
     try {
       await expect(management.deleteWorkspace(workspace.id)).rejects.toThrow();
-      expect((await management.requireWorkspaceOwner(workspace.id)).deletedAt).toBeNull();
-      expect(await createManagement(database.db, client.id).listApplications()).toHaveLength(1);
-      expect((await database.db.select().from(invitations).where(eq(invitations.id, invitation.invitationId)))[0]?.revokedAt).toBeNull();
+      expect(
+        (await management.requireWorkspaceOwner(workspace.id)).deletedAt,
+      ).toBeNull();
+      expect(
+        await createManagement(database.db, client.id).listApplications(),
+      ).toHaveLength(1);
+      expect(
+        (
+          await database.db
+            .select()
+            .from(invitations)
+            .where(eq(invitations.id, invitation.invitationId))
+        )[0]?.revokedAt,
+      ).toBeNull();
     } finally {
-      await migrationDatabase.db.execute(sql`ALTER TABLE audit_events DROP CONSTRAINT test_reject_workspace_delete`);
+      await migrationDatabase.db.execute(
+        sql`ALTER TABLE audit_events DROP CONSTRAINT test_reject_workspace_delete`,
+      );
     }
   });
 
   it('serializes workspace deletion with invitation acceptance so deleted scopes retain no grants', async () => {
     const { client, workspace, first, management, sharing } = await fixture();
     const invitation = await sharing.invite(first.id, client.email);
-    await Promise.allSettled([createSharing(database.db, client).accept(invitation.token), management.deleteWorkspace(workspace.id)]);
-    expect((await database.db.select().from(workspaces).where(eq(workspaces.id, workspace.id)))[0]?.deletedAt).toBeInstanceOf(Date);
-    expect(await database.db.select().from(applicationGrants).where(eq(applicationGrants.applicationId, first.id))).toEqual([]);
-    expect(await createManagement(database.db, client.id).listApplications()).toEqual([]);
+    await Promise.allSettled([
+      createSharing(database.db, client).accept(invitation.token),
+      management.deleteWorkspace(workspace.id),
+    ]);
+    expect(
+      (
+        await database.db
+          .select()
+          .from(workspaces)
+          .where(eq(workspaces.id, workspace.id))
+      )[0]?.deletedAt,
+    ).toBeInstanceOf(Date);
+    expect(
+      await database.db
+        .select()
+        .from(applicationGrants)
+        .where(eq(applicationGrants.applicationId, first.id)),
+    ).toEqual([]);
+    expect(
+      await createManagement(database.db, client.id).listApplications(),
+    ).toEqual([]);
   });
 
   it('restricts workspace images to owners and audits replacement and removal without image payloads', async () => {
     const { owner, client, workspace, management } = await fixture();
     const firstKey = `workspaces/${workspace.id}/first-image`;
     const secondKey = `workspaces/${workspace.id}/second-image`;
-    expect(await management.setWorkspaceImage(workspace.id, firstKey)).toBeNull();
-    expect((await management.listWorkspaces()).find((item) => item.id === workspace.id)?.imageUrl).toContain(
-      `/api/workspaces/${workspace.id}/image?v=first-image`,
+    expect(
+      await management.setWorkspaceImage(workspace.id, firstKey),
+    ).toBeNull();
+    expect(
+      (await management.listWorkspaces()).find(
+        (item) => item.id === workspace.id,
+      )?.imageUrl,
+    ).toContain(`/api/workspaces/${workspace.id}/image?v=first-image`);
+    await expect(
+      createManagement(database.db, client.id).setWorkspaceImage(
+        workspace.id,
+        'forbidden',
+      ),
+    ).rejects.toThrow(AccessDeniedError);
+    expect(await management.setWorkspaceImage(workspace.id, secondKey)).toBe(
+      firstKey,
     );
-    await expect(createManagement(database.db, client.id).setWorkspaceImage(workspace.id, 'forbidden')).rejects.toThrow(AccessDeniedError);
-    expect(await management.setWorkspaceImage(workspace.id, secondKey)).toBe(firstKey);
-    expect(await management.setWorkspaceImage(workspace.id, null)).toBe(secondKey);
-    expect((await management.listWorkspaces()).find((item) => item.id === workspace.id)?.imageUrl).toBeNull();
-    const events = await migrationDatabase.db.select().from(auditEvents).where(eq(auditEvents.actorId, owner.id));
-    expect(events.map((event) => event.operation)).toEqual(expect.arrayContaining(['workspace.image_updated', 'workspace.image_removed']));
+    expect(await management.setWorkspaceImage(workspace.id, null)).toBe(
+      secondKey,
+    );
+    expect(
+      (await management.listWorkspaces()).find(
+        (item) => item.id === workspace.id,
+      )?.imageUrl,
+    ).toBeNull();
+    const events = await migrationDatabase.db
+      .select()
+      .from(auditEvents)
+      .where(eq(auditEvents.actorId, owner.id));
+    expect(events.map((event) => event.operation)).toEqual(
+      expect.arrayContaining([
+        'workspace.image_updated',
+        'workspace.image_removed',
+      ]),
+    );
     expect(JSON.stringify(events)).not.toContain(firstKey);
     expect(JSON.stringify(events)).not.toContain(secondKey);
   });
@@ -154,15 +309,23 @@ describe('PostgreSQL authorization and invitations', () => {
     );
 
     try {
-      await expect(management.setWorkspaceImage(workspace.id, 'must-not-persist')).rejects.toThrow();
-      expect((await management.requireWorkspaceOwner(workspace.id)).imageKey).toBe('existing-image');
+      await expect(
+        management.setWorkspaceImage(workspace.id, 'must-not-persist'),
+      ).rejects.toThrow();
+      expect(
+        (await management.requireWorkspaceOwner(workspace.id)).imageKey,
+      ).toBe('existing-image');
     } finally {
-      await migrationDatabase.db.execute(sql`ALTER TABLE audit_events DROP CONSTRAINT test_reject_image_update`);
+      await migrationDatabase.db.execute(
+        sql`ALTER TABLE audit_events DROP CONSTRAINT test_reject_image_update`,
+      );
     }
   });
 
   it('removes previous column grants when reapplying the runtime permission baseline', async () => {
-    await migrationDatabase.db.execute(sql`GRANT UPDATE (operation) ON audit_events TO platform_app`);
+    await migrationDatabase.db.execute(
+      sql`GRANT UPDATE (operation) ON audit_events TO platform_app`,
+    );
 
     try {
       const before = await database.db.execute(
@@ -174,7 +337,11 @@ describe('PostgreSQL authorization and invitations', () => {
         sql`SELECT has_column_privilege(current_user, 'audit_events', 'operation', 'UPDATE') AS allowed`,
       );
       expect(after[0]?.allowed).toBe(false);
-      await expect(database.db.execute(sql`UPDATE audit_events SET operation = 'tampered' WHERE false`)).rejects.toMatchObject({
+      await expect(
+        database.db.execute(
+          sql`UPDATE audit_events SET operation = 'tampered' WHERE false`,
+        ),
+      ).rejects.toMatchObject({
         cause: { code: '42501' },
       });
     } finally {
@@ -206,8 +373,13 @@ describe('PostgreSQL authorization and invitations', () => {
 
   it('denies runtime audit reads, modification, deletion, truncation and schema changes', async () => {
     const { owner } = await fixture();
-    const before = await migrationDatabase.db.select().from(auditEvents).where(eq(auditEvents.actorId, owner.id));
-    const [migrationRole] = await migrationDatabase.db.execute(sql`SELECT current_user AS name`);
+    const before = await migrationDatabase.db
+      .select()
+      .from(auditEvents)
+      .where(eq(auditEvents.actorId, owner.id));
+    const [migrationRole] = await migrationDatabase.db.execute(
+      sql`SELECT current_user AS name`,
+    );
 
     if (typeof migrationRole?.name !== 'string') {
       throw new Error('Could not identify the migration role.');
@@ -225,10 +397,15 @@ describe('PostgreSQL authorization and invitations', () => {
       sql`SELECT * FROM drizzle.__drizzle_migrations`,
       sql`SET ROLE ${sql.identifier(migrationRole.name)}`,
     ]) {
-      await expect(database.db.execute(statement)).rejects.toMatchObject({ cause: { code: '42501' } });
+      await expect(database.db.execute(statement)).rejects.toMatchObject({
+        cause: { code: '42501' },
+      });
     }
 
-    const after = await migrationDatabase.db.select().from(auditEvents).where(eq(auditEvents.actorId, owner.id));
+    const after = await migrationDatabase.db
+      .select()
+      .from(auditEvents)
+      .where(eq(auditEvents.actorId, owner.id));
     expect(after).toEqual(before);
   });
 
@@ -245,35 +422,80 @@ describe('PostgreSQL authorization and invitations', () => {
       sql`UPDATE invitations SET expires_at = now() + interval '1 year' WHERE id = ${invitation.invitationId}`,
       sql`DELETE FROM applications WHERE id = ${first.id}`,
     ]) {
-      await expect(database.db.execute(statement)).rejects.toMatchObject({ cause: { code: '42501' } });
+      await expect(database.db.execute(statement)).rejects.toMatchObject({
+        cause: { code: '42501' },
+      });
     }
 
     await createSharing(database.db, client).accept(invitation.token);
-    expect((await createManagement(database.db, owner.id).requireApplication(first.id, 'read')).workspaceId).toBe(workspace.id);
+    expect(
+      (
+        await createManagement(database.db, owner.id).requireApplication(
+          first.id,
+          'read',
+        )
+      ).workspaceId,
+    ).toBe(workspace.id);
   });
 
   it('limits a client to one application and denies direct sibling reads and writes', async () => {
-    const { owner, client, stranger, workspace, first, sibling } = await fixture();
-    await database.db.insert(applicationGrants).values({ applicationId: first.id, userId: client.id, role: 'client' });
+    const { owner, client, stranger, workspace, first, sibling } =
+      await fixture();
+    await database.db
+      .insert(applicationGrants)
+      .values({ applicationId: first.id, userId: client.id, role: 'client' });
     const clientManagement = createManagement(database.db, client.id);
     expect(await clientManagement.listWorkspaces()).toEqual([]);
-    expect((await clientManagement.listApplications()).map((app) => app.id)).toEqual([first.id]);
-    await expect(clientManagement.requireApplication(sibling.id, 'read')).rejects.toThrow(AccessDeniedError);
+    expect(
+      (await clientManagement.listApplications()).map((app) => app.id),
+    ).toEqual([first.id]);
     await expect(
-      clientManagement.saveApplication(workspace.id, { name: 'Attack', description: '', externalUrl: '' }, sibling.id),
+      clientManagement.requireApplication(sibling.id, 'read'),
     ).rejects.toThrow(AccessDeniedError);
-    await expect(createManagement(database.db, stranger.id).saveWorkspace({ name: 'Attack' }, workspace.id)).rejects.toThrow(
-      AccessDeniedError,
-    );
-    expect((await createManagement(database.db, owner.id).requireApplication(sibling.id, 'read')).name).toBe('Sibling');
+    await expect(
+      clientManagement.saveApplication(
+        workspace.id,
+        { name: 'Attack', description: '', externalUrl: '' },
+        sibling.id,
+      ),
+    ).rejects.toThrow(AccessDeniedError);
+    await expect(
+      createManagement(database.db, stranger.id).saveWorkspace(
+        { name: 'Attack' },
+        workspace.id,
+      ),
+    ).rejects.toThrow(AccessDeniedError);
+    expect(
+      (
+        await createManagement(database.db, owner.id).requireApplication(
+          sibling.id,
+          'read',
+        )
+      ).name,
+    ).toBe('Sibling');
   });
 
   it('audits mutations without storing user-supplied payloads', async () => {
     const { owner, workspace, first, management } = await fixture();
-    await management.saveApplication(workspace.id, { name: 'Updated', description: 'sensitive-input-sentinel', externalUrl: '' }, first.id);
-    const events = await migrationDatabase.db.select().from(auditEvents).where(eq(auditEvents.actorId, owner.id));
+    await management.saveApplication(
+      workspace.id,
+      {
+        name: 'Updated',
+        description: 'sensitive-input-sentinel',
+        externalUrl: '',
+      },
+      first.id,
+    );
+    const events = await migrationDatabase.db
+      .select()
+      .from(auditEvents)
+      .where(eq(auditEvents.actorId, owner.id));
     expect(events.map((event) => event.operation)).toEqual(
-      expect.arrayContaining(['workspace.created', 'application.created', 'application.updated']),
+      expect.arrayContaining([
+        'workspace.created',
+        'application.created',
+        'application.updated',
+      ]),
     );
     expect(events.every((event) => event.executionId.length > 0)).toBe(true);
     expect(JSON.stringify(events)).not.toContain('sensitive-input-sentinel');
@@ -287,11 +509,19 @@ describe('PostgreSQL authorization and invitations', () => {
 
     try {
       await expect(
-        management.saveApplication(workspace.id, { name: 'Must roll back', description: '', externalUrl: '' }, first.id),
+        management.saveApplication(
+          workspace.id,
+          { name: 'Must roll back', description: '', externalUrl: '' },
+          first.id,
+        ),
       ).rejects.toThrow();
-      expect((await management.requireApplication(first.id, 'read')).name).toBe('First');
+      expect((await management.requireApplication(first.id, 'read')).name).toBe(
+        'First',
+      );
     } finally {
-      await migrationDatabase.db.execute(sql`ALTER TABLE audit_events DROP CONSTRAINT test_reject_application_update`);
+      await migrationDatabase.db.execute(
+        sql`ALTER TABLE audit_events DROP CONSTRAINT test_reject_application_update`,
+      );
     }
   });
 
@@ -313,18 +543,34 @@ describe('PostgreSQL authorization and invitations', () => {
   it('binds invitations to recipients without requiring email verification, stores only hashes, and prevents replay', async () => {
     const { client, stranger, first, sharing } = await fixture();
     const invitation = await sharing.invite(first.id, client.email);
-    const [stored] = await database.db.select().from(invitations).where(eq(invitations.id, invitation.invitationId));
+    const [stored] = await database.db
+      .select()
+      .from(invitations)
+      .where(eq(invitations.id, invitation.invitationId));
     expect(stored?.tokenHash).not.toBe(invitation.token);
     expect(stored?.tokenHash).toHaveLength(64);
-    await expect(createSharing(database.db, stranger).accept(invitation.token)).rejects.toThrow(AccessDeniedError);
+    await expect(
+      createSharing(database.db, stranger).accept(invitation.token),
+    ).rejects.toThrow(AccessDeniedError);
     const unverifiedClient = { ...client, emailVerified: false };
     await createSharing(database.db, unverifiedClient).accept(invitation.token);
-    await expect(createSharing(database.db, client).accept(invitation.token)).rejects.toThrow(AccessDeniedError);
+    await expect(
+      createSharing(database.db, client).accept(invitation.token),
+    ).rejects.toThrow(AccessDeniedError);
     const pendingCopy = await sharing.invite(first.id, client.email);
     await sharing.revoke(first.id, { userId: client.id });
-    await expect(createManagement(database.db, client.id).requireApplication(first.id, 'read')).rejects.toThrow(AccessDeniedError);
-    await expect(createSharing(database.db, client).accept(invitation.token)).rejects.toThrow(AccessDeniedError);
-    await expect(createSharing(database.db, client).accept(pendingCopy.token)).rejects.toThrow(AccessDeniedError);
+    await expect(
+      createManagement(database.db, client.id).requireApplication(
+        first.id,
+        'read',
+      ),
+    ).rejects.toThrow(AccessDeniedError);
+    await expect(
+      createSharing(database.db, client).accept(invitation.token),
+    ).rejects.toThrow(AccessDeniedError);
+    await expect(
+      createSharing(database.db, client).accept(pendingCopy.token),
+    ).rejects.toThrow(AccessDeniedError);
   });
 
   it('rejects expired and revoked invitations and permits one concurrent acceptance', async () => {
@@ -334,15 +580,21 @@ describe('PostgreSQL authorization and invitations', () => {
       .update(invitations)
       .set({ expiresAt: new Date(Date.now() - 1000) })
       .where(eq(invitations.id, expired.invitationId));
-    await expect(createSharing(database.db, client).accept(expired.token)).rejects.toThrow(AccessDeniedError);
+    await expect(
+      createSharing(database.db, client).accept(expired.token),
+    ).rejects.toThrow(AccessDeniedError);
     const revoked = await sharing.invite(first.id, client.email);
     await sharing.revoke(first.id, { invitationId: revoked.invitationId });
-    await expect(createSharing(database.db, client).accept(revoked.token)).rejects.toThrow(AccessDeniedError);
+    await expect(
+      createSharing(database.db, client).accept(revoked.token),
+    ).rejects.toThrow(AccessDeniedError);
     const current = await sharing.invite(first.id, client.email);
     const outcomes = await Promise.allSettled([
       createSharing(database.db, client).accept(current.token),
       createSharing(database.db, client).accept(current.token),
     ]);
-    expect(outcomes.filter((outcome) => outcome.status === 'fulfilled')).toHaveLength(1);
+    expect(
+      outcomes.filter((outcome) => outcome.status === 'fulfilled'),
+    ).toHaveLength(1);
   });
 });

@@ -1,10 +1,17 @@
 import { defineResourceLayout } from '@jfdevelops/react-layout';
 import { reactNode } from '@jfdevelops/react-layout-adapter-zod';
-import { z } from 'zod';
 import { Link } from '@tanstack/react-router';
-import { Brand } from '@texivora/ui/components/brand';
 import { Badge } from '@texivora/ui/components/badge';
-import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@texivora/ui/components/card';
+import { Brand } from '@texivora/ui/components/brand';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@texivora/ui/components/card';
+import { z } from 'zod';
 
 export const authLayouts = defineResourceLayout.withLayout({
   resources: ['login', 'signup'],
@@ -16,20 +23,30 @@ export const authLayouts = defineResourceLayout.withLayout({
   shell: {
     render: function AuthShellRender(_props, { children }) {
       return (
-        <main className="grid min-h-svh lg:grid-cols-2">
-          <div className="flex flex-col p-6 md:p-10">
-            <Link to="/" className="flex items-center gap-2 text-xl font-semibold text-primary">
+        <main className='grid min-h-svh lg:grid-cols-2'>
+          <div className='flex flex-col p-6 md:p-10'>
+            <Link
+              to='/'
+              className='flex items-center gap-2 text-xl font-semibold text-primary'
+            >
               <Brand />
             </Link>
-            <div className="flex flex-1 items-center justify-center py-12">{children}</div>
+            <div className='flex flex-1 items-center justify-center py-12'>
+              {children}
+            </div>
           </div>
-          <aside className="m-5 hidden flex-col justify-center rounded-2xl bg-accent p-16 lg:flex">
-            <Badge className="w-fit border-transparent bg-brand-orange text-brand-ink">A home for your applications</Badge>
-            <h2 className="my-8 text-6xl font-semibold tracking-tight text-primary">
+          <aside className='m-5 hidden flex-col justify-center rounded-2xl bg-accent p-16 lg:flex'>
+            <Badge className='w-fit border-transparent bg-brand-orange text-brand-ink'>
+              A home for your applications
+            </Badge>
+            <h2 className='my-8 text-6xl font-semibold tracking-tight text-primary'>
               A clear view.
               <br />A solid foundation.
             </h2>
-            <p className="max-w-sm text-muted-foreground">Bring your client work together, with access that stays in the right hands.</p>
+            <p className='max-w-sm text-muted-foreground'>
+              Bring your client work together, with access that stays in the
+              right hands.
+            </p>
           </aside>
         </main>
       );
@@ -54,21 +71,27 @@ export const authLayouts = defineResourceLayout.withLayout({
         wrapWith: CardFooter,
       }),
     }),
-    render: function AuthPage({ title, description, footer, children }, { composables }) {
+    render: function AuthPage(
+      { title, description, footer, children },
+      { composables },
+    ) {
       return (
-        <Card className="w-full max-w-md">
+        <Card className='w-full max-w-md'>
           <composables.Header>
             <CardTitle>
-              <h1 className="text-2xl tracking-tight">{title}</h1>
+              <h1 className='text-2xl tracking-tight'>{title}</h1>
             </CardTitle>
             <CardDescription>{description}</CardDescription>
           </composables.Header>
           <composables.Content>{children}</composables.Content>
-          <composables.Footer className="justify-center">{footer}</composables.Footer>
+          <composables.Footer className='justify-center'>
+            {footer}
+          </composables.Footer>
         </Card>
       );
     },
   },
 });
 
-export const { Shell: AuthShell, createResourceLayout: createAuthLayout } = authLayouts;
+export const { Shell: AuthShell, createResourceLayout: createAuthLayout } =
+  authLayouts;

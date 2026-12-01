@@ -1,11 +1,11 @@
 import {
-  ApplicationsLayout as ApplicationsLayout,
-  createRenderState,
-} from '../../../../-layout';
-import {
   ApplicationCardSkeleton,
   CardGridSkeleton,
 } from '../../../../-components/page-skeleton';
+import {
+  ApplicationsLayout as ApplicationsLayout,
+  createRenderState,
+} from '../../../../-layout';
 
 export const loadingState = createRenderState({
   state: 'Loading',

@@ -3,7 +3,9 @@ import { z } from 'zod';
 import { SettingsShell } from './-settings/layout';
 import { loadStudioData } from './-utils/queries';
 
-const searchSchema = z.object({ settingsQuery: z.string().max(100).optional().catch(undefined) });
+const searchSchema = z.object({
+  settingsQuery: z.string().max(100).optional().catch(undefined),
+});
 
 export const Route = createFileRoute('/studio/settings')({
   validateSearch: searchSchema,

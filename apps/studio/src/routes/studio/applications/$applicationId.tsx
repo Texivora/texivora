@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { z } from 'zod';
-import { renderApplicationsComponents } from '.';
 import { loadStudioData } from '../-utils/queries';
+import { renderApplicationsComponents } from '.';
 
 const searchSchema = z.object({
   panel: z.literal('sharing').optional().catch(undefined),

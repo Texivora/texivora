@@ -1,6 +1,6 @@
+import { Link } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import { DropdownMenuItem } from '@texivora/ui/components/dropdown-menu';
-import { Link } from '@tanstack/react-router';
 import { Plus } from 'lucide-react';
 import { defineResourceLayout } from '../../../-layout';
 import { defaultState } from './states/default';

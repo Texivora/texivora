@@ -1,10 +1,10 @@
-import { TanStackDevtools } from '@tanstack/react-devtools';
-import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools';
-import { ReactQueryDevtoolsPanel } from '@tanstack/react-query-devtools';
-import { formDevtoolsPlugin } from '@tanstack/react-form-devtools';
 import { ReactLayoutDevtoolsContent } from '@jfdevelops/react-layout-devtools-react';
-import { studioLayouts } from '../studio/-layout';
+import { TanStackDevtools } from '@tanstack/react-devtools';
+import { formDevtoolsPlugin } from '@tanstack/react-form-devtools';
+import { ReactQueryDevtoolsPanel } from '@tanstack/react-query-devtools';
+import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools';
 import { authLayouts } from '../_auth/-layout';
+import { studioLayouts } from '../studio/-layout';
 
 export default function DevelopmentDevtools() {
   return (
@@ -16,9 +16,22 @@ export default function DevelopmentDevtools() {
         formDevtoolsPlugin(),
         {
           name: 'React Layout · Studio',
-          render: <ReactLayoutDevtoolsContent source={studioLayouts} storageKey="texivora-studio-layouts" />,
+          render: (
+            <ReactLayoutDevtoolsContent
+              source={studioLayouts}
+              storageKey='texivora-studio-layouts'
+            />
+          ),
         },
-        { name: 'React Layout · Auth', render: <ReactLayoutDevtoolsContent source={authLayouts} storageKey="texivora-auth-layouts" /> },
+        {
+          name: 'React Layout · Auth',
+          render: (
+            <ReactLayoutDevtoolsContent
+              source={authLayouts}
+              storageKey='texivora-auth-layouts'
+            />
+          ),
+        },
       ]}
     />
   );

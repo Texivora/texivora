@@ -1,5 +1,4 @@
 import { Link } from '@tanstack/react-router';
-import { AppWindow, Plus } from 'lucide-react';
 import {
   SidebarGroup,
   SidebarGroupAction,
@@ -10,40 +9,56 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from '@texivora/ui/components/sidebar';
-import { useWorkspace } from '../-hooks/workspace';
 import { cn } from '@texivora/ui/lib/utils';
+import { AppWindow, Plus } from 'lucide-react';
+import { useWorkspace } from '../-hooks/workspace';
 
 export function StudioNavigation() {
-  const { applications: query, workspaces, selectedId, selected, applicationId } = useWorkspace();
+  const {
+    applications: query,
+    workspaces,
+    selectedId,
+    selected,
+    applicationId,
+  } = useWorkspace();
   const { setOpenMobile, state, isMobile } = useSidebar();
   const compact = state === 'collapsed' && !isMobile;
   const applications = (query.data ?? [])
-    .filter((application) => !selectedId || application.workspaceId === selectedId)
+    .filter(
+      (application) => !selectedId || application.workspaceId === selectedId,
+    )
     .sort((a, b) => a.name.localeCompare(b.name));
 
-  function applicationTooltip(application: { name: string; workspaceId: string }) {
+  function applicationTooltip(application: {
+    name: string;
+    workspaceId: string;
+  }) {
     if (selectedId) {
       return application.name;
     }
 
-    const workspaceName = workspaces.data?.find((workspace) => workspace.id === application.workspaceId)?.name;
+    const workspaceName = workspaces.data?.find(
+      (workspace) => workspace.id === application.workspaceId,
+    )?.name;
 
-    return workspaceName ? `${application.name} — ${workspaceName}` : application.name;
+    return workspaceName
+      ? `${application.name} — ${workspaceName}`
+      : application.name;
   }
 
   return (
     <SidebarGroup className={compact ? 'p-0' : undefined}>
-      <nav aria-label="Application navigation">
+      <nav aria-label='Application navigation'>
         {!compact && (
           <>
             <SidebarGroupLabel>Applications</SidebarGroupLabel>
             {selected && applications.length ? (
               <SidebarGroupAction asChild>
                 <Link
-                  to="/studio/workspaces/$workspaceId"
+                  to='/studio/workspaces/$workspaceId'
                   params={{ workspaceId: selected.id }}
                   search={{ panel: 'create-application' }}
-                  aria-label="Add application"
+                  aria-label='Add application'
                   onClick={() => setOpenMobile(false)}
                 >
                   <Plus />
@@ -56,27 +71,40 @@ export function StudioNavigation() {
           <SidebarMenu>
             {query.isPending ? (
               <SidebarMenuItem>
-                <p role="status" className="px-2 py-2 text-xs text-muted-foreground">
+                <p
+                  role='status'
+                  className='px-2 py-2 text-xs text-muted-foreground'
+                >
                   Loading applications…
                 </p>
               </SidebarMenuItem>
             ) : query.isError ? (
               <SidebarMenuItem>
-                <p className="px-2 py-2 text-xs text-muted-foreground">Unable to load applications.</p>
-                <SidebarMenuButton onClick={() => void query.refetch()}>Retry</SidebarMenuButton>
+                <p className='px-2 py-2 text-xs text-muted-foreground'>
+                  Unable to load applications.
+                </p>
+                <SidebarMenuButton onClick={() => void query.refetch()}>
+                  Retry
+                </SidebarMenuButton>
               </SidebarMenuItem>
             ) : applications.length ? (
               applications.map((application) => (
                 <SidebarMenuItem key={application.id}>
-                  <SidebarMenuButton asChild isActive={application.id === applicationId} tooltip={applicationTooltip(application)}>
+                  <SidebarMenuButton
+                    asChild
+                    isActive={application.id === applicationId}
+                    tooltip={applicationTooltip(application)}
+                  >
                     <Link
-                      to="/studio/applications/$applicationId"
+                      to='/studio/applications/$applicationId'
                       params={{ applicationId: application.id }}
                       aria-label={application.name}
                       onClick={() => setOpenMobile(false)}
                     >
                       <AppWindow />
-                      <span className={cn({ 'sr-only': compact })}>{application.name}</span>
+                      <span className={cn({ 'sr-only': compact })}>
+                        {application.name}
+                      </span>
                     </Link>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
@@ -84,12 +112,12 @@ export function StudioNavigation() {
             ) : compact ? (
               selected ? (
                 <SidebarMenuItem>
-                  <SidebarMenuButton asChild tooltip="Add application">
+                  <SidebarMenuButton asChild tooltip='Add application'>
                     <Link
-                      to="/studio/workspaces/$workspaceId"
+                      to='/studio/workspaces/$workspaceId'
                       params={{ workspaceId: selected.id }}
                       search={{ panel: 'create-application' }}
-                      aria-label="Add application"
+                      aria-label='Add application'
                     >
                       <Plus />
                     </Link>
@@ -98,11 +126,13 @@ export function StudioNavigation() {
               ) : null
             ) : (
               <SidebarMenuItem>
-                <p className="px-2 py-2 text-xs leading-relaxed text-muted-foreground">No applications in this workspace yet.</p>
+                <p className='px-2 py-2 text-xs leading-relaxed text-muted-foreground'>
+                  No applications in this workspace yet.
+                </p>
                 {selected ? (
                   <SidebarMenuButton asChild>
                     <Link
-                      to="/studio/workspaces/$workspaceId"
+                      to='/studio/workspaces/$workspaceId'
                       params={{ workspaceId: selected.id }}
                       search={{ panel: 'create-application' }}
                       onClick={() => setOpenMobile(false)}

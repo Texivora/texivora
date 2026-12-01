@@ -73,3 +73,11 @@ Existing local setup only replaces a `DATABASE_URL` matching the original genera
 These privileges limit the runtime service's powers; they do not provide row-level tenant isolation. Server authorization and scoped queries remain mandatory. PostgreSQL RLS with authenticated transaction-local context, pooled connection behavior and recipient-bound invitation acceptance remains the next security slice. Production role provisioning, pooling and restore still require independent validation.
 
 CI retains the existing affected-package format/typecheck/unit/build checks and adds a PostgreSQL/browser acceptance job. These workflows are configured in the repository; a remote CI run is not implied by successful local checks.
+
+## Formatting
+
+`pnpm format` uses Biome with two-space indentation, an 80-column line width and single quotes in JavaScript and JSX, matching the corresponding IDE Prettier preferences. Biome and Prettier use different printing algorithms, so these settings do not guarantee identical wrapping in every case. The IDE formatter selection remains unchanged. Generated files, build outputs, skill files and lockfiles remain excluded through `biome.json`.
+
+The command retains the repository's ESLint fix pass for coding conventions. `pnpm format:check` checks Biome formatting and ESLint; `pnpm lint` and `pnpm lint:fix` run ESLint separately.
+
+`pnpm format` also applies Biome's `organizeImports` assist to sort import sources and named imports and merge compatible duplicate imports. `pnpm format:check` rejects unsorted imports. Biome linting stays disabled in these commands; ESLint continues enforcing the repository coding rules.

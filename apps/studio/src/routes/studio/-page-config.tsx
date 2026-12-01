@@ -20,7 +20,7 @@ export const renderPage = resourcePageConfig.createRenderer({
   },
   factory: {
     render: (_, { context }) => {
-      return () => <context.Component componentKey={context.componentKey}  />;
+      return () => <context.Component componentKey={context.componentKey} />;
     },
   },
 });

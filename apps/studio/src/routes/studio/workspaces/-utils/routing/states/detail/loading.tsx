@@ -1,4 +1,3 @@
-import { createRenderState, WorkspacesLayout } from '../../../../../-layout';
 import {
   ApplicationCardSkeleton,
   CardGridSkeleton,
@@ -6,6 +5,7 @@ import {
   DetailDescriptionSkeleton,
   DetailTitleSkeleton,
 } from '../../../../../-components/page-skeleton';
+import { createRenderState, WorkspacesLayout } from '../../../../../-layout';
 
 export const detailLoadingState = createRenderState({
   state: 'DetailLoading',

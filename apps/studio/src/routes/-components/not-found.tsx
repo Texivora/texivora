@@ -1,10 +1,15 @@
 import { Button } from '@texivora/ui/components/button';
-import { Card, CardContent, CardHeader, CardTitle } from '@texivora/ui/components/card';
+import {
+  Card,
+  CardContent,
+  CardHeader,
+  CardTitle,
+} from '@texivora/ui/components/card';
 
 export function NotFound() {
   return (
-    <main className="flex min-h-svh items-center justify-center p-6">
-      <Card className="w-full max-w-md">
+    <main className='flex min-h-svh items-center justify-center p-6'>
+      <Card className='w-full max-w-md'>
         <CardHeader>
           <CardTitle>
             <h1>Page not found</h1>
@@ -12,7 +17,7 @@ export function NotFound() {
         </CardHeader>
         <CardContent>
           <Button asChild>
-            <a href="/studio">Return to Studio</a>
+            <a href='/studio'>Return to Studio</a>
           </Button>
         </CardContent>
       </Card>

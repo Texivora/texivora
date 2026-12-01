@@ -5,7 +5,13 @@
   "compatibility_date": "2026-11-30",
   "compatibility_flags": ["nodejs_compat"],
   "vars": { "LOG_LEVEL": "info" },
-  "r2_buckets": [{ "binding": "WORKSPACE_IMAGES", "bucket_name": "texivora-workspace-images", "remote": false }],
+  "r2_buckets": [
+    {
+      "binding": "WORKSPACE_IMAGES",
+      "bucket_name": "texivora-workspace-images",
+      "remote": false
+    }
+  ],
   "observability": {
     "enabled": true,
     "logs": { "enabled": true, "head_sampling_rate": 1 },

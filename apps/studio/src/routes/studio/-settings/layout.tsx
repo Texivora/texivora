@@ -1,14 +1,17 @@
-import { SettingsFooter } from './footer';
+import { defineResourceLayout } from '@jfdevelops/react-layout';
 import { Button } from '@texivora/ui/components/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogTitle,
+} from '@texivora/ui/components/dialog';
+import { z } from 'zod';
+import { SettingsBreadcrumbs } from './breadcrumbs';
+import { SettingsContent } from './content';
+import { SettingsFooter } from './footer';
 import { SettingsFrame } from './frame';
 import { SettingsHeader } from './header';
-import { SettingsContent } from './content';
-import { defineResourceLayout } from '@jfdevelops/react-layout';
-import { reactNode } from '@jfdevelops/react-layout-adapter-zod';
-import { z } from 'zod';
-import { Dialog, DialogContent, DialogTitle } from '@texivora/ui/components/dialog';
 import { SettingsNavigation } from './navigation';
-import { SettingsBreadcrumbs } from './breadcrumbs';
 import { useSettings } from './use-settings';
 
 const settingsLayout = defineResourceLayout.withLayout({
@@ -29,10 +32,10 @@ const settingsLayout = defineResourceLayout.withLayout({
         >
           <DialogContent
             aria-describedby={undefined}
-            data-slot="settings-dialog"
-            className="flex h-[calc(100dvh-1rem)] max-h-none w-[calc(100%-1rem)] max-w-[90rem] flex-col gap-0 overflow-hidden rounded-2xl p-0 shadow-2xl sm:h-[min(90dvh,56rem)] sm:w-[calc(100%-3rem)] md:flex-row"
+            data-slot='settings-dialog'
+            className='flex h-[calc(100dvh-1rem)] max-h-none w-[calc(100%-1rem)] max-w-[90rem] flex-col gap-0 overflow-hidden rounded-2xl p-0 shadow-2xl sm:h-[min(90dvh,56rem)] sm:w-[calc(100%-3rem)] md:flex-row'
           >
-            <DialogTitle className="sr-only">Settings</DialogTitle>
+            <DialogTitle className='sr-only'>Settings</DialogTitle>
             <SettingsNavigation />
             {children}
           </DialogContent>
@@ -42,18 +45,42 @@ const settingsLayout = defineResourceLayout.withLayout({
   },
   layout: {
     props: {
-      include: { title: { required: false, suppliedVia: 'component' }, description: { required: false, suppliedVia: 'component' } },
-      custom: { children: reactNode().optional() },
+      include: {
+        title: { required: false, suppliedVia: 'component' },
+        description: { required: false, suppliedVia: 'component' },
+      },
     },
     composables: (create) => ({
-      Frame: create({ name: ({ capitalize, resource }) => `${capitalize(resource)}SettingsFrame`, wrapWith: SettingsFrame }),
-      Header: create({ name: ({ capitalize, resource }) => `${capitalize(resource)}SettingsHeader`, wrapWith: SettingsHeader }),
-      Footer: create({ name: ({ capitalize, resource }) => `${capitalize(resource)}SettingsFooter`, wrapWith: SettingsFooter }),
-      Content: create({ name: ({ capitalize, resource }) => `${capitalize(resource)}SettingsContent`, wrapWith: SettingsContent }),
+      Frame: create({
+        name: ({ capitalize, resource }) =>
+          `${capitalize(resource)}SettingsFrame`,
+        wrapWith: SettingsFrame,
+      }),
+      Header: create({
+        name: ({ capitalize, resource }) =>
+          `${capitalize(resource)}SettingsHeader`,
+        wrapWith: SettingsHeader,
+      }),
+      Footer: create({
+        name: ({ capitalize, resource }) =>
+          `${capitalize(resource)}SettingsFooter`,
+        wrapWith: SettingsFooter,
+      }),
+      Content: create({
+        name: ({ capitalize, resource }) =>
+          `${capitalize(resource)}SettingsContent`,
+        wrapWith: SettingsContent,
+      }),
     }),
-    render: function SettingsPage({ title, description, children }, { composables }) {
+    render: function SettingsPage(
+      { title, description, children },
+      { composables },
+    ) {
       const { isDetail, section, selected, application, close } = useSettings();
-      const canEdit = isDetail && Boolean(selected) && (section === 'workspaces' || Boolean(application));
+      const canEdit =
+        isDetail &&
+        Boolean(selected) &&
+        (section === 'workspaces' || Boolean(application));
 
       return (
         <composables.Frame>
@@ -61,21 +88,25 @@ const settingsLayout = defineResourceLayout.withLayout({
             <SettingsBreadcrumbs />
           </composables.Header>
           <composables.Content>
-            <div className="w-full space-y-8 px-5 py-7 md:px-8 md:py-10">
-              <div className="space-y-1.5">
-                <h2 className="text-xl font-semibold tracking-tight">{title}</h2>
-                <p className="text-sm leading-relaxed text-muted-foreground">{description}</p>
+            <div className='w-full space-y-8 px-5 py-7 md:px-8 md:py-10'>
+              <div className='space-y-1.5'>
+                <h2 className='text-xl font-semibold tracking-tight'>
+                  {title}
+                </h2>
+                <p className='text-sm leading-relaxed text-muted-foreground'>
+                  {description}
+                </p>
               </div>
               {children}
             </div>
           </composables.Content>
           <composables.Footer>
             {!canEdit && (
-              <Button variant="outline" onClick={close}>
+              <Button variant='outline' onClick={close}>
                 Done
               </Button>
             )}
-            <div id="settings-form-actions" />
+            <div id='settings-form-actions' />
           </composables.Footer>
         </composables.Frame>
       );
@@ -83,7 +114,10 @@ const settingsLayout = defineResourceLayout.withLayout({
   },
 });
 
-export const { Shell: SettingsShell, createResourceLayout: createSettingsLayout } = settingsLayout;
+export const {
+  Shell: SettingsShell,
+  createResourceLayout: createSettingsLayout,
+} = settingsLayout;
 export const WorkspacesSettingsLayout = createSettingsLayout({
   resource: 'workspaces',
   title: 'Workspaces',
@@ -92,5 +126,6 @@ export const WorkspacesSettingsLayout = createSettingsLayout({
 export const ApplicationsSettingsLayout = createSettingsLayout({
   resource: 'applications',
   title: 'Applications',
-  description: 'Manage your applications, their details and external connections.',
+  description:
+    'Manage your applications, their details and external connections.',
 });

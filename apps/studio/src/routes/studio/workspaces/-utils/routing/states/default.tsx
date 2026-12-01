@@ -1,8 +1,19 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
-import { Card, CardDescription, CardFooter, CardHeader, CardTitle } from '@texivora/ui/components/card';
-import { Empty, EmptyDescription, EmptyHeader, EmptyTitle } from '@texivora/ui/components/empty';
+import {
+  Card,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@texivora/ui/components/card';
+import {
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyTitle,
+} from '@texivora/ui/components/empty';
 import { ArrowUpRight } from 'lucide-react';
 import { WorkspaceAvatar } from '../../../../-components/workspace-avatar';
 import { createRenderState, WorkspacesLayout } from '../../../../-layout';
@@ -39,21 +50,34 @@ export const defaultState = createRenderState({
       <WorkspacesLayout>
         <WorkspaceEditorDialog />
         {query.data?.length ? (
-          <div className="grid gap-5 sm:grid-cols-2 xl:grid-cols-3">
+          <div className='grid gap-5 sm:grid-cols-2 xl:grid-cols-3'>
             {query.data.map((workspace) => (
-              <Card role="article" key={workspace.id} className="shadow-none">
+              <Card role='article' key={workspace.id} className='shadow-none'>
                 <CardHeader>
-                  <WorkspaceAvatar name={workspace.name} imageUrl={workspace.imageUrl} className="mb-4 size-12 rounded-xl" />
+                  <WorkspaceAvatar
+                    name={workspace.name}
+                    imageUrl={workspace.imageUrl}
+                    className='mb-4 size-12 rounded-xl'
+                  />
                   <CardTitle>
                     <h2>{workspace.name}</h2>
                   </CardTitle>
-                  <CardDescription>Applications and client collaboration.</CardDescription>
+                  <CardDescription>
+                    Applications and client collaboration.
+                  </CardDescription>
                 </CardHeader>
                 <CardFooter>
-                  <Button variant="ghost" className="w-full justify-between" asChild>
-                    <Link to="/studio/workspaces/$workspaceId" params={{ workspaceId: workspace.id }}>
+                  <Button
+                    variant='ghost'
+                    className='w-full justify-between'
+                    asChild
+                  >
+                    <Link
+                      to='/studio/workspaces/$workspaceId'
+                      params={{ workspaceId: workspace.id }}
+                    >
                       Open workspace
-                      <ArrowUpRight className="size-4" />
+                      <ArrowUpRight className='size-4' />
                     </Link>
                   </Button>
                 </CardFooter>
@@ -61,12 +85,14 @@ export const defaultState = createRenderState({
             ))}
           </div>
         ) : (
-          <Empty className="border bg-card">
+          <Empty className='border bg-card'>
             <EmptyHeader>
               <EmptyTitle>
                 <h2>Start with a workspace</h2>
               </EmptyTitle>
-              <EmptyDescription>Create a home for your applications and client projects.</EmptyDescription>
+              <EmptyDescription>
+                Create a home for your applications and client projects.
+              </EmptyDescription>
             </EmptyHeader>
           </Empty>
         )}

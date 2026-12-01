@@ -1,5 +1,5 @@
-import type { ComponentProps } from 'react';
 import { cn } from '@texivora/ui/lib/utils';
+import type { ComponentProps } from 'react';
 import { withRenderIf } from '../lib/render-if';
 
 export const Page = withRenderIf(function Page({

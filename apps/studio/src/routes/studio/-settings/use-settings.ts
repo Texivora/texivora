@@ -1,4 +1,9 @@
-import { useLocation, useNavigate, useParams, useSearch } from '@tanstack/react-router';
+import {
+  useLocation,
+  useNavigate,
+  useParams,
+  useSearch,
+} from '@tanstack/react-router';
 import { useWorkspace } from '../-hooks/workspace';
 
 export function useSettings() {
@@ -7,20 +12,30 @@ export function useSettings() {
   const data = useWorkspace();
   const navigate = useNavigate();
   const pathname = useLocation({ select: (location) => location.pathname });
-  const section = pathname.includes('/settings/applications') ? 'applications' : 'workspaces';
+  const section = pathname.includes('/settings/applications')
+    ? 'applications'
+    : 'workspaces';
   const isDetail = Boolean(workspaceId || applicationId);
   const isOpen = pathname.startsWith('/studio/settings');
-  const application = data.applications.data?.find((item) => item.id === applicationId);
+  const application = data.applications.data?.find(
+    (item) => item.id === applicationId,
+  );
 
   function close() {
     if (applicationId) {
-      void navigate({ to: '/studio/applications/$applicationId', params: { applicationId } });
+      void navigate({
+        to: '/studio/applications/$applicationId',
+        params: { applicationId },
+      });
 
       return;
     }
 
     if (workspaceId) {
-      void navigate({ to: '/studio/workspaces/$workspaceId', params: { workspaceId } });
+      void navigate({
+        to: '/studio/workspaces/$workspaceId',
+        params: { workspaceId },
+      });
 
       return;
     }
@@ -28,5 +43,13 @@ export function useSettings() {
     void navigate({ to: '/studio/applications' });
   }
 
-  return { ...data, section, isDetail, isOpen, application, settingsQuery: settingsQuery ?? '', close };
+  return {
+    ...data,
+    section,
+    isDetail,
+    isOpen,
+    application,
+    settingsQuery: settingsQuery ?? '',
+    close,
+  };
 }

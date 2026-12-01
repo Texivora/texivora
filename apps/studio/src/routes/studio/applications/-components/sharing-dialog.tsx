@@ -1,5 +1,10 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@texivora/ui/components/dialog';
+import {
+  Dialog,
+  DialogContent,
+  DialogHeader,
+  DialogTitle,
+} from '@texivora/ui/components/dialog';
 import { useWorkspace } from '../../-hooks/workspace';
 import { SharingPanel } from './sharing';
 

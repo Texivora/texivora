@@ -1,27 +1,41 @@
-import { ClientOnly, createRootRouteWithContext, HeadContent, Outlet, Scripts } from '@tanstack/react-router';
+import { type QueryClient, QueryClientProvider } from '@tanstack/react-query';
+import {
+  ClientOnly,
+  createRootRouteWithContext,
+  HeadContent,
+  Outlet,
+  Scripts,
+} from '@tanstack/react-router';
 import { lazy, Suspense } from 'react';
-import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
 import stylesheet from '../styles/app.css?url';
 import { RootError } from './-components/error';
 import { NotFound } from './-components/not-found';
 
-const Devtools = import.meta.env.DEV ? lazy(() => import('./-components/devtools')) : null;
+const Devtools = import.meta.env.DEV
+  ? lazy(() => import('./-components/devtools'))
+  : null;
 
-export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()({
-  head: () => ({
-    meta: [{ charSet: 'utf-8' }, { name: 'viewport', content: 'width=device-width, initial-scale=1' }, { title: 'Texivora' }],
-    links: [{ rel: 'stylesheet', href: stylesheet }],
-  }),
-  component: Root,
-  errorComponent: RootError,
-  notFoundComponent: NotFound,
-});
+export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
+  {
+    head: () => ({
+      meta: [
+        { charSet: 'utf-8' },
+        { name: 'viewport', content: 'width=device-width, initial-scale=1' },
+        { title: 'Texivora' },
+      ],
+      links: [{ rel: 'stylesheet', href: stylesheet }],
+    }),
+    component: Root,
+    errorComponent: RootError,
+    notFoundComponent: NotFound,
+  },
+);
 
 function Root() {
   const { queryClient } = Route.useRouteContext();
 
   return (
-    <html lang="en">
+    <html lang='en'>
       <head>
         <HeadContent />
       </head>

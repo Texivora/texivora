@@ -5,7 +5,11 @@ import { StudioShell } from './studio/-layout';
 export const Route = createFileRoute('/studio')({
   head: () => ({ meta: [{ title: 'Texivora Studio' }] }),
   beforeLoad: async ({ context }) => {
-    const user = await context.queryClient.query({ queryKey: ['session'], queryFn: () => getSession(), staleTime: 30_000 });
+    const user = await context.queryClient.query({
+      queryKey: ['session'],
+      queryFn: () => getSession(),
+      staleTime: 30_000,
+    });
 
     if (!user) {
       context.queryClient.removeQueries({ queryKey: ['session'] });

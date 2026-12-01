@@ -1,16 +1,26 @@
 import { Link, useLocation } from '@tanstack/react-router';
-import type { ReactNode } from 'react';
-import { LayoutGrid, Layers, ArrowLeft } from 'lucide-react';
-import { Button } from '@texivora/ui/components/button';
 import { BrandMark } from '@texivora/ui/components/brand-mark';
-import { Tooltip, TooltipContent, TooltipTrigger } from '@texivora/ui/components/tooltip';
-import { Sidebar, SidebarContent, SidebarHeader, SidebarInset, useSidebar } from '@texivora/ui/components/sidebar';
-import { StudioNavigation } from './navigation';
-import { WorkspaceSwitcher } from './workspace-switcher';
-import { WorkspaceHeading } from './workspace-heading';
-import { UserMenu } from './user-menu';
+import { Button } from '@texivora/ui/components/button';
+import {
+  Sidebar,
+  SidebarContent,
+  SidebarHeader,
+  SidebarInset,
+  useSidebar,
+} from '@texivora/ui/components/sidebar';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@texivora/ui/components/tooltip';
+import { ArrowLeft, Layers, LayoutGrid } from 'lucide-react';
+import type { ReactNode } from 'react';
 import { useWorkspace } from '../-hooks/workspace';
+import { StudioNavigation } from './navigation';
+import { UserMenu } from './user-menu';
 import { WorkspaceAvatar } from './workspace-avatar';
+import { WorkspaceHeading } from './workspace-heading';
+import { WorkspaceSwitcher } from './workspace-switcher';
 
 export function StudioChrome({ children }: { children: ReactNode }) {
   const pathname = useLocation({ select: (location) => location.pathname });
@@ -20,74 +30,108 @@ export function StudioChrome({ children }: { children: ReactNode }) {
 
   return (
     <>
-      <Sidebar collapsible="icon" className="border-r-0">
-        <div className="flex min-h-0 flex-1">
-          <aside className="flex w-16 shrink-0 flex-col items-center border-r border-border/60 bg-card py-6" aria-label="Studio tools">
+      <Sidebar collapsible='icon' className='border-r-0'>
+        <div className='flex min-h-0 flex-1'>
+          <aside
+            className='flex w-16 shrink-0 flex-col items-center border-r border-border/60 bg-card py-6'
+            aria-label='Studio tools'
+          >
             <WorkspaceSwitcher>
-              <Button variant="ghost" size="icon" className="size-10 rounded-xl" aria-label="Switch workspace">
+              <Button
+                variant='ghost'
+                size='icon'
+                className='size-10 rounded-xl'
+                aria-label='Switch workspace'
+              >
                 {selected ? (
-                  <WorkspaceAvatar name={selected.name} imageUrl={selected.imageUrl} className="size-9 rounded-xl" />
+                  <WorkspaceAvatar
+                    name={selected.name}
+                    imageUrl={selected.imageUrl}
+                    className='size-9 rounded-xl'
+                  />
                 ) : (
-                  <BrandMark className="size-9 rounded-xl" />
+                  <BrandMark className='size-9 rounded-xl' />
                 )}
               </Button>
             </WorkspaceSwitcher>
-            <div className="min-h-0 w-full flex-1 overflow-y-auto px-3">
-              <nav aria-label="Studio navigation" className="mt-10 flex flex-col gap-3">
+            <div className='min-h-0 w-full flex-1 overflow-y-auto px-3'>
+              <nav
+                aria-label='Studio navigation'
+                className='mt-10 flex flex-col gap-3'
+              >
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <Button
-                      variant={pathname.includes('/applications') ? 'secondary' : 'ghost'}
-                      size="icon"
-                      className="size-10 rounded-xl"
+                      variant={
+                        pathname.includes('/applications')
+                          ? 'secondary'
+                          : 'ghost'
+                      }
+                      size='icon'
+                      className='size-10 rounded-xl'
                       asChild
                     >
-                      <Link to="/studio/applications" aria-label="All applications">
-                        <LayoutGrid className="size-5" />
+                      <Link
+                        to='/studio/applications'
+                        aria-label='All applications'
+                      >
+                        <LayoutGrid className='size-5' />
                       </Link>
                     </Button>
                   </TooltipTrigger>
-                  <TooltipContent side="right">All applications</TooltipContent>
+                  <TooltipContent side='right'>All applications</TooltipContent>
                 </Tooltip>
                 <Tooltip>
                   <TooltipTrigger asChild>
                     <Button
-                      variant={pathname.includes('/workspaces') ? 'secondary' : 'ghost'}
-                      size="icon"
-                      className="size-10 rounded-xl"
+                      variant={
+                        pathname.includes('/workspaces') ? 'secondary' : 'ghost'
+                      }
+                      size='icon'
+                      className='size-10 rounded-xl'
                       asChild
                     >
-                      <Link to="/studio/workspaces" aria-label="Manage workspaces">
-                        <Layers className="size-5" />
+                      <Link
+                        to='/studio/workspaces'
+                        aria-label='Manage workspaces'
+                      >
+                        <Layers className='size-5' />
                       </Link>
                     </Button>
                   </TooltipTrigger>
-                  <TooltipContent side="right">Manage workspaces</TooltipContent>
+                  <TooltipContent side='right'>
+                    Manage workspaces
+                  </TooltipContent>
                 </Tooltip>
               </nav>
               {collapsed ? (
-                <div className="mt-5 border-t pt-4">
+                <div className='mt-5 border-t pt-4'>
                   <StudioNavigation />
                 </div>
               ) : null}
             </div>
-            <div className="mt-auto flex flex-col items-center gap-5 pt-5">
+            <div className='mt-auto flex flex-col items-center gap-5 pt-5'>
               <Tooltip>
                 <TooltipTrigger asChild>
-                  <Button asChild variant="ghost" size="icon" className="rounded-xl">
-                    <Link to="/" aria-label="Back to landing">
-                      <ArrowLeft className="size-4" />
+                  <Button
+                    asChild
+                    variant='ghost'
+                    size='icon'
+                    className='rounded-xl'
+                  >
+                    <Link to='/' aria-label='Back to landing'>
+                      <ArrowLeft className='size-4' />
                     </Link>
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent side="right">Back to landing</TooltipContent>
+                <TooltipContent side='right'>Back to landing</TooltipContent>
               </Tooltip>
               <UserMenu />
             </div>
           </aside>
           {!collapsed && (
-            <div className="flex min-w-0 flex-1 flex-col rounded-r-2xl border-r border-border/50 bg-card">
-              <SidebarHeader className="px-3 pt-5 pb-3">
+            <div className='flex min-w-0 flex-1 flex-col rounded-r-2xl border-r border-border/50 bg-card'>
+              <SidebarHeader className='px-3 pt-5 pb-3'>
                 <WorkspaceHeading />
               </SidebarHeader>
               <SidebarContent>
@@ -97,7 +141,9 @@ export function StudioChrome({ children }: { children: ReactNode }) {
           )}
         </div>
       </Sidebar>
-      <SidebarInset className="min-w-0 bg-stone-100/70 dark:bg-background">{children}</SidebarInset>
+      <SidebarInset className='min-w-0 bg-stone-100/70 dark:bg-background'>
+        {children}
+      </SidebarInset>
     </>
   );
 }

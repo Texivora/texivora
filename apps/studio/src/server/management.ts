@@ -1,15 +1,39 @@
 import '@tanstack/react-start/server-only';
 import type { Database } from '@texivora/database';
-import { applications, applicationGrants, auditEvents, invitations, workspaces } from '@texivora/database/schema';
-import { AccessDeniedError, authorizeApplication, applicationInput, workspaceInput } from '@texivora/kernel';
-import { and, eq, exists, or, isNull, inArray } from 'drizzle-orm';
+import {
+  applicationGrants,
+  applications,
+  auditEvents,
+  invitations,
+  workspaces,
+} from '@texivora/database/schema';
+import {
+  AccessDeniedError,
+  applicationInput,
+  authorizeApplication,
+  workspaceInput,
+} from '@texivora/kernel';
+import { and, eq, exists, inArray, isNull, or } from 'drizzle-orm';
 
-export function createManagement(db: Database, actorId: string, executionId = crypto.randomUUID()) {
-  async function requireWorkspaceOwner(workspaceId: string, executor: Pick<Database, 'select'> = db) {
+export function createManagement(
+  db: Database,
+  actorId: string,
+  executionId = crypto.randomUUID(),
+) {
+  async function requireWorkspaceOwner(
+    workspaceId: string,
+    executor: Pick<Database, 'select'> = db,
+  ) {
     const [workspace] = await executor
       .select()
       .from(workspaces)
-      .where(and(eq(workspaces.id, workspaceId), eq(workspaces.ownerId, actorId), isNull(workspaces.deletedAt)))
+      .where(
+        and(
+          eq(workspaces.id, workspaceId),
+          eq(workspaces.ownerId, actorId),
+          isNull(workspaces.deletedAt),
+        ),
+      )
       .for('update');
 
     if (!workspace) {
@@ -19,12 +43,17 @@ export function createManagement(db: Database, actorId: string, executionId = cr
     return workspace;
   }
 
-  async function requireApplication(applicationId: string, permission: 'read' | 'manage' | 'share') {
+  async function requireApplication(
+    applicationId: string,
+    permission: 'read' | 'manage' | 'share',
+  ) {
     const [record] = await db
       .select({ application: applications, ownerId: workspaces.ownerId })
       .from(applications)
       .innerJoin(workspaces, eq(applications.workspaceId, workspaces.id))
-      .where(and(eq(applications.id, applicationId), isNull(workspaces.deletedAt)));
+      .where(
+        and(eq(applications.id, applicationId), isNull(workspaces.deletedAt)),
+      );
 
     if (!record) {
       throw new AccessDeniedError(undefined);
@@ -33,17 +62,34 @@ export function createManagement(db: Database, actorId: string, executionId = cr
     const [grant] = await db
       .select()
       .from(applicationGrants)
-      .where(and(eq(applicationGrants.applicationId, applicationId), eq(applicationGrants.userId, actorId)));
-    authorizeApplication({ isWorkspaceOwner: record.ownerId === actorId, applicationRole: grant?.role ?? null }, permission);
+      .where(
+        and(
+          eq(applicationGrants.applicationId, applicationId),
+          eq(applicationGrants.userId, actorId),
+        ),
+      );
+    authorizeApplication(
+      {
+        isWorkspaceOwner: record.ownerId === actorId,
+        applicationRole: grant?.role ?? null,
+      },
+      permission,
+    );
 
     return record.application;
   }
 
   async function listWorkspaces() {
     const records = await db
-      .select({ id: workspaces.id, name: workspaces.name, imageKey: workspaces.imageKey })
+      .select({
+        id: workspaces.id,
+        name: workspaces.name,
+        imageKey: workspaces.imageKey,
+      })
       .from(workspaces)
-      .where(and(eq(workspaces.ownerId, actorId), isNull(workspaces.deletedAt)));
+      .where(
+        and(eq(workspaces.ownerId, actorId), isNull(workspaces.deletedAt)),
+      );
 
     return records.map(({ id, name, imageKey }) => ({
       id,
@@ -54,12 +100,21 @@ export function createManagement(db: Database, actorId: string, executionId = cr
     }));
   }
 
-  async function setWorkspaceImage(workspaceId: string, imageKey: string | null) {
+  async function setWorkspaceImage(
+    workspaceId: string,
+    imageKey: string | null,
+  ) {
     return db.transaction(async (tx) => {
       const [workspace] = await tx
         .select()
         .from(workspaces)
-        .where(and(eq(workspaces.id, workspaceId), eq(workspaces.ownerId, actorId), isNull(workspaces.deletedAt)))
+        .where(
+          and(
+            eq(workspaces.id, workspaceId),
+            eq(workspaces.ownerId, actorId),
+            isNull(workspaces.deletedAt),
+          ),
+        )
         .for('update');
 
       if (!workspace) {
@@ -69,12 +124,16 @@ export function createManagement(db: Database, actorId: string, executionId = cr
       await tx
         .update(workspaces)
         .set({ imageKey })
-        .where(and(eq(workspaces.id, workspaceId), eq(workspaces.ownerId, actorId)));
+        .where(
+          and(eq(workspaces.id, workspaceId), eq(workspaces.ownerId, actorId)),
+        );
       await tx.insert(auditEvents).values({
         id: crypto.randomUUID(),
         actorId,
         workspaceId,
-        operation: imageKey ? 'workspace.image_updated' : 'workspace.image_removed',
+        operation: imageKey
+          ? 'workspace.image_updated'
+          : 'workspace.image_removed',
         executionId,
       });
 
@@ -102,7 +161,12 @@ export function createManagement(db: Database, actorId: string, executionId = cr
               db
                 .select()
                 .from(applicationGrants)
-                .where(and(eq(applicationGrants.applicationId, applications.id), eq(applicationGrants.userId, actorId))),
+                .where(
+                  and(
+                    eq(applicationGrants.applicationId, applications.id),
+                    eq(applicationGrants.userId, actorId),
+                  ),
+                ),
             ),
           ),
         ),
@@ -122,7 +186,13 @@ export function createManagement(db: Database, actorId: string, executionId = cr
         ? await tx
             .update(workspaces)
             .set(value)
-            .where(and(eq(workspaces.id, id), eq(workspaces.ownerId, actorId), isNull(workspaces.deletedAt)))
+            .where(
+              and(
+                eq(workspaces.id, id),
+                eq(workspaces.ownerId, actorId),
+                isNull(workspaces.deletedAt),
+              ),
+            )
             .returning()
         : await tx
             .insert(workspaces)
@@ -145,7 +215,11 @@ export function createManagement(db: Database, actorId: string, executionId = cr
     });
   }
 
-  async function saveApplication(workspaceId: string, input: unknown, id?: string) {
+  async function saveApplication(
+    workspaceId: string,
+    input: unknown,
+    id?: string,
+  ) {
     const value = applicationInput.parse(input);
     await requireWorkspaceOwner(workspaceId);
 
@@ -164,7 +238,12 @@ export function createManagement(db: Database, actorId: string, executionId = cr
         ? await tx
             .update(applications)
             .set(value)
-            .where(and(eq(applications.id, id), eq(applications.workspaceId, workspaceId)))
+            .where(
+              and(
+                eq(applications.id, id),
+                eq(applications.workspaceId, workspaceId),
+              ),
+            )
             .returning()
         : await tx
             .insert(applications)
@@ -186,14 +265,34 @@ export function createManagement(db: Database, actorId: string, executionId = cr
   async function deleteWorkspace(workspaceId: string) {
     return db.transaction(async (tx) => {
       await requireWorkspaceOwner(workspaceId, tx);
-      const applicationIds = tx.select({ id: applications.id }).from(applications).where(eq(applications.workspaceId, workspaceId));
-      await tx.update(invitations).set({ revokedAt: new Date() }).where(inArray(invitations.applicationId, applicationIds));
-      await tx.delete(applicationGrants).where(inArray(applicationGrants.applicationId, applicationIds));
+      const applicationIds = tx
+        .select({ id: applications.id })
+        .from(applications)
+        .where(eq(applications.workspaceId, workspaceId));
+      await tx
+        .update(invitations)
+        .set({ revokedAt: new Date() })
+        .where(inArray(invitations.applicationId, applicationIds));
+      await tx
+        .delete(applicationGrants)
+        .where(inArray(applicationGrants.applicationId, applicationIds));
       await tx
         .update(workspaces)
         .set({ deletedAt: new Date() })
-        .where(and(eq(workspaces.id, workspaceId), eq(workspaces.ownerId, actorId), isNull(workspaces.deletedAt)));
-      await tx.insert(auditEvents).values({ id: crypto.randomUUID(), actorId, workspaceId, operation: 'workspace.deleted', executionId });
+        .where(
+          and(
+            eq(workspaces.id, workspaceId),
+            eq(workspaces.ownerId, actorId),
+            isNull(workspaces.deletedAt),
+          ),
+        );
+      await tx.insert(auditEvents).values({
+        id: crypto.randomUUID(),
+        actorId,
+        workspaceId,
+        operation: 'workspace.deleted',
+        executionId,
+      });
 
       return { deleted: true };
     });

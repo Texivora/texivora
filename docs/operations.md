@@ -18,7 +18,11 @@ interface ExecutionContext {
   traceId: string;
   parentExecutionId?: string;
   scope: Scope;
-  actor: { type: 'user' | 'agent' | 'application' | 'system'; id: string; initiatedBy?: string };
+  actor: {
+    type: 'user' | 'agent' | 'application' | 'system';
+    id: string;
+    initiatedBy?: string;
+  };
   source: 'ui' | 'api' | 'ai' | 'workflow' | 'webhook' | 'system';
   pluginId?: string;
   changesetId?: string;

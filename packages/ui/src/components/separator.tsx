@@ -1,8 +1,8 @@
 'use client';
 
-import * as React from 'react';
 import { cn } from '@texivora/ui/lib/utils';
 import { Separator as SeparatorPrimitive } from 'radix-ui';
+import * as React from 'react';
 
 function Separator({
   className,
@@ -12,7 +12,7 @@ function Separator({
 }: React.ComponentProps<typeof SeparatorPrimitive.Root>) {
   return (
     <SeparatorPrimitive.Root
-      data-slot="separator"
+      data-slot='separator'
       decorative={decorative}
       orientation={orientation}
       className={cn(

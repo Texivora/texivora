@@ -1,18 +1,23 @@
-import { Link, useNavigate, useRouteContext, useRouter } from '@tanstack/react-router';
 import { useQueryClient } from '@tanstack/react-query';
-import { useState } from 'react';
-import { LogOut, Settings2 } from 'lucide-react';
+import {
+  Link,
+  useNavigate,
+  useRouteContext,
+  useRouter,
+} from '@tanstack/react-router';
+import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { Avatar, AvatarFallback } from '@texivora/ui/components/avatar';
 import { Button } from '@texivora/ui/components/button';
 import {
   DropdownMenu,
-  DropdownMenuTrigger,
   DropdownMenuContent,
+  DropdownMenuItem,
   DropdownMenuLabel,
   DropdownMenuSeparator,
-  DropdownMenuItem,
+  DropdownMenuTrigger,
 } from '@texivora/ui/components/dropdown-menu';
-import { Alert, AlertDescription } from '@texivora/ui/components/alert';
+import { LogOut, Settings2 } from 'lucide-react';
+import { useState } from 'react';
 import { authClient } from '../../../lib/auth-client';
 
 export function UserMenu() {
@@ -49,20 +54,27 @@ export function UserMenu() {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="ghost" size="icon" className="size-10 rounded-full" aria-label="Account menu">
-          <Avatar className="size-9 ring-4 ring-accent">
-            <AvatarFallback className="bg-primary text-primary-foreground">{user.name.slice(0, 1).toUpperCase()}</AvatarFallback>
+        <Button
+          variant='ghost'
+          size='icon'
+          className='size-10 rounded-full'
+          aria-label='Account menu'
+        >
+          <Avatar className='size-9 ring-4 ring-accent'>
+            <AvatarFallback className='bg-primary text-primary-foreground'>
+              {user.name.slice(0, 1).toUpperCase()}
+            </AvatarFallback>
           </Avatar>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent side="right" align="end" className="w-64">
+      <DropdownMenuContent side='right' align='end' className='w-64'>
         <DropdownMenuLabel>
-          <p className="text-sm font-medium text-foreground">{user.name}</p>
-          <p className="truncate text-xs text-muted-foreground">{user.email}</p>
+          <p className='text-sm font-medium text-foreground'>{user.name}</p>
+          <p className='truncate text-xs text-muted-foreground'>{user.email}</p>
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
-          <Link to="/studio/settings/workspaces">
+          <Link to='/studio/settings/workspaces'>
             <Settings2 />
             Settings
           </Link>
@@ -78,8 +90,10 @@ export function UserMenu() {
           Sign out
         </DropdownMenuItem>
         {error ? (
-          <Alert variant="destructive">
-            <AlertDescription>Unable to sign out. Please try again.</AlertDescription>
+          <Alert variant='destructive'>
+            <AlertDescription>
+              Unable to sign out. Please try again.
+            </AlertDescription>
           </Alert>
         ) : null}
       </DropdownMenuContent>

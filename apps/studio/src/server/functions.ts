@@ -2,15 +2,18 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeaders } from '@tanstack/react-start/server';
 import { applicationInput, workspaceInput } from '@texivora/kernel';
 import { z } from 'zod';
-import { requireActor } from './context';
 import type { createContext } from './context';
-import { withServerContext } from './request';
+import { requireActor } from './context';
 import { validateRequestInput } from './input';
 import type { Operation } from './logger';
 import { createManagement } from './management';
+import { withServerContext } from './request';
 import { createSharing } from './sharing';
 
-async function withManagement<T>(operation: Operation, handler: (management: ReturnType<typeof createManagement>) => Promise<T>) {
+async function withManagement<T>(
+  operation: Operation,
+  handler: (management: ReturnType<typeof createManagement>) => Promise<T>,
+) {
   return withServerContext(operation, async (context) => {
     const actor = await requireActor(context, getRequestHeaders());
 
@@ -35,18 +38,40 @@ export const getSession = createServerFn({ method: 'GET' }).handler(() =>
 );
 
 export const listWorkspaces = createServerFn({ method: 'GET' }).handler(() =>
-  withManagement('workspaces.list', (management) => management.listWorkspaces()),
+  withManagement('workspaces.list', (management) =>
+    management.listWorkspaces(),
+  ),
 );
 export const listApplications = createServerFn({ method: 'GET' }).handler(() =>
-  withManagement('applications.list', (management) => management.listApplications()),
+  withManagement('applications.list', (management) =>
+    management.listApplications(),
+  ),
 );
 export const saveWorkspace = createServerFn({ method: 'POST' })
-  .validator(validateRequestInput('workspace.save', z.object({ id: z.string().optional(), value: workspaceInput })))
-  .handler(({ data }) => withManagement('workspace.save', (management) => management.saveWorkspace(data.value, data.id)));
+  .validator(
+    validateRequestInput(
+      'workspace.save',
+      z.object({ id: z.string().optional(), value: workspaceInput }),
+    ),
+  )
+  .handler(({ data }) =>
+    withManagement('workspace.save', (management) =>
+      management.saveWorkspace(data.value, data.id),
+    ),
+  );
 
 export const deleteWorkspace = createServerFn({ method: 'POST' })
-  .validator(validateRequestInput('workspace.delete', z.object({ id: z.string().min(1) })))
-  .handler(({ data }) => withManagement('workspace.delete', (management) => management.deleteWorkspace(data.id)));
+  .validator(
+    validateRequestInput(
+      'workspace.delete',
+      z.object({ id: z.string().min(1) }),
+    ),
+  )
+  .handler(({ data }) =>
+    withManagement('workspace.delete', (management) =>
+      management.deleteWorkspace(data.id),
+    ),
+  );
 export const saveApplication = createServerFn({ method: 'POST' })
   .validator(
     validateRequestInput(
@@ -59,17 +84,25 @@ export const saveApplication = createServerFn({ method: 'POST' })
     ),
   )
   .handler(({ data }) =>
-    withManagement('application.save', (management) => management.saveApplication(data.workspaceId, data.value, data.id)),
+    withManagement('application.save', (management) =>
+      management.saveApplication(data.workspaceId, data.value, data.id),
+    ),
   );
 
 async function withSharing<T>(
   operation: Operation,
-  handler: (sharing: ReturnType<typeof createSharing>, context: ReturnType<typeof createContext>) => Promise<T>,
+  handler: (
+    sharing: ReturnType<typeof createSharing>,
+    context: ReturnType<typeof createContext>,
+  ) => Promise<T>,
 ) {
   return withServerContext(operation, async (context) => {
     const actor = await requireActor(context, getRequestHeaders());
 
-    return handler(createSharing(context.db, actor, context.executionId), context);
+    return handler(
+      createSharing(context.db, actor, context.executionId),
+      context,
+    );
   });
 }
 
@@ -109,12 +142,28 @@ export const inviteClient = createServerFn({ method: 'POST' })
   );
 
 export const acceptInvitation = createServerFn({ method: 'POST' })
-  .validator(validateRequestInput('invitation.accept', z.object({ token: z.string().min(60).max(200) })))
-  .handler(({ data }) => withSharing('invitation.accept', (sharing) => sharing.accept(data.token)));
+  .validator(
+    validateRequestInput(
+      'invitation.accept',
+      z.object({ token: z.string().min(60).max(200) }),
+    ),
+  )
+  .handler(({ data }) =>
+    withSharing('invitation.accept', (sharing) => sharing.accept(data.token)),
+  );
 
 export const listApplicationAccess = createServerFn({ method: 'GET' })
-  .validator(validateRequestInput('application_access.list', z.object({ applicationId: z.string().min(1) })))
-  .handler(({ data }) => withSharing('application_access.list', (sharing) => sharing.listAccess(data.applicationId)));
+  .validator(
+    validateRequestInput(
+      'application_access.list',
+      z.object({ applicationId: z.string().min(1) }),
+    ),
+  )
+  .handler(({ data }) =>
+    withSharing('application_access.list', (sharing) =>
+      sharing.listAccess(data.applicationId),
+    ),
+  );
 
 export const revokeApplicationAccess = createServerFn({ method: 'POST' })
   .validator(
@@ -126,9 +175,13 @@ export const revokeApplicationAccess = createServerFn({ method: 'POST' })
           userId: z.string().optional(),
           invitationId: z.string().optional(),
         })
-        .refine((value) => Boolean(value.userId) !== Boolean(value.invitationId)),
+        .refine(
+          (value) => Boolean(value.userId) !== Boolean(value.invitationId),
+        ),
     ),
   )
   .handler(({ data: { applicationId, ...target } }) =>
-    withSharing('application_access.revoke', (sharing) => sharing.revoke(applicationId, target)),
+    withSharing('application_access.revoke', (sharing) =>
+      sharing.revoke(applicationId, target),
+    ),
   );

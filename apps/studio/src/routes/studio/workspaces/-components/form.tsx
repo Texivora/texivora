@@ -1,15 +1,21 @@
-import { FormActions } from '../../-components/form-actions';
-import { useNavigate } from '@tanstack/react-router';
-import { useWorkspace } from '../../-hooks/workspace';
 import { useForm } from '@tanstack/react-form';
 import { useQueryClient } from '@tanstack/react-query';
-import { useEffect, useState } from 'react';
+import { useNavigate } from '@tanstack/react-router';
 import { workspaceInput } from '@texivora/kernel';
-import { Button } from '@texivora/ui/components/button';
-import { Field, FieldError, FieldGroup, FieldLabel, FieldSet } from '@texivora/ui/components/field';
-import { Input } from '@texivora/ui/components/input';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
+import { Button } from '@texivora/ui/components/button';
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  FieldSet,
+} from '@texivora/ui/components/field';
+import { Input } from '@texivora/ui/components/input';
+import { useEffect, useState } from 'react';
 import { saveWorkspace } from '../../../../server/functions';
+import { FormActions } from '../../-components/form-actions';
+import { useWorkspace } from '../../-hooks/workspace';
 
 export function WorkspaceForm() {
   const { user, selected: workspace } = useWorkspace();
@@ -18,7 +24,10 @@ export function WorkspaceForm() {
 
   function onCancel() {
     if (workspace) {
-      void navigate({ to: '/studio/workspaces/$workspaceId', params: { workspaceId: workspace.id } });
+      void navigate({
+        to: '/studio/workspaces/$workspaceId',
+        params: { workspaceId: workspace.id },
+      });
 
       return;
     }
@@ -36,14 +45,24 @@ export function WorkspaceForm() {
       setError('');
 
       try {
-        const saved = await saveWorkspace({ data: { value, ...(workspace ? { id: workspace.id } : {}) } });
-        await queryClient.invalidateQueries({ queryKey: ['workspaces', actorId] });
+        const saved = await saveWorkspace({
+          data: { value, ...(workspace ? { id: workspace.id } : {}) },
+        });
+        await queryClient.invalidateQueries({
+          queryKey: ['workspaces', actorId],
+        });
 
         if (saved) {
-          await navigate({ to: '/studio/workspaces/$workspaceId', params: { workspaceId: saved.id }, search: {} });
+          await navigate({
+            to: '/studio/workspaces/$workspaceId',
+            params: { workspaceId: saved.id },
+            search: {},
+          });
         }
       } catch (cause) {
-        setError(cause instanceof Error ? cause.message : 'Unable to save workspace.');
+        setError(
+          cause instanceof Error ? cause.message : 'Unable to save workspace.',
+        );
       }
     },
   });
@@ -53,7 +72,7 @@ export function WorkspaceForm() {
 
   return (
     <form
-      id="workspace-form"
+      id='workspace-form'
       onSubmit={(event) => {
         event.preventDefault();
         void form.handleSubmit();
@@ -61,19 +80,19 @@ export function WorkspaceForm() {
     >
       <FieldSet disabled={!isHydrated}>
         <FieldGroup>
-          <form.Field name="name">
+          <form.Field name='name'>
             {(field) => (
               <Field data-invalid={field.state.meta.errors.length > 0}>
-                <FieldLabel htmlFor="workspace-name">Workspace name</FieldLabel>
+                <FieldLabel htmlFor='workspace-name'>Workspace name</FieldLabel>
                 <Input
-                  id="workspace-name"
+                  id='workspace-name'
                   autoFocus
                   required
                   maxLength={100}
                   value={field.state.value}
                   onBlur={field.handleBlur}
                   onChange={(event) => field.handleChange(event.target.value)}
-                  placeholder="e.g. jfdevelops"
+                  placeholder='e.g. jfdevelops'
                 />
                 <FieldError errors={field.state.meta.errors} />
               </Field>
@@ -81,17 +100,22 @@ export function WorkspaceForm() {
           </form.Field>
 
           {error ? (
-            <Alert variant="destructive">
+            <Alert variant='destructive'>
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           ) : null}
           <FormActions>
-            <Button type="button" variant="outline" onClick={onCancel}>
+            <Button type='button' variant='outline' onClick={onCancel}>
               Cancel
             </Button>
             <form.Subscribe selector={(state) => state.isSubmitting}>
               {(busy) => (
-                <Button type="submit" form="workspace-form" disabled={busy || !isHydrated} aria-busy={busy}>
+                <Button
+                  type='submit'
+                  form='workspace-form'
+                  disabled={busy || !isHydrated}
+                  aria-busy={busy}
+                >
                   {busy ? 'Saving…' : 'Save workspace'}
                 </Button>
               )}

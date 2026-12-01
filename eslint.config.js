@@ -2,10 +2,21 @@ import stylistic from '@stylistic/eslint-plugin';
 import typescriptEslint from 'typescript-eslint';
 
 export default [
-  { ignores: ['**/dist/**', '**/routeTree.gen.ts', '**/worker-configuration.d.ts', '**/.wrangler/**', '**/.tanstack/**'] },
+  {
+    ignores: [
+      '**/dist/**',
+      '**/routeTree.gen.ts',
+      '**/worker-configuration.d.ts',
+      '**/.wrangler/**',
+      '**/.tanstack/**',
+    ],
+  },
   {
     files: ['**/*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}'],
-    languageOptions: { parser: typescriptEslint.parser, parserOptions: { ecmaFeatures: { jsx: true } } },
+    languageOptions: {
+      parser: typescriptEslint.parser,
+      parserOptions: { ecmaFeatures: { jsx: true } },
+    },
     plugins: { '@stylistic': stylistic },
     rules: {
       'prefer-template': 'error',
@@ -50,7 +61,8 @@ export default [
       'no-restricted-syntax': [
         'error',
         {
-          selector: 'JSXOpeningElement[name.name=/^(button|input|textarea|select|label)$/]',
+          selector:
+            'JSXOpeningElement[name.name=/^(button|input|textarea|select|label)$/]',
           message: 'Use the shared shadcn components from @texivora/ui.',
         },
       ],
@@ -75,7 +87,13 @@ export default [
       'no-restricted-imports': [
         'error',
         {
-          patterns: ['@texivora/database', '@texivora/database/*', '@texivora/kernel', '@texivora/kernel/*', '**/apps/**'],
+          patterns: [
+            '@texivora/database',
+            '@texivora/database/*',
+            '@texivora/kernel',
+            '@texivora/kernel/*',
+            '**/apps/**',
+          ],
         },
       ],
     },

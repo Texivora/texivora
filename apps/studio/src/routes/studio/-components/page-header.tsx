@@ -1,9 +1,13 @@
-import type { ComponentProps } from 'react';
 import { PageHeader } from '@texivora/ui/components/page';
 import { SidebarTrigger } from '@texivora/ui/components/sidebar';
 import { cn } from '@texivora/ui/lib/utils';
+import type { ComponentProps } from 'react';
 
-export function StudioPageHeader({ className, children, ...props }: ComponentProps<typeof PageHeader>) {
+export function StudioPageHeader({
+  className,
+  children,
+  ...props
+}: ComponentProps<typeof PageHeader>) {
   return (
     <PageHeader
       className={cn(
@@ -12,7 +16,7 @@ export function StudioPageHeader({ className, children, ...props }: ComponentPro
       )}
       {...props}
     >
-      <SidebarTrigger className="shrink-0 rounded-lg" />
+      <SidebarTrigger className='shrink-0 rounded-lg' />
       {children}
     </PageHeader>
   );

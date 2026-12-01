@@ -1,10 +1,10 @@
-import { ApplicationsLayout, createRenderState } from '../../../../../-layout';
 import {
   ApplicationDetailSkeleton,
   DetailActionsSkeleton,
   DetailDescriptionSkeleton,
   DetailTitleSkeleton,
 } from '../../../../../-components/page-skeleton';
+import { ApplicationsLayout, createRenderState } from '../../../../../-layout';
 
 export const detailLoadingState = createRenderState({
   state: 'DetailLoading',

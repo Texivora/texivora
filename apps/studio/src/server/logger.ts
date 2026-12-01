@@ -19,7 +19,11 @@ const operations = [
 ] as const;
 export type Operation = (typeof operations)[number];
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
-type Diagnostic = 'email.delivery_failed' | 'workspace_image.cleanup_failed' | 'auth.provider_diagnostic' | 'database.cleanup_failed';
+type Diagnostic =
+  | 'email.delivery_failed'
+  | 'workspace_image.cleanup_failed'
+  | 'auth.provider_diagnostic'
+  | 'database.cleanup_failed';
 export type LogRecord = {
   timestamp: string;
   level: LogLevel;
@@ -38,11 +42,26 @@ export function createOperationLogger(
   options: { minimumLevel?: LogLevel; sink?: (record: LogRecord) => void } = {},
 ) {
   const started = performance.now();
-  const safeId = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(executionId) ? executionId : crypto.randomUUID();
-  const safeOperation = operations.includes(operation) ? operation : 'server.unknown';
-  const minimum = options.minimumLevel && Object.hasOwn(ranks, options.minimumLevel) ? options.minimumLevel : 'info';
+  const safeId =
+    /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i.test(
+      executionId,
+    )
+      ? executionId
+      : crypto.randomUUID();
+  const safeOperation = operations.includes(operation)
+    ? operation
+    : 'server.unknown';
+  const minimum =
+    options.minimumLevel && Object.hasOwn(ranks, options.minimumLevel)
+      ? options.minimumLevel
+      : 'info';
 
-  function emit(level: LogLevel, event: LogRecord['event'], status?: number, code?: string) {
+  function emit(
+    level: LogLevel,
+    event: LogRecord['event'],
+    status?: number,
+    code?: string,
+  ) {
     if (ranks[level] < ranks[minimum]) {
       return;
     }
@@ -79,7 +98,12 @@ export function createOperationLogger(
     },
     fail(error: unknown) {
       const status = error instanceof PlatformError ? error.status : 500;
-      emit(status >= 500 ? 'error' : 'warn', 'operation.failed', status, error instanceof PlatformError ? error.code : 'internal_error');
+      emit(
+        status >= 500 ? 'error' : 'warn',
+        'operation.failed',
+        status,
+        error instanceof PlatformError ? error.code : 'internal_error',
+      );
     },
     diagnostic(event: Diagnostic, level: LogLevel = 'warn') {
       emit(level, event);

@@ -423,7 +423,7 @@
       "owner": {
         "type": "project"
       },
-      "sha256": "1804bc010c64df9c3374a3c8f6f6fcc2a6d5b77339437616136c57b25e87eeed"
+      "sha256": "182f3f21cbe9c28658825311073b42b37514572ca4a6366933dc083383c1dd6f"
     },
     {
       "path": "eslint.config.js",

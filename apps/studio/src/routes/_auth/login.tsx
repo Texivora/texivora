@@ -1,13 +1,19 @@
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useForm } from '@tanstack/react-form';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { Alert, AlertDescription } from '@texivora/ui/components/alert';
+import { Button } from '@texivora/ui/components/button';
+import {
+  Field,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  FieldSet,
+} from '@texivora/ui/components/field';
+import { Input } from '@texivora/ui/components/input';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
-import { Button } from '@texivora/ui/components/button';
-import { Input } from '@texivora/ui/components/input';
-import { Field, FieldError, FieldGroup, FieldLabel, FieldSet } from '@texivora/ui/components/field';
-import { Alert, AlertDescription } from '@texivora/ui/components/alert';
-import { createAuthLayout } from './-layout';
 import { authClient } from '../../lib/auth-client';
+import { createAuthLayout } from './-layout';
 
 const LoginLayout = createAuthLayout({
   resource: 'login',
@@ -15,8 +21,8 @@ const LoginLayout = createAuthLayout({
   title: 'Welcome back.',
   description: 'Sign in to your Studio.',
   footer: (
-    <Button variant="link" asChild>
-      <Link to="/signup">New here? Create an account</Link>
+    <Button variant='link' asChild>
+      <Link to='/signup'>New here? Create an account</Link>
     </Button>
   ),
 });
@@ -30,7 +36,12 @@ function LoginPage() {
   useEffect(() => setIsHydrated(true), []);
   const form = useForm({
     defaultValues: { email: '', password: '' },
-    validators: { onSubmit: z.object({ email: z.email(), password: z.string().min(1, 'Enter your password.') }) },
+    validators: {
+      onSubmit: z.object({
+        email: z.email(),
+        password: z.string().min(1, 'Enter your password.'),
+      }),
+    },
     onSubmit: async ({ value }) => {
       setError('');
 
@@ -60,15 +71,15 @@ function LoginPage() {
       >
         <FieldSet disabled={!isHydrated}>
           <FieldGroup>
-            <form.Field name="email">
+            <form.Field name='email'>
               {(field) => (
                 <Field data-invalid={field.state.meta.errors.length > 0}>
-                  <FieldLabel htmlFor="login-email">Email address</FieldLabel>
+                  <FieldLabel htmlFor='login-email'>Email address</FieldLabel>
                   <Input
-                    id="login-email"
-                    type="email"
+                    id='login-email'
+                    type='email'
                     required
-                    autoComplete="email"
+                    autoComplete='email'
                     value={field.state.value}
                     onBlur={field.handleBlur}
                     onChange={(event) => field.handleChange(event.target.value)}
@@ -77,15 +88,15 @@ function LoginPage() {
                 </Field>
               )}
             </form.Field>
-            <form.Field name="password">
+            <form.Field name='password'>
               {(field) => (
                 <Field data-invalid={field.state.meta.errors.length > 0}>
-                  <FieldLabel htmlFor="login-password">Password</FieldLabel>
+                  <FieldLabel htmlFor='login-password'>Password</FieldLabel>
                   <Input
-                    id="login-password"
-                    type="password"
+                    id='login-password'
+                    type='password'
                     required
-                    autoComplete="current-password"
+                    autoComplete='current-password'
                     value={field.state.value}
                     onBlur={field.handleBlur}
                     onChange={(event) => field.handleChange(event.target.value)}
@@ -95,13 +106,13 @@ function LoginPage() {
               )}
             </form.Field>
             {error ? (
-              <Alert variant="destructive">
+              <Alert variant='destructive'>
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
             ) : null}
             <form.Subscribe selector={(state) => state.isSubmitting}>
               {(busy) => (
-                <Button type="submit" disabled={busy || !isHydrated}>
+                <Button type='submit' disabled={busy || !isHydrated}>
                   {busy ? 'Signing in…' : 'Sign in'}
                 </Button>
               )}

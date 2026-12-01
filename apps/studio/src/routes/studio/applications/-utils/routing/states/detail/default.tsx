@@ -1,14 +1,23 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, Link } from '@tanstack/react-router';
+import { Badge } from '@texivora/ui/components/badge';
 import { Button } from '@texivora/ui/components/button';
-import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@texivora/ui/components/card';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardHeader,
+  CardTitle,
+} from '@texivora/ui/components/card';
 import { DropdownMenuItem } from '@texivora/ui/components/dropdown-menu';
 import { ArrowUpRight, Settings2, Users } from 'lucide-react';
 import { ApplicationDialog } from '../../../../../-components/application-dialog';
 import { ApplicationsLayout, createRenderState } from '../../../../../-layout';
-import { applicationQueryOptions, workspaceQueryOptions } from '../../../../../-utils/queries';
+import {
+  applicationQueryOptions,
+  workspaceQueryOptions,
+} from '../../../../../-utils/queries';
 import { SharingDialog } from '../../../../-components/sharing-dialog';
-import { Badge } from '@texivora/ui/components/badge';
 
 const route = getRouteApi('/studio/applications/$applicationId');
 export const detailState = createRenderState({
@@ -30,14 +39,18 @@ export const detailState = createRenderState({
       initialData: initialData.workspaces,
     });
     const application = query.data?.find((item) => item.id === applicationId);
-    const workspace = workspaces.data?.find((item) => item.id === application?.workspaceId);
+    const workspace = workspaces.data?.find(
+      (item) => item.id === application?.workspaceId,
+    );
 
     if (query.isPending) {
       return <ApplicationsLayout.DetailLoading />;
     }
 
     if (query.isError) {
-      return <ApplicationsLayout.DetailError onRetry={() => void query.refetch()} />;
+      return (
+        <ApplicationsLayout.DetailError onRetry={() => void query.refetch()} />
+      );
     }
 
     if (!application) {
@@ -51,38 +64,50 @@ export const detailState = createRenderState({
         actions={
           workspace ? (
             <>
-              <Button variant="outline" asChild>
+              <Button variant='outline' asChild>
                 <Link
-                  to="/studio/applications/$applicationId"
+                  to='/studio/applications/$applicationId'
                   params={{ applicationId }}
                   search={{ panel: 'sharing' }}
-                  aria-label="Share application"
+                  aria-label='Share application'
                 >
                   <Users />
-                  <span className="hidden sm:inline">Share application</span>
+                  <span className='hidden sm:inline'>Share application</span>
                 </Link>
               </Button>
               <Button asChild>
-                <Link to="/studio/settings/applications/$applicationId" params={{ applicationId }} aria-label="Manage application">
+                <Link
+                  to='/studio/settings/applications/$applicationId'
+                  params={{ applicationId }}
+                  aria-label='Manage application'
+                >
                   <Settings2 />
-                  <span className="hidden sm:inline">Manage application</span>
+                  <span className='hidden sm:inline'>Manage application</span>
                 </Link>
               </Button>
             </>
           ) : (
-            <Badge variant="secondary">Application access only</Badge>
+            <Badge variant='secondary'>Application access only</Badge>
           )
         }
         menu={
           workspace ? (
             <>
               <DropdownMenuItem asChild>
-                <Link to="/studio/workspaces/$workspaceId" params={{ workspaceId: workspace.id }}>
+                <Link
+                  to='/studio/workspaces/$workspaceId'
+                  params={{ workspaceId: workspace.id }}
+                >
                   View workspace
                 </Link>
               </DropdownMenuItem>
               <DropdownMenuItem asChild>
-                <Link to="/studio/applications/$applicationId" params={{ applicationId }} target="_blank" rel="noreferrer">
+                <Link
+                  to='/studio/applications/$applicationId'
+                  params={{ applicationId }}
+                  target='_blank'
+                  rel='noreferrer'
+                >
                   Open in new tab
                 </Link>
               </DropdownMenuItem>
@@ -92,32 +117,45 @@ export const detailState = createRenderState({
       >
         <ApplicationDialog />
         <SharingDialog />
-        <Card className="max-w-2xl shadow-none">
+        <Card className='max-w-2xl shadow-none'>
           <CardHeader>
             <CardTitle>Application details</CardTitle>
-            <CardDescription>{workspace ? workspace.name : 'Shared application'}</CardDescription>
+            <CardDescription>
+              {workspace ? workspace.name : 'Shared application'}
+            </CardDescription>
           </CardHeader>
-          <CardContent className="space-y-5">
+          <CardContent className='space-y-5'>
             {application.externalUrl ? (
-              <Button asChild variant="outline">
-                <a href={application.externalUrl} target="_blank" rel="noreferrer">
+              <Button asChild variant='outline'>
+                <a
+                  href={application.externalUrl}
+                  target='_blank'
+                  rel='noreferrer'
+                >
                   Open external application
                   <ArrowUpRight />
                 </a>
               </Button>
             ) : (
-              <p className="text-sm text-muted-foreground">No external URL registered.</p>
+              <p className='text-sm text-muted-foreground'>
+                No external URL registered.
+              </p>
             )}
             {workspace ? (
               <p>
-                <Button asChild variant="link" className="px-0">
-                  <Link to="/studio/workspaces/$workspaceId" params={{ workspaceId: workspace.id }}>
+                <Button asChild variant='link' className='px-0'>
+                  <Link
+                    to='/studio/workspaces/$workspaceId'
+                    params={{ workspaceId: workspace.id }}
+                  >
                     Back to {workspace.name}
                   </Link>
                 </Button>
               </p>
             ) : (
-              <p className="text-sm text-muted-foreground">Your access is limited to this application.</p>
+              <p className='text-sm text-muted-foreground'>
+                Your access is limited to this application.
+              </p>
             )}
           </CardContent>
         </Card>

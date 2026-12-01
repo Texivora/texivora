@@ -1,13 +1,18 @@
 import '@tanstack/react-start/server-only';
-import { setResponseHeader } from '@tanstack/react-start/server';
 import { env } from 'cloudflare:workers';
+import { setResponseHeader } from '@tanstack/react-start/server';
 import { PlatformError } from '@texivora/kernel';
 import { createContext } from './context';
 import { createOperationLogger, type Operation } from './logger';
 
-export async function withServerContext<T>(operation: Operation, handler: (context: ReturnType<typeof createContext>) => Promise<T>) {
+export async function withServerContext<T>(
+  operation: Operation,
+  handler: (context: ReturnType<typeof createContext>) => Promise<T>,
+) {
   const executionId = crypto.randomUUID();
-  const logger = createOperationLogger(executionId, operation, { minimumLevel: env.LOG_LEVEL });
+  const logger = createOperationLogger(executionId, operation, {
+    minimumLevel: env.LOG_LEVEL,
+  });
   let context: ReturnType<typeof createContext> | undefined;
   setResponseHeader('x-execution-id', executionId);
   setResponseHeader('cache-control', 'private, no-store');
@@ -20,7 +25,11 @@ export async function withServerContext<T>(operation: Operation, handler: (conte
     return result;
   } catch (error) {
     logger.fail(error);
-    throw new Error(error instanceof PlatformError ? error.message : 'Your request could not be completed. Please try again.');
+    throw new Error(
+      error instanceof PlatformError
+        ? error.message
+        : 'Your request could not be completed. Please try again.',
+    );
   } finally {
     try {
       await context?.close();
@@ -30,9 +39,14 @@ export async function withServerContext<T>(operation: Operation, handler: (conte
   }
 }
 
-export async function withHttpContext(operation: Operation, handler: (context: ReturnType<typeof createContext>) => Promise<Response>) {
+export async function withHttpContext(
+  operation: Operation,
+  handler: (context: ReturnType<typeof createContext>) => Promise<Response>,
+) {
   const executionId = crypto.randomUUID();
-  const logger = createOperationLogger(executionId, operation, { minimumLevel: env.LOG_LEVEL });
+  const logger = createOperationLogger(executionId, operation, {
+    minimumLevel: env.LOG_LEVEL,
+  });
   let context: ReturnType<typeof createContext> | undefined;
 
   try {
@@ -42,16 +56,26 @@ export async function withHttpContext(operation: Operation, handler: (context: R
     headers.set('x-execution-id', executionId);
     logger.complete(response.status);
 
-    return new Response(response.body, { status: response.status, statusText: response.statusText, headers });
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
   } catch (error) {
     logger.fail(error);
     const status = error instanceof PlatformError ? error.status : 500;
 
     return Response.json(
       {
-        message: error instanceof PlatformError ? error.message : 'Your request could not be completed. Please try again.',
+        message:
+          error instanceof PlatformError
+            ? error.message
+            : 'Your request could not be completed. Please try again.',
       },
-      { status, headers: { 'x-execution-id': executionId, 'cache-control': 'no-store' } },
+      {
+        status,
+        headers: { 'x-execution-id': executionId, 'cache-control': 'no-store' },
+      },
     );
   } finally {
     try {

@@ -1,13 +1,20 @@
-import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 import { useForm } from '@tanstack/react-form';
+import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
+import { Alert, AlertDescription } from '@texivora/ui/components/alert';
+import { Button } from '@texivora/ui/components/button';
+import {
+  Field,
+  FieldDescription,
+  FieldError,
+  FieldGroup,
+  FieldLabel,
+  FieldSet,
+} from '@texivora/ui/components/field';
+import { Input } from '@texivora/ui/components/input';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
-import { Button } from '@texivora/ui/components/button';
-import { Input } from '@texivora/ui/components/input';
-import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldSet } from '@texivora/ui/components/field';
-import { Alert, AlertDescription } from '@texivora/ui/components/alert';
-import { createAuthLayout } from './-layout';
 import { authClient } from '../../lib/auth-client';
+import { createAuthLayout } from './-layout';
 
 const SignupLayout = createAuthLayout({
   resource: 'signup',
@@ -15,13 +22,15 @@ const SignupLayout = createAuthLayout({
   title: 'Create your account.',
   description: 'One place for your workspaces and client applications.',
   footer: (
-    <Button variant="link" asChild>
-      <Link to="/login">Already have an account? Sign in</Link>
+    <Button variant='link' asChild>
+      <Link to='/login'>Already have an account? Sign in</Link>
     </Button>
   ),
 });
 
-export const Route = createFileRoute('/_auth/signup')({ component: SignupPage });
+export const Route = createFileRoute('/_auth/signup')({
+  component: SignupPage,
+});
 
 function SignupPage() {
   const navigate = useNavigate();
@@ -66,14 +75,14 @@ function SignupPage() {
       >
         <FieldSet disabled={!isHydrated}>
           <FieldGroup>
-            <form.Field name="name">
+            <form.Field name='name'>
               {(field) => (
                 <Field data-invalid={field.state.meta.errors.length > 0}>
-                  <FieldLabel htmlFor="signup-name">Your name</FieldLabel>
+                  <FieldLabel htmlFor='signup-name'>Your name</FieldLabel>
                   <Input
-                    id="signup-name"
+                    id='signup-name'
                     required
-                    autoComplete="name"
+                    autoComplete='name'
                     value={field.state.value}
                     onBlur={field.handleBlur}
                     onChange={(event) => field.handleChange(event.target.value)}
@@ -82,15 +91,15 @@ function SignupPage() {
                 </Field>
               )}
             </form.Field>
-            <form.Field name="email">
+            <form.Field name='email'>
               {(field) => (
                 <Field data-invalid={field.state.meta.errors.length > 0}>
-                  <FieldLabel htmlFor="signup-email">Email address</FieldLabel>
+                  <FieldLabel htmlFor='signup-email'>Email address</FieldLabel>
                   <Input
-                    id="signup-email"
-                    type="email"
+                    id='signup-email'
+                    type='email'
                     required
-                    autoComplete="email"
+                    autoComplete='email'
                     value={field.state.value}
                     onBlur={field.handleBlur}
                     onChange={(event) => field.handleChange(event.target.value)}
@@ -99,34 +108,36 @@ function SignupPage() {
                 </Field>
               )}
             </form.Field>
-            <form.Field name="password">
+            <form.Field name='password'>
               {(field) => (
                 <Field data-invalid={field.state.meta.errors.length > 0}>
-                  <FieldLabel htmlFor="signup-password">Password</FieldLabel>
+                  <FieldLabel htmlFor='signup-password'>Password</FieldLabel>
                   <Input
-                    id="signup-password"
-                    type="password"
+                    id='signup-password'
+                    type='password'
                     minLength={12}
                     required
-                    aria-describedby="signup-password-description"
-                    autoComplete="new-password"
+                    aria-describedby='signup-password-description'
+                    autoComplete='new-password'
                     value={field.state.value}
                     onBlur={field.handleBlur}
                     onChange={(event) => field.handleChange(event.target.value)}
                   />
-                  <FieldDescription id="signup-password-description">At least 12 characters.</FieldDescription>
+                  <FieldDescription id='signup-password-description'>
+                    At least 12 characters.
+                  </FieldDescription>
                   <FieldError errors={field.state.meta.errors} />
                 </Field>
               )}
             </form.Field>
             {error ? (
-              <Alert variant="destructive">
+              <Alert variant='destructive'>
                 <AlertDescription>{error}</AlertDescription>
               </Alert>
             ) : null}
             <form.Subscribe selector={(state) => state.isSubmitting}>
               {(busy) => (
-                <Button type="submit" disabled={busy || !isHydrated}>
+                <Button type='submit' disabled={busy || !isHydrated}>
                   {busy ? 'Creating account…' : 'Create account'}
                 </Button>
               )}

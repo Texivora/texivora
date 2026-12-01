@@ -1,22 +1,22 @@
-import { getRouteApi } from '@tanstack/react-router';
-import { useWorkspace } from '../../-hooks/workspace';
-import { useState } from 'react';
 import { useForm } from '@tanstack/react-form';
 import { useQueryClient } from '@tanstack/react-query';
+import { getRouteApi } from '@tanstack/react-router';
+import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import {
   AlertDialog,
+  AlertDialogCancel,
   AlertDialogContent,
-  AlertDialogHeader,
-  AlertDialogTitle,
   AlertDialogDescription,
   AlertDialogFooter,
-  AlertDialogCancel,
+  AlertDialogHeader,
+  AlertDialogTitle,
 } from '@texivora/ui/components/alert-dialog';
 import { Button } from '@texivora/ui/components/button';
 import { Field, FieldLabel } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
-import { Alert, AlertDescription } from '@texivora/ui/components/alert';
+import { useState } from 'react';
 import { deleteWorkspace } from '../../../../server/functions';
+import { useWorkspace } from '../../-hooks/workspace';
 
 const route = getRouteApi('/studio/workspaces/$workspaceId');
 
@@ -33,7 +33,10 @@ export function DeleteWorkspace() {
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
-  const form = useForm({ defaultValues: { confirmation: '' }, onSubmit: remove });
+  const form = useForm({
+    defaultValues: { confirmation: '' },
+    onSubmit: remove,
+  });
 
   async function remove() {
     if (!workspace || form.state.values.confirmation !== workspace.name) {
@@ -73,27 +76,30 @@ export function DeleteWorkspace() {
         <AlertDialogHeader>
           <AlertDialogTitle>Delete {workspace.name}?</AlertDialogTitle>
           <AlertDialogDescription>
-            This removes the workspace and its applications from active Studio access and revokes invitations and client access. Records are
+            This removes the workspace and its applications from active Studio
+            access and revokes invitations and client access. Records are
             retained for audit; stored data is not erased.
           </AlertDialogDescription>
         </AlertDialogHeader>
-        <form.Field name="confirmation">
+        <form.Field name='confirmation'>
           {(field) => (
             <Field>
-              <FieldLabel htmlFor="delete-workspace-confirmation">Type the workspace name to confirm</FieldLabel>
+              <FieldLabel htmlFor='delete-workspace-confirmation'>
+                Type the workspace name to confirm
+              </FieldLabel>
               <Input
-                id="delete-workspace-confirmation"
+                id='delete-workspace-confirmation'
                 value={field.state.value}
                 onChange={(event) => field.handleChange(event.target.value)}
                 onBlur={field.handleBlur}
                 disabled={busy}
-                autoComplete="off"
+                autoComplete='off'
               />
             </Field>
           )}
         </form.Field>
         {error ? (
-          <Alert variant="destructive">
+          <Alert variant='destructive'>
             <AlertDescription>{error}</AlertDescription>
           </Alert>
         ) : null}
@@ -101,7 +107,11 @@ export function DeleteWorkspace() {
           <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
           <form.Subscribe selector={(state) => state.values.confirmation}>
             {(confirmation) => (
-              <Button variant="destructive" disabled={busy || confirmation !== workspace.name} onClick={() => void form.handleSubmit()}>
+              <Button
+                variant='destructive'
+                disabled={busy || confirmation !== workspace.name}
+                onClick={() => void form.handleSubmit()}
+              >
                 {busy ? 'Deleting…' : 'Delete workspace'}
               </Button>
             )}

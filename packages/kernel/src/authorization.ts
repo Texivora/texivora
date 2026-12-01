@@ -6,8 +6,14 @@ export type ApplicationAccess = {
   applicationRole: 'client' | null;
 };
 
-export function authorizeApplication(access: ApplicationAccess, permission: ApplicationPermission) {
-  if (access.isWorkspaceOwner || (permission === 'read' && access.applicationRole === 'client')) {
+export function authorizeApplication(
+  access: ApplicationAccess,
+  permission: ApplicationPermission,
+) {
+  if (
+    access.isWorkspaceOwner ||
+    (permission === 'read' && access.applicationRole === 'client')
+  ) {
     return;
   }
 

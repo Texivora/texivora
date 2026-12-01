@@ -8,15 +8,17 @@
     "build": "vp run -r build",
     "typecheck": "vp run -r typecheck",
     "test": "vp run -r test",
-    "format": "biome format --write . && eslint --fix .",
-    "format:check": "biome format . && eslint .",
+    "format": "biome check --write --linter-enabled=false . && eslint --fix .",
+    "format:check": "biome check --linter-enabled=false . && eslint .",
     "dev": "pnpm --filter @texivora/studio dev",
     "setup:local": "node scripts/setup-local.mjs",
     "test:integration": "node scripts/test-integration.mjs",
-    "test:e2e": "playwright test"
+    "test:e2e": "playwright test",
+    "lint": "eslint .",
+    "lint:fix": "eslint --fix ."
   },
   "devDependencies": {
-    "@biomejs/biome": "^2.6.4",
+    "@biomejs/biome": "2.6.4",
     "@jfdevelops/cli": "0.11.0",
     "@jfdevelops/skills": "0.3.1",
     "@playwright/test": "^1.65.1",
