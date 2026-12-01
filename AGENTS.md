@@ -26,7 +26,9 @@ Read README.md, docs/roadmap.md, docs/decisions.md and the relevant subsystem do
 
 ## Non-negotiable engineering rules
 
-- Drive navigable UI state from validated URL search parameters: workspace/resource selection, filters, sorting, pagination and open editors or panels. Derive rendered state from the URL rather than mirroring it in component state. Preserve relevant parameters during navigation and support refresh and browser Back/Forward. Keep unsaved form drafts, passwords, secrets, validation errors and pending-operation status out of search parameters. URL values never grant authorization.
+- Shared UI must favor composition. Expose structural primitives with children, className and native element props so callers control content, placement and markup. Do not hardcode page titles, descriptions, actions or other presentation regions behind content/configuration props; compose them with components such as PageHeader, PageTitle and PageActions. Feature components may accept the domain data and callbacks they need.
+
+- Give pages and resources dedicated routes, with workspace/application identity in path parameters. Use validated URL search parameters for within-page view state such as filters, sorting, pagination and open editors or panels; do not encode page or resource identity in search parameters. Derive rendered state from the URL rather than mirroring it in component state, and support refresh and browser Back/Forward. Keep unsaved form drafts, passwords, secrets, validation errors and pending-operation status out of search parameters. URL values never grant authorization.
 
 - Never bypass server-side authorization, scope isolation or capability grants. Derive trusted scope from authenticated context, not client input. Test cross-tenant denial.
 - Keep business features out of the kernel. First-party plugins use the same documented standalone SDK and publishing/install contracts as third-party plugins. No private platform imports or special-case client code.
