@@ -31,7 +31,7 @@ import { useSidebar } from '@texivora/ui/components/sidebar';
 import { WorkspaceAvatar } from './workspace-avatar';
 
 export function WorkspaceSwitcher({ children }: { children: ReactElement }) {
-  const { workspaces: query, selected } = useWorkspace();
+  const { workspaces: query, applications, selected } = useWorkspace();
   const { setOpenMobile } = useSidebar();
   const [open, setOpen] = useState(false);
 
@@ -68,6 +68,9 @@ export function WorkspaceSwitcher({ children }: { children: ReactElement }) {
                   >
                     <WorkspaceAvatar name={workspace.name} imageUrl={workspace.imageUrl} className="size-8 rounded-lg" />
                     <span className="min-w-0 flex-1 truncate">{workspace.name}</span>
+                    <span aria-hidden="true" data-slot="application-count" className="text-xs text-muted-foreground tabular-nums">
+                      {applications.data?.filter((application) => application.workspaceId === workspace.id).length ?? 0}
+                    </span>
                     {workspace.id === selected?.id ? <Check aria-hidden="true" /> : null}
                   </Link>
                 </DropdownMenuItem>

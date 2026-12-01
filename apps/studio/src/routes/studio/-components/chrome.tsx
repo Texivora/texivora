@@ -10,15 +10,7 @@ import { BrandMark } from '@texivora/ui/components/brand-mark';
 
 import { Tooltip, TooltipContent, TooltipTrigger } from '@texivora/ui/components/tooltip';
 
-import {
-  Sidebar,
-  SidebarContent,
-  SidebarGroup,
-  SidebarGroupContent,
-  SidebarHeader,
-  SidebarInset,
-  useSidebar,
-} from '@texivora/ui/components/sidebar';
+import { Sidebar, SidebarContent, SidebarHeader, SidebarInset, useSidebar } from '@texivora/ui/components/sidebar';
 
 import { StudioNavigation } from './navigation';
 
@@ -105,20 +97,16 @@ export function StudioChrome({ children }: { children: ReactNode }) {
               <UserMenu />
             </div>
           </aside>
-          {!collapsed ? (
+          {!collapsed && (
             <div className="flex min-w-0 flex-1 flex-col rounded-r-2xl border-r border-border/50 bg-card">
               <SidebarHeader className="px-3 pt-5 pb-3">
                 <WorkspaceHeading />
               </SidebarHeader>
-              <SidebarContent className="px-2">
-                <SidebarGroup>
-                  <SidebarGroupContent>
-                    <StudioNavigation />
-                  </SidebarGroupContent>
-                </SidebarGroup>
+              <SidebarContent>
+                <StudioNavigation />
               </SidebarContent>
             </div>
-          ) : null}
+          )}
         </div>
       </Sidebar>
       <SidebarInset className="min-w-0 bg-stone-100/70 dark:bg-background">{children}</SidebarInset>

@@ -207,11 +207,17 @@ test('sidebar lists only the selected workspace applications and preserves the S
     .getByRole('navigation', { name: 'Application navigation' })
     .getByRole('link', { name: 'Add application', exact: true });
   await expect(addApplication).toHaveText('Add application');
+  await expect(addApplication).toHaveAttribute('data-slot', 'sidebar-menu-button');
   await expect(page.locator('[data-slot="workspace-heading"]')).toHaveText(firstWorkspace);
   await expect(page.getByRole('button', { name: 'Switch workspace' }).locator('[data-slot="avatar-fallback"]')).toHaveText('F');
   const firstApp = `First application ${suffix}`;
   const firstAppUrl = await createApplication(page, firstApp);
   await expect(addApplication).toHaveText('');
+  await expect(addApplication).toHaveAttribute('data-slot', 'sidebar-group-action');
+  const applicationNavigation = page.getByRole('navigation', { name: 'Application navigation' });
+  const labelBox = await applicationNavigation.locator('[data-slot="sidebar-group-label"]').boundingBox();
+  const actionBox = await addApplication.boundingBox();
+  expect(labelBox && actionBox && actionBox.x > labelBox.x).toBe(true);
   const secondWorkspace = `Second ${suffix}`;
   const secondWorkspaceUrl = await createWorkspace(page, secondWorkspace);
   const secondApp = `Second application ${suffix}`;
@@ -224,11 +230,29 @@ test('sidebar lists only the selected workspace applications and preserves the S
   await expect(page.locator('[data-slot="sidebar-header"] img')).toHaveCount(0);
   const shell = await page.locator('[data-slot="sidebar-header"]').elementHandle();
   await page.getByRole('button', { name: 'Switch workspace' }).click();
+  await expect(page.getByRole('menuitem', { name: firstWorkspace, exact: true }).locator('[data-slot="application-count"]')).toHaveText(
+    '1',
+  );
+  await expect(page.getByRole('menuitem', { name: secondWorkspace, exact: true }).locator('[data-slot="application-count"]')).toHaveText(
+    '1',
+  );
   await page.getByRole('menuitem', { name: firstWorkspace, exact: true }).click();
   await expect(page).toHaveURL(firstWorkspaceUrl);
   await expect(nav.getByRole('link', { name: firstApp, exact: true })).toBeVisible();
   await expect(nav.getByRole('link', { name: secondApp, exact: true })).toHaveCount(0);
   expect(await shell?.evaluate((element) => element.isConnected)).toBe(true);
+  await page.getByRole('button', { name: 'Switch workspace' }).click();
+  await page.getByRole('menuitem', { name: 'All workspaces', exact: true }).click();
+  await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
+  await nav.getByRole('link', { name: firstApp, exact: true }).hover();
+  await expect(page.getByRole('tooltip')).toContainText(firstWorkspace);
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('tooltip')).toHaveCount(0);
+  await nav.getByRole('link', { name: secondApp, exact: true }).hover();
+  await expect(page.getByRole('tooltip')).toContainText(secondWorkspace);
+  await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
+  await page.getByRole('button', { name: 'Switch workspace' }).click();
+  await page.getByRole('menuitem', { name: firstWorkspace, exact: true }).click();
   await nav.getByRole('link', { name: firstApp, exact: true }).click();
   await expect(page).toHaveURL(firstAppUrl);
   await expect(nav.getByRole('link', { name: firstApp, exact: true })).toHaveAttribute('data-active', 'true');
