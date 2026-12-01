@@ -2,21 +2,21 @@ import { defineResourceLayout } from '@jfdevelops/react-layout';
 
 import { reactNode } from '@jfdevelops/react-layout-adapter-zod';
 
-import {
-  Page,
-  PageHeader,
-  PageHeading,
-  PageTitle,
-  PageDescription,
-  PageActions,
-  PageContent,
-} from '@management-platform/ui/components/page';
+import { PageActions, PageHeading, PageTitle, PageDescription } from '@management-platform/ui/components/page';
 
 import { Alert, AlertDescription } from '@management-platform/ui/components/alert';
 
 import { Empty, EmptyHeader, EmptyTitle, EmptyDescription, EmptyContent } from '@management-platform/ui/components/empty';
 
 import { StudioFrame } from './-components/frame';
+
+import { StudioPageHeader } from './-components/page-header';
+
+import { StudioPageMenu } from './-components/page-menu';
+
+import { StudioPage } from './-components/page';
+
+import { StudioPageContent } from './-components/page-content';
 
 export const studioLayouts = defineResourceLayout.withLayout({
   resources: ['workspaces', 'applications'],
@@ -28,13 +28,14 @@ export const studioLayouts = defineResourceLayout.withLayout({
   layout: {
     props: { custom: { children: reactNode().optional() } },
     composables: (create) => ({
-      Layout: create({ name: ({ capitalize, resource }) => capitalize(resource) + 'Page', wrapWith: Page }),
-      Header: create({ name: ({ capitalize, resource }) => capitalize(resource) + 'Header', wrapWith: PageHeader }),
+      Layout: create({ name: ({ capitalize, resource }) => capitalize(resource) + 'Page', wrapWith: StudioPage }),
+      Header: create({ name: ({ capitalize, resource }) => capitalize(resource) + 'Header', wrapWith: StudioPageHeader }),
       Heading: create({ name: ({ capitalize, resource }) => capitalize(resource) + 'Heading', wrapWith: PageHeading }),
       Title: create({ name: ({ capitalize, resource }) => capitalize(resource) + 'Title', wrapWith: PageTitle }),
       Description: create({ name: ({ capitalize, resource }) => capitalize(resource) + 'Description', wrapWith: PageDescription }),
       Actions: create({ name: ({ capitalize, resource }) => capitalize(resource) + 'Actions', wrapWith: PageActions }),
-      Content: create({ name: ({ capitalize, resource }) => capitalize(resource) + 'Content', wrapWith: PageContent }),
+      Menu: create({ name: ({ capitalize, resource }) => capitalize(resource) + 'Menu', wrapWith: StudioPageMenu }),
+      Content: create({ name: ({ capitalize, resource }) => capitalize(resource) + 'Content', wrapWith: StudioPageContent }),
     }),
     render: {
       default: function ResourcePage({ children }, { composables }) {

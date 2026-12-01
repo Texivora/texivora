@@ -43,7 +43,7 @@ export function WorkspaceSwitcher({ children }: { children: ReactElement }) {
   return (
     <div>
       <DropdownMenu open={open} onOpenChange={setOpen}>
-        <DropdownMenuTrigger asChild title={selected?.name ?? 'All applications'}>
+        <DropdownMenuTrigger asChild title={selected?.name ?? 'All workspaces'}>
           {children}
         </DropdownMenuTrigger>
         <DropdownMenuContent align="start" className="w-72">
@@ -51,7 +51,7 @@ export function WorkspaceSwitcher({ children }: { children: ReactElement }) {
           <DropdownMenuItem asChild>
             <Link to="/studio/applications" onClick={closeMenus}>
               <LayoutGrid />
-              <span className="flex-1">All applications</span>
+              <span className="flex-1">All workspaces</span>
               {!selected ? <Check aria-hidden="true" /> : null}
             </Link>
           </DropdownMenuItem>

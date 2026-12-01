@@ -26,7 +26,7 @@ import { DeleteWorkspace } from './-components/delete';
 
 import { WorkspaceImageEditor } from './-components/image-editor';
 
-import { WorkspaceAvatar } from '../-components/workspace-avatar';
+import { DropdownMenuItem } from '@management-platform/ui/components/dropdown-menu';
 
 const WorkspaceLayoutResource = createResourceLayout({ resource: 'workspaces', name: 'WorkspaceLayoutResource' });
 const WorkspaceLayout = WorkspaceLayoutResource.makeComposable({ name: 'WorkspaceLayout' });
@@ -50,37 +50,39 @@ function WorkspacePage() {
   return (
     <WorkspaceLayout>
       <WorkspaceLayout.Header>
-        <div className="flex items-center gap-4">
-          <WorkspaceAvatar
-            name={workspaces.isPending ? 'Workspace' : (workspace?.name ?? 'Workspace unavailable')}
-            imageUrl={workspace?.imageUrl}
-            className="size-12 rounded-xl"
-          />
-          <WorkspaceLayout.Heading>
-            <WorkspaceLayout.Title>
-              {workspaces.isPending ? 'Workspace' : (workspace?.name ?? 'Workspace unavailable')}
-            </WorkspaceLayout.Title>
-            <WorkspaceLayout.Description>Applications in this workspace.</WorkspaceLayout.Description>
-          </WorkspaceLayout.Heading>
-        </div>
-        <WorkspaceLayout.Actions>
-          {workspace ? (
-            <div className="flex gap-2">
-              <Button variant="outline" asChild>
-                <Link to="/studio/workspaces/$workspaceId" params={{ workspaceId }} search={{ panel: 'edit' }}>
-                  <Settings2 />
-                  Edit workspace
+        <WorkspaceLayout.Heading>
+          <WorkspaceLayout.Title>{workspaces.isPending ? 'Workspace' : (workspace?.name ?? 'Workspace unavailable')}</WorkspaceLayout.Title>
+          <WorkspaceLayout.Description>Applications in this workspace.</WorkspaceLayout.Description>
+        </WorkspaceLayout.Heading>
+        {workspace ? (
+          <WorkspaceLayout.Actions>
+            <Button variant="outline" asChild>
+              <Link to="/studio/workspaces/$workspaceId" params={{ workspaceId }} search={{ panel: 'edit' }} aria-label="Edit workspace">
+                <Settings2 />
+                <span className="hidden sm:inline">Edit workspace</span>
+              </Link>
+            </Button>
+            <Button asChild>
+              <Link
+                to="/studio/workspaces/$workspaceId"
+                params={{ workspaceId }}
+                search={{ panel: 'create-application' }}
+                aria-label="Register application"
+              >
+                <Plus />
+                <span className="hidden sm:inline">Register application</span>
+              </Link>
+            </Button>
+            <WorkspaceLayout.Menu>
+              <DropdownMenuItem asChild variant="destructive">
+                <Link to="/studio/workspaces/$workspaceId" params={{ workspaceId }} search={{ panel: 'delete' }}>
+                  <Trash2 />
+                  Delete workspace
                 </Link>
-              </Button>
-              <Button asChild>
-                <Link to="/studio/workspaces/$workspaceId" params={{ workspaceId }} search={{ panel: 'create-application' }}>
-                  <Plus />
-                  Register application
-                </Link>
-              </Button>
-            </div>
-          ) : null}
-        </WorkspaceLayout.Actions>
+              </DropdownMenuItem>
+            </WorkspaceLayout.Menu>
+          </WorkspaceLayout.Actions>
+        ) : null}
       </WorkspaceLayout.Header>
       <WorkspaceLayout.Content>
         {workspace && panel === 'delete' ? (

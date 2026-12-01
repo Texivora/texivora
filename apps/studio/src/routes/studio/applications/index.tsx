@@ -20,6 +20,8 @@ import { ApplicationCard } from '../-components/application-card';
 
 import { listApplications, listWorkspaces } from '../../../server/functions';
 
+import { DropdownMenuItem } from '@management-platform/ui/components/dropdown-menu';
+
 const ApplicationsLayout = createResourceLayout({ resource: 'applications', name: 'ApplicationsLayoutResource' }).makeComposable({
   name: 'ApplicationsLayout',
 });
@@ -55,6 +57,13 @@ function ApplicationsPage() {
           <Button variant="outline" asChild>
             <Link to="/studio/workspaces">Manage workspaces</Link>
           </Button>
+          <ApplicationsLayout.Menu>
+            <DropdownMenuItem asChild>
+              <Link to="/studio/applications" target="_blank" rel="noreferrer">
+                Open in new tab
+              </Link>
+            </DropdownMenuItem>
+          </ApplicationsLayout.Menu>
         </ApplicationsLayout.Actions>
       </ApplicationsLayout.Header>
       <ApplicationsLayout.Content>

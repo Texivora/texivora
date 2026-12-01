@@ -14,6 +14,8 @@ import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@mana
 
 import { Badge } from '@management-platform/ui/components/badge';
 
+import { DropdownMenuItem } from '@management-platform/ui/components/dropdown-menu';
+
 import { listApplications, listWorkspaces } from '../../../server/functions';
 
 import { ApplicationForm } from '../-components/application-form';
@@ -48,26 +50,46 @@ function ApplicationPage() {
           </ApplicationLayout.Title>
           <ApplicationLayout.Description>{application?.description || 'Application overview.'}</ApplicationLayout.Description>
         </ApplicationLayout.Heading>
-        <ApplicationLayout.Actions>
-          {application && workspace ? (
-            <div className="flex gap-2">
-              <Button variant="outline" asChild>
-                <Link to="/studio/applications/$applicationId" params={{ applicationId }} search={{ panel: 'sharing' }}>
-                  <Users />
-                  Share application
+        {application && workspace ? (
+          <ApplicationLayout.Actions>
+            <Button variant="outline" asChild>
+              <Link
+                to="/studio/applications/$applicationId"
+                params={{ applicationId }}
+                search={{ panel: 'sharing' }}
+                aria-label="Share application"
+              >
+                <Users />
+                <span className="hidden sm:inline">Share application</span>
+              </Link>
+            </Button>
+            <Button asChild>
+              <Link
+                to="/studio/applications/$applicationId"
+                params={{ applicationId }}
+                search={{ panel: 'edit' }}
+                aria-label="Manage application"
+              >
+                <Settings2 />
+                <span className="hidden sm:inline">Manage application</span>
+              </Link>
+            </Button>
+            <ApplicationLayout.Menu>
+              <DropdownMenuItem asChild>
+                <Link to="/studio/workspaces/$workspaceId" params={{ workspaceId: workspace.id }}>
+                  View workspace
                 </Link>
-              </Button>
-              <Button asChild>
-                <Link to="/studio/applications/$applicationId" params={{ applicationId }} search={{ panel: 'edit' }}>
-                  <Settings2 />
-                  Manage application
+              </DropdownMenuItem>
+              <DropdownMenuItem asChild>
+                <Link to="/studio/applications/$applicationId" params={{ applicationId }} target="_blank" rel="noreferrer">
+                  Open in new tab
                 </Link>
-              </Button>
-            </div>
-          ) : application ? (
-            <Badge variant="secondary">Application access only</Badge>
-          ) : null}
-        </ApplicationLayout.Actions>
+              </DropdownMenuItem>
+            </ApplicationLayout.Menu>
+          </ApplicationLayout.Actions>
+        ) : application ? (
+          <Badge variant="secondary">Application access only</Badge>
+        ) : null}
       </ApplicationLayout.Header>
       <ApplicationLayout.Content>
         {query.isPending ? (

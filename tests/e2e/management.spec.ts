@@ -41,25 +41,48 @@ async function manageWorkspaces(page: Page) {
   await expect(page.getByRole('heading', { name: 'Workspaces', exact: true })).toBeVisible();
 }
 
+async function pageAction(page: Page, name: string) {
+  await page.locator('main [data-slot="page-header"]').getByRole('link', { name, exact: true }).click();
+}
+
+async function expectContentLayout(page: Page, title: string) {
+  const header = page.locator('main [data-slot="page-header"]');
+  await expect(header).toHaveCount(1);
+  await expect(header.getByRole('heading', { name: title, exact: true, level: 1 })).toBeVisible();
+  await expect(header.getByRole('button', { name: 'Toggle Sidebar' })).toBeVisible();
+  await expect(header.getByRole('button', { name: 'More actions' })).toBeVisible();
+  await expect(header.getByText('Studio', { exact: true })).toHaveCount(0);
+  await expect.poll(() => header.evaluate((element) => element.getBoundingClientRect().top)).toBe(0);
+  const main = await page.locator('main').boundingBox();
+  const content = await page.locator('main [data-slot="page-content"]').boundingBox();
+  expect(content?.x).toBe(main?.x);
+  expect(content?.width).toBe(main?.width);
+}
+
 async function createWorkspace(page: Page, name: string) {
   await manageWorkspaces(page);
-  await page.getByRole('link', { name: 'New workspace', exact: true }).click();
+  await pageAction(page, 'New workspace');
   await expect(page).toHaveURL(/editor=new/);
   await page.getByLabel('Workspace name').fill(name);
   await page.getByRole('button', { name: 'Save workspace' }).click();
   await expect(page.getByRole('heading', { name, exact: true, level: 1 })).toBeVisible();
+  await expectContentLayout(page, name);
 
   return new URL(page.url()).pathname;
 }
 
 async function createApplication(page: Page, name: string) {
-  await page.getByRole('link', { name: 'Register application', exact: true }).click();
+  await page
+    .getByRole('navigation', { name: 'Application navigation' })
+    .getByRole('link', { name: 'Add application', exact: true })
+    .click();
   await expect(page).toHaveURL(/panel=create-application/);
   await page.getByLabel('Application name').fill(name);
   await page.getByLabel('External URL').fill('https://example.com');
   await page.getByLabel('Description').fill('A real persisted application.');
   await page.getByRole('button', { name: 'Save application' }).click();
   await expect(page.getByRole('heading', { name, exact: true, level: 1 })).toBeVisible();
+  await expectContentLayout(page, name);
 
   return new URL(page.url()).pathname;
 }
@@ -74,7 +97,7 @@ test('dedicated application routes enforce invitation scope, direct denial and r
   const firstUrl = await createApplication(page, firstName);
   await page.reload();
   await expect(page.getByRole('heading', { name: firstName, level: 1, exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Manage application', exact: true }).click();
+  await pageAction(page, 'Manage application');
   await expect(page).toHaveURL(/panel=edit/);
   await expect(page.getByLabel('Application name')).toHaveValue(firstName);
   const updatedName = 'Updated ' + suffix;
@@ -84,7 +107,7 @@ test('dedicated application routes enforce invitation scope, direct denial and r
   await page.getByRole('link', { name: 'Back to ' + workspaceName, exact: true }).click();
   const siblingName = 'Sibling ' + suffix;
   const siblingUrl = await createApplication(page, siblingName);
-  await page.getByRole('link', { name: 'Manage application', exact: true }).click();
+  await pageAction(page, 'Manage application');
   await expect(page).toHaveURL(/panel=edit/);
   await expect(page.getByLabel('Application name')).toHaveValue(siblingName);
   const privateName = 'Private sibling ' + suffix;
@@ -102,7 +125,7 @@ test('dedicated application routes enforce invitation scope, direct denial and r
   await page.getByRole('navigation', { name: 'Application navigation' }).getByRole('link', { name: updatedName, exact: true }).click();
   await expect(page).toHaveURL(firstUrl);
   await expect(page.getByRole('heading', { name: updatedName, level: 1, exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Share application', exact: true }).click();
+  await pageAction(page, 'Share application');
   await expect(page).toHaveURL(/panel=sharing/);
   await page.getByLabel('Client email').fill(clientEmail);
   await page.getByRole('button', { name: 'Send invitation' }).click();
@@ -117,6 +140,8 @@ test('dedicated application routes enforce invitation scope, direct denial and r
     .click();
   await expect(clientPage).toHaveURL(firstUrl);
   await expect(clientPage.getByRole('link', { name: 'Manage application' })).toHaveCount(0);
+  await expect(clientPage.getByRole('button', { name: 'More actions' })).toHaveCount(0);
+  await expect(clientPage.getByRole('link', { name: 'Add application', exact: true })).toHaveCount(0);
   const denied = await clientPage.request.post(ownerMutation.url(), {
     headers: { 'content-type': ownerMutation.headers()['content-type'] ?? 'application/json', origin: 'http://localhost:3000' },
     data: ownerMutation.postData(),
@@ -178,8 +203,15 @@ test('sidebar lists only the selected workspace applications and preserves the S
   await expect(page.getByRole('button', { name: 'Switch workspace', exact: true }).locator('img')).toBeVisible();
   const firstWorkspace = 'First ' + suffix;
   const firstWorkspaceUrl = await createWorkspace(page, firstWorkspace);
+  const addApplication = page
+    .getByRole('navigation', { name: 'Application navigation' })
+    .getByRole('link', { name: 'Add application', exact: true });
+  await expect(addApplication).toHaveText('Add application');
+  await expect(page.locator('[data-slot="workspace-heading"]')).toHaveText(firstWorkspace);
+  await expect(page.getByRole('button', { name: 'Switch workspace' }).locator('[data-slot="avatar-fallback"]')).toHaveText('F');
   const firstApp = 'First application ' + suffix;
   const firstAppUrl = await createApplication(page, firstApp);
+  await expect(addApplication).toHaveText('');
   const secondWorkspace = 'Second ' + suffix;
   const secondWorkspaceUrl = await createWorkspace(page, secondWorkspace);
   const secondApp = 'Second application ' + suffix;
@@ -204,7 +236,7 @@ test('sidebar lists only the selected workspace applications and preserves the S
   await expect(page.getByRole('button', { name: 'Switch workspace' })).toHaveAttribute('title', firstWorkspace);
   await page.goBack();
   await expect(page).toHaveURL(firstWorkspaceUrl);
-  await page.getByRole('link', { name: 'Edit workspace', exact: true }).click();
+  await pageAction(page, 'Edit workspace');
   await expect(page).toHaveURL(/panel=edit/);
   await page.reload();
   await expect(page.getByLabel('Workspace name')).toHaveValue(firstWorkspace);
@@ -248,7 +280,9 @@ test('workspace images persist privately, fall back to initials, and switcher me
   const endpoint = '/api/workspaces/' + workspaceId + '/image';
   const switcher = page.getByRole('button', { name: 'Switch workspace' });
   const workspaceHeading = page.locator('[data-slot="workspace-heading"]');
-  await expect(workspaceHeading.locator('[data-slot="avatar-fallback"]')).toHaveText('G');
+  await expect(workspaceHeading).toHaveText(name);
+  await expect(workspaceHeading.locator('[data-slot="avatar"]')).toHaveCount(0);
+  await expect(switcher.locator('[data-slot="avatar-fallback"]')).toHaveText('G');
   await switcher.click();
   const menuItems = page.getByRole('menuitem');
   expect(await menuItems.count()).toBeGreaterThanOrEqual(4);
@@ -277,7 +311,7 @@ test('workspace images persist privately, fall back to initials, and switcher me
   const saved = await firstUpload;
   expect(saved.status()).toBe(200);
   expect(saved.headers()['x-execution-id']).toMatch(/^[0-9a-f-]{36}$/);
-  const image = workspaceHeading.getByRole('img', { name: name + ' workspace image', exact: true });
+  const image = switcher.getByRole('img', { name: name + ' workspace image', exact: true });
   await expect(image).toBeVisible();
   const firstSource = await image.getAttribute('src');
   await page.reload();
@@ -334,7 +368,7 @@ test('workspace images persist privately, fall back to initials, and switcher me
   );
   await page.getByRole('button', { name: 'Remove image', exact: true }).click();
   expect((await remove).status()).toBe(200);
-  await expect(workspaceHeading.locator('[data-slot="avatar-fallback"]')).toHaveText('G');
+  await expect(switcher.locator('[data-slot="avatar-fallback"]')).toHaveText('G');
   expect((await page.request.get(endpoint)).status()).toBe(404);
 });
 
@@ -355,7 +389,7 @@ test('workspace CRUD supports renaming, cancellation and confirmed deletion thro
   await expect(page.getByRole('button', { name: 'Delete workspace', exact: true })).toBeDisabled();
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
-  await page.getByRole('link', { name: 'Edit workspace', exact: true }).click();
+  await pageAction(page, 'Edit workspace');
   await page.getByRole('link', { name: 'Delete workspace', exact: true }).click();
   await page.getByLabel('Type the workspace name to confirm').fill(name);
   await page.getByRole('button', { name: 'Delete workspace', exact: true }).click();

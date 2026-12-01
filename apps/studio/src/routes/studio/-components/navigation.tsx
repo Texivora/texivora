@@ -1,43 +1,59 @@
-import { Link, useParams, useRouteContext } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 
-import { useQuery } from '@tanstack/react-query';
+import { AppWindow, Plus } from 'lucide-react';
 
-import { AppWindow } from 'lucide-react';
-
-import { SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@management-platform/ui/components/sidebar';
+import { SidebarGroupLabel, SidebarMenu, SidebarMenuButton, SidebarMenuItem, useSidebar } from '@management-platform/ui/components/sidebar';
 
 import { Button } from '@management-platform/ui/components/button';
 
-import { listApplications } from '../../../server/functions';
+import { useWorkspace } from '../-hooks/workspace';
 
 import { cn } from '@management-platform/ui/lib/utils';
 
 export function StudioNavigation() {
-  const { user } = useRouteContext({ from: '/studio' });
-  const { workspaceId, applicationId } = useParams({ strict: false });
+  const { applications: query, selectedId, selected, applicationId } = useWorkspace();
   const { setOpenMobile, state, isMobile } = useSidebar();
   const compact = state === 'collapsed' && !isMobile;
-  const query = useQuery({ queryKey: ['applications', user.id], queryFn: () => listApplications(), refetchInterval: 15000 });
-  const selectedWorkspace = workspaceId ?? query.data?.find((application) => application.id === applicationId)?.workspaceId;
   const applications =
     query.data
-      ?.filter((application) => !selectedWorkspace || application.workspaceId === selectedWorkspace)
+      ?.filter((application) => !selectedId || application.workspaceId === selectedId)
       .sort((a, b) => a.name.localeCompare(b.name)) ?? [];
 
   return (
     <nav aria-label="Application navigation">
+      {!compact ? (
+        <div className="mb-2 flex items-center px-1">
+          {selected && applications.length ? (
+            <Button asChild variant="ghost" size="icon" className="size-7" aria-label="Add application">
+              <Link
+                to="/studio/workspaces/$workspaceId"
+                params={{ workspaceId: selected.id }}
+                search={{ panel: 'create-application' }}
+                onClick={() => setOpenMobile(false)}
+              >
+                <Plus className="size-4" />
+              </Link>
+            </Button>
+          ) : null}
+          <SidebarGroupLabel className="px-2 text-sm font-semibold text-foreground">Applications</SidebarGroupLabel>
+        </div>
+      ) : null}
       <SidebarMenu>
         {query.isPending ? (
-          <p role="status" className="px-3 py-2 text-xs text-muted-foreground">
-            Loading applications…
-          </p>
+          <SidebarMenuItem>
+            <p role="status" className="px-3 py-2 text-xs text-muted-foreground">
+              Loading applications…
+            </p>
+          </SidebarMenuItem>
         ) : query.isError ? (
-          <div className="px-3 py-2 text-xs text-muted-foreground">
-            Unable to load applications.
-            <Button variant="link" size="sm" onClick={() => void query.refetch()}>
-              Retry
-            </Button>
-          </div>
+          <SidebarMenuItem>
+            <div className="px-3 py-2 text-xs text-muted-foreground">
+              Unable to load applications.
+              <Button variant="link" size="sm" onClick={() => void query.refetch()}>
+                Retry
+              </Button>
+            </div>
+          </SidebarMenuItem>
         ) : applications.length ? (
           applications.map((application) => (
             <SidebarMenuItem key={application.id}>
@@ -54,8 +70,40 @@ export function StudioNavigation() {
               </SidebarMenuButton>
             </SidebarMenuItem>
           ))
-        ) : compact ? null : (
-          <p className="px-3 py-2 text-xs leading-relaxed text-muted-foreground">No applications in this workspace yet.</p>
+        ) : compact ? (
+          selected ? (
+            <SidebarMenuItem>
+              <SidebarMenuButton asChild tooltip="Add application">
+                <Link
+                  to="/studio/workspaces/$workspaceId"
+                  params={{ workspaceId: selected.id }}
+                  search={{ panel: 'create-application' }}
+                  aria-label="Add application"
+                >
+                  <Plus />
+                </Link>
+              </SidebarMenuButton>
+            </SidebarMenuItem>
+          ) : null
+        ) : (
+          <SidebarMenuItem>
+            <div className="space-y-3 px-3 py-2">
+              <p className="text-xs leading-relaxed text-muted-foreground">No applications in this workspace yet.</p>
+              {selected ? (
+                <Button asChild size="sm" className="w-full">
+                  <Link
+                    to="/studio/workspaces/$workspaceId"
+                    params={{ workspaceId: selected.id }}
+                    search={{ panel: 'create-application' }}
+                    onClick={() => setOpenMobile(false)}
+                  >
+                    <Plus />
+                    Add application
+                  </Link>
+                </Button>
+              ) : null}
+            </div>
+          </SidebarMenuItem>
         )}
       </SidebarMenu>
     </nav>

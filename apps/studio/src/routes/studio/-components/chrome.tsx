@@ -15,11 +15,9 @@ import {
   SidebarContent,
   SidebarGroup,
   SidebarGroupContent,
-  SidebarGroupLabel,
   SidebarHeader,
   SidebarInset,
   useSidebar,
-  SidebarTrigger,
 } from '@management-platform/ui/components/sidebar';
 
 import { StudioNavigation } from './navigation';
@@ -30,10 +28,15 @@ import { WorkspaceHeading } from './workspace-heading';
 
 import { UserMenu } from './user-menu';
 
+import { useWorkspace } from '../-hooks/workspace';
+
+import { WorkspaceAvatar } from './workspace-avatar';
+
 export function StudioChrome({ children }: { children: ReactNode }) {
   const pathname = useLocation({ select: (location) => location.pathname });
   const { state, isMobile } = useSidebar();
   const collapsed = state === 'collapsed' && !isMobile;
+  const { selected } = useWorkspace();
 
   return (
     <>
@@ -42,7 +45,11 @@ export function StudioChrome({ children }: { children: ReactNode }) {
           <aside className="flex w-16 shrink-0 flex-col items-center border-r border-border/60 bg-card py-6" aria-label="Studio tools">
             <WorkspaceSwitcher>
               <Button variant="ghost" size="icon" className="size-10 rounded-xl" aria-label="Switch workspace">
-                <BrandMark className="size-9 rounded-xl" />
+                {selected ? (
+                  <WorkspaceAvatar name={selected.name} imageUrl={selected.imageUrl} className="size-9 rounded-xl" />
+                ) : (
+                  <BrandMark className="size-9 rounded-xl" />
+                )}
               </Button>
             </WorkspaceSwitcher>
             <div className="min-h-0 w-full flex-1 overflow-y-auto px-3">
@@ -105,7 +112,6 @@ export function StudioChrome({ children }: { children: ReactNode }) {
               </SidebarHeader>
               <SidebarContent className="px-2">
                 <SidebarGroup>
-                  <SidebarGroupLabel className="mb-2 px-3 text-sm font-semibold text-foreground">Applications</SidebarGroupLabel>
                   <SidebarGroupContent>
                     <StudioNavigation />
                   </SidebarGroupContent>
@@ -115,15 +121,7 @@ export function StudioChrome({ children }: { children: ReactNode }) {
           ) : null}
         </div>
       </Sidebar>
-      <SidebarInset className="min-w-0 bg-stone-100/70 dark:bg-background">
-        <header className="flex h-20 shrink-0 items-center gap-3 px-6 md:px-10">
-          <SidebarTrigger className="rounded-lg" />
-          <span className="text-xs font-medium text-muted-foreground">Studio</span>
-          <span className="text-xs text-muted-foreground/40">/</span>
-          <span className="text-xs font-medium">{pathname.includes('/workspaces') ? 'Workspaces' : 'Applications'}</span>
-        </header>
-        {children}
-      </SidebarInset>
+      <SidebarInset className="min-w-0 bg-stone-100/70 dark:bg-background">{children}</SidebarInset>
     </>
   );
 }

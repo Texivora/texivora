@@ -22,6 +22,8 @@ import { WorkspaceForm } from './-components/form';
 
 import { WorkspaceAvatar } from '../-components/workspace-avatar';
 
+import { DropdownMenuItem } from '@management-platform/ui/components/dropdown-menu';
+
 const WorkspacesLayout = createResourceLayout({ resource: 'workspaces', name: 'WorkspacesLayoutResource' }).makeComposable({
   name: 'WorkspacesLayout',
 });
@@ -52,6 +54,13 @@ function WorkspacesPage() {
               New workspace
             </Link>
           </Button>
+          <WorkspacesLayout.Menu>
+            <DropdownMenuItem asChild>
+              <Link to="/studio/workspaces" target="_blank" rel="noreferrer">
+                Open in new tab
+              </Link>
+            </DropdownMenuItem>
+          </WorkspacesLayout.Menu>
         </WorkspacesLayout.Actions>
       </WorkspacesLayout.Header>
       <WorkspacesLayout.Content>
