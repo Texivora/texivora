@@ -1,5 +1,9 @@
 # Decision register
 
+## Studio resource routes and composable presentation
+
+The user's UI revision makes `/studio` the authenticated persistent layout for all Studio pages. Workspaces and applications have dedicated overview and resource routes, with resource IDs in the path. Search parameters describe only within-page view state such as editing and sharing. This supersedes the earlier workspace/editor/share query-based resource selection. Sidebar navigation lists the authorized applications for the route's workspace rather than global Applications/Workspaces buttons. The sidebar has no brand/logo row; workspace management remains in the workspace switcher's menu. Shared page UI exposes structural primitives instead of a fixed title/description/actions prop template. Route-owned primary pages remain inline, while reusable application cards and editor forms are genuine supporting components.
+
 ## Stage 1 runtime database privileges
 
 Local runtime uses the non-owner `platform_app` login with no superuser, role/database creation, replication, RLS bypass or role memberships. The migration owner applies schema changes and an explicit runtime grant script through `MIGRATION_DATABASE_URL`; runtime `DATABASE_URL` is never a migration fallback. These are separate processes and credentials. Privilege setup is repeatable and grants no automatic access to new tables. Column-level UPDATE grants exclude ownership, application scope and invitation identity/expiry. Audit access is INSERT-only for runtime, and integration tests prove PostgreSQL permission denials rather than relying on UI restrictions.
@@ -10,7 +14,7 @@ The grant design follows PostgreSQL 17's [privilege model](https://www.postgresq
 
 ## URL-driven navigation state
 
-Validated TanStack Router search parameters are the source of truth for navigable Studio state, including selected workspace, resource editor and sharing panel. Components derive the visible mode from the URL and resolve resource IDs against authorized data; query parameters do not establish trusted scope. Form drafts and transient request status stay local. This avoids duplicate local navigation state and makes direct links, refresh and browser history work consistently. The rule also applies to future filters, sorting and pagination when those features are introduced; none are added speculatively.
+TanStack Router path parameters identify Studio pages and resources; validated search parameters describe within-page state such as editors and sharing panels. Components derive visible mode from the URL and resolve IDs against authorized data; URL parameters do not establish trusted scope. Form drafts and transient request status stay local. This avoids duplicate local navigation state and makes direct links, refresh and browser history work consistently. The search-state rule also applies to future filters, sorting and pagination when introduced; none are added speculatively.
 
 ## 2026-11-30 — Public homepage and inactive production email
 

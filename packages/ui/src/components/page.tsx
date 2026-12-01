@@ -1,26 +1,31 @@
-import type { ReactNode } from 'react';
+import type { ComponentProps } from 'react';
 
-export function Page({
-  title,
-  description,
-  actions,
-  children,
-}: {
-  title: string;
-  description: string;
-  actions?: ReactNode;
-  children: ReactNode;
-}) {
-  return (
-    <section className="mx-auto w-full max-w-7xl p-6 md:p-10">
-      <header className="mb-10 flex flex-wrap items-center justify-between gap-5">
-        <div>
-          <h1 className="text-3xl font-semibold tracking-tight">{title}</h1>
-          <p className="mt-2 text-sm text-muted-foreground">{description}</p>
-        </div>
-        {actions}
-      </header>
-      {children}
-    </section>
-  );
+import { cn } from '@management-platform/ui/lib/utils';
+
+export function Page({ className, ...props }: ComponentProps<'section'>) {
+  return <section data-slot="page" className={cn('mx-auto w-full max-w-7xl p-6 md:p-10', className)} {...props} />;
+}
+
+export function PageHeader({ className, ...props }: ComponentProps<'header'>) {
+  return <header data-slot="page-header" className={cn('mb-8 flex flex-wrap items-start justify-between gap-5', className)} {...props} />;
+}
+
+export function PageHeading({ className, ...props }: ComponentProps<'div'>) {
+  return <div data-slot="page-heading" className={cn('min-w-0 space-y-2', className)} {...props} />;
+}
+
+export function PageTitle({ className, ...props }: ComponentProps<'h1'>) {
+  return <h1 data-slot="page-title" className={cn('text-3xl font-semibold tracking-tight', className)} {...props} />;
+}
+
+export function PageDescription({ className, ...props }: ComponentProps<'p'>) {
+  return <p data-slot="page-description" className={cn('text-sm leading-relaxed text-muted-foreground', className)} {...props} />;
+}
+
+export function PageActions({ className, ...props }: ComponentProps<'div'>) {
+  return <div data-slot="page-actions" className={cn('flex flex-wrap items-center gap-2', className)} {...props} />;
+}
+
+export function PageContent({ className, ...props }: ComponentProps<'div'>) {
+  return <div data-slot="page-content" className={cn('space-y-6', className)} {...props} />;
 }

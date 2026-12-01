@@ -1,4 +1,4 @@
-import { Link, useNavigate, useRouteContext } from '@tanstack/react-router';
+import { useNavigate, useRouteContext } from '@tanstack/react-router';
 
 import { useQueryClient } from '@tanstack/react-query';
 
@@ -6,11 +6,7 @@ import type { ReactNode } from 'react';
 
 import { LogOut } from 'lucide-react';
 
-import { Brand } from '@management-platform/ui/components/brand';
-
 import { Avatar, AvatarFallback } from '@management-platform/ui/components/avatar';
-
-import { Badge } from '@management-platform/ui/components/badge';
 
 import { Button } from '@management-platform/ui/components/button';
 
@@ -52,18 +48,12 @@ export function StudioFrame({ children }: { children: ReactNode }) {
   return (
     <SidebarProvider>
       <Sidebar>
-        <SidebarHeader className="p-6">
-          <Link className="flex items-center gap-2 text-xl font-semibold text-primary" to="/">
-            <Brand />
-            <Badge variant="outline" className="ml-auto text-[10px]">
-              ALPHA
-            </Badge>
-          </Link>
+        <SidebarHeader className="border-b p-4">
           <WorkspaceSwitcher />
         </SidebarHeader>
         <SidebarContent>
           <SidebarGroup>
-            <SidebarGroupLabel>Workspace</SidebarGroupLabel>
+            <SidebarGroupLabel>Applications</SidebarGroupLabel>
             <SidebarGroupContent>
               <StudioNavigation />
             </SidebarGroupContent>
@@ -88,10 +78,7 @@ export function StudioFrame({ children }: { children: ReactNode }) {
         <header className="flex h-16 items-center gap-3 border-b px-6">
           <SidebarTrigger />
           <Separator orientation="vertical" className="h-4" />
-          <span className="text-sm text-muted-foreground">Texivora</span>
-          <Badge variant="secondary" className="ml-auto">
-            Private workspace
-          </Badge>
+          <span className="text-sm font-medium">Studio</span>
         </header>
         {children}
       </SidebarInset>

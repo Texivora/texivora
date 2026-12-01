@@ -2,6 +2,8 @@ import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
 
 import { useEffect, useState } from 'react';
 
+import { useQueryClient } from '@tanstack/react-query';
+
 import { acceptInvitation, getSession } from '../server/functions';
 
 import { Button } from '@management-platform/ui/components/button';
@@ -15,6 +17,7 @@ export const Route = createFileRoute('/invitations')({ loader: () => getSession(
 function InvitationPage() {
   const user = Route.useLoaderData();
   const navigate = useNavigate();
+  const queryClient = useQueryClient();
   const [token, setToken] = useState('');
   const [error, setError] = useState('');
   const [busy, setBusy] = useState(false);
@@ -28,8 +31,9 @@ function InvitationPage() {
     setError('');
 
     try {
-      await acceptInvitation({ data: { token } });
-      await navigate({ to: '/studio' });
+      const invitation = await acceptInvitation({ data: { token } });
+      await queryClient.invalidateQueries({ queryKey: ['applications'] });
+      await navigate({ to: '/studio/applications/$applicationId', params: { applicationId: invitation.applicationId } });
     } catch {
       setError('This invitation is expired, revoked, already used, or belongs to a different email address.');
     } finally {

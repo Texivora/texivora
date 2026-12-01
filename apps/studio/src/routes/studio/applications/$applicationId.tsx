@@ -1,0 +1,162 @@
+import { createFileRoute, Link } from '@tanstack/react-router';
+
+import { useQuery } from '@tanstack/react-query';
+
+import { ArrowUpRight, Settings2, Users } from 'lucide-react';
+
+import {
+  Page,
+  PageHeader,
+  PageHeading,
+  PageTitle,
+  PageDescription,
+  PageActions,
+  PageContent,
+} from '@management-platform/ui/components/page';
+
+import { Button } from '@management-platform/ui/components/button';
+
+import { Card, CardContent, CardHeader, CardTitle, CardDescription } from '@management-platform/ui/components/card';
+
+import { Badge } from '@management-platform/ui/components/badge';
+
+import { listApplications, listWorkspaces } from '../../../server/functions';
+
+import { ApplicationForm } from '../-components/application-form';
+
+import { SharingPanel } from './-components/sharing';
+
+export const Route = createFileRoute('/studio/applications/$applicationId')({
+  validateSearch: (search: Record<string, unknown>): { panel?: 'edit' | 'sharing' | undefined } => ({
+    panel: search.panel === 'edit' || search.panel === 'sharing' ? search.panel : undefined,
+  }),
+  component: ApplicationPage,
+});
+
+function ApplicationPage() {
+  const { user } = Route.useRouteContext();
+  const { applicationId } = Route.useParams();
+  const { panel } = Route.useSearch();
+  const navigate = Route.useNavigate();
+  const query = useQuery({ queryKey: ['applications', user.id], queryFn: () => listApplications() });
+  const workspaces = useQuery({ queryKey: ['workspaces', user.id], queryFn: () => listWorkspaces() });
+  const application = query.data?.find((item) => item.id === applicationId);
+  const workspace = workspaces.data?.find((item) => item.id === application?.workspaceId);
+
+  if (query.isPending) {
+    return (
+      <Page>
+        <PageHeader>
+          <PageHeading>
+            <PageTitle>Application</PageTitle>
+            <PageDescription>Loading application…</PageDescription>
+          </PageHeading>
+        </PageHeader>
+        <PageContent>
+          <p role="status">Loading application…</p>
+        </PageContent>
+      </Page>
+    );
+  }
+
+  if (!application) {
+    return (
+      <Page>
+        <PageHeader>
+          <PageHeading>
+            <PageTitle>Application unavailable</PageTitle>
+            <PageDescription>This application is unavailable or you do not have access.</PageDescription>
+          </PageHeading>
+        </PageHeader>
+        <PageContent>
+          <Button variant="outline" asChild>
+            <Link to="/studio/applications">View applications</Link>
+          </Button>
+        </PageContent>
+      </Page>
+    );
+  }
+
+  return (
+    <Page>
+      <PageHeader>
+        <PageHeading>
+          <PageTitle>{application.name}</PageTitle>
+          <PageDescription>{application.description || 'Application overview.'}</PageDescription>
+        </PageHeading>
+        <PageActions>
+          {workspace ? (
+            <div className="flex gap-2">
+              <Button variant="outline" asChild>
+                <Link to="/studio/applications/$applicationId" params={{ applicationId }} search={{ panel: 'sharing' }}>
+                  <Users />
+                  Share application
+                </Link>
+              </Button>
+              <Button asChild>
+                <Link to="/studio/applications/$applicationId" params={{ applicationId }} search={{ panel: 'edit' }}>
+                  <Settings2 />
+                  Manage application
+                </Link>
+              </Button>
+            </div>
+          ) : (
+            <Badge variant="secondary">Application access only</Badge>
+          )}
+        </PageActions>
+      </PageHeader>
+      <PageContent>
+        {workspace && panel === 'edit' ? (
+          <ApplicationForm
+            key={application.id}
+            actorId={user.id}
+            workspaceId={application.workspaceId}
+            application={application}
+            onSaved={async () => {
+              await navigate({ search: {} });
+            }}
+            onCancel={() => void navigate({ search: {} })}
+          />
+        ) : workspace && panel === 'sharing' ? (
+          <SharingPanel
+            key={application.id}
+            applicationId={application.id}
+            name={application.name}
+            actorId={user.id}
+            onClose={() => void navigate({ search: {} })}
+          />
+        ) : (
+          <Card className="max-w-2xl shadow-none">
+            <CardHeader>
+              <CardTitle>Application details</CardTitle>
+              <CardDescription>{workspace ? workspace.name : 'Shared application'}</CardDescription>
+            </CardHeader>
+            <CardContent className="space-y-5">
+              {application.externalUrl ? (
+                <Button asChild variant="outline">
+                  <a href={application.externalUrl} target="_blank" rel="noreferrer">
+                    Open external application
+                    <ArrowUpRight />
+                  </a>
+                </Button>
+              ) : (
+                <p className="text-sm text-muted-foreground">No external URL registered.</p>
+              )}
+              {workspace ? (
+                <p>
+                  <Button asChild variant="link" className="px-0">
+                    <Link to="/studio/workspaces/$workspaceId" params={{ workspaceId: workspace.id }}>
+                      Back to {workspace.name}
+                    </Link>
+                  </Button>
+                </p>
+              ) : (
+                <p className="text-sm text-muted-foreground">Your access is limited to this application.</p>
+              )}
+            </CardContent>
+          </Card>
+        )}
+      </PageContent>
+    </Page>
+  );
+}
