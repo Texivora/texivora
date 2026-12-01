@@ -1,7 +1,5 @@
 import { expect, it, vi } from 'vite-plus/test';
-
 import { AccessDeniedError } from '@texivora/kernel';
-
 import { createOperationLogger, type LogRecord } from '../src/server/logger';
 
 const executionId = '00000000-0000-4000-8000-000000000001';

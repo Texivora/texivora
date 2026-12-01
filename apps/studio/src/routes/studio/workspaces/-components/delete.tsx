@@ -1,9 +1,6 @@
 import { useState } from 'react';
-
 import { useForm } from '@tanstack/react-form';
-
 import { useQueryClient } from '@tanstack/react-query';
-
 import {
   AlertDialog,
   AlertDialogContent,
@@ -13,15 +10,10 @@ import {
   AlertDialogFooter,
   AlertDialogCancel,
 } from '@texivora/ui/components/alert-dialog';
-
 import { Button } from '@texivora/ui/components/button';
-
 import { Field, FieldLabel } from '@texivora/ui/components/field';
-
 import { Input } from '@texivora/ui/components/input';
-
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
-
 import { deleteWorkspace } from '../../../../server/functions';
 
 export function DeleteWorkspace({

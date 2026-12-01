@@ -1,11 +1,8 @@
 'use client';
 
 import * as React from 'react';
-
 import { cn } from '@texivora/ui/lib/utils';
-
 import { AlertDialog as AlertDialogPrimitive } from 'radix-ui';
-
 import { Button } from '@texivora/ui/components/button';
 
 function AlertDialog({ ...props }: React.ComponentProps<typeof AlertDialogPrimitive.Root>) {

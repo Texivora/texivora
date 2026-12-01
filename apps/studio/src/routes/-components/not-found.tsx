@@ -1,5 +1,4 @@
 import { Button } from '@texivora/ui/components/button';
-
 import { Card, CardContent, CardHeader, CardTitle } from '@texivora/ui/components/card';
 
 export function NotFound() {

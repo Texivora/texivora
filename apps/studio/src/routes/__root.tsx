@@ -1,13 +1,8 @@
 import { ClientOnly, createRootRouteWithContext, HeadContent, Outlet, Scripts } from '@tanstack/react-router';
-
 import { lazy, Suspense } from 'react';
-
 import { QueryClientProvider, type QueryClient } from '@tanstack/react-query';
-
 import stylesheet from '../styles/app.css?url';
-
 import { RootError } from './-components/error';
-
 import { NotFound } from './-components/not-found';
 
 const Devtools = import.meta.env.DEV ? lazy(() => import('./-components/devtools')) : null;

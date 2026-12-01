@@ -1,9 +1,6 @@
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
-
 import { sql } from 'drizzle-orm';
-
 import { readFile } from 'node:fs/promises';
-
 import { createDatabase } from './index';
 
 const connectionString = process.env.MIGRATION_DATABASE_URL;

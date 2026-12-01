@@ -1,27 +1,15 @@
 import { Link, useLocation } from '@tanstack/react-router';
-
 import type { ReactNode } from 'react';
-
 import { LayoutGrid, Layers, ArrowLeft } from 'lucide-react';
-
 import { Button } from '@texivora/ui/components/button';
-
 import { BrandMark } from '@texivora/ui/components/brand-mark';
-
 import { Tooltip, TooltipContent, TooltipTrigger } from '@texivora/ui/components/tooltip';
-
 import { Sidebar, SidebarContent, SidebarHeader, SidebarInset, useSidebar } from '@texivora/ui/components/sidebar';
-
 import { StudioNavigation } from './navigation';
-
 import { WorkspaceSwitcher } from './workspace-switcher';
-
 import { WorkspaceHeading } from './workspace-heading';
-
 import { UserMenu } from './user-menu';
-
 import { useWorkspace } from '../-hooks/workspace';
-
 import { WorkspaceAvatar } from './workspace-avatar';
 
 export function StudioChrome({ children }: { children: ReactNode }) {

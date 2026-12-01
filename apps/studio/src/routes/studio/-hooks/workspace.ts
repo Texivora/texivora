@@ -1,7 +1,5 @@
 import { useParams, useRouteContext } from '@tanstack/react-router';
-
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-
 import { applicationQueryOptions, workspaceQueryOptions } from '../-utils/queries';
 
 export function useWorkspace() {

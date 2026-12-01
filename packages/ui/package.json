@@ -4,8 +4,12 @@
   "version": "0.0.0",
   "type": "module",
   "exports": {
+    "./components": "./src/components/index.ts",
     "./components/*": "./src/components/*.tsx",
+    "./hooks": "./src/hooks/index.ts",
     "./hooks/*": "./src/hooks/*.ts",
+    "./lib": "./src/lib/index.ts",
+    "./lib/render-if": "./src/lib/render-if.tsx",
     "./lib/*": "./src/lib/*.ts",
     "./styles/globals.css": "./src/styles/globals.css"
   },

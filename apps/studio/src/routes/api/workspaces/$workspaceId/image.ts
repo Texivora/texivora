@@ -1,13 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
-
 import { env } from 'cloudflare:workers';
-
 import { requireActor } from '../../../../server/context';
-
 import { withHttpContext } from '../../../../server/request';
-
 import { createManagement } from '../../../../server/management';
-
 import { readWorkspaceImage, workspaceImageContentType } from '../../../../server/image-validation';
 
 export const Route = createFileRoute('/api/workspaces/$workspaceId/image')({

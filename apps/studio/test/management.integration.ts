@@ -1,19 +1,11 @@
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
-
 import { createDatabase } from '@texivora/database';
-
 import { applicationGrants, auditEvents, invitations, user, workspaces } from '@texivora/database/schema';
-
 import { AccessDeniedError } from '@texivora/kernel';
-
 import { eq, sql } from 'drizzle-orm';
-
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
-
 import { readFile } from 'node:fs/promises';
-
 import { createManagement } from '../src/server/management';
-
 import { createSharing } from '../src/server/sharing';
 
 const connectionString = process.env.TEST_DATABASE_URL;

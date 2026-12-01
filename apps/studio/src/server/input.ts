@@ -1,11 +1,7 @@
 import { createServerOnlyFn } from '@tanstack/react-start';
-
 import { setResponseHeader } from '@tanstack/react-start/server';
-
 import { env } from 'cloudflare:workers';
-
 import type { z } from 'zod';
-
 import { createOperationLogger, type Operation } from './logger';
 
 const reportInvalidInput = createServerOnlyFn((operation: Operation) => {

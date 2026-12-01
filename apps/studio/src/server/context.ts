@@ -1,21 +1,12 @@
 import '@tanstack/react-start/server-only';
-
 import { createDatabase } from '@texivora/database';
-
 import * as schema from '@texivora/database/schema';
-
 import { AuthenticationRequiredError } from '@texivora/kernel';
-
 import { betterAuth } from 'better-auth';
-
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
-
 import { env } from 'cloudflare:workers';
-
 import { parseEnvironment } from './environment';
-
 import { createMailer } from './email';
-
 import { createOperationLogger, type Operation } from './logger';
 
 export function createContext(executionId = crypto.randomUUID(), operation: Operation = 'session.read') {

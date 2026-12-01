@@ -1,7 +1,5 @@
 import { PayloadTooLargeError } from '@texivora/kernel';
-
 import { expect, it } from 'vite-plus/test';
-
 import { maximumWorkspaceImageBytes, readWorkspaceImage, workspaceImageContentType } from '../src/server/image-validation';
 
 it('detects supported image signatures rather than trusting a filename or MIME header', () => {

@@ -1,7 +1,5 @@
 import { expect, it, vi } from 'vite-plus/test';
-
 import { createMailer } from '../src/server/email';
-
 import { parseEnvironment } from '../src/server/environment';
 
 const base = {

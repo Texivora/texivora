@@ -1,5 +1,4 @@
 import { createFileRoute } from '@tanstack/react-router';
-
 import { withHttpContext } from '../../../server/request';
 
 export const Route = createFileRoute('/api/auth/$')({ server: { handlers: { GET: handleAuth, POST: handleAuth } } });

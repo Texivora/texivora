@@ -1,13 +1,8 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
-
 import { ArrowRight, Boxes, ExternalLink, ShieldCheck } from 'lucide-react';
-
 import { Badge } from '@texivora/ui/components/badge';
-
 import { Brand } from '@texivora/ui/components/brand';
-
 import { Button } from '@texivora/ui/components/button';
-
 import { Card, CardContent, CardHeader, CardTitle } from '@texivora/ui/components/card';
 
 export const Route = createFileRoute('/')({ component: LandingPage });

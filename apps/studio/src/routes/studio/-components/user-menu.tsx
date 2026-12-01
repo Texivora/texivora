@@ -1,15 +1,9 @@
 import { useNavigate, useRouteContext, useRouter } from '@tanstack/react-router';
-
 import { useQueryClient } from '@tanstack/react-query';
-
 import { useState } from 'react';
-
 import { LogOut } from 'lucide-react';
-
 import { Avatar, AvatarFallback } from '@texivora/ui/components/avatar';
-
 import { Button } from '@texivora/ui/components/button';
-
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -18,9 +12,7 @@ import {
   DropdownMenuSeparator,
   DropdownMenuItem,
 } from '@texivora/ui/components/dropdown-menu';
-
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
-
 import { authClient } from '../../../lib/auth-client';
 
 export function UserMenu() {

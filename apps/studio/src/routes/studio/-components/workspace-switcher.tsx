@@ -1,9 +1,6 @@
 import { Link } from '@tanstack/react-router';
-
 import { useState, type ReactElement } from 'react';
-
 import { useWorkspace } from '../-hooks/workspace';
-
 import {
   ContextMenu,
   ContextMenuTrigger,
@@ -12,9 +9,7 @@ import {
   ContextMenuLabel,
   ContextMenuSeparator,
 } from '@texivora/ui/components/context-menu';
-
 import { Check, LayoutGrid, Settings2, Plus, Trash2 } from 'lucide-react';
-
 import {
   DropdownMenu,
   DropdownMenuTrigger,
@@ -23,11 +18,8 @@ import {
   DropdownMenuLabel,
   DropdownMenuSeparator,
 } from '@texivora/ui/components/dropdown-menu';
-
 import { Button } from '@texivora/ui/components/button';
-
 import { useSidebar } from '@texivora/ui/components/sidebar';
-
 import { WorkspaceAvatar } from './workspace-avatar';
 
 export function WorkspaceSwitcher({ children }: { children: ReactElement }) {

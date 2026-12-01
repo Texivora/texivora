@@ -1,17 +1,10 @@
 import { useState } from 'react';
-
 import { useQueryClient } from '@tanstack/react-query';
-
 import { Upload, Trash2 } from 'lucide-react';
-
 import { Button } from '@texivora/ui/components/button';
-
 import { Input } from '@texivora/ui/components/input';
-
 import { Field, FieldLabel, FieldDescription } from '@texivora/ui/components/field';
-
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
-
 import { WorkspaceAvatar } from '../../-components/workspace-avatar';
 
 export function WorkspaceImageEditor({

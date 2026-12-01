@@ -1,23 +1,13 @@
 import { useForm } from '@tanstack/react-form';
-
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-
 import { useState } from 'react';
-
 import { z } from 'zod';
-
 import { inviteClient, listApplicationAccess, revokeApplicationAccess } from '../../../../server/functions';
-
 import { Button } from '@texivora/ui/components/button';
-
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@texivora/ui/components/card';
-
 import { Field, FieldError, FieldGroup, FieldLabel } from '@texivora/ui/components/field';
-
 import { Input } from '@texivora/ui/components/input';
-
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
-
 import { Separator } from '@texivora/ui/components/separator';
 
 export function SharingPanel({

@@ -1,15 +1,9 @@
 import { defineResourceLayout } from '@jfdevelops/react-layout';
-
 import { reactNode } from '@jfdevelops/react-layout-adapter-zod';
-
 import { z } from 'zod';
-
 import { Link } from '@tanstack/react-router';
-
 import { Brand } from '@texivora/ui/components/brand';
-
 import { Badge } from '@texivora/ui/components/badge';
-
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@texivora/ui/components/card';
 
 export const authLayouts = defineResourceLayout.withLayout({

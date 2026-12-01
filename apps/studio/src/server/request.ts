@@ -1,13 +1,8 @@
 import '@tanstack/react-start/server-only';
-
 import { setResponseHeader } from '@tanstack/react-start/server';
-
 import { env } from 'cloudflare:workers';
-
 import { PlatformError } from '@texivora/kernel';
-
 import { createContext } from './context';
-
 import { createOperationLogger, type Operation } from './logger';
 
 export async function withServerContext<T>(operation: Operation, handler: (context: ReturnType<typeof createContext>) => Promise<T>) {

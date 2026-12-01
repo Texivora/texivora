@@ -1,5 +1,4 @@
 import { boolean, check, foreignKey, index, pgTable, primaryKey, text, timestamp, unique } from 'drizzle-orm/pg-core';
-
 import { sql } from 'drizzle-orm';
 
 export const user = pgTable('users', {

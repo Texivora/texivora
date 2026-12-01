@@ -1,9 +1,7 @@
 'use client';
 
 import * as React from 'react';
-
 import { cn } from '@texivora/ui/lib/utils';
-
 import { Avatar as AvatarPrimitive } from 'radix-ui';
 
 function Avatar({

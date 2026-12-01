@@ -1,21 +1,12 @@
 import { useForm } from '@tanstack/react-form';
-
 import { useQueryClient } from '@tanstack/react-query';
-
 import { useEffect, useState } from 'react';
-
 import { workspaceInput } from '@texivora/kernel';
-
 import { Button } from '@texivora/ui/components/button';
-
 import { Card, CardContent, CardHeader, CardTitle } from '@texivora/ui/components/card';
-
 import { Field, FieldError, FieldGroup, FieldLabel, FieldSet } from '@texivora/ui/components/field';
-
 import { Input } from '@texivora/ui/components/input';
-
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
-
 import { saveWorkspace } from '../../../../server/functions';
 
 export function WorkspaceForm({

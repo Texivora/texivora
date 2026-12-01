@@ -1,15 +1,9 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-
 import { useEffect, useState } from 'react';
-
 import { useQueryClient } from '@tanstack/react-query';
-
 import { acceptInvitation, getSession } from '../server/functions';
-
 import { Button } from '@texivora/ui/components/button';
-
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@texivora/ui/components/card';
-
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 
 export const Route = createFileRoute('/invitations')({ loader: () => getSession(), component: InvitationPage });

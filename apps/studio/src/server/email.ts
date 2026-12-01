@@ -1,5 +1,4 @@
 import '@tanstack/react-start/server-only';
-
 import type { parseEnvironment } from './environment';
 
 export function createMailer(config: ReturnType<typeof parseEnvironment>) {

@@ -45,8 +45,8 @@ importers:
         specifier: ^0.2.1
         version: 0.2.1
       '@jfdevelops/react-layout':
-        specifier: ^4.3.0
-        version: 4.3.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: ^4.4.1
+        version: 4.4.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@jfdevelops/react-layout-adapter-zod':
         specifier: ^1.1.0
         version: 1.1.0(react@19.3.1)(zod@4.6.7)
@@ -1306,8 +1306,8 @@ packages:
     resolution: {integrity: sha512-l5m7dlrRoIHCwnKJmJFqNJyuDNt3rQMWvQVK3+07aqGsp5OHNtwE2KvrBhCZDfdGR4ZbNA9rLMicQF1RjoHbig==}
     engines: {node: ^20.19.0 || >=22.12.0}
 
-  '@jfdevelops/react-layout@4.3.0':
-    resolution: {integrity: sha512-YhBEdF0+RsEhxA2SmVuhJOgLr6Km0gG3WdSiZjZME7PZy7yElvWTjUFCks4ZZB41bWRPSqwtLNj+BLg0rHyQXQ==}
+  '@jfdevelops/react-layout@4.4.1':
+    resolution: {integrity: sha512-68+yK0koKheOR9K3CAMS+9yZJJZ/3h7/oqQfphhfJie/DTq3p5QHQbCjjqQ8O1Fig2RMTgIaAQIrt4Eq0bKIZw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     peerDependencies:
       react: '>=18'
@@ -5801,7 +5801,7 @@ snapshots:
       '@jfdevelops/create-error': 0.2.1
       '@standard-schema/spec': 1.1.0
 
-  '@jfdevelops/react-layout@4.3.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@jfdevelops/react-layout@4.4.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
       '@jfdevelops/create-error': 0.2.1
       '@jfdevelops/react-layout-adapter-arktype': 1.1.0(arktype@2.2.8)(react@19.3.1)

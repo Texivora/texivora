@@ -1,7 +1,5 @@
 import type { ComponentProps } from 'react';
-
 import { PageContent } from '@texivora/ui/components/page';
-
 import { cn } from '@texivora/ui/lib/utils';
 
 export function StudioPageContent({ className, ...props }: ComponentProps<typeof PageContent>) {

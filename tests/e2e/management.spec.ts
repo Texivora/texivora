@@ -501,7 +501,7 @@ test('route loaders render loading and failure states and recover through retry'
   });
   await page.getByRole('button', { name: 'Switch workspace', exact: true }).click();
   await page.getByRole('menuitem', { name, exact: true }).click();
-  await expect(page.getByRole('status').filter({ hasText: /^Loading…$/ })).toBeVisible();
+  await expect(page.getByRole('status', { name: 'Loading workspace' })).toBeVisible();
   releaseFailure?.();
   await expect(page.getByRole('alert').filter({ hasText: 'Unable to load this page.' })).toBeVisible({ timeout: 15000 });
   await page.unroute(pattern);

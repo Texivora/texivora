@@ -1,7 +1,5 @@
 import { Link } from '@tanstack/react-router';
-
 import { AppWindow, Plus } from 'lucide-react';
-
 import {
   SidebarGroup,
   SidebarGroupAction,
@@ -12,9 +10,7 @@ import {
   SidebarMenuItem,
   useSidebar,
 } from '@texivora/ui/components/sidebar';
-
 import { useWorkspace } from '../-hooks/workspace';
-
 import { cn } from '@texivora/ui/lib/utils';
 
 export function StudioNavigation() {

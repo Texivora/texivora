@@ -1,27 +1,16 @@
 'use client';
 
 import * as React from 'react';
-
 import { cva, type VariantProps } from 'class-variance-authority';
-
 import { cn } from '@texivora/ui/lib/utils';
-
 import { PanelLeftIcon } from 'lucide-react';
-
 import { Slot } from 'radix-ui';
-
 import { useIsMobile } from '@texivora/ui/hooks/use-mobile';
-
 import { Button } from '@texivora/ui/components/button';
-
 import { Input } from '@texivora/ui/components/input';
-
 import { Separator } from '@texivora/ui/components/separator';
-
 import { Sheet, SheetContent, SheetDescription, SheetHeader, SheetTitle } from '@texivora/ui/components/sheet';
-
 import { Skeleton } from '@texivora/ui/components/skeleton';
-
 import { Tooltip, TooltipContent, TooltipProvider, TooltipTrigger } from '@texivora/ui/components/tooltip';
 
 const SIDEBAR_COOKIE_NAME = 'sidebar_state';

@@ -1,5 +1,4 @@
 import { expect, it } from 'vite-plus/test';
-
 import { parseEnvironment } from '../src/server/environment';
 
 it('reports invalid variable names without exposing their values', () => {

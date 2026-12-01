@@ -1,7 +1,5 @@
 import type { ComponentProps } from 'react';
-
 import mark from '../assets/mark.svg';
-
 import { cn } from '@texivora/ui/lib/utils';
 
 export function BrandMark({ className, ...props }: ComponentProps<'img'>) {

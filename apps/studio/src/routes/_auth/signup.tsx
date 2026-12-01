@@ -1,21 +1,12 @@
 import { createFileRoute, Link, useNavigate } from '@tanstack/react-router';
-
 import { useForm } from '@tanstack/react-form';
-
 import { useEffect, useState } from 'react';
-
 import { z } from 'zod';
-
 import { Button } from '@texivora/ui/components/button';
-
 import { Input } from '@texivora/ui/components/input';
-
 import { Field, FieldDescription, FieldError, FieldGroup, FieldLabel, FieldSet } from '@texivora/ui/components/field';
-
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
-
 import { createAuthLayout } from './-layout';
-
 import { authClient } from '../../lib/auth-client';
 
 const SignupLayout = createAuthLayout({

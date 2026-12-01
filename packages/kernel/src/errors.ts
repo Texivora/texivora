@@ -1,5 +1,4 @@
 import { createError } from '@jfdevelops/create-error';
-
 import { z } from 'zod';
 
 const createPlatformError = createError({

@@ -1,13 +1,8 @@
 import '@tanstack/react-start/server-only';
-
 import type { Database } from '@texivora/database';
-
 import { applications, applicationGrants, auditEvents, invitations, user, workspaces } from '@texivora/database/schema';
-
 import { AccessDeniedError } from '@texivora/kernel';
-
 import { and, eq, isNull } from 'drizzle-orm';
-
 import { createManagement } from './management';
 
 export async function hashInvitationToken(token: string) {

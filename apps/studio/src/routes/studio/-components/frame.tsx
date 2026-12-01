@@ -1,7 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react';
-
 import { SidebarProvider } from '@texivora/ui/components/sidebar';
-
 import { StudioChrome } from './chrome';
 
 export function StudioFrame({ children }: { children: ReactNode }) {

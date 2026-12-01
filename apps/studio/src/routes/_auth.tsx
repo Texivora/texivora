@@ -1,5 +1,4 @@
 import { createFileRoute, Outlet } from '@tanstack/react-router';
-
 import { AuthShell } from './_auth/-layout';
 
 export const Route = createFileRoute('/_auth')({ component: Auth });

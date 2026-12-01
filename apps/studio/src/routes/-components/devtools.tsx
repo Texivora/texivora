@@ -1,15 +1,9 @@
 import { TanStackDevtools } from '@tanstack/react-devtools';
-
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools';
-
 import { ReactQueryDevtoolsPanel } from '@tanstack/react-query-devtools';
-
 import { formDevtoolsPlugin } from '@tanstack/react-form-devtools';
-
 import { ReactLayoutDevtoolsContent } from '@jfdevelops/react-layout-devtools-react';
-
 import { studioLayouts } from '../studio/-layout';
-
 import { authLayouts } from '../_auth/-layout';
 
 export default function DevelopmentDevtools() {

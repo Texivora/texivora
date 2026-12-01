@@ -1,5 +1,4 @@
 import type { QueryClient } from '@tanstack/react-query';
-
 import { listApplications, listWorkspaces } from '../../../server/functions';
 
 export function workspaceQueryOptions(actorId: string) {
