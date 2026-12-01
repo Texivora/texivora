@@ -2,6 +2,8 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 
 import { useQuery } from '@tanstack/react-query';
 
+import { z } from 'zod';
+
 import { ArrowUpRight, Settings2, Users } from 'lucide-react';
 
 import { createResourceLayout } from '../-layout';
@@ -20,11 +22,10 @@ import { SharingPanel } from './-components/sharing';
 
 const ApplicationLayoutResource = createResourceLayout({ resource: 'applications', name: 'ApplicationLayoutResource' });
 const ApplicationLayout = ApplicationLayoutResource.makeComposable({ name: 'ApplicationLayout' });
+const searchSchema = z.object({ panel: z.enum(['edit', 'sharing']).optional().catch(undefined) });
 
 export const Route = createFileRoute('/studio/applications/$applicationId')({
-  validateSearch: (search: Record<string, unknown>): { panel?: 'edit' | 'sharing' | undefined } => ({
-    panel: search.panel === 'edit' || search.panel === 'sharing' ? search.panel : undefined,
-  }),
+  validateSearch: searchSchema,
   component: ApplicationPage,
 });
 

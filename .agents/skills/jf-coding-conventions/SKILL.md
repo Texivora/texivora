@@ -55,6 +55,8 @@ Colocate shared route layouts with their route family: for example, `routes/_aut
 
 ## React composition
 
+For TanStack Router routes, always define search validation as a Zod schema in its own named variable and pass that schema to `validateSearch`. Infer search types from the schema; do not use hand-written parsing callbacks or duplicate search type annotations.
+
 Prefer composable shared UI primitives with children, className and native element props. Keep content, ordering and presentation regions under the caller's control. For example, compose PageHeader, PageTitle, PageDescription, PageActions and PageContent inside Page instead of accepting title/description/actions props on a fixed Page template. Domain data and event callbacks remain appropriate on feature-specific components; do not turn reusable presentation into a closed configuration API.
 
 When React is present, put conditional class-name logic in the project's `cn` utility rather than directly in `className`. Reuse existing UI primitives and keep presentation independent of data fetching. Apply framework-specific guidance only when that framework is selected in the project.

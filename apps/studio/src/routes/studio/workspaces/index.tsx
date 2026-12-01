@@ -2,6 +2,8 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 
 import { useQuery } from '@tanstack/react-query';
 
+import { z } from 'zod';
+
 import { ArrowUpRight, Plus } from 'lucide-react';
 
 import { createResourceLayout } from '../-layout';
@@ -23,11 +25,10 @@ import { WorkspaceAvatar } from '../-components/workspace-avatar';
 const WorkspacesLayout = createResourceLayout({ resource: 'workspaces', name: 'WorkspacesLayoutResource' }).makeComposable({
   name: 'WorkspacesLayout',
 });
+const searchSchema = z.object({ editor: z.literal('new').optional().catch(undefined) });
 
 export const Route = createFileRoute('/studio/workspaces/')({
-  validateSearch: (search: Record<string, unknown>): { editor?: 'new' | undefined } => ({
-    editor: search.editor === 'new' ? 'new' : undefined,
-  }),
+  validateSearch: searchSchema,
   component: WorkspacesPage,
 });
 

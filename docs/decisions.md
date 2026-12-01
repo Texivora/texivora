@@ -26,6 +26,8 @@ The grant design follows PostgreSQL 17's [privilege model](https://www.postgresq
 
 ## URL-driven navigation state
 
+Route search validation always uses a separately named Zod schema passed directly to validateSearch. Search types are inferred from that schema. Optional panel/editor values use explicit fallback to undefined for unsupported inputs, preserving the existing default-view behavior without manual parsing callbacks.
+
 TanStack Router path parameters identify Studio pages and resources; validated search parameters describe within-page state such as editors and sharing panels. Components derive visible mode from the URL and resolve IDs against authorized data; URL parameters do not establish trusted scope. Form drafts and transient request status stay local. This avoids duplicate local navigation state and makes direct links, refresh and browser history work consistently. The search-state rule also applies to future filters, sorting and pagination when introduced; none are added speculatively.
 
 ## 2026-11-30 — Public homepage and inactive production email
