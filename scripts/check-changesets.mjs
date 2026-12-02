@@ -61,6 +61,8 @@ function main() {
       [
         fileURLToPath(import.meta.resolve('@changesets/cli/bin.js')),
         'status',
+        '--since',
+        base,
         '--output',
         output,
       ],
