@@ -34,6 +34,7 @@ const application = {
   externalUrl: 'https://example.com',
 };
 const memberInputs = {
+  getFeedbackAccess: undefined,
   listWorkspaces: undefined,
   listApplications: undefined,
   searchWorkspaceSettings: {},

@@ -2,6 +2,8 @@ import { PlatformError } from '@texivora/kernel';
 import { Cause, Effect, Exit } from 'effect';
 import type { BackendError } from '../errors';
 import { createOperationLogger, type Operation } from '../logging/logger';
+import { handleFeedback, handleFeedbackFile } from './feedback';
+import { handleFeedbackWebhook } from './feedback-webhook';
 import {
   handleApplicationIcon,
   handleAuth,
@@ -143,6 +145,16 @@ export function createPrivateBackend(environment: BackendEnvironment) {
         imageOperations[request.method as keyof typeof imageOperations],
         request,
         handleWorkspaceImage(request, workspaceId),
+      ),
+    handleFeedbackWebhook: (request: Request) =>
+      respond('feedback.cleanup', request, handleFeedbackWebhook(request)),
+    handleFeedback: (request: Request) =>
+      respond('feedback.create', request, handleFeedback(request)),
+    handleFeedbackFile: (request: Request, id: string, name: string) =>
+      respond(
+        'feedback_file.read',
+        request,
+        handleFeedbackFile(request, id, name),
       ),
     handleApplicationIcon: (request: Request, applicationId: string) =>
       respond(

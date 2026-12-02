@@ -15,6 +15,14 @@ const environmentSchema = z
     EMAIL_FROM: z.email().optional(),
     SIGNUP_MODE: z.enum(['open', 'invited']).optional(),
     SIGNUP_OWNER_EMAIL: z.email().optional(),
+    FEEDBACK_GITHUB_REPOSITORY: z
+      .string()
+      .regex(/^[\w.-]+\/[\w.-]+$/)
+      .optional(),
+    FEEDBACK_GITHUB_APP_ID: z.string().regex(/^\d+$/).optional(),
+    FEEDBACK_GITHUB_INSTALLATION_ID: z.string().regex(/^\d+$/).optional(),
+    FEEDBACK_GITHUB_PRIVATE_KEY: z.string().optional(),
+    FEEDBACK_GITHUB_WEBHOOK_SECRET: z.string().min(32).optional(),
     EMAIL: z
       .custom<SendEmail>(
         (value) =>

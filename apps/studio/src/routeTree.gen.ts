@@ -15,6 +15,8 @@ import { Route as AuthLoginRouteImport } from './routes/_auth/login'
 import { Route as AuthSignupRouteImport } from './routes/_auth/signup'
 import { Route as StudioIndexRouteImport } from './routes/_studio/index'
 import { Route as StudioSettingsRouteImport } from './routes/_studio/settings'
+import { Route as ApiFeedbackRouteImport } from './routes/api/feedback'
+import { Route as ApiFeedbackWebhookRouteImport } from './routes/api/feedback-webhook'
 import { Route as InvitationsTokenRouteImport } from './routes/invitations/$token'
 import { Route as StudioSplatRouteImport } from './routes/studio.$'
 import { Route as StudioApplicationsIndexRouteImport } from './routes/_studio/applications/index'
@@ -29,6 +31,7 @@ import { Route as StudioSettingsApplicationsNewRouteImport } from './routes/_stu
 import { Route as StudioSettingsWorkspacesIndexRouteImport } from './routes/_studio/settings/workspaces/index'
 import { Route as StudioSettingsWorkspacesWorkspaceIdRouteImport } from './routes/_studio/settings/workspaces/$workspaceId'
 import { Route as ApiApplicationsApplicationIdIconRouteImport } from './routes/api/applications/$applicationId/icon'
+import { Route as ApiFeedbackFilesIdNameRouteImport } from './routes/api/feedback-files/$id/$name'
 import { Route as ApiWorkspacesWorkspaceIdImageRouteImport } from './routes/api/workspaces/$workspaceId/image'
 
 const AuthRoute = AuthRouteImport.update({
@@ -58,6 +61,16 @@ const StudioSettingsRoute = StudioSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
   getParentRoute: () => StudioRoute,
+} as any)
+const ApiFeedbackRoute = ApiFeedbackRouteImport.update({
+  id: '/api/feedback',
+  path: '/api/feedback',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiFeedbackWebhookRoute = ApiFeedbackWebhookRouteImport.update({
+  id: '/api/feedback-webhook',
+  path: '/api/feedback-webhook',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const InvitationsTokenRoute = InvitationsTokenRouteImport.update({
   id: '/invitations/$token',
@@ -137,6 +150,11 @@ const ApiApplicationsApplicationIdIconRoute =
     path: '/api/applications/$applicationId/icon',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiFeedbackFilesIdNameRoute = ApiFeedbackFilesIdNameRouteImport.update({
+  id: '/api/feedback-files/$id/$name',
+  path: '/api/feedback-files/$id/$name',
+  getParentRoute: () => rootRouteImport,
+} as any)
 const ApiWorkspacesWorkspaceIdImageRoute =
   ApiWorkspacesWorkspaceIdImageRouteImport.update({
     id: '/api/workspaces/$workspaceId/image',
@@ -149,6 +167,8 @@ export interface FileRoutesByFullPath {
   '/login': typeof AuthLoginRoute
   '/signup': typeof AuthSignupRoute
   '/settings': typeof StudioSettingsRouteWithChildren
+  '/api/feedback': typeof ApiFeedbackRoute
+  '/api/feedback-webhook': typeof ApiFeedbackWebhookRoute
   '/invitations/$token': typeof InvitationsTokenRoute
   '/studio/$': typeof StudioSplatRoute
   '/applications/$applicationId': typeof StudioApplicationsApplicationIdRoute
@@ -161,6 +181,7 @@ export interface FileRoutesByFullPath {
   '/settings/applications/new': typeof StudioSettingsApplicationsNewRoute
   '/settings/workspaces/$workspaceId': typeof StudioSettingsWorkspacesWorkspaceIdRoute
   '/api/applications/$applicationId/icon': typeof ApiApplicationsApplicationIdIconRoute
+  '/api/feedback-files/$id/$name': typeof ApiFeedbackFilesIdNameRoute
   '/api/workspaces/$workspaceId/image': typeof ApiWorkspacesWorkspaceIdImageRoute
   '/settings/applications/': typeof StudioSettingsApplicationsIndexRoute
   '/settings/workspaces/': typeof StudioSettingsWorkspacesIndexRoute
@@ -169,6 +190,8 @@ export interface FileRoutesByTo {
   '/': typeof StudioIndexRoute
   '/login': typeof AuthLoginRoute
   '/signup': typeof AuthSignupRoute
+  '/api/feedback': typeof ApiFeedbackRoute
+  '/api/feedback-webhook': typeof ApiFeedbackWebhookRoute
   '/invitations/$token': typeof InvitationsTokenRoute
   '/studio/$': typeof StudioSplatRoute
   '/applications/$applicationId': typeof StudioApplicationsApplicationIdRoute
@@ -181,6 +204,7 @@ export interface FileRoutesByTo {
   '/settings/applications/new': typeof StudioSettingsApplicationsNewRoute
   '/settings/workspaces/$workspaceId': typeof StudioSettingsWorkspacesWorkspaceIdRoute
   '/api/applications/$applicationId/icon': typeof ApiApplicationsApplicationIdIconRoute
+  '/api/feedback-files/$id/$name': typeof ApiFeedbackFilesIdNameRoute
   '/api/workspaces/$workspaceId/image': typeof ApiWorkspacesWorkspaceIdImageRoute
   '/settings/applications': typeof StudioSettingsApplicationsIndexRoute
   '/settings/workspaces': typeof StudioSettingsWorkspacesIndexRoute
@@ -192,6 +216,8 @@ export interface FileRoutesById {
   '/_auth/login': typeof AuthLoginRoute
   '/_auth/signup': typeof AuthSignupRoute
   '/_studio/settings': typeof StudioSettingsRouteWithChildren
+  '/api/feedback': typeof ApiFeedbackRoute
+  '/api/feedback-webhook': typeof ApiFeedbackWebhookRoute
   '/invitations/$token': typeof InvitationsTokenRoute
   '/studio/$': typeof StudioSplatRoute
   '/_studio/': typeof StudioIndexRoute
@@ -205,6 +231,7 @@ export interface FileRoutesById {
   '/_studio/settings/applications/new': typeof StudioSettingsApplicationsNewRoute
   '/_studio/settings/workspaces/$workspaceId': typeof StudioSettingsWorkspacesWorkspaceIdRoute
   '/api/applications/$applicationId/icon': typeof ApiApplicationsApplicationIdIconRoute
+  '/api/feedback-files/$id/$name': typeof ApiFeedbackFilesIdNameRoute
   '/api/workspaces/$workspaceId/image': typeof ApiWorkspacesWorkspaceIdImageRoute
   '/_studio/settings/applications/': typeof StudioSettingsApplicationsIndexRoute
   '/_studio/settings/workspaces/': typeof StudioSettingsWorkspacesIndexRoute
@@ -216,6 +243,8 @@ export interface FileRouteTypes {
     | '/login'
     | '/signup'
     | '/settings'
+    | '/api/feedback'
+    | '/api/feedback-webhook'
     | '/invitations/$token'
     | '/studio/$'
     | '/applications/$applicationId'
@@ -228,6 +257,7 @@ export interface FileRouteTypes {
     | '/settings/applications/new'
     | '/settings/workspaces/$workspaceId'
     | '/api/applications/$applicationId/icon'
+    | '/api/feedback-files/$id/$name'
     | '/api/workspaces/$workspaceId/image'
     | '/settings/applications/'
     | '/settings/workspaces/'
@@ -236,6 +266,8 @@ export interface FileRouteTypes {
     | '/'
     | '/login'
     | '/signup'
+    | '/api/feedback'
+    | '/api/feedback-webhook'
     | '/invitations/$token'
     | '/studio/$'
     | '/applications/$applicationId'
@@ -248,6 +280,7 @@ export interface FileRouteTypes {
     | '/settings/applications/new'
     | '/settings/workspaces/$workspaceId'
     | '/api/applications/$applicationId/icon'
+    | '/api/feedback-files/$id/$name'
     | '/api/workspaces/$workspaceId/image'
     | '/settings/applications'
     | '/settings/workspaces'
@@ -258,6 +291,8 @@ export interface FileRouteTypes {
     | '/_auth/login'
     | '/_auth/signup'
     | '/_studio/settings'
+    | '/api/feedback'
+    | '/api/feedback-webhook'
     | '/invitations/$token'
     | '/studio/$'
     | '/_studio/'
@@ -271,6 +306,7 @@ export interface FileRouteTypes {
     | '/_studio/settings/applications/new'
     | '/_studio/settings/workspaces/$workspaceId'
     | '/api/applications/$applicationId/icon'
+    | '/api/feedback-files/$id/$name'
     | '/api/workspaces/$workspaceId/image'
     | '/_studio/settings/applications/'
     | '/_studio/settings/workspaces/'
@@ -279,10 +315,13 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   AuthRoute: typeof AuthRouteWithChildren
   StudioRoute: typeof StudioRouteWithChildren
+  ApiFeedbackRoute: typeof ApiFeedbackRoute
+  ApiFeedbackWebhookRoute: typeof ApiFeedbackWebhookRoute
   InvitationsTokenRoute: typeof InvitationsTokenRoute
   StudioSplatRoute: typeof StudioSplatRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiApplicationsApplicationIdIconRoute: typeof ApiApplicationsApplicationIdIconRoute
+  ApiFeedbackFilesIdNameRoute: typeof ApiFeedbackFilesIdNameRoute
   ApiWorkspacesWorkspaceIdImageRoute: typeof ApiWorkspacesWorkspaceIdImageRoute
 }
 
@@ -329,6 +368,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings'
       preLoaderRoute: typeof StudioSettingsRouteImport
       parentRoute: typeof StudioRoute
+    }
+    '/api/feedback': {
+      id: '/api/feedback'
+      path: '/api/feedback'
+      fullPath: '/api/feedback'
+      preLoaderRoute: typeof ApiFeedbackRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/feedback-webhook': {
+      id: '/api/feedback-webhook'
+      path: '/api/feedback-webhook'
+      fullPath: '/api/feedback-webhook'
+      preLoaderRoute: typeof ApiFeedbackWebhookRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/invitations/$token': {
       id: '/invitations/$token'
@@ -428,6 +481,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiApplicationsApplicationIdIconRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/feedback-files/$id/$name': {
+      id: '/api/feedback-files/$id/$name'
+      path: '/api/feedback-files/$id/$name'
+      fullPath: '/api/feedback-files/$id/$name'
+      preLoaderRoute: typeof ApiFeedbackFilesIdNameRouteImport
+      parentRoute: typeof rootRouteImport
+    }
     '/api/workspaces/$workspaceId/image': {
       id: '/api/workspaces/$workspaceId/image'
       path: '/api/workspaces/$workspaceId/image'
@@ -498,10 +558,13 @@ const StudioRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRouteWithChildren,
   StudioRoute: StudioRouteWithChildren,
+  ApiFeedbackRoute: ApiFeedbackRoute,
+  ApiFeedbackWebhookRoute: ApiFeedbackWebhookRoute,
   InvitationsTokenRoute: InvitationsTokenRoute,
   StudioSplatRoute: StudioSplatRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiApplicationsApplicationIdIconRoute: ApiApplicationsApplicationIdIconRoute,
+  ApiFeedbackFilesIdNameRoute: ApiFeedbackFilesIdNameRoute,
   ApiWorkspacesWorkspaceIdImageRoute: ApiWorkspacesWorkspaceIdImageRoute,
 }
 export const routeTree = rootRouteImport

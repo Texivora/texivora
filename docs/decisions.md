@@ -195,3 +195,9 @@ The user asked for the Glammed by Arielie pattern. Studio dialogs use `Responsiv
 ## 2026-12-02 — Backend package
 
 The user asked to move the backend out of Studio and build it with Effect so private and public APIs stay separate. It is a package, not a Worker: Studio still runs it in its own Worker, and `texivora-api` can use the public entry point later. Login, permissions, audit history and the database did not change. The database batch still checks permission, applies the change and writes the audit record together.
+
+## 2026-12-02 — Feedback button
+
+The user asked for the King of Vinland's Saga feedback button in Studio, visible only to the owner email, with each submission opening a GitHub issue. Everything goes into one issue by default; items can be moved to other issues or kept for later. Issues link to images that only the owner can open. The same content sent twice returns the existing issue. Feedback is not in the audit history, because audit records need a workspace; the request log and the issue itself record it. No migration is needed.
+
+Feedback attachments are deleted from R2 when their GitHub issue closes, using a signed, repository-checked Issues webhook and a server-written per-issue file manifest. Split issues retain separate files. Deletion is permanent even if reopened. Partial deletion retains the manifest for operator redelivery; no database migration is required. GitHub webhook configuration and Worker secrets remain deployment prerequisites.

@@ -38,6 +38,14 @@ BETTER_AUTH_SECRET must be at least 32 characters. BETTER_AUTH_URL is a canonica
 
 Sessions use host-only, HTTP-only SameSite=Lax cookies, with Secure and a Secure prefix on HTTPS. They expire after seven days, refresh after 24 hours of activity and have a one-hour freshness window. Cookie session caching is disabled. The SQLite auth adapter does not request interactive transactions; session expiry and revocation are checked against D1. The 60-second limiter allows 120 general requests, 10 sign-ins, 20 signups, five account changes and three recovery/verification requests per endpoint/client key. A 429 includes Retry-After; rerunning a browser suite immediately can exhaust a shared local endpoint bucket. Database failure rejects the auth request.
 
+## Feedback button
+
+Only the signed-in user whose email equals SIGNUP_OWNER_EMAIL sees the feedback button. The server checks this again for every send and every stored file. Sending opens GitHub issues in the format of `.github/ISSUE_TEMPLATE/feedback.yml`; a test fails if the two differ.
+
+To connect GitHub, create a GitHub App with only the Issues read and write permission and install it on this repository only. Convert its key with `openssl pkcs8 -topk8 -nocrypt -in app.pem -out key.pem`. Set FEEDBACK_GITHUB_REPOSITORY (owner/name), FEEDBACK_GITHUB_APP_ID, FEEDBACK_GITHUB_INSTALLATION_ID and FEEDBACK_GITHUB_PRIVATE_KEY as Worker secrets. Until all four are set, the button works but sending reports that GitHub is not connected.
+
+Images are stored in the private WORKSPACE_IMAGES bucket under `feedback/`, with per-issue cleanup manifests under `feedback-issues/`. Configure the GitHub App webhook at `https://studio.texivora.com/api/feedback-webhook`, subscribe to Issues events, and set the same random secret (at least 32 characters) in GitHub and the Worker secret FEEDBACK_GITHUB_WEBHOOK_SECRET. The server verifies the HMAC-SHA256 signature and repository before deleting a closed issue's images and manifest. Closing for any reason deletes the images permanently; reopening does not restore them. Failed deletion returns an error and retains the manifest for redelivery from GitHub's delivery history. Webhook setup and deployment are required before cleanup is active. Unsent feedback stays in the browser's local storage.
+
 ## Email delivery
 
 EMAIL_DELIVERY supports disabled, mailpit and cloudflare. A loopback MAILPIT_URL without an explicit delivery mode preserves local capture behavior. With no configuration, delivery is disabled. Production requires an onboarded sender, an EMAIL send_email binding, EMAIL_FROM and explicit EMAIL_DELIVERY=cloudflare in the intended environment. The active Wrangler file deliberately has no production sender/binding. Verify current Cloudflare recipient restrictions before activation.
