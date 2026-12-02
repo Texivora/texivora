@@ -1,10 +1,10 @@
 import { expect, it } from 'vite-plus/test';
-import { createAuthPolicy } from '../src/server/auth-policy';
+import { createAuthPolicy } from '../src/auth/policy';
 import {
   prepareAuthRequest,
   sessionRequestHeaders,
-} from '../src/server/auth-transport';
-import { parseEnvironment } from '../src/server/environment';
+} from '../src/auth/transport';
+import { parseEnvironment } from '../src/config/environment';
 
 const baseEnvironment = {
   BETTER_AUTH_SECRET: 'a'.repeat(40),

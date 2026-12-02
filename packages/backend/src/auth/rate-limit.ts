@@ -1,4 +1,3 @@
-import '@tanstack/react-start/server-only';
 import type { Database } from '@texivora/database';
 import { authRateLimits } from '@texivora/database/schema';
 import { sql } from 'drizzle-orm';

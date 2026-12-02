@@ -4,7 +4,7 @@ import {
   imageContentType,
   maximumImageBytes,
   readImage,
-} from '../src/server/image-validation';
+} from '../src/media/image-validation';
 
 it('detects supported image signatures rather than trusting a filename or MIME header', () => {
   expect(

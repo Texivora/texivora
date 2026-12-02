@@ -1,0 +1,27 @@
+import { Context, Effect, Layer } from 'effect';
+import { StorageError } from '../errors';
+
+function makeStorage(bucket: R2Bucket) {
+  function attempt<A>(evaluate: () => Promise<A>) {
+    return Effect.tryPromise({
+      try: evaluate,
+      catch: (cause) => new StorageError({ cause }),
+    });
+  }
+
+  return {
+    get: (key: string) => attempt(() => bucket.get(key)),
+    put: (key: string, bytes: Uint8Array, contentType: string) =>
+      attempt(() => bucket.put(key, bytes, { httpMetadata: { contentType } })),
+    remove: (key: string) => attempt(() => bucket.delete(key)),
+  };
+}
+
+export class Storage extends Context.Service<
+  Storage,
+  ReturnType<typeof makeStorage>
+>()('@texivora/backend/Storage') {
+  static layer(bucket: R2Bucket) {
+    return Layer.sync(Storage, () => makeStorage(bucket));
+  }
+}

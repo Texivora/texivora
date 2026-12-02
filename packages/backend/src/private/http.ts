@@ -1,0 +1,226 @@
+import { PayloadTooLargeError } from '@texivora/kernel';
+import { Effect } from 'effect';
+import { Auth } from '../auth/auth';
+import { Config } from '../config/config';
+import { StorageError } from '../errors';
+import { applicationIcon } from '../media/application-icon';
+import { fetchFavicon } from '../media/favicon';
+import { imageContentType, readImage } from '../media/image-validation';
+import { Actor } from '../services/actor';
+import { Applications } from '../services/applications';
+import { StoredImages } from '../services/stored-images';
+import { Workspaces } from '../services/workspaces';
+
+export const handleAuth = Effect.fnUntraced(function* (request: Request) {
+  const auth = yield* Auth;
+  const response = yield* auth.handle(request);
+
+  if (!response) {
+    return Response.json(
+      { message: 'Authentication is temporarily unavailable.' },
+      { status: 503, headers: { 'cache-control': 'private, no-store' } },
+    );
+  }
+
+  const headers = new Headers(response.headers);
+  headers.set('cache-control', 'private, no-store');
+
+  if (response.status === 429) {
+    const retryAfter = headers.get('x-retry-after');
+
+    if (retryAfter && /^\d+$/.test(retryAfter)) {
+      headers.set('retry-after', retryAfter);
+    }
+  }
+
+  return new Response(response.body, {
+    status: response.status,
+    statusText: response.statusText,
+    headers,
+  });
+});
+
+const rejectForeignOrigin = Effect.fnUntraced(function* (request: Request) {
+  const config = yield* Config;
+
+  if (
+    request.method === 'GET' ||
+    request.headers.get('origin') === new URL(config.BETTER_AUTH_URL).origin
+  ) {
+    return null;
+  }
+
+  return Response.json(
+    { message: 'Request origin is not allowed.' },
+    { status: 403 },
+  );
+});
+
+const readUpload = Effect.fnUntraced(function* (request: Request) {
+  const bytes = yield* Effect.tryPromise({
+    try: () => readImage(request),
+    catch: (cause) =>
+      cause instanceof PayloadTooLargeError
+        ? cause
+        : new StorageError({ cause }),
+  });
+  const contentType = imageContentType(bytes, 'upload');
+
+  return contentType ? { bytes, contentType } : null;
+});
+
+function invalidImage() {
+  return Response.json(
+    { message: 'Choose a PNG, JPEG or WebP image up to 1 MB.' },
+    { status: 400 },
+  );
+}
+
+const imageResponse = Effect.fnUntraced(function* (
+  key: string | null,
+  extraHeaders: Record<string, string> = {},
+) {
+  const images = yield* StoredImages;
+  const object = key ? yield* images.get(key) : null;
+
+  if (!object) {
+    return new Response(null, {
+      status: 404,
+      headers: { 'cache-control': 'private, no-store' },
+    });
+  }
+
+  return new Response(object.body as BodyInit, {
+    headers: {
+      'content-type':
+        object.httpMetadata?.contentType ?? 'application/octet-stream',
+      'cache-control': 'private, no-store',
+      'x-content-type-options': 'nosniff',
+      ...extraHeaders,
+    },
+  });
+});
+
+export const handleWorkspaceImage = Effect.fnUntraced(function* (
+  request: Request,
+  workspaceId: string,
+) {
+  const rejected = yield* rejectForeignOrigin(request);
+
+  if (rejected) {
+    return rejected;
+  }
+
+  const auth = yield* Auth;
+  const actor = yield* auth.requireUser;
+
+  return yield* workspaceImage(request, workspaceId).pipe(
+    Effect.provideService(Actor, actor),
+  );
+});
+
+const workspaceImage = Effect.fnUntraced(function* (
+  request: Request,
+  workspaceId: string,
+) {
+  const workspaces = yield* Workspaces;
+  const images = yield* StoredImages;
+  const workspace = yield* workspaces.requireWorkspaceOwner(workspaceId);
+
+  if (request.method === 'GET') {
+    return yield* imageResponse(workspace.imageKey);
+  }
+
+  const image = request.method === 'PUT' ? yield* readUpload(request) : null;
+
+  if (request.method === 'PUT' && !image) {
+    return invalidImage();
+  }
+
+  yield* images.replace({
+    prefix: `workspaces/${workspace.id}`,
+    image,
+    cleanupEvent: 'workspace_image.cleanup_failed',
+    commit: (key) => workspaces.setWorkspaceImage(workspace.id, key),
+  });
+
+  return Response.json({ saved: true });
+});
+
+export const handleApplicationIcon = Effect.fnUntraced(function* (
+  request: Request,
+  applicationId: string,
+) {
+  const rejected = yield* rejectForeignOrigin(request);
+
+  if (rejected) {
+    return rejected;
+  }
+
+  const auth = yield* Auth;
+  const actor = yield* auth.requireUser;
+
+  return yield* icon(request, applicationId).pipe(
+    Effect.provideService(Actor, actor),
+  );
+});
+
+const icon = Effect.fnUntraced(function* (
+  request: Request,
+  applicationId: string,
+) {
+  const applications = yield* Applications;
+  const images = yield* StoredImages;
+  const application = yield* applications.requireApplication(
+    applicationId,
+    request.method === 'GET' ? 'read' : 'manage',
+  );
+  const target = {
+    prefix: `applications/${application.id}`,
+    cleanupEvent: 'application_icon.cleanup_failed',
+  } as const;
+
+  if (request.method === 'GET') {
+    const source = new URL(request.url).searchParams.get('source');
+
+    return yield* imageResponse(applicationIcon(application).keyFor(source), {
+      // Site icons can be SVG; opened directly, they must not run anything.
+      'content-security-policy':
+        "default-src 'none'; style-src 'unsafe-inline'; sandbox",
+    });
+  }
+
+  if (request.method === 'POST') {
+    const image = application.externalUrl
+      ? yield* Effect.promise(() => fetchFavicon(application.externalUrl))
+      : null;
+    const isSameSite = application.faviconUrl === application.externalUrl;
+
+    // A site that is briefly unreachable keeps the icon it already has.
+    if (!image && (isSameSite || !application.faviconKey)) {
+      return Response.json({ found: false });
+    }
+
+    yield* images.replace({
+      ...target,
+      image,
+      commit: (key) => applications.setApplicationFavicon(application, key),
+    });
+
+    return Response.json({ found: Boolean(image) });
+  }
+
+  const image = request.method === 'PUT' ? yield* readUpload(request) : null;
+
+  if (request.method === 'PUT' && !image) {
+    return invalidImage();
+  }
+
+  yield* images.replace({
+    ...target,
+    image,
+    commit: (key) => applications.setApplicationUpload(application, key),
+  });
+
+  return Response.json({ saved: true });
+});

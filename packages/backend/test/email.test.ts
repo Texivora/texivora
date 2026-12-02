@@ -1,6 +1,6 @@
 import { expect, it, vi } from 'vite-plus/test';
-import { createMailer } from '../src/server/email';
-import { parseEnvironment } from '../src/server/environment';
+import { parseEnvironment } from '../src/config/environment';
+import { createMailer } from '../src/email/transport';
 
 const base = {
   BETTER_AUTH_SECRET: 'local-test-secret-with-at-least-32-characters',

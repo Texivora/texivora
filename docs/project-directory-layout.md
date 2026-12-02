@@ -67,6 +67,18 @@ texivora/
 │   │   │   └── index.ts
 │   │   ├── tests/
 │   │   └── package.json
+│   ├── backend/
+│   │   ├── src/
+│   │   │   ├── auth/
+│   │   │   ├── config/
+│   │   │   ├── email/
+│   │   │   ├── logging/
+│   │   │   ├── media/
+│   │   │   ├── private/
+│   │   │   ├── public/
+│   │   │   └── services/
+│   │   ├── test/
+│   │   └── package.json
 │   └── database/
 │       ├── src/
 │       │   ├── schema/
@@ -91,25 +103,26 @@ texivora/
 
 This is a proposed starting tree, not an assertion that files or commands already exist. TanStack Start route conventions and Cloudflare configuration must be validated when scaffolding. Keep API/server functions in Studio initially; split out an API Worker only when independent deployment or external API needs justify it.
 
-| Path                | Responsibility                                                                                                                                |
-| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
-| `apps/studio`       | TanStack Start management UI and initial server entrypoints. Workspace switcher, application management, invitations and settings.            |
-| `apps/website`      | Public website. No database, image storage, secrets or session access.                                                                        |
-| `src/routes`        | Routing, loaders and route-level composition; delegate business logic.                                                                        |
-| Route modules       | Primary page components inline beside route configuration and page-specific hooks; no thin wrappers importing separate page files.            |
-| Route `-components` | Supporting UI only; shared route-shell components live at the nearest common route ancestor.                                                  |
-| Route `-layout.tsx` | App-specific React Layout definitions for the owning auth or Studio route family.                                                             |
-| `packages/ui`       | Shared shadcn components, hooks, utilities and theme styles, imported through explicit package exports.                                       |
-| `src/server`        | Server-only authentication adapters, request context, capability/service invocation and transport mapping. Never import from browser modules. |
-| `src/lib`           | Small application-specific helpers; not a dumping ground for domain logic.                                                                    |
-| `packages/kernel`   | Identity, scope, grants, workspace/application domain services and interfaces. No React, HTTP or Cloudflare dependencies in domain logic.     |
-| `packages/database` | Drizzle schemas, connection factory, repository implementations, migrations and transaction adapters. Server-only.                            |
-| `tests/e2e`         | Cross-package Playwright journeys, including workspace isolation and client sharing.                                                          |
-| `scripts`           | Repeatable development, seed and maintenance scripts.                                                                                         |
-| `.github/workflows` | CI checks and later deployment/release pipelines.                                                                                             |
-| `docs`              | Source of truth for requirements, architecture and decisions.                                                                                 |
+| Path                | Responsibility                                                                                                                                                                       |
+| ------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `apps/studio`       | TanStack Start management UI and initial server entrypoints. Workspace switcher, application management, invitations and settings.                                                   |
+| `apps/website`      | Public website. No database, image storage, secrets or session access.                                                                                                               |
+| `src/routes`        | Routing, loaders and route-level composition; delegate business logic.                                                                                                               |
+| Route modules       | Primary page components inline beside route configuration and page-specific hooks; no thin wrappers importing separate page files.                                                   |
+| Route `-components` | Supporting UI only; shared route-shell components live at the nearest common route ancestor.                                                                                         |
+| Route `-layout.tsx` | App-specific React Layout definitions for the owning auth or Studio route family.                                                                                                    |
+| `packages/ui`       | Shared shadcn components, hooks, utilities and theme styles, imported through explicit package exports.                                                                              |
+| `src/server`        | Studio server functions that pass requests to `@texivora/backend/private`. No business logic. Never import `backend.ts` from browser modules.                                        |
+| `packages/backend`  | Effect services for authentication, workspaces, applications, sharing, images, email and logging. Server-only. `./private` serves Studio; `./public` is reserved for the API Worker. |
+| `src/lib`           | Small application-specific helpers; not a dumping ground for domain logic.                                                                                                           |
+| `packages/kernel`   | Identity, scope, grants, workspace/application domain services and interfaces. No React, HTTP or Cloudflare dependencies in domain logic.                                            |
+| `packages/database` | Drizzle schemas, connection factory, repository implementations, migrations and transaction adapters. Server-only.                                                                   |
+| `tests/e2e`         | Cross-package Playwright journeys, including workspace isolation and client sharing.                                                                                                 |
+| `scripts`           | Repeatable development, seed and maintenance scripts.                                                                                                                                |
+| `.github/workflows` | CI checks and later deployment/release pipelines.                                                                                                                                    |
+| `docs`              | Source of truth for requirements, architecture and decisions.                                                                                                                        |
 
-The kernel defines repository interfaces; database implements them. Studio's server composition root wires concrete adapters into services. Avoid a kernel-to-database dependency cycle. Shared request/response schemas may live in kernel initially; split a contracts package only when needed. Use an actual server/client boundary, not merely a folder name.
+The kernel defines repository interfaces; database implements them. `packages/backend/src/private/services.ts` wires concrete adapters into services. Avoid a kernel-to-database dependency cycle. Shared request/response schemas may live in kernel initially; split a contracts package only when needed. Use an actual server/client boundary, not merely a folder name.
 
 ## 2. Target platform monorepo (incremental)
 

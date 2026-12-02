@@ -1,5 +1,4 @@
-import '@tanstack/react-start/server-only';
-import type { parseEnvironment } from './environment';
+import type { parseEnvironment } from '../config/environment';
 
 export function createMailer(config: ReturnType<typeof parseEnvironment>) {
   if (config.EMAIL_DELIVERY === 'mailpit' && config.MAILPIT_URL) {

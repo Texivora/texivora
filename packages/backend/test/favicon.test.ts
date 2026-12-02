@@ -1,9 +1,5 @@
 import { expect, it } from 'vite-plus/test';
-import {
-  fetchFavicon,
-  findIconLinks,
-  isPublicUrl,
-} from '../src/server/favicon';
+import { fetchFavicon, findIconLinks, isPublicUrl } from '../src/media/favicon';
 
 const png = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10, 0]);
 const ico = new Uint8Array([0, 0, 1, 0, 1, 0, 16, 16]);
