@@ -3,9 +3,6 @@ import { z } from 'zod';
 const environmentSchema = z
   .object({
     AUTH_IP_SOURCE: z.enum(['local', 'cloudflare']).default('local'),
-    DATABASE_URL: z
-      .url()
-      .refine((value) => /^postgres(?:ql)?:\/\//.test(value)),
     BETTER_AUTH_SECRET: z.string().min(32),
     BETTER_AUTH_URL: z.url(),
     EMAIL_DELIVERY: z.enum(['disabled', 'mailpit', 'cloudflare']).optional(),

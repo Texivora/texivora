@@ -4,7 +4,7 @@ The milestones below are proposed sequencing, not calendar estimates. Ship verti
 
 ## 1. Central management alpha (first release)
 
-- Bootstrap platform repo, local PostgreSQL, migrations, auth, CI and Studio shell.
+- Bootstrap platform repo, local Cloudflare D1, migrations, auth, CI and Studio shell.
 - Full workspace CRUD, including confirmed deletion with access revocation and audit retention; create/list/update applications, register external app URL and basic metadata.
 - Invite a client to one application; workspace owner sees authorized apps, client sees only their app.
 - Basic roles, server-side scoped authorization, minimal audit on mutations from day one.
@@ -49,4 +49,4 @@ Isolated developer plugins, public marketplace, advanced agents, native distribu
 
 First PR: repo scaffold, environment validation, DB migration and CI. Second: identity and workspace CRUD. Third: application CRUD and scoped authorization tests. Fourth: invitations and client view. Fifth: audit and deployment readiness. Keep backlog ordered by these outcomes. No time estimates without capacity and infrastructure decisions. Support vs AI sequencing can be adjusted; both depend on stage 3 capability contracts.
 
-The 2026-11-30 local implementation covers the central management journey, transactional mutation audit and local acceptance tests. Stage 1 remains open for production database/email selection, security hardening and private-alpha deployment validation. See [implementation status](stage-one.md); this progress does not advance the project to Stage 2.
+The 2026-11-30 local implementation covers the central management journey, transactional mutation audit and local acceptance tests. Stage 1 remains open for production D1/email configuration, security hardening and private-alpha deployment validation. See [implementation status](stage-one.md); this progress does not advance the project to Stage 2.

@@ -1,17 +1,17 @@
 import '@tanstack/react-start/server-only';
-import {
-  type DatabaseExecutor,
-  withActorTransaction,
-} from '@texivora/database';
+import type { Database } from '@texivora/database';
 import {
   applicationGrants,
+  applications,
   auditEvents,
   invitations,
   user,
+  workspaces,
 } from '@texivora/database/schema';
 import { AccessDeniedError } from '@texivora/kernel';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { createManagement } from './management';
+import { commitMutation } from './mutation';
 
 export async function hashInvitationToken(token: string) {
   const digest = await crypto.subtle.digest(
@@ -24,12 +24,16 @@ export async function hashInvitationToken(token: string) {
   ).join('');
 }
 
-function createScopedSharing(
-  db: DatabaseExecutor,
+export function createSharing(
+  db: Database,
   actor: { id: string; email: string },
   executionId = crypto.randomUUID(),
 ) {
   const management = createManagement(db, actor.id, executionId);
+
+  function ownsApplication(applicationId: string) {
+    return sql`EXISTS (SELECT 1 FROM applications a JOIN workspaces w ON w.id = a.workspace_id WHERE a.id = ${applicationId} AND w.owner_id = ${actor.id} AND w.deleted_at IS NULL)`;
+  }
 
   async function invite(applicationId: string, email: string) {
     const application = await management.requireApplication(
@@ -39,41 +43,73 @@ function createScopedSharing(
     const token = `${crypto.randomUUID()}${crypto.randomUUID()}`;
     const tokenHash = await hashInvitationToken(token);
     const invitationId = crypto.randomUUID();
-
-    await db.transaction(async (tx) => {
-      await management.requireWorkspaceOwner(application.workspaceId, tx);
-      await tx.insert(invitations).values({
+    await commitMutation(db, ownsApplication(applicationId), [
+      db.insert(invitations).values({
         id: invitationId,
         applicationId,
         email: email.toLowerCase(),
         tokenHash,
         expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000),
-      });
-      await tx.insert(auditEvents).values({
+      }),
+      db.insert(auditEvents).values({
         id: crypto.randomUUID(),
         actorId: actor.id,
         workspaceId: application.workspaceId,
         applicationId,
         operation: 'invitation.created',
         executionId,
-      });
-    });
+      }),
+    ]);
 
     return { token, invitationId };
   }
 
   async function accept(token: string) {
     const tokenHash = await hashInvitationToken(token);
+    const [record] = await db
+      .select({ invitation: invitations, workspaceId: workspaces.id })
+      .from(invitations)
+      .innerJoin(applications, eq(invitations.applicationId, applications.id))
+      .innerJoin(workspaces, eq(applications.workspaceId, workspaces.id))
+      .innerJoin(user, eq(user.id, actor.id))
+      .where(
+        and(
+          eq(invitations.tokenHash, tokenHash),
+          sql`${invitations.email} = lower(${user.email})`,
+          isNull(workspaces.deletedAt),
+        ),
+      );
 
-    const [result] = await db.execute<{ application_id: string | null }>(
-      sql`SELECT public.platform_accept_invitation(${tokenHash}, ${executionId}, ${crypto.randomUUID()}) AS application_id`,
-    );
-
-    if (!result?.application_id) {
+    if (!record) {
       throw new AccessDeniedError(undefined);
     }
 
-    return { applicationId: result.application_id };
+    const invitation = record.invitation;
+    const authorized = sql`EXISTS (SELECT 1 FROM invitations i JOIN applications a ON a.id = i.application_id JOIN workspaces w ON w.id = a.workspace_id JOIN users u ON u.id = ${actor.id} WHERE i.id = ${invitation.id} AND i.token_hash = ${tokenHash} AND i.email = lower(u.email) AND i.accepted_at IS NULL AND i.revoked_at IS NULL AND i.expires_at > CAST(unixepoch('subsec') * 1000 AS INTEGER) AND w.deleted_at IS NULL)`;
+    await commitMutation(db, authorized, [
+      db
+        .insert(applicationGrants)
+        .values({
+          applicationId: invitation.applicationId,
+          userId: actor.id,
+          role: 'client',
+        })
+        .onConflictDoNothing(),
+      db
+        .update(invitations)
+        .set({ acceptedAt: new Date() })
+        .where(eq(invitations.id, invitation.id)),
+      db.insert(auditEvents).values({
+        id: crypto.randomUUID(),
+        actorId: actor.id,
+        workspaceId: record.workspaceId,
+        applicationId: invitation.applicationId,
+        operation: 'invitation.accepted',
+        executionId,
+      }),
+    ]);
+
+    return { applicationId: invitation.applicationId };
   }
 
   async function listAccess(applicationId: string) {
@@ -82,7 +118,12 @@ function createScopedSharing(
       .select({ userId: user.id, name: user.name, email: user.email })
       .from(applicationGrants)
       .innerJoin(user, eq(applicationGrants.userId, user.id))
-      .where(eq(applicationGrants.applicationId, applicationId));
+      .where(
+        and(
+          eq(applicationGrants.applicationId, applicationId),
+          ownsApplication(applicationId),
+        ),
+      );
     const pending = await db
       .select({
         id: invitations.id,
@@ -95,6 +136,7 @@ function createScopedSharing(
           eq(invitations.applicationId, applicationId),
           isNull(invitations.acceptedAt),
           isNull(invitations.revokedAt),
+          ownsApplication(applicationId),
         ),
       );
 
@@ -109,93 +151,35 @@ function createScopedSharing(
       applicationId,
       'share',
     );
-
-    await db.transaction(async (tx) => {
-      await management.requireWorkspaceOwner(application.workspaceId, tx);
-
-      if (target.userId) {
-        const [recipient] = await tx
-          .select({ email: user.email })
-          .from(user)
-          .where(eq(user.id, target.userId));
-
-        if (recipient) {
-          await tx
-            .update(invitations)
-            .set({ revokedAt: new Date() })
-            .where(
-              and(
-                eq(invitations.applicationId, applicationId),
-                eq(invitations.email, recipient.email.toLowerCase()),
-              ),
-            );
-        }
-
-        await tx
-          .delete(applicationGrants)
-          .where(
-            and(
-              eq(applicationGrants.applicationId, applicationId),
-              eq(applicationGrants.userId, target.userId),
-            ),
-          );
-      }
-
-      if (target.invitationId) {
-        await tx
-          .update(invitations)
-          .set({ revokedAt: new Date() })
-          .where(
-            and(
-              eq(invitations.applicationId, applicationId),
-              eq(invitations.id, target.invitationId),
-            ),
-          );
-      }
-
-      await tx.insert(auditEvents).values({
+    const recipient = sql`SELECT lower(email) FROM users WHERE id = ${target.userId ?? ''}`;
+    await commitMutation(db, ownsApplication(applicationId), [
+      db
+        .update(invitations)
+        .set({ revokedAt: new Date() })
+        .where(
+          and(
+            eq(invitations.applicationId, applicationId),
+            sql`(${invitations.id} = ${target.invitationId ?? ''} OR ${invitations.email} = (${recipient}))`,
+          ),
+        ),
+      db
+        .delete(applicationGrants)
+        .where(
+          and(
+            eq(applicationGrants.applicationId, applicationId),
+            eq(applicationGrants.userId, target.userId ?? ''),
+          ),
+        ),
+      db.insert(auditEvents).values({
         id: crypto.randomUUID(),
         actorId: actor.id,
         workspaceId: application.workspaceId,
         applicationId,
         operation: 'access.revoked',
         executionId,
-      });
-    });
+      }),
+    ]);
   }
 
   return { invite, accept, listAccess, revoke };
-}
-
-export function createSharing(
-  db: DatabaseExecutor,
-  actor: { id: string; email: string },
-  executionId = crypto.randomUUID(),
-) {
-  return {
-    invite: (
-      ...args: Parameters<ReturnType<typeof createScopedSharing>['invite']>
-    ) =>
-      withActorTransaction(db, actor.id, (tx) =>
-        createScopedSharing(tx, actor, executionId).invite(...args),
-      ),
-    accept: (
-      ...args: Parameters<ReturnType<typeof createScopedSharing>['accept']>
-    ) =>
-      withActorTransaction(db, actor.id, (tx) =>
-        createScopedSharing(tx, actor, executionId).accept(...args),
-      ),
-    listAccess: (
-      ...args: Parameters<ReturnType<typeof createScopedSharing>['listAccess']>
-    ) =>
-      withActorTransaction(db, actor.id, (tx) =>
-        createScopedSharing(tx, actor, executionId).listAccess(...args),
-      ),
-    revoke: (
-      ...args: Parameters<ReturnType<typeof createScopedSharing>['revoke']>
-    ) =>
-      withActorTransaction(db, actor.id, (tx) =>
-        createScopedSharing(tx, actor, executionId).revoke(...args),
-      ),
-  };
 }

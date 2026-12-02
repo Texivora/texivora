@@ -50,7 +50,7 @@ jobs:
           path: node_modules/.vite/task-cache
           key: ${{ steps.vite-task-cache.outputs.cache-primary-key }}
   integration:
-    name: PostgreSQL and browser acceptance
+    name: D1 and browser acceptance
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:

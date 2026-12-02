@@ -20,12 +20,16 @@ export function createContext(
     minimumLevel: env.LOG_LEVEL,
   });
   const config = parseEnvironment(env);
-  const database = createDatabase(config.DATABASE_URL);
+  const database = createDatabase(env.DB);
   const sendEmail = createMailer(config);
   const auth = betterAuth({
     secret: config.BETTER_AUTH_SECRET,
     ...createAuthPolicy(config.BETTER_AUTH_URL),
-    database: drizzleAdapter(database.db, { provider: 'pg', schema }),
+    database: drizzleAdapter(database.db, {
+      provider: 'sqlite',
+      transaction: false,
+      schema,
+    }),
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 12,

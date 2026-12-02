@@ -13,12 +13,11 @@ export async function withServerContext<T>(
   const logger = createOperationLogger(executionId, operation, {
     minimumLevel: env.LOG_LEVEL,
   });
-  let context: ReturnType<typeof createContext> | undefined;
   setResponseHeader('x-execution-id', executionId);
   setResponseHeader('cache-control', 'private, no-store');
 
   try {
-    context = createContext(executionId, operation);
+    const context = createContext(executionId, operation);
     const result = await handler(context);
     logger.complete();
 
@@ -30,12 +29,6 @@ export async function withServerContext<T>(
         ? error.message
         : 'Your request could not be completed. Please try again.',
     );
-  } finally {
-    try {
-      await context?.close();
-    } catch {
-      logger.diagnostic('database.cleanup_failed', 'error');
-    }
   }
 }
 
@@ -47,10 +40,9 @@ export async function withHttpContext(
   const logger = createOperationLogger(executionId, operation, {
     minimumLevel: env.LOG_LEVEL,
   });
-  let context: ReturnType<typeof createContext> | undefined;
 
   try {
-    context = createContext(executionId, operation);
+    const context = createContext(executionId, operation);
     const response = await handler(context);
     const headers = new Headers(response.headers);
     headers.set('x-execution-id', executionId);
@@ -77,11 +69,5 @@ export async function withHttpContext(
         headers: { 'x-execution-id': executionId, 'cache-control': 'no-store' },
       },
     );
-  } finally {
-    try {
-      await context?.close();
-    } catch {
-      logger.diagnostic('database.cleanup_failed', 'error');
-    }
   }
 }

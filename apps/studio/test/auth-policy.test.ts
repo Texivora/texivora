@@ -7,7 +7,6 @@ import {
 import { parseEnvironment } from '../src/server/environment';
 
 const baseEnvironment = {
-  DATABASE_URL: 'postgresql://example:example@localhost/platform',
   BETTER_AUTH_SECRET: 'a'.repeat(40),
   BETTER_AUTH_URL: 'http://localhost:3000',
 };

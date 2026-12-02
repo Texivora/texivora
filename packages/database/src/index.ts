@@ -1,19 +1,10 @@
-import { drizzle } from 'drizzle-orm/postgres-js';
-import postgres from 'postgres';
+import { drizzle } from 'drizzle-orm/d1';
 import * as schema from './schema';
 
-export function createDatabase(connectionString: string) {
-  const client = postgres(connectionString, { prepare: false, max: 5 });
-  const db = drizzle(client, { schema });
+export function createDatabase(binding: D1Database) {
+  const db = drizzle(binding, { schema });
 
-  return { db, close: () => client.end() };
+  return { db };
 }
 
 export type Database = ReturnType<typeof createDatabase>['db'];
-
-export type DatabaseExecutor = Pick<
-  Database,
-  'select' | 'insert' | 'update' | 'delete' | 'execute' | 'transaction'
->;
-
-export { withActorTransaction } from './actor';

@@ -8,9 +8,9 @@ it('reports invalid variable names without exposing their values', () => {
       BETTER_AUTH_SECRET: 'secret',
     }),
   ).toThrow(
-    'Invalid server configuration: DATABASE_URL, BETTER_AUTH_SECRET, BETTER_AUTH_URL',
+    'Invalid server configuration: BETTER_AUTH_SECRET, BETTER_AUTH_URL',
   );
   expect(() =>
-    parseEnvironment({ DATABASE_URL: 'private-invalid-value' }),
+    parseEnvironment({ BETTER_AUTH_SECRET: 'private-invalid-value' }),
   ).not.toThrow('private-invalid-value');
 });

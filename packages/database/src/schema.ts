@@ -1,32 +1,32 @@
 import { sql } from 'drizzle-orm';
 import {
-  boolean,
   check,
   foreignKey,
   index,
   integer,
-  pgTable,
   primaryKey,
+  sqliteTable,
   text,
-  timestamp,
   unique,
-} from 'drizzle-orm/pg-core';
+} from 'drizzle-orm/sqlite-core';
 
-export const user = pgTable('users', {
+export const user = sqliteTable('users', {
   id: text().primaryKey(),
   name: text().notNull(),
   email: text().notNull().unique(),
-  emailVerified: boolean('email_verified').notNull().default(false),
+  emailVerified: integer('email_verified', { mode: 'boolean' })
+    .notNull()
+    .default(false),
   image: text(),
-  createdAt: timestamp('created_at', { withTimezone: true })
+  createdAt: integer('created_at', { mode: 'timestamp_ms' })
     .notNull()
-    .defaultNow(),
-  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .default(sql`(unixepoch() * 1000)`),
+  updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
     .notNull()
-    .defaultNow(),
+    .default(sql`(unixepoch() * 1000)`),
 });
 
-export const session = pgTable(
+export const session = sqliteTable(
   'sessions',
   {
     id: text().primaryKey(),
@@ -34,20 +34,20 @@ export const session = pgTable(
     userId: text('user_id')
       .notNull()
       .references(() => user.id, { onDelete: 'cascade' }),
-    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
     ipAddress: text('ip_address'),
     userAgent: text('user_agent'),
-    createdAt: timestamp('created_at', { withTimezone: true })
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
-      .defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .default(sql`(unixepoch() * 1000)`),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
       .notNull()
-      .defaultNow(),
+      .default(sql`(unixepoch() * 1000)`),
   },
   (table) => [index('sessions_user_idx').on(table.userId)],
 );
 
-export const account = pgTable(
+export const account = sqliteTable(
   'accounts',
   {
     id: text().primaryKey(),
@@ -59,20 +59,20 @@ export const account = pgTable(
     accessToken: text('access_token'),
     refreshToken: text('refresh_token'),
     idToken: text('id_token'),
-    accessTokenExpiresAt: timestamp('access_token_expires_at', {
-      withTimezone: true,
+    accessTokenExpiresAt: integer('access_token_expires_at', {
+      mode: 'timestamp_ms',
     }),
-    refreshTokenExpiresAt: timestamp('refresh_token_expires_at', {
-      withTimezone: true,
+    refreshTokenExpiresAt: integer('refresh_token_expires_at', {
+      mode: 'timestamp_ms',
     }),
     scope: text(),
     password: text(),
-    createdAt: timestamp('created_at', { withTimezone: true })
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
-      .defaultNow(),
-    updatedAt: timestamp('updated_at', { withTimezone: true })
+      .default(sql`(unixepoch() * 1000)`),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
       .notNull()
-      .defaultNow(),
+      .default(sql`(unixepoch() * 1000)`),
   },
   (table) => [
     index('accounts_user_idx').on(table.userId),
@@ -80,37 +80,37 @@ export const account = pgTable(
   ],
 );
 
-export const verification = pgTable('verifications', {
+export const verification = sqliteTable('verifications', {
   id: text().primaryKey(),
   identifier: text().notNull(),
   value: text().notNull(),
-  expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
-  createdAt: timestamp('created_at', { withTimezone: true })
+  expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' })
     .notNull()
-    .defaultNow(),
-  updatedAt: timestamp('updated_at', { withTimezone: true })
+    .default(sql`(unixepoch() * 1000)`),
+  updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
     .notNull()
-    .defaultNow(),
+    .default(sql`(unixepoch() * 1000)`),
 });
 
-export const workspaces = pgTable(
+export const workspaces = sqliteTable(
   'workspaces',
   {
     id: text().primaryKey(),
     name: text().notNull(),
     imageKey: text('image_key'),
-    deletedAt: timestamp('deleted_at', { withTimezone: true }),
+    deletedAt: integer('deleted_at', { mode: 'timestamp_ms' }),
     ownerId: text('owner_id')
       .notNull()
       .references(() => user.id),
-    createdAt: timestamp('created_at', { withTimezone: true })
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
-      .defaultNow(),
+      .default(sql`(unixepoch() * 1000)`),
   },
   (table) => [index('workspaces_owner_idx').on(table.ownerId)],
 );
 
-export const applications = pgTable(
+export const applications = sqliteTable(
   'applications',
   {
     id: text().primaryKey(),
@@ -120,9 +120,9 @@ export const applications = pgTable(
     name: text().notNull(),
     description: text().notNull().default(''),
     externalUrl: text('external_url').notNull().default(''),
-    createdAt: timestamp('created_at', { withTimezone: true })
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
-      .defaultNow(),
+      .default(sql`(unixepoch() * 1000)`),
   },
   (table) => [
     index('applications_workspace_idx').on(table.workspaceId),
@@ -130,7 +130,7 @@ export const applications = pgTable(
   ],
 );
 
-export const applicationGrants = pgTable(
+export const applicationGrants = sqliteTable(
   'application_grants',
   {
     applicationId: text('application_id')
@@ -148,7 +148,7 @@ export const applicationGrants = pgTable(
   ],
 );
 
-export const invitations = pgTable(
+export const invitations = sqliteTable(
   'invitations',
   {
     id: text().primaryKey(),
@@ -157,17 +157,17 @@ export const invitations = pgTable(
       .references(() => applications.id),
     email: text().notNull(),
     tokenHash: text('token_hash').notNull().unique(),
-    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
-    acceptedAt: timestamp('accepted_at', { withTimezone: true }),
-    revokedAt: timestamp('revoked_at', { withTimezone: true }),
-    createdAt: timestamp('created_at', { withTimezone: true })
+    expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
+    acceptedAt: integer('accepted_at', { mode: 'timestamp_ms' }),
+    revokedAt: integer('revoked_at', { mode: 'timestamp_ms' }),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
-      .defaultNow(),
+      .default(sql`(unixepoch() * 1000)`),
   },
   (table) => [index('invitations_application_idx').on(table.applicationId)],
 );
 
-export const auditEvents = pgTable(
+export const auditEvents = sqliteTable(
   'audit_events',
   {
     id: text().primaryKey(),
@@ -180,9 +180,9 @@ export const auditEvents = pgTable(
     applicationId: text('application_id').references(() => applications.id),
     operation: text().notNull(),
     executionId: text('execution_id').notNull(),
-    createdAt: timestamp('created_at', { withTimezone: true })
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
-      .defaultNow(),
+      .default(sql`(unixepoch() * 1000)`),
   },
   (table) => [
     index('audit_workspace_idx').on(table.workspaceId, table.createdAt),
@@ -194,15 +194,24 @@ export const auditEvents = pgTable(
   ],
 );
 
-export const authRateLimits = pgTable(
+export const authRateLimits = sqliteTable(
   'auth_rate_limits',
   {
     keyHash: text('key_hash').primaryKey(),
     count: integer().notNull(),
-    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+    expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
   },
   (table) => [
     index('auth_rate_limits_expiry_idx').on(table.expiresAt),
     check('auth_rate_limits_count_positive', sql`${table.count} > 0`),
   ],
+);
+
+export const mutationChecks = sqliteTable(
+  'mutation_checks',
+  {
+    id: text().primaryKey(),
+    allowed: integer().notNull(),
+  },
+  (table) => [check('mutation_authorized', sql`${table.allowed} = 1`)],
 );

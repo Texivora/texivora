@@ -1,9 +1,5 @@
 import '@tanstack/react-start/server-only';
-import {
-  type Database,
-  type DatabaseExecutor,
-  withActorTransaction,
-} from '@texivora/database';
+import type { Database } from '@texivora/database';
 import {
   applicationGrants,
   applications,
@@ -17,10 +13,11 @@ import {
   authorizeApplication,
   workspaceInput,
 } from '@texivora/kernel';
-import { and, asc, eq, exists, ilike, inArray, isNull, or } from 'drizzle-orm';
+import { and, asc, eq, exists, inArray, isNull, or, sql } from 'drizzle-orm';
+import { commitMutation } from './mutation';
 
-function createScopedManagement(
-  db: DatabaseExecutor,
+export function createManagement(
+  db: Database,
   actorId: string,
   executionId = crypto.randomUUID(),
 ) {
@@ -37,8 +34,7 @@ function createScopedManagement(
           eq(workspaces.ownerId, actorId),
           isNull(workspaces.deletedAt),
         ),
-      )
-      .for('update');
+      );
 
     if (!workspace) {
       throw new AccessDeniedError(undefined);
@@ -54,7 +50,7 @@ function createScopedManagement(
     const [record] = await db
       .select({ application: applications, ownerId: workspaces.ownerId })
       .from(applications)
-      .leftJoin(workspaces, eq(applications.workspaceId, workspaces.id))
+      .innerJoin(workspaces, eq(applications.workspaceId, workspaces.id))
       .where(
         and(eq(applications.id, applicationId), isNull(workspaces.deletedAt)),
       );
@@ -96,7 +92,7 @@ function createScopedManagement(
           eq(workspaces.ownerId, actorId),
           isNull(workspaces.deletedAt),
           query
-            ? ilike(workspaces.name, `%${query.replace(/[\\%_]/g, '\\$&')}%`)
+            ? sql`instr(lower(${workspaces.name}), lower(${query})) > 0`
             : undefined,
         ),
       )
@@ -111,45 +107,36 @@ function createScopedManagement(
     }));
   }
 
+  function ownsWorkspace(workspaceId: string) {
+    return sql`EXISTS (SELECT 1 FROM workspaces WHERE id = ${workspaceId} AND owner_id = ${actorId} AND deleted_at IS NULL)`;
+  }
+
   async function setWorkspaceImage(
     workspaceId: string,
     imageKey: string | null,
   ) {
-    return db.transaction(async (tx) => {
-      const [workspace] = await tx
-        .select()
-        .from(workspaces)
-        .where(
-          and(
-            eq(workspaces.id, workspaceId),
-            eq(workspaces.ownerId, actorId),
-            isNull(workspaces.deletedAt),
-          ),
-        )
-        .for('update');
+    const previous = await requireWorkspaceOwner(workspaceId);
+    await commitMutation(
+      db,
+      sql`${ownsWorkspace(workspaceId)} AND EXISTS (SELECT 1 FROM workspaces WHERE id = ${workspaceId} AND image_key IS ${previous.imageKey})`,
+      [
+        db
+          .update(workspaces)
+          .set({ imageKey })
+          .where(eq(workspaces.id, workspaceId)),
+        db.insert(auditEvents).values({
+          id: crypto.randomUUID(),
+          actorId,
+          workspaceId,
+          operation: imageKey
+            ? 'workspace.image_updated'
+            : 'workspace.image_removed',
+          executionId,
+        }),
+      ],
+    );
 
-      if (!workspace) {
-        throw new AccessDeniedError(undefined);
-      }
-
-      await tx
-        .update(workspaces)
-        .set({ imageKey })
-        .where(
-          and(eq(workspaces.id, workspaceId), eq(workspaces.ownerId, actorId)),
-        );
-      await tx.insert(auditEvents).values({
-        id: crypto.randomUUID(),
-        actorId,
-        workspaceId,
-        operation: imageKey
-          ? 'workspace.image_updated'
-          : 'workspace.image_removed',
-        executionId,
-      });
-
-      return workspace.imageKey;
-    });
+    return previous.imageKey;
   }
 
   async function listApplications() {
@@ -162,7 +149,7 @@ function createScopedManagement(
         externalUrl: applications.externalUrl,
       })
       .from(applications)
-      .leftJoin(workspaces, eq(applications.workspaceId, workspaces.id))
+      .innerJoin(workspaces, eq(applications.workspaceId, workspaces.id))
       .where(
         and(
           isNull(workspaces.deletedAt),
@@ -201,7 +188,7 @@ function createScopedManagement(
           isNull(workspaces.deletedAt),
           workspaceId ? eq(applications.workspaceId, workspaceId) : undefined,
           query
-            ? ilike(applications.name, `%${query.replace(/[\\%_]/g, '\\$&')}%`)
+            ? sql`instr(lower(${applications.name}), lower(${query})) > 0`
             : undefined,
         ),
       )
@@ -211,43 +198,40 @@ function createScopedManagement(
   async function saveWorkspace(input: unknown, id?: string) {
     const value = workspaceInput.parse(input);
     const workspaceId = id ?? crypto.randomUUID();
+    const write = id
+      ? db
+          .update(workspaces)
+          .set(value)
+          .where(eq(workspaces.id, workspaceId))
+          .returning()
+      : db
+          .insert(workspaces)
+          .values({ ...value, id: workspaceId, ownerId: actorId })
+          .returning();
+    const [, records] = await commitMutation(
+      db,
+      id
+        ? ownsWorkspace(id)
+        : sql`EXISTS (SELECT 1 FROM users WHERE id = ${actorId})`,
+      [
+        write,
+        db.insert(auditEvents).values({
+          id: crypto.randomUUID(),
+          actorId,
+          workspaceId,
+          operation: id ? 'workspace.updated' : 'workspace.created',
+          executionId,
+        }),
+      ],
+    );
 
-    if (id) {
-      await requireWorkspaceOwner(id);
+    const record = records[0];
+
+    if (!record) {
+      throw new Error('Mutation returned no resource.');
     }
 
-    return db.transaction(async (tx) => {
-      const [workspace] = id
-        ? await tx
-            .update(workspaces)
-            .set(value)
-            .where(
-              and(
-                eq(workspaces.id, id),
-                eq(workspaces.ownerId, actorId),
-                isNull(workspaces.deletedAt),
-              ),
-            )
-            .returning()
-        : await tx
-            .insert(workspaces)
-            .values({ ...value, id: workspaceId, ownerId: actorId })
-            .returning();
-
-      if (!workspace) {
-        throw new AccessDeniedError(undefined);
-      }
-
-      await tx.insert(auditEvents).values({
-        id: crypto.randomUUID(),
-        actorId,
-        workspaceId,
-        operation: id ? 'workspace.updated' : 'workspace.created',
-        executionId,
-      });
-
-      return workspace;
-    });
+    return record;
   }
 
   async function saveApplication(
@@ -256,81 +240,68 @@ function createScopedManagement(
     id?: string,
   ) {
     const value = applicationInput.parse(input);
-    await requireWorkspaceOwner(workspaceId);
-
-    if (id) {
-      const application = await requireApplication(id, 'manage');
-
-      if (application.workspaceId !== workspaceId) {
-        throw new AccessDeniedError(undefined);
-      }
-    }
-
-    return db.transaction(async (tx) => {
-      await requireWorkspaceOwner(workspaceId, tx);
-      const applicationId = id ?? crypto.randomUUID();
-      const [application] = id
-        ? await tx
-            .update(applications)
-            .set(value)
-            .where(
-              and(
-                eq(applications.id, id),
-                eq(applications.workspaceId, workspaceId),
-              ),
-            )
-            .returning()
-        : await tx
-            .insert(applications)
-            .values({ ...value, id: applicationId, workspaceId })
-            .returning();
-      await tx.insert(auditEvents).values({
+    const applicationId = id ?? crypto.randomUUID();
+    const authorized = id
+      ? sql`${ownsWorkspace(workspaceId)} AND EXISTS (SELECT 1 FROM applications WHERE id = ${id} AND workspace_id = ${workspaceId})`
+      : ownsWorkspace(workspaceId);
+    const write = id
+      ? db
+          .update(applications)
+          .set(value)
+          .where(eq(applications.id, applicationId))
+          .returning()
+      : db
+          .insert(applications)
+          .values({ ...value, id: applicationId, workspaceId })
+          .returning();
+    const [, records] = await commitMutation(db, authorized, [
+      write,
+      db.insert(auditEvents).values({
         id: crypto.randomUUID(),
         actorId,
         workspaceId,
         applicationId,
         operation: id ? 'application.updated' : 'application.created',
         executionId,
-      });
+      }),
+    ]);
 
-      return application;
-    });
+    const record = records[0];
+
+    if (!record) {
+      throw new Error('Mutation returned no resource.');
+    }
+
+    return record;
   }
 
   async function deleteWorkspace(workspaceId: string) {
-    return db.transaction(async (tx) => {
-      await requireWorkspaceOwner(workspaceId, tx);
-      const applicationIds = tx
-        .select({ id: applications.id })
-        .from(applications)
-        .where(eq(applications.workspaceId, workspaceId));
-      await tx
+    const applicationIds = db
+      .select({ id: applications.id })
+      .from(applications)
+      .where(eq(applications.workspaceId, workspaceId));
+    await commitMutation(db, ownsWorkspace(workspaceId), [
+      db
         .update(invitations)
         .set({ revokedAt: new Date() })
-        .where(inArray(invitations.applicationId, applicationIds));
-      await tx
+        .where(inArray(invitations.applicationId, applicationIds)),
+      db
         .delete(applicationGrants)
-        .where(inArray(applicationGrants.applicationId, applicationIds));
-      await tx
+        .where(inArray(applicationGrants.applicationId, applicationIds)),
+      db
         .update(workspaces)
         .set({ deletedAt: new Date() })
-        .where(
-          and(
-            eq(workspaces.id, workspaceId),
-            eq(workspaces.ownerId, actorId),
-            isNull(workspaces.deletedAt),
-          ),
-        );
-      await tx.insert(auditEvents).values({
+        .where(eq(workspaces.id, workspaceId)),
+      db.insert(auditEvents).values({
         id: crypto.randomUUID(),
         actorId,
         workspaceId,
         operation: 'workspace.deleted',
         executionId,
-      });
+      }),
+    ]);
 
-      return { deleted: true };
-    });
+    return { deleted: true };
   }
 
   return {
@@ -343,104 +314,5 @@ function createScopedManagement(
     requireApplication,
     requireWorkspaceOwner,
     setWorkspaceImage,
-  };
-}
-
-export function createManagement(
-  db: DatabaseExecutor,
-  actorId: string,
-  executionId = crypto.randomUUID(),
-) {
-  return {
-    searchManagedApplications: (
-      ...args: Parameters<
-        ReturnType<typeof createScopedManagement>['searchManagedApplications']
-      >
-    ) =>
-      withActorTransaction(db, actorId, (tx) =>
-        createScopedManagement(
-          tx,
-          actorId,
-          executionId,
-        ).searchManagedApplications(...args),
-      ),
-    listWorkspaces: (
-      ...args: Parameters<
-        ReturnType<typeof createScopedManagement>['listWorkspaces']
-      >
-    ) =>
-      withActorTransaction(db, actorId, (tx) =>
-        createScopedManagement(tx, actorId, executionId).listWorkspaces(
-          ...args,
-        ),
-      ),
-    listApplications: (
-      ...args: Parameters<
-        ReturnType<typeof createScopedManagement>['listApplications']
-      >
-    ) =>
-      withActorTransaction(db, actorId, (tx) =>
-        createScopedManagement(tx, actorId, executionId).listApplications(
-          ...args,
-        ),
-      ),
-    saveWorkspace: (
-      ...args: Parameters<
-        ReturnType<typeof createScopedManagement>['saveWorkspace']
-      >
-    ) =>
-      withActorTransaction(db, actorId, (tx) =>
-        createScopedManagement(tx, actorId, executionId).saveWorkspace(...args),
-      ),
-    saveApplication: (
-      ...args: Parameters<
-        ReturnType<typeof createScopedManagement>['saveApplication']
-      >
-    ) =>
-      withActorTransaction(db, actorId, (tx) =>
-        createScopedManagement(tx, actorId, executionId).saveApplication(
-          ...args,
-        ),
-      ),
-    deleteWorkspace: (
-      ...args: Parameters<
-        ReturnType<typeof createScopedManagement>['deleteWorkspace']
-      >
-    ) =>
-      withActorTransaction(db, actorId, (tx) =>
-        createScopedManagement(tx, actorId, executionId).deleteWorkspace(
-          ...args,
-        ),
-      ),
-    requireApplication: (
-      ...args: Parameters<
-        ReturnType<typeof createScopedManagement>['requireApplication']
-      >
-    ) =>
-      withActorTransaction(db, actorId, (tx) =>
-        createScopedManagement(tx, actorId, executionId).requireApplication(
-          ...args,
-        ),
-      ),
-    requireWorkspaceOwner: (
-      ...args: Parameters<
-        ReturnType<typeof createScopedManagement>['requireWorkspaceOwner']
-      >
-    ) =>
-      withActorTransaction(db, actorId, (tx) =>
-        createScopedManagement(tx, actorId, executionId).requireWorkspaceOwner(
-          ...args,
-        ),
-      ),
-    setWorkspaceImage: (
-      ...args: Parameters<
-        ReturnType<typeof createScopedManagement>['setWorkspaceImage']
-      >
-    ) =>
-      withActorTransaction(db, actorId, (tx) =>
-        createScopedManagement(tx, actorId, executionId).setWorkspaceImage(
-          ...args,
-        ),
-      ),
   };
 }

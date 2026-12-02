@@ -3,7 +3,6 @@ import { createMailer } from '../src/server/email';
 import { parseEnvironment } from '../src/server/environment';
 
 const base = {
-  DATABASE_URL: 'postgresql://localhost/platform',
   BETTER_AUTH_SECRET: 'local-test-secret-with-at-least-32-characters',
   BETTER_AUTH_URL: 'http://localhost:3000',
 };
