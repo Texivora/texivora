@@ -1,0 +1,214 @@
+import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
+import { tmpdir } from 'node:os';
+import { join } from 'node:path';
+import { test } from 'node:test';
+import { fileURLToPath } from 'node:url';
+import { checkCoverage } from './check-changesets.mjs';
+import { planReleaseTags } from './tag-releases.mjs';
+
+const projects = [
+  {
+    name: '@texivora/studio',
+    directory: 'apps/studio',
+    version: '0.1.0',
+    private: true,
+  },
+  {
+    name: '@texivora/website',
+    directory: 'apps/website',
+    version: '0.2.0',
+    private: true,
+  },
+  {
+    name: '@texivora/ui',
+    directory: 'packages/ui',
+    version: '0.1.0',
+    private: true,
+  },
+];
+
+test('requires a changeset introduced by this PR, not an inherited one', () => {
+  assert.equal(
+    checkCoverage(['apps/studio/src/a.ts'], projects, [
+      {
+        id: 'existing',
+        releases: [{ name: '@texivora/studio', type: 'minor' }],
+      },
+    ]).length,
+    1,
+  );
+});
+
+test('checks each changed project and allows an explicit no-release changeset', () => {
+  const files = [
+    'apps/studio/src/a.ts',
+    'packages/ui/src/b.ts',
+    '.changeset/change.md',
+  ];
+  assert.deepEqual(
+    checkCoverage(files, projects, [
+      { id: 'change', releases: [{ name: '@texivora/studio', type: 'minor' }] },
+    ]),
+    ['Add a release changeset for @texivora/ui.'],
+  );
+  assert.deepEqual(
+    checkCoverage(files, projects, [{ id: 'change', releases: [] }]),
+    [],
+  );
+  assert.deepEqual(
+    checkCoverage(
+      ['.github/workflows/ci.yml', '.changeset/change.md'],
+      projects,
+      [{ id: 'change', releases: [] }],
+    ),
+    [],
+  );
+});
+
+test('plans independent, immutable tags and refuses public publishing', () => {
+  assert.deepEqual(planReleaseTags(projects, ['@texivora/studio@0.1.0']), [
+    '@texivora/website@0.2.0',
+    '@texivora/ui@0.1.0',
+  ]);
+  assert.deepEqual(
+    planReleaseTags([{ ...projects[0], version: '0.0.0' }], []),
+    [],
+  );
+  assert.throws(
+    () => planReleaseTags([{ ...projects[0], private: false }], []),
+    /private projects only/,
+  );
+});
+
+test('Changesets versions private apps independently, generates changelogs and consumes entries', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'texivora-release-test-'));
+  const config = JSON.parse(
+    readFileSync(new URL('../.changeset/config.json', import.meta.url), 'utf8'),
+  );
+
+  function write(path, value) {
+    writeFileSync(
+      join(directory, path),
+      typeof value === 'string' ? value : JSON.stringify(value),
+    );
+  }
+
+  try {
+    mkdirSync(join(directory, '.changeset'));
+    mkdirSync(join(directory, 'apps/studio'), { recursive: true });
+    mkdirSync(join(directory, 'apps/website'), { recursive: true });
+    mkdirSync(join(directory, 'packages/ui'), { recursive: true });
+    write('package.json', {
+      name: 'fixture-root',
+      private: true,
+      packageManager: 'pnpm@10.12.1',
+      version: '0.0.0',
+    });
+    write('pnpm-workspace.yaml', 'packages:\n  - apps/*\n  - packages/*\n');
+    write('.changeset/config.json', config);
+    write('apps/studio/package.json', {
+      name: '@texivora/studio',
+      private: true,
+      version: '0.1.0',
+      dependencies: { '@texivora/ui': 'workspace:*' },
+    });
+    write('apps/website/package.json', {
+      name: '@texivora/website',
+      private: true,
+      version: '0.2.0',
+    });
+    write('packages/ui/package.json', {
+      name: '@texivora/ui',
+      private: true,
+      version: '0.1.0',
+    });
+    write(
+      '.changeset/studio-feature.md',
+      '---\n"@texivora/studio": minor\n---\n\nAdd feedback capture.\n',
+    );
+    write(
+      '.changeset/ui-fix.md',
+      '---\n"@texivora/ui": patch\n---\n\nFix keyboard hints.\n',
+    );
+    execFileSync('git', ['init', '--initial-branch=main'], {
+      cwd: directory,
+      stdio: 'pipe',
+    });
+    execFileSync('git', ['add', '.'], { cwd: directory });
+    execFileSync(
+      'git',
+      [
+        '-c',
+        'user.name=Release Test',
+        '-c',
+        'user.email=release@example.test',
+        '-c',
+        'core.hooksPath=NUL',
+        'commit',
+        '-m',
+        'chore(test): initialize fixture',
+      ],
+      { cwd: directory, stdio: 'pipe' },
+    );
+    execFileSync(
+      process.execPath,
+      [fileURLToPath(import.meta.resolve('@changesets/cli/bin.js')), 'version'],
+      { cwd: directory, stdio: 'pipe' },
+    );
+
+    function manifest(path) {
+      return JSON.parse(readFileSync(join(directory, path), 'utf8'));
+    }
+
+    assert.equal(manifest('apps/studio/package.json').version, '0.2.0');
+    assert.equal(manifest('apps/website/package.json').version, '0.2.0');
+    assert.equal(manifest('packages/ui/package.json').version, '0.1.1');
+    assert.equal(manifest('package.json').version, '0.0.0');
+    assert.throws(
+      () => readFileSync(join(directory, 'apps/website/CHANGELOG.md')),
+      { code: 'ENOENT' },
+    );
+    assert.match(
+      readFileSync(join(directory, 'apps/studio/CHANGELOG.md'), 'utf8'),
+      /Add feedback capture/,
+    );
+    assert.match(
+      readFileSync(join(directory, 'packages/ui/CHANGELOG.md'), 'utf8'),
+      /Fix keyboard hints/,
+    );
+    assert.throws(
+      () => readFileSync(join(directory, '.changeset/studio-feature.md')),
+      { code: 'ENOENT' },
+    );
+    write('.changeset/no-release.md', '---\n---\n');
+    execFileSync(
+      process.execPath,
+      [
+        fileURLToPath(import.meta.resolve('@changesets/cli/bin.js')),
+        'status',
+        '--output',
+        join(directory, 'status.json'),
+      ],
+      { cwd: directory, stdio: 'pipe' },
+    );
+    const plan = manifest('status.json');
+    assert.deepEqual(
+      checkCoverage(
+        ['.github/workflows/ci.yml', '.changeset/no-release.md'],
+        projects,
+        plan.changesets,
+      ),
+      [],
+    );
+  } finally {
+    rmSync(directory, { recursive: true, force: true });
+  }
+});

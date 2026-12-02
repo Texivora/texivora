@@ -58,7 +58,7 @@ export function resolveAffected(files, workspace) {
       file.startsWith(`${directory}/`),
     );
     const isInert =
-      /\.md$|^docs\/|^\.agents\/|^\.claude\/|^\.vscode\/|^(jfdevelops|biome)\.json$|^eslint\.config\.js$|^compose\.yaml$|^\.env\.example$|^\.gitignore$/.test(
+      /^\.changeset\/|\.md$|^docs\/|^\.agents\/|^\.claude\/|^\.vscode\/|^(jfdevelops|biome)\.json$|^eslint\.config\.js$|^compose\.yaml$|^\.env\.example$|^\.gitignore$/.test(
         file,
       );
 
