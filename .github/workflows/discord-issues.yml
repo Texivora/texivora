@@ -1,0 +1,53 @@
+name: Discord issues
+
+# Posts to #issues when a GitHub issue is opened.
+# Requires the DISCORD_WEBHOOK_ISSUES repository secret (Discord channel webhook URL).
+
+on:
+  issues:
+    types: [opened]
+
+concurrency:
+  group: discord-issues-${{ github.event.issue.number }}
+  cancel-in-progress: true
+
+permissions:
+  contents: read
+
+jobs:
+  notify:
+    name: Notify Discord of new issue
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - name: Post issue to Discord
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_ISSUES }}
+          # Issue fields are user-controlled — pass via env, never interpolate into the shell script.
+          ISSUE_NUMBER: ${{ github.event.issue.number }}
+          ISSUE_TITLE: ${{ github.event.issue.title }}
+          ISSUE_URL: ${{ github.event.issue.html_url }}
+          ISSUE_AUTHOR: ${{ github.event.issue.user.login }}
+        run: |
+          if [ -z "$DISCORD_WEBHOOK_URL" ]; then
+            echo "DISCORD_WEBHOOK_ISSUES secret is not set — skipping notification."
+            exit 0
+          fi
+
+          PAYLOAD=$(jq -n \
+            --arg number "$ISSUE_NUMBER" \
+            --arg issue_title "$ISSUE_TITLE" \
+            --arg author "$ISSUE_AUTHOR" \
+            --arg url "$ISSUE_URL" \
+            --arg ts "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '{embeds: [{title: ("🐛 New issue #" + $number), description: ("**" + $issue_title + "**\nOpened by " + $author + "\n[View issue](" + $url + ")"), url: $url, color: 15105570, timestamp: $ts}]}')
+
+          HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+            -H "Content-Type: application/json" \
+            -d "$PAYLOAD" \
+            "$DISCORD_WEBHOOK_URL")
+          if [ "$HTTP_STATUS" -lt 200 ] || [ "$HTTP_STATUS" -ge 300 ]; then
+            echo "::warning::Discord webhook returned HTTP $HTTP_STATUS"
+          else
+            echo "Discord notification sent (HTTP $HTTP_STATUS)"
+          fi
