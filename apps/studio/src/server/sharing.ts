@@ -9,7 +9,7 @@ import {
   workspaces,
 } from '@texivora/database/schema';
 import { AccessDeniedError } from '@texivora/kernel';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import { createManagement } from './management';
 import { commitMutation } from './mutation';
 
@@ -22,6 +22,26 @@ export async function hashInvitationToken(token: string) {
   return Array.from(new Uint8Array(digest), (byte) =>
     byte.toString(16).padStart(2, '0'),
   ).join('');
+}
+
+export async function findOpenInvitation(db: Database, token: string) {
+  const [invitation] = await db
+    .select({ email: invitations.email })
+    .from(invitations)
+    .innerJoin(applications, eq(invitations.applicationId, applications.id))
+    .innerJoin(workspaces, eq(applications.workspaceId, workspaces.id))
+    .where(
+      and(
+        eq(invitations.tokenHash, await hashInvitationToken(token)),
+        isNull(invitations.acceptedAt),
+        isNull(invitations.revokedAt),
+        gt(invitations.expiresAt, new Date()),
+        isNull(workspaces.deletedAt),
+      ),
+    )
+    .limit(1);
+
+  return invitation ?? null;
 }
 
 export function createSharing(
@@ -40,7 +60,7 @@ export function createSharing(
       applicationId,
       'share',
     );
-    const token = `${crypto.randomUUID()}${crypto.randomUUID()}`;
+    const token = crypto.randomUUID();
     const tokenHash = await hashInvitationToken(token);
     const invitationId = crypto.randomUUID();
     await commitMutation(db, ownsApplication(applicationId), [

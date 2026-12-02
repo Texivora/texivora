@@ -317,8 +317,10 @@ test('dedicated application routes enforce invitation scope, direct denial and r
     clientPage.getByRole('heading', { name: 'Application unavailable' }),
   ).toBeVisible();
   await clientPage.goto(invitationLink);
-  await clientPage.getByRole('button', { name: 'Accept invitation' }).click();
   await expect(clientPage.getByRole('alert')).toContainText('already used');
+  await expect(
+    clientPage.getByRole('button', { name: 'Accept invitation' }),
+  ).toHaveCount(0);
   await clientContext.close();
   await page.getByRole('button', { name: 'Close sharing' }).click();
   await page.screenshot({
@@ -531,6 +533,51 @@ test('sidebar lists only the selected workspace applications and preserves the S
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBe(true);
+});
+
+test('an invited person opens the link, creates an account and accepts', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(90000);
+  const suffix = crypto.randomUUID().slice(0, 8);
+  const email = `invited-${suffix}@example.test`;
+  await register(page, `inviter-${suffix}@example.test`, 'Inviter');
+  await createWorkspace(page, `Inviting ${suffix}`);
+  const name = `Shared ${suffix}`;
+  const applicationUrl = await createApplication(page, name);
+  await page.goto(`${applicationUrl}?panel=sharing`);
+  await page.getByLabel('Client email').fill(email);
+  await page.getByRole('button', { name: 'Send invitation' }).click();
+  await expect(page.getByRole('status')).toHaveText(
+    'Invitation sent. It expires in 48 hours.',
+  );
+  const link = await emailLink(
+    page,
+    email,
+    'An application has been shared with you',
+  );
+  expect(new URL(link).pathname).toMatch(/^\/invitations\/[0-9a-f-]{36}$/);
+  expect(new URL(link).hash).toBe('');
+  await page.goto(link);
+  await expect(page.getByText('a different email address')).toBeVisible();
+  const context = await browser.newContext();
+  const invited = await context.newPage();
+  await invited.goto(link);
+  await invited.getByRole('link', { name: 'Create account' }).click();
+  await invited.getByRole('link', { name: 'Already have an account?' }).click();
+  await invited.getByRole('link', { name: 'New here?' }).click();
+  await invited.getByLabel('Your name').fill('Invited');
+  await invited.getByLabel('Email address').fill(email);
+  await invited.getByLabel('Password').fill('Local-test-password-123!');
+  await invited
+    .getByRole('button', { name: 'Create account', exact: true })
+    .click();
+  await invited.getByRole('button', { name: 'Accept invitation' }).click();
+  await expect(
+    invited.getByRole('heading', { name, exact: true, level: 1 }),
+  ).toBeVisible();
+  await context.close();
 });
 
 test('application icons default to a monogram and can be uploaded and switched', async ({

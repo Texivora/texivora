@@ -336,7 +336,9 @@ describe('D1 tenant authorization and atomic writes', () => {
   it('rejects expired/revoked invitations and revoked grants', async () => {
     const { client, first, sharing } = await fixture();
     const token = `${crypto.randomUUID()}${crypto.randomUUID()}`;
-    const { hashInvitationToken } = await import('../src/server/sharing');
+    const { findOpenInvitation, hashInvitationToken } = await import(
+      '../src/server/sharing'
+    );
     await db.insert(invitations).values({
       id: crypto.randomUUID(),
       applicationId: first.id,
@@ -348,10 +350,14 @@ describe('D1 tenant authorization and atomic writes', () => {
       AccessDeniedError,
     );
     const revoked = await sharing.invite(first.id, client.email);
+    expect(await findOpenInvitation(db, revoked.token)).toEqual({
+      email: client.email,
+    });
     await sharing.revoke(first.id, { invitationId: revoked.invitationId });
     await expect(
       createSharing(db, client).accept(revoked.token),
     ).rejects.toThrow(AccessDeniedError);
+    expect(await findOpenInvitation(db, revoked.token)).toBeNull();
     const accepted = await sharing.invite(first.id, client.email);
     await createSharing(db, client).accept(accepted.token);
     await sharing.revoke(first.id, { userId: client.id });

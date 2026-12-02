@@ -8,6 +8,7 @@ const operations = [
   'workspace.delete',
   'applications.list',
   'application.save',
+  'invitation.read',
   'invitation.create',
   'invitation.accept',
   'application_access.list',

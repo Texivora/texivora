@@ -13,6 +13,7 @@ import { Input } from '@texivora/ui/components/input';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import { authClient } from '../../lib/auth-client';
+import { invitationSearchSchema } from './-invitation-search';
 import { createAuthLayout } from './-layout';
 
 const LoginLayout = createAuthLayout({
@@ -22,17 +23,21 @@ const LoginLayout = createAuthLayout({
   description: 'Sign in to your Studio.',
   footer: (
     <Button variant='link' asChild>
-      <Link to='/signup' hash={true}>
+      <Link to='/signup' search={true}>
         New here? Create an account
       </Link>
     </Button>
   ),
 });
 
-export const Route = createFileRoute('/_auth/login')({ component: LoginPage });
+export const Route = createFileRoute('/_auth/login')({
+  validateSearch: invitationSearchSchema,
+  component: LoginPage,
+});
 
 function LoginPage() {
   const navigate = useNavigate();
+  const token = Route.useSearch({ select: ({ invitation }) => invitation });
   const [error, setError] = useState('');
   const [isHydrated, setIsHydrated] = useState(false);
   useEffect(() => setIsHydrated(true), []);
@@ -56,9 +61,10 @@ function LoginPage() {
           return;
         }
 
-        const token = window.location.hash.slice(1);
         await navigate(
-          token ? { to: '/invitations', hash: token } : { to: '/' },
+          token
+            ? { to: '/invitations/$token', params: { token } }
+            : { to: '/' },
         );
       } catch {
         setError('Unable to connect. Please try again.');

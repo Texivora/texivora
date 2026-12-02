@@ -1,12 +1,6 @@
 import type { Database } from '@texivora/database';
-import {
-  applications,
-  invitations,
-  workspaces,
-} from '@texivora/database/schema';
 import { APIError } from 'better-auth/api';
-import { and, eq, gt, isNull } from 'drizzle-orm';
-import { hashInvitationToken } from './sharing';
+import { findOpenInvitation } from './sharing';
 
 export function createSignupPolicy(
   db: Database,
@@ -29,24 +23,9 @@ export function createSignupPolicy(
       return false;
     }
 
-    const [invitation] = await db
-      .select({ id: invitations.id })
-      .from(invitations)
-      .innerJoin(applications, eq(invitations.applicationId, applications.id))
-      .innerJoin(workspaces, eq(applications.workspaceId, workspaces.id))
-      .where(
-        and(
-          eq(invitations.tokenHash, await hashInvitationToken(token)),
-          eq(invitations.email, address),
-          isNull(invitations.acceptedAt),
-          isNull(invitations.revokedAt),
-          gt(invitations.expiresAt, new Date()),
-          isNull(workspaces.deletedAt),
-        ),
-      )
-      .limit(1);
+    const invitation = await findOpenInvitation(db, token);
 
-    return Boolean(invitation);
+    return invitation?.email === address;
   }
 
   return {

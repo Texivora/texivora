@@ -183,3 +183,7 @@ CI runs only affected packages. Merging to main deploys affected apps. Open: HTT
 ## 2026-12-02 — Application icons
 
 The user asked that applications show their site's favicon, fall back to a monogram, and let owners upload an icon or switch between the three. The choice and both stored images are separate columns, so switching loses nothing. Favicons are copied to R2 instead of linked, so viewers' browsers do not contact other sites. The additive migration gives existing applications the favicon choice; they show a monogram until an owner refreshes the site icon.
+
+## 2026-12-02 — Invitation links
+
+The user chose `/invitations/{token}` over a URL fragment. The value stays an unguessable token rather than the invitation ID because the database stores only its hash. Login and signup carry it in the `invitation` search parameter. Fragment links are no longer read; production had no open invitations.

@@ -14,6 +14,7 @@ import { Input } from '@texivora/ui/components/input';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import { authClient } from '../../lib/auth-client';
+import { invitationSearchSchema } from './-invitation-search';
 import { createAuthLayout } from './-layout';
 
 const SignupLayout = createAuthLayout({
@@ -23,7 +24,7 @@ const SignupLayout = createAuthLayout({
   description: 'One place for your workspaces and client applications.',
   footer: (
     <Button variant='link' asChild>
-      <Link to='/login' hash={true}>
+      <Link to='/login' search={true}>
         Already have an account? Sign in
       </Link>
     </Button>
@@ -31,11 +32,13 @@ const SignupLayout = createAuthLayout({
 });
 
 export const Route = createFileRoute('/_auth/signup')({
+  validateSearch: invitationSearchSchema,
   component: SignupPage,
 });
 
 function SignupPage() {
   const navigate = useNavigate();
+  const token = Route.useSearch({ select: ({ invitation }) => invitation });
   const [error, setError] = useState('');
   const [isHydrated, setIsHydrated] = useState(false);
   useEffect(() => setIsHydrated(true), []);
@@ -52,7 +55,6 @@ function SignupPage() {
       setError('');
 
       try {
-        const token = window.location.hash.slice(1);
         const result = await authClient.signUp.email(
           value,
           token ? { headers: { 'x-invitation-token': token } } : undefined,
@@ -65,7 +67,9 @@ function SignupPage() {
         }
 
         await navigate(
-          token ? { to: '/invitations', hash: token } : { to: '/' },
+          token
+            ? { to: '/invitations/$token', params: { token } }
+            : { to: '/' },
         );
       } catch {
         setError('Unable to connect. Please try again.');

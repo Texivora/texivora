@@ -13,7 +13,7 @@ import { validateRequestInput } from './input';
 import type { Operation } from './logger';
 import { createManagement } from './management';
 import { withServerContext } from './request';
-import { createSharing } from './sharing';
+import { createSharing, findOpenInvitation } from './sharing';
 
 async function withManagement<T>(
   operation: Operation,
@@ -158,8 +158,7 @@ export const inviteClient = createServerFn({ method: 'POST' })
   .handler(({ data }) =>
     withSharing('invitation.create', async (sharing, context) => {
       const invitation = await sharing.invite(data.applicationId, data.email);
-      const link = new URL('/invitations', context.baseUrl);
-      link.hash = invitation.token;
+      const link = new URL(`/invitations/${invitation.token}`, context.baseUrl);
 
       try {
         await context.sendEmail(
@@ -180,12 +179,32 @@ export const inviteClient = createServerFn({ method: 'POST' })
     }),
   );
 
+// POST keeps the token out of server-function URLs.
+export const getInvitation = createServerFn({ method: 'POST' })
+  .validator(
+    validateRequestInput('invitation.read', z.object({ token: z.string() })),
+  )
+  .handler(({ data }) =>
+    withServerContext('invitation.read', async (context) => {
+      const [invitation, session] = await Promise.all([
+        findOpenInvitation(context.db, data.token),
+        context.auth.api.getSession({
+          headers: sessionRequestHeaders(getRequestHeaders()),
+        }),
+      ]);
+      const userEmail = session?.user.email ?? null;
+
+      return {
+        isOpen: Boolean(invitation),
+        isRecipient: invitation?.email === userEmail?.toLowerCase(),
+        userEmail,
+      };
+    }),
+  );
+
 export const acceptInvitation = createServerFn({ method: 'POST' })
   .validator(
-    validateRequestInput(
-      'invitation.accept',
-      z.object({ token: z.string().min(60).max(200) }),
-    ),
+    validateRequestInput('invitation.accept', z.object({ token: z.uuid() })),
   )
   .handler(({ data }) =>
     withSharing('invitation.accept', (sharing) => sharing.accept(data.token)),

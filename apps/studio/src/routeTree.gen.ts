@@ -11,11 +11,11 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthRouteImport } from './routes/_auth'
 import { Route as StudioRouteImport } from './routes/_studio'
-import { Route as InvitationsRouteImport } from './routes/invitations'
 import { Route as AuthLoginRouteImport } from './routes/_auth/login'
 import { Route as AuthSignupRouteImport } from './routes/_auth/signup'
 import { Route as StudioIndexRouteImport } from './routes/_studio/index'
 import { Route as StudioSettingsRouteImport } from './routes/_studio/settings'
+import { Route as InvitationsTokenRouteImport } from './routes/invitations/$token'
 import { Route as StudioSplatRouteImport } from './routes/studio.$'
 import { Route as StudioApplicationsIndexRouteImport } from './routes/_studio/applications/index'
 import { Route as StudioApplicationsApplicationIdRouteImport } from './routes/_studio/applications/$applicationId'
@@ -39,11 +39,6 @@ const StudioRoute = StudioRouteImport.update({
   id: '/_studio',
   getParentRoute: () => rootRouteImport,
 } as any)
-const InvitationsRoute = InvitationsRouteImport.update({
-  id: '/invitations',
-  path: '/invitations',
-  getParentRoute: () => rootRouteImport,
-} as any)
 const AuthLoginRoute = AuthLoginRouteImport.update({
   id: '/login',
   path: '/login',
@@ -63,6 +58,11 @@ const StudioSettingsRoute = StudioSettingsRouteImport.update({
   id: '/settings',
   path: '/settings',
   getParentRoute: () => StudioRoute,
+} as any)
+const InvitationsTokenRoute = InvitationsTokenRouteImport.update({
+  id: '/invitations/$token',
+  path: '/invitations/$token',
+  getParentRoute: () => rootRouteImport,
 } as any)
 const StudioSplatRoute = StudioSplatRouteImport.update({
   id: '/studio/$',
@@ -146,10 +146,10 @@ const ApiWorkspacesWorkspaceIdImageRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof StudioIndexRoute
-  '/invitations': typeof InvitationsRoute
   '/login': typeof AuthLoginRoute
   '/signup': typeof AuthSignupRoute
   '/settings': typeof StudioSettingsRouteWithChildren
+  '/invitations/$token': typeof InvitationsTokenRoute
   '/studio/$': typeof StudioSplatRoute
   '/applications/$applicationId': typeof StudioApplicationsApplicationIdRoute
   '/workspaces/$workspaceId': typeof StudioWorkspacesWorkspaceIdRoute
@@ -167,9 +167,9 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof StudioIndexRoute
-  '/invitations': typeof InvitationsRoute
   '/login': typeof AuthLoginRoute
   '/signup': typeof AuthSignupRoute
+  '/invitations/$token': typeof InvitationsTokenRoute
   '/studio/$': typeof StudioSplatRoute
   '/applications/$applicationId': typeof StudioApplicationsApplicationIdRoute
   '/workspaces/$workspaceId': typeof StudioWorkspacesWorkspaceIdRoute
@@ -189,10 +189,10 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_auth': typeof AuthRouteWithChildren
   '/_studio': typeof StudioRouteWithChildren
-  '/invitations': typeof InvitationsRoute
   '/_auth/login': typeof AuthLoginRoute
   '/_auth/signup': typeof AuthSignupRoute
   '/_studio/settings': typeof StudioSettingsRouteWithChildren
+  '/invitations/$token': typeof InvitationsTokenRoute
   '/studio/$': typeof StudioSplatRoute
   '/_studio/': typeof StudioIndexRoute
   '/_studio/applications/$applicationId': typeof StudioApplicationsApplicationIdRoute
@@ -213,10 +213,10 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
-    | '/invitations'
     | '/login'
     | '/signup'
     | '/settings'
+    | '/invitations/$token'
     | '/studio/$'
     | '/applications/$applicationId'
     | '/workspaces/$workspaceId'
@@ -234,9 +234,9 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
-    | '/invitations'
     | '/login'
     | '/signup'
+    | '/invitations/$token'
     | '/studio/$'
     | '/applications/$applicationId'
     | '/workspaces/$workspaceId'
@@ -255,10 +255,10 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_auth'
     | '/_studio'
-    | '/invitations'
     | '/_auth/login'
     | '/_auth/signup'
     | '/_studio/settings'
+    | '/invitations/$token'
     | '/studio/$'
     | '/_studio/'
     | '/_studio/applications/$applicationId'
@@ -279,7 +279,7 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   AuthRoute: typeof AuthRouteWithChildren
   StudioRoute: typeof StudioRouteWithChildren
-  InvitationsRoute: typeof InvitationsRoute
+  InvitationsTokenRoute: typeof InvitationsTokenRoute
   StudioSplatRoute: typeof StudioSplatRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiApplicationsApplicationIdIconRoute: typeof ApiApplicationsApplicationIdIconRoute
@@ -300,13 +300,6 @@ declare module '@tanstack/react-router' {
       path: ''
       fullPath: '/'
       preLoaderRoute: typeof StudioRouteImport
-      parentRoute: typeof rootRouteImport
-    }
-    '/invitations': {
-      id: '/invitations'
-      path: '/invitations'
-      fullPath: '/invitations'
-      preLoaderRoute: typeof InvitationsRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_auth/login': {
@@ -336,6 +329,13 @@ declare module '@tanstack/react-router' {
       fullPath: '/settings'
       preLoaderRoute: typeof StudioSettingsRouteImport
       parentRoute: typeof StudioRoute
+    }
+    '/invitations/$token': {
+      id: '/invitations/$token'
+      path: '/invitations/$token'
+      fullPath: '/invitations/$token'
+      preLoaderRoute: typeof InvitationsTokenRouteImport
+      parentRoute: typeof rootRouteImport
     }
     '/studio/$': {
       id: '/studio/$'
@@ -498,7 +498,7 @@ const StudioRouteWithChildren =
 const rootRouteChildren: RootRouteChildren = {
   AuthRoute: AuthRouteWithChildren,
   StudioRoute: StudioRouteWithChildren,
-  InvitationsRoute: InvitationsRoute,
+  InvitationsTokenRoute: InvitationsTokenRoute,
   StudioSplatRoute: StudioSplatRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiApplicationsApplicationIdIconRoute: ApiApplicationsApplicationIdIconRoute,

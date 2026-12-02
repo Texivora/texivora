@@ -34,7 +34,7 @@ texivora/
 │   │   │   │   │   ├── index.tsx
 │   │   │   │   │   ├── index/-components/sharing.tsx
 │   │   │   │   │   └── workspaces.tsx
-│   │   │   │   └── invitations.tsx
+│   │   │   │   └── invitations/$token.tsx
 │   │   │   ├── server/
 │   │   │   ├── lib/
 │   │   │   └── styles/
