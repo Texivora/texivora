@@ -11,6 +11,7 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { createMailer } from './email';
 import { parseEnvironment } from './environment';
 import { createOperationLogger, type Operation } from './logger';
+import { createSignupPolicy } from './signup-policy';
 
 export function createContext(
   executionId = crypto.randomUUID(),
@@ -35,6 +36,7 @@ export function createContext(
       minPasswordLength: 12,
       requireEmailVerification: false,
     },
+    databaseHooks: createSignupPolicy(database.db, config),
     rateLimit: {
       enabled: true,
       window: 60,

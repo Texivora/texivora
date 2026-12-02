@@ -23,7 +23,9 @@ const SignupLayout = createAuthLayout({
   description: 'One place for your workspaces and client applications.',
   footer: (
     <Button variant='link' asChild>
-      <Link to='/login'>Already have an account? Sign in</Link>
+      <Link to='/login' hash={true}>
+        Already have an account? Sign in
+      </Link>
     </Button>
   ),
 });
@@ -50,7 +52,11 @@ function SignupPage() {
       setError('');
 
       try {
-        const result = await authClient.signUp.email(value);
+        const token = window.location.hash.slice(1);
+        const result = await authClient.signUp.email(
+          value,
+          token ? { headers: { 'x-invitation-token': token } } : undefined,
+        );
 
         if (result.error) {
           setError(result.error.message ?? 'Unable to create account.');
@@ -58,7 +64,9 @@ function SignupPage() {
           return;
         }
 
-        await navigate({ to: '/' });
+        await navigate(
+          token ? { to: '/invitations', hash: token } : { to: '/' },
+        );
       } catch {
         setError('Unable to connect. Please try again.');
       }

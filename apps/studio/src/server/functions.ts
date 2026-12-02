@@ -148,7 +148,7 @@ export const inviteClient = createServerFn({ method: 'POST' })
         await context.sendEmail(
           data.email,
           'An application has been shared with you',
-          `Sign in with this email address and accept your invitation: ${link.href}\nThis invitation expires in 48 hours.`,
+          `Open this link to create your account or sign in with this email address, then accept your invitation: ${link.href}\nThis invitation expires in 48 hours.`,
         );
       } catch (error) {
         context.logger.diagnostic('email.delivery_failed');

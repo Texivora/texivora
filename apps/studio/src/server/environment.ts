@@ -13,6 +13,8 @@ const environmentSchema = z
       )
       .optional(),
     EMAIL_FROM: z.email().optional(),
+    SIGNUP_MODE: z.enum(['open', 'invited']).optional(),
+    SIGNUP_OWNER_EMAIL: z.email().optional(),
     EMAIL: z
       .custom<SendEmail>(
         (value) =>
@@ -78,6 +80,13 @@ const environmentSchema = z
   })
   .transform((config) => ({
     ...config,
+    SIGNUP_MODE:
+      config.SIGNUP_MODE ??
+      (['localhost', '127.0.0.1', '[::1]'].includes(
+        new URL(config.BETTER_AUTH_URL).hostname,
+      )
+        ? ('open' as const)
+        : ('invited' as const)),
     EMAIL_DELIVERY:
       config.EMAIL_DELIVERY ?? (config.MAILPIT_URL ? 'mailpit' : 'disabled'),
   }));

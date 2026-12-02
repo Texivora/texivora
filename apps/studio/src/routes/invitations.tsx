@@ -74,14 +74,20 @@ function InvitationPage() {
           ) : (
             <>
               <p className='text-sm text-muted-foreground'>
-                Sign in or create an account with the invited email address in a
-                new tab, then reopen your invitation link.
+                Create an account or sign in with the invited email address.
               </p>
-              <Button asChild>
-                <a href='/login' target='_blank' rel='noreferrer'>
-                  Sign in or create account
-                </a>
-              </Button>
+              <div className='flex flex-wrap gap-3'>
+                <Button asChild>
+                  <Link to='/signup' hash={token}>
+                    Create account
+                  </Link>
+                </Button>
+                <Button variant='outline' asChild>
+                  <Link to='/login' hash={token}>
+                    Sign in
+                  </Link>
+                </Button>
+              </div>
             </>
           )}
           {error ? (

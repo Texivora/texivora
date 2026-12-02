@@ -22,7 +22,9 @@ const LoginLayout = createAuthLayout({
   description: 'Sign in to your Studio.',
   footer: (
     <Button variant='link' asChild>
-      <Link to='/signup'>New here? Create an account</Link>
+      <Link to='/signup' hash={true}>
+        New here? Create an account
+      </Link>
     </Button>
   ),
 });
@@ -54,7 +56,10 @@ function LoginPage() {
           return;
         }
 
-        await navigate({ to: '/' });
+        const token = window.location.hash.slice(1);
+        await navigate(
+          token ? { to: '/invitations', hash: token } : { to: '/' },
+        );
       } catch {
         setError('Unable to connect. Please try again.');
       }

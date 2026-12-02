@@ -23,6 +23,7 @@ import { createAuthRateLimitStorage } from '../src/server/auth-rate-limit';
 import { createManagement } from '../src/server/management';
 import { commitMutation } from '../src/server/mutation';
 import { createSharing } from '../src/server/sharing';
+import { createSignupPolicy } from '../src/server/signup-policy';
 
 const runtime = new Miniflare(
   convertV4MiniflareOptions({
@@ -520,6 +521,63 @@ describe('D1 durable auth limits', () => {
       allowed: true,
     });
     await expect(store.consume(key, { max: 0, window: 60 })).rejects.toThrow();
+  });
+});
+
+describe('invitation-only sign-up', () => {
+  it('admits only the owner and holders of a live invitation for that email', async () => {
+    const { first, sharing } = await fixture();
+    const ownerEmail = `${crypto.randomUUID()}@example.test`;
+    const auth = betterAuth({
+      ...createAuthPolicy('https://studio.example.test'),
+      secret: 'integration-test-secret-at-least-thirty-two-characters',
+      database: drizzleAdapter(db, {
+        provider: 'sqlite',
+        schema,
+        transaction: false,
+      }),
+      emailAndPassword: { enabled: true, requireEmailVerification: false },
+      databaseHooks: createSignupPolicy(db, {
+        SIGNUP_MODE: 'invited',
+        SIGNUP_OWNER_EMAIL: ownerEmail,
+      }),
+      logger: { disabled: true },
+    });
+
+    async function signUp(email: string, token?: string) {
+      const response = await auth.handler(
+        new Request('https://studio.example.test/api/auth/sign-up/email', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            origin: 'https://studio.example.test',
+            ...(token ? { 'x-invitation-token': token } : {}),
+          },
+          body: JSON.stringify({
+            name: 'Sign-up test',
+            email,
+            password: 'Local-test-password-123!',
+          }),
+        }),
+      );
+
+      return response.status;
+    }
+
+    const invited = `${crypto.randomUUID()}@example.test`;
+    const invitation = await sharing.invite(first.id, invited);
+    expect(await signUp(invited)).toBe(403);
+    expect(await signUp(invited, 'wrong-token')).toBe(403);
+    expect(await signUp('other@example.test', invitation.token)).toBe(403);
+    expect(await signUp(invited.toUpperCase(), invitation.token)).toBe(200);
+    expect(await signUp(ownerEmail)).toBe(200);
+    const revokedEmail = `${crypto.randomUUID()}@example.test`;
+    const revoked = await sharing.invite(first.id, revokedEmail);
+    await sharing.revoke(first.id, { invitationId: revoked.invitationId });
+    expect(await signUp(revokedEmail, revoked.token)).toBe(403);
+    expect(
+      await db.select().from(user).where(eq(user.email, revokedEmail)),
+    ).toEqual([]);
   });
 });
 
