@@ -26,6 +26,7 @@ import { Route as StudioWorkspacesWorkspaceIdRouteImport } from './routes/studio
 import { Route as ApiWorkspacesWorkspaceIdImageRouteImport } from './routes/api/workspaces/$workspaceId/image'
 import { Route as StudioSettingsApplicationsIndexRouteImport } from './routes/studio/settings/applications/index'
 import { Route as StudioSettingsApplicationsApplicationIdRouteImport } from './routes/studio/settings/applications/$applicationId'
+import { Route as StudioSettingsApplicationsNewRouteImport } from './routes/studio/settings/applications/new'
 import { Route as StudioSettingsWorkspacesIndexRouteImport } from './routes/studio/settings/workspaces/index'
 import { Route as StudioSettingsWorkspacesWorkspaceIdRouteImport } from './routes/studio/settings/workspaces/$workspaceId'
 
@@ -118,6 +119,12 @@ const StudioSettingsApplicationsApplicationIdRoute =
     path: '/applications/$applicationId',
     getParentRoute: () => StudioSettingsRoute,
   } as any)
+const StudioSettingsApplicationsNewRoute =
+  StudioSettingsApplicationsNewRouteImport.update({
+    id: '/applications/new',
+    path: '/applications/new',
+    getParentRoute: () => StudioSettingsRoute,
+  } as any)
 const StudioSettingsWorkspacesIndexRoute =
   StudioSettingsWorkspacesIndexRouteImport.update({
     id: '/workspaces/',
@@ -147,6 +154,7 @@ export interface FileRoutesByFullPath {
   '/studio/workspaces/': typeof StudioWorkspacesIndexRoute
   '/api/workspaces/$workspaceId/image': typeof ApiWorkspacesWorkspaceIdImageRoute
   '/studio/settings/applications/$applicationId': typeof StudioSettingsApplicationsApplicationIdRoute
+  '/studio/settings/applications/new': typeof StudioSettingsApplicationsNewRoute
   '/studio/settings/workspaces/$workspaceId': typeof StudioSettingsWorkspacesWorkspaceIdRoute
   '/studio/settings/applications/': typeof StudioSettingsApplicationsIndexRoute
   '/studio/settings/workspaces/': typeof StudioSettingsWorkspacesIndexRoute
@@ -165,6 +173,7 @@ export interface FileRoutesByTo {
   '/studio/workspaces': typeof StudioWorkspacesIndexRoute
   '/api/workspaces/$workspaceId/image': typeof ApiWorkspacesWorkspaceIdImageRoute
   '/studio/settings/applications/$applicationId': typeof StudioSettingsApplicationsApplicationIdRoute
+  '/studio/settings/applications/new': typeof StudioSettingsApplicationsNewRoute
   '/studio/settings/workspaces/$workspaceId': typeof StudioSettingsWorkspacesWorkspaceIdRoute
   '/studio/settings/applications': typeof StudioSettingsApplicationsIndexRoute
   '/studio/settings/workspaces': typeof StudioSettingsWorkspacesIndexRoute
@@ -187,6 +196,7 @@ export interface FileRoutesById {
   '/studio/workspaces/': typeof StudioWorkspacesIndexRoute
   '/api/workspaces/$workspaceId/image': typeof ApiWorkspacesWorkspaceIdImageRoute
   '/studio/settings/applications/$applicationId': typeof StudioSettingsApplicationsApplicationIdRoute
+  '/studio/settings/applications/new': typeof StudioSettingsApplicationsNewRoute
   '/studio/settings/workspaces/$workspaceId': typeof StudioSettingsWorkspacesWorkspaceIdRoute
   '/studio/settings/applications/': typeof StudioSettingsApplicationsIndexRoute
   '/studio/settings/workspaces/': typeof StudioSettingsWorkspacesIndexRoute
@@ -209,6 +219,7 @@ export interface FileRouteTypes {
     | '/studio/workspaces/'
     | '/api/workspaces/$workspaceId/image'
     | '/studio/settings/applications/$applicationId'
+    | '/studio/settings/applications/new'
     | '/studio/settings/workspaces/$workspaceId'
     | '/studio/settings/applications/'
     | '/studio/settings/workspaces/'
@@ -227,6 +238,7 @@ export interface FileRouteTypes {
     | '/studio/workspaces'
     | '/api/workspaces/$workspaceId/image'
     | '/studio/settings/applications/$applicationId'
+    | '/studio/settings/applications/new'
     | '/studio/settings/workspaces/$workspaceId'
     | '/studio/settings/applications'
     | '/studio/settings/workspaces'
@@ -248,6 +260,7 @@ export interface FileRouteTypes {
     | '/studio/workspaces/'
     | '/api/workspaces/$workspaceId/image'
     | '/studio/settings/applications/$applicationId'
+    | '/studio/settings/applications/new'
     | '/studio/settings/workspaces/$workspaceId'
     | '/studio/settings/applications/'
     | '/studio/settings/workspaces/'
@@ -383,6 +396,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StudioSettingsApplicationsApplicationIdRouteImport
       parentRoute: typeof StudioSettingsRoute
     }
+    '/studio/settings/applications/new': {
+      id: '/studio/settings/applications/new'
+      path: '/applications/new'
+      fullPath: '/studio/settings/applications/new'
+      preLoaderRoute: typeof StudioSettingsApplicationsNewRouteImport
+      parentRoute: typeof StudioSettingsRoute
+    }
     '/studio/settings/workspaces/': {
       id: '/studio/settings/workspaces/'
       path: '/workspaces'
@@ -415,6 +435,7 @@ const AuthRouteWithChildren = AuthRoute._addFileChildren(AuthRouteChildren)
 interface StudioSettingsRouteChildren {
   StudioSettingsIndexRoute: typeof StudioSettingsIndexRoute
   StudioSettingsApplicationsApplicationIdRoute: typeof StudioSettingsApplicationsApplicationIdRoute
+  StudioSettingsApplicationsNewRoute: typeof StudioSettingsApplicationsNewRoute
   StudioSettingsWorkspacesWorkspaceIdRoute: typeof StudioSettingsWorkspacesWorkspaceIdRoute
   StudioSettingsApplicationsIndexRoute: typeof StudioSettingsApplicationsIndexRoute
   StudioSettingsWorkspacesIndexRoute: typeof StudioSettingsWorkspacesIndexRoute
@@ -424,6 +445,7 @@ const StudioSettingsRouteChildren: StudioSettingsRouteChildren = {
   StudioSettingsIndexRoute: StudioSettingsIndexRoute,
   StudioSettingsApplicationsApplicationIdRoute:
     StudioSettingsApplicationsApplicationIdRoute,
+  StudioSettingsApplicationsNewRoute: StudioSettingsApplicationsNewRoute,
   StudioSettingsWorkspacesWorkspaceIdRoute:
     StudioSettingsWorkspacesWorkspaceIdRoute,
   StudioSettingsApplicationsIndexRoute: StudioSettingsApplicationsIndexRoute,

@@ -125,6 +125,61 @@ async function fixture() {
 }
 
 describe('PostgreSQL authorization and invitations', () => {
+  it('filters settings in SQL by literal name and owned workspace, excluding clients and other tenants', async () => {
+    const { management, workspace, first, client, stranger, sharing } =
+      await fixture();
+    const secondWorkspace = await management.saveWorkspace({
+      name: 'Percent % workspace',
+    });
+    const foreign = createManagement(database.db, stranger.id);
+    const foreignWorkspace = await foreign.saveWorkspace({
+      name: 'Foreign workspace',
+    });
+
+    if (!secondWorkspace || !foreignWorkspace) {
+      throw new Error('Expected workspaces.');
+    }
+
+    const second = await management.saveApplication(secondWorkspace.id, {
+      name: 'First 100% literal',
+      description: '',
+      externalUrl: '',
+    });
+    await foreign.saveApplication(foreignWorkspace.id, {
+      name: 'First private',
+      description: '',
+      externalUrl: '',
+    });
+    expect(
+      (await management.searchManagedApplications('fIR')).map(
+        (item) => item.id,
+      ),
+    ).toEqual(expect.arrayContaining([first.id, second?.id]));
+    expect(
+      (await management.searchManagedApplications('first', workspace.id)).map(
+        (item) => item.id,
+      ),
+    ).toEqual([first.id]);
+    expect(
+      await management.searchManagedApplications('', foreignWorkspace.id),
+    ).toEqual([]);
+    expect(
+      (await management.searchManagedApplications('%')).map((item) => item.id),
+    ).toEqual([second?.id]);
+    expect(await management.searchManagedApplications('_')).toEqual([]);
+    expect(
+      (await management.listWorkspaces('%')).map((item) => item.id),
+    ).toEqual([secondWorkspace.id]);
+    expect(await management.listWorkspaces('Foreign')).toEqual([]);
+    const invitation = await sharing.invite(first.id, client.email);
+    await createSharing(database.db, client).accept(invitation.token);
+    const clientManagement = createManagement(database.db, client.id);
+    expect(await clientManagement.listApplications()).toHaveLength(1);
+    expect(
+      await clientManagement.searchManagedApplications('First', workspace.id),
+    ).toEqual([]);
+  });
+
   it('deletes only owned workspaces, revokes grants and invitations, and preserves audit records', async () => {
     const { owner, client, stranger, workspace, first, management, sharing } =
       await fixture();

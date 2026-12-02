@@ -47,6 +47,27 @@ export const listApplications = createServerFn({ method: 'GET' }).handler(() =>
     management.listApplications(),
   ),
 );
+const settingsFilterInput = z.object({
+  query: z.string().trim().max(100).default(''),
+  workspace: z.uuid().optional(),
+});
+
+export const searchWorkspaceSettings = createServerFn({ method: 'GET' })
+  .validator(validateRequestInput('workspaces.list', settingsFilterInput))
+  .handler(({ data }) =>
+    withManagement('workspaces.list', (management) =>
+      management.listWorkspaces(data.query),
+    ),
+  );
+
+export const searchApplicationSettings = createServerFn({ method: 'GET' })
+  .validator(validateRequestInput('applications.list', settingsFilterInput))
+  .handler(({ data }) =>
+    withManagement('applications.list', (management) =>
+      management.searchManagedApplications(data.query, data.workspace),
+    ),
+  );
+
 export const saveWorkspace = createServerFn({ method: 'POST' })
   .validator(
     validateRequestInput(

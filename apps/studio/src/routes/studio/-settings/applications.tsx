@@ -1,12 +1,19 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
-import { Box, ChevronRight } from 'lucide-react';
+import { Button } from '@texivora/ui/components/button';
+import { Box, ChevronRight, Plus } from 'lucide-react';
 import { ApplicationForm } from '../-components/application-form';
+import { WorkspaceAvatar } from '../-components/workspace-avatar';
 import { SettingsFilter } from './filter';
 import { ApplicationsSettingsLayout } from './layout';
+import { settingsApplicationQueryOptions } from './queries';
 import { useSettings } from './use-settings';
+import { SettingsWorkspaceFilter } from './workspace-filter';
 
 export function ApplicationSettings() {
   const {
+    user,
+    workspaceFilter,
     isDetail,
     application,
     selected,
@@ -14,6 +21,12 @@ export function ApplicationSettings() {
     workspaces,
     settingsQuery,
   } = useSettings();
+
+  const results = useQuery({
+    ...settingsApplicationQueryOptions(user.id, settingsQuery, workspaceFilter),
+    enabled: !isDetail,
+    placeholderData: keepPreviousData,
+  });
 
   if (isDetail) {
     if (!application || !selected) {
@@ -43,9 +56,7 @@ export function ApplicationSettings() {
   const ownedIds = new Set(workspaces.data?.map((item) => item.id));
   const managed =
     applications.data?.filter((item) => ownedIds.has(item.workspaceId)) ?? [];
-  const matches = managed.filter((item) =>
-    item.name.toLowerCase().includes(settingsQuery.toLowerCase()),
-  );
+  const matches = results.data ?? [];
 
   return (
     <ApplicationsSettingsLayout>
@@ -53,7 +64,24 @@ export function ApplicationSettings() {
         {managed.length} applications · Select an application to manage its
         details.
       </p>
-      <SettingsFilter />
+      <div className='flex flex-wrap items-center gap-3'>
+        <SettingsFilter />
+        <SettingsWorkspaceFilter />
+        <Button asChild className='h-10 px-3 py-2'>
+          <Link to='/studio/settings/applications/new'>
+            <Plus />
+            New application
+          </Link>
+        </Button>
+      </div>
+      {results.isFetching && (
+        <p role='status' className='text-sm text-muted-foreground'>
+          Updating applications…
+        </p>
+      )}
+      {results.isError && (
+        <p role='alert'>Unable to filter applications. Please try again.</p>
+      )}
       <div className='overflow-hidden rounded-xl border bg-card/30'>
         {matches.map((item) => (
           <Link
@@ -69,12 +97,27 @@ export function ApplicationSettings() {
               <span className='block truncate text-sm font-medium'>
                 {item.name}
               </span>
-              <span className='mt-1 block truncate text-xs text-muted-foreground'>
-                {
-                  workspaces.data?.find(
-                    (workspace) => workspace.id === item.workspaceId,
-                  )?.name
-                }
+              <span className='mt-1 flex items-center gap-1.5 text-xs text-muted-foreground'>
+                <WorkspaceAvatar
+                  name={
+                    workspaces.data?.find(
+                      (workspace) => workspace.id === item.workspaceId,
+                    )?.name ?? 'Workspace'
+                  }
+                  imageUrl={
+                    workspaces.data?.find(
+                      (workspace) => workspace.id === item.workspaceId,
+                    )?.imageUrl
+                  }
+                  className='size-4 shrink-0 rounded-sm'
+                />
+                <span className='truncate'>
+                  {
+                    workspaces.data?.find(
+                      (workspace) => workspace.id === item.workspaceId,
+                    )?.name
+                  }
+                </span>
               </span>
             </span>
             <ChevronRight
@@ -83,7 +126,7 @@ export function ApplicationSettings() {
             />
           </Link>
         ))}
-        {matches.length === 0 && (
+        {!results.isPending && !results.isError && matches.length === 0 && (
           <p className='p-8 text-center text-sm text-muted-foreground'>
             No applications found.
           </p>

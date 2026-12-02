@@ -1,6 +1,6 @@
 import { useForm } from '@tanstack/react-form';
 import { useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { useLocation, useNavigate } from '@tanstack/react-router';
 import { applicationInput } from '@texivora/kernel';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { Button } from '@texivora/ui/components/button';
@@ -12,11 +12,23 @@ import {
   FieldSet,
 } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@texivora/ui/components/select';
 import { Textarea } from '@texivora/ui/components/textarea';
 import { useEffect, useState } from 'react';
+import { z } from 'zod';
 import { saveApplication } from '../../../server/functions';
 import { useWorkspace } from '../-hooks/workspace';
 import { FormActions } from './form-actions';
+
+const applicationFormSchema = applicationInput.extend({
+  workspaceId: z.uuid('Choose a workspace.'),
+});
 
 export function ApplicationForm() {
   const {
@@ -24,14 +36,25 @@ export function ApplicationForm() {
     selectedId: workspaceId,
     applicationId,
     applications,
+    workspaces,
   } = useWorkspace();
   const application = applications.data?.find(
     (item) => item.id === applicationId,
   );
   const navigate = useNavigate();
+  const isOnboarding = useLocation({
+    select: (location) =>
+      location.pathname === '/studio/settings/applications/new',
+  });
   const actorId = user.id;
 
   function onCancel() {
+    if (isOnboarding) {
+      void navigate({ to: '/studio/settings/applications' });
+
+      return;
+    }
+
     if (applicationId) {
       void navigate({
         to: '/studio/applications/$applicationId',
@@ -49,23 +72,25 @@ export function ApplicationForm() {
   const [isHydrated, setIsHydrated] = useState(false);
   const form = useForm({
     defaultValues: {
+      workspaceId: workspaceId ?? '',
       name: application?.name ?? '',
       description: application?.description ?? '',
       externalUrl: application?.externalUrl ?? '',
     },
-    validators: { onBlur: applicationInput, onSubmit: applicationInput },
+    validators: {
+      onBlur: applicationFormSchema,
+      onSubmit: applicationFormSchema,
+    },
     onSubmit: async ({ value }) => {
       setError('');
 
-      if (!workspaceId) {
-        return;
-      }
+      const { workspaceId: targetWorkspaceId, ...applicationValue } = value;
 
       try {
         const saved = await saveApplication({
           data: {
-            workspaceId,
-            value,
+            workspaceId: targetWorkspaceId,
+            value: applicationValue,
             ...(application ? { id: application.id } : {}),
           },
         });
@@ -78,6 +103,11 @@ export function ApplicationForm() {
             await navigate({
               to: '/studio/applications/$applicationId',
               params: { applicationId },
+            });
+          } else if (isOnboarding) {
+            await navigate({
+              to: '/studio/settings/applications/$applicationId',
+              params: { applicationId: saved.id },
             });
           } else {
             await navigate({
@@ -109,6 +139,37 @@ export function ApplicationForm() {
     >
       <FieldSet disabled={!isHydrated}>
         <FieldGroup>
+          {!workspaceId && (
+            <form.Field name='workspaceId'>
+              {(field) => (
+                <Field data-invalid={field.state.meta.errors.length > 0}>
+                  <FieldLabel htmlFor='application-workspace'>
+                    Workspace
+                  </FieldLabel>
+                  <Select
+                    value={field.state.value}
+                    onValueChange={field.handleChange}
+                  >
+                    <SelectTrigger
+                      id='application-workspace'
+                      aria-label='Application workspace'
+                      onBlur={field.handleBlur}
+                    >
+                      <SelectValue placeholder='Choose a workspace' />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {workspaces.data?.map((workspace) => (
+                        <SelectItem key={workspace.id} value={workspace.id}>
+                          {workspace.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  <FieldError errors={field.state.meta.errors} />
+                </Field>
+              )}
+            </form.Field>
+          )}
           <form.Field name='name'>
             {(field) => (
               <Field data-invalid={field.state.meta.errors.length > 0}>

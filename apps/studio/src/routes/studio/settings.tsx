@@ -4,6 +4,7 @@ import { SettingsShell } from './-settings/layout';
 import { loadStudioData } from './-utils/queries';
 
 const searchSchema = z.object({
+  workspace: z.uuid().optional().catch(undefined),
   settingsQuery: z.string().max(100).optional().catch(undefined),
 });
 

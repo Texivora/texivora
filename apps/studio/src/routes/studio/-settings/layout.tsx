@@ -76,11 +76,20 @@ const settingsLayout = defineResourceLayout.withLayout({
       { title, description, children },
       { composables },
     ) {
-      const { isDetail, section, selected, application, close } = useSettings();
+      const {
+        isDetail,
+        isNew,
+        workspaces,
+        section,
+        selected,
+        application,
+        close,
+      } = useSettings();
       const canEdit =
-        isDetail &&
-        Boolean(selected) &&
-        (section === 'workspaces' || Boolean(application));
+        (isNew && Boolean(workspaces.data?.length)) ||
+        (isDetail &&
+          Boolean(selected) &&
+          (section === 'workspaces' || Boolean(application)));
 
       return (
         <composables.Frame>

@@ -4,6 +4,7 @@ export * from './avatar';
 export * from './badge';
 export * from './brand';
 export * from './brand-mark';
+export * from './breadcrumb';
 export * from './button';
 export * from './card';
 export * from './context-menu';

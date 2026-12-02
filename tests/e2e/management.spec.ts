@@ -1030,3 +1030,156 @@ test('settings overlay persists across sections, deep-links resources and suppor
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(dialog).toHaveCount(0);
 });
+
+test('settings debounce server search, filter applications by workspace, and onboard inline', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  const suffix = crypto.randomUUID().slice(0, 8);
+  await register(
+    page,
+    `settings-search-${suffix}@example.test`,
+    'Search owner',
+  );
+  const firstWorkspace = `Studio alpha ${suffix}`;
+  const firstPath = await createWorkspace(page, firstWorkspace);
+  const firstApp = `Alpha portal ${suffix}`;
+  await createApplication(page, firstApp);
+  const secondWorkspace = `Studio beta ${suffix}`;
+  const secondPath = await createWorkspace(page, secondWorkspace);
+  const secondApp = `Beta portal ${suffix}`;
+  await createApplication(page, secondApp);
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await page.getByRole('menuitem', { name: 'Settings', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'Settings', exact: true });
+  await expect(dialog.locator('[data-slot="breadcrumb"]')).toBeVisible();
+  const newWorkspace = dialog.getByRole('link', {
+    name: 'New workspace',
+    exact: true,
+  });
+  await expect(newWorkspace).toBeVisible();
+  expect(
+    await newWorkspace.evaluate((element) =>
+      Boolean(element.closest('[data-slot="settings-footer"]')),
+    ),
+  ).toBe(false);
+  await dialog
+    .getByRole('navigation', { name: 'Settings sections' })
+    .getByRole('link', { name: /Applications/ })
+    .click();
+  await expect(
+    dialog.getByRole('link', { name: new RegExp(firstApp) }),
+  ).toBeVisible();
+  await expect(
+    dialog
+      .getByRole('link', { name: new RegExp(firstApp) })
+      .locator('[data-slot="avatar"]'),
+  ).toBeVisible();
+  const toolbarControls = [
+    dialog.getByLabel('Filter settings resources'),
+    dialog.getByRole('combobox', { name: 'Filter by workspace' }),
+    dialog.getByRole('link', { name: 'New application', exact: true }),
+  ];
+  const measurements = await Promise.all(
+    toolbarControls.map((control) =>
+      control.evaluate((element) => {
+        const styles = getComputedStyle(element);
+
+        return {
+          height: element.getBoundingClientRect().height,
+          top: styles.paddingTop,
+          bottom: styles.paddingBottom,
+          right: styles.paddingRight,
+        };
+      }),
+    ),
+  );
+  expect(
+    measurements.every(
+      (measurement) =>
+        measurement.height === 40 &&
+        measurement.top === '8px' &&
+        measurement.bottom === '8px' &&
+        measurement.right === '12px',
+    ),
+  ).toBe(true);
+  await dialog.getByRole('combobox', { name: 'Filter by workspace' }).click();
+  await expect(
+    page
+      .getByRole('option', { name: firstWorkspace, exact: true })
+      .locator('[data-slot="avatar"]'),
+  ).toBeVisible();
+  await page.getByRole('option', { name: firstWorkspace, exact: true }).click();
+  await expect(page).toHaveURL(
+    new RegExp(`workspace=${firstPath.split('/').at(-1)}`),
+  );
+  await expect(
+    dialog.getByRole('link', { name: new RegExp(secondApp) }),
+  ).toHaveCount(0);
+  await page.reload();
+  await expect(
+    dialog.getByRole('combobox', { name: 'Filter by workspace' }),
+  ).toContainText(firstWorkspace);
+  await expect(
+    dialog.getByRole('link', { name: new RegExp(firstApp) }),
+  ).toBeVisible();
+  const requests: string[] = [];
+  page.on('request', (request) => {
+    if (
+      request.url().includes('_serverFn') &&
+      decodeURIComponent(request.url()).includes('unlikely-match')
+    ) {
+      requests.push(request.url());
+    }
+  });
+  const filter = dialog.getByLabel('Filter settings resources');
+  await filter.pressSequentially('unlikely-match', { delay: 10 });
+  expect(requests).toHaveLength(0);
+  await expect(page).toHaveURL(/settingsQuery=unlikely-match/);
+  await expect(dialog.getByText('No applications found.')).toBeVisible();
+  expect(requests).toHaveLength(1);
+  await filter.fill('');
+  await expect(
+    dialog.getByRole('link', { name: new RegExp(firstApp) }),
+  ).toBeVisible();
+  await dialog.getByRole('combobox', { name: 'Filter by workspace' }).click();
+  await page
+    .getByRole('option', { name: secondWorkspace, exact: true })
+    .click();
+  await expect(page).toHaveURL(
+    new RegExp(`workspace=${secondPath.split('/').at(-1)}`),
+  );
+  await page.goBack();
+  await expect(
+    dialog.getByRole('combobox', { name: 'Filter by workspace' }),
+  ).toContainText(firstWorkspace);
+  await dialog
+    .getByRole('link', { name: 'New application', exact: true })
+    .click();
+  await expect(page).toHaveURL('/studio/settings/applications/new');
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await expect(dialog.getByLabel('Application name')).toBeVisible();
+  const newName = `Inline portal ${suffix}`;
+  await dialog.getByLabel('Application name').fill(newName);
+  await dialog
+    .getByRole('button', { name: 'Save application', exact: true })
+    .click();
+  await expect(dialog.getByText('Choose a workspace.')).toBeVisible();
+  await dialog.getByRole('combobox', { name: 'Application workspace' }).click();
+  await page
+    .getByRole('option', { name: secondWorkspace, exact: true })
+    .click();
+
+  await dialog
+    .getByRole('button', { name: 'Save application', exact: true })
+    .click();
+  await expect(
+    dialog.getByRole('heading', { name: newName, exact: true }),
+  ).toBeVisible();
+  await expect(page).toHaveURL(/\/studio\/settings\/applications\/[0-9a-f-]+$/);
+  await expect(page.getByRole('dialog')).toHaveCount(1);
+  await page.screenshot({
+    path: 'test-results/studio-settings-filtered.png',
+    fullPage: true,
+  });
+});

@@ -7,7 +7,9 @@ import {
 import { useWorkspace } from '../-hooks/workspace';
 
 export function useSettings() {
-  const { settingsQuery } = useSearch({ strict: false });
+  const { settingsQuery, workspace: workspaceFilter } = useSearch({
+    strict: false,
+  });
   const { workspaceId, applicationId } = useParams({ strict: false });
   const data = useWorkspace();
   const navigate = useNavigate();
@@ -15,6 +17,7 @@ export function useSettings() {
   const section = pathname.includes('/settings/applications')
     ? 'applications'
     : 'workspaces';
+  const isNew = pathname.endsWith('/applications/new');
   const isDetail = Boolean(workspaceId || applicationId);
   const isOpen = pathname.startsWith('/studio/settings');
   const application = data.applications.data?.find(
@@ -45,6 +48,8 @@ export function useSettings() {
 
   return {
     ...data,
+    isNew,
+    workspaceFilter,
     section,
     isDetail,
     isOpen,

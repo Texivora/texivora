@@ -13,7 +13,7 @@ import {
   authorizeApplication,
   workspaceInput,
 } from '@texivora/kernel';
-import { and, eq, exists, inArray, isNull, or } from 'drizzle-orm';
+import { and, asc, eq, exists, ilike, inArray, isNull, or } from 'drizzle-orm';
 
 export function createManagement(
   db: Database,
@@ -79,7 +79,7 @@ export function createManagement(
     return record.application;
   }
 
-  async function listWorkspaces() {
+  async function listWorkspaces(query = '') {
     const records = await db
       .select({
         id: workspaces.id,
@@ -88,8 +88,15 @@ export function createManagement(
       })
       .from(workspaces)
       .where(
-        and(eq(workspaces.ownerId, actorId), isNull(workspaces.deletedAt)),
-      );
+        and(
+          eq(workspaces.ownerId, actorId),
+          isNull(workspaces.deletedAt),
+          query
+            ? ilike(workspaces.name, `%${query.replace(/[\\%_]/g, '\\$&')}%`)
+            : undefined,
+        ),
+      )
+      .orderBy(asc(workspaces.name), asc(workspaces.id));
 
     return records.map(({ id, name, imageKey }) => ({
       id,
@@ -171,6 +178,30 @@ export function createManagement(
           ),
         ),
       );
+  }
+
+  async function searchManagedApplications(query = '', workspaceId?: string) {
+    return db
+      .select({
+        id: applications.id,
+        workspaceId: applications.workspaceId,
+        name: applications.name,
+        description: applications.description,
+        externalUrl: applications.externalUrl,
+      })
+      .from(applications)
+      .innerJoin(workspaces, eq(applications.workspaceId, workspaces.id))
+      .where(
+        and(
+          eq(workspaces.ownerId, actorId),
+          isNull(workspaces.deletedAt),
+          workspaceId ? eq(applications.workspaceId, workspaceId) : undefined,
+          query
+            ? ilike(applications.name, `%${query.replace(/[\\%_]/g, '\\$&')}%`)
+            : undefined,
+        ),
+      )
+      .orderBy(asc(applications.name), asc(applications.id));
   }
 
   async function saveWorkspace(input: unknown, id?: string) {
@@ -299,6 +330,7 @@ export function createManagement(
   }
 
   return {
+    searchManagedApplications,
     listWorkspaces,
     listApplications,
     saveWorkspace,

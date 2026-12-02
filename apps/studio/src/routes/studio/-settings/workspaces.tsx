@@ -1,22 +1,30 @@
+import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import { ChevronRight, Plus, Trash2 } from 'lucide-react';
-import { FormActions } from '../-components/form-actions';
 import { WorkspaceAvatar } from '../-components/workspace-avatar';
 import { WorkspaceForm } from '../workspaces/-components/form';
 import { WorkspaceImageEditor } from '../workspaces/-components/image-editor';
 import { SettingsFilter } from './filter';
 import { WorkspacesSettingsLayout } from './layout';
+import { settingsWorkspaceQueryOptions } from './queries';
 import { useSettings } from './use-settings';
 
 export function WorkspaceSettings() {
   const {
+    user,
     isDetail,
     selected: workspace,
     workspaces,
     applications,
     settingsQuery,
   } = useSettings();
+
+  const results = useQuery({
+    ...settingsWorkspaceQueryOptions(user.id, settingsQuery),
+    enabled: !isDetail,
+    placeholderData: keepPreviousData,
+  });
 
   if (isDetail) {
     if (!workspace) {
@@ -72,25 +80,30 @@ export function WorkspaceSettings() {
     );
   }
 
-  const matches =
-    workspaces.data?.filter((item) =>
-      item.name.toLowerCase().includes(settingsQuery.toLowerCase()),
-    ) ?? [];
+  const matches = results.data ?? [];
 
   return (
     <WorkspacesSettingsLayout>
       <p className='text-sm text-muted-foreground'>
         {workspaces.data?.length ?? 0} workspaces
       </p>
-      <FormActions>
-        <Button asChild>
+      <div className='flex flex-wrap items-center gap-3'>
+        <SettingsFilter />
+        <Button asChild className='h-10 px-3 py-2'>
           <Link to='/studio/workspaces' search={{ editor: 'new' }}>
             <Plus />
             New workspace
           </Link>
         </Button>
-      </FormActions>
-      <SettingsFilter />
+      </div>
+      {results.isFetching && (
+        <p role='status' className='text-sm text-muted-foreground'>
+          Updating workspaces…
+        </p>
+      )}
+      {results.isError && (
+        <p role='alert'>Unable to filter workspaces. Please try again.</p>
+      )}
       <div className='overflow-hidden rounded-xl border bg-card/30'>
         {matches.map((item) => (
           <Link
@@ -121,7 +134,7 @@ export function WorkspaceSettings() {
             />
           </Link>
         ))}
-        {matches.length === 0 && (
+        {!results.isPending && !results.isError && matches.length === 0 && (
           <p className='p-8 text-center text-sm text-muted-foreground'>
             No workspaces found.
           </p>

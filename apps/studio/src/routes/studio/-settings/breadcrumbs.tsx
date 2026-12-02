@@ -1,9 +1,16 @@
 import { Link } from '@tanstack/react-router';
-import { ChevronRight } from 'lucide-react';
+import {
+  Breadcrumb,
+  BreadcrumbItem,
+  BreadcrumbLink,
+  BreadcrumbList,
+  BreadcrumbPage,
+  BreadcrumbSeparator,
+} from '@texivora/ui/components/breadcrumb';
 import { useSettings } from './use-settings';
 
 export function SettingsBreadcrumbs() {
-  const { section, isDetail, selected, application } = useSettings();
+  const { section, isDetail, isNew, selected, application } = useSettings();
   const label = section === 'workspaces' ? 'Workspaces' : 'Applications';
   const destination =
     section === 'workspaces'
@@ -11,48 +18,38 @@ export function SettingsBreadcrumbs() {
       : '/studio/settings/applications';
   const name = section === 'workspaces' ? selected?.name : application?.name;
   let detail = null;
+  let sectionCrumb = <BreadcrumbPage>{label}</BreadcrumbPage>;
 
-  if (isDetail) {
+  if (isDetail || isNew) {
+    sectionCrumb = (
+      <BreadcrumbLink asChild>
+        <Link to={destination}>{label}</Link>
+      </BreadcrumbLink>
+    );
     detail = (
       <>
-        <li aria-hidden='true'>
-          <ChevronRight className='size-3.5 text-muted-foreground' />
-        </li>
-        <li
-          className='truncate font-medium text-foreground'
-          aria-current='page'
-        >
-          {name ?? 'Unavailable'}
-        </li>
+        <BreadcrumbSeparator />
+        <BreadcrumbItem className='min-w-0'>
+          <BreadcrumbPage className='truncate font-medium'>
+            {isNew ? 'New application' : (name ?? 'Unavailable')}
+          </BreadcrumbPage>
+        </BreadcrumbItem>
       </>
     );
   }
 
   return (
-    <nav aria-label='Settings breadcrumb' className='min-w-0'>
-      <ol className='flex min-w-0 items-center gap-2 text-sm text-muted-foreground'>
-        <li className='hidden sm:block'>
-          <Link
-            to='/studio/settings/workspaces'
-            className='transition-colors hover:text-foreground'
-          >
-            Settings
-          </Link>
-        </li>
-        <li aria-hidden='true' className='hidden sm:block'>
-          <ChevronRight className='size-3.5' />
-        </li>
-        <li>
-          <Link
-            to={destination}
-            aria-current={isDetail ? undefined : 'page'}
-            className='transition-colors hover:text-foreground'
-          >
-            {label}
-          </Link>
-        </li>
+    <Breadcrumb aria-label='Settings breadcrumb' className='min-w-0'>
+      <BreadcrumbList className='flex-nowrap'>
+        <BreadcrumbItem className='hidden sm:inline-flex'>
+          <BreadcrumbLink asChild>
+            <Link to='/studio/settings/workspaces'>Settings</Link>
+          </BreadcrumbLink>
+        </BreadcrumbItem>
+        <BreadcrumbSeparator className='hidden sm:block' />
+        <BreadcrumbItem>{sectionCrumb}</BreadcrumbItem>
         {detail}
-      </ol>
-    </nav>
+      </BreadcrumbList>
+    </Breadcrumb>
   );
 }
