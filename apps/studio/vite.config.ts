@@ -7,6 +7,11 @@ import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite-plus';
 
 export default defineConfig({
+  // Vite 8.4 fails to pre-bundle the font URLs inside this package.
+  optimizeDeps: { exclude: ['@tanstack/devtools'] },
+  environments: {
+    ssr: { optimizeDeps: { exclude: ['@tanstack/devtools'] } },
+  },
   plugins: [
     devtools(),
     cloudflare({ viteEnvironment: { name: 'ssr' } }),
