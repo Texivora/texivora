@@ -205,3 +205,9 @@ Feedback attachments are deleted from R2 when their GitHub issue closes, using a
 ## 2026-12-02 — Independent automated project releases
 
 Apps and packages use independent Changesets versions with no linked or fixed groups. Private projects are versioned and tagged without npm publishing. The existing six projects receive an initial 0.1.0 changeset; the root manifest is tooling only. PRs carry a changeset or an explicit empty changeset for non-release work. Successful main CI prepares a release PR; merging it applies generated versions/changelogs, and successful CI records immutable per-project tags. GITHUB_TOKEN-created release PRs receive an explicit workflow dispatch so they run CI without an additional secret. Existing automatic app deployments and deployed markers remain separate. No data migration or production configuration is changed by this setup.
+
+## 2026-12-02 — Studio update notice
+
+The user asked for a shadcn toast when an open Studio tab is out of date, only for signed-in users. Each build contains the version from `apps/studio/package.json`. Open tabs ask `/api/version` every five minutes and when the window regains focus.
+
+The `Toaster` is in the root layout so any page can show a toast; the version check belongs to each layout. `_studio` shows a toast with a Refresh action and never refreshes by itself, so unsaved work waits for the user. `_auth` refreshes silently, once per version, only when every field is empty and unfocused. Invitation pages and the website do not check. Refreshing an idle Studio session is not implemented because Studio cannot yet tell whether every form is unchanged. A deploy that does not change the Studio version triggers nothing.
