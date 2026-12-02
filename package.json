@@ -10,7 +10,7 @@
     "test": "vp run -r test",
     "format": "biome check --write --linter-enabled=false . && eslint --fix .",
     "format:check": "biome check --linter-enabled=false . && eslint .",
-    "dev": "pnpm --filter @texivora/studio dev",
+    "dev": "pnpm --parallel --filter @texivora/studio --filter @texivora/website dev",
     "setup:local": "node scripts/setup-local.mjs",
     "test:integration": "node scripts/test-integration.mjs",
     "test:e2e": "playwright test",

@@ -54,7 +54,7 @@ function LoginPage() {
           return;
         }
 
-        await navigate({ to: '/studio' });
+        await navigate({ to: '/' });
       } catch {
         setError('Unable to connect. Please try again.');
       }

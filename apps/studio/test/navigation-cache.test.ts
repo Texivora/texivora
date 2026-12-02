@@ -1,6 +1,6 @@
 import { QueryClient } from '@tanstack/react-query';
 import { afterEach, expect, test, vi } from 'vite-plus/test';
-import { loadStudioData } from '../src/routes/studio/-utils/queries';
+import { loadStudioData } from '../src/routes/_studio/-utils/queries';
 import { listApplications, listWorkspaces } from '../src/server/functions';
 
 vi.mock('../src/server/functions', () => ({

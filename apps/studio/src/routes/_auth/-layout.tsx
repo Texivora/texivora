@@ -1,6 +1,5 @@
 import { defineResourceLayout } from '@jfdevelops/react-layout';
 import { reactNode } from '@jfdevelops/react-layout-adapter-zod';
-import { Link } from '@tanstack/react-router';
 import { Badge } from '@texivora/ui/components/badge';
 import { Brand } from '@texivora/ui/components/brand';
 import {
@@ -12,6 +11,7 @@ import {
   CardTitle,
 } from '@texivora/ui/components/card';
 import { z } from 'zod';
+import { websiteUrl } from '../../lib/website';
 
 export const authLayouts = defineResourceLayout.withLayout({
   resources: ['login', 'signup'],
@@ -25,12 +25,12 @@ export const authLayouts = defineResourceLayout.withLayout({
       return (
         <main className='grid min-h-svh lg:grid-cols-2'>
           <div className='flex flex-col p-6 md:p-10'>
-            <Link
-              to='/'
+            <a
+              href={websiteUrl}
               className='flex items-center gap-2 text-xl font-semibold text-primary'
             >
               <Brand />
-            </Link>
+            </a>
             <div className='flex flex-1 items-center justify-center py-12'>
               {children}
             </div>

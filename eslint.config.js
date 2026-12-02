@@ -82,6 +82,24 @@ export default [
     },
   },
   {
+    files: ['apps/website/src/**/*.{ts,tsx}'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            'cloudflare:*',
+            '@texivora/database',
+            '@texivora/database/*',
+            '@texivora/kernel',
+            '@texivora/kernel/*',
+            '**/studio/src/**',
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['packages/ui/src/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': [

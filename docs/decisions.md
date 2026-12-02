@@ -165,3 +165,11 @@ The user approved provisioning a first remote environment and has no domain yet,
 Evidence: all 10 applicable browser tests pass against the deployed URL after adapting three local assumptions. Cloudflare's edge rejects a forged CF-Connecting-IP header (403), development tools are absent in production, and invitation acceptance used a token inserted directly in D1 because email is disabled. A failed send revoked its invitation; a wrong recipient was rejected. Audit and workspace-owner triggers reject direct writes.
 
 Recovery: restoring D1 by bookmark removed a marker row and kept the schema. An earlier restore by timestamp, 17 seconds after the migrations, returned to before them and emptied the database, so migrations were reapplied. No real user data existed. Record a bookmark before risky work and restore by bookmark. R2 recovery, email delivery, load, limiter retention and cost remain unvalidated.
+
+## 2026-12-02 — Website and Studio split
+
+The user owns texivora.com and chose the [deployment boundaries](architecture.md#deployment-boundaries). This supersedes earlier entries that put the homepage at `/` and Studio at `/studio` in one app. Website is `apps/website`; Studio keeps authentication, APIs and data. They share only `packages/ui`. Website uses ordinary links and cannot read sessions; lint blocks imports of server packages.
+
+Studio pages drop the `/studio` prefix and `/` opens applications or login. Login, signup, invitation and API paths are unchanged. Old links redirect with a temporary 307. Redirect targets are encoded per segment so they stay on the Studio origin. No database migration is needed.
+
+The user also decided that only they and invited people may sign up at launch, and that invitations come from invitations@texivora.com. Neither is implemented yet. No production resource, domain or deployment was created by this change; the deployed alpha still runs the previous single app.

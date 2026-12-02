@@ -37,7 +37,7 @@ function InvitationPage() {
       const invitation = await acceptInvitation({ data: { token } });
       await queryClient.invalidateQueries({ queryKey: ['applications'] });
       await navigate({
-        to: '/studio/applications/$applicationId',
+        to: '/applications/$applicationId',
         params: { applicationId: invitation.applicationId },
       });
     } catch {
@@ -90,7 +90,7 @@ function InvitationPage() {
             </Alert>
           ) : null}
           <Button variant='link' asChild>
-            <Link to='/studio'>Return to Studio</Link>
+            <Link to='/'>Return to Studio</Link>
           </Button>
         </CardContent>
       </Card>

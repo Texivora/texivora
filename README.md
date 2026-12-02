@@ -37,7 +37,7 @@ pnpm setup:local
 pnpm dev
 ```
 
-Open the public landing page at `http://localhost:3000` or Studio at `http://localhost:3000/studio`. Use `/signup` to create an account or `/login` to sign in. Email verification is temporarily disabled. Application invitations are captured in the local inbox at `http://localhost:8025` and are not delivered to real recipients. A production email adapter is implemented but inactive; see [delivery configuration](docs/development.md#email-delivery). D1 runs locally through Wrangler, with persisted SQLite state under the ignored Studio `.wrangler` directory. Docker is used only for the local Mailpit inbox. Setup generates an ignored `apps/studio/.dev.vars` with a random auth secret and preserves an existing file.
+`pnpm dev` runs Studio at `http://localhost:3000` and Website at `http://localhost:3001`. Use `/signup` to create an account or `/login` to sign in. Email verification is temporarily disabled. Application invitations are captured in the local inbox at `http://localhost:8025` and are not delivered to real recipients. A production email adapter is implemented but inactive; see [delivery configuration](docs/development.md#email-delivery). D1 runs locally through Wrangler, with persisted SQLite state under the ignored Studio `.wrangler` directory. Docker is used only for the local Mailpit inbox. Setup generates an ignored `apps/studio/.dev.vars` with a random auth secret and preserves an existing file.
 
 Create a workspace, register two applications, and share one with a second account. The client receives read access to that application only. See [development](docs/development.md) for checks and [Stage 1 implementation status](docs/stage-one.md) for boundaries and remaining alpha work.
 

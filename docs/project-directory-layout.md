@@ -20,26 +20,31 @@ texivora/
 ├── AGENTS.md
 ├── docs/
 ├── apps/
-│   └── studio/
-│       ├── src/
-│       │   ├── routes/
-│       │   │   ├── -components/
-│       │   │   ├── _auth/
-│       │   │   │   ├── -layout.tsx
-│       │   │   │   ├── login.tsx
-│       │   │   │   └── signup.tsx
-│       │   │   ├── _studio/
-│       │   │   │   ├── -layout.tsx
-│       │   │   │   ├── -components/
-│       │   │   │   ├── index.tsx
-│       │   │   │   ├── index/-components/sharing.tsx
-│       │   │   │   └── workspaces.tsx
-│       │   │   └── invitations.tsx
-│       │   ├── server/
-│       │   ├── lib/
-│       │   └── styles/
-│       ├── public/
-│       ├── tests/
+│   ├── studio/
+│   │   ├── src/
+│   │   │   ├── routes/
+│   │   │   │   ├── -components/
+│   │   │   │   ├── _auth/
+│   │   │   │   │   ├── -layout.tsx
+│   │   │   │   │   ├── login.tsx
+│   │   │   │   │   └── signup.tsx
+│   │   │   │   ├── _studio/
+│   │   │   │   │   ├── -layout.tsx
+│   │   │   │   │   ├── -components/
+│   │   │   │   │   ├── index.tsx
+│   │   │   │   │   ├── index/-components/sharing.tsx
+│   │   │   │   │   └── workspaces.tsx
+│   │   │   │   └── invitations.tsx
+│   │   │   ├── server/
+│   │   │   ├── lib/
+│   │   │   └── styles/
+│   │   ├── public/
+│   │   ├── tests/
+│   │   ├── package.json
+│   │   ├── vite.config.ts
+│   │   └── wrangler.jsonc
+│   └── website/
+│       ├── src/routes/
 │       ├── package.json
 │       ├── vite.config.ts
 │       └── wrangler.jsonc
@@ -89,6 +94,7 @@ This is a proposed starting tree, not an assertion that files or commands alread
 | Path                | Responsibility                                                                                                                                |
 | ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
 | `apps/studio`       | TanStack Start management UI and initial server entrypoints. Workspace switcher, application management, invitations and settings.            |
+| `apps/website`      | Public website. No database, image storage, secrets or session access.                                                                        |
 | `src/routes`        | Routing, loaders and route-level composition; delegate business logic.                                                                        |
 | Route modules       | Primary page components inline beside route configuration and page-specific hooks; no thin wrappers importing separate page files.            |
 | Route `-components` | Supporting UI only; shared route-shell components live at the nearest common route ancestor.                                                  |

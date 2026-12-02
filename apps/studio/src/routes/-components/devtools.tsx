@@ -4,7 +4,7 @@ import { formDevtoolsPlugin } from '@tanstack/react-form-devtools';
 import { ReactQueryDevtoolsPanel } from '@tanstack/react-query-devtools';
 import { TanStackRouterDevtoolsPanel } from '@tanstack/react-router-devtools';
 import { authLayouts } from '../_auth/-layout';
-import { studioLayouts } from '../studio/-layout';
+import { studioLayouts } from '../_studio/-layout';
 
 export default function DevelopmentDevtools() {
   return (

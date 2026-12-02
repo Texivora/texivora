@@ -10,7 +10,7 @@ Keep primary page components inline in their route files. Colocate genuine suppo
 
 Use Node.js 24 or newer and the pnpm version declared in package.json. Run `pnpm install --frozen-lockfile`, `pnpm setup:local`, then `pnpm dev`. Docker is required only for the Mailpit inbox. Local setup starts Mailpit, creates .dev.vars if absent and applies committed D1 migrations with explicit `--local`. It never provisions a Cloudflare account resource or migrates production.
 
-The public homepage is http://localhost:3000; Studio is /studio. Signup and login have dedicated routes. Email verification remains disabled. Invitations are captured at http://localhost:8025 and send nothing externally. Local D1 and R2 state persist under Studio's ignored .wrangler directory. Preserve that directory if local data/images should survive restarts; integration tests instead use isolated ephemeral Miniflare D1 databases.
+`pnpm dev` runs both apps: Studio at http://localhost:3000 and Website at http://localhost:3001. Run one with `pnpm --filter @texivora/studio dev` or `pnpm --filter @texivora/website dev`. Each app picks the other's address from its build mode; production uses studio.texivora.com and texivora.com. Signup and login have dedicated routes. Email verification remains disabled. Invitations are captured at http://localhost:8025 and send nothing externally. Local D1 and R2 state persist under Studio's ignored .wrangler directory. Preserve that directory if local data/images should survive restarts; integration tests instead use isolated ephemeral Miniflare D1 databases.
 
 ## Database migrations and transition
 
