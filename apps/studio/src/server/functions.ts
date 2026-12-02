@@ -11,6 +11,10 @@ export const getSession = createServerFn({ method: 'GET' }).handler(() =>
   callBackend('getSession', undefined),
 );
 
+export const getFeedbackAccess = createServerFn({ method: 'GET' }).handler(() =>
+  callBackend('getFeedbackAccess', undefined),
+);
+
 export const listWorkspaces = createServerFn({ method: 'GET' }).handler(() =>
   callBackend('listWorkspaces', undefined),
 );

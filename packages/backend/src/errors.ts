@@ -22,6 +22,10 @@ export class EmailDeliveryError extends Data.TaggedError('EmailDeliveryError')<{
   cause: unknown;
 }> {}
 
+export class GitHubError extends Data.TaggedError('GitHubError')<{
+  cause: unknown;
+}> {}
+
 export class AuthProviderError extends Data.TaggedError('AuthProviderError')<{
   cause: unknown;
 }> {}
@@ -37,6 +41,7 @@ export type BackendError =
   | ConfigurationError
   | DatabaseError
   | EmailDeliveryError
+  | GitHubError
   | InvalidInputError
   | PayloadTooLargeError
   | StorageError;

@@ -40,7 +40,9 @@ export const handleAuth = Effect.fnUntraced(function* (request: Request) {
   });
 });
 
-const rejectForeignOrigin = Effect.fnUntraced(function* (request: Request) {
+export const rejectForeignOrigin = Effect.fnUntraced(function* (
+  request: Request,
+) {
   const config = yield* Config;
 
   if (
@@ -76,7 +78,7 @@ function invalidImage() {
   );
 }
 
-const imageResponse = Effect.fnUntraced(function* (
+export const imageResponse = Effect.fnUntraced(function* (
   key: string | null,
   extraHeaders: Record<string, string> = {},
 ) {

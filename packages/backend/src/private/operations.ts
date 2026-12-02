@@ -9,6 +9,7 @@ import { Auth } from '../auth/auth';
 import { Config } from '../config/config';
 import { Mailer } from '../email/mailer';
 import type { BackendError } from '../errors';
+import { Feedback } from '../feedback/feedback';
 import type { Operation } from '../logging/logger';
 import { Actor } from '../services/actor';
 import { Applications } from '../services/applications';
@@ -57,6 +58,11 @@ const settingsFilterInput = z.object({
 export const operations = {
   getSession: defineAnonymous('session.read', noInput, () =>
     Auth.use((auth) => auth.currentUser),
+  ),
+  getFeedbackAccess: defineMember('feedback_access.read', noInput, () =>
+    Feedback.use((service) =>
+      service.isAllowed.pipe(Effect.map((isAllowed) => ({ isAllowed }))),
+    ),
   ),
   listWorkspaces: defineMember('workspaces.list', noInput, () =>
     Workspaces.use((service) => service.listWorkspaces()),
