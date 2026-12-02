@@ -1,0 +1,101 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "texivora-studio",
+  "main": "@tanstack/react-start/server-entry",
+  "compatibility_date": "2026-11-30",
+  "compatibility_flags": ["nodejs_compat"],
+  "vars": { "LOG_LEVEL": "info" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "texivora-studio",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "../../packages/database/d1-migrations",
+      "remote": false
+    }
+  ],
+  "r2_buckets": [
+    {
+      "binding": "WORKSPACE_IMAGES",
+      "bucket_name": "texivora-workspace-images",
+      "remote": false
+    }
+  ],
+  "observability": {
+    "enabled": true,
+    // Invitation links are secret, so request URLs are not recorded.
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "invocation_logs": false
+    },
+    "traces": { "enabled": false }
+  },
+  "env": {
+    "production": {
+      "name": "texivora-studio",
+      "workers_dev": false,
+      "preview_urls": false,
+      "routes": [{ "pattern": "studio.texivora.com", "custom_domain": true }],
+      "vars": {
+        "LOG_LEVEL": "info",
+        "BETTER_AUTH_URL": "https://studio.texivora.com",
+        "AUTH_IP_SOURCE": "cloudflare",
+        "SIGNUP_MODE": "invited",
+        "EMAIL_DELIVERY": "cloudflare",
+        "EMAIL_FROM": "invitations@texivora.com"
+      },
+      "secrets": { "required": ["BETTER_AUTH_SECRET", "SIGNUP_OWNER_EMAIL"] },
+      "send_email": [
+        {
+          "name": "EMAIL",
+          "allowed_sender_addresses": ["invitations@texivora.com"]
+        }
+      ],
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "texivora-studio",
+          "database_id": "d9a50053-fb85-4516-b9a9-187a4e82f593",
+          "migrations_dir": "../../packages/database/d1-migrations",
+          "remote": false
+        }
+      ],
+      "r2_buckets": [
+        {
+          "binding": "WORKSPACE_IMAGES",
+          "bucket_name": "texivora-workspace-images",
+          "remote": false
+        }
+      ]
+    },
+    "alpha": {
+      "name": "texivora-studio-alpha",
+      "workers_dev": true,
+      "preview_urls": false,
+      "vars": {
+        "LOG_LEVEL": "info",
+        "BETTER_AUTH_URL": "https://texivora-studio-alpha.joey-finkel.workers.dev",
+        "AUTH_IP_SOURCE": "cloudflare",
+        "EMAIL_DELIVERY": "disabled"
+      },
+      "secrets": { "required": ["BETTER_AUTH_SECRET"] },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "texivora-studio-alpha",
+          "database_id": "43fa4a13-8fcc-46d8-ba3b-ac5aa4f953e8",
+          "migrations_dir": "../../packages/database/d1-migrations",
+          "remote": false
+        }
+      ],
+      "r2_buckets": [
+        {
+          "binding": "WORKSPACE_IMAGES",
+          "bucket_name": "texivora-workspace-images-alpha",
+          "remote": false
+        }
+      ]
+    }
+  }
+}

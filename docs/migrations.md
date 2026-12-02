@@ -5,6 +5,7 @@ Goal: rebuild Glammed by Arielie and Nutrition with Dvora using the platform; SW
 ## Prior repository review (limited)
 
 Earlier review covered PR descriptions, changed filenames and portions of schemas/admin registry, not complete diffs or live behavior. No new repository verification for this bundle. Links for follow-up:
+
 - [Dvora CLI PR #2](https://github.com/jfdevelops/nutrition-with-dvora/pull/2), [layout migration #3](https://github.com/jfdevelops/nutrition-with-dvora/pull/3), [schema](https://github.com/jfdevelops/nutrition-with-dvora/blob/main/convex/schema.ts).
 - [Arielie CLI PR #64](https://github.com/jfdevelops/glammed-by-arielie/pull/64), [layout migration #65](https://github.com/jfdevelops/glammed-by-arielie/pull/65), [schema](https://github.com/jfdevelops/glammed-by-arielie/blob/main/convex/schema.ts).
 - [SW Mirsky repository](https://github.com/jfdevelops/swmirsky.com).

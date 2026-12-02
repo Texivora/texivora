@@ -1,5 +1,63 @@
 # Decision register
 
+## Shared React Layout page contracts
+
+The Studio definition now composes the standard header, heading, actions, overflow menu and content once. Schema-backed options provide page copy, primary actions, secondary menu items and unavailable-view links; optional includes permit runtime overrides for detail titles and authorized actions. Default-state custom props carry query status and retry callbacks, while route-owned children contain domain content. Loading, failure/retry and unavailable presentation are shared. The contract lives on the default render-state definition so its props are inferred separately from Loading/Error/NotFound states.
+
+Standard pages use createResourceLayout directly. In the installed React Layout release, makeComposable returns the raw Layout composable with semantic members and bypasses the shared renderer; it does not customize that renderer. Reserve it for genuine structural overrides. Shared UI primitives remain composable and action slots accept React nodes, preserving route-specific markup and authorization. This refactor retains the full-width top-aligned layout, visible primary buttons, separate secondary menus, URL panels and persistent shell, with no schema or migration changes.
+
+## Texivora repository and package identity
+
+The root project is texivora, internal packages use @texivora/studio, @texivora/database, @texivora/kernel and @texivora/ui, and the Worker configuration names texivora-studio. Imports, lint boundaries, shadcn aliases, package filters and documentation follow this identity. These packages remain private; no npm namespace claim or publication is implied. This is a source/configuration rename with no database migration, production deployment, directory move or Docker volume rename. Existing local database and image storage remain in place.
+
+## Development inspectors
+
+TanStack Devtools hosts Router, Query, Form and separate React Layout inspectors for the Studio and auth definition graphs. Retain the complete definition results and derive existing shell/factory exports from them so inspection uses the same live definitions as the application. Mount the inspectors once at the root, lazily and client-only in development, with development Vite instrumentation. Production builds omit the inspector module and UI; this adds no platform capability or production observability service.
+
+## Studio layout, workspace images and early logging
+
+The rail's workspace switcher shows the active owned workspace's image or initial; the All workspaces view uses the Texivora mark. The secondary header contains only the active workspace name, with no duplicate avatar or Workspace label. An empty owned workspace offers an Add application CTA, replaced by a plus to the left of the Applications section label when applications exist. Creation links remain scoped to an owned workspace. A separate public-home link sits immediately above the account monogram at the bottom; the monogram opens account details and sign-out. Collapsing preserves the rail and moves applications into compact named icon links. On mobile the combined navigation remains a drawer.
+
+Every Studio resource page uses the same React Layout content structure: a top bar flush with the top of the viewport, containing the sidebar toggle, active page title, visible primary action buttons and a right-aligned shadcn overflow menu for secondary actions. Content fills the available width below, with ordinary internal padding and no centered maximum-width page wrapper. Breadcrumbs and duplicate large page headings are removed. Page descriptions remain available to assistive technology. Central semantic Header, Actions, Menu and Content composables own presentation, while route modules supply titles, buttons, menu items and content. Resource identity and open editors remain URL-driven; this presentation change requires no database migration.
+
+Workspace deletion is an owner-authorized soft deletion, confirmed by typing its name. It atomically marks the workspace deleted, revokes its invitations, removes application grants and inserts an audit record. All workspace/application/image access excludes deleted workspaces. Workspace locks serialize deletion with application writes, image pointer updates and invitation creation/acceptance/revocation. Database records and private image objects remain retained; deletion is not data erasure and there is no restore flow in this slice. This avoids destroying audit evidence or silently presenting retained applications as accessible. The additive deleted_at migration and explicit runtime column grant are required; no hard-delete privilege is introduced.
+
+The Studio design uses a compact global icon rail with the Texivora mark, workspace/application sidebar and spacious content canvas adapted to the existing visual identity. The workspace dropdown uses shadcn menu primitives with actual TanStack Link items and per-workspace shadcn context menus for implemented resource actions. Context menus are a preferred interaction pattern for future resource surfaces where useful actions exist. The central React Layout definition exposes resource-aware semantic regions and shared asynchronous states; generated resource pages use its shared renderer and typed configuration rather than reproducing page templates. The reference project was inspected for its layout-definition/composable patterns; Studio retains its own router, Zod adapter, data/auth stack and inline primary route modules.
+
+Workspace images use the Workers-native private R2 binding, simulated locally without external provisioning. PostgreSQL stores an opaque nullable image key, and only the workspace owner can read or change the image. File signatures are restricted to PNG/JPEG/WebP with a 1 MiB bounded read. Replacement/removal are audited in the metadata transaction, with best-effort object cleanup and explicit cleanup diagnostics. The workspace's first character is the display fallback. The production bucket and lifecycle policy remain deployment gates.
+
+Structured logging is required in Stage 1, superseding any interpretation that it waits for Stage 2. A field-allowlisted JSON logger and shared request boundaries provide severity, timing, outcome, safe errors and a server execution ID shared with mutation audit and response headers. Raw provider messages, errors and request payloads are not logged. Native Workers observability is the initial collection path; production retention, access, alerting and cross-service tracing remain unvalidated. Later-stage viewers/outbox infrastructure are still deferred.
+
+## Studio resource routes and composable presentation
+
+The user's UI revision makes `/studio` the authenticated persistent layout for all Studio pages. Workspaces and applications have dedicated overview and resource routes, with resource IDs in the path. Search parameters describe only within-page view state such as editing and sharing. This supersedes the earlier workspace/editor/share query-based resource selection. Sidebar navigation lists the authorized applications for the route's workspace rather than global Applications/Workspaces buttons. The sidebar has no brand/logo row; workspace management remains in the workspace switcher's menu. Shared page UI exposes structural primitives instead of a fixed title/description/actions prop template. Route-owned primary pages remain inline, while reusable application cards and editor forms are genuine supporting components.
+
+## Stage 1 runtime database privileges
+
+Local runtime uses the non-owner `platform_app` login with no superuser, role/database creation, replication, RLS bypass or role memberships. The migration owner applies schema changes and an explicit runtime grant script through `MIGRATION_DATABASE_URL`; runtime `DATABASE_URL` is never a migration fallback. These are separate processes and credentials. Privilege setup is repeatable and grants no automatic access to new tables. Column-level UPDATE grants exclude ownership, application scope and invitation identity/expiry. Audit access is INSERT-only for runtime, and integration tests prove PostgreSQL permission denials rather than relying on UI restrictions.
+
+Auth tables retain the CRUD permissions required by Better Auth. This is a trusted server-runtime boundary, not isolation from arbitrary customer SQL or code. Server-side authorization and scoped queries still enforce tenants; RLS with authenticated transaction-local context and invitation acceptance is the next independent slice. Local tests now run services with runtime credentials and reserve the owner connection for migration, audit inspection and failure injection. Production provisioning and Workers/Hyperdrive pooling remain unvalidated. No production changes or business-data migration are performed.
+
+The grant design follows PostgreSQL 17's [privilege model](https://www.postgresql.org/docs/17/ddl-priv.html) and [column-level GRANT rules](https://www.postgresql.org/docs/17/sql-grant.html). This decision supersedes the earlier local superuser-backed test limitation without claiming completed RLS isolation.
+
+## URL-driven navigation state
+
+Route search validation always uses a separately named Zod schema passed directly to validateSearch. Search types are inferred from that schema. Optional panel/editor values use explicit fallback to undefined for unsupported inputs, preserving the existing default-view behavior without manual parsing callbacks.
+
+TanStack Router path parameters identify Studio pages and resources; validated search parameters describe within-page state such as editors and sharing panels. Components derive visible mode from the URL and resolve IDs against authorized data; URL parameters do not establish trusted scope. Form drafts and transient request status stay local. This avoids duplicate local navigation state and makes direct links, refresh and browser history work consistently. The search-state rule also applies to future filters, sorting and pagination when introduced; none are added speculatively.
+
+## 2026-11-30 — Public homepage and inactive production email
+
+The public homepage lives at `/`; the authenticated management application lives at `/studio`, with workspaces at `/studio/workspaces`. Auth success and invitation acceptance enter Studio. Route modules, the persistent React Layout shell and its supporting components stay colocated under `routes/studio`. The landing page uses existing shared brand tokens and shadcn primitives and describes only implemented Stage 1 behavior.
+
+Cloudflare Email Service's native Workers binding is the initial production delivery adapter, matching the selected runtime without adding a provider SDK or browser credentials. It is implemented against generated Workers `SendEmail` types and the current structured binding API. External delivery requires an explicit `cloudflare` mode, sender and binding; active Wrangler configuration includes none of these. No external setup or delivery is authorized by this change. Mailpit remains local-only; absent delivery configuration disables sending. Provider errors expose a safe message, and the existing invitation-revocation-on-failure behavior remains. External delivery validation and provider readiness remain Stage 1 release gates; durable delivery/outbox stays Stage 2. Email verification remains temporarily disabled.
+
+The adapter follows the [Cloudflare Workers email API](https://developers.cloudflare.com/email-service/api/send-emails/workers-api/) and [send binding restrictions](https://developers.cloudflare.com/email-service/configuration/send-bindings/), checked on 2026-11-30. No provider account, domain or DNS changes were made.
+
+## Texivora visual identity
+
+The imported `brand/brand.json` and SVG assets supply the early application identity: navy `#1B2A4A`, ink `#081B2D`, paper `#F5F7FB` and orange `#FF9E48`. Shared shadcn theme tokens in `packages/ui` map these to accessible surfaces and controls, including dark-theme values. Orange is an accent rather than light text on a light surface. Auth and Studio share the supplied logo and Texivora name. The brand export specifies no typography, so the existing font stack remains until typography is selected.
+
 ## Agreed product requirements
 
 Central workspace/application management and scoped sharing; independent application identity and headless APIs/connections; modular first-party and customer plugins; standalone SDK built early and dogfooded; early npm-like registry/store with immutable releases, changelogs and scoped installations; dynamic contributions and defaults; marketplace-configurable settings and extension settings; opt-in AI with OpenRouter and BYOK; proper logging, auditing and changesets; Support plugin with customer and management surfaces; early usable MVP; rebuild existing client sites on platform. PostgreSQL preferred over Convex for this platform. Independent brand/org preferred, not finalized.
@@ -10,19 +68,126 @@ Cloudflare Workers + external PostgreSQL/Hyperdrive, Drizzle, Better Auth, R2/Qu
 
 ## Open decisions and spikes
 
-| Decision | Needed before | Validation |
-|---|---|---|
-| Brand, domain, GitHub/npm namespace, trademark | Public identity | Exact product/registry/domain checks and legal clearance as appropriate |
-| PostgreSQL provider, Cloudflare integration, cost | Production alpha | Connection pooling, transaction/RLS behavior, measured cost and latency |
-| Auth provider and grant inheritance | Stage 1 | Invitation, revocation, tenant isolation tests |
-| Execution context, outbox and changeset semantics | Stage 2 | Failure/retry/concurrency tests |
-| SDK schema/inference and package boundaries | Stage 3 | Reference plugin and contract tests |
-| Dynamic executable runtime | Stage 3 spike | Independent version activation, isolation, quotas, deployment cost; no arbitrary eval |
-| Dependency/peer/optional resolution and version coexistence | Stage 3 | Conflicts, cycles, two-app version test |
-| Settings merge, stable IDs, resolver timing and extension precedence | Stage 3 | Overrides, reset, migration, conflict and authorization tests |
-| Plugin-owned data and migrations | Stage 3/6 | Scope-aware access, rollback limitations, dynamic model benchmark |
-| AI provider policy and cost limits | Stage 5 | BYOK security, approvals, prompt injection and budget tests |
-| Client parity and privacy obligations | Migration | Actual repo review, data inventory, vendor/legal assessment |
-| Native distribution | Later | Store rules, signing, remote code and economics |
+| Decision                                                             | Needed before    | Validation                                                                            |
+| -------------------------------------------------------------------- | ---------------- | ------------------------------------------------------------------------------------- |
+| Brand, domain, GitHub/npm namespace, trademark                       | Public identity  | Exact product/registry/domain checks and legal clearance as appropriate               |
+| PostgreSQL provider, Cloudflare integration, cost                    | Production alpha | Connection pooling, transaction/RLS behavior, measured cost and latency               |
+| Auth provider and grant inheritance                                  | Stage 1          | Invitation, revocation, tenant isolation tests                                        |
+| Execution context, outbox and changeset semantics                    | Stage 2          | Failure/retry/concurrency tests                                                       |
+| SDK schema/inference and package boundaries                          | Stage 3          | Reference plugin and contract tests                                                   |
+| Dynamic executable runtime                                           | Stage 3 spike    | Independent version activation, isolation, quotas, deployment cost; no arbitrary eval |
+| Dependency/peer/optional resolution and version coexistence          | Stage 3          | Conflicts, cycles, two-app version test                                               |
+| Settings merge, stable IDs, resolver timing and extension precedence | Stage 3          | Overrides, reset, migration, conflict and authorization tests                         |
+| Plugin-owned data and migrations                                     | Stage 3/6        | Scope-aware access, rollback limitations, dynamic model benchmark                     |
+| AI provider policy and cost limits                                   | Stage 5          | BYOK security, approvals, prompt injection and budget tests                           |
+| Client parity and privacy obligations                                | Migration        | Actual repo review, data inventory, vendor/legal assessment                           |
+| Native distribution                                                  | Later            | Store rules, signing, remote code and economics                                       |
 
-No current vendor pricing, availability, trademark or runtime capability research was performed for this bundle. No code, deployment or repository changes were made. Update this register as decisions are validated.
+The original planning bundle did not validate vendor pricing, availability, trademarks or runtime capabilities. The dated records below distinguish later implementation evidence from that original proposal.
+
+## 2026-11-30 — Stage 1 implementation decisions
+
+The initial Stage 1 implementation plan was approved for development. The user additionally requires TanStack DB, TanStack Form, React Layout and create-error; Multi-step Form is included when a flow actually needs multiple steps. These choices do not authorize later-stage features or production deployment.
+
+| Decision                      | Choice and rationale                                                                                                                                       | Evidence / remaining limits                                                                                                                                                                                                                    |
+| ----------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Workspace/toolchain           | Retain pnpm, Vite+, TypeScript, Biome/ESLint and the existing affected-package CI; replace the unused web starter with Studio.                             | Local package scripts exercise the actual workspace; separate Node test configuration avoids running unit tests through the Workers plugin.                                                                                                    |
+| Studio                        | React 19, TanStack Start/Router/Query/DB/Form, Tailwind 4 and React Layout 4.3.0 with its Zod adapter.                                                     | Start client/server Workers builds and browser integration are exercised locally. TanStack DB is pinned to the installed `1.0.0-rc.1.6`; its Query adapter and collection lifecycle are validated by the browser journey.                      |
+| Error/input contracts         | Zod input schemas and create-error 0.2.1 domain error family in kernel.                                                                                    | Boundary validation and authorization tests; transports expose safe messages and structured failure codes.                                                                                                                                     |
+| Identity                      | Better Auth email/password with 12-character minimum, required verified email and disabled session cookie cache.                                           | Local registration, verification and sign-out journey; production recovery/delivery/security settings remain release gates.                                                                                                                    |
+| Stage 1 roles                 | One workspace owner and explicit application-only read client grants; no implicit workspace membership.                                                    | PostgreSQL negative tests and direct server-function request denial under a client's session. Custom roles, groups and ownership transfer are deferred.                                                                                        |
+| Invitation semantics          | 48-hour single-use recipient-bound hashed tokens; verified recipient required; row-locked transactional acceptance; revocation invalidates pending copies. | Expiry, wrong/unverified recipient, replay, revocation and concurrent acceptance tests against PostgreSQL.                                                                                                                                     |
+| Development persistence/email | PostgreSQL 17 and Mailpit in Compose, loopback ports 55432 and 8025; reviewed Drizzle migrations run explicitly.                                           | Setup and fresh-test-database migration checks. Production database/provider and email transport are not selected.                                                                                                                             |
+| Package boundaries            | Private internal `@texivora/kernel` and `@texivora/database`; Studio composes the current server services.                                                 | Lint enforces kernel/client import restrictions, and framework server-only markers protect implementation modules. No public namespace reservation is implied. Additional repository interfaces wait for a concrete reusable service boundary. |
+| Mutation audit                | Audit inserts share the mutation transaction; safe operation metadata and server-generated execution IDs, plus structured failure codes.                   | Integration tests cover redaction, scope constraints and mutation rollback when audit insertion fails. Full audit views, outbox and changesets remain Stage 2.                                                                                 |
+| Production isolation          | Server authorization and scoped queries are implemented; RLS and least-privilege database roles remain explicit alpha gates.                               | No claim of validated pooled RLS or production tenant isolation is made from local superuser-backed tests.                                                                                                                                     |
+
+See [Stage 1 status](stage-one.md) for implemented behavior and remaining release gates. No public publishing, client migration or deployment has been performed.
+
+## 2026-11-30 — Auth routes and shared UI revision
+
+This revision supersedes the earlier verified-email requirement and deferred shared-UI package decision at the explicit request of the user. Email verification is temporarily disabled for signup, login, session access and invitation acceptance. Signup signs in immediately. Recipient email matching, hashed expiring single-use invitation tokens, scoped authorization and revocation remain enforced; existing auth verification fields are retained without falsifying their values.
+
+Login and signup have dedicated `/login` and `/signup` routes. A separate React Layout auth definition owns their persistent shell, shared configuration and semantic Card regions; each page creates its resource-specific layout. Studio uses a separate persistent React Layout shell with shadcn Sidebar navigation.
+
+`packages/ui` now owns shared shadcn components, hooks, utilities and theme styles, exposed through explicit package exports. Prefer these controls, fields, cards, alerts and navigation components across all application screens; retain native elements where they provide document semantics or structure without a shadcn counterpart. App-specific layout composition and feature logic stay in Studio. TanStack Form remains responsible for form state and validation; shadcn FieldError renders validation feedback.
+
+Route-owned files are colocated with their routes rather than separated into top-level `features` and `layouts` directories. Each primary page component stays inline in its route module, alongside its route configuration and hooks. Auth and Studio definitions live in their route families as `-layout.tsx`; only actual supporting UI, such as sharing and shell components, uses the nearest owning `-components/` directory. Do not extract a primary page into a `page.tsx` behind a thin route wrapper. This clarification supersedes the initial over-split page folders and is recorded in `jf-coding-conventions`. The router's non-route prefix preserves the public URL tree. Cross-route server services and reusable `packages/ui` primitives retain their shared scope.
+
+## 2026-12-01 — Dialogs and navigation cache
+
+Studio uses URL-controlled shadcn dialogs for creation, settings and sharing, keeping the resource page mounted beneath them. Workspace deletion retains its confirmation AlertDialog. Loaders use the installed Query client static cache-read option, followed by separate background prefetches with 30-second freshness; static reads apply only to loaders, while observers retain normal invalidation and refetch behavior. This avoids awaiting stale-data refreshes during cached navigation. Parent session reads use a 30-second query cache, with null results removed and sign-out clearing cached data. Server-side authorization remains mandatory on every operation. No schema or migration changes are required.
+
+Route-owned dialog components read search state, path identity and authenticated actor context themselves, resolving resource records through the existing query cache. Pages mount these components without identity or navigation callback props. Form components render fields and actions only; dialogs own the single heading and surface. Shared UI primitives remain composable and independent of routes.
+
+## 2026-12-01 - Studio settings overlay
+
+Workspace and application editing now share one persistent settings overlay mounted in the authenticated `/studio/settings` route. React Layout defines its shell, semantic frame, breadcrumb header and independently scrolling content. The two settings sections list owned resources and link directly to `/studio/settings/workspaces/:workspaceId` and `/studio/settings/applications/:applicationId`; the existing Edit workspace and Manage application links therefore open the selected resource directly. The settings parent route validates `settingsQuery` for list filtering with a named Zod schema; section and resource identity come from dedicated paths. Resource identity stays in path parameters, while forms, images and deletion continue using the existing scoped operations and query cache.
+
+The layout follows Arielie's persistent settings overlay and the supplied T3 Code reference: a section sidebar, top breadcrumbs, restrained resource rows and responsive full-height content. At narrow widths the section navigation becomes a compact horizontal row. Account-menu Settings provides a general entry point. Creation and sharing retain their focused dialogs; deletion retains its explicit AlertDialog confirmation. This supersedes separate editing dialogs, adds no business capabilities or dependencies, and requires no database migration. Closing settings reveals the current resource page; refresh and browser history reconstruct the overlay from the URL.
+
+Settings page actions use a fixed bottom-right footer outside the scrolling content. Form actions remain connected to their TanStack Form subscriptions through a composable action slot and explicit HTML form associations. Workspace and application forms use their shared Zod input schemas for blur and submit validation; server boundaries still revalidate every mutation.
+
+## 2026-12-01 - Server-filtered settings and inline application registration
+
+Settings name searches use TanStack Pacer with a 300 ms debounce and the validated `settingsQuery` URL value. The applications list additionally validates `workspace` as a UUID search filter. Separate settings queries filter names and ownership in SQL; their actor-scoped cache keys remain under the existing mutation-invalidation prefixes. Literal search escapes SQL wildcard characters. Application-only grants do not authorize owner settings results. No schema or migration change is required.
+
+Settings breadcrumbs use shared shadcn Breadcrumb primitives. Resource creation links sit beside search controls. Application registration is inline at `/studio/settings/applications/new`, using a single TanStack Form with Zod validation for workspace selection and application fields, rather than opening a dialog inside settings. Workspace selection is an unsaved form draft and is not trusted for authorization; the save operation rechecks ownership.
+
+## 2026-12-01 — Durable auth limits and explicit session transport
+
+Stage 1 uses Better Auth's atomic custom consume contract backed by PostgreSQL rather than request-local or process-memory counters. Migration `0005` adds HMAC-keyed fixed-window buckets, an expiry index and explicit runtime grants. Concurrent clients share a single upsert decision; storage failure rejects the request. Traffic performs bounded expired-bucket cleanup. Secret rotation resets limiter namespaces, and scheduled retention and deployed load validation remain release work.
+
+Session policy is explicit: seven-day lifetime, daily activity refresh, one-hour freshness, no cookie session cache, host-only HTTP-only SameSite=Lax cookies and Secure cookies on HTTPS. Origin/CSRF protections stay enabled and trust only the configured canonical origin. Loopback development uses one non-spoofable local address bucket. Remote operation explicitly requires Cloudflare addressing, runtime metadata and a valid edge-provided address; arbitrary forwarding headers are discarded. Auth responses are private/no-store and rate-limit responses expose Retry-After. Email verification remains disabled. Local tests exercise concurrency, transport validation, cookie attributes, session expiry/revocation and origin denial; deployment and production migrations remain separately authorized release gates.
+
+## 2026-12-01 — Transaction-local tenant row security
+
+Stage 1 adds RLS to tenant tables as defense in depth alongside server authorization. Owner-only workspace rows and application grants are evaluated against authenticated, transaction-local actor identity. Management/sharing use a single actor transaction per operation; nested successful scopes restore prior context and failed scopes roll back. No actor identity is accepted from a URL or client payload. Existing session/auth and rate-limit storage stay outside tenant RLS.
+
+Fixed-search-path, table-owner SECURITY DEFINER helpers avoid recursive policy queries without exposing workspace or invitation records. Their PUBLIC execute privileges are revoked. Invitation redemption moves to one narrow database function that derives the recipient from the stored user, validates the supplied token hash and lifecycle state, serializes with workspace deletion, and commits the grant, acceptance and audit together. Runtime loses direct update access to accepted_at. Owner/table bypass is deliberate for these helpers; production migration ownership must remain separate from runtime.
+
+Migration `0006` is additive and preserves tenant records, but changes SQL visibility and requires the matching actor-scoped server code and refreshed runtime grants. Old application code will fail closed after migration. Coordinate the code/migration rollout; rolling code back alone is insufficient. No automatic rollback that disables RLS is provided. Local raw-SQL, connection-reuse, concurrency and lifecycle tests cover the current implementation; production pooling/provider validation remains a release gate.
+
+## 2026-12-02 — Cloudflare-native D1 migration (validated locally)
+
+The user selected Cloudflare-native storage, superseding the PostgreSQL/Hyperdrive target and the PostgreSQL RLS implementation above. Stage 1 will use a private D1 binding, SQLite/Drizzle schema, R2 images and Cloudflare email delivery. No remote database or deployment is authorized by this local migration. Existing PostgreSQL volumes and committed migrations remain available for recovery; they must not be applied to D1. Existing data is not automatically copied into the new local database.
+
+D1 has no PostgreSQL roles, RLS, transaction-local actor settings or stored procedures. Server-derived actor identity, scoped reads and capability checks remain mandatory. Writes use atomic D1 batches containing a checked authorization assertion, mutation statements and audit insertion. A transient mutation-check row has a named CHECK constraint requiring authorization to evaluate true; the same batch removes it. Failed authorization, constraints or audit insertion roll the entire batch back. Invitation redemption rechecks persisted recipient identity, token hash, expiry, revocation, workspace state and single-use state inside the batch. Image-pointer updates compare the previously read key to avoid concurrent replacement cleanup races. Audit update/delete triggers enforce append-only behavior against ordinary writes; binding access remains trusted and is not row-level isolation.
+
+Implementation order: SQLite schema and separate D1 migrations; atomic mutation services; SQLite auth adapter and durable limiter; local Wrangler/Miniflare setup and negative/concurrency tests; owner/client browser acceptance; documentation cleanup and remote release checks. Acceptance requires sibling read/write denial, deletion/redemption serialization, one concurrent invitation acceptance, audit failure rollback, durable limiter counts, session lifecycle and unchanged management UI. D1 backup/restore, production delivery, domain/cookies and remote binding validation remain open until actually exercised.
+
+Local completion evidence: SQLite migrations apply through Wrangler; formatting/lint, typecheck, 23 unit tests, 16 Miniflare D1 integration tests, all 12 browser acceptance tests and the production build pass. No remote resource was provisioned, no production migration/deployment occurred and no PostgreSQL data was imported. Stage 1 remains open for remote release gates.
+
+## 2026-12-02 — Cloudflare alpha environment
+
+The user approved provisioning a first remote environment and has no domain yet, so alpha uses https://texivora-studio-alpha.joey-finkel.workers.dev with email disabled. The Wrangler `alpha` environment has its own Worker, D1 database, R2 bucket and generated auth secret; local bindings stay simulated. Signup is open to anyone with the URL.
+
+Evidence: all 10 applicable browser tests pass against the deployed URL after adapting three local assumptions. Cloudflare's edge rejects a forged CF-Connecting-IP header (403), development tools are absent in production, and invitation acceptance used a token inserted directly in D1 because email is disabled. A failed send revoked its invitation; a wrong recipient was rejected. Audit and workspace-owner triggers reject direct writes.
+
+Recovery: restoring D1 by bookmark removed a marker row and kept the schema. An earlier restore by timestamp, 17 seconds after the migrations, returned to before them and emptied the database, so migrations were reapplied. No real user data existed. Record a bookmark before risky work and restore by bookmark. R2 recovery, email delivery, load, limiter retention and cost remain unvalidated.
+
+## 2026-12-02 — Website and Studio split
+
+The user owns texivora.com and chose the [deployment boundaries](architecture.md#deployment-boundaries). This supersedes earlier entries that put the homepage at `/` and Studio at `/studio` in one app. Website is `apps/website`; Studio keeps authentication, APIs and data. They share only `packages/ui`. Website uses ordinary links and cannot read sessions; lint blocks imports of server packages.
+
+Studio pages drop the `/studio` prefix and `/` opens applications or login. Login, signup, invitation and API paths are unchanged. Old links redirect with a temporary 307. Redirect targets are encoded per segment so they stay on the Studio origin. No database migration is needed.
+
+The user also decided that only they and invited people may sign up at launch, and that invitations come from invitations@texivora.com. Neither is implemented yet. No production resource, domain or deployment was created by this change; the deployed alpha still runs the previous single app.
+
+## 2026-12-02 — Production launch and pipelines
+
+Studio is live at studio.texivora.com with its own D1 database, R2 bucket, secrets and email sender. Website is live at texivora.com; it reuses the former alpha Worker, whose bindings and secret were removed. Sign-up is invitation-only outside local development: the owner address, or a live invitation token matching the email. A signed-out visitor keeps the token through sign-up. Live checks covered denied sign-up, invited sign-up, acceptance and provider acceptance of a real invitation; test data was removed by bookmark restore. This supersedes the earlier statement that sign-up limits and email were not implemented.
+
+CI runs only affected packages. Merging to main deploys affected apps. Open: HTTPS redirect in the Cloudflare zone, R2 recovery, load, limiter retention and cost.
+
+## 2026-12-02 — Application icons
+
+The user asked that applications show their site's favicon, fall back to a monogram, and let owners upload an icon or switch between the three. The choice and both stored images are separate columns, so switching loses nothing. Favicons are copied to R2 instead of linked, so viewers' browsers do not contact other sites. The additive migration gives existing applications the favicon choice; they show a monogram until an owner refreshes the site icon.
+
+## 2026-12-02 — Invitation links
+
+The user chose `/invitations/{token}` over a URL fragment. The value stays an unguessable token rather than the invitation ID because the database stores only its hash. Login and signup carry it in the `invitation` search parameter. Fragment links are no longer read; production had no open invitations.
+
+## 2026-12-02 — Responsive dialogs
+
+The user asked for the Glammed by Arielie pattern. Studio dialogs use `ResponsiveDialog` from `packages/ui`: a dialog from 768 px and a Vaul drawer below. Forms send their actions to the fixed footer. Crossing that width while a form is open remounts it and loses unsaved text. The invitation page uses the shared site header without a card. On phones, `/settings` is a list of sections; each section has a bar with Back, its title and Close instead of the sidebar, breadcrumbs and Done button. On desktop `/settings` shows Workspaces.

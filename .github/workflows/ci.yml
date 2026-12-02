@@ -8,44 +8,135 @@ on:
 permissions:
   contents: read
 
-# A newer push to a pull request cancels the run it replaces.
+# A newer push to a pull request cancels the run it replaces. Runs on main queue, so a deploy is never cut short.
 concurrency:
   group: ci-${{ github.ref }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
 jobs:
-  check:
-    name: Check affected packages
+  affected:
+    name: Find affected apps and packages
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 5
+    outputs:
+      packages: ${{ steps.affected.outputs.packages }}
+      e2e: ${{ steps.affected.outputs.e2e }}
+      deploy: ${{ steps.affected.outputs.deploy }}
     steps:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      # Installs Vite+, Node.js, and the package manager in packageManager, then installs dependencies.
+      - run: node --test scripts/affected.test.mjs
+      - id: affected
+        env:
+          # Empty on main: each app is compared with the commit it last deployed.
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        run: node scripts/affected.mjs | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
+
+  format:
+    name: Format and lint
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
       - uses: voidzero-dev/setup-vp@v1.22.0
         with:
           node-version: "24"
           cache: true
-      # Task results from earlier runs; a task whose inputs are unchanged replays instead of running again.
-      - name: Restore Vite Task cache
-        id: vite-task-cache
-        uses: actions/cache/restore@v6
+      - run: pnpm format:check
+
+  check:
+    name: Check ${{ matrix.package }}
+    needs: affected
+    if: needs.affected.outputs.packages != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    strategy:
+      fail-fast: false
+      matrix:
+        package: ${{ fromJSON(needs.affected.outputs.packages) }}
+    env:
+      PACKAGE: ${{ matrix.package }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: voidzero-dev/setup-vp@v1.22.0
         with:
-          path: node_modules/.vite/task-cache
-          key: vite-task-${{ runner.os }}-${{ runner.arch }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: |
-            vite-task-${{ runner.os }}-${{ runner.arch }}-
-      - name: Check formatting
-        run: vp run format:check
-      - name: Typecheck, test, and build affected packages
+          node-version: "24"
+          cache: true
+      - run: pnpm --filter "$PACKAGE" run --if-present typecheck
+      - run: pnpm --filter "$PACKAGE" run --if-present test
+      - run: pnpm --filter "$PACKAGE" run --if-present test:integration
+      - run: pnpm --filter "$PACKAGE" run --if-present build
+
+  e2e:
+    name: Browser tests (${{ matrix.app }})
+    needs: affected
+    if: needs.affected.outputs.e2e != '[]'
+    runs-on: ubuntu-latest
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        app: ${{ fromJSON(needs.affected.outputs.e2e) }}
+    env:
+      APP: ${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: voidzero-dev/setup-vp@v1.22.0
+        with:
+          node-version: "24"
+          cache: true
+      - run: pnpm setup:local
+      - run: pnpm exec playwright install --with-deps chromium
+      - run: pnpm test:e2e --project "$APP"
+      - uses: actions/upload-artifact@v7
+        if: failure()
+        with:
+          name: browser-tests-${{ matrix.app }}
+          path: test-results
+          retention-days: 7
+
+  # One stable result to require before merging; skipped jobs count as passing.
+  passed:
+    name: CI passed
+    needs: [affected, format, check, e2e]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
+        run: exit 1
+
+  deploy:
+    name: Deploy ${{ matrix.app }}
+    needs: [affected, passed]
+    if: ${{ !cancelled() && needs.passed.result == 'success' && github.event_name == 'push' && needs.affected.outputs.deploy != '[]' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: write
+    strategy:
+      fail-fast: false
+      # Studio first, so Website never links to a page that does not exist yet.
+      max-parallel: 1
+      matrix:
+        app: ${{ fromJSON(needs.affected.outputs.deploy) }}
+    env:
+      APP: ${{ matrix.app }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: voidzero-dev/setup-vp@v1.22.0
+        with:
+          node-version: "24"
+          cache: true
+      - name: Deploy
         env:
-          # A pull request compares with its base; a push to main compares with the commit before it.
-          BASE_SHA: ${{ github.event.pull_request.base.sha || github.event.before }}
-        run: node scripts/run-affected.mjs typecheck test build
-      - name: Save Vite Task cache
-        if: success()
-        uses: actions/cache/save@v6
-        with:
-          path: node_modules/.vite/task-cache
-          key: ${{ steps.vite-task-cache.outputs.cache-primary-key }}
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ vars.CLOUDFLARE_ACCOUNT_ID }}
+        run: node scripts/deploy.mjs "$APP"
+      - name: Smoke test
+        run: node scripts/smoke.mjs "$APP"
+      - name: Record the deployed commit
+        run: |
+          git tag --force "deployed/$APP"
+          git push --force origin "refs/tags/deployed/$APP"

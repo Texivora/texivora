@@ -9,8 +9,8 @@ Build the private registry/store early, not after business plugins. SDK authors 
   "name": "@brand/support",
   "version": "1.0.0",
   "sdk": "^0.1.0",
-  "dependencies": {"@brand/contacts": "^1.0.0"},
-  "entrypoints": {"server": "./dist/server.js", "client": "./dist/client.js"}
+  "dependencies": { "@brand/contacts": "^1.0.0" },
+  "entrypoints": { "server": "./dist/server.js", "client": "./dist/client.js" }
 }
 ```
 

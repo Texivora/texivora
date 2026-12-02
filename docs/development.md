@@ -1,21 +1,72 @@
 # Development and release instructions
 
-## Proposed repositories
+## Current Stage 1 stack
 
-Independent brand organization after naming clearance. Start with platform and standalone plugin-sdk repositories; avoid premature repository sprawl. Platform monorepo: apps/studio, apps/runtime (when needed), packages/kernel, capability-engine, plugin-runtime, settings, registry, plugins/notes and plugins/support. SDK repo: packages/core, later react/testing/cli, docs/examples. Registry service can split later. Existing jfdevelops libraries remain independent dependencies.
+Studio uses TanStack Start, React Layout, TanStack Query/DB/Form, shared shadcn UI and Better Auth. Server data lives in Cloudflare D1 through Drizzle's SQLite adapter. Private workspace images use R2. Production email uses Cloudflare's email binding when explicitly configured. Stage 1 has no plugin runtime, AI provider, Store or general workflow engine.
 
-## Setup checklist
+Keep primary page components inline in their route files. Colocate genuine supporting components and utilities under the nearest route family using the router's excluded `-components`/`-utils` convention. Shared presentation lives in packages/ui, domain policy in packages/kernel and database schema in packages/database. Follow AGENTS.md and the repository skills before edits.
 
-Choose PostgreSQL provider/local container and migration strategy; configure auth and environment validation; create pnpm workspace and TypeScript config; establish lint/typecheck/test/build scripts and CI; seed two workspaces/apps and test users; document local startup and required env vars without secrets. Exact commands depend on actual repo; do not invent runnable commands before scaffold. Use migration review, separate dev/staging/prod credentials, least privilege and backups. Cloudflare deployment spike before production.
+## Local setup
 
-## Testing
+Use Node.js 24 or newer and the pnpm version declared in package.json. Run `pnpm install --frozen-lockfile`, `pnpm setup:local`, then `pnpm dev`. Docker is required only for the Mailpit inbox. Local setup starts Mailpit, creates .dev.vars if absent and applies committed D1 migrations with explicit `--local`. It never provisions a Cloudflare account resource or migrates production.
 
-Unit: schemas, settings merge, resolver ordering, semver/dependency graph, permission checks. Integration: PostgreSQL isolation, capability execution, outbox retries, install/upgrade/migration failure, API revocation, audit redaction. Browser: invite/client view, Store install/settings, ticket flow, upgrade preview, AI approval. SDK contract tests and mock context; first-party plugins must not import private modules (enforce with lint/dependency checks). Test version compatibility and old installed release behavior. CI reports actual failures and skipped suites.
+`pnpm dev` runs both apps: Studio at http://localhost:3000 and Website at http://localhost:3001. Run one with `pnpm --filter @texivora/studio dev` or `pnpm --filter @texivora/website dev`. Each app picks the other's address from its build mode; production uses studio.texivora.com and texivora.com. Signup and login have dedicated routes. Email verification remains disabled. Invitations are captured at http://localhost:8025 and send nothing externally. Local D1 and R2 state persist under Studio's ignored .wrangler directory. Preserve that directory if local data/images should survive restarts; integration tests instead use isolated ephemeral Miniflare D1 databases.
 
-## Releases
+## Database migrations and transition
 
-Semantic versions and release changelogs for SDK and plugins; Changesets candidate. Build/test/validate/package/checksum/publish immutable artifact/assign tag/notify installations. Separate package release from platform deployment and application upgrade. Prerelease channels for internal sandbox; production pinned until approved. Document breaking contracts, config migrations and extension changes. Never overwrite a release. Security incident policy may block unsafe versions with audited operator action; design before public launch.
+The active schema is packages/database/src/schema.ts. `pnpm --filter @texivora/database db:generate` generates SQLite migrations under packages/database/d1-migrations; `pnpm --filter @texivora/database db:migrate` applies them locally through Wrangler. Custom integrity-trigger migrations accompany generated schema migrations. Review constraints and triggers together. Integration tests apply both kinds to the real local D1 runtime, not a mocked SQL implementation.
 
-## Documentation maintenance
+The 2026-12-02 Cloudflare-native decision supersedes PostgreSQL. packages/database/migrations and permissions retain historical PostgreSQL SQL for reference; they are not executed by current commands. The old Docker service is behind the legacy-postgres profile and its volume remains intact. Existing PostgreSQL accounts, sessions and resources are not automatically imported into D1. The new D1 instance starts empty: sign up locally or arrange a separately reviewed data import. Existing .dev.vars is preserved, including any now-unused DATABASE_URL. No migration or credential provisioning touches production.
 
-Update relevant docs alongside code, record decisions and alternatives, keep examples marked conceptual until verified. Avoid claiming APIs or commands exist until implemented. Use AGENTS.md for agent constraints; roadmap acceptance criteria define done. No client production changes or public publishing without explicit approval.
+D1 has no PostgreSQL roles/RLS or interactive transactions. Server-only binding access is trusted; each read scopes authenticated identity, while business mutations put an authorization assertion and all writes/audit into one atomic D1 batch. Audit and scope-integrity triggers provide additional write checks. See [security](security.md#stage-1-d1-security-boundary). Rolling back to PostgreSQL code requires its original database; pointing old code at D1 is unsupported.
+
+## Verification
+
+Run `pnpm format:check`, `pnpm typecheck`, `pnpm test`, `pnpm test:integration`, `pnpm build` and `pnpm test:e2e`. Install browser binaries first with `pnpm exec playwright install chromium`. The integration suite uses Miniflare pinned to the version used by Wrangler so its workerd supports the same compatibility date; Miniflare's exported V4 options converter adapts its documented legacy test configuration to the installed API. Tests cover authorization, atomic rollback, redemption/deletion races, audit immutability, fixed-window rate limits and SQLite sessions. Browser acceptance covers the owner/client UI and Mailpit delivery.
+
+## Pipelines
+
+`scripts/affected.mjs` decides what runs. CI checks only changed packages and the packages that depend on them, and runs browser tests only for affected apps. Documentation-only changes run only formatting. Lockfile and shared config changes run everything.
+
+A push to main deploys affected apps after CI passes: Studio (D1 migrations first), then Website. Each deploy is smoke tested and recorded with a `deployed/<app>` tag. The next push compares each app with its tag, so a failed deploy is retried. Migrations run before the new code, so each must also work with the old code.
+
+Deploys need the `CLOUDFLARE_API_TOKEN` secret and `CLOUDFLARE_ACCOUNT_ID` variable in GitHub. Configured CI is not a claim that a remote run has passed.
+
+## Authentication configuration
+
+BETTER_AUTH_SECRET must be at least 32 characters. BETTER_AUTH_URL is a canonical origin: loopback HTTP locally, HTTPS remotely. AUTH_IP_SOURCE defaults to local and ignores spoofed forwarding headers, so all local auth requests share one client bucket. Remote configuration requires AUTH_IP_SOURCE=cloudflare and trusted runtime request metadata. Never copy local auth secrets to production. Regenerate Worker types after configuration changes with `pnpm --filter @texivora/studio cf:typegen`.
+
+Sessions use host-only, HTTP-only SameSite=Lax cookies, with Secure and a Secure prefix on HTTPS. They expire after seven days, refresh after 24 hours of activity and have a one-hour freshness window. Cookie session caching is disabled. The SQLite auth adapter does not request interactive transactions; session expiry and revocation are checked against D1. The 60-second limiter allows 120 general requests, 10 sign-ins, 20 signups, five account changes and three recovery/verification requests per endpoint/client key. A 429 includes Retry-After; rerunning a browser suite immediately can exhaust a shared local endpoint bucket. Database failure rejects the auth request.
+
+## Email delivery
+
+EMAIL_DELIVERY supports disabled, mailpit and cloudflare. A loopback MAILPIT_URL without an explicit delivery mode preserves local capture behavior. With no configuration, delivery is disabled. Production requires an onboarded sender, an EMAIL send_email binding, EMAIL_FROM and explicit EMAIL_DELIVERY=cloudflare in the intended environment. The active Wrangler file deliberately has no production sender/binding. Verify current Cloudflare recipient restrictions before activation.
+
+Provider failures are redacted and the invitation is revoked when sending fails. No silent transport fallback, durable retry queue or outbox is implemented. Validate delivery, failure/revocation and environment isolation before private alpha. Local browser tests send only to Mailpit; unit tests exercise the Cloudflare adapter with a fake binding.
+
+## Images, logging and production gates
+
+Workspace PNG/JPEG/WebP images up to 1 MiB use the private WORKSPACE_IMAGES binding with local remote access disabled. Reads and writes recheck ownership. Image-pointer changes and audit commit atomically in D1; R2 cleanup remains a separate side effect with correlated errors. No remote bucket is created by local setup.
+
+Structured logs include safe operation outcomes, timings and execution IDs. Responses expose x-execution-id. Logs omit raw inputs, passwords, tokens, files and provider errors. LOG_LEVEL defaults to info. See [operations](operations.md) for the logging contract.
+
+Production Studio is the Wrangler `production` environment at studio.texivora.com, with separate D1, R2, secrets and invitation-only sign-up. Website is at texivora.com. Merging to main deploys them. To deploy by hand, with authorization:
+
+```sh
+pnpm --filter @texivora/studio deploy:production
+pnpm --filter @texivora/website deploy:production
+```
+
+Alpha is a config only: its Worker was renamed to texivora-website. `deploy:alpha` would create it again. Before risky database work, run `wrangler d1 time-travel info DB --env production` and keep the bookmark; restore by bookmark, not timestamp.
+
+The top-level D1 ID is a local placeholder. Before production deployment, provision separate development/staging/production bindings, configure real resource IDs and secrets, apply reviewed remote migrations, verify access and cookie behavior, test delivery, and rehearse D1 plus R2 recovery. The prior local PostgreSQL dump/restore rehearsal does not establish D1 recovery. Production latency/cost, retention and remote smoke tests remain open. Package publishing and plugin releases remain deferred to their roadmap stages.
+
+## Formatting
+
+`pnpm format` uses Biome with two-space indentation, an 80-column line width and single quotes in JavaScript and JSX, matching the corresponding IDE Prettier preferences. Biome and Prettier use different printing algorithms, so these settings do not guarantee identical wrapping in every case. The IDE formatter selection remains unchanged. Generated files, build outputs, skill files and lockfiles remain excluded through `biome.json`.
+
+The command retains the repository's ESLint fix pass for coding conventions. `pnpm format:check` checks Biome formatting and ESLint; `pnpm lint` and `pnpm lint:fix` run ESLint separately.
+
+`pnpm format` also applies Biome's `organizeImports` assist to sort import sources and named imports and merge compatible duplicate imports. `pnpm format:check` rejects unsorted imports. Biome linting stays disabled in these commands; ESLint continues enforcing the repository coding rules.
+
+`pnpm install` installs the tracked pre-commit hook through the root prepare script. Commits run lint-staged, applying the same Biome formatting/import organization and ESLint fixes to staged source files. lint-staged preserves unstaged changes, including partially staged files, and stages formatter changes automatically.

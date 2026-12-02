@@ -1,6 +1,6 @@
 # Project directory layout
 
-Status: proposed architecture; evolve incrementally with the roadmap. The temporary project name is `management-platform`. Package names use `@platform` as a placeholder until the independent brand is selected.
+Status: proposed architecture; evolve incrementally with the roadmap. The project name is `texivora`; implemented internal packages use the private `@texivora` scope. Future package examples remain architectural proposals.
 
 ## Goals
 
@@ -15,29 +15,48 @@ See [architecture](architecture.md), [development](development.md), [roadmap](ro
 ## 1. Initial MVP (Stage 1)
 
 ```text
-management-platform/
+texivora/
 ├── README.md
 ├── AGENTS.md
 ├── docs/
 ├── apps/
-│   └── studio/
-│       ├── src/
-│       │   ├── routes/
-│       │   ├── features/
-│       │   │   ├── auth/
-│       │   │   ├── workspaces/
-│       │   │   ├── applications/
-│       │   │   └── sharing/
-│       │   ├── components/
-│       │   ├── server/
-│       │   ├── lib/
-│       │   └── styles/
-│       ├── public/
-│       ├── tests/
+│   ├── studio/
+│   │   ├── src/
+│   │   │   ├── routes/
+│   │   │   │   ├── -components/
+│   │   │   │   ├── _auth/
+│   │   │   │   │   ├── -layout.tsx
+│   │   │   │   │   ├── login.tsx
+│   │   │   │   │   └── signup.tsx
+│   │   │   │   ├── _studio/
+│   │   │   │   │   ├── -layout.tsx
+│   │   │   │   │   ├── -components/
+│   │   │   │   │   ├── index.tsx
+│   │   │   │   │   ├── index/-components/sharing.tsx
+│   │   │   │   │   └── workspaces.tsx
+│   │   │   │   └── invitations/$token.tsx
+│   │   │   ├── server/
+│   │   │   ├── lib/
+│   │   │   └── styles/
+│   │   ├── public/
+│   │   ├── tests/
+│   │   ├── package.json
+│   │   ├── vite.config.ts
+│   │   └── wrangler.jsonc
+│   └── website/
+│       ├── src/routes/
 │       ├── package.json
 │       ├── vite.config.ts
 │       └── wrangler.jsonc
 ├── packages/
+│   ├── ui/
+│   │   ├── src/
+│   │   │   ├── components/
+│   │   │   ├── hooks/
+│   │   │   ├── lib/
+│   │   │   └── styles/
+│   │   ├── components.json
+│   │   └── package.json
 │   ├── kernel/
 │   │   ├── src/
 │   │   │   ├── identity/
@@ -72,27 +91,30 @@ management-platform/
 
 This is a proposed starting tree, not an assertion that files or commands already exist. TanStack Start route conventions and Cloudflare configuration must be validated when scaffolding. Keep API/server functions in Studio initially; split out an API Worker only when independent deployment or external API needs justify it.
 
-| Path | Responsibility |
-|---|---|
-| `apps/studio` | TanStack Start management UI and initial server entrypoints. Workspace switcher, application management, invitations and settings. |
-| `src/routes` | Routing, loaders and route-level composition; delegate business logic. |
-| `src/features` | Feature-specific UI, hooks, schemas and client interactions; colocate feature tests. |
-| `src/components` | Studio-wide reusable UI components, not a separate design-system package yet. |
-| `src/server` | Server-only authentication adapters, request context, capability/service invocation and transport mapping. Never import from browser modules. |
-| `src/lib` | Small application-specific helpers; not a dumping ground for domain logic. |
-| `packages/kernel` | Identity, scope, grants, workspace/application domain services and interfaces. No React, HTTP or Cloudflare dependencies in domain logic. |
-| `packages/database` | Drizzle schemas, connection factory, repository implementations, migrations and transaction adapters. Server-only. |
-| `tests/e2e` | Cross-package Playwright journeys, including workspace isolation and client sharing. |
-| `scripts` | Repeatable development, seed and maintenance scripts. |
-| `.github/workflows` | CI checks and later deployment/release pipelines. |
-| `docs` | Source of truth for requirements, architecture and decisions. |
+| Path                | Responsibility                                                                                                                                |
+| ------------------- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `apps/studio`       | TanStack Start management UI and initial server entrypoints. Workspace switcher, application management, invitations and settings.            |
+| `apps/website`      | Public website. No database, image storage, secrets or session access.                                                                        |
+| `src/routes`        | Routing, loaders and route-level composition; delegate business logic.                                                                        |
+| Route modules       | Primary page components inline beside route configuration and page-specific hooks; no thin wrappers importing separate page files.            |
+| Route `-components` | Supporting UI only; shared route-shell components live at the nearest common route ancestor.                                                  |
+| Route `-layout.tsx` | App-specific React Layout definitions for the owning auth or Studio route family.                                                             |
+| `packages/ui`       | Shared shadcn components, hooks, utilities and theme styles, imported through explicit package exports.                                       |
+| `src/server`        | Server-only authentication adapters, request context, capability/service invocation and transport mapping. Never import from browser modules. |
+| `src/lib`           | Small application-specific helpers; not a dumping ground for domain logic.                                                                    |
+| `packages/kernel`   | Identity, scope, grants, workspace/application domain services and interfaces. No React, HTTP or Cloudflare dependencies in domain logic.     |
+| `packages/database` | Drizzle schemas, connection factory, repository implementations, migrations and transaction adapters. Server-only.                            |
+| `tests/e2e`         | Cross-package Playwright journeys, including workspace isolation and client sharing.                                                          |
+| `scripts`           | Repeatable development, seed and maintenance scripts.                                                                                         |
+| `.github/workflows` | CI checks and later deployment/release pipelines.                                                                                             |
+| `docs`              | Source of truth for requirements, architecture and decisions.                                                                                 |
 
 The kernel defines repository interfaces; database implements them. Studio's server composition root wires concrete adapters into services. Avoid a kernel-to-database dependency cycle. Shared request/response schemas may live in kernel initially; split a contracts package only when needed. Use an actual server/client boundary, not merely a folder name.
 
 ## 2. Target platform monorepo (incremental)
 
 ```text
-management-platform/
+texivora/
 ├── apps/
 │   ├── studio/                  # Management workspace and plugin store UI
 │   ├── runtime/                 # Customer-facing application renderer
@@ -159,24 +181,24 @@ Each deployable owns its environment validation, bindings, entrypoint and deploy
 
 ### Core package responsibilities
 
-| Package | Owns | Does not own |
-|---|---|---|
-| kernel | Scope, authorization, identity and application lifecycle | Business plugins, UI, provider implementations |
-| capability-engine | Validation, permission checks, invocation, execution lifecycle | Individual business handlers |
-| observability | Structured logs, audit, trace correlation and redaction | Business records or configuration history |
-| changesets | Versioned configuration edits and approvals | Reversal of arbitrary external effects |
-| events / jobs | Reliable dispatch, retries, idempotency contracts | Plugin-specific business workflows |
-| settings | Defaults, inheritance, field definitions, validation, effective configuration | Plugin-specific settings values |
-| registry | Immutable releases, artifacts, tags, changelogs, publishing grants | Executing uploaded code |
-| package-manager | Exact dependency graph, install/upgrade plans, compatibility | Business behavior |
-| plugin-runtime | Installation lifecycle, controlled contexts and execution adapters | Private plugin-specific shortcuts |
-| composition | Stable contribution IDs, overrides, extension points and ordering | Authorization bypasses |
-| data-engine | Scoped model registration and data access | Unrestricted SQL for plugins |
-| application-runtime | Versioned app manifests, surfaces and component/data-source resolution | A specific client's hardcoded website |
-| integrations | Scoped connections, external API adapters and secrets references | Global implicit access |
-| workflows | Trigger/action execution and orchestration | A second business action implementation |
-| ai-harness | OpenRouter/BYOK, scoped tools, approvals, model adapters | Direct database access or privileged actions |
-| ui | Shared components and settings renderer | Server-only secrets or authorization enforcement |
+| Package             | Owns                                                                          | Does not own                                     |
+| ------------------- | ----------------------------------------------------------------------------- | ------------------------------------------------ |
+| kernel              | Scope, authorization, identity and application lifecycle                      | Business plugins, UI, provider implementations   |
+| capability-engine   | Validation, permission checks, invocation, execution lifecycle                | Individual business handlers                     |
+| observability       | Structured logs, audit, trace correlation and redaction                       | Business records or configuration history        |
+| changesets          | Versioned configuration edits and approvals                                   | Reversal of arbitrary external effects           |
+| events / jobs       | Reliable dispatch, retries, idempotency contracts                             | Plugin-specific business workflows               |
+| settings            | Defaults, inheritance, field definitions, validation, effective configuration | Plugin-specific settings values                  |
+| registry            | Immutable releases, artifacts, tags, changelogs, publishing grants            | Executing uploaded code                          |
+| package-manager     | Exact dependency graph, install/upgrade plans, compatibility                  | Business behavior                                |
+| plugin-runtime      | Installation lifecycle, controlled contexts and execution adapters            | Private plugin-specific shortcuts                |
+| composition         | Stable contribution IDs, overrides, extension points and ordering             | Authorization bypasses                           |
+| data-engine         | Scoped model registration and data access                                     | Unrestricted SQL for plugins                     |
+| application-runtime | Versioned app manifests, surfaces and component/data-source resolution        | A specific client's hardcoded website            |
+| integrations        | Scoped connections, external API adapters and secrets references              | Global implicit access                           |
+| workflows           | Trigger/action execution and orchestration                                    | A second business action implementation          |
+| ai-harness          | OpenRouter/BYOK, scoped tools, approvals, model adapters                      | Direct database access or privileged actions     |
+| ui                  | Shared components and settings renderer                                       | Server-only secrets or authorization enforcement |
 
 ## 3. First-party plugin package layout
 
@@ -279,17 +301,17 @@ Use `.env.example` for variable names only; actual secrets live outside source c
 
 ## 7. Stage-by-stage creation plan
 
-| Stage | Add when needed |
-|---|---|
-| 1 | Studio, kernel, database, docs, CI and end-to-end sharing tests |
-| 2 | Capability execution, audit/observability, events and changesets; extract packages only where useful |
-| 3 | Standalone SDK repo, plugin runtime, registry, package manager, settings and composition, Notes reference plugin |
-| 4 | Support plugin and extension validation; workspace aggregation |
-| 5 | AI harness and provider adapters |
-| 6 | CMS, data engine and external connections/API |
-| 7 | Application runtime, forms and renderer |
-| 8 | Booking-related plugins, workflows, notifications and migrations |
-| 9 | Public marketplace, isolated executable plugins, native distribution and advanced agents |
+| Stage | Add when needed                                                                                                  |
+| ----- | ---------------------------------------------------------------------------------------------------------------- |
+| 1     | Studio, kernel, database, shared UI, docs, CI and end-to-end sharing tests                                       |
+| 2     | Capability execution, audit/observability, events and changesets; extract packages only where useful             |
+| 3     | Standalone SDK repo, plugin runtime, registry, package manager, settings and composition, Notes reference plugin |
+| 4     | Support plugin and extension validation; workspace aggregation                                                   |
+| 5     | AI harness and provider adapters                                                                                 |
+| 6     | CMS, data engine and external connections/API                                                                    |
+| 7     | Application runtime, forms and renderer                                                                          |
+| 8     | Booking-related plugins, workflows, notifications and migrations                                                 |
+| 9     | Public marketplace, isolated executable plugins, native distribution and advanced agents                         |
 
 Do not scaffold native apps, separate microservices for every engine, marketplace billing, a universal plugin sandbox or all business plugins during Stage 1. A monorepo task runner beyond pnpm scripts is optional until build orchestration becomes a real bottleneck. Do not create a directory merely because it appears in the target tree.
 

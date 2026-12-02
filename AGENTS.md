@@ -26,6 +26,15 @@ Read README.md, docs/roadmap.md, docs/decisions.md and the relevant subsystem do
 
 ## Non-negotiable engineering rules
 
+- Use template literals for string interpolation instead of string concatenation with +; enforce this in lint checks.
+
+- Shared UI must favor composition. Expose structural primitives with children, className and native element props so callers control content, placement and markup. Do not hardcode page titles, descriptions, actions or other presentation regions behind content/configuration props; compose them with components such as PageHeader, PageTitle and PageActions. Feature components may accept the domain data and callbacks they need.
+- Define recurring resource-page structure once in React Layout's shared renderer. Use schema-backed options and props.include for page configuration, and props.custom for runtime data/state. Keep action content as composable React nodes. Use generated pages for the standard structure; reserve makeComposable for a page that actually rearranges or replaces semantic regions instead of repeating the shared template.
+- Prefer shadcn context menus for useful contextual actions on resource items, rows, cards and similar interactive surfaces. Keep important actions discoverable, support keyboard interaction, and use Link elements for navigation actions, including menu items.
+- Always use a Zod schema for route validateSearch. Define the schema in its own named variable and pass it to validateSearch; infer search types from the schema instead of writing manual parsing callbacks or duplicate type annotations.
+
+- Give pages and resources dedicated routes, with workspace/application identity in path parameters. Use validated URL search parameters for within-page view state such as filters, sorting, pagination and open editors or panels; do not encode page or resource identity in search parameters. Derive rendered state from the URL rather than mirroring it in component state, and support refresh and browser Back/Forward. Keep unsaved form drafts, passwords, secrets, validation errors and pending-operation status out of search parameters. URL values never grant authorization.
+
 - Never bypass server-side authorization, scope isolation or capability grants. Derive trusted scope from authenticated context, not client input. Test cross-tenant denial.
 - Keep business features out of the kernel. First-party plugins use the same documented standalone SDK and publishing/install contracts as third-party plugins. No private platform imports or special-case client code.
 - Register operations once through typed capability contracts; UI, API, AI and workflows reuse them. Exposure is explicit, not automatic for sensitive operations.
@@ -37,6 +46,8 @@ Read README.md, docs/roadmap.md, docs/decisions.md and the relevant subsystem do
 - Do not execute arbitrary customer code in the trusted runtime. Do not claim isolation, compliance or compatibility without tests.
 
 ## Workflow
+
+Keep each route's primary page component inline in its route file; do not extract it behind a thin route wrapper or a redundant `page.tsx` folder. Colocate shared layouts with their route family, such as `src/routes/_auth/-layout.tsx` beside `login.tsx` and `signup.tsx`. Reserve `-components/` and `-utils/` for actual supporting components and utilities at the nearest owning route; their prefix excludes them from TanStack Router discovery. Keep genuinely shared UI in `packages/ui` and cross-route server services at their shared scope. Follow `jf-coding-conventions` for this distinction.
 
 1. Select the smallest unfinished milestone from docs/roadmap.md; identify acceptance tests and affected decisions.
 2. Implement a vertical slice with migrations, authorization, UI/API and tests as applicable. Avoid speculative abstractions and unnecessary packages.
