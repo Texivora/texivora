@@ -1,6 +1,10 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeaders } from '@tanstack/react-start/server';
-import { applicationInput, workspaceInput } from '@texivora/kernel';
+import {
+  applicationIconSource,
+  applicationInput,
+  workspaceInput,
+} from '@texivora/kernel';
 import { z } from 'zod';
 import { sessionRequestHeaders } from './auth-transport';
 import type { createContext } from './context';
@@ -108,6 +112,19 @@ export const saveApplication = createServerFn({ method: 'POST' })
   .handler(({ data }) =>
     withManagement('application.save', (management) =>
       management.saveApplication(data.workspaceId, data.value, data.id),
+    ),
+  );
+
+export const setApplicationIconSource = createServerFn({ method: 'POST' })
+  .validator(
+    validateRequestInput(
+      'application_icon.select',
+      z.object({ id: z.string().min(1), source: applicationIconSource }),
+    ),
+  )
+  .handler(({ data }) =>
+    withManagement('application_icon.select', (management) =>
+      management.setApplicationIconSource(data.id, data.source),
     ),
   );
 

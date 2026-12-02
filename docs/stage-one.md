@@ -63,6 +63,12 @@ Image bytes live in a private R2 binding; D1 stores an opaque image key. Reads a
 
 The local R2 binding uses simulated storage under the ignored Wrangler state directory, with `remote: false`; no remote bucket is provisioned. The additive `image_key` migration preserves existing workspaces and their initial fallback. Production requires a separately approved private bucket, correct binding, lifecycle/backup policy and delivery validation. Full image decoding, thumbnail generation and content scanning are not implemented; validation is bounded size and supported file signature.
 
+## Application icons
+
+Each application shows its site's favicon, an uploaded image or a monogram. The favicon is the default. If the external URL has none, a monogram made from the application name takes its place. Owners upload an image or switch between the three in application settings; switching keeps the stored images. Uploading selects the upload, and removing it returns to the site icon.
+
+Saving a new external URL starts a favicon lookup that never blocks or fails the save. Studio downloads the icon once, stores it in the private R2 bucket and serves it from `/api/applications/:applicationId/icon`, so browsers never contact the external site for it. A favicon is shown only while the external URL it came from is unchanged. Owners and granted clients can see icons; only owners can change them. See [security](security.md#application-icons) for the lookup limits.
+
 ## Structured logging
 
 Structured, redacted request logging is a Stage 1 requirement. Auth, server-function and image boundaries emit operation, severity, timing, outcome, safe error code and execution ID, with `x-execution-id` correlation and matching mutation audit IDs. `LOG_LEVEL` defaults to info. See [operations](operations.md#implemented-stage-1-logging-foundation) for the contract, redaction policy and production limits. Viewers, complete cross-service tracing and retention/alerting validation remain separate release work.

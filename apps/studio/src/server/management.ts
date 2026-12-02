@@ -9,12 +9,27 @@ import {
 } from '@texivora/database/schema';
 import {
   AccessDeniedError,
+  applicationIconSource,
   applicationInput,
   authorizeApplication,
   workspaceInput,
 } from '@texivora/kernel';
 import { and, asc, eq, exists, inArray, isNull, or, sql } from 'drizzle-orm';
+import { applicationIcon } from './application-icon';
 import { commitMutation } from './mutation';
+
+type Application = typeof applications.$inferSelect;
+
+function presentApplication(application: Application) {
+  return {
+    id: application.id,
+    workspaceId: application.workspaceId,
+    name: application.name,
+    description: application.description,
+    externalUrl: application.externalUrl,
+    icon: applicationIcon(application).present(),
+  };
+}
 
 export function createManagement(
   db: Database,
@@ -140,14 +155,8 @@ export function createManagement(
   }
 
   async function listApplications() {
-    return db
-      .select({
-        id: applications.id,
-        workspaceId: applications.workspaceId,
-        name: applications.name,
-        description: applications.description,
-        externalUrl: applications.externalUrl,
-      })
+    const records = await db
+      .select({ application: applications })
       .from(applications)
       .innerJoin(workspaces, eq(applications.workspaceId, workspaces.id))
       .where(
@@ -169,17 +178,13 @@ export function createManagement(
           ),
         ),
       );
+
+    return records.map(({ application }) => presentApplication(application));
   }
 
   async function searchManagedApplications(query = '', workspaceId?: string) {
-    return db
-      .select({
-        id: applications.id,
-        workspaceId: applications.workspaceId,
-        name: applications.name,
-        description: applications.description,
-        externalUrl: applications.externalUrl,
-      })
+    const records = await db
+      .select({ application: applications })
       .from(applications)
       .innerJoin(workspaces, eq(applications.workspaceId, workspaces.id))
       .where(
@@ -193,6 +198,8 @@ export function createManagement(
         ),
       )
       .orderBy(asc(applications.name), asc(applications.id));
+
+    return records.map(({ application }) => presentApplication(application));
   }
 
   async function saveWorkspace(input: unknown, id?: string) {
@@ -275,6 +282,82 @@ export function createManagement(
     return record;
   }
 
+  // Every icon change requires that the application is unchanged since it was read.
+  async function changeIcon(
+    application: Application,
+    values: Partial<
+      Pick<Application, 'iconSource' | 'iconKey' | 'faviconKey' | 'faviconUrl'>
+    >,
+    operation: string,
+  ) {
+    await commitMutation(
+      db,
+      sql`${ownsWorkspace(application.workspaceId)} AND EXISTS (SELECT 1 FROM applications WHERE id = ${application.id} AND workspace_id = ${application.workspaceId} AND external_url = ${application.externalUrl} AND icon_source = ${application.iconSource} AND icon_key IS ${application.iconKey} AND favicon_key IS ${application.faviconKey})`,
+      [
+        db
+          .update(applications)
+          .set(values)
+          .where(eq(applications.id, application.id)),
+        db.insert(auditEvents).values({
+          id: crypto.randomUUID(),
+          actorId,
+          workspaceId: application.workspaceId,
+          applicationId: application.id,
+          operation,
+          executionId,
+        }),
+      ],
+    );
+  }
+
+  async function setApplicationIconSource(
+    applicationId: string,
+    input: unknown,
+  ) {
+    const iconSource = applicationIconSource.parse(input);
+    const application = await requireApplication(applicationId, 'manage');
+
+    if (iconSource === 'upload' && !application.iconKey) {
+      throw new AccessDeniedError(undefined);
+    }
+
+    await changeIcon(
+      application,
+      { iconSource },
+      'application.icon_source_updated',
+    );
+
+    return { saved: true };
+  }
+
+  async function setApplicationUpload(
+    application: Application,
+    iconKey: string | null,
+  ) {
+    const remaining =
+      application.iconSource === 'upload' ? 'favicon' : application.iconSource;
+    await changeIcon(
+      application,
+      { iconKey, iconSource: iconKey ? 'upload' : remaining },
+      iconKey ? 'application.icon_uploaded' : 'application.icon_removed',
+    );
+
+    return application.iconKey;
+  }
+
+  async function setApplicationFavicon(
+    application: Application,
+    faviconKey: string | null,
+  ) {
+    await changeIcon(
+      application,
+      { faviconKey, faviconUrl: faviconKey ? application.externalUrl : null },
+      'application.favicon_updated',
+    );
+
+    return application.faviconKey;
+  }
+
   async function deleteWorkspace(workspaceId: string) {
     const applicationIds = db
       .select({ id: applications.id })
@@ -314,5 +397,8 @@ export function createManagement(
     requireApplication,
     requireWorkspaceOwner,
     setWorkspaceImage,
+    setApplicationIconSource,
+    setApplicationUpload,
+    setApplicationFavicon,
   };
 }

@@ -533,6 +533,80 @@ test('sidebar lists only the selected workspace applications and preserves the S
   ).toBe(true);
 });
 
+test('application icons default to a monogram and can be uploaded and switched', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(90000);
+  const suffix = crypto.randomUUID().slice(0, 8);
+  await register(page, `icon-owner-${suffix}@example.test`, 'Icon owner');
+  await createWorkspace(page, `Icons ${suffix}`);
+  const applicationUrl = await createApplication(page, `Portal ${suffix}`);
+  const applicationId = applicationUrl.split('/').at(-1);
+  const endpoint = `/api/applications/${applicationId}/icon`;
+  await page.goto(`/settings/applications/${applicationId}`);
+  const monogram = page.getByRole('button', { name: 'Monogram', exact: true });
+  const uploaded = page.getByRole('button', { name: 'Uploaded', exact: true });
+  const siteIcon = page.getByRole('button', { name: 'Site icon', exact: true });
+  await expect(siteIcon).toHaveAttribute('aria-pressed', 'true');
+  await expect(uploaded).toBeDisabled();
+  const png = Buffer.from(
+    'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jG5kAAAAASUVORK5CYII=',
+    'base64',
+  );
+  await page.getByLabel('Upload icon', { exact: true }).setInputFiles({
+    name: 'icon.png',
+    mimeType: 'image/png',
+    buffer: png,
+  });
+  await expect(uploaded).toHaveAttribute('aria-pressed', 'true');
+  await expect(uploaded.locator('img')).toBeVisible();
+  await page.screenshot({ path: 'test-results/studio-application-icon.png' });
+  const stored = await page.request.get(`${endpoint}?source=upload`);
+  expect(stored.headers()['content-type']).toBe('image/png');
+  expect(stored.headers()['x-content-type-options']).toBe('nosniff');
+  await monogram.click();
+  await expect(monogram).toHaveAttribute('aria-pressed', 'true');
+  await page.goto(applicationUrl);
+  await expect(
+    page.locator(
+      'main [data-slot="page-header"] [data-slot="avatar-fallback"]',
+    ),
+  ).toHaveText(`P${suffix[0]?.toUpperCase()}`);
+  await page.goto(`/settings/applications/${applicationId}`);
+  await uploaded.click();
+  await expect(uploaded).toHaveAttribute('aria-pressed', 'true');
+  const other = await browser.newPage();
+  await register(other, `icon-other-${suffix}@example.test`, 'Other user');
+  const origin = new URL(page.url()).origin;
+
+  for (const method of ['GET', 'POST', 'PUT', 'DELETE']) {
+    const response = await other.request.fetch(endpoint, {
+      method,
+      headers: { origin },
+      ...(method === 'PUT' ? { data: png } : {}),
+    });
+    expect(response.ok()).toBe(false);
+  }
+
+  const crossOrigin = await page.request.fetch(endpoint, {
+    method: 'DELETE',
+    headers: { origin: 'https://attacker.test' },
+  });
+  expect(crossOrigin.status()).toBe(403);
+  const invalid = await page.request.put(endpoint, {
+    headers: { origin },
+    data: Buffer.from('<svg></svg>'),
+  });
+  expect(invalid.status()).toBe(400);
+  await page
+    .getByRole('button', { name: 'Remove uploaded icon', exact: true })
+    .click();
+  await expect(siteIcon).toHaveAttribute('aria-pressed', 'true');
+  await expect(uploaded).toBeDisabled();
+  await other.close();
+});
+
 test('workspace images persist privately, fall back to initials, and switcher menu items are links', async ({
   page,
   browser,
@@ -1028,7 +1102,7 @@ test('settings debounce server search, filter applications by workspace, and onb
     dialog
       .getByRole('link', { name: new RegExp(firstApp) })
       .locator('[data-slot="avatar"]'),
-  ).toBeVisible();
+  ).toHaveCount(2);
   const toolbarControls = [
     dialog.getByLabel('Filter settings resources'),
     dialog.getByRole('combobox', { name: 'Filter by workspace' }),

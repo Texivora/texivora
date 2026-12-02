@@ -2,8 +2,8 @@ import { env } from 'cloudflare:workers';
 import { createFileRoute } from '@tanstack/react-router';
 import { requireActor } from '../../../../server/context';
 import {
-  readWorkspaceImage,
-  workspaceImageContentType,
+  imageContentType,
+  readImage,
 } from '../../../../server/image-validation';
 import { createManagement } from '../../../../server/management';
 import { withHttpContext } from '../../../../server/request';
@@ -83,8 +83,8 @@ async function handleImage({
         }
 
         if (request.method === 'PUT') {
-          const bytes = await readWorkspaceImage(request);
-          const contentType = workspaceImageContentType(bytes);
+          const bytes = await readImage(request);
+          const contentType = imageContentType(bytes);
 
           if (!contentType) {
             return Response.json(

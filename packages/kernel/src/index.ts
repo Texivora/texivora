@@ -6,4 +6,8 @@ export {
   PayloadTooLargeError,
   PlatformError,
 } from './errors';
-export { applicationInput, workspaceInput } from './validation';
+export {
+  applicationIconSource,
+  applicationInput,
+  workspaceInput,
+} from './validation';

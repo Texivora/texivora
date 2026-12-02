@@ -15,6 +15,11 @@ const operations = [
   'workspace_image.read',
   'workspace_image.upload',
   'workspace_image.remove',
+  'application_icon.read',
+  'application_icon.refresh',
+  'application_icon.upload',
+  'application_icon.remove',
+  'application_icon.select',
   'server.unknown',
 ] as const;
 export type Operation = (typeof operations)[number];
@@ -22,6 +27,7 @@ export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 type Diagnostic =
   | 'email.delivery_failed'
   | 'workspace_image.cleanup_failed'
+  | 'application_icon.cleanup_failed'
   | 'auth.provider_diagnostic'
   | 'database.cleanup_failed';
 export type LogRecord = {

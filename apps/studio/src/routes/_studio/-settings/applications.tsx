@@ -1,9 +1,11 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
-import { Box, ChevronRight, Plus } from 'lucide-react';
+import { ChevronRight, Plus } from 'lucide-react';
 import { ApplicationForm } from '../-components/application-form';
+import { ApplicationIcon } from '../-components/application-icon';
 import { WorkspaceAvatar } from '../-components/workspace-avatar';
+import { ApplicationIconEditor } from '../applications/-components/icon-editor';
 import { SettingsFilter } from './filter';
 import { ApplicationsSettingsLayout } from './layout';
 import { settingsApplicationQueryOptions } from './queries';
@@ -49,6 +51,15 @@ export function ApplicationSettings() {
           </h3>
           <ApplicationForm key={application.id} />
         </section>
+        <section className='space-y-4' aria-labelledby='application-icon-title'>
+          <h3 id='application-icon-title' className='text-sm font-semibold'>
+            Icon
+          </h3>
+          <ApplicationIconEditor
+            key={application.id}
+            application={application}
+          />
+        </section>
       </ApplicationsSettingsLayout>
     );
   }
@@ -90,9 +101,11 @@ export function ApplicationSettings() {
             params={{ applicationId: item.id }}
             className='group flex items-center gap-4 border-b p-4 transition-colors last:border-b-0 hover:bg-accent/60 focus-visible:bg-accent focus-visible:outline-none md:px-5'
           >
-            <span className='flex size-10 shrink-0 items-center justify-center rounded-xl border bg-background text-primary'>
-              <Box className='size-4' />
-            </span>
+            <ApplicationIcon
+              name={item.name}
+              url={item.icon.url}
+              className='size-10 rounded-xl'
+            />
             <span className='min-w-0 flex-1'>
               <span className='block truncate text-sm font-medium'>
                 {item.name}

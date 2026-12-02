@@ -67,6 +67,21 @@ export function ApplicationForm() {
   }
 
   const queryClient = useQueryClient();
+
+  // Runs after saving so a slow site never delays the form.
+  async function refreshSiteIcon(id: string) {
+    try {
+      await fetch(`/api/applications/${encodeURIComponent(id)}/icon`, {
+        method: 'POST',
+      });
+      await queryClient.invalidateQueries({
+        queryKey: ['applications', actorId],
+      });
+    } catch {
+      // The monogram stays in place; settings can refresh the icon later.
+    }
+  }
+
   const [error, setError] = useState('');
   const [isHydrated, setIsHydrated] = useState(false);
   const form = useForm({
@@ -98,6 +113,10 @@ export function ApplicationForm() {
         });
 
         if (saved) {
+          if (value.externalUrl !== (application?.externalUrl ?? '')) {
+            void refreshSiteIcon(saved.id);
+          }
+
           if (applicationId) {
             await navigate({
               to: '/applications/$applicationId',

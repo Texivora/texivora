@@ -411,6 +411,73 @@ describe('D1 tenant authorization and atomic writes', () => {
     );
   });
 
+  it('lets owners choose icons while clients can only see them', async () => {
+    const { client, first, sibling, management, sharing } = await fixture();
+    const invitation = await sharing.invite(first.id, client.email);
+    await createSharing(db, client).accept(invitation.token);
+    const clientManagement = createManagement(db, client.id);
+
+    function read() {
+      return management.requireApplication(first.id, 'manage');
+    }
+
+    async function icon() {
+      return (await clientManagement.listApplications())[0]?.icon;
+    }
+
+    expect(await icon()).toMatchObject({ source: 'favicon', url: null });
+    await expect(
+      management.setApplicationIconSource(first.id, 'upload'),
+    ).rejects.toThrow(AccessDeniedError);
+    await management.setApplicationFavicon(await read(), 'a/site');
+    expect((await icon())?.url).toContain('source=favicon&v=site');
+    await management.setApplicationUpload(await read(), 'a/mine');
+    expect((await icon())?.url).toContain('source=upload&v=mine');
+    await management.setApplicationIconSource(first.id, 'monogram');
+    expect(await icon()).toMatchObject({ source: 'monogram', url: null });
+    await management.setApplicationIconSource(first.id, 'upload');
+    expect((await icon())?.url).toContain('v=mine');
+
+    await failAudit('application.icon_removed', async () => {
+      const current = await read();
+      await expect(
+        management.setApplicationUpload(current, null),
+      ).rejects.toThrow();
+      expect((await read()).iconKey).toBe('a/mine');
+    });
+
+    const stale = await read();
+    expect(await management.setApplicationUpload(stale, null)).toBe('a/mine');
+    await expect(
+      management.setApplicationUpload(stale, 'a/late'),
+    ).rejects.toThrow(AccessDeniedError);
+    expect((await icon())?.source).toBe('favicon');
+
+    const current = await read();
+    await expect(
+      clientManagement.requireApplication(sibling.id, 'read'),
+    ).rejects.toThrow(AccessDeniedError);
+    await expect(
+      clientManagement.requireApplication(first.id, 'manage'),
+    ).rejects.toThrow(AccessDeniedError);
+    await expect(
+      clientManagement.setApplicationIconSource(first.id, 'monogram'),
+    ).rejects.toThrow(AccessDeniedError);
+    await expect(
+      clientManagement.setApplicationUpload(current, 'attack'),
+    ).rejects.toThrow(AccessDeniedError);
+    await expect(
+      clientManagement.setApplicationFavicon(current, 'attack'),
+    ).rejects.toThrow(AccessDeniedError);
+
+    await management.saveApplication(
+      first.workspaceId,
+      { name: 'First', description: '', externalUrl: 'https://example.org' },
+      first.id,
+    );
+    expect(await icon()).toMatchObject({ source: 'favicon', url: null });
+  });
+
   it('enforces append-only audit, immutable scope and matching audit foreign keys', async () => {
     const { workspace, first, management, owner } = await fixture();
     const foreign = await fixture();

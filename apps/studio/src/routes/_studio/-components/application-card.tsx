@@ -9,8 +9,9 @@ import {
   CardHeader,
   CardTitle,
 } from '@texivora/ui/components/card';
-import { AppWindow, ArrowUpRight } from 'lucide-react';
+import { ArrowUpRight } from 'lucide-react';
 import type { listApplications } from '../../../server/functions';
+import { ApplicationIcon } from './application-icon';
 
 export function ApplicationCard({
   application,
@@ -23,9 +24,11 @@ export function ApplicationCard({
     <Card role='article' className='gap-4 shadow-none'>
       <CardHeader>
         <div className='mb-3 flex items-center justify-between'>
-          <span className='flex size-10 items-center justify-center rounded-lg border bg-background text-primary'>
-            <AppWindow className='size-5' />
-          </span>
+          <ApplicationIcon
+            name={application.name}
+            url={application.icon.url}
+            className='size-10'
+          />
           <Badge variant='secondary'>
             {canManage ? 'Managed' : 'Shared with you'}
           </Badge>

@@ -179,3 +179,7 @@ The user also decided that only they and invited people may sign up at launch, a
 Studio is live at studio.texivora.com with its own D1 database, R2 bucket, secrets and email sender. Website is live at texivora.com; it reuses the former alpha Worker, whose bindings and secret were removed. Sign-up is invitation-only outside local development: the owner address, or a live invitation token matching the email. A signed-out visitor keeps the token through sign-up. Live checks covered denied sign-up, invited sign-up, acceptance and provider acceptance of a real invitation; test data was removed by bookmark restore. This supersedes the earlier statement that sign-up limits and email were not implemented.
 
 CI runs only affected packages. Merging to main deploys affected apps. Open: HTTPS redirect in the Cloudflare zone, R2 recovery, load, limiter retention and cost.
+
+## 2026-12-02 — Application icons
+
+The user asked that applications show their site's favicon, fall back to a monogram, and let owners upload an icon or switch between the three. The choice and both stored images are separate columns, so switching loses nothing. Favicons are copied to R2 instead of linked, so viewers' browsers do not contact other sites. The additive migration gives existing applications the favicon choice; they show a monogram until an owner refreshes the site icon.

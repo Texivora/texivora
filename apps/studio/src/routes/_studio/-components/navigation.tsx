@@ -10,8 +10,9 @@ import {
   useSidebar,
 } from '@texivora/ui/components/sidebar';
 import { cn } from '@texivora/ui/lib/utils';
-import { AppWindow, Plus } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { useWorkspace } from '../-hooks/workspace';
+import { ApplicationIcon } from './application-icon';
 
 export function StudioNavigation() {
   const {
@@ -101,7 +102,11 @@ export function StudioNavigation() {
                       aria-label={application.name}
                       onClick={() => setOpenMobile(false)}
                     >
-                      <AppWindow />
+                      <ApplicationIcon
+                        name={application.name}
+                        url={application.icon.url}
+                        className='size-5 rounded-sm text-[0.5rem]'
+                      />
                       <span className={cn({ 'sr-only': compact })}>
                         {application.name}
                       </span>

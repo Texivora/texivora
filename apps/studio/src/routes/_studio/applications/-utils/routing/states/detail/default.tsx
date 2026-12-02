@@ -12,6 +12,7 @@ import {
 import { DropdownMenuItem } from '@texivora/ui/components/dropdown-menu';
 import { ArrowUpRight, Settings2, Users } from 'lucide-react';
 import { ApplicationDialog } from '../../../../../-components/application-dialog';
+import { ApplicationIcon } from '../../../../../-components/application-icon';
 import { ApplicationsLayout, createRenderState } from '../../../../../-layout';
 import {
   applicationQueryOptions,
@@ -59,7 +60,16 @@ export const detailState = createRenderState({
 
     return (
       <ApplicationsLayout.Detail
-        title={application.name}
+        title={
+          <span className='flex min-w-0 items-center gap-2'>
+            <ApplicationIcon
+              name={application.name}
+              url={application.icon.url}
+              className='size-6 rounded-md text-[0.625rem]'
+            />
+            <span className='truncate'>{application.name}</span>
+          </span>
+        }
         description={application.description || 'Application overview.'}
         actions={
           workspace ? (

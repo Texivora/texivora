@@ -120,6 +120,12 @@ export const applications = sqliteTable(
     name: text().notNull(),
     description: text().notNull().default(''),
     externalUrl: text('external_url').notNull().default(''),
+    iconSource: text('icon_source', { enum: ['favicon', 'upload', 'monogram'] })
+      .notNull()
+      .default('favicon'),
+    iconKey: text('icon_key'),
+    faviconKey: text('favicon_key'),
+    faviconUrl: text('favicon_url'),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .default(sql`(unixepoch() * 1000)`),

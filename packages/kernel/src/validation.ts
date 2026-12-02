@@ -16,3 +16,4 @@ export const applicationInput = z.object({
       ),
   ]),
 });
+export const applicationIconSource = z.enum(['favicon', 'upload', 'monogram']);
