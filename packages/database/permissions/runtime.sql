@@ -16,7 +16,9 @@ BEGIN
     OR EXISTS (SELECT FROM pg_database WHERE datname = current_database() AND datdba = runtime_oid)
     OR EXISTS (SELECT FROM pg_namespace WHERE nspname IN ('public', 'drizzle') AND nspowner = runtime_oid)
     OR EXISTS (SELECT FROM pg_class c JOIN pg_namespace n ON n.oid = c.relnamespace
-      WHERE n.nspname IN ('public', 'drizzle') AND c.relowner = runtime_oid) THEN
+      WHERE n.nspname IN ('public', 'drizzle') AND c.relowner = runtime_oid)
+    OR EXISTS (SELECT FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace
+      WHERE n.nspname = 'public' AND p.proowner = runtime_oid) THEN
     RAISE EXCEPTION 'Runtime role must have no role memberships or application object ownership';
   END IF;
 END
@@ -63,9 +65,11 @@ GRANT UPDATE (name, image_key, deleted_at) ON workspaces TO platform_app;
 GRANT UPDATE (name, description, external_url) ON applications TO platform_app;
 GRANT SELECT, INSERT, DELETE ON application_grants TO platform_app;
 GRANT SELECT, INSERT ON invitations TO platform_app;
-GRANT UPDATE (accepted_at, revoked_at) ON invitations TO platform_app;
+GRANT UPDATE (revoked_at) ON invitations TO platform_app;
 
 -- No SELECT, UPDATE, DELETE, TRUNCATE, ownership or grant option for runtime audit access.
 GRANT INSERT ON audit_events TO platform_app;
+
+GRANT EXECUTE ON FUNCTION public.platform_actor_id(), public.platform_owns_workspace(text, boolean), public.platform_owns_application(text), public.platform_can_read_application(text), public.platform_accept_invitation(text, text, text) TO platform_app;
 
 COMMIT;

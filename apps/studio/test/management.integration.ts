@@ -1,8 +1,9 @@
 import { readFile } from 'node:fs/promises';
-import { createDatabase } from '@texivora/database';
+import { createDatabase, withActorTransaction } from '@texivora/database';
 import * as schema from '@texivora/database/schema';
 import {
   applicationGrants,
+  applications,
   auditEvents,
   authRateLimits,
   invitations,
@@ -19,7 +20,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import { createAuthPolicy } from '../src/server/auth-policy';
 import { createAuthRateLimitStorage } from '../src/server/auth-rate-limit';
 import { createManagement } from '../src/server/management';
-import { createSharing } from '../src/server/sharing';
+import { createSharing, hashInvitationToken } from '../src/server/sharing';
 
 const connectionString = process.env.TEST_DATABASE_URL;
 const migrationConnectionString = process.env.TEST_MIGRATION_DATABASE_URL;
@@ -234,7 +235,7 @@ describe('PostgreSQL authorization and invitations', () => {
       createSharing(database.db, stranger).accept(pending.token),
     ).rejects.toThrow(AccessDeniedError);
     expect(
-      await database.db
+      await migrationDatabase.db
         .select()
         .from(applicationGrants)
         .where(eq(applicationGrants.applicationId, first.id)),
@@ -255,7 +256,7 @@ describe('PostgreSQL authorization and invitations', () => {
     ).toBe(owner.id);
     expect(
       (
-        await database.db
+        await migrationDatabase.db
           .select()
           .from(workspaces)
           .where(eq(workspaces.id, workspace.id))
@@ -281,7 +282,7 @@ describe('PostgreSQL authorization and invitations', () => {
       ).toHaveLength(1);
       expect(
         (
-          await database.db
+          await migrationDatabase.db
             .select()
             .from(invitations)
             .where(eq(invitations.id, invitation.invitationId))
@@ -303,14 +304,14 @@ describe('PostgreSQL authorization and invitations', () => {
     ]);
     expect(
       (
-        await database.db
+        await migrationDatabase.db
           .select()
           .from(workspaces)
           .where(eq(workspaces.id, workspace.id))
       )[0]?.deletedAt,
     ).toBeInstanceOf(Date);
     expect(
-      await database.db
+      await migrationDatabase.db
         .select()
         .from(applicationGrants)
         .where(eq(applicationGrants.applicationId, first.id)),
@@ -503,7 +504,7 @@ describe('PostgreSQL authorization and invitations', () => {
   it('limits a client to one application and denies direct sibling reads and writes', async () => {
     const { owner, client, stranger, workspace, first, sibling } =
       await fixture();
-    await database.db
+    await migrationDatabase.db
       .insert(applicationGrants)
       .values({ applicationId: first.id, userId: client.id, role: 'client' });
     const clientManagement = createManagement(database.db, client.id);
@@ -605,7 +606,7 @@ describe('PostgreSQL authorization and invitations', () => {
   it('binds invitations to recipients without requiring email verification, stores only hashes, and prevents replay', async () => {
     const { client, stranger, first, sharing } = await fixture();
     const invitation = await sharing.invite(first.id, client.email);
-    const [stored] = await database.db
+    const [stored] = await migrationDatabase.db
       .select()
       .from(invitations)
       .where(eq(invitations.id, invitation.invitationId));
@@ -686,7 +687,7 @@ describe('durable auth rate limiting', () => {
               result.retryAfter <= 60,
           ),
       ).toBe(true);
-      const [stored] = await database.db
+      const [stored] = await migrationDatabase.db
         .select()
         .from(authRateLimits)
         .where(
@@ -824,5 +825,229 @@ describe('database session lifecycle', () => {
       }),
     );
     expect(denied.status).toBe(403);
+  });
+});
+
+describe('row-level tenant isolation', () => {
+  it('denies unscoped SQL and enforces owner/client policies without service filters', async () => {
+    const { owner, client, stranger, workspace, first, sibling, sharing } =
+      await fixture();
+    const foreign = await fixture();
+    const invitation = await sharing.invite(first.id, client.email);
+    await createSharing(database.db, client).accept(invitation.token);
+    expect(await database.db.select().from(workspaces)).toEqual([]);
+    expect(await database.db.select().from(applications)).toEqual([]);
+    expect(await database.db.select().from(invitations)).toEqual([]);
+    expect(await database.db.select().from(applicationGrants)).toEqual([]);
+    await expect(
+      database.db.insert(workspaces).values({
+        id: crypto.randomUUID(),
+        name: 'unscoped',
+        ownerId: owner.id,
+      }),
+    ).rejects.toMatchObject({ cause: { code: '42501' } });
+
+    await withActorTransaction(database.db, owner.id, async (tx) => {
+      expect((await tx.select().from(workspaces)).map((row) => row.id)).toEqual(
+        [workspace.id],
+      );
+      expect(
+        await tx
+          .update(applications)
+          .set({ name: 'forbidden' })
+          .where(eq(applications.id, foreign.first.id))
+          .returning(),
+      ).toEqual([]);
+    });
+    await withActorTransaction(database.db, client.id, async (tx) => {
+      expect(
+        (await tx.select().from(applications)).map((row) => row.id),
+      ).toEqual([first.id]);
+      expect(await tx.select().from(workspaces)).toEqual([]);
+      expect(await tx.select().from(invitations)).toEqual([]);
+      expect(
+        await tx
+          .update(applications)
+          .set({ name: 'forbidden' })
+          .where(eq(applications.id, first.id))
+          .returning(),
+      ).toEqual([]);
+      expect(
+        await tx
+          .delete(applicationGrants)
+          .where(eq(applicationGrants.applicationId, first.id))
+          .returning(),
+      ).toEqual([]);
+    });
+    await expect(
+      withActorTransaction(database.db, client.id, (tx) =>
+        tx
+          .insert(applicationGrants)
+          .values({
+            applicationId: sibling.id,
+            userId: client.id,
+            role: 'client',
+          })
+          .then(() => undefined),
+      ),
+    ).rejects.toMatchObject({ cause: { code: '42501' } });
+    await expect(
+      withActorTransaction(database.db, owner.id, (tx) =>
+        tx
+          .insert(auditEvents)
+          .values({
+            id: crypto.randomUUID(),
+            actorId: stranger.id,
+            workspaceId: workspace.id,
+            operation: 'forged',
+            executionId: crypto.randomUUID(),
+          })
+          .then(() => undefined),
+      ),
+    ).rejects.toMatchObject({ cause: { code: '42501' } });
+    await sharing.revoke(first.id, { userId: client.id });
+    expect(
+      await withActorTransaction(database.db, client.id, (tx) =>
+        tx.select().from(applications),
+      ),
+    ).toEqual([]);
+  });
+
+  it('clears identity on the same connection after success, rollback and alternating actors', async () => {
+    const first = await fixture();
+    const second = await fixture();
+    await database.db.transaction(async (connection) => {
+      const [initial] = await connection.execute<{ pid: number }>(
+        sql`SELECT pg_backend_pid() AS pid`,
+      );
+
+      for (const scope of [first, second, first, second]) {
+        const rows = await withActorTransaction(
+          connection,
+          scope.owner.id,
+          async (tx) => {
+            const [current] = await tx.execute<{ pid: number }>(
+              sql`SELECT pg_backend_pid() AS pid`,
+            );
+            expect(current?.pid).toBe(initial?.pid);
+
+            return tx.select().from(workspaces);
+          },
+        );
+        expect(rows.map((row) => row.id)).toEqual([scope.workspace.id]);
+        expect(await connection.select().from(workspaces)).toEqual([]);
+      }
+
+      await expect(
+        withActorTransaction(connection, first.owner.id, async () => {
+          throw new Error('rollback');
+        }),
+      ).rejects.toThrow('rollback');
+      expect(await connection.select().from(workspaces)).toEqual([]);
+    });
+    expect(await database.db.select().from(workspaces)).toEqual([]);
+    const results = await Promise.all(
+      Array.from({ length: 20 }, (_, index) => {
+        const scope = index % 2 ? first : second;
+
+        return withActorTransaction(database.db, scope.owner.id, async (tx) => {
+          const rows = await tx.select().from(workspaces);
+          expect(rows.map((row) => row.id)).toEqual([scope.workspace.id]);
+        });
+      }),
+    );
+    expect(results).toHaveLength(20);
+  });
+
+  it('binds redemption to persisted identity and hides invitation data from recipients', async () => {
+    const { client, stranger, first, sharing } = await fixture();
+    const invitation = await sharing.invite(first.id, client.email);
+    await expect(
+      createSharing(database.db, {
+        id: stranger.id,
+        email: client.email,
+      }).accept(invitation.token),
+    ).rejects.toThrow(AccessDeniedError);
+    await expect(
+      database.db.execute(
+        sql`SELECT public.platform_accept_invitation(${await hashInvitationToken(invitation.token)}, 'unscoped', ${crypto.randomUUID()}) AS result`,
+      ),
+    ).resolves.toMatchObject([{ result: null }]);
+    await createSharing(database.db, client).accept(invitation.token);
+    expect(
+      await withActorTransaction(database.db, client.id, (tx) =>
+        tx.select().from(invitations),
+      ),
+    ).toEqual([]);
+    await expect(
+      withActorTransaction(database.db, client.id, (tx) =>
+        tx
+          .execute(
+            sql`UPDATE invitations SET accepted_at = NULL WHERE id = ${invitation.invitationId}`,
+          )
+          .then(() => undefined),
+      ),
+    ).rejects.toMatchObject({ cause: { code: '42501' } });
+  });
+});
+
+describe('RLS redemption transaction', () => {
+  it('rolls grant and invitation acceptance back if the audit insert fails', async () => {
+    const { client, first, sharing } = await fixture();
+    const invitation = await sharing.invite(first.id, client.email);
+    await migrationDatabase.db.execute(
+      sql`ALTER TABLE audit_events ADD CONSTRAINT test_reject_redemption_audit CHECK (operation <> 'invitation.accepted') NOT VALID`,
+    );
+
+    try {
+      await expect(
+        createSharing(database.db, client).accept(invitation.token),
+      ).rejects.toThrow();
+      expect(
+        await withActorTransaction(database.db, client.id, (tx) =>
+          tx.select().from(applicationGrants),
+        ),
+      ).toEqual([]);
+      const [stored] = await migrationDatabase.db
+        .select()
+        .from(invitations)
+        .where(eq(invitations.id, invitation.invitationId));
+      expect(stored?.acceptedAt).toBeNull();
+    } finally {
+      await migrationDatabase.db.execute(
+        sql`ALTER TABLE audit_events DROP CONSTRAINT test_reject_redemption_audit`,
+      );
+    }
+
+    await expect(
+      createSharing(database.db, client).accept(invitation.token),
+    ).resolves.toEqual({ applicationId: first.id });
+  });
+
+  it('enables tenant policies and restricts security-definer ownership and public execution', async () => {
+    const tables = await database.db.execute<{
+      relname: string;
+      relrowsecurity: boolean;
+    }>(
+      sql`SELECT relname, relrowsecurity FROM pg_class WHERE oid IN ('public.workspaces'::regclass, 'public.applications'::regclass, 'public.application_grants'::regclass, 'public.invitations'::regclass, 'public.audit_events'::regclass)`,
+    );
+    expect(tables).toHaveLength(5);
+    expect(tables.every((table) => table.relrowsecurity)).toBe(true);
+    const functions = await database.db.execute<{
+      owner: string;
+      public_execute: boolean;
+      proconfig: string[];
+    }>(
+      sql`SELECT pg_get_userbyid(p.proowner) AS owner, EXISTS (SELECT FROM aclexplode(coalesce(p.proacl, acldefault('f', p.proowner))) a WHERE a.grantee = 0 AND a.privilege_type = 'EXECUTE') AS public_execute, p.proconfig FROM pg_proc p JOIN pg_namespace n ON n.oid = p.pronamespace WHERE n.nspname = 'public' AND p.proname IN ('platform_owns_workspace', 'platform_owns_application', 'platform_can_read_application', 'platform_accept_invitation') AND p.prosecdef`,
+    );
+    expect(functions).toHaveLength(4);
+    expect(
+      functions.every(
+        (fn) =>
+          fn.owner !== 'platform_app' &&
+          !fn.public_execute &&
+          fn.proconfig.includes('search_path=pg_catalog, pg_temp'),
+      ),
+    ).toBe(true);
   });
 });

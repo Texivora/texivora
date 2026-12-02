@@ -43,6 +43,13 @@
       "when": 1796175668722,
       "tag": "0005_needy_green_goblin",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1796177254910,
+      "tag": "0006_tenant_row_security",
+      "breakpoints": true
     }
   ]
 }

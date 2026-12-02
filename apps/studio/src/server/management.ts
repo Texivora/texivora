@@ -1,5 +1,9 @@
 import '@tanstack/react-start/server-only';
-import type { Database } from '@texivora/database';
+import {
+  type Database,
+  type DatabaseExecutor,
+  withActorTransaction,
+} from '@texivora/database';
 import {
   applicationGrants,
   applications,
@@ -15,8 +19,8 @@ import {
 } from '@texivora/kernel';
 import { and, asc, eq, exists, ilike, inArray, isNull, or } from 'drizzle-orm';
 
-export function createManagement(
-  db: Database,
+function createScopedManagement(
+  db: DatabaseExecutor,
   actorId: string,
   executionId = crypto.randomUUID(),
 ) {
@@ -50,7 +54,7 @@ export function createManagement(
     const [record] = await db
       .select({ application: applications, ownerId: workspaces.ownerId })
       .from(applications)
-      .innerJoin(workspaces, eq(applications.workspaceId, workspaces.id))
+      .leftJoin(workspaces, eq(applications.workspaceId, workspaces.id))
       .where(
         and(eq(applications.id, applicationId), isNull(workspaces.deletedAt)),
       );
@@ -158,7 +162,7 @@ export function createManagement(
         externalUrl: applications.externalUrl,
       })
       .from(applications)
-      .innerJoin(workspaces, eq(applications.workspaceId, workspaces.id))
+      .leftJoin(workspaces, eq(applications.workspaceId, workspaces.id))
       .where(
         and(
           isNull(workspaces.deletedAt),
@@ -339,5 +343,104 @@ export function createManagement(
     requireApplication,
     requireWorkspaceOwner,
     setWorkspaceImage,
+  };
+}
+
+export function createManagement(
+  db: DatabaseExecutor,
+  actorId: string,
+  executionId = crypto.randomUUID(),
+) {
+  return {
+    searchManagedApplications: (
+      ...args: Parameters<
+        ReturnType<typeof createScopedManagement>['searchManagedApplications']
+      >
+    ) =>
+      withActorTransaction(db, actorId, (tx) =>
+        createScopedManagement(
+          tx,
+          actorId,
+          executionId,
+        ).searchManagedApplications(...args),
+      ),
+    listWorkspaces: (
+      ...args: Parameters<
+        ReturnType<typeof createScopedManagement>['listWorkspaces']
+      >
+    ) =>
+      withActorTransaction(db, actorId, (tx) =>
+        createScopedManagement(tx, actorId, executionId).listWorkspaces(
+          ...args,
+        ),
+      ),
+    listApplications: (
+      ...args: Parameters<
+        ReturnType<typeof createScopedManagement>['listApplications']
+      >
+    ) =>
+      withActorTransaction(db, actorId, (tx) =>
+        createScopedManagement(tx, actorId, executionId).listApplications(
+          ...args,
+        ),
+      ),
+    saveWorkspace: (
+      ...args: Parameters<
+        ReturnType<typeof createScopedManagement>['saveWorkspace']
+      >
+    ) =>
+      withActorTransaction(db, actorId, (tx) =>
+        createScopedManagement(tx, actorId, executionId).saveWorkspace(...args),
+      ),
+    saveApplication: (
+      ...args: Parameters<
+        ReturnType<typeof createScopedManagement>['saveApplication']
+      >
+    ) =>
+      withActorTransaction(db, actorId, (tx) =>
+        createScopedManagement(tx, actorId, executionId).saveApplication(
+          ...args,
+        ),
+      ),
+    deleteWorkspace: (
+      ...args: Parameters<
+        ReturnType<typeof createScopedManagement>['deleteWorkspace']
+      >
+    ) =>
+      withActorTransaction(db, actorId, (tx) =>
+        createScopedManagement(tx, actorId, executionId).deleteWorkspace(
+          ...args,
+        ),
+      ),
+    requireApplication: (
+      ...args: Parameters<
+        ReturnType<typeof createScopedManagement>['requireApplication']
+      >
+    ) =>
+      withActorTransaction(db, actorId, (tx) =>
+        createScopedManagement(tx, actorId, executionId).requireApplication(
+          ...args,
+        ),
+      ),
+    requireWorkspaceOwner: (
+      ...args: Parameters<
+        ReturnType<typeof createScopedManagement>['requireWorkspaceOwner']
+      >
+    ) =>
+      withActorTransaction(db, actorId, (tx) =>
+        createScopedManagement(tx, actorId, executionId).requireWorkspaceOwner(
+          ...args,
+        ),
+      ),
+    setWorkspaceImage: (
+      ...args: Parameters<
+        ReturnType<typeof createScopedManagement>['setWorkspaceImage']
+      >
+    ) =>
+      withActorTransaction(db, actorId, (tx) =>
+        createScopedManagement(tx, actorId, executionId).setWorkspaceImage(
+          ...args,
+        ),
+      ),
   };
 }

@@ -10,3 +10,10 @@ export function createDatabase(connectionString: string) {
 }
 
 export type Database = ReturnType<typeof createDatabase>['db'];
+
+export type DatabaseExecutor = Pick<
+  Database,
+  'select' | 'insert' | 'update' | 'delete' | 'execute' | 'transaction'
+>;
+
+export { withActorTransaction } from './actor';

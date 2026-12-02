@@ -1,15 +1,16 @@
 import '@tanstack/react-start/server-only';
-import type { Database } from '@texivora/database';
+import {
+  type DatabaseExecutor,
+  withActorTransaction,
+} from '@texivora/database';
 import {
   applicationGrants,
-  applications,
   auditEvents,
   invitations,
   user,
-  workspaces,
 } from '@texivora/database/schema';
 import { AccessDeniedError } from '@texivora/kernel';
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, eq, isNull, sql } from 'drizzle-orm';
 import { createManagement } from './management';
 
 export async function hashInvitationToken(token: string) {
@@ -23,8 +24,8 @@ export async function hashInvitationToken(token: string) {
   ).join('');
 }
 
-export function createSharing(
-  db: Database,
+function createScopedSharing(
+  db: DatabaseExecutor,
   actor: { id: string; email: string },
   executionId = crypto.randomUUID(),
 ) {
@@ -64,73 +65,15 @@ export function createSharing(
   async function accept(token: string) {
     const tokenHash = await hashInvitationToken(token);
 
-    return db.transaction(async (tx) => {
-      const [scope] = await tx
-        .select({ workspaceId: workspaces.id })
-        .from(invitations)
-        .innerJoin(applications, eq(invitations.applicationId, applications.id))
-        .innerJoin(workspaces, eq(applications.workspaceId, workspaces.id))
-        .where(
-          and(
-            eq(invitations.tokenHash, tokenHash),
-            eq(invitations.email, actor.email.toLowerCase()),
-            isNull(workspaces.deletedAt),
-          ),
-        )
-        .for('share', { of: workspaces });
+    const [result] = await db.execute<{ application_id: string | null }>(
+      sql`SELECT public.platform_accept_invitation(${tokenHash}, ${executionId}, ${crypto.randomUUID()}) AS application_id`,
+    );
 
-      if (!scope) {
-        throw new AccessDeniedError(undefined);
-      }
+    if (!result?.application_id) {
+      throw new AccessDeniedError(undefined);
+    }
 
-      const [invitation] = await tx
-        .select()
-        .from(invitations)
-        .where(eq(invitations.tokenHash, tokenHash))
-        .for('update');
-
-      if (
-        !invitation ||
-        invitation.acceptedAt ||
-        invitation.revokedAt ||
-        invitation.expiresAt <= new Date() ||
-        invitation.email !== actor.email.toLowerCase()
-      ) {
-        throw new AccessDeniedError(undefined);
-      }
-
-      const [application] = await tx
-        .select()
-        .from(applications)
-        .where(eq(applications.id, invitation.applicationId));
-
-      if (!application) {
-        throw new AccessDeniedError(undefined);
-      }
-
-      await tx
-        .insert(applicationGrants)
-        .values({
-          applicationId: invitation.applicationId,
-          userId: actor.id,
-          role: 'client',
-        })
-        .onConflictDoNothing();
-      await tx
-        .update(invitations)
-        .set({ acceptedAt: new Date() })
-        .where(eq(invitations.id, invitation.id));
-      await tx.insert(auditEvents).values({
-        id: crypto.randomUUID(),
-        actorId: actor.id,
-        workspaceId: application.workspaceId,
-        applicationId: application.id,
-        operation: 'invitation.accepted',
-        executionId,
-      });
-
-      return { applicationId: invitation.applicationId };
-    });
+    return { applicationId: result.application_id };
   }
 
   async function listAccess(applicationId: string) {
@@ -222,4 +165,37 @@ export function createSharing(
   }
 
   return { invite, accept, listAccess, revoke };
+}
+
+export function createSharing(
+  db: DatabaseExecutor,
+  actor: { id: string; email: string },
+  executionId = crypto.randomUUID(),
+) {
+  return {
+    invite: (
+      ...args: Parameters<ReturnType<typeof createScopedSharing>['invite']>
+    ) =>
+      withActorTransaction(db, actor.id, (tx) =>
+        createScopedSharing(tx, actor, executionId).invite(...args),
+      ),
+    accept: (
+      ...args: Parameters<ReturnType<typeof createScopedSharing>['accept']>
+    ) =>
+      withActorTransaction(db, actor.id, (tx) =>
+        createScopedSharing(tx, actor, executionId).accept(...args),
+      ),
+    listAccess: (
+      ...args: Parameters<ReturnType<typeof createScopedSharing>['listAccess']>
+    ) =>
+      withActorTransaction(db, actor.id, (tx) =>
+        createScopedSharing(tx, actor, executionId).listAccess(...args),
+      ),
+    revoke: (
+      ...args: Parameters<ReturnType<typeof createScopedSharing>['revoke']>
+    ) =>
+      withActorTransaction(db, actor.id, (tx) =>
+        createScopedSharing(tx, actor, executionId).revoke(...args),
+      ),
+  };
 }
