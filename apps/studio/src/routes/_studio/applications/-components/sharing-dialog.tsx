@@ -1,10 +1,11 @@
 import { getRouteApi } from '@tanstack/react-router';
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@texivora/ui/components/dialog';
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from '@texivora/ui/components/responsive-dialog';
 import { useWorkspace } from '../../-hooks/workspace';
 import { SharingPanel } from './sharing';
 
@@ -20,7 +21,7 @@ export function SharingDialog() {
   }
 
   return (
-    <Dialog
+    <ResponsiveDialog
       open
       onOpenChange={(open) => {
         if (!open) {
@@ -28,12 +29,14 @@ export function SharingDialog() {
         }
       }}
     >
-      <DialogContent aria-describedby={undefined}>
-        <DialogHeader>
-          <DialogTitle>Share application</DialogTitle>
-        </DialogHeader>
-        <SharingPanel />
-      </DialogContent>
-    </Dialog>
+      <ResponsiveDialogContent aria-describedby={undefined}>
+        <ResponsiveDialogHeader>
+          <ResponsiveDialogTitle>Share application</ResponsiveDialogTitle>
+        </ResponsiveDialogHeader>
+        <ResponsiveDialogBody>
+          <SharingPanel />
+        </ResponsiveDialogBody>
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
   );
 }

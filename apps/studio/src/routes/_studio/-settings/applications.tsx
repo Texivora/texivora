@@ -71,7 +71,7 @@ export function ApplicationSettings() {
 
   return (
     <ApplicationsSettingsLayout>
-      <p className='text-sm text-muted-foreground'>
+      <p className='text-sm text-muted-foreground max-md:hidden'>
         {managed.length} applications · Select an application to manage its
         details.
       </p>

@@ -84,7 +84,7 @@ export function WorkspaceSettings() {
 
   return (
     <WorkspacesSettingsLayout>
-      <p className='text-sm text-muted-foreground'>
+      <p className='text-sm text-muted-foreground max-md:hidden'>
         {workspaces.data?.length ?? 0} workspaces
       </p>
       <div className='flex flex-wrap items-center gap-3'>

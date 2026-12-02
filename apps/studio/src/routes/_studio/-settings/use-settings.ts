@@ -17,6 +17,7 @@ export function useSettings() {
   const section = pathname.includes('/settings/applications')
     ? 'applications'
     : 'workspaces';
+  const isHub = pathname.replace(/\/$/, '') === '/settings';
   const isNew = pathname.endsWith('/applications/new');
   const isDetail = Boolean(workspaceId || applicationId);
   const isOpen = pathname.startsWith('/settings');
@@ -48,6 +49,7 @@ export function useSettings() {
 
   return {
     ...data,
+    isHub,
     isNew,
     workspaceFilter,
     section,

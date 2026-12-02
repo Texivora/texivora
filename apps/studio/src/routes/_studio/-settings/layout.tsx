@@ -1,16 +1,18 @@
 import { defineResourceLayout } from '@jfdevelops/react-layout';
 import { Button } from '@texivora/ui/components/button';
 import {
-  Dialog,
-  DialogContent,
-  DialogTitle,
-} from '@texivora/ui/components/dialog';
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogTitle,
+} from '@texivora/ui/components/responsive-dialog';
+import { useIsMobile } from '@texivora/ui/hooks/use-mobile';
 import { z } from 'zod';
 import { SettingsBreadcrumbs } from './breadcrumbs';
 import { SettingsContent } from './content';
 import { SettingsFooter } from './footer';
 import { SettingsFrame } from './frame';
 import { SettingsHeader } from './header';
+import { SettingsMobileBar } from './mobile-bar';
 import { SettingsNavigation } from './navigation';
 import { useSettings } from './use-settings';
 
@@ -20,9 +22,10 @@ const settingsLayout = defineResourceLayout.withLayout({
   shell: {
     render: function SettingsOverlay(_props, { children }) {
       const { isOpen, close } = useSettings();
+      const isMobile = useIsMobile();
 
       return (
-        <Dialog
+        <ResponsiveDialog
           open={isOpen}
           onOpenChange={(open) => {
             if (!open) {
@@ -30,16 +33,23 @@ const settingsLayout = defineResourceLayout.withLayout({
             }
           }}
         >
-          <DialogContent
+          <ResponsiveDialogContent
             aria-describedby={undefined}
             data-slot='settings-dialog'
-            className='flex h-[calc(100dvh-1rem)] max-h-none w-[calc(100%-1rem)] max-w-[90rem] flex-col gap-0 overflow-hidden rounded-2xl p-0 shadow-2xl sm:h-[min(90dvh,56rem)] sm:w-[calc(100%-3rem)] md:flex-row'
+            className={{
+              dialog:
+                'h-[min(90dvh,56rem)] max-h-none w-[calc(100%-3rem)] max-w-[90rem] flex-row gap-0 overflow-hidden rounded-2xl p-0 shadow-2xl',
+              drawer:
+                'h-[calc(100dvh-1rem)] gap-0 overflow-clip data-[vaul-drawer-direction=bottom]:max-h-[calc(100dvh-1rem)]',
+            }}
           >
-            <DialogTitle className='sr-only'>Settings</DialogTitle>
-            <SettingsNavigation />
+            <ResponsiveDialogTitle className='sr-only'>
+              Settings
+            </ResponsiveDialogTitle>
+            {isMobile ? <SettingsMobileBar /> : <SettingsNavigation />}
             {children}
-          </DialogContent>
-        </Dialog>
+          </ResponsiveDialogContent>
+        </ResponsiveDialog>
       );
     },
   },
@@ -85,6 +95,7 @@ const settingsLayout = defineResourceLayout.withLayout({
         application,
         close,
       } = useSettings();
+      const isMobile = useIsMobile();
       const canEdit =
         (isNew && Boolean(workspaces.data?.length)) ||
         (isDetail &&
@@ -93,30 +104,39 @@ const settingsLayout = defineResourceLayout.withLayout({
 
       return (
         <composables.Frame>
-          <composables.Header>
-            <SettingsBreadcrumbs />
-          </composables.Header>
+          {isMobile ? null : (
+            <composables.Header>
+              <SettingsBreadcrumbs />
+            </composables.Header>
+          )}
           <composables.Content>
-            <div className='w-full space-y-8 px-5 py-7 md:px-8 md:py-10'>
-              <div className='space-y-1.5'>
-                <h2 className='text-xl font-semibold tracking-tight'>
-                  {title}
-                </h2>
-                <p className='text-sm leading-relaxed text-muted-foreground'>
-                  {description}
-                </p>
-              </div>
+            <div className='w-full space-y-8 px-4 py-5 md:px-8 md:py-10'>
+              {isMobile ? null : (
+                <div className='space-y-1.5'>
+                  <h2 className='text-xl font-semibold tracking-tight'>
+                    {title}
+                  </h2>
+                  <p className='text-sm leading-relaxed text-muted-foreground'>
+                    {description}
+                  </p>
+                </div>
+              )}
               {children}
             </div>
           </composables.Content>
-          <composables.Footer>
-            {!canEdit && (
-              <Button variant='outline' onClick={close}>
-                Done
-              </Button>
-            )}
-            <div id='settings-form-actions' />
-          </composables.Footer>
+          {isMobile && !canEdit ? null : (
+            <composables.Footer>
+              {!canEdit && (
+                <Button variant='outline' onClick={close}>
+                  Done
+                </Button>
+              )}
+              <div
+                id='settings-form-actions'
+                className='max-md:flex-1 empty:hidden'
+              />
+            </composables.Footer>
+          )}
         </composables.Frame>
       );
     },

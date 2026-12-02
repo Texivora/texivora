@@ -43,7 +43,7 @@ export function SettingsBreadcrumbs() {
       <BreadcrumbList className='flex-nowrap'>
         <BreadcrumbItem className='hidden sm:inline-flex'>
           <BreadcrumbLink asChild>
-            <Link to='/settings/workspaces'>Settings</Link>
+            <Link to='/settings'>Settings</Link>
           </BreadcrumbLink>
         </BreadcrumbItem>
         <BreadcrumbSeparator className='hidden sm:block' />

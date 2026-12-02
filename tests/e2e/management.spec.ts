@@ -580,6 +580,48 @@ test('an invited person opens the link, creates an account and accepts', async (
   await context.close();
 });
 
+test('dialogs become drawers on phones and keep their actions on screen', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  const suffix = crypto.randomUUID().slice(0, 8);
+  await register(page, `drawer-${suffix}@example.test`, 'Drawer owner');
+  const workspaceUrl = new URL(
+    await createWorkspace(page, `Drawers ${suffix}`),
+    page.url(),
+  ).pathname;
+  const applicationUrl = await createApplication(page, `Phone ${suffix}`);
+  await page.setViewportSize({ width: 390, height: 600 });
+
+  for (const [path, action] of [
+    ['/workspaces?editor=new', 'Cancel'],
+    [`${workspaceUrl}?panel=create-application`, 'Save application'],
+    [`${workspaceUrl}?panel=delete`, 'Delete workspace'],
+    [`${applicationUrl}?panel=sharing`, 'Close sharing'],
+    [
+      applicationUrl.replace('/applications/', '/settings/applications/'),
+      'Save application',
+    ],
+  ] as const) {
+    await page.goto(path);
+    const drawer = page.locator('[data-vaul-drawer]');
+    await expect(drawer).toBeVisible();
+    await expect(page.locator('[data-slot="dialog-content"]')).toHaveCount(0);
+    await expect(
+      drawer.getByRole('button', { name: action, exact: true }),
+    ).toBeInViewport();
+  }
+
+  await page.screenshot({ path: 'test-results/studio-settings-drawer.png' });
+  await page.goto(`${workspaceUrl}?panel=create-application`);
+  await expect(page.locator('[data-vaul-drawer]')).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.goto(`${workspaceUrl}?panel=create-application`);
+  await expect(page.locator('[data-slot="dialog-content"]')).toBeVisible();
+  await expect(page.locator('[data-vaul-drawer]')).toHaveCount(0);
+});
+
 test('application icons default to a monogram and can be uploaded and switched', async ({
   page,
   browser,
@@ -1063,7 +1105,10 @@ test('settings overlay persists across sections, deep-links resources and suppor
   await page.goForward();
   await expect(dialog.getByLabel('Workspace name')).toHaveValue(workspaceName);
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(breadcrumbs).toBeVisible();
+  await expect(breadcrumbs).toHaveCount(0);
+  await expect(
+    dialog.getByRole('heading', { name: workspaceName, exact: true }),
+  ).toBeVisible();
   expect(
     await dialog.evaluate(
       (element) => element.scrollWidth <= element.clientWidth,
@@ -1078,7 +1123,16 @@ test('settings overlay persists across sections, deep-links resources and suppor
     path: 'test-results/studio-settings-mobile.png',
     fullPage: true,
   });
-  await page.keyboard.press('Escape');
+  await dialog.getByRole('link', { name: 'Back', exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\/workspaces$/);
+  await dialog.getByRole('link', { name: 'Back', exact: true }).click();
+  await expect(page).toHaveURL(/\/settings$/);
+  await expect(dialog.getByText('Settings owner')).toBeVisible();
+  expect(await dialog.evaluate((element) => element.scrollTop)).toBe(0);
+  await page.screenshot({ path: 'test-results/studio-settings-hub.png' });
+  await dialog.getByRole('link', { name: 'Applications', exact: true }).click();
+  await expect(page).toHaveURL(/\/settings\/applications$/);
+  await dialog.getByRole('button', { name: 'Close settings' }).click();
   await expect(dialog).toHaveCount(0);
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.getByRole('button', { name: 'Account menu' }).click();

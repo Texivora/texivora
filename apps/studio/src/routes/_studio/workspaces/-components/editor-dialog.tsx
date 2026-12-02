@@ -1,10 +1,12 @@
 import { useNavigate, useSearch } from '@tanstack/react-router';
 import {
-  Dialog,
-  DialogContent,
-  DialogHeader,
-  DialogTitle,
-} from '@texivora/ui/components/dialog';
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogContent,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from '@texivora/ui/components/responsive-dialog';
 import { useWorkspace } from '../../-hooks/workspace';
 import { WorkspaceForm } from './form';
 
@@ -20,7 +22,7 @@ export function WorkspaceEditorDialog() {
   }
 
   return (
-    <Dialog
+    <ResponsiveDialog
       open
       onOpenChange={(open) => {
         if (!open) {
@@ -28,12 +30,15 @@ export function WorkspaceEditorDialog() {
         }
       }}
     >
-      <DialogContent aria-describedby={undefined}>
-        <DialogHeader>
-          <DialogTitle>{title}</DialogTitle>
-        </DialogHeader>
-        <WorkspaceForm key={workspace?.id ?? 'new'} />
-      </DialogContent>
-    </Dialog>
+      <ResponsiveDialogContent aria-describedby={undefined}>
+        <ResponsiveDialogHeader>
+          <ResponsiveDialogTitle>{title}</ResponsiveDialogTitle>
+        </ResponsiveDialogHeader>
+        <ResponsiveDialogBody>
+          <WorkspaceForm key={workspace?.id ?? 'new'} />
+        </ResponsiveDialogBody>
+        <ResponsiveDialogFooter id='dialog-form-actions' />
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
   );
 }

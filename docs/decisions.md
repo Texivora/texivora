@@ -187,3 +187,7 @@ The user asked that applications show their site's favicon, fall back to a monog
 ## 2026-12-02 — Invitation links
 
 The user chose `/invitations/{token}` over a URL fragment. The value stays an unguessable token rather than the invitation ID because the database stores only its hash. Login and signup carry it in the `invitation` search parameter. Fragment links are no longer read; production had no open invitations.
+
+## 2026-12-02 — Responsive dialogs
+
+The user asked for the Glammed by Arielie pattern. Studio dialogs use `ResponsiveDialog` from `packages/ui`: a dialog from 768 px and a Vaul drawer below. Forms send their actions to the fixed footer. Crossing that width while a form is open remounts it and loses unsaved text. The invitation page uses the shared site header without a card. On phones, `/settings` is a list of sections; each section has a bar with Back, its title and Close instead of the sidebar, breadcrumbs and Done button. On desktop `/settings` shows Workspaces.

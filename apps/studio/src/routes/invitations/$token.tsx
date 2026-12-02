@@ -6,16 +6,16 @@ import {
   useRouter,
 } from '@tanstack/react-router';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
+import { Brand } from '@texivora/ui/components/brand';
 import { Button } from '@texivora/ui/components/button';
 import {
-  Card,
-  CardContent,
-  CardDescription,
-  CardHeader,
-  CardTitle,
-} from '@texivora/ui/components/card';
+  SiteHeader,
+  SiteHeaderNavigation,
+} from '@texivora/ui/components/site-header';
+import { ArrowRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
 import { authClient } from '../../lib/auth-client';
+import { websiteUrl } from '../../lib/website';
 import { acceptInvitation, getInvitation } from '../../server/functions';
 
 export const Route = createFileRoute('/invitations/$token')({
@@ -78,26 +78,42 @@ function InvitationPage() {
   }
 
   return (
-    <main className='flex min-h-svh items-center justify-center p-6'>
-      <Card className='w-full max-w-lg'>
-        <CardHeader>
-          <CardTitle>
-            <h1 className='text-2xl'>You’re invited.</h1>
-          </CardTitle>
-          <CardDescription>
-            Accept an invitation to view a shared application. Your access is
-            limited to that application.
-          </CardDescription>
-        </CardHeader>
-        <CardContent className='space-y-5'>
-          {!invitation.isOpen ? (
-            <Alert variant='destructive'>
-              <AlertDescription>
-                This invitation has expired, was revoked or was already used.
-                Ask the person who invited you for a new one.
-              </AlertDescription>
-            </Alert>
-          ) : !invitation.userEmail ? (
+    <div className='flex min-h-svh flex-col bg-background text-foreground'>
+      <SiteHeader>
+        <a href={websiteUrl} aria-label='Texivora home'>
+          <Brand />
+        </a>
+        <SiteHeaderNavigation>
+          {invitation.userEmail ? null : (
+            <Button variant='ghost' asChild>
+              <Link to='/login' search={{ invitation: token }}>
+                Sign in
+              </Link>
+            </Button>
+          )}
+          <Button asChild>
+            <Link to='/'>
+              Open Studio <ArrowRight />
+            </Link>
+          </Button>
+        </SiteHeaderNavigation>
+      </SiteHeader>
+      <main className='mx-auto flex w-full max-w-6xl flex-1 flex-col justify-center px-6 py-16'>
+        <div className='max-w-xl space-y-6'>
+          <h1 className='text-5xl font-semibold tracking-tight sm:text-6xl'>
+            {invitation.isOpen
+              ? 'You’re invited.'
+              : 'This invitation is closed.'}
+          </h1>
+          <p
+            role={invitation.isOpen ? undefined : 'alert'}
+            className='text-lg leading-relaxed text-muted-foreground'
+          >
+            {invitation.isOpen
+              ? 'Accept an invitation to view a shared application. Your access is limited to that application.'
+              : 'It expired, was revoked or was already used. Ask the person who invited you for a new one.'}
+          </p>
+          {!invitation.isOpen ? null : !invitation.userEmail ? (
             <>
               <p className='text-sm text-muted-foreground'>
                 Create an account or sign in with the invited email address.
@@ -146,11 +162,8 @@ function InvitationPage() {
               <AlertDescription>{error}</AlertDescription>
             </Alert>
           ) : null}
-          <Button variant='link' asChild>
-            <Link to='/'>Return to Studio</Link>
-          </Button>
-        </CardContent>
-      </Card>
-    </main>
+        </div>
+      </main>
+    </div>
   );
 }

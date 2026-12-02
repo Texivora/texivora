@@ -8,6 +8,10 @@ import {
   CardHeader,
   CardTitle,
 } from '@texivora/ui/components/card';
+import {
+  SiteHeader,
+  SiteHeaderNavigation,
+} from '@texivora/ui/components/site-header';
 import { ArrowRight, Boxes, ExternalLink, ShieldCheck } from 'lucide-react';
 import { studioLink } from '../lib/studio';
 
@@ -16,14 +20,11 @@ export const Route = createFileRoute('/')({ component: LandingPage });
 function LandingPage() {
   return (
     <div className='min-h-svh bg-background text-foreground'>
-      <header className='mx-auto flex max-w-6xl flex-wrap items-center justify-between gap-4 px-6 py-6'>
+      <SiteHeader>
         <Link to='/' aria-label='Texivora home'>
           <Brand />
         </Link>
-        <nav
-          aria-label='Account navigation'
-          className='flex items-center gap-2'
-        >
+        <SiteHeaderNavigation>
           <Button variant='ghost' asChild>
             <a href={studioLink('/login')}>Sign in</a>
           </Button>
@@ -32,8 +33,8 @@ function LandingPage() {
               Open Studio <ArrowRight />
             </a>
           </Button>
-        </nav>
-      </header>
+        </SiteHeaderNavigation>
+      </SiteHeader>
       <main>
         <section className='mx-auto grid max-w-6xl gap-12 px-6 py-20 md:grid-cols-[1.3fr_1fr] md:items-center md:py-28'>
           <div className='space-y-7'>

@@ -74,7 +74,7 @@ export function UserMenu() {
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
-          <Link to='/settings/workspaces'>
+          <Link to='/settings'>
             <Settings2 />
             Settings
           </Link>

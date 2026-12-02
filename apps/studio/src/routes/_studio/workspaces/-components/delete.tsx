@@ -2,18 +2,19 @@ import { useForm } from '@tanstack/react-form';
 import { useQueryClient } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
-import {
-  AlertDialog,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@texivora/ui/components/alert-dialog';
 import { Button } from '@texivora/ui/components/button';
 import { Field, FieldLabel } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
+import {
+  ResponsiveDialog,
+  ResponsiveDialogBody,
+  ResponsiveDialogClose,
+  ResponsiveDialogContent,
+  ResponsiveDialogDescription,
+  ResponsiveDialogFooter,
+  ResponsiveDialogHeader,
+  ResponsiveDialogTitle,
+} from '@texivora/ui/components/responsive-dialog';
 import { useState } from 'react';
 import { deleteWorkspace } from '../../../../server/functions';
 import { useWorkspace } from '../../-hooks/workspace';
@@ -64,7 +65,7 @@ export function DeleteWorkspace() {
   }
 
   return (
-    <AlertDialog
+    <ResponsiveDialog
       open
       onOpenChange={(open) => {
         if (!open && !busy) {
@@ -72,39 +73,52 @@ export function DeleteWorkspace() {
         }
       }}
     >
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Delete {workspace.name}?</AlertDialogTitle>
-          <AlertDialogDescription>
+      <ResponsiveDialogContent
+        role='alertdialog'
+        showCloseButton={false}
+        onInteractOutside={(event) => event.preventDefault()}
+        className={{ dialog: 'max-w-lg' }}
+      >
+        <ResponsiveDialogHeader>
+          <ResponsiveDialogTitle>
+            Delete {workspace.name}?
+          </ResponsiveDialogTitle>
+          <ResponsiveDialogDescription>
             This removes the workspace and its applications from active Studio
             access and revokes invitations and client access. Records are
             retained for audit; stored data is not erased.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        <form.Field name='confirmation'>
-          {(field) => (
-            <Field>
-              <FieldLabel htmlFor='delete-workspace-confirmation'>
-                Type the workspace name to confirm
-              </FieldLabel>
-              <Input
-                id='delete-workspace-confirmation'
-                value={field.state.value}
-                onChange={(event) => field.handleChange(event.target.value)}
-                onBlur={field.handleBlur}
-                disabled={busy}
-                autoComplete='off'
-              />
-            </Field>
-          )}
-        </form.Field>
-        {error ? (
-          <Alert variant='destructive'>
-            <AlertDescription>{error}</AlertDescription>
-          </Alert>
-        ) : null}
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={busy}>Cancel</AlertDialogCancel>
+          </ResponsiveDialogDescription>
+        </ResponsiveDialogHeader>
+        <ResponsiveDialogBody className='space-y-4'>
+          <form.Field name='confirmation'>
+            {(field) => (
+              <Field>
+                <FieldLabel htmlFor='delete-workspace-confirmation'>
+                  Type the workspace name to confirm
+                </FieldLabel>
+                <Input
+                  id='delete-workspace-confirmation'
+                  value={field.state.value}
+                  onChange={(event) => field.handleChange(event.target.value)}
+                  onBlur={field.handleBlur}
+                  disabled={busy}
+                  autoComplete='off'
+                />
+              </Field>
+            )}
+          </form.Field>
+          {error ? (
+            <Alert variant='destructive'>
+              <AlertDescription>{error}</AlertDescription>
+            </Alert>
+          ) : null}
+        </ResponsiveDialogBody>
+        <ResponsiveDialogFooter>
+          <ResponsiveDialogClose asChild>
+            <Button variant='outline' disabled={busy}>
+              Cancel
+            </Button>
+          </ResponsiveDialogClose>
           <form.Subscribe selector={(state) => state.values.confirmation}>
             {(confirmation) => (
               <Button
@@ -116,8 +130,8 @@ export function DeleteWorkspace() {
               </Button>
             )}
           </form.Subscribe>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
+        </ResponsiveDialogFooter>
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
   );
 }

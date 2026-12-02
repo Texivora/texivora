@@ -9,13 +9,25 @@ export function FormActions({ children }: { children: ReactNode }) {
   });
   const [target, setTarget] = useState<HTMLElement | null>(null);
   useEffect(() => {
-    setTarget(document.getElementById('settings-form-actions'));
-  }, []);
-  const actions = <div className='flex justify-end gap-3'>{children}</div>;
+    setTarget(
+      document.getElementById(
+        isSettings ? 'settings-form-actions' : 'dialog-form-actions',
+      ),
+    );
+  }, [isSettings]);
 
-  if (isSettings) {
-    return target ? createPortal(actions, target) : null;
+  if (!target) {
+    return null;
   }
 
-  return actions;
+  return createPortal(
+    isSettings ? (
+      <div className='flex w-full justify-end gap-3 max-md:*:flex-1'>
+        {children}
+      </div>
+    ) : (
+      children
+    ),
+    target,
+  );
 }
