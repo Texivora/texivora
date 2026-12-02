@@ -1,0 +1,154 @@
+import { PlatformError } from '@texivora/kernel';
+import { Cause, Effect, Exit } from 'effect';
+import type { BackendError } from '../errors';
+import { createOperationLogger, type Operation } from '../logging/logger';
+import {
+  handleApplicationIcon,
+  handleAuth,
+  handleWorkspaceImage,
+} from './http';
+import {
+  type OperationInput,
+  type OperationName,
+  type OperationOutput,
+  operations,
+} from './operations';
+import {
+  type BackendEnvironment,
+  type BackendServices,
+  createServices,
+} from './services';
+
+export type {
+  OperationInput,
+  OperationName,
+  OperationOutput,
+} from './operations';
+
+const imageOperations = {
+  GET: 'workspace_image.read',
+  PUT: 'workspace_image.upload',
+  DELETE: 'workspace_image.remove',
+} as const;
+const iconOperations = {
+  GET: 'application_icon.read',
+  POST: 'application_icon.refresh',
+  PUT: 'application_icon.upload',
+  DELETE: 'application_icon.remove',
+} as const;
+
+function publicMessage(error: unknown) {
+  return error instanceof PlatformError
+    ? error.message
+    : 'Your request could not be completed. Please try again.';
+}
+
+export function createPrivateBackend(environment: BackendEnvironment) {
+  async function run<A>(
+    effect: Effect.Effect<A, BackendError, BackendServices>,
+    execution: {
+      id: string;
+      headers: Headers;
+      logger: ReturnType<typeof createOperationLogger>;
+    },
+  ) {
+    const exit = await Effect.runPromiseExit(
+      effect.pipe(Effect.provide(createServices(environment, execution))),
+    );
+
+    return Exit.isSuccess(exit)
+      ? { value: exit.value }
+      : { error: Cause.squash(exit.cause) };
+  }
+
+  async function call<Name extends OperationName>(
+    name: Name,
+    input: OperationInput<Name>,
+    request: { executionId: string; headers: Headers },
+  ): Promise<OperationOutput<Name>> {
+    const definition = operations[name];
+    const logger = createOperationLogger(
+      request.executionId,
+      definition.operation,
+      { minimumLevel: environment.LOG_LEVEL },
+    );
+    const parsed = definition.input.safeParse(input);
+
+    if (!parsed.success) {
+      logger.invalidInput();
+      throw new Error('Invalid request input.');
+    }
+
+    const execute = definition.run as (
+      value: unknown,
+    ) => Effect.Effect<OperationOutput<Name>, BackendError, BackendServices>;
+    const result = await run(execute(parsed.data), {
+      id: request.executionId,
+      headers: request.headers,
+      logger,
+    });
+
+    if ('error' in result) {
+      logger.fail(result.error);
+      throw new Error(publicMessage(result.error));
+    }
+
+    logger.complete();
+
+    return result.value;
+  }
+
+  async function respond(
+    operation: Operation,
+    request: Request,
+    effect: Effect.Effect<Response, BackendError, BackendServices>,
+  ) {
+    const id = crypto.randomUUID();
+    const logger = createOperationLogger(id, operation, {
+      minimumLevel: environment.LOG_LEVEL,
+    });
+    const result = await run(effect, { id, headers: request.headers, logger });
+
+    if ('error' in result) {
+      logger.fail(result.error);
+
+      return Response.json(
+        { message: publicMessage(result.error) },
+        {
+          status:
+            result.error instanceof PlatformError ? result.error.status : 500,
+          headers: { 'x-execution-id': id, 'cache-control': 'no-store' },
+        },
+      );
+    }
+
+    const response = result.value;
+    const headers = new Headers(response.headers);
+    headers.set('x-execution-id', id);
+    logger.complete(response.status);
+
+    return new Response(response.body, {
+      status: response.status,
+      statusText: response.statusText,
+      headers,
+    });
+  }
+
+  return {
+    call,
+    handleAuth: (request: Request) =>
+      respond('auth.request', request, handleAuth(request)),
+    handleWorkspaceImage: (request: Request, workspaceId: string) =>
+      respond(
+        imageOperations[request.method as keyof typeof imageOperations],
+        request,
+        handleWorkspaceImage(request, workspaceId),
+      ),
+    handleApplicationIcon: (request: Request, applicationId: string) =>
+      respond(
+        iconOperations[request.method as keyof typeof iconOperations],
+        request,
+        handleApplicationIcon(request, applicationId),
+      ),
+  };
+}

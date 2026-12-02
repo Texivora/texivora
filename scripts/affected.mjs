@@ -79,7 +79,7 @@ export function resolveAffected(files, workspace) {
     } else if (/^playwright\.config\.ts$/.test(file)) {
       apps.forEach((app) => e2e.add(app));
     } else if (/^scripts\/(setup-local|test-integration)\.mjs$/.test(file)) {
-      addWithDependents(checked, '@texivora/studio');
+      addWithDependents(checked, '@texivora/backend');
     } else if (/^(scripts|\.github)\//.test(file)) {
       everything.forEach((name) => checked.add(name));
     } else {

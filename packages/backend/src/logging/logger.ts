@@ -46,7 +46,10 @@ const ranks = { debug: 10, info: 20, warn: 30, error: 40 };
 export function createOperationLogger(
   executionId: string,
   operation: Operation,
-  options: { minimumLevel?: LogLevel; sink?: (record: LogRecord) => void } = {},
+  options: {
+    minimumLevel?: LogLevel | undefined;
+    sink?: (record: LogRecord) => void;
+  } = {},
 ) {
   const started = performance.now();
   const safeId =

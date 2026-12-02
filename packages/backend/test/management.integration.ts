@@ -18,12 +18,10 @@ import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { eq, sql } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
-import { createAuthPolicy } from '../src/server/auth-policy';
-import { createAuthRateLimitStorage } from '../src/server/auth-rate-limit';
-import { createManagement } from '../src/server/management';
-import { commitMutation } from '../src/server/mutation';
-import { createSharing } from '../src/server/sharing';
-import { createSignupPolicy } from '../src/server/signup-policy';
+import { createAuthPolicy } from '../src/auth/policy';
+import { createAuthRateLimitStorage } from '../src/auth/rate-limit';
+import { createSignupPolicy } from '../src/auth/signup-policy';
+import { commitMutation, createManagement, createSharing } from './helpers';
 
 const runtime = new Miniflare(
   convertV4MiniflareOptions({
@@ -38,10 +36,7 @@ const database = createDatabase(binding);
 const db = database.db;
 
 beforeAll(async () => {
-  const directory = new URL(
-    '../../../packages/database/d1-migrations/',
-    import.meta.url,
-  );
+  const directory = new URL('../../database/d1-migrations/', import.meta.url);
 
   for (const filename of (await readdir(directory))
     .filter((name) => name.endsWith('.sql'))
@@ -337,7 +332,7 @@ describe('D1 tenant authorization and atomic writes', () => {
     const { client, first, sharing } = await fixture();
     const token = `${crypto.randomUUID()}${crypto.randomUUID()}`;
     const { findOpenInvitation, hashInvitationToken } = await import(
-      '../src/server/sharing'
+      './helpers'
     );
     await db.insert(invitations).values({
       id: crypto.randomUUID(),

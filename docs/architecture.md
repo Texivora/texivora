@@ -16,6 +16,12 @@ flowchart TD
 
 Kernel owns identity, workspace/application lifecycle, authorization, resource scope, execution context, events, jobs, secrets and infrastructure. Capability engine validates inputs, authorizes, executes, logs and returns typed results. Plugin runtime resolves installed releases, dependencies, extensions and lifecycle. Settings engine provides validated configuration and contributions. Application runtime renders optional frontend surfaces from versioned manifests. Integration engine manages external connections, webhooks and service identities. Workflow engine consumes events and invokes capabilities. AI harness discovers permitted capabilities through the same engine.
 
+## Backend
+
+`packages/backend` holds all server logic as Effect services. Studio may import only `@texivora/backend/private`, from its server code. Each private operation declares its name, input schema and Effect once; member operations get the signed-in user from the session. `@texivora/backend/public` is empty: an operation is public only when it is added there. ESLint enforces these imports.
+
+Services are built for each request. Expected failures are typed errors. Permission errors keep their message; every other failure reaches the browser as one generic message.
+
 ## Deployment boundaries
 
 Proposed boundaries, not mandatory separate services. Only Website and Studio exist in code; add another Worker when a feature needs it. Do not scaffold it earlier.

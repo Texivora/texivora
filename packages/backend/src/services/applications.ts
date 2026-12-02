@@ -1,0 +1,276 @@
+import {
+  applicationGrants,
+  applications,
+  auditEvents,
+  workspaces,
+} from '@texivora/database/schema';
+import {
+  AccessDeniedError,
+  applicationIconSource,
+  applicationInput,
+  authorizeApplication,
+} from '@texivora/kernel';
+import { and, asc, eq, exists, isNull, or, sql } from 'drizzle-orm';
+import { Context, Effect, Layer } from 'effect';
+import { applicationIcon } from '../media/application-icon';
+import { Actor } from './actor';
+import { Database } from './database';
+import { Execution } from './execution';
+import { parseInput } from './input';
+import { ownsWorkspace } from './ownership';
+
+type Application = typeof applications.$inferSelect;
+
+function presentApplication(application: Application) {
+  return {
+    id: application.id,
+    workspaceId: application.workspaceId,
+    name: application.name,
+    description: application.description,
+    externalUrl: application.externalUrl,
+    icon: applicationIcon(application).present(),
+  };
+}
+
+const makeApplications = Effect.gen(function* () {
+  const database = yield* Database;
+  const execution = yield* Execution;
+  const { db } = database;
+
+  const requireApplication = Effect.fnUntraced(function* (
+    applicationId: string,
+    permission: 'read' | 'manage' | 'share',
+  ) {
+    const { id: actorId } = yield* Actor;
+    const [record] = yield* database.query(() =>
+      db
+        .select({ application: applications, ownerId: workspaces.ownerId })
+        .from(applications)
+        .innerJoin(workspaces, eq(applications.workspaceId, workspaces.id))
+        .where(
+          and(eq(applications.id, applicationId), isNull(workspaces.deletedAt)),
+        ),
+    );
+
+    if (!record) {
+      return yield* Effect.fail(new AccessDeniedError(undefined));
+    }
+
+    const [grant] = yield* database.query(() =>
+      db
+        .select()
+        .from(applicationGrants)
+        .where(
+          and(
+            eq(applicationGrants.applicationId, applicationId),
+            eq(applicationGrants.userId, actorId),
+          ),
+        ),
+    );
+    yield* Effect.try({
+      try: () =>
+        authorizeApplication(
+          {
+            isWorkspaceOwner: record.ownerId === actorId,
+            applicationRole: grant?.role ?? null,
+          },
+          permission,
+        ),
+      catch: () => new AccessDeniedError(undefined),
+    });
+
+    return record.application;
+  });
+
+  const listApplications = Effect.fnUntraced(function* () {
+    const { id: actorId } = yield* Actor;
+    const records = yield* database.query(() =>
+      db
+        .select({ application: applications })
+        .from(applications)
+        .innerJoin(workspaces, eq(applications.workspaceId, workspaces.id))
+        .where(
+          and(
+            isNull(workspaces.deletedAt),
+            or(
+              eq(workspaces.ownerId, actorId),
+              exists(
+                db
+                  .select()
+                  .from(applicationGrants)
+                  .where(
+                    and(
+                      eq(applicationGrants.applicationId, applications.id),
+                      eq(applicationGrants.userId, actorId),
+                    ),
+                  ),
+              ),
+            ),
+          ),
+        ),
+    );
+
+    return records.map(({ application }) => presentApplication(application));
+  });
+
+  const searchManagedApplications = Effect.fnUntraced(function* (
+    query = '',
+    workspaceId?: string,
+  ) {
+    const { id: actorId } = yield* Actor;
+    const records = yield* database.query(() =>
+      db
+        .select({ application: applications })
+        .from(applications)
+        .innerJoin(workspaces, eq(applications.workspaceId, workspaces.id))
+        .where(
+          and(
+            eq(workspaces.ownerId, actorId),
+            isNull(workspaces.deletedAt),
+            workspaceId ? eq(applications.workspaceId, workspaceId) : undefined,
+            query
+              ? sql`instr(lower(${applications.name}), lower(${query})) > 0`
+              : undefined,
+          ),
+        )
+        .orderBy(asc(applications.name), asc(applications.id)),
+    );
+
+    return records.map(({ application }) => presentApplication(application));
+  });
+
+  const saveApplication = Effect.fnUntraced(function* (
+    workspaceId: string,
+    input: unknown,
+    id?: string,
+  ) {
+    const { id: actorId } = yield* Actor;
+    const value = yield* parseInput(applicationInput, input);
+    const applicationId = id ?? crypto.randomUUID();
+    const authorized = id
+      ? sql`${ownsWorkspace(actorId, workspaceId)} AND EXISTS (SELECT 1 FROM applications WHERE id = ${id} AND workspace_id = ${workspaceId})`
+      : ownsWorkspace(actorId, workspaceId);
+    const write = id
+      ? db
+          .update(applications)
+          .set(value)
+          .where(eq(applications.id, applicationId))
+          .returning()
+      : db
+          .insert(applications)
+          .values({ ...value, id: applicationId, workspaceId })
+          .returning();
+    const [, records] = yield* database.commit(authorized, [
+      write,
+      db.insert(auditEvents).values({
+        id: crypto.randomUUID(),
+        actorId,
+        workspaceId,
+        applicationId,
+        operation: id ? 'application.updated' : 'application.created',
+        executionId: execution.id,
+      }),
+    ]);
+
+    const record = records[0];
+
+    if (!record) {
+      return yield* Effect.die(new Error('Mutation returned no resource.'));
+    }
+
+    return record;
+  });
+
+  // Every icon change requires that the application is unchanged since it was read.
+  const changeIcon = Effect.fnUntraced(function* (
+    application: Application,
+    values: Partial<
+      Pick<Application, 'iconSource' | 'iconKey' | 'faviconKey' | 'faviconUrl'>
+    >,
+    operation: string,
+  ) {
+    const { id: actorId } = yield* Actor;
+    yield* database.commit(
+      sql`${ownsWorkspace(actorId, application.workspaceId)} AND EXISTS (SELECT 1 FROM applications WHERE id = ${application.id} AND workspace_id = ${application.workspaceId} AND external_url = ${application.externalUrl} AND icon_source = ${application.iconSource} AND icon_key IS ${application.iconKey} AND favicon_key IS ${application.faviconKey})`,
+      [
+        db
+          .update(applications)
+          .set(values)
+          .where(eq(applications.id, application.id)),
+        db.insert(auditEvents).values({
+          id: crypto.randomUUID(),
+          actorId,
+          workspaceId: application.workspaceId,
+          applicationId: application.id,
+          operation,
+          executionId: execution.id,
+        }),
+      ],
+    );
+  });
+
+  const setApplicationIconSource = Effect.fnUntraced(function* (
+    applicationId: string,
+    input: unknown,
+  ) {
+    const iconSource = yield* parseInput(applicationIconSource, input);
+    const application = yield* requireApplication(applicationId, 'manage');
+
+    if (iconSource === 'upload' && !application.iconKey) {
+      return yield* Effect.fail(new AccessDeniedError(undefined));
+    }
+
+    yield* changeIcon(
+      application,
+      { iconSource },
+      'application.icon_source_updated',
+    );
+
+    return { saved: true };
+  });
+
+  const setApplicationUpload = Effect.fnUntraced(function* (
+    application: Application,
+    iconKey: string | null,
+  ) {
+    const remaining =
+      application.iconSource === 'upload' ? 'favicon' : application.iconSource;
+    yield* changeIcon(
+      application,
+      { iconKey, iconSource: iconKey ? 'upload' : remaining },
+      iconKey ? 'application.icon_uploaded' : 'application.icon_removed',
+    );
+
+    return application.iconKey;
+  });
+
+  const setApplicationFavicon = Effect.fnUntraced(function* (
+    application: Application,
+    faviconKey: string | null,
+  ) {
+    yield* changeIcon(
+      application,
+      { faviconKey, faviconUrl: faviconKey ? application.externalUrl : null },
+      'application.favicon_updated',
+    );
+
+    return application.faviconKey;
+  });
+
+  return {
+    requireApplication,
+    listApplications,
+    searchManagedApplications,
+    saveApplication,
+    setApplicationIconSource,
+    setApplicationUpload,
+    setApplicationFavicon,
+  };
+});
+
+export class Applications extends Context.Service<Applications>()(
+  '@texivora/backend/Applications',
+  { make: makeApplications },
+) {
+  static layer = Layer.effect(Applications, Applications.make);
+}

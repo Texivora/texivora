@@ -44,6 +44,8 @@ export default [
             'drizzle-orm/*',
             'postgres',
             'cloudflare:*',
+            '@texivora/backend',
+            '@texivora/backend/*',
             '@texivora/database',
             '@texivora/database/*',
             '@texivora/ui',
@@ -70,12 +72,76 @@ export default [
         'error',
         {
           patterns: [
+            '@texivora/backend',
+            '@texivora/backend/*',
             '@texivora/database',
             '@texivora/database/*',
-            '**/server/context',
-            '**/server/management',
-            '**/server/sharing',
-            '**/server/email',
+            'drizzle-orm',
+            'drizzle-orm/*',
+            'effect',
+            'effect/*',
+            '**/server/backend',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // Studio reaches data only through the backend's private entry point.
+    files: ['apps/studio/src/server/**', 'apps/studio/src/routes/api/**'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            '@texivora/backend/public',
+            '@texivora/database',
+            '@texivora/database/*',
+            'drizzle-orm',
+            'drizzle-orm/*',
+            'effect',
+            'effect/*',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    files: ['packages/backend/src/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            'react',
+            'react-dom',
+            '@tanstack/*',
+            'cloudflare:*',
+            '@texivora/ui',
+            '@texivora/ui/*',
+            '**/apps/**',
+          ],
+        },
+      ],
+    },
+  },
+  {
+    // The public API must never reach Studio's private operations.
+    files: ['packages/backend/src/public/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            'react',
+            'react-dom',
+            '@tanstack/*',
+            'cloudflare:*',
+            '@texivora/ui',
+            '@texivora/ui/*',
+            '**/apps/**',
+            '**/private',
+            '**/private/**',
           ],
         },
       ],
@@ -89,6 +155,8 @@ export default [
         {
           patterns: [
             'cloudflare:*',
+            '@texivora/backend',
+            '@texivora/backend/*',
             '@texivora/database',
             '@texivora/database/*',
             '@texivora/kernel',
@@ -106,6 +174,8 @@ export default [
         'error',
         {
           patterns: [
+            '@texivora/backend',
+            '@texivora/backend/*',
             '@texivora/database',
             '@texivora/database/*',
             '@texivora/kernel',

@@ -1,6 +1,6 @@
 import type { Database } from '@texivora/database';
 import { APIError } from 'better-auth/api';
-import { findOpenInvitation } from './sharing';
+import { findOpenInvitation } from '../services/sharing';
 
 export function createSignupPolicy(
   db: Database,

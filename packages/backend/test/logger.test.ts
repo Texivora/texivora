@@ -1,6 +1,6 @@
 import { AccessDeniedError } from '@texivora/kernel';
 import { expect, it, vi } from 'vite-plus/test';
-import { createOperationLogger, type LogRecord } from '../src/server/logger';
+import { createOperationLogger, type LogRecord } from '../src/logging/logger';
 
 const executionId = '00000000-0000-4000-8000-000000000001';
 it('correlates structured completion and safe domain failures without payloads', () => {
