@@ -195,3 +195,7 @@ The user asked for the Glammed by Arielie pattern. Studio dialogs use `Responsiv
 ## 2026-12-02 — Backend package
 
 The user asked to move the backend out of Studio and build it with Effect so private and public APIs stay separate. It is a package, not a Worker: Studio still runs it in its own Worker, and `texivora-api` can use the public entry point later. Login, permissions, audit history and the database did not change. The database batch still checks permission, applies the change and writes the audit record together.
+
+## 2026-12-02 — Independent automated project releases
+
+Apps and packages use independent Changesets versions with no linked or fixed groups. Private projects are versioned and tagged without npm publishing. The existing six projects receive an initial 0.1.0 changeset; the root manifest is tooling only. PRs carry a changeset or an explicit empty changeset for non-release work. Successful main CI prepares a release PR; merging it applies generated versions/changelogs, and successful CI records immutable per-project tags. GITHUB_TOKEN-created release PRs receive an explicit workflow dispatch so they run CI without an additional secret. Existing automatic app deployments and deployed markers remain separate. No data migration or production configuration is changed by this setup.
