@@ -199,6 +199,44 @@ test('Changesets versions private apps independently, generates changelogs and c
       ],
       { cwd: directory, stdio: 'pipe' },
     );
+    // Match Actions: the base exists only as a remote ref and HEAD is detached.
+    execFileSync('git', ['update-ref', 'refs/remotes/origin/main', 'HEAD'], {
+      cwd: directory,
+    });
+    execFileSync('git', ['add', '.'], { cwd: directory });
+    execFileSync(
+      'git',
+      [
+        '-c',
+        'user.name=Release Test',
+        '-c',
+        'user.email=release@example.test',
+        '-c',
+        'core.hooksPath=NUL',
+        'commit',
+        '-m',
+        'chore(test): prepare release',
+      ],
+      { cwd: directory, stdio: 'pipe' },
+    );
+    execFileSync('git', ['checkout', '--detach'], {
+      cwd: directory,
+      stdio: 'pipe',
+    });
+    execFileSync('git', ['branch', '-D', 'main'], {
+      cwd: directory,
+      stdio: 'pipe',
+    });
+    execFileSync(
+      process.execPath,
+      [fileURLToPath(new URL('./check-changesets.mjs', import.meta.url))],
+      {
+        cwd: directory,
+        env: { ...process.env, BASE_BRANCH: 'main' },
+        stdio: 'pipe',
+      },
+    );
+
     const plan = manifest('status.json');
     assert.deepEqual(
       checkCoverage(
