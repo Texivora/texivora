@@ -6,7 +6,8 @@
   "scripts": {
     "dev": "vp dev --port 3000",
     "build": "vp build",
-    "deploy:alpha": "node ../../scripts/deploy-alpha.mjs",
+    "deploy:alpha": "node ../../scripts/deploy.mjs studio alpha",
+    "deploy:production": "node ../../scripts/deploy.mjs studio",
     "typecheck": "tsc",
     "test": "vp test run --config vitest.config.ts",
     "cf:typegen": "wrangler types",

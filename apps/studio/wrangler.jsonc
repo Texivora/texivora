@@ -27,6 +27,43 @@
     "traces": { "enabled": true, "head_sampling_rate": 0.01 }
   },
   "env": {
+    "production": {
+      "name": "texivora-studio",
+      "workers_dev": false,
+      "preview_urls": false,
+      "routes": [{ "pattern": "studio.texivora.com", "custom_domain": true }],
+      "vars": {
+        "LOG_LEVEL": "info",
+        "BETTER_AUTH_URL": "https://studio.texivora.com",
+        "AUTH_IP_SOURCE": "cloudflare",
+        "SIGNUP_MODE": "invited",
+        "EMAIL_DELIVERY": "cloudflare",
+        "EMAIL_FROM": "invitations@texivora.com"
+      },
+      "secrets": { "required": ["BETTER_AUTH_SECRET", "SIGNUP_OWNER_EMAIL"] },
+      "send_email": [
+        {
+          "name": "EMAIL",
+          "allowed_sender_addresses": ["invitations@texivora.com"]
+        }
+      ],
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "texivora-studio",
+          "database_id": "d9a50053-fb85-4516-b9a9-187a4e82f593",
+          "migrations_dir": "../../packages/database/d1-migrations",
+          "remote": false
+        }
+      ],
+      "r2_buckets": [
+        {
+          "binding": "WORKSPACE_IMAGES",
+          "bucket_name": "texivora-workspace-images",
+          "remote": false
+        }
+      ]
+    },
     "alpha": {
       "name": "texivora-studio-alpha",
       "workers_dev": true,

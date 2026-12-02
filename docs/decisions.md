@@ -173,3 +173,9 @@ The user owns texivora.com and chose the [deployment boundaries](architecture.md
 Studio pages drop the `/studio` prefix and `/` opens applications or login. Login, signup, invitation and API paths are unchanged. Old links redirect with a temporary 307. Redirect targets are encoded per segment so they stay on the Studio origin. No database migration is needed.
 
 The user also decided that only they and invited people may sign up at launch, and that invitations come from invitations@texivora.com. Neither is implemented yet. No production resource, domain or deployment was created by this change; the deployed alpha still runs the previous single app.
+
+## 2026-12-02 — Production launch and pipelines
+
+Studio is live at studio.texivora.com with its own D1 database, R2 bucket, secrets and email sender. Website is live at texivora.com; it reuses the former alpha Worker, whose bindings and secret were removed. Sign-up is invitation-only outside local development: the owner address, or a live invitation token matching the email. A signed-out visitor keeps the token through sign-up. Live checks covered denied sign-up, invited sign-up, acceptance and provider acceptance of a real invitation; test data was removed by bookmark restore. This supersedes the earlier statement that sign-up limits and email were not implemented.
+
+CI runs only affected packages. Merging to main deploys affected apps. Open: HTTPS redirect in the Cloudflare zone, R2 recovery, load, limiter retention and cost.

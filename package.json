@@ -7,7 +7,7 @@
   "scripts": {
     "build": "vp run -r build",
     "typecheck": "vp run -r typecheck",
-    "test": "vp run -r test",
+    "test": "vp run -r test && node --test scripts/affected.test.mjs",
     "format": "biome check --write --linter-enabled=false . && eslint --fix .",
     "format:check": "biome check --linter-enabled=false . && eslint .",
     "dev": "pnpm --parallel --filter @texivora/studio --filter @texivora/website dev",

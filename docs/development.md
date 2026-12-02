@@ -24,7 +24,13 @@ D1 has no PostgreSQL roles/RLS or interactive transactions. Server-only binding 
 
 Run `pnpm format:check`, `pnpm typecheck`, `pnpm test`, `pnpm test:integration`, `pnpm build` and `pnpm test:e2e`. Install browser binaries first with `pnpm exec playwright install chromium`. The integration suite uses Miniflare pinned to the version used by Wrangler so its workerd supports the same compatibility date; Miniflare's exported V4 options converter adapts its documented legacy test configuration to the installed API. Tests cover authorization, atomic rollback, redemption/deletion races, audit immutability, fixed-window rate limits and SQLite sessions. Browser acceptance covers the owner/client UI and Mailpit delivery.
 
-CI runs affected-package format/typecheck/unit/build checks plus a D1/browser job. Configured CI is not a claim that a remote run has passed. Record actual failures and skipped checks. Do not deploy, publish, apply remote migrations or change client repositories without authorization.
+## Pipelines
+
+`scripts/affected.mjs` decides what runs. CI checks only changed packages and the packages that depend on them, and runs browser tests only for affected apps. Documentation-only changes run only formatting. Lockfile and shared config changes run everything.
+
+A push to main deploys affected apps after CI passes: Studio (D1 migrations first), then Website. Each deploy is smoke tested and recorded with a `deployed/<app>` tag. The next push compares each app with its tag, so a failed deploy is retried. Migrations run before the new code, so each must also work with the old code.
+
+Deploys need the `CLOUDFLARE_API_TOKEN` secret and `CLOUDFLARE_ACCOUNT_ID` variable in GitHub. Configured CI is not a claim that a remote run has passed.
 
 ## Authentication configuration
 
@@ -44,14 +50,14 @@ Workspace PNG/JPEG/WebP images up to 1 MiB use the private WORKSPACE_IMAGES bind
 
 Structured logs include safe operation outcomes, timings and execution IDs. Responses expose x-execution-id. Logs omit raw inputs, passwords, tokens, files and provider errors. LOG_LEVEL defaults to info. See [operations](operations.md) for the logging contract.
 
-Alpha uses the Wrangler `alpha` environment. Deploy only with authorization:
+Production Studio is the Wrangler `production` environment at studio.texivora.com, with separate D1, R2, secrets and invitation-only sign-up. Website is at texivora.com. Merging to main deploys them. To deploy by hand, with authorization:
 
 ```sh
-pnpm --filter @texivora/studio exec wrangler d1 migrations apply DB --env alpha --remote
-pnpm --filter @texivora/studio deploy:alpha
+pnpm --filter @texivora/studio deploy:production
+pnpm --filter @texivora/website deploy:production
 ```
 
-The second command builds for alpha and then deploys that build. Email is disabled in alpha. Before risky database work, run `wrangler d1 time-travel info DB --env alpha` and keep the bookmark; restore by bookmark, not timestamp.
+Alpha is a config only: its Worker was renamed to texivora-website. `deploy:alpha` would create it again. Before risky database work, run `wrangler d1 time-travel info DB --env production` and keep the bookmark; restore by bookmark, not timestamp.
 
 The top-level D1 ID is a local placeholder. Before production deployment, provision separate development/staging/production bindings, configure real resource IDs and secrets, apply reviewed remote migrations, verify access and cookie behavior, test delivery, and rehearse D1 plus R2 recovery. The prior local PostgreSQL dump/restore rehearsal does not establish D1 recovery. Production latency/cost, retention and remote smoke tests remain open. Package publishing and plugin releases remain deferred to their roadmap stages.
 

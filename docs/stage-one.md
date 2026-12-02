@@ -36,8 +36,8 @@ Studio workspace and application routes load their lists in TanStack Router load
 
 ## Remaining private-alpha release gates
 
-- Alpha D1 is provisioned and its schema and atomic batches are exercised on Workers. Latency, limits and cost under load remain open. A production environment does not exist.
-- Configure and validate production invitation delivery when external email infrastructure is ready. The Cloudflare binding adapter is implemented and tested with a fake binding, but remains inactive; actual domain setup, delivery and provider failure behavior are not validated.
+- Alpha D1 is provisioned and its schema and atomic batches are exercised on Workers. Latency, limits and cost under load remain open. Production is live.
+- Production accepted a real invitation email for delivery. Inbox arrival and bounce handling remain to be confirmed.
 - Validate the explicit session/cookie policy, trusted Cloudflare addressing and D1-backed atomic auth limiter in the production environment. Alpha checks cover deployed sign-in, origin denial and rate limiting; load and limiter retention still need validation.
 - Validate scoped server reads, checked authorization inside D1 write batches, recipient-bound redemption, deletion races, audit rollback and append-only triggers on the deployed environment. D1 does not provide PostgreSQL RLS or runtime SQL roles; the binding is trusted.
 - Validate R2 recovery, retention and production separation. Alpha deployment, remote browser checks and a D1 bookmark restore are complete; see [decisions](decisions.md).

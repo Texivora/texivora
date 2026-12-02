@@ -10,6 +10,10 @@ export default defineConfig({
     trace: 'retain-on-failure',
   },
   reporter: 'list',
+  projects: [
+    { name: 'studio', testIgnore: /website\.spec\.ts/ },
+    { name: 'website', testMatch: /website\.spec\.ts/ },
+  ],
   webServer: [
     {
       command: 'pnpm --filter @texivora/studio dev',
