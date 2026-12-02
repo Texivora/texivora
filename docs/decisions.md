@@ -157,3 +157,11 @@ D1 has no PostgreSQL roles, RLS, transaction-local actor settings or stored proc
 Implementation order: SQLite schema and separate D1 migrations; atomic mutation services; SQLite auth adapter and durable limiter; local Wrangler/Miniflare setup and negative/concurrency tests; owner/client browser acceptance; documentation cleanup and remote release checks. Acceptance requires sibling read/write denial, deletion/redemption serialization, one concurrent invitation acceptance, audit failure rollback, durable limiter counts, session lifecycle and unchanged management UI. D1 backup/restore, production delivery, domain/cookies and remote binding validation remain open until actually exercised.
 
 Local completion evidence: SQLite migrations apply through Wrangler; formatting/lint, typecheck, 23 unit tests, 16 Miniflare D1 integration tests, all 12 browser acceptance tests and the production build pass. No remote resource was provisioned, no production migration/deployment occurred and no PostgreSQL data was imported. Stage 1 remains open for remote release gates.
+
+## 2026-12-02 — Cloudflare alpha environment
+
+The user approved provisioning a first remote environment and has no domain yet, so alpha uses https://texivora-studio-alpha.joey-finkel.workers.dev with email disabled. The Wrangler `alpha` environment has its own Worker, D1 database, R2 bucket and generated auth secret; local bindings stay simulated. Signup is open to anyone with the URL.
+
+Evidence: all 10 applicable browser tests pass against the deployed URL after adapting three local assumptions. Cloudflare's edge rejects a forged CF-Connecting-IP header (403), development tools are absent in production, and invitation acceptance used a token inserted directly in D1 because email is disabled. A failed send revoked its invitation; a wrong recipient was rejected. Audit and workspace-owner triggers reject direct writes.
+
+Recovery: restoring D1 by bookmark removed a marker row and kept the schema. An earlier restore by timestamp, 17 seconds after the migrations, returned to before them and emptied the database, so migrations were reapplied. No real user data existed. Record a bookmark before risky work and restore by bookmark. R2 recovery, email delivery, load, limiter retention and cost remain unvalidated.

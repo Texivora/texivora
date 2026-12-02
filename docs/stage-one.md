@@ -36,11 +36,11 @@ Studio workspace and application routes load their lists in TanStack Router load
 
 ## Remaining private-alpha release gates
 
-- Provision the production D1 binding and validate schema, atomic batches, latency, limits and cost on Workers. The committed placeholder binding is local-only, not a provisioned resource.
+- Alpha D1 is provisioned and its schema and atomic batches are exercised on Workers. Latency, limits and cost under load remain open. A production environment does not exist.
 - Configure and validate production invitation delivery when external email infrastructure is ready. The Cloudflare binding adapter is implemented and tested with a fake binding, but remains inactive; actual domain setup, delivery and provider failure behavior are not validated.
-- Validate the explicit session/cookie policy, trusted Cloudflare addressing and D1-backed atomic auth limiter in the production environment. Local transport, session lifecycle and concurrent-client tests cover the implementation; deployed edge behavior, load and limiter retention still need validation.
+- Validate the explicit session/cookie policy, trusted Cloudflare addressing and D1-backed atomic auth limiter in the production environment. Alpha checks cover deployed sign-in, origin denial and rate limiting; load and limiter retention still need validation.
 - Validate scoped server reads, checked authorization inside D1 write batches, recipient-bound redemption, deletion races, audit rollback and append-only triggers on the deployed environment. D1 does not provide PostgreSQL RLS or runtime SQL roles; the binding is trusted.
-- Validate backups/restore, retention, environment separation and a deployment smoke test. No deployment or production migration has been performed.
+- Validate R2 recovery, retention and production separation. Alpha deployment, remote browser checks and a D1 bookmark restore are complete; see [decisions](decisions.md).
 - Resolve development-only React Layout inspection-attribute hydration warnings if still present with the selected release; production behavior must also be checked independently.
 
 Stages 2–9 remain deferred as described in [roadmap](roadmap.md). SDK/registry, plugins, AI, generalized settings/changesets/events, CMS, runtime rendering, booking and client migrations are not prerequisites for this local management slice.

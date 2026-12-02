@@ -25,5 +25,35 @@
     "enabled": true,
     "logs": { "enabled": true, "head_sampling_rate": 1 },
     "traces": { "enabled": true, "head_sampling_rate": 0.01 }
+  },
+  "env": {
+    "alpha": {
+      "name": "texivora-studio-alpha",
+      "workers_dev": true,
+      "preview_urls": false,
+      "vars": {
+        "LOG_LEVEL": "info",
+        "BETTER_AUTH_URL": "https://texivora-studio-alpha.joey-finkel.workers.dev",
+        "AUTH_IP_SOURCE": "cloudflare",
+        "EMAIL_DELIVERY": "disabled"
+      },
+      "secrets": { "required": ["BETTER_AUTH_SECRET"] },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "texivora-studio-alpha",
+          "database_id": "43fa4a13-8fcc-46d8-ba3b-ac5aa4f953e8",
+          "migrations_dir": "../../packages/database/d1-migrations",
+          "remote": false
+        }
+      ],
+      "r2_buckets": [
+        {
+          "binding": "WORKSPACE_IMAGES",
+          "bucket_name": "texivora-workspace-images-alpha",
+          "remote": false
+        }
+      ]
+    }
   }
 }

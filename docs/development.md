@@ -44,7 +44,16 @@ Workspace PNG/JPEG/WebP images up to 1 MiB use the private WORKSPACE_IMAGES bind
 
 Structured logs include safe operation outcomes, timings and execution IDs. Responses expose x-execution-id. Logs omit raw inputs, passwords, tokens, files and provider errors. LOG_LEVEL defaults to info. See [operations](operations.md) for the logging contract.
 
-The committed D1 ID is a local placeholder. Before deployment, provision separate development/staging/production bindings, configure real resource IDs and secrets, apply reviewed remote migrations, verify access and cookie behavior, test delivery, and rehearse D1 plus R2 recovery. The prior local PostgreSQL dump/restore rehearsal does not establish D1 recovery. Production latency/cost, retention and remote smoke tests remain open. Package publishing and plugin releases remain deferred to their roadmap stages.
+Alpha uses the Wrangler `alpha` environment. Deploy only with authorization:
+
+```sh
+pnpm --filter @texivora/studio exec wrangler d1 migrations apply DB --env alpha --remote
+pnpm --filter @texivora/studio deploy:alpha
+```
+
+The second command builds for alpha and then deploys that build. Email is disabled in alpha. Before risky database work, run `wrangler d1 time-travel info DB --env alpha` and keep the bookmark; restore by bookmark, not timestamp.
+
+The top-level D1 ID is a local placeholder. Before production deployment, provision separate development/staging/production bindings, configure real resource IDs and secrets, apply reviewed remote migrations, verify access and cookie behavior, test delivery, and rehearse D1 plus R2 recovery. The prior local PostgreSQL dump/restore rehearsal does not establish D1 recovery. Production latency/cost, retention and remote smoke tests remain open. Package publishing and plugin releases remain deferred to their roadmap stages.
 
 ## Formatting
 
