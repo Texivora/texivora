@@ -1,3 +1,6 @@
+import { authRateLimitRules, createAuthPolicy } from './auth-policy';
+import { createAuthRateLimitStorage } from './auth-rate-limit';
+import { sessionRequestHeaders } from './auth-transport';
 import '@tanstack/react-start/server-only';
 import { env } from 'cloudflare:workers';
 import { createDatabase } from '@texivora/database';
@@ -21,15 +24,23 @@ export function createContext(
   const sendEmail = createMailer(config);
   const auth = betterAuth({
     secret: config.BETTER_AUTH_SECRET,
-    baseURL: config.BETTER_AUTH_URL,
+    ...createAuthPolicy(config.BETTER_AUTH_URL),
     database: drizzleAdapter(database.db, { provider: 'pg', schema }),
     emailAndPassword: {
       enabled: true,
       minPasswordLength: 12,
       requireEmailVerification: false,
     },
-    session: { cookieCache: { enabled: false } },
-    rateLimit: { enabled: true },
+    rateLimit: {
+      enabled: true,
+      window: 60,
+      max: 120,
+      customRules: authRateLimitRules,
+      customStorage: createAuthRateLimitStorage(
+        database.db,
+        config.BETTER_AUTH_SECRET,
+      ),
+    },
     logger: {
       level: 'warn',
       log: (level) => {
@@ -45,6 +56,10 @@ export function createContext(
     ...database,
     auth,
     sendEmail,
+    authConfig: {
+      BETTER_AUTH_URL: config.BETTER_AUTH_URL,
+      AUTH_IP_SOURCE: config.AUTH_IP_SOURCE,
+    },
     baseUrl: config.BETTER_AUTH_URL,
     executionId,
     logger,
@@ -55,7 +70,9 @@ export async function requireActor(
   context: ReturnType<typeof createContext>,
   headers: Headers,
 ) {
-  const session = await context.auth.api.getSession({ headers });
+  const session = await context.auth.api.getSession({
+    headers: sessionRequestHeaders(headers),
+  });
 
   if (!session) {
     throw new AuthenticationRequiredError(undefined);

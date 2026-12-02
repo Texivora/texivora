@@ -36,7 +36,7 @@ Studio workspace and application routes load their lists in TanStack Router load
 
 - Select production PostgreSQL, verify Workers/Hyperdrive connectivity and measure transaction/pooling behavior, latency and cost.
 - Configure and validate production invitation delivery when external email infrastructure is ready. The Cloudflare binding adapter is implemented and tested with a fake binding, but remains inactive; actual domain setup, delivery and provider failure behavior are not validated.
-- Validate production session/cookie configuration, trusted IP handling and durable rate limiting; the current Better Auth limiter is not a production distributed rate-limit guarantee.
+- Validate the explicit session/cookie policy, trusted Cloudflare addressing and PostgreSQL-backed atomic auth limiter in the production environment. Local transport, session lifecycle and concurrent-client tests cover the implementation; deployed edge behavior, load and limiter retention still need validation.
 - Decide and test PostgreSQL RLS defense in depth with transaction-local scope and pooled connections. Local runtime now uses a restricted non-owner role with insert-only audit access; provision and validate equivalent production roles before alpha. Current tenant isolation still relies on server policy, scoped queries and database constraints.
 - Validate backups/restore, retention, environment separation and a deployment smoke test. No deployment or production migration has been performed.
 - Resolve development-only React Layout inspection-attribute hydration warnings if still present with the selected release; production behavior must also be checked independently.

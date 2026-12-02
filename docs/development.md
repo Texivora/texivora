@@ -83,3 +83,9 @@ The command retains the repository's ESLint fix pass for coding conventions. `pn
 `pnpm format` also applies Biome's `organizeImports` assist to sort import sources and named imports and merge compatible duplicate imports. `pnpm format:check` rejects unsorted imports. Biome linting stays disabled in these commands; ESLint continues enforcing the repository coding rules.
 
 `pnpm install` installs the tracked pre-commit hook through the root prepare script. Commits run lint-staged, applying the same Biome formatting/import organization and ESLint fixes to staged source files. lint-staged preserves unstaged changes, including partially staged files, and stages formatter changes automatically.
+
+## Authentication configuration
+
+Run `pnpm setup:local` after this update to apply migration `0005` and the runtime grants for durable auth rate limits, then restart Studio. Local setup has no production effect. `AUTH_IP_SOURCE` defaults to `local` and is supported only with a loopback `BETTER_AUTH_URL`; all local auth traffic shares the same client bucket, including browser tests. Forwarded address headers cannot change this bucket. A 429 response includes Retry-After; wait for that window before retrying a test suite that exhausted an endpoint limit.
+
+Remote environments require a canonical HTTPS `BETTER_AUTH_URL` and explicit `AUTH_IP_SOURCE=cloudflare`. The auth route requires Cloudflare runtime request metadata and a valid CF-Connecting-IP; ordinary proxy headers alone are insufficient. Configure and validate these at the intended Worker before alpha deployment. HTTPS cookies use the Secure prefix, so moving from local HTTP to HTTPS requires a fresh login. See [security](security.md#stage-1-authentication-boundary) for session lifetimes, limits, failure behavior and retention limitations. No production configuration or migration is performed by this change.

@@ -56,6 +56,7 @@ $$;
 
 -- Better Auth owns authentication and session lifecycle; these are server-only tables.
 GRANT SELECT, INSERT, UPDATE, DELETE ON users, sessions, accounts, verifications TO platform_app;
+GRANT SELECT, INSERT, UPDATE, DELETE ON auth_rate_limits TO platform_app;
 
 GRANT SELECT, INSERT ON workspaces, applications TO platform_app;
 GRANT UPDATE (name, image_key, deleted_at) ON workspaces TO platform_app;

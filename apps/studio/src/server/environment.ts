@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 const environmentSchema = z
   .object({
+    AUTH_IP_SOURCE: z.enum(['local', 'cloudflare']).default('local'),
     DATABASE_URL: z
       .url()
       .refine((value) => /^postgres(?:ql)?:\/\//.test(value)),
@@ -26,6 +27,38 @@ const environmentSchema = z
       .optional(),
   })
   .superRefine((config, context) => {
+    if (!URL.canParse(config.BETTER_AUTH_URL)) {
+      return;
+    }
+
+    const url = new URL(config.BETTER_AUTH_URL);
+    const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+
+    if (
+      url.username ||
+      url.password ||
+      url.search ||
+      url.hash ||
+      url.pathname !== '/' ||
+      (!local && url.protocol !== 'https:') ||
+      !['http:', 'https:'].includes(url.protocol)
+    ) {
+      context.addIssue({
+        code: 'custom',
+        path: ['BETTER_AUTH_URL'],
+        message:
+          'Use a canonical HTTPS origin, or loopback HTTP for development.',
+      });
+    }
+
+    if (!local && config.AUTH_IP_SOURCE !== 'cloudflare') {
+      context.addIssue({
+        code: 'custom',
+        path: ['AUTH_IP_SOURCE'],
+        message: 'Remote auth requires trusted Cloudflare client addressing.',
+      });
+    }
+
     if (config.EMAIL_DELIVERY === 'mailpit' && !config.MAILPIT_URL) {
       context.addIssue({
         code: 'custom',

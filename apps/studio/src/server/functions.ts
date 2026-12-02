@@ -2,6 +2,7 @@ import { createServerFn } from '@tanstack/react-start';
 import { getRequestHeaders } from '@tanstack/react-start/server';
 import { applicationInput, workspaceInput } from '@texivora/kernel';
 import { z } from 'zod';
+import { sessionRequestHeaders } from './auth-transport';
 import type { createContext } from './context';
 import { requireActor } from './context';
 import { validateRequestInput } from './input';
@@ -24,7 +25,7 @@ async function withManagement<T>(
 export const getSession = createServerFn({ method: 'GET' }).handler(() =>
   withServerContext('session.read', async (context) => {
     const session = await context.auth.api.getSession({
-      headers: getRequestHeaders(),
+      headers: sessionRequestHeaders(getRequestHeaders()),
     });
 
     return session

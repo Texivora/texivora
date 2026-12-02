@@ -4,6 +4,7 @@ import {
   check,
   foreignKey,
   index,
+  integer,
   pgTable,
   primaryKey,
   text,
@@ -190,5 +191,18 @@ export const auditEvents = pgTable(
       columns: [table.applicationId, table.workspaceId],
       foreignColumns: [applications.id, applications.workspaceId],
     }),
+  ],
+);
+
+export const authRateLimits = pgTable(
+  'auth_rate_limits',
+  {
+    keyHash: text('key_hash').primaryKey(),
+    count: integer().notNull(),
+    expiresAt: timestamp('expires_at', { withTimezone: true }).notNull(),
+  },
+  (table) => [
+    index('auth_rate_limits_expiry_idx').on(table.expiresAt),
+    check('auth_rate_limits_count_positive', sql`${table.count} > 0`),
   ],
 );

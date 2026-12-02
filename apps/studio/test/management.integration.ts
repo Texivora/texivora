@@ -1,16 +1,23 @@
 import { readFile } from 'node:fs/promises';
 import { createDatabase } from '@texivora/database';
+import * as schema from '@texivora/database/schema';
 import {
   applicationGrants,
   auditEvents,
+  authRateLimits,
   invitations,
+  session as sessions,
   user,
   workspaces,
 } from '@texivora/database/schema';
 import { AccessDeniedError } from '@texivora/kernel';
+import { betterAuth } from 'better-auth';
+import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { eq, sql } from 'drizzle-orm';
 import { migrate } from 'drizzle-orm/postgres-js/migrator';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import { createAuthPolicy } from '../src/server/auth-policy';
+import { createAuthRateLimitStorage } from '../src/server/auth-rate-limit';
 import { createManagement } from '../src/server/management';
 import { createSharing } from '../src/server/sharing';
 
@@ -651,5 +658,171 @@ describe('PostgreSQL authorization and invitations', () => {
     expect(
       outcomes.filter((outcome) => outcome.status === 'fulfilled'),
     ).toHaveLength(1);
+  });
+});
+
+describe('durable auth rate limiting', () => {
+  it('allows exactly the configured count across concurrent independent database clients', async () => {
+    const secondDatabase = createDatabase(connectionString ?? '');
+    const secret = 'test-secret-that-never-leaves-the-server';
+    const key = `${crypto.randomUUID()}:198.51.100.42:/sign-in/email`;
+    const first = createAuthRateLimitStorage(database.db, secret);
+    const second = createAuthRateLimitStorage(secondDatabase.db, secret);
+
+    try {
+      const results = await Promise.all(
+        Array.from({ length: 30 }, (_, index) =>
+          (index % 2 ? first : second).consume(key, { max: 5, window: 60 }),
+        ),
+      );
+      expect(results.filter((result) => result.allowed)).toHaveLength(5);
+      expect(
+        results
+          .filter((result) => !result.allowed)
+          .every(
+            (result) =>
+              result.retryAfter !== null &&
+              result.retryAfter > 0 &&
+              result.retryAfter <= 60,
+          ),
+      ).toBe(true);
+      const [stored] = await database.db
+        .select()
+        .from(authRateLimits)
+        .where(
+          eq(
+            authRateLimits.keyHash,
+            (await database.db.select().from(authRateLimits)).find(
+              (row) => row.count === 6,
+            )?.keyHash ?? '',
+          ),
+        );
+      expect(stored?.keyHash).toMatch(/^[a-f0-9]{64}$/);
+      expect(JSON.stringify(stored)).not.toContain('198.51.100.42');
+      expect(JSON.stringify(stored)).not.toContain(secret);
+      expect(
+        await createAuthRateLimitStorage(secondDatabase.db, secret).consume(
+          key,
+          { max: 5, window: 60 },
+        ),
+      ).toMatchObject({ allowed: false });
+    } finally {
+      await secondDatabase.close();
+    }
+  });
+
+  it('resets expired windows and keeps endpoint and secret scopes independent', async () => {
+    const store = createAuthRateLimitStorage(database.db, 'expiry-secret');
+    const key = `${crypto.randomUUID()}:client:/sign-in/email`;
+    expect(await store.consume(key, { max: 1, window: 60 })).toEqual({
+      allowed: true,
+      retryAfter: null,
+    });
+    expect(await store.consume(key, { max: 1, window: 60 })).toMatchObject({
+      allowed: false,
+    });
+    expect(
+      await store.consume(`${key}/another-path`, { max: 1, window: 60 }),
+    ).toMatchObject({ allowed: true });
+    expect(
+      await createAuthRateLimitStorage(database.db, 'another-secret').consume(
+        key,
+        { max: 1, window: 60 },
+      ),
+    ).toMatchObject({ allowed: true });
+    await database.db.update(authRateLimits).set({ expiresAt: new Date(0) });
+    expect(
+      await createAuthRateLimitStorage(database.db, 'expiry-secret').consume(
+        key,
+        { max: 1, window: 60 },
+      ),
+    ).toEqual({ allowed: true, retryAfter: null });
+    expect(await database.db.select().from(authRateLimits)).toHaveLength(1);
+  });
+
+  it('rejects invalid rules and propagates storage failure rather than allowing requests', async () => {
+    const disconnected = createDatabase(connectionString ?? '');
+    const store = createAuthRateLimitStorage(disconnected.db, 'failure-secret');
+    await disconnected.close();
+    await expect(
+      store.consume('unavailable', { max: 1, window: 60 }),
+    ).rejects.toThrow();
+    await expect(
+      store.consume('invalid', { max: 0, window: 60 }),
+    ).rejects.toThrow();
+  });
+});
+
+describe('database session lifecycle', () => {
+  it('uses secure host-only cookies and rejects revoked and expired sessions immediately', async () => {
+    const auth = betterAuth({
+      ...createAuthPolicy('https://studio.example.test'),
+      secret: 'integration-test-secret-at-least-thirty-two-characters',
+      database: drizzleAdapter(database.db, { provider: 'pg', schema }),
+      emailAndPassword: { enabled: true, requireEmailVerification: false },
+      logger: { disabled: true },
+    });
+
+    async function register() {
+      const response = await auth.handler(
+        new Request('https://studio.example.test/api/auth/sign-up/email', {
+          method: 'POST',
+          headers: {
+            'content-type': 'application/json',
+            origin: 'https://studio.example.test',
+          },
+          body: JSON.stringify({
+            name: 'Session test',
+            email: `${crypto.randomUUID()}@example.test`,
+            password: 'Local-test-password-123!',
+          }),
+        }),
+      );
+      expect(response.status).toBe(200);
+      const cookies = response.headers.getSetCookie();
+      const tokenCookie = cookies.find((cookie) =>
+        cookie.startsWith('__Secure-better-auth.session_token='),
+      );
+      expect(tokenCookie).toBeDefined();
+      expect(tokenCookie).toMatch(/; HttpOnly/i);
+      expect(tokenCookie).toMatch(/; Secure/i);
+      expect(tokenCookie).toMatch(/; SameSite=Lax/i);
+      expect(tokenCookie).toMatch(/; Path=\//i);
+      expect(tokenCookie).not.toMatch(/; Domain=/i);
+      expect(cookies.some((cookie) => cookie.includes('session_data='))).toBe(
+        false,
+      );
+      const headers = new Headers({
+        cookie: cookies.map((cookie) => cookie.split(';')[0]).join('; '),
+      });
+      const current = await auth.api.getSession({ headers });
+      expect(current).not.toBeNull();
+
+      return { headers, current };
+    }
+
+    const revoked = await register();
+    await auth.api.signOut({ headers: revoked.headers });
+    expect(await auth.api.getSession({ headers: revoked.headers })).toBeNull();
+    const expired = await register();
+    await database.db
+      .update(sessions)
+      .set({ expiresAt: new Date(0) })
+      .where(eq(sessions.id, expired.current?.session.id ?? ''));
+    expect(await auth.api.getSession({ headers: expired.headers })).toBeNull();
+    const denied = await auth.handler(
+      new Request('https://studio.example.test/api/auth/sign-in/email', {
+        method: 'POST',
+        headers: {
+          'content-type': 'application/json',
+          origin: 'https://attacker.example.test',
+        },
+        body: JSON.stringify({
+          email: 'nobody@example.test',
+          password: 'Local-test-password-123!',
+        }),
+      }),
+    );
+    expect(denied.status).toBe(403);
   });
 });
