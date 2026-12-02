@@ -16,6 +16,24 @@ flowchart TD
 
 Kernel owns identity, workspace/application lifecycle, authorization, resource scope, execution context, events, jobs, secrets and infrastructure. Capability engine validates inputs, authorizes, executes, logs and returns typed results. Plugin runtime resolves installed releases, dependencies, extensions and lifecycle. Settings engine provides validated configuration and contributions. Application runtime renders optional frontend surfaces from versioned manifests. Integration engine manages external connections, webhooks and service identities. Workflow engine consumes events and invokes capabilities. AI harness discovers permitted capabilities through the same engine.
 
+## Deployment boundaries
+
+Proposed boundaries, not mandatory separate services. Only Website and Studio exist in code; add another Worker when a feature needs it. Do not scaffold it earlier.
+
+| Worker            | Domain                     | Account  | Responsibility                                                                                                            | Build when                                 |
+| ----------------- | -------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| texivora-website  | texivora.com               | Personal | Landing page, marketing, pricing, features and blog.                                                                      | Now                                        |
+| texivora-studio   | studio.texivora.com        | Personal | Workspace and application management, dashboards, marketplace, plugin configuration, AI assistant and hosting management. | Now                                        |
+| texivora-jobs     | None                       | Personal | Background jobs, scheduled tasks, workflows, notifications and infrastructure provisioning.                               | Background operations are needed           |
+| texivora-registry | registry.texivora.com      | Personal | Plugin publishing, package distribution, version resolution, changelogs and dependencies.                                 | Plugin SDK and marketplace stage           |
+| texivora-docs     | docs.texivora.com          | Personal | User guides, developer and Plugin SDK documentation, and API references.                                                  | Plugin SDK stage                           |
+| texivora-api      | api.texivora.com           | Personal | Public APIs, integrations, client SDK requests, webhooks and programmatic access.                                         | External integrations and public API stage |
+| texivora-runtime  | *.texivora.app             | Hosting  | Renders applications from published configurations, themes, pages and plugins.                                            | Application builder stage                  |
+| texivora-dispatch | Hosting entry point        | Hosting  | Routes requests to customer Workers with Workers for Platforms.                                                           | Advanced hosting stage                     |
+| Customer Workers  | Assigned or custom domains | Hosting  | Customer applications with their own source code.                                                                         | Advanced hosting stage                     |
+
+Customer code runs in a dedicated Texivora Hosting account so it never shares an account with Studio data. Website has no data bindings or secrets. Session cookies are host-only on Studio; never set them on the parent domain.
+
 ## Proposed stack
 
 Stage 1 uses React, TanStack Start/Query/DB/Form, Tailwind v4, React Layout and create-error. TanStack Form is required for forms; Multi-step Form will be added when a flow needs multiple steps. TypeScript, Drizzle, Cloudflare D1 (SQLite) and Better Auth provide the initial server stack; pnpm, the existing Vite+ toolchain and Playwright provide development and testing. Shared shadcn/ui components, hooks and theme styles live in `packages/ui` and are used across the application. Prefer those components to hand-written native controls. React Layout defines separate auth and Studio layout families, with dedicated login/signup routes. Hono is unnecessary for the initial Start server functions. Cloudflare Workers is the verified local/build target. R2 provides private workspace images. Queues and Workflows remain deferred until required; Hyperdrive is not used by the D1 target. D1 uses SQLite. KV is only suitable for appropriate non-sensitive cache; Durable Objects require a concrete coordination need. D1 bindings, atomic batches, recovery and production limits still require validation. Convex migration is motivated by anticipated cost/control, not a measured cost comparison; replace reactive queries, scheduled work and sync deliberately.
