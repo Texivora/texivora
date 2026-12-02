@@ -8,31 +8,33 @@ import {
   MessageSquarePlus,
   Monitor,
   MousePointer2,
-  SquareStack,
   X,
 } from 'lucide-react';
 import { useState } from 'react';
+import { AnnotationHelp } from './annotation-help';
 import { FeedbackHint } from './hint';
-import type { AnnotationMode } from './lib/types';
 
 /** Top bar for choosing what to annotate, like the Windows screenshot toolbar. */
 export function AnnotationToolbar({
-  mode,
   selectedCount,
-  onModeChange,
+  noteOpen,
+  pageSelected,
+  onSelectElement,
   onSelectPage,
   onAddNote,
   onClose,
 }: {
-  mode: AnnotationMode;
   selectedCount: number;
-  onModeChange: (mode: AnnotationMode) => void;
+  noteOpen: boolean;
+  pageSelected: boolean;
+  onSelectElement: () => void;
   onSelectPage: () => void;
   onAddNote: () => void;
   onClose: () => void;
 }) {
   const [atTop, setAtTop] = useState(true);
   const moveLabel = atTop ? 'Move to the bottom' : 'Move to the top';
+  const hintSide = atTop ? 'bottom' : 'top';
 
   return (
     <div
@@ -45,69 +47,47 @@ export function AnnotationToolbar({
         atTop ? 'top-4' : 'bottom-20',
       )}
     >
-      <FeedbackHint
-        label='Click one thing to add a note'
-        side={atTop ? 'bottom' : 'top'}
-      >
+      <FeedbackHint label='Click an element to add a note' side={hintSide}>
         <Button
           type='button'
           size='sm'
-          variant={mode === 'element' ? 'default' : 'ghost'}
+          variant={pageSelected ? 'ghost' : 'default'}
           aria-label='Element'
-          aria-pressed={mode === 'element'}
-          onClick={() => onModeChange('element')}
+          aria-pressed={!pageSelected}
+          onClick={onSelectElement}
         >
           <MousePointer2 />
           <span className='hidden sm:inline'>Element</span>
         </Button>
       </FeedbackHint>
-      <FeedbackHint
-        label='Click several things, then add one note for all of them'
-        side={atTop ? 'bottom' : 'top'}
-      >
+      <FeedbackHint label='Add a note about the whole page' side={hintSide}>
         <Button
           type='button'
           size='sm'
-          variant={mode === 'several' ? 'default' : 'ghost'}
-          aria-label='Several elements'
-          aria-pressed={mode === 'several'}
-          onClick={() => onModeChange('several')}
-        >
-          <SquareStack />
-          <span className='hidden sm:inline'>Several elements</span>
-        </Button>
-      </FeedbackHint>
-      <FeedbackHint
-        label='Add a note about the whole page'
-        side={atTop ? 'bottom' : 'top'}
-      >
-        <Button
-          type='button'
-          size='sm'
-          variant='ghost'
+          variant={pageSelected ? 'default' : 'ghost'}
           aria-label='Entire page'
+          aria-pressed={pageSelected}
           onClick={onSelectPage}
         >
           <Monitor />
           <span className='hidden sm:inline'>Entire page</span>
         </Button>
       </FeedbackHint>
-      {mode === 'several' ? (
+      {selectedCount > 0 && !noteOpen ? (
         <>
           <Separator orientation='vertical' className='h-6!' />
-          <Button
-            type='button'
-            size='sm'
-            disabled={selectedCount === 0}
-            onClick={onAddNote}
-          >
+          <Button type='button' size='sm' onClick={onAddNote}>
             <MessageSquarePlus />
             Add note ({selectedCount})
           </Button>
         </>
       ) : null}
       <Separator orientation='vertical' className='h-6!' />
-      <FeedbackHint label={moveLabel} side={atTop ? 'bottom' : 'top'}>
+      <AnnotationHelp
+        side={hintSide}
+        dismissed={selectedCount > 0 || noteOpen}
+      />
+      <FeedbackHint label={moveLabel} side={hintSide}>
         <Button
           type='button'
           size='icon-sm'
@@ -121,7 +101,7 @@ export function AnnotationToolbar({
       <FeedbackHint
         label='Stop annotating'
         keys={[formatForDisplay('Mod+Shift+A'), formatForDisplay('Escape')]}
-        side={atTop ? 'bottom' : 'top'}
+        side={hintSide}
       >
         <Button
           type='button'

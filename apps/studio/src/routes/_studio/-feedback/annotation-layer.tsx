@@ -1,10 +1,15 @@
-import { useHotkey } from '@tanstack/react-hotkeys';
-import { useEffect, useState } from 'react';
+import {
+  resolveModifier,
+  useHotkey,
+  useKeyHold,
+} from '@tanstack/react-hotkeys';
+import { useEffect, useEffectEvent, useState } from 'react';
 import { AnnotationEditor } from './annotation-editor';
 import { AnnotationPin } from './annotation-pin';
 import { AnnotationToolbar } from './annotation-toolbar';
 import { useFeedback } from './context';
 import { ElementOutline } from './element-outline';
+import { getAnnotationDraftKey } from './lib/drafts';
 import {
   describeElements,
   findAnnotatedElements,
@@ -13,8 +18,8 @@ import {
 } from './lib/selector';
 import type {
   AnnotationDraft,
-  AnnotationMode,
   FeedbackAnnotation,
+  FeedbackAnnotationDraft,
 } from './lib/types';
 import { useLayoutChanges } from './use-layout-changes';
 
@@ -25,6 +30,7 @@ const EDITOR_HEIGHT = 240;
 const EDGE_GAP = 8;
 /** Keeps the combined label within the report limit. */
 const MAX_SELECTED = 20;
+const PAGE_SELECTOR = 'body';
 
 /**
  * Annotation mode: toolbar, outlines, click-to-annotate (with page clicks and link
@@ -39,20 +45,96 @@ export function FeedbackAnnotations() {
     panelOpen,
     annotationEditor: draft,
     setAnnotationEditor: setDraft,
+    drafts,
+    updateDraft,
+    discardDraft,
   } = useFeedback();
   const [hoverTarget, setHoverTarget] = useState<Element | null>(null);
-  const [mode, setMode] = useState<AnnotationMode>('element');
   const [selected, setSelected] = useState<Element[]>([]);
   const annotations = pages[pathname]?.annotations ?? NO_ANNOTATIONS;
   const pinsVisible = annotating || panelOpen;
   const activeDraft = draft?.path === pathname ? draft : null;
-  const isSeveral = mode === 'several';
+  // Control, or Command on a Mac.
+  const isAddKeyHeld = useKeyHold(resolveModifier('Mod'));
   const hasDraft = activeDraft !== null;
   const outlined = activeDraft
     ? findAnnotatedElements(activeDraft.selector)
     : selected.filter((element) => element.isConnected);
 
   useLayoutChanges(pinsVisible || hasDraft);
+
+  /** Adds an element to the open note, or takes it out, keeping what was typed. */
+  function changeNoteElements(current: AnnotationDraft, target: Element) {
+    const elements = toggleElement(
+      findAnnotatedElements(current.selector),
+      target,
+    );
+
+    if (elements.length === 0) {
+      return;
+    }
+
+    const next = {
+      ...current,
+      selector: getElementsSelector(elements),
+      label: describeElements(elements),
+    };
+    const key = getAnnotationDraftKey(
+      current.path,
+      current.annotationId,
+      current.selector,
+    );
+    const typed = drafts[key];
+    const saved = annotations.find((item) => item.id === current.annotationId);
+
+    if (typed || saved) {
+      updateDraft({
+        kind: 'annotation',
+        path: current.path,
+        annotationId: current.annotationId,
+        createdAt: current.createdAt,
+        text: typed?.text ?? current.note,
+        images: typed?.images ?? saved?.images,
+        selector: next.selector,
+        label: next.label,
+      });
+    }
+
+    // A new note's draft is stored under its elements, so the old entry goes.
+    if (typed && !saved) {
+      discardDraft(key);
+    }
+
+    setDraft(next);
+  }
+
+  const selectElement = useEffectEvent((target: Element) => {
+    if (!isAddKeyHeld) {
+      setSelected([]);
+      setDraft(createDraft([target], pathname));
+    } else if (activeDraft && activeDraft.selector !== PAGE_SELECTOR) {
+      changeNoteElements(activeDraft, target);
+    } else {
+      setDraft(null);
+      setSelected((current) => toggleElement(current, target));
+    }
+  });
+
+  function openPin(annotation: FeedbackAnnotation) {
+    const typed =
+      drafts[
+        getAnnotationDraftKey(pathname, annotation.id, annotation.selector)
+      ];
+
+    setSelected([]);
+    setDraft(
+      createDraftFromAnnotation(
+        annotation,
+        pathname,
+        typed?.kind === 'annotation' ? typed : undefined,
+      ),
+    );
+  }
 
   useEffect(() => {
     if (!annotating) {
@@ -89,22 +171,7 @@ export function FeedbackAnnotations() {
       event.stopPropagation();
       setHoverTarget(null);
 
-      if (!isSeveral) {
-        setDraft(createDraft([target], window.location.pathname));
-
-        return;
-      }
-
-      // The open note keeps its selection until it is saved or closed.
-      if (!hasDraft) {
-        setSelected((current) =>
-          current.includes(target)
-            ? current.filter((element) => element !== target)
-            : current.length < MAX_SELECTED
-              ? [...current, target]
-              : current,
-        );
-      }
+      selectElement(target);
     }
 
     window.addEventListener('pointermove', handlePointerMove, true);
@@ -119,16 +186,12 @@ export function FeedbackAnnotations() {
       window.removeEventListener('click', handleClick, true);
       setHoverTarget(null);
     };
-  }, [annotating, isSeveral, hasDraft, setDraft]);
+  }, [annotating]);
 
   // Elements belong to one page and one round of annotating.
   // biome-ignore lint/correctness/useExhaustiveDependencies: resets on change
   useEffect(() => {
     setSelected([]);
-
-    if (!annotating) {
-      setMode('element');
-    }
   }, [annotating, pathname]);
 
   useHotkey(
@@ -157,10 +220,10 @@ export function FeedbackAnnotations() {
 
       {annotating ? (
         <AnnotationToolbar
-          mode={mode}
           selectedCount={selected.length}
-          onModeChange={(next) => {
-            setMode(next);
+          noteOpen={hasDraft}
+          pageSelected={activeDraft?.selector === PAGE_SELECTOR}
+          onSelectElement={() => {
             setSelected([]);
             setDraft(null);
           }}
@@ -189,9 +252,7 @@ export function FeedbackAnnotations() {
                 title={annotation.note}
                 active={activeDraft?.annotationId === annotation.id}
                 style={getPinPosition(element)}
-                onClick={() =>
-                  setDraft(createDraftFromAnnotation(annotation, pathname))
-                }
+                onClick={() => openPin(annotation)}
               />
             )),
           )
@@ -199,7 +260,7 @@ export function FeedbackAnnotations() {
 
       {activeDraft ? (
         <AnnotationEditor
-          key={activeDraft.annotationId ?? activeDraft.selector}
+          key={activeDraft.editorKey}
           draft={activeDraft}
           onDismiss={() => setDraft(null)}
           onClose={() => {
@@ -210,6 +271,14 @@ export function FeedbackAnnotations() {
       ) : null}
     </>
   );
+}
+
+function toggleElement(elements: Element[], target: Element) {
+  if (elements.includes(target)) {
+    return elements.filter((element) => element !== target);
+  }
+
+  return elements.length < MAX_SELECTED ? [...elements, target] : elements;
 }
 
 function getPinPosition(element: Element) {
@@ -236,6 +305,7 @@ function getEditorAnchor(elements: Element[]) {
 
 function createDraft(elements: Element[], path: string): AnnotationDraft {
   return {
+    editorKey: crypto.randomUUID(),
     path,
     annotationId: null,
     selector: getElementsSelector(elements),
@@ -249,14 +319,18 @@ function createDraft(elements: Element[], path: string): AnnotationDraft {
 function createDraftFromAnnotation(
   annotation: FeedbackAnnotation,
   path: string,
+  typed: FeedbackAnnotationDraft | undefined,
 ): AnnotationDraft {
+  const { selector, label } = typed ?? annotation;
+
   return {
+    editorKey: annotation.id,
     path,
     annotationId: annotation.id,
-    selector: annotation.selector,
-    label: annotation.label,
+    selector,
+    label,
     note: annotation.note,
     createdAt: annotation.createdAt,
-    ...getEditorAnchor(findAnnotatedElements(annotation.selector)),
+    ...getEditorAnchor(findAnnotatedElements(selector)),
   };
 }

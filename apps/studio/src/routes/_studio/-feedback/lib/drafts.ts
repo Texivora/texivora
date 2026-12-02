@@ -56,6 +56,7 @@ export function isDraftUnchanged(
 
   return (
     draft.text.trim() === (saved?.note ?? '') &&
+    (!saved || saved.selector === draft.selector) &&
     isSameImages(draft.images ?? saved?.images, saved?.images)
   );
 }
@@ -86,7 +87,14 @@ export function applyDraft(
       ...page,
       annotations: page.annotations.map((annotation) =>
         annotation.id === draft.annotationId
-          ? { ...annotation, note, images, updatedAt: now }
+          ? {
+              ...annotation,
+              selector: draft.selector,
+              label: draft.label,
+              note,
+              images,
+              updatedAt: now,
+            }
           : annotation,
       ),
     };

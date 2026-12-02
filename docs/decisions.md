@@ -200,7 +200,7 @@ The user asked to move the backend out of Studio and build it with Effect so pri
 
 The user asked for the King of Vinland's Saga feedback button in Studio, visible only to the owner email, with each submission opening a GitHub issue. Everything goes into one issue by default; items can be moved to other issues or kept for later. Issues link to images that only the owner can open. The same content sent twice returns the existing issue. Feedback is not in the audit history, because audit records need a workspace; the request log and the issue itself record it. No migration is needed.
 
-While annotating, a toolbar offers one element, several elements with one note, or the entire page. A note's selector field holds comma-separated selectors, so notes saved earlier still work.
+While annotating, clicking an element opens a note, and holding Ctrl (Command on a Mac) while clicking selects several elements for one note. The toolbar also offers the entire page. Touch screens have no key to hold, so they annotate one element or the page. A note's selector field holds comma-separated selectors, so notes saved earlier still work.
 
 Feedback attachments are deleted from R2 when their GitHub issue closes, using a signed, repository-checked Issues webhook and a server-written per-issue file manifest. Split issues retain separate files. Deletion is permanent even if reopened. Partial deletion retains the manifest for operator redelivery; no database migration is required. GitHub webhook configuration and Worker secrets remain deployment prerequisites.
 

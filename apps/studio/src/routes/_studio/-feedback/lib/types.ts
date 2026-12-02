@@ -7,8 +7,6 @@ export type FeedbackImage = {
   height: number;
 };
 
-export type AnnotationMode = 'element' | 'several';
-
 export type FeedbackAnnotation = {
   id: string;
   /** CSS selectors, separated by commas, that find the annotated elements again. */
@@ -71,6 +69,8 @@ export type FeedbackAnnotationDraft = {
 
 /** What the inline annotation editor is open on. */
 export type AnnotationDraft = {
+  /** Stays the same while elements are added, so the open editor keeps its focus. */
+  editorKey: string;
   path: string;
   /** `null` while creating a new annotation. */
   annotationId: string | null;

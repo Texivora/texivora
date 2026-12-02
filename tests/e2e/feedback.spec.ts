@@ -111,9 +111,14 @@ test('several elements share one note', async ({ page }) => {
   await openAsOwner(page);
   await page.getByRole('button', { name: 'Annotate this page' }).click();
   const toolbar = page.getByRole('toolbar', { name: 'Annotation tools' });
-  await toolbar.getByRole('button', { name: 'Several elements' }).click();
   const add = toolbar.getByRole('button', { name: /^Add note/ });
-  await expect(add).toBeDisabled();
+  await expect(add).toHaveCount(0);
+  const help = page.locator('[data-slot="tooltip-content"]', {
+    hasText: /Hold .+ and click to select several elements/,
+  });
+  await page.mouse.move(700, 450);
+  await expect(help).toBeVisible();
+  await page.screenshot({ path: 'test-results/feedback-help.png' });
 
   const heading = page.getByRole('heading', {
     name: 'Applications',
@@ -123,6 +128,7 @@ test('several elements share one note', async ({ page }) => {
   const switcher = page.getByRole('button', { name: 'Switch workspace' });
   // The bar covers the page title until it is moved.
   await toolbar.getByRole('button', { name: 'Move to the bottom' }).click();
+  await page.keyboard.down('ControlOrMeta');
   await heading.click();
   await account.click();
   await switcher.click();
@@ -132,6 +138,8 @@ test('several elements share one note', async ({ page }) => {
   // Clicking again takes an element out.
   await switcher.click();
   await expect(add).toHaveText('Add note (2)');
+  await page.keyboard.up('ControlOrMeta');
+  await expect(help).toHaveCount(0);
   await expect(page.locator('[data-feedback-outline="selected"]')).toHaveCount(
     2,
   );
@@ -146,7 +154,7 @@ test('several elements share one note', async ({ page }) => {
   expect(saved[0].selector.split(', ')).toHaveLength(2);
   const pins = page.getByRole('button', { name: 'Edit annotation 1' });
   await expect(pins).toHaveCount(2);
-  await expect(add).toHaveText('Add note (0)');
+  await expect(add).toHaveCount(0);
 
   await expect
     .poll(() =>
@@ -180,15 +188,59 @@ test('one element opens its note right away, also on phones', async ({
   await openAsOwner(page);
   await page.getByRole('button', { name: 'Annotate this page' }).click();
   const toolbar = page.getByRole('toolbar', { name: 'Annotation tools' });
-  await toolbar.getByRole('button', { name: 'Several elements' }).click();
   const box = await toolbar.boundingBox();
   expect(box && box.x >= 0 && box.x + box.width <= 390).toBe(true);
   await page.screenshot({ path: 'test-results/feedback-mobile.png' });
-  await toolbar.getByRole('button', { name: 'Element', exact: true }).click();
   await toolbar.getByRole('button', { name: 'Move to the bottom' }).click();
   await page
     .getByRole('heading', { name: 'Applications', exact: true })
     .click();
   await saveNote(page, 'Bigger title');
   expect(await annotations(page)).toHaveLength(1);
+});
+
+test('holding the key adds elements to an open note', async ({ page }) => {
+  await openAsOwner(page);
+  await page.getByRole('button', { name: 'Annotate this page' }).click();
+  const toolbar = page.getByRole('toolbar', { name: 'Annotation tools' });
+  await toolbar.getByRole('button', { name: 'Move to the bottom' }).click();
+  const account = page.getByRole('button', { name: 'Account menu' });
+  const switcher = page.getByRole('button', { name: 'Switch workspace' });
+  const note = page.getByLabel('Annotation note');
+  const outlines = page.locator('[data-feedback-outline="selected"]');
+  await switcher.click();
+  await note.fill('Keep this text');
+  await account.click({ modifiers: ['ControlOrMeta'] });
+  await expect(outlines).toHaveCount(2);
+  await expect(note).toHaveValue('Keep this text');
+  await saveNote(page, 'Keep this text');
+  expect((await annotations(page))[0].selector.split(', ')).toHaveLength(2);
+
+  // A saved note can lose an element again.
+  await page.getByRole('button', { name: 'Edit annotation 1' }).last().click();
+  await account.click({ modifiers: ['ControlOrMeta'] });
+  await expect(outlines).toHaveCount(1);
+  await page.getByRole('button', { name: /^Save note/ }).click();
+  await expect(note).toHaveCount(0);
+  const saved = await annotations(page);
+  expect(saved).toHaveLength(1);
+  expect(saved[0].selector.split(', ')).toHaveLength(1);
+
+  // Without the key, a click starts another note.
+  await account.click();
+  await expect(note).toHaveValue('');
+  await expect(outlines).toHaveCount(1);
+});
+
+test('escape stops annotating while the help is open', async ({ page }) => {
+  await openAsOwner(page);
+  await page.getByRole('button', { name: 'Annotate this page' }).click();
+  await page.mouse.move(700, 450);
+  await expect(
+    page.locator('[data-slot="tooltip-content"]', { hasText: 'Hold' }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(
+    page.getByRole('toolbar', { name: 'Annotation tools' }),
+  ).toHaveCount(0);
 });
