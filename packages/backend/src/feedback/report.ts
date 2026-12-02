@@ -27,7 +27,7 @@ export const feedbackReport = z.object({
         files,
         pageImage: fileName.nullable(),
         annotations: z
-          .array(z.object({ label: z.string().max(200), note: text, files }))
+          .array(z.object({ label: z.string().max(4000), note: text, files }))
           .max(50),
       }),
     )

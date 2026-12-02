@@ -217,7 +217,7 @@ function ImageAttachmentsButton({
           />
         </span>
       </TooltipTrigger>
-      <TooltipContent data-feedback-ui>
+      <TooltipContent data-feedback-ui className='z-120'>
         {full
           ? `Up to ${MAX_IMAGES_PER_NOTE} images per note`
           : 'Attach images (or paste or drop them in)'}

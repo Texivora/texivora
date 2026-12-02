@@ -7,9 +7,11 @@ export type FeedbackImage = {
   height: number;
 };
 
+export type AnnotationMode = 'element' | 'several';
+
 export type FeedbackAnnotation = {
   id: string;
-  /** CSS selector used to find the annotated element again. */
+  /** CSS selectors, separated by commas, that find the annotated elements again. */
   selector: string;
   /** Short human-readable description of the element, e.g. `h2 "The Voyage"`. */
   label: string;
@@ -44,8 +46,8 @@ export type PageLayout = {
   /** Size of the captured page in CSS pixels; the screenshot is this, downscaled. */
   width: number;
   height: number;
-  /** Keyed by annotation id; missing when the element couldn't be found. */
-  rects: Record<string, FeedbackRect>;
+  /** Keyed by annotation id; missing when no element could be found. */
+  rects: Record<string, FeedbackRect[]>;
 };
 
 export type FeedbackNotesDraft = {

@@ -1,5 +1,10 @@
 import { fitText, wrapText } from './canvas-text';
-import type { FeedbackAnnotation, PageFeedback, PageLayout } from './types';
+import type {
+  FeedbackAnnotation,
+  FeedbackRect,
+  PageFeedback,
+  PageLayout,
+} from './types';
 
 const PAD = 32;
 const GUTTER = 36;
@@ -38,8 +43,9 @@ type PlacedCallout = Callout & {
   x: number;
   y: number;
   width: number;
-  pin: { x: number; y: number } | null;
-  box: { x: number; y: number; width: number; height: number } | null;
+  /** One per annotated element; empty when none was on the screenshot. */
+  pins: { x: number; y: number }[];
+  boxes: FeedbackRect[];
 };
 
 /**
@@ -77,41 +83,45 @@ export function composePageImage({
 
   const pinned = page.annotations
     .map((annotation, index) => {
-      const rect = screenshot ? layout?.rects[annotation.id] : undefined;
+      const rects = screenshot ? (layout?.rects[annotation.id] ?? []) : [];
 
-      return { annotation, number: index + 1, rect };
+      return {
+        annotation,
+        number: index + 1,
+        rects: [...rects].sort((a, b) => a.y - b.y),
+      };
     })
-    .filter((item) => item.rect !== undefined)
+    .filter((item) => item.rects.length > 0)
     .sort(
       (a, b) =>
-        Math.max(a.rect?.y ?? 0, PIN_EDGE) - Math.max(b.rect?.y ?? 0, PIN_EDGE),
+        Math.max(a.rects[0]?.y ?? 0, PIN_EDGE) -
+        Math.max(b.rects[0]?.y ?? 0, PIN_EDGE),
     );
 
   // Notes follow their pins down the page, pushed lower only as far as needed to not overlap.
-  for (const { annotation, number, rect } of pinned) {
-    if (!rect) {
-      continue;
-    }
-
+  for (const { annotation, number, rects } of pinned) {
     const callout = measureCallout(measure, annotation, number, columnWidth);
-    const pin = {
+    const pins = rects.map((rect) => ({
       x: PAD + Math.max(rect.x, PIN_EDGE) * ratio,
       y: shotTop + Math.max(rect.y, PIN_EDGE) * ratio,
-    };
-    const y = Math.max(pin.y - CARD_PAD - BADGE_RADIUS, cursor);
+    }));
+    const y = Math.max(
+      (pins[0]?.y ?? shotTop) - CARD_PAD - BADGE_RADIUS,
+      cursor,
+    );
 
     placed.push({
       ...callout,
       x: columnX,
       y,
       width: columnWidth,
-      pin,
-      box: {
+      pins,
+      boxes: rects.map((rect) => ({
         x: PAD + rect.x * ratio,
         y: shotTop + rect.y * ratio,
         width: rect.width * ratio,
         height: rect.height * ratio,
-      },
+      })),
     });
     cursor = y + callout.height + CARD_GAP;
   }
@@ -139,8 +149,8 @@ export function composePageImage({
         x: PAD,
         y: cursor,
         width: width - PAD * 2,
-        pin: null,
-        box: null,
+        pins: [],
+        boxes: [],
       });
       cursor += callout.height + CARD_GAP;
     }
@@ -334,43 +344,33 @@ function drawCallout(
 }
 
 function drawLeader(context: CanvasRenderingContext2D, callout: PlacedCallout) {
-  if (!callout.pin || !callout.box) {
-    return;
-  }
-
   context.save();
   context.strokeStyle = 'rgba(251, 146, 60, 0.9)';
   context.lineWidth = 2;
   context.setLineDash([6, 4]);
-  context.strokeRect(
-    callout.box.x,
-    callout.box.y,
-    callout.box.width,
-    callout.box.height,
-  );
+
+  for (const box of callout.boxes) {
+    context.strokeRect(box.x, box.y, box.width, box.height);
+  }
+
   context.setLineDash([]);
   context.strokeStyle = COLORS.accent;
-  context.beginPath();
-  context.moveTo(callout.pin.x, callout.pin.y);
-  context.lineTo(callout.x - 10, callout.y + CARD_PAD + BADGE_RADIUS);
-  context.lineTo(callout.x, callout.y + CARD_PAD + BADGE_RADIUS);
-  context.stroke();
+
+  for (const pin of callout.pins) {
+    context.beginPath();
+    context.moveTo(pin.x, pin.y);
+    context.lineTo(callout.x - 10, callout.y + CARD_PAD + BADGE_RADIUS);
+    context.lineTo(callout.x, callout.y + CARD_PAD + BADGE_RADIUS);
+    context.stroke();
+  }
+
   context.restore();
 }
 
 function drawPin(context: CanvasRenderingContext2D, callout: PlacedCallout) {
-  if (!callout.pin) {
-    return;
+  for (const pin of callout.pins) {
+    drawBadge(context, pin.x, pin.y, PIN_RADIUS, callout.number, true);
   }
-
-  drawBadge(
-    context,
-    callout.pin.x,
-    callout.pin.y,
-    PIN_RADIUS,
-    callout.number,
-    true,
-  );
 }
 
 function drawBadge(
