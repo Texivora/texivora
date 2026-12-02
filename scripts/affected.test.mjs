@@ -23,6 +23,13 @@ const workspace = [
 const all = workspace.map(({ name }) => name);
 
 const cases = [
+  [
+    'release notes',
+    ['.changeset/config.json', '.changeset/small-change.md'],
+    [],
+    [],
+    [],
+  ],
   ['docs only', ['docs/roadmap.md', 'README.md'], [], [], []],
   [
     'one app',

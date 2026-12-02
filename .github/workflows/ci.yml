@@ -4,6 +4,7 @@ on:
   push:
     branches: [main]
   pull_request:
+  workflow_dispatch:
 
 permissions:
   contents: read
@@ -44,6 +45,24 @@ jobs:
           node-version: "24"
           cache: true
       - run: pnpm format:check
+
+  changesets:
+    name: Release checks
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: voidzero-dev/setup-vp@v1.22.0
+        with:
+          node-version: "24"
+          cache: true
+      - run: pnpm test:releases
+      - run: pnpm changeset:check
+        if: github.event_name == 'pull_request' && github.head_ref != 'changeset-release/main'
+        env:
+          BASE_BRANCH: ${{ github.base_ref }}
 
   check:
     name: Check ${{ matrix.package }}
@@ -99,7 +118,7 @@ jobs:
   # One stable result to require before merging; skipped jobs count as passing.
   passed:
     name: CI passed
-    needs: [affected, format, check, e2e]
+    needs: [affected, format, changesets, check, e2e]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -140,3 +159,42 @@ jobs:
         run: |
           git tag --force "deployed/$APP"
           git push --force origin "refs/tags/deployed/$APP"
+
+  release:
+    name: Prepare project releases
+    needs: passed
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    steps:
+      - uses: actions/checkout@v7
+        with:
+          fetch-depth: 0
+      - uses: voidzero-dev/setup-vp@v1.22.0
+        with:
+          node-version: "24"
+          cache: true
+      - name: Tag released project versions
+        run: pnpm release:tag
+      - name: Create or update release PR
+        id: changesets
+        uses: changesets/action@v2.1.2
+        with:
+          version-script: pnpm version:packages
+          commit-message: "chore(release): version projects"
+          pr-title: "chore(release): version projects"
+      # GITHUB_TOKEN-created PRs do not trigger pull_request workflows.
+      # workflow_dispatch is allowed and runs the same CI, without deploying.
+      - name: Run CI for the release PR
+        if: steps.changesets.outputs.pr-number != ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+          RELEASE_PR: ${{ steps.changesets.outputs.pr-number }}
+        run: |
+          RELEASE_BRANCH=$(gh pr view "$RELEASE_PR" --json headRefName --jq .headRefName)
+          gh workflow run ci.yml --ref "$RELEASE_BRANCH"
