@@ -21,6 +21,10 @@ const operations = [
   'application_icon.upload',
   'application_icon.remove',
   'application_icon.select',
+  'feedback_access.read',
+  'feedback.create',
+  'feedback.cleanup',
+  'feedback_file.read',
   'server.unknown',
 ] as const;
 export type Operation = (typeof operations)[number];

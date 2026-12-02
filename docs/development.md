@@ -32,11 +32,31 @@ A push to main deploys affected apps after CI passes: Studio (D1 migrations firs
 
 Deploys need the `CLOUDFLARE_API_TOKEN` secret and `CLOUDFLARE_ACCOUNT_ID` variable in GitHub. Configured CI is not a claim that a remote run has passed.
 
+## Independent project releases
+
+Apps and shared packages use Changesets with independent versions. All six projects start with a queued 0.1.0 release; the root package remains an unversioned orchestration project. There are no fixed or linked version groups. The projects remain private and this workflow does not publish to npm.
+
+Run `pnpm changeset` with a feature or fix, select every affected app/package, and describe the resulting behavior. Use minor for added functionality, patch for fixes, and major for incompatible contracts. Shared packages and the deployed apps affected by them should each be selected; versions need not match. Use `pnpm changeset --empty` for documentation, tests or CI-only changes. CI checks that the PR adds a changeset and that nonempty changesets cover changed projects. An empty changeset explicitly records that no project release is needed.
+
+After a successful main CI run, Changesets opens or updates `changeset-release/main` with generated versions, per-project CHANGELOG.md files and lockfile updates. Review and merge this release PR after its CI passes. Version numbers and changelogs are generated automatically rather than edited by hand. Once that merge passes CI, the release job creates immutable tags such as `@texivora/studio@0.1.0` for released projects. Existing tags are never moved. Tagging is separate from the mutable `deployed/<app>` markers; only the deployment job establishes that an app is live. Feature merges retain the existing deployment behavior, so release versions describe recorded releases rather than every intermediate deployment.
+
+Enable **Settings → Actions → General → Allow GitHub Actions to create and approve pull requests** in GitHub. The release job uses only GITHUB_TOKEN with contents, pull-request and workflow-dispatch permissions; no npm token or extra GitHub credential is needed. It explicitly dispatches CI on the release branch because token-created PRs do not emit pull-request workflow runs. Dispatched CI never deploys. The release PR is exempt from requiring a new changeset because it consumes existing ones. Branch protections and the merge decision remain in effect; this workflow does not auto-merge.
+
+For local inspection, run `pnpm changeset status` or `BASE_BRANCH=<target> pnpm changeset:check` (set BASE_BRANCH using your shell). `pnpm version:packages` consumes pending changesets and updates the lockfile; use it only on a disposable checkout when previewing a release. `pnpm test:releases` checks coverage rules, tag planning and actual Changesets version generation in temporary repositories.
+
 ## Authentication configuration
 
 BETTER_AUTH_SECRET must be at least 32 characters. BETTER_AUTH_URL is a canonical origin: loopback HTTP locally, HTTPS remotely. AUTH_IP_SOURCE defaults to local and ignores spoofed forwarding headers, so all local auth requests share one client bucket. Remote configuration requires AUTH_IP_SOURCE=cloudflare and trusted runtime request metadata. Never copy local auth secrets to production. Regenerate Worker types after configuration changes with `pnpm --filter @texivora/studio cf:typegen`.
 
 Sessions use host-only, HTTP-only SameSite=Lax cookies, with Secure and a Secure prefix on HTTPS. They expire after seven days, refresh after 24 hours of activity and have a one-hour freshness window. Cookie session caching is disabled. The SQLite auth adapter does not request interactive transactions; session expiry and revocation are checked against D1. The 60-second limiter allows 120 general requests, 10 sign-ins, 20 signups, five account changes and three recovery/verification requests per endpoint/client key. A 429 includes Retry-After; rerunning a browser suite immediately can exhaust a shared local endpoint bucket. Database failure rejects the auth request.
+
+## Feedback button
+
+Only the signed-in user whose email equals SIGNUP_OWNER_EMAIL sees the feedback button. The server checks this again for every send and every stored file. Sending opens GitHub issues in the format of `.github/ISSUE_TEMPLATE/feedback.yml`; a test fails if the two differ.
+
+To connect GitHub, create a GitHub App with only the Issues read and write permission and install it on this repository only. Convert its key with `openssl pkcs8 -topk8 -nocrypt -in app.pem -out key.pem`. Set FEEDBACK_GITHUB_REPOSITORY (owner/name), FEEDBACK_GITHUB_APP_ID, FEEDBACK_GITHUB_INSTALLATION_ID and FEEDBACK_GITHUB_PRIVATE_KEY as Worker secrets. Until all four are set, the button works but sending reports that GitHub is not connected.
+
+Images are stored in the private WORKSPACE_IMAGES bucket under `feedback/`, with per-issue cleanup manifests under `feedback-issues/`. Configure the GitHub App webhook at `https://studio.texivora.com/api/feedback-webhook`, subscribe to Issues events, and set the same random secret (at least 32 characters) in GitHub and the Worker secret FEEDBACK_GITHUB_WEBHOOK_SECRET. The server verifies the HMAC-SHA256 signature and repository before deleting a closed issue's images and manifest. Closing for any reason deletes the images permanently; reopening does not restore them. Failed deletion returns an error and retains the manifest for redelivery from GitHub's delivery history. Webhook setup and deployment are required before cleanup is active. Unsent feedback stays in the browser's local storage.
 
 ## Email delivery
 

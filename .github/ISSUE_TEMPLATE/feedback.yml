@@ -1,0 +1,73 @@
+name: Feedback
+description: Report a bug, suggest an idea or ask for a change.
+title: "[Feedback]: "
+labels:
+  - feedback
+body:
+  - type: markdown
+    attributes:
+      value: |
+        Please leave out passwords, API keys, customer data and other private information.
+
+        Use one issue per problem or idea when you can. If it covers several pages, start each page's notes with its path.
+  - type: dropdown
+    id: type
+    attributes:
+      label: Feedback type
+      options:
+        - Bug
+        - Idea
+        - Design or text change
+        - Question
+        - Other
+    validations:
+      required: true
+  - type: textarea
+    id: pages
+    attributes:
+      label: Pages
+      description: The path of each page this is about, one per line. Leave out invitation links and private tokens.
+      placeholder: |
+        /applications
+        /settings/workspaces
+    validations:
+      required: true
+  - type: textarea
+    id: feedback
+    attributes:
+      label: Feedback
+      description: What happened, or what should change? For a bug, also say what you expected.
+    validations:
+      required: true
+  - type: textarea
+    id: element-notes
+    attributes:
+      label: Element notes
+      description: Notes about specific parts of a page. Name the part, then say what should change.
+      placeholder: |
+        1. button "Create application": move this to the top of the page.
+  - type: textarea
+    id: steps
+    attributes:
+      label: Steps to reproduce
+      description: For a bug, list the steps that make it happen.
+      placeholder: |
+        1. Go to...
+        2. Select...
+        3. See...
+  - type: textarea
+    id: screenshots
+    attributes:
+      label: Screenshots and files
+      description: Drag files here or paste links. Check that they show nothing private.
+  - type: textarea
+    id: environment
+    attributes:
+      label: Environment
+      description: Where you saw this, if it matters.
+      placeholder: |
+        - App: Studio or website
+        - Environment: local, preview or production
+        - Browser:
+        - Operating system:
+        - Screen size:

@@ -2,6 +2,7 @@ import { Layer } from 'effect';
 import { Auth } from '../auth/auth';
 import { Config } from '../config/config';
 import { Mailer } from '../email/mailer';
+import { Feedback } from '../feedback/feedback';
 import { Applications } from '../services/applications';
 import { Database } from '../services/database';
 import { Execution } from '../services/execution';
@@ -28,7 +29,7 @@ export function createServices(
     Layer.succeed(Execution, execution),
   );
 
-  return Layer.mergeAll(Workspaces.layer, Sharing.layer).pipe(
+  return Layer.mergeAll(Workspaces.layer, Sharing.layer, Feedback.layer).pipe(
     Layer.provideMerge(
       Layer.mergeAll(
         Applications.layer,
