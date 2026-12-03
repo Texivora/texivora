@@ -18,6 +18,7 @@
       "!**/playwright-report"
     ]
   },
+  "markdown": { "parser": { "frontmatter": true } },
   "formatter": {
     "enabled": true,
     "indentStyle": "space",
