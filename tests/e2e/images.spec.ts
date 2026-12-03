@@ -24,6 +24,19 @@ test('application icons default to a monogram and can be uploaded and switched',
     return picker.getByRole('tab', { name, exact: true }).click();
   }
 
+  function panelHeight() {
+    return picker.evaluate((element) => element.clientHeight);
+  }
+
+  async function tabHeight(name: string) {
+    await showTab(name);
+    await expect(
+      picker.getByRole('tab', { name, exact: true }),
+    ).toHaveAttribute('data-state', 'active');
+
+    return panelHeight();
+  }
+
   await page.getByRole('button', { name: 'Change icon', exact: true }).click();
   await expect(page).toHaveURL(/icon=favicon/);
   await expect(inUse).toBeVisible();
@@ -36,6 +49,26 @@ test('application icons default to a monogram and can be uploaded and switched',
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jG5kAAAAASUVORK5CYII=',
     'base64',
   );
+  await expect(
+    picker.getByRole('tabpanel').locator('[data-slot="avatar-fallback"]'),
+  ).toBeVisible();
+  await picker.getByLabel('Icon image', { exact: true }).setInputFiles({
+    name: 'icon.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from('<svg></svg>'),
+  });
+  await expect(picker.getByRole('alert')).toContainText(
+    'Choose a PNG, JPEG or WebP image up to 1 MB',
+  );
+  await showTab('Monogram');
+  await expect(picker.getByRole('alert')).toBeHidden();
+  await picker.getByLabel('Red', { exact: true }).check();
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeHidden();
+  await page.getByRole('button', { name: 'Change icon', exact: true }).click();
+  await showTab('Monogram');
+  await expect(picker.getByLabel('Default', { exact: true })).toBeChecked();
+  await showTab('Custom');
   await picker.getByLabel('Icon image', { exact: true }).setInputFiles({
     name: 'icon.png',
     mimeType: 'image/png',
@@ -72,8 +105,26 @@ test('application icons default to a monogram and can be uploaded and switched',
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/settings/applications/${applicationId}?icon=upload`);
   await expect(picker).toHaveAttribute('data-slot', 'drawer-content');
+  await page.route(/_serverFn/, async (requestRoute) => {
+    if (requestRoute.request().method() === 'POST') {
+      await new Promise((resolve) => setTimeout(resolve, 500));
+    }
+
+    await requestRoute.continue();
+  });
+  const idleHeight = await panelHeight();
   await picker.getByRole('button', { name: 'Use custom icon' }).click();
+  await expect(picker.locator('[data-slot="spinner"]')).toBeVisible();
+  expect(await panelHeight()).toBe(idleHeight);
   await expect(inUse).toBeVisible();
+  await page.unroute(/_serverFn/);
+
+  const height = await tabHeight('Custom');
+
+  for (const name of ['Site logo', 'Monogram', 'Custom']) {
+    expect(await tabHeight(name)).toBe(height);
+  }
+
   const other = await browser.newPage();
   await signUp(other, `icon-other-${suffix}@example.test`, 'Other user');
   const origin = new URL(page.url()).origin;
@@ -101,6 +152,7 @@ test('application icons default to a monogram and can be uploaded and switched',
   await expect(
     picker.getByRole('button', { name: 'Upload image' }),
   ).toBeVisible();
+  expect(await panelHeight()).toBe(height);
   await showTab('Site logo');
   await expect(inUse).toBeVisible();
   await other.close();
