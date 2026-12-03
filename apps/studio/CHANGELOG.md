@@ -1,5 +1,13 @@
 # @texivora/studio
 
+## 0.3.1
+
+### Patch Changes
+
+- 3eddbe7: Keep the application icon panel the same height on every tab, and show progress inside the button while an icon is saved.
+- Updated dependencies [3eddbe7]
+  - @texivora/ui@0.3.1
+
 ## 0.3.0
 
 ### Minor Changes
