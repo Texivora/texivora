@@ -138,6 +138,14 @@ test('an open drawer can be annotated and stays open', async ({ page }) => {
     includeHidden: true,
   });
   await expect(toolbar).toBeVisible();
+
+  // Escape also stops annotating while the drawer has focus.
+  await drawer.getByLabel('Workspace name').focus();
+  await page.keyboard.press('Escape');
+  await expect(toolbar).toHaveCount(0);
+  await expect(drawer).toBeVisible();
+  await annotate.click();
+  await expect(toolbar).toBeVisible();
   await drawer.getByRole('heading', { name: 'New workspace' }).click();
   const note = page.getByLabel('Annotation note');
   await expect(note).toBeFocused();

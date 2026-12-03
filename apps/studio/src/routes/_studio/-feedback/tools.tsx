@@ -1,3 +1,4 @@
+import { HotkeysProvider } from '@tanstack/react-hotkeys';
 import { TooltipProvider } from '@texivora/ui/components/tooltip';
 import { FeedbackAnnotations } from './annotation-layer';
 import { FeedbackContext } from './context';
@@ -11,7 +12,9 @@ export default function FeedbackTools() {
   return (
     <FeedbackContext value={value}>
       <TooltipProvider>
-        <FeedbackAnnotations />
+        <HotkeysProvider scope='feedback'>
+          <FeedbackAnnotations />
+        </HotkeysProvider>
         <FeedbackFab />
         <FeedbackReview />
       </TooltipProvider>
