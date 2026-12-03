@@ -18,6 +18,7 @@ import {
 } from '@texivora/ui/components/dropdown-menu';
 import { LogOut, Settings2 } from 'lucide-react';
 import { useState } from 'react';
+import { clearAccount } from '../../../lib/account';
 import { authClient } from '../../../lib/auth-client';
 
 export function UserMenu() {
@@ -41,9 +42,9 @@ export function UserMenu() {
         return;
       }
 
-      queryClient.clear();
       await navigate({ to: '/login' });
       router.clearCache();
+      clearAccount(queryClient);
     } catch {
       setError(true);
     } finally {

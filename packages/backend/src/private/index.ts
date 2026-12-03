@@ -26,6 +26,10 @@ export type {
   OperationCategory,
   OperationInput,
 } from './operations/calls';
+export {
+  parseOperationAction,
+  parseOperationCategory,
+} from './operations/validate';
 
 const imageOperations = {
   GET: 'workspace_image.read',

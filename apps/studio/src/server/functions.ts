@@ -1,18 +1,11 @@
 import { createServerFn } from '@tanstack/react-start';
-import type {
-  OperationAction,
-  OperationCategory,
-  OperationInput,
-} from '@texivora/backend/private';
 import { getOperations } from './backend';
-
-// The backend checks every input again at run time; this only adds its type.
-function inputOf<
-  Category extends OperationCategory,
-  Action extends OperationAction<Category>,
->(_category: Category, _action: Action) {
-  return (input: OperationInput<Category, Action>) => input;
-}
+import {
+  getApplicationAccessInput,
+  getApplicationInput,
+  getInvitationInput,
+  getWorkspaceInput,
+} from './input';
 
 export const getSession = createServerFn({ method: 'GET' }).handler(() =>
   getOperations().session.get(),
@@ -31,46 +24,46 @@ export const listApplications = createServerFn({ method: 'GET' }).handler(() =>
 );
 
 export const searchWorkspaceSettings = createServerFn({ method: 'GET' })
-  .validator(inputOf('workspaces', 'search'))
+  .validator(getWorkspaceInput('search'))
   .handler(({ data }) => getOperations().workspaces.search(data));
 
 export const searchApplicationSettings = createServerFn({ method: 'GET' })
-  .validator(inputOf('applications', 'search'))
+  .validator(getApplicationInput('search'))
   .handler(({ data }) => getOperations().applications.search(data));
 
 export const saveWorkspace = createServerFn({ method: 'POST' })
-  .validator(inputOf('workspaces', 'save'))
+  .validator(getWorkspaceInput('save'))
   .handler(({ data }) => getOperations().workspaces.save(data));
 
 export const deleteWorkspace = createServerFn({ method: 'POST' })
-  .validator(inputOf('workspaces', 'delete'))
+  .validator(getWorkspaceInput('delete'))
   .handler(({ data }) => getOperations().workspaces.delete(data));
 
 export const saveApplication = createServerFn({ method: 'POST' })
-  .validator(inputOf('applications', 'save'))
+  .validator(getApplicationInput('save'))
   .handler(({ data }) => getOperations().applications.save(data));
 
 export const setApplicationIconSource = createServerFn({ method: 'POST' })
-  .validator(inputOf('applications', 'setIconSource'))
+  .validator(getApplicationInput('setIconSource'))
   .handler(({ data }) => getOperations().applications.setIconSource(data));
 
 export const inviteClient = createServerFn({ method: 'POST' })
-  .validator(inputOf('invitations', 'create'))
+  .validator(getInvitationInput('create'))
   .handler(({ data }) => getOperations().invitations.create(data));
 
 // POST keeps the token out of server-function URLs.
 export const getInvitation = createServerFn({ method: 'POST' })
-  .validator(inputOf('invitations', 'get'))
+  .validator(getInvitationInput('get'))
   .handler(({ data }) => getOperations().invitations.get(data));
 
 export const acceptInvitation = createServerFn({ method: 'POST' })
-  .validator(inputOf('invitations', 'accept'))
+  .validator(getInvitationInput('accept'))
   .handler(({ data }) => getOperations().invitations.accept(data));
 
 export const listApplicationAccess = createServerFn({ method: 'GET' })
-  .validator(inputOf('applicationAccess', 'list'))
+  .validator(getApplicationAccessInput('list'))
   .handler(({ data }) => getOperations().applicationAccess.list(data));
 
 export const revokeApplicationAccess = createServerFn({ method: 'POST' })
-  .validator(inputOf('applicationAccess', 'revoke'))
+  .validator(getApplicationAccessInput('revoke'))
   .handler(({ data }) => getOperations().applicationAccess.revoke(data));

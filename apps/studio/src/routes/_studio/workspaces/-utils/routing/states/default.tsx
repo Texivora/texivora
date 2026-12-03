@@ -24,9 +24,6 @@ const route = getRouteApi('/_studio/workspaces/');
 export const defaultState = createRenderState({
   state: 'default',
   render: function WorkspacesPage() {
-    const user = route.useRouteContext({
-      select: ({ user }) => user,
-    });
     const initialWorkspaces = route.useLoaderData({
       select: ({ workspaces }) => workspaces,
     });
@@ -34,7 +31,7 @@ export const defaultState = createRenderState({
       select: ({ editor }) => editor,
     });
     const query = useQuery({
-      ...workspaceQueryOptions(user.id),
+      ...workspaceQueryOptions(),
       initialData: initialWorkspaces,
     });
 

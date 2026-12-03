@@ -10,7 +10,7 @@ const searchSchema = z.object({
 
 export const Route = createFileRoute('/_studio/settings')({
   validateSearch: searchSchema,
-  loader: ({ context }) => loadStudioData(context.queryClient, context.user.id),
+  loader: ({ context }) => loadStudioData(context.queryClient),
   component: Settings,
 });
 

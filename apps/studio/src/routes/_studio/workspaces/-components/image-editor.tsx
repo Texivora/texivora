@@ -13,8 +13,7 @@ import { WorkspaceAvatar } from '../../-components/workspace-avatar';
 import { useWorkspace } from '../../-hooks/workspace';
 
 export function WorkspaceImageEditor() {
-  const { selected: workspace, user } = useWorkspace();
-  const actorId = user.id;
+  const { selected: workspace } = useWorkspace();
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -58,7 +57,7 @@ export function WorkspaceImageEditor() {
       }
 
       await queryClient.invalidateQueries({
-        queryKey: ['workspaces', actorId],
+        queryKey: ['workspaces'],
       });
     } catch {
       setError('Unable to save image. Please try again.');

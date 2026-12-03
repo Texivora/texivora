@@ -14,7 +14,6 @@ import { SettingsWorkspaceFilter } from './workspace-filter';
 
 export function ApplicationSettings() {
   const {
-    user,
     workspaceFilter,
     isDetail,
     application,
@@ -25,7 +24,7 @@ export function ApplicationSettings() {
   } = useSettings();
 
   const results = useQuery({
-    ...settingsApplicationQueryOptions(user.id, settingsQuery, workspaceFilter),
+    ...settingsApplicationQueryOptions(settingsQuery, workspaceFilter),
     enabled: !isDetail,
     placeholderData: keepPreviousData,
   });

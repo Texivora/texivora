@@ -1,18 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
-import { useRouteContext } from '@tanstack/react-router';
 import { lazy, Suspense } from 'react';
-import { getFeedbackAccess } from '../../../server/functions';
+import { feedbackQueryOptions } from './query';
 
 const FeedbackTools = lazy(() => import('./tools'));
 
-/** Loads the tools only for the owner; the server checks again on every send. */
+/** Loads the tools only with access; the server checks again on every send. */
 export function Feedback() {
-  const { user } = useRouteContext({ from: '/_studio' });
-  const { data } = useQuery({
-    queryKey: ['feedback-access', user.id],
-    queryFn: () => getFeedbackAccess(),
-    staleTime: Number.POSITIVE_INFINITY,
-  });
+  const { data } = useQuery(feedbackQueryOptions());
 
   if (!data?.isAllowed) {
     return null;

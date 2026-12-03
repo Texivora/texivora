@@ -1,16 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 
-// Shows the button to a test account. The server still refuses to send for it.
-async function openAsOwner(page: Page) {
-  await page.route('**/_serverFn/**', async (route) => {
-    const response = await route.fetch();
-    const body = await response.text();
-
-    await route.fulfill({
-      response,
-      body: body.includes('isAllowed') ? body.replace('"s":3', '"s":2') : body,
-    });
-  });
+async function signUp(page: Page) {
   await page.goto('/signup');
   await page.getByLabel('Your name').fill('Feedback Tester');
   await page
@@ -23,6 +13,10 @@ async function openAsOwner(page: Page) {
   await expect(
     page.getByRole('button', { name: 'Annotate this page' }),
   ).toBeVisible();
+}
+
+async function openFeedback(page: Page) {
+  await signUp(page);
   // The development tools cover the corner that the feedback panel uses.
   await page.addStyleTag({
     content: '[data-testid="tanstack_devtools"] { display: none !important; }',
@@ -46,7 +40,7 @@ async function saveNote(page: Page, note: string) {
 }
 
 test('feedback tooltips and menus appear above the panel', async ({ page }) => {
-  await openAsOwner(page);
+  await openFeedback(page);
   await page.getByRole('button', { name: 'Open feedback' }).click();
   const panel = page.getByRole('region', { name: 'Feedback' });
   await panel.getByRole('button', { name: /^Annotate/ }).hover();
@@ -88,7 +82,7 @@ test('feedback tooltips and menus appear above the panel', async ({ page }) => {
 });
 
 test('the toolbar annotates the entire page', async ({ page }) => {
-  await openAsOwner(page);
+  await openFeedback(page);
   await page.getByRole('button', { name: 'Annotate this page' }).click();
   const toolbar = page.getByRole('toolbar', { name: 'Annotation tools' });
   await toolbar.getByRole('button', { name: 'Entire page' }).click();
@@ -108,7 +102,7 @@ test('the toolbar annotates the entire page', async ({ page }) => {
 });
 
 test('several elements share one note', async ({ page }) => {
-  await openAsOwner(page);
+  await openFeedback(page);
   await page.getByRole('button', { name: 'Annotate this page' }).click();
   const toolbar = page.getByRole('toolbar', { name: 'Annotation tools' });
   const add = toolbar.getByRole('button', { name: /^Add note/ });
@@ -185,7 +179,7 @@ test('one element opens its note right away, also on phones', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
-  await openAsOwner(page);
+  await openFeedback(page);
   await page.getByRole('button', { name: 'Annotate this page' }).click();
   const toolbar = page.getByRole('toolbar', { name: 'Annotation tools' });
   const box = await toolbar.boundingBox();
@@ -200,7 +194,7 @@ test('one element opens its note right away, also on phones', async ({
 });
 
 test('holding the key adds elements to an open note', async ({ page }) => {
-  await openAsOwner(page);
+  await openFeedback(page);
   await page.getByRole('button', { name: 'Annotate this page' }).click();
   const toolbar = page.getByRole('toolbar', { name: 'Annotation tools' });
   await toolbar.getByRole('button', { name: 'Move to the bottom' }).click();
@@ -233,7 +227,7 @@ test('holding the key adds elements to an open note', async ({ page }) => {
 });
 
 test('escape stops annotating while the help is open', async ({ page }) => {
-  await openAsOwner(page);
+  await openFeedback(page);
   await page.getByRole('button', { name: 'Annotate this page' }).click();
   await page.mouse.move(700, 450);
   await expect(
@@ -243,4 +237,90 @@ test('escape stops annotating while the help is open', async ({ page }) => {
   await expect(
     page.getByRole('toolbar', { name: 'Annotation tools' }),
   ).toHaveCount(0);
+});
+
+function accountKeys(page: Page) {
+  return page.evaluate(() =>
+    Object.keys(localStorage).filter((key) => key.startsWith('texivora-')),
+  );
+}
+
+async function addNote(page: Page) {
+  await page.getByRole('button', { name: 'Annotate this page' }).click();
+  await page.getByRole('button', { name: 'Switch workspace' }).click();
+  await saveNote(page, 'Private note');
+  expect(await annotations(page)).toHaveLength(1);
+}
+
+test('signing out removes everything the account kept in the browser', async ({
+  page,
+}) => {
+  await openFeedback(page);
+  await addNote(page);
+  await page.keyboard.press('Escape');
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/login$/);
+  await expect.poll(() => accountKeys(page)).toEqual([]);
+});
+
+test('another account never sees what an expired session left behind', async ({
+  page,
+}) => {
+  await openFeedback(page);
+  await addNote(page);
+  // A session that ends without signing out.
+  await page.context().clearCookies();
+  await signUp(page);
+  await expect.poll(() => accountKeys(page)).toEqual(['texivora-account']);
+});
+
+test('a page opened by one account reloads for another', async ({
+  page,
+  context,
+}) => {
+  await page.clock.install();
+  await openFeedback(page);
+  await addNote(page);
+  await page.keyboard.press('Escape');
+  const name = `Private workspace ${crypto.randomUUID().slice(0, 8)}`;
+  await page.goto('/workspaces?editor=new');
+  await page.getByLabel('Workspace name').fill(name);
+  await page.getByRole('button', { name: 'Save workspace' }).click();
+  await expect(page.getByText(name).first()).toBeVisible();
+
+  // No page has changed since this load when the other account signs in.
+  await page.reload();
+  await expect(page.getByText(name).first()).toBeVisible();
+  const other = await context.newPage();
+  await context.clearCookies();
+  await signUp(other);
+  await expect.poll(() => accountKeys(other)).toEqual(['texivora-account']);
+
+  // The first tab notices once its saved session is checked again.
+  await page.clock.fastForward(31_000);
+  const reloaded = page.waitForEvent('load');
+  await page.getByRole('link', { name: 'Applications' }).first().click();
+  await reloaded;
+  await expect(
+    page.getByRole('button', { name: 'Account menu' }),
+  ).toBeVisible();
+  await expect(page.getByText(name)).toHaveCount(0);
+  await page.getByRole('link', { name: 'Workspaces' }).first().click();
+  await expect(page).toHaveURL(/\/workspaces/);
+  await expect(page.getByText(name)).toHaveCount(0);
+});
+
+test('a page whose session expired reloads at sign-in', async ({
+  page,
+  context,
+}) => {
+  await page.clock.install();
+  await openFeedback(page);
+  await page.evaluate(() => Object.assign(window, { isFirstLoad: true }));
+  await context.clearCookies();
+  await page.clock.fastForward(31_000);
+  await page.getByRole('link', { name: 'Workspaces' }).first().click();
+  await expect(page).toHaveURL(/\/login$/);
+  expect(await page.evaluate(() => 'isFirstLoad' in window)).toBe(false);
 });

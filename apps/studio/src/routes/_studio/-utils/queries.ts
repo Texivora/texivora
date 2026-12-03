@@ -1,51 +1,46 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { listApplications, listWorkspaces } from '../../../server/functions';
 
-export function workspaceQueryOptions(actorId: string) {
+export function workspaceQueryOptions() {
   return {
-    queryKey: ['workspaces', actorId],
+    queryKey: ['workspaces'],
     queryFn: () => listWorkspaces(),
     staleTime: 30_000,
     refetchOnMount: false,
   };
 }
 
-export function applicationQueryOptions(actorId: string) {
+export function applicationQueryOptions() {
   return {
-    queryKey: ['applications', actorId],
+    queryKey: ['applications'],
     queryFn: () => listApplications(),
     staleTime: 30_000,
     refetchOnMount: false,
   };
 }
 
-export async function loadStudioData(
-  queryClient: QueryClient,
-  actorId: string,
-) {
+export async function loadStudioData(queryClient: QueryClient) {
   const hasWorkspaces =
-    queryClient.getQueryData(workspaceQueryOptions(actorId).queryKey) !==
-    undefined;
+    queryClient.getQueryData(workspaceQueryOptions().queryKey) !== undefined;
   const hasApplications =
-    queryClient.getQueryData(applicationQueryOptions(actorId).queryKey) !==
-    undefined;
+    queryClient.getQueryData(applicationQueryOptions().queryKey) !== undefined;
   const [workspaces, applications] = await Promise.all([
     queryClient.query({
-      ...workspaceQueryOptions(actorId),
+      ...workspaceQueryOptions(),
       staleTime: 'static',
     }),
     queryClient.query({
-      ...applicationQueryOptions(actorId),
+      ...applicationQueryOptions(),
       staleTime: 'static',
     }),
   ]);
 
   if (hasWorkspaces) {
-    void queryClient.prefetchQuery(workspaceQueryOptions(actorId));
+    void queryClient.prefetchQuery(workspaceQueryOptions());
   }
 
   if (hasApplications) {
-    void queryClient.prefetchQuery(applicationQueryOptions(actorId));
+    void queryClient.prefetchQuery(applicationQueryOptions());
   }
 
   return { workspaces, applications };

@@ -3,21 +3,20 @@ import {
   searchWorkspaceSettings,
 } from '../../../server/functions';
 
-export function settingsWorkspaceQueryOptions(actorId: string, query: string) {
+export function settingsWorkspaceQueryOptions(query: string) {
   return {
-    queryKey: ['workspaces', actorId, 'settings', query],
+    queryKey: ['workspaces', 'settings', query],
     queryFn: () => searchWorkspaceSettings({ data: { query } }),
     staleTime: 30_000,
   };
 }
 
 export function settingsApplicationQueryOptions(
-  actorId: string,
   query: string,
   workspace?: string,
 ) {
   return {
-    queryKey: ['applications', actorId, 'settings', query, workspace],
+    queryKey: ['applications', 'settings', query, workspace],
     queryFn: () => searchApplicationSettings({ data: { query, workspace } }),
     staleTime: 30_000,
   };

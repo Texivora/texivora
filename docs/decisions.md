@@ -130,7 +130,7 @@ Settings page actions use a fixed bottom-right footer outside the scrolling cont
 
 ## 2026-12-01 - Server-filtered settings and inline application registration
 
-Settings name searches use TanStack Pacer with a 300 ms debounce and the validated `settingsQuery` URL value. The applications list additionally validates `workspace` as a UUID search filter. Separate settings queries filter names and ownership in SQL; their actor-scoped cache keys remain under the existing mutation-invalidation prefixes. Literal search escapes SQL wildcard characters. Application-only grants do not authorize owner settings results. No schema or migration change is required.
+Settings name searches use TanStack Pacer with a 300 ms debounce and the validated `settingsQuery` URL value. The applications list additionally validates `workspace` as a UUID search filter. Separate settings queries filter names and ownership in SQL; their cache keys remain under the existing mutation-invalidation prefixes. Literal search escapes SQL wildcard characters. Application-only grants do not authorize owner settings results. No schema or migration change is required.
 
 Settings breadcrumbs use shared shadcn Breadcrumb primitives. Resource creation links sit beside search controls. Application registration is inline at `/studio/settings/applications/new`, using a single TanStack Form with Zod validation for workspace selection and application fields, rather than opening a dialog inside settings. Workspace selection is an unsaved form draft and is not trusted for authorization; the save operation rechecks ownership.
 
@@ -199,6 +199,10 @@ The user asked to move the backend out of Studio and build it with Effect so pri
 ## 2026-12-02 — Feedback button
 
 The user asked for the King of Vinland's Saga feedback button in Studio, visible only to the owner email, with each submission opening a GitHub issue. Everything goes into one issue by default; items can be moved to other issues or kept for later. Issues link to images that only the owner can open. The same content sent twice returns the existing issue. Feedback is not in the audit history, because audit records need a workspace; the request log and the issue itself record it. No migration is needed.
+
+Signing out removes everything the account kept in the browser: cached data and anything in storage whose key starts with `texivora-`, including feedback that was not sent. An expired session or a different account, such as after a sign-in in another tab, reloads the page, which empties its memory. Stored data is cleared when a different account signs in, so the same person keeps unsent feedback. Query keys therefore do not hold a user ID.
+
+During local development, every signed-in user can use feedback. Elsewhere it stays limited to the owner email.
 
 While annotating, clicking an element opens a note, and holding Ctrl (Command on a Mac) while clicking selects several elements for one note. The toolbar also offers the entire page. Touch screens have no key to hold, so they annotate one element or the page. A note's selector field holds comma-separated selectors, so notes saved earlier still work.
 

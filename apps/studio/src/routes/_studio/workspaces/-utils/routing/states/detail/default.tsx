@@ -23,9 +23,6 @@ const route = getRouteApi('/_studio/workspaces/$workspaceId');
 export const detailState = createRenderState({
   state: 'Detail',
   render: function WorkspacePage() {
-    const user = route.useRouteContext({
-      select: ({ user }) => user,
-    });
     const initialData = route.useLoaderData();
     const workspaceId = route.useParams({
       select: ({ workspaceId }) => workspaceId,
@@ -34,11 +31,11 @@ export const detailState = createRenderState({
       select: ({ panel }) => panel,
     });
     const workspaces = useQuery({
-      ...workspaceQueryOptions(user.id),
+      ...workspaceQueryOptions(),
       initialData: initialData.workspaces,
     });
     const query = useQuery({
-      ...applicationQueryOptions(user.id),
+      ...applicationQueryOptions(),
       initialData: initialData.applications,
     });
     const workspace = workspaces.data?.find((item) => item.id === workspaceId);

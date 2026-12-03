@@ -14,7 +14,7 @@ test('cold navigation waits for data and does not fetch twice', async () => {
   const client = new QueryClient();
   vi.mocked(listWorkspaces).mockResolvedValue([]);
   vi.mocked(listApplications).mockResolvedValue([]);
-  await expect(loadStudioData(client, 'owner')).resolves.toEqual({
+  await expect(loadStudioData(client)).resolves.toEqual({
     workspaces: [],
     applications: [],
   });
@@ -25,30 +25,16 @@ test('cold navigation waits for data and does not fetch twice', async () => {
 
 test('cached navigation resolves while stale data revalidates in the background', async () => {
   const client = new QueryClient();
-  client.setQueryData(['workspaces', 'owner'], [], { updatedAt: 1 });
-  client.setQueryData(['applications', 'owner'], [], { updatedAt: 1 });
+  client.setQueryData(['workspaces'], [], { updatedAt: 1 });
+  client.setQueryData(['applications'], [], { updatedAt: 1 });
   vi.mocked(listWorkspaces).mockImplementation(() => new Promise(() => {}));
   vi.mocked(listApplications).mockImplementation(() => new Promise(() => {}));
-  await expect(loadStudioData(client, 'owner')).resolves.toEqual({
+  await expect(loadStudioData(client)).resolves.toEqual({
     workspaces: [],
     applications: [],
   });
   expect(listWorkspaces).toHaveBeenCalledTimes(1);
   expect(listApplications).toHaveBeenCalledTimes(1);
-  client.clear();
-});
-
-test('a different actor cannot reuse the previous actor cache', async () => {
-  const client = new QueryClient();
-  client.setQueryData(['workspaces', 'owner'], [{ id: 'private' }]);
-  client.setQueryData(['applications', 'owner'], [{ id: 'private' }]);
-  vi.mocked(listWorkspaces).mockResolvedValue([]);
-  vi.mocked(listApplications).mockResolvedValue([]);
-  await expect(loadStudioData(client, 'client')).resolves.toEqual({
-    workspaces: [],
-    applications: [],
-  });
-  expect(listWorkspaces).toHaveBeenCalledTimes(1);
   client.clear();
 });
 
@@ -58,6 +44,6 @@ test('cold navigation propagates server errors to the route error state', async 
   });
   vi.mocked(listWorkspaces).mockRejectedValue(new Error('Unavailable'));
   vi.mocked(listApplications).mockResolvedValue([]);
-  await expect(loadStudioData(client, 'owner')).rejects.toThrow('Unavailable');
+  await expect(loadStudioData(client)).rejects.toThrow('Unavailable');
   client.clear();
 });

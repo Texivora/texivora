@@ -1,16 +1,26 @@
+import { queryOptions } from '@tanstack/react-query';
 import {
   createFileRoute,
   Outlet,
   redirect,
   retainSearchParams,
 } from '@tanstack/react-router';
+import { useLayoutEffect } from 'react';
 import { z } from 'zod';
-import { getFeedbackAccess, getSession } from '../server/functions';
+import { claimAccount, isOtherAccount } from '../lib/account';
+import { getSession } from '../server/functions';
 import { Feedback } from './_studio/-feedback/feedback';
+import { feedbackQueryOptions } from './_studio/-feedback/query';
 import { StudioShell } from './_studio/-layout';
 
 const searchSchema = z.object({
   feedback: z.enum(['panel', 'review']).optional().catch(undefined),
+});
+
+const sessionQueryOptions = queryOptions({
+  queryKey: ['session'],
+  queryFn: () => getSession(),
+  staleTime: 30_000,
 });
 
 export const Route = createFileRoute('/_studio')({
@@ -18,24 +28,19 @@ export const Route = createFileRoute('/_studio')({
   // The panel stays open while moving between pages.
   search: { middlewares: [retainSearchParams(['feedback'])] },
   head: () => ({ meta: [{ title: 'Texivora Studio' }] }),
-  beforeLoad: async ({ context }) => {
-    const user = await context.queryClient.query({
-      queryKey: ['session'],
-      queryFn: () => getSession(),
-      staleTime: 30_000,
-    });
+  beforeLoad: async ({ context, location }) => {
+    const user = await context.queryClient.query(sessionQueryOptions);
 
     if (!user) {
-      context.queryClient.removeQueries({ queryKey: ['session'] });
-
-      throw redirect({ to: '/login' });
+      // A full page load, so no account data stays in memory.
+      throw redirect({ to: '/login', reloadDocument: true });
     }
 
-    await context.queryClient.ensureQueryData({
-      queryKey: ['feedback-access', user.id],
-      queryFn: () => getFeedbackAccess(),
-      staleTime: Number.POSITIVE_INFINITY,
-    });
+    if (isOtherAccount(context.queryClient, user.id)) {
+      throw redirect({ href: location.href, reloadDocument: true });
+    }
+
+    await context.queryClient.ensureQueryData(feedbackQueryOptions());
 
     return { user };
   },
@@ -43,6 +48,14 @@ export const Route = createFileRoute('/_studio')({
 });
 
 function Studio() {
+  const { user, queryClient } = Route.useRouteContext();
+
+  // Before the feedback tools read their notes.
+  useLayoutEffect(
+    () => claimAccount(queryClient, user.id),
+    [queryClient, user.id],
+  );
+
   return (
     <>
       <StudioShell>

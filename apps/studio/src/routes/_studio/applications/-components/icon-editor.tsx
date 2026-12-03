@@ -14,7 +14,6 @@ import {
   setApplicationIconSource,
 } from '../../../../server/functions';
 import { ApplicationIcon } from '../../-components/application-icon';
-import { useWorkspace } from '../../-hooks/workspace';
 
 type Application = Awaited<ReturnType<typeof listApplications>>[number];
 
@@ -23,7 +22,6 @@ export function ApplicationIconEditor({
 }: {
   application: Application;
 }) {
-  const { user } = useWorkspace();
   const queryClient = useQueryClient();
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState('');
@@ -57,7 +55,7 @@ export function ApplicationIconEditor({
       }
 
       await queryClient.invalidateQueries({
-        queryKey: ['applications', user.id],
+        queryKey: ['applications'],
       });
     } catch {
       setError('Unable to change the icon. Please try again.');

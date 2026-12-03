@@ -24,19 +24,16 @@ const route = getRouteApi('/_studio/applications/$applicationId');
 export const detailState = createRenderState({
   state: 'Detail',
   render: function ApplicationDetailPage() {
-    const user = route.useRouteContext({
-      select: ({ user }) => user,
-    });
     const initialData = route.useLoaderData();
     const applicationId = route.useParams({
       select: ({ applicationId }) => applicationId,
     });
     const query = useQuery({
-      ...applicationQueryOptions(user.id),
+      ...applicationQueryOptions(),
       initialData: initialData.applications,
     });
     const workspaces = useQuery({
-      ...workspaceQueryOptions(user.id),
+      ...workspaceQueryOptions(),
       initialData: initialData.workspaces,
     });
     const application = query.data?.find((item) => item.id === applicationId);

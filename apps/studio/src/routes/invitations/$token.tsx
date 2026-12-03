@@ -14,6 +14,7 @@ import {
 } from '@texivora/ui/components/site-header';
 import { ArrowRight } from 'lucide-react';
 import { useEffect, useState } from 'react';
+import { clearAccount } from '../../lib/account';
 import { authClient } from '../../lib/auth-client';
 import { websiteUrl } from '../../lib/website';
 import { acceptInvitation, getInvitation } from '../../server/functions';
@@ -68,7 +69,7 @@ function InvitationPage() {
         return;
       }
 
-      queryClient.clear();
+      clearAccount(queryClient);
       await router.invalidate();
     } catch {
       setError('Unable to sign out. Please try again.');

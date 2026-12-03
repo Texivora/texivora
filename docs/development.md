@@ -52,7 +52,7 @@ Sessions use host-only, HTTP-only SameSite=Lax cookies, with Secure and a Secure
 
 ## Feedback button
 
-Only the signed-in user whose email equals SIGNUP_OWNER_EMAIL sees the feedback button. The server checks this again for every send and every stored file. Sending opens GitHub issues in the format of `.github/ISSUE_TEMPLATE/feedback.yml`; a test fails if the two differ.
+In local development (a localhost BETTER_AUTH_URL), everyone signed in sees the feedback button. Anywhere else, only the signed-in user whose email equals SIGNUP_OWNER_EMAIL does. The server checks this again for every send and every stored file. Sending opens GitHub issues in the format of `.github/ISSUE_TEMPLATE/feedback.yml`; a test fails if the two differ.
 
 To connect GitHub, create a GitHub App with only the Issues read and write permission and install it on this repository only. Convert its key with `openssl pkcs8 -topk8 -nocrypt -in app.pem -out key.pem`. Set FEEDBACK_GITHUB_REPOSITORY (owner/name), FEEDBACK_GITHUB_APP_ID, FEEDBACK_GITHUB_INSTALLATION_ID and FEEDBACK_GITHUB_PRIVATE_KEY as Worker secrets. Until all four are set, the button works but sending reports that GitHub is not connected.
 

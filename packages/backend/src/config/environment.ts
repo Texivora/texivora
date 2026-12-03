@@ -1,5 +1,9 @@
 import { z } from 'zod';
 
+function isLocalOrigin(origin: string) {
+  return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(origin).hostname);
+}
+
 const environmentSchema = z
   .object({
     AUTH_IP_SOURCE: z.enum(['local', 'cloudflare']).default('local'),
@@ -39,7 +43,7 @@ const environmentSchema = z
     }
 
     const url = new URL(config.BETTER_AUTH_URL);
-    const local = ['localhost', '127.0.0.1', '[::1]'].includes(url.hostname);
+    const local = isLocalOrigin(config.BETTER_AUTH_URL);
 
     if (
       url.username ||
@@ -86,18 +90,19 @@ const environmentSchema = z
       }
     }
   })
-  .transform((config) => ({
-    ...config,
-    SIGNUP_MODE:
-      config.SIGNUP_MODE ??
-      (['localhost', '127.0.0.1', '[::1]'].includes(
-        new URL(config.BETTER_AUTH_URL).hostname,
-      )
-        ? ('open' as const)
-        : ('invited' as const)),
-    EMAIL_DELIVERY:
-      config.EMAIL_DELIVERY ?? (config.MAILPIT_URL ? 'mailpit' : 'disabled'),
-  }));
+  .transform((config) => {
+    const isLocal = isLocalOrigin(config.BETTER_AUTH_URL);
+
+    return {
+      ...config,
+      isLocal,
+      SIGNUP_MODE:
+        config.SIGNUP_MODE ??
+        (isLocal ? ('open' as const) : ('invited' as const)),
+      EMAIL_DELIVERY:
+        config.EMAIL_DELIVERY ?? (config.MAILPIT_URL ? 'mailpit' : 'disabled'),
+    };
+  });
 
 export function parseEnvironment(input: unknown) {
   const result = environmentSchema.safeParse(input);

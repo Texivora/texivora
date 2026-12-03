@@ -26,10 +26,11 @@ const makeFeedback = Effect.gen(function* () {
       ? { repository, appId, installationId, privateKey }
       : null;
 
+  // Everyone signed in during local development; otherwise only the owner.
   const isAllowed = Actor.use((actor) =>
     Effect.succeed(
-      config.SIGNUP_OWNER_EMAIL !== undefined &&
-        actor.email.toLowerCase() === config.SIGNUP_OWNER_EMAIL.toLowerCase(),
+      config.isLocal ||
+        actor.email.toLowerCase() === config.SIGNUP_OWNER_EMAIL?.toLowerCase(),
     ),
   );
   const requireAccess = isAllowed.pipe(
