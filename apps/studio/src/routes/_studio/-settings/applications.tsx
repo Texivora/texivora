@@ -5,7 +5,7 @@ import { ChevronRight, Plus } from 'lucide-react';
 import { ApplicationForm } from '../-components/application-form';
 import { ApplicationIcon } from '../-components/application-icon';
 import { WorkspaceAvatar } from '../-components/workspace-avatar';
-import { ApplicationIconEditor } from '../applications/-components/icon-editor';
+import { ApplicationIconPicker } from '../applications/-components/icon-picker';
 import { SettingsFilter } from './filter';
 import { ApplicationsSettingsLayout } from './layout';
 import { settingsApplicationQueryOptions } from './queries';
@@ -54,7 +54,7 @@ export function ApplicationSettings() {
           <h3 id='application-icon-title' className='text-sm font-semibold'>
             Icon
           </h3>
-          <ApplicationIconEditor
+          <ApplicationIconPicker
             key={application.id}
             application={application}
           />
@@ -103,6 +103,7 @@ export function ApplicationSettings() {
             <ApplicationIcon
               name={item.name}
               url={item.icon.url}
+              monogramColor={item.icon.monogramColor}
               className='size-10 rounded-xl'
             />
             <span className='min-w-0 flex-1'>

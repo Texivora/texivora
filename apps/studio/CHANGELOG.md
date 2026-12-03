@@ -1,5 +1,26 @@
 # @texivora/studio
 
+## 0.3.0
+
+### Minor Changes
+
+- 1cff06b: Choose an application icon in one popover, or a drawer on mobile, and set the monogram's background color.
+
+### Patch Changes
+
+- Updated dependencies [1cff06b]
+  - @texivora/ui@0.3.0
+  - @texivora/backend@0.3.0
+  - @texivora/kernel@0.2.0
+
+## 0.2.1
+
+### Patch Changes
+
+- ea98f5e: Make feedback work while a drawer or dialog is open. Keep annotation tools off the feedback review.
+- Updated dependencies [ea98f5e]
+  - @texivora/ui@0.2.1
+
 ## 0.2.0
 
 ### Minor Changes

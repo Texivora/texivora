@@ -9,6 +9,7 @@ import {
   applicationIconSource,
   applicationInput,
   authorizeApplication,
+  monogramColor,
 } from '@texivora/kernel';
 import { and, asc, eq, exists, isNull, or, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
@@ -185,13 +186,16 @@ const makeApplications = Effect.gen(function* () {
   const changeIcon = Effect.fnUntraced(function* (
     application: Application,
     values: Partial<
-      Pick<Application, 'iconSource' | 'iconKey' | 'faviconKey' | 'faviconUrl'>
+      Pick<
+        Application,
+        'iconSource' | 'iconKey' | 'faviconKey' | 'faviconUrl' | 'monogramColor'
+      >
     >,
     operation: string,
   ) {
     const { id: actorId } = yield* Actor;
     yield* database.commit(
-      sql`${ownsWorkspace(actorId, application.workspaceId)} AND EXISTS (SELECT 1 FROM applications WHERE id = ${application.id} AND workspace_id = ${application.workspaceId} AND external_url = ${application.externalUrl} AND icon_source = ${application.iconSource} AND icon_key IS ${application.iconKey} AND favicon_key IS ${application.faviconKey})`,
+      sql`${ownsWorkspace(actorId, application.workspaceId)} AND EXISTS (SELECT 1 FROM applications WHERE id = ${application.id} AND workspace_id = ${application.workspaceId} AND external_url = ${application.externalUrl} AND icon_source = ${application.iconSource} AND icon_key IS ${application.iconKey} AND favicon_key IS ${application.faviconKey} AND monogram_color IS ${application.monogramColor})`,
       [
         db
           .update(applications)
@@ -224,6 +228,21 @@ const makeApplications = Effect.gen(function* () {
       application,
       { iconSource },
       'application.icon_source_updated',
+    );
+
+    return { saved: true };
+  });
+
+  const setApplicationMonogram = Effect.fnUntraced(function* (
+    applicationId: string,
+    input: unknown,
+  ) {
+    const color = yield* parseInput(monogramColor, input);
+    const application = yield* requireApplication(applicationId, 'manage');
+    yield* changeIcon(
+      application,
+      { iconSource: 'monogram', monogramColor: color },
+      'application.monogram_updated',
     );
 
     return { saved: true };
@@ -263,6 +282,7 @@ const makeApplications = Effect.gen(function* () {
     searchManagedApplications,
     saveApplication,
     setApplicationIconSource,
+    setApplicationMonogram,
     setApplicationUpload,
     setApplicationFavicon,
   };

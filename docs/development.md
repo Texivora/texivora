@@ -74,7 +74,7 @@ Workspace PNG/JPEG/WebP images up to 1 MiB use the private WORKSPACE_IMAGES bind
 
 Structured logs include safe operation outcomes, timings and execution IDs. Responses expose x-execution-id. Logs omit raw inputs, passwords, tokens, files and provider errors. LOG_LEVEL defaults to info. See [operations](operations.md) for the logging contract.
 
-Production Studio is the Wrangler `production` environment at studio.texivora.com, with separate D1, R2, secrets and invitation-only sign-up. Website is at texivora.com. Merging to main deploys them. To deploy by hand, with authorization:
+Production Studio is the Wrangler `production` environment at studio.texivora.com, with separate D1, R2, secrets and invitation-only sign-up. Website is at texivora.com. Merging to main deploys them. With DISCORD_WEBHOOK_DEPLOYS configured, CI sends one success notification listing the deployed apps, versions and current release changelog entries after every affected app has deployed, passed its smoke test and recorded its deployed commit. Long release notes are shortened with a link to the full changelog at the deployed commit. Release tagging does not send this notification; failed or skipped deployments do not send it either. To deploy by hand, with authorization:
 
 ```sh
 pnpm --filter @texivora/studio deploy:production
