@@ -4,11 +4,11 @@ const origin = 'http://localhost:3000';
 const password = 'Local-test-password-123!';
 
 // Server-rendered buttons ignore clicks until the page hydrates. Only then do
-// the development tools appear.
+// the development tools appear. A new server compiles its first page slowly.
 export async function waitForHydration(page: Page) {
   await expect(
     page.getByRole('button', { name: 'Open TanStack Devtools' }),
-  ).toBeAttached();
+  ).toBeAttached({ timeout: 20_000 });
 }
 
 // The fast way to get an account. Use signUpWithForm to test the form itself.
