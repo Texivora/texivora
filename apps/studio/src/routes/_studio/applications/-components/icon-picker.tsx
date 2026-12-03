@@ -1,4 +1,5 @@
-import { useQueryClient } from '@tanstack/react-query';
+import { useForm } from '@tanstack/react-form';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { Button } from '@texivora/ui/components/button';
@@ -12,20 +13,17 @@ import {
   ResponsivePopoverTrigger,
 } from '@texivora/ui/components/responsive-popover';
 import { Spinner } from '@texivora/ui/components/spinner';
-import {
-  Tabs,
-  TabsContent,
-  TabsList,
-  TabsTrigger,
-} from '@texivora/ui/components/tabs';
+import { Tabs, TabsList, TabsTrigger } from '@texivora/ui/components/tabs';
 import { Check, RefreshCw, Trash2, Upload } from 'lucide-react';
-import { useRef, useState } from 'react';
+import { useRef } from 'react';
+import { z } from 'zod';
 import {
   type listApplications,
   setApplicationIconSource,
   setApplicationMonogram,
 } from '../../../../server/functions';
 import { ApplicationIcon } from '../../-components/application-icon';
+import { IconTabPanel } from './icon-tab-panel';
 import { MonogramColorField } from './monogram-color-field';
 
 type Application = Awaited<ReturnType<typeof listApplications>>[number];
@@ -37,16 +35,25 @@ const labels = {
   monogram: 'Monogram',
 } as const;
 const sources = ['favicon', 'upload', 'monogram'] as const;
-// Every tab shares one grid cell, so the panel is as tall as the tallest tab.
-// Buttons animate visibility, so opacity hides an inactive tab at once.
-const tabPanel =
-  'col-start-1 row-start-1 flex flex-col items-center gap-4 data-[state=inactive]:pointer-events-none data-[state=inactive]:invisible data-[state=inactive]:opacity-0';
+const failures = {
+  useSource: 'Unable to change the icon. Please try again.',
+  useMonogram: 'Unable to change the icon. Please try again.',
+  refresh: 'Unable to refresh the site logo. Please try again.',
+  upload:
+    'Unable to save the icon. Choose a PNG, JPEG or WebP image up to 1 MB and try again.',
+  remove: 'Unable to remove the icon. Please try again.',
+} as const;
+const imageSchema = z
+  .file()
+  .max(1024 * 1024)
+  .mime(['image/png', 'image/jpeg', 'image/webp']);
 
-type PendingAction =
-  | (typeof sources)[number]
-  | 'refresh'
-  | 'replace'
-  | 'remove';
+type IconChange =
+  | { type: 'useSource'; source: 'favicon' | 'upload' }
+  | { type: 'useMonogram'; color: string | null }
+  | { type: 'upload'; file: File }
+  | { type: 'refresh' }
+  | { type: 'remove' };
 
 export function ApplicationIconPicker({
   application,
@@ -58,10 +65,6 @@ export function ApplicationIconPicker({
   const navigate = route.useNavigate();
   const tab = route.useSearch({ select: (search) => search.icon });
   const fileInput = useRef<HTMLInputElement>(null);
-  const [pending, setPending] = useState<PendingAction | null>(null);
-  const busy = pending !== null;
-  const [error, setError] = useState('');
-  const [color, setColor] = useState(icon.monogramColor);
   const endpoint = `/api/applications/${encodeURIComponent(application.id)}/icon`;
 
   function showTab(next: typeof tab, replace: boolean) {
@@ -71,73 +74,75 @@ export function ApplicationIconPicker({
     });
   }
 
-  function onOpenChange(open: boolean) {
-    setError('');
-    setColor(icon.monogramColor);
-    showTab(open ? icon.source : undefined, !open);
+  async function send(init: RequestInit) {
+    const response = await fetch(endpoint, init);
+
+    if (!response.ok) {
+      throw new Error(`The icon request failed with ${response.status}.`);
+    }
   }
 
-  async function run(
-    name: PendingAction,
-    action: () => Promise<string | null>,
-  ) {
-    setPending(name);
-    setError('');
+  async function changeIcon(change: IconChange) {
+    switch (change.type) {
+      case 'useSource':
+        await setApplicationIconSource({
+          data: { id: application.id, source: change.source },
+        });
+        break;
 
-    try {
-      const message = await action();
+      case 'useMonogram':
+        await setApplicationMonogram({
+          data: { id: application.id, color: change.color },
+        });
+        break;
 
-      if (message) {
-        setError(message);
+      case 'upload': {
+        const file = imageSchema.parse(change.file);
+
+        await send({
+          method: 'PUT',
+          headers: { 'content-type': file.type },
+          body: file,
+        });
+        break;
       }
 
-      await queryClient.invalidateQueries({ queryKey: ['applications'] });
-    } catch {
-      setError('Unable to change the icon. Please try again.');
-    } finally {
-      setPending(null);
+      case 'refresh':
+        await send({ method: 'POST' });
+        break;
+
+      case 'remove':
+        await send({ method: 'DELETE' });
+        break;
     }
   }
 
-  function send(name: PendingAction, init: RequestInit, failure: string) {
-    return run(name, async () => {
-      const response = await fetch(endpoint, init);
+  const iconChange = useMutation({
+    mutationFn: changeIcon,
+    // Fail while offline instead of waiting for a connection.
+    networkMode: 'always',
+    onSettled: () =>
+      queryClient.invalidateQueries({ queryKey: ['applications'] }),
+  });
+  const pending = iconChange.isPending ? iconChange.variables : null;
+  const busy = iconChange.isPending;
+  const form = useForm({
+    defaultValues: { color: icon.monogramColor },
+    onSubmit: ({ value }) =>
+      iconChange.mutate({ type: 'useMonogram', color: value.color }),
+  });
 
-      return response.ok ? null : failure;
-    });
-  }
-
-  function select(source: 'favicon' | 'upload') {
-    return run(source, async () => {
-      await setApplicationIconSource({ data: { id: application.id, source } });
-
-      return null;
-    });
-  }
-
-  function selectMonogram() {
-    return run('monogram', async () => {
-      await setApplicationMonogram({ data: { id: application.id, color } });
-
-      return null;
-    });
-  }
-
-  function upload(file: File) {
-    if (
-      file.size > 1024 * 1024 ||
-      !['image/png', 'image/jpeg', 'image/webp'].includes(file.type)
-    ) {
-      setError('Choose a PNG, JPEG or WebP image up to 1 MB.');
-
-      return;
+  function clearError() {
+    // Resetting a running change would hide its progress.
+    if (!iconChange.isPending) {
+      iconChange.reset();
     }
+  }
 
-    void send(
-      'replace',
-      { method: 'PUT', headers: { 'content-type': file.type }, body: file },
-      'Unable to save the icon. Choose a PNG, JPEG or WebP image up to 1 MB and try again.',
-    );
+  function onOpenChange(open: boolean) {
+    clearError();
+    form.reset();
+    showTab(open ? icon.source : undefined, !open);
   }
 
   return (
@@ -174,7 +179,7 @@ export function ApplicationIconPicker({
               className='relative'
               value={tab ?? icon.source}
               onValueChange={(value) => {
-                setError('');
+                clearError();
                 showTab(
                   sources.find((source) => source === value),
                   true,
@@ -189,7 +194,7 @@ export function ApplicationIconPicker({
                 ))}
               </TabsList>
               <div className='grid min-h-60 grid-cols-1'>
-                <TabsContent value='favicon' forceMount className={tabPanel}>
+                <IconTabPanel value='favicon'>
                   <ApplicationIcon
                     name={application.name}
                     url={icon.faviconUrl}
@@ -211,9 +216,15 @@ export function ApplicationIconPicker({
                         icon.source === 'favicon' ||
                         !application.externalUrl
                       }
-                      onClick={() => void select('favicon')}
+                      onClick={() =>
+                        iconChange.mutate({
+                          type: 'useSource',
+                          source: 'favicon',
+                        })
+                      }
                     >
-                      {pending === 'favicon' ? (
+                      {pending?.type === 'useSource' &&
+                      pending.source === 'favicon' ? (
                         <Spinner />
                       ) : icon.source === 'favicon' ? (
                         <Check />
@@ -225,21 +236,19 @@ export function ApplicationIconPicker({
                         type='button'
                         variant='outline'
                         disabled={busy}
-                        onClick={() =>
-                          void send(
-                            'refresh',
-                            { method: 'POST' },
-                            'Unable to refresh the site logo. Please try again.',
-                          )
-                        }
+                        onClick={() => iconChange.mutate({ type: 'refresh' })}
                       >
-                        {pending === 'refresh' ? <Spinner /> : <RefreshCw />}
+                        {pending?.type === 'refresh' ? (
+                          <Spinner />
+                        ) : (
+                          <RefreshCw />
+                        )}
                         Refresh site logo
                       </Button>
                     ) : null}
                   </div>
-                </TabsContent>
-                <TabsContent value='upload' forceMount className={tabPanel}>
+                </IconTabPanel>
+                <IconTabPanel value='upload'>
                   <ApplicationIcon
                     name={application.name}
                     url={icon.uploadUrl}
@@ -260,7 +269,7 @@ export function ApplicationIconPicker({
                       const file = event.target.files?.[0];
 
                       if (file) {
-                        upload(file);
+                        iconChange.mutate({ type: 'upload', file });
                       }
 
                       event.target.value = '';
@@ -271,9 +280,15 @@ export function ApplicationIconPicker({
                       <Button
                         type='button'
                         disabled={busy || icon.source === 'upload'}
-                        onClick={() => void select('upload')}
+                        onClick={() =>
+                          iconChange.mutate({
+                            type: 'useSource',
+                            source: 'upload',
+                          })
+                        }
                       >
-                        {pending === 'upload' ? (
+                        {pending?.type === 'useSource' &&
+                        pending.source === 'upload' ? (
                           <Spinner />
                         ) : icon.source === 'upload' ? (
                           <Check />
@@ -289,7 +304,7 @@ export function ApplicationIconPicker({
                       disabled={busy}
                       onClick={() => fileInput.current?.click()}
                     >
-                      {pending === 'replace' ? <Spinner /> : <Upload />}
+                      {pending?.type === 'upload' ? <Spinner /> : <Upload />}
                       {icon.uploadUrl ? 'Replace image' : 'Upload image'}
                     </Button>
                     {icon.uploadUrl ? (
@@ -297,59 +312,80 @@ export function ApplicationIconPicker({
                         type='button'
                         variant='outline'
                         disabled={busy}
-                        onClick={() =>
-                          void send(
-                            'remove',
-                            { method: 'DELETE' },
-                            'Unable to remove the icon. Please try again.',
-                          )
-                        }
+                        onClick={() => iconChange.mutate({ type: 'remove' })}
                       >
-                        {pending === 'remove' ? <Spinner /> : <Trash2 />}
+                        {pending?.type === 'remove' ? <Spinner /> : <Trash2 />}
                         Remove image
                       </Button>
                     ) : null}
                   </div>
-                </TabsContent>
-                <TabsContent value='monogram' forceMount className={tabPanel}>
-                  <ApplicationIcon
-                    name={application.name}
-                    url={null}
-                    monogramColor={color}
-                    className='size-16 text-xl'
-                  />
-                  <MonogramColorField value={color} onChange={setColor} />
-                  <Button
-                    type='button'
-                    className='mt-auto w-full'
-                    disabled={
-                      busy ||
-                      (icon.source === 'monogram' &&
-                        color === icon.monogramColor)
-                    }
-                    onClick={() => void selectMonogram()}
+                </IconTabPanel>
+                <IconTabPanel value='monogram'>
+                  <form
+                    noValidate
+                    className='flex w-full flex-1 flex-col items-center gap-4'
+                    onSubmit={(event) => {
+                      event.preventDefault();
+                      event.stopPropagation();
+                      void form.handleSubmit();
+                    }}
                   >
-                    {pending === 'monogram' ? <Spinner /> : null}
-                    {icon.source !== 'monogram' ? (
-                      'Use monogram'
-                    ) : color === icon.monogramColor ? (
-                      <>
-                        {pending === 'monogram' ? null : <Check />}
-                        In use
-                      </>
-                    ) : (
-                      'Save color'
-                    )}
-                  </Button>
-                </TabsContent>
+                    <form.Subscribe selector={(state) => state.values.color}>
+                      {(color) => (
+                        <ApplicationIcon
+                          name={application.name}
+                          url={null}
+                          monogramColor={color}
+                          className='size-16 text-xl'
+                        />
+                      )}
+                    </form.Subscribe>
+                    <form.Field name='color'>
+                      {(field) => (
+                        <MonogramColorField
+                          value={field.state.value}
+                          onChange={field.handleChange}
+                        />
+                      )}
+                    </form.Field>
+                    <form.Subscribe
+                      selector={(state) =>
+                        state.values.color === icon.monogramColor
+                      }
+                    >
+                      {(isSavedColor) => (
+                        <Button
+                          type='submit'
+                          className='mt-auto w-full'
+                          disabled={
+                            busy || (icon.source === 'monogram' && isSavedColor)
+                          }
+                        >
+                          {pending?.type === 'useMonogram' ? (
+                            <Spinner />
+                          ) : icon.source === 'monogram' && isSavedColor ? (
+                            <Check />
+                          ) : null}
+                          {icon.source !== 'monogram'
+                            ? 'Use monogram'
+                            : isSavedColor
+                              ? 'In use'
+                              : 'Save color'}
+                        </Button>
+                      )}
+                    </form.Subscribe>
+                  </form>
+                </IconTabPanel>
               </div>
               <p role='status' className='sr-only'>
                 {busy ? 'Updating icon…' : null}
               </p>
             </Tabs>
-            {error ? (
+            {iconChange.isError ? (
               <Alert variant='destructive'>
-                <AlertDescription>{error}</AlertDescription>
+                <AlertDescription>
+                  {failures[iconChange.variables.type]}
+                </AlertDescription>
               </Alert>
             ) : null}
           </ResponsivePopoverBody>

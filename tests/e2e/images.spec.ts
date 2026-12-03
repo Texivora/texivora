@@ -53,6 +53,23 @@ test('application icons default to a monogram and can be uploaded and switched',
     picker.getByRole('tabpanel').locator('[data-slot="avatar-fallback"]'),
   ).toBeVisible();
   await picker.getByLabel('Icon image', { exact: true }).setInputFiles({
+    name: 'icon.svg',
+    mimeType: 'image/svg+xml',
+    buffer: Buffer.from('<svg></svg>'),
+  });
+  await expect(picker.getByRole('alert')).toContainText(
+    'Choose a PNG, JPEG or WebP image up to 1 MB',
+  );
+  await showTab('Monogram');
+  await expect(picker.getByRole('alert')).toBeHidden();
+  await picker.getByLabel('Red', { exact: true }).check();
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeHidden();
+  await page.getByRole('button', { name: 'Change icon', exact: true }).click();
+  await showTab('Monogram');
+  await expect(picker.getByLabel('Default', { exact: true })).toBeChecked();
+  await showTab('Custom');
+  await picker.getByLabel('Icon image', { exact: true }).setInputFiles({
     name: 'icon.png',
     mimeType: 'image/png',
     buffer: png,
