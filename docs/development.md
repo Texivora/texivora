@@ -60,6 +60,8 @@ To connect GitHub, create a GitHub App with only the Issues read and write permi
 
 Images are stored in the private WORKSPACE_IMAGES bucket under `feedback/`, with per-issue cleanup manifests under `feedback-issues/`. Configure the GitHub App webhook at `https://studio.texivora.com/api/feedback-webhook`, subscribe to Issues events, and set the same random secret (at least 32 characters) in GitHub and the Worker secret FEEDBACK_GITHUB_WEBHOOK_SECRET. The server verifies the HMAC-SHA256 signature and repository before deleting a closed issue's images and manifest. Closing for any reason deletes the images permanently; reopening does not restore them. Failed deletion returns an error and retains the manifest for redelivery from GitHub's delivery history. Webhook setup and deployment are required before cleanup is active. Unsent feedback stays in the browser's local storage.
 
+Keep a feedback issue open until its fix PR merges. New fix PRs should include `Fixes #<n>`. After merge, the feedback auto-close task closes that issue (and only feedback-bot issues), which triggers image deletion. Do not close feedback issues when a PR is closed without merging.
+
 ## Email delivery
 
 EMAIL_DELIVERY supports disabled, mailpit and cloudflare. A loopback MAILPIT_URL without an explicit delivery mode preserves local capture behavior. With no configuration, delivery is disabled. Production requires an onboarded sender, an EMAIL send_email binding, EMAIL_FROM and explicit EMAIL_DELIVERY=cloudflare in the intended environment. The active Wrangler file deliberately has no production sender/binding. Verify current Cloudflare recipient restrictions before activation.
