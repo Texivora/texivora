@@ -47,6 +47,10 @@ export const setApplicationIconSource = createServerFn({ method: 'POST' })
   .validator(getApplicationInput('setIconSource'))
   .handler(({ data }) => getOperations().applications.setIconSource(data));
 
+export const setApplicationMonogram = createServerFn({ method: 'POST' })
+  .validator(getApplicationInput('setMonogram'))
+  .handler(({ data }) => getOperations().applications.setMonogram(data));
+
 export const inviteClient = createServerFn({ method: 'POST' })
   .validator(getInvitationInput('create'))
   .handler(({ data }) => getOperations().invitations.create(data));

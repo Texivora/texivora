@@ -436,8 +436,25 @@ describe('D1 tenant authorization and atomic writes', () => {
     expect((await icon())?.url).toContain('source=upload&v=mine');
     await management.setApplicationIconSource(first.id, 'monogram');
     expect(await icon()).toMatchObject({ source: 'monogram', url: null });
+    await management.setApplicationMonogram(first.id, '#2563eb');
+    expect(await icon()).toMatchObject({
+      source: 'monogram',
+      url: null,
+      monogramColor: '#2563eb',
+    });
+
+    for (const color of ['red', '#2563EB', '#fff', 'url(x)', 1]) {
+      await expect(
+        management.setApplicationMonogram(first.id, color),
+      ).rejects.toThrow();
+    }
+
     await management.setApplicationIconSource(first.id, 'upload');
     expect((await icon())?.url).toContain('v=mine');
+    expect((await icon())?.monogramColor).toBe('#2563eb');
+    await management.setApplicationMonogram(first.id, null);
+    expect((await icon())?.monogramColor).toBeNull();
+    await management.setApplicationIconSource(first.id, 'upload');
 
     await failAudit('application.icon_removed', async () => {
       const current = await read();
@@ -463,6 +480,9 @@ describe('D1 tenant authorization and atomic writes', () => {
     ).rejects.toThrow(AccessDeniedError);
     await expect(
       clientManagement.setApplicationIconSource(first.id, 'monogram'),
+    ).rejects.toThrow(AccessDeniedError);
+    await expect(
+      clientManagement.setApplicationMonogram(first.id, '#000000'),
     ).rejects.toThrow(AccessDeniedError);
     await expect(
       clientManagement.setApplicationUpload(current, 'attack'),

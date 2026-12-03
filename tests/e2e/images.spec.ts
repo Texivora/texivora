@@ -17,36 +17,63 @@ test('application icons default to a monogram and can be uploaded and switched',
   const applicationId = applicationUrl.split('/').at(-1);
   const endpoint = `/api/applications/${applicationId}/icon`;
   await page.goto(`/settings/applications/${applicationId}`);
-  const monogram = page.getByRole('button', { name: 'Monogram', exact: true });
-  const uploaded = page.getByRole('button', { name: 'Uploaded', exact: true });
-  const siteIcon = page.getByRole('button', { name: 'Site icon', exact: true });
-  await expect(siteIcon).toHaveAttribute('aria-pressed', 'true');
-  await expect(uploaded).toBeDisabled();
+  const picker = page.getByRole('dialog', { name: 'Application icon' });
+  const inUse = picker.getByRole('button', { name: 'In use', exact: true });
+
+  function showTab(name: string) {
+    return picker.getByRole('tab', { name, exact: true }).click();
+  }
+
+  await page.getByRole('button', { name: 'Change icon', exact: true }).click();
+  await expect(page).toHaveURL(/icon=favicon/);
+  await expect(inUse).toBeVisible();
+  await showTab('Custom');
+  await expect(page).toHaveURL(/icon=upload/);
+  await expect(
+    picker.getByRole('button', { name: 'Remove image' }),
+  ).toBeHidden();
   const png = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jG5kAAAAASUVORK5CYII=',
     'base64',
   );
-  await page.getByLabel('Upload icon', { exact: true }).setInputFiles({
+  await picker.getByLabel('Icon image', { exact: true }).setInputFiles({
     name: 'icon.png',
     mimeType: 'image/png',
     buffer: png,
   });
-  await expect(uploaded).toHaveAttribute('aria-pressed', 'true');
-  await expect(uploaded.locator('img')).toBeVisible();
+  await expect(inUse).toBeVisible();
+  await expect(picker.locator('img')).toBeVisible();
   const stored = await page.request.get(`${endpoint}?source=upload`);
   expect(stored.headers()['content-type']).toBe('image/png');
   expect(stored.headers()['x-content-type-options']).toBe('nosniff');
-  await monogram.click();
-  await expect(monogram).toHaveAttribute('aria-pressed', 'true');
+  await showTab('Monogram');
+  await picker.getByLabel('Blue', { exact: true }).check();
+  await picker.getByRole('button', { name: 'Use monogram' }).click();
+  await expect(inUse).toBeVisible();
+  await picker.getByLabel('Custom color', { exact: true }).fill('#facc16');
+  await picker.getByRole('button', { name: 'Save color' }).click();
+  await expect(inUse).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(picker).toBeHidden();
+  await expect(page).toHaveURL(
+    new RegExp(`/settings/applications/${applicationId}$`),
+  );
   await page.goto(applicationUrl);
   await expect(
     page.locator(
       'main [data-slot="page-header"] [data-slot="avatar-fallback"]',
     ),
   ).toHaveText(`P${suffix[0]?.toUpperCase()}`);
-  await page.goto(`/settings/applications/${applicationId}`);
-  await uploaded.click();
-  await expect(uploaded).toHaveAttribute('aria-pressed', 'true');
+  await expect(
+    page.locator(
+      'main [data-slot="page-header"] [data-slot="avatar-fallback"]',
+    ),
+  ).toHaveCSS('background-color', 'rgb(250, 204, 22)');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await page.goto(`/settings/applications/${applicationId}?icon=upload`);
+  await expect(picker).toHaveAttribute('data-slot', 'drawer-content');
+  await picker.getByRole('button', { name: 'Use custom icon' }).click();
+  await expect(inUse).toBeVisible();
   const other = await browser.newPage();
   await signUp(other, `icon-other-${suffix}@example.test`, 'Other user');
   const origin = new URL(page.url()).origin;
@@ -70,11 +97,12 @@ test('application icons default to a monogram and can be uploaded and switched',
     data: Buffer.from('<svg></svg>'),
   });
   expect(invalid.status()).toBe(400);
-  await page
-    .getByRole('button', { name: 'Remove uploaded icon', exact: true })
-    .click();
-  await expect(siteIcon).toHaveAttribute('aria-pressed', 'true');
-  await expect(uploaded).toBeDisabled();
+  await picker.getByRole('button', { name: 'Remove image' }).click();
+  await expect(
+    picker.getByRole('button', { name: 'Upload image' }),
+  ).toBeVisible();
+  await showTab('Site logo');
+  await expect(inUse).toBeVisible();
   await other.close();
 });
 

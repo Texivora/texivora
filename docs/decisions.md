@@ -221,3 +221,7 @@ The `Toaster` is in the root layout so any page can show a toast; the version ch
 ## 2026-12-03 — Automatic releases
 
 The user asked for automatic changeset publishing and chose merging the release PR automatically with GitHub releases over releases alone or npm. A release PR merges once its CI passes, without a review; feature PRs still need a person. This replaces the earlier rule that a person merges the release PR. The private repository's plan has no branch protection or built-in auto-merge, so a CI job merges the exact commit that was tested. Because merges by GITHUB_TOKEN start no workflow, that job starts CI on main, so CI started by hand on main now also deploys. Projects stay private and nothing goes to npm.
+
+## 2026-12-03 — Application icon picker
+
+The user asked for one popover with Site logo, Custom and Monogram tabs, shown as a drawer on mobile, and for a monogram background color. `ResponsivePopover` follows `ResponsiveDialog`. Opening a tab only previews it; each tab has a button that applies it. The open tab is in the URL. The color is a nullable column, where null is the default, so the additive migration changes no existing icon and works with the old code. Only lowercase six-digit hex colors are accepted. Monogram text is black or white, whichever has more contrast.

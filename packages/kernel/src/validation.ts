@@ -17,3 +17,8 @@ export const applicationInput = z.object({
   ]),
 });
 export const applicationIconSource = z.enum(['favicon', 'upload', 'monogram']);
+// Null is the default color, which follows the theme.
+export const monogramColor = z
+  .string()
+  .regex(/^#[0-9a-f]{6}$/)
+  .nullable();

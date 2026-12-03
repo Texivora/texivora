@@ -2,7 +2,13 @@ import type { applications } from '@texivora/database/schema';
 
 type IconRecord = Pick<
   typeof applications.$inferSelect,
-  'id' | 'externalUrl' | 'iconSource' | 'iconKey' | 'faviconKey' | 'faviconUrl'
+  | 'id'
+  | 'externalUrl'
+  | 'iconSource'
+  | 'iconKey'
+  | 'faviconKey'
+  | 'faviconUrl'
+  | 'monogramColor'
 >;
 
 export function applicationIcon(record: IconRecord) {
@@ -40,6 +46,7 @@ export function applicationIcon(record: IconRecord) {
       uploadUrl,
       faviconUrl,
       url: urls[record.iconSource],
+      monogramColor: record.monogramColor,
     };
   }
 
