@@ -11,6 +11,7 @@ import {
   ResponsivePopoverTitle,
   ResponsivePopoverTrigger,
 } from '@texivora/ui/components/responsive-popover';
+import { Spinner } from '@texivora/ui/components/spinner';
 import {
   Tabs,
   TabsContent,
@@ -36,6 +37,16 @@ const labels = {
   monogram: 'Monogram',
 } as const;
 const sources = ['favicon', 'upload', 'monogram'] as const;
+// Every tab shares one grid cell, so the panel is as tall as the tallest tab.
+// Buttons animate visibility, so opacity hides an inactive tab at once.
+const tabPanel =
+  'col-start-1 row-start-1 flex flex-col items-center gap-4 data-[state=inactive]:pointer-events-none data-[state=inactive]:invisible data-[state=inactive]:opacity-0';
+
+type PendingAction =
+  | (typeof sources)[number]
+  | 'refresh'
+  | 'replace'
+  | 'remove';
 
 export function ApplicationIconPicker({
   application,
@@ -47,7 +58,8 @@ export function ApplicationIconPicker({
   const navigate = route.useNavigate();
   const tab = route.useSearch({ select: (search) => search.icon });
   const fileInput = useRef<HTMLInputElement>(null);
-  const [busy, setBusy] = useState(false);
+  const [pending, setPending] = useState<PendingAction | null>(null);
+  const busy = pending !== null;
   const [error, setError] = useState('');
   const [color, setColor] = useState(icon.monogramColor);
   const endpoint = `/api/applications/${encodeURIComponent(application.id)}/icon`;
@@ -65,8 +77,11 @@ export function ApplicationIconPicker({
     showTab(open ? icon.source : undefined, !open);
   }
 
-  async function run(action: () => Promise<string | null>) {
-    setBusy(true);
+  async function run(
+    name: PendingAction,
+    action: () => Promise<string | null>,
+  ) {
+    setPending(name);
     setError('');
 
     try {
@@ -80,12 +95,12 @@ export function ApplicationIconPicker({
     } catch {
       setError('Unable to change the icon. Please try again.');
     } finally {
-      setBusy(false);
+      setPending(null);
     }
   }
 
-  function send(init: RequestInit, failure: string) {
-    return run(async () => {
+  function send(name: PendingAction, init: RequestInit, failure: string) {
+    return run(name, async () => {
       const response = await fetch(endpoint, init);
 
       return response.ok ? null : failure;
@@ -93,7 +108,7 @@ export function ApplicationIconPicker({
   }
 
   function select(source: 'favicon' | 'upload') {
-    return run(async () => {
+    return run(source, async () => {
       await setApplicationIconSource({ data: { id: application.id, source } });
 
       return null;
@@ -101,7 +116,7 @@ export function ApplicationIconPicker({
   }
 
   function selectMonogram() {
-    return run(async () => {
+    return run('monogram', async () => {
       await setApplicationMonogram({ data: { id: application.id, color } });
 
       return null;
@@ -119,6 +134,7 @@ export function ApplicationIconPicker({
     }
 
     void send(
+      'replace',
       { method: 'PUT', headers: { 'content-type': file.type }, body: file },
       'Unable to save the icon. Choose a PNG, JPEG or WebP image up to 1 MB and try again.',
     );
@@ -155,6 +171,7 @@ export function ApplicationIconPicker({
           </ResponsivePopoverHeader>
           <ResponsivePopoverBody className='space-y-4'>
             <Tabs
+              className='relative'
               value={tab ?? icon.source}
               onValueChange={(value) => {
                 setError('');
@@ -171,162 +188,165 @@ export function ApplicationIconPicker({
                   </TabsTrigger>
                 ))}
               </TabsList>
-              <TabsContent
-                value='favicon'
-                className='flex flex-col items-center gap-4'
-              >
-                <ApplicationIcon
-                  name={application.name}
-                  url={icon.faviconUrl}
-                  monogramColor={icon.monogramColor}
-                  className='size-16 text-xl'
-                />
-                <p className='text-center text-sm text-muted-foreground'>
-                  {!application.externalUrl
-                    ? 'Add an external URL to use its logo.'
-                    : icon.faviconUrl
-                      ? 'This logo comes from the external URL.'
-                      : 'No logo was found, so a monogram takes its place.'}
-                </p>
-                <div className='flex w-full flex-col gap-2'>
-                  <Button
-                    type='button'
-                    disabled={
-                      busy ||
-                      icon.source === 'favicon' ||
-                      !application.externalUrl
-                    }
-                    onClick={() => void select('favicon')}
-                  >
-                    {icon.source === 'favicon' ? <Check /> : null}
-                    {icon.source === 'favicon' ? 'In use' : 'Use site logo'}
-                  </Button>
-                  {application.externalUrl ? (
+              <div className='grid min-h-60 grid-cols-1'>
+                <TabsContent value='favicon' forceMount className={tabPanel}>
+                  <ApplicationIcon
+                    name={application.name}
+                    url={icon.faviconUrl}
+                    monogramColor={icon.monogramColor}
+                    className='size-16 text-xl'
+                  />
+                  <p className='text-center text-sm text-muted-foreground'>
+                    {!application.externalUrl
+                      ? 'Add an external URL to use its logo.'
+                      : icon.faviconUrl
+                        ? 'This logo comes from the external URL.'
+                        : 'No logo was found, so a monogram takes its place.'}
+                  </p>
+                  <div className='mt-auto flex w-full flex-col gap-2'>
                     <Button
                       type='button'
-                      variant='outline'
-                      disabled={busy}
-                      onClick={() =>
-                        void send(
-                          { method: 'POST' },
-                          'Unable to refresh the site logo. Please try again.',
-                        )
+                      disabled={
+                        busy ||
+                        icon.source === 'favicon' ||
+                        !application.externalUrl
                       }
+                      onClick={() => void select('favicon')}
                     >
-                      <RefreshCw />
-                      Refresh site logo
+                      {pending === 'favicon' ? (
+                        <Spinner />
+                      ) : icon.source === 'favicon' ? (
+                        <Check />
+                      ) : null}
+                      {icon.source === 'favicon' ? 'In use' : 'Use site logo'}
                     </Button>
-                  ) : null}
-                </div>
-              </TabsContent>
-              <TabsContent
-                value='upload'
-                className='flex flex-col items-center gap-4'
-              >
-                {icon.uploadUrl ? (
+                    {application.externalUrl ? (
+                      <Button
+                        type='button'
+                        variant='outline'
+                        disabled={busy}
+                        onClick={() =>
+                          void send(
+                            'refresh',
+                            { method: 'POST' },
+                            'Unable to refresh the site logo. Please try again.',
+                          )
+                        }
+                      >
+                        {pending === 'refresh' ? <Spinner /> : <RefreshCw />}
+                        Refresh site logo
+                      </Button>
+                    ) : null}
+                  </div>
+                </TabsContent>
+                <TabsContent value='upload' forceMount className={tabPanel}>
                   <ApplicationIcon
                     name={application.name}
                     url={icon.uploadUrl}
                     monogramColor={icon.monogramColor}
                     className='size-16 text-xl'
                   />
-                ) : null}
-                <p className='text-center text-sm text-muted-foreground'>
-                  PNG, JPEG or WebP, up to 1 MB.
-                </p>
-                <Input
-                  ref={fileInput}
-                  type='file'
-                  aria-label='Icon image'
-                  className='hidden'
-                  accept='image/png,image/jpeg,image/webp'
-                  disabled={busy}
-                  onChange={(event) => {
-                    const file = event.target.files?.[0];
+                  <p className='text-center text-sm text-muted-foreground'>
+                    PNG, JPEG or WebP, up to 1 MB.
+                  </p>
+                  <Input
+                    ref={fileInput}
+                    type='file'
+                    aria-label='Icon image'
+                    className='hidden'
+                    accept='image/png,image/jpeg,image/webp'
+                    disabled={busy}
+                    onChange={(event) => {
+                      const file = event.target.files?.[0];
 
-                    if (file) {
-                      upload(file);
-                    }
+                      if (file) {
+                        upload(file);
+                      }
 
-                    event.target.value = '';
-                  }}
-                />
-                <div className='flex w-full flex-col gap-2'>
-                  {icon.uploadUrl ? (
+                      event.target.value = '';
+                    }}
+                  />
+                  <div className='mt-auto flex w-full flex-col gap-2'>
+                    {icon.uploadUrl ? (
+                      <Button
+                        type='button'
+                        disabled={busy || icon.source === 'upload'}
+                        onClick={() => void select('upload')}
+                      >
+                        {pending === 'upload' ? (
+                          <Spinner />
+                        ) : icon.source === 'upload' ? (
+                          <Check />
+                        ) : null}
+                        {icon.source === 'upload'
+                          ? 'In use'
+                          : 'Use custom icon'}
+                      </Button>
+                    ) : null}
                     <Button
                       type='button'
-                      disabled={busy || icon.source === 'upload'}
-                      onClick={() => void select('upload')}
+                      variant={icon.uploadUrl ? 'outline' : 'default'}
+                      disabled={busy}
+                      onClick={() => fileInput.current?.click()}
                     >
-                      {icon.source === 'upload' ? <Check /> : null}
-                      {icon.source === 'upload' ? 'In use' : 'Use custom icon'}
+                      {pending === 'replace' ? <Spinner /> : <Upload />}
+                      {icon.uploadUrl ? 'Replace image' : 'Upload image'}
                     </Button>
-                  ) : null}
+                    {icon.uploadUrl ? (
+                      <Button
+                        type='button'
+                        variant='outline'
+                        disabled={busy}
+                        onClick={() =>
+                          void send(
+                            'remove',
+                            { method: 'DELETE' },
+                            'Unable to remove the icon. Please try again.',
+                          )
+                        }
+                      >
+                        {pending === 'remove' ? <Spinner /> : <Trash2 />}
+                        Remove image
+                      </Button>
+                    ) : null}
+                  </div>
+                </TabsContent>
+                <TabsContent value='monogram' forceMount className={tabPanel}>
+                  <ApplicationIcon
+                    name={application.name}
+                    url={null}
+                    monogramColor={color}
+                    className='size-16 text-xl'
+                  />
+                  <MonogramColorField value={color} onChange={setColor} />
                   <Button
                     type='button'
-                    variant={icon.uploadUrl ? 'outline' : 'default'}
-                    disabled={busy}
-                    onClick={() => fileInput.current?.click()}
+                    className='mt-auto w-full'
+                    disabled={
+                      busy ||
+                      (icon.source === 'monogram' &&
+                        color === icon.monogramColor)
+                    }
+                    onClick={() => void selectMonogram()}
                   >
-                    <Upload />
-                    {icon.uploadUrl ? 'Replace image' : 'Upload image'}
+                    {pending === 'monogram' ? <Spinner /> : null}
+                    {icon.source !== 'monogram' ? (
+                      'Use monogram'
+                    ) : color === icon.monogramColor ? (
+                      <>
+                        {pending === 'monogram' ? null : <Check />}
+                        In use
+                      </>
+                    ) : (
+                      'Save color'
+                    )}
                   </Button>
-                  {icon.uploadUrl ? (
-                    <Button
-                      type='button'
-                      variant='outline'
-                      disabled={busy}
-                      onClick={() =>
-                        void send(
-                          { method: 'DELETE' },
-                          'Unable to remove the icon. Please try again.',
-                        )
-                      }
-                    >
-                      <Trash2 />
-                      Remove image
-                    </Button>
-                  ) : null}
-                </div>
-              </TabsContent>
-              <TabsContent
-                value='monogram'
-                className='flex flex-col items-center gap-4'
-              >
-                <ApplicationIcon
-                  name={application.name}
-                  url={null}
-                  monogramColor={color}
-                  className='size-16 text-xl'
-                />
-                <MonogramColorField value={color} onChange={setColor} />
-                <Button
-                  type='button'
-                  className='w-full'
-                  disabled={
-                    busy ||
-                    (icon.source === 'monogram' && color === icon.monogramColor)
-                  }
-                  onClick={() => void selectMonogram()}
-                >
-                  {icon.source !== 'monogram' ? (
-                    'Use monogram'
-                  ) : color === icon.monogramColor ? (
-                    <>
-                      <Check />
-                      In use
-                    </>
-                  ) : (
-                    'Save color'
-                  )}
-                </Button>
-              </TabsContent>
-            </Tabs>
-            {busy ? (
-              <p role='status' className='text-sm text-muted-foreground'>
-                Updating icon…
+                </TabsContent>
+              </div>
+              <p role='status' className='sr-only'>
+                {busy ? 'Updating icon…' : null}
               </p>
-            ) : null}
+            </Tabs>
             {error ? (
               <Alert variant='destructive'>
                 <AlertDescription>{error}</AlertDescription>
