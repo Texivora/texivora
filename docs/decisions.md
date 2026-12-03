@@ -208,6 +208,10 @@ While annotating, clicking an element opens a note, and holding Ctrl (Command on
 
 Feedback attachments are deleted from R2 when their GitHub issue closes, using a signed, repository-checked Issues webhook and a server-written per-issue file manifest. Split issues retain separate files. Deletion is permanent even if reopened. Partial deletion retains the manifest for operator redelivery; no database migration is required. GitHub webhook configuration and Worker secrets remain deployment prerequisites.
 
+## 2026-12-03 — Feedback issue auto-close on merged fix PR
+
+Feedback issues stay open while a fix is in progress so their private images remain available. Fix PRs include `Fixes #<n>`. When that PR merges, a T3 scheduled task closes only open issues authored by `app/texivora-feedback` that the merged PR references (`Fixes`, `Closes`, `Resolves`, `Relates to`, or bare `#n`). Closing an abandoned PR does not close the issue. Closing the issue still permanently deletes its R2 images through the existing GitHub App webhook.
+
 ## 2026-12-02 — Independent automated project releases
 
 Apps and packages use independent Changesets versions with no linked or fixed groups. Private projects are versioned and tagged without npm publishing. The existing six projects receive an initial 0.1.0 changeset; the root manifest is tooling only. PRs carry a changeset or an explicit empty changeset for non-release work. Successful main CI prepares a release PR; merging it applies generated versions/changelogs, and successful CI records immutable per-project tags. GITHUB_TOKEN-created release PRs receive an explicit workflow dispatch so they run CI without an additional secret. Existing automatic app deployments and deployed markers remain separate. No data migration or production configuration is changed by this setup.
