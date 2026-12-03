@@ -1,0 +1,38 @@
+import { z } from 'zod';
+import { InvalidOperatorError } from '../errors';
+import { registerOperations } from './register';
+
+export const operations = [
+  ...registerOperations('session', 'read'),
+  ...registerOperations('auth', 'request'),
+  ...registerOperations('workspaces', 'list'),
+  ...registerOperations('workspace', 'save', 'delete'),
+  ...registerOperations('applications', 'list'),
+  ...registerOperations('application', 'save'),
+  ...registerOperations('invitation', 'read', 'create', 'accept'),
+  ...registerOperations('application_access', 'list', 'revoke'),
+  ...registerOperations('workspace_image', 'read', 'upload', 'remove'),
+  ...registerOperations(
+    'application_icon',
+    'read',
+    'refresh',
+    'upload',
+    'remove',
+    'select',
+  ),
+  ...registerOperations('feedback_access', 'read'),
+  ...registerOperations('feedback', 'create', 'cleanup'),
+  ...registerOperations('feedback_file', 'read'),
+] as const;
+
+export const operationSchema = z.enum(operations);
+export type Operation = z.infer<typeof operationSchema>;
+
+/** Returns the operation, or throws if it is not registered. */
+export function parseOperation<O extends Operation>(operation: O) {
+  if (!operationSchema.safeParse(operation).success) {
+    throw new InvalidOperatorError({ operator: operation });
+  }
+
+  return operation;
+}

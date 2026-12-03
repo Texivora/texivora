@@ -1,0 +1,15 @@
+import { applicationAccess } from './application-access';
+import { applications } from './applications';
+import { feedback } from './feedback';
+import { invitations } from './invitations';
+import { session } from './session';
+import { workspaces } from './workspaces';
+
+export const operations = {
+  applicationAccess,
+  applications,
+  feedback,
+  invitations,
+  session,
+  workspaces,
+};

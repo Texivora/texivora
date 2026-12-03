@@ -61,7 +61,7 @@ const makeFeedback = Effect.gen(function* () {
 
     const issue = yield* Effect.tryPromise({
       try: () => openIssue(github, report.id, prepareIssue(report)),
-      catch: (cause) => new GitHubError({ cause }),
+      catch: (cause) => new GitHubError(undefined, { cause }),
     });
     yield* storage.put(
       `feedback-issues/${github.repository}/${issue.number}.json`,

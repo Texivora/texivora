@@ -1,38 +1,70 @@
+import { createError } from '@jfdevelops/create-error';
 import type {
   AccessDeniedError,
   AuthenticationRequiredError,
   PayloadTooLargeError,
 } from '@texivora/kernel';
-import { Data } from 'effect';
+import { z } from 'zod';
 
-// Failures of outside systems. Callers only ever see a generic message.
-export class ConfigurationError extends Data.TaggedError('ConfigurationError')<{
-  cause: unknown;
-}> {}
+// Not PlatformError: callers only ever see a generic message for these.
+const createBackendError = createError({
+  definition: z.object({ tag: z.string() }),
+  data: { property: 'details', resolve: ({ input }) => input },
+  message: ({ data, implementation }) => implementation(data),
+  // Effect.catchTag finds an error by its _tag.
+  properties: ({ definition }) => ({ _tag: definition.tag }),
+});
 
-export class DatabaseError extends Data.TaggedError('DatabaseError')<{
-  cause: unknown;
-}> {}
+export class ConfigurationError extends createBackendError({
+  tag: 'ConfigurationError',
+})
+  .defineContext(z.undefined())
+  .implement(() => 'The configuration is invalid.') {}
 
-export class StorageError extends Data.TaggedError('StorageError')<{
-  cause: unknown;
-}> {}
+export class DatabaseError extends createBackendError({
+  tag: 'DatabaseError',
+})
+  .defineContext(z.undefined())
+  .implement(() => 'The database request failed.') {}
 
-export class EmailDeliveryError extends Data.TaggedError('EmailDeliveryError')<{
-  cause: unknown;
-}> {}
+export class StorageError extends createBackendError({
+  tag: 'StorageError',
+})
+  .defineContext(z.undefined())
+  .implement(() => 'The storage request failed.') {}
 
-export class GitHubError extends Data.TaggedError('GitHubError')<{
-  cause: unknown;
-}> {}
+export class EmailDeliveryError extends createBackendError({
+  tag: 'EmailDeliveryError',
+})
+  .defineContext(z.undefined())
+  .implement(() => 'The email could not be sent.') {}
 
-export class AuthProviderError extends Data.TaggedError('AuthProviderError')<{
-  cause: unknown;
-}> {}
+export class GitHubError extends createBackendError({
+  tag: 'GitHubError',
+})
+  .defineContext(z.undefined())
+  .implement(() => 'The GitHub request failed.') {}
 
-export class InvalidInputError extends Data.TaggedError('InvalidInputError')<{
-  cause: unknown;
-}> {}
+export class AuthProviderError extends createBackendError({
+  tag: 'AuthProviderError',
+})
+  .defineContext(z.undefined())
+  .implement(() => 'The authentication provider failed.') {}
+
+export class InvalidInputError extends createBackendError({
+  tag: 'InvalidInputError',
+})
+  .defineContext(z.undefined())
+  .implement(() => 'The input is invalid.') {}
+
+/** The operation name is not registered: a mistake in the code, not in a request. */
+export class InvalidOperatorError extends createBackendError({
+  tag: 'InvalidOperatorError',
+})
+  .defineContext(z.object({ operator: z.unknown() }))
+  .implement(
+    ({ operator }) => `"${String(operator)}" is not a registered operation.`,
+  ) {}
 
 export type BackendError =
   | AccessDeniedError

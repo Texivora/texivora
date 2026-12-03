@@ -1,33 +1,6 @@
 import { PlatformError } from '@texivora/kernel';
+import { type Operation, parseOperation } from '../operations/schema';
 
-const operations = [
-  'session.read',
-  'auth.request',
-  'workspaces.list',
-  'workspace.save',
-  'workspace.delete',
-  'applications.list',
-  'application.save',
-  'invitation.read',
-  'invitation.create',
-  'invitation.accept',
-  'application_access.list',
-  'application_access.revoke',
-  'workspace_image.read',
-  'workspace_image.upload',
-  'workspace_image.remove',
-  'application_icon.read',
-  'application_icon.refresh',
-  'application_icon.upload',
-  'application_icon.remove',
-  'application_icon.select',
-  'feedback_access.read',
-  'feedback.create',
-  'feedback.cleanup',
-  'feedback_file.read',
-  'server.unknown',
-] as const;
-export type Operation = (typeof operations)[number];
 export type LogLevel = 'debug' | 'info' | 'warn' | 'error';
 type Diagnostic =
   | 'email.delivery_failed'
@@ -62,9 +35,7 @@ export function createOperationLogger(
     )
       ? executionId
       : crypto.randomUUID();
-  const safeOperation = operations.includes(operation)
-    ? operation
-    : 'server.unknown';
+  const validOperation = parseOperation(operation);
   const minimum =
     options.minimumLevel && Object.hasOwn(ranks, options.minimumLevel)
       ? options.minimumLevel
@@ -85,7 +56,7 @@ export function createOperationLogger(
       level,
       event,
       executionId: safeId,
-      operation: safeOperation,
+      operation: validOperation,
       durationMs: Math.round((performance.now() - started) * 100) / 100,
       ...(status === undefined ? {} : { status }),
       ...(code === undefined ? {} : { code }),

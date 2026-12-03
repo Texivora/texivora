@@ -223,6 +223,9 @@ importers:
 
   packages/backend:
     dependencies:
+      '@jfdevelops/create-error':
+        specifier: 0.2.1
+        version: 0.2.1
       '@texivora/database':
         specifier: workspace:*
         version: link:../database

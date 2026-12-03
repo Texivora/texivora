@@ -64,7 +64,7 @@ const readUpload = Effect.fnUntraced(function* (request: Request) {
     catch: (cause) =>
       cause instanceof PayloadTooLargeError
         ? cause
-        : new StorageError({ cause }),
+        : new StorageError(undefined, { cause }),
   });
   const contentType = imageContentType(bytes, 'upload');
 

@@ -53,7 +53,7 @@ export const handleFeedbackWebhook = Effect.fnUntraced(function* (
 
   const { bytes, isTruncated } = yield* Effect.tryPromise({
     try: () => readLimited(request.body, 1024 * 1024),
-    catch: (cause) => new InvalidInputError({ cause }),
+    catch: (cause) => new InvalidInputError(undefined, { cause }),
   });
 
   if (isTruncated) {
@@ -78,7 +78,7 @@ export const handleFeedbackWebhook = Effect.fnUntraced(function* (
 
   const payload = yield* Effect.try({
     try: () => JSON.parse(new TextDecoder().decode(bytes)) as unknown,
-    catch: (cause) => new InvalidInputError({ cause }),
+    catch: (cause) => new InvalidInputError(undefined, { cause }),
   });
   const parsed = closedIssue.safeParse(payload);
 
@@ -99,7 +99,7 @@ export const handleFeedbackWebhook = Effect.fnUntraced(function* (
 
   const files = yield* Effect.tryPromise({
     try: async () => storedFiles.parse(await manifest.json()),
-    catch: (cause) => new InvalidInputError({ cause }),
+    catch: (cause) => new InvalidInputError(undefined, { cause }),
   });
   // Keep the manifest until all deletes succeed, so redelivery retries partial failures.
   yield* Effect.forEach(files, (key) => storage.remove(key), {
