@@ -52,6 +52,8 @@ const memberCalls = {
       operations.applications.save({ workspaceId: id, value: application }),
     setIconSource: () =>
       operations.applications.setIconSource({ id, source: 'monogram' }),
+    setMonogram: () =>
+      operations.applications.setMonogram({ id, color: '#2563eb' }),
   },
   feedback: { getAccess: () => operations.feedback.getAccess() },
   invitations: {

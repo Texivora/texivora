@@ -65,7 +65,7 @@ The local R2 binding uses simulated storage under the ignored Wrangler state dir
 
 ## Application icons
 
-Each application shows its site's favicon, an uploaded image or a monogram. The favicon is the default. If the external URL has none, a monogram made from the application name takes its place. Owners upload an image or switch between the three in application settings; switching keeps the stored images. Uploading selects the upload, and removing it returns to the site icon.
+Each application shows its site's favicon, an uploaded image or a monogram. The favicon is the default. If the external URL has none, a monogram made from the application name takes its place. In application settings, owners open the icon picker, a popover on desktop and a drawer on mobile, to upload an image, switch between the three or set the monogram's background color. Switching keeps the stored images and color. Uploading selects the upload, and removing it returns to the site icon.
 
 Saving a new external URL starts a favicon lookup that never blocks or fails the save. Studio downloads the icon once, stores it in the private R2 bucket and serves it from `/api/applications/:applicationId/icon`, so browsers never contact the external site for it. A favicon is shown only while the external URL it came from is unchanged. Owners and granted clients can see icons; only owners can change them. See [security](security.md#application-icons) for the lookup limits.
 

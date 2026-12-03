@@ -27,6 +27,7 @@ export function ApplicationCard({
           <ApplicationIcon
             name={application.name}
             url={application.icon.url}
+            monogramColor={application.icon.monogramColor}
             className='size-10'
           />
           <Badge variant='secondary'>

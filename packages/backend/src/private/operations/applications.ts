@@ -1,4 +1,8 @@
-import { applicationIconSource, applicationInput } from '@texivora/kernel';
+import {
+  applicationIconSource,
+  applicationInput,
+  monogramColor,
+} from '@texivora/kernel';
 import { z } from 'zod';
 import { Applications } from '../../services/applications';
 import { define } from './define';
@@ -16,6 +20,10 @@ const saveInput = z.object({
 const setIconSourceInput = z.object({
   id: z.string().min(1),
   source: applicationIconSource,
+});
+const setMonogramInput = z.object({
+  id: z.string().min(1),
+  color: monogramColor,
 });
 
 export const applications = {
@@ -45,5 +53,11 @@ export const applications = {
       Applications.use((service) =>
         service.setApplicationIconSource(id, source),
       ),
+    ),
+  setMonogram: define
+    .member('application_icon.select')
+    .input(setMonogramInput)
+    .run(({ id, color }) =>
+      Applications.use((service) => service.setApplicationMonogram(id, color)),
     ),
 };

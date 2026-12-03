@@ -126,6 +126,7 @@ export const applications = sqliteTable(
     iconKey: text('icon_key'),
     faviconKey: text('favicon_key'),
     faviconUrl: text('favicon_url'),
+    monogramColor: text('monogram_color'),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .default(sql`(unixepoch() * 1000)`),

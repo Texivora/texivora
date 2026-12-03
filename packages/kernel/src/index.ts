@@ -9,5 +9,6 @@ export {
 export {
   applicationIconSource,
   applicationInput,
+  monogramColor,
   workspaceInput,
 } from './validation';
