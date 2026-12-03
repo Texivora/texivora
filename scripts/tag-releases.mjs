@@ -30,7 +30,75 @@ export function planReleaseTags(projects, existingTags) {
     .filter((tag) => !existingTags.includes(tag));
 }
 
+// The notes of one version, from the changelog that Changesets generated.
+export function readReleaseNotes(changelog, version) {
+  const lines = changelog.split(/\r?\n/);
+  const start = lines.indexOf(`## ${version}`);
+
+  if (start === -1) {
+    return '';
+  }
+
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex((line) => line.startsWith('## '));
+
+  return rest
+    .slice(0, end === -1 ? undefined : end)
+    .join('\n')
+    .trim();
+}
+
+// Runs apart from tagging, so a release that failed is retried by the next run.
+function publishReleases(projects) {
+  const published = execFileSync(
+    'gh',
+    [
+      'api',
+      '--paginate',
+      'repos/{owner}/{repo}/releases',
+      '--jq',
+      '.[].tag_name',
+    ],
+    { encoding: 'utf8' },
+  )
+    .trim()
+    .split('\n');
+
+  for (const tag of planReleaseTags(projects, published)) {
+    const project = projects.find(({ name, version }) => {
+      return tag === `${name}@${version}`;
+    });
+    const changelog = new URL(
+      `../${project.directory}/CHANGELOG.md`,
+      import.meta.url,
+    );
+
+    execFileSync(
+      'gh',
+      [
+        'release',
+        'create',
+        tag,
+        '--verify-tag',
+        '--title',
+        tag,
+        '--notes-file',
+        '-',
+        `--latest=${project.name === '@texivora/studio'}`,
+      ],
+      {
+        input: readReleaseNotes(
+          readFileSync(changelog, 'utf8'),
+          project.version,
+        ),
+        stdio: ['pipe', 'inherit', 'inherit'],
+      },
+    );
+  }
+}
+
 function main() {
+  const projects = readProjects();
   const existing = execFileSync('git', ['ls-remote', '--tags', 'origin'], {
     encoding: 'utf8',
   })
@@ -41,7 +109,7 @@ function main() {
   const localTags = execFileSync('git', ['tag', '--list'], { encoding: 'utf8' })
     .trim()
     .split('\n');
-  const tags = planReleaseTags(readProjects(), existing);
+  const tags = planReleaseTags(projects, existing);
 
   for (const tag of tags) {
     if (!localTags.includes(tag)) {
@@ -52,6 +120,8 @@ function main() {
       stdio: 'inherit',
     });
   }
+
+  publishReleases(projects);
 }
 
 if (

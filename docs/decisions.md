@@ -217,3 +217,7 @@ Apps and packages use independent Changesets versions with no linked or fixed gr
 The user asked for a shadcn toast when an open Studio tab is out of date, only for signed-in users. Each build contains the version from `apps/studio/package.json`. Open tabs ask `/api/version` every five minutes and when the window regains focus.
 
 The `Toaster` is in the root layout so any page can show a toast; the version check belongs to each layout. `_studio` shows a toast with a Refresh action and never refreshes by itself, so unsaved work waits for the user. `_auth` refreshes silently, once per version, only when every field is empty and unfocused. Invitation pages and the website do not check. Refreshing an idle Studio session is not implemented because Studio cannot yet tell whether every form is unchanged. A deploy that does not change the Studio version triggers nothing.
+
+## 2026-12-03 — Automatic releases
+
+The user asked for automatic changeset publishing and chose merging the release PR automatically with GitHub releases over releases alone or npm. A release PR merges once its CI passes, without a review; feature PRs still need a person. This replaces the earlier rule that a person merges the release PR. The private repository's plan has no branch protection or built-in auto-merge, so a CI job merges the exact commit that was tested. Because merges by GITHUB_TOKEN start no workflow, that job starts CI on main, so CI started by hand on main now also deploys. Projects stay private and nothing goes to npm.
