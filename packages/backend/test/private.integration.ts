@@ -40,6 +40,10 @@ type Calls<Category extends keyof OperationCalls> = Record<
 >;
 // A new operation must be listed here, or the types fail.
 const memberCalls = {
+  appearance: {
+    get: () => operations.appearance.get(),
+    save: () => operations.appearance.save({ iconShape: 'square' }),
+  },
   applicationAccess: {
     list: () => operations.applicationAccess.list({ applicationId: id }),
     revoke: () =>
@@ -72,7 +76,9 @@ const memberCalls = {
     delete: () => operations.workspaces.delete({ id }),
   },
 } satisfies {
-  [Category in keyof OperationCalls]: Omit<Calls<Category>, 'get'>;
+  [Category in keyof OperationCalls]: Category extends 'appearance'
+    ? Calls<Category>
+    : Omit<Calls<Category>, 'get'>;
 };
 const memberCases = Object.entries(memberCalls).flatMap(([category, calls]) =>
   Object.entries(calls).map(

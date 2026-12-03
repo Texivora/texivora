@@ -13,6 +13,7 @@ import { UpdateNotice } from './_studio/-components/update-notice';
 import { Feedback } from './_studio/-feedback/feedback';
 import { feedbackQueryOptions } from './_studio/-feedback/query';
 import { StudioShell } from './_studio/-layout';
+import { appearanceQueryOptions } from './_studio/-utils/appearance';
 
 const searchSchema = z.object({
   feedback: z.enum(['panel', 'review']).optional().catch(undefined),
@@ -41,7 +42,10 @@ export const Route = createFileRoute('/_studio')({
       throw redirect({ href: location.href, reloadDocument: true });
     }
 
-    await context.queryClient.ensureQueryData(feedbackQueryOptions());
+    await Promise.all([
+      context.queryClient.ensureQueryData(feedbackQueryOptions()),
+      context.queryClient.ensureQueryData(appearanceQueryOptions),
+    ]);
 
     return { user };
   },

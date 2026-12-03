@@ -233,3 +233,9 @@ The user asked for one popover with Site logo, Custom and Monogram tabs, shown a
 ## 2026-12-03 — Discord deployment notifications
 
 Automatic deployments send one Discord success message per CI run, after all affected apps deploy, pass smoke tests and record their deployed commits. The message lists each deployed app, version and current release changelog entries, with long notes shortened and linked to the full changelog at the deployed commit. This replaces one message per app; release preparation and tagging do not announce deployment. Failure notifications remain separate. No runtime or data migration is required.
+
+## 2026-12-03 — Account appearance
+
+Studio defaults application icons to circles. Settings → Appearance offers visual Circular, Rounded square and Square choices for all application logos and monograms, including settings, navigation, cards and icon previews. Workspace images keep their existing shape. The choice belongs to the signed-in account and syncs through the server; open devices refresh it on window focus or page reload. It is not a workspace or application setting.
+
+The additive 0004 migration creates account appearance and append-only appearance audit tables. A missing preference resolves to circular without creating a record. Typed private operations validate shapes, accept no account identity and derive the user from the session. Each save and its execution-correlated audit event commit atomically. Existing data is preserved, the old application can run with the added tables, and rolling back code leaves stored preferences intact. No production migration or deployment is part of this change.

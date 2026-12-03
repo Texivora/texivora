@@ -11,7 +11,12 @@ import { useSettings } from './use-settings';
 
 export function SettingsBreadcrumbs() {
   const { section, isDetail, isNew, selected, application } = useSettings();
-  const label = section === 'workspaces' ? 'Workspaces' : 'Applications';
+  const label =
+    section === 'appearance'
+      ? 'Appearance'
+      : section === 'workspaces'
+        ? 'Workspaces'
+        : 'Applications';
   const destination =
     section === 'workspaces'
       ? '/settings/workspaces'

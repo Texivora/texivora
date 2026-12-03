@@ -1,6 +1,6 @@
 import { Link } from '@tanstack/react-router';
 import { cn } from '@texivora/ui/lib/utils';
-import { Boxes, ChevronRight, Layers } from 'lucide-react';
+import { Boxes, ChevronRight, Layers, Palette } from 'lucide-react';
 import { useSettings } from './use-settings';
 
 function SettingsIdentity() {
@@ -20,6 +20,12 @@ function SettingsIdentity() {
 }
 
 const links = [
+  {
+    section: 'appearance',
+    to: '/settings/appearance',
+    label: 'Appearance',
+    icon: Palette,
+  },
   {
     section: 'workspaces',
     to: '/settings/workspaces',

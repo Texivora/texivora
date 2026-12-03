@@ -1,11 +1,19 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getOperations } from './backend';
 import {
+  getAppearanceInput,
   getApplicationAccessInput,
   getApplicationInput,
   getInvitationInput,
   getWorkspaceInput,
 } from './input';
+
+export const getAppearance = createServerFn({ method: 'GET' }).handler(() =>
+  getOperations().appearance.get(),
+);
+export const saveAppearance = createServerFn({ method: 'POST' })
+  .validator(getAppearanceInput('save'))
+  .handler(({ data }) => getOperations().appearance.save(data));
 
 export const getSession = createServerFn({ method: 'GET' }).handler(() =>
   getOperations().session.get(),
