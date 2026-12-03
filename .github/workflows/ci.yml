@@ -296,7 +296,7 @@ jobs:
       # Merges only the tested commit. A newer one has its own run.
       - id: merge
         run: |
-          RELEASE_PR=$(gh pr list --head changeset-release/main --base main --state all --json number,state,headRefOid --jq "[.[] | select(.headRefOid == \"$GITHUB_SHA\" and .state != \"CLOSED\")][0] // empty | \"(.number) (.state)\"")
+          RELEASE_PR=$(gh pr list --head changeset-release/main --base main --state all --json number,state,headRefOid --jq "[.[] | select(.headRefOid == \"$GITHUB_SHA\" and .state != \"CLOSED\")][0] // empty | [.number, .state] | @tsv")
           read -r NUMBER STATE <<< "$RELEASE_PR"
 
           if [ -z "$NUMBER" ]; then
