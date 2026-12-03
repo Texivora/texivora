@@ -3,6 +3,24 @@ import { expect, test } from '@playwright/test';
 const website = 'http://localhost:3001';
 const studio = 'http://localhost:3000';
 
+test('the website serves its browser favicon as an icon asset', async ({
+  request,
+}) => {
+  const response = await request.get(`${website}/`);
+  expect(await response.text()).toContain('href="/favicon.ico"');
+  const icon = await request.get(`${website}/favicon.ico`);
+  expect(icon.status()).toBe(200);
+  expect(icon.headers()['content-type']).toMatch(
+    /image\/(?:x-icon|vnd\.microsoft\.icon)/,
+  );
+  const bytes = await icon.body();
+  expect(bytes.subarray(0, 6)).toEqual(Buffer.from([0, 0, 1, 0, 1, 0]));
+  expect(bytes.readUInt32LE(14)).toBe(bytes.length - 22);
+  expect(bytes.subarray(22, 30)).toEqual(
+    Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]),
+  );
+});
+
 test('the website is separate from Studio and links to its sign-in', async ({
   page,
 }) => {
@@ -55,7 +73,7 @@ test('both sites show the Texivora icon', async ({ page }) => {
     const icons = page.locator(
       'link[rel="icon"], link[rel="apple-touch-icon"]',
     );
-    await expect(icons).toHaveCount(3);
+    await expect(icons).toHaveCount(url === website ? 4 : 3);
 
     for (const icon of await icons.all()) {
       const href = (await icon.getAttribute('href')) ?? '';
