@@ -1,9 +1,12 @@
+import { useQuery } from '@tanstack/react-query';
+import { defaultAppearance } from '@texivora/kernel';
 import {
   Avatar,
   AvatarFallback,
   AvatarImage,
 } from '@texivora/ui/components/avatar';
 import { cn } from '@texivora/ui/lib/utils';
+import { appearanceQueryOptions, iconShapeClasses } from '../-utils/appearance';
 
 function monogram(name: string) {
   const words = name.trim().split(/\s+/).filter(Boolean).slice(0, 2);
@@ -38,16 +41,23 @@ export function ApplicationIcon({
   monogramColor: string | null;
   className?: string;
 }) {
+  const { data = defaultAppearance } = useQuery(appearanceQueryOptions);
+
   return (
     <Avatar
       aria-hidden='true'
-      className={cn('rounded-lg border bg-background text-sm', className)}
+      data-icon-shape={data.iconShape}
+      className={cn(
+        'border bg-background text-sm',
+        className,
+        iconShapeClasses[data.iconShape],
+      )}
     >
       {url ? (
         <AvatarImage
           src={url}
           alt=''
-          className='rounded-none object-contain p-[12%]'
+          className='rounded-none object-contain p-[15%]'
         />
       ) : null}
       <AvatarFallback

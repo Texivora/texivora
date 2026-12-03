@@ -26,6 +26,35 @@ export const user = sqliteTable('users', {
     .default(sql`(unixepoch() * 1000)`),
 });
 
+export const userAppearance = sqliteTable(
+  'user_appearance',
+  {
+    userId: text('user_id')
+      .primaryKey()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    iconShape: text('icon_shape', { enum: ['circle', 'rounded', 'square'] })
+      .notNull()
+      .default('circle'),
+  },
+  (table) => [
+    check(
+      'user_appearance_shape',
+      sql`${table.iconShape} in ('circle', 'rounded', 'square')`,
+    ),
+  ],
+);
+
+export const userAppearanceEvents = sqliteTable('user_appearance_events', {
+  id: text().primaryKey(),
+  actorId: text('actor_id')
+    .notNull()
+    .references(() => user.id),
+  executionId: text('execution_id').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' })
+    .notNull()
+    .default(sql`(unixepoch() * 1000)`),
+});
+
 export const session = sqliteTable(
   'sessions',
   {

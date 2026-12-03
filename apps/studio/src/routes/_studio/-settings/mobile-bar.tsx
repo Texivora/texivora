@@ -13,6 +13,10 @@ export function SettingsMobileBar() {
   const resource = section === 'workspaces' ? selected : application;
   let title = section === 'workspaces' ? 'Workspaces' : 'Applications';
 
+  if (section === 'appearance') {
+    title = 'Appearance';
+  }
+
   if (isHub) {
     title = 'Settings';
   } else if (isNew) {

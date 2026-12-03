@@ -17,7 +17,7 @@ import { SettingsNavigation } from './navigation';
 import { useSettings } from './use-settings';
 
 const settingsLayout = defineResourceLayout.withLayout({
-  resources: ['workspaces', 'applications'],
+  resources: ['workspaces', 'applications', 'appearance'],
   options: { title: z.string(), description: z.string() },
   shell: {
     render: function SettingsOverlay(_props, { children }) {
@@ -157,4 +157,10 @@ export const ApplicationsSettingsLayout = createSettingsLayout({
   title: 'Applications',
   description:
     'Manage your applications, their details and external connections.',
+});
+
+export const AppearanceSettingsLayout = createSettingsLayout({
+  resource: 'appearance',
+  title: 'Appearance',
+  description: 'Personalize how Studio looks.',
 });

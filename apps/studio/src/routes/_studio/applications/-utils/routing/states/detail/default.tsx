@@ -63,7 +63,7 @@ export const detailState = createRenderState({
               name={application.name}
               url={application.icon.url}
               monogramColor={application.icon.monogramColor}
-              className='size-6 rounded-md text-[0.625rem]'
+              className='size-6 text-[0.625rem]'
             />
             <span className='truncate'>{application.name}</span>
           </span>

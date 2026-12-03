@@ -16,7 +16,9 @@ export function useSettings() {
   const pathname = useLocation({ select: (location) => location.pathname });
   const section = pathname.includes('/settings/applications')
     ? 'applications'
-    : 'workspaces';
+    : pathname.includes('/settings/appearance')
+      ? 'appearance'
+      : 'workspaces';
   const isHub = pathname.replace(/\/$/, '') === '/settings';
   const isNew = pathname.endsWith('/applications/new');
   const isDetail = Boolean(workspaceId || applicationId);

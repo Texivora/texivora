@@ -106,7 +106,7 @@ export function StudioNavigation() {
                         name={application.name}
                         url={application.icon.url}
                         monogramColor={application.icon.monogramColor}
-                        className='size-5 rounded-sm text-[0.5rem]'
+                        className='size-5 text-[0.5rem]'
                       />
                       <span className={cn({ 'sr-only': compact })}>
                         {application.name}

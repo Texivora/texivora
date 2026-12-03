@@ -104,7 +104,7 @@ export function ApplicationSettings() {
               name={item.name}
               url={item.icon.url}
               monogramColor={item.icon.monogramColor}
-              className='size-10 rounded-xl'
+              className='size-10'
             />
             <span className='min-w-0 flex-1'>
               <span className='block truncate text-sm font-medium'>
