@@ -1,5 +1,11 @@
 # @texivora/website
 
+## 0.1.4
+
+### Patch Changes
+
+- cd7db7c: Add a conventional favicon.ico fallback using the Texivora brand icon.
+
 ## 0.1.3
 
 ### Patch Changes
