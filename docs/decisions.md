@@ -225,3 +225,7 @@ The user asked for automatic changeset publishing and chose merging the release 
 ## 2026-12-03 — Application icon picker
 
 The user asked for one popover with Site logo, Custom and Monogram tabs, shown as a drawer on mobile, and for a monogram background color. `ResponsivePopover` follows `ResponsiveDialog`. Opening a tab only previews it; each tab has a button that applies it. The open tab is in the URL. The color is a nullable column, where null is the default, so the additive migration changes no existing icon and works with the old code. Only lowercase six-digit hex colors are accepted. Monogram text is black or white, whichever has more contrast.
+
+## 2026-12-03 — Discord deployment notifications
+
+Automatic deployments send one Discord success message per CI run, after all affected apps deploy, pass smoke tests and record their deployed commits. The message lists each deployed app, version and current release changelog entries, with long notes shortened and linked to the full changelog at the deployed commit. This replaces one message per app; release preparation and tagging do not announce deployment. Failure notifications remain separate. No runtime or data migration is required.
