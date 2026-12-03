@@ -1,5 +1,11 @@
 # @texivora/database
 
+## 0.3.0
+
+### Minor Changes
+
+- 93bda88: Add account-synced Appearance settings with visual circular, rounded-square and square application icon choices. Default to circular icons throughout Studio.
+
 ## 0.2.0
 
 ### Minor Changes
