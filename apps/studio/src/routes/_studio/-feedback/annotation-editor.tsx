@@ -24,9 +24,12 @@ import type {
  */
 export function AnnotationEditor({
   draft,
+  onDismiss,
   onClose,
 }: {
   draft: AnnotationDraft;
+  /** Escape: closes the note but keeps what was typed and selected. */
+  onDismiss: () => void;
   onClose: () => void;
 }) {
   const {
@@ -117,6 +120,13 @@ export function AnnotationEditor({
       transition={{ duration: 0.15 }}
       className='absolute z-75 w-80 rounded-lg border border-border bg-popover p-3 text-popover-foreground shadow-2xl'
       style={{ top: draft.top, left: draft.left }}
+      // The hotkey manager leaves Escape to the dialog that has focus.
+      onKeyDown={(event) => {
+        if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
+          event.stopPropagation();
+          onDismiss();
+        }
+      }}
     >
       <p
         className='truncate text-[0.68rem] text-muted-foreground'

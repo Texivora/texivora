@@ -22,9 +22,6 @@ const route = getRouteApi('/_studio/applications/');
 export const defaultState = createRenderState({
   state: 'default',
   render: function ApplicationsPage() {
-    const user = route.useRouteContext({
-      select: ({ user }) => user,
-    });
     const { workspaces: initialWorkspaces, applications: initialApplications } =
       route.useLoaderData({
         select: ({ workspaces, applications }) => ({
@@ -36,7 +33,7 @@ export const defaultState = createRenderState({
     const [collection] = useState(() =>
       createCollection(
         queryCollectionOptions({
-          ...applicationQueryOptions(user.id),
+          ...applicationQueryOptions(),
           queryClient,
           getKey: (item) => item.id,
           gcTime: 0,
@@ -50,7 +47,7 @@ export const defaultState = createRenderState({
         .orderBy(({ application }) => application.name, 'asc'),
     );
     const workspaces = useQuery({
-      ...workspaceQueryOptions(user.id),
+      ...workspaceQueryOptions(),
       initialData: initialWorkspaces,
     });
     const applications = live.isLoading

@@ -26,10 +26,11 @@ const makeFeedback = Effect.gen(function* () {
       ? { repository, appId, installationId, privateKey }
       : null;
 
+  // Everyone signed in during local development; otherwise only the owner.
   const isAllowed = Actor.use((actor) =>
     Effect.succeed(
-      config.SIGNUP_OWNER_EMAIL !== undefined &&
-        actor.email.toLowerCase() === config.SIGNUP_OWNER_EMAIL.toLowerCase(),
+      config.isLocal ||
+        actor.email.toLowerCase() === config.SIGNUP_OWNER_EMAIL?.toLowerCase(),
     ),
   );
   const requireAccess = isAllowed.pipe(
@@ -61,7 +62,7 @@ const makeFeedback = Effect.gen(function* () {
 
     const issue = yield* Effect.tryPromise({
       try: () => openIssue(github, report.id, prepareIssue(report)),
-      catch: (cause) => new GitHubError({ cause }),
+      catch: (cause) => new GitHubError(undefined, { cause }),
     });
     yield* storage.put(
       `feedback-issues/${github.repository}/${issue.number}.json`,

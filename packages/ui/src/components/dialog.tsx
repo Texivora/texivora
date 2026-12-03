@@ -3,6 +3,7 @@
 import { XIcon } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import type { ComponentProps } from 'react';
+import { keepOpenForToast } from '../lib/keep-open-for-toast';
 import { cn } from '../lib/utils';
 
 export function Dialog(props: ComponentProps<typeof DialogPrimitive.Root>) {
@@ -24,6 +25,7 @@ export function DialogClose(
 export function DialogContent({
   className,
   children,
+  onPointerDownOutside,
   showCloseButton = true,
   ...props
 }: ComponentProps<typeof DialogPrimitive.Content> & {
@@ -37,6 +39,10 @@ export function DialogContent({
       />
       <DialogPrimitive.Content
         data-slot='dialog-content'
+        onPointerDownOutside={(event) => {
+          keepOpenForToast(event);
+          onPointerDownOutside?.(event);
+        }}
         className={cn(
           'fixed top-1/2 left-1/2 z-50 grid max-h-[90dvh] w-[calc(100%-2rem)] max-w-2xl -translate-x-1/2 -translate-y-1/2 gap-4 overflow-y-auto rounded-lg border bg-background p-6 shadow-lg outline-none',
           className,

@@ -1,4 +1,5 @@
 const FEEDBACK_UI_SELECTOR = '[data-feedback-ui]';
+const SEPARATOR = ', ';
 
 /** True for the feedback FAB, panel, editor, and pins, which annotation mode must ignore. */
 function isFeedbackElement(element: Element) {
@@ -34,6 +35,11 @@ function getElementSelector(element: Element) {
   return segments.join(' > ');
 }
 
+/** One selector per element. CSS.escape keeps the separator out of the selectors. */
+function getElementsSelector(elements: Element[]) {
+  return elements.map(getElementSelector).join(SEPARATOR);
+}
+
 function getSelectorSegment(element: Element) {
   const tag = element.tagName.toLowerCase();
   const slot = element.getAttribute('data-slot');
@@ -59,12 +65,25 @@ function hasUniqueId(element: Element) {
   return document.querySelectorAll(`#${CSS.escape(element.id)}`).length === 1;
 }
 
-function findAnnotatedElement(selector: string) {
-  try {
-    return document.querySelector(selector);
-  } catch {
-    return null;
+/** The annotated elements that are on the page now. */
+function findAnnotatedElements(selector: string) {
+  return selector.split(SEPARATOR).flatMap((part) => {
+    try {
+      return document.querySelector(part) ?? [];
+    } catch {
+      return [];
+    }
+  });
+}
+
+function describeElements(elements: Element[]) {
+  const [first] = elements;
+
+  if (first && elements.length === 1) {
+    return first === document.body ? 'Entire page' : describeElement(first);
   }
+
+  return `${elements.length} elements: ${elements.map(describeElement).join(', ')}`;
 }
 
 function describeElement(element: Element) {
@@ -83,8 +102,8 @@ function describeElement(element: Element) {
 }
 
 export {
-  describeElement,
-  findAnnotatedElement,
-  getElementSelector,
+  describeElements,
+  findAnnotatedElements,
+  getElementsSelector,
   isFeedbackElement,
 };

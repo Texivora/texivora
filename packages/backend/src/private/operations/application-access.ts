@@ -1,0 +1,27 @@
+import { z } from 'zod';
+import { Sharing } from '../../services/sharing';
+import { define } from './define';
+
+const listInput = z.object({ applicationId: z.string().min(1) });
+const revokeInput = z
+  .object({
+    applicationId: z.string().min(1),
+    userId: z.string().optional(),
+    invitationId: z.string().optional(),
+  })
+  .refine((value) => Boolean(value.userId) !== Boolean(value.invitationId));
+
+export const applicationAccess = {
+  list: define
+    .member('application_access.list')
+    .input(listInput)
+    .run(({ applicationId }) =>
+      Sharing.use((service) => service.listAccess(applicationId)),
+    ),
+  revoke: define
+    .member('application_access.revoke')
+    .input(revokeInput)
+    .run(({ applicationId, ...target }) =>
+      Sharing.use((service) => service.revoke(applicationId, target)),
+    ),
+};

@@ -1,6 +1,6 @@
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, describe, expect, it } from 'vite-plus/test';
-import { createPrivateBackend, type OperationName } from '../src/private';
+import { createPrivateBackend, type OperationCalls } from '../src/private';
 
 const runtime = new Miniflare(
   convertV4MiniflareOptions({
@@ -33,39 +33,74 @@ const application = {
   description: '',
   externalUrl: 'https://example.com',
 };
-const memberInputs = {
-  getFeedbackAccess: undefined,
-  listWorkspaces: undefined,
-  listApplications: undefined,
-  searchWorkspaceSettings: {},
-  searchApplicationSettings: {},
-  saveWorkspace: { value: { name: 'Studio' } },
-  deleteWorkspace: { id },
-  saveApplication: { workspaceId: id, value: application },
-  setApplicationIconSource: { id, source: 'monogram' },
-  inviteClient: { applicationId: id, email: 'client@example.test' },
-  acceptInvitation: { token: id },
-  listApplicationAccess: { applicationId: id },
-  revokeApplicationAccess: { applicationId: id, userId: id },
-} satisfies Record<
-  Exclude<OperationName, 'getSession' | 'getInvitation'>,
-  unknown
+const operations = backend.operations(request());
+type Calls<Category extends keyof OperationCalls> = Record<
+  keyof OperationCalls[Category],
+  () => Promise<unknown>
 >;
+// A new operation must be listed here, or the types fail.
+const memberCalls = {
+  applicationAccess: {
+    list: () => operations.applicationAccess.list({ applicationId: id }),
+    revoke: () =>
+      operations.applicationAccess.revoke({ applicationId: id, userId: id }),
+  },
+  applications: {
+    list: () => operations.applications.list(),
+    search: () => operations.applications.search({}),
+    save: () =>
+      operations.applications.save({ workspaceId: id, value: application }),
+    setIconSource: () =>
+      operations.applications.setIconSource({ id, source: 'monogram' }),
+  },
+  feedback: { getAccess: () => operations.feedback.getAccess() },
+  invitations: {
+    create: () =>
+      operations.invitations.create({
+        applicationId: id,
+        email: 'client@example.test',
+      }),
+    accept: () => operations.invitations.accept({ token: id }),
+  },
+  session: {},
+  workspaces: {
+    list: () => operations.workspaces.list(),
+    search: () => operations.workspaces.search({}),
+    save: () => operations.workspaces.save({ value: { name: 'Studio' } }),
+    delete: () => operations.workspaces.delete({ id }),
+  },
+} satisfies {
+  [Category in keyof OperationCalls]: Omit<Calls<Category>, 'get'>;
+};
+const memberCases = Object.entries(memberCalls).flatMap(([category, calls]) =>
+  Object.entries(calls).map(
+    ([action, call]) => [`${category}.${action}`, call] as const,
+  ),
+);
 
 describe('private backend', () => {
-  it.each(Object.entries(memberInputs))(
-    'refuses %s without a session',
-    async (name, input) => {
-      await expect(
-        backend.call(name as OperationName, input as never, request()),
-      ).rejects.toThrow('Sign in to continue.');
-    },
-  );
+  it.each(memberCases)('refuses %s without a session', async (_name, call) => {
+    await expect(call()).rejects.toThrow('Sign in to continue.');
+  });
 
   it('rejects invalid input before running an operation', async () => {
     await expect(
-      backend.call('acceptInvitation', { token: 'invalid' }, request()),
+      operations.invitations.accept({ token: 'invalid' }),
     ).rejects.toThrow('Invalid request input.');
+  });
+
+  it('rejects input to an operation that takes none', async () => {
+    const list = operations.workspaces.list as (
+      input: unknown,
+    ) => Promise<unknown>;
+
+    await expect(list({ userId: id })).rejects.toThrow(
+      'Invalid request input.',
+    );
+  });
+
+  it('lets a signed-out visitor call anonymous operations', async () => {
+    expect(await operations.session.get()).toBeNull();
   });
 
   it('hides configuration failures', async () => {
@@ -74,9 +109,9 @@ describe('private backend', () => {
       BETTER_AUTH_URL: 'invalid',
     } as typeof environment);
 
-    await expect(
-      broken.call('getSession', undefined, request()),
-    ).rejects.toThrow('Your request could not be completed. Please try again.');
+    await expect(broken.operations(request()).session.get()).rejects.toThrow(
+      'Your request could not be completed. Please try again.',
+    );
   });
 
   it('refuses image changes from another origin', async () => {
@@ -89,6 +124,23 @@ describe('private backend', () => {
     );
 
     expect(response.status).toBe(403);
+  });
+
+  it('refuses HEAD requests, which must not remove images', async () => {
+    const options = {
+      method: 'HEAD',
+      headers: { origin: 'http://localhost:3000' },
+    };
+    const image = await backend.handleWorkspaceImage(
+      new Request(`http://localhost:3000/api/workspaces/${id}/image`, options),
+      id,
+    );
+    const icon = await backend.handleApplicationIcon(
+      new Request(`http://localhost:3000/api/applications/${id}/icon`, options),
+      id,
+    );
+
+    expect([image.status, icon.status]).toEqual([405, 405]);
   });
 
   it('requires a session for image and icon reads', async () => {

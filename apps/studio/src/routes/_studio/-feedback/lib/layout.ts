@@ -1,4 +1,4 @@
-import { findAnnotatedElement } from './selector';
+import { findAnnotatedElements } from './selector';
 import type { FeedbackAnnotation, PageLayout } from './types';
 
 /**
@@ -12,20 +12,20 @@ export function measurePageLayout(
   const rects: PageLayout['rects'] = {};
 
   for (const annotation of annotations) {
-    const rect = findAnnotatedElement(
-      annotation.selector,
-    )?.getBoundingClientRect();
+    const boxes = findAnnotatedElements(annotation.selector).map((element) => {
+      const rect = element.getBoundingClientRect();
 
-    if (!rect) {
-      continue;
+      return {
+        x: rect.left - body.left,
+        y: rect.top - body.top,
+        width: rect.width,
+        height: rect.height,
+      };
+    });
+
+    if (boxes.length > 0) {
+      rects[annotation.id] = boxes;
     }
-
-    rects[annotation.id] = {
-      x: rect.left - body.left,
-      y: rect.top - body.top,
-      width: rect.width,
-      height: rect.height,
-    };
   }
 
   return {

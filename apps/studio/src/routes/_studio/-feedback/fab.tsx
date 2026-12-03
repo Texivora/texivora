@@ -100,7 +100,7 @@ export function FeedbackFab() {
                     <MousePointer2 />
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent data-feedback-ui side='top'>
+                <TooltipContent data-feedback-ui side='top' className='z-120'>
                   {annotating ? 'Stop annotating' : 'Annotate'}
                   <Kbd>{formatForDisplay('Mod+Shift+A')}</Kbd>
                   {annotating ? <Kbd>{formatForDisplay('Escape')}</Kbd> : null}
@@ -129,7 +129,7 @@ export function FeedbackFab() {
                     ) : null}
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent data-feedback-ui side='top'>
+                <TooltipContent data-feedback-ui side='top' className='z-120'>
                   Open feedback
                   <Kbd>{formatForDisplay('Mod+Shift+F')}</Kbd>
                 </TooltipContent>

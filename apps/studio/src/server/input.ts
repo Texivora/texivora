@@ -1,0 +1,29 @@
+import '@tanstack/react-start/server-only';
+import {
+  type OperationAction,
+  type OperationCategory,
+  type OperationInput,
+  parseOperationAction,
+  parseOperationCategory,
+} from '@texivora/backend/private';
+
+/**
+ * `createInput('workspaces')` returns a function that takes an action and gives its
+ * input type. An unknown category or action throws when the server loads.
+ */
+function createInput<Category extends OperationCategory>(category: Category) {
+  const validCategory = parseOperationCategory(category);
+
+  return <Action extends OperationAction<Category>>(action: Action) => {
+    parseOperationAction(validCategory, action);
+
+    // The backend checks the input itself; this only adds its type.
+    return (input: OperationInput<Category, Action>) => input;
+  };
+}
+
+// Created here, not in functions.ts, so that they never reach the browser.
+export const getWorkspaceInput = createInput('workspaces');
+export const getApplicationInput = createInput('applications');
+export const getInvitationInput = createInput('invitations');
+export const getApplicationAccessInput = createInput('applicationAccess');

@@ -87,7 +87,7 @@ const createFeedback = Effect.fnUntraced(function* (request: Request) {
     catch: (cause) =>
       cause instanceof PayloadTooLargeError
         ? cause
-        : new InvalidInputError({ cause }),
+        : new InvalidInputError(undefined, { cause }),
   });
   const parsed = readReport(form);
   const files = yield* Effect.promise(() => readFiles(form));

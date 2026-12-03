@@ -173,12 +173,15 @@ jobs:
           fi
 
           SHORT_SHA="${SHA:0:7}"
+          PACKAGE_NAME=$(jq -r .name "apps/${APP}/package.json")
+          VERSION=$(jq -r .version "apps/${APP}/package.json")
           PAYLOAD=$(jq -n \
-            --arg app "$APP" \
+            --arg name "$PACKAGE_NAME" \
+            --arg version "$VERSION" \
             --arg sha "$SHORT_SHA" \
             --arg url "$RUN_URL" \
             --arg ts "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            '{embeds: [{title: ("✅ Deployed " + $app), description: ("`" + $sha + "` is live.\n[View run](" + $url + ")"), url: $url, color: 5763719, timestamp: $ts}]}')
+            '{embeds: [{title: ("✅ Deployed " + $name + "@" + $version), description: ("`" + $sha + "` is live.\n[View run](" + $url + ")"), url: $url, color: 5763719, timestamp: $ts}]}')
 
           HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
             -H "Content-Type: application/json" \

@@ -8,9 +8,9 @@ import {
 export function useWorkspace() {
   const { user } = useRouteContext({ from: '/_studio' });
   const { workspaceId, applicationId } = useParams({ strict: false });
-  const workspaces = useQuery(workspaceQueryOptions(user.id));
+  const workspaces = useQuery(workspaceQueryOptions());
   const applications = useQuery({
-    ...applicationQueryOptions(user.id),
+    ...applicationQueryOptions(),
     refetchInterval: 15000,
     placeholderData: keepPreviousData,
   });

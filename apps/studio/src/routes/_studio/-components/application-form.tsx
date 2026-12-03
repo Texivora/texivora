@@ -32,7 +32,6 @@ const applicationFormSchema = applicationInput.extend({
 
 export function ApplicationForm() {
   const {
-    user,
     selectedId: workspaceId,
     applicationId,
     applications,
@@ -45,7 +44,6 @@ export function ApplicationForm() {
   const isOnboarding = useLocation({
     select: (location) => location.pathname === '/settings/applications/new',
   });
-  const actorId = user.id;
 
   function onCancel() {
     if (isOnboarding) {
@@ -75,7 +73,7 @@ export function ApplicationForm() {
         method: 'POST',
       });
       await queryClient.invalidateQueries({
-        queryKey: ['applications', actorId],
+        queryKey: ['applications'],
       });
     } catch {
       // The monogram stays in place; settings can refresh the icon later.
@@ -109,7 +107,7 @@ export function ApplicationForm() {
           },
         });
         await queryClient.invalidateQueries({
-          queryKey: ['applications', actorId],
+          queryKey: ['applications'],
         });
 
         if (saved) {

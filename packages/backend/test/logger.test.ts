@@ -1,5 +1,6 @@
 import { AccessDeniedError } from '@texivora/kernel';
 import { expect, it, vi } from 'vite-plus/test';
+import { InvalidOperatorError } from '../src/errors';
 import { createOperationLogger, type LogRecord } from '../src/logging/logger';
 
 const executionId = '00000000-0000-4000-8000-000000000001';
@@ -89,4 +90,9 @@ it('writes JSON to the severity sink and omits arbitrary error properties', () =
   } finally {
     output.mockRestore();
   }
+});
+it('refuses an unregistered operation', () => {
+  expect(() =>
+    createOperationLogger(executionId, 'workspace.publish' as never),
+  ).toThrow(InvalidOperatorError);
 });

@@ -26,7 +26,7 @@ function makeDatabase(db: DatabaseClient) {
     query: <A>(evaluate: () => PromiseLike<A>) =>
       Effect.tryPromise({
         try: async () => evaluate(),
-        catch: (cause) => new DatabaseError({ cause }),
+        catch: (cause) => new DatabaseError(undefined, { cause }),
       }),
     // Permission, changes and audit records succeed or fail together.
     commit: <T extends Statements>(authorized: SQL, statements: T) =>
@@ -43,7 +43,7 @@ function makeDatabase(db: DatabaseClient) {
         catch: (cause) =>
           isDenied(cause)
             ? new AccessDeniedError(undefined)
-            : new DatabaseError({ cause }),
+            : new DatabaseError(undefined, { cause }),
       }),
   };
 }

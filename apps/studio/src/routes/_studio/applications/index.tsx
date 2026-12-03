@@ -7,6 +7,6 @@ export const renderApplicationsComponents =
 export const Route = createFileRoute('/_studio/applications/')({
   staleTime: 0,
   gcTime: 0,
-  loader: ({ context }) => loadStudioData(context.queryClient, context.user.id),
+  loader: ({ context }) => loadStudioData(context.queryClient),
   ...renderApplicationsComponents({ component: '*' }),
 });

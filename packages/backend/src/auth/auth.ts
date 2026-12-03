@@ -51,7 +51,7 @@ const makeAuth = Effect.gen(function* () {
   function attempt<A>(evaluate: () => Promise<A>) {
     return Effect.tryPromise({
       try: evaluate,
-      catch: (cause) => new AuthProviderError({ cause }),
+      catch: (cause) => new AuthProviderError(undefined, { cause }),
     });
   }
 

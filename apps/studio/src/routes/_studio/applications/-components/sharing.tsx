@@ -23,8 +23,6 @@ const route = getRouteApi('/_studio/applications/$applicationId');
 
 export function SharingPanel() {
   const { applicationId } = route.useParams();
-  const { user } = route.useRouteContext();
-  const actorId = user.id;
   const navigate = route.useNavigate();
 
   function onClose() {
@@ -32,7 +30,7 @@ export function SharingPanel() {
   }
 
   const queryClient = useQueryClient();
-  const queryKey = ['application-access', actorId, applicationId];
+  const queryKey = ['application-access', applicationId];
   const access = useQuery({
     queryKey,
     queryFn: () => listApplicationAccess({ data: { applicationId } }),

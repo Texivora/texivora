@@ -1,8 +1,4 @@
-import {
-  formatForDisplay,
-  type RegisterableHotkey,
-  useHotkey,
-} from '@tanstack/react-hotkeys';
+import { formatForDisplay, useHotkey } from '@tanstack/react-hotkeys';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -21,14 +17,8 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@texivora/ui/components/dropdown-menu';
-import { Kbd } from '@texivora/ui/components/kbd';
 import { Label } from '@texivora/ui/components/label';
 import { Textarea } from '@texivora/ui/components/textarea';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@texivora/ui/components/tooltip';
 import { cn } from '@texivora/ui/lib/utils';
 import {
   ChevronDown,
@@ -41,6 +31,7 @@ import {
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useFeedback } from './context';
+import { FeedbackHint } from './hint';
 import {
   ImageAttachments,
   ImageAttachmentsButton,
@@ -184,7 +175,7 @@ export function FeedbackPanel() {
             {pathname}
           </p>
         </div>
-        <PanelHint label='Collapse' keys='Mod+Shift+F'>
+        <FeedbackHint label='Collapse' keys={[formatForDisplay('Mod+Shift+F')]}>
           <Button
             type='button'
             variant='ghost'
@@ -194,7 +185,7 @@ export function FeedbackPanel() {
           >
             <ChevronDown />
           </Button>
-        </PanelHint>
+        </FeedbackHint>
       </header>
 
       <div className='flex flex-col gap-1.5'>
@@ -235,9 +226,9 @@ export function FeedbackPanel() {
               size='icon-xs'
               className='absolute bottom-2 left-2'
             />
-            <PanelHint
+            <FeedbackHint
               label={canSave ? 'Save this page' : 'Nothing to save'}
-              keys={['Mod+S', 'Mod+Enter']}
+              keys={[formatForDisplay('Mod+S'), formatForDisplay('Mod+Enter')]}
               className='absolute right-2 bottom-2'
             >
               <Button
@@ -249,22 +240,22 @@ export function FeedbackPanel() {
                 <Save />
                 Save
               </Button>
-            </PanelHint>
+            </FeedbackHint>
           </ImageAttachmentsDropzone>
           <ImageAttachmentsList />
         </ImageAttachments>
         <p className='text-[0.68rem] text-muted-foreground'>
           {annotationCount === 0
-            ? 'No element annotations on this page.'
-            : `${annotationCount} element ${annotationCount === 1 ? 'annotation' : 'annotations'}. Click a pin to edit.`}
+            ? 'No annotations on this page.'
+            : `${annotationCount} ${annotationCount === 1 ? 'annotation' : 'annotations'}. Click a pin to edit.`}
         </p>
       </div>
 
-      <PanelHint
+      <FeedbackHint
         label={
-          annotating ? 'Stop annotating' : 'Click an element to annotate it'
+          annotating ? 'Stop annotating' : 'Add notes to parts of this page'
         }
-        keys='Mod+Shift+A'
+        keys={[formatForDisplay('Mod+Shift+A')]}
         className='flex'
       >
         <Button
@@ -282,18 +273,18 @@ export function FeedbackPanel() {
           <MousePointer2 />
           {annotating ? 'Annotating' : 'Annotate'}
         </Button>
-      </PanelHint>
+      </FeedbackHint>
 
       {annotating ? (
         <p className='text-[0.68rem] text-muted-foreground'>
-          Click any element to leave a note on it. Links won&apos;t navigate
-          while annotating. Press Esc to stop.
+          Choose what to annotate in the bar at the top. Links won&apos;t
+          navigate while annotating. Press Esc to stop.
         </p>
       ) : null}
 
-      <PanelHint
+      <FeedbackHint
         label='Choose what goes in each GitHub issue'
-        keys='Mod+Shift+Enter'
+        keys={[formatForDisplay('Mod+Shift+Enter')]}
         className='flex'
       >
         <Button
@@ -306,7 +297,7 @@ export function FeedbackPanel() {
           <Send />
           Review and send ({total})
         </Button>
-      </PanelHint>
+      </FeedbackHint>
       <FeedbackStatusMessage />
 
       <div className='flex items-center justify-between gap-2 border-t border-border pt-3'>
@@ -314,7 +305,7 @@ export function FeedbackPanel() {
           Saved in this browser only
         </span>
         <DropdownMenu>
-          <PanelHint label='More actions'>
+          <FeedbackHint label='More actions'>
             <DropdownMenuTrigger asChild>
               <Button
                 type='button'
@@ -325,8 +316,12 @@ export function FeedbackPanel() {
                 <MoreHorizontal />
               </Button>
             </DropdownMenuTrigger>
-          </PanelHint>
-          <DropdownMenuContent data-feedback-ui align='end' className='w-auto'>
+          </FeedbackHint>
+          <DropdownMenuContent
+            data-feedback-ui
+            align='end'
+            className='z-100 w-auto'
+          >
             <DropdownMenuItem
               variant='destructive'
               disabled={!page}
@@ -357,7 +352,7 @@ export function FeedbackPanel() {
         open={clearing !== null}
         onOpenChange={(open) => !open && setClearing(null)}
       >
-        <AlertDialogContent data-feedback-ui size='sm'>
+        <AlertDialogContent data-feedback-ui size='sm' className='z-100'>
           <AlertDialogHeader>
             <AlertDialogTitle>
               {clearing === 'all' ? 'Clear all feedback?' : 'Clear this page?'}
@@ -378,38 +373,5 @@ export function FeedbackPanel() {
         </AlertDialogContent>
       </AlertDialog>
     </div>
-  );
-}
-
-/**
- * Hover/focus tooltip naming an action and, when given, its hotkey. The span trigger
- * keeps the tooltip working while the wrapped button is disabled.
- */
-function PanelHint({
-  label,
-  keys,
-  className,
-  children,
-}: {
-  label: string;
-  keys?: RegisterableHotkey | RegisterableHotkey[];
-  className?: string;
-  children: React.ReactNode;
-}) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <span className={cn('inline-flex', className)}>{children}</span>
-      </TooltipTrigger>
-      <TooltipContent data-feedback-ui side='top'>
-        {label}
-        {[keys ?? []]
-          .flat()
-          .map((hotkey) => formatForDisplay(hotkey))
-          .map((display) => (
-            <Kbd key={display}>{display}</Kbd>
-          ))}
-      </TooltipContent>
-    </Tooltip>
   );
 }

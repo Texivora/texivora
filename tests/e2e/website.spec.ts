@@ -53,3 +53,20 @@ test('the website has no Studio routes or sessions', async ({ request }) => {
 
   expect((await request.get(website)).headers()['set-cookie']).toBeUndefined();
 });
+
+test('both sites show the Texivora icon', async ({ page }) => {
+  for (const url of [website, `${studio}/login`]) {
+    await page.goto(url);
+    const icons = page.locator(
+      'link[rel="icon"], link[rel="apple-touch-icon"]',
+    );
+    await expect(icons).toHaveCount(3);
+
+    for (const icon of await icons.all()) {
+      const href = (await icon.getAttribute('href')) ?? '';
+      const response = await page.request.get(new URL(href, url).href);
+      expect(response.status()).toBe(200);
+      expect(response.headers()['content-type']).toContain('image/');
+    }
+  }
+});

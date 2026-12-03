@@ -12,7 +12,6 @@ import { useSettings } from './use-settings';
 
 export function WorkspaceSettings() {
   const {
-    user,
     isDetail,
     selected: workspace,
     workspaces,
@@ -21,7 +20,7 @@ export function WorkspaceSettings() {
   } = useSettings();
 
   const results = useQuery({
-    ...settingsWorkspaceQueryOptions(user.id, settingsQuery),
+    ...settingsWorkspaceQueryOptions(settingsQuery),
     enabled: !isDetail,
     placeholderData: keepPreviousData,
   });

@@ -5,6 +5,6 @@ import { InvalidInputError } from '../errors';
 export function parseInput<S extends z.ZodType>(schema: S, input: unknown) {
   return Effect.try({
     try: () => schema.parse(input),
-    catch: (cause) => new InvalidInputError({ cause }),
+    catch: (cause) => new InvalidInputError(undefined, { cause }),
   });
 }

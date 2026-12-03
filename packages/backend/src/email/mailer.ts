@@ -10,7 +10,7 @@ const makeMailer = Effect.gen(function* () {
     send: (to: string, subject: string, text: string) =>
       Effect.tryPromise({
         try: () => send(to, subject, text),
-        catch: (cause) => new EmailDeliveryError({ cause }),
+        catch: (cause) => new EmailDeliveryError(undefined, { cause }),
       }),
   };
 });

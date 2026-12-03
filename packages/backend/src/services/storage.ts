@@ -5,7 +5,7 @@ function makeStorage(bucket: R2Bucket) {
   function attempt<A>(evaluate: () => Promise<A>) {
     return Effect.tryPromise({
       try: evaluate,
-      catch: (cause) => new StorageError({ cause }),
+      catch: (cause) => new StorageError(undefined, { cause }),
     });
   }
 

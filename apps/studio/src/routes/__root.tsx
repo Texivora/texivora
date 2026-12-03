@@ -6,6 +6,8 @@ import {
   Outlet,
   Scripts,
 } from '@tanstack/react-router';
+import { Toaster } from '@texivora/ui/components/sonner';
+import { faviconLinks } from '@texivora/ui/lib/favicon';
 import { lazy, Suspense } from 'react';
 import stylesheet from '../styles/app.css?url';
 import { RootError } from './-components/error';
@@ -23,7 +25,7 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
         { name: 'viewport', content: 'width=device-width, initial-scale=1' },
         { title: 'Texivora' },
       ],
-      links: [{ rel: 'stylesheet', href: stylesheet }],
+      links: [{ rel: 'stylesheet', href: stylesheet }, ...faviconLinks],
     }),
     component: Root,
     errorComponent: RootError,
@@ -41,6 +43,7 @@ function Root() {
       </head>
       <body>
         <QueryClientProvider client={queryClient}>
+          <Toaster closeButton position='top-right' />
           <Outlet />
           {Devtools ? (
             <ClientOnly>

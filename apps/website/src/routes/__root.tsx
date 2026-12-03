@@ -4,6 +4,7 @@ import {
   Outlet,
   Scripts,
 } from '@tanstack/react-router';
+import { faviconLinks } from '@texivora/ui/lib/favicon';
 import stylesheet from '../styles/app.css?url';
 import { RootError } from './-components/error';
 import { NotFound } from './-components/not-found';
@@ -20,7 +21,7 @@ export const Route = createRootRoute({
           'One place to organize your applications and share them with clients.',
       },
     ],
-    links: [{ rel: 'stylesheet', href: stylesheet }],
+    links: [{ rel: 'stylesheet', href: stylesheet }, ...faviconLinks],
   }),
   component: Root,
   errorComponent: RootError,

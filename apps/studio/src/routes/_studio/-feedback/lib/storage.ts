@@ -1,6 +1,7 @@
 import type {
   FeedbackDrafts,
   FeedbackPages,
+  FeedbackRect,
   PageFeedback,
   PageLayout,
 } from './types';
@@ -92,11 +93,21 @@ export function writePageScreenshot(path: string, dataUrl: string) {
 }
 
 /** `null` for screenshots saved before annotation positions were recorded. */
-export function readPageLayout(path: string) {
+export function readPageLayout(path: string): PageLayout | null {
   try {
-    return JSON.parse(
+    const layout = JSON.parse(
       window.localStorage.getItem(LAYOUT_KEY_PREFIX + path) ?? '',
-    ) as PageLayout;
+    ) as Omit<PageLayout, 'rects'> & {
+      rects: Record<string, FeedbackRect | FeedbackRect[]>;
+    };
+
+    return {
+      ...layout,
+      // Layouts saved before several elements could share a note hold one box.
+      rects: Object.fromEntries(
+        Object.entries(layout.rects).map(([id, rects]) => [id, [rects].flat()]),
+      ),
+    };
   } catch {
     return null;
   }

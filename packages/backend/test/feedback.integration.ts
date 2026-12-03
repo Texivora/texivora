@@ -15,7 +15,7 @@ const runtime = new Miniflare(
     r2Buckets: ['WORKSPACE_IMAGES'],
   }),
 );
-const origin = 'http://localhost:3000';
+const origin = 'https://studio.example.test';
 const { privateKey } = generateKeyPairSync('rsa', {
   modulusLength: 2048,
   privateKeyEncoding: { type: 'pkcs8', format: 'pem' },
@@ -29,6 +29,8 @@ const environment = {
   )) as unknown as R2Bucket,
   BETTER_AUTH_SECRET: crypto.randomUUID(),
   BETTER_AUTH_URL: origin,
+  AUTH_IP_SOURCE: 'cloudflare',
+  SIGNUP_MODE: 'open',
   SIGNUP_OWNER_EMAIL: 'Owner@example.test',
   FEEDBACK_GITHUB_WEBHOOK_SECRET:
     'test-webhook-secret-with-at-least-32-characters',
@@ -44,18 +46,22 @@ const image = new Uint8Array([255, 216, 255, 0]);
 let owner = '';
 let other = '';
 
-async function signUp(email: string) {
-  const response = await backend.handleAuth(
-    new Request(`${origin}/api/auth/sign-up/email`, {
-      method: 'POST',
-      headers: { 'content-type': 'application/json', origin },
-      body: JSON.stringify({
-        name: 'Test',
-        email,
-        password: 'a-long-test-password',
-      }),
+async function signUp(email: string, target = backend, url = origin) {
+  const request = new Request(`${url}/api/auth/sign-up/email`, {
+    method: 'POST',
+    headers: {
+      'content-type': 'application/json',
+      'cf-connecting-ip': '192.0.2.1',
+      origin: url,
+    },
+    body: JSON.stringify({
+      name: 'Test',
+      email,
+      password: 'a-long-test-password',
     }),
-  );
+  });
+  // Cloudflare adds this to every request it receives.
+  const response = await target.handleAuth(Object.assign(request, { cf: {} }));
   expect(response.status).toBe(200);
 
   return response.headers
@@ -162,13 +168,35 @@ function mockGitHub(isFailing = false) {
 
 it('shows feedback only to the owner', async () => {
   const access = (cookie: string) =>
-    backend.call('getFeedbackAccess', undefined, {
-      executionId: crypto.randomUUID(),
-      headers: new Headers({ cookie }),
-    });
+    backend
+      .operations({
+        executionId: crypto.randomUUID(),
+        headers: new Headers({ cookie }),
+      })
+      .feedback.getAccess();
 
   expect(await access(owner)).toEqual({ isAllowed: true });
   expect(await access(other)).toEqual({ isAllowed: false });
+});
+
+it('shows feedback to everyone signed in during local development', async () => {
+  const url = 'http://localhost:3000';
+  const local = createPrivateBackend({
+    ...environment,
+    BETTER_AUTH_URL: url,
+    AUTH_IP_SOURCE: 'local',
+  } as typeof environment);
+  const cookie = await signUp('local@example.test', local, url);
+  const access = (value: string) =>
+    local
+      .operations({
+        executionId: crypto.randomUUID(),
+        headers: new Headers({ cookie: value }),
+      })
+      .feedback.getAccess();
+
+  expect(await access(cookie)).toEqual({ isAllowed: true });
+  await expect(access('')).rejects.toThrow('Sign in to continue.');
 });
 
 it('refuses other users, signed-out requests and other origins', async () => {

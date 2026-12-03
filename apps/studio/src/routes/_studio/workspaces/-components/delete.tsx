@@ -22,10 +22,9 @@ import { useWorkspace } from '../../-hooks/workspace';
 const route = getRouteApi('/_studio/workspaces/$workspaceId');
 
 export function DeleteWorkspace() {
-  const { selected: workspace, user } = useWorkspace();
+  const { selected: workspace } = useWorkspace();
   const { panel } = route.useSearch();
   const navigate = route.useNavigate();
-  const actorId = user.id;
 
   function onCancel() {
     void navigate({ search: {} });
@@ -50,8 +49,8 @@ export function DeleteWorkspace() {
     try {
       await deleteWorkspace({ data: { id: workspace.id } });
       await Promise.all([
-        queryClient.invalidateQueries({ queryKey: ['workspaces', actorId] }),
-        queryClient.invalidateQueries({ queryKey: ['applications', actorId] }),
+        queryClient.invalidateQueries({ queryKey: ['workspaces'] }),
+        queryClient.invalidateQueries({ queryKey: ['applications'] }),
       ]);
       await navigate({ to: '/workspaces' });
     } catch {

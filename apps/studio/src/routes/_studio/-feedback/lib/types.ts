@@ -9,7 +9,7 @@ export type FeedbackImage = {
 
 export type FeedbackAnnotation = {
   id: string;
-  /** CSS selector used to find the annotated element again. */
+  /** CSS selectors, separated by commas, that find the annotated elements again. */
   selector: string;
   /** Short human-readable description of the element, e.g. `h2 "The Voyage"`. */
   label: string;
@@ -44,8 +44,8 @@ export type PageLayout = {
   /** Size of the captured page in CSS pixels; the screenshot is this, downscaled. */
   width: number;
   height: number;
-  /** Keyed by annotation id; missing when the element couldn't be found. */
-  rects: Record<string, FeedbackRect>;
+  /** Keyed by annotation id; missing when no element could be found. */
+  rects: Record<string, FeedbackRect[]>;
 };
 
 export type FeedbackNotesDraft = {
@@ -69,6 +69,8 @@ export type FeedbackAnnotationDraft = {
 
 /** What the inline annotation editor is open on. */
 export type AnnotationDraft = {
+  /** Stays the same while elements are added, so the open editor keeps its focus. */
+  editorKey: string;
   path: string;
   /** `null` while creating a new annotation. */
   annotationId: string | null;

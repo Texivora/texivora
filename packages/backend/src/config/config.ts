@@ -11,7 +11,7 @@ export class Config extends Context.Service<
       Config,
       Effect.try({
         try: () => parseEnvironment(environment),
-        catch: (cause) => new ConfigurationError({ cause }),
+        catch: (cause) => new ConfigurationError(undefined, { cause }),
       }),
     );
   }

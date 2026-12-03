@@ -130,7 +130,7 @@ Settings page actions use a fixed bottom-right footer outside the scrolling cont
 
 ## 2026-12-01 - Server-filtered settings and inline application registration
 
-Settings name searches use TanStack Pacer with a 300 ms debounce and the validated `settingsQuery` URL value. The applications list additionally validates `workspace` as a UUID search filter. Separate settings queries filter names and ownership in SQL; their actor-scoped cache keys remain under the existing mutation-invalidation prefixes. Literal search escapes SQL wildcard characters. Application-only grants do not authorize owner settings results. No schema or migration change is required.
+Settings name searches use TanStack Pacer with a 300 ms debounce and the validated `settingsQuery` URL value. The applications list additionally validates `workspace` as a UUID search filter. Separate settings queries filter names and ownership in SQL; their cache keys remain under the existing mutation-invalidation prefixes. Literal search escapes SQL wildcard characters. Application-only grants do not authorize owner settings results. No schema or migration change is required.
 
 Settings breadcrumbs use shared shadcn Breadcrumb primitives. Resource creation links sit beside search controls. Application registration is inline at `/studio/settings/applications/new`, using a single TanStack Form with Zod validation for workspace selection and application fields, rather than opening a dialog inside settings. Workspace selection is an unsaved form draft and is not trusted for authorization; the save operation rechecks ownership.
 
@@ -200,8 +200,20 @@ The user asked to move the backend out of Studio and build it with Effect so pri
 
 The user asked for the King of Vinland's Saga feedback button in Studio, visible only to the owner email, with each submission opening a GitHub issue. Everything goes into one issue by default; items can be moved to other issues or kept for later. Issues link to images that only the owner can open. The same content sent twice returns the existing issue. Feedback is not in the audit history, because audit records need a workspace; the request log and the issue itself record it. No migration is needed.
 
+Signing out removes everything the account kept in the browser: cached data and anything in storage whose key starts with `texivora-`, including feedback that was not sent. An expired session or a different account, such as after a sign-in in another tab, reloads the page, which empties its memory. Stored data is cleared when a different account signs in, so the same person keeps unsent feedback. Query keys therefore do not hold a user ID.
+
+During local development, every signed-in user can use feedback. Elsewhere it stays limited to the owner email.
+
+While annotating, clicking an element opens a note, and holding Ctrl (Command on a Mac) while clicking selects several elements for one note. The toolbar also offers the entire page. Touch screens have no key to hold, so they annotate one element or the page. A note's selector field holds comma-separated selectors, so notes saved earlier still work.
+
 Feedback attachments are deleted from R2 when their GitHub issue closes, using a signed, repository-checked Issues webhook and a server-written per-issue file manifest. Split issues retain separate files. Deletion is permanent even if reopened. Partial deletion retains the manifest for operator redelivery; no database migration is required. GitHub webhook configuration and Worker secrets remain deployment prerequisites.
 
 ## 2026-12-02 — Independent automated project releases
 
 Apps and packages use independent Changesets versions with no linked or fixed groups. Private projects are versioned and tagged without npm publishing. The existing six projects receive an initial 0.1.0 changeset; the root manifest is tooling only. PRs carry a changeset or an explicit empty changeset for non-release work. Successful main CI prepares a release PR; merging it applies generated versions/changelogs, and successful CI records immutable per-project tags. GITHUB_TOKEN-created release PRs receive an explicit workflow dispatch so they run CI without an additional secret. Existing automatic app deployments and deployed markers remain separate. No data migration or production configuration is changed by this setup.
+
+## 2026-12-02 — Studio update notice
+
+The user asked for a shadcn toast when an open Studio tab is out of date, only for signed-in users. Each build contains the version from `apps/studio/package.json`. Open tabs ask `/api/version` every five minutes and when the window regains focus.
+
+The `Toaster` is in the root layout so any page can show a toast; the version check belongs to each layout. `_studio` shows a toast with a Refresh action and never refreshes by itself, so unsaved work waits for the user. `_auth` refreshes silently, once per version, only when every field is empty and unfocused. Invitation pages and the website do not check. Refreshing an idle Studio session is not implemented because Studio cannot yet tell whether every form is unchanged. A deploy that does not change the Studio version triggers nothing.

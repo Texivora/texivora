@@ -18,8 +18,7 @@ import { FormActions } from '../../-components/form-actions';
 import { useWorkspace } from '../../-hooks/workspace';
 
 export function WorkspaceForm() {
-  const { user, selected: workspace } = useWorkspace();
-  const actorId = user.id;
+  const { selected: workspace } = useWorkspace();
   const navigate = useNavigate();
 
   function onCancel() {
@@ -49,7 +48,7 @@ export function WorkspaceForm() {
           data: { value, ...(workspace ? { id: workspace.id } : {}) },
         });
         await queryClient.invalidateQueries({
-          queryKey: ['workspaces', actorId],
+          queryKey: ['workspaces'],
         });
 
         if (saved) {
