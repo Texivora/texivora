@@ -4,25 +4,19 @@ import {
   getRequestHeaders,
   setResponseHeader,
 } from '@tanstack/react-start/server';
-import {
-  createPrivateBackend,
-  type OperationInput,
-  type OperationName,
-} from '@texivora/backend/private';
+import { createPrivateBackend } from '@texivora/backend/private';
 
 export function getBackend() {
   return createPrivateBackend(env);
 }
 
-export function callBackend<Name extends OperationName>(
-  name: Name,
-  input: OperationInput<Name>,
-) {
+/** Operations for the current request: `getOperations().{category}.{action}(input)`. */
+export function getOperations() {
   const executionId = crypto.randomUUID();
   setResponseHeader('x-execution-id', executionId);
   setResponseHeader('cache-control', 'private, no-store');
 
-  return getBackend().call(name, input, {
+  return getBackend().operations({
     executionId,
     headers: getRequestHeaders(),
   });

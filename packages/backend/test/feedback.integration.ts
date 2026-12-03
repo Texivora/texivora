@@ -162,10 +162,12 @@ function mockGitHub(isFailing = false) {
 
 it('shows feedback only to the owner', async () => {
   const access = (cookie: string) =>
-    backend.call('getFeedbackAccess', undefined, {
-      executionId: crypto.randomUUID(),
-      headers: new Headers({ cookie }),
-    });
+    backend
+      .operations({
+        executionId: crypto.randomUUID(),
+        headers: new Headers({ cookie }),
+      })
+      .feedback.getAccess();
 
   expect(await access(owner)).toEqual({ isAllowed: true });
   expect(await access(other)).toEqual({ isAllowed: false });

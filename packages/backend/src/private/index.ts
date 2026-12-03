@@ -10,11 +10,9 @@ import {
   handleWorkspaceImage,
 } from './http';
 import {
-  type OperationInput,
-  type OperationName,
-  type OperationOutput,
-  operations,
-} from './operations';
+  createOperationCalls,
+  type OperationDefinition,
+} from './operations/calls';
 import {
   type BackendEnvironment,
   type BackendServices,
@@ -22,10 +20,11 @@ import {
 } from './services';
 
 export type {
+  OperationAction,
+  OperationCalls,
+  OperationCategory,
   OperationInput,
-  OperationName,
-  OperationOutput,
-} from './operations';
+} from './operations/calls';
 
 const imageOperations = {
   GET: 'workspace_image.read',
@@ -45,6 +44,8 @@ function publicMessage(error: unknown) {
     : 'Your request could not be completed. Please try again.';
 }
 
+type OperationRequest = { executionId: string; headers: Headers };
+
 export function createPrivateBackend(environment: BackendEnvironment) {
   async function run<A>(
     effect: Effect.Effect<A, BackendError, BackendServices>,
@@ -63,12 +64,11 @@ export function createPrivateBackend(environment: BackendEnvironment) {
       : { error: Cause.squash(exit.cause) };
   }
 
-  async function call<Name extends OperationName>(
-    name: Name,
-    input: OperationInput<Name>,
-    request: { executionId: string; headers: Headers },
-  ): Promise<OperationOutput<Name>> {
-    const definition = operations[name];
+  async function call(
+    definition: OperationDefinition,
+    input: unknown,
+    request: OperationRequest,
+  ) {
     const logger = createOperationLogger(
       request.executionId,
       definition.operation,
@@ -81,10 +81,8 @@ export function createPrivateBackend(environment: BackendEnvironment) {
       throw new Error('Invalid request input.');
     }
 
-    const execute = definition.run as (
-      value: unknown,
-    ) => Effect.Effect<OperationOutput<Name>, BackendError, BackendServices>;
-    const result = await run(execute(parsed.data), {
+    // Parsed by the definition's own schema just above.
+    const result = await run(definition.run(parsed.data as never), {
       id: request.executionId,
       headers: request.headers,
       logger,
@@ -137,7 +135,10 @@ export function createPrivateBackend(environment: BackendEnvironment) {
   }
 
   return {
-    call,
+    operations: (request: OperationRequest) =>
+      createOperationCalls((definition, input) =>
+        call(definition, input, request),
+      ),
     handleAuth: (request: Request) =>
       respond('auth.request', request, handleAuth(request)),
     handleWorkspaceImage: (request: Request, workspaceId: string) =>

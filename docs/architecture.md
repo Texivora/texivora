@@ -18,7 +18,7 @@ Kernel owns identity, workspace/application lifecycle, authorization, resource s
 
 ## Backend
 
-`packages/backend` holds all server logic as Effect services. Studio may import only `@texivora/backend/private`, from its server code. Each private operation declares its name, input schema and Effect once; member operations get the signed-in user from the session. `@texivora/backend/public` is empty: an operation is public only when it is added there. ESLint enforces these imports.
+`packages/backend` holds all server logic as Effect services. Studio may import only `@texivora/backend/private`, from its server code. Private operations live in `src/private/operations`, one file per category, and are called as `operations.{category}.{action}`. Each is built with `define.member(name)` or `define.anonymous(name)`, an optional `.input(schema)` and `.run(effect)`; without `.input` it accepts no input. Member operations get the signed-in user from the session. `@texivora/backend/public` is empty: an operation is public only when it is added there. ESLint enforces these imports.
 
 Services are built for each request. Expected failures are typed errors. Permission errors keep their message; every other failure reaches the browser as one generic message.
 
