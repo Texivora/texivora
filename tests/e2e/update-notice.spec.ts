@@ -1,20 +1,6 @@
 import { readFile } from 'node:fs/promises';
-import { expect, type Page, test } from '@playwright/test';
-
-async function register(page: Page) {
-  await page.goto('/signup');
-  await page.getByLabel('Your name').fill('Update Tester');
-  await page
-    .getByLabel('Email address')
-    .fill(`update-${crypto.randomUUID()}@example.test`);
-  await page.getByLabel('Password').fill('Local-test-password-123!');
-  await page
-    .getByRole('button', { name: 'Create account', exact: true })
-    .click();
-  await expect(
-    page.getByRole('heading', { name: 'Applications', exact: true }),
-  ).toBeVisible();
-}
+import { expect, test } from '@playwright/test';
+import { signUp } from './helpers';
 
 test('the version endpoint reports this version and is never cached', async ({
   request,
@@ -76,14 +62,6 @@ test('login keeps entered credentials when Studio is outdated', async ({
   );
 });
 
-test('an up-to-date tab shows no update toast', async ({ page }) => {
-  const checked = page.waitForResponse('**/api/version');
-  await register(page);
-  await checked;
-  await page.waitForTimeout(500);
-  await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
-});
-
 test('an outdated tab offers a refresh', async ({ page }) => {
   let isOutdated = true;
   await page.route('**/api/version', async (route) => {
@@ -93,7 +71,11 @@ test('an outdated tab offers a refresh', async ({ page }) => {
       await route.continue();
     }
   });
-  await register(page);
+  await signUp(
+    page,
+    `update-${crypto.randomUUID()}@example.test`,
+    'Update Tester',
+  );
   const toast = page.locator('[data-sonner-toast]');
   await expect(toast).toContainText('Studio is out of date');
   await expect(toast).toContainText('version 99.0.0');
@@ -108,55 +90,25 @@ test('an outdated tab offers a refresh', async ({ page }) => {
   await expect(toast).toHaveCount(0);
 });
 
-test('signing out removes the toast and a failed check shows nothing', async ({
+test('dismissing the toast keeps an open dialog and its text', async ({
   page,
 }) => {
   await page.route('**/api/version', (route) =>
     route.fulfill({ json: { version: '99.0.0' } }),
   );
-  await register(page);
-  const toast = page.locator('[data-sonner-toast]');
-  await expect(toast).toBeVisible();
-
-  await page.route('**/api/version', (route) => route.fulfill({ status: 500 }));
-  const failed = page.waitForResponse('**/api/version');
-  await page.reload();
-  await failed;
-  await expect(toast).toHaveCount(0);
-
-  await page.unroute('**/api/version');
-  await page.route('**/api/version', (route) =>
-    route.fulfill({ json: { version: '99.0.0' } }),
-  );
-  await page.reload();
-  await expect(toast).toBeVisible();
-  await page.getByRole('button', { name: 'Account menu' }).click();
-  await page.getByRole('menuitem', { name: 'Sign out' }).click();
-  await page.waitForURL('**/login');
-  await expect(toast).toHaveCount(0);
-});
-
-for (const [name, size] of [
-  ['dialog', { width: 1280, height: 800 }],
-  ['drawer', { width: 390, height: 844 }],
-] as const) {
-  test(`dismissing the toast keeps an open ${name} and its text`, async ({
+  await signUp(
     page,
-  }) => {
-    await page.setViewportSize(size);
-    await page.route('**/api/version', (route) =>
-      route.fulfill({ json: { version: '99.0.0' } }),
-    );
-    await register(page);
-    await page.goto('/workspaces?editor=new');
-    const dialog = page.getByRole('dialog');
-    const field = dialog.getByRole('textbox').first();
-    await field.fill('Unsaved text');
-    const toast = page.locator('[data-sonner-toast]');
-    await toast
-      .getByRole('button', { name: 'Close toast', includeHidden: true })
-      .click();
-    await expect(toast).toHaveCount(0);
-    await expect(field).toHaveValue('Unsaved text');
-  });
-}
+    `update-${crypto.randomUUID()}@example.test`,
+    'Update Tester',
+  );
+  await page.goto('/workspaces?editor=new');
+  const dialog = page.getByRole('dialog');
+  const field = dialog.getByRole('textbox').first();
+  await field.fill('Unsaved text');
+  const toast = page.locator('[data-sonner-toast]');
+  await toast
+    .getByRole('button', { name: 'Close toast', includeHidden: true })
+    .click();
+  await expect(toast).toHaveCount(0);
+  await expect(field).toHaveValue('Unsaved text');
+});

@@ -88,7 +88,7 @@ jobs:
       - run: pnpm --filter "$PACKAGE" run --if-present build
 
   e2e:
-    name: Browser tests (${{ matrix.app }})
+    name: Browser tests (${{ matrix.app }} ${{ matrix.shard }})
     needs: affected
     if: needs.affected.outputs.e2e != '[]'
     runs-on: ubuntu-latest
@@ -96,9 +96,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: ${{ fromJSON(needs.affected.outputs.e2e) }}
+        include: ${{ fromJSON(needs.affected.outputs.e2e) }}
     env:
       APP: ${{ matrix.app }}
+      SHARD: ${{ matrix.shard }}
     steps:
       - uses: actions/checkout@v7
       - uses: voidzero-dev/setup-vp@v1.22.0
@@ -107,11 +108,11 @@ jobs:
           cache: true
       - run: pnpm setup:local
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:e2e --project "$APP"
+      - run: pnpm test:e2e --project "$APP" --shard "$SHARD"
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: browser-tests-${{ matrix.app }}
+          name: browser-tests-${{ matrix.app }}-${{ strategy.job-index }}
           path: test-results
           retention-days: 7
 

@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
-import { resolveAffected } from './affected.mjs';
+import { planBrowserRuns, resolveAffected } from './affected.mjs';
 
 const workspace = [
   {
@@ -61,6 +61,7 @@ const cases = [
   ],
   ['browser test', ['tests/e2e/website.spec.ts'], [], ['website'], []],
   ['workflow', ['.github/workflows/ci.yml'], all, ['studio', 'website'], []],
+  ['unrelated workflow', ['.github/workflows/pullfrog.yml'], [], [], []],
   [
     'lockfile',
     ['pnpm-lock.yaml'],
@@ -86,3 +87,13 @@ for (const [name, files, packages, e2e, deploy] of cases) {
     });
   });
 }
+
+test('browser tests are shared between machines', () => {
+  assert.deepEqual(planBrowserRuns(['studio', 'website']), [
+    { app: 'studio', shard: '1/3' },
+    { app: 'studio', shard: '2/3' },
+    { app: 'studio', shard: '3/3' },
+    { app: 'website', shard: '1/1' },
+  ]);
+  assert.deepEqual(planBrowserRuns([]), []);
+});

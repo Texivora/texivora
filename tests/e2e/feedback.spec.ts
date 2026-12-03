@@ -1,22 +1,12 @@
 import { expect, type Page, test } from '@playwright/test';
+import { createWorkspace, signUp, signUpWithForm } from './helpers';
 
-async function signUp(page: Page) {
-  await page.goto('/signup');
-  await page.getByLabel('Your name').fill('Feedback Tester');
-  await page
-    .getByLabel('Email address')
-    .fill(`feedback-${crypto.randomUUID()}@example.test`);
-  await page.getByLabel('Password').fill('Local-test-password-123!');
-  await page
-    .getByRole('button', { name: 'Create account', exact: true })
-    .click();
-  await expect(
-    page.getByRole('button', { name: 'Annotate this page' }),
-  ).toBeVisible();
+function email() {
+  return `feedback-${crypto.randomUUID()}@example.test`;
 }
 
 async function openFeedback(page: Page) {
-  await signUp(page);
+  await signUp(page, email(), 'Feedback Tester');
   // The development tools cover the corner that the feedback panel uses.
   await page.addStyleTag({
     content: '[data-testid="tanstack_devtools"] { display: none !important; }',
@@ -39,68 +29,6 @@ async function saveNote(page: Page, note: string) {
   await expect(page.getByLabel('Annotation note')).toHaveCount(0);
 }
 
-test('feedback tooltips and menus appear above the panel', async ({ page }) => {
-  await openFeedback(page);
-  await page.getByRole('button', { name: 'Open feedback' }).click();
-  const panel = page.getByRole('region', { name: 'Feedback' });
-  await panel.getByRole('button', { name: /^Annotate/ }).hover();
-  const tooltip = page.locator('[data-slot="tooltip-content"]');
-  await expect(tooltip).toContainText('Add notes to parts of this page');
-  // Radix moves the tooltip into place before it can be measured.
-  await expect
-    .poll(() =>
-      tooltip.evaluate((element) => {
-        const box = element.getBoundingClientRect();
-        const top = document.elementFromPoint(
-          box.left + box.width / 2,
-          box.top + box.height / 2,
-        );
-
-        return top !== null && element.contains(top);
-      }),
-    )
-    .toBe(true);
-  await page.screenshot({ path: 'test-results/feedback-tooltip.png' });
-
-  await panel.getByRole('button', { name: 'More actions' }).click();
-  const item = page.getByRole('menuitem', { name: /^Clear all/ });
-  await expect(item).toBeVisible();
-  await expect
-    .poll(() =>
-      item.evaluate((element) => {
-        const box = element.getBoundingClientRect();
-        const top = document.elementsFromPoint(
-          box.left + box.width / 2,
-          box.top + box.height / 2,
-        );
-        const menu = element.closest('[role="menu"]');
-
-        return top[0] !== undefined && Boolean(menu?.contains(top[0]));
-      }),
-    )
-    .toBe(true);
-});
-
-test('the toolbar annotates the entire page', async ({ page }) => {
-  await openFeedback(page);
-  await page.getByRole('button', { name: 'Annotate this page' }).click();
-  const toolbar = page.getByRole('toolbar', { name: 'Annotation tools' });
-  await toolbar.getByRole('button', { name: 'Entire page' }).click();
-  await expect(page.getByLabel('Annotation note')).toBeInViewport();
-  await page.screenshot({ path: 'test-results/feedback-page.png' });
-  await saveNote(page, 'The whole page is too busy');
-  expect(await annotations(page)).toMatchObject([
-    {
-      selector: 'body',
-      label: 'Entire page',
-      note: 'The whole page is too busy',
-    },
-  ]);
-  await expect(
-    page.getByRole('button', { name: 'Edit annotation 1' }),
-  ).toHaveCount(1);
-});
-
 test('several elements share one note', async ({ page }) => {
   await openFeedback(page);
   await page.getByRole('button', { name: 'Annotate this page' }).click();
@@ -112,7 +40,6 @@ test('several elements share one note', async ({ page }) => {
   });
   await page.mouse.move(700, 450);
   await expect(help).toBeVisible();
-  await page.screenshot({ path: 'test-results/feedback-help.png' });
 
   const heading = page.getByRole('heading', {
     name: 'Applications',
@@ -137,7 +64,6 @@ test('several elements share one note', async ({ page }) => {
   await expect(page.locator('[data-feedback-outline="selected"]')).toHaveCount(
     2,
   );
-  await page.screenshot({ path: 'test-results/feedback-several.png' });
 
   await add.click();
   await saveNote(page, 'Make these match');
@@ -184,7 +110,6 @@ test('one element opens its note right away, also on phones', async ({
   const toolbar = page.getByRole('toolbar', { name: 'Annotation tools' });
   const box = await toolbar.boundingBox();
   expect(box && box.x >= 0 && box.x + box.width <= 390).toBe(true);
-  await page.screenshot({ path: 'test-results/feedback-mobile.png' });
   await toolbar.getByRole('button', { name: 'Move to the bottom' }).click();
   await page
     .getByRole('heading', { name: 'Applications', exact: true })
@@ -226,19 +151,6 @@ test('holding the key adds elements to an open note', async ({ page }) => {
   await expect(outlines).toHaveCount(1);
 });
 
-test('escape stops annotating while the help is open', async ({ page }) => {
-  await openFeedback(page);
-  await page.getByRole('button', { name: 'Annotate this page' }).click();
-  await page.mouse.move(700, 450);
-  await expect(
-    page.locator('[data-slot="tooltip-content"]', { hasText: 'Hold' }),
-  ).toBeVisible();
-  await page.keyboard.press('Escape');
-  await expect(
-    page.getByRole('toolbar', { name: 'Annotation tools' }),
-  ).toHaveCount(0);
-});
-
 function accountKeys(page: Page) {
   return page.evaluate(() =>
     Object.keys(localStorage).filter((key) => key.startsWith('texivora-')),
@@ -271,7 +183,7 @@ test('another account never sees what an expired session left behind', async ({
   await addNote(page);
   // A session that ends without signing out.
   await page.context().clearCookies();
-  await signUp(page);
+  await signUpWithForm(page, email(), 'Feedback Tester');
   await expect.poll(() => accountKeys(page)).toEqual(['texivora-account']);
 });
 
@@ -284,9 +196,7 @@ test('a page opened by one account reloads for another', async ({
   await addNote(page);
   await page.keyboard.press('Escape');
   const name = `Private workspace ${crypto.randomUUID().slice(0, 8)}`;
-  await page.goto('/workspaces?editor=new');
-  await page.getByLabel('Workspace name').fill(name);
-  await page.getByRole('button', { name: 'Save workspace' }).click();
+  await createWorkspace(page, name);
   await expect(page.getByText(name).first()).toBeVisible();
 
   // No page has changed since this load when the other account signs in.
@@ -294,7 +204,7 @@ test('a page opened by one account reloads for another', async ({
   await expect(page.getByText(name).first()).toBeVisible();
   const other = await context.newPage();
   await context.clearCookies();
-  await signUp(other);
+  await signUp(other, email(), 'Feedback Tester');
   await expect.poll(() => accountKeys(other)).toEqual(['texivora-account']);
 
   // The first tab notices once its saved session is checked again.

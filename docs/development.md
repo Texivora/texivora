@@ -26,7 +26,9 @@ Run `pnpm format:check`, `pnpm typecheck`, `pnpm test`, `pnpm test:integration`,
 
 ## Pipelines
 
-`scripts/affected.mjs` decides what runs. CI checks only changed packages and the packages that depend on them, and runs browser tests only for affected apps. Documentation-only changes run only formatting. Lockfile and shared config changes run everything.
+`scripts/affected.mjs` decides what runs. CI checks only changed packages and the packages that depend on them, and runs browser tests only for affected apps. Documentation-only changes run only formatting. Lockfile, shared config and `ci.yml` changes run everything; other workflow files run only formatting and release checks. Three machines share Studio's browser tests. Playwright splits them in file order, so check the balance of the three jobs when adding tests.
+
+Browser tests create accounts through the auth API and open forms directly, using `tests/e2e/helpers.ts`. `workspaces.spec.ts` tests the signup form and the menus that lead to those forms.
 
 A push to main deploys affected apps after CI passes: Studio (D1 migrations first), then Website. Each deploy is smoke tested and recorded with a `deployed/<app>` tag. The next push compares each app with its tag, so a failed deploy is retried. Migrations run before the new code, so each must also work with the old code.
 

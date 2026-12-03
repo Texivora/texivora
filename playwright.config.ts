@@ -2,7 +2,8 @@ import { defineConfig } from '@playwright/test';
 
 export default defineConfig({
   testDir: './tests/e2e',
-  fullyParallel: false,
+  // Lets CI share single tests, not only whole files, between machines.
+  fullyParallel: true,
   workers: 1,
   use: {
     baseURL: 'http://localhost:3000',
