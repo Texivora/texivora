@@ -296,14 +296,19 @@ jobs:
       # Merges only the tested commit. A newer one has its own run.
       - id: merge
         run: |
-          RELEASE_PR=$(gh pr list --head changeset-release/main --base main --state open --json number,headRefOid --jq ".[] | select(.headRefOid == \"$GITHUB_SHA\") | .number")
+          RELEASE_PR=$(gh pr list --head changeset-release/main --base main --state all --json number,state,headRefOid --jq "[.[] | select(.headRefOid == \"$GITHUB_SHA\" and .state != \"CLOSED\")][0] // empty | \"(.number) (.state)\"")
+          read -r NUMBER STATE <<< "$RELEASE_PR"
 
-          if [ -z "$RELEASE_PR" ]; then
-            echo "No open release PR has the commit $GITHUB_SHA."
+          if [ -z "$NUMBER" ]; then
+            echo "No open or merged release PR has the commit $GITHUB_SHA."
             exit 0
           fi
 
-          gh pr merge "$RELEASE_PR" --merge --match-head-commit "$GITHUB_SHA"
+          # Already merged when this job is run again after the next step failed.
+          if [ "$STATE" = "OPEN" ]; then
+            gh pr merge "$NUMBER" --merge --match-head-commit "$GITHUB_SHA"
+          fi
+
           echo "merged=true" >> "$GITHUB_OUTPUT"
       # Merges by GITHUB_TOKEN start no push workflow.
       - name: Run CI for main
