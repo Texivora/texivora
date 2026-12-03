@@ -1,5 +1,8 @@
 import { useDrawerViewport } from '@texivora/ui/hooks/use-drawer-viewport';
-import { keepOpenForToast } from '@texivora/ui/lib/keep-open-for-toast';
+import {
+  keepOpenOnEscape,
+  keepOpenOnPress,
+} from '@texivora/ui/lib/keep-dialog-open';
 import { cn } from '@texivora/ui/lib/utils';
 import type * as React from 'react';
 import { Drawer as DrawerPrimitive } from 'vaul';
@@ -70,6 +73,7 @@ function DrawerOverlay({
 function DrawerContent({
   className,
   children,
+  onEscapeKeyDown,
   onPointerDownOutside,
   style,
   ...props
@@ -81,8 +85,12 @@ function DrawerContent({
       <DrawerOverlay />
       <DrawerPrimitive.Content
         data-slot='drawer-content'
+        onEscapeKeyDown={(event) => {
+          keepOpenOnEscape(event);
+          onEscapeKeyDown?.(event);
+        }}
         onPointerDownOutside={(event) => {
-          keepOpenForToast(event);
+          keepOpenOnPress(event);
           onPointerDownOutside?.(event);
         }}
         className={cn(

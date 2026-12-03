@@ -1,6 +1,6 @@
 // Prints, as GitHub Actions outputs, what a change affects:
 //   packages  packages to check (changed ones and the packages that depend on them)
-//   e2e       browser test projects to run
+//   e2e       browser test runs, each one app and its share of the tests
 //   deploy    apps to deploy
 // BASE_SHA compares everything with one commit. Without it, each app is compared
 // with its own deployed/<app> tag, so a failed deploy is retried by the next push.
@@ -9,6 +9,8 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 const apps = ['studio', 'website'];
+// How many machines share each app's browser tests.
+const browserMachines = { studio: 3, website: 1 };
 
 function readWorkspace() {
   const directories = ['apps', 'packages'].flatMap((root) =>
@@ -58,7 +60,7 @@ export function resolveAffected(files, workspace) {
       file.startsWith(`${directory}/`),
     );
     const isInert =
-      /^\.changeset\/|\.md$|^docs\/|^\.agents\/|^\.claude\/|^\.vscode\/|^(jfdevelops|biome)\.json$|^eslint\.config\.js$|^compose\.yaml$|^\.env\.example$|^\.gitignore$/.test(
+      /^\.changeset\/|\.md$|^docs\/|^\.github\/workflows\/(?!ci\.yml$)|^\.agents\/|^\.claude\/|^\.vscode\/|^(jfdevelops|biome)\.json$|^eslint\.config\.js$|^compose\.yaml$|^\.env\.example$|^\.gitignore$/.test(
         file,
       );
 
@@ -102,6 +104,15 @@ export function resolveAffected(files, workspace) {
     e2e: apps.filter((app) => e2e.has(app)),
     deploy: apps.filter((app) => shipped.has(`@texivora/${app}`)),
   };
+}
+
+export function planBrowserRuns(e2e) {
+  return e2e.flatMap((app) =>
+    Array.from({ length: browserMachines[app] }, (_, index) => ({
+      app,
+      shard: `${index + 1}/${browserMachines[app]}`,
+    })),
+  );
 }
 
 // Undefined means the base cannot be compared, so everything is affected.
@@ -155,7 +166,9 @@ function main() {
     };
   }
 
-  for (const [key, value] of Object.entries(result)) {
+  const outputs = { ...result, e2e: planBrowserRuns(result.e2e) };
+
+  for (const [key, value] of Object.entries(outputs)) {
     console.log(`${key}=${JSON.stringify(value)}`);
   }
 }

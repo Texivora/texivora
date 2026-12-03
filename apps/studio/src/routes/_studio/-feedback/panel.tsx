@@ -319,6 +319,7 @@ export function FeedbackPanel() {
           </FeedbackHint>
           <DropdownMenuContent
             data-feedback-ui
+            data-above-dialogs
             align='end'
             className='z-100 w-auto'
           >

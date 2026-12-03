@@ -12,7 +12,7 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { checkCoverage } from './check-changesets.mjs';
-import { planReleaseTags } from './tag-releases.mjs';
+import { planReleaseTags, readReleaseNotes } from './tag-releases.mjs';
 
 const projects = [
   {
@@ -86,6 +86,15 @@ test('plans independent, immutable tags and refuses public publishing', () => {
     () => planReleaseTags([{ ...projects[0], private: false }], []),
     /private projects only/,
   );
+});
+
+test('release notes hold one version only', () => {
+  const changelog =
+    '# Studio\n\n## 0.10.0\n\n- Newer\n\n## 0.1.0\n\n### Minor\n\n- First\n';
+
+  assert.equal(readReleaseNotes(changelog, '0.10.0'), '- Newer');
+  assert.equal(readReleaseNotes(changelog, '0.1.0'), '### Minor\n\n- First');
+  assert.equal(readReleaseNotes(changelog, '9.0.0'), '');
 });
 
 test('Changesets versions private apps independently, generates changelogs and consumes entries', () => {

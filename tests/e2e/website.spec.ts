@@ -23,17 +23,12 @@ test('the website is separate from Studio and links to its sign-in', async ({
     await expect(link).toHaveAttribute('href', `${studio}/login`);
   }
 
-  await page.screenshot({ path: 'test-results/landing.png', fullPage: true });
   await page.setViewportSize({ width: 390, height: 844 });
   expect(
     await page.evaluate(
       () => document.documentElement.scrollWidth <= window.innerWidth,
     ),
   ).toBe(true);
-  await page.screenshot({
-    path: 'test-results/landing-mobile.png',
-    fullPage: true,
-  });
   await page
     .getByRole('navigation', { name: 'Account navigation' })
     .getByRole('link', { name: 'Open Studio' })

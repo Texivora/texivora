@@ -1,5 +1,6 @@
 import { formatForDisplay, useHotkey } from '@tanstack/react-hotkeys';
 import { Button } from '@texivora/ui/components/button';
+import { FocusScope } from '@texivora/ui/components/focus-scope';
 import { Kbd } from '@texivora/ui/components/kbd';
 import {
   Tooltip,
@@ -26,6 +27,7 @@ export function FeedbackFab() {
     pages,
     panelOpen,
     setPanelOpen,
+    reviewOpen,
     annotating,
     setAnnotating,
   } = useFeedback();
@@ -42,10 +44,21 @@ export function FeedbackFab() {
   useHotkey('Mod+Shift+F', () => setPanelOpen(!panelOpen));
   useHotkey('Mod+Shift+A', () => setAnnotating(!annotating));
 
+  // The review is itself a dialog, so nothing may cover it.
+  if (reviewOpen) {
+    return null;
+  }
+
   return (
     <div
       data-feedback-ui
-      className='fixed right-4 bottom-4 z-90 flex flex-col items-end sm:right-6 sm:bottom-6'
+      data-above-dialogs
+      className={cn(
+        'pointer-events-auto fixed right-4 bottom-4 z-90 flex flex-col items-end sm:right-6 sm:bottom-6',
+        // Clear of a drawer's actions, which fill its top and bottom edges.
+        !panelOpen &&
+          'in-[body:has([data-vaul-drawer][data-state=open])]:right-2 in-[body:has([data-vaul-drawer][data-state=open])]:bottom-1/2',
+      )}
     >
       <motion.div
         layout
@@ -70,7 +83,15 @@ export function FeedbackFab() {
               exit={{ opacity: 0, transition: fadeOut }}
               className='w-[min(22rem,calc(100vw-2rem))]'
             >
-              <FeedbackPanel key={pathname} />
+              <FocusScope
+                asChild
+                onMountAutoFocus={(event) => event.preventDefault()}
+                onUnmountAutoFocus={(event) => event.preventDefault()}
+              >
+                <div>
+                  <FeedbackPanel key={pathname} />
+                </div>
+              </FocusScope>
             </motion.section>
           ) : (
             <motion.div
@@ -106,13 +127,16 @@ export function FeedbackFab() {
                   {annotating ? <Kbd>{formatForDisplay('Escape')}</Kbd> : null}
                 </TooltipContent>
               </Tooltip>
-              <span className='h-5 w-px bg-primary-foreground/20' aria-hidden />
+              <span
+                className='h-5 w-px bg-primary-foreground/20 in-[body:has([data-vaul-drawer][data-state=open])]:hidden'
+                aria-hidden
+              />
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button
                     type='button'
                     size='lg'
-                    className='h-11 gap-2 rounded-full pr-4 pl-3 text-sm'
+                    className='h-11 gap-2 rounded-full pr-4 pl-3 text-sm in-[body:has([data-vaul-drawer][data-state=open])]:hidden'
                     aria-label={
                       count > 0
                         ? `Open feedback (${count} saved)`

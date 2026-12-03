@@ -88,7 +88,7 @@ jobs:
       - run: pnpm --filter "$PACKAGE" run --if-present build
 
   e2e:
-    name: Browser tests (${{ matrix.app }})
+    name: Browser tests (${{ matrix.app }} ${{ matrix.shard }})
     needs: affected
     if: needs.affected.outputs.e2e != '[]'
     runs-on: ubuntu-latest
@@ -96,9 +96,10 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        app: ${{ fromJSON(needs.affected.outputs.e2e) }}
+        include: ${{ fromJSON(needs.affected.outputs.e2e) }}
     env:
       APP: ${{ matrix.app }}
+      SHARD: ${{ matrix.shard }}
     steps:
       - uses: actions/checkout@v7
       - uses: voidzero-dev/setup-vp@v1.22.0
@@ -107,11 +108,11 @@ jobs:
           cache: true
       - run: pnpm setup:local
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:e2e --project "$APP"
+      - run: pnpm test:e2e --project "$APP" --shard "$SHARD"
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: browser-tests-${{ matrix.app }}
+          name: browser-tests-${{ matrix.app }}-${{ strategy.job-index }}
           path: test-results
           retention-days: 7
 
@@ -129,7 +130,7 @@ jobs:
   deploy:
     name: Deploy ${{ matrix.app }}
     needs: [affected, passed]
-    if: ${{ !cancelled() && needs.passed.result == 'success' && github.event_name == 'push' && needs.affected.outputs.deploy != '[]' }}
+    if: ${{ !cancelled() && needs.passed.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.affected.outputs.deploy != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:
@@ -239,7 +240,7 @@ jobs:
   release:
     name: Prepare project releases
     needs: passed
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
@@ -254,7 +255,9 @@ jobs:
         with:
           node-version: "24"
           cache: true
-      - name: Tag released project versions
+      - name: Tag and publish released project versions
+        env:
+          GH_TOKEN: ${{ github.token }}
         run: pnpm release:tag
       - name: Create or update release PR
         id: changesets
@@ -264,7 +267,7 @@ jobs:
           commit-message: "chore(release): version projects"
           pr-title: "chore(release): version projects"
       # GITHUB_TOKEN-created PRs do not trigger pull_request workflows.
-      # workflow_dispatch is allowed and runs the same CI, without deploying.
+      # workflow_dispatch is allowed and runs the same CI, which then merges the PR.
       - name: Run CI for the release PR
         if: steps.changesets.outputs.pr-number != ''
         env:
@@ -274,3 +277,40 @@ jobs:
         run: |
           RELEASE_BRANCH=$(gh pr view "$RELEASE_PR" --json headRefName --jq .headRefName)
           gh workflow run ci.yml --ref "$RELEASE_BRANCH"
+
+  # Runs in the CI that the release job starts for the release PR.
+  merge-release:
+    name: Merge release PR
+    needs: passed
+    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/changeset-release/main'
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    permissions:
+      contents: write
+      pull-requests: write
+      actions: write
+    env:
+      GH_TOKEN: ${{ github.token }}
+      GH_REPO: ${{ github.repository }}
+    steps:
+      # Merges only the tested commit. A newer one has its own run.
+      - id: merge
+        run: |
+          RELEASE_PR=$(gh pr list --head changeset-release/main --base main --state all --json number,state,headRefOid --jq "[.[] | select(.headRefOid == \"$GITHUB_SHA\" and .state != \"CLOSED\")][0] // empty | [.number, .state] | @tsv")
+          read -r NUMBER STATE <<< "$RELEASE_PR"
+
+          if [ -z "$NUMBER" ]; then
+            echo "No open or merged release PR has the commit $GITHUB_SHA."
+            exit 0
+          fi
+
+          # Already merged when this job is run again after the next step failed.
+          if [ "$STATE" = "OPEN" ]; then
+            gh pr merge "$NUMBER" --merge --match-head-commit "$GITHUB_SHA"
+          fi
+
+          echo "merged=true" >> "$GITHUB_OUTPUT"
+      # Merges by GITHUB_TOKEN start no push workflow.
+      - name: Run CI for main
+        if: steps.merge.outputs.merged == 'true'
+        run: gh workflow run ci.yml --ref main

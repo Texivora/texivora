@@ -205,7 +205,12 @@ export function FeedbackAnnotations() {
         setAnnotating(false);
       }
     },
-    { enabled: annotating || activeDraft !== null, ignoreInputs: false },
+    {
+      enabled: annotating || activeDraft !== null,
+      ignoreInputs: false,
+      // Hotkeys without a scope leave Escape to the dialog that has focus.
+      scope: 'feedback',
+    },
   );
 
   return (
@@ -262,7 +267,6 @@ export function FeedbackAnnotations() {
         <AnnotationEditor
           key={activeDraft.editorKey}
           draft={activeDraft}
-          onDismiss={() => setDraft(null)}
           onClose={() => {
             setDraft(null);
             setSelected([]);
