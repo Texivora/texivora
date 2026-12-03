@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-router';
 import { z } from 'zod';
 import { getFeedbackAccess, getSession } from '../server/functions';
+import { UpdateNotice } from './_studio/-components/update-notice';
 import { Feedback } from './_studio/-feedback/feedback';
 import { StudioShell } from './_studio/-layout';
 
@@ -49,6 +50,7 @@ function Studio() {
         <Outlet />
       </StudioShell>
       <Feedback />
+      <UpdateNotice />
     </>
   );
 }

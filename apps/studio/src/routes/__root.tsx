@@ -6,6 +6,7 @@ import {
   Outlet,
   Scripts,
 } from '@tanstack/react-router';
+import { Toaster } from '@texivora/ui/components/sonner';
 import { lazy, Suspense } from 'react';
 import stylesheet from '../styles/app.css?url';
 import { RootError } from './-components/error';
@@ -41,6 +42,7 @@ function Root() {
       </head>
       <body>
         <QueryClientProvider client={queryClient}>
+          <Toaster closeButton position='top-right' />
           <Outlet />
           {Devtools ? (
             <ClientOnly>

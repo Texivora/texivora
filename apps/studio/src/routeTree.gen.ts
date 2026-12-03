@@ -17,6 +17,7 @@ import { Route as StudioIndexRouteImport } from './routes/_studio/index'
 import { Route as StudioSettingsRouteImport } from './routes/_studio/settings'
 import { Route as ApiFeedbackRouteImport } from './routes/api/feedback'
 import { Route as ApiFeedbackWebhookRouteImport } from './routes/api/feedback-webhook'
+import { Route as ApiVersionRouteImport } from './routes/api/version'
 import { Route as InvitationsTokenRouteImport } from './routes/invitations/$token'
 import { Route as StudioSplatRouteImport } from './routes/studio.$'
 import { Route as StudioApplicationsIndexRouteImport } from './routes/_studio/applications/index'
@@ -70,6 +71,11 @@ const ApiFeedbackRoute = ApiFeedbackRouteImport.update({
 const ApiFeedbackWebhookRoute = ApiFeedbackWebhookRouteImport.update({
   id: '/api/feedback-webhook',
   path: '/api/feedback-webhook',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const ApiVersionRoute = ApiVersionRouteImport.update({
+  id: '/api/version',
+  path: '/api/version',
   getParentRoute: () => rootRouteImport,
 } as any)
 const InvitationsTokenRoute = InvitationsTokenRouteImport.update({
@@ -169,6 +175,7 @@ export interface FileRoutesByFullPath {
   '/settings': typeof StudioSettingsRouteWithChildren
   '/api/feedback': typeof ApiFeedbackRoute
   '/api/feedback-webhook': typeof ApiFeedbackWebhookRoute
+  '/api/version': typeof ApiVersionRoute
   '/invitations/$token': typeof InvitationsTokenRoute
   '/studio/$': typeof StudioSplatRoute
   '/applications/$applicationId': typeof StudioApplicationsApplicationIdRoute
@@ -192,6 +199,7 @@ export interface FileRoutesByTo {
   '/signup': typeof AuthSignupRoute
   '/api/feedback': typeof ApiFeedbackRoute
   '/api/feedback-webhook': typeof ApiFeedbackWebhookRoute
+  '/api/version': typeof ApiVersionRoute
   '/invitations/$token': typeof InvitationsTokenRoute
   '/studio/$': typeof StudioSplatRoute
   '/applications/$applicationId': typeof StudioApplicationsApplicationIdRoute
@@ -218,6 +226,7 @@ export interface FileRoutesById {
   '/_studio/settings': typeof StudioSettingsRouteWithChildren
   '/api/feedback': typeof ApiFeedbackRoute
   '/api/feedback-webhook': typeof ApiFeedbackWebhookRoute
+  '/api/version': typeof ApiVersionRoute
   '/invitations/$token': typeof InvitationsTokenRoute
   '/studio/$': typeof StudioSplatRoute
   '/_studio/': typeof StudioIndexRoute
@@ -245,6 +254,7 @@ export interface FileRouteTypes {
     | '/settings'
     | '/api/feedback'
     | '/api/feedback-webhook'
+    | '/api/version'
     | '/invitations/$token'
     | '/studio/$'
     | '/applications/$applicationId'
@@ -268,6 +278,7 @@ export interface FileRouteTypes {
     | '/signup'
     | '/api/feedback'
     | '/api/feedback-webhook'
+    | '/api/version'
     | '/invitations/$token'
     | '/studio/$'
     | '/applications/$applicationId'
@@ -293,6 +304,7 @@ export interface FileRouteTypes {
     | '/_studio/settings'
     | '/api/feedback'
     | '/api/feedback-webhook'
+    | '/api/version'
     | '/invitations/$token'
     | '/studio/$'
     | '/_studio/'
@@ -317,6 +329,7 @@ export interface RootRouteChildren {
   StudioRoute: typeof StudioRouteWithChildren
   ApiFeedbackRoute: typeof ApiFeedbackRoute
   ApiFeedbackWebhookRoute: typeof ApiFeedbackWebhookRoute
+  ApiVersionRoute: typeof ApiVersionRoute
   InvitationsTokenRoute: typeof InvitationsTokenRoute
   StudioSplatRoute: typeof StudioSplatRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
@@ -381,6 +394,13 @@ declare module '@tanstack/react-router' {
       path: '/api/feedback-webhook'
       fullPath: '/api/feedback-webhook'
       preLoaderRoute: typeof ApiFeedbackWebhookRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/api/version': {
+      id: '/api/version'
+      path: '/api/version'
+      fullPath: '/api/version'
+      preLoaderRoute: typeof ApiVersionRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/invitations/$token': {
@@ -560,6 +580,7 @@ const rootRouteChildren: RootRouteChildren = {
   StudioRoute: StudioRouteWithChildren,
   ApiFeedbackRoute: ApiFeedbackRoute,
   ApiFeedbackWebhookRoute: ApiFeedbackWebhookRoute,
+  ApiVersionRoute: ApiVersionRoute,
   InvitationsTokenRoute: InvitationsTokenRoute,
   StudioSplatRoute: StudioSplatRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
