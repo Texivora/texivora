@@ -1,7 +1,7 @@
 {
   "name": "@texivora/ui",
   "private": true,
-  "version": "0.2.1",
+  "version": "0.3.0",
   "type": "module",
   "exports": {
     "./components": "./src/components/index.ts",
