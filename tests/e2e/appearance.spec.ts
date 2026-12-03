@@ -45,10 +45,17 @@ test('appearance defaults to circular, updates every app icon, and syncs after a
   await dialog
     .getByRole('radio', { name: 'Rounded square', exact: true })
     .focus();
-  await page.keyboard.press('ArrowRight');
-  await expect(
-    dialog.getByRole('radio', { name: 'Square', exact: true }),
-  ).toBeChecked();
+  // Radix moves focus asynchronously and selects while the arrow key is held.
+  await page.keyboard.down('ArrowRight');
+
+  try {
+    await expect(
+      dialog.getByRole('radio', { name: 'Square', exact: true }),
+    ).toBeChecked();
+  } finally {
+    await page.keyboard.up('ArrowRight');
+  }
+
   await expect(dialog.getByRole('status')).toHaveText('Appearance saved.');
   await page.goto('/settings/applications');
   await expect(dialog.locator('[data-icon-shape="square"]')).toHaveCount(1);
