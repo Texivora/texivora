@@ -1,5 +1,15 @@
 # @texivora/ui
 
+## 0.2.0
+
+### Minor Changes
+
+- 664ca8a: Show a toast with a Refresh button when an open Studio tab is out of date. Refresh login and signup pages silently when their fields are empty. Add the shared shadcn Sonner toast. Clicking a toast no longer closes an open dialog or drawer.
+
+### Patch Changes
+
+- 38b88ff: Show the Texivora icon in browser tabs and on phone home screens.
+
 ## 0.1.0
 
 ### Minor Changes

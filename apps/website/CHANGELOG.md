@@ -1,5 +1,14 @@
 # @texivora/website
 
+## 0.1.1
+
+### Patch Changes
+
+- 38b88ff: Show the Texivora icon in browser tabs and on phone home screens.
+- Updated dependencies [38b88ff]
+- Updated dependencies [664ca8a]
+  - @texivora/ui@0.2.0
+
 ## 0.1.0
 
 ### Minor Changes
