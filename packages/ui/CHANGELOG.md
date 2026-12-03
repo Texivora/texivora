@@ -1,5 +1,11 @@
 # @texivora/ui
 
+## 0.2.1
+
+### Patch Changes
+
+- ea98f5e: Make feedback work while a drawer or dialog is open. Keep annotation tools off the feedback review.
+
 ## 0.2.0
 
 ### Minor Changes
