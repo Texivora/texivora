@@ -160,11 +160,20 @@ jobs:
         run: |
           git tag --force "deployed/$APP"
           git push --force origin "refs/tags/deployed/$APP"
+
+  notify-deploy:
+    name: Notify Discord of deployment
+    needs: [affected, deploy]
+    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 2
+    steps:
+      - uses: actions/checkout@v7
       - name: Notify Discord of deploy
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_DEPLOYS }}
-          # Matrix app id and GitHub metadata — passed via env to keep the shell script free of ${{ }} expansion.
-          APP: ${{ matrix.app }}
+          APPS: ${{ needs.affected.outputs.deploy }}
+          REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}
           SHA: ${{ github.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
         run: |
@@ -173,16 +182,33 @@ jobs:
             exit 0
           fi
 
-          SHORT_SHA="${SHA:0:7}"
-          PACKAGE_NAME=$(jq -r .name "apps/${APP}/package.json")
-          VERSION=$(jq -r .version "apps/${APP}/package.json")
-          PAYLOAD=$(jq -n \
-            --arg name "$PACKAGE_NAME" \
-            --arg version "$VERSION" \
-            --arg sha "$SHORT_SHA" \
-            --arg url "$RUN_URL" \
-            --arg ts "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            '{embeds: [{title: ("✅ Deployed " + $name + "@" + $version), description: ("`" + $sha + "` is live.\n[View run](" + $url + ")"), url: $url, color: 5763719, timestamp: $ts}]}')
+          PAYLOAD=$(node --input-type=module <<'NODE'
+          import { readFileSync } from 'node:fs';
+          import { readReleaseNotes } from './scripts/tag-releases.mjs';
+
+          const projects = JSON.parse(process.env.APPS).map((app) => {
+            const directory = `apps/${app}`;
+            const { name, version } = JSON.parse(readFileSync(`${directory}/package.json`, 'utf8'));
+            const notes = readReleaseNotes(readFileSync(`${directory}/CHANGELOG.md`, 'utf8'), version);
+            const changelogUrl = `${process.env.REPOSITORY_URL}/blob/${process.env.SHA}/${directory}/CHANGELOG.md`;
+            const excerpt = notes.length > 1600 ? `${notes.slice(0, 1600)}…` : notes;
+
+            return `**${name}@${version}**\n${excerpt || 'No release notes recorded.'}\n[Full changelog](${changelogUrl})`;
+          });
+          const description = `${projects.join('\n\n')}\n\n\`${process.env.SHA.slice(0, 7)}\` is live.\n[View run](${process.env.RUN_URL})`;
+
+          console.log(JSON.stringify({
+            allowed_mentions: { parse: [] },
+            embeds: [{
+              title: '✅ Deployment complete',
+              description,
+              url: process.env.RUN_URL,
+              color: 5763719,
+              timestamp: new Date().toISOString(),
+            }],
+          }));
+          NODE
+          )
 
           HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
             -H "Content-Type: application/json" \
