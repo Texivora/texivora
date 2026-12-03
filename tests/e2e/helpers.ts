@@ -7,7 +7,11 @@ const password = 'Local-test-password-123!';
 // the development tools appear. A new server compiles its first page slowly.
 export async function waitForHydration(page: Page) {
   await expect(
-    page.getByRole('button', { name: 'Open TanStack Devtools' }),
+    page.getByRole('button', {
+      name: 'Open TanStack Devtools',
+      // An open modal hides the tools from the accessibility tree.
+      includeHidden: true,
+    }),
   ).toBeAttached({ timeout: 20_000 });
 }
 
