@@ -83,7 +83,7 @@ pnpm --filter @texivora/website deploy:production
 
 Alpha is a config only: its Worker was renamed to texivora-website. `deploy:alpha` would create it again. Before risky database work, run `wrangler d1 time-travel info DB --env production` and keep the bookmark; restore by bookmark, not timestamp.
 
-The top-level D1 ID is a local placeholder. Before production deployment, provision separate development/staging/production bindings, configure real resource IDs and secrets, apply reviewed remote migrations, verify access and cookie behavior, test delivery, and rehearse D1 plus R2 recovery. The prior local PostgreSQL dump/restore rehearsal does not establish D1 recovery. Production latency/cost, retention and remote smoke tests remain open. Package publishing and plugin releases remain deferred to their roadmap stages.
+The top-level D1 ID is a local placeholder. Production and alpha have separate remote D1 and R2 resources, configured under their Wrangler environments. Production is deployed with invitation-only signup and Cloudflare email delivery; application invitations are user-confirmed working. D1 bookmark recovery was exercised in alpha, and a disposable production R2 object was restored from a saved copy during the 2026-12-03 closeout. These rehearsals do not establish automated backups or production-wide recovery guarantees. See [closeout evidence](stage-one.md#stage-1-closeout-evidence) and [recovery and retention](operations.md#stage-1-recovery-and-retention) for measured checks and remaining limits. Package publishing and plugin releases remain deferred to their roadmap stages.
 
 ## Formatting
 

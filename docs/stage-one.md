@@ -2,11 +2,12 @@
 
 Cloudflare-native D1 supersedes the PostgreSQL target as of 2026-12-02. Historical PostgreSQL migrations remain for reference and existing volumes are preserved; they are not the active setup. Existing PostgreSQL records are not automatically copied to D1. See [the D1 security boundary](security.md#stage-1-d1-security-boundary).
 
-The local central-management slice implements workspace and application create/list/update, workspace images, external URLs and descriptions, email/password identity, application-only client invitations, revocation, transactional mutation audit and structured request logging. Stage 1 is not production-ready until the remaining release gates below are validated. No later-stage business functionality is implemented.
+The central-management slice is deployed and implements workspace and application create/list/update, workspace images, external URLs and descriptions, email/password identity, application-only client invitations, revocation, transactional mutation audit and structured request logging. The closeout below distinguishes verified behavior from remaining operational limits. No later-stage plugin functionality is implemented.
 
 ## Current boundaries
 
-- `apps/studio`: TanStack Start routes, feature UI, forms, request-local composition, application orchestration and server-only SQL services. Operations are declared once as validated server functions; there is no separate external API or general capability engine yet.
+- `apps/studio`: TanStack Start routes, feature UI, forms and authenticated transport into the backend's private operations. There is no separate public API deployment or general plugin capability engine yet.
+- `packages/backend`: server-side services, typed private operations, authentication, logging and private media access. Studio runs this package in its Worker; it is not a separate deployed service.
 - `packages/kernel`: framework-independent authorization policy, input contracts and create-error domain errors. It does not import React, Cloudflare or database implementations.
 - `packages/database`: D1 binding factory, SQLite Drizzle schema and separate committed D1 migrations. It has no browser consumer.
 - `packages/ui`: shared shadcn components, hooks, `cn`, theme tokens and global styles. Studio imports components through explicit package exports.
@@ -34,14 +35,18 @@ Pages and resource identity use dedicated routes: `/applications`, `/application
 
 Studio workspace and application routes load their lists in TanStack Router loaders and read them with `Route.useLoaderData()`. TanStack Query transports those authenticated queries for live cache subscriptions, mutation updates, and polling. The Router/Query SSR integration dehydrates loader results so hydration does not repeat the requests, and private server responses use `cache-control: private, no-store`. TanStack DB's Query collection powers the application list and live ordering; while that collection is still loading, the page renders the loader snapshot. Collection/query keys include actor identity, collections are not persisted, and the application list refreshes periodically. Mutations wait for server authorization and persistence before refetching. No offline writes, automatic cross-tenant synchronization or optimistic authorization is claimed. Sign-out clears Query state and the router loader cache. TanStack Form owns all current forms, using shadcn Field, FieldError and input components. React Layout defines a persistent auth shell with distinct login/signup resources and a persistent Studio shell with workspace/application resources. `/login` and `/signup` are dedicated routes. App-specific layout definitions stay in Studio; reusable presentation primitives live in `packages/ui`. Multi-step Form is deferred because current editors are single-step forms.
 
-## Remaining private-alpha release gates
+## Stage 1 closeout evidence
 
-- Alpha D1 is provisioned and its schema and atomic batches are exercised on Workers. Latency, limits and cost under load remain open. Production is live.
-- Production accepted a real invitation email for delivery. Inbox arrival and bounce handling remain to be confirmed.
-- Validate the explicit session/cookie policy, trusted Cloudflare addressing and D1-backed atomic auth limiter in the production environment. Alpha checks cover deployed sign-in, origin denial and rate limiting; load and limiter retention still need validation.
-- Validate scoped server reads, checked authorization inside D1 write batches, recipient-bound redemption, deletion races, audit rollback and append-only triggers on the deployed environment. D1 does not provide PostgreSQL RLS or runtime SQL roles; the binding is trusted.
-- Validate R2 recovery, retention and production separation. Alpha deployment, remote browser checks and a D1 bookmark restore are complete; see [decisions](decisions.md).
-- Resolve development-only React Layout inspection-attribute hydration warnings if still present with the selected release; production behavior must also be checked independently.
+The 2026-12-03 checks supplement the earlier deployed alpha and production acceptance recorded in [decisions](decisions.md). They do not replace authenticated browser acceptance or establish a capacity guarantee.
+
+- The user confirmed that application invitations work, closing the previously unconfirmed delivery concern. Bounce automation remains separate work.
+- All 44 backend unit tests and 53 isolated Miniflare integration tests passed during closeout. Integration coverage includes sibling denial, in-batch authorization, audit rollback, concurrent invitation redemption/deletion, session expiry/revocation and atomic auth limits. A limiter test issues 30 concurrent requests through two storage clients and permits exactly five for a five-request rule.
+- All five production smoke checks passed. Both public domains returned HTTP 301 redirects to HTTPS.
+- A bounded production check sent 24 anonymous session reads at concurrency three: all returned 200, private/no-store and an execution ID; observed p95 was 869 ms and maximum 908 ms from this workstation. This exercises the session endpoint, not authenticated tenant reads or write contention, and is not a latency SLO or sustained-load result.
+- A disposable icon in production R2 was uploaded, downloaded as a backup, deleted, confirmed absent, restored from that backup and downloaded again. SHA-256 hashes matched before and after restoration, and the test object was removed. Existing objects and D1 image pointers were untouched. This proves manual restoration from an available copy, not automated backups or recovery of an object that has no copy.
+- Production and alpha use distinct D1 databases and R2 buckets. Both buckets have only the default seven-day incomplete-multipart-upload abort rule, with no stored-object expiration rule. See [recovery and retention](operations.md#stage-1-recovery-and-retention).
+
+Remaining operational limits: no scheduled R2 backup, documented recovery-point/recovery-time guarantee, sustained-load/cost measurement, scheduled limiter purge or automated bounce handling is established. Auth limiter cleanup is traffic-driven and removes up to 100 expired buckets per request. Full browser tests, authenticated production isolation tests and hydration-warning checks were not rerun in this closeout. Earlier deployed acceptance remains historical evidence, rather than proof for every subsequent build. Do not label these limits as completed checks or add admin/viewer/plugin functionality to resolve them.
 
 Stages 2–9 remain deferred as described in [roadmap](roadmap.md). SDK/registry, plugins, AI, generalized settings/changesets/events, CMS, runtime rendering, booking and client migrations are not prerequisites for this local management slice.
 
@@ -73,7 +78,7 @@ Saving a new external URL starts a favicon lookup that never blocks or fails the
 
 Structured, redacted request logging is a Stage 1 requirement. Auth, server-function and image boundaries emit operation, severity, timing, outcome, safe error code and execution ID, with `x-execution-id` correlation and matching mutation audit IDs. `LOG_LEVEL` defaults to info. See [operations](operations.md#implemented-stage-1-logging-foundation) for the contract, redaction policy and production limits. Viewers, complete cross-service tracing and retention/alerting validation remain separate release work.
 
-Email delivery supports disabled, local Mailpit and explicitly enabled Cloudflare modes. No production binding or sender is configured in the repository. Existing loopback Mailpit configurations continue capturing invitations locally, while environments with no delivery settings reject sending. A delivery failure continues revoking the newly created invitation. Email verification remains disabled independently of transport readiness.
+Email delivery supports disabled, local Mailpit and explicitly enabled Cloudflare modes. Production configures the Cloudflare binding and invitations@texivora.com sender; the user confirmed application invitations work. Existing loopback Mailpit configurations continue capturing invitations locally, while environments with no delivery settings reject sending. A delivery failure continues revoking the newly created invitation. Email verification remains disabled independently of transport readiness.
 
 ## Dialogs and cached navigation
 

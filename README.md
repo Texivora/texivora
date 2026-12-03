@@ -25,7 +25,7 @@ Create a workspace, register an application, invite a client to that application
 
 ## Status
 
-Stage 1 local development is underway. Studio supports email/password accounts, workspace and external application management, application-only invitations, revocation and minimal transactional audit records. The working title is not a cleared brand. The later-stage examples in these documents remain proposed contracts, not implemented APIs.
+Stage 1 central management is deployed at studio.texivora.com, with invitation-only signup outside local development. Studio supports email/password accounts, workspace and external application management, application-only invitations, revocation and transactional audit records. Real invitation delivery is user-confirmed. See the [Stage 1 closeout evidence and remaining operational limits](docs/stage-one.md#stage-1-closeout-evidence). The later-stage examples in these documents remain proposed contracts, not implemented APIs.
 
 ## Run locally
 
@@ -37,7 +37,7 @@ pnpm setup:local
 pnpm dev
 ```
 
-`pnpm dev` runs Studio at `http://localhost:3000` and Website at `http://localhost:3001`. Use `/signup` to create an account or `/login` to sign in. Email verification is temporarily disabled. Application invitations are captured in the local inbox at `http://localhost:8025` and are not delivered to real recipients. A production email adapter is implemented but inactive; see [delivery configuration](docs/development.md#email-delivery). D1 runs locally through Wrangler, with persisted SQLite state under the ignored Studio `.wrangler` directory. Docker is used only for the local Mailpit inbox. Setup generates an ignored `apps/studio/.dev.vars` with a random auth secret and preserves an existing file.
+`pnpm dev` runs Studio at `http://localhost:3000` and Website at `http://localhost:3001`. Use `/signup` to create an account or `/login` to sign in. Email verification is temporarily disabled. Application invitations are captured in the local inbox at `http://localhost:8025` and are not delivered to real recipients. Production uses Cloudflare email delivery; see [delivery configuration](docs/development.md#email-delivery). D1 runs locally through Wrangler, with persisted SQLite state under the ignored Studio `.wrangler` directory. Docker is used only for the local Mailpit inbox. Setup generates an ignored `apps/studio/.dev.vars` with a random auth secret and preserves an existing file.
 
 Create a workspace, register two applications, and share one with a second account. The client receives read access to that application only. See [development](docs/development.md) for checks and [Stage 1 implementation status](docs/stage-one.md) for boundaries and remaining alpha work.
 
