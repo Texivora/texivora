@@ -13,9 +13,10 @@ export function AnnotationPin({
       type='button'
       size='icon-sm'
       data-feedback-ui
+      data-above-dialogs
       aria-label={`Edit annotation ${number}`}
       className={cn(
-        'absolute z-70 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-orange-600 text-[0.7rem] font-semibold text-white shadow-md hover:scale-110 hover:bg-orange-500',
+        'pointer-events-auto absolute z-70 -translate-x-1/2 -translate-y-1/2 rounded-full border-2 border-white bg-orange-600 text-[0.7rem] font-semibold text-white shadow-md hover:scale-110 hover:bg-orange-500',
         active && 'ring-2 ring-orange-300',
         className,
       )}

@@ -3,7 +3,7 @@
 import { XIcon } from 'lucide-react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import type { ComponentProps } from 'react';
-import { keepOpenForToast } from '../lib/keep-open-for-toast';
+import { keepOpenOnEscape, keepOpenOnPress } from '../lib/keep-dialog-open';
 import { cn } from '../lib/utils';
 
 export function Dialog(props: ComponentProps<typeof DialogPrimitive.Root>) {
@@ -25,6 +25,7 @@ export function DialogClose(
 export function DialogContent({
   className,
   children,
+  onEscapeKeyDown,
   onPointerDownOutside,
   showCloseButton = true,
   ...props
@@ -39,8 +40,12 @@ export function DialogContent({
       />
       <DialogPrimitive.Content
         data-slot='dialog-content'
+        onEscapeKeyDown={(event) => {
+          keepOpenOnEscape(event);
+          onEscapeKeyDown?.(event);
+        }}
         onPointerDownOutside={(event) => {
-          keepOpenForToast(event);
+          keepOpenOnPress(event);
           onPointerDownOutside?.(event);
         }}
         className={cn(

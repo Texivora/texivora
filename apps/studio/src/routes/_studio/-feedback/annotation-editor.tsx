@@ -1,5 +1,6 @@
 import { formatForDisplay, useHotkey } from '@tanstack/react-hotkeys';
 import { Button } from '@texivora/ui/components/button';
+import { FocusScope } from '@texivora/ui/components/focus-scope';
 import { Kbd } from '@texivora/ui/components/kbd';
 import { Textarea } from '@texivora/ui/components/textarea';
 import { motion, useReducedMotion } from 'motion/react';
@@ -111,89 +112,92 @@ export function AnnotationEditor({
   }
 
   return (
-    <motion.div
-      data-feedback-ui
-      role='dialog'
-      aria-label={draft.annotationId ? 'Edit annotation' : 'New annotation'}
-      initial={reduceMotion ? false : { opacity: 0, y: -4 }}
-      animate={{ opacity: 1, y: 0 }}
-      transition={{ duration: 0.15 }}
-      className='absolute z-75 w-80 rounded-lg border border-border bg-popover p-3 text-popover-foreground shadow-2xl'
-      style={{ top: draft.top, left: draft.left }}
-      // The hotkey manager leaves Escape to the dialog that has focus.
-      onKeyDown={(event) => {
-        if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
-          event.stopPropagation();
-          onDismiss();
-        }
-      }}
-    >
-      <p
-        className='truncate text-[0.68rem] text-muted-foreground'
-        title={draft.selector}
+    <FocusScope asChild onUnmountAutoFocus={(event) => event.preventDefault()}>
+      <motion.div
+        data-feedback-ui
+        data-above-dialogs='active'
+        role='dialog'
+        aria-label={draft.annotationId ? 'Edit annotation' : 'New annotation'}
+        initial={reduceMotion ? false : { opacity: 0, y: -4 }}
+        animate={{ opacity: 1, y: 0 }}
+        transition={{ duration: 0.15 }}
+        className='pointer-events-auto absolute z-75 w-80 rounded-lg border border-border bg-popover p-3 text-popover-foreground shadow-2xl'
+        style={{ top: draft.top, left: draft.left }}
+        // The hotkey manager leaves Escape to the dialog that has focus.
+        onKeyDown={(event) => {
+          if (event.key === 'Escape' && !event.nativeEvent.isComposing) {
+            event.stopPropagation();
+            onDismiss();
+          }
+        }}
       >
-        {draft.label}
-      </p>
-      <ImageAttachments
-        images={images}
-        onImagesChange={(update) =>
-          updateDraftImages(toDraft(note, images), update)
-        }
-      >
-        <ImageAttachmentsDropzone className='mt-2'>
-          <Textarea
-            ref={textareaRef}
-            autoFocus
-            value={note}
-            aria-label='Annotation note'
-            placeholder='What should change here?'
-            className='max-h-48 min-h-20'
-            onChange={(event) =>
-              updateDraft(toDraft(event.target.value, images))
-            }
-          />
-        </ImageAttachmentsDropzone>
-        <ImageAttachmentsList className='mt-2' />
-        <div className='mt-2 flex items-center justify-between gap-2'>
-          <div className='flex items-center gap-1'>
-            {draft.annotationId ? (
+        <p
+          className='truncate text-[0.68rem] text-muted-foreground'
+          title={draft.selector}
+        >
+          {draft.label}
+        </p>
+        <ImageAttachments
+          images={images}
+          onImagesChange={(update) =>
+            updateDraftImages(toDraft(note, images), update)
+          }
+        >
+          <ImageAttachmentsDropzone className='mt-2'>
+            <Textarea
+              ref={textareaRef}
+              autoFocus
+              value={note}
+              aria-label='Annotation note'
+              placeholder='What should change here?'
+              className='max-h-48 min-h-20'
+              onChange={(event) =>
+                updateDraft(toDraft(event.target.value, images))
+              }
+            />
+          </ImageAttachmentsDropzone>
+          <ImageAttachmentsList className='mt-2' />
+          <div className='mt-2 flex items-center justify-between gap-2'>
+            <div className='flex items-center gap-1'>
+              {draft.annotationId ? (
+                <Button
+                  type='button'
+                  variant='destructive'
+                  size='sm'
+                  onClick={handleDelete}
+                >
+                  Delete
+                </Button>
+              ) : null}
+              <ImageAttachmentsButton />
+            </div>
+            <div className='flex items-center gap-1'>
               <Button
                 type='button'
-                variant='destructive'
+                variant='ghost'
                 size='sm'
-                onClick={handleDelete}
+                onClick={() => {
+                  discardDraft(draftKey);
+                  onClose();
+                }}
               >
-                Delete
+                Cancel
               </Button>
-            ) : null}
-            <ImageAttachmentsButton />
+              <Button
+                type='button'
+                size='sm'
+                disabled={!canSave}
+                onClick={handleSave}
+              >
+                Save note
+                <Kbd className='h-4 bg-primary-foreground/15 text-primary-foreground'>
+                  {formatForDisplay('Mod+Enter')}
+                </Kbd>
+              </Button>
+            </div>
           </div>
-          <div className='flex items-center gap-1'>
-            <Button
-              type='button'
-              variant='ghost'
-              size='sm'
-              onClick={() => {
-                discardDraft(draftKey);
-                onClose();
-              }}
-            >
-              Cancel
-            </Button>
-            <Button
-              type='button'
-              size='sm'
-              disabled={!canSave}
-              onClick={handleSave}
-            >
-              Save note
-              <Kbd className='h-4 bg-primary-foreground/15 text-primary-foreground'>
-                {formatForDisplay('Mod+Enter')}
-              </Kbd>
-            </Button>
-          </div>
-        </div>
-      </ImageAttachments>
-    </motion.div>
+        </ImageAttachments>
+      </motion.div>
+    </FocusScope>
   );
 }

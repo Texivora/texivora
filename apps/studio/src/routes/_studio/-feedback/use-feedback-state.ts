@@ -46,7 +46,9 @@ export function useFeedbackState() {
   const [drafts, setDrafts] = useState<FeedbackDrafts>({});
   const { panelOpen, setPanelOpen, reviewOpen, setReviewOpen } =
     useFeedbackView();
-  const [annotating, setAnnotating] = useState(false);
+  const [isAnnotating, setAnnotating] = useState(false);
+  // Reviewing pauses annotating, so its toolbar does not cover the review.
+  const annotating = isAnnotating && !reviewOpen;
   const [status, setStatus] = useState<FeedbackStatus | null>(null);
   const [annotationEditor, setAnnotationEditor] =
     useState<AnnotationDraft | null>(null);

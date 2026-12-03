@@ -39,10 +39,11 @@ export function AnnotationToolbar({
   return (
     <div
       data-feedback-ui
+      data-above-dialogs='active'
       role='toolbar'
       aria-label='Annotation tools'
       className={cn(
-        'fixed left-1/2 z-90 flex max-w-[calc(100vw-1rem)] -translate-x-1/2 items-center gap-1 rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-2xl',
+        'pointer-events-auto fixed left-1/2 z-90 flex max-w-[calc(100vw-1rem)] -translate-x-1/2 items-center gap-1 rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-2xl',
         // Clear of the feedback button on phones.
         atTop ? 'top-4' : 'bottom-20',
       )}

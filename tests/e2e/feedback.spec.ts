@@ -118,6 +118,46 @@ test('one element opens its note right away, also on phones', async ({
   expect(await annotations(page)).toHaveLength(1);
 });
 
+test('an open drawer can be annotated and stays open', async ({ page }) => {
+  await page.setViewportSize({ width: 390, height: 844 });
+  await openFeedback(page);
+  await page.goto('/workspaces?editor=new');
+  await page.addStyleTag({
+    content: '[data-testid="tanstack_devtools"] { display: none !important; }',
+  });
+  const drawer = page.locator('[data-vaul-drawer]');
+  await expect(drawer).toBeVisible();
+  // An open drawer hides the rest of the page from screen readers.
+  const annotate = page.getByRole('button', {
+    name: 'Annotate this page',
+    includeHidden: true,
+  });
+  await annotate.click();
+  const toolbar = page.getByRole('toolbar', {
+    name: 'Annotation tools',
+    includeHidden: true,
+  });
+  await expect(toolbar).toBeVisible();
+  await drawer.getByRole('heading', { name: 'New workspace' }).click();
+  const note = page.getByLabel('Annotation note');
+  await expect(note).toBeFocused();
+  await note.click();
+  await page.keyboard.type('Larger heading');
+  await expect(note).toHaveValue('Larger heading');
+  await page
+    .getByRole('button', { name: /^Save note/, includeHidden: true })
+    .click();
+  await expect(note).toHaveCount(0);
+  expect(await annotations(page)).toMatchObject([{ note: 'Larger heading' }]);
+
+  // Escape stops annotating first, then closes the drawer.
+  await page.keyboard.press('Escape');
+  await expect(toolbar).toHaveCount(0);
+  await expect(drawer).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(drawer).toHaveCount(0);
+});
+
 test('holding the key adds elements to an open note', async ({ page }) => {
   await openFeedback(page);
   await page.getByRole('button', { name: 'Annotate this page' }).click();
