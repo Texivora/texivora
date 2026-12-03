@@ -21,7 +21,16 @@ export const Route = createRootRoute({
           'One place to organize your applications and share them with clients.',
       },
     ],
-    links: [{ rel: 'stylesheet', href: stylesheet }, ...faviconLinks],
+    links: [
+      { rel: 'stylesheet', href: stylesheet },
+      ...faviconLinks,
+      {
+        rel: 'icon',
+        href: '/favicon.ico',
+        type: 'image/x-icon',
+        sizes: '96x96',
+      },
+    ],
   }),
   component: Root,
   errorComponent: RootError,
