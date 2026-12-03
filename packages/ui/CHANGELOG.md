@@ -1,5 +1,11 @@
 # @texivora/ui
 
+## 0.3.0
+
+### Minor Changes
+
+- 1cff06b: Choose an application icon in one popover, or a drawer on mobile, and set the monogram's background color.
+
 ## 0.2.1
 
 ### Patch Changes
