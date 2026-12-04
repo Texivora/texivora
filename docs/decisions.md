@@ -1,5 +1,11 @@
 # Decision register
 
+## 2026-12-03 — Stage 1 closeout evidence and operational limits
+
+The user confirmed working application invitations and authorized recovery/retention checks, a bounded D1/auth check and status-document reconciliation. Production and alpha R2 lifecycle inspection found only seven-day incomplete-multipart abort rules; no stored-object expiration was configured or changed. A disposable production icon was downloaded, deleted, restored from the downloaded copy and hash-verified, then removed. Existing user objects and D1 pointers were untouched. This verifies manual restore mechanics, not automated backups. Existing workspace retention and explicit image/feedback deletion behavior remain unchanged; no new erasure policy is introduced.
+
+A production session endpoint check made 24 anonymous reads at concurrency three: all returned 200 with private/no-store and execution correlation, observed p95 869 ms and maximum 908 ms. This is a bounded availability check, not a capacity or authenticated tenant-access test. All 44 backend unit tests and 53 integration tests passed during closeout; five production smoke checks and both HTTP-to-HTTPS redirects passed. Full browser tests and authenticated production isolation were not rerun. Automated R2 backups, recovery objectives, sustained load/cost validation, scheduled limiter retention and bounce automation remain explicit operational limits. No deployment, production migration or later-stage implementation was performed.
+
 ## Shared React Layout page contracts
 
 The Studio definition now composes the standard header, heading, actions, overflow menu and content once. Schema-backed options provide page copy, primary actions, secondary menu items and unavailable-view links; optional includes permit runtime overrides for detail titles and authorized actions. Default-state custom props carry query status and retry callbacks, while route-owned children contain domain content. Loading, failure/retry and unavailable presentation are shared. The contract lives on the default render-state definition so its props are inferred separately from Loading/Error/NotFound states.
