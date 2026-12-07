@@ -47,7 +47,7 @@ it('checks a category and its actions', () => {
     );
   }
 
-  for (const category of ['notes', 'toString']) {
+  for (const category of ['unregistered', 'toString']) {
     expect(() => parseOperationCategory(category as never)).toThrow(
       InvalidOperatorError,
     );

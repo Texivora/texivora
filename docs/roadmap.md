@@ -15,11 +15,17 @@ The milestones below are proposed sequencing, not calendar estimates. Ship verti
 
 Extend the Stage 1 execution/logging foundation with cross-service context propagation, audit/log viewers, retention policies, config revisions/diffs, basic changeset approval and outbox/event contracts. Acceptance: mutation traceable end-to-end, secrets redacted, stale config revision rejected, restore creates new revision. Do not build full workflow engine yet.
 
+Sequencing refinement: build only the infrastructure required by the [first Notes proof](plugin-design.md#first-notes-slice) before and alongside Stage 3. Audit/log viewers and a permanent separate admin dashboard are deferred until needed. Bring in durable outbox delivery when a feature promises post-commit events, rather than treating every Stage 2 feature as an upfront prerequisite. Baseline audit, authorization and redaction remain mandatory.
+
 ## 3. Plugin ecosystem vertical slice
+
+The [plugin foundation design](plugin-design.md) records the agreed headless boundaries, dynamic onboarding, SDK package responsibilities and a bounded initial Notes slice. Application composition owns presentation; plugin UI contributions are optional starters. The complete ecosystem acceptance below spans multiple subsequent slices and is not the scope of the first proof.
 
 3A: standalone SDK v0.1, manifest, settings schema/defaults, permissions/actions/queries/events, testing contracts. 3B: registry metadata/artifacts, private publishing, immutable versions/changelogs/tags, runtime availability. 3C: package manager exact resolution, scoped installs/lock graph, basic dependency conflicts, lifecycle and capability execution. 3D: Store UI, setup/settings, dynamic navigation and stable IDs, upgrade preview/approval, audit. 3E: Notes reference plugin and small extension; SDK docs/test harness; release automation. Start with bundled trusted implementations and declarative packages unless runtime spike proves independent executable deployment feasible. No public paid marketplace or arbitrary code execution yet.
 
 Acceptance: develop Notes with SDK only, publish private v1, discover/install, create/read scoped note, customize setting and navigation, publish v2 with changelog, detect upgrade, preview and approve, keep another app on v1, verify dependency and permission denial, audit all steps, share package with authorized workspace. Demonstrate extension settings and contribution resolution. Runtime must actually support both installed versions before claiming version independence.
+
+The first persisted Notes backend now has a standalone contract in `plugins/notes`, an additive D1 migration and authenticated install/list/create/update operations. It executes one exactly pinned bundled source implementation, with owner-write/client-read authorization and atomic note/revision/audit batches. This does not complete Stage 3 acceptance. Next is the dedicated Studio Notes route and embedded panel, followed by onboarding and inspection; private registry publishing and independent installed versions remain later slices. See [the implementation plan](../plans/notes-runtime.md).
 
 ## 4. Extensibility and Support
 

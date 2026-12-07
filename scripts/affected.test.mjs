@@ -97,3 +97,32 @@ test('browser tests are shared between machines', () => {
   ]);
   assert.deepEqual(planBrowserRuns([]), []);
 });
+
+test('plugin changes check the plugin and its consumers', () => {
+  const projects = [
+    {
+      directory: 'plugins/notes',
+      name: '@texivora/notes-plugin',
+      dependencies: [],
+    },
+    {
+      directory: 'packages/backend',
+      name: '@texivora/backend',
+      dependencies: ['@texivora/notes-plugin'],
+    },
+    {
+      directory: 'apps/studio',
+      name: '@texivora/studio',
+      dependencies: ['@texivora/backend'],
+    },
+  ];
+  assert.deepEqual(resolveAffected(['plugins/notes/src/index.ts'], projects), {
+    packages: [
+      '@texivora/notes-plugin',
+      '@texivora/backend',
+      '@texivora/studio',
+    ],
+    e2e: ['studio'],
+    deploy: ['studio'],
+  });
+});

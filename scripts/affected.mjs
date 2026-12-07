@@ -13,9 +13,9 @@ const apps = ['studio', 'website'];
 const browserMachines = { studio: 3, website: 1 };
 
 function readWorkspace() {
-  const directories = ['apps', 'packages'].flatMap((root) =>
-    readdirSync(root).map((name) => `${root}/${name}`),
-  );
+  const directories = ['apps', 'packages', 'plugins']
+    .filter((root) => existsSync(root))
+    .flatMap((root) => readdirSync(root).map((name) => `${root}/${name}`));
 
   return directories
     .filter((directory) => existsSync(`${directory}/package.json`))
