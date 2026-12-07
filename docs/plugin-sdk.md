@@ -1,5 +1,7 @@
 # Standalone Plugin SDK and runtime
 
+See the [plugin foundation design](plugin-design.md) for the current agreed headless boundaries, generated plugin identity, onboarding behavior and first Notes acceptance criteria. Examples below remain conceptual; their inline identity and UI contributions do not override that design.
+
 ## Agreed principles
 
 Build the SDK at stage 3, alongside the runtime, and dogfood it for every first-party business plugin. Publish it independently with docs, tests and semantic releases. SDK defines contracts; runtime implements execution, persistence, authorization and lifecycle. No dependency on internal database/auth/hosting implementation. A universal runtime for arbitrary hosts is not an MVP goal.

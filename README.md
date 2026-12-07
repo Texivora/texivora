@@ -9,6 +9,7 @@ An AI-optional, modular application platform for creating, operating and sharing
 - [Architecture and infrastructure](docs/architecture.md)
 - [Identity, sharing and security](docs/security.md)
 - [Plugin SDK and runtime](docs/plugin-sdk.md)
+- [Plugin foundation design and first Notes slice](docs/plugin-design.md)
 - [Registry, marketplace and package management](docs/registry.md)
 - [Settings and dynamic composition](docs/settings.md)
 - [AI harness](docs/ai.md)

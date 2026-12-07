@@ -3,6 +3,7 @@ import { applicationAccess } from './application-access';
 import { applications } from './applications';
 import { feedback } from './feedback';
 import { invitations } from './invitations';
+import { notes } from './notes';
 import { session } from './session';
 import { workspaces } from './workspaces';
 
@@ -12,6 +13,7 @@ export const operations = {
   applications,
   feedback,
   invitations,
+  notes,
   session,
   workspaces,
 };

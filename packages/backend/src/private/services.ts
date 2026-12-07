@@ -6,6 +6,7 @@ import { Feedback } from '../feedback/feedback';
 import { Applications } from '../services/applications';
 import { Database } from '../services/database';
 import { Execution } from '../services/execution';
+import { Notes } from '../services/notes';
 import { Sharing } from '../services/sharing';
 import { Storage } from '../services/storage';
 import { StoredImages } from '../services/stored-images';
@@ -29,7 +30,12 @@ export function createServices(
     Layer.succeed(Execution, execution),
   );
 
-  return Layer.mergeAll(Workspaces.layer, Sharing.layer, Feedback.layer).pipe(
+  return Layer.mergeAll(
+    Workspaces.layer,
+    Sharing.layer,
+    Feedback.layer,
+    Notes.layer,
+  ).pipe(
     Layer.provideMerge(
       Layer.mergeAll(
         Applications.layer,

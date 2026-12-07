@@ -10,6 +10,8 @@ export const operations = [
   ...registerOperations('workspace', 'save', 'delete'),
   ...registerOperations('applications', 'list'),
   ...registerOperations('application', 'save'),
+  ...registerOperations('plugin', 'install'),
+  ...registerOperations('notes', 'list', 'create', 'update'),
   ...registerOperations('invitation', 'read', 'create', 'accept'),
   ...registerOperations('application_access', 'list', 'revoke'),
   ...registerOperations('workspace_image', 'read', 'upload', 'remove'),

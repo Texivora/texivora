@@ -12,7 +12,21 @@ import { join } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
 import { checkCoverage } from './check-changesets.mjs';
-import { planReleaseTags, readReleaseNotes } from './tag-releases.mjs';
+import {
+  planReleaseTags,
+  readProjects,
+  readReleaseNotes,
+} from './tag-releases.mjs';
+
+test('discovers plugin packages for release coverage and tags', () => {
+  assert.ok(
+    readProjects().some(
+      (project) =>
+        project.directory === 'plugins/notes' &&
+        project.name === '@texivora/notes-plugin',
+    ),
+  );
+});
 
 const projects = [
   {

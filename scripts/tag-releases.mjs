@@ -1,20 +1,22 @@
 import { execFileSync } from 'node:child_process';
-import { readdirSync, readFileSync } from 'node:fs';
+import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
 
 export function readProjects(root = new URL('../', import.meta.url)) {
-  return ['apps', 'packages'].flatMap((group) =>
-    readdirSync(new URL(`${group}/`, root), { withFileTypes: true })
-      .filter((entry) => entry.isDirectory())
-      .map((entry) => {
-        const directory = `${group}/${entry.name}`;
-        const manifest = JSON.parse(
-          readFileSync(new URL(`${directory}/package.json`, root), 'utf8'),
-        );
+  return ['apps', 'packages', 'plugins']
+    .filter((group) => existsSync(new URL(`${group}/`, root)))
+    .flatMap((group) =>
+      readdirSync(new URL(`${group}/`, root), { withFileTypes: true })
+        .filter((entry) => entry.isDirectory())
+        .map((entry) => {
+          const directory = `${group}/${entry.name}`;
+          const manifest = JSON.parse(
+            readFileSync(new URL(`${directory}/package.json`, root), 'utf8'),
+          );
 
-        return { directory, ...manifest };
-      }),
-  );
+          return { directory, ...manifest };
+        }),
+    );
 }
 
 export function planReleaseTags(projects, existingTags) {

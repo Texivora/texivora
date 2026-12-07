@@ -251,3 +251,65 @@ export const mutationChecks = sqliteTable(
   },
   (table) => [check('mutation_authorized', sql`${table.allowed} = 1`)],
 );
+export const pluginInstallations = sqliteTable(
+  'plugin_installations',
+  {
+    id: text().primaryKey(),
+    applicationId: text('application_id')
+      .notNull()
+      .references(() => applications.id),
+    pluginId: text('plugin_id').notNull(),
+    releaseVersion: text('release_version').notNull(),
+    artifactDigest: text('artifact_digest').notNull(),
+    enabled: integer({ mode: 'boolean' }).notNull().default(true),
+    allowRead: integer('allow_read', { mode: 'boolean' })
+      .notNull()
+      .default(false),
+    allowWrite: integer('allow_write', { mode: 'boolean' })
+      .notNull()
+      .default(false),
+    revision: integer().notNull().default(1),
+  },
+  (table) => [
+    unique().on(table.applicationId, table.id),
+    check('installation_enabled_boolean', sql`${table.enabled} IN (0, 1)`),
+    check('installation_read_boolean', sql`${table.allowRead} IN (0, 1)`),
+    check('installation_write_boolean', sql`${table.allowWrite} IN (0, 1)`),
+    check('installation_revision_positive', sql`${table.revision} > 0`),
+  ],
+);
+
+export const notes = sqliteTable(
+  'notes',
+  {
+    id: text().primaryKey(),
+    applicationId: text('application_id').notNull(),
+    installationId: text('installation_id').notNull(),
+    title: text().notNull(),
+    body: text().notNull(),
+    revision: integer().notNull().default(1),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.applicationId, table.installationId],
+      foreignColumns: [
+        pluginInstallations.applicationId,
+        pluginInstallations.id,
+      ],
+    }),
+    index('notes_scope_page_idx').on(
+      table.applicationId,
+      table.installationId,
+      table.createdAt,
+      table.id,
+    ),
+    check('notes_revision_positive', sql`${table.revision} > 0`),
+    check(
+      'notes_title_length',
+      sql`length(trim(${table.title})) BETWEEN 1 AND 200`,
+    ),
+    check('notes_body_length', sql`length(${table.body}) <= 100000`),
+    check('notes_created_at_nonnegative', sql`${table.createdAt} >= 0`),
+  ],
+);

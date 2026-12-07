@@ -68,6 +68,27 @@ const memberCalls = {
       }),
     accept: () => operations.invitations.accept({ token: id }),
   },
+  notes: {
+    install: () => operations.notes.install({ applicationId: id }),
+    list: () =>
+      operations.notes.list({
+        applicationId: id,
+        installationId: id,
+        value: { limit: 20 },
+      }),
+    create: () =>
+      operations.notes.create({
+        applicationId: id,
+        installationId: id,
+        value: { title: 'Note', body: '' },
+      }),
+    update: () =>
+      operations.notes.update({
+        applicationId: id,
+        installationId: id,
+        value: { id, title: 'Note', body: '', expectedRevision: 1 },
+      }),
+  },
   session: {},
   workspaces: {
     list: () => operations.workspaces.list(),
