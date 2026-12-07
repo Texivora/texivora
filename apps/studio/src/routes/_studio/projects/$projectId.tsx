@@ -72,10 +72,40 @@ function Project() {
   const definition = projectTypes[project.type];
 
   return (
-    <section className='flex min-h-svh flex-col'>
+    <section className='grid h-dvh min-w-0 grid-rows-[auto_auto_minmax(0,1fr)] overflow-hidden sm:grid-cols-[12rem_minmax(0,1fr)] sm:grid-rows-[auto_minmax(0,1fr)]'>
+      <aside
+        className='min-h-0 overflow-y-auto border-r bg-card/70 p-4 sm:row-span-2'
+        aria-label='Project tools'
+      >
+        <div className='mb-4 flex items-center gap-2'>
+          <ApplicationIcon
+            name={project.name}
+            url={project.icon.url}
+            monogramColor={project.icon.monogramColor}
+            className='size-7'
+          />
+          <h1 className='min-w-0 truncate text-sm font-semibold'>
+            {project.name}
+          </h1>
+        </div>
+        <p className='mb-4 text-xs font-medium text-muted-foreground'>
+          {definition.label}
+        </p>
+        <div className='hidden sm:block'>
+          {definition.tools.map((tool) => (
+            <div
+              key={tool}
+              className='mb-3 flex items-center justify-between text-sm text-muted-foreground'
+            >
+              <span>{tool}</span>
+              <span className='text-[10px]'>Planned</span>
+            </div>
+          ))}
+        </div>
+      </aside>
       <header
         data-slot='page-header'
-        className='flex flex-wrap items-center justify-end gap-3 border-b bg-card px-5 py-3'
+        className='flex flex-wrap items-center justify-end gap-3 border-b bg-card px-5 py-3 sm:col-start-2'
       >
         {canManage ? (
           <Select
@@ -139,58 +169,26 @@ function Project() {
             target={type}
           />
         )}
-      <div className='flex flex-1 flex-col sm:flex-row'>
-        <aside
-          className='w-full shrink-0 border-r bg-card/70 p-4 sm:w-48'
-          aria-label='Project tools'
-        >
-          <div className='mb-4 flex items-center gap-2'>
-            <ApplicationIcon
-              name={project.name}
-              url={project.icon.url}
-              monogramColor={project.icon.monogramColor}
-              className='size-7'
-            />
-            <h1 className='min-w-0 truncate text-sm font-semibold'>
-              {project.name}
-            </h1>
-          </div>
-          <p className='mb-4 text-xs font-medium text-muted-foreground'>
-            {definition.label}
+      <div className='flex min-h-0 min-w-0 items-center justify-center overflow-auto p-8 sm:col-start-2'>
+        <div className='max-w-lg space-y-3'>
+          <definition.icon className='size-8 text-muted-foreground' />
+          <h2 className='text-xl font-semibold'>
+            Your {definition.label.toLowerCase()} workspace
+          </h2>
+          <p className='text-sm text-muted-foreground'>
+            {project.description || definition.description}
           </p>
-          <div className='hidden sm:block'>
-            {definition.tools.map((tool) => (
-              <div
-                key={tool}
-                className='mb-3 flex items-center justify-between text-sm text-muted-foreground'
-              >
-                <span>{tool}</span>
-                <span className='text-[10px]'>Planned</span>
-              </div>
-            ))}
-          </div>
-        </aside>
-        <div className='flex flex-1 items-center justify-center p-8'>
-          <div className='max-w-lg space-y-3'>
-            <definition.icon className='size-8 text-muted-foreground' />
-            <h2 className='text-xl font-semibold'>
-              Your {definition.label.toLowerCase()} workspace
-            </h2>
-            <p className='text-sm text-muted-foreground'>
-              {project.description || definition.description}
-            </p>
-            <p className='text-sm text-muted-foreground'>
-              Project setup is ready. The visual builder and project tools are
-              the next implementation phase.
-            </p>
-            {project.externalUrl && (
-              <Button variant='outline' asChild>
-                <a href={project.externalUrl} target='_blank' rel='noreferrer'>
-                  Open connected site
-                </a>
-              </Button>
-            )}
-          </div>
+          <p className='text-sm text-muted-foreground'>
+            Project setup is ready. The visual builder and project tools are the
+            next implementation phase.
+          </p>
+          {project.externalUrl && (
+            <Button variant='outline' asChild>
+              <a href={project.externalUrl} target='_blank' rel='noreferrer'>
+                Open connected site
+              </a>
+            </Button>
+          )}
         </div>
       </div>
       {!settingsOpen && <SharingDialog />}

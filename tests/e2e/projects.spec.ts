@@ -68,6 +68,37 @@ test('project creation preserves drafts across type selection and changes profil
       .getByRole('complementary', { name: 'Project tools' })
       .getByRole('heading', { name }),
   ).toBeVisible();
+  await expect
+    .poll(() =>
+      page.evaluate(() => {
+        const rail = document.querySelector('[data-slot="sidebar"]');
+        const sidebar = document.querySelector('[aria-label="Project tools"]');
+        const header = document.querySelector('main [data-slot="page-header"]');
+
+        if (!rail || !sidebar || !header) {
+          return false;
+        }
+
+        const railBounds = rail.getBoundingClientRect();
+        const sidebarBounds = sidebar.getBoundingClientRect();
+        const headerBounds = header.getBoundingClientRect();
+
+        return (
+          getComputedStyle(rail).position === 'fixed' &&
+          railBounds.top === 0 &&
+          railBounds.left === 0 &&
+          Math.round(railBounds.height) === window.innerHeight &&
+          rail.scrollWidth <= rail.clientWidth &&
+          sidebarBounds.top === 0 &&
+          Math.round(sidebarBounds.height) === window.innerHeight &&
+          sidebarBounds.left === railBounds.right &&
+          headerBounds.left === sidebarBounds.right &&
+          headerBounds.top === 0
+        );
+      }),
+    )
+    .toBe(true);
+  await page.screenshot({ path: testInfo.outputPath('project-shell.png') });
   await page.getByRole('combobox', { name: 'Project type' }).click();
   await page.getByRole('option', { name: 'CMS', exact: true }).click();
   const confirmation = page.getByRole('alertdialog');

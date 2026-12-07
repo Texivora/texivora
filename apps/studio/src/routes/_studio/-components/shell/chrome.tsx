@@ -35,8 +35,10 @@ export function StudioChrome({ children }: { children: ReactNode }) {
     <>
       <Sidebar
         collapsible={applicationId ? 'none' : 'icon'}
+        data-collapsible={applicationId ? 'icon' : undefined}
         className={cn('border-r-0', {
-          'sticky top-0 h-svh w-16 shrink-0': Boolean(applicationId),
+          'group peer fixed inset-y-0 left-0 z-20 h-dvh w-16':
+            Boolean(applicationId),
         })}
       >
         <div className='flex min-h-0 flex-1'>
@@ -141,7 +143,11 @@ export function StudioChrome({ children }: { children: ReactNode }) {
           )}
         </div>
       </Sidebar>
-      <SidebarInset className='min-w-0 bg-stone-100/70 dark:bg-background'>
+      <SidebarInset
+        className={cn('min-w-0 bg-stone-100/70 dark:bg-background', {
+          'ml-16': Boolean(applicationId),
+        })}
+      >
         {children}
       </SidebarInset>
     </>

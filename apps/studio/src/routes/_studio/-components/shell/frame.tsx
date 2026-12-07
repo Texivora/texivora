@@ -9,6 +9,7 @@ export function StudioFrame({ children }: { children: ReactNode }) {
   return (
     <SidebarProvider
       keyboardShortcut={!applicationId}
+      {...(applicationId ? { open: false } : {})}
       style={
         {
           '--sidebar-width': '21rem',

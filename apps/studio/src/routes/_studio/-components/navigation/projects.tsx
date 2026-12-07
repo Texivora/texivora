@@ -30,7 +30,8 @@ export function StudioNavigation() {
     applicationId,
   } = useWorkspace();
   const { setOpenMobile, state, isMobile } = useSidebar();
-  const compact = state === 'collapsed' && !isMobile;
+  const compact =
+    Boolean(applicationId) || (state === 'collapsed' && !isMobile);
   const applications = (query.data ?? [])
     .filter(
       (application) => !selectedId || application.workspaceId === selectedId,
@@ -55,7 +56,7 @@ export function StudioNavigation() {
   }
 
   return (
-    <SidebarGroup className={compact ? 'p-0' : undefined}>
+    <SidebarGroup className={cn({ 'p-0': compact })}>
       <nav aria-label='Project navigation'>
         {!compact && (
           <>
@@ -76,7 +77,7 @@ export function StudioNavigation() {
           </>
         )}
         <SidebarGroupContent>
-          <SidebarMenu>
+          <SidebarMenu className={cn({ 'items-center': compact })}>
             {query.isPending ? (
               <SidebarMenuItem>
                 <p
