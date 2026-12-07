@@ -1,6 +1,11 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
+import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { basename, dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
-import { planBrowserRuns, resolveAffected } from './affected.mjs';
+import { fileURLToPath } from 'node:url';
+import { isReleaseMetadataOnly, resolveAffected } from './affected.mjs';
 
 const workspace = [
   {
@@ -88,14 +93,69 @@ for (const [name, files, packages, e2e, deploy] of cases) {
   });
 }
 
-test('browser tests are shared between machines', () => {
-  assert.deepEqual(planBrowserRuns(['studio', 'website']), [
-    { app: 'studio', shard: '1/3' },
-    { app: 'studio', shard: '2/3' },
-    { app: 'studio', shard: '3/3' },
-    { app: 'website', shard: '1/1' },
-  ]);
-  assert.deepEqual(planBrowserRuns([]), []);
+test('only release metadata can reuse an already validated runtime', () => {
+  const file = 'apps/studio/package.json';
+  const before = {
+    name: '@texivora/studio',
+    version: '0.1.0',
+    scripts: { build: 'vp build' },
+    dependencies: { react: '19.3.1' },
+  };
+  const after = { ...before, version: '0.2.0' };
+  const classify = (files, value = after) =>
+    isReleaseMetadataOnly(
+      files,
+      workspace,
+      (path) => (path === file ? JSON.stringify(before) : 'same lockfile'),
+      (path) => (path === file ? JSON.stringify(value) : 'same lockfile'),
+    );
+  assert.equal(
+    classify([file, 'apps/studio/CHANGELOG.md', '.changeset/consumed.md']),
+    true,
+  );
+  assert.equal(classify([file, 'pnpm-lock.yaml']), true);
+  assert.equal(classify([]), true);
+  assert.equal(classify(undefined), false);
+  assert.equal(
+    classify([file], { ...after, scripts: { build: 'changed' } }),
+    false,
+  );
+  assert.equal(
+    classify([file], { ...after, dependencies: { react: '20.0.0' } }),
+    false,
+  );
+  assert.equal(classify([file], { ...after, version: 'invalid' }), false);
+
+  for (const path of [
+    'apps/studio/src/router.tsx',
+    '.github/workflows/ci.yml',
+    '.changeset/config.json',
+    'package.json',
+    'apps/unknown/package.json',
+  ]) {
+    assert.equal(classify([file, path]), false);
+  }
+
+  assert.equal(
+    isReleaseMetadataOnly(
+      ['pnpm-lock.yaml'],
+      workspace,
+      () => 'old',
+      () => 'new',
+    ),
+    false,
+  );
+  assert.equal(
+    isReleaseMetadataOnly(
+      [file],
+      workspace,
+      () => {
+        throw new Error('Missing baseline');
+      },
+      () => JSON.stringify(after),
+    ),
+    false,
+  );
 });
 
 test('plugin changes check the plugin and its consumers', () => {
@@ -125,4 +185,106 @@ test('plugin changes check the plugin and its consumers', () => {
     e2e: ['studio'],
     deploy: ['studio'],
   });
+});
+
+test('real Git baselines preserve validation and independent failed-deploy retries', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'texivora-ci-'));
+
+  function git(...args) {
+    return execFileSync('git', args, {
+      cwd: directory,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim();
+  }
+
+  function write(file, value) {
+    const target = join(directory, file);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, value);
+  }
+
+  function commit(message) {
+    git('add', '.');
+    git('commit', '-qm', message);
+  }
+
+  function plan() {
+    const output = execFileSync(
+      process.execPath,
+      [fileURLToPath(new URL('./affected.mjs', import.meta.url))],
+      {
+        cwd: directory,
+        encoding: 'utf8',
+        env: { ...process.env, BASE_SHA: '' },
+      },
+    );
+
+    return Object.fromEntries(
+      output
+        .trim()
+        .split('\n')
+        .map((line) => {
+          const split = line.indexOf('=');
+
+          return [line.slice(0, split), JSON.parse(line.slice(split + 1))];
+        }),
+    );
+  }
+
+  try {
+    git('init', '-q');
+    git('config', 'user.name', 'CI test');
+    git('config', 'user.email', 'ci@example.test');
+    const studio = {
+      name: '@texivora/studio',
+      version: '0.1.0',
+      dependencies: { '@texivora/backend': 'workspace:*' },
+    };
+    write('apps/studio/package.json', JSON.stringify(studio));
+    write(
+      'apps/website/package.json',
+      JSON.stringify({ name: '@texivora/website', version: '0.1.0' }),
+    );
+    write(
+      'packages/backend/package.json',
+      JSON.stringify({ name: '@texivora/backend', version: '0.1.0' }),
+    );
+    commit('Initial validated runtime');
+    assert.deepEqual(plan().e2e, ['studio', 'website']);
+    git('tag', 'validated/main');
+    git('tag', 'deployed/studio');
+    git('tag', 'deployed/website');
+    write(
+      'apps/studio/package.json',
+      JSON.stringify({ ...studio, version: '0.2.0' }),
+    );
+    commit('Version only');
+    assert.deepEqual(plan(), { packages: [], e2e: [], deploy: ['studio'] });
+    write('apps/studio/src/runtime.ts', 'export const changed = true;');
+    commit('Runtime change');
+    assert.deepEqual(plan(), {
+      packages: ['@texivora/studio'],
+      e2e: ['studio'],
+      deploy: ['studio'],
+    });
+    git('tag', '--force', 'validated/main');
+    write(
+      'README.md',
+      'Documentation after validation but before a successful deploy.',
+    );
+    commit('Documentation');
+    assert.deepEqual(plan(), { packages: [], e2e: [], deploy: ['studio'] });
+    git('tag', '--delete', 'validated/main');
+    assert.deepEqual(plan().e2e, ['studio', 'website']);
+  } finally {
+    if (
+      dirname(resolve(directory)) !== resolve(tmpdir()) ||
+      !basename(directory).startsWith('texivora-ci-')
+    ) {
+      throw new Error('Unexpected temporary repository path.');
+    }
+
+    rmSync(directory, { recursive: true, force: true });
+  }
 });

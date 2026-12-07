@@ -347,6 +347,7 @@ importers:
       typescript:
         specifier: ^6.0.3
         version: 6.0.3
+
   plugins/notes:
     dependencies:
       '@texivora/plugin-sdk':
@@ -362,7 +363,6 @@ importers:
       vite-plus:
         specifier: ^1.5.0
         version: 1.8.0(@types/node@22.20.7)(@vitest/ui@5.1.1(vitest@5.1.1))(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.65.1)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)
-
 
 packages:
 
@@ -1450,6 +1450,13 @@ packages:
   '@jfdevelops/create-error@0.2.1':
     resolution: {integrity: sha512-sTbCdEy+f850Qqlo3SpGMk7GydQn+IvMDQ/ZkwTuwZvCWsbZrSfysOMIrPiJeaM6nhMZP/cSMcnTwN/PpiOMCA==}
     engines: {node: '>=20.19.0'}
+
+  '@jfdevelops/create-error@0.2.3':
+    resolution: {integrity: sha512-kL8wsmaSo+86ShCfqtp1NfFXSfavygucsMHOpzyTWLxzGYdLMLAR82fJWhiCqMylPlSo7cAlJ/51Dd0jNaO4kQ==}
+    engines: {node: '>=20.19.0'}
+
+  '@jfdevelops/multi-step-form-core@1.0.0':
+    resolution: {integrity: sha512-ivVDdiLTbpOeEsLlkN+SkMAROpzdp1WQytU0x7UbuXNxyIzwRAUPyiI/y8cKWHv/ARWq5wQpw/q/cva9PWrZiA==}
 
   '@jfdevelops/react-layout-adapter-arktype@1.1.0':
     resolution: {integrity: sha512-Awdm4Hesqv6FBlTw8Gt1p0sRrKdzqmBEKNbOyRhyEtHD8dDVdK90n0j7K/lcXW+cUcrZ73sVC0rnxOHKUwWC2Q==}
@@ -3308,6 +3315,9 @@ packages:
     engines: {node: '>=12', npm: '>=6'}
     peerDependencies:
       '@testing-library/dom': '>=7.21.4'
+
+  '@texivora/plugin-sdk@0.1.0':
+    resolution: {integrity: sha512-WQQoeTtCp9U40AR2+SDymz1v33ZHyQwzS0X1hqXarSTZLDoBHxdnD3Pfk3k1kIQ56vgrc0nKDtTdOA9z1HZP+g==}
 
   '@tsrs/darwin-arm64@7.1.0-beta.tsrs4':
     resolution: {integrity: sha512-Be1McQGyHipWIjnkvytZmh7Wi4YVATvTfiEuPX34kfk+W7QCtTdUUHnuLZ7bzwy8LgL9VDCmyvQtWiF3MENxBQ==}
@@ -5380,16 +5390,6 @@ packages:
 
   zod@4.6.7:
     resolution: {integrity: sha512-g8W2D2kU6a8untc053fX1uVBKzM7yqAxW/3zwk83+6RyF2+SKOuV+c0wBDhUwzV1PaGapmZH+rmcUzPf+3CGwg==}
-  '@jfdevelops/create-error@0.2.3':
-    resolution: {integrity: sha512-kL8wsmaSo+86ShCfqtp1NfFXSfavygucsMHOpzyTWLxzGYdLMLAR82fJWhiCqMylPlSo7cAlJ/51Dd0jNaO4kQ==}
-    engines: {node: '>=20.19.0'}
-
-  '@jfdevelops/multi-step-form-core@1.0.0':
-    resolution: {integrity: sha512-ivVDdiLTbpOeEsLlkN+SkMAROpzdp1WQytU0x7UbuXNxyIzwRAUPyiI/y8cKWHv/ARWq5wQpw/q/cva9PWrZiA==}
-
-  '@texivora/plugin-sdk@0.1.0':
-    resolution: {integrity: sha512-WQQoeTtCp9U40AR2+SDymz1v33ZHyQwzS0X1hqXarSTZLDoBHxdnD3Pfk3k1kIQ56vgrc0nKDtTdOA9z1HZP+g==}
-
 
 snapshots:
 
@@ -6254,6 +6254,16 @@ snapshots:
   '@jfdevelops/create-error@0.2.1':
     dependencies:
       '@standard-schema/spec': 1.1.0
+
+  '@jfdevelops/create-error@0.2.3':
+    dependencies:
+      '@standard-schema/spec': 1.1.0
+
+  '@jfdevelops/multi-step-form-core@1.0.0':
+    dependencies:
+      '@jfdevelops/create-error': 0.2.1
+      '@standard-schema/spec': 1.1.0
+      arktype: 2.2.8
 
   '@jfdevelops/react-layout-adapter-arktype@1.1.0(arktype@2.2.8)(react@19.3.1)':
     dependencies:
@@ -8285,6 +8295,13 @@ snapshots:
     dependencies:
       '@testing-library/dom': 10.4.2
 
+  '@texivora/plugin-sdk@0.1.0':
+    dependencies:
+      '@jfdevelops/create-error': 0.2.3
+      '@jfdevelops/multi-step-form-core': 1.0.0
+      '@standard-schema/spec': 1.1.0
+      zod: 4.6.7
+
   '@tsrs/darwin-arm64@7.1.0-beta.tsrs4':
     optional: true
 
@@ -10309,20 +10326,3 @@ snapshots:
       yuku-core: 0.19.0
 
   zod@4.6.7: {}
-
-  '@jfdevelops/create-error@0.2.3':
-    dependencies:
-      '@standard-schema/spec': 1.1.0
-
-  '@jfdevelops/multi-step-form-core@1.0.0':
-    dependencies:
-      '@jfdevelops/create-error': 0.2.1
-      '@standard-schema/spec': 1.1.0
-      arktype: 2.2.8
-
-  '@texivora/plugin-sdk@0.1.0':
-    dependencies:
-      '@jfdevelops/create-error': 0.2.3
-      '@jfdevelops/multi-step-form-core': 1.0.0
-      '@standard-schema/spec': 1.1.0
-      zod: 4.6.7

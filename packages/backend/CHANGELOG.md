@@ -1,5 +1,18 @@
 # @texivora/backend
 
+## 0.5.0
+
+### Minor Changes
+
+- 3a22233: Execute the bundled Notes capabilities through authenticated private operations with exact installation pins, scoped D1 storage, current read/write authorization, optimistic revisions and atomic audit records. This does not deploy or migrate production.
+
+### Patch Changes
+
+- Updated dependencies [3a22233]
+- Updated dependencies [3a22233]
+  - @texivora/notes-plugin@0.1.0
+  - @texivora/database@0.4.0
+
 ## 0.4.0
 
 ### Minor Changes
