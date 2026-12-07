@@ -1,5 +1,11 @@
 # Decision register
 
+## 2026-12-07 — Built-in discovery, installation verification and use
+
+Every application begins with a built-in-only plugin catalog, initially Notes. More intelligent discovery as an application grows is deferred. Owners use application-scoped routes to discover plugins, review exact versions and requested permissions, install and open them. Application clients see installed plugins only and retain read-only Notes access. Installation approval carries the reviewed release pin and both required read/write permission flags; the server validates them and independently enforces actor access.
+
+Installation existence and usability are separate: Studio shows disabled, unavailable implementation and missing read-permission states, and the server rechecks installation state on opening and executing Notes. The Notes UI uses the existing SDK-backed capabilities through typed private operations. Drafts retain their original expected revision across background refetches, so stale saves fail instead of overwriting newer edits. Notes has no plugin-defined onboarding prompts; only the host permission review is shown. Registry discovery, upgrades, uninstall, the embedded panel and onboarding inspection remain separate work. No new migration or production deployment is part of this UI slice.
+
 ## 2026-12-03 — Headless plugin foundation and Notes proof
 
 The agreed direction is headless plugin contracts plus reusable implementations, with application-owned presentation and explicit extension bindings. The SDK lives in a separate monorepo; first-party plugins remain here. Core owns onboarding and framework-independent form integration, with React, devtools and React devtools as separate package boundaries. Registry registration generates immutable plugin identity outside authored definitions; display names are non-unique. Dynamic onboarding, optional collaboration, logging plugin boundaries, release/storage constraints and unresolved execution/lifecycle choices are recorded in the [plugin foundation design](plugin-design.md).

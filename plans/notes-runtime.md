@@ -35,4 +35,12 @@ Run repository lint, formatting, typechecks, relevant unit tests, D1 integration
 
 The standalone contract and D1 adapter are implemented. `Notes.installNotes` pins the single bundled source fingerprint and SDK 0.1.0; `Notes.executeNotes` executes the SDK contract with session-derived actor scope. The private operations expose install, list, create and update. Notes writes assert current authorization and expected data revision in the same D1 batch as the mutation and execution-correlated audit event. The adapter deliberately rejects any release identity other than the bundled implementation; the fingerprint identifies its source snapshot, not a registry-published artifact.
 
-The dedicated Studio route, embedded panel, installation onboarding and inspector remain the next delivery slice. The SDK currently hides storage failures behind its execution error, so stale updates are rejected safely but the transport does not yet expose a dedicated conflict response. No migration has been applied to production.
+The SDK currently hides storage failures behind its execution error, so stale updates are rejected safely but the transport does not yet expose a dedicated conflict response. No migration has been applied to production by this workstream.
+
+## Studio installation and use
+
+Studio provides an application Plugins page, a dedicated plugin installation review route and an installation-scoped Notes route. Discovery is restricted to built-ins, initially Notes, for every application; intelligent suggestions and registry search are deferred. Owners review the exact version and requested read/write permissions. Installation submits the reviewed release pin and explicit approval of both permissions; the backend rejects unknown IDs, versions and digests. Notes defines no onboarding prompts, so installation adds no plugin-specific choice screen.
+
+The installed list distinguishes ready, disabled, unavailable implementation and missing read permission. Opening Notes rechecks the installation, and capability execution continues to enforce authorization independently of the UI. Clients see installed plugins without owner discovery/install controls and can read Notes only. Application and installation identity remain in route parameters, with bounded pagination cursors in validated URL search. Note drafts and their original revisions remain local; background refetches do not silently advance a draft's expected revision. Failed saves retain the draft.
+
+The embedded panel, configurable onboarding examples, inspector, lifecycle management and external registry remain later slices. This change adds no schema migration, production deployment or package publication.

@@ -15,7 +15,7 @@ import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
 import { createPrivateBackend } from '../src/private';
 import { bundledNotesRelease } from '../src/services/notes';
-import { createManagement, createNotes } from './helpers';
+import { createManagement, createNotes, createPlugins } from './helpers';
 
 const runtime = new Miniflare(
   convertV4MiniflareOptions({
@@ -120,6 +120,74 @@ it('pins the exact bundled source snapshot', async () => {
   expect(`sha256:${createHash('sha256').update(source).digest('hex')}`).toBe(
     bundledNotesRelease.artifactDigest,
   );
+});
+
+it('discovers only built-ins for owners and verifies current installation state', async () => {
+  const f = await fixture();
+  const owner = createPlugins(db, f.ownerId);
+  const client = createPlugins(db, f.clientId);
+  const catalog = await owner.listPlugins(f.application.id);
+  expect(catalog.available.map((item) => item.pluginId)).toEqual([
+    bundledNotesRelease.pluginId,
+  ]);
+  expect(catalog.canManage).toBe(true);
+  expect(catalog.installed[0]).toMatchObject({
+    id: f.installation.id,
+    status: 'ready',
+    canRead: true,
+    canWrite: true,
+  });
+  const shared = await client.listPlugins(f.application.id);
+  expect(shared.available).toEqual([]);
+  expect(shared.installed[0]).toMatchObject({
+    status: 'ready',
+    canRead: true,
+    canWrite: false,
+  });
+  await expect(client.listPlugins(f.sibling.id)).rejects.toThrow();
+  await expect(
+    createPlugins(db, f.strangerId).listPlugins(f.application.id),
+  ).rejects.toThrow();
+  const input = {
+    applicationId: f.sibling.id,
+    pluginId: bundledNotesRelease.pluginId,
+    version: bundledNotesRelease.version,
+    artifactDigest: bundledNotesRelease.artifactDigest,
+  };
+  await expect(
+    owner.installPlugin({ ...input, artifactDigest: 'forged' }),
+  ).rejects.toThrow();
+  await expect(
+    owner.installPlugin({ ...input, version: '99.0.0' }),
+  ).rejects.toThrow();
+  await expect(client.installPlugin(input)).rejects.toThrow();
+  const installed = await owner.installPlugin(input);
+  expect((await owner.listPlugins(f.sibling.id)).installed[0]).toMatchObject({
+    id: installed.id,
+    status: 'ready',
+  });
+  await db
+    .update(pluginInstallations)
+    .set({ enabled: false })
+    .where(eq(pluginInstallations.id, installed.id));
+  expect((await owner.listPlugins(f.sibling.id)).installed[0]).toMatchObject({
+    status: 'disabled',
+    canRead: false,
+    canWrite: false,
+  });
+  await db
+    .update(pluginInstallations)
+    .set({ enabled: true, artifactDigest: 'missing' })
+    .where(eq(pluginInstallations.id, installed.id));
+  expect((await owner.listPlugins(f.sibling.id)).installed[0]).toMatchObject({
+    status: 'unavailable',
+    canRead: false,
+    canWrite: false,
+  });
+  await db
+    .delete(applicationGrants)
+    .where(eq(applicationGrants.userId, f.clientId));
+  await expect(client.listPlugins(f.application.id)).rejects.toThrow();
 });
 
 it('persists validated notes, isolates installations, and correlates audit records', async () => {
@@ -420,8 +488,29 @@ it('executes the typed private transport with identity derived from a real sessi
     workspaceId: workspace.id,
     value: { name: 'Transport', description: '', externalUrl: '' },
   });
-  const installation = await operations.notes.install({
+  const catalog = await operations.plugins.list({
     applicationId: application.id,
+  });
+  expect(catalog.available).toHaveLength(1);
+  const plugin = catalog.available[0]!;
+  const installInput = {
+    applicationId: application.id,
+    pluginId: plugin.pluginId,
+    version: plugin.version,
+    artifactDigest: plugin.artifactDigest,
+    permissions: { read: true, write: true },
+  };
+  const invalidInput = {
+    ...installInput,
+    permissions: { read: true, write: false },
+  };
+  // @ts-expect-error An invalid untyped transport request must also fail at runtime.
+  await expect(operations.plugins.install(invalidInput)).rejects.toThrow(
+    'Invalid request input.',
+  );
+  const installation = await operations.plugins.install({
+    ...installInput,
+    permissions: { read: true, write: true },
   });
   const scope = {
     applicationId: application.id,

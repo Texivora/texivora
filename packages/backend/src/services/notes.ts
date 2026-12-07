@@ -11,6 +11,7 @@ import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
 import { DatabaseError, InvalidInputError } from '../errors';
 import { Actor } from './actor';
+import { applicationAccess } from './application-access';
 import { Database } from './database';
 import { Execution } from './execution';
 
@@ -36,19 +37,6 @@ function presentNote(record: typeof notes.$inferSelect) {
     revision: record.revision,
     createdAt: record.createdAt,
   };
-}
-
-function applicationAccess(
-  actorId: string,
-  applicationId: string,
-  permission: 'read' | 'write',
-) {
-  const client =
-    permission === 'read'
-      ? sql`OR EXISTS (SELECT 1 FROM application_grants g WHERE g.application_id = a.id AND g.user_id = ${actorId})`
-      : sql``;
-
-  return sql`EXISTS (SELECT 1 FROM applications a JOIN workspaces w ON w.id = a.workspace_id WHERE a.id = ${applicationId} AND w.deleted_at IS NULL AND (w.owner_id = ${actorId} ${client}))`;
 }
 
 function installationAccess(

@@ -7,6 +7,7 @@ import { Applications } from '../services/applications';
 import { Database } from '../services/database';
 import { Execution } from '../services/execution';
 import { Notes } from '../services/notes';
+import { Plugins } from '../services/plugins';
 import { Sharing } from '../services/sharing';
 import { Storage } from '../services/storage';
 import { StoredImages } from '../services/stored-images';
@@ -34,11 +35,12 @@ export function createServices(
     Workspaces.layer,
     Sharing.layer,
     Feedback.layer,
-    Notes.layer,
+    Plugins.layer,
   ).pipe(
     Layer.provideMerge(
       Layer.mergeAll(
         Applications.layer,
+        Notes.layer,
         StoredImages.layer,
         Mailer.layer,
         Auth.layer,

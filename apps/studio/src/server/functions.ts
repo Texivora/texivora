@@ -5,6 +5,8 @@ import {
   getApplicationAccessInput,
   getApplicationInput,
   getInvitationInput,
+  getNotesInput,
+  getPluginInput,
   getWorkspaceInput,
 } from './input';
 
@@ -79,3 +81,19 @@ export const listApplicationAccess = createServerFn({ method: 'GET' })
 export const revokeApplicationAccess = createServerFn({ method: 'POST' })
   .validator(getApplicationAccessInput('revoke'))
   .handler(({ data }) => getOperations().applicationAccess.revoke(data));
+
+export const listPlugins = createServerFn({ method: 'GET' })
+  .validator(getPluginInput('list'))
+  .handler(({ data }) => getOperations().plugins.list(data));
+export const installPlugin = createServerFn({ method: 'POST' })
+  .validator(getPluginInput('install'))
+  .handler(({ data }) => getOperations().plugins.install(data));
+export const listNotes = createServerFn({ method: 'GET' })
+  .validator(getNotesInput('list'))
+  .handler(({ data }) => getOperations().notes.list(data));
+export const createNote = createServerFn({ method: 'POST' })
+  .validator(getNotesInput('create'))
+  .handler(({ data }) => getOperations().notes.create(data));
+export const updateNote = createServerFn({ method: 'POST' })
+  .validator(getNotesInput('update'))
+  .handler(({ data }) => getOperations().notes.update(data));

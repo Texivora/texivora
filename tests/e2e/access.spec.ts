@@ -4,6 +4,7 @@ import {
   createWorkspace,
   pageAction,
   signUp,
+  waitForHydration,
 } from './helpers';
 
 async function emailLink(page: Page, email: string, subject: string) {
@@ -50,6 +51,18 @@ test('dedicated application routes enforce invitation scope, direct denial and r
   await expect(
     page.getByRole('heading', { name: firstName, level: 1, exact: true }),
   ).toBeVisible();
+  await page.getByRole('link', { name: 'Plugins', exact: true }).click();
+  await page.getByRole('link', { name: 'Review Notes' }).click();
+  await waitForHydration(page);
+  await page
+    .getByRole('button', { name: 'Install Notes', exact: true })
+    .click();
+  await page.getByRole('link', { name: 'Open Notes' }).click();
+  await expect(
+    page.getByRole('heading', { name: 'Notes', exact: true }),
+  ).toBeVisible();
+  const notesUrl = page.url();
+  await page.goto(firstUrl);
   await pageAction(page, 'Manage application');
   await expect(page).toHaveURL(/\/settings\/(workspaces|applications)\//);
   await expect(page.getByLabel('Application name')).toHaveValue(firstName);
@@ -132,6 +145,20 @@ test('dedicated application routes enforce invitation scope, direct denial and r
   await expect(
     clientPage.getByRole('button', { name: 'More actions' }),
   ).toHaveCount(0);
+  await clientPage.goto(`${firstUrl}/plugins`);
+  await expect(
+    clientPage.getByRole('heading', { name: 'Built-in plugins' }),
+  ).toHaveCount(0);
+  await clientPage.getByRole('link', { name: 'Open Notes' }).click();
+  await expect(
+    clientPage.getByText('Read only', { exact: true }),
+  ).toBeVisible();
+  await expect(clientPage.getByRole('form', { name: 'New note' })).toHaveCount(
+    0,
+  );
+  await expect(
+    clientPage.getByRole('button', { name: 'Create note' }),
+  ).toHaveCount(0);
   await clientPage.goto(
     firstUrl.replace('/applications/', '/settings/applications/'),
   );
@@ -189,6 +216,10 @@ test('dedicated application routes enforce invitation scope, direct denial and r
   await clientPage.goto(firstUrl);
   await expect(
     clientPage.getByRole('heading', { name: 'Application unavailable' }),
+  ).toBeVisible();
+  await clientPage.goto(notesUrl);
+  await expect(
+    clientPage.getByRole('heading', { name: 'Plugin unavailable' }),
   ).toBeVisible();
   await clientPage.goto(invitationLink);
   await expect(clientPage.getByRole('alert')).toContainText('already used');

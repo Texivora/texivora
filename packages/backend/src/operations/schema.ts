@@ -11,6 +11,7 @@ export const operations = [
   ...registerOperations('applications', 'list'),
   ...registerOperations('application', 'save'),
   ...registerOperations('plugin', 'install'),
+  ...registerOperations('plugins', 'list'),
   ...registerOperations('notes', 'list', 'create', 'update'),
   ...registerOperations('invitation', 'read', 'create', 'accept'),
   ...registerOperations('application_access', 'list', 'revoke'),

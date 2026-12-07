@@ -125,6 +125,16 @@ export const detailState = createRenderState({
       >
         <ApplicationDialog />
         <SharingDialog />
+        <div className='mb-6'>
+          <Button variant='outline' asChild>
+            <Link
+              to='/applications/$applicationId/plugins'
+              params={{ applicationId }}
+            >
+              Plugins
+            </Link>
+          </Button>
+        </div>
         <Card className='max-w-2xl shadow-none'>
           <CardHeader>
             <CardTitle>Application details</CardTitle>

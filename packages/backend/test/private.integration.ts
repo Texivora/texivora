@@ -89,6 +89,17 @@ const memberCalls = {
         value: { id, title: 'Note', body: '', expectedRevision: 1 },
       }),
   },
+  plugins: {
+    list: () => operations.plugins.list({ applicationId: id }),
+    install: () =>
+      operations.plugins.install({
+        applicationId: id,
+        pluginId: id,
+        version: '0.0.0',
+        artifactDigest: 'test',
+        permissions: { read: true, write: true },
+      }),
+  },
   session: {},
   workspaces: {
     list: () => operations.workspaces.list(),
