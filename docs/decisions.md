@@ -4,7 +4,7 @@
 
 The agreed direction is headless plugin contracts plus reusable implementations, with application-owned presentation and explicit extension bindings. The SDK lives in a separate monorepo; first-party plugins remain here. Core owns onboarding and framework-independent form integration, with React, devtools and React devtools as separate package boundaries. Registry registration generates immutable plugin identity outside authored definitions; display names are non-unique. Dynamic onboarding, optional collaboration, logging plugin boundaries, release/storage constraints and unresolved execution/lifecycle choices are recorded in the [plugin foundation design](plugin-design.md).
 
-Start with the bounded Notes proof and required infrastructure rather than completing audit/log viewers first. API names, physical storage and executable deployment details remain proposals until validated. This documentation change implements no runtime, schema, publication, deployment or migration; the SDK currently has only its generated scaffold.
+Start with the bounded Notes proof and required infrastructure rather than completing audit/log viewers first. This entry records the initial planning decision. The released SDK and implemented Notes backend now establish dedicated D1 storage, bundled execution and owner-write/client-read authorization, as recorded in the 2026-12-04 decision below and the [implementation plan](../plans/notes-runtime.md). Registry publication, independent executable deployment and Studio rendering remain later work.
 
 ## 2026-12-03 — Stage 1 closeout evidence and operational limits
 
