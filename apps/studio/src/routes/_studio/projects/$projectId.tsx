@@ -74,10 +74,10 @@ function Project() {
   return (
     <section className='grid h-dvh min-w-0 grid-rows-[auto_auto_minmax(0,1fr)] overflow-hidden sm:grid-cols-[12rem_minmax(0,1fr)] sm:grid-rows-[auto_minmax(0,1fr)]'>
       <aside
-        className='min-h-0 overflow-y-auto border-r bg-card/70 p-4 sm:row-span-2'
+        className='min-h-0 overflow-y-auto border-r bg-card/70 p-4 pt-6 sm:row-span-2'
         aria-label='Project tools'
       >
-        <div className='mb-4 flex items-center gap-2'>
+        <div className='mb-4 flex h-10 items-center gap-2'>
           <ApplicationIcon
             name={project.name}
             url={project.icon.url}
