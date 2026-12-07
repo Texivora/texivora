@@ -289,3 +289,6 @@ Feedback controls mount after their browser storage initialization, avoiding int
 
 
 The shared page-error retry action is a React component. React Layout render callbacks may run outside React component rendering, so they compose the action instead of calling router hooks directly. A failed background query after session expiry can therefore show its error state while preserving navigation to sign-in, rather than crashing the root error boundary. Retry callbacks and server-side authorization are unchanged.
+
+
+Silent auth refresh is owned by each auth form rather than the parent auth route. The form passes its hydration readiness to the version check, which reruns when that readiness changes. This prevents a fast version response from permanently skipping refresh while a separately loaded login or signup form still has disabled fields. Existing checks for entered or autofilled credentials, focused fields and one refresh per version remain in place.
