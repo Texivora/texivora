@@ -286,3 +286,6 @@ Studio owns one project creation overlay across its authenticated routes. New pr
 
 
 Feedback controls mount after their browser storage initialization, avoiding interactions with streamed markup before the tools are ready. Silent version refresh checks also wait for hydration before inspecting login fields. Browser tests wait for hydrated controls before asserting that settings preserve DOM nodes, and setup navigation waits for DOM readiness plus the explicit hydration marker rather than optional development resources. Settings type confirmation uses `confirmType` independently of workspace create/delete panels, preserving confirmation across nested settings routes. No authorization or storage contract changes are involved.
+
+
+The shared page-error retry action is a React component. React Layout render callbacks may run outside React component rendering, so they compose the action instead of calling router hooks directly. A failed background query after session expiry can therefore show its error state while preserving navigation to sign-in, rather than crashing the root error boundary. Retry callbacks and server-side authorization are unchanged.

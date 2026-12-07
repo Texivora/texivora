@@ -1,6 +1,6 @@
 import { createDefinedResourceLayout } from '@jfdevelops/react-layout';
 import { reactNode } from '@jfdevelops/react-layout-adapter-zod';
-import { Link, useRouter } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { Button } from '@texivora/ui/components/button';
 import { DropdownMenuItem } from '@texivora/ui/components/dropdown-menu';
@@ -24,6 +24,7 @@ import { StudioPageContent } from './-components/pages/content';
 import { StudioPageHeader } from './-components/pages/header';
 import { StudioPageMenu } from './-components/pages/menu';
 import { StudioPage } from './-components/pages/page';
+import { RetryPage } from './-components/pages/retry';
 import {
   ApplicationCardSkeleton,
   ApplicationDetailSkeleton,
@@ -217,25 +218,10 @@ const errorRenderState = layoutRenderState.createRenderState({
     },
   },
   render: function ErrorRender({ onRetry, ...props }, { composables }) {
-    const router = useRouter();
-
     return (
       <composables.Ref {...props}>
         <ReusableError>
-          <Button
-            variant='link'
-            onClick={() => {
-              if (onRetry) {
-                onRetry();
-
-                return;
-              }
-
-              void router.invalidate();
-            }}
-          >
-            Try again
-          </Button>
+          <RetryPage onRetry={onRetry} />
         </ReusableError>
       </composables.Ref>
     );
