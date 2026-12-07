@@ -1,5 +1,11 @@
 # @texivora/database
 
+## 0.4.0
+
+### Minor Changes
+
+- 3a22233: Add application-scoped plugin installation records and Notes storage with pinned release metadata, permission flags, revisions and composite scope constraints. Migration 0005 is additive and has not been applied to production.
+
 ## 0.3.0
 
 ### Minor Changes

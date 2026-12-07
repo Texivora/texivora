@@ -1,5 +1,12 @@
 # @texivora/studio
 
+## 0.4.1
+
+### Patch Changes
+
+- Updated dependencies [3a22233]
+  - @texivora/backend@0.5.0
+
 ## 0.4.0
 
 ### Minor Changes
