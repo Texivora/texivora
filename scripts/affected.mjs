@@ -1,16 +1,16 @@
 // Prints, as GitHub Actions outputs, what a change affects:
 //   packages  packages to check (changed ones and the packages that depend on them)
-//   e2e       browser test runs, each one app and its share of the tests
+//   e2e       browser projects to run together on one machine
 //   deploy    apps to deploy
-// BASE_SHA compares everything with one commit. Without it, each app is compared
-// with its own deployed/<app> tag, so a failed deploy is retried by the next push.
+// BASE_SHA scopes PR validation; otherwise validated/main is the baseline.
+// Deployments independently compare each app with its deployed/<app> tag.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
+import { isDeepStrictEqual } from 'node:util';
 
 const apps = ['studio', 'website'];
-// How many machines share each app's browser tests.
-const browserMachines = { studio: 3, website: 1 };
+const validatedRef = 'refs/tags/validated/main';
 
 function readWorkspace() {
   const directories = ['apps', 'packages', 'plugins']
@@ -106,13 +106,65 @@ export function resolveAffected(files, workspace) {
   };
 }
 
-export function planBrowserRuns(e2e) {
-  return e2e.flatMap((app) =>
-    Array.from({ length: browserMachines[app] }, (_, index) => ({
-      app,
-      shard: `${index + 1}/${browserMachines[app]}`,
-    })),
-  );
+// Fail closed: only generated release metadata may bypass runtime validation.
+// Lockfile content, dependency ranges, scripts and workflow changes still run CI.
+export function isReleaseMetadataOnly(files, workspace, readBefore, readAfter) {
+  if (!files) {
+    return false;
+  }
+
+  try {
+    return files.every((file) => {
+      if (/^\.changeset\/[^/]+\.md$/.test(file)) {
+        return true;
+      }
+
+      if (file === 'pnpm-lock.yaml') {
+        return (
+          readBefore(file).replaceAll('\r\n', '\n').trimEnd() ===
+          readAfter(file).replaceAll('\r\n', '\n').trimEnd()
+        );
+      }
+
+      const project = workspace.find(
+        ({ directory }) =>
+          file === `${directory}/package.json` ||
+          file === `${directory}/CHANGELOG.md`,
+      );
+
+      if (!project) {
+        return false;
+      }
+
+      if (file.endsWith('/CHANGELOG.md')) {
+        return true;
+      }
+
+      const { version: beforeVersion, ...before } = JSON.parse(
+        readBefore(file),
+      );
+      const { version: afterVersion, ...after } = JSON.parse(readAfter(file));
+      const version =
+        /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
+
+      return (
+        typeof beforeVersion === 'string' &&
+        typeof afterVersion === 'string' &&
+        version.test(beforeVersion) &&
+        version.test(afterVersion) &&
+        isDeepStrictEqual(before, after)
+      );
+    });
+  } catch {
+    return false;
+  }
+}
+
+function readGitFile(ref, file) {
+  return execFileSync('git', ['show', `${ref}:${file}`], {
+    encoding: 'utf8',
+    stdio: ['ignore', 'pipe', 'ignore'],
+  });
 }
 
 // Undefined means the base cannot be compared, so everything is affected.
@@ -136,39 +188,42 @@ function readChangedFiles(base, separator) {
 
 function main() {
   const workspace = readWorkspace();
-  let result;
+  const base = process.env.BASE_SHA || validatedRef;
+  const separator = process.env.BASE_SHA ? '...' : '..';
+  const files = readChangedFiles(base, separator);
+  const validatedFiles = readChangedFiles(validatedRef, '..');
+  const result = resolveAffected(files, workspace);
+  const releaseOnly = isReleaseMetadataOnly(
+    validatedFiles,
+    workspace,
+    (file) => readGitFile(validatedRef, file),
+    (file) => readFileSync(file, 'utf8'),
+  );
 
-  if (process.env.BASE_SHA) {
-    result = resolveAffected(
-      readChangedFiles(process.env.BASE_SHA, '...'),
+  // The current tree must match a successful main validation except for metadata.
+  // This does not trust a release branch name or an unvalidated parent commit.
+  if (
+    releaseOnly &&
+    isReleaseMetadataOnly(
+      files,
       workspace,
-    );
-  } else {
-    const perApp = apps.map((app) => ({
-      app,
-      affected: resolveAffected(
-        readChangedFiles(`refs/tags/deployed/${app}`, '..'),
-        workspace,
-      ),
-    }));
-    result = {
-      packages: workspace
-        .map(({ name }) => name)
-        .filter((name) =>
-          perApp.some(({ affected }) => affected.packages.includes(name)),
-        ),
-      e2e: apps.filter((app) =>
-        perApp.some(({ affected }) => affected.e2e.includes(app)),
-      ),
-      deploy: perApp
-        .filter(({ app, affected }) => affected.deploy.includes(app))
-        .map(({ app }) => app),
-    };
+      (file) => readGitFile(base, file),
+      (file) => readFileSync(file, 'utf8'),
+    )
+  ) {
+    result.packages = [];
+    result.e2e = [];
   }
 
-  const outputs = { ...result, e2e: planBrowserRuns(result.e2e) };
+  // Deployment retries use their own baselines, independently of validation.
+  result.deploy = apps.filter((app) =>
+    resolveAffected(
+      readChangedFiles(`refs/tags/deployed/${app}`, '..'),
+      workspace,
+    ).deploy.includes(app),
+  );
 
-  for (const [key, value] of Object.entries(outputs)) {
+  for (const [key, value] of Object.entries(result)) {
     console.log(`${key}=${JSON.stringify(value)}`);
   }
 }

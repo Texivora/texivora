@@ -1,5 +1,11 @@
 # Decision register
 
+## 2026-12-07 — Reduce private-repository Actions usage
+
+CI consolidates formatting, release-policy validation and affected-package checks into one runner setup. All affected browser projects share one runner and service setup, with two Playwright workers rather than separate Studio shards and a Website runner. Identical package build/typecheck commands run once; distinct app builds and unit/integration/browser coverage remain required.
+
+A successful main run records `validated/main` independently from the existing deployment markers. Strictly version-only manifest changes, changelogs and consumed changesets can reuse a matching validated runtime; a branch name alone grants no exemption. Changed dependencies, scripts, source, workflow or lockfile contents, and unknown validation baselines retain heavy validation. Deployment retries still compare against `deployed/<app>`, and deployment smoke tests, automatic release PRs and exact-head release merges remain unchanged. This changes CI behavior without publishing packages, changing the account's spending settings or deploying production from this working session.
+
 ## 2026-12-03 — Headless plugin foundation and Notes proof
 
 The agreed direction is headless plugin contracts plus reusable implementations, with application-owned presentation and explicit extension bindings. The SDK lives in a separate monorepo; first-party plugins remain here. Core owns onboarding and framework-independent form integration, with React, devtools and React devtools as separate package boundaries. Registry registration generates immutable plugin identity outside authored definitions; display names are non-unique. Dynamic onboarding, optional collaboration, logging plugin boundaries, release/storage constraints and unresolved execution/lifecycle choices are recorded in the [plugin foundation design](plugin-design.md).
