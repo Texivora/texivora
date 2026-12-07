@@ -17,6 +17,7 @@ export function NewProjectLink({
     <Link
       {...props}
       to='.'
+      resetScroll={false}
       search={(previous) => ({
         ...previous,
         createProject: true,

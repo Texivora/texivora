@@ -58,6 +58,7 @@ export default function ProjectCreation() {
     if (!mutation.isPending) {
       void navigate({
         to: '.',
+        resetScroll: false,
         search: (previous) => ({
           ...previous,
           createProject: undefined,
@@ -88,6 +89,7 @@ export default function ProjectCreation() {
               onClick={() => {
                 void navigate({
                   to: '.',
+                  resetScroll: false,
                   search: (previous) => ({
                     ...previous,
                     createProject: true,
@@ -110,6 +112,7 @@ export default function ProjectCreation() {
                   onValueChange={(value) => {
                     void navigate({
                       to: '.',
+                      resetScroll: false,
                       search: (previous) => ({
                         ...previous,
                         createProject: true,
@@ -222,6 +225,7 @@ export default function ProjectCreation() {
                     onClick={() => {
                       void navigate({
                         to: '.',
+                        resetScroll: false,
                         search: (previous) => ({
                           ...previous,
                           createProject: true,
