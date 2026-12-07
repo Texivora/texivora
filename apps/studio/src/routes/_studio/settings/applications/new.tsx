@@ -1,6 +1,6 @@
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
-import { ApplicationForm } from '../../-components/application-form';
+import { ApplicationForm } from '../../-components/projects/form';
 import { ApplicationsSettingsLayout } from '../../-settings/layout';
 import { useSettings } from '../../-settings/use-settings';
 

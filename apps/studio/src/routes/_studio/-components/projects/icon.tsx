@@ -6,7 +6,10 @@ import {
   AvatarImage,
 } from '@texivora/ui/components/avatar';
 import { cn } from '@texivora/ui/lib/utils';
-import { appearanceQueryOptions, iconShapeClasses } from '../-utils/appearance';
+import {
+  appearanceQueryOptions,
+  iconShapeClasses,
+} from '../../-utils/appearance';
 
 function monogram(name: string) {
   const words = name.trim().split(/\s+/).filter(Boolean).slice(0, 2);

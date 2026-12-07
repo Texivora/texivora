@@ -9,7 +9,7 @@ import {
 import { Input } from '@texivora/ui/components/input';
 import { Trash2, Upload } from 'lucide-react';
 import { useState } from 'react';
-import { WorkspaceAvatar } from '../../-components/workspace-avatar';
+import { WorkspaceAvatar } from '../../-components/navigation/workspace-avatar';
 import { useWorkspace } from '../../-hooks/workspace';
 
 export function WorkspaceImageEditor() {

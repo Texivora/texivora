@@ -19,7 +19,7 @@ import {
 import { useSidebar } from '@texivora/ui/components/sidebar';
 import { Check, LayoutGrid, Plus, Settings2, Trash2 } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
-import { useWorkspace } from '../-hooks/workspace';
+import { useWorkspace } from '../../-hooks/workspace';
 import { WorkspaceAvatar } from './workspace-avatar';
 
 export function WorkspaceSwitcher({ children }: { children: ReactElement }) {

@@ -1,4 +1,4 @@
-import { useWorkspace } from '../-hooks/workspace';
+import { useWorkspace } from '../../-hooks/workspace';
 
 export function WorkspaceHeading() {
   const { selected } = useWorkspace();

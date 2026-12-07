@@ -9,8 +9,8 @@ import {
   EmptyTitle,
 } from '@texivora/ui/components/empty';
 import { Plus, Settings2, Trash2 } from 'lucide-react';
-import { ApplicationCard } from '../../../../../-components/application-card';
-import { ProjectDialog } from '../../../../../-components/project-dialog';
+import { ApplicationCard } from '../../../../../-components/projects/card';
+import { ProjectDialog } from '../../../../../-components/projects/creation/dialog';
 import { createRenderState, WorkspacesLayout } from '../../../../../-layout';
 import {
   applicationQueryOptions,

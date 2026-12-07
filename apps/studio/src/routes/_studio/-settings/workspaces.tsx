@@ -2,7 +2,7 @@ import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import { ChevronRight, Plus, Trash2 } from 'lucide-react';
-import { WorkspaceAvatar } from '../-components/workspace-avatar';
+import { WorkspaceAvatar } from '../-components/navigation/workspace-avatar';
 import { WorkspaceForm } from '../workspaces/-components/form';
 import { WorkspaceImageEditor } from '../workspaces/-components/image-editor';
 import { SettingsFilter } from './filter';

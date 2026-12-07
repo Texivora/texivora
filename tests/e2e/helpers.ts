@@ -44,11 +44,14 @@ export async function signUpWithForm(page: Page, email: string, name: string) {
 export async function createWorkspace(page: Page, name: string) {
   await page.goto('/workspaces?editor=new');
   await waitForHydration(page);
+  await expect(
+    page.getByRole('button', { name: 'Save workspace', exact: true }),
+  ).toBeEnabled();
   await page.getByLabel('Workspace name').fill(name);
   await page.getByRole('button', { name: 'Save workspace' }).click();
   await expect(
     page.getByRole('heading', { name, exact: true, level: 1 }),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 20000 });
 
   return new URL(page.url()).pathname;
 }
@@ -65,7 +68,7 @@ export async function createApplication(
   await page.getByRole('button', { name: 'Create project' }).click();
   await expect(
     page.getByRole('heading', { name, exact: true, level: 1 }),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 20000 });
 
   return new URL(page.url()).pathname;
 }

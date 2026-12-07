@@ -10,8 +10,8 @@ import {
   CardTitle,
 } from '@texivora/ui/components/card';
 import { ArrowUpRight } from 'lucide-react';
-import type { listApplications } from '../../../server/functions';
-import { ApplicationIcon } from './application-icon';
+import type { listApplications } from '../../../../server/functions';
+import { ApplicationIcon } from './icon';
 
 export function ApplicationCard({
   application,

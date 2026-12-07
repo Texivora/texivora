@@ -17,8 +17,8 @@ import {
 } from '@texivora/ui/components/sidebar';
 import { cn } from '@texivora/ui/lib/utils';
 import { Plus } from 'lucide-react';
-import { useWorkspace } from '../-hooks/workspace';
-import { ApplicationIcon } from './application-icon';
+import { useWorkspace } from '../../-hooks/workspace';
+import { ApplicationIcon } from '../projects/icon';
 
 export function StudioNavigation() {
   const {

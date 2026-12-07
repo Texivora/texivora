@@ -15,13 +15,13 @@ import {
 } from '@texivora/ui/components/tooltip';
 import { ArrowLeft, Layers, LayoutGrid } from 'lucide-react';
 import { type ReactNode, useEffect, useRef } from 'react';
-import { websiteUrl } from '../../../lib/website';
-import { useWorkspace } from '../-hooks/workspace';
-import { StudioNavigation } from './navigation';
+import { websiteUrl } from '../../../../lib/website';
+import { useWorkspace } from '../../-hooks/workspace';
+import { StudioNavigation } from '../navigation/projects';
+import { WorkspaceAvatar } from '../navigation/workspace-avatar';
+import { WorkspaceHeading } from '../navigation/workspace-heading';
+import { WorkspaceSwitcher } from '../navigation/workspace-switcher';
 import { UserMenu } from './user-menu';
-import { WorkspaceAvatar } from './workspace-avatar';
-import { WorkspaceHeading } from './workspace-heading';
-import { WorkspaceSwitcher } from './workspace-switcher';
 
 export function StudioChrome({ children }: { children: ReactNode }) {
   const pathname = useLocation({ select: (location) => location.pathname });

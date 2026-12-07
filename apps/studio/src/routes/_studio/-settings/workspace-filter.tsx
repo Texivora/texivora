@@ -7,7 +7,7 @@ import {
   SelectValue,
 } from '@texivora/ui/components/select';
 import { Layers } from 'lucide-react';
-import { WorkspaceAvatar } from '../-components/workspace-avatar';
+import { WorkspaceAvatar } from '../-components/navigation/workspace-avatar';
 import { useSettings } from './use-settings';
 
 export function SettingsWorkspaceFilter() {

@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
-import { ApplicationCard } from '../-components/application-card';
+import { ApplicationCard } from '../-components/projects/card';
 import { createResourceLayout } from '../-layout';
 import { applicationQueryOptions, loadStudioData } from '../-utils/queries';
 

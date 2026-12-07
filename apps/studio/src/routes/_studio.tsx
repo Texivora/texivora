@@ -9,7 +9,7 @@ import { useLayoutEffect } from 'react';
 import { z } from 'zod';
 import { claimAccount, isOtherAccount } from '../lib/account';
 import { getSession } from '../server/functions';
-import { UpdateNotice } from './_studio/-components/update-notice';
+import { UpdateNotice } from './_studio/-components/shell/update-notice';
 import { Feedback } from './_studio/-feedback/feedback';
 import { feedbackQueryOptions } from './_studio/-feedback/query';
 import { StudioShell } from './_studio/-layout';

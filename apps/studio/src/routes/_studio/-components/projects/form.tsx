@@ -22,9 +22,9 @@ import {
 import { Textarea } from '@texivora/ui/components/textarea';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
-import { saveApplication } from '../../../server/functions';
-import { useWorkspace } from '../-hooks/workspace';
-import { FormActions } from './form-actions';
+import { saveApplication } from '../../../../server/functions';
+import { useWorkspace } from '../../-hooks/workspace';
+import { FormActions } from '../forms/actions';
 
 const applicationFormSchema = applicationInput.extend({
   workspaceId: z.uuid('Choose a workspace.'),

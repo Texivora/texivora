@@ -1,4 +1,4 @@
-import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { projectType } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
@@ -11,11 +11,11 @@ import {
 } from '@texivora/ui/components/select';
 import { SidebarTrigger } from '@texivora/ui/components/sidebar';
 import { z } from 'zod';
-import { changeProjectType } from '../../../server/functions';
-import { ApplicationIcon } from '../-components/application-icon';
+import { ApplicationIcon } from '../-components/projects/icon';
 import { projectTypes } from '../-utils/project-types';
 import { applicationQueryOptions, loadStudioData } from '../-utils/queries';
 import { SharingDialog } from '../applications/-components/sharing-dialog';
+import { ProjectTypeChange } from './-components/type-change';
 
 const searchSchema = z.object({
   panel: z.enum(['sharing', 'type']).optional().catch(undefined),
@@ -33,7 +33,6 @@ function Project() {
   const { panel, type } = Route.useSearch();
   const navigate = Route.useNavigate();
   const initialData = Route.useLoaderData();
-  const queryClient = useQueryClient();
   const query = useQuery({
     ...applicationQueryOptions(),
     initialData: initialData.applications,
@@ -42,13 +41,6 @@ function Project() {
   const canManage = initialData.workspaces.some(
     (workspace) => workspace.id === project?.workspaceId,
   );
-  const mutation = useMutation({
-    mutationFn: changeProjectType,
-    onSuccess: async () => {
-      await queryClient.invalidateQueries({ queryKey: ['applications'] });
-      await navigate({ search: {} });
-    },
-  });
 
   if (query.isError) {
     return (
@@ -98,16 +90,44 @@ function Project() {
         <h1 className='min-w-0 flex-1 truncate text-sm font-semibold'>
           {project.name}
         </h1>
-        <span className='text-xs text-muted-foreground'>
-          {definition.label}
-        </span>
+        {canManage ? (
+          <Select
+            value={project.type}
+            onValueChange={(value) => {
+              const next = projectType.parse(value);
+
+              if (next !== project.type) {
+                void navigate({ search: { panel: 'type', type: next } });
+              }
+            }}
+          >
+            <SelectTrigger
+              id='project-type'
+              aria-label='Project type'
+              className='h-8 w-auto border-0 bg-transparent text-xs shadow-none'
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              {projectType.options.map((value) => {
+                const Icon = projectTypes[value].icon;
+
+                return (
+                  <SelectItem key={value} value={value}>
+                    <Icon className='size-4' />
+                    {projectTypes[value].label}
+                  </SelectItem>
+                );
+              })}
+            </SelectContent>
+          </Select>
+        ) : (
+          <span className='text-xs text-muted-foreground'>
+            {definition.label}
+          </span>
+        )}
         {canManage && (
           <>
-            <Button variant='ghost' size='sm' asChild>
-              <Link to='.' search={{ panel: 'type' }}>
-                Project type
-              </Link>
-            </Button>
             <Button variant='ghost' size='sm' asChild>
               <Link
                 to='/settings/applications/$applicationId'
@@ -124,74 +144,12 @@ function Project() {
           </>
         )}
       </header>
-      {panel === 'type' && canManage && (
-        <div className='space-y-4 border-b bg-card p-5'>
-          <h2 className='font-medium'>Change project type</h2>
-          <p className='max-w-2xl text-sm text-muted-foreground'>
-            Your project keeps its identity, content, installations and sharing.
-            Features unavailable in the selected type are disabled. Switching
-            back restores access to compatible features.
-          </p>
-          <Select
-            value={type ?? project.type}
-            disabled={mutation.isPending}
-            onValueChange={(value) => {
-              void navigate({
-                search: { panel: 'type', type: projectType.parse(value) },
-              });
-            }}
-          >
-            <SelectTrigger aria-label='Project type' className='w-64'>
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {projectType.options.map((value) => (
-                <SelectItem key={value} value={value}>
-                  {projectTypes[value].label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          {type && type !== project.type && (
-            <p role='status' className='text-sm'>
-              Available areas: {projectTypes[type].tools.join(', ')}.{' '}
-              {type === 'static-site' || type === 'cms'
-                ? 'Notes execution will be disabled; stored notes are retained.'
-                : 'Compatible Notes installations can execute again.'}
-            </p>
-          )}
-          <div className='flex gap-2'>
-            <Button
-              disabled={!type || type === project.type || mutation.isPending}
-              onClick={() => {
-                if (type) {
-                  mutation.mutate({
-                    data: {
-                      id: project.id,
-                      expectedRevision: project.configurationRevision,
-                      type,
-                    },
-                  });
-                }
-              }}
-            >
-              Apply type
-            </Button>
-            <Button
-              variant='ghost'
-              disabled={mutation.isPending}
-              onClick={() => void navigate({ search: {} })}
-            >
-              Cancel
-            </Button>
-          </div>
-          {mutation.isError && (
-            <p role='alert'>
-              Could not change the type. Refresh the project and try again;
-              another change may have been saved.
-            </p>
-          )}
-        </div>
+      {panel === 'type' && type && type !== project.type && canManage && (
+        <ProjectTypeChange
+          key={`${project.id}:${type}`}
+          project={project}
+          target={type}
+        />
       )}
       <div className='flex flex-1'>
         <aside

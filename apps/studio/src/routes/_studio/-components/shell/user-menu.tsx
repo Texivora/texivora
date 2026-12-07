@@ -18,8 +18,8 @@ import {
 } from '@texivora/ui/components/dropdown-menu';
 import { LogOut, Settings2 } from 'lucide-react';
 import { useState } from 'react';
-import { clearAccount } from '../../../lib/account';
-import { authClient } from '../../../lib/auth-client';
+import { clearAccount } from '../../../../lib/account';
+import { authClient } from '../../../../lib/auth-client';
 
 export function UserMenu() {
   const { user } = useRouteContext({ from: '/_studio' });

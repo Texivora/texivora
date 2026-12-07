@@ -20,11 +20,10 @@ import {
 import { Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { z } from 'zod';
-import { StudioFrame } from './-components/frame';
-import { StudioPage } from './-components/page';
-import { StudioPageContent } from './-components/page-content';
-import { StudioPageHeader } from './-components/page-header';
-import { StudioPageMenu } from './-components/page-menu';
+import { StudioPageContent } from './-components/pages/content';
+import { StudioPageHeader } from './-components/pages/header';
+import { StudioPageMenu } from './-components/pages/menu';
+import { StudioPage } from './-components/pages/page';
 import {
   ApplicationCardSkeleton,
   ApplicationDetailSkeleton,
@@ -33,7 +32,8 @@ import {
   DetailDescriptionSkeleton,
   DetailTitleSkeleton,
   WorkspaceCardSkeleton,
-} from './-components/page-skeleton';
+} from './-components/pages/skeleton';
+import { StudioFrame } from './-components/shell/frame';
 
 function LoadingStatus({
   label,

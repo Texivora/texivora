@@ -3,7 +3,7 @@ import { createWorkspace, signUp, waitForHydration } from './helpers';
 
 test('project creation preserves drafts across type selection and changes profiles without changing identity', async ({
   page,
-}) => {
+}, testInfo) => {
   test.setTimeout(90000);
   const suffix = crypto.randomUUID().slice(0, 8);
   const name = `Project ${suffix}`;
@@ -18,7 +18,28 @@ test('project creation preserves drafts across type selection and changes profil
     dialog.getByRole('button', { name: 'Create project', exact: true }),
   ).toHaveCount(0);
   await dialog.getByRole('button', { name: /^Application Build/ }).click();
+  await expect(
+    dialog.locator('[data-slot="dialog-footer"] button'),
+  ).toHaveCount(2);
+  await expect(
+    dialog.getByRole('button', { name: 'Back to project types' }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole('button', { name: 'Back', exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    dialog.getByRole('button', { name: 'Create project', exact: true }),
+  ).toHaveCSS('cursor', 'pointer');
   await dialog.getByLabel('Project name').fill(name);
+  await dialog.getByRole('button', { name: 'Back to project types' }).click();
+  await expect(
+    dialog.getByRole('button', { name: 'Create project', exact: true }),
+  ).toHaveCount(0);
+  await dialog.getByRole('button', { name: /^Application Build/ }).click();
+  await expect(dialog.getByLabel('Project name')).toHaveValue(name);
+  await dialog.screenshot({
+    path: testInfo.outputPath('project-creation.png'),
+  });
   await dialog.getByRole('combobox', { name: 'Project type' }).click();
   await page.getByRole('option', { name: 'Static site', exact: true }).click();
   await expect(dialog.getByLabel('Project name')).toHaveValue(name);
@@ -40,13 +61,45 @@ test('project creation preserves drafts across type selection and changes profil
     'data-collapsible',
     'icon',
   );
-  await page.getByRole('link', { name: 'Project type', exact: true }).click();
   await page.getByRole('combobox', { name: 'Project type' }).click();
   await page.getByRole('option', { name: 'CMS', exact: true }).click();
-  await expect(page.getByRole('status')).toContainText(
-    'stored notes are retained',
+  const confirmation = page.getByRole('alertdialog');
+  await expect(confirmation.getByRole('figure')).toHaveAccessibleName(
+    'Project type changes from Application to CMS',
   );
-  await page.getByRole('button', { name: 'Apply type' }).click();
+  await expect(
+    confirmation.getByText('Everything you have stays'),
+  ).toBeVisible();
+  await expect(
+    confirmation.getByRole('button', { name: 'Change to CMS', exact: true }),
+  ).toBeInViewport();
+  await confirmation.screenshot({
+    path: testInfo.outputPath('project-type-confirmation.png'),
+  });
+  await expect(
+    page.getByRole('complementary', {
+      name: 'Project tools',
+      includeHidden: true,
+    }),
+  ).toContainText('Pages');
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(
+    confirmation.getByRole('button', { name: 'Change to CMS', exact: true }),
+  ).toBeInViewport();
+  await confirmation.screenshot({
+    path: testInfo.outputPath('project-type-mobile.png'),
+  });
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await confirmation.getByRole('button', { name: 'Keep Application' }).click();
+  await expect(confirmation).toHaveCount(0);
+  await expect(
+    page.getByRole('combobox', { name: 'Project type' }),
+  ).toBeFocused();
+  await page.getByRole('combobox', { name: 'Project type' }).click();
+  await page.getByRole('option', { name: 'CMS', exact: true }).click();
+  await confirmation
+    .getByRole('button', { name: 'Change to CMS', exact: true })
+    .click();
   await expect(
     page.getByRole('complementary', { name: 'Project tools' }),
   ).toContainText('Collections');

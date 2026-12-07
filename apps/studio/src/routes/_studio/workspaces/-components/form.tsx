@@ -14,7 +14,7 @@ import {
 import { Input } from '@texivora/ui/components/input';
 import { useEffect, useState } from 'react';
 import { saveWorkspace } from '../../../../server/functions';
-import { FormActions } from '../../-components/form-actions';
+import { FormActions } from '../../-components/forms/actions';
 import { useWorkspace } from '../../-hooks/workspace';
 
 export function WorkspaceForm() {

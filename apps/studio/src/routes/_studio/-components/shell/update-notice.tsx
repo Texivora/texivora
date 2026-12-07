@@ -1,6 +1,6 @@
 import { toast } from '@texivora/ui/components/sonner';
 import { useEffect } from 'react';
-import { useNewVersion } from '../../-hooks/use-new-version';
+import { useNewVersion } from '../../../-hooks/use-new-version';
 
 export function UpdateNotice() {
   const { newVersion } = useNewVersion();

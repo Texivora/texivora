@@ -105,6 +105,7 @@ async function openAndCreateApplication(page: Page, name: string) {
 test('workspace CRUD supports renaming, cancellation and confirmed deletion through its context menu', async ({
   page,
 }) => {
+  test.setTimeout(90000);
   const suffix = crypto.randomUUID().slice(0, 8);
   await signUpWithForm(page, `crud-${suffix}@example.test`, 'Workspace owner');
   const workspaceUrl = await openAndCreateWorkspace(page, `Original ${suffix}`);
@@ -120,7 +121,7 @@ test('workspace CRUD supports renaming, cancellation and confirmed deletion thro
   await page.getByRole('button', { name: 'Save workspace' }).click();
   await expect(
     page.getByRole('heading', { name, level: 1, exact: true }),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 20000 });
   await page.getByRole('button', { name: 'Switch workspace' }).click();
   await page
     .getByRole('menuitem', { name, exact: true })

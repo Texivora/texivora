@@ -22,7 +22,7 @@ import {
   setApplicationIconSource,
   setApplicationMonogram,
 } from '../../../../server/functions';
-import { ApplicationIcon } from '../../-components/application-icon';
+import { ApplicationIcon } from '../../-components/projects/icon';
 import { IconTabPanel } from './icon-tab-panel';
 import { MonogramColorField } from './monogram-color-field';
 

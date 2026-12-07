@@ -15,7 +15,7 @@ import {
   EmptyTitle,
 } from '@texivora/ui/components/empty';
 import { ArrowUpRight } from 'lucide-react';
-import { WorkspaceAvatar } from '../../../../-components/workspace-avatar';
+import { WorkspaceAvatar } from '../../../../-components/navigation/workspace-avatar';
 import { createRenderState, WorkspacesLayout } from '../../../../-layout';
 import { workspaceQueryOptions } from '../../../../-utils/queries';
 import { WorkspaceEditorDialog } from '../../../-components/editor-dialog';
