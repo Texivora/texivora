@@ -73,7 +73,10 @@ export function StudioChrome({ children }: { children: ReactNode }) {
                   <TooltipTrigger asChild>
                     <Button
                       variant={
-                        pathname.includes('/projects') ? 'secondary' : 'ghost'
+                        pathname === '/projects' ||
+                        pathname.startsWith('/projects/settings')
+                          ? 'secondary'
+                          : 'ghost'
                       }
                       size='icon'
                       className='size-10 rounded-xl'

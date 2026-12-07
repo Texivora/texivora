@@ -103,19 +103,28 @@ export function StudioNavigation() {
                       <SidebarMenuButton
                         asChild
                         isActive={application.id === applicationId}
+                        className={cn({
+                          'justify-center rounded-xl group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:p-0! data-[active=true]:bg-secondary data-[active=true]:text-secondary-foreground':
+                            compact,
+                        })}
                         tooltip={applicationTooltip(application)}
                       >
                         <Link
                           to='/projects/$projectId'
                           params={{ projectId: application.id }}
                           aria-label={application.name}
+                          aria-current={
+                            application.id === applicationId
+                              ? 'page'
+                              : undefined
+                          }
                           onClick={() => setOpenMobile(false)}
                         >
                           <ApplicationIcon
                             name={application.name}
                             url={application.icon.url}
                             monogramColor={application.icon.monogramColor}
-                            className='size-5 text-[0.5rem]'
+                            className='size-5 shrink-0 text-[0.5rem]'
                           />
                           <span className={cn({ 'sr-only': compact })}>
                             {application.name}
