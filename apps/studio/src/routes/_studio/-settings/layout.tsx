@@ -154,7 +154,7 @@ export const WorkspacesSettingsLayout = createSettingsLayout({
 });
 export const ApplicationsSettingsLayout = createSettingsLayout({
   resource: 'applications',
-  title: 'Applications',
+  title: 'Projects',
   description:
     'Manage your applications, their details and external connections.',
 });

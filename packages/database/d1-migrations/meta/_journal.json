@@ -43,6 +43,13 @@
       "when": 1796651743964,
       "tag": "0005_notes",
       "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "6",
+      "when": 1796667090494,
+      "tag": "0006_project_foundation",
+      "breakpoints": true
     }
   ]
 }

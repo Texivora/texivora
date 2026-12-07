@@ -1,12 +1,7 @@
-import { createFileRoute } from '@tanstack/react-router';
-import { renderPage } from '../-page-config';
-import { loadStudioData } from '../-utils/queries';
+import { createFileRoute, redirect } from '@tanstack/react-router';
 
-export const renderApplicationsComponents =
-  renderPage.forResource('applications');
 export const Route = createFileRoute('/_studio/applications/')({
-  staleTime: 0,
-  gcTime: 0,
-  loader: ({ context }) => loadStudioData(context.queryClient),
-  ...renderApplicationsComponents({ component: '*' }),
+  beforeLoad: () => {
+    throw redirect({ to: '/projects', replace: true });
+  },
 });

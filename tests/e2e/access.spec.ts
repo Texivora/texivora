@@ -50,12 +50,12 @@ test('dedicated application routes enforce invitation scope, direct denial and r
   await expect(
     page.getByRole('heading', { name: firstName, level: 1, exact: true }),
   ).toBeVisible();
-  await pageAction(page, 'Manage application');
+  await pageAction(page, 'Manage project');
   await expect(page).toHaveURL(/\/settings\/(workspaces|applications)\//);
-  await expect(page.getByLabel('Application name')).toHaveValue(firstName);
+  await expect(page.getByLabel('Project name')).toHaveValue(firstName);
   const updatedName = `Updated ${suffix}`;
-  await page.getByLabel('Application name').fill(updatedName);
-  await page.getByRole('button', { name: 'Save application' }).click();
+  await page.getByLabel('Project name').fill(updatedName);
+  await page.getByRole('button', { name: 'Save project' }).click();
   await expect(
     page.getByRole('heading', { name: updatedName, level: 1, exact: true }),
   ).toBeVisible();
@@ -64,17 +64,17 @@ test('dedicated application routes enforce invitation scope, direct denial and r
     .click();
   const siblingName = `Sibling ${suffix}`;
   const siblingUrl = await createApplication(page, workspaceUrl, siblingName);
-  await pageAction(page, 'Manage application');
+  await pageAction(page, 'Manage project');
   await expect(page).toHaveURL(/\/settings\/(workspaces|applications)\//);
-  await expect(page.getByLabel('Application name')).toHaveValue(siblingName);
+  await expect(page.getByLabel('Project name')).toHaveValue(siblingName);
   const privateName = `Private sibling ${suffix}`;
-  await page.getByLabel('Application name').fill(privateName);
+  await page.getByLabel('Project name').fill(privateName);
   const mutationPromise = page.waitForRequest(
     (request) =>
       request.method() === 'POST' &&
       decodeURIComponent(request.postData() ?? '').includes(privateName),
   );
-  await page.getByRole('button', { name: 'Save application' }).click();
+  await page.getByRole('button', { name: 'Save project' }).click();
   const ownerMutation = await mutationPromise;
   await expect(
     page.getByRole('heading', { name: privateName, level: 1, exact: true }),
@@ -84,26 +84,26 @@ test('dedicated application routes enforce invitation scope, direct denial and r
   const clientEmail = `client-${suffix}@example.test`;
   await signUp(clientPage, clientEmail, 'Test client');
   await page
-    .getByRole('navigation', { name: 'Application navigation' })
+    .getByRole('navigation', { name: 'Project navigation' })
     .getByRole('link', { name: updatedName, exact: true })
     .click();
   await expect(page).toHaveURL(firstUrl);
   await expect(
     page.getByRole('heading', { name: updatedName, level: 1, exact: true }),
   ).toBeVisible();
-  await pageAction(page, 'Share application');
+  await pageAction(page, 'Share project');
   await expect(page).toHaveURL(/panel=sharing/);
   await expect(
-    page.getByRole('dialog', { name: 'Share application', exact: true }),
+    page.getByRole('dialog', { name: 'Share project', exact: true }),
   ).toBeVisible();
   await expect(
     page
-      .getByRole('dialog', { name: 'Share application', exact: true })
+      .getByRole('dialog', { name: 'Share project', exact: true })
       .getByRole('heading'),
   ).toHaveCount(1);
   await expect(
     page
-      .getByRole('dialog', { name: 'Share application', exact: true })
+      .getByRole('dialog', { name: 'Share project', exact: true })
       .locator('[data-slot="card"]'),
   ).toHaveCount(0);
   await page.getByLabel('Client email').fill(clientEmail);
@@ -122,18 +122,18 @@ test('dedicated application routes enforce invitation scope, direct denial and r
     clientPage.getByRole('heading', { name: updatedName, exact: true }),
   ).toBeVisible();
   await clientPage
-    .getByRole('navigation', { name: 'Application navigation' })
+    .getByRole('navigation', { name: 'Project navigation' })
     .getByRole('link', { name: updatedName, exact: true })
     .click();
   await expect(clientPage).toHaveURL(firstUrl);
   await expect(
-    clientPage.getByRole('link', { name: 'Manage application' }),
+    clientPage.getByRole('link', { name: 'Manage project' }),
   ).toHaveCount(0);
   await expect(
     clientPage.getByRole('button', { name: 'More actions' }),
   ).toHaveCount(0);
   await clientPage.goto(
-    firstUrl.replace('/applications/', '/settings/applications/'),
+    firstUrl.replace('/projects/', '/settings/applications/'),
   );
   const clientSettings = clientPage.getByRole('dialog', {
     name: 'Settings',
@@ -141,21 +141,19 @@ test('dedicated application routes enforce invitation scope, direct denial and r
   });
   await expect(
     clientSettings.getByText(
-      'You need workspace owner access to manage this application.',
+      'You need workspace owner access to manage this project.',
     ),
   ).toBeVisible();
-  await expect(clientSettings.getByLabel('Application name')).toHaveCount(0);
+  await expect(clientSettings.getByLabel('Project name')).toHaveCount(0);
   await clientSettings
     .getByRole('navigation', { name: 'Settings sections' })
-    .getByRole('link', { name: /Applications/ })
+    .getByRole('link', { name: /Projects/ })
     .click();
-  await expect(
-    clientSettings.getByText('No applications found.'),
-  ).toBeVisible();
+  await expect(clientSettings.getByText('No projects found.')).toBeVisible();
   await clientPage.keyboard.press('Escape');
 
   await expect(
-    clientPage.getByRole('link', { name: 'Add application', exact: true }),
+    clientPage.getByRole('link', { name: 'New project', exact: true }),
   ).toHaveCount(0);
   const denied = await clientPage.request.post(ownerMutation.url(), {
     headers: {
@@ -170,10 +168,10 @@ test('dedicated application routes enforce invitation scope, direct denial and r
   );
   await clientPage.goto(siblingUrl);
   await expect(
-    clientPage.getByRole('heading', { name: 'Application unavailable' }),
+    clientPage.getByRole('heading', { name: 'Project unavailable' }),
   ).toBeVisible();
   await expect(
-    clientPage.getByRole('navigation', { name: 'Application navigation' }),
+    clientPage.getByRole('navigation', { name: 'Project navigation' }),
   ).not.toContainText(privateName);
   await clientPage.goto(workspaceUrl);
   await expect(
@@ -188,7 +186,7 @@ test('dedicated application routes enforce invitation scope, direct denial and r
   await expect(page.getByRole('status')).toHaveText('Access revoked.');
   await clientPage.goto(firstUrl);
   await expect(
-    clientPage.getByRole('heading', { name: 'Application unavailable' }),
+    clientPage.getByRole('heading', { name: 'Project unavailable' }),
   ).toBeVisible();
   await clientPage.goto(invitationLink);
   await expect(clientPage.getByRole('alert')).toContainText('already used');

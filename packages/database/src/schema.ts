@@ -147,6 +147,14 @@ export const applications = sqliteTable(
       .notNull()
       .references(() => workspaces.id),
     name: text().notNull(),
+    projectType: text('project_type', {
+      enum: ['application', 'static-site', 'cms', 'api'],
+    })
+      .notNull()
+      .default('application'),
+    configurationRevision: integer('configuration_revision')
+      .notNull()
+      .default(1),
     description: text().notNull().default(''),
     externalUrl: text('external_url').notNull().default(''),
     iconSource: text('icon_source', { enum: ['favicon', 'upload', 'monogram'] })
@@ -163,6 +171,14 @@ export const applications = sqliteTable(
   (table) => [
     index('applications_workspace_idx').on(table.workspaceId),
     unique('applications_scope_unique').on(table.id, table.workspaceId),
+    check(
+      'project_type_valid',
+      sql`${table.projectType} IN ('application', 'static-site', 'cms', 'api')`,
+    ),
+    check(
+      'project_configuration_revision_positive',
+      sql`${table.configurationRevision} > 0`,
+    ),
   ],
 );
 

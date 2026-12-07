@@ -2,7 +2,13 @@
 
 ## Agreed direction
 
-One place to manage personal and client applications. A workspace (e.g. jfdevelops) creates an application per client; each client can access that application as its own collaborative workspace-like experience without gaining access to sibling applications. Ownership, membership, visibility and permissions are separate. Applications may be headless, externally hosted, platform-rendered, embedded, or eventually branded native apps. A single application may use several of these surfaces simultaneously.
+Texivora is an app and service builder. A workspace contains projects; an application is one type of project, alongside static sites, standalone CMSs and API/backends. An application combines a visual frontend with backend functionality. A CMS manages content that other sites can consume. An API/backend hosts data and exposes explicitly configured endpoints and workflows. External site connections remain a separate compatibility flow.
+
+Projects can evolve between types without changing identity or deleting data. Moving to a type with fewer features disables unsupported functionality while retaining configuration, content, installations and grants. Returning to a supporting type still requires current authorization and compatibility checks. A type change is a versioned, audited configuration mutation, not a data migration.
+
+Studio presents workspace projects in its rail. With no project selected, the rail expands into workspace navigation. Selecting a project opens a compact, type-specific working environment rather than a generic management dashboard. Application building comes first; the page canvas, CMS CRUD and visual endpoint/query editors remain subsequent slices. Plugin discovery and installation belong inside the working environment and ultimately the builder, rather than a hierarchy of management pages.
+
+Project creation is a multistep dialog using the shared Multi-step Form library. The first screen offers types and selecting one advances to details. The details header reads “Create a” followed by a type dropdown. Switching types preserves shared answers; future type-specific answers need separate retained drafts and validation. Only the last screen offers Create. The initial profiles share the same name and description fields. The library owns field state and completion; Studio owns URL-based navigation.
 
 The platform is an ecosystem, not a booking tool or CMS. First-party and customer-created plugins provide functionality. A marketplace distributes releases; users configure and compose installed functionality, extend supported behavior and build private or shared plugins. AI is an opt-in interface with broad authorized control, not a required dependency. Users can supply their own API keys; managed OpenRouter is the proposed default provider route.
 
@@ -16,7 +22,7 @@ The platform is an ecosystem, not a booking tool or CMS. First-party and custome
 
 ## Vocabulary
 
-Workspace: organizational boundary and collaboration scope. Application: independently configured product/data boundary and deployment-independent identity. Surface: workspace management, application management, customer UI or headless API/background execution. Plugin package: published identity; release: immutable version; installation: scoped selection and configuration; resolved instance: effective capabilities and contributions. Connection: explicitly authorized app-to-app or external consumer relationship. Capability: typed query/action/event contract. Changeset: proposed versioned configuration mutation, distinct from npm release changesets.
+Workspace: organizational boundary and collaboration scope. Project: independently configured product/data boundary and deployment-independent identity. Application: a project profile that combines frontend and backend functionality. Surface: workspace management, application management, customer UI or headless API/background execution. Plugin package: published identity; release: immutable version; installation: scoped selection and configuration; resolved instance: effective capabilities and contributions. Connection: explicitly authorized app-to-app or external consumer relationship. Capability: typed query/action/event contract. Changeset: proposed versioned configuration mutation, distinct from npm release changesets.
 
 ## Branding
 

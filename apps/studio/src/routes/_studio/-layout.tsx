@@ -58,7 +58,7 @@ export const {
   createRenderState,
   createReusable,
 } = createDefinedResourceLayout({
-  resources: ['workspaces', 'applications'],
+  resources: ['workspaces', 'projects'],
   options: {
     title: reactNode(),
     description: reactNode().optional(),
@@ -114,7 +114,7 @@ const ReusableLoading = createReusable({
         return <WorkspaceCardSkeleton key={index} />;
       }
 
-      if (resources === 'applications') {
+      if (resources === 'projects') {
         // biome-ignore lint/suspicious/noArrayIndexKey: static list
         return <ApplicationCardSkeleton key={index} />;
       }
@@ -260,8 +260,8 @@ const notFoundRenderState = layoutRenderState.createRenderState({
       resolvedTitle = 'Workspace unavailable';
     }
 
-    if (resources.current === 'applications') {
-      resolvedTitle = 'Application unavailable';
+    if (resources.current === 'projects') {
+      resolvedTitle = 'Project unavailable';
     }
 
     return (
@@ -362,25 +362,6 @@ export const { createResourceLayout, createResourceConfig } = studioLayouts;
 export function StudioShell({ children }: { children: ReactNode }) {
   return <StudioFrame>{children}</StudioFrame>;
 }
-
-export const ApplicationsLayout = createResourceLayout({
-  resource: 'applications',
-  name: 'ApplicationsLayout',
-  title: 'Applications',
-  description: 'Your managed and shared applications.',
-  actions: (
-    <Button variant='outline' asChild>
-      <Link to='/workspaces'>Manage workspaces</Link>
-    </Button>
-  ),
-  menu: (
-    <DropdownMenuItem asChild>
-      <Link to='/applications' target='_blank' rel='noreferrer'>
-        Open in new tab
-      </Link>
-    </DropdownMenuItem>
-  ),
-});
 
 export const WorkspacesLayout = createResourceLayout({
   resource: 'workspaces',

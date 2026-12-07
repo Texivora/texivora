@@ -38,21 +38,21 @@ export function ApplicationCard({
           <h2>{application.name}</h2>
         </CardTitle>
         <CardDescription className='line-clamp-2'>
-          {application.description || 'An application in your workspace.'}
+          {application.description || 'A project in your workspace.'}
         </CardDescription>
       </CardHeader>
       <CardContent className='text-xs text-muted-foreground'>
         {application.externalUrl
           ? new URL(application.externalUrl).hostname
-          : 'No external URL'}
+          : application.type}
       </CardContent>
       <CardFooter className='mt-auto border-t pt-4'>
         <Button variant='ghost' className='w-full justify-between' asChild>
           <Link
-            to='/applications/$applicationId'
-            params={{ applicationId: application.id }}
+            to='/projects/$projectId'
+            params={{ projectId: application.id }}
           >
-            Open application
+            Open project
             <ArrowUpRight className='size-4' />
           </Link>
         </Button>

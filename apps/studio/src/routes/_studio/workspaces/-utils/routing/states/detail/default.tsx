@@ -10,7 +10,7 @@ import {
 } from '@texivora/ui/components/empty';
 import { Plus, Settings2, Trash2 } from 'lucide-react';
 import { ApplicationCard } from '../../../../../-components/application-card';
-import { ApplicationDialog } from '../../../../../-components/application-dialog';
+import { ProjectDialog } from '../../../../../-components/project-dialog';
 import { createRenderState, WorkspacesLayout } from '../../../../../-layout';
 import {
   applicationQueryOptions,
@@ -63,7 +63,7 @@ export const detailState = createRenderState({
     return (
       <WorkspacesLayout.Detail
         title={workspace.name}
-        description='Applications in this workspace.'
+        description='Projects in this workspace.'
         actions={
           <>
             <Button variant='outline' asChild>
@@ -80,11 +80,11 @@ export const detailState = createRenderState({
               <Link
                 to='/workspaces/$workspaceId'
                 params={{ workspaceId }}
-                search={{ panel: 'create-application' }}
-                aria-label='Register application'
+                search={{ panel: 'create-project' }}
+                aria-label='New project'
               >
                 <Plus />
-                <span className='hidden sm:inline'>Register application</span>
+                <span className='hidden sm:inline'>New project</span>
               </Link>
             </Button>
           </>
@@ -104,7 +104,7 @@ export const detailState = createRenderState({
       >
         <DeleteWorkspace />
         <WorkspaceEditorDialog />
-        <ApplicationDialog />
+        <ProjectDialog workspaceId={workspaceId} />
         {applications.length ? (
           <div className='grid gap-5 sm:grid-cols-2 xl:grid-cols-3'>
             {applications.map((application) => (
@@ -119,11 +119,10 @@ export const detailState = createRenderState({
           <Empty className='border bg-card'>
             <EmptyHeader>
               <EmptyTitle>
-                <h2>No applications yet</h2>
+                <h2>No projects yet</h2>
               </EmptyTitle>
               <EmptyDescription>
-                Register an application to add it to this workspace and your
-                sidebar.
+                Create a project to add it to this workspace and your sidebar.
               </EmptyDescription>
             </EmptyHeader>
           </Empty>

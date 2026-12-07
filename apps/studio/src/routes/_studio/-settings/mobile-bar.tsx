@@ -11,7 +11,7 @@ export function SettingsMobileBar() {
       ? '/settings/workspaces'
       : '/settings/applications';
   const resource = section === 'workspaces' ? selected : application;
-  let title = section === 'workspaces' ? 'Workspaces' : 'Applications';
+  let title = section === 'workspaces' ? 'Workspaces' : 'Projects';
 
   if (section === 'appearance') {
     title = 'Appearance';
@@ -20,7 +20,7 @@ export function SettingsMobileBar() {
   if (isHub) {
     title = 'Settings';
   } else if (isNew) {
-    title = 'New application';
+    title = 'Connect existing site';
   } else if (isDetail) {
     title = resource?.name ?? 'Unavailable';
   }

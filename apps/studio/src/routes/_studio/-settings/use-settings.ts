@@ -30,8 +30,8 @@ export function useSettings() {
   function close() {
     if (applicationId) {
       void navigate({
-        to: '/applications/$applicationId',
-        params: { applicationId },
+        to: '/projects/$projectId',
+        params: { projectId: applicationId },
       });
 
       return;
@@ -46,7 +46,7 @@ export function useSettings() {
       return;
     }
 
-    void navigate({ to: '/applications' });
+    void navigate({ to: '/projects' });
   }
 
   return {

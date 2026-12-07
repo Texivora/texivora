@@ -38,7 +38,7 @@ test('application icons default to a monogram and can be uploaded and switched',
   }
 
   await page.getByRole('button', { name: 'Change icon', exact: true }).click();
-  await expect(page).toHaveURL(/icon=favicon/);
+  await expect(page).toHaveURL(/icon=monogram/);
   await expect(inUse).toBeVisible();
   await showTab('Custom');
   await expect(page).toHaveURL(/icon=upload/);
@@ -57,6 +57,7 @@ test('application icons default to a monogram and can be uploaded and switched',
     mimeType: 'image/svg+xml',
     buffer: Buffer.from('<svg></svg>'),
   });
+  await expect(picker.getByRole('status')).toHaveText('', { timeout: 20000 });
   await expect(picker.getByRole('alert')).toContainText(
     'Choose a PNG, JPEG or WebP image up to 1 MB',
   );
@@ -74,6 +75,7 @@ test('application icons default to a monogram and can be uploaded and switched',
     mimeType: 'image/png',
     buffer: png,
   });
+  await expect(picker.getByRole('status')).toHaveText('', { timeout: 20000 });
   await expect(inUse).toBeVisible();
   await expect(picker.locator('img')).toBeVisible();
   const stored = await page.request.get(`${endpoint}?source=upload`);

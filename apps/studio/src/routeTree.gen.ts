@@ -22,6 +22,8 @@ import { Route as InvitationsTokenRouteImport } from './routes/invitations/$toke
 import { Route as StudioSplatRouteImport } from './routes/studio.$'
 import { Route as StudioApplicationsIndexRouteImport } from './routes/_studio/applications/index'
 import { Route as StudioApplicationsApplicationIdRouteImport } from './routes/_studio/applications/$applicationId'
+import { Route as StudioProjectsIndexRouteImport } from './routes/_studio/projects/index'
+import { Route as StudioProjectsProjectIdRouteImport } from './routes/_studio/projects/$projectId'
 import { Route as StudioSettingsIndexRouteImport } from './routes/_studio/settings/index'
 import { Route as StudioSettingsAppearanceRouteImport } from './routes/_studio/settings/appearance'
 import { Route as StudioWorkspacesIndexRouteImport } from './routes/_studio/workspaces/index'
@@ -100,6 +102,16 @@ const StudioApplicationsApplicationIdRoute =
     path: '/applications/$applicationId',
     getParentRoute: () => StudioRoute,
   } as any)
+const StudioProjectsIndexRoute = StudioProjectsIndexRouteImport.update({
+  id: '/projects/',
+  path: '/projects/',
+  getParentRoute: () => StudioRoute,
+} as any)
+const StudioProjectsProjectIdRoute = StudioProjectsProjectIdRouteImport.update({
+  id: '/projects/$projectId',
+  path: '/projects/$projectId',
+  getParentRoute: () => StudioRoute,
+} as any)
 const StudioSettingsIndexRoute = StudioSettingsIndexRouteImport.update({
   id: '/',
   path: '/',
@@ -186,10 +198,12 @@ export interface FileRoutesByFullPath {
   '/invitations/$token': typeof InvitationsTokenRoute
   '/studio/$': typeof StudioSplatRoute
   '/applications/$applicationId': typeof StudioApplicationsApplicationIdRoute
+  '/projects/$projectId': typeof StudioProjectsProjectIdRoute
   '/settings/appearance': typeof StudioSettingsAppearanceRoute
   '/workspaces/$workspaceId': typeof StudioWorkspacesWorkspaceIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/applications/': typeof StudioApplicationsIndexRoute
+  '/projects/': typeof StudioProjectsIndexRoute
   '/settings/': typeof StudioSettingsIndexRoute
   '/workspaces/': typeof StudioWorkspacesIndexRoute
   '/settings/applications/$applicationId': typeof StudioSettingsApplicationsApplicationIdRoute
@@ -211,10 +225,12 @@ export interface FileRoutesByTo {
   '/invitations/$token': typeof InvitationsTokenRoute
   '/studio/$': typeof StudioSplatRoute
   '/applications/$applicationId': typeof StudioApplicationsApplicationIdRoute
+  '/projects/$projectId': typeof StudioProjectsProjectIdRoute
   '/settings/appearance': typeof StudioSettingsAppearanceRoute
   '/workspaces/$workspaceId': typeof StudioWorkspacesWorkspaceIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/applications': typeof StudioApplicationsIndexRoute
+  '/projects': typeof StudioProjectsIndexRoute
   '/settings': typeof StudioSettingsIndexRoute
   '/workspaces': typeof StudioWorkspacesIndexRoute
   '/settings/applications/$applicationId': typeof StudioSettingsApplicationsApplicationIdRoute
@@ -240,10 +256,12 @@ export interface FileRoutesById {
   '/studio/$': typeof StudioSplatRoute
   '/_studio/': typeof StudioIndexRoute
   '/_studio/applications/$applicationId': typeof StudioApplicationsApplicationIdRoute
+  '/_studio/projects/$projectId': typeof StudioProjectsProjectIdRoute
   '/_studio/settings/appearance': typeof StudioSettingsAppearanceRoute
   '/_studio/workspaces/$workspaceId': typeof StudioWorkspacesWorkspaceIdRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/_studio/applications/': typeof StudioApplicationsIndexRoute
+  '/_studio/projects/': typeof StudioProjectsIndexRoute
   '/_studio/settings/': typeof StudioSettingsIndexRoute
   '/_studio/workspaces/': typeof StudioWorkspacesIndexRoute
   '/_studio/settings/applications/$applicationId': typeof StudioSettingsApplicationsApplicationIdRoute
@@ -268,10 +286,12 @@ export interface FileRouteTypes {
     | '/invitations/$token'
     | '/studio/$'
     | '/applications/$applicationId'
+    | '/projects/$projectId'
     | '/settings/appearance'
     | '/workspaces/$workspaceId'
     | '/api/auth/$'
     | '/applications/'
+    | '/projects/'
     | '/settings/'
     | '/workspaces/'
     | '/settings/applications/$applicationId'
@@ -293,10 +313,12 @@ export interface FileRouteTypes {
     | '/invitations/$token'
     | '/studio/$'
     | '/applications/$applicationId'
+    | '/projects/$projectId'
     | '/settings/appearance'
     | '/workspaces/$workspaceId'
     | '/api/auth/$'
     | '/applications'
+    | '/projects'
     | '/settings'
     | '/workspaces'
     | '/settings/applications/$applicationId'
@@ -321,10 +343,12 @@ export interface FileRouteTypes {
     | '/studio/$'
     | '/_studio/'
     | '/_studio/applications/$applicationId'
+    | '/_studio/projects/$projectId'
     | '/_studio/settings/appearance'
     | '/_studio/workspaces/$workspaceId'
     | '/api/auth/$'
     | '/_studio/applications/'
+    | '/_studio/projects/'
     | '/_studio/settings/'
     | '/_studio/workspaces/'
     | '/_studio/settings/applications/$applicationId'
@@ -442,6 +466,20 @@ declare module '@tanstack/react-router' {
       path: '/applications/$applicationId'
       fullPath: '/applications/$applicationId'
       preLoaderRoute: typeof StudioApplicationsApplicationIdRouteImport
+      parentRoute: typeof StudioRoute
+    }
+    '/_studio/projects/': {
+      id: '/_studio/projects/'
+      path: '/projects'
+      fullPath: '/projects/'
+      preLoaderRoute: typeof StudioProjectsIndexRouteImport
+      parentRoute: typeof StudioRoute
+    }
+    '/_studio/projects/$projectId': {
+      id: '/_studio/projects/$projectId'
+      path: '/projects/$projectId'
+      fullPath: '/projects/$projectId'
+      preLoaderRoute: typeof StudioProjectsProjectIdRouteImport
       parentRoute: typeof StudioRoute
     }
     '/_studio/settings/': {
@@ -580,8 +618,10 @@ interface StudioRouteChildren {
   StudioSettingsRoute: typeof StudioSettingsRouteWithChildren
   StudioIndexRoute: typeof StudioIndexRoute
   StudioApplicationsApplicationIdRoute: typeof StudioApplicationsApplicationIdRoute
+  StudioProjectsProjectIdRoute: typeof StudioProjectsProjectIdRoute
   StudioWorkspacesWorkspaceIdRoute: typeof StudioWorkspacesWorkspaceIdRoute
   StudioApplicationsIndexRoute: typeof StudioApplicationsIndexRoute
+  StudioProjectsIndexRoute: typeof StudioProjectsIndexRoute
   StudioWorkspacesIndexRoute: typeof StudioWorkspacesIndexRoute
 }
 
@@ -589,8 +629,10 @@ const StudioRouteChildren: StudioRouteChildren = {
   StudioSettingsRoute: StudioSettingsRouteWithChildren,
   StudioIndexRoute: StudioIndexRoute,
   StudioApplicationsApplicationIdRoute: StudioApplicationsApplicationIdRoute,
+  StudioProjectsProjectIdRoute: StudioProjectsProjectIdRoute,
   StudioWorkspacesWorkspaceIdRoute: StudioWorkspacesWorkspaceIdRoute,
   StudioApplicationsIndexRoute: StudioApplicationsIndexRoute,
+  StudioProjectsIndexRoute: StudioProjectsIndexRoute,
   StudioWorkspacesIndexRoute: StudioWorkspacesIndexRoute,
 }
 

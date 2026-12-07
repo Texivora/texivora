@@ -25,7 +25,7 @@ test('sidebar lists only the selected workspace applications and preserves the S
   const secondWorkspaceUrl = await createWorkspace(page, secondWorkspace);
   const secondApp = `Second application ${suffix}`;
   await createApplication(page, secondWorkspaceUrl, secondApp);
-  const nav = page.getByRole('navigation', { name: 'Application navigation' });
+  const nav = page.getByRole('navigation', { name: 'Project navigation' });
   await expect(
     nav.getByRole('link', { name: secondApp, exact: true }),
   ).toBeVisible();
@@ -33,13 +33,14 @@ test('sidebar lists only the selected workspace applications and preserves the S
     nav.getByRole('link', { name: firstApp, exact: true }),
   ).toHaveCount(0);
   await expect(
-    nav.getByRole('link', { name: 'Applications', exact: true }),
+    nav.getByRole('link', { name: 'Projects', exact: true }),
   ).toHaveCount(0);
   await expect(
     nav.getByRole('link', { name: 'Workspaces', exact: true }),
   ).toHaveCount(0);
   const shell = await page
-    .locator('[data-slot="sidebar-header"]')
+    .locator('[data-slot="sidebar"]')
+    .first()
     .elementHandle();
   await page.getByRole('button', { name: 'Switch workspace' }).click();
   await expect(
@@ -86,7 +87,7 @@ test('sidebar lists only the selected workspace applications and preserves the S
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.getByRole('button', { name: 'Toggle Sidebar' }).click();
   await page
-    .getByRole('navigation', { name: 'Application navigation' })
+    .getByRole('navigation', { name: 'Project navigation' })
     .getByRole('link', { name: secondApp, exact: true })
     .click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
@@ -155,7 +156,7 @@ test('loader data is rendered on the server, hydrates once, and is cleared betwe
   ).toBeVisible();
   await page.goto(applicationUrl);
   await expect(
-    page.getByRole('heading', { name: 'Application unavailable' }),
+    page.getByRole('heading', { name: 'Project unavailable' }),
   ).toBeVisible();
 });
 
@@ -167,11 +168,9 @@ test('cached navigation does not show loading states or wait for server requests
   await signUp(page, `layout-cache-${suffix}@example.test`, 'Cache owner');
   const name = `Cached workspace ${suffix}`;
   await createWorkspace(page, name);
-  await page
-    .getByRole('link', { name: 'All applications', exact: true })
-    .click();
+  await page.getByRole('link', { name: 'All projects', exact: true }).click();
   await expect(
-    page.getByRole('heading', { name: 'Applications', exact: true, level: 1 }),
+    page.getByRole('heading', { name: 'Projects', exact: true, level: 1 }),
   ).toBeVisible();
   let requests = 0;
   await page.route('**/*_serverFn*', async (route) => {
@@ -216,10 +215,10 @@ test('dialogs become drawers on phones and keep their actions on screen', async 
   await page.setViewportSize({ width: 390, height: 600 });
 
   for (const [path, action] of [
-    [`${workspaceUrl}?panel=create-application`, 'Save application'],
+    [`${workspaceUrl}?panel=create-project&type=application`, 'Create project'],
     [
-      applicationUrl.replace('/applications/', '/settings/applications/'),
-      'Save application',
+      applicationUrl.replace('/projects/', '/settings/applications/'),
+      'Save project',
     ],
   ] as const) {
     await page.goto(path);
@@ -232,7 +231,7 @@ test('dialogs become drawers on phones and keep their actions on screen', async 
   }
 
   await page.setViewportSize({ width: 1280, height: 720 });
-  await page.goto(`${workspaceUrl}?panel=create-application`);
+  await page.goto(`${workspaceUrl}?panel=create-project&type=application`);
   await expect(page.locator('[data-slot="dialog-content"]')).toBeVisible();
   await expect(page.locator('[data-vaul-drawer]')).toHaveCount(0);
 });

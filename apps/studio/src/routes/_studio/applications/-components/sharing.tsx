@@ -1,6 +1,6 @@
 import { useForm } from '@tanstack/react-form';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
-import { getRouteApi } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -18,15 +18,15 @@ import {
   listApplicationAccess,
   revokeApplicationAccess,
 } from '../../../../server/functions';
-
-const route = getRouteApi('/_studio/applications/$applicationId');
+import { useWorkspace } from '../../-hooks/workspace';
 
 export function SharingPanel() {
-  const { applicationId } = route.useParams();
-  const navigate = route.useNavigate();
+  const { applicationId: selectedId } = useWorkspace();
+  const applicationId = selectedId ?? '';
+  const navigate = useNavigate();
 
   function onClose() {
-    void navigate({ search: {} });
+    void navigate({ to: '.', search: {} });
   }
 
   const queryClient = useQueryClient();

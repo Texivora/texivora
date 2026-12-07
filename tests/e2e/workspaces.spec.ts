@@ -82,31 +82,22 @@ async function openAndCreateWorkspace(page: Page, name: string) {
 
 async function openAndCreateApplication(page: Page, name: string) {
   await page
-    .getByRole('navigation', { name: 'Application navigation' })
-    .getByRole('link', { name: 'Add application', exact: true })
+    .getByRole('navigation', { name: 'Project navigation' })
+    .getByRole('link', { name: 'New project', exact: true })
     .click();
-  await expect(page).toHaveURL(/panel=create-application/);
+  await expect(page).toHaveURL(/panel=create-project/);
   await expect(
-    page.getByRole('dialog', { name: 'Register application', exact: true }),
-  ).toBeVisible();
-  await expect(
-    page
-      .getByRole('dialog', { name: 'Register application', exact: true })
-      .getByRole('heading'),
-  ).toHaveCount(1);
-  await expect(
-    page
-      .getByRole('dialog', { name: 'Register application', exact: true })
-      .locator('[data-slot="card"]'),
+    page.getByRole('button', { name: 'Create project', exact: true }),
   ).toHaveCount(0);
-  await page.getByLabel('Application name').fill(name);
-  await page.getByLabel('External URL').fill('https://example.com');
-  await page.getByLabel('Description').fill('A real persisted application.');
-  await page.getByRole('button', { name: 'Save application' }).click();
+  await page.getByRole('button', { name: /^Application Build/ }).click();
+  await page.getByLabel('Project name').fill(name);
+  await page.getByLabel('Description').fill('A persisted project.');
+  await page
+    .getByRole('button', { name: 'Create project', exact: true })
+    .click();
   await expect(
     page.getByRole('heading', { name, exact: true, level: 1 }),
   ).toBeVisible();
-  await expectContentLayout(page, name);
 
   return new URL(page.url()).pathname;
 }
@@ -168,6 +159,6 @@ test('workspace CRUD supports renaming, cancellation and confirmed deletion thro
   ).toBeVisible();
   await page.goto(applicationUrl);
   await expect(
-    page.getByRole('heading', { name: 'Application unavailable' }),
+    page.getByRole('heading', { name: 'Project unavailable' }),
   ).toBeVisible();
 });

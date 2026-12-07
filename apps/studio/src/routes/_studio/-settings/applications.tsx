@@ -33,8 +33,8 @@ export function ApplicationSettings() {
     if (!application || !selected) {
       return (
         <ApplicationsSettingsLayout
-          title='Application unavailable'
-          description='You need workspace owner access to manage this application.'
+          title='Project unavailable'
+          description='You need workspace owner access to manage this project.'
         />
       );
     }
@@ -42,7 +42,7 @@ export function ApplicationSettings() {
     return (
       <ApplicationsSettingsLayout
         title={application.name}
-        description={`Manage application details in ${selected.name}.`}
+        description={`Manage project details in ${selected.name}.`}
       >
         <section className='space-y-4' aria-labelledby='application-general'>
           <h3 id='application-general' className='text-sm font-semibold'>
@@ -80,7 +80,7 @@ export function ApplicationSettings() {
         <Button asChild className='h-10 px-3 py-2'>
           <Link to='/settings/applications/new'>
             <Plus />
-            New application
+            Connect existing site
           </Link>
         </Button>
       </div>
@@ -90,7 +90,7 @@ export function ApplicationSettings() {
         </p>
       )}
       {results.isError && (
-        <p role='alert'>Unable to filter applications. Please try again.</p>
+        <p role='alert'>Unable to filter projects. Please try again.</p>
       )}
       <div className='overflow-hidden rounded-xl border bg-card/30'>
         {matches.map((item) => (
@@ -141,7 +141,7 @@ export function ApplicationSettings() {
         ))}
         {!results.isPending && !results.isError && matches.length === 0 && (
           <p className='p-8 text-center text-sm text-muted-foreground'>
-            No applications found.
+            No projects found.
           </p>
         )}
       </div>

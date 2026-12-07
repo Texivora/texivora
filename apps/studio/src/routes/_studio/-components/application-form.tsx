@@ -54,8 +54,8 @@ export function ApplicationForm() {
 
     if (applicationId) {
       void navigate({
-        to: '/applications/$applicationId',
-        params: { applicationId },
+        to: '/projects/$projectId',
+        params: { projectId: applicationId },
       });
 
       return;
@@ -117,8 +117,8 @@ export function ApplicationForm() {
 
           if (applicationId) {
             await navigate({
-              to: '/applications/$applicationId',
-              params: { applicationId },
+              to: '/projects/$projectId',
+              params: { projectId: applicationId },
             });
           } else if (isOnboarding) {
             await navigate({
@@ -127,8 +127,8 @@ export function ApplicationForm() {
             });
           } else {
             await navigate({
-              to: '/applications/$applicationId',
-              params: { applicationId: saved.id },
+              to: '/projects/$projectId',
+              params: { projectId: saved.id },
             });
           }
         }
@@ -168,7 +168,7 @@ export function ApplicationForm() {
                   >
                     <SelectTrigger
                       id='application-workspace'
-                      aria-label='Application workspace'
+                      aria-label='Project workspace'
                       onBlur={field.handleBlur}
                     >
                       <SelectValue placeholder='Choose a workspace' />
@@ -189,9 +189,7 @@ export function ApplicationForm() {
           <form.Field name='name'>
             {(field) => (
               <Field data-invalid={field.state.meta.errors.length > 0}>
-                <FieldLabel htmlFor='application-name'>
-                  Application name
-                </FieldLabel>
+                <FieldLabel htmlFor='application-name'>Project name</FieldLabel>
                 <Input
                   id='application-name'
                   autoFocus
@@ -234,7 +232,7 @@ export function ApplicationForm() {
                   value={field.state.value}
                   onBlur={field.handleBlur}
                   onChange={(event) => field.handleChange(event.target.value)}
-                  placeholder='What is this application for?'
+                  placeholder='What is this project for?'
                 />
                 <FieldError errors={field.state.meta.errors} />
               </Field>
@@ -258,7 +256,7 @@ export function ApplicationForm() {
                   disabled={busy || !isHydrated}
                   aria-busy={busy}
                 >
-                  {busy ? 'Saving…' : 'Save application'}
+                  {busy ? 'Saving…' : 'Save project'}
                 </Button>
               )}
             </form.Subscribe>

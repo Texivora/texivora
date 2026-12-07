@@ -20,23 +20,21 @@ test('settings overlay persists across sections, deep-links resources and suppor
     workspaceUrl,
     applicationName,
   );
-  await pageAction(page, 'Manage application');
+  await pageAction(page, 'Manage project');
   const dialog = page.getByRole('dialog', { name: 'Settings', exact: true });
   await expect(dialog).toBeVisible();
-  await expect(dialog.getByLabel('Application name')).toHaveValue(
-    applicationName,
-  );
+  await expect(dialog.getByLabel('Project name')).toHaveValue(applicationName);
   const actions = dialog.locator('[data-slot="settings-footer"]');
   await expect(
-    actions.getByRole('button', { name: 'Save application', exact: true }),
+    actions.getByRole('button', { name: 'Save project', exact: true }),
   ).toBeVisible();
-  await dialog.getByLabel('Application name').fill('   ');
+  await dialog.getByLabel('Project name').fill('   ');
   await actions
-    .getByRole('button', { name: 'Save application', exact: true })
+    .getByRole('button', { name: 'Save project', exact: true })
     .click();
   await expect(dialog.locator('[data-slot="field-error"]')).toBeVisible();
   await expect(dialog).toBeVisible();
-  await dialog.getByLabel('Application name').fill(applicationName);
+  await dialog.getByLabel('Project name').fill(applicationName);
 
   const breadcrumbs = dialog.getByRole('navigation', {
     name: 'Settings breadcrumb',
@@ -45,7 +43,7 @@ test('settings overlay persists across sections, deep-links resources and suppor
   await expect(
     dialog
       .getByRole('navigation', { name: 'Settings sections' })
-      .getByRole('link', { name: /Applications/ }),
+      .getByRole('link', { name: /Projects/ }),
   ).toHaveAttribute('aria-current', 'page');
   const shell = await dialog.elementHandle();
   await dialog
@@ -94,7 +92,7 @@ test('settings overlay persists across sections, deep-links resources and suppor
   await expect(page).toHaveURL(/\/settings$/);
   await expect(dialog.getByText('Settings owner')).toBeVisible();
   expect(await dialog.evaluate((element) => element.scrollTop)).toBe(0);
-  await dialog.getByRole('link', { name: 'Applications', exact: true }).click();
+  await dialog.getByRole('link', { name: 'Projects', exact: true }).click();
   await expect(page).toHaveURL(/\/settings\/applications$/);
   await dialog.getByRole('button', { name: 'Close settings' }).click();
   await expect(dialog).toHaveCount(0);
@@ -104,18 +102,16 @@ test('settings overlay persists across sections, deep-links resources and suppor
   await expect(dialog).toBeVisible();
   await dialog
     .getByRole('navigation', { name: 'Settings sections' })
-    .getByRole('link', { name: /Applications/ })
+    .getByRole('link', { name: /Projects/ })
     .click();
   await expect(
     dialog.getByRole('link', { name: new RegExp(applicationName) }),
   ).toBeVisible();
   await dialog.getByRole('link', { name: new RegExp(applicationName) }).click();
   await expect(page).toHaveURL(
-    applicationUrl.replace('/applications/', '/settings/applications/'),
+    applicationUrl.replace('/projects/', '/settings/applications/'),
   );
-  await expect(dialog.getByLabel('Application name')).toHaveValue(
-    applicationName,
-  );
+  await expect(dialog.getByLabel('Project name')).toHaveValue(applicationName);
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(dialog).toHaveCount(0);
 });
@@ -145,7 +141,7 @@ test('settings debounce server search, filter applications by workspace, and onb
   await expect(newWorkspace).toBeVisible();
   await dialog
     .getByRole('navigation', { name: 'Settings sections' })
-    .getByRole('link', { name: /Applications/ })
+    .getByRole('link', { name: /Projects/ })
     .click();
   await expect(
     dialog.getByRole('link', { name: new RegExp(firstApp) }),
@@ -188,7 +184,7 @@ test('settings debounce server search, filter applications by workspace, and onb
   await filter.pressSequentially('unlikely-match', { delay: 10 });
   expect(requests).toHaveLength(0);
   await expect(page).toHaveURL(/settingsQuery=unlikely-match/);
-  await expect(dialog.getByText('No applications found.')).toBeVisible();
+  await expect(dialog.getByText('No projects found.')).toBeVisible();
   expect(requests).toHaveLength(1);
   await filter.fill('');
   await expect(
@@ -206,24 +202,24 @@ test('settings debounce server search, filter applications by workspace, and onb
     dialog.getByRole('combobox', { name: 'Filter by workspace' }),
   ).toContainText(firstWorkspace);
   await dialog
-    .getByRole('link', { name: 'New application', exact: true })
+    .getByRole('link', { name: 'Connect existing site', exact: true })
     .click();
   await expect(page).toHaveURL('/settings/applications/new');
   await expect(page.getByRole('dialog')).toHaveCount(1);
-  await expect(dialog.getByLabel('Application name')).toBeVisible();
+  await expect(dialog.getByLabel('Project name')).toBeVisible();
   const newName = `Inline portal ${suffix}`;
-  await dialog.getByLabel('Application name').fill(newName);
+  await dialog.getByLabel('Project name').fill(newName);
   await dialog
-    .getByRole('button', { name: 'Save application', exact: true })
+    .getByRole('button', { name: 'Save project', exact: true })
     .click();
   await expect(dialog.getByText('Choose a workspace.')).toBeVisible();
-  await dialog.getByRole('combobox', { name: 'Application workspace' }).click();
+  await dialog.getByRole('combobox', { name: 'Project workspace' }).click();
   await page
     .getByRole('option', { name: secondWorkspace, exact: true })
     .click();
 
   await dialog
-    .getByRole('button', { name: 'Save application', exact: true })
+    .getByRole('button', { name: 'Save project', exact: true })
     .click();
   await expect(
     dialog.getByRole('heading', { name: newName, exact: true }),

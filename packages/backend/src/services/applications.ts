@@ -28,6 +28,8 @@ function presentApplication(application: Application) {
     workspaceId: application.workspaceId,
     name: application.name,
     description: application.description,
+    type: application.projectType,
+    configurationRevision: application.configurationRevision,
     externalUrl: application.externalUrl,
     icon: applicationIcon(application).present(),
   };

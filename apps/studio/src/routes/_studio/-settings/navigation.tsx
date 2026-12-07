@@ -35,7 +35,7 @@ const links = [
   {
     section: 'applications',
     to: '/settings/applications',
-    label: 'Applications',
+    label: 'Projects',
     icon: Boxes,
   },
 ] as const;

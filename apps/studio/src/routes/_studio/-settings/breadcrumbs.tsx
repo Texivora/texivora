@@ -16,7 +16,7 @@ export function SettingsBreadcrumbs() {
       ? 'Appearance'
       : section === 'workspaces'
         ? 'Workspaces'
-        : 'Applications';
+        : 'Projects';
   const destination =
     section === 'workspaces'
       ? '/settings/workspaces'
@@ -36,7 +36,7 @@ export function SettingsBreadcrumbs() {
         <BreadcrumbSeparator />
         <BreadcrumbItem className='min-w-0'>
           <BreadcrumbPage className='truncate font-medium'>
-            {isNew ? 'New application' : (name ?? 'Unavailable')}
+            {isNew ? 'Connect existing site' : (name ?? 'Unavailable')}
           </BreadcrumbPage>
         </BreadcrumbItem>
       </>

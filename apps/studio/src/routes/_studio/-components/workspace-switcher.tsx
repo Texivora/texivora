@@ -41,7 +41,7 @@ export function WorkspaceSwitcher({ children }: { children: ReactElement }) {
         <DropdownMenuContent align='start' className='w-72'>
           <DropdownMenuLabel>Your workspaces</DropdownMenuLabel>
           <DropdownMenuItem asChild>
-            <Link to='/applications' onClick={closeMenus}>
+            <Link to='/projects' onClick={closeMenus}>
               <LayoutGrid />
               <span className='flex-1'>All workspaces</span>
               {!selected ? <Check aria-hidden='true' /> : null}
@@ -122,11 +122,11 @@ export function WorkspaceSwitcher({ children }: { children: ReactElement }) {
                   <Link
                     to='/workspaces/$workspaceId'
                     params={{ workspaceId: workspace.id }}
-                    search={{ panel: 'create-application' }}
+                    search={{ panel: 'create-project' }}
                     onClick={closeMenus}
                   >
                     <Plus />
-                    Register application
+                    New project
                   </Link>
                 </ContextMenuItem>
                 <ContextMenuSeparator />

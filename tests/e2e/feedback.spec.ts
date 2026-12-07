@@ -42,7 +42,7 @@ test('several elements share one note', async ({ page }) => {
   await expect(help).toBeVisible();
 
   const heading = page.getByRole('heading', {
-    name: 'Applications',
+    name: 'Projects',
     exact: true,
   });
   const account = page.getByRole('button', { name: 'Account menu' });
@@ -111,9 +111,7 @@ test('one element opens its note right away, also on phones', async ({
   const box = await toolbar.boundingBox();
   expect(box && box.x >= 0 && box.x + box.width <= 390).toBe(true);
   await toolbar.getByRole('button', { name: 'Move to the bottom' }).click();
-  await page
-    .getByRole('heading', { name: 'Applications', exact: true })
-    .click();
+  await page.getByRole('heading', { name: 'Projects', exact: true }).click();
   await saveNote(page, 'Bigger title');
   expect(await annotations(page)).toHaveLength(1);
 });
@@ -258,7 +256,7 @@ test('a page opened by one account reloads for another', async ({
   // The first tab notices once its saved session is checked again.
   await page.clock.fastForward(31_000);
   const reloaded = page.waitForEvent('load');
-  await page.getByRole('link', { name: 'Applications' }).first().click();
+  await page.getByRole('link', { name: 'Projects' }).first().click();
   await reloaded;
   await expect(
     page.getByRole('button', { name: 'Account menu' }),

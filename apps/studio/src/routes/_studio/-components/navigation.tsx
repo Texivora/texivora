@@ -1,5 +1,11 @@
 import { Link } from '@tanstack/react-router';
 import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from '@texivora/ui/components/context-menu';
+import {
   SidebarGroup,
   SidebarGroupAction,
   SidebarGroupContent,
@@ -49,17 +55,17 @@ export function StudioNavigation() {
 
   return (
     <SidebarGroup className={compact ? 'p-0' : undefined}>
-      <nav aria-label='Application navigation'>
+      <nav aria-label='Project navigation'>
         {!compact && (
           <>
-            <SidebarGroupLabel>Applications</SidebarGroupLabel>
+            <SidebarGroupLabel>Projects</SidebarGroupLabel>
             {selected && applications.length ? (
               <SidebarGroupAction asChild>
                 <Link
                   to='/workspaces/$workspaceId'
                   params={{ workspaceId: selected.id }}
-                  search={{ panel: 'create-application' }}
-                  aria-label='Add application'
+                  search={{ panel: 'create-project' }}
+                  aria-label='New project'
                   onClick={() => setOpenMobile(false)}
                 >
                   <Plus />
@@ -82,7 +88,7 @@ export function StudioNavigation() {
             ) : query.isError ? (
               <SidebarMenuItem>
                 <p className='px-2 py-2 text-xs text-muted-foreground'>
-                  Unable to load applications.
+                  Unable to load projects.
                 </p>
                 <SidebarMenuButton onClick={() => void query.refetch()}>
                   Retry
@@ -91,39 +97,75 @@ export function StudioNavigation() {
             ) : applications.length ? (
               applications.map((application) => (
                 <SidebarMenuItem key={application.id}>
-                  <SidebarMenuButton
-                    asChild
-                    isActive={application.id === applicationId}
-                    tooltip={applicationTooltip(application)}
-                  >
-                    <Link
-                      to='/applications/$applicationId'
-                      params={{ applicationId: application.id }}
-                      aria-label={application.name}
-                      onClick={() => setOpenMobile(false)}
-                    >
-                      <ApplicationIcon
-                        name={application.name}
-                        url={application.icon.url}
-                        monogramColor={application.icon.monogramColor}
-                        className='size-5 text-[0.5rem]'
-                      />
-                      <span className={cn({ 'sr-only': compact })}>
-                        {application.name}
-                      </span>
-                    </Link>
-                  </SidebarMenuButton>
+                  <ContextMenu>
+                    <ContextMenuTrigger asChild>
+                      <SidebarMenuButton
+                        asChild
+                        isActive={application.id === applicationId}
+                        tooltip={applicationTooltip(application)}
+                      >
+                        <Link
+                          to='/projects/$projectId'
+                          params={{ projectId: application.id }}
+                          aria-label={application.name}
+                          onClick={() => setOpenMobile(false)}
+                        >
+                          <ApplicationIcon
+                            name={application.name}
+                            url={application.icon.url}
+                            monogramColor={application.icon.monogramColor}
+                            className='size-5 text-[0.5rem]'
+                          />
+                          <span className={cn({ 'sr-only': compact })}>
+                            {application.name}
+                          </span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </ContextMenuTrigger>
+                    <ContextMenuContent>
+                      <ContextMenuItem asChild>
+                        <Link
+                          to='/projects/$projectId'
+                          params={{ projectId: application.id }}
+                        >
+                          Open project
+                        </Link>
+                      </ContextMenuItem>
+                      <ContextMenuItem asChild>
+                        <Link
+                          to='/projects/$projectId'
+                          params={{ projectId: application.id }}
+                          target='_blank'
+                          rel='noreferrer'
+                        >
+                          Open in new tab
+                        </Link>
+                      </ContextMenuItem>
+                      {workspaces.data?.some(
+                        (workspace) => workspace.id === application.workspaceId,
+                      ) && (
+                        <ContextMenuItem asChild>
+                          <Link
+                            to='/settings/applications/$applicationId'
+                            params={{ applicationId: application.id }}
+                          >
+                            Project settings
+                          </Link>
+                        </ContextMenuItem>
+                      )}
+                    </ContextMenuContent>
+                  </ContextMenu>
                 </SidebarMenuItem>
               ))
             ) : compact ? (
               selected ? (
                 <SidebarMenuItem>
-                  <SidebarMenuButton asChild tooltip='Add application'>
+                  <SidebarMenuButton asChild tooltip='New project'>
                     <Link
                       to='/workspaces/$workspaceId'
                       params={{ workspaceId: selected.id }}
-                      search={{ panel: 'create-application' }}
-                      aria-label='Add application'
+                      search={{ panel: 'create-project' }}
+                      aria-label='New project'
                     >
                       <Plus />
                     </Link>
@@ -133,21 +175,36 @@ export function StudioNavigation() {
             ) : (
               <SidebarMenuItem>
                 <p className='px-2 py-2 text-xs leading-relaxed text-muted-foreground'>
-                  No applications in this workspace yet.
+                  No projects in this workspace yet.
                 </p>
                 {selected ? (
                   <SidebarMenuButton asChild>
                     <Link
                       to='/workspaces/$workspaceId'
                       params={{ workspaceId: selected.id }}
-                      search={{ panel: 'create-application' }}
+                      search={{ panel: 'create-project' }}
                       onClick={() => setOpenMobile(false)}
                     >
                       <Plus />
-                      Add application
+                      New project
                     </Link>
                   </SidebarMenuButton>
                 ) : null}
+              </SidebarMenuItem>
+            )}
+            {compact && selected && applications.length > 0 && (
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip='New project'>
+                  <Link
+                    to='/workspaces/$workspaceId'
+                    params={{ workspaceId: selected.id }}
+                    search={{ panel: 'create-project' }}
+                    aria-label='New project'
+                    onClick={() => setOpenMobile(false)}
+                  >
+                    <Plus />
+                  </Link>
+                </SidebarMenuButton>
               </SidebarMenuItem>
             )}
           </SidebarMenu>

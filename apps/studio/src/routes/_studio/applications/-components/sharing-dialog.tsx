@@ -1,4 +1,4 @@
-import { getRouteApi } from '@tanstack/react-router';
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import {
   ResponsiveDialog,
   ResponsiveDialogBody,
@@ -9,12 +9,10 @@ import {
 import { useWorkspace } from '../../-hooks/workspace';
 import { SharingPanel } from './sharing';
 
-const route = getRouteApi('/_studio/applications/$applicationId');
-
 export function SharingDialog() {
-  const { panel } = route.useSearch();
+  const { panel } = useSearch({ strict: false });
   const { selected } = useWorkspace();
-  const navigate = route.useNavigate();
+  const navigate = useNavigate();
 
   if (panel !== 'sharing' || !selected) {
     return null;
@@ -25,13 +23,13 @@ export function SharingDialog() {
       open
       onOpenChange={(open) => {
         if (!open) {
-          void navigate({ search: {} });
+          void navigate({ to: '.', search: {} });
         }
       }}
     >
       <ResponsiveDialogContent aria-describedby={undefined}>
         <ResponsiveDialogHeader>
-          <ResponsiveDialogTitle>Share application</ResponsiveDialogTitle>
+          <ResponsiveDialogTitle>Share project</ResponsiveDialogTitle>
         </ResponsiveDialogHeader>
         <ResponsiveDialogBody>
           <SharingPanel />

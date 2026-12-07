@@ -14,7 +14,7 @@ import {
   TooltipTrigger,
 } from '@texivora/ui/components/tooltip';
 import { ArrowLeft, Layers, LayoutGrid } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useEffect, useRef } from 'react';
 import { websiteUrl } from '../../../lib/website';
 import { useWorkspace } from '../-hooks/workspace';
 import { StudioNavigation } from './navigation';
@@ -25,9 +25,20 @@ import { WorkspaceSwitcher } from './workspace-switcher';
 
 export function StudioChrome({ children }: { children: ReactNode }) {
   const pathname = useLocation({ select: (location) => location.pathname });
-  const { state, isMobile } = useSidebar();
+  const { state, isMobile, setOpen } = useSidebar();
   const collapsed = state === 'collapsed' && !isMobile;
-  const { selected } = useWorkspace();
+  const { selected, applicationId } = useWorkspace();
+
+  const previousProject = useRef<string | undefined | null>(null);
+
+  useEffect(() => {
+    if (previousProject.current === applicationId) {
+      return;
+    }
+
+    previousProject.current = applicationId;
+    setOpen(!applicationId);
+  }, [applicationId, setOpen]);
 
   return (
     <>
@@ -64,20 +75,18 @@ export function StudioChrome({ children }: { children: ReactNode }) {
                   <TooltipTrigger asChild>
                     <Button
                       variant={
-                        pathname.includes('/applications')
-                          ? 'secondary'
-                          : 'ghost'
+                        pathname.includes('/projects') ? 'secondary' : 'ghost'
                       }
                       size='icon'
                       className='size-10 rounded-xl'
                       asChild
                     >
-                      <Link to='/applications' aria-label='All applications'>
+                      <Link to='/projects' aria-label='All projects'>
                         <LayoutGrid className='size-5' />
                       </Link>
                     </Button>
                   </TooltipTrigger>
-                  <TooltipContent side='right'>All applications</TooltipContent>
+                  <TooltipContent side='right'>All projects</TooltipContent>
                 </Tooltip>
                 <Tooltip>
                   <TooltipTrigger asChild>

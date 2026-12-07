@@ -1,9 +1,7 @@
 import { createResourceConfig } from './-layout';
-import { applicationsConfig } from './applications/-utils/routing/config';
 import { workspacesConfig } from './workspaces/-utils/routing/config';
 
 export const resourcePageConfig = createResourceConfig({
-  ...applicationsConfig,
   ...workspacesConfig,
 });
 

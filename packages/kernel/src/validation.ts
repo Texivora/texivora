@@ -3,6 +3,14 @@ import { z } from 'zod';
 export const workspaceInput = z.object({
   name: z.string().trim().min(1).max(100),
 });
+export const projectType = z.enum(['application', 'static-site', 'cms', 'api']);
+export const projectInput = z
+  .object({
+    name: z.string().trim().min(1).max(100),
+    description: z.string().trim().max(1000),
+    type: projectType,
+  })
+  .strict();
 export const applicationInput = z.object({
   name: z.string().trim().min(1).max(100),
   description: z.string().trim().max(1000),

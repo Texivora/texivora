@@ -11,6 +11,14 @@ The milestones below are proposed sequencing, not calendar estimates. Ship verti
 - Structured application logging from Stage 1: server-generated correlation IDs, operation outcomes, timing, severity levels and safe error codes, with redaction tests. This is foundational work, not deferred until Stage 2.
 - Acceptance: two applications and two users; direct API attempts against sibling app denied; invitation/revocation tested; dashboard usable. Deploy private alpha after security checks. No plugin/AI requirement for this release.
 
+## Current priority: project foundation and application builder
+
+The builder direction in [product](product.md) supersedes the earlier dashboard-first sequencing. PR #42's plugin management UI was closed; the persisted Notes backend remains available as a runtime proof.
+
+The project foundation adds project profiles, additive storage, authenticated creation and revision-checked type changes, workspace project navigation, a multistep creation dialog and compact project workspaces. Existing application identities, grants, icons and external URLs are retained. Legacy application links redirect to project routes; compatibility settings and server APIs keep their existing paths/names. The current profiles create project shells, not functional site/CMS/API editors. Unsupported Notes execution is disabled while retaining data.
+
+Next unfinished slice: the application editor foundation. Persist a starter Home page and a scoped versioned page document, add page selection and a canvas with basic structural editing, and keep selection/panels in validated URL state. Acceptance: create an application, edit and reload its Home page, reject stale and sibling writes, and preserve the document while switching to a profile without pages and back. Add plugins inside this editor after page composition exists. The SDK `targets` contract is a separate SDK change before generalized plugin compatibility; do not infer support from display names.
+
 ## 2. Cross-cutting infrastructure
 
 Extend the Stage 1 execution/logging foundation with cross-service context propagation, audit/log viewers, retention policies, config revisions/diffs, basic changeset approval and outbox/event contracts. Acceptance: mutation traceable end-to-end, secrets redacted, stale config revision rejected, restore creates new revision. Do not build full workflow engine yet.
@@ -25,7 +33,7 @@ The [plugin foundation design](plugin-design.md) records the agreed headless bou
 
 Acceptance: develop Notes with SDK only, publish private v1, discover/install, create/read scoped note, customize setting and navigation, publish v2 with changelog, detect upgrade, preview and approve, keep another app on v1, verify dependency and permission denial, audit all steps, share package with authorized workspace. Demonstrate extension settings and contribution resolution. Runtime must actually support both installed versions before claiming version independence.
 
-The first persisted Notes backend now has a standalone contract in `plugins/notes`, an additive D1 migration and authenticated install/list/create/update operations. It executes one exactly pinned bundled source implementation, with owner-write/client-read authorization and atomic note/revision/audit batches. This does not complete Stage 3 acceptance. Next is the dedicated Studio Notes route and embedded panel, followed by onboarding and inspection; private registry publishing and independent installed versions remain later slices. See [the implementation plan](../plans/notes-runtime.md).
+The first persisted Notes backend now has a standalone contract in `plugins/notes`, an additive D1 migration and authenticated install/list/create/update operations. It executes one exactly pinned bundled source implementation, with owner-write/client-read authorization and atomic note/revision/audit batches. This does not complete Stage 3 acceptance. The earlier dedicated Notes management UI is superseded by the builder priority above; private registry publishing and independent installed versions remain later slices. See [the implementation plan](../plans/notes-runtime.md).
 
 ## 4. Extensibility and Support
 

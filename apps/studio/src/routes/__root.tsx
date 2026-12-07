@@ -8,7 +8,7 @@ import {
 } from '@tanstack/react-router';
 import { Toaster } from '@texivora/ui/components/sonner';
 import { faviconLinks } from '@texivora/ui/lib/favicon';
-import { lazy, Suspense } from 'react';
+import { lazy, Suspense, useEffect, useState } from 'react';
 import stylesheet from '../styles/app.css?url';
 import { RootError } from './-components/error';
 import { NotFound } from './-components/not-found';
@@ -35,9 +35,11 @@ export const Route = createRootRouteWithContext<{ queryClient: QueryClient }>()(
 
 function Root() {
   const { queryClient } = Route.useRouteContext();
+  const [hydrated, setHydrated] = useState(false);
+  useEffect(() => setHydrated(true), []);
 
   return (
-    <html lang='en'>
+    <html lang='en' data-hydrated={hydrated}>
       <head>
         <HeadContent />
       </head>
