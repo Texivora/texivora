@@ -17,7 +17,7 @@ export async function signUp(page: Page, email: string, name: string) {
     data: { email, name, password },
   });
   expect(response.status(), await response.text()).toBe(200);
-  await page.goto(`${origin}/projects`);
+  await page.goto(`${origin}/projects`, { waitUntil: 'domcontentloaded' });
   await expect(
     page.getByRole('heading', { name: 'Projects', exact: true }),
   ).toBeVisible({ timeout: 20000 });
@@ -25,7 +25,8 @@ export async function signUp(page: Page, email: string, name: string) {
 }
 
 export async function signUpWithForm(page: Page, email: string, name: string) {
-  await page.goto('/login');
+  await page.goto('/login', { waitUntil: 'domcontentloaded' });
+  await waitForHydration(page);
   await page.getByRole('link', { name: 'New here? Create an account' }).click();
   await expect(page).toHaveURL(/\/signup$/);
   await waitForHydration(page);
@@ -42,7 +43,7 @@ export async function signUpWithForm(page: Page, email: string, name: string) {
 
 // Opens the form directly. workspaces.spec.ts tests the way to it.
 export async function createWorkspace(page: Page, name: string) {
-  await page.goto('/workspaces?editor=new');
+  await page.goto('/workspaces?editor=new', { waitUntil: 'domcontentloaded' });
   await waitForHydration(page);
   await expect(
     page.getByRole('button', { name: 'Save workspace', exact: true }),
@@ -61,7 +62,9 @@ export async function createApplication(
   workspaceUrl: string,
   name: string,
 ) {
-  await page.goto(`${workspaceUrl}?panel=create-project&type=application`);
+  await page.goto(`${workspaceUrl}?panel=create-project&type=application`, {
+    waitUntil: 'domcontentloaded',
+  });
   await waitForHydration(page);
   await page.getByLabel('Project name').fill(name);
   await page.getByLabel('Description').fill('A real persisted application.');

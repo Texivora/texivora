@@ -16,7 +16,7 @@ export function ProjectSettingsType({
 }: {
   project: Awaited<ReturnType<typeof listProjects>>[number];
 }) {
-  const { panel, type } = useSearch({ strict: false });
+  const { confirmType } = useSearch({ strict: false });
   const navigate = useNavigate();
 
   return (
@@ -36,7 +36,10 @@ export function ProjectSettingsType({
           const next = projectType.parse(value);
 
           if (next !== project.type) {
-            void navigate({ to: '.', search: { panel: 'type', type: next } });
+            void navigate({
+              to: '.',
+              search: (previous) => ({ ...previous, confirmType: next }),
+            });
           }
         }}
       >
@@ -60,11 +63,11 @@ export function ProjectSettingsType({
           })}
         </SelectContent>
       </Select>
-      {panel === 'type' && type && type !== project.type && (
+      {confirmType && confirmType !== project.type && (
         <ProjectTypeChange
-          key={`${project.id}:${type}`}
+          key={`${project.id}:${confirmType}`}
           project={project}
-          target={type}
+          target={confirmType}
           focusTarget='settings-project-type'
         />
       )}

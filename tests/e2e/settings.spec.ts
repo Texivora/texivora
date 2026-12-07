@@ -4,6 +4,7 @@ import {
   createWorkspace,
   pageAction,
   signUp,
+  waitForHydration,
 } from './helpers';
 
 test('settings overlay persists across sections, deep-links resources and supports history and mobile', async ({
@@ -84,6 +85,8 @@ test('settings overlay persists across sections, deep-links resources and suppor
     true,
   );
   await page.reload();
+  await waitForHydration(page);
+  await expect(dialog.getByLabel('Workspace name')).toBeEnabled();
   await expect(dialog.getByLabel('Workspace name')).toHaveValue(workspaceName);
   const reloadedTools = await page
     .getByRole('complementary', { name: 'Project tools', includeHidden: true })
@@ -153,14 +156,34 @@ test('settings overlay persists across sections, deep-links resources and suppor
   ).toContainText('Collections');
   await expect(dialog).toHaveCount(0);
   await page.goto(workspaceUrl);
-  const workspacePage = await page
-    .getByRole('heading', { name: workspaceName, exact: true, level: 1 })
-    .elementHandle();
+  await waitForHydration(page);
   await page.getByRole('link', { name: 'Edit workspace', exact: true }).click();
   await expect(dialog.getByLabel('Workspace name')).toHaveValue(workspaceName);
+  await expect(dialog.getByLabel('Workspace name')).toBeEnabled();
+  const workspacePage = await page
+    .getByRole('heading', {
+      name: workspaceName,
+      exact: true,
+      level: 1,
+      includeHidden: true,
+    })
+    .elementHandle();
   await expect(page).toHaveURL(
     `${workspaceUrl}/settings/workspaces/${workspaceUrl.split('/').at(-1)}`,
   );
+  await dialog
+    .getByRole('navigation', { name: 'Settings sections' })
+    .getByRole('link', { name: 'Projects', exact: true })
+    .click();
+  await dialog.getByRole('link', { name: new RegExp(applicationName) }).click();
+  await dialog.getByRole('combobox', { name: 'Project type' }).click();
+  await page.getByRole('option', { name: 'Static site', exact: true }).click();
+  await expect(page.getByRole('alertdialog')).toBeVisible();
+  await expect(page).toHaveURL(/confirmType=static-site/);
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Keep CMS', exact: true })
+    .click();
   await dialog
     .getByRole('navigation', { name: 'Settings sections' })
     .getByRole('link', { name: 'Appearance', exact: true })
@@ -173,6 +196,7 @@ test('settings overlay persists across sections, deep-links resources and suppor
 
   for (const path of ['/projects', '/workspaces']) {
     await page.goto(path);
+    await waitForHydration(page);
     await page.getByRole('button', { name: 'Account menu' }).click();
     await page.getByRole('menuitem', { name: 'Settings', exact: true }).click();
     await expect(dialog).toBeVisible();

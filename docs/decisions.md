@@ -283,3 +283,6 @@ Project mode keeps the workspace rail fixed to the viewport, removes its collaps
 
 
 Studio owns one project creation overlay across its authenticated routes. New project links set the validated `createProject` search flag on the current path, retaining the underlying page and its view state. The owner chooses a workspace in the final step; links scoped to a workspace seed that draft without putting workspace identity in search parameters. Cancellation and Back close or navigate the overlay without visiting a workspace page. Existing workspace creation deep links remain compatible. Creation drafts are reset when a new flow is explicitly started or the current flow is left.
+
+
+Feedback controls mount after their browser storage initialization, avoiding interactions with streamed markup before the tools are ready. Silent version refresh checks also wait for hydration before inspecting login fields. Browser tests wait for hydrated controls before asserting that settings preserve DOM nodes, and setup navigation waits for DOM readiness plus the explicit hydration marker rather than optional development resources. Settings type confirmation uses `confirmType` independently of workspace create/delete panels, preserving confirmation across nested settings routes. No authorization or storage contract changes are involved.

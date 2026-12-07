@@ -5,6 +5,7 @@ export const settingsSearchSchema = z.object({
   workspace: z.uuid().optional().catch(undefined),
   settingsQuery: z.string().max(100).optional().catch(undefined),
   icon: z.enum(['favicon', 'upload', 'monogram']).optional().catch(undefined),
+  confirmType: projectType.optional().catch(undefined),
   panel: z.literal('type').optional().catch(undefined),
   type: projectType.optional().catch(undefined),
 });

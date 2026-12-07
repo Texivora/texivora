@@ -1,6 +1,7 @@
 import { useQueryClient } from '@tanstack/react-query';
 import {
   Link,
+  useHydrated,
   useNavigate,
   useRouteContext,
   useRouter,
@@ -24,6 +25,7 @@ import { SettingsLink } from '../../-settings/link';
 
 export function UserMenu() {
   const { user } = useRouteContext({ from: '/_studio' });
+  const hydrated = useHydrated();
   const queryClient = useQueryClient();
   const navigate = useNavigate();
   const router = useRouter();
@@ -61,6 +63,7 @@ export function UserMenu() {
           size='icon'
           className='size-10 rounded-full'
           aria-label='Account menu'
+          disabled={!hydrated}
         >
           <Avatar className='size-9 ring-4 ring-accent'>
             <AvatarFallback className='bg-primary text-primary-foreground'>

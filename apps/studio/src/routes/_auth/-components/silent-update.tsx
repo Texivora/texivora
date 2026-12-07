@@ -1,3 +1,4 @@
+import { useHydrated } from '@tanstack/react-router';
 import { useEffect } from 'react';
 import { useNewVersion } from '../../-hooks/use-new-version';
 
@@ -34,10 +35,12 @@ function rememberRefresh(version: string) {
 
 export function SilentUpdate() {
   const { newVersion, checkedAt } = useNewVersion();
+  const hydrated = useHydrated();
 
   // Every check tries again, because the form may have been in use before.
   useEffect(() => {
     if (
+      hydrated &&
       checkedAt &&
       newVersion &&
       canRefresh() &&
@@ -45,7 +48,7 @@ export function SilentUpdate() {
     ) {
       window.location.reload();
     }
-  }, [newVersion, checkedAt]);
+  }, [newVersion, checkedAt, hydrated]);
 
   return null;
 }
