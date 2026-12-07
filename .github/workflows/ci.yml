@@ -16,9 +16,9 @@ concurrency:
 
 jobs:
   affected:
-    name: Find affected apps and packages
+    name: Checks
     runs-on: ubuntu-latest
-    timeout-minutes: 5
+    timeout-minutes: 20
     outputs:
       packages: ${{ steps.affected.outputs.packages }}
       e2e: ${{ steps.affected.outputs.e2e }}
@@ -27,79 +27,38 @@ jobs:
       - uses: actions/checkout@v7
         with:
           fetch-depth: 0
-      - run: node --test scripts/affected.test.mjs
+      - uses: voidzero-dev/setup-vp@v1.22.0
+        with:
+          node-version: "24"
+          cache: true
+      - run: node --test scripts/affected.test.mjs scripts/ci.test.mjs
       - id: affected
         env:
-          # Empty on main: each app is compared with the commit it last deployed.
+          # Main and dispatch runs compare validation with validated/main.
+          # Deployments retain their separate deployed/<app> retry baselines.
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
         run: node scripts/affected.mjs | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
 
-  format:
-    name: Format and lint
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v7
-      - uses: voidzero-dev/setup-vp@v1.22.0
-        with:
-          node-version: "24"
-          cache: true
       - run: pnpm format:check
-
-  changesets:
-    name: Release checks
-    runs-on: ubuntu-latest
-    timeout-minutes: 5
-    steps:
-      - uses: actions/checkout@v7
-        with:
-          fetch-depth: 0
-      - uses: voidzero-dev/setup-vp@v1.22.0
-        with:
-          node-version: "24"
-          cache: true
       - run: pnpm test:releases
       - run: pnpm changeset:check
         if: github.event_name == 'pull_request' && github.head_ref != 'changeset-release/main'
         env:
           BASE_BRANCH: ${{ github.base_ref }}
 
-  check:
-    name: Check ${{ matrix.package }}
-    needs: affected
-    if: needs.affected.outputs.packages != '[]'
-    runs-on: ubuntu-latest
-    timeout-minutes: 15
-    strategy:
-      fail-fast: false
-      matrix:
-        package: ${{ fromJSON(needs.affected.outputs.packages) }}
-    env:
-      PACKAGE: ${{ matrix.package }}
-    steps:
-      - uses: actions/checkout@v7
-      - uses: voidzero-dev/setup-vp@v1.22.0
-        with:
-          node-version: "24"
-          cache: true
-      - run: pnpm --filter "$PACKAGE" run --if-present typecheck
-      - run: pnpm --filter "$PACKAGE" run --if-present test
-      - run: pnpm --filter "$PACKAGE" run --if-present test:integration
-      - run: pnpm --filter "$PACKAGE" run --if-present build
+      - name: Check affected packages
+        env:
+          PACKAGES: ${{ steps.affected.outputs.packages }}
+        run: pnpm ci:check
 
   e2e:
-    name: Browser tests (${{ matrix.app }} ${{ matrix.shard }})
+    name: Browser tests
     needs: affected
     if: needs.affected.outputs.e2e != '[]'
     runs-on: ubuntu-latest
-    timeout-minutes: 20
-    strategy:
-      fail-fast: false
-      matrix:
-        include: ${{ fromJSON(needs.affected.outputs.e2e) }}
+    timeout-minutes: 30
     env:
-      APP: ${{ matrix.app }}
-      SHARD: ${{ matrix.shard }}
+      APPS: ${{ needs.affected.outputs.e2e }}
     steps:
       - uses: actions/checkout@v7
       - uses: voidzero-dev/setup-vp@v1.22.0
@@ -108,18 +67,18 @@ jobs:
           cache: true
       - run: pnpm setup:local
       - run: pnpm exec playwright install --with-deps chromium
-      - run: pnpm test:e2e --project "$APP" --shard "$SHARD"
+      - run: pnpm ci:browser
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
-          name: browser-tests-${{ matrix.app }}-${{ strategy.job-index }}
+          name: browser-tests
           path: test-results
           retention-days: 7
 
   # One stable result to require before merging; skipped jobs count as passing.
   passed:
     name: CI passed
-    needs: [affected, format, changesets, check, e2e]
+    needs: [affected, e2e]
     if: always()
     runs-on: ubuntu-latest
     timeout-minutes: 2
@@ -281,6 +240,10 @@ jobs:
         with:
           node-version: "24"
           cache: true
+      - name: Record successful main validation
+        run: |
+          git tag --force validated/main "$GITHUB_SHA"
+          git push --force origin refs/tags/validated/main
       - name: Tag and publish released project versions
         env:
           GH_TOKEN: ${{ github.token }}

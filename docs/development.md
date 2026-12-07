@@ -26,7 +26,11 @@ Run `pnpm format:check`, `pnpm typecheck`, `pnpm test`, `pnpm test:integration`,
 
 ## Pipelines
 
-`scripts/affected.mjs` decides what runs. CI checks only changed packages and the packages that depend on them, and runs browser tests only for affected apps. Documentation-only changes run only formatting. Lockfile, shared config and `ci.yml` changes run everything; other workflow files run only formatting and release checks. Three machines share Studio's browser tests. Playwright splits them in file order, so check the balance of the three jobs when adding tests.
+`scripts/affected.mjs` decides what runs. One checks job shares dependency setup across formatting, release-policy checks and affected-package validation. `scripts/ci.mjs check` runs typechecks, unit/integration tests and distinct builds for changed packages and their dependents; a build identical to its package's typecheck command is not run twice. Documentation-only changes retain formatting and release-policy checks. Lockfile, shared config and `ci.yml` changes run all affected validation; other workflow files retain formatting and release checks.
+
+One browser job starts the shared local services and installs Chromium once, then runs every affected Playwright project together with two CI workers. All tests remain selected; the suite is no longer split across multiple runner machines. Failure traces retain their seven-day artifact policy. Local Playwright runs keep one worker.
+
+Main validation compares with the mutable `validated/main` tag, recorded by the release job only after successful checks and browser tests. Generated version/changelog/consumed-changeset updates can reuse that validated runtime, including in release PRs and the following main run. Package manifests may change only their version; dependency, script, source, workflow or substantive lockfile changes retain runtime checks. A missing or unreadable baseline runs full validation. Deployment eligibility is calculated separately against each `deployed/<app>` tag, so reducing validation does not suppress failed-deploy retries. The first run after introducing the validation marker performs full checks before establishing it.
 
 Browser tests create accounts through the auth API and open forms directly, using `tests/e2e/helpers.ts`. `workspaces.spec.ts` tests the signup form and the menus that lead to those forms.
 
