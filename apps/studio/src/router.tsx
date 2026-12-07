@@ -21,17 +21,23 @@ export function getRouter() {
     defaultPendingMinMs: 150,
   });
   router.subscribe('onBeforeNavigate', ({ fromLocation, toLocation }) => {
-    const creationSearch = z.object({
-      panel: z.literal('create-project'),
-      type: projectType.optional().catch(undefined),
-    });
+    const creationSearch = z
+      .object({
+        createProject: z.literal(true).optional().catch(undefined),
+        panel: z.literal('create-project').optional().catch(undefined),
+        type: projectType.optional().catch(undefined),
+      })
+      .refine(
+        (value) => value.createProject || value.panel === 'create-project',
+      );
+    const previous = creationSearch.safeParse(fromLocation?.search);
     const next = creationSearch.safeParse(toLocation.search);
     const staysInCreation =
       fromLocation?.pathname === toLocation.pathname &&
-      creationSearch.safeParse(fromLocation?.search).success &&
+      previous.success &&
       next.success;
 
-    if (!staysInCreation) {
+    if (previous.success && !staysInCreation) {
       projectCreation.reset();
     }
 

@@ -5,10 +5,12 @@ import {
   redirect,
   retainSearchParams,
 } from '@tanstack/react-router';
+import { projectType } from '@texivora/kernel';
 import { useLayoutEffect } from 'react';
 import { z } from 'zod';
 import { claimAccount, isOtherAccount } from '../lib/account';
 import { getSession } from '../server/functions';
+import { ProjectDialog } from './_studio/-components/projects/creation/dialog';
 import { UpdateNotice } from './_studio/-components/shell/update-notice';
 import { Feedback } from './_studio/-feedback/feedback';
 import { feedbackQueryOptions } from './_studio/-feedback/query';
@@ -16,6 +18,8 @@ import { StudioShell } from './_studio/-layout';
 import { appearanceQueryOptions } from './_studio/-utils/appearance';
 
 const searchSchema = z.object({
+  createProject: z.literal(true).optional().catch(undefined),
+  type: projectType.optional().catch(undefined),
   feedback: z.enum(['panel', 'review']).optional().catch(undefined),
 });
 
@@ -66,6 +70,7 @@ function Studio() {
       <StudioShell>
         <Outlet />
       </StudioShell>
+      <ProjectDialog />
       <Feedback />
       <UpdateNotice />
     </>

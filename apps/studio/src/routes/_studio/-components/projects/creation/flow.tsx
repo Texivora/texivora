@@ -6,6 +6,7 @@ import {
 } from '@tanstack/react-router';
 import { projectType } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
+import { Label } from '@texivora/ui/components/label';
 import {
   ResponsiveDialog,
   ResponsiveDialogBody,
@@ -22,17 +23,23 @@ import {
   SelectValue,
 } from '@texivora/ui/components/select';
 import { ArrowLeft } from 'lucide-react';
+import { useState } from 'react';
 import { createProject } from '../../../../../server/functions';
+import { useWorkspace } from '../../../-hooks/workspace';
 import { projectTypes } from '../../../-utils/project-types';
 
-export default function ProjectCreation({
-  workspaceId,
-}: {
-  workspaceId: string;
-}) {
+export default function ProjectCreation() {
   const { type } = useSearch({ strict: false });
   const { projectCreation } = useRouteContext({ from: '/_studio' });
   const { form: projectForm, Details: ProjectDetails } = projectCreation;
+  const { workspaces, selected } = useWorkspace();
+  const [workspaceId, setWorkspaceId] = useState(
+    () =>
+      projectCreation.workspaceId ??
+      selected?.id ??
+      (workspaces.data?.length === 1 ? workspaces.data[0]?.id : '') ??
+      '',
+  );
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const mutation = useMutation({
@@ -49,7 +56,15 @@ export default function ProjectCreation({
 
   function close() {
     if (!mutation.isPending) {
-      void navigate({ to: '.', search: {} });
+      void navigate({
+        to: '.',
+        search: (previous) => ({
+          ...previous,
+          createProject: undefined,
+          panel: undefined,
+          type: undefined,
+        }),
+      });
     }
   }
 
@@ -71,7 +86,15 @@ export default function ProjectCreation({
               aria-label='Back to project types'
               disabled={mutation.isPending}
               onClick={() => {
-                void navigate({ to: '.', search: { panel: 'create-project' } });
+                void navigate({
+                  to: '.',
+                  search: (previous) => ({
+                    ...previous,
+                    createProject: true,
+                    panel: undefined,
+                    type: undefined,
+                  }),
+                });
               }}
             >
               <ArrowLeft />
@@ -87,10 +110,12 @@ export default function ProjectCreation({
                   onValueChange={(value) => {
                     void navigate({
                       to: '.',
-                      search: {
-                        panel: 'create-project',
+                      search: (previous) => ({
+                        ...previous,
+                        createProject: true,
+                        panel: undefined,
                         type: projectType.parse(value),
-                      },
+                      }),
                     });
                   }}
                 >
@@ -125,11 +150,39 @@ export default function ProjectCreation({
               <p className='mb-5 text-sm text-muted-foreground'>
                 {projectTypes[type].description}
               </p>
+              <div className='mb-5 space-y-2'>
+                <Label htmlFor='creation-workspace'>Workspace</Label>
+                <Select
+                  value={workspaceId}
+                  onValueChange={setWorkspaceId}
+                  disabled={mutation.isPending}
+                >
+                  <SelectTrigger
+                    id='creation-workspace'
+                    aria-label='Project workspace'
+                  >
+                    <SelectValue placeholder='Choose a workspace' />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {workspaces.data?.map((workspace) => (
+                      <SelectItem key={workspace.id} value={workspace.id}>
+                        {workspace.name}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {workspaces.data?.length === 0 && (
+                  <p className='text-sm text-muted-foreground'>
+                    Create a workspace before creating a project.
+                  </p>
+                )}
+              </div>
               <ProjectDetails
                 onSubmit={(event) => {
                   event.preventDefault();
 
                   if (
+                    !workspaceId ||
                     !projectForm.stepSchema.isStepComplete('step2') ||
                     mutation.isPending
                   ) {
@@ -169,7 +222,12 @@ export default function ProjectCreation({
                     onClick={() => {
                       void navigate({
                         to: '.',
-                        search: { panel: 'create-project', type: value },
+                        search: (previous) => ({
+                          ...previous,
+                          createProject: true,
+                          panel: undefined,
+                          type: value,
+                        }),
                       });
                     }}
                   >
@@ -200,7 +258,7 @@ export default function ProjectCreation({
             <Button
               type='submit'
               form='create-project'
-              disabled={mutation.isPending}
+              disabled={mutation.isPending || !workspaceId}
             >
               {mutation.isPending ? 'Creating…' : 'Create project'}
             </Button>

@@ -10,7 +10,7 @@ import {
 } from '@texivora/ui/components/empty';
 import { Plus, Settings2, Trash2 } from 'lucide-react';
 import { ApplicationCard } from '../../../../../-components/projects/card';
-import { ProjectDialog } from '../../../../../-components/projects/creation/dialog';
+import { NewProjectLink } from '../../../../../-components/projects/creation/link';
 import { createRenderState, WorkspacesLayout } from '../../../../../-layout';
 import { SettingsLink } from '../../../../../-settings/link';
 import {
@@ -77,15 +77,13 @@ export const detailState = createRenderState({
               </SettingsLink>
             </Button>
             <Button asChild>
-              <Link
-                to='/workspaces/$workspaceId'
-                params={{ workspaceId }}
-                search={{ panel: 'create-project' }}
+              <NewProjectLink
+                workspaceId={workspaceId}
                 aria-label='New project'
               >
                 <Plus />
                 <span className='hidden sm:inline'>New project</span>
-              </Link>
+              </NewProjectLink>
             </Button>
           </>
         }
@@ -104,7 +102,6 @@ export const detailState = createRenderState({
       >
         <DeleteWorkspace />
         <WorkspaceEditorDialog />
-        <ProjectDialog workspaceId={workspaceId} />
         {applications.length ? (
           <div className='grid gap-5 sm:grid-cols-2 xl:grid-cols-3'>
             {applications.map((application) => (

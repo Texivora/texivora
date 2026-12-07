@@ -5,6 +5,7 @@ import { ProjectDescription } from './description';
 import { ProjectName } from './name';
 
 export function createProjectCreation() {
+  let workspaceId: string | undefined;
   const form = projectDefinition
     .configure()()
     .withForm({
@@ -38,9 +39,23 @@ export function createProjectCreation() {
   });
 
   function reset() {
+    workspaceId = undefined;
     form.stepSchema.value.step1.reset();
     form.stepSchema.value.step2.reset();
   }
 
-  return { form, Details, reset };
+  function start(targetWorkspaceId?: string) {
+    reset();
+    workspaceId = targetWorkspaceId;
+  }
+
+  return {
+    form,
+    Details,
+    reset,
+    start,
+    get workspaceId() {
+      return workspaceId;
+    },
+  };
 }

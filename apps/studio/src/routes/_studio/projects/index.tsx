@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import { ApplicationCard } from '../-components/projects/card';
+import { NewProjectLink } from '../-components/projects/creation/link';
 import { createResourceLayout } from '../-layout';
 import {
   applicationQueryOptions,
@@ -38,9 +39,11 @@ export function Projects() {
     <ProjectsLayout
       actions={
         <Button asChild>
-          <Link to='/workspaces'>
-            {workspaces.length ? 'New project' : 'Create workspace'}
-          </Link>
+          {workspaces.length ? (
+            <NewProjectLink>New project</NewProjectLink>
+          ) : (
+            <Link to='/workspaces'>Create workspace</Link>
+          )}
         </Button>
       }
     >

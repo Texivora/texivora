@@ -149,6 +149,37 @@ test('project creation preserves drafts across type selection and changes profil
   ).toContainText('Collections');
   await page.goto(projectUrl.replace('/projects/', '/applications/'));
   await expect(page).toHaveURL(projectUrl);
+  await waitForHydration(page);
+  const originalTools = await page
+    .getByRole('complementary', { name: 'Project tools' })
+    .elementHandle();
+  await page
+    .getByRole('navigation', { name: 'Project navigation' })
+    .getByRole('link', { name: 'New project', exact: true })
+    .click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe(projectUrl);
+  await page.getByRole('button', { name: /^Application Build/ }).click();
+  await expect(
+    page.getByRole('combobox', { name: 'Project workspace' }),
+  ).toContainText(`Builder ${suffix}`);
+  await page
+    .getByLabel('Project name')
+    .fill('A draft over the current project');
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  expect(await originalTools?.evaluate((element) => element.isConnected)).toBe(
+    true,
+  );
+  await expect(page).toHaveURL(projectUrl);
+  await page.getByRole('link', { name: 'All projects', exact: true }).click();
+  await page
+    .locator('main [data-slot="page-header"]')
+    .getByRole('link', { name: 'New project', exact: true })
+    .click();
+  await expect.poll(() => new URL(page.url()).pathname).toBe('/projects');
+  await page.getByRole('button', { name: /^Application Build/ }).click();
+  await expect(page.getByLabel('Project name')).toHaveValue('');
+  await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await page.goto(workspace);
   await expect(page.locator('[data-slot="sidebar"]').first()).toHaveAttribute(
     'data-collapsible',

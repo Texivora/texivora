@@ -21,6 +21,7 @@ import { Check, LayoutGrid, Plus, Settings2, Trash2 } from 'lucide-react';
 import { type ReactElement, useState } from 'react';
 import { useWorkspace } from '../../-hooks/workspace';
 import { SettingsLink } from '../../-settings/link';
+import { NewProjectLink } from '../projects/creation/link';
 import { WorkspaceAvatar } from './workspace-avatar';
 
 export function WorkspaceSwitcher({ children }: { children: ReactElement }) {
@@ -119,15 +120,13 @@ export function WorkspaceSwitcher({ children }: { children: ReactElement }) {
                   </SettingsLink>
                 </ContextMenuItem>
                 <ContextMenuItem asChild>
-                  <Link
-                    to='/workspaces/$workspaceId'
-                    params={{ workspaceId: workspace.id }}
-                    search={{ panel: 'create-project' }}
+                  <NewProjectLink
+                    workspaceId={workspace.id}
                     onClick={closeMenus}
                   >
                     <Plus />
                     New project
-                  </Link>
+                  </NewProjectLink>
                 </ContextMenuItem>
                 <ContextMenuSeparator />
                 <ContextMenuItem asChild variant='destructive'>

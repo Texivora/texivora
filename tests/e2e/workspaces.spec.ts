@@ -85,7 +85,7 @@ async function openAndCreateApplication(page: Page, name: string) {
     .getByRole('navigation', { name: 'Project navigation' })
     .getByRole('link', { name: 'New project', exact: true })
     .click();
-  await expect(page).toHaveURL(/panel=create-project/);
+  await expect(page).toHaveURL(/createProject=true/);
   await expect(
     page.getByRole('button', { name: 'Create project', exact: true }),
   ).toHaveCount(0);

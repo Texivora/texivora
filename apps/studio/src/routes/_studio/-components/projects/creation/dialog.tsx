@@ -3,17 +3,17 @@ import { lazy, Suspense } from 'react';
 
 const ProjectCreation = lazy(() => import('./flow'));
 
-export function ProjectDialog({ workspaceId }: { workspaceId: string }) {
-  const { panel } = useSearch({ strict: false });
+export function ProjectDialog() {
+  const { panel, createProject } = useSearch({ strict: false });
 
-  if (panel !== 'create-project') {
+  if (!createProject && panel !== 'create-project') {
     return null;
   }
 
   return (
     <ClientOnly>
       <Suspense fallback={null}>
-        <ProjectCreation key={workspaceId} workspaceId={workspaceId} />
+        <ProjectCreation />
       </Suspense>
     </ClientOnly>
   );

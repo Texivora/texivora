@@ -19,6 +19,7 @@ import { cn } from '@texivora/ui/lib/utils';
 import { Plus } from 'lucide-react';
 import { useWorkspace } from '../../-hooks/workspace';
 import { SettingsLink } from '../../-settings/link';
+import { NewProjectLink } from '../projects/creation/link';
 import { ApplicationIcon } from '../projects/icon';
 
 export function StudioNavigation() {
@@ -63,15 +64,13 @@ export function StudioNavigation() {
             <SidebarGroupLabel>Projects</SidebarGroupLabel>
             {selected && applications.length ? (
               <SidebarGroupAction asChild>
-                <Link
-                  to='/workspaces/$workspaceId'
-                  params={{ workspaceId: selected.id }}
-                  search={{ panel: 'create-project' }}
+                <NewProjectLink
+                  workspaceId={selected.id}
                   aria-label='New project'
                   onClick={() => setOpenMobile(false)}
                 >
                   <Plus />
-                </Link>
+                </NewProjectLink>
               </SidebarGroupAction>
             ) : null}
           </>
@@ -160,14 +159,12 @@ export function StudioNavigation() {
               selected ? (
                 <SidebarMenuItem>
                   <SidebarMenuButton asChild tooltip='New project'>
-                    <Link
-                      to='/workspaces/$workspaceId'
-                      params={{ workspaceId: selected.id }}
-                      search={{ panel: 'create-project' }}
+                    <NewProjectLink
+                      workspaceId={selected.id}
                       aria-label='New project'
                     >
                       <Plus />
-                    </Link>
+                    </NewProjectLink>
                   </SidebarMenuButton>
                 </SidebarMenuItem>
               ) : null
@@ -178,15 +175,13 @@ export function StudioNavigation() {
                 </p>
                 {selected ? (
                   <SidebarMenuButton asChild>
-                    <Link
-                      to='/workspaces/$workspaceId'
-                      params={{ workspaceId: selected.id }}
-                      search={{ panel: 'create-project' }}
+                    <NewProjectLink
+                      workspaceId={selected.id}
                       onClick={() => setOpenMobile(false)}
                     >
                       <Plus />
                       New project
-                    </Link>
+                    </NewProjectLink>
                   </SidebarMenuButton>
                 ) : null}
               </SidebarMenuItem>
@@ -194,15 +189,13 @@ export function StudioNavigation() {
             {compact && selected && applications.length > 0 && (
               <SidebarMenuItem>
                 <SidebarMenuButton asChild tooltip='New project'>
-                  <Link
-                    to='/workspaces/$workspaceId'
-                    params={{ workspaceId: selected.id }}
-                    search={{ panel: 'create-project' }}
+                  <NewProjectLink
+                    workspaceId={selected.id}
                     aria-label='New project'
                     onClick={() => setOpenMobile(false)}
                   >
                     <Plus />
-                  </Link>
+                  </NewProjectLink>
                 </SidebarMenuButton>
               </SidebarMenuItem>
             )}
