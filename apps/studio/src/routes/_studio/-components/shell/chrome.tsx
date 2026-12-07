@@ -13,8 +13,9 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@texivora/ui/components/tooltip';
+import { cn } from '@texivora/ui/lib/utils';
 import { ArrowLeft, Layers, LayoutGrid } from 'lucide-react';
-import { type ReactNode, useEffect, useRef } from 'react';
+import type { ReactNode } from 'react';
 import { websiteUrl } from '../../../../lib/website';
 import { useWorkspace } from '../../-hooks/workspace';
 import { StudioNavigation } from '../navigation/projects';
@@ -25,24 +26,19 @@ import { UserMenu } from './user-menu';
 
 export function StudioChrome({ children }: { children: ReactNode }) {
   const pathname = useLocation({ select: (location) => location.pathname });
-  const { state, isMobile, setOpen } = useSidebar();
-  const collapsed = state === 'collapsed' && !isMobile;
+  const { state, isMobile } = useSidebar();
   const { selected, applicationId } = useWorkspace();
-
-  const previousProject = useRef<string | undefined | null>(null);
-
-  useEffect(() => {
-    if (previousProject.current === applicationId) {
-      return;
-    }
-
-    previousProject.current = applicationId;
-    setOpen(!applicationId);
-  }, [applicationId, setOpen]);
+  const collapsed =
+    Boolean(applicationId) || (state === 'collapsed' && !isMobile);
 
   return (
     <>
-      <Sidebar collapsible='icon' className='border-r-0'>
+      <Sidebar
+        collapsible={applicationId ? 'none' : 'icon'}
+        className={cn('border-r-0', {
+          'sticky top-0 h-svh w-16 shrink-0': Boolean(applicationId),
+        })}
+      >
         <div className='flex min-h-0 flex-1'>
           <aside
             className='flex w-16 shrink-0 flex-col items-center border-r border-border/60 bg-card py-6'

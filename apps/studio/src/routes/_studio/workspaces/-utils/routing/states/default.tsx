@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { getRouteApi, Link } from '@tanstack/react-router';
+import { Link, useSearch } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import {
   Card,
@@ -20,20 +20,11 @@ import { createRenderState, WorkspacesLayout } from '../../../../-layout';
 import { workspaceQueryOptions } from '../../../../-utils/queries';
 import { WorkspaceEditorDialog } from '../../../-components/editor-dialog';
 
-const route = getRouteApi('/_studio/workspaces/');
 export const defaultState = createRenderState({
   state: 'default',
   render: function WorkspacesPage() {
-    const initialWorkspaces = route.useLoaderData({
-      select: ({ workspaces }) => workspaces,
-    });
-    const editor = route.useSearch({
-      select: ({ editor }) => editor,
-    });
-    const query = useQuery({
-      ...workspaceQueryOptions(),
-      initialData: initialWorkspaces,
-    });
+    const { editor } = useSearch({ strict: false });
+    const query = useQuery(workspaceQueryOptions());
 
     if (editor !== 'new' && query.isPending) {
       return <WorkspacesLayout.Loading />;

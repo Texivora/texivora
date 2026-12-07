@@ -18,11 +18,14 @@ import {
   listApplicationAccess,
   revokeApplicationAccess,
 } from '../../../../server/functions';
-import { useWorkspace } from '../../-hooks/workspace';
 
-export function SharingPanel() {
-  const { applicationId: selectedId } = useWorkspace();
-  const applicationId = selectedId ?? '';
+export function SharingPanel({
+  applicationId,
+  embedded = false,
+}: {
+  applicationId: string;
+  embedded?: boolean;
+}) {
   const navigate = useNavigate();
 
   function onClose() {
@@ -76,8 +79,8 @@ export function SharingPanel() {
   return (
     <div className='space-y-5'>
       <p className='text-sm text-muted-foreground'>
-        Clients can view this application only. They cannot manage your
-        workspace or see other applications.
+        Clients can view this project only. They cannot manage your workspace or
+        see other projects.
       </p>
       <Button variant='outline' size='sm' onClick={() => void access.refetch()}>
         Refresh access
@@ -133,6 +136,11 @@ export function SharingPanel() {
         </Alert>
       ) : (
         <div className='divide-y'>
+          {!access.data.grants.length && !access.data.pending.length && (
+            <p className='py-3 text-sm text-muted-foreground'>
+              This project has not been shared yet.
+            </p>
+          )}
           {access.data.grants.map((grant) => (
             <div
               className='flex items-center justify-between gap-3 py-3'
@@ -177,9 +185,11 @@ export function SharingPanel() {
           ))}
         </div>
       )}
-      <Button variant='ghost' onClick={onClose}>
-        Close sharing
-      </Button>
+      {!embedded && (
+        <Button variant='ghost' onClick={onClose}>
+          Close sharing
+        </Button>
+      )}
     </div>
   );
 }

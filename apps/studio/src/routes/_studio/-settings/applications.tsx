@@ -1,13 +1,15 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import { ChevronRight, Plus } from 'lucide-react';
 import { WorkspaceAvatar } from '../-components/navigation/workspace-avatar';
 import { ApplicationForm } from '../-components/projects/form';
 import { ApplicationIcon } from '../-components/projects/icon';
 import { ApplicationIconPicker } from '../applications/-components/icon-picker';
+import { SharingPanel } from '../applications/-components/sharing';
 import { SettingsFilter } from './filter';
 import { ApplicationsSettingsLayout } from './layout';
+import { SettingsLink } from './link';
+import { ProjectSettingsType } from './project-type';
 import { settingsApplicationQueryOptions } from './queries';
 import { useSettings } from './use-settings';
 import { SettingsWorkspaceFilter } from './workspace-filter';
@@ -50,6 +52,17 @@ export function ApplicationSettings() {
           </h3>
           <ApplicationForm key={application.id} />
         </section>
+        <ProjectSettingsType project={application} />
+        <section className='space-y-4' aria-labelledby='project-sharing-title'>
+          <h3 id='project-sharing-title' className='text-sm font-semibold'>
+            Sharing and access
+          </h3>
+          <SharingPanel
+            key={application.id}
+            applicationId={application.id}
+            embedded
+          />
+        </section>
         <section className='space-y-4' aria-labelledby='application-icon-title'>
           <h3 id='application-icon-title' className='text-sm font-semibold'>
             Icon
@@ -78,10 +91,10 @@ export function ApplicationSettings() {
         <SettingsFilter />
         <SettingsWorkspaceFilter />
         <Button asChild className='h-10 px-3 py-2'>
-          <Link to='/settings/applications/new'>
+          <SettingsLink path='applications/new'>
             <Plus />
             Connect existing site
-          </Link>
+          </SettingsLink>
         </Button>
       </div>
       {results.isFetching && (
@@ -94,10 +107,9 @@ export function ApplicationSettings() {
       )}
       <div className='overflow-hidden rounded-xl border bg-card/30'>
         {matches.map((item) => (
-          <Link
+          <SettingsLink
             key={item.id}
-            to='/settings/applications/$applicationId'
-            params={{ applicationId: item.id }}
+            path={`applications/${item.id}`}
             className='group flex items-center gap-4 border-b p-4 transition-colors last:border-b-0 hover:bg-accent/60 focus-visible:bg-accent focus-visible:outline-none md:px-5'
           >
             <ApplicationIcon
@@ -137,7 +149,7 @@ export function ApplicationSettings() {
               aria-hidden='true'
               className='size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5'
             />
-          </Link>
+          </SettingsLink>
         ))}
         {!results.isPending && !results.isError && matches.length === 0 && (
           <p className='p-8 text-center text-sm text-muted-foreground'>

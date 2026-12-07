@@ -18,6 +18,7 @@ import {
 import { cn } from '@texivora/ui/lib/utils';
 import { Plus } from 'lucide-react';
 import { useWorkspace } from '../../-hooks/workspace';
+import { SettingsLink } from '../../-settings/link';
 import { ApplicationIcon } from '../projects/icon';
 
 export function StudioNavigation() {
@@ -145,12 +146,9 @@ export function StudioNavigation() {
                         (workspace) => workspace.id === application.workspaceId,
                       ) && (
                         <ContextMenuItem asChild>
-                          <Link
-                            to='/settings/applications/$applicationId'
-                            params={{ applicationId: application.id }}
-                          >
+                          <SettingsLink path={`applications/${application.id}`}>
                             Project settings
-                          </Link>
+                          </SettingsLink>
                         </ContextMenuItem>
                       )}
                     </ContextMenuContent>

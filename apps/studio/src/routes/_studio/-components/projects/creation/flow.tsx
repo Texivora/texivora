@@ -1,5 +1,9 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import {
+  useNavigate,
+  useRouteContext,
+  useSearch,
+} from '@tanstack/react-router';
 import { projectType } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -18,11 +22,8 @@ import {
   SelectValue,
 } from '@texivora/ui/components/select';
 import { ArrowLeft } from 'lucide-react';
-import { useEffect } from 'react';
 import { createProject } from '../../../../../server/functions';
 import { projectTypes } from '../../../-utils/project-types';
-import { projectForm, resetProjectDraft } from './definition';
-import { ProjectDetails } from './details';
 
 export default function ProjectCreation({
   workspaceId,
@@ -30,6 +31,8 @@ export default function ProjectCreation({
   workspaceId: string;
 }) {
   const { type } = useSearch({ strict: false });
+  const { projectCreation } = useRouteContext({ from: '/_studio' });
+  const { form: projectForm, Details: ProjectDetails } = projectCreation;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const mutation = useMutation({
@@ -43,17 +46,6 @@ export default function ProjectCreation({
       });
     },
   });
-  useEffect(() => {
-    resetProjectDraft();
-
-    return resetProjectDraft;
-  }, []);
-  useEffect(() => {
-    projectForm.stepSchema.value.step1.update({
-      fields: ['fields.type.defaultValue'],
-      updater: type ?? '',
-    });
-  }, [type]);
 
   function close() {
     if (!mutation.isPending) {
@@ -138,7 +130,6 @@ export default function ProjectCreation({
                   event.preventDefault();
 
                   if (
-                    !projectForm.stepSchema.isStepComplete('step1') ||
                     !projectForm.stepSchema.isStepComplete('step2') ||
                     mutation.isPending
                   ) {

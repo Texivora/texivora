@@ -15,18 +15,15 @@ import { Input } from '@texivora/ui/components/input';
 import { useEffect, useState } from 'react';
 import { saveWorkspace } from '../../../../server/functions';
 import { FormActions } from '../../-components/forms/actions';
-import { useWorkspace } from '../../-hooks/workspace';
+import { useSettings } from '../../-settings/use-settings';
 
 export function WorkspaceForm() {
-  const { selected: workspace } = useWorkspace();
+  const { selected: workspace, isOpen, close } = useSettings();
   const navigate = useNavigate();
 
   function onCancel() {
-    if (workspace) {
-      void navigate({
-        to: '/workspaces/$workspaceId',
-        params: { workspaceId: workspace.id },
-      });
+    if (isOpen) {
+      close();
 
       return;
     }
@@ -51,7 +48,9 @@ export function WorkspaceForm() {
           queryKey: ['workspaces'],
         });
 
-        if (saved) {
+        if (saved && isOpen) {
+          close();
+        } else if (saved) {
           await navigate({
             to: '/workspaces/$workspaceId',
             params: { workspaceId: saved.id },

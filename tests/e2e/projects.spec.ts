@@ -57,10 +57,17 @@ test('project creation preserves drafts across type selection and changes profil
   await expect(
     page.getByRole('complementary', { name: 'Project tools' }),
   ).toContainText('Pages');
-  await expect(page.locator('[data-slot="sidebar"]').first()).toHaveAttribute(
-    'data-collapsible',
-    'icon',
-  );
+  await expect(
+    page.getByRole('button', { name: 'Toggle Sidebar' }),
+  ).toHaveCount(0);
+  await expect(
+    page.locator('[data-slot="page-header"]').getByRole('heading'),
+  ).toHaveCount(0);
+  await expect(
+    page
+      .getByRole('complementary', { name: 'Project tools' })
+      .getByRole('heading', { name }),
+  ).toBeVisible();
   await page.getByRole('combobox', { name: 'Project type' }).click();
   await page.getByRole('option', { name: 'CMS', exact: true }).click();
   const confirmation = page.getByRole('alertdialog');

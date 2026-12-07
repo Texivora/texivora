@@ -20,10 +20,25 @@ test('settings overlay persists across sections, deep-links resources and suppor
     workspaceUrl,
     applicationName,
   );
+  const projectTools = await page
+    .getByRole('complementary', { name: 'Project tools' })
+    .elementHandle();
   await pageAction(page, 'Manage project');
   const dialog = page.getByRole('dialog', { name: 'Settings', exact: true });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByLabel('Project name')).toHaveValue(applicationName);
+  expect(await projectTools?.evaluate((element) => element.isConnected)).toBe(
+    true,
+  );
+  await expect(
+    dialog.getByRole('combobox', { name: 'Project type' }),
+  ).toContainText('Application');
+  await expect(
+    dialog.getByRole('heading', { name: 'Sharing and access' }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole('button', { name: 'Send invitation' }),
+  ).toBeVisible();
   const actions = dialog.locator('[data-slot="settings-footer"]');
   await expect(
     actions.getByRole('button', { name: 'Save project', exact: true }),
@@ -65,8 +80,14 @@ test('settings overlay persists across sections, deep-links resources and suppor
   ).toBeVisible();
   await expect(breadcrumbs).toContainText(workspaceName);
   expect(await shell?.evaluate((element) => element.isConnected)).toBe(true);
+  expect(await projectTools?.evaluate((element) => element.isConnected)).toBe(
+    true,
+  );
   await page.reload();
   await expect(dialog.getByLabel('Workspace name')).toHaveValue(workspaceName);
+  const reloadedTools = await page
+    .getByRole('complementary', { name: 'Project tools', includeHidden: true })
+    .elementHandle();
   await page.goBack();
   await expect(dialog.getByLabel('Filter settings resources')).toBeVisible();
   await page.goForward();
@@ -96,6 +117,10 @@ test('settings overlay persists across sections, deep-links resources and suppor
   await expect(page).toHaveURL(/\/settings\/applications$/);
   await dialog.getByRole('button', { name: 'Close settings' }).click();
   await expect(dialog).toHaveCount(0);
+  await expect(page).toHaveURL(applicationUrl);
+  expect(await reloadedTools?.evaluate((element) => element.isConnected)).toBe(
+    true,
+  );
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.getByRole('button', { name: 'Account menu' }).click();
   await page.getByRole('menuitem', { name: 'Settings', exact: true }).click();
@@ -109,11 +134,54 @@ test('settings overlay persists across sections, deep-links resources and suppor
   ).toBeVisible();
   await dialog.getByRole('link', { name: new RegExp(applicationName) }).click();
   await expect(page).toHaveURL(
-    applicationUrl.replace('/projects/', '/settings/applications/'),
+    `${applicationUrl}/settings/applications/${applicationUrl.split('/').at(-1)}`,
   );
   await expect(dialog.getByLabel('Project name')).toHaveValue(applicationName);
+  await dialog.getByRole('combobox', { name: 'Project type' }).click();
+  await page.getByRole('option', { name: 'CMS', exact: true }).click();
+  await expect(page.getByRole('alertdialog')).toHaveCount(1);
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Change to CMS', exact: true })
+    .click();
+  await expect(
+    dialog.getByRole('combobox', { name: 'Project type' }),
+  ).toContainText('CMS');
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(
+    page.getByRole('complementary', { name: 'Project tools' }),
+  ).toContainText('Collections');
   await expect(dialog).toHaveCount(0);
+  await page.goto(workspaceUrl);
+  const workspacePage = await page
+    .getByRole('heading', { name: workspaceName, exact: true, level: 1 })
+    .elementHandle();
+  await page.getByRole('link', { name: 'Edit workspace', exact: true }).click();
+  await expect(dialog.getByLabel('Workspace name')).toHaveValue(workspaceName);
+  await expect(page).toHaveURL(
+    `${workspaceUrl}/settings/workspaces/${workspaceUrl.split('/').at(-1)}`,
+  );
+  await dialog
+    .getByRole('navigation', { name: 'Settings sections' })
+    .getByRole('link', { name: 'Appearance', exact: true })
+    .click();
+  expect(await workspacePage?.evaluate((element) => element.isConnected)).toBe(
+    true,
+  );
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+  await expect(page).toHaveURL(workspaceUrl);
+
+  for (const path of ['/projects', '/workspaces']) {
+    await page.goto(path);
+    await page.getByRole('button', { name: 'Account menu' }).click();
+    await page.getByRole('menuitem', { name: 'Settings', exact: true }).click();
+    await expect(dialog).toBeVisible();
+    await expect(page).toHaveURL(`${path}/settings`);
+    await dialog.getByRole('button', { name: 'Close', exact: true }).click();
+    await expect(page).toHaveURL(path);
+    // List routes reconstruct the same resource view underneath settings.
+    await expect(page.locator('main [data-slot="page-header"]')).toBeVisible();
+  }
 });
 
 test('settings debounce server search, filter applications by workspace, and onboard inline', async ({
@@ -204,7 +272,7 @@ test('settings debounce server search, filter applications by workspace, and onb
   await dialog
     .getByRole('link', { name: 'Connect existing site', exact: true })
     .click();
-  await expect(page).toHaveURL('/settings/applications/new');
+  await expect(page).toHaveURL(/\/settings\/applications\/new$/);
   await expect(page.getByRole('dialog')).toHaveCount(1);
   await expect(dialog.getByLabel('Project name')).toBeVisible();
   const newName = `Inline portal ${suffix}`;

@@ -20,7 +20,7 @@ const choices = [
   { value: 'square', label: 'Square', description: 'Straight corners' },
 ] as const;
 
-function AppearanceSettings() {
+export function AppearanceSettings() {
   const queryClient = useQueryClient();
   const { data = defaultAppearance } = useQuery(appearanceQueryOptions);
   const save = useMutation({

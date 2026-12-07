@@ -11,10 +11,10 @@ import { SharingPanel } from './sharing';
 
 export function SharingDialog() {
   const { panel } = useSearch({ strict: false });
-  const { selected } = useWorkspace();
+  const { selected, applicationId } = useWorkspace();
   const navigate = useNavigate();
 
-  if (panel !== 'sharing' || !selected) {
+  if (panel !== 'sharing' || !selected || !applicationId) {
     return null;
   }
 
@@ -32,7 +32,7 @@ export function SharingDialog() {
           <ResponsiveDialogTitle>Share project</ResponsiveDialogTitle>
         </ResponsiveDialogHeader>
         <ResponsiveDialogBody>
-          <SharingPanel />
+          <SharingPanel applicationId={applicationId} />
         </ResponsiveDialogBody>
       </ResponsiveDialogContent>
     </ResponsiveDialog>

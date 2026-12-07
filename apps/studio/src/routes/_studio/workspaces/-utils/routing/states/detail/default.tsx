@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { getRouteApi, Link } from '@tanstack/react-router';
+import { getRouteApi, Link, Outlet } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import { DropdownMenuItem } from '@texivora/ui/components/dropdown-menu';
 import {
@@ -12,6 +12,7 @@ import { Plus, Settings2, Trash2 } from 'lucide-react';
 import { ApplicationCard } from '../../../../../-components/projects/card';
 import { ProjectDialog } from '../../../../../-components/projects/creation/dialog';
 import { createRenderState, WorkspacesLayout } from '../../../../../-layout';
+import { SettingsLink } from '../../../../../-settings/link';
 import {
   applicationQueryOptions,
   workspaceQueryOptions,
@@ -67,14 +68,13 @@ export const detailState = createRenderState({
         actions={
           <>
             <Button variant='outline' asChild>
-              <Link
-                to='/settings/workspaces/$workspaceId'
-                params={{ workspaceId }}
+              <SettingsLink
+                path={`workspaces/${workspaceId}`}
                 aria-label='Edit workspace'
               >
                 <Settings2 />
                 <span className='hidden sm:inline'>Edit workspace</span>
-              </Link>
+              </SettingsLink>
             </Button>
             <Button asChild>
               <Link
@@ -127,6 +127,7 @@ export const detailState = createRenderState({
             </EmptyHeader>
           </Empty>
         )}
+        <Outlet />
       </WorkspacesLayout.Detail>
     );
   },

@@ -59,8 +59,9 @@ test('dedicated application routes enforce invitation scope, direct denial and r
   await expect(
     page.getByRole('heading', { name: updatedName, level: 1, exact: true }),
   ).toBeVisible();
+  await page.getByRole('button', { name: 'Switch workspace' }).click();
   await page
-    .getByRole('link', { name: `Back to ${workspaceName}`, exact: true })
+    .getByRole('menuitem', { name: workspaceName, exact: true })
     .click();
   const siblingName = `Sibling ${suffix}`;
   const siblingUrl = await createApplication(page, workspaceUrl, siblingName);

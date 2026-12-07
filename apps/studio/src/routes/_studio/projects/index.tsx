@@ -3,7 +3,11 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import { ApplicationCard } from '../-components/projects/card';
 import { createResourceLayout } from '../-layout';
-import { applicationQueryOptions, loadStudioData } from '../-utils/queries';
+import {
+  applicationQueryOptions,
+  loadStudioData,
+  workspaceQueryOptions,
+} from '../-utils/queries';
 
 const ProjectsLayout = createResourceLayout({
   resource: 'projects',
@@ -17,13 +21,14 @@ export const Route = createFileRoute('/_studio/projects/')({
   component: Projects,
 });
 
-function Projects() {
-  const initialData = Route.useLoaderData();
-  const { workspaces } = initialData;
-  const query = useQuery({
-    ...applicationQueryOptions(),
-    initialData: initialData.applications,
-  });
+export function Projects() {
+  const workspacesQuery = useQuery(workspaceQueryOptions());
+  const workspaces = workspacesQuery.data ?? [];
+  const query = useQuery(applicationQueryOptions());
+
+  if (query.isPending || workspacesQuery.isPending) {
+    return <ProjectsLayout.Loading />;
+  }
 
   if (query.isError) {
     return <ProjectsLayout.Error onRetry={() => void query.refetch()} />;

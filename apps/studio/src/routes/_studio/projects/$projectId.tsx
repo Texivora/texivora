@@ -1,5 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import {
+  createFileRoute,
+  Link,
+  Outlet,
+  useLocation,
+} from '@tanstack/react-router';
 import { projectType } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -9,9 +14,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@texivora/ui/components/select';
-import { SidebarTrigger } from '@texivora/ui/components/sidebar';
 import { z } from 'zod';
 import { ApplicationIcon } from '../-components/projects/icon';
+import { SettingsLink } from '../-settings/link';
 import { projectTypes } from '../-utils/project-types';
 import { applicationQueryOptions, loadStudioData } from '../-utils/queries';
 import { SharingDialog } from '../applications/-components/sharing-dialog';
@@ -33,6 +38,9 @@ function Project() {
   const { panel, type } = Route.useSearch();
   const navigate = Route.useNavigate();
   const initialData = Route.useLoaderData();
+  const settingsOpen = useLocation({
+    select: (location) => location.pathname.includes('/settings'),
+  });
   const query = useQuery({
     ...applicationQueryOptions(),
     initialData: initialData.applications,
@@ -67,29 +75,8 @@ function Project() {
     <section className='flex min-h-svh flex-col'>
       <header
         data-slot='page-header'
-        className='flex flex-wrap items-center gap-3 border-b bg-card px-5 py-3'
+        className='flex flex-wrap items-center justify-end gap-3 border-b bg-card px-5 py-3'
       >
-        <SidebarTrigger />
-        {canManage && (
-          <Button variant='ghost' size='sm' asChild>
-            <Link
-              to='/workspaces/$workspaceId'
-              params={{ workspaceId: project.workspaceId }}
-              aria-label={`Back to ${initialData.workspaces.find((workspace) => workspace.id === project.workspaceId)?.name ?? 'workspace'}`}
-            >
-              Workspace
-            </Link>
-          </Button>
-        )}
-        <ApplicationIcon
-          name={project.name}
-          url={project.icon.url}
-          monogramColor={project.icon.monogramColor}
-          className='size-7'
-        />
-        <h1 className='min-w-0 flex-1 truncate text-sm font-semibold'>
-          {project.name}
-        </h1>
         {canManage ? (
           <Select
             value={project.type}
@@ -129,12 +116,9 @@ function Project() {
         {canManage && (
           <>
             <Button variant='ghost' size='sm' asChild>
-              <Link
-                to='/settings/applications/$applicationId'
-                params={{ applicationId: project.id }}
-              >
+              <SettingsLink path={`applications/${project.id}`}>
                 Manage project
-              </Link>
+              </SettingsLink>
             </Button>
             <Button variant='outline' size='sm' asChild>
               <Link to='.' search={{ panel: 'sharing' }}>
@@ -144,30 +128,47 @@ function Project() {
           </>
         )}
       </header>
-      {panel === 'type' && type && type !== project.type && canManage && (
-        <ProjectTypeChange
-          key={`${project.id}:${type}`}
-          project={project}
-          target={type}
-        />
-      )}
-      <div className='flex flex-1'>
+      {!settingsOpen &&
+        panel === 'type' &&
+        type &&
+        type !== project.type &&
+        canManage && (
+          <ProjectTypeChange
+            key={`${project.id}:${type}`}
+            project={project}
+            target={type}
+          />
+        )}
+      <div className='flex flex-1 flex-col sm:flex-row'>
         <aside
-          className='hidden sm:block w-48 shrink-0 border-r bg-card/70 p-4'
+          className='w-full shrink-0 border-r bg-card/70 p-4 sm:w-48'
           aria-label='Project tools'
         >
+          <div className='mb-4 flex items-center gap-2'>
+            <ApplicationIcon
+              name={project.name}
+              url={project.icon.url}
+              monogramColor={project.icon.monogramColor}
+              className='size-7'
+            />
+            <h1 className='min-w-0 truncate text-sm font-semibold'>
+              {project.name}
+            </h1>
+          </div>
           <p className='mb-4 text-xs font-medium text-muted-foreground'>
             {definition.label}
           </p>
-          {definition.tools.map((tool) => (
-            <div
-              key={tool}
-              className='mb-3 flex items-center justify-between text-sm text-muted-foreground'
-            >
-              <span>{tool}</span>
-              <span className='text-[10px]'>Planned</span>
-            </div>
-          ))}
+          <div className='hidden sm:block'>
+            {definition.tools.map((tool) => (
+              <div
+                key={tool}
+                className='mb-3 flex items-center justify-between text-sm text-muted-foreground'
+              >
+                <span>{tool}</span>
+                <span className='text-[10px]'>Planned</span>
+              </div>
+            ))}
+          </div>
         </aside>
         <div className='flex flex-1 items-center justify-center p-8'>
           <div className='max-w-lg space-y-3'>
@@ -192,7 +193,8 @@ function Project() {
           </div>
         </div>
       </div>
-      <SharingDialog />
+      {!settingsOpen && <SharingDialog />}
+      <Outlet />
     </section>
   );
 }

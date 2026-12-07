@@ -7,6 +7,7 @@ import { WorkspaceForm } from '../workspaces/-components/form';
 import { WorkspaceImageEditor } from '../workspaces/-components/image-editor';
 import { SettingsFilter } from './filter';
 import { WorkspacesSettingsLayout } from './layout';
+import { SettingsLink } from './link';
 import { settingsWorkspaceQueryOptions } from './queries';
 import { useSettings } from './use-settings';
 
@@ -105,10 +106,9 @@ export function WorkspaceSettings() {
       )}
       <div className='overflow-hidden rounded-xl border bg-card/30'>
         {matches.map((item) => (
-          <Link
+          <SettingsLink
             key={item.id}
-            to='/settings/workspaces/$workspaceId'
-            params={{ workspaceId: item.id }}
+            path={`workspaces/${item.id}`}
             className='group flex items-center gap-4 border-b p-4 transition-colors last:border-b-0 hover:bg-accent/60 focus-visible:bg-accent focus-visible:outline-none md:px-5'
           >
             <WorkspaceAvatar
@@ -131,7 +131,7 @@ export function WorkspaceSettings() {
               aria-hidden='true'
               className='size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5'
             />
-          </Link>
+          </SettingsLink>
         ))}
         {!results.isPending && !results.isError && matches.length === 0 && (
           <p className='p-8 text-center text-sm text-muted-foreground'>

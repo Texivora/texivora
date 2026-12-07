@@ -96,12 +96,12 @@ test('application icons default to a monogram and can be uploaded and switched',
   await page.goto(applicationUrl);
   await expect(
     page.locator(
-      'main [data-slot="page-header"] [data-slot="avatar-fallback"]',
+      'main [aria-label="Project tools"] [data-slot="avatar-fallback"]',
     ),
   ).toHaveText(`P${suffix[0]?.toUpperCase()}`);
   await expect(
     page.locator(
-      'main [data-slot="page-header"] [data-slot="avatar-fallback"]',
+      'main [aria-label="Project tools"] [data-slot="avatar-fallback"]',
     ),
   ).toHaveCSS('background-color', 'rgb(250, 204, 22)');
   await page.setViewportSize({ width: 390, height: 844 });

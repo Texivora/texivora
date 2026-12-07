@@ -1,6 +1,6 @@
 import { useForm } from '@tanstack/react-form';
 import { useQueryClient } from '@tanstack/react-query';
-import { useLocation, useNavigate } from '@tanstack/react-router';
+import { useNavigate } from '@tanstack/react-router';
 import { applicationInput } from '@texivora/kernel';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { Button } from '@texivora/ui/components/button';
@@ -23,7 +23,8 @@ import { Textarea } from '@texivora/ui/components/textarea';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import { saveApplication } from '../../../../server/functions';
-import { useWorkspace } from '../../-hooks/workspace';
+import { useSettingsLink } from '../../-settings/link';
+import { useSettings } from '../../-settings/use-settings';
 import { FormActions } from '../forms/actions';
 
 const applicationFormSchema = applicationInput.extend({
@@ -34,34 +35,20 @@ export function ApplicationForm() {
   const {
     selectedId: workspaceId,
     applicationId,
-    applications,
+    application,
     workspaces,
-  } = useWorkspace();
-  const application = applications.data?.find(
-    (item) => item.id === applicationId,
-  );
+    isNew: isOnboarding,
+    close,
+  } = useSettings();
   const navigate = useNavigate();
-  const isOnboarding = useLocation({
-    select: (location) => location.pathname === '/settings/applications/new',
-  });
+  const destination = useSettingsLink();
 
   function onCancel() {
     if (isOnboarding) {
-      void navigate({ to: '/settings/applications' });
-
-      return;
+      void navigate(destination('applications'));
+    } else {
+      close();
     }
-
-    if (applicationId) {
-      void navigate({
-        to: '/projects/$projectId',
-        params: { projectId: applicationId },
-      });
-
-      return;
-    }
-
-    void navigate({ to: '.', search: {} });
   }
 
   const queryClient = useQueryClient();
@@ -116,15 +103,9 @@ export function ApplicationForm() {
           }
 
           if (applicationId) {
-            await navigate({
-              to: '/projects/$projectId',
-              params: { projectId: applicationId },
-            });
+            close();
           } else if (isOnboarding) {
-            await navigate({
-              to: '/settings/applications/$applicationId',
-              params: { applicationId: saved.id },
-            });
+            await navigate(destination(`applications/${saved.id}`));
           } else {
             await navigate({
               to: '/projects/$projectId',

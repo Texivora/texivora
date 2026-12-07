@@ -30,9 +30,11 @@ import { projectTypes } from '../../-utils/project-types';
 export function ProjectTypeChange({
   project,
   target,
+  focusTarget = 'project-type',
 }: {
   project: Awaited<ReturnType<typeof listProjects>>[number];
   target: z.infer<typeof projectType>;
+  focusTarget?: string;
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
@@ -68,7 +70,7 @@ export function ProjectTypeChange({
         className='flex max-h-[90dvh] flex-col gap-0 overflow-hidden p-0 data-[size=default]:sm:max-w-xl'
         onCloseAutoFocus={(event) => {
           event.preventDefault();
-          document.getElementById('project-type')?.focus();
+          document.getElementById(focusTarget)?.focus();
         }}
       >
         <AlertDialogHeader className='shrink-0 px-6 pt-5 pb-4'>

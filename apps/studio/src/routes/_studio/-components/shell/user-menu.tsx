@@ -20,6 +20,7 @@ import { LogOut, Settings2 } from 'lucide-react';
 import { useState } from 'react';
 import { clearAccount } from '../../../../lib/account';
 import { authClient } from '../../../../lib/auth-client';
+import { SettingsLink } from '../../-settings/link';
 
 export function UserMenu() {
   const { user } = useRouteContext({ from: '/_studio' });
@@ -75,10 +76,10 @@ export function UserMenu() {
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <DropdownMenuItem asChild>
-          <Link to='/settings'>
+          <SettingsLink path=''>
             <Settings2 />
             Settings
-          </Link>
+          </SettingsLink>
         </DropdownMenuItem>
         <DropdownMenuItem
           disabled={pending}
