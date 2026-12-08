@@ -4,7 +4,7 @@ import { pageAction, signUpWithForm } from './helpers';
 async function manageWorkspaces(page: Page) {
   await page.getByRole('button', { name: 'Switch workspace' }).click();
   await page
-    .getByRole('menuitem', { name: 'Manage workspacesâ€¦', exact: true })
+    .getByRole('menuitem', { name: 'Manage workspaces…', exact: true })
     .click();
   await expect(
     page.getByRole('heading', { name: 'Workspaces', exact: true }),
