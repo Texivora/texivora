@@ -6,6 +6,7 @@ import {
   type PageNode,
   pageDocument,
   pageName,
+  positionedPageDocument,
 } from '@texivora/kernel';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import {
@@ -25,6 +26,8 @@ import { Sidebar, SidebarProvider } from '@texivora/ui/components/sidebar';
 import { cn } from '@texivora/ui/lib/utils';
 import { PanelRightClose, Save } from 'lucide-react';
 import { type ComponentProps, useContext, useState } from 'react';
+import { DndProvider } from 'react-dnd';
+import { MultiBackend } from 'react-dnd-multi-backend';
 import { createPortal } from 'react-dom';
 import { z } from 'zod';
 import { getPage, savePage } from '../../../../../server/functions';
@@ -35,13 +38,19 @@ import {
   pagesQueryOptions,
   removeElement,
 } from '../../-utils/pages';
-import { PageCanvas } from './canvas';
+import { canvasBackends } from './canvas/backends';
+import { CanvasDragPreview } from './canvas/preview';
+import { PageCanvas } from './canvas/surface';
 import { EditorHeaderContext } from './header';
 import { ElementInspector } from './inspector';
 import { EditorToolbar } from './toolbar';
+import { EditorViews } from './views';
 import { InspectorWidget } from './widget';
 
-const formSchema = z.object({ name: pageName, document: pageDocument });
+const formSchema = z.object({
+  name: pageName,
+  document: positionedPageDocument,
+});
 
 export function PageEditorForm({
   initialPage,
@@ -52,11 +61,23 @@ export function PageEditorForm({
   onPreview,
   onInspector,
   onQuickInspector,
+  canvasMode,
+  openPages,
+  zoom,
+  onCanvasMode,
+  onOpenPages,
+  onZoom,
 }: {
   initialPage: Awaited<ReturnType<typeof getPage>>;
   selectedId?: string | undefined;
   preview: boolean;
   inspector: 'open' | 'closed' | 'floating';
+  canvasMode: 'page' | 'overview' | 'split';
+  openPages: string[];
+  zoom: number;
+  onCanvasMode: (mode: 'page' | 'overview' | 'split') => void;
+  onOpenPages: (pages: string[]) => void;
+  onZoom: (zoom: number) => void;
   onSelect: (id: string) => void;
   onPreview: () => void;
   onInspector: () => void;
@@ -65,6 +86,7 @@ export function PageEditorForm({
   const queryClient = useQueryClient();
   const header = useContext(EditorHeaderContext);
   const formId = `page-editor-${initialPage.id}`;
+  const [tool, setTool] = useState<'select' | PageNode['type']>('select');
   const [revision, setRevision] = useState(initialPage.revision);
   const [error, setError] = useState('');
   const [reloading, setReloading] = useState(false);
@@ -134,10 +156,15 @@ export function PageEditorForm({
     return true;
   }
 
-  function add(type: PageNode['type']) {
-    const result = addElement(document, selected, type);
+  function add(
+    parentId: string,
+    type: PageNode['type'],
+    box: { x: number; y: number; width: number; height: number },
+  ) {
+    const result = addElement(document, parentId, type, box);
 
     if (update(result.document)) {
+      setTool('select');
       onSelect(result.id);
     }
   }
@@ -184,7 +211,8 @@ export function PageEditorForm({
   } satisfies ComponentProps<typeof ElementInspector>;
 
   return (
-    <>
+    <DndProvider backend={MultiBackend} options={canvasBackends}>
+      <CanvasDragPreview />
       <form
         id={formId}
         aria-label='Page editor'
@@ -270,20 +298,34 @@ export function PageEditorForm({
           )}
         >
           <div className='relative min-h-0 min-w-0 overflow-hidden'>
-            <div className='h-full overflow-auto'>
+            <EditorViews
+              projectId={initialPage.applicationId}
+              pageId={initialPage.id}
+              mode={canvasMode}
+              openPages={openPages}
+              zoom={zoom}
+              onMode={onCanvasMode}
+              onPages={onOpenPages}
+              onZoom={onZoom}
+            >
               <PageCanvas
                 document={document}
+                scope={formId}
                 selectedId={selected.id}
-                preview={preview}
+                preview={preview || disabled}
+                tool={tool}
+                onCreate={add}
+                onChange={(node) => controls.onChange(node)}
                 onSelect={disabled ? () => undefined : onSelect}
               />
-            </div>
+            </EditorViews>
             <EditorToolbar
               disabled={disabled}
               full={document.nodes.length >= 100}
               preview={preview}
               inspector={inspector === 'open'}
-              onAdd={add}
+              tool={tool}
+              onTool={setTool}
               onPreview={onPreview}
               onInspector={onInspector}
             />
@@ -355,6 +397,6 @@ export function PageEditorForm({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </>
+    </DndProvider>
   );
 }

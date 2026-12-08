@@ -1,3 +1,4 @@
+import { formatForDisplay, useHotkey } from '@tanstack/react-hotkeys';
 import type { PageNode } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -7,11 +8,12 @@ import {
   TooltipTrigger,
 } from '@texivora/ui/components/tooltip';
 import {
+  Circle,
   Eye,
-  LayoutTemplate,
   MousePointer2,
   PanelRight,
   Pencil,
+  Square,
   Type,
 } from 'lucide-react';
 
@@ -20,7 +22,8 @@ export function EditorToolbar({
   full,
   preview,
   inspector,
-  onAdd,
+  tool,
+  onTool,
   onPreview,
   onInspector,
 }: {
@@ -28,14 +31,60 @@ export function EditorToolbar({
   full: boolean;
   preview: boolean;
   inspector: boolean;
-  onAdd: (type: PageNode['type']) => void;
+  tool: 'select' | PageNode['type'];
+  onTool: (tool: 'select' | PageNode['type']) => void;
   onPreview: () => void;
   onInspector: () => void;
 }) {
-  const elements = [
-    { label: 'Container', icon: LayoutTemplate, run: () => onAdd('container') },
-    { label: 'Text', icon: Type, run: () => onAdd('text') },
-    { label: 'Button', icon: MousePointer2, run: () => onAdd('button') },
+  function shortcut(run: () => void) {
+    if (
+      ![
+        ...document.querySelectorAll('[role="dialog"], [role="alertdialog"]'),
+      ].some(
+        (dialog) =>
+          dialog.getAttribute('data-state') !== 'closed' &&
+          dialog.getClientRects().length > 0,
+      )
+    ) {
+      run();
+    }
+  }
+
+  useHotkey('V', () => shortcut(() => onTool('select')), {
+    enabled: !preview,
+    ignoreInputs: true,
+  });
+  useHotkey('R', () => shortcut(() => onTool('rectangle')), {
+    enabled: !preview && !disabled && !full,
+    ignoreInputs: true,
+  });
+  useHotkey('O', () => shortcut(() => onTool('circle')), {
+    enabled: !preview && !disabled && !full,
+    ignoreInputs: true,
+  });
+  useHotkey('T', () => shortcut(() => onTool('text')), {
+    enabled: !preview && !disabled && !full,
+    ignoreInputs: true,
+  });
+  useHotkey('Escape', () => onTool('select'), {
+    enabled: !preview,
+    ignoreInputs: true,
+  });
+  useHotkey('Mod+Enter', () => shortcut(onPreview), { ignoreInputs: true });
+  useHotkey('Mod+Alt+B', () => shortcut(onInspector), {
+    enabled: !preview,
+    ignoreInputs: false,
+  });
+  const tools = [
+    {
+      value: 'select' as const,
+      label: 'Select',
+      icon: MousePointer2,
+      key: 'V',
+    },
+    { value: 'rectangle' as const, label: 'Rectangle', icon: Square, key: 'R' },
+    { value: 'circle' as const, label: 'Circle', icon: Circle, key: 'O' },
+    { value: 'text' as const, label: 'Text', icon: Type, key: 'T' },
   ];
 
   return (
@@ -47,31 +96,29 @@ export function EditorToolbar({
       >
         {!preview && (
           <>
-            {elements.map(({ label, icon: Icon, run }) => (
-              <Tooltip key={label}>
+            {tools.map(({ value, label, icon: Icon, key }) => (
+              <Tooltip key={value}>
                 <TooltipTrigger asChild>
                   <Button
                     type='button'
                     size='icon'
-                    variant='ghost'
+                    variant={tool === value ? 'secondary' : 'ghost'}
                     aria-label={label}
-                    disabled={disabled || full}
+                    aria-pressed={tool === value}
+                    aria-keyshortcuts={key}
+                    disabled={value !== 'select' && (disabled || full)}
                     className='cursor-pointer rounded-xl'
-                    onClick={run}
+                    onClick={() => onTool(value)}
                   >
                     <Icon className='size-4' />
                   </Button>
                 </TooltipTrigger>
-                <TooltipContent side='top' sideOffset={10}>
-                  Add {label.toLowerCase()}
+                <TooltipContent>
+                  {label} <kbd className='ml-2 opacity-60'>{key}</kbd>
                 </TooltipContent>
               </Tooltip>
             ))}
-            <div
-              role='separator'
-              aria-orientation='vertical'
-              className='mx-1 h-5 w-px bg-border'
-            />
+            <div role='separator' className='mx-1 h-5 w-px bg-border' />
           </>
         )}
         <Tooltip>
@@ -92,8 +139,11 @@ export function EditorToolbar({
               )}
             </Button>
           </TooltipTrigger>
-          <TooltipContent side='top' sideOffset={10}>
-            {preview ? 'Edit page' : 'Preview page'}
+          <TooltipContent>
+            {preview ? 'Edit page' : 'Preview page'}{' '}
+            <kbd className='ml-2 opacity-60'>
+              {formatForDisplay('Mod+Enter')}
+            </kbd>
           </TooltipContent>
         </Tooltip>
         {!preview && (
@@ -111,8 +161,11 @@ export function EditorToolbar({
                 <PanelRight className='size-4' />
               </Button>
             </TooltipTrigger>
-            <TooltipContent side='top' sideOffset={10}>
-              {inspector ? 'Collapse inspector' : 'Expand inspector'}
+            <TooltipContent>
+              Inspector{' '}
+              <kbd className='ml-2 opacity-60'>
+                {formatForDisplay('Mod+Alt+B')}
+              </kbd>
             </TooltipContent>
           </Tooltip>
         )}

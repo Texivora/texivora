@@ -260,3 +260,72 @@ it('rolls back document, revision and metadata when audit insertion fails', asyn
     await binding.prepare('DROP TRIGGER reject_page_audit').run();
   }
 });
+
+it('reads legacy shapes without rewriting revisions and persists version 2 geometry and units', async () => {
+  const { owner, project, client, stranger, sibling } = await fixture();
+  const legacy = {
+    version: 1,
+    nodes: [
+      {
+        id: 'root',
+        type: 'container',
+        parentId: null,
+        layout: 'vertical',
+        gap: 'medium',
+        padding: 'small',
+      },
+      {
+        id: 'cta',
+        type: 'button',
+        parentId: 'root',
+        label: 'Preserved action label',
+      },
+    ],
+  };
+  const pageId = crypto.randomUUID();
+  await db
+    .insert(projectPages)
+    .values({ id: pageId, applicationId: project.id, name: 'Legacy page' });
+  await db.insert(pageRevisions).values({
+    pageId,
+    applicationId: project.id,
+    revision: 1,
+    name: 'Legacy page',
+    document: JSON.stringify(legacy),
+  });
+  const page = await owner.getPage(project.id, pageId);
+  expect(page.document.version).toBe(2);
+  expect(page.document.nodes[1]).toMatchObject({
+    type: 'rectangle',
+    text: 'Preserved action label',
+  });
+  const document = createPageDocument();
+  document.nodes.push({
+    id: 'circle',
+    type: 'circle',
+    parentId: 'root',
+    x: 137,
+    y: 241,
+    width: { value: 12.5, unit: 'rem' },
+    height: { value: 12.5, unit: 'rem' },
+  });
+  await owner.savePage(project.id, pageId, 1, { name: page.name, document });
+  expect((await owner.getPage(project.id, pageId)).document).toEqual(document);
+  const revisions = await db
+    .select()
+    .from(pageRevisions)
+    .where(eq(pageRevisions.pageId, pageId));
+  expect(
+    JSON.parse(revisions.find((record) => record.revision === 1)!.document),
+  ).toEqual(legacy);
+  expect(
+    JSON.parse(revisions.find((record) => record.revision === 2)!.document),
+  ).toEqual(document);
+  await expect(
+    client.savePage(project.id, pageId, 2, { name: 'Denied', document }),
+  ).rejects.toThrow();
+  await expect(stranger.getPage(project.id, pageId)).rejects.toThrow();
+  await expect(
+    owner.savePage(sibling.id, pageId, 2, { name: 'Sibling', document }),
+  ).rejects.toThrow();
+});

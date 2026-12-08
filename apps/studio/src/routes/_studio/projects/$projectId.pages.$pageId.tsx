@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { createFileRoute, Outlet } from '@tanstack/react-router';
+import { createFileRoute, Outlet, useLocation } from '@tanstack/react-router';
 import { supportsPages } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import { z } from 'zod';
@@ -15,6 +15,19 @@ const editorSearch = z.object({
   node: z
     .string()
     .regex(/^[a-zA-Z0-9_-]{1,64}$/)
+    .optional()
+    .catch(undefined),
+  canvas: z.enum(['page', 'overview', 'split']).optional().catch(undefined),
+  pages: z.array(z.string().uuid()).max(8).optional().catch(undefined),
+  zoom: z
+    .union([
+      z.literal(0.25),
+      z.literal(0.5),
+      z.literal(0.75),
+      z.literal(1),
+      z.literal(1.5),
+      z.literal(2),
+    ])
     .optional()
     .catch(undefined),
   view: z.enum(['edit', 'preview']).optional().catch(undefined),
@@ -46,7 +59,9 @@ export const Route = createFileRoute(
 
 function PageEditor() {
   const { projectId, pageId } = Route.useParams();
-  const { node, view, inspector } = Route.useSearch();
+  const search = useLocation({ select: (location) => location.search });
+  const { node, view, inspector, canvas, pages, zoom } =
+    editorSearch.parse(search);
   const navigate = Route.useNavigate();
   const projects = useQuery(applicationQueryOptions());
   const project = projects.data?.find((item) => item.id === projectId);
@@ -99,6 +114,32 @@ function PageEditor() {
           selectedId={node}
           preview={view === 'preview'}
           inspector={inspector ?? 'open'}
+          canvasMode={canvas ?? 'page'}
+          openPages={pages ?? []}
+          zoom={
+            zoom ?? (canvas === 'overview' || canvas === 'split' ? 0.25 : 0.75)
+          }
+          onCanvasMode={(canvas) =>
+            void navigate({
+              resetScroll: false,
+              search: (previous) => ({ ...previous, canvas }),
+            })
+          }
+          onOpenPages={(pages) =>
+            void navigate({
+              resetScroll: false,
+              search: (previous) => ({ ...previous, pages }),
+            })
+          }
+          onZoom={(zoom) =>
+            void navigate({
+              resetScroll: false,
+              search: (previous) => ({
+                ...previous,
+                zoom: editorSearch.shape.zoom.parse(zoom),
+              }),
+            })
+          }
           onSelect={(id) =>
             void navigate({
               resetScroll: false,

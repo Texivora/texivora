@@ -21,31 +21,32 @@ export function pageQueryOptions(projectId: string, pageId: string) {
 
 export function addElement(
   document: PageDocument,
-  selected: PageNode,
+  parentId: string,
   type: PageNode['type'],
+  box: { x: number; y: number; width: number; height: number },
 ) {
-  const parentId =
-    selected.type === 'container' ? selected.id : selected.parentId;
   const id = crypto.randomUUID();
+  const geometry = {
+    id,
+    parentId,
+    x: box.x,
+    y: box.y,
+    width: { value: box.width, unit: 'px' as const },
+    height: { value: box.height, unit: 'px' as const },
+  };
   const node: PageNode =
-    type === 'container'
+    type === 'rectangle'
       ? {
-          id,
-          parentId,
+          ...geometry,
           type,
-          layout: 'vertical',
-          gap: 'medium',
-          padding: 'medium',
+          layout: 'free',
+          gap: { value: 0, unit: 'px' },
+          padding: { value: 0, unit: 'px' },
+          text: '',
         }
-      : type === 'text'
-        ? {
-            id,
-            parentId: parentId!,
-            type,
-            text: 'New text',
-            variant: 'paragraph',
-          }
-        : { id, parentId: parentId!, type, label: 'Button' };
+      : type === 'circle'
+        ? { ...geometry, type }
+        : { ...geometry, type, text: 'New text', variant: 'paragraph' };
 
   return { document: { ...document, nodes: [...document.nodes, node] }, id };
 }

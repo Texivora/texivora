@@ -8,9 +8,10 @@ import {
 import {
   ArrowDown,
   ArrowUp,
-  LayoutTemplate,
+  Circle,
   MousePointer2,
   PanelRightOpen,
+  Square,
   Trash2,
   Type,
 } from 'lucide-react';
@@ -28,11 +29,13 @@ export function InspectorWidget({
   onExpand: () => void;
 }) {
   const Icon =
-    props.node.type === 'container'
-      ? LayoutTemplate
-      : props.node.type === 'text'
-        ? Type
-        : MousePointer2;
+    props.node.type === 'rectangle'
+      ? Square
+      : props.node.type === 'circle'
+        ? Circle
+        : props.node.type === 'text'
+          ? Type
+          : MousePointer2;
 
   return (
     <aside

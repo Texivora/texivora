@@ -4,6 +4,7 @@ import {
   createApplication,
   createWorkspace,
   pageAction,
+  placeElement,
   waitForHydration,
 } from './helpers';
 
@@ -23,9 +24,9 @@ test('application pages edit, reorder, reload and preserve data across profiles'
   await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(
     'Home',
   );
-  await page.getByRole('button', { name: 'Container', exact: true }).click();
+  await placeElement(page, 'Rectangle', 40, 40, 400, 250);
   const containerId = new URL(page.url()).searchParams.get('node');
-  await page.getByRole('button', { name: 'Text', exact: true }).click();
+  await placeElement(page, 'Text', 70, 70, 240, 70);
   await page.getByLabel('Text content').fill('Hello <b>world</b>');
   const canvas = page.getByLabel('Page canvas', { exact: true });
   await expect(
@@ -37,9 +38,9 @@ test('application pages edit, reorder, reload and preserve data across profiles'
     .getByRole('radiogroup', { name: 'Text style' })
     .getByRole('radio', { name: 'Heading', exact: true })
     .click();
-  await page.getByRole('button', { name: 'Button', exact: true }).click();
+  await placeElement(page, 'Rectangle', 70, 170, 160, 50);
   const buttonId = new URL(page.url()).searchParams.get('node');
-  await page.getByLabel('Button label').fill('Get started');
+  await page.getByLabel('Shape text').fill('Get started');
   await page.getByRole('button', { name: 'Move element up' }).click();
   await expect(
     canvas
@@ -53,9 +54,7 @@ test('application pages edit, reorder, reload and preserve data across profiles'
   await expect(
     canvas.getByRole('heading', { name: 'Welcome to our app' }),
   ).toBeVisible();
-  await expect(
-    canvas.getByRole('button', { name: 'Get started', exact: true }),
-  ).toBeVisible();
+  await expect(canvas.getByText('Get started', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Preview page' }).click();
   await expect(
     page.getByRole('complementary', { name: 'Element inspector' }),
@@ -65,9 +64,7 @@ test('application pages edit, reorder, reload and preserve data across profiles'
     page.getByRole('complementary', { name: 'Element inspector' }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Remove element' }).click();
-  await expect(
-    canvas.getByRole('button', { name: 'Get started', exact: true }),
-  ).toHaveCount(0);
+  await expect(canvas.getByText('Get started', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Save page', exact: true }).click();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('page-editor.png') });
@@ -120,11 +117,11 @@ test('page drafts survive settings and reject stale saves from another tab', asy
   try {
     await other.goto(homeUrl);
     await waitForHydration(other);
-    await page.getByRole('button', { name: 'Text', exact: true }).click();
+    await placeElement(page, 'Text', 70, 70, 240, 70);
     await page.getByLabel('Text content').fill('Saved from the first tab');
     await page.getByRole('button', { name: 'Save page', exact: true }).click();
     await expect(page.getByText('Saved', { exact: true })).toBeVisible();
-    await other.getByRole('button', { name: 'Text', exact: true }).click();
+    await placeElement(other, 'Text');
     await other.getByLabel('Text content').fill('Stale draft');
     await other.getByRole('button', { name: 'Save page', exact: true }).click();
     await expect(other.getByRole('alert')).toContainText('This page changed');

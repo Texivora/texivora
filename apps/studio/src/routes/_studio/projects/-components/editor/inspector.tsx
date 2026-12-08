@@ -1,6 +1,6 @@
 import { type PageNode, pageNode } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
-import { Field, FieldLabel } from '@texivora/ui/components/field';
+import { FieldLabel } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
 import {
   RadioGroup,
@@ -13,45 +13,35 @@ import {
   ArrowDown,
   ArrowRight,
   ArrowUp,
-  BetweenVerticalStart,
-  LayoutTemplate,
+  Circle,
   MousePointer2,
-  SquareDashed,
+  Square,
   Trash2,
   Type,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-
-const choiceClass =
-  'flex h-8 flex-1 items-center justify-center gap-1.5 rounded-md px-2 text-xs text-muted-foreground transition-colors hover:text-foreground data-[state=checked]:bg-background data-[state=checked]:text-foreground data-[state=checked]:shadow-sm';
-const gapPixels = { small: 8, medium: 16, large: 32 };
-const paddingPixels = { small: 12, medium: 24, large: 40 };
-const containerSchema = pageNode.options[0];
-const textSchema = pageNode.options[1];
+import { LengthInput } from './length';
 
 export function ElementInspector({
   node,
   disabled,
   onChange,
-  onRemove,
   onMove,
+  onRemove,
   children,
   className,
 }: {
   node: PageNode;
   disabled: boolean;
   onChange: (node: PageNode) => void;
-  onRemove: () => void;
   onMove: (direction: -1 | 1) => void;
+  onRemove: () => void;
   children?: ReactNode;
   className?: string;
 }) {
   const Icon =
-    node.type === 'container'
-      ? LayoutTemplate
-      : node.type === 'text'
-        ? Type
-        : MousePointer2;
+    node.type === 'rectangle' ? Square : node.type === 'circle' ? Circle : Type;
+  const rectangle = pageNode.options[0];
 
   return (
     <aside
@@ -64,223 +54,205 @@ export function ElementInspector({
       <SidebarHeader className='sticky top-0 z-10 h-12 flex-row items-center gap-2 border-b bg-card px-4'>
         <Icon className='size-4 text-muted-foreground' />
         <h2 className='mr-auto text-xs font-semibold capitalize'>
-          {node.type}
+          {node.parentId === null ? 'Page' : node.type}
         </h2>
         {children}
       </SidebarHeader>
-      <SidebarContent>
+      <SidebarContent className='pb-24'>
         <fieldset disabled={disabled} className='divide-y'>
-          {node.type === 'container' && (
-            <section aria-label='Auto layout' className='space-y-4 p-4'>
-              <h3 className='text-xs font-semibold'>Auto layout</h3>
-              <div className='grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-3'>
-                <span className='text-xs text-muted-foreground'>Direction</span>
-                <RadioGroup
-                  aria-label='Layout direction'
-                  value={node.layout}
-                  disabled={disabled}
-                  onValueChange={(value) => {
-                    const parsed =
-                      containerSchema.shape.layout.safeParse(value);
-
-                    if (parsed.success) {
-                      onChange({ ...node, layout: parsed.data });
-                    }
-                  }}
-                  className='gap-0.5 rounded-lg bg-muted p-0.5'
-                >
-                  <RadioGroupItem
-                    value='vertical'
-                    aria-label='Vertical'
-                    className={choiceClass}
-                  >
-                    <ArrowDown className='size-4' />
-                  </RadioGroupItem>
-                  <RadioGroupItem
-                    value='horizontal'
-                    aria-label='Horizontal'
-                    className={choiceClass}
-                  >
-                    <ArrowRight className='size-4' />
-                  </RadioGroupItem>
-                </RadioGroup>
-              </div>
-              <div className='grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-3'>
-                <span className='flex items-center gap-2 text-xs text-muted-foreground'>
-                  <BetweenVerticalStart className='size-3.5' />
-                  Gap
-                </span>
-                <RadioGroup
-                  aria-label='Gap'
-                  value={node.gap}
-                  disabled={disabled}
-                  onValueChange={(value) => {
-                    const parsed = containerSchema.shape.gap.safeParse(value);
-
-                    if (parsed.success) {
-                      onChange({ ...node, gap: parsed.data });
-                    }
-                  }}
-                  className='gap-0.5 rounded-lg bg-muted p-0.5'
-                >
-                  {containerSchema.shape.gap.options.map((value) => (
-                    <RadioGroupItem
-                      key={value}
-                      value={value}
-                      aria-label={`${gapPixels[value]} px`}
-                      className={choiceClass}
-                    >
-                      {gapPixels[value]}
-                    </RadioGroupItem>
-                  ))}
-                </RadioGroup>
-              </div>
-              <div className='grid grid-cols-[4.5rem_minmax(0,1fr)] items-center gap-3'>
-                <span className='flex items-center gap-2 text-xs text-muted-foreground'>
-                  <SquareDashed className='size-3.5' />
-                  Padding
-                </span>
-                <RadioGroup
-                  aria-label='Padding'
-                  value={node.padding}
-                  disabled={disabled}
-                  onValueChange={(value) => {
-                    const parsed =
-                      containerSchema.shape.padding.safeParse(value);
-
-                    if (parsed.success) {
-                      onChange({ ...node, padding: parsed.data });
-                    }
-                  }}
-                  className='gap-0.5 rounded-lg bg-muted p-0.5'
-                >
-                  {containerSchema.shape.padding.options.map((value) => (
-                    <RadioGroupItem
-                      key={value}
-                      value={value}
-                      aria-label={`${paddingPixels[value]} px`}
-                      className={choiceClass}
-                    >
-                      {paddingPixels[value]}
-                    </RadioGroupItem>
-                  ))}
-                </RadioGroup>
-              </div>
-              <p className='text-[10px] text-muted-foreground'>
-                Spacing in pixels
-              </p>
+          {node.parentId !== null && (
+            <section className='flex items-center gap-2 p-4' aria-label='Layer'>
+              <Button
+                type='button'
+                size='icon-sm'
+                variant='ghost'
+                aria-label='Move element up'
+                title='Move element up'
+                className='cursor-pointer'
+                onClick={() => onMove(-1)}
+              >
+                <ArrowUp />
+              </Button>
+              <Button
+                type='button'
+                size='icon-sm'
+                variant='ghost'
+                aria-label='Move element down'
+                title='Move element down'
+                className='cursor-pointer'
+                onClick={() => onMove(1)}
+              >
+                <ArrowDown />
+              </Button>
+              <Button
+                type='button'
+                size='icon-sm'
+                variant='ghost'
+                aria-label='Remove element'
+                title='Remove element'
+                className='ml-auto cursor-pointer text-destructive'
+                onClick={onRemove}
+              >
+                <Trash2 />
+              </Button>
             </section>
           )}
-          {node.type === 'text' && (
-            <section aria-label='Typography' className='space-y-4 p-4'>
-              <h3 className='text-xs font-semibold'>Typography</h3>
+          <section className='space-y-3 p-4' aria-label='Geometry'>
+            <h3 className='text-xs font-semibold'>Position and size</h3>
+            {node.parentId !== null && (
+              <div className='grid grid-cols-2 gap-2'>
+                {(['x', 'y'] as const).map((axis) => (
+                  <FieldLabel
+                    key={axis}
+                    className='flex-col items-stretch gap-1 text-xs text-muted-foreground'
+                  >
+                    <span className='uppercase'>{axis}</span>
+                    <Input
+                      aria-label={`Position ${axis.toUpperCase()}`}
+                      type='number'
+                      min={0}
+                      max={100000}
+                      step='any'
+                      value={node[axis]}
+                      className='h-8 bg-muted/60 text-xs'
+                      onChange={(event) => {
+                        const value = event.target.valueAsNumber;
+
+                        if (
+                          Number.isFinite(value) &&
+                          value >= 0 &&
+                          value <= 100000
+                        ) {
+                          onChange({ ...node, [axis]: value });
+                        }
+                      }}
+                    />
+                  </FieldLabel>
+                ))}
+              </div>
+            )}
+            <div className='grid grid-cols-2 gap-2'>
+              <FieldLabel className='flex-col items-stretch gap-1 text-xs text-muted-foreground'>
+                Width
+                <LengthInput
+                  label='Width'
+                  positive
+                  value={node.width}
+                  onChange={(width) => onChange({ ...node, width })}
+                />
+              </FieldLabel>
+              <FieldLabel className='flex-col items-stretch gap-1 text-xs text-muted-foreground'>
+                Height
+                <LengthInput
+                  label='Height'
+                  positive
+                  value={node.height}
+                  onChange={(height) => onChange({ ...node, height })}
+                />
+              </FieldLabel>
+            </div>
+          </section>
+          {node.type === 'rectangle' && (
+            <section aria-label='Layout' className='space-y-3 p-4'>
+              <h3 className='text-xs font-semibold'>Layout</h3>
               <RadioGroup
-                aria-label='Text style'
-                value={node.variant}
+                aria-label='Layout direction'
+                value={node.layout}
                 disabled={disabled}
+                className='flex-nowrap gap-1 rounded-lg bg-muted p-1'
                 onValueChange={(value) => {
-                  const parsed = textSchema.shape.variant.safeParse(value);
+                  const parsed = rectangle.shape.layout.safeParse(value);
 
                   if (parsed.success) {
-                    onChange({ ...node, variant: parsed.data });
+                    onChange({ ...node, layout: parsed.data });
                   }
                 }}
-                className='gap-0.5 rounded-lg bg-muted p-0.5'
               >
                 <RadioGroupItem
-                  value='heading'
-                  aria-label='Heading'
-                  className={choiceClass}
+                  value='free'
+                  aria-label='Free position'
+                  className='flex h-8 flex-1 cursor-pointer items-center justify-center rounded data-[state=checked]:bg-background'
                 >
-                  <span className='font-semibold'>H</span>Heading
+                  <MousePointer2 className='size-4' />
                 </RadioGroupItem>
                 <RadioGroupItem
-                  value='paragraph'
-                  aria-label='Paragraph'
-                  className={choiceClass}
+                  value='vertical'
+                  aria-label='Vertical'
+                  className='flex h-8 flex-1 cursor-pointer items-center justify-center rounded data-[state=checked]:bg-background'
                 >
-                  <span>¶</span>Paragraph
+                  <ArrowDown className='size-4' />
+                </RadioGroupItem>
+                <RadioGroupItem
+                  value='horizontal'
+                  aria-label='Horizontal'
+                  className='flex h-8 flex-1 cursor-pointer items-center justify-center rounded data-[state=checked]:bg-background'
+                >
+                  <ArrowRight className='size-4' />
                 </RadioGroupItem>
               </RadioGroup>
-              <Field className='gap-2'>
-                <FieldLabel
-                  htmlFor='element-text'
-                  className='text-xs font-normal text-muted-foreground'
-                >
-                  Text content
-                </FieldLabel>
-                <Textarea
-                  id='element-text'
-                  value={node.text}
-                  maxLength={2000}
-                  className='min-h-28 resize-y text-sm'
-                  onChange={(event) =>
-                    onChange({ ...node, text: event.target.value })
-                  }
+              <FieldLabel className='grid grid-cols-[4rem_1fr] items-center gap-2 text-xs text-muted-foreground'>
+                Gap
+                <LengthInput
+                  label='Gap'
+                  value={node.gap}
+                  onChange={(gap) => onChange({ ...node, gap })}
                 />
-              </Field>
+              </FieldLabel>
+              <FieldLabel className='grid grid-cols-[4rem_1fr] items-center gap-2 text-xs text-muted-foreground'>
+                Padding
+                <LengthInput
+                  label='Padding'
+                  value={node.padding}
+                  onChange={(padding) => onChange({ ...node, padding })}
+                />
+              </FieldLabel>
             </section>
           )}
-          {node.type === 'button' && (
-            <section aria-label='Button content' className='space-y-4 p-4'>
+          {node.type !== 'circle' && (
+            <section aria-label='Content' className='space-y-3 p-4'>
               <h3 className='text-xs font-semibold'>Content</h3>
-              <Field className='gap-2'>
-                <FieldLabel
-                  htmlFor='button-label'
-                  className='text-xs font-normal text-muted-foreground'
+              {node.type === 'text' && (
+                <RadioGroup
+                  aria-label='Text style'
+                  value={node.variant}
+                  disabled={disabled}
+                  className='grid grid-cols-2 gap-1 rounded-lg bg-muted p-1'
+                  onValueChange={(value) => {
+                    const parsed =
+                      pageNode.options[2].shape.variant.safeParse(value);
+
+                    if (parsed.success) {
+                      onChange({ ...node, variant: parsed.data });
+                    }
+                  }}
                 >
-                  Button label
-                </FieldLabel>
-                <Input
-                  id='button-label'
-                  value={node.label}
-                  maxLength={120}
-                  className='h-8 bg-muted/50 text-xs shadow-none'
-                  onChange={(event) =>
-                    onChange({ ...node, label: event.target.value })
-                  }
-                />
-              </Field>
-            </section>
-          )}
-          {node.parentId !== null && (
-            <section aria-label='Layer actions' className='space-y-3 p-4'>
-              <h3 className='text-xs font-semibold'>Layer</h3>
-              <div className='flex items-center gap-1'>
-                <Button
-                  type='button'
-                  variant='ghost'
-                  size='icon-sm'
-                  aria-label='Move element up'
-                  title='Move element up'
-                  className='cursor-pointer'
-                  onClick={() => onMove(-1)}
-                >
-                  <ArrowUp />
-                </Button>
-                <Button
-                  type='button'
-                  variant='ghost'
-                  size='icon-sm'
-                  aria-label='Move element down'
-                  title='Move element down'
-                  className='cursor-pointer'
-                  onClick={() => onMove(1)}
-                >
-                  <ArrowDown />
-                </Button>
-                <Button
-                  type='button'
-                  variant='ghost'
-                  size='icon-sm'
-                  aria-label='Remove element'
-                  title='Remove element'
-                  className='ml-auto cursor-pointer text-muted-foreground hover:text-destructive'
-                  onClick={onRemove}
-                >
-                  <Trash2 />
-                </Button>
-              </div>
+                  <RadioGroupItem
+                    value='heading'
+                    aria-label='Heading'
+                    className='cursor-pointer rounded p-2 text-xs data-[state=checked]:bg-background'
+                  >
+                    H Heading
+                  </RadioGroupItem>
+                  <RadioGroupItem
+                    value='paragraph'
+                    aria-label='Paragraph'
+                    className='cursor-pointer rounded p-2 text-xs data-[state=checked]:bg-background'
+                  >
+                    ¶ Paragraph
+                  </RadioGroupItem>
+                </RadioGroup>
+              )}
+              <Textarea
+                aria-label={
+                  node.type === 'text' ? 'Text content' : 'Shape text'
+                }
+                value={node.text}
+                maxLength={2000}
+                className='min-h-24 text-sm'
+                onChange={(event) =>
+                  onChange({ ...node, text: event.target.value })
+                }
+              />
             </section>
           )}
         </fieldset>

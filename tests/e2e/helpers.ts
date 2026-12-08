@@ -98,3 +98,34 @@ export async function pageAction(page: Page, name: string) {
     .getByRole('link', { name, exact: true })
     .click();
 }
+
+export async function placeElement(
+  page: Page,
+  type: 'Rectangle' | 'Circle' | 'Text',
+  x = 60,
+  y = 70,
+  width = 200,
+  height = 100,
+) {
+  const previousId = new URL(page.url()).searchParams.get('node');
+  await page.getByRole('button', { name: type, exact: true }).click();
+  const root = await page
+    .getByLabel('Page canvas', { exact: true })
+    .locator('[data-element-id="root"]')
+    .boundingBox();
+  const scale = root!.width / 1200;
+  await page.mouse.move(root!.x + x * scale, root!.y + y * scale);
+  await page.mouse.down();
+  await page.mouse.move(
+    root!.x + (x + width) * scale,
+    root!.y + (y + height) * scale,
+    { steps: 5 },
+  );
+  await page.mouse.up();
+  await expect(
+    page.getByRole('button', { name: 'Select', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect
+    .poll(() => new URL(page.url()).searchParams.get('node'))
+    .not.toBe(previousId);
+}
