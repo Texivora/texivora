@@ -199,6 +199,11 @@ jobs:
           NODE
           )
 
+          if [ -z "$PAYLOAD" ]; then
+            echo "Every deployed app is announced after the pending version PR merges."
+            exit 0
+          fi
+
           HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
             -H "Content-Type: application/json" \
             -d "$PAYLOAD" \

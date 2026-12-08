@@ -111,6 +111,19 @@ test('Discord announces successful deploys and reports failed release preparatio
   }
 });
 
+test('Discord sends nothing when every deployed app waits for the version PR', () => {
+  const block = workflow
+    .split('\n  notify-deploy:\n')[1]
+    .split(/\n  [\w-]+:\n/)[0];
+  const skip = block.indexOf('if [ -z "$PAYLOAD" ]; then');
+
+  // Node exiting inside $(...) does not end the step, so the shell must stop
+  // before posting an empty webhook body.
+  assert.ok(skip > block.indexOf('PAYLOAD=$(node'), 'skip follows the payload');
+  assert.ok(skip < block.indexOf('curl '), 'skip precedes the webhook');
+  assert.match(block.slice(skip), /^[^\n]+\n\s+echo [^\n]+\n\s+exit 0\n/);
+});
+
 const projects = [
   {
     name: '@texivora/backend',
