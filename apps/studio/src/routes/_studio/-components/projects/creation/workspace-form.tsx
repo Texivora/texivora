@@ -20,6 +20,7 @@ export function CreationWorkspaceForm({
   return (
     <form
       id='create-project-workspace'
+      noValidate
       onSubmit={(event) => {
         event.preventDefault();
 

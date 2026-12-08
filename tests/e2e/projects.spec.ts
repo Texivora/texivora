@@ -373,6 +373,10 @@ test('a first workspace can be created inline and survives cancelling the projec
   await dialog
     .getByRole('button', { name: 'New workspace', exact: true })
     .click();
+  await dialog
+    .getByRole('button', { name: 'Create workspace', exact: true })
+    .click();
+  await expect(dialog.getByRole('alert')).toHaveText('Enter a workspace name.');
   await dialog.getByLabel('Workspace name').fill(workspaceName);
   await dialog
     .getByRole('button', { name: 'Create workspace', exact: true })
