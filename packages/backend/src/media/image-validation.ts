@@ -64,6 +64,7 @@ function faviconContentType(bytes: Uint8Array) {
 export async function readLimited(
   body: ReadableStream<Uint8Array> | null,
   limit: number,
+  { cancelOnTruncate = true }: { cancelOnTruncate?: boolean } = {},
 ) {
   const reader = body?.getReader();
   const chunks: Uint8Array[] = [];
@@ -85,7 +86,7 @@ export async function readLimited(
         chunks.push(chunk);
       }
 
-      if (isTruncated) {
+      if (isTruncated && cancelOnTruncate) {
         await reader.cancel();
       }
     } finally {
@@ -106,13 +107,16 @@ export async function readLimited(
 
 export async function readImage(request: Request) {
   if (Number(request.headers.get('content-length')) > maximumImageBytes) {
-    await request.body?.cancel();
+    // Reject before reading without aborting the HTTP transport underneath
+    // the response. Cancelling this stream can turn the intended 413 into a
+    // connection reset in the local Worker proxy.
     throw new PayloadTooLargeError(undefined);
   }
 
   const { bytes, isTruncated } = await readLimited(
     request.body,
     maximumImageBytes,
+    { cancelOnTruncate: false },
   );
 
   if (isTruncated) {
