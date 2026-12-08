@@ -1,8 +1,9 @@
 import { expect, test } from '@playwright/test';
+import { studioOrigin } from '../../scripts/browser-config.mjs';
 import {
+  createAccount,
   createApplication,
   createWorkspace,
-  signUp,
   waitForHydration,
 } from './helpers';
 
@@ -12,7 +13,7 @@ test('appearance defaults to circular, updates every app icon, and syncs after a
 }, testInfo) => {
   test.setTimeout(90000);
   const email = `appearance-${crypto.randomUUID()}@example.test`;
-  await signUp(page, email, 'Appearance owner');
+  await createAccount(page, email, 'Appearance owner');
   const workspace = await createWorkspace(page, 'Appearance workspace');
   await createApplication(page, workspace, 'Appearance app');
   await expect(page.locator('[data-icon-shape]').first()).toHaveAttribute(
@@ -70,16 +71,16 @@ test('appearance defaults to circular, updates every app icon, and syncs after a
 
   try {
     const response = await other.request.post(
-      'http://localhost:3000/api/auth/sign-in/email',
+      `${studioOrigin}/api/auth/sign-in/email`,
       {
-        headers: { origin: 'http://localhost:3000' },
+        headers: { origin: studioOrigin },
         data: { email, password: 'Local-test-password-123!' },
       },
     );
     expect(response.status()).toBe(200);
     const device = await other.newPage();
     await device.setViewportSize({ width: 390, height: 844 });
-    await device.goto('http://localhost:3000/settings');
+    await device.goto(`${studioOrigin}/settings`);
     await waitForHydration(device);
     await device.getByRole('link', { name: 'Appearance', exact: true }).click();
     await expect(

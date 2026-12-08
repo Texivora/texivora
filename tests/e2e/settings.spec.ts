@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test';
 import {
+  createAccount,
   createApplication,
   createWorkspace,
   pageAction,
-  signUp,
   waitForHydration,
 } from './helpers';
 
@@ -12,7 +12,11 @@ test('settings overlay persists across sections, deep-links resources and suppor
 }, testInfo) => {
   test.setTimeout(90000);
   const suffix = crypto.randomUUID().slice(0, 8);
-  await signUp(page, `settings-${suffix}@example.test`, 'Settings owner');
+  await createAccount(
+    page,
+    `settings-${suffix}@example.test`,
+    'Settings owner',
+  );
   const workspaceName = `Design studio ${suffix}`;
   const workspaceUrl = await createWorkspace(page, workspaceName);
   const applicationName = `Client portal ${suffix}`;
@@ -252,7 +256,11 @@ test('settings debounce server search, filter applications by workspace, and onb
 }) => {
   test.setTimeout(90000);
   const suffix = crypto.randomUUID().slice(0, 8);
-  await signUp(page, `settings-search-${suffix}@example.test`, 'Search owner');
+  await createAccount(
+    page,
+    `settings-search-${suffix}@example.test`,
+    'Search owner',
+  );
   const firstWorkspace = `Studio alpha ${suffix}`;
   const firstPath = await createWorkspace(page, firstWorkspace);
   const firstApp = `Alpha portal ${suffix}`;

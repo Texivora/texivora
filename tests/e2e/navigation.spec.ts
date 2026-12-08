@@ -1,8 +1,8 @@
 import { expect, test } from '@playwright/test';
 import {
+  createAccount,
   createApplication,
   createWorkspace,
-  signUp,
   signUpWithForm,
   waitForHydration,
 } from './helpers';
@@ -12,7 +12,11 @@ test('sidebar lists only the selected workspace applications and preserves the S
 }) => {
   test.setTimeout(90000);
   const suffix = crypto.randomUUID().slice(0, 8);
-  await signUp(page, `sidebar-${suffix}@example.test`, 'Workspace owner');
+  await createAccount(
+    page,
+    `sidebar-${suffix}@example.test`,
+    'Workspace owner',
+  );
   const firstWorkspace = `First ${suffix}`;
   const firstWorkspaceUrl = await createWorkspace(page, firstWorkspace);
   const firstApp = `First application ${suffix}`;
@@ -106,7 +110,11 @@ test('loader data is rendered on the server, hydrates once, and is cleared betwe
 }) => {
   test.setTimeout(60000);
   const suffix = crypto.randomUUID().slice(0, 8);
-  await signUp(page, `loader-owner-${suffix}@example.test`, 'Loader owner');
+  await createAccount(
+    page,
+    `loader-owner-${suffix}@example.test`,
+    'Loader owner',
+  );
   const name = `Private workspace ${suffix}`;
   const workspaceUrl = await createWorkspace(page, name);
   const applicationName = `Loader application ${suffix}`;
@@ -165,7 +173,11 @@ test('cached navigation does not show loading states or wait for server requests
 }) => {
   test.setTimeout(60000);
   const suffix = crypto.randomUUID().slice(0, 8);
-  await signUp(page, `layout-cache-${suffix}@example.test`, 'Cache owner');
+  await createAccount(
+    page,
+    `layout-cache-${suffix}@example.test`,
+    'Cache owner',
+  );
   const name = `Cached workspace ${suffix}`;
   await createWorkspace(page, name);
   await page.getByRole('link', { name: 'All projects', exact: true }).click();
@@ -205,7 +217,7 @@ test('dialogs become drawers on phones and keep their actions on screen', async 
 }) => {
   test.setTimeout(90000);
   const suffix = crypto.randomUUID().slice(0, 8);
-  await signUp(page, `drawer-${suffix}@example.test`, 'Drawer owner');
+  await createAccount(page, `drawer-${suffix}@example.test`, 'Drawer owner');
   const workspaceUrl = await createWorkspace(page, `Drawers ${suffix}`);
   const applicationUrl = await createApplication(
     page,

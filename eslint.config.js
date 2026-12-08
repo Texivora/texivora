@@ -9,6 +9,8 @@ export default [
       '**/worker-configuration.d.ts',
       '**/.wrangler/**',
       '**/.tanstack/**',
+      '**/playwright-report/**',
+      '**/test-results/**',
     ],
   },
   {

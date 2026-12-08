@@ -45,9 +45,7 @@ export function browserCommand(apps) {
   }
 
   return [
-    'exec',
-    'playwright',
-    'test',
+    'test:e2e',
     ...[...new Set(apps)].flatMap((app) => ['--project', app]),
   ];
 }

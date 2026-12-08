@@ -1,12 +1,12 @@
 import { expect, type Page, test } from '@playwright/test';
-import { createWorkspace, signUp, signUpWithForm } from './helpers';
+import { createAccount, createWorkspace, signUpWithForm } from './helpers';
 
 function email() {
   return `feedback-${crypto.randomUUID()}@example.test`;
 }
 
 async function openFeedback(page: Page) {
-  await signUp(page, email(), 'Feedback Tester');
+  await createAccount(page, email(), 'Feedback Tester');
   // The development tools cover the corner that the feedback panel uses.
   await page.addStyleTag({
     content: '[data-testid="tanstack_devtools"] { display: none !important; }',
@@ -250,7 +250,7 @@ test('a page opened by one account reloads for another', async ({
   await expect(page.getByText(name).first()).toBeVisible();
   const other = await context.newPage();
   await context.clearCookies();
-  await signUp(other, email(), 'Feedback Tester');
+  await createAccount(other, email(), 'Feedback Tester');
   await expect.poll(() => accountKeys(other)).toEqual(['texivora-account']);
 
   // The first tab notices once its saved session is checked again.

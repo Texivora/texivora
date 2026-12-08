@@ -1,5 +1,5 @@
 import { expect, test } from '@playwright/test';
-import { createWorkspace, signUp, waitForHydration } from './helpers';
+import { createAccount, createWorkspace, waitForHydration } from './helpers';
 
 test('project creation preserves drafts across type selection and changes profiles without changing identity', async ({
   page,
@@ -7,7 +7,7 @@ test('project creation preserves drafts across type selection and changes profil
   test.setTimeout(90000);
   const suffix = crypto.randomUUID().slice(0, 8);
   const name = `Project ${suffix}`;
-  await signUp(page, `projects-${suffix}@example.test`, 'Project owner');
+  await createAccount(page, `projects-${suffix}@example.test`, 'Project owner');
   const workspace = await createWorkspace(page, `Builder ${suffix}`);
   await page
     .getByRole('navigation', { name: 'Project navigation' })
@@ -237,7 +237,11 @@ test('project creation creates workspaces inline and keeps drafts when changing 
   const headerWorkspace = `Header ${suffix}`;
   const newName = `Inline ${suffix}`;
   const projectName = `Inline project ${suffix}`;
-  await signUp(page, `inline-project-${suffix}@example.test`, 'Inline owner');
+  await createAccount(
+    page,
+    `inline-project-${suffix}@example.test`,
+    'Inline owner',
+  );
   const workspaceUrl = await createWorkspace(page, existingName);
   await page
     .getByRole('link', { name: 'New project', exact: true })
@@ -360,7 +364,11 @@ test('a first workspace can be created inline and survives cancelling the projec
   const suffix = crypto.randomUUID().slice(0, 8);
   test.setTimeout(90000);
   const workspaceName = `First workspace ${suffix}`;
-  await signUp(page, `first-workspace-${suffix}@example.test`, 'First owner');
+  await createAccount(
+    page,
+    `first-workspace-${suffix}@example.test`,
+    'First owner',
+  );
   await page
     .getByRole('link', { name: 'New project', exact: true })
     .first()

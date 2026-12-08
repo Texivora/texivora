@@ -94,8 +94,7 @@ const settingsLayout = defineResourceLayout.withLayout({
           Boolean(selected) &&
           (section === 'workspaces' || Boolean(application)));
 
-      const hasDetail =
-        isDetail && Boolean(section === 'workspaces' ? selected : application);
+      const hasDetail = isDetail && canEdit;
 
       return (
         <composables.Frame>

@@ -1,9 +1,10 @@
 import { expect, type Page, test } from '@playwright/test';
+import { studioOrigin } from '../../scripts/browser-config.mjs';
 import {
+  createAccount,
   createApplication,
   createWorkspace,
   pageAction,
-  signUp,
 } from './helpers';
 
 async function emailLink(page: Page, email: string, subject: string) {
@@ -26,9 +27,9 @@ async function emailLink(page: Page, email: string, subject: string) {
     `http://127.0.0.1:8025/api/v1/message/${message.ID}`,
   );
   const body = await response.json();
-  const link = body.Text.match(/http:\/\/localhost:3000\/\S+/)?.[0];
+  const link = body.Text.match(/https?:\/\/\S+/)?.[0];
 
-  if (!link) {
+  if (!link || new URL(link).origin !== studioOrigin) {
     throw new Error('Email did not contain an application link.');
   }
 
@@ -41,7 +42,7 @@ test('dedicated application routes enforce invitation scope, direct denial and r
 }) => {
   test.setTimeout(90000);
   const suffix = crypto.randomUUID().slice(0, 8);
-  await signUp(page, `owner-${suffix}@example.test`, 'Test owner');
+  await createAccount(page, `owner-${suffix}@example.test`, 'Test owner');
   const workspaceName = `Workspace ${suffix}`;
   const workspaceUrl = await createWorkspace(page, workspaceName);
   const firstName = `Application ${suffix}`;
@@ -83,7 +84,7 @@ test('dedicated application routes enforce invitation scope, direct denial and r
   const clientContext = await browser.newContext();
   const clientPage = await clientContext.newPage();
   const clientEmail = `client-${suffix}@example.test`;
-  await signUp(clientPage, clientEmail, 'Test client');
+  await createAccount(clientPage, clientEmail, 'Test client');
   await page
     .getByRole('navigation', { name: 'Project navigation' })
     .getByRole('link', { name: updatedName, exact: true })
@@ -153,14 +154,24 @@ test('dedicated application routes enforce invitation scope, direct denial and r
   await expect(clientSettings.getByText('No projects found.')).toBeVisible();
   await clientPage.keyboard.press('Escape');
 
+  await clientPage
+    .getByRole('link', { name: 'New project', exact: true })
+    .click();
+  const creation = clientPage.getByRole('dialog');
+  await creation.getByRole('button', { name: /^Application Build/ }).click();
   await expect(
-    clientPage.getByRole('link', { name: 'New project', exact: true }),
+    creation.getByRole('button', { name: workspaceName, exact: true }),
   ).toHaveCount(0);
+  await expect(creation.locator('[data-workspace-id]')).toHaveCount(0);
+  await expect(
+    creation.getByRole('button', { name: 'New workspace', exact: true }),
+  ).toBeVisible();
+  await clientPage.keyboard.press('Escape');
   const denied = await clientPage.request.post(ownerMutation.url(), {
     headers: {
       'content-type':
         ownerMutation.headers()['content-type'] ?? 'application/json',
-      origin: 'http://localhost:3000',
+      origin: studioOrigin,
     },
     data: ownerMutation.postData(),
   });
@@ -208,7 +219,7 @@ test('an invited person opens the link, creates an account and accepts', async (
   test.setTimeout(90000);
   const suffix = crypto.randomUUID().slice(0, 8);
   const email = `invited-${suffix}@example.test`;
-  await signUp(page, `inviter-${suffix}@example.test`, 'Inviter');
+  await createAccount(page, `inviter-${suffix}@example.test`, 'Inviter');
   const workspaceUrl = await createWorkspace(page, `Inviting ${suffix}`);
   const name = `Shared ${suffix}`;
   const applicationUrl = await createApplication(page, workspaceUrl, name);

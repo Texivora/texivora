@@ -1,7 +1,6 @@
 import { expect, type Page } from '@playwright/test';
-
-const origin = 'http://localhost:3000';
-const password = 'Local-test-password-123!';
+import { browserAccount } from '../../scripts/browser-account.mjs';
+import { studioOrigin as origin } from '../../scripts/browser-config.mjs';
 
 // Wait for Studio itself, independently of optional lazy development tools.
 export async function waitForHydration(page: Page) {
@@ -10,13 +9,17 @@ export async function waitForHydration(page: Page) {
   });
 }
 
-// The fast way to get an account. Use signUpWithForm to test the form itself.
-export async function signUp(page: Page, email: string, name: string) {
-  const response = await page.request.post(`${origin}/api/auth/sign-up/email`, {
-    headers: { origin },
-    data: { email, name, password },
-  });
-  expect(response.status(), await response.text()).toBe(200);
+// Seed feature-test accounts; signUpWithForm exercises the real signup flow.
+export async function createAccount(page: Page, email: string, name: string) {
+  await page.context().addCookies([
+    {
+      name: 'better-auth.session_token',
+      value: await browserAccount(email, name),
+      url: origin,
+      httpOnly: true,
+      sameSite: 'Lax',
+    },
+  ]);
   await page.goto(`${origin}/projects`, { waitUntil: 'domcontentloaded' });
   await expect(
     page.getByRole('heading', { name: 'Projects', exact: true }),
@@ -32,7 +35,7 @@ export async function signUpWithForm(page: Page, email: string, name: string) {
   await waitForHydration(page);
   await page.getByLabel('Your name').fill(name);
   await page.getByLabel('Email address').fill(email);
-  await page.getByLabel('Password').fill(password);
+  await page.getByLabel('Password').fill('Local-test-password-123!');
   await page
     .getByRole('button', { name: 'Create account', exact: true })
     .click();

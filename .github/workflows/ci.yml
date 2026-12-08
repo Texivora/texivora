@@ -23,6 +23,7 @@ jobs:
       packages: ${{ steps.affected.outputs.packages }}
       e2e: ${{ steps.affected.outputs.e2e }}
       deploy: ${{ steps.affected.outputs.deploy }}
+      browser_artifact: ${{ steps.browser-builds.outputs.artifact-id }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -31,7 +32,7 @@ jobs:
         with:
           node-version: "24"
           cache: true
-      - run: node --test scripts/affected.test.mjs scripts/ci.test.mjs
+      - run: node --test scripts/affected.test.mjs scripts/ci.test.mjs scripts/browser.test.mjs
       - id: affected
         env:
           # Main and dispatch runs compare validation with validated/main.
@@ -49,7 +50,17 @@ jobs:
       - name: Check affected packages
         env:
           PACKAGES: ${{ steps.affected.outputs.packages }}
+          VITE_STUDIO_URL: http://localhost:3100
+          VITE_WEBSITE_URL: http://localhost:3101
         run: pnpm ci:check
+      - name: Share browser builds
+        id: browser-builds
+        if: steps.affected.outputs.e2e != '[]' && hashFiles('apps/*/dist/server/wrangler.json') != ''
+        uses: actions/upload-artifact@v7
+        with:
+          name: browser-builds
+          path: apps/*/dist
+          retention-days: 1
 
   e2e:
     name: Browser tests
@@ -59,20 +70,29 @@ jobs:
     timeout-minutes: 30
     env:
       APPS: ${{ needs.affected.outputs.e2e }}
+      BROWSER_REUSE_BUILD: "true"
     steps:
       - uses: actions/checkout@v7
       - uses: voidzero-dev/setup-vp@v1.22.0
         with:
           node-version: "24"
           cache: true
-      - run: pnpm setup:local
+      # Test-only changes may have no build artifact; the runner builds missing apps.
+      - name: Restore browser builds
+        if: needs.affected.outputs.browser_artifact != ''
+        uses: actions/download-artifact@v7
+        with:
+          name: browser-builds
+          path: apps
       - run: pnpm exec playwright install --with-deps chromium
       - run: pnpm ci:browser
       - uses: actions/upload-artifact@v7
         if: failure()
         with:
           name: browser-tests
-          path: test-results
+          path: |
+            test-results
+            playwright-report
           retention-days: 7
 
   # One stable result to require before merging; skipped jobs count as passing.

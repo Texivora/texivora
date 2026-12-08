@@ -59,18 +59,14 @@ test('checks selected packages together and omits only identical duplicate build
 
 test('runs all selected browser projects once without cross-machine sharding', () => {
   assert.deepEqual(browserCommand(['studio', 'website', 'studio']), [
-    'exec',
-    'playwright',
-    'test',
+    'test:e2e',
     '--project',
     'studio',
     '--project',
     'website',
   ]);
   assert.deepEqual(browserCommand(['website']), [
-    'exec',
-    'playwright',
-    'test',
+    'test:e2e',
     '--project',
     'website',
   ]);
