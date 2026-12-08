@@ -9,7 +9,7 @@ import {
 
 test('settings overlay persists across sections, deep-links resources and supports history and mobile', async ({
   page,
-}) => {
+}, testInfo) => {
   test.setTimeout(90000);
   const suffix = crypto.randomUUID().slice(0, 8);
   await signUp(page, `settings-${suffix}@example.test`, 'Settings owner');
@@ -28,6 +28,23 @@ test('settings overlay persists across sections, deep-links resources and suppor
   const dialog = page.getByRole('dialog', { name: 'Settings', exact: true });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByLabel('Project name')).toHaveValue(applicationName);
+  await expect
+    .poll(() =>
+      dialog.getByLabel('Project name').evaluate((input) => {
+        const row = input.closest('[data-slot=settings-row]');
+        const content = row?.querySelector('[data-slot=field-content]');
+
+        return (
+          !!content &&
+          input.getBoundingClientRect().left >=
+            content.getBoundingClientRect().right
+        );
+      }),
+    )
+    .toBe(true);
+  await dialog.screenshot({
+    path: testInfo.outputPath('project-settings.png'),
+  });
   expect(await projectTools?.evaluate((element) => element.isConnected)).toBe(
     true,
   );
@@ -74,6 +91,10 @@ test('settings overlay persists across sections, deep-links resources and suppor
   await dialog.getByLabel('Filter settings resources').fill('');
   await dialog.getByRole('link', { name: new RegExp(workspaceName) }).click();
   await expect(dialog.getByLabel('Workspace name')).toHaveValue(workspaceName);
+  await expect(dialog.locator('[data-slot=settings-group]')).toHaveCount(3);
+  await dialog.screenshot({
+    path: testInfo.outputPath('workspace-settings.png'),
+  });
   await expect(
     dialog
       .locator('[data-slot="settings-footer"]')
@@ -97,6 +118,24 @@ test('settings overlay persists across sections, deep-links resources and suppor
   await expect(dialog.getByLabel('Workspace name')).toHaveValue(workspaceName);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(breadcrumbs).toHaveCount(0);
+  await expect
+    .poll(() =>
+      dialog.getByLabel('Workspace name').evaluate((input) => {
+        const content = input
+          .closest('[data-slot=settings-row]')
+          ?.querySelector('[data-slot=field-content]');
+
+        return (
+          !!content &&
+          input.getBoundingClientRect().top >=
+            content.getBoundingClientRect().bottom
+        );
+      }),
+    )
+    .toBe(true);
+  await dialog.screenshot({
+    path: testInfo.outputPath('workspace-settings-mobile.png'),
+  });
   await expect(
     dialog.getByRole('heading', { name: workspaceName, exact: true }),
   ).toBeVisible();
@@ -314,7 +353,9 @@ test('settings debounce server search, filter applications by workspace, and onb
     .getByRole('button', { name: 'Save project', exact: true })
     .click();
   await expect(
-    dialog.getByRole('heading', { name: newName, exact: true }),
+    dialog
+      .getByRole('navigation', { name: 'Settings breadcrumb' })
+      .getByText(newName, { exact: true }),
   ).toBeVisible();
   await expect(page).toHaveURL(/\/settings\/applications\/[0-9a-f-]+$/);
   await expect(page.getByRole('dialog')).toHaveCount(1);

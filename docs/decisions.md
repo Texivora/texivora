@@ -292,3 +292,5 @@ The shared page-error retry action is a React component. React Layout render cal
 
 
 Silent auth refresh is owned by each auth form rather than the parent auth route. The form passes its hydration readiness to the version check, which reruns when that readiness changes. This prevents a fast version response from permanently skipping refresh while a separately loaded login or signup form still has disabled fields. Existing checks for entered or autofilled credentials, focused fields and one refresh per version remain in place.
+
+Workspace, project and Appearance settings use shared composable UI primitives for sections, titles, groups and rows. Controls sit beside their labels and descriptions in wide groups and stack according to group width in narrow layouts. Detail pages rely on the resource breadcrumb instead of a second large title; unavailable-resource states retain their explanatory heading. Existing form submission, access management, icon/image controls, appearance persistence and origin-preserving settings routes keep their contracts. This is a presentation change with no storage migration.

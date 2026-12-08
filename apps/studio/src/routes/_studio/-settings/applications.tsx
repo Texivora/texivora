@@ -1,5 +1,9 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Button } from '@texivora/ui/components/button';
+import {
+  SettingsSection,
+  SettingsTitle,
+} from '@texivora/ui/components/settings';
 import { ChevronRight, Plus } from 'lucide-react';
 import { WorkspaceAvatar } from '../-components/navigation/workspace-avatar';
 import { ApplicationForm } from '../-components/projects/form';
@@ -46,32 +50,36 @@ export function ApplicationSettings() {
         title={application.name}
         description={`Manage project details in ${selected.name}.`}
       >
-        <section className='space-y-4' aria-labelledby='application-general'>
-          <h3 id='application-general' className='text-sm font-semibold'>
-            General
-          </h3>
+        <SettingsSection aria-labelledby='application-general'>
+          <SettingsTitle id='application-general'>General</SettingsTitle>
           <ApplicationForm key={application.id} />
-        </section>
+        </SettingsSection>
         <ProjectSettingsType project={application} />
-        <section className='space-y-4' aria-labelledby='project-sharing-title'>
-          <h3 id='project-sharing-title' className='text-sm font-semibold'>
+        <SettingsSection aria-labelledby='project-sharing-title'>
+          <SettingsTitle
+            id='project-sharing-title'
+            className='px-4 text-base font-semibold'
+          >
             Sharing and access
-          </h3>
+          </SettingsTitle>
           <SharingPanel
             key={application.id}
             applicationId={application.id}
             embedded
           />
-        </section>
-        <section className='space-y-4' aria-labelledby='application-icon-title'>
-          <h3 id='application-icon-title' className='text-sm font-semibold'>
+        </SettingsSection>
+        <SettingsSection aria-labelledby='application-icon-title'>
+          <SettingsTitle
+            id='application-icon-title'
+            className='px-4 text-base font-semibold'
+          >
             Icon
-          </h3>
+          </SettingsTitle>
           <ApplicationIconPicker
             key={application.id}
             application={application}
           />
-        </section>
+        </SettingsSection>
       </ApplicationsSettingsLayout>
     );
   }

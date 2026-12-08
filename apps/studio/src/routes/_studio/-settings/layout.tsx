@@ -1,5 +1,4 @@
 import { defineResourceLayout } from '@jfdevelops/react-layout';
-import { Button } from '@texivora/ui/components/button';
 import {
   ResponsiveDialog,
   ResponsiveDialogContent,
@@ -86,21 +85,17 @@ const settingsLayout = defineResourceLayout.withLayout({
       { title, description, children },
       { composables },
     ) {
-      const {
-        isDetail,
-        isNew,
-        workspaces,
-        section,
-        selected,
-        application,
-        close,
-      } = useSettings();
+      const { isDetail, isNew, workspaces, section, selected, application } =
+        useSettings();
       const isMobile = useIsMobile();
       const canEdit =
         (isNew && Boolean(workspaces.data?.length)) ||
         (isDetail &&
           Boolean(selected) &&
           (section === 'workspaces' || Boolean(application)));
+
+      const hasDetail =
+        isDetail && Boolean(section === 'workspaces' ? selected : application);
 
       return (
         <composables.Frame>
@@ -110,8 +105,8 @@ const settingsLayout = defineResourceLayout.withLayout({
             </composables.Header>
           )}
           <composables.Content>
-            <div className='w-full space-y-8 px-4 py-5 md:px-8 md:py-10'>
-              {isMobile ? null : (
+            <div className='mx-auto w-full max-w-5xl space-y-8 px-4 py-6 md:px-10 md:py-8'>
+              {isMobile || hasDetail || section === 'appearance' ? null : (
                 <div className='space-y-1.5'>
                   <h2 className='text-xl font-semibold tracking-tight'>
                     {title}
@@ -124,13 +119,8 @@ const settingsLayout = defineResourceLayout.withLayout({
               {children}
             </div>
           </composables.Content>
-          {isMobile && !canEdit ? null : (
+          {!canEdit ? null : (
             <composables.Footer>
-              {!canEdit && (
-                <Button variant='outline' onClick={close}>
-                  Done
-                </Button>
-              )}
               <div
                 id='settings-form-actions'
                 className='max-md:flex-1 empty:hidden'

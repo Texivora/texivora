@@ -6,12 +6,15 @@ import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { Button } from '@texivora/ui/components/button';
 import {
   Field,
+  FieldContent,
+  FieldDescription,
   FieldError,
   FieldGroup,
   FieldLabel,
   FieldSet,
 } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
+import { SettingsGroup, SettingsRow } from '@texivora/ui/components/settings';
 import { useEffect, useState } from 'react';
 import { saveWorkspace } from '../../../../server/functions';
 import { FormActions } from '../../-components/forms/actions';
@@ -20,6 +23,8 @@ import { useSettings } from '../../-settings/use-settings';
 export function WorkspaceForm() {
   const { selected: workspace, isOpen, close } = useSettings();
   const navigate = useNavigate();
+  const Row = isOpen ? SettingsRow : Field;
+  const Group = isOpen ? SettingsGroup : FieldGroup;
 
   function onCancel() {
     if (isOpen) {
@@ -77,49 +82,59 @@ export function WorkspaceForm() {
       }}
     >
       <FieldSet disabled={!isHydrated}>
-        <FieldGroup>
+        <Group>
           <form.Field name='name'>
             {(field) => (
-              <Field data-invalid={field.state.meta.errors.length > 0}>
-                <FieldLabel htmlFor='workspace-name'>Workspace name</FieldLabel>
-                <Input
-                  id='workspace-name'
-                  autoFocus
-                  required
-                  maxLength={100}
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  onChange={(event) => field.handleChange(event.target.value)}
-                  placeholder='e.g. jfdevelops'
-                />
-                <FieldError errors={field.state.meta.errors} />
-              </Field>
+              <Row data-invalid={field.state.meta.errors.length > 0}>
+                <FieldContent>
+                  <FieldLabel htmlFor='workspace-name'>
+                    Workspace name
+                  </FieldLabel>
+                  {isOpen && (
+                    <FieldDescription>
+                      The name shown in your workspace switcher and projects.
+                    </FieldDescription>
+                  )}
+                </FieldContent>
+                <div className='space-y-2'>
+                  <Input
+                    id='workspace-name'
+                    autoFocus
+                    required
+                    maxLength={100}
+                    value={field.state.value}
+                    onBlur={field.handleBlur}
+                    onChange={(event) => field.handleChange(event.target.value)}
+                    placeholder='e.g. jfdevelops'
+                  />
+                  <FieldError errors={field.state.meta.errors} />
+                </div>
+              </Row>
             )}
           </form.Field>
-
-          {error ? (
-            <Alert variant='destructive'>
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          ) : null}
-          <FormActions>
-            <Button type='button' variant='outline' onClick={onCancel}>
-              Cancel
-            </Button>
-            <form.Subscribe selector={(state) => state.isSubmitting}>
-              {(busy) => (
-                <Button
-                  type='submit'
-                  form='workspace-form'
-                  disabled={busy || !isHydrated}
-                  aria-busy={busy}
-                >
-                  {busy ? 'Saving…' : 'Save workspace'}
-                </Button>
-              )}
-            </form.Subscribe>
-          </FormActions>
-        </FieldGroup>
+        </Group>
+        {error ? (
+          <Alert variant='destructive'>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : null}
+        <FormActions>
+          <Button type='button' variant='outline' onClick={onCancel}>
+            Cancel
+          </Button>
+          <form.Subscribe selector={(state) => state.isSubmitting}>
+            {(busy) => (
+              <Button
+                type='submit'
+                form='workspace-form'
+                disabled={busy || !isHydrated}
+                aria-busy={busy}
+              >
+                {busy ? 'Saving…' : 'Save workspace'}
+              </Button>
+            )}
+          </form.Subscribe>
+        </FormActions>
       </FieldSet>
     </form>
   );

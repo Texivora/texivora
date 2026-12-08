@@ -5,9 +5,9 @@ import { applicationInput } from '@texivora/kernel';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { Button } from '@texivora/ui/components/button';
 import {
-  Field,
+  FieldContent,
+  FieldDescription,
   FieldError,
-  FieldGroup,
   FieldLabel,
   FieldSet,
 } from '@texivora/ui/components/field';
@@ -19,6 +19,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@texivora/ui/components/select';
+import { SettingsGroup, SettingsRow } from '@texivora/ui/components/settings';
 import { Textarea } from '@texivora/ui/components/textarea';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
@@ -135,114 +136,145 @@ export function ApplicationForm() {
       }}
     >
       <FieldSet disabled={!isHydrated}>
-        <FieldGroup>
+        <SettingsGroup>
           {!workspaceId && (
             <form.Field name='workspaceId'>
               {(field) => (
-                <Field data-invalid={field.state.meta.errors.length > 0}>
-                  <FieldLabel htmlFor='application-workspace'>
-                    Workspace
-                  </FieldLabel>
-                  <Select
-                    value={field.state.value}
-                    onValueChange={field.handleChange}
-                  >
-                    <SelectTrigger
-                      id='application-workspace'
-                      aria-label='Project workspace'
-                      onBlur={field.handleBlur}
+                <SettingsRow data-invalid={field.state.meta.errors.length > 0}>
+                  <FieldContent>
+                    <FieldLabel htmlFor='application-workspace'>
+                      Workspace
+                    </FieldLabel>
+                    <FieldDescription>
+                      Choose the workspace that owns this project.
+                    </FieldDescription>
+                  </FieldContent>
+                  <div className='space-y-2'>
+                    <Select
+                      value={field.state.value}
+                      onValueChange={field.handleChange}
                     >
-                      <SelectValue placeholder='Choose a workspace' />
-                    </SelectTrigger>
-                    <SelectContent>
-                      {workspaces.data?.map((workspace) => (
-                        <SelectItem key={workspace.id} value={workspace.id}>
-                          {workspace.name}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                  <FieldError errors={field.state.meta.errors} />
-                </Field>
+                      <SelectTrigger
+                        id='application-workspace'
+                        aria-label='Project workspace'
+                        onBlur={field.handleBlur}
+                      >
+                        <SelectValue placeholder='Choose a workspace' />
+                      </SelectTrigger>
+                      <SelectContent>
+                        {workspaces.data?.map((workspace) => (
+                          <SelectItem key={workspace.id} value={workspace.id}>
+                            {workspace.name}
+                          </SelectItem>
+                        ))}
+                      </SelectContent>
+                    </Select>
+                    <FieldError errors={field.state.meta.errors} />
+                  </div>
+                </SettingsRow>
               )}
             </form.Field>
           )}
           <form.Field name='name'>
             {(field) => (
-              <Field data-invalid={field.state.meta.errors.length > 0}>
-                <FieldLabel htmlFor='application-name'>Project name</FieldLabel>
-                <Input
-                  id='application-name'
-                  autoFocus
-                  required
-                  maxLength={100}
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  onChange={(event) => field.handleChange(event.target.value)}
-                  placeholder='e.g. Client website'
-                />
-                <FieldError errors={field.state.meta.errors} />
-              </Field>
+              <SettingsRow data-invalid={field.state.meta.errors.length > 0}>
+                <FieldContent>
+                  <FieldLabel htmlFor='application-name'>
+                    Project name
+                  </FieldLabel>
+                  <FieldDescription>
+                    The name shown in project navigation and sharing.
+                  </FieldDescription>
+                </FieldContent>
+                <div className='space-y-2'>
+                  <Input
+                    id='application-name'
+                    autoFocus
+                    required
+                    maxLength={100}
+                    value={field.state.value}
+                    onBlur={field.handleBlur}
+                    onChange={(event) => field.handleChange(event.target.value)}
+                    placeholder='e.g. Client website'
+                  />
+                  <FieldError errors={field.state.meta.errors} />
+                </div>
+              </SettingsRow>
             )}
           </form.Field>
           <form.Field name='externalUrl'>
             {(field) => (
-              <Field data-invalid={field.state.meta.errors.length > 0}>
-                <FieldLabel htmlFor='application-url'>External URL</FieldLabel>
-                <Input
-                  id='application-url'
-                  type='url'
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  onChange={(event) => field.handleChange(event.target.value)}
-                  placeholder='https://example.com'
-                />
-                <FieldError errors={field.state.meta.errors} />
-              </Field>
+              <SettingsRow data-invalid={field.state.meta.errors.length > 0}>
+                <FieldContent>
+                  <FieldLabel htmlFor='application-url'>
+                    External URL
+                  </FieldLabel>
+                  <FieldDescription>
+                    Connect an existing site by its public address.
+                  </FieldDescription>
+                </FieldContent>
+                <div className='space-y-2'>
+                  <Input
+                    id='application-url'
+                    type='url'
+                    value={field.state.value}
+                    onBlur={field.handleBlur}
+                    onChange={(event) => field.handleChange(event.target.value)}
+                    placeholder='https://example.com'
+                  />
+                  <FieldError errors={field.state.meta.errors} />
+                </div>
+              </SettingsRow>
             )}
           </form.Field>
           <form.Field name='description'>
             {(field) => (
-              <Field data-invalid={field.state.meta.errors.length > 0}>
-                <FieldLabel htmlFor='application-description'>
-                  Description
-                </FieldLabel>
-                <Textarea
-                  id='application-description'
-                  maxLength={1000}
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  onChange={(event) => field.handleChange(event.target.value)}
-                  placeholder='What is this project for?'
-                />
-                <FieldError errors={field.state.meta.errors} />
-              </Field>
+              <SettingsRow data-invalid={field.state.meta.errors.length > 0}>
+                <FieldContent>
+                  <FieldLabel htmlFor='application-description'>
+                    Description
+                  </FieldLabel>
+                  <FieldDescription>
+                    Describe what this project is for.
+                  </FieldDescription>
+                </FieldContent>
+                <div className='space-y-2'>
+                  <Textarea
+                    id='application-description'
+                    maxLength={1000}
+                    value={field.state.value}
+                    onBlur={field.handleBlur}
+                    onChange={(event) => field.handleChange(event.target.value)}
+                    placeholder='What is this project for?'
+                  />
+                  <FieldError errors={field.state.meta.errors} />
+                </div>
+              </SettingsRow>
             )}
           </form.Field>
-
-          {error ? (
-            <Alert variant='destructive'>
-              <AlertDescription>{error}</AlertDescription>
-            </Alert>
-          ) : null}
-          <FormActions>
-            <Button type='button' variant='outline' onClick={onCancel}>
-              Cancel
-            </Button>
-            <form.Subscribe selector={(state) => state.isSubmitting}>
-              {(busy) => (
-                <Button
-                  type='submit'
-                  form='application-form'
-                  disabled={busy || !isHydrated}
-                  aria-busy={busy}
-                >
-                  {busy ? 'Saving…' : 'Save project'}
-                </Button>
-              )}
-            </form.Subscribe>
-          </FormActions>
-        </FieldGroup>
+        </SettingsGroup>
+        {error ? (
+          <Alert variant='destructive'>
+            <AlertDescription>{error}</AlertDescription>
+          </Alert>
+        ) : null}
+        <FormActions>
+          <Button type='button' variant='outline' onClick={onCancel}>
+            Cancel
+          </Button>
+          <form.Subscribe selector={(state) => state.isSubmitting}>
+            {(busy) => (
+              <Button
+                type='submit'
+                form='application-form'
+                disabled={busy || !isHydrated}
+                aria-busy={busy}
+              >
+                {busy ? 'Saving…' : 'Save project'}
+              </Button>
+            )}
+          </form.Subscribe>
+        </FormActions>
       </FieldSet>
     </form>
   );

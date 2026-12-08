@@ -1,10 +1,20 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { applicationIconShape, defaultAppearance } from '@texivora/kernel';
+import { FieldContent, FieldDescription } from '@texivora/ui/components/field';
 import {
-  RadioGroup,
-  RadioGroupItem,
-} from '@texivora/ui/components/radio-group';
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@texivora/ui/components/select';
+import {
+  SettingsGroup,
+  SettingsRow,
+  SettingsSection,
+  SettingsTitle,
+} from '@texivora/ui/components/settings';
 import { cn } from '@texivora/ui/lib/utils';
 import { saveAppearance } from '../../../server/functions';
 import { AppearanceSettingsLayout } from '../-settings/layout';
@@ -33,82 +43,120 @@ export function AppearanceSettings() {
 
   return (
     <AppearanceSettingsLayout>
-      <section className='space-y-4' aria-labelledby='icon-shape-title'>
-        <div className='space-y-1'>
-          <h3 id='icon-shape-title' className='text-sm font-semibold'>
-            Application icon shape
-          </h3>
-          <p
-            id='icon-shape-description'
-            className='text-sm text-muted-foreground'
-          >
-            Choose how application logos and initials look throughout Studio.
-            Saved to your account across devices.
-          </p>
-        </div>
-        <RadioGroup
-          aria-labelledby='icon-shape-title'
-          aria-describedby='icon-shape-description'
-          value={data.iconShape}
-          disabled={save.isPending}
-          onValueChange={(value) => {
-            save.mutate({
-              data: { iconShape: applicationIconShape.parse(value) },
-            });
-          }}
-          className='grid grid-cols-1 gap-3 sm:grid-cols-3'
-        >
-          {choices.map((choice) => (
-            <RadioGroupItem
-              key={choice.value}
-              value={choice.value}
-              aria-label={choice.label}
-              className='flex flex-col items-center gap-4 rounded-xl border bg-card px-4 py-6 text-center data-[state=checked]:border-primary data-[state=checked]:ring-1 data-[state=checked]:ring-primary'
-            >
-              <span aria-hidden='true' className='flex items-center gap-2'>
-                <span
-                  className={cn(
-                    'flex size-12 items-center justify-center border bg-primary/10 text-lg font-semibold text-primary',
-                    iconShapeClasses[choice.value],
-                  )}
+      <SettingsSection aria-labelledby='project-icons-title'>
+        <SettingsTitle id='project-icons-title'>Project icons</SettingsTitle>
+        <SettingsGroup>
+          <SettingsRow>
+            <FieldContent>
+              <p id='icon-shape-title' className='text-sm font-medium'>
+                Icon shape
+              </p>
+              <FieldDescription id='icon-shape-description'>
+                Choose how project logos and initials appear throughout Studio.
+                Saved to your account across devices.
+              </FieldDescription>
+            </FieldContent>
+            <div className='space-y-3'>
+              <Select
+                value={data.iconShape}
+                disabled={save.isPending}
+                onValueChange={(value) => {
+                  save.mutate({
+                    data: { iconShape: applicationIconShape.parse(value) },
+                  });
+                }}
+              >
+                <SelectTrigger
+                  aria-label='Icon shape'
+                  aria-describedby='icon-shape-description'
+                  className='w-full'
                 >
-                  Aa
-                </span>
-                <span
-                  className={cn(
-                    'flex size-12 items-center justify-center border bg-background text-primary',
-                    iconShapeClasses[choice.value],
-                  )}
-                >
-                  <svg viewBox='0 0 24 24' className='size-8 fill-current'>
-                    <path d='m12 3 9 16H3z' />
-                  </svg>
-                </span>
-              </span>
-              <span>
-                <span className='block text-sm font-medium'>
-                  {choice.label}
-                </span>
-                <span className='block text-xs text-muted-foreground'>
-                  {choice.description}
-                </span>
-              </span>
-            </RadioGroupItem>
-          ))}
-        </RadioGroup>
-        <p role='status' className='text-sm text-muted-foreground'>
-          {save.isPending
-            ? 'Saving appearance…'
-            : save.isSuccess
-              ? 'Appearance saved.'
-              : 'Changes save automatically.'}
-        </p>
-        {save.isError ? (
-          <p role='alert' className='text-sm text-destructive'>
-            Unable to save appearance. Please choose an option to try again.
-          </p>
-        ) : null}
-      </section>
+                  <SelectValue>
+                    <span className='flex items-center gap-2'>
+                      {renderShapePreview(data.iconShape)}
+                      {
+                        choices.find(
+                          (choice) => choice.value === data.iconShape,
+                        )?.label
+                      }
+                    </span>
+                  </SelectValue>
+                </SelectTrigger>
+                <SelectContent>
+                  {choices.map((choice) => (
+                    <SelectItem
+                      key={choice.value}
+                      value={choice.value}
+                      aria-label={choice.label}
+                      aria-description={choice.description}
+                      textValue={choice.label}
+                      className='py-3'
+                    >
+                      {renderShapePreview(
+                        choice.value,
+                        'size-12 text-lg [&_svg]:size-8',
+                      )}
+                      <span className='flex flex-col'>
+                        <span>{choice.label}</span>
+                        <span
+                          aria-hidden='true'
+                          className='text-xs text-muted-foreground'
+                        >
+                          {choice.description}
+                        </span>
+                      </span>
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+
+              <p role='status' className='text-sm text-muted-foreground'>
+                {save.isPending
+                  ? 'Saving appearance…'
+                  : save.isSuccess
+                    ? 'Appearance saved.'
+                    : 'Changes save automatically.'}
+              </p>
+              {save.isError ? (
+                <p role='alert' className='text-sm text-destructive'>
+                  Unable to save appearance. Please choose an option to try
+                  again.
+                </p>
+              ) : null}
+            </div>
+          </SettingsRow>
+        </SettingsGroup>
+      </SettingsSection>
     </AppearanceSettingsLayout>
+  );
+}
+
+function renderShapePreview(
+  shape: (typeof choices)[number]['value'],
+  className?: string,
+) {
+  return (
+    <span aria-hidden='true' className='flex shrink-0 items-center gap-1.5'>
+      <span
+        className={cn(
+          'flex size-6 items-center justify-center border bg-primary/10 text-xs font-semibold text-primary',
+          iconShapeClasses[shape],
+          className,
+        )}
+      >
+        Aa
+      </span>
+      <span
+        className={cn(
+          'flex size-6 items-center justify-center border bg-background text-primary',
+          iconShapeClasses[shape],
+          className,
+        )}
+      >
+        <svg viewBox='0 0 24 24' className='size-4 fill-current'>
+          <path d='m12 3 9 16H3z' />
+        </svg>
+      </span>
+    </span>
   );
 }

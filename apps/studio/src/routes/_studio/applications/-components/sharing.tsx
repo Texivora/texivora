@@ -4,13 +4,13 @@ import { useNavigate } from '@tanstack/react-router';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { Button } from '@texivora/ui/components/button';
 import {
-  Field,
+  FieldContent,
+  FieldDescription,
   FieldError,
-  FieldGroup,
   FieldLabel,
 } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
-import { Separator } from '@texivora/ui/components/separator';
+import { SettingsGroup, SettingsRow } from '@texivora/ui/components/settings';
 import { useState } from 'react';
 import { z } from 'zod';
 import {
@@ -78,45 +78,125 @@ export function SharingPanel({
 
   return (
     <div className='space-y-5'>
-      <p className='text-sm text-muted-foreground'>
-        Clients can view this project only. They cannot manage your workspace or
-        see other projects.
-      </p>
-      <Button variant='outline' size='sm' onClick={() => void access.refetch()}>
-        Refresh access
-      </Button>
-      <form
-        onSubmit={(event) => {
-          event.preventDefault();
-          void form.handleSubmit();
-        }}
-      >
-        <FieldGroup>
+      <SettingsGroup>
+        <SettingsRow>
+          <FieldContent>
+            <p className='text-sm font-medium'>Project access</p>
+            <FieldDescription>
+              Clients can view this project only. They cannot manage your
+              workspace or see other projects.
+            </FieldDescription>
+          </FieldContent>
+          <div className='flex sm:justify-end'>
+            <Button
+              variant='outline'
+              size='sm'
+              onClick={() => void access.refetch()}
+            >
+              Refresh access
+            </Button>
+          </div>
+        </SettingsRow>
+        <form
+          onSubmit={(event) => {
+            event.preventDefault();
+            void form.handleSubmit();
+          }}
+        >
           <form.Field name='email'>
             {(field) => (
-              <Field data-invalid={field.state.meta.errors.length > 0}>
-                <FieldLabel htmlFor='client-email'>Client email</FieldLabel>
-                <Input
-                  id='client-email'
-                  type='email'
-                  required
-                  value={field.state.value}
-                  onBlur={field.handleBlur}
-                  onChange={(event) => field.handleChange(event.target.value)}
-                />
-                <FieldError errors={field.state.meta.errors} />
-              </Field>
+              <SettingsRow data-invalid={field.state.meta.errors.length > 0}>
+                <FieldContent>
+                  <FieldLabel htmlFor='client-email'>Client email</FieldLabel>
+                  <FieldDescription>
+                    Invite someone to view this project.
+                  </FieldDescription>
+                </FieldContent>
+                <div className='space-y-2'>
+                  <div className='flex flex-wrap gap-2'>
+                    <Input
+                      className='min-w-0 flex-1'
+                      id='client-email'
+                      type='email'
+                      required
+                      value={field.state.value}
+                      onBlur={field.handleBlur}
+                      onChange={(event) =>
+                        field.handleChange(event.target.value)
+                      }
+                    />
+                    <form.Subscribe selector={(state) => state.isSubmitting}>
+                      {(busy) => (
+                        <Button type='submit' disabled={busy}>
+                          {busy ? 'Sending…' : 'Send invitation'}
+                        </Button>
+                      )}
+                    </form.Subscribe>
+                  </div>
+                  <FieldError errors={field.state.meta.errors} />
+                </div>
+              </SettingsRow>
             )}
           </form.Field>
-          <form.Subscribe selector={(state) => state.isSubmitting}>
-            {(busy) => (
-              <Button type='submit' disabled={busy}>
-                {busy ? 'Sending…' : 'Send invitation'}
-              </Button>
+        </form>
+        {access.isPending ? (
+          <p role='status' className='p-4'>
+            Loading access…
+          </p>
+        ) : access.isError ? (
+          <Alert variant='destructive'>
+            <AlertDescription>Unable to load access.</AlertDescription>
+          </Alert>
+        ) : (
+          <div className='divide-y'>
+            {!access.data.grants.length && !access.data.pending.length && (
+              <p className='p-4 text-sm text-muted-foreground'>
+                This project has not been shared yet.
+              </p>
             )}
-          </form.Subscribe>
-        </FieldGroup>
-      </form>
+            {access.data.grants.map((grant) => (
+              <SettingsRow key={grant.userId}>
+                <div className='min-w-0'>
+                  <p className='truncate text-sm'>{grant.email}</p>
+                  <p className='text-xs text-muted-foreground'>Client access</p>
+                </div>
+                <div className='flex sm:justify-end'>
+                  <Button
+                    variant='outline'
+                    size='sm'
+                    disabled={isRevoking}
+                    onClick={() => void revoke({ userId: grant.userId })}
+                  >
+                    Revoke access
+                  </Button>
+                </div>
+              </SettingsRow>
+            ))}
+            {access.data.pending.map((invitation) => (
+              <SettingsRow key={invitation.id}>
+                <div className='min-w-0'>
+                  <p className='truncate text-sm'>{invitation.email}</p>
+                  <p className='text-xs text-muted-foreground'>
+                    {new Date(invitation.expiresAt) <= new Date()
+                      ? 'Expired invitation'
+                      : 'Invitation pending'}
+                  </p>
+                </div>
+                <div className='flex sm:justify-end'>
+                  <Button
+                    variant='outline'
+                    size='sm'
+                    disabled={isRevoking}
+                    onClick={() => void revoke({ invitationId: invitation.id })}
+                  >
+                    Revoke invitation
+                  </Button>
+                </div>
+              </SettingsRow>
+            ))}
+          </div>
+        )}
+      </SettingsGroup>
       {message ? (
         <Alert role='status'>
           <AlertDescription>{message}</AlertDescription>
@@ -127,64 +207,6 @@ export function SharingPanel({
           <AlertDescription>{error}</AlertDescription>
         </Alert>
       ) : null}
-      <Separator />
-      {access.isPending ? (
-        <p role='status'>Loading access…</p>
-      ) : access.isError ? (
-        <Alert variant='destructive'>
-          <AlertDescription>Unable to load access.</AlertDescription>
-        </Alert>
-      ) : (
-        <div className='divide-y'>
-          {!access.data.grants.length && !access.data.pending.length && (
-            <p className='py-3 text-sm text-muted-foreground'>
-              This project has not been shared yet.
-            </p>
-          )}
-          {access.data.grants.map((grant) => (
-            <div
-              className='flex items-center justify-between gap-3 py-3'
-              key={grant.userId}
-            >
-              <div className='min-w-0'>
-                <p className='truncate text-sm'>{grant.email}</p>
-                <p className='text-xs text-muted-foreground'>Client access</p>
-              </div>
-              <Button
-                variant='outline'
-                size='sm'
-                disabled={isRevoking}
-                onClick={() => void revoke({ userId: grant.userId })}
-              >
-                Revoke access
-              </Button>
-            </div>
-          ))}
-          {access.data.pending.map((invitation) => (
-            <div
-              className='flex items-center justify-between gap-3 py-3'
-              key={invitation.id}
-            >
-              <div className='min-w-0'>
-                <p className='truncate text-sm'>{invitation.email}</p>
-                <p className='text-xs text-muted-foreground'>
-                  {new Date(invitation.expiresAt) <= new Date()
-                    ? 'Expired invitation'
-                    : 'Invitation pending'}
-                </p>
-              </div>
-              <Button
-                variant='outline'
-                size='sm'
-                disabled={isRevoking}
-                onClick={() => void revoke({ invitationId: invitation.id })}
-              >
-                Revoke invitation
-              </Button>
-            </div>
-          ))}
-        </div>
-      )}
       {!embedded && (
         <Button variant='ghost' onClick={onClose}>
           Close sharing

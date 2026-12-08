@@ -2,9 +2,13 @@
 
 Marketplace packages provide configurable functionality, not fixed application experiences. A shared settings engine serves platform, workspace, application, plugin, extension and AI provider settings. SDK declares schema, defaults, sections, fields, conditional visibility, validation, dynamic options/data sources, permissions and optional custom components. Platform renders, persists, validates, audits and versions settings. Defaults must produce a working installation without manual configuration unless required setup is explicitly declared.
 
+## Studio settings layout
+
+Workspace, project and Appearance pages share composable SettingsSection, SettingsTitle, SettingsGroup and SettingsRow primitives from the UI package. Section headings sit above bordered groups; each row places its label and description beside its control when the group is wide enough, stacking them in narrower groups. The authenticated overlay, resource breadcrumbs, save footer, validation and existing authorized operations remain in place. Appearance retains a keyboard-accessible shape dropdown with previews and automatic account-level persistence.
+
 ## Studio appearance
 
-The current Studio settings include an Appearance section at `/settings/appearance`. Choose Circular (the default), Rounded square or Square from visual previews. Changes save automatically to the signed-in account and apply to application logos and initials throughout Studio, including navigation, cards, settings lists and icon-picker previews. Workspace pictures retain their existing shapes. Other devices read the saved choice on reload or when returning to the window. A failed save leaves the previous choice active and shows an error so the user can retry.
+The current Studio settings include an Appearance section at `/settings/appearance`. Choose Circular (the default), Rounded square or Square from the icon-shape dropdown, which includes a preview of each shape. Changes save automatically to the signed-in account and apply to application logos and initials throughout Studio, including navigation, cards, settings lists and icon-picker previews. Workspace pictures retain their existing shapes. Other devices read the saved choice on reload or when returning to the window. A failed save leaves the previous choice active and shows an error so the user can retry.
 
 Appearance is an account preference, separate from workspace and application configuration. Server operations derive identity from the authenticated session and reject unknown shapes or supplied account IDs. Migration `0004` adds preference storage and append-only, execution-correlated audit events; each save and event commit atomically. Missing preferences resolve to the circular default. The remaining settings-engine contracts below describe future plugin configuration.
 

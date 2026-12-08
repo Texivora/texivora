@@ -1,6 +1,12 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
+import {
+  SettingsGroup,
+  SettingsRow,
+  SettingsSection,
+  SettingsTitle,
+} from '@texivora/ui/components/settings';
 import { ChevronRight, Plus, Trash2 } from 'lucide-react';
 import { WorkspaceAvatar } from '../-components/navigation/workspace-avatar';
 import { WorkspaceForm } from '../workspaces/-components/form';
@@ -41,41 +47,41 @@ export function WorkspaceSettings() {
         title={workspace.name}
         description='Make this workspace your own. Changes apply to everyone with access.'
       >
-        <section className='space-y-4' aria-labelledby='workspace-general'>
-          <h3 id='workspace-general' className='text-sm font-semibold'>
-            General
-          </h3>
+        <SettingsSection aria-labelledby='workspace-general'>
+          <SettingsTitle id='workspace-general'>General</SettingsTitle>
           <WorkspaceForm key={workspace.id} />
-        </section>
-        <section className='space-y-4' aria-labelledby='workspace-brand'>
-          <h3 id='workspace-brand' className='text-sm font-semibold'>
-            Appearance
-          </h3>
+        </SettingsSection>
+        <SettingsSection aria-labelledby='workspace-brand'>
+          <SettingsTitle id='workspace-brand'>Appearance</SettingsTitle>
           <WorkspaceImageEditor />
-        </section>
-        <section
-          className='flex flex-wrap items-center justify-between gap-4 border-t pt-6'
-          aria-labelledby='workspace-danger'
-        >
-          <div className='space-y-1'>
-            <h3 id='workspace-danger' className='text-sm font-semibold'>
-              Delete workspace
-            </h3>
-            <p className='text-sm text-muted-foreground'>
-              Revoke access to this workspace and all its applications.
-            </p>
-          </div>
-          <Button variant='destructive' asChild>
-            <Link
-              to='/workspaces/$workspaceId'
-              params={{ workspaceId: workspace.id }}
-              search={{ panel: 'delete' }}
-            >
-              <Trash2 />
-              Delete workspace
-            </Link>
-          </Button>
-        </section>
+        </SettingsSection>
+        <SettingsSection aria-labelledby='workspace-danger'>
+          <SettingsTitle id='workspace-danger'>
+            Access and deletion
+          </SettingsTitle>
+          <SettingsGroup>
+            <SettingsRow>
+              <div className='space-y-1'>
+                <h4 className='text-sm font-medium'>Delete workspace</h4>
+                <p className='text-sm text-muted-foreground'>
+                  Revoke access to this workspace and all its projects.
+                </p>
+              </div>
+              <div className='flex sm:justify-end'>
+                <Button variant='destructive' asChild>
+                  <Link
+                    to='/workspaces/$workspaceId'
+                    params={{ workspaceId: workspace.id }}
+                    search={{ panel: 'delete' }}
+                  >
+                    <Trash2 />
+                    Delete workspace
+                  </Link>
+                </Button>
+              </div>
+            </SettingsRow>
+          </SettingsGroup>
+        </SettingsSection>
       </WorkspacesSettingsLayout>
     );
   }
