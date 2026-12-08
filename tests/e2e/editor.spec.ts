@@ -3,6 +3,7 @@ import {
   createAccount,
   createApplication,
   createWorkspace,
+  pageAction,
   waitForHydration,
 } from './helpers';
 
@@ -32,8 +33,10 @@ test('application pages edit, reorder, reload and preserve data across profiles'
   ).toBeVisible();
   await expect(canvas.locator('b')).toHaveCount(0);
   await page.getByLabel('Text content').fill('Welcome to our app');
-  await page.getByLabel('Text style', { exact: true }).click();
-  await page.getByRole('option', { name: 'Heading', exact: true }).click();
+  await page
+    .getByRole('radiogroup', { name: 'Text style' })
+    .getByRole('radio', { name: 'Heading', exact: true })
+    .click();
   await page.getByRole('button', { name: 'Button', exact: true }).click();
   const buttonId = new URL(page.url()).searchParams.get('node');
   await page.getByLabel('Button label').fill('Get started');
@@ -144,13 +147,19 @@ test('page drafts survive settings and reject stale saves from another tab', asy
   const aboutUrl = new URL(page.url()).pathname;
   expect(aboutUrl).not.toBe(homeUrl);
   await page.getByLabel('Page name', { exact: true }).fill('About us');
-  await page.getByRole('link', { name: 'Manage project', exact: true }).click();
+  await pageAction(page, 'Manage project');
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
   await expect.poll(() => new URL(page.url()).pathname).toBe(aboutUrl);
   await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(
     'About us',
   );
+  await pageAction(page, 'Share project');
+  await expect(
+    page.getByRole('dialog', { name: 'Share project', exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect.poll(() => new URL(page.url()).pathname).toBe(aboutUrl);
   await page
     .getByRole('navigation', { name: 'Pages', exact: true })
     .getByRole('link', { name: 'Home', exact: true })

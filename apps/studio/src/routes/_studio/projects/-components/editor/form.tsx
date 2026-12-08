@@ -21,16 +21,11 @@ import {
 import { Button } from '@texivora/ui/components/button';
 import { Field, FieldError, FieldLabel } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
+import { Sidebar, SidebarProvider } from '@texivora/ui/components/sidebar';
 import { cn } from '@texivora/ui/lib/utils';
-import {
-  Eye,
-  LayoutTemplate,
-  MousePointer2,
-  PanelRight,
-  Save,
-  Type,
-} from 'lucide-react';
-import { useState } from 'react';
+import { PanelRightClose, Save } from 'lucide-react';
+import { type ComponentProps, useContext, useState } from 'react';
+import { createPortal } from 'react-dom';
 import { z } from 'zod';
 import { getPage, savePage } from '../../../../../server/functions';
 import {
@@ -41,7 +36,10 @@ import {
   removeElement,
 } from '../../-utils/pages';
 import { PageCanvas } from './canvas';
+import { EditorHeaderContext } from './header';
 import { ElementInspector } from './inspector';
+import { EditorToolbar } from './toolbar';
+import { InspectorWidget } from './widget';
 
 const formSchema = z.object({ name: pageName, document: pageDocument });
 
@@ -53,16 +51,20 @@ export function PageEditorForm({
   onSelect,
   onPreview,
   onInspector,
+  onQuickInspector,
 }: {
   initialPage: Awaited<ReturnType<typeof getPage>>;
   selectedId?: string | undefined;
   preview: boolean;
-  inspector: boolean;
+  inspector: 'open' | 'closed' | 'floating';
   onSelect: (id: string) => void;
   onPreview: () => void;
   onInspector: () => void;
+  onQuickInspector: (open: boolean) => void;
 }) {
   const queryClient = useQueryClient();
+  const header = useContext(EditorHeaderContext);
+  const formId = `page-editor-${initialPage.id}`;
   const [revision, setRevision] = useState(initialPage.revision);
   const [error, setError] = useState('');
   const [reloading, setReloading] = useState(false);
@@ -163,9 +165,28 @@ export function PageEditorForm({
     }
   }
 
+  const controls = {
+    node: selected,
+    disabled,
+    onChange: (node) =>
+      update({
+        ...document,
+        nodes: document.nodes.map((item) =>
+          item.id === node.id ? node : item,
+        ),
+      }),
+    onMove: (direction) => update(moveElement(document, selected, direction)),
+    onRemove: () => {
+      if (update(removeElement(document, selected.id))) {
+        onSelect(selected.parentId ?? 'root');
+      }
+    },
+  } satisfies ComponentProps<typeof ElementInspector>;
+
   return (
     <>
       <form
+        id={formId}
         aria-label='Page editor'
         className='flex h-full min-h-0 flex-col'
         onSubmit={(event) => {
@@ -174,103 +195,53 @@ export function PageEditorForm({
           void form.handleSubmit();
         }}
       >
-        <div className='flex shrink-0 flex-wrap items-center gap-2 border-b bg-card p-3'>
-          <form.Field name='name'>
-            {(field) => (
-              <Field className='mr-auto w-40 gap-1'>
-                <FieldLabel htmlFor='page-name' className='sr-only'>
-                  Page name
-                </FieldLabel>
-                <Input
-                  id='page-name'
-                  disabled={disabled}
-                  value={field.state.value}
-                  maxLength={100}
-                  onChange={(event) => field.handleChange(event.target.value)}
-                  onBlur={field.handleBlur}
-                />
-                <FieldError errors={field.state.meta.errors} />
-              </Field>
-            )}
-          </form.Field>
-          {!preview && (
-            <div
-              className='flex items-center gap-1'
-              role='group'
-              aria-label='Add elements'
-            >
-              <Button
-                type='button'
-                variant='ghost'
-                size='sm'
-                disabled={disabled || document.nodes.length >= 100}
-                className='cursor-pointer'
-                onClick={() => add('container')}
-              >
-                <LayoutTemplate />
-                Container
-              </Button>
-              <Button
-                type='button'
-                variant='ghost'
-                size='sm'
-                disabled={disabled || document.nodes.length >= 100}
-                className='cursor-pointer'
-                onClick={() => add('text')}
-              >
-                <Type />
-                Text
-              </Button>
-              <Button
-                type='button'
-                variant='ghost'
-                size='sm'
-                disabled={disabled || document.nodes.length >= 100}
-                className='cursor-pointer'
-                onClick={() => add('button')}
-              >
-                <MousePointer2 />
-                Button
-              </Button>
-            </div>
+        {header.leading &&
+          createPortal(
+            <form.Field name='name'>
+              {(field) => (
+                <Field className='min-w-0 max-w-48 gap-0'>
+                  <FieldLabel htmlFor='page-name' className='sr-only'>
+                    Page name
+                  </FieldLabel>
+                  <Input
+                    form={formId}
+                    id='page-name'
+                    disabled={disabled}
+                    value={field.state.value}
+                    maxLength={100}
+                    className='h-8 min-w-0 border-transparent bg-transparent px-2 text-sm font-medium shadow-none hover:bg-muted/60 focus-visible:bg-background'
+                    onChange={(event) => field.handleChange(event.target.value)}
+                    onBlur={field.handleBlur}
+                  />
+                  <FieldError errors={field.state.meta.errors} />
+                </Field>
+              )}
+            </form.Field>,
+            header.leading,
           )}
-          <Button
-            type='button'
-            size='icon-sm'
-            variant='ghost'
-            aria-label={preview ? 'Edit page' : 'Preview page'}
-            aria-pressed={preview}
-            className='cursor-pointer'
-            onClick={onPreview}
-          >
-            <Eye />
-          </Button>
-          {!preview && (
-            <Button
-              type='button'
-              size='icon-sm'
-              variant='ghost'
-              aria-label='Toggle inspector'
-              aria-pressed={inspector}
-              className='cursor-pointer'
-              onClick={onInspector}
-            >
-              <PanelRight />
-            </Button>
+        {header.trailing &&
+          createPortal(
+            <>
+              <span
+                role='status'
+                className='sr-only text-xs whitespace-nowrap text-muted-foreground sm:not-sr-only'
+              >
+                {submitting ? 'Saving…' : dirty ? 'Unsaved changes' : 'Saved'}
+              </span>
+              <Button
+                form={formId}
+                type='submit'
+                size='sm'
+                aria-label='Save page'
+                disabled={disabled || !dirty}
+                className='cursor-pointer px-2 sm:px-3'
+              >
+                <Save />
+                <span className='hidden sm:inline'>Save</span>
+              </Button>
+            </>,
+            header.trailing,
           )}
-          <span role='status' className='text-xs text-muted-foreground'>
-            {submitting ? 'Saving…' : dirty ? 'Unsaved changes' : 'Saved'}
-          </span>
-          <Button
-            type='submit'
-            size='sm'
-            disabled={disabled || !dirty}
-            className='cursor-pointer'
-          >
-            <Save />
-            Save page
-          </Button>
-        </div>
         {error && (
           <Alert variant='destructive' className='shrink-0 rounded-none'>
             <AlertDescription>
@@ -288,44 +259,65 @@ export function PageEditorForm({
             </AlertDescription>
           </Alert>
         )}
-        <div
+        <SidebarProvider
+          keyboardShortcut={false}
+          open={inspector === 'open'}
           className={cn(
-            'min-h-0 flex-1 overflow-auto',
-            inspector &&
+            'grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-auto',
+            inspector === 'open' &&
               !preview &&
-              'grid grid-rows-[minmax(18rem,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_16rem] lg:grid-rows-1',
+              'grid-rows-[minmax(18rem,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_17rem] lg:grid-rows-1',
           )}
         >
-          <div className='min-h-0 min-w-0 overflow-auto'>
-            <PageCanvas
-              document={document}
-              selectedId={selected.id}
-              preview={preview}
-              onSelect={disabled ? () => undefined : onSelect}
-            />
-          </div>
-          {inspector && !preview && (
-            <ElementInspector
-              node={selected}
+          <div className='relative min-h-0 min-w-0 overflow-hidden'>
+            <div className='h-full overflow-auto'>
+              <PageCanvas
+                document={document}
+                selectedId={selected.id}
+                preview={preview}
+                onSelect={disabled ? () => undefined : onSelect}
+              />
+            </div>
+            <EditorToolbar
               disabled={disabled}
-              onChange={(node) =>
-                update({
-                  ...document,
-                  nodes: document.nodes.map((item) =>
-                    item.id === node.id ? node : item,
-                  ),
-                })
-              }
-              onMove={(direction) =>
-                update(moveElement(document, selected, direction))
-              }
-              onRemove={() => {
-                update(removeElement(document, selected.id));
-                onSelect(selected.parentId ?? 'root');
-              }}
+              full={document.nodes.length >= 100}
+              preview={preview}
+              inspector={inspector === 'open'}
+              onAdd={add}
+              onPreview={onPreview}
+              onInspector={onInspector}
             />
+            {!preview && inspector !== 'open' && (
+              <InspectorWidget
+                {...controls}
+                open={inspector === 'floating'}
+                onOpenChange={onQuickInspector}
+                onExpand={onInspector}
+              />
+            )}
+          </div>
+          {inspector === 'open' && !preview && (
+            <Sidebar
+              side='right'
+              collapsible='none'
+              className='min-h-0 w-full bg-card lg:w-68'
+            >
+              <ElementInspector {...controls} className='h-full'>
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='icon-xs'
+                  aria-label='Collapse inspector'
+                  title='Collapse inspector'
+                  className='cursor-pointer'
+                  onClick={onInspector}
+                >
+                  <PanelRightClose />
+                </Button>
+              </ElementInspector>
+            </Sidebar>
           )}
-        </div>
+        </SidebarProvider>
       </form>
       <AlertDialog
         open={blocker.status === 'blocked'}

@@ -108,7 +108,7 @@ export function PageCanvas({
   return (
     <div
       aria-label='Page canvas'
-      className='min-h-full overflow-auto bg-muted/40 p-6 md:p-10'
+      className='min-h-full overflow-auto bg-muted/40 p-6 pb-36 md:p-10 md:pb-36'
     >
       <div className='mx-auto min-h-96 max-w-5xl bg-background shadow-sm'>
         {renderNode(root)}

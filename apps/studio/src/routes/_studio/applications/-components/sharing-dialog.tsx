@@ -23,7 +23,10 @@ export function SharingDialog() {
       open
       onOpenChange={(open) => {
         if (!open) {
-          void navigate({ to: '.', search: {} });
+          void navigate({
+            to: '.',
+            search: (previous) => ({ ...previous, panel: undefined }),
+          });
         }
       }}
     >

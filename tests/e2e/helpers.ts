@@ -83,6 +83,16 @@ export async function createApplication(
 }
 
 export async function pageAction(page: Page, name: string) {
+  if (name === 'Manage project' || name === 'Share project') {
+    await page
+      .locator('main [data-slot="page-header"]')
+      .getByRole('button', { name: 'Project actions', exact: true })
+      .click();
+    await page.getByRole('menuitem', { name, exact: true }).click();
+
+    return;
+  }
+
   await page
     .locator('main [data-slot="page-header"]')
     .getByRole('link', { name, exact: true })

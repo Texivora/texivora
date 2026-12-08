@@ -133,6 +133,9 @@ test('dedicated application routes enforce invitation scope, direct denial and r
     clientPage.getByRole('link', { name: 'Manage project' }),
   ).toHaveCount(0);
   await expect(
+    clientPage.getByRole('button', { name: 'Project actions', exact: true }),
+  ).toHaveCount(0);
+  await expect(
     clientPage.getByRole('button', { name: 'More actions' }),
   ).toHaveCount(0);
   await clientPage.goto(

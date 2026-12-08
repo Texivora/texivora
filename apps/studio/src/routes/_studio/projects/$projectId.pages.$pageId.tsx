@@ -18,7 +18,7 @@ const editorSearch = z.object({
     .optional()
     .catch(undefined),
   view: z.enum(['edit', 'preview']).optional().catch(undefined),
-  inspector: z.enum(['open', 'closed']).optional().catch(undefined),
+  inspector: z.enum(['open', 'closed', 'floating']).optional().catch(undefined),
 });
 
 export const Route = createFileRoute(
@@ -98,7 +98,7 @@ function PageEditor() {
           initialPage={page.data}
           selectedId={node}
           preview={view === 'preview'}
-          inspector={inspector !== 'closed'}
+          inspector={inspector ?? 'open'}
           onSelect={(id) =>
             void navigate({
               resetScroll: false,
@@ -114,12 +114,24 @@ function PageEditor() {
               }),
             })
           }
+          onQuickInspector={(open) =>
+            void navigate({
+              resetScroll: false,
+              search: (previous) => ({
+                ...previous,
+                inspector: open ? 'floating' : 'closed',
+              }),
+            })
+          }
           onInspector={() =>
             void navigate({
               resetScroll: false,
               search: (previous) => ({
                 ...previous,
-                inspector: inspector === 'closed' ? 'open' : 'closed',
+                inspector:
+                  inspector === undefined || inspector === 'open'
+                    ? 'closed'
+                    : 'open',
               }),
             })
           }
