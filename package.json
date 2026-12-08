@@ -21,7 +21,7 @@
     "prepare": "node scripts/setup-git-hooks.mjs",
     "changeset": "changeset",
     "changeset:check": "node scripts/check-changesets.mjs",
-    "version:packages": "changeset version && pnpm install --lockfile-only --ignore-scripts",
+    "version:packages": "changeset version && node scripts/format-changelogs.mjs && pnpm install --lockfile-only --ignore-scripts",
     "release:tag": "node scripts/tag-releases.mjs",
     "test:releases": "node --test scripts/releases.test.mjs"
   },
@@ -40,6 +40,7 @@
     "vite-plus": "^1.5.0"
   },
   "lint-staged": {
+    "*.md": "biome format --write --no-errors-on-unmatched",
     "*.{js,mjs,cjs,jsx,ts,mts,cts,tsx}": [
       "biome check --write --linter-enabled=false --no-errors-on-unmatched",
       "eslint --fix"

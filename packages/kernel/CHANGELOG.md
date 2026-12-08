@@ -9,7 +9,7 @@
 ### Patch Changes
 
 - a703a9d: Add a workspace-selection step, inline workspace creation and a workspace dropdown to project creation while preserving project drafts and the current page.
-  
+
   Replace default validation messages for workspace/project names, descriptions and application URLs with actionable text.
 
 ## 0.3.0

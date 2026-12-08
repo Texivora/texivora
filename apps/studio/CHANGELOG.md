@@ -11,7 +11,7 @@
 - d62488c: Run silent version refresh from each auth form and retry the readiness check when that form hydrates, while preserving protections for entered credentials, focused fields and repeated reloads.
 - 25ef2b0: Derive project creation's current workspace from route scope instead of copying it into form state. Offer workspace selection only on unscoped list pages.
 - a703a9d: Add a workspace-selection step, inline workspace creation and a workspace dropdown to project creation while preserving project drafts and the current page.
-  
+
   Replace default validation messages for workspace/project names, descriptions and application URLs with actionable text.
 - d6b0419: Allow explicit public cross-app origins for isolated previews and browser-test builds while retaining default development and production URLs.
 - ab6437a: Render the page-error retry action as a React component so failed background queries do not trigger an invalid-hook crash. Preserve navigation to sign-in after session expiration.
