@@ -24,6 +24,7 @@ import { Button } from '@texivora/ui/components/button';
 import { Field, FieldError, FieldLabel } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
 import { Sidebar, SidebarProvider } from '@texivora/ui/components/sidebar';
+import { useIsMobile } from '@texivora/ui/hooks/use-mobile';
 import { cn } from '@texivora/ui/lib/utils';
 import { PanelRight, Save } from 'lucide-react';
 import { type ComponentProps, useState } from 'react';
@@ -104,6 +105,7 @@ export function PageEditorForm({
   onQuickInspector: (open: boolean) => void;
 }) {
   const queryClient = useQueryClient();
+  const isMobile = useIsMobile();
   const tabs = useStudioTabs();
   const draftKey = `${initialPage.applicationId}/${initialPage.id}`;
   const cachedDraft = tabs.getDraft(draftKey);
@@ -417,6 +419,35 @@ export function PageEditorForm({
     </Button>
   );
 
+  const pageNameControl = (
+    <PageSwitcher
+      projectId={initialPage.applicationId}
+      pageId={initialPage.id}
+      onSelect={(id) => onFocusPage(id, focusedPane)}
+    >
+      <form.Field name='name'>
+        {(field) => (
+          <Field className='min-w-0 max-w-48 gap-0'>
+            <FieldLabel htmlFor='page-name' className='sr-only'>
+              Page name
+            </FieldLabel>
+            <Input
+              form={formId}
+              id='page-name'
+              disabled={disabled}
+              value={field.state.value}
+              maxLength={100}
+              className='h-8 min-w-0 border-transparent bg-transparent px-2 text-sm font-medium shadow-none hover:bg-muted/60 focus-visible:bg-background'
+              onChange={(event) => field.handleChange(event.target.value)}
+              onBlur={field.handleBlur}
+            />
+            <FieldError errors={field.state.meta.errors} />
+          </Field>
+        )}
+      </form.Field>
+    </PageSwitcher>
+  );
+
   return (
     <DndProvider backend={MultiBackend} options={canvasBackends}>
       <CanvasDragPreview />
@@ -430,34 +461,9 @@ export function PageEditorForm({
           void form.handleSubmit();
         }}
       >
-        <StudioHeaderSlot name='heading'>
-          <PageSwitcher
-            projectId={initialPage.applicationId}
-            pageId={initialPage.id}
-            onSelect={(id) => onFocusPage(id, focusedPane)}
-          >
-            <form.Field name='name'>
-              {(field) => (
-                <Field className='min-w-0 max-w-48 gap-0'>
-                  <FieldLabel htmlFor='page-name' className='sr-only'>
-                    Page name
-                  </FieldLabel>
-                  <Input
-                    form={formId}
-                    id='page-name'
-                    disabled={disabled}
-                    value={field.state.value}
-                    maxLength={100}
-                    className='h-8 min-w-0 border-transparent bg-transparent px-2 text-sm font-medium shadow-none hover:bg-muted/60 focus-visible:bg-background'
-                    onChange={(event) => field.handleChange(event.target.value)}
-                    onBlur={field.handleBlur}
-                  />
-                  <FieldError errors={field.state.meta.errors} />
-                </Field>
-              )}
-            </form.Field>
-          </PageSwitcher>
-        </StudioHeaderSlot>
+        {!isMobile && (
+          <StudioHeaderSlot name='heading'>{pageNameControl}</StudioHeaderSlot>
+        )}
         <StudioHeaderSlot name='save'>
           <>
             <span
@@ -517,6 +523,11 @@ export function PageEditorForm({
               })
             }
           >
+            {isMobile && (
+              <div className='absolute top-3 left-3 z-30 max-w-48 rounded-xl border bg-card/95 p-1 shadow-sm'>
+                {pageNameControl}
+              </div>
+            )}
             <EditorViews
               projectId={initialPage.applicationId}
               pageId={initialPage.id}

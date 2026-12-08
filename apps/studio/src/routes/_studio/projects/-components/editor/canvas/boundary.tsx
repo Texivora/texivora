@@ -1,5 +1,5 @@
 import type { PageNode } from '@texivora/kernel';
-import type { ReactNode } from 'react';
+import { type ReactNode, useRef } from 'react';
 import { useDrop } from 'react-dnd';
 import { type CanvasDragItem, canvasElementType } from './drag';
 import { constrainMovement, roundCoordinate } from './geometry';
@@ -13,6 +13,7 @@ export function CanvasBoundary({
   onChangeNodes: (nodes: PageNode[]) => void;
   children: ReactNode;
 }) {
+  const boundary = useRef<HTMLDivElement | null>(null);
   const [, drop] = useDrop<CanvasDragItem>(
     () => ({
       accept: canvasElementType,
@@ -24,15 +25,26 @@ export function CanvasBoundary({
           return;
         }
 
-        const delta = constrainMovement(item.pageBounds, item.nodes, offset);
+        const root = boundary.current?.querySelector<HTMLElement>(
+          '[aria-label="Page canvas"] [aria-label="Page bounds"]',
+        );
+
+        if (!root?.dataset.elementId) {
+          return;
+        }
+
+        const bounds = root.getBoundingClientRect();
+        const scale = bounds.width / root.offsetWidth || 1;
+        const delta = constrainMovement(bounds, item.nodes, offset);
         onChangeNodes(
           item.nodes.map((selected) => ({
             ...selected.node,
+            parentId: root.dataset.elementId!,
             x: roundCoordinate(
-              Math.max(0, selected.node.x + delta.x / item.scale),
+              Math.max(0, (selected.left + delta.x - bounds.left) / scale),
             ),
             y: roundCoordinate(
-              Math.max(0, selected.node.y + delta.y / item.scale),
+              Math.max(0, (selected.top + delta.y - bounds.top) / scale),
             ),
           })),
         );
@@ -46,6 +58,7 @@ export function CanvasBoundary({
   return (
     <div
       ref={(element) => {
+        boundary.current = element;
         drop(element);
       }}
       className='relative min-h-0 min-w-0 overflow-hidden'

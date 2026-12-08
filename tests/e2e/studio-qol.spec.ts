@@ -229,9 +229,61 @@ test('canvas bounds constrain dragging and Overview keeps page positions when fo
   const moved = await shape.boundingBox();
   expect(moved!.x).toBeGreaterThanOrEqual(root!.x - 1);
   expect(moved!.y).toBeGreaterThanOrEqual(root!.y - 1);
+  await placeElement(page, 'Rectangle', 300, 100, 250, 250);
+  const parentId = new URL(page.url()).searchParams.get('node');
+  await placeElement(page, 'Circle', 800, 150, 80, 80);
+  const circle = canvas.locator('[data-element-type="circle"]');
+  const circleBox = await circle.boundingBox();
+  const parentBox = await canvas
+    .locator(`[data-element-id="${parentId}"]`)
+    .boundingBox();
+  await page.mouse.move(
+    circleBox!.x + circleBox!.width / 2,
+    circleBox!.y + circleBox!.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(parentBox!.x + 80, parentBox!.y + 80, { steps: 5 });
+  await page.mouse.up();
+  await expect(
+    canvas.locator(
+      `[data-node-children="${parentId}"] > [data-element-type="circle"]`,
+    ),
+  ).toHaveCount(1);
+  const nestedBox = await circle.boundingBox();
+  await page.mouse.move(
+    nestedBox!.x + nestedBox!.width / 2,
+    nestedBox!.y + nestedBox!.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(root!.x - 10, root!.y + root!.height / 2, { steps: 6 });
+  await page.mouse.up();
+  await expect(
+    canvas.locator(
+      '[data-node-children="root"] > [data-element-type="circle"]',
+    ),
+  ).toHaveCount(1);
+  expect(Math.abs((await circle.boundingBox())!.x - root!.x)).toBeLessThan(2);
+  await page.keyboard.press('Control+s');
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 390, height: 844 });
+  await expect(page.getByLabel('Page name', { exact: true })).toBeInViewport();
+  await page.getByLabel('Page name', { exact: true }).fill('Mobile Home');
   await page.keyboard.press('Control+s');
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await newPage(page, 'About');
+  await page.getByRole('button', { name: 'Switch page', exact: true }).click();
+  await page
+    .getByRole('menuitem', { name: 'Mobile Home', exact: true })
+    .click();
+  await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(
+    'Mobile Home',
+  );
+  await page.getByLabel('Page name', { exact: true }).fill('Home');
+  await page.keyboard.press('Control+s');
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await page.getByRole('button', { name: 'Switch page', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'About', exact: true }).click();
   await page.getByRole('radio', { name: 'Overview', exact: true }).click();
   const home = page.getByRole('region', {
     name: 'Overview page Home',
