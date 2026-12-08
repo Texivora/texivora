@@ -1,7 +1,8 @@
 import { projectType } from '@texivora/kernel';
 import { z } from 'zod';
 
-export const settingsSearchSchema = z.object({
+export const settingsViewSearchSchema = z.object({
+  fromWorkspace: z.uuid().optional().catch(undefined),
   workspace: z.uuid().optional().catch(undefined),
   settingsQuery: z.string().max(100).optional().catch(undefined),
   icon: z.enum(['favicon', 'upload', 'monogram']).optional().catch(undefined),
@@ -10,8 +11,21 @@ export const settingsSearchSchema = z.object({
   type: projectType.optional().catch(undefined),
 });
 
+export const settingsSearchSchema = settingsViewSearchSchema.extend({
+  settings: z
+    .string()
+    .max(200)
+    .refine(
+      (value) =>
+        value === 'index' ||
+        settingsLocation(`/settings/${value}`).scope !== undefined,
+    )
+    .optional()
+    .catch(undefined),
+});
+
 const scopeSchema = z.object({
-  section: z.enum(['appearance', 'workspaces', 'applications']),
+  section: z.enum(['appearance', 'workspaces', 'applications', 'keybindings']),
   workspaceId: z.uuid().optional(),
   applicationId: z.uuid().optional(),
   isNew: z.boolean(),
@@ -44,7 +58,9 @@ export function settingsLocation(pathname: string) {
     base,
     path,
     scope:
-      scope.success && !extra && !(section === 'appearance' && id)
+      scope.success &&
+      !extra &&
+      !((section === 'appearance' || section === 'keybindings') && id)
         ? scope.data
         : undefined,
   };

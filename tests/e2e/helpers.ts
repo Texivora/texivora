@@ -22,7 +22,7 @@ export async function createAccount(page: Page, email: string, name: string) {
   ]);
   await page.goto(`${origin}/projects`, { waitUntil: 'domcontentloaded' });
   await expect(
-    page.getByRole('heading', { name: 'Projects', exact: true }),
+    page.getByRole('tab', { name: 'Projects', exact: true }),
   ).toBeVisible({ timeout: 20000 });
   await waitForHydration(page);
 }
@@ -40,7 +40,7 @@ export async function signUpWithForm(page: Page, email: string, name: string) {
     .getByRole('button', { name: 'Create account', exact: true })
     .click();
   await expect(
-    page.getByRole('heading', { name: 'Projects', exact: true }),
+    page.getByRole('heading', { name: 'Texivora Studio', exact: true }),
   ).toBeVisible({ timeout: 20000 });
 }
 
@@ -76,15 +76,68 @@ export async function createApplication(
   await page.getByLabel('Description').fill('A real persisted application.');
   await page.getByRole('button', { name: 'Create project' }).click();
   await expect(
-    page.getByRole('heading', { name, exact: true, level: 1 }),
+    page.getByRole('form', { name: 'Page editor', exact: true }),
   ).toBeVisible({ timeout: 20000 });
 
   return new URL(page.url()).pathname;
 }
 
 export async function pageAction(page: Page, name: string) {
+  if (name === 'Manage project' || name === 'Share project') {
+    await page
+      .locator('main [data-slot="page-header"]')
+      .getByRole('button', { name: 'Project actions', exact: true })
+      .click();
+    await page.getByRole('menuitem', { name, exact: true }).click();
+
+    return;
+  }
+
   await page
     .locator('main [data-slot="page-header"]')
     .getByRole('link', { name, exact: true })
     .click();
+}
+
+export async function placeElement(
+  page: Page,
+  type: 'Rectangle' | 'Circle' | 'Text',
+  x = 60,
+  y = 70,
+  width = 200,
+  height = 100,
+) {
+  const previousId = new URL(page.url()).searchParams.get('node');
+  await page.getByRole('button', { name: type, exact: true }).click();
+  const root = await page
+    .getByLabel('Page canvas', { exact: true })
+    .locator('[data-element-id="root"]')
+    .boundingBox();
+  const scale = root!.width / 1200;
+  await page.mouse.move(root!.x + x * scale, root!.y + y * scale);
+  await page.mouse.down();
+  await page.mouse.move(
+    root!.x + (x + width) * scale,
+    root!.y + (y + height) * scale,
+    { steps: 5 },
+  );
+  await page.mouse.up();
+  await expect(
+    page.getByRole('button', { name: 'Select', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect
+    .poll(() => new URL(page.url()).searchParams.get('node'))
+    .not.toBe(previousId);
+}
+
+export async function showProjectTools(page: Page) {
+  if (
+    !(await page
+      .getByRole('complementary', { name: 'Project tools', exact: true })
+      .isVisible())
+  ) {
+    await page
+      .getByRole('button', { name: 'Toggle project sidebar', exact: true })
+      .click();
+  }
 }

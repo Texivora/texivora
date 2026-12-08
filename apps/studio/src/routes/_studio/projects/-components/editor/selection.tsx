@@ -1,0 +1,78 @@
+import { Button } from '@texivora/ui/components/button';
+import { SidebarContent, SidebarHeader } from '@texivora/ui/components/sidebar';
+import { Layers } from 'lucide-react';
+import type { ReactNode } from 'react';
+import type { SelectionAction } from './canvas/menu';
+
+export function SelectionInspector({
+  count,
+  disabled,
+  onAction,
+  children,
+}: {
+  count: number;
+  disabled: boolean;
+  onAction: (action: SelectionAction) => void;
+  children?: ReactNode;
+}) {
+  return (
+    <aside
+      aria-label='Element inspector'
+      className='flex h-full min-h-0 flex-col border-l bg-card'
+    >
+      <SidebarHeader className='h-12 flex-row items-center border-b px-4'>
+        <Layers className='size-4' />
+        <h2 className='mr-auto text-xs font-semibold'>
+          {count} elements selected
+        </h2>
+        {children}
+      </SidebarHeader>
+      <SidebarContent className='gap-3 p-4 text-xs'>
+        <p className='text-muted-foreground'>
+          Shift-click to change the selection. Drag a selected element to move
+          the selection together.
+        </p>
+        <Button
+          type='button'
+          variant='outline'
+          size='sm'
+          disabled={disabled}
+          className='cursor-pointer'
+          onClick={() => onAction('duplicate')}
+        >
+          Duplicate selection
+        </Button>
+        <Button
+          type='button'
+          variant='outline'
+          size='sm'
+          disabled={disabled}
+          className='cursor-pointer'
+          onClick={() => onAction('front')}
+        >
+          Bring to front
+        </Button>
+        <Button
+          type='button'
+          variant='outline'
+          size='sm'
+          disabled={disabled}
+          className='cursor-pointer'
+          onClick={() => onAction('back')}
+        >
+          Send to back
+        </Button>
+        <Button
+          type='button'
+          variant='outline'
+          size='sm'
+          disabled={disabled}
+          className='cursor-pointer text-destructive'
+          onClick={() => onAction('delete')}
+        >
+          Delete selection
+        </Button>
+      </SidebarContent>
+    </aside>
+  );
+}

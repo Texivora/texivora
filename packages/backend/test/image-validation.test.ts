@@ -22,22 +22,33 @@ it('detects supported image signatures rather than trusting a filename or MIME h
   expect(imageContentType(new Uint8Array())).toBeNull();
 });
 it('bounds uploads even when Content-Length is absent', async () => {
-  const request = new Request('http://localhost/image', {
+  let cancelled = false;
+  const input = {
     method: 'PUT',
-    body: new Uint8Array(maximumImageBytes + 1),
-  });
+    duplex: 'half',
+    body: new ReadableStream({
+      start(controller) {
+        controller.enqueue(new Uint8Array(maximumImageBytes + 1));
+      },
+      cancel() {
+        cancelled = true;
+      },
+    }),
+  };
+  const request = new Request('http://localhost/image', input);
   await expect(readImage(request)).rejects.toThrow(PayloadTooLargeError);
+  expect(request.body?.locked).toBe(false);
+  expect(cancelled).toBe(false);
+  await request.body?.cancel();
 });
 it('rejects oversized declared bodies and preserves a small upload', async () => {
-  await expect(
-    readImage(
-      new Request('http://localhost/image', {
-        method: 'PUT',
-        headers: { 'content-length': String(maximumImageBytes + 1) },
-        body: 'x',
-      }),
-    ),
-  ).rejects.toThrow(PayloadTooLargeError);
+  const oversized = new Request('http://localhost/image', {
+    method: 'PUT',
+    headers: { 'content-length': String(maximumImageBytes + 1) },
+    body: 'x',
+  });
+  await expect(readImage(oversized)).rejects.toThrow(PayloadTooLargeError);
+  expect(oversized.bodyUsed).toBe(false);
   const data = new Uint8Array([137, 80, 78, 71, 13, 10, 26, 10]);
   expect(
     await readImage(

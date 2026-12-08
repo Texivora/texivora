@@ -7,6 +7,7 @@ export * from './brand-mark';
 export * from './breadcrumb';
 export * from './button';
 export * from './card';
+export * from './command';
 export * from './context-menu';
 export * from './dialog';
 export * from './dropdown-menu';

@@ -2,6 +2,7 @@ import { useIsMobile } from '@texivora/ui/hooks/use-mobile';
 import { AppearanceSettings } from '../settings/appearance';
 import { NewApplication } from '../settings/applications/new';
 import { ApplicationSettings } from './applications';
+import { KeybindingsSettings } from './keybindings';
 import { SettingsHub } from './navigation';
 import { useSettings } from './use-settings';
 import { WorkspaceSettings } from './workspaces';
@@ -16,6 +17,10 @@ export function SettingsScreen() {
 
   if (isHub && isMobile) {
     return <SettingsHub />;
+  }
+
+  if (section === 'keybindings') {
+    return <KeybindingsSettings />;
   }
 
   if (section === 'appearance') {

@@ -1,5 +1,10 @@
 import { expect, test } from '@playwright/test';
-import { createAccount, createWorkspace, waitForHydration } from './helpers';
+import {
+  createAccount,
+  createWorkspace,
+  showProjectTools,
+  waitForHydration,
+} from './helpers';
 
 test('project creation preserves drafts across type selection and changes profiles without changing identity', async ({
   page,
@@ -73,6 +78,7 @@ test('project creation preserves drafts across type selection and changes profil
     .click();
   await expect(page.getByRole('heading', { name, exact: true })).toBeVisible();
   const projectUrl = new URL(page.url()).pathname;
+  await showProjectTools(page);
   await expect(
     page.getByRole('complementary', { name: 'Project tools' }),
   ).toContainText('Pages');
@@ -92,9 +98,10 @@ test('project creation preserves drafts across type selection and changes profil
       page.evaluate(() => {
         const rail = document.querySelector('[data-slot="sidebar"]');
         const sidebar = document.querySelector('[aria-label="Project tools"]');
+        const tabs = document.querySelector('[aria-label="Studio tabs"]');
         const header = document.querySelector('main [data-slot="page-header"]');
 
-        if (!rail || !sidebar || !header) {
+        if (!rail || !sidebar || !header || !tabs) {
           return false;
         }
 
@@ -108,10 +115,11 @@ test('project creation preserves drafts across type selection and changes profil
           railBounds.left === 0 &&
           Math.round(railBounds.height) === window.innerHeight &&
           rail.scrollWidth <= rail.clientWidth &&
-          sidebarBounds.top === 0 &&
-          Math.round(sidebarBounds.height) === window.innerHeight &&
+          sidebarBounds.top === headerBounds.bottom &&
+          Math.round(sidebarBounds.height) ===
+            window.innerHeight - headerBounds.height &&
           sidebarBounds.left === railBounds.right &&
-          headerBounds.left === sidebarBounds.right &&
+          headerBounds.left === railBounds.right &&
           headerBounds.top === 0
         );
       }),
@@ -160,14 +168,16 @@ test('project creation preserves drafts across type selection and changes profil
   await expect(
     page.getByRole('complementary', { name: 'Project tools' }),
   ).toContainText('Collections');
-  await expect(page).toHaveURL(projectUrl);
+  await expect.poll(() => new URL(page.url()).pathname).toBe(projectUrl);
   await page.reload();
   await waitForHydration(page);
   await expect(
     page.getByRole('complementary', { name: 'Project tools' }),
   ).toContainText('Collections');
-  await page.goto(projectUrl.replace('/projects/', '/applications/'));
-  await expect(page).toHaveURL(projectUrl);
+  const projectBase = projectUrl.split('/pages/')[0]!;
+  await page.goto(projectBase.replace('/projects/', '/applications/'));
+  await expect(page).toHaveURL(projectBase);
+  await page.goto(projectUrl);
   await waitForHydration(page);
   const originalTools = await page
     .getByRole('complementary', { name: 'Project tools' })
@@ -192,7 +202,7 @@ test('project creation preserves drafts across type selection and changes profil
   expect(await originalTools?.evaluate((element) => element.isConnected)).toBe(
     true,
   );
-  await expect(page).toHaveURL(projectUrl);
+  await expect.poll(() => new URL(page.url()).pathname).toBe(projectUrl);
   await page.getByRole('link', { name: 'All projects', exact: true }).click();
   await page
     .locator('main [data-slot="page-header"]')

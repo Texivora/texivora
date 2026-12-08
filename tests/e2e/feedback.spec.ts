@@ -111,7 +111,7 @@ test('one element opens its note right away, also on phones', async ({
   const box = await toolbar.boundingBox();
   expect(box && box.x >= 0 && box.x + box.width <= 390).toBe(true);
   await toolbar.getByRole('button', { name: 'Move to the bottom' }).click();
-  await page.getByRole('heading', { name: 'Projects', exact: true }).click();
+  await page.getByRole('tab', { name: 'Projects', exact: true }).click();
   await saveNote(page, 'Bigger title');
   expect(await annotations(page)).toHaveLength(1);
 });

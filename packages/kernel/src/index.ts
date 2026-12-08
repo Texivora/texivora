@@ -10,7 +10,18 @@ export {
   AuthenticationRequiredError,
   PayloadTooLargeError,
   PlatformError,
+  RevisionConflictError,
 } from './errors';
+export type { PageDocument, PageLength, PageNode } from './pages';
+export {
+  createPageDocument,
+  pageDocument,
+  pageLength,
+  pageName,
+  pageNode,
+  positionedPageDocument,
+  supportsPages,
+} from './pages';
 export {
   applicationIconSource,
   applicationInput,

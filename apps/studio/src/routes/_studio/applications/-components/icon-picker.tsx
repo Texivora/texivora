@@ -1,6 +1,6 @@
 import { useForm } from '@tanstack/react-form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { useSearch } from '@tanstack/react-router';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { Button } from '@texivora/ui/components/button';
 import { Input } from '@texivora/ui/components/input';
@@ -24,6 +24,7 @@ import {
   setApplicationMonogram,
 } from '../../../../server/functions';
 import { ApplicationIcon } from '../../-components/projects/icon';
+import { useSettingsNavigate } from '../../-settings/mask';
 import { IconTabPanel } from './icon-tab-panel';
 import { MonogramColorField } from './monogram-color-field';
 
@@ -62,17 +63,13 @@ export function ApplicationIconPicker({
 }) {
   const { icon } = application;
   const queryClient = useQueryClient();
-  const navigate = useNavigate();
+  const navigateSettings = useSettingsNavigate();
   const tab = useSearch({ strict: false, select: (search) => search.icon });
   const fileInput = useRef<HTMLInputElement>(null);
   const endpoint = `/api/applications/${encodeURIComponent(application.id)}/icon`;
 
   function showTab(next: typeof tab, replace: boolean) {
-    void navigate({
-      to: '.',
-      search: { icon: next },
-      replace,
-    });
+    void navigateSettings({ icon: next }, replace);
   }
 
   async function send(init: RequestInit) {

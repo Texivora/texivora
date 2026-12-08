@@ -1,8 +1,9 @@
 import { useDebouncer } from '@tanstack/react-pacer';
-import { useLocation, useNavigate, useRouter } from '@tanstack/react-router';
+import { useLocation, useRouter } from '@tanstack/react-router';
 import { Input } from '@texivora/ui/components/input';
 import { Search } from 'lucide-react';
 import { useState } from 'react';
+import { useSettingsNavigate } from './mask';
 import { useSettings } from './use-settings';
 
 export function SettingsFilter() {
@@ -12,28 +13,23 @@ export function SettingsFilter() {
     value: settingsQuery,
   });
   const value = draft.source === settingsQuery ? draft.value : settingsQuery;
-  const pathname = useLocation({ select: (location) => location.pathname });
+  const settingsPath = useLocation({
+    select: (location) => location.search.settings,
+  });
   const router = useRouter();
-  const navigate = useNavigate();
+  const navigateSettings = useSettingsNavigate();
   const debouncer = useDebouncer(
-    (query: string, source: string, path: string) => {
+    (query: string, source: string, path: string | undefined) => {
       const location = router.state.location;
 
       if (
-        location.pathname !== path ||
+        location.search.settings !== path ||
         (location.search.settingsQuery ?? '') !== source
       ) {
         return;
       }
 
-      void navigate({
-        to: '.',
-        replace: true,
-        search: (previous) => ({
-          ...previous,
-          settingsQuery: query || undefined,
-        }),
-      });
+      void navigateSettings({ settingsQuery: query || undefined }, true);
     },
     { wait: 300 },
   );
@@ -52,7 +48,11 @@ export function SettingsFilter() {
         className='h-10 bg-background px-3 py-2 pl-9'
         onChange={(event) => {
           setDraft({ source: settingsQuery, value: event.target.value });
-          debouncer.maybeExecute(event.target.value, settingsQuery, pathname);
+          debouncer.maybeExecute(
+            event.target.value,
+            settingsQuery,
+            settingsPath,
+          );
         }}
       />
     </div>

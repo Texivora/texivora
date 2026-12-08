@@ -1,0 +1,664 @@
+import { useForm, useStore } from '@tanstack/react-form';
+import { useHotkey } from '@tanstack/react-hotkeys';
+import { useQueryClient } from '@tanstack/react-query';
+import { useBlocker } from '@tanstack/react-router';
+import {
+  type PageDocument,
+  type PageNode,
+  pageDocument,
+  pageName,
+  positionedPageDocument,
+} from '@texivora/kernel';
+import { Alert, AlertDescription } from '@texivora/ui/components/alert';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@texivora/ui/components/alert-dialog';
+import { Button } from '@texivora/ui/components/button';
+import { Field, FieldError, FieldLabel } from '@texivora/ui/components/field';
+import { Input } from '@texivora/ui/components/input';
+import { Sidebar, SidebarProvider } from '@texivora/ui/components/sidebar';
+import { useIsMobile } from '@texivora/ui/hooks/use-mobile';
+import { cn } from '@texivora/ui/lib/utils';
+import { PanelRight, Save } from 'lucide-react';
+import { type ComponentProps, useState } from 'react';
+import { DndProvider } from 'react-dnd';
+import { MultiBackend } from 'react-dnd-multi-backend';
+import { z } from 'zod';
+import { getPage, savePage } from '../../../../../server/functions';
+import { StudioHeaderSlot } from '../../../-components/shell/header';
+import { useStudioTabs } from '../../../-components/tabs/state';
+import {
+  settingsLocation,
+  settingsSearchSchema,
+} from '../../../-settings/location';
+import { hasOpenDialog, studioKeys } from '../../../-utils/keybindings';
+import {
+  addElement,
+  moveElement,
+  pageQueryOptions,
+  pagesQueryOptions,
+  removeElement,
+} from '../../-utils/pages';
+import { duplicateSelection, selectionRoots } from '../../-utils/selection';
+import { canvasBackends } from './canvas/backends';
+import { CanvasBoundary } from './canvas/boundary';
+import type { SelectionAction } from './canvas/menu';
+import { CanvasDragPreview } from './canvas/preview';
+import { PageCanvas } from './canvas/surface';
+import { ElementInspector } from './inspector';
+import { PageSwitcher } from './page-switcher';
+import { SelectionInspector } from './selection';
+import { EditorToolbar } from './toolbar';
+import { EditorViews } from './views';
+import { InspectorWidget } from './widget';
+
+const formSchema = z.object({
+  name: pageName,
+  document: positionedPageDocument,
+});
+
+export function PageEditorForm({
+  initialPage,
+  selectedId,
+  preview,
+  inspector,
+  onSelect,
+  onPreview,
+  onInspector,
+  onQuickInspector,
+  canvasMode,
+  openPages,
+  zoom,
+  onCanvasMode,
+  onOpenPages,
+  onZoom,
+  sideZoom,
+  focusedPane,
+  onFocusPage,
+  selectedIds,
+  onSelection,
+}: {
+  initialPage: Awaited<ReturnType<typeof getPage>>;
+  selectedId?: string | undefined;
+  preview: boolean;
+  inspector: 'open' | 'closed' | 'floating';
+  canvasMode: 'page' | 'overview' | 'split';
+  openPages: string[];
+  zoom?: number | undefined;
+  sideZoom?: number | undefined;
+  focusedPane: 'left' | 'right';
+  onFocusPage: (id: string, pane: 'left' | 'right', node?: string) => void;
+  selectedIds: string[];
+  onSelection: (ids: string[]) => void;
+  onCanvasMode: (
+    mode: 'page' | 'overview' | 'split',
+    companion?: string,
+  ) => void;
+  onOpenPages: (pages: string[]) => void;
+  onZoom: (zoom: number | undefined, pane?: 'left' | 'right') => void;
+  onSelect: (id: string) => void;
+  onPreview: () => void;
+  onInspector: () => void;
+  onQuickInspector: (open: boolean) => void;
+}) {
+  const queryClient = useQueryClient();
+  const isMobile = useIsMobile();
+  const tabs = useStudioTabs();
+  const draftKey = `${initialPage.applicationId}/${initialPage.id}`;
+  const cachedDraft = tabs.getDraft(draftKey);
+  const [baseline, setBaseline] = useState(
+    () =>
+      cachedDraft?.baseline ?? {
+        name: initialPage.name,
+        document: initialPage.document,
+      },
+  );
+  const formId = `page-editor-${initialPage.id}`;
+  const [tool, setTool] = useState<'select' | PageNode['type']>('select');
+  const [revision, setRevision] = useState(
+    cachedDraft?.revision ?? initialPage.revision,
+  );
+  const [error, setError] = useState('');
+  const [reloading, setReloading] = useState(false);
+  const [initialValues, setInitialValues] = useState(
+    () =>
+      cachedDraft?.values ?? {
+        name: initialPage.name,
+        document: initialPage.document,
+      },
+  );
+  const form = useForm({
+    defaultValues: initialValues,
+    listeners: {
+      onChange: ({ formApi }) =>
+        tabs.setDraft(draftKey, {
+          values: formApi.state.values,
+          baseline,
+          revision,
+          selection: selectedIds,
+        }),
+    },
+    validators: { onSubmit: formSchema },
+    onSubmit: async ({ value }) => {
+      setError('');
+
+      try {
+        const saved = await savePage({
+          data: {
+            projectId: initialPage.applicationId,
+            pageId: initialPage.id,
+            expectedRevision: revision,
+            ...value,
+          },
+        });
+        setRevision(saved.revision);
+        setBaseline({ name: saved.name, document: saved.document });
+        setInitialValues({ name: saved.name, document: saved.document });
+        form.reset({ name: saved.name, document: saved.document });
+        tabs.setDraft(draftKey, undefined);
+        queryClient.setQueryData(
+          pageQueryOptions(saved.applicationId, saved.id).queryKey,
+          saved,
+        );
+        await queryClient.invalidateQueries({
+          queryKey: pagesQueryOptions(saved.applicationId).queryKey,
+        });
+      } catch (cause) {
+        setError(
+          cause instanceof Error
+            ? cause.message
+            : 'Unable to save this page. Try again.',
+        );
+      }
+    },
+  });
+  const document = useStore(form.store, (state) => state.values.document);
+  const values = useStore(form.store, (state) => state.values);
+  const dirty = JSON.stringify(values) !== JSON.stringify(baseline);
+  const submitting = useStore(form.store, (state) => state.isSubmitting);
+  const disabled = submitting || reloading;
+  const selected =
+    document.nodes.find((node) => node.id === selectedId) ??
+    document.nodes.find((node) => node.parentId === null)!;
+  const blocker = useBlocker({
+    shouldBlockFn: ({ current, next }) => {
+      const nextSearch = settingsSearchSchema.parse(next.search);
+      const settingsProject = nextSearch.settings
+        ? settingsLocation(`/settings/${nextSearch.settings}`).scope
+            ?.applicationId
+        : undefined;
+
+      return (
+        dirty &&
+        !tabs.isSwitching() &&
+        (current.pathname !== next.pathname ||
+          nextSearch.panel === 'type' ||
+          (nextSearch.confirmType !== undefined &&
+            settingsProject === initialPage.applicationId))
+      );
+    },
+    enableBeforeUnload: dirty,
+    withResolver: true,
+  });
+
+  function update(value: PageDocument) {
+    const parsed = pageDocument.safeParse(value);
+
+    if (!parsed.success) {
+      setError(parsed.error.issues[0]?.message ?? 'This page is invalid.');
+
+      return false;
+    }
+
+    setError('');
+    form.setFieldValue('document', parsed.data);
+    tabs.setDraft(draftKey, {
+      values: { name: form.state.values.name, document: parsed.data },
+      baseline,
+      revision,
+      selection: selectedIds,
+    });
+
+    return true;
+  }
+
+  function add(
+    parentId: string,
+    type: PageNode['type'],
+    box: { x: number; y: number; width: number; height: number },
+  ) {
+    const result = addElement(document, parentId, type, box);
+
+    if (update(result.document)) {
+      setTool('select');
+      onSelect(result.id);
+    }
+  }
+
+  async function reload() {
+    setReloading(true);
+
+    try {
+      const saved = await getPage({
+        data: { projectId: initialPage.applicationId, pageId: initialPage.id },
+      });
+      setRevision(saved.revision);
+      setBaseline({ name: saved.name, document: saved.document });
+      setInitialValues({ name: saved.name, document: saved.document });
+      form.reset({ name: saved.name, document: saved.document });
+      tabs.setDraft(draftKey, undefined);
+      queryClient.setQueryData(
+        pageQueryOptions(saved.applicationId, saved.id).queryKey,
+        saved,
+      );
+      setError('');
+    } catch (cause) {
+      setError(
+        cause instanceof Error ? cause.message : 'Unable to reload this page.',
+      );
+    } finally {
+      setReloading(false);
+    }
+  }
+
+  const selection = selectedIds.filter((id) =>
+    document.nodes.some((node) => node.id === id && node.parentId !== null),
+  );
+
+  function select(id: string, additive = false) {
+    if (
+      document.nodes.some((node) => node.id === id && node.parentId === null)
+    ) {
+      if (!additive) {
+        onSelection([]);
+      }
+
+      return;
+    }
+
+    if (additive) {
+      onSelection(
+        selection.includes(id)
+          ? selection.filter((item) => item !== id)
+          : [
+              ...selection.filter(
+                (item) =>
+                  item !==
+                  document.nodes.find((node) => node.parentId === null)!.id,
+              ),
+              id,
+            ],
+      );
+    } else {
+      onSelect(id);
+    }
+  }
+
+  function action(action: SelectionAction) {
+    if (disabled || preview) {
+      return;
+    }
+
+    const roots = selectionRoots(document, selection);
+
+    if (action === 'clear') {
+      onSelection([]);
+
+      return;
+    }
+
+    if (action === 'all') {
+      onSelection(
+        document.nodes
+          .filter((node) => node.parentId !== null)
+          .map((node) => node.id),
+      );
+
+      return;
+    }
+
+    if (!roots.length) {
+      return;
+    }
+
+    if (action === 'duplicate') {
+      const result = duplicateSelection(document, selection);
+
+      if (update(result.document)) {
+        onSelection(result.ids);
+      }
+
+      return;
+    }
+
+    if (action === 'delete') {
+      let next = document;
+
+      for (const node of roots) {
+        next = removeElement(next, node.id);
+      }
+
+      if (update(next)) {
+        onSelection([]);
+      }
+
+      return;
+    }
+
+    const ids = new Set(roots.map((node) => node.id));
+    const others = document.nodes.filter((node) => !ids.has(node.id));
+    update({
+      ...document,
+      nodes:
+        action === 'front'
+          ? [...others, ...roots]
+          : [
+              others.find((node) => node.parentId === null)!,
+              ...roots,
+              ...others.filter((node) => node.parentId !== null),
+            ],
+    });
+  }
+
+  function shortcut(actionName: SelectionAction) {
+    if (
+      !window.document.querySelector(
+        '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]',
+      )
+    ) {
+      action(actionName);
+    }
+  }
+
+  useHotkey(
+    studioKeys.save,
+    () => {
+      if (!disabled && !hasOpenDialog()) {
+        void form.handleSubmit();
+      }
+    },
+    { ignoreInputs: false, preventDefault: true },
+  );
+
+  useHotkey('Delete', () => shortcut('delete'), {
+    enabled: !preview,
+    ignoreInputs: true,
+  });
+  useHotkey('Backspace', () => shortcut('delete'), {
+    enabled: !preview,
+    ignoreInputs: true,
+  });
+  useHotkey('Mod+D', () => shortcut('duplicate'), {
+    enabled: !preview,
+    ignoreInputs: true,
+  });
+
+  const controls = {
+    node: selected,
+    disabled,
+    onChange: (node) =>
+      update({
+        ...document,
+        nodes: document.nodes.map((item) =>
+          item.id === node.id ? node : item,
+        ),
+      }),
+    onMove: (direction) => update(moveElement(document, selected, direction)),
+    onRemove: () => {
+      if (update(removeElement(document, selected.id))) {
+        onSelect(selected.parentId ?? 'root');
+      }
+    },
+  } satisfies ComponentProps<typeof ElementInspector>;
+
+  const collapse = (
+    <Button
+      type='button'
+      variant='ghost'
+      size='icon-xs'
+      aria-label='Collapse inspector'
+      title='Collapse inspector'
+      className='cursor-pointer'
+      onClick={onInspector}
+    >
+      <PanelRight />
+    </Button>
+  );
+
+  const pageNameControl = (
+    <PageSwitcher
+      projectId={initialPage.applicationId}
+      pageId={initialPage.id}
+      onSelect={(id) => onFocusPage(id, focusedPane)}
+    >
+      <form.Field name='name'>
+        {(field) => (
+          <Field className='min-w-0 max-w-48 gap-0'>
+            <FieldLabel htmlFor='page-name' className='sr-only'>
+              Page name
+            </FieldLabel>
+            <Input
+              form={formId}
+              id='page-name'
+              disabled={disabled}
+              value={field.state.value}
+              maxLength={100}
+              className='h-8 min-w-0 border-transparent bg-transparent px-2 text-sm font-medium shadow-none hover:bg-muted/60 focus-visible:bg-background'
+              onChange={(event) => field.handleChange(event.target.value)}
+              onBlur={field.handleBlur}
+            />
+            <FieldError errors={field.state.meta.errors} />
+          </Field>
+        )}
+      </form.Field>
+    </PageSwitcher>
+  );
+
+  return (
+    <DndProvider backend={MultiBackend} options={canvasBackends}>
+      <CanvasDragPreview />
+      <form
+        id={formId}
+        aria-label='Page editor'
+        className='flex h-full min-h-0 flex-col'
+        onSubmit={(event) => {
+          event.preventDefault();
+          event.stopPropagation();
+          void form.handleSubmit();
+        }}
+      >
+        {!isMobile && (
+          <StudioHeaderSlot name='heading'>{pageNameControl}</StudioHeaderSlot>
+        )}
+        <StudioHeaderSlot name='save'>
+          <>
+            <span
+              role='status'
+              className='sr-only text-xs whitespace-nowrap text-muted-foreground sm:not-sr-only'
+            >
+              {submitting ? 'Saving…' : dirty ? 'Unsaved changes' : 'Saved'}
+            </span>
+            <Button
+              form={formId}
+              type='submit'
+              size='sm'
+              aria-label='Save page'
+              disabled={disabled || !dirty}
+              className='cursor-pointer px-2 sm:px-3'
+            >
+              <Save />
+              <span className='hidden sm:inline'>Save</span>
+            </Button>
+          </>
+        </StudioHeaderSlot>
+        {error && (
+          <Alert variant='destructive' className='shrink-0 rounded-none'>
+            <AlertDescription>
+              {error} <span>Reloading replaces your unsaved changes.</span>
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                disabled={disabled}
+                className='cursor-pointer'
+                onClick={() => void reload()}
+              >
+                Reload saved page
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
+        <SidebarProvider
+          keyboardShortcut={false}
+          open={inspector === 'open'}
+          className={cn(
+            'grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-auto',
+            inspector === 'open' &&
+              !preview &&
+              'grid-rows-[minmax(18rem,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_17rem] lg:grid-rows-1',
+          )}
+        >
+          <CanvasBoundary
+            scope={formId}
+            onChangeNodes={(nodes) =>
+              update({
+                ...document,
+                nodes: document.nodes.map(
+                  (node) => nodes.find((item) => item.id === node.id) ?? node,
+                ),
+              })
+            }
+          >
+            {isMobile && (
+              <div className='absolute top-3 left-3 z-30 max-w-48 rounded-xl border bg-card/95 p-1 shadow-sm'>
+                {pageNameControl}
+              </div>
+            )}
+            <EditorViews
+              projectId={initialPage.applicationId}
+              pageId={initialPage.id}
+              mode={canvasMode}
+              openPages={openPages}
+              zoom={zoom}
+              sideZoom={sideZoom}
+              focusedPane={focusedPane}
+              onFocusPage={onFocusPage}
+              onMode={onCanvasMode}
+              onPages={onOpenPages}
+              onZoom={onZoom}
+            >
+              <PageCanvas
+                document={document}
+                scope={formId}
+                selectedId={selected.id}
+                selectedIds={selection}
+                onSelection={onSelection}
+                onAction={action}
+                onChangeNodes={(nodes) =>
+                  update({
+                    ...document,
+                    nodes: document.nodes.map(
+                      (node) =>
+                        nodes.find((item) => item.id === node.id) ?? node,
+                    ),
+                  })
+                }
+                preview={preview || disabled}
+                tool={tool}
+                onCreate={add}
+                onChange={(node) => controls.onChange(node)}
+                onSelect={disabled ? () => undefined : select}
+              />
+            </EditorViews>
+            <EditorToolbar
+              disabled={disabled}
+              full={document.nodes.length >= 100}
+              preview={preview}
+              inspector={inspector === 'open'}
+              tool={tool}
+              onTool={setTool}
+              onPreview={onPreview}
+              onInspector={onInspector}
+            />
+            {!preview && inspector !== 'open' && (
+              <InspectorWidget
+                {...controls}
+                selectionCount={selection.length}
+                onAction={action}
+                open={inspector === 'floating'}
+                onOpenChange={onQuickInspector}
+                onExpand={onInspector}
+              />
+            )}
+          </CanvasBoundary>
+          {inspector === 'open' && !preview && (
+            <Sidebar
+              side='right'
+              collapsible='none'
+              className='min-h-0 w-full bg-card lg:w-68'
+            >
+              {selection.length > 1 ? (
+                <SelectionInspector
+                  count={selection.length}
+                  disabled={disabled}
+                  onAction={action}
+                >
+                  {collapse}
+                </SelectionInspector>
+              ) : (
+                <ElementInspector {...controls} className='h-full'>
+                  {collapse}
+                </ElementInspector>
+              )}
+            </Sidebar>
+          )}
+        </SidebarProvider>
+      </form>
+      <AlertDialog
+        open={blocker.status === 'blocked'}
+        onOpenChange={(open) => {
+          if (!open) {
+            blocker.reset?.();
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Discard unsaved page changes?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Your saved page will stay unchanged. Discard this draft to
+              continue, or stay and save it first.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel
+              className='cursor-pointer'
+              onClick={() => blocker.reset?.()}
+            >
+              Stay
+            </AlertDialogCancel>
+            <AlertDialogAction
+              disabled={disabled}
+              className='cursor-pointer'
+              onClick={() => {
+                setInitialValues(baseline);
+                form.reset(baseline);
+                tabs.setDraft(draftKey, undefined);
+                blocker.proceed?.();
+              }}
+            >
+              Discard and continue
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
+    </DndProvider>
+  );
+}

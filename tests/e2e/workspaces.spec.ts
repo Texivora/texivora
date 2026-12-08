@@ -1,5 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
-import { pageAction, signUpWithForm } from './helpers';
+import { pageAction, signUpWithForm, waitForHydration } from './helpers';
 
 async function manageWorkspaces(page: Page) {
   await page.getByRole('button', { name: 'Switch workspace' }).click();
@@ -114,12 +114,16 @@ test('workspace CRUD supports renaming, cancellation and confirmed deletion thro
     page,
     `Delete application ${suffix}`,
   );
-  await page.goto(
+  await page.goto(workspaceUrl);
+  await waitForHydration(page);
+  await page.getByRole('link', { name: 'Edit workspace', exact: true }).click();
+  await expect(page).toHaveURL(
     workspaceUrl.replace('/workspaces/', '/settings/workspaces/'),
   );
   const name = `Renamed ${suffix}`;
   await page.getByLabel('Workspace name').fill(name);
   await page.getByRole('button', { name: 'Save workspace' }).click();
+  await expect(page).toHaveURL(workspaceUrl);
   await expect(
     page.getByRole('heading', { name, level: 1, exact: true }),
   ).toBeVisible({ timeout: 20000 });

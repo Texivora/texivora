@@ -18,15 +18,22 @@ import { ArrowLeft, Layers, LayoutGrid } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { websiteUrl } from '../../../../lib/website';
 import { useWorkspace } from '../../-hooks/workspace';
+import { SettingsOutlet } from '../../-settings/outlet';
+import { ProjectFlyout } from '../navigation/flyout';
 import { StudioNavigation } from '../navigation/projects';
 import { WorkspaceAvatar } from '../navigation/workspace-avatar';
 import { WorkspaceHeading } from '../navigation/workspace-heading';
 import { WorkspaceSwitcher } from '../navigation/workspace-switcher';
+import { tabIdentity } from '../tabs/location';
+import { StudioCommand } from '../tabs/picker';
+import { useStudioTabs } from '../tabs/state';
+import { StudioHeaderProvider } from './header';
 import { UserMenu } from './user-menu';
 
 export function StudioChrome({ children }: { children: ReactNode }) {
   const pathname = useLocation({ select: (location) => location.pathname });
   const { state, isMobile } = useSidebar();
+  const tabs = useStudioTabs();
   const { selected, applicationId } = useWorkspace();
   const collapsed =
     Boolean(applicationId) || (state === 'collapsed' && !isMobile);
@@ -146,12 +153,31 @@ export function StudioChrome({ children }: { children: ReactNode }) {
           )}
         </div>
       </Sidebar>
+      <ProjectFlyout />
       <SidebarInset
-        className={cn('min-w-0 bg-stone-100/70 dark:bg-background', {
-          'ml-16': Boolean(applicationId),
-        })}
+        className={cn(
+          'h-dvh min-w-0 overflow-hidden bg-stone-100/70 dark:bg-background',
+          {
+            'ml-16': Boolean(applicationId),
+          },
+        )}
       >
-        {children}
+        <StudioHeaderProvider>
+          <StudioCommand />
+          <SettingsOutlet />
+          <div
+            id='studio-tab-panel'
+            role={tabs.tabs.length ? 'tabpanel' : undefined}
+            aria-labelledby={
+              tabs.tabs.length
+                ? `studio-tab-${tabIdentity(pathname).key}`
+                : undefined
+            }
+            className='min-h-0 flex-1 overflow-auto'
+          >
+            {children}
+          </div>
+        </StudioHeaderProvider>
       </SidebarInset>
     </>
   );

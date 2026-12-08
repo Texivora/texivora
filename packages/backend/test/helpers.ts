@@ -7,6 +7,7 @@ import { Applications } from '../src/services/applications';
 import { Database } from '../src/services/database';
 import { Execution } from '../src/services/execution';
 import { Notes } from '../src/services/notes';
+import { Pages } from '../src/services/pages';
 import { Projects } from '../src/services/projects';
 import { Sharing } from '../src/services/sharing';
 import { Workspaces } from '../src/services/workspaces';
@@ -39,6 +40,7 @@ function servicesFor(db: DatabaseClient, executionId: string) {
     Sharing.layer,
     Notes.layer,
     Projects.layer,
+    Pages.layer,
   ).pipe(Layer.provideMerge(Applications.layer), Layer.provideMerge(platform));
 }
 
@@ -111,6 +113,14 @@ export function createProjects(db: DatabaseClient, actorId: string) {
     { id: actorId },
     crypto.randomUUID(),
   );
+}
+
+export function createPages(
+  db: DatabaseClient,
+  actorId: string,
+  executionId = crypto.randomUUID(),
+) {
+  return promised(Pages.use(Effect.succeed), db, { id: actorId }, executionId);
 }
 
 export function commitMutation<

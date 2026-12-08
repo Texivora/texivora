@@ -1,22 +1,15 @@
-import { createFileRoute, Outlet } from '@tanstack/react-router';
-import { SettingsShell } from './-settings/layout';
+import { createFileRoute } from '@tanstack/react-router';
 import { settingsSearchSchema } from './-settings/location';
+import { settingsRedirect } from './-settings/mask';
 import { loadStudioData } from './-utils/queries';
-import { Projects } from './projects';
 
 export const Route = createFileRoute('/_studio/settings')({
+  // Resolve the masked destination in browser history, not an HTTP redirect loop.
+  ssr: false,
   validateSearch: settingsSearchSchema,
-  loader: ({ context }) => loadStudioData(context.queryClient),
-  component: Settings,
-});
+  beforeLoad: async ({ context, location }) => {
+    await loadStudioData(context.queryClient);
 
-function Settings() {
-  return (
-    <>
-      <Projects />
-      <SettingsShell>
-        <Outlet />
-      </SettingsShell>
-    </>
-  );
-}
+    throw settingsRedirect(location.pathname, location.search);
+  },
+});

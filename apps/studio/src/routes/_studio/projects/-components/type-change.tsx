@@ -1,5 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { useLocation, useNavigate } from '@tanstack/react-router';
 import { projectType } from '@texivora/kernel';
 import {
   AlertDialog,
@@ -25,6 +25,7 @@ import {
   changeProjectType,
   type listProjects,
 } from '../../../../server/functions';
+import { useSettingsNavigate } from '../../-settings/mask';
 import { projectTypes } from '../../-utils/project-types';
 
 export function ProjectTypeChange({
@@ -37,6 +38,24 @@ export function ProjectTypeChange({
   focusTarget?: string;
 }) {
   const navigate = useNavigate();
+  const navigateSettings = useSettingsNavigate();
+  const settingsOpen = useLocation({
+    select: (location) => location.search.settings !== undefined,
+  });
+
+  function clearConfirmation() {
+    return settingsOpen
+      ? navigateSettings({ confirmType: undefined }, true)
+      : navigate({
+          to: '.',
+          search: (previous) => ({
+            ...previous,
+            panel: undefined,
+            type: undefined,
+          }),
+        });
+  }
+
   const queryClient = useQueryClient();
   const before = projectTypes[project.type];
   const after = projectTypes[target];
@@ -47,13 +66,13 @@ export function ProjectTypeChange({
     mutationFn: changeProjectType,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['applications'] });
-      await navigate({ to: '.', search: {} });
+      await clearConfirmation();
     },
   });
 
   function close() {
     if (!mutation.isPending) {
-      void navigate({ to: '.', search: {} });
+      void clearConfirmation();
     }
   }
 

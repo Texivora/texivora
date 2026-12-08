@@ -1,5 +1,5 @@
 import { cn } from '@texivora/ui/lib/utils';
-import { Boxes, ChevronRight, Layers, Palette } from 'lucide-react';
+import { Boxes, ChevronRight, Keyboard, Layers, Palette } from 'lucide-react';
 import { SettingsLink } from './link';
 import { useSettings } from './use-settings';
 
@@ -20,6 +20,12 @@ function SettingsIdentity() {
 }
 
 const links = [
+  {
+    section: 'keybindings',
+    path: 'keybindings',
+    label: 'Keyboard shortcuts',
+    icon: Keyboard,
+  },
   {
     section: 'appearance',
     path: 'appearance',

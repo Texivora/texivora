@@ -4,14 +4,26 @@ import { SettingsLink } from './link';
 import { useSettings } from './use-settings';
 
 export function SettingsMobileBar() {
-  const { isHub, isDetail, isNew, section, selected, application, close } =
-    useSettings();
+  const {
+    isHub,
+    isDetail,
+    isNew,
+    section,
+    selected,
+    application,
+    close,
+    parentWorkspaceId,
+  } = useSettings();
   const list = section === 'workspaces' ? 'workspaces' : 'applications';
   const resource = section === 'workspaces' ? selected : application;
   let title = section === 'workspaces' ? 'Workspaces' : 'Projects';
 
   if (section === 'appearance') {
     title = 'Appearance';
+  }
+
+  if (section === 'keybindings') {
+    title = 'Keyboard shortcuts';
   }
 
   if (isHub) {
@@ -31,8 +43,16 @@ export function SettingsMobileBar() {
         {isHub ? null : (
           <Button variant='ghost' size='icon' asChild>
             <SettingsLink
-              path={isDetail || isNew ? list : ''}
-              aria-label='Back'
+              path={
+                parentWorkspaceId
+                  ? `workspaces/${parentWorkspaceId}`
+                  : isDetail || isNew
+                    ? list
+                    : ''
+              }
+              aria-label={
+                parentWorkspaceId ? 'Back to workspace settings' : 'Back'
+              }
               replace
             >
               <ChevronLeft />

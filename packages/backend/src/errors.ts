@@ -3,6 +3,7 @@ import type {
   AccessDeniedError,
   AuthenticationRequiredError,
   PayloadTooLargeError,
+  RevisionConflictError,
 } from '@texivora/kernel';
 import { z } from 'zod';
 
@@ -76,4 +77,5 @@ export type BackendError =
   | GitHubError
   | InvalidInputError
   | PayloadTooLargeError
+  | RevisionConflictError
   | StorageError;

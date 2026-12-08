@@ -1,0 +1,49 @@
+import { pageDocument, pageName } from '@texivora/kernel';
+import { z } from 'zod';
+import { Pages } from '../../services/pages';
+import { define } from './define';
+
+const projectInput = z.object({ projectId: z.uuid() }).strict();
+const pageInput = projectInput.extend({ pageId: z.uuid() });
+const createInput = projectInput.extend({ name: pageName });
+const saveInput = pageInput.extend({
+  expectedRevision: z
+    .number()
+    .int()
+    .positive()
+    .max(Number.MAX_SAFE_INTEGER - 1),
+  name: pageName,
+  document: pageDocument,
+});
+
+export const pages = {
+  list: define
+    .member('pages.list')
+    .input(projectInput)
+    .run(({ projectId }) =>
+      Pages.use((service) => service.listPages(projectId)),
+    ),
+  get: define
+    .member('page.read')
+    .input(pageInput)
+    .run(({ projectId, pageId }) =>
+      Pages.use((service) => service.getPage(projectId, pageId)),
+    ),
+  create: define
+    .member('page.create')
+    .input(createInput)
+    .run(({ projectId, name }) =>
+      Pages.use((service) => service.createPage(projectId, name)),
+    ),
+  save: define
+    .member('page.save')
+    .input(saveInput)
+    .run(({ projectId, pageId, expectedRevision, name, document }) =>
+      Pages.use((service) =>
+        service.savePage(projectId, pageId, expectedRevision, {
+          name,
+          document,
+        }),
+      ),
+    ),
+};

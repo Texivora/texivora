@@ -1,12 +1,21 @@
+import { useHotkey } from '@tanstack/react-hotkeys';
 import { useQuery } from '@tanstack/react-query';
 import {
   createFileRoute,
   Link,
   Outlet,
+  redirect,
   useLocation,
+  useNavigate,
 } from '@tanstack/react-router';
-import { projectType } from '@texivora/kernel';
+import { projectType, supportsPages } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@texivora/ui/components/dropdown-menu';
 import {
   Select,
   SelectContent,
@@ -14,33 +23,71 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@texivora/ui/components/select';
+import { cn } from '@texivora/ui/lib/utils';
+import {
+  ExternalLink,
+  MoreHorizontal,
+  PanelLeft,
+  Settings2,
+  Share2,
+} from 'lucide-react';
 import { z } from 'zod';
-import { ApplicationIcon } from '../-components/projects/icon';
+import { StudioHeaderSlot } from '../-components/shell/header';
 import { SettingsLink } from '../-settings/link';
+import { hasOpenDialog, studioKeys } from '../-utils/keybindings';
 import { projectTypes } from '../-utils/project-types';
 import { applicationQueryOptions, loadStudioData } from '../-utils/queries';
 import { SharingDialog } from '../applications/-components/sharing-dialog';
+import { PageCreation } from './-components/editor/page-creation';
+import { ProjectTools } from './-components/tools';
 import { ProjectTypeChange } from './-components/type-change';
 
 const searchSchema = z.object({
-  panel: z.enum(['sharing', 'type']).optional().catch(undefined),
+  projectSidebar: z.boolean().optional().catch(undefined),
+  panel: z.enum(['sharing', 'type', 'new-page']).optional().catch(undefined),
   type: projectType.optional().catch(undefined),
 });
 
 export const Route = createFileRoute('/_studio/projects/$projectId')({
   validateSearch: searchSchema,
-  loader: ({ context }) => loadStudioData(context.queryClient),
+  loader: async ({ context, params, location }) => {
+    const data = await loadStudioData(context.queryClient);
+    const project = data.applications.find(
+      (item) => item.id === params.projectId,
+    );
+
+    if (
+      location.pathname.replace(/\/$/, '') ===
+        `/projects/${params.projectId}` &&
+      project &&
+      supportsPages(project.type) &&
+      data.workspaces.some((workspace) => workspace.id === project.workspaceId)
+    ) {
+      throw redirect({
+        to: '/projects/$projectId/pages/$pageId',
+        params: { projectId: project.id, pageId: project.id },
+        search: true,
+        replace: true,
+      });
+    }
+
+    return data;
+  },
   component: Project,
 });
 
 function Project() {
   const { projectId } = Route.useParams();
   const { panel, type } = Route.useSearch();
-  const navigate = Route.useNavigate();
+  const navigate = useNavigate();
   const initialData = Route.useLoaderData();
   const settingsOpen = useLocation({
-    select: (location) => location.pathname.includes('/settings'),
+    select: (location) => location.search.settings !== undefined,
   });
+  const editorOpen = useLocation({
+    select: (location) => location.pathname.includes('/pages/'),
+  });
+  const locationSearch = useLocation({ select: (location) => location.search });
   const query = useQuery({
     ...applicationQueryOptions(),
     initialData: initialData.applications,
@@ -48,6 +95,39 @@ function Project() {
   const project = query.data.find((item) => item.id === projectId);
   const canManage = initialData.workspaces.some(
     (workspace) => workspace.id === project?.workspaceId,
+  );
+
+  const canvasOpen = editorOpen && !!project && supportsPages(project.type);
+  const sidebarVisible =
+    searchSchema.parse(locationSearch).projectSidebar ?? !canvasOpen;
+
+  function toggleSidebar() {
+    if (!hasOpenDialog()) {
+      void navigate({
+        to: '.',
+        search: (previous) => ({
+          ...previous,
+          projectSidebar: !sidebarVisible,
+        }),
+      });
+    }
+  }
+
+  useHotkey(studioKeys.sidebar, toggleSidebar, {
+    ignoreInputs: false,
+    preventDefault: true,
+  });
+  useHotkey(
+    studioKeys.share,
+    () => {
+      if (canManage && !hasOpenDialog()) {
+        void navigate({
+          to: '.',
+          search: (previous) => ({ ...previous, panel: 'sharing' }),
+        });
+      }
+    },
+    { ignoreInputs: false, preventDefault: true },
   );
 
   if (query.isError) {
@@ -72,127 +152,191 @@ function Project() {
   const definition = projectTypes[project.type];
 
   return (
-    <section className='grid h-dvh min-w-0 grid-rows-[auto_auto_minmax(0,1fr)] overflow-hidden sm:grid-cols-[12rem_minmax(0,1fr)] sm:grid-rows-[auto_minmax(0,1fr)]'>
-      <aside
-        className='min-h-0 overflow-y-auto border-r bg-card/70 p-4 pt-6 sm:row-span-2'
-        aria-label='Project tools'
+    <>
+      <section
+        className={cn(
+          'grid h-full min-h-0 min-w-0 grid-rows-[minmax(0,1fr)] overflow-hidden',
+          sidebarVisible &&
+            'grid-cols-[10rem_minmax(0,1fr)] sm:grid-cols-[12rem_minmax(0,1fr)]',
+        )}
       >
-        <div className='mb-4 flex h-10 items-center gap-2'>
-          <ApplicationIcon
-            name={project.name}
-            url={project.icon.url}
-            monogramColor={project.icon.monogramColor}
-            className='size-7'
-          />
-          <h1 className='min-w-0 truncate text-sm font-semibold'>
-            {project.name}
-          </h1>
-        </div>
-        <p className='mb-4 text-xs font-medium text-muted-foreground'>
-          {definition.label}
-        </p>
-        <div className='hidden sm:block'>
-          {definition.tools.map((tool) => (
-            <div
-              key={tool}
-              className='mb-3 flex items-center justify-between text-sm text-muted-foreground'
-            >
-              <span>{tool}</span>
-              <span className='text-[10px]'>Planned</span>
-            </div>
-          ))}
-        </div>
-      </aside>
-      <header
-        data-slot='page-header'
-        className='flex flex-wrap items-center justify-end gap-3 border-b bg-card px-5 py-3 sm:col-start-2'
-      >
-        {canManage ? (
-          <Select
-            value={project.type}
-            onValueChange={(value) => {
-              const next = projectType.parse(value);
-
-              if (next !== project.type) {
-                void navigate({ search: { panel: 'type', type: next } });
-              }
-            }}
+        {!sidebarVisible && <h1 className='sr-only'>{project.name}</h1>}
+        {sidebarVisible && (
+          <aside
+            className='min-h-0 overflow-y-auto border-r bg-card/70 p-4 pt-6 '
+            aria-label='Project tools'
           >
-            <SelectTrigger
-              id='project-type'
-              aria-label='Project type'
-              className='h-8 w-auto border-0 bg-transparent text-xs shadow-none'
-            >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              {projectType.options.map((value) => {
-                const Icon = projectTypes[value].icon;
+            <ProjectTools project={project} canManage={canManage} />
+          </aside>
+        )}
+        <StudioHeaderSlot name='sidebar'>
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon-sm'
+            aria-label='Toggle project sidebar'
+            aria-pressed={sidebarVisible}
+            className='cursor-pointer'
+            onClick={toggleSidebar}
+          >
+            <PanelLeft />
+          </Button>
+        </StudioHeaderSlot>
+        <StudioHeaderSlot name='type'>
+          {canManage ? (
+            <Select
+              value={project.type}
+              onValueChange={(value) => {
+                const next = projectType.parse(value);
 
-                return (
-                  <SelectItem key={value} value={value}>
-                    <Icon className='size-4' />
-                    {projectTypes[value].label}
-                  </SelectItem>
-                );
-              })}
-            </SelectContent>
-          </Select>
-        ) : (
-          <span className='text-xs text-muted-foreground'>
-            {definition.label}
-          </span>
-        )}
-        {canManage && (
-          <>
-            <Button variant='ghost' size='sm' asChild>
-              <SettingsLink path={`applications/${project.id}`}>
-                Manage project
-              </SettingsLink>
-            </Button>
-            <Button variant='outline' size='sm' asChild>
-              <Link to='.' search={{ panel: 'sharing' }}>
-                Share project
-              </Link>
-            </Button>
-          </>
-        )}
-      </header>
-      {!settingsOpen &&
-        panel === 'type' &&
-        type &&
-        type !== project.type &&
-        canManage && (
-          <ProjectTypeChange
-            key={`${project.id}:${type}`}
-            project={project}
-            target={type}
-          />
-        )}
-      <div className='flex min-h-0 min-w-0 items-center justify-center overflow-auto p-8 sm:col-start-2'>
-        <div className='max-w-lg space-y-3'>
-          <definition.icon className='size-8 text-muted-foreground' />
-          <h2 className='text-xl font-semibold'>
-            Your {definition.label.toLowerCase()} workspace
-          </h2>
-          <p className='text-sm text-muted-foreground'>
-            {project.description || definition.description}
-          </p>
-          <p className='text-sm text-muted-foreground'>
-            Project setup is ready. The visual builder and project tools are the
-            next implementation phase.
-          </p>
+                if (next !== project.type) {
+                  void navigate({
+                    to: '.',
+                    search: (previous) => ({
+                      ...previous,
+                      panel: 'type',
+                      type: next,
+                    }),
+                  });
+                }
+              }}
+            >
+              <SelectTrigger
+                id='project-type'
+                aria-label='Project type'
+                className='h-8 w-auto border-0 bg-transparent text-xs shadow-none max-sm:w-9 max-sm:px-1'
+              >
+                <definition.icon className='size-4 sm:hidden' />
+                <SelectValue className='hidden sm:inline' />
+              </SelectTrigger>
+              <SelectContent>
+                {projectType.options.map((value) => {
+                  const Icon = projectTypes[value].icon;
+
+                  return (
+                    <SelectItem key={value} value={value}>
+                      <Icon className='size-4' />
+                      {projectTypes[value].label}
+                    </SelectItem>
+                  );
+                })}
+              </SelectContent>
+            </Select>
+          ) : (
+            <span className='text-xs text-muted-foreground'>
+              {definition.label}
+            </span>
+          )}
+        </StudioHeaderSlot>
+        <StudioHeaderSlot name='actions'>
           {project.externalUrl && (
-            <Button variant='outline' asChild>
-              <a href={project.externalUrl} target='_blank' rel='noreferrer'>
-                Open connected site
+            <Button variant='ghost' size='icon-sm' asChild>
+              <a
+                href={project.externalUrl}
+                target='_blank'
+                rel='noreferrer'
+                aria-label='Open connected site'
+                title='Open connected site'
+                className='cursor-pointer'
+              >
+                <ExternalLink className='size-4' />
               </a>
             </Button>
           )}
-        </div>
-      </div>
-      {!settingsOpen && <SharingDialog />}
-      <Outlet />
-    </section>
+          {canManage && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant='ghost'
+                  size='icon-sm'
+                  aria-label='Project actions'
+                  className='cursor-pointer'
+                >
+                  <MoreHorizontal />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align='end'>
+                <DropdownMenuItem asChild className='cursor-pointer'>
+                  <SettingsLink path={`applications/${project.id}`}>
+                    <Settings2 className='size-4' />
+                    Manage project
+                  </SettingsLink>
+                </DropdownMenuItem>
+                <DropdownMenuItem asChild className='cursor-pointer'>
+                  <Link
+                    to='.'
+                    search={(previous) => ({ ...previous, panel: 'sharing' })}
+                  >
+                    <Share2 className='size-4' />
+                    Share project
+                  </Link>
+                </DropdownMenuItem>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+        </StudioHeaderSlot>
+        {!settingsOpen &&
+          panel === 'type' &&
+          type &&
+          type !== project.type &&
+          canManage && (
+            <ProjectTypeChange
+              key={`${project.id}:${type}`}
+              project={project}
+              target={type}
+            />
+          )}
+        {editorOpen ? (
+          <div
+            className={cn(
+              'min-h-0 min-w-0 overflow-hidden',
+              sidebarVisible && 'sm:col-start-2',
+            )}
+          >
+            <Outlet />
+          </div>
+        ) : (
+          <div
+            className={cn(
+              'flex min-h-0 min-w-0 items-center justify-center overflow-auto p-8',
+              sidebarVisible && 'sm:col-start-2',
+            )}
+          >
+            <div className='max-w-lg space-y-3'>
+              <definition.icon className='size-8 text-muted-foreground' />
+              <h2 className='text-xl font-semibold'>
+                Your {definition.label.toLowerCase()} workspace
+              </h2>
+              <p className='text-sm text-muted-foreground'>
+                {project.description || definition.description}
+              </p>
+              <p className='text-sm text-muted-foreground'>
+                Project setup is ready. The visual builder and project tools are
+                the next implementation phase.
+              </p>
+              {project.externalUrl && (
+                <Button variant='outline' asChild>
+                  <a
+                    href={project.externalUrl}
+                    target='_blank'
+                    rel='noreferrer'
+                  >
+                    Open connected site
+                  </a>
+                </Button>
+              )}
+            </div>
+          </div>
+        )}
+        {!settingsOpen && <SharingDialog />}
+        {canManage && supportsPages(project.type) && (
+          <PageCreation
+            projectId={project.id}
+            open={!settingsOpen && panel === 'new-page'}
+          />
+        )}
+        {!editorOpen && <Outlet />}
+      </section>
+    </>
   );
 }

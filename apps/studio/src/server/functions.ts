@@ -5,6 +5,7 @@ import {
   getApplicationAccessInput,
   getApplicationInput,
   getInvitationInput,
+  getPageInput,
   getProjectInput,
   getWorkspaceInput,
 } from './input';
@@ -16,6 +17,18 @@ export const getAppearance = createServerFn({ method: 'GET' }).handler(() =>
 export const listProjects = createServerFn({ method: 'GET' }).handler(() =>
   getOperations().projects.list(),
 );
+export const listPages = createServerFn({ method: 'GET' })
+  .validator(getPageInput('list'))
+  .handler(({ data }) => getOperations().pages.list(data));
+export const getPage = createServerFn({ method: 'GET' })
+  .validator(getPageInput('get'))
+  .handler(({ data }) => getOperations().pages.get(data));
+export const createPage = createServerFn({ method: 'POST' })
+  .validator(getPageInput('create'))
+  .handler(({ data }) => getOperations().pages.create(data));
+export const savePage = createServerFn({ method: 'POST' })
+  .validator(getPageInput('save'))
+  .handler(({ data }) => getOperations().pages.save(data));
 export const createProject = createServerFn({ method: 'POST' })
   .validator(getProjectInput('create'))
   .handler(({ data }) => getOperations().projects.create(data));

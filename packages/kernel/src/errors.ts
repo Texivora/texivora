@@ -13,6 +13,13 @@ const createPlatformError = createError({
 
 export const PlatformError = createPlatformError.Error;
 
+export class RevisionConflictError extends createPlatformError({
+  code: 'revision_conflict',
+  status: 409,
+})
+  .defineContext(z.undefined())
+  .implement(() => 'This page changed. Reload it before saving again.') {}
+
 export class PayloadTooLargeError extends createPlatformError({
   code: 'payload_too_large',
   status: 413,

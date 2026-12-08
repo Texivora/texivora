@@ -15,9 +15,11 @@ import { UpdateNotice } from './_studio/-components/shell/update-notice';
 import { Feedback } from './_studio/-feedback/feedback';
 import { feedbackQueryOptions } from './_studio/-feedback/query';
 import { StudioShell } from './_studio/-layout';
+import { settingsSearchSchema } from './_studio/-settings/location';
 import { appearanceQueryOptions } from './_studio/-utils/appearance';
 
 const searchSchema = z.object({
+  ...settingsSearchSchema.omit({ panel: true, type: true }).shape,
   createProject: z.literal(true).optional().catch(undefined),
   creationStep: z.enum(['workspace', 'details']).optional().catch(undefined),
   createWorkspace: z.literal(true).optional().catch(undefined),

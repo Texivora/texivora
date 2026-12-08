@@ -21,6 +21,7 @@ import { useWorkspace } from '../../-hooks/workspace';
 import { SettingsLink } from '../../-settings/link';
 import { NewProjectLink } from '../projects/creation/link';
 import { ApplicationIcon } from '../projects/icon';
+import { useProjectPreview } from './preview';
 
 export function StudioNavigation() {
   const {
@@ -30,6 +31,7 @@ export function StudioNavigation() {
     selected,
     applicationId,
   } = useWorkspace();
+  const preview = useProjectPreview();
   const { setOpenMobile, state, isMobile } = useSidebar();
   const compact =
     Boolean(applicationId) || (state === 'collapsed' && !isMobile);
@@ -112,12 +114,27 @@ export function StudioNavigation() {
                           to='/projects/$projectId'
                           params={{ projectId: application.id }}
                           aria-label={application.name}
+                          onPointerEnter={() => {
+                            if (compact) {
+                              preview.show(application.id);
+                            }
+                          }}
+                          onPointerLeave={preview.leave}
+                          onFocus={() => {
+                            if (compact) {
+                              preview.show(application.id);
+                            }
+                          }}
+                          onBlur={preview.leave}
                           aria-current={
                             application.id === applicationId
                               ? 'page'
                               : undefined
                           }
-                          onClick={() => setOpenMobile(false)}
+                          onClick={() => {
+                            setOpenMobile(false);
+                            preview.close();
+                          }}
                         >
                           <ApplicationIcon
                             name={application.name}

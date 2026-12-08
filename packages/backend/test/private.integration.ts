@@ -103,6 +103,31 @@ const memberCalls = {
         type: 'static-site',
       }),
   },
+  pages: {
+    get: () => operations.pages.get({ projectId: id, pageId: id }),
+    list: () => operations.pages.list({ projectId: id }),
+    create: () => operations.pages.create({ projectId: id, name: 'Page' }),
+    save: () =>
+      operations.pages.save({
+        projectId: id,
+        pageId: id,
+        expectedRevision: 1,
+        name: 'Page',
+        document: {
+          version: 1,
+          nodes: [
+            {
+              id: 'root',
+              type: 'container',
+              parentId: null,
+              layout: 'vertical',
+              gap: 'medium',
+              padding: 'medium',
+            },
+          ],
+        },
+      }),
+  },
   session: {},
   workspaces: {
     list: () => operations.workspaces.list(),
@@ -111,7 +136,7 @@ const memberCalls = {
     delete: () => operations.workspaces.delete({ id }),
   },
 } satisfies {
-  [Category in keyof OperationCalls]: Category extends 'appearance'
+  [Category in keyof OperationCalls]: Category extends 'appearance' | 'pages'
     ? Calls<Category>
     : Omit<Calls<Category>, 'get'>;
 };

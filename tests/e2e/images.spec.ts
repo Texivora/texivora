@@ -1,6 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { studioOrigin } from '../../scripts/browser-config.mjs';
-import { createAccount, createApplication, createWorkspace } from './helpers';
+import {
+  createAccount,
+  createApplication,
+  createWorkspace,
+  showProjectTools,
+} from './helpers';
 
 test('application icons default to a monogram and can be uploaded and switched', async ({
   page,
@@ -95,6 +100,7 @@ test('application icons default to a monogram and can be uploaded and switched',
     new RegExp(`/settings/applications/${applicationId}$`),
   );
   await page.goto(applicationUrl);
+  await showProjectTools(page);
   await expect(
     page.locator(
       'main [aria-label="Project tools"] [data-slot="avatar-fallback"]',
@@ -180,9 +186,7 @@ test('workspace images persist privately and fall back to initials', async ({
   await expect(switcher.locator('[data-slot="avatar-fallback"]')).toHaveText(
     'G',
   );
-  await page.goto(
-    workspaceUrl.replace('/workspaces/', '/settings/workspaces/'),
-  );
+  await page.getByRole('link', { name: 'Edit workspace', exact: true }).click();
   const png = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jG5kAAAAASUVORK5CYII=',
     'base64',
