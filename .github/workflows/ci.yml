@@ -143,9 +143,9 @@ jobs:
   notify-deploy:
     name: Notify Discord of deployment
     needs: [affected, deploy, release]
-    # Suppress intermediate deploy announcements while a version PR is pending.
-    # Its merged main run waits for both deployment and release preparation.
-    if: ${{ !cancelled() && needs.deploy.result == 'success' && needs.release.result == 'success' && needs.release.outputs.release_pr == '' }}
+    # Waits for release preparation. Apps a pending version PR redeploys are
+    # announced by its merged main run; every other deployed app is announced now.
+    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -154,6 +154,7 @@ jobs:
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_DEPLOYS }}
           APPS: ${{ needs.affected.outputs.deploy }}
+          PENDING: ${{ needs.release.outputs.pending_deploys || '[]' }}
           REPOSITORY_URL: ${{ github.server_url }}/${{ github.repository }}
           SHA: ${{ github.sha }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -165,9 +166,16 @@ jobs:
 
           PAYLOAD=$(node --input-type=module <<'NODE'
           import { readFileSync } from 'node:fs';
+          import { announcedApps } from './scripts/affected.mjs';
           import { readReleaseNotes } from './scripts/tag-releases.mjs';
 
-          const projects = JSON.parse(process.env.APPS).map((app) => {
+          const apps = announcedApps(JSON.parse(process.env.APPS), JSON.parse(process.env.PENDING));
+
+          if (apps.length === 0) {
+            process.exit(0);
+          }
+
+          const projects = apps.map((app) => {
             const directory = `apps/${app}`;
             const { name, version } = JSON.parse(readFileSync(`${directory}/package.json`, 'utf8'));
             const notes = readReleaseNotes(readFileSync(`${directory}/CHANGELOG.md`, 'utf8'), version);
@@ -201,8 +209,8 @@ jobs:
 
   notify-failure:
     name: Notify Discord on failure
-    needs: [passed, deploy]
-    if: always() && (needs.passed.result == 'failure' || needs.deploy.result == 'failure')
+    needs: [passed, deploy, release]
+    if: always() && (needs.passed.result == 'failure' || needs.deploy.result == 'failure' || needs.release.result == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -211,6 +219,7 @@ jobs:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_DEPLOYS }}
           PASSED_RESULT: ${{ needs.passed.result }}
           DEPLOY_RESULT: ${{ needs.deploy.result }}
+          RELEASE_RESULT: ${{ needs.release.result }}
           EVENT_NAME: ${{ github.event_name }}
           REF_NAME: ${{ github.ref_name }}
           RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
@@ -222,6 +231,8 @@ jobs:
 
           if [ "$DEPLOY_RESULT" = "failure" ]; then
             TITLE="❌ Deploy failed"
+          elif [ "$RELEASE_RESULT" = "failure" ]; then
+            TITLE="❌ Release preparation failed"
           else
             TITLE="❌ CI failed"
           fi
@@ -232,9 +243,10 @@ jobs:
             --arg event "$EVENT_NAME" \
             --arg passed "$PASSED_RESULT" \
             --arg deploy "$DEPLOY_RESULT" \
+            --arg release "$RELEASE_RESULT" \
             --arg url "$RUN_URL" \
             --arg ts "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
-            '{embeds: [{title: $title, description: ("`" + $ref + "` · " + $event + "\nCI: `" + $passed + "` · Deploy: `" + $deploy + "`\n[View run](" + $url + ")"), url: $url, color: 15548997, timestamp: $ts}]}')
+            '{embeds: [{title: $title, description: ("`" + $ref + "` · " + $event + "\nCI: `" + $passed + "` · Deploy: `" + $deploy + "` · Release: `" + $release + "`\n[View run](" + $url + ")"), url: $url, color: 15548997, timestamp: $ts}]}')
 
           HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
             -H "Content-Type: application/json" \
@@ -256,6 +268,7 @@ jobs:
       actions: write
     outputs:
       release_pr: ${{ steps.changesets.outputs.pr-number }}
+      pending_deploys: ${{ steps.pending.outputs.pending_deploys }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -279,6 +292,13 @@ jobs:
           version-script: pnpm version:packages
           commit-message: "chore(release): version projects"
           pr-title: "chore(release): version projects"
+      # The version merge redeploys only what the version PR changes.
+      - name: List apps the release PR redeploys
+        id: pending
+        if: steps.changesets.outputs.pr-number != ''
+        run: |
+          git fetch origin changeset-release/main
+          node scripts/affected.mjs pending "$GITHUB_SHA" FETCH_HEAD >> "$GITHUB_OUTPUT"
       # GITHUB_TOKEN-created PRs do not trigger pull_request workflows.
       # workflow_dispatch is allowed and runs the same CI, which then merges the PR.
       - name: Run CI for the release PR

@@ -5,7 +5,11 @@ import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
-import { isReleaseMetadataOnly, resolveAffected } from './affected.mjs';
+import {
+  announcedApps,
+  isReleaseMetadataOnly,
+  resolveAffected,
+} from './affected.mjs';
 
 const workspace = [
   {
@@ -277,6 +281,90 @@ test('real Git baselines preserve validation and independent failed-deploy retri
     assert.deepEqual(plan(), { packages: [], e2e: [], deploy: ['studio'] });
     git('tag', '--delete', 'validated/main');
     assert.deepEqual(plan().e2e, ['studio', 'website']);
+  } finally {
+    if (
+      dirname(resolve(directory)) !== resolve(tmpdir()) ||
+      !basename(directory).startsWith('texivora-ci-')
+    ) {
+      throw new Error('Unexpected temporary repository path.');
+    }
+
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('deploys are announced now unless the pending version PR redeploys them', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'texivora-ci-'));
+
+  function git(...args) {
+    return execFileSync('git', args, {
+      cwd: directory,
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'pipe'],
+    }).trim();
+  }
+
+  function write(file, value) {
+    const target = join(directory, file);
+    mkdirSync(dirname(target), { recursive: true });
+    writeFileSync(target, JSON.stringify(value));
+  }
+
+  function pending(from, to) {
+    const output = execFileSync(
+      process.execPath,
+      [
+        fileURLToPath(new URL('./affected.mjs', import.meta.url)),
+        'pending',
+        from,
+        to,
+      ],
+      { cwd: directory, encoding: 'utf8' },
+    ).trim();
+    assert.match(output, /^pending_deploys=/);
+
+    return JSON.parse(output.slice('pending_deploys='.length));
+  }
+
+  const studio = { name: '@texivora/studio', version: '0.1.0' };
+  const ui = { name: '@texivora/ui', version: '0.1.0' };
+
+  try {
+    git('init', '-q');
+    git('config', 'user.name', 'CI test');
+    git('config', 'user.email', 'ci@example.test');
+    write('apps/studio/package.json', studio);
+    write('apps/website/package.json', {
+      name: '@texivora/website',
+      version: '0.1.0',
+      dependencies: { '@texivora/ui': 'workspace:*' },
+    });
+    write('packages/ui/package.json', ui);
+    write('pnpm-lock.yaml', { lockfileVersion: 1 });
+    git('add', '.');
+    git('commit', '-qm', 'Feature with a lockfile change');
+    const feature = git('rev-parse', 'HEAD');
+
+    // A Studio-only changeset: the version merge redeploys Studio, not Website.
+    git('switch', '-qc', 'changeset-release/main');
+    write('apps/studio/package.json', { ...studio, version: '0.2.0' });
+    git('commit', '-qam', 'Version Studio');
+    assert.deepEqual(pending(feature, 'HEAD'), ['studio']);
+    assert.deepEqual(announcedApps(['studio', 'website'], ['studio']), [
+      'website',
+    ]);
+
+    // A shared package bump redeploys both apps, so both wait.
+    write('packages/ui/package.json', { ...ui, version: '0.2.0' });
+    git('commit', '-qam', 'Version UI');
+    assert.deepEqual(pending(feature, 'HEAD'), ['studio', 'website']);
+    assert.deepEqual(
+      announcedApps(['studio', 'website'], ['studio', 'website']),
+      [],
+    );
+
+    // An unreadable version PR defers nothing rather than dropping announcements.
+    assert.deepEqual(pending(feature, 'missing-branch'), []);
   } finally {
     if (
       dirname(resolve(directory)) !== resolve(tmpdir()) ||

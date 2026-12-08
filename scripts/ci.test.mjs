@@ -23,6 +23,7 @@ function jobRuns(job, { github, needs, cancelled = false, skipped = false }) {
   return runInNewContext(guard.replace(/^\$\{\{\s*|\s*\}\}$/g, ''), {
     github,
     needs,
+    always: () => true,
     cancelled: () => cancelled,
   });
 }
@@ -58,44 +59,55 @@ test('release jobs proceed after passing CI with skipped browser tests', () => {
   }
 });
 
-test('Discord waits for successful release and deployment without a pending version PR', () => {
+test('Discord announces successful deploys and reports failed release preparation', () => {
   const context = {
     needs: {
+      passed: { result: 'success' },
       deploy: { result: 'success' },
-      release: { result: 'success', outputs: { release_pr: '' } },
+      release: { result: 'success' },
     },
     skipped: true,
   };
-  assert.equal(jobRuns('notify-deploy', context), true);
+
+  // Release results only decide which apps are deferred, never whether to announce.
+  for (const result of ['success', 'failure', 'skipped']) {
+    assert.equal(
+      jobRuns('notify-deploy', {
+        ...context,
+        needs: { ...context.needs, release: { result } },
+      }),
+      true,
+      `release: ${result}`,
+    );
+  }
+
   assert.equal(
     jobRuns('notify-deploy', { ...context, cancelled: true }),
     false,
   );
-  assert.equal(
-    jobRuns('notify-deploy', {
-      ...context,
-      needs: {
-        ...context.needs,
-        release: { result: 'success', outputs: { release_pr: '48' } },
-      },
-    }),
-    false,
-  );
 
-  for (const job of ['deploy', 'release']) {
-    for (const result of ['failure', 'cancelled', 'skipped']) {
-      assert.equal(
-        jobRuns('notify-deploy', {
-          ...context,
-          needs: {
-            ...context.needs,
-            [job]: { ...context.needs[job], result },
-          },
-        }),
-        false,
-        `${job}: ${result}`,
-      );
-    }
+  for (const result of ['failure', 'cancelled', 'skipped']) {
+    assert.equal(
+      jobRuns('notify-deploy', {
+        ...context,
+        needs: { ...context.needs, deploy: { result } },
+      }),
+      false,
+      `deploy: ${result}`,
+    );
+  }
+
+  assert.equal(jobRuns('notify-failure', context), false);
+
+  for (const job of ['passed', 'deploy', 'release']) {
+    assert.equal(
+      jobRuns('notify-failure', {
+        ...context,
+        needs: { ...context.needs, [job]: { result: 'failure' } },
+      }),
+      true,
+      job,
+    );
   }
 });
 
