@@ -1,7 +1,8 @@
 import { expect, test } from '@playwright/test';
-
-const website = 'http://localhost:3001';
-const studio = 'http://localhost:3000';
+import {
+  studioOrigin as studio,
+  websiteOrigin as website,
+} from '../../scripts/browser-config.mjs';
 
 test('the website serves its browser favicon as an icon asset', async ({
   request,

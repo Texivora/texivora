@@ -1,6 +1,6 @@
 # Texivora
 
-An AI-optional, modular application platform for creating, operating and sharing applications from one workspace. Agencies, businesses and developers install versioned plugins, configure their behavior, compose experiences and expose capabilities through APIs. jfdevelops is the first customer, not necessarily the product brand.
+An AI-optional app and service builder for creating, operating and sharing projects from one workspace. Agencies, businesses and developers install versioned plugins, configure their behavior, compose experiences and expose capabilities through APIs. jfdevelops is the first customer, not necessarily the product brand.
 
 ## Start here
 
@@ -22,7 +22,7 @@ An AI-optional, modular application platform for creating, operating and sharing
 
 ## First usable release
 
-Create a workspace, register an application, invite a client to that application only, and manage both from a central dashboard. Add audit history and a minimal plugin lifecycle next. Do not wait for AI, a visual builder or a public marketplace to ship this first slice.
+The original central-management alpha is complete. The current priority is project creation and navigation, followed by the application editor. Projects can represent applications, static sites, CMSs or API/backends and evolve without losing stored content. These profiles currently create workspaces for the upcoming tools; the visual canvas, CMS editor and endpoint builder are not implemented. See the [current roadmap priority](docs/roadmap.md#current-priority-project-foundation-and-application-builder).
 
 ## Status
 

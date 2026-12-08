@@ -1,6 +1,6 @@
-import { Link } from '@tanstack/react-router';
 import { cn } from '@texivora/ui/lib/utils';
 import { Boxes, ChevronRight, Layers, Palette } from 'lucide-react';
+import { SettingsLink } from './link';
 import { useSettings } from './use-settings';
 
 function SettingsIdentity() {
@@ -22,20 +22,20 @@ function SettingsIdentity() {
 const links = [
   {
     section: 'appearance',
-    to: '/settings/appearance',
+    path: 'appearance',
     label: 'Appearance',
     icon: Palette,
   },
   {
     section: 'workspaces',
-    to: '/settings/workspaces',
+    path: 'workspaces',
     label: 'Workspaces',
     icon: Layers,
   },
   {
     section: 'applications',
-    to: '/settings/applications',
-    label: 'Applications',
+    path: 'applications',
+    label: 'Projects',
     icon: Boxes,
   },
 ] as const;
@@ -53,9 +53,9 @@ export function SettingsNavigation() {
         className='flex flex-col gap-1 px-3 py-4'
       >
         {links.map((link) => (
-          <Link
+          <SettingsLink
             key={link.section}
-            to={link.to}
+            path={link.path}
             aria-current={section === link.section ? 'page' : undefined}
             className={cn(
               'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
@@ -64,7 +64,7 @@ export function SettingsNavigation() {
           >
             <link.icon className='size-4' />
             {link.label}
-          </Link>
+          </SettingsLink>
         ))}
       </nav>
     </aside>
@@ -80,9 +80,9 @@ export function SettingsHub() {
         className='divide-y overflow-hidden rounded-xl border'
       >
         {links.map((link) => (
-          <Link
+          <SettingsLink
             key={link.section}
-            to={link.to}
+            path={link.path}
             className='flex items-center gap-3 px-4 py-3.5 text-sm font-medium hover:bg-accent focus-visible:bg-accent focus-visible:outline-none'
           >
             <link.icon className='size-4 text-muted-foreground' />
@@ -91,7 +91,7 @@ export function SettingsHub() {
               aria-hidden='true'
               className='size-4 text-muted-foreground'
             />
-          </Link>
+          </SettingsLink>
         ))}
       </nav>
     </div>

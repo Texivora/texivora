@@ -1,23 +1,22 @@
 import { createFileRoute, Outlet } from '@tanstack/react-router';
-import { z } from 'zod';
 import { SettingsShell } from './-settings/layout';
+import { settingsSearchSchema } from './-settings/location';
 import { loadStudioData } from './-utils/queries';
-
-const searchSchema = z.object({
-  workspace: z.uuid().optional().catch(undefined),
-  settingsQuery: z.string().max(100).optional().catch(undefined),
-});
+import { Projects } from './projects';
 
 export const Route = createFileRoute('/_studio/settings')({
-  validateSearch: searchSchema,
+  validateSearch: settingsSearchSchema,
   loader: ({ context }) => loadStudioData(context.queryClient),
   component: Settings,
 });
 
 function Settings() {
   return (
-    <SettingsShell>
-      <Outlet />
-    </SettingsShell>
+    <>
+      <Projects />
+      <SettingsShell>
+        <Outlet />
+      </SettingsShell>
+    </>
   );
 }

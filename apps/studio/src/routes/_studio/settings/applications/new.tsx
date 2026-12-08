@@ -1,24 +1,25 @@
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
-import { ApplicationForm } from '../../-components/application-form';
+import { ApplicationForm } from '../../-components/projects/form';
 import { ApplicationsSettingsLayout } from '../../-settings/layout';
+import { SettingsLink } from '../../-settings/link';
 import { useSettings } from '../../-settings/use-settings';
 
 export const Route = createFileRoute('/_studio/settings/applications/new')({
   component: NewApplication,
 });
 
-function NewApplication() {
+export function NewApplication() {
   const { workspaces } = useSettings();
 
   if (!workspaces.data?.length) {
     return (
       <ApplicationsSettingsLayout
-        title='New application'
-        description='Create a workspace before registering an application.'
+        title='Connect existing site'
+        description='Create a workspace before connecting an existing site.'
       >
         <Button asChild>
-          <Link to='/settings/workspaces'>Manage workspaces</Link>
+          <SettingsLink path='workspaces'>Manage workspaces</SettingsLink>
         </Button>
       </ApplicationsSettingsLayout>
     );
@@ -26,8 +27,8 @@ function NewApplication() {
 
   return (
     <ApplicationsSettingsLayout
-      title='New application'
-      description='Choose a workspace and add the details for your application.'
+      title='Connect existing site'
+      description='Choose a workspace and connect an externally hosted site.'
     >
       <ApplicationForm />
     </ApplicationsSettingsLayout>

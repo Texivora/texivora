@@ -2,6 +2,6 @@ import { createFileRoute, redirect } from '@tanstack/react-router';
 
 export const Route = createFileRoute('/_studio/')({
   beforeLoad: () => {
-    throw redirect({ to: '/applications' });
+    throw redirect({ to: '/projects' });
   },
 });

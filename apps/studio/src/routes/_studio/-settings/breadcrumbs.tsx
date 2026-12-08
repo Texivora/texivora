@@ -1,4 +1,3 @@
-import { Link } from '@tanstack/react-router';
 import {
   Breadcrumb,
   BreadcrumbItem,
@@ -7,6 +6,7 @@ import {
   BreadcrumbPage,
   BreadcrumbSeparator,
 } from '@texivora/ui/components/breadcrumb';
+import { SettingsLink } from './link';
 import { useSettings } from './use-settings';
 
 export function SettingsBreadcrumbs() {
@@ -16,11 +16,8 @@ export function SettingsBreadcrumbs() {
       ? 'Appearance'
       : section === 'workspaces'
         ? 'Workspaces'
-        : 'Applications';
-  const destination =
-    section === 'workspaces'
-      ? '/settings/workspaces'
-      : '/settings/applications';
+        : 'Projects';
+  const destination = section === 'workspaces' ? 'workspaces' : 'applications';
   const name = section === 'workspaces' ? selected?.name : application?.name;
   let detail = null;
   let sectionCrumb = <BreadcrumbPage>{label}</BreadcrumbPage>;
@@ -28,7 +25,7 @@ export function SettingsBreadcrumbs() {
   if (isDetail || isNew) {
     sectionCrumb = (
       <BreadcrumbLink asChild>
-        <Link to={destination}>{label}</Link>
+        <SettingsLink path={destination}>{label}</SettingsLink>
       </BreadcrumbLink>
     );
     detail = (
@@ -36,7 +33,7 @@ export function SettingsBreadcrumbs() {
         <BreadcrumbSeparator />
         <BreadcrumbItem className='min-w-0'>
           <BreadcrumbPage className='truncate font-medium'>
-            {isNew ? 'New application' : (name ?? 'Unavailable')}
+            {isNew ? 'Connect existing site' : (name ?? 'Unavailable')}
           </BreadcrumbPage>
         </BreadcrumbItem>
       </>
@@ -48,7 +45,7 @@ export function SettingsBreadcrumbs() {
       <BreadcrumbList className='flex-nowrap'>
         <BreadcrumbItem className='hidden sm:inline-flex'>
           <BreadcrumbLink asChild>
-            <Link to='/settings'>Settings</Link>
+            <SettingsLink path=''>Settings</SettingsLink>
           </BreadcrumbLink>
         </BreadcrumbItem>
         <BreadcrumbSeparator className='hidden sm:block' />

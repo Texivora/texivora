@@ -36,6 +36,7 @@
     "@jfdevelops/react-layout": "^4.4.1",
     "@jfdevelops/react-layout-adapter-zod": "^1.1.0",
     "@jfdevelops/react-layout-devtools-react": "1.0.0",
+    "@jfdevelops/react-multi-step-form": "1.0.0",
     "@tanstack/query-db-collection": "^1.5.3",
     "@tanstack/react-db": "1.0.0-rc.1.6",
     "@tanstack/react-form": "^1.33.6",

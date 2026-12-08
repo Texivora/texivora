@@ -13,6 +13,7 @@ import { Input } from '@texivora/ui/components/input';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import { authClient } from '../../lib/auth-client';
+import { SilentUpdate } from './-components/silent-update';
 import { invitationSearchSchema } from './-invitation-search';
 import { createAuthLayout } from './-layout';
 
@@ -131,6 +132,7 @@ function LoginPage() {
           </FieldGroup>
         </FieldSet>
       </form>
+      <SilentUpdate ready={isHydrated} />
     </LoginLayout>
   );
 }

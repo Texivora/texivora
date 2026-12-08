@@ -7,7 +7,12 @@ import {
 
 export function useWorkspace() {
   const { user } = useRouteContext({ from: '/_studio' });
-  const { workspaceId, applicationId } = useParams({ strict: false });
+  const {
+    workspaceId,
+    applicationId: legacyApplicationId,
+    projectId,
+  } = useParams({ strict: false });
+  const applicationId = projectId ?? legacyApplicationId;
   const workspaces = useQuery(workspaceQueryOptions());
   const applications = useQuery({
     ...applicationQueryOptions(),

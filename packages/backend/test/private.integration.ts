@@ -89,6 +89,20 @@ const memberCalls = {
         value: { id, title: 'Note', body: '', expectedRevision: 1 },
       }),
   },
+  projects: {
+    list: () => operations.projects.list(),
+    create: () =>
+      operations.projects.create({
+        workspaceId: id,
+        value: { name: 'Project', description: '', type: 'application' },
+      }),
+    changeType: () =>
+      operations.projects.changeType({
+        id,
+        expectedRevision: 1,
+        type: 'static-site',
+      }),
+  },
   session: {},
   workspaces: {
     list: () => operations.workspaces.list(),

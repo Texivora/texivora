@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
-import { createApplication, createWorkspace, signUp } from './helpers';
+import { studioOrigin } from '../../scripts/browser-config.mjs';
+import { createAccount, createApplication, createWorkspace } from './helpers';
 
 test('application icons default to a monogram and can be uploaded and switched', async ({
   page,
@@ -7,7 +8,7 @@ test('application icons default to a monogram and can be uploaded and switched',
 }) => {
   test.setTimeout(90000);
   const suffix = crypto.randomUUID().slice(0, 8);
-  await signUp(page, `icon-owner-${suffix}@example.test`, 'Icon owner');
+  await createAccount(page, `icon-owner-${suffix}@example.test`, 'Icon owner');
   const workspaceUrl = await createWorkspace(page, `Icons ${suffix}`);
   const applicationUrl = await createApplication(
     page,
@@ -38,7 +39,7 @@ test('application icons default to a monogram and can be uploaded and switched',
   }
 
   await page.getByRole('button', { name: 'Change icon', exact: true }).click();
-  await expect(page).toHaveURL(/icon=favicon/);
+  await expect(page).toHaveURL(/icon=monogram/);
   await expect(inUse).toBeVisible();
   await showTab('Custom');
   await expect(page).toHaveURL(/icon=upload/);
@@ -57,6 +58,7 @@ test('application icons default to a monogram and can be uploaded and switched',
     mimeType: 'image/svg+xml',
     buffer: Buffer.from('<svg></svg>'),
   });
+  await expect(picker.getByRole('status')).toHaveText('', { timeout: 20000 });
   await expect(picker.getByRole('alert')).toContainText(
     'Choose a PNG, JPEG or WebP image up to 1 MB',
   );
@@ -74,6 +76,7 @@ test('application icons default to a monogram and can be uploaded and switched',
     mimeType: 'image/png',
     buffer: png,
   });
+  await expect(picker.getByRole('status')).toHaveText('', { timeout: 20000 });
   await expect(inUse).toBeVisible();
   await expect(picker.locator('img')).toBeVisible();
   const stored = await page.request.get(`${endpoint}?source=upload`);
@@ -94,12 +97,12 @@ test('application icons default to a monogram and can be uploaded and switched',
   await page.goto(applicationUrl);
   await expect(
     page.locator(
-      'main [data-slot="page-header"] [data-slot="avatar-fallback"]',
+      'main [aria-label="Project tools"] [data-slot="avatar-fallback"]',
     ),
   ).toHaveText(`P${suffix[0]?.toUpperCase()}`);
   await expect(
     page.locator(
-      'main [data-slot="page-header"] [data-slot="avatar-fallback"]',
+      'main [aria-label="Project tools"] [data-slot="avatar-fallback"]',
     ),
   ).toHaveCSS('background-color', 'rgb(250, 204, 22)');
   await page.setViewportSize({ width: 390, height: 844 });
@@ -126,7 +129,7 @@ test('application icons default to a monogram and can be uploaded and switched',
   }
 
   const other = await browser.newPage();
-  await signUp(other, `icon-other-${suffix}@example.test`, 'Other user');
+  await createAccount(other, `icon-other-${suffix}@example.test`, 'Other user');
   const origin = new URL(page.url()).origin;
 
   for (const method of ['GET', 'POST', 'PUT', 'DELETE']) {
@@ -164,7 +167,11 @@ test('workspace images persist privately and fall back to initials', async ({
 }) => {
   test.setTimeout(90000);
   const suffix = crypto.randomUUID().slice(0, 8);
-  await signUp(page, `image-owner-${suffix}@example.test`, 'Image owner');
+  await createAccount(
+    page,
+    `image-owner-${suffix}@example.test`,
+    'Image owner',
+  );
   const name = `Gallery ${suffix}`;
   const workspaceUrl = await createWorkspace(page, name);
   const workspaceId = workspaceUrl.split('/').at(-1);
@@ -205,13 +212,17 @@ test('workspace images persist privately and fall back to initials', async ({
   expect(await read.body()).toEqual(png);
   const context = await browser.newContext();
   const other = await context.newPage();
-  await signUp(other, `image-other-${suffix}@example.test`, 'Other user');
+  await createAccount(
+    other,
+    `image-other-${suffix}@example.test`,
+    'Other user',
+  );
   expect((await other.request.get(endpoint)).status()).toBe(403);
   expect(
     (
       await other.request.put(endpoint, {
         headers: {
-          origin: 'http://localhost:3000',
+          origin: studioOrigin,
           'content-type': 'image/png',
         },
         data: png,
@@ -221,7 +232,7 @@ test('workspace images persist privately and fall back to initials', async ({
   expect(
     (
       await other.request.delete(endpoint, {
-        headers: { origin: 'http://localhost:3000' },
+        headers: { origin: studioOrigin },
       })
     ).status(),
   ).toBe(403);
@@ -245,24 +256,25 @@ test('workspace images persist privately and fall back to initials', async ({
     (
       await page.request.put(endpoint, {
         headers: {
-          origin: 'http://localhost:3000',
+          origin: studioOrigin,
           'content-type': 'image/png',
         },
         data: '<svg onload="alert(1)"></svg>',
       })
     ).status(),
   ).toBe(400);
-  expect(
-    (
-      await page.request.put(endpoint, {
-        headers: {
-          origin: 'http://localhost:3000',
-          'content-type': 'image/png',
-        },
-        data: Buffer.alloc(1024 * 1024 + 1),
-      })
-    ).status(),
-  ).toBe(413);
+  // Use the browser transport: Workers can reject the upload before consuming
+  // its body, which aborts Playwright's Node request-body reader after the 413.
+  const oversizedStatus = await page.evaluate(async (url) => {
+    const response = await fetch(url, {
+      method: 'PUT',
+      headers: { 'content-type': 'image/png' },
+      body: new Uint8Array(1024 * 1024 + 1),
+    });
+
+    return response.status;
+  }, endpoint);
+  expect(oversizedStatus).toBe(413);
   const remove = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname === endpoint &&

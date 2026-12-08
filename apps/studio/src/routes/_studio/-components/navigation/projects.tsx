@@ -1,0 +1,208 @@
+import { Link } from '@tanstack/react-router';
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from '@texivora/ui/components/context-menu';
+import {
+  SidebarGroup,
+  SidebarGroupAction,
+  SidebarGroupContent,
+  SidebarGroupLabel,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+  useSidebar,
+} from '@texivora/ui/components/sidebar';
+import { cn } from '@texivora/ui/lib/utils';
+import { Plus } from 'lucide-react';
+import { useWorkspace } from '../../-hooks/workspace';
+import { SettingsLink } from '../../-settings/link';
+import { NewProjectLink } from '../projects/creation/link';
+import { ApplicationIcon } from '../projects/icon';
+
+export function StudioNavigation() {
+  const {
+    applications: query,
+    workspaces,
+    selectedId,
+    selected,
+    applicationId,
+  } = useWorkspace();
+  const { setOpenMobile, state, isMobile } = useSidebar();
+  const compact =
+    Boolean(applicationId) || (state === 'collapsed' && !isMobile);
+  const applications = (query.data ?? [])
+    .filter(
+      (application) => !selectedId || application.workspaceId === selectedId,
+    )
+    .sort((a, b) => a.name.localeCompare(b.name));
+
+  function applicationTooltip(application: {
+    name: string;
+    workspaceId: string;
+  }) {
+    if (selectedId) {
+      return application.name;
+    }
+
+    const workspaceName = workspaces.data?.find(
+      (workspace) => workspace.id === application.workspaceId,
+    )?.name;
+
+    return workspaceName
+      ? `${application.name} — ${workspaceName}`
+      : application.name;
+  }
+
+  return (
+    <SidebarGroup className={cn({ 'p-0': compact })}>
+      <nav aria-label='Project navigation'>
+        {!compact && (
+          <>
+            <SidebarGroupLabel>Projects</SidebarGroupLabel>
+            {selected && applications.length ? (
+              <SidebarGroupAction asChild>
+                <NewProjectLink
+                  aria-label='New project'
+                  onClick={() => setOpenMobile(false)}
+                >
+                  <Plus />
+                </NewProjectLink>
+              </SidebarGroupAction>
+            ) : null}
+          </>
+        )}
+        <SidebarGroupContent>
+          <SidebarMenu className={cn({ 'items-center': compact })}>
+            {query.isPending ? (
+              <SidebarMenuItem>
+                <p
+                  role='status'
+                  className='px-2 py-2 text-xs text-muted-foreground'
+                >
+                  Loading applications…
+                </p>
+              </SidebarMenuItem>
+            ) : query.isError ? (
+              <SidebarMenuItem>
+                <p className='px-2 py-2 text-xs text-muted-foreground'>
+                  Unable to load projects.
+                </p>
+                <SidebarMenuButton onClick={() => void query.refetch()}>
+                  Retry
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            ) : applications.length ? (
+              applications.map((application) => (
+                <SidebarMenuItem key={application.id}>
+                  <ContextMenu>
+                    <ContextMenuTrigger asChild>
+                      <SidebarMenuButton
+                        asChild
+                        isActive={application.id === applicationId}
+                        className={cn({
+                          'justify-center rounded-xl group-data-[collapsible=icon]:size-10! group-data-[collapsible=icon]:p-0! data-[active=true]:bg-secondary data-[active=true]:text-secondary-foreground':
+                            compact,
+                        })}
+                        tooltip={applicationTooltip(application)}
+                      >
+                        <Link
+                          to='/projects/$projectId'
+                          params={{ projectId: application.id }}
+                          aria-label={application.name}
+                          aria-current={
+                            application.id === applicationId
+                              ? 'page'
+                              : undefined
+                          }
+                          onClick={() => setOpenMobile(false)}
+                        >
+                          <ApplicationIcon
+                            name={application.name}
+                            url={application.icon.url}
+                            monogramColor={application.icon.monogramColor}
+                            className='size-5 shrink-0 text-[0.5rem]'
+                          />
+                          <span className={cn({ 'sr-only': compact })}>
+                            {application.name}
+                          </span>
+                        </Link>
+                      </SidebarMenuButton>
+                    </ContextMenuTrigger>
+                    <ContextMenuContent>
+                      <ContextMenuItem asChild>
+                        <Link
+                          to='/projects/$projectId'
+                          params={{ projectId: application.id }}
+                        >
+                          Open project
+                        </Link>
+                      </ContextMenuItem>
+                      <ContextMenuItem asChild>
+                        <Link
+                          to='/projects/$projectId'
+                          params={{ projectId: application.id }}
+                          target='_blank'
+                          rel='noreferrer'
+                        >
+                          Open in new tab
+                        </Link>
+                      </ContextMenuItem>
+                      {workspaces.data?.some(
+                        (workspace) => workspace.id === application.workspaceId,
+                      ) && (
+                        <ContextMenuItem asChild>
+                          <SettingsLink path={`applications/${application.id}`}>
+                            Project settings
+                          </SettingsLink>
+                        </ContextMenuItem>
+                      )}
+                    </ContextMenuContent>
+                  </ContextMenu>
+                </SidebarMenuItem>
+              ))
+            ) : compact ? (
+              selected ? (
+                <SidebarMenuItem>
+                  <SidebarMenuButton asChild tooltip='New project'>
+                    <NewProjectLink aria-label='New project'>
+                      <Plus />
+                    </NewProjectLink>
+                  </SidebarMenuButton>
+                </SidebarMenuItem>
+              ) : null
+            ) : (
+              <SidebarMenuItem>
+                <p className='px-2 py-2 text-xs leading-relaxed text-muted-foreground'>
+                  No projects in this workspace yet.
+                </p>
+                {selected ? (
+                  <SidebarMenuButton asChild>
+                    <NewProjectLink onClick={() => setOpenMobile(false)}>
+                      <Plus />
+                      New project
+                    </NewProjectLink>
+                  </SidebarMenuButton>
+                ) : null}
+              </SidebarMenuItem>
+            )}
+            {compact && selected && applications.length > 0 && (
+              <SidebarMenuItem>
+                <SidebarMenuButton asChild tooltip='New project'>
+                  <NewProjectLink
+                    aria-label='New project'
+                    onClick={() => setOpenMobile(false)}
+                  >
+                    <Plus />
+                  </NewProjectLink>
+                </SidebarMenuButton>
+              </SidebarMenuItem>
+            )}
+          </SidebarMenu>
+        </SidebarGroupContent>
+      </nav>
+    </SidebarGroup>
+  );
+}

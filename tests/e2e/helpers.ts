@@ -1,57 +1,61 @@
 import { expect, type Page } from '@playwright/test';
+import { browserAccount } from '../../scripts/browser-account.mjs';
+import { studioOrigin as origin } from '../../scripts/browser-config.mjs';
 
-const origin = 'http://localhost:3000';
-const password = 'Local-test-password-123!';
-
-// Server-rendered buttons ignore clicks until the page hydrates. Only then do
-// the development tools appear. A new server compiles its first page slowly.
+// Wait for Studio itself, independently of optional lazy development tools.
 export async function waitForHydration(page: Page) {
-  await expect(
-    page.getByRole('button', {
-      name: 'Open TanStack Devtools',
-      // An open modal hides the tools from the accessibility tree.
-      includeHidden: true,
-    }),
-  ).toBeAttached({ timeout: 20_000 });
+  await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true', {
+    timeout: 20_000,
+  });
 }
 
-// The fast way to get an account. Use signUpWithForm to test the form itself.
-export async function signUp(page: Page, email: string, name: string) {
-  const response = await page.request.post(`${origin}/api/auth/sign-up/email`, {
-    headers: { origin },
-    data: { email, name, password },
-  });
-  expect(response.status(), await response.text()).toBe(200);
-  await page.goto(`${origin}/applications`);
+// Seed feature-test accounts; signUpWithForm exercises the real signup flow.
+export async function createAccount(page: Page, email: string, name: string) {
+  await page.context().addCookies([
+    {
+      name: 'better-auth.session_token',
+      value: await browserAccount(email, name),
+      url: origin,
+      httpOnly: true,
+      sameSite: 'Lax',
+    },
+  ]);
+  await page.goto(`${origin}/projects`, { waitUntil: 'domcontentloaded' });
   await expect(
-    page.getByRole('heading', { name: 'Applications', exact: true }),
-  ).toBeVisible();
+    page.getByRole('heading', { name: 'Projects', exact: true }),
+  ).toBeVisible({ timeout: 20000 });
   await waitForHydration(page);
 }
 
 export async function signUpWithForm(page: Page, email: string, name: string) {
-  await page.goto('/login');
+  await page.goto('/login', { waitUntil: 'domcontentloaded' });
+  await waitForHydration(page);
   await page.getByRole('link', { name: 'New here? Create an account' }).click();
   await expect(page).toHaveURL(/\/signup$/);
+  await waitForHydration(page);
   await page.getByLabel('Your name').fill(name);
   await page.getByLabel('Email address').fill(email);
-  await page.getByLabel('Password').fill(password);
+  await page.getByLabel('Password').fill('Local-test-password-123!');
   await page
     .getByRole('button', { name: 'Create account', exact: true })
     .click();
   await expect(
-    page.getByRole('heading', { name: 'Applications', exact: true }),
-  ).toBeVisible();
+    page.getByRole('heading', { name: 'Projects', exact: true }),
+  ).toBeVisible({ timeout: 20000 });
 }
 
 // Opens the form directly. workspaces.spec.ts tests the way to it.
 export async function createWorkspace(page: Page, name: string) {
-  await page.goto('/workspaces?editor=new');
+  await page.goto('/workspaces?editor=new', { waitUntil: 'domcontentloaded' });
+  await waitForHydration(page);
+  await expect(
+    page.getByRole('button', { name: 'Save workspace', exact: true }),
+  ).toBeEnabled();
   await page.getByLabel('Workspace name').fill(name);
   await page.getByRole('button', { name: 'Save workspace' }).click();
   await expect(
     page.getByRole('heading', { name, exact: true, level: 1 }),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 20000 });
 
   return new URL(page.url()).pathname;
 }
@@ -61,14 +65,19 @@ export async function createApplication(
   workspaceUrl: string,
   name: string,
 ) {
-  await page.goto(`${workspaceUrl}?panel=create-application`);
-  await page.getByLabel('Application name').fill(name);
-  await page.getByLabel('External URL').fill('https://example.com');
+  await page.goto(`${workspaceUrl}?panel=create-project&type=application`, {
+    waitUntil: 'domcontentloaded',
+  });
+  await waitForHydration(page);
+  await page
+    .locator(`[data-workspace-id="${workspaceUrl.split('/').at(-1)}"]`)
+    .click();
+  await page.getByLabel('Project name').fill(name);
   await page.getByLabel('Description').fill('A real persisted application.');
-  await page.getByRole('button', { name: 'Save application' }).click();
+  await page.getByRole('button', { name: 'Create project' }).click();
   await expect(
     page.getByRole('heading', { name, exact: true, level: 1 }),
-  ).toBeVisible();
+  ).toBeVisible({ timeout: 20000 });
 
   return new URL(page.url()).pathname;
 }

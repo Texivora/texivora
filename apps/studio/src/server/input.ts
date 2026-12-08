@@ -28,3 +28,4 @@ export const getAppearanceInput = createInput('appearance');
 export const getApplicationInput = createInput('applications');
 export const getInvitationInput = createInput('invitations');
 export const getApplicationAccessInput = createInput('applicationAccess');
+export const getProjectInput = createInput('projects');

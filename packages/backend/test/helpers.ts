@@ -7,6 +7,7 @@ import { Applications } from '../src/services/applications';
 import { Database } from '../src/services/database';
 import { Execution } from '../src/services/execution';
 import { Notes } from '../src/services/notes';
+import { Projects } from '../src/services/projects';
 import { Sharing } from '../src/services/sharing';
 import { Workspaces } from '../src/services/workspaces';
 
@@ -33,10 +34,12 @@ function servicesFor(db: DatabaseClient, executionId: string) {
     }),
   );
 
-  return Layer.mergeAll(Workspaces.layer, Sharing.layer, Notes.layer).pipe(
-    Layer.provideMerge(Applications.layer),
-    Layer.provideMerge(platform),
-  );
+  return Layer.mergeAll(
+    Workspaces.layer,
+    Sharing.layer,
+    Notes.layer,
+    Projects.layer,
+  ).pipe(Layer.provideMerge(Applications.layer), Layer.provideMerge(platform));
 }
 
 // Lets the tests call services as one user and await plain promises.
@@ -99,6 +102,15 @@ export function createNotes(
   executionId: string = crypto.randomUUID(),
 ) {
   return promised(Notes.use(Effect.succeed), db, { id: actorId }, executionId);
+}
+
+export function createProjects(db: DatabaseClient, actorId: string) {
+  return promised(
+    Projects.use(Effect.succeed),
+    db,
+    { id: actorId },
+    crypto.randomUUID(),
+  );
 }
 
 export function commitMutation<

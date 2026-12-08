@@ -1,7 +1,7 @@
 import {
   CardGridSkeleton,
   WorkspaceCardSkeleton,
-} from '../../../../-components/page-skeleton';
+} from '../../../../-components/pages/skeleton';
 import { createRenderState, WorkspacesLayout } from '../../../../-layout';
 
 export const loadingState = createRenderState({

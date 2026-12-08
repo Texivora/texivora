@@ -1,6 +1,6 @@
 import { readFile } from 'node:fs/promises';
 import { expect, test } from '@playwright/test';
-import { signUp } from './helpers';
+import { createAccount } from './helpers';
 
 test('the version endpoint reports this version and is never cached', async ({
   request,
@@ -71,7 +71,7 @@ test('an outdated tab offers a refresh', async ({ page }) => {
       await route.continue();
     }
   });
-  await signUp(
+  await createAccount(
     page,
     `update-${crypto.randomUUID()}@example.test`,
     'Update Tester',
@@ -96,7 +96,7 @@ test('dismissing the toast keeps an open dialog and its text', async ({
   await page.route('**/api/version', (route) =>
     route.fulfill({ json: { version: '99.0.0' } }),
   );
-  await signUp(
+  await createAccount(
     page,
     `update-${crypto.randomUUID()}@example.test`,
     'Update Tester',

@@ -9,6 +9,10 @@ import { useFeedbackState } from './use-feedback-state';
 export default function FeedbackTools() {
   const value = useFeedbackState();
 
+  if (!value.ready) {
+    return null;
+  }
+
   return (
     <FeedbackContext value={value}>
       <TooltipProvider>

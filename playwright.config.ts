@@ -1,31 +1,45 @@
 import { defineConfig } from '@playwright/test';
+import { studioOrigin, websiteOrigin } from './scripts/browser-config.mjs';
+
+if (!process.env.BROWSER_TEST_RUN_DIR) {
+  throw new Error(
+    'Use pnpm test:e2e so browser tests get isolated Workers and fresh local data.',
+  );
+}
 
 export default defineConfig({
   testDir: './tests/e2e',
-  // Share one server pair across the affected projects and two CI workers.
-  fullyParallel: true,
-  workers: process.env.CI ? 2 : 1,
+  // Built local Workers are owned by this run; never reuse development servers.
+  // Auth-limit scenarios share one local client bucket; keep their ordering deterministic.
+  fullyParallel: false,
+  forbidOnly: !!process.env.CI,
+  retries: 0,
+  workers: 1,
   use: {
-    baseURL: 'http://localhost:3000',
+    baseURL: studioOrigin,
     headless: true,
     trace: 'retain-on-failure',
+    screenshot: 'only-on-failure',
   },
-  reporter: 'list',
+  reporter: [
+    ['list'],
+    ['html', { open: 'never', outputFolder: 'playwright-report' }],
+  ],
   projects: [
     { name: 'studio', testIgnore: /website\.spec\.ts/ },
     { name: 'website', testMatch: /website\.spec\.ts/ },
   ],
   webServer: [
     {
-      command: 'pnpm --filter @texivora/studio dev',
-      url: 'http://localhost:3000/login',
-      reuseExistingServer: !process.env.CI,
+      command: 'node scripts/browser-server.mjs studio',
+      url: `${studioOrigin}/login`,
+      reuseExistingServer: false,
       timeout: 120000,
     },
     {
-      command: 'pnpm --filter @texivora/website dev',
-      url: 'http://localhost:3001',
-      reuseExistingServer: !process.env.CI,
+      command: 'node scripts/browser-server.mjs website',
+      url: websiteOrigin,
+      reuseExistingServer: false,
       timeout: 120000,
     },
   ],

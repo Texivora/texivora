@@ -32,12 +32,13 @@ function rememberRefresh(version: string) {
   }
 }
 
-export function SilentUpdate() {
+export function SilentUpdate({ ready }: { ready: boolean }) {
   const { newVersion, checkedAt } = useNewVersion();
 
   // Every check tries again, because the form may have been in use before.
   useEffect(() => {
     if (
+      ready &&
       checkedAt &&
       newVersion &&
       canRefresh() &&
@@ -45,7 +46,7 @@ export function SilentUpdate() {
     ) {
       window.location.reload();
     }
-  }, [newVersion, checkedAt]);
+  }, [newVersion, checkedAt, ready]);
 
   return null;
 }

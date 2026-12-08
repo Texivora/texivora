@@ -1,17 +1,14 @@
-import { Link } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import { ChevronLeft, X } from 'lucide-react';
+import { SettingsLink } from './link';
 import { useSettings } from './use-settings';
 
 export function SettingsMobileBar() {
   const { isHub, isDetail, isNew, section, selected, application, close } =
     useSettings();
-  const list =
-    section === 'workspaces'
-      ? '/settings/workspaces'
-      : '/settings/applications';
+  const list = section === 'workspaces' ? 'workspaces' : 'applications';
   const resource = section === 'workspaces' ? selected : application;
-  let title = section === 'workspaces' ? 'Workspaces' : 'Applications';
+  let title = section === 'workspaces' ? 'Workspaces' : 'Projects';
 
   if (section === 'appearance') {
     title = 'Appearance';
@@ -20,7 +17,7 @@ export function SettingsMobileBar() {
   if (isHub) {
     title = 'Settings';
   } else if (isNew) {
-    title = 'New application';
+    title = 'Connect existing site';
   } else if (isDetail) {
     title = resource?.name ?? 'Unavailable';
   }
@@ -33,13 +30,13 @@ export function SettingsMobileBar() {
       <div className='flex w-10 justify-start'>
         {isHub ? null : (
           <Button variant='ghost' size='icon' asChild>
-            <Link
-              to={isDetail || isNew ? list : '/settings'}
+            <SettingsLink
+              path={isDetail || isNew ? list : ''}
               aria-label='Back'
               replace
             >
               <ChevronLeft />
-            </Link>
+            </SettingsLink>
           </Button>
         )}
       </div>

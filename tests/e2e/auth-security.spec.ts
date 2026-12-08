@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { studioOrigin } from '../../scripts/browser-config.mjs';
 
 test('auth rejects foreign origins and retains rate limits across forged client addresses', async ({
   request,
@@ -16,7 +17,7 @@ test('auth rejects foreign origins and retains rate limits across forged client 
   for (let index = 0; index < 5; index += 1) {
     const response = await request.post('/api/auth/request-password-reset', {
       headers: {
-        origin: 'http://localhost:3000',
+        origin: studioOrigin,
         'x-forwarded-for': `198.51.100.${index + 1}`,
         'cf-connecting-ip': `198.51.100.${index + 1}`,
         'x-texivora-client-ip': `198.51.100.${index + 1}`,

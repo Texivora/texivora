@@ -1,10 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { z } from 'zod';
+import { creationSearch } from '../-utils/project-types';
 import { loadStudioData } from '../-utils/queries';
 import { renderWorkspacesComponents } from '.';
 
-const searchSchema = z.object({
-  panel: z.enum(['create-application', 'delete']).optional().catch(undefined),
+const searchSchema = creationSearch.extend({
+  panel: z.enum(['create-project', 'delete']).optional().catch(undefined),
 });
 const renderComponents = renderWorkspacesComponents.forResource('detail');
 export const Route = createFileRoute('/_studio/workspaces/$workspaceId')({

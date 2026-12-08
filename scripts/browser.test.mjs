@@ -1,0 +1,73 @@
+import assert from 'node:assert/strict';
+import path from 'node:path';
+import { test } from 'node:test';
+import { browserAccount } from './browser-account.mjs';
+import {
+  browserWorkerConfig,
+  studioOrigin,
+  websiteOrigin,
+} from './browser-config.mjs';
+
+const built = {
+  main: 'index.js',
+  compatibility_date: '2026-11-30',
+  compatibility_flags: ['nodejs_compat'],
+  assets: { directory: '../client' },
+  vars: { BETTER_AUTH_SECRET: 'must-not-copy' },
+  d1_databases: [{ database_id: 'production-id', remote: true }],
+};
+
+test('browser Workers resolve built assets but reconstruct only local test bindings', () => {
+  const root = path.resolve('repository');
+  const config = browserWorkerConfig('studio', built, root);
+  assert.equal(
+    config.main,
+    path.join(root, 'apps/studio/dist/server/index.js'),
+  );
+  assert.equal(
+    config.assets.directory,
+    path.join(root, 'apps/studio/dist/client'),
+  );
+  assert.equal(config.vars.BETTER_AUTH_URL, studioOrigin);
+  assert.equal(config.vars.BETTER_AUTH_SECRET, undefined);
+  assert.equal(
+    config.d1_databases[0].database_id,
+    '00000000-0000-0000-0000-000000000000',
+  );
+  assert.equal(config.d1_databases[0].remote, false);
+  assert.equal(config.r2_buckets[0].remote, false);
+  assert.equal(config.no_bundle, true);
+});
+
+test('Website tests get no Studio credentials or storage bindings', () => {
+  const config = browserWorkerConfig(
+    'website',
+    built,
+    path.resolve('repository'),
+  );
+  assert.equal(config.vars, undefined);
+  assert.equal(config.d1_databases, undefined);
+  assert.equal(config.r2_buckets, undefined);
+  assert.equal(new URL(studioOrigin).hostname, 'localhost');
+  assert.equal(new URL(websiteOrigin).hostname, 'localhost');
+  assert.notEqual(studioOrigin, websiteOrigin);
+  assert.throws(() => browserWorkerConfig('production', built, '/repository'));
+});
+
+test('browser account fixtures reject a runtime outside the disposable test directory', async () => {
+  const previous = process.env.BROWSER_TEST_RUN_DIR;
+  process.env.BROWSER_TEST_RUN_DIR = path.resolve('apps/studio');
+
+  try {
+    await assert.rejects(
+      browserAccount('fixture@example.test', 'Fixture'),
+      /isolated browser-test runtime/,
+    );
+  } finally {
+    if (previous === undefined) {
+      delete process.env.BROWSER_TEST_RUN_DIR;
+    } else {
+      process.env.BROWSER_TEST_RUN_DIR = previous;
+    }
+  }
+});

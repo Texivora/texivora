@@ -1,5 +1,5 @@
 import type { QueryClient } from '@tanstack/react-query';
-import { listApplications, listWorkspaces } from '../../../server/functions';
+import { listProjects, listWorkspaces } from '../../../server/functions';
 
 export function workspaceQueryOptions() {
   return {
@@ -13,7 +13,7 @@ export function workspaceQueryOptions() {
 export function applicationQueryOptions() {
   return {
     queryKey: ['applications'],
-    queryFn: () => listApplications(),
+    queryFn: () => listProjects(),
     staleTime: 30_000,
     refetchOnMount: false,
   };

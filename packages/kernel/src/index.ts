@@ -15,5 +15,7 @@ export {
   applicationIconSource,
   applicationInput,
   monogramColor,
+  projectInput,
+  projectType,
   workspaceInput,
 } from './validation';

@@ -1,6 +1,5 @@
 import { expect, test } from '@playwright/test';
-
-const studio = 'http://localhost:3000';
+import { studioOrigin as studio } from '../../scripts/browser-config.mjs';
 
 test('old Studio links redirect and cannot leave the Studio origin', async ({
   request,

@@ -5,12 +5,23 @@ import {
   getApplicationAccessInput,
   getApplicationInput,
   getInvitationInput,
+  getProjectInput,
   getWorkspaceInput,
 } from './input';
 
 export const getAppearance = createServerFn({ method: 'GET' }).handler(() =>
   getOperations().appearance.get(),
 );
+
+export const listProjects = createServerFn({ method: 'GET' }).handler(() =>
+  getOperations().projects.list(),
+);
+export const createProject = createServerFn({ method: 'POST' })
+  .validator(getProjectInput('create'))
+  .handler(({ data }) => getOperations().projects.create(data));
+export const changeProjectType = createServerFn({ method: 'POST' })
+  .validator(getProjectInput('changeType'))
+  .handler(({ data }) => getOperations().projects.changeType(data));
 export const saveAppearance = createServerFn({ method: 'POST' })
   .validator(getAppearanceInput('save'))
   .handler(({ data }) => getOperations().appearance.save(data));

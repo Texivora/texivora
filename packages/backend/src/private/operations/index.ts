@@ -4,6 +4,7 @@ import { applications } from './applications';
 import { feedback } from './feedback';
 import { invitations } from './invitations';
 import { notes } from './notes';
+import { projects } from './projects';
 import { session } from './session';
 import { workspaces } from './workspaces';
 
@@ -16,4 +17,5 @@ export const operations = {
   notes,
   session,
   workspaces,
+  projects,
 };

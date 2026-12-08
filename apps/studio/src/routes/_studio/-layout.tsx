@@ -1,6 +1,6 @@
 import { createDefinedResourceLayout } from '@jfdevelops/react-layout';
 import { reactNode } from '@jfdevelops/react-layout-adapter-zod';
-import { Link, useRouter } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { Button } from '@texivora/ui/components/button';
 import { DropdownMenuItem } from '@texivora/ui/components/dropdown-menu';
@@ -20,11 +20,11 @@ import {
 import { Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { z } from 'zod';
-import { StudioFrame } from './-components/frame';
-import { StudioPage } from './-components/page';
-import { StudioPageContent } from './-components/page-content';
-import { StudioPageHeader } from './-components/page-header';
-import { StudioPageMenu } from './-components/page-menu';
+import { StudioPageContent } from './-components/pages/content';
+import { StudioPageHeader } from './-components/pages/header';
+import { StudioPageMenu } from './-components/pages/menu';
+import { StudioPage } from './-components/pages/page';
+import { RetryPage } from './-components/pages/retry';
 import {
   ApplicationCardSkeleton,
   ApplicationDetailSkeleton,
@@ -33,7 +33,8 @@ import {
   DetailDescriptionSkeleton,
   DetailTitleSkeleton,
   WorkspaceCardSkeleton,
-} from './-components/page-skeleton';
+} from './-components/pages/skeleton';
+import { StudioFrame } from './-components/shell/frame';
 
 function LoadingStatus({
   label,
@@ -58,7 +59,7 @@ export const {
   createRenderState,
   createReusable,
 } = createDefinedResourceLayout({
-  resources: ['workspaces', 'applications'],
+  resources: ['workspaces', 'projects'],
   options: {
     title: reactNode(),
     description: reactNode().optional(),
@@ -114,7 +115,7 @@ const ReusableLoading = createReusable({
         return <WorkspaceCardSkeleton key={index} />;
       }
 
-      if (resources === 'applications') {
+      if (resources === 'projects') {
         // biome-ignore lint/suspicious/noArrayIndexKey: static list
         return <ApplicationCardSkeleton key={index} />;
       }
@@ -217,25 +218,10 @@ const errorRenderState = layoutRenderState.createRenderState({
     },
   },
   render: function ErrorRender({ onRetry, ...props }, { composables }) {
-    const router = useRouter();
-
     return (
       <composables.Ref {...props}>
         <ReusableError>
-          <Button
-            variant='link'
-            onClick={() => {
-              if (onRetry) {
-                onRetry();
-
-                return;
-              }
-
-              void router.invalidate();
-            }}
-          >
-            Try again
-          </Button>
+          <RetryPage onRetry={onRetry} />
         </ReusableError>
       </composables.Ref>
     );
@@ -260,8 +246,8 @@ const notFoundRenderState = layoutRenderState.createRenderState({
       resolvedTitle = 'Workspace unavailable';
     }
 
-    if (resources.current === 'applications') {
-      resolvedTitle = 'Application unavailable';
+    if (resources.current === 'projects') {
+      resolvedTitle = 'Project unavailable';
     }
 
     return (
@@ -362,25 +348,6 @@ export const { createResourceLayout, createResourceConfig } = studioLayouts;
 export function StudioShell({ children }: { children: ReactNode }) {
   return <StudioFrame>{children}</StudioFrame>;
 }
-
-export const ApplicationsLayout = createResourceLayout({
-  resource: 'applications',
-  name: 'ApplicationsLayout',
-  title: 'Applications',
-  description: 'Your managed and shared applications.',
-  actions: (
-    <Button variant='outline' asChild>
-      <Link to='/workspaces'>Manage workspaces</Link>
-    </Button>
-  ),
-  menu: (
-    <DropdownMenuItem asChild>
-      <Link to='/applications' target='_blank' rel='noreferrer'>
-        Open in new tab
-      </Link>
-    </DropdownMenuItem>
-  ),
-});
 
 export const WorkspacesLayout = createResourceLayout({
   resource: 'workspaces',

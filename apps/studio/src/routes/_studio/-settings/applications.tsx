@@ -1,13 +1,19 @@
 import { keepPreviousData, useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
+import {
+  SettingsSection,
+  SettingsTitle,
+} from '@texivora/ui/components/settings';
 import { ChevronRight, Plus } from 'lucide-react';
-import { ApplicationForm } from '../-components/application-form';
-import { ApplicationIcon } from '../-components/application-icon';
-import { WorkspaceAvatar } from '../-components/workspace-avatar';
+import { WorkspaceAvatar } from '../-components/navigation/workspace-avatar';
+import { ApplicationForm } from '../-components/projects/form';
+import { ApplicationIcon } from '../-components/projects/icon';
 import { ApplicationIconPicker } from '../applications/-components/icon-picker';
+import { SharingPanel } from '../applications/-components/sharing';
 import { SettingsFilter } from './filter';
 import { ApplicationsSettingsLayout } from './layout';
+import { SettingsLink } from './link';
+import { ProjectSettingsType } from './project-type';
 import { settingsApplicationQueryOptions } from './queries';
 import { useSettings } from './use-settings';
 import { SettingsWorkspaceFilter } from './workspace-filter';
@@ -33,8 +39,8 @@ export function ApplicationSettings() {
     if (!application || !selected) {
       return (
         <ApplicationsSettingsLayout
-          title='Application unavailable'
-          description='You need workspace owner access to manage this application.'
+          title='Project unavailable'
+          description='You need workspace owner access to manage this project.'
         />
       );
     }
@@ -42,23 +48,38 @@ export function ApplicationSettings() {
     return (
       <ApplicationsSettingsLayout
         title={application.name}
-        description={`Manage application details in ${selected.name}.`}
+        description={`Manage project details in ${selected.name}.`}
       >
-        <section className='space-y-4' aria-labelledby='application-general'>
-          <h3 id='application-general' className='text-sm font-semibold'>
-            General
-          </h3>
+        <SettingsSection aria-labelledby='application-general'>
+          <SettingsTitle id='application-general'>General</SettingsTitle>
           <ApplicationForm key={application.id} />
-        </section>
-        <section className='space-y-4' aria-labelledby='application-icon-title'>
-          <h3 id='application-icon-title' className='text-sm font-semibold'>
+        </SettingsSection>
+        <ProjectSettingsType project={application} />
+        <SettingsSection aria-labelledby='project-sharing-title'>
+          <SettingsTitle
+            id='project-sharing-title'
+            className='px-4 text-base font-semibold'
+          >
+            Sharing and access
+          </SettingsTitle>
+          <SharingPanel
+            key={application.id}
+            applicationId={application.id}
+            embedded
+          />
+        </SettingsSection>
+        <SettingsSection aria-labelledby='application-icon-title'>
+          <SettingsTitle
+            id='application-icon-title'
+            className='px-4 text-base font-semibold'
+          >
             Icon
-          </h3>
+          </SettingsTitle>
           <ApplicationIconPicker
             key={application.id}
             application={application}
           />
-        </section>
+        </SettingsSection>
       </ApplicationsSettingsLayout>
     );
   }
@@ -78,10 +99,10 @@ export function ApplicationSettings() {
         <SettingsFilter />
         <SettingsWorkspaceFilter />
         <Button asChild className='h-10 px-3 py-2'>
-          <Link to='/settings/applications/new'>
+          <SettingsLink path='applications/new'>
             <Plus />
-            New application
-          </Link>
+            Connect existing site
+          </SettingsLink>
         </Button>
       </div>
       {results.isFetching && (
@@ -90,14 +111,13 @@ export function ApplicationSettings() {
         </p>
       )}
       {results.isError && (
-        <p role='alert'>Unable to filter applications. Please try again.</p>
+        <p role='alert'>Unable to filter projects. Please try again.</p>
       )}
       <div className='overflow-hidden rounded-xl border bg-card/30'>
         {matches.map((item) => (
-          <Link
+          <SettingsLink
             key={item.id}
-            to='/settings/applications/$applicationId'
-            params={{ applicationId: item.id }}
+            path={`applications/${item.id}`}
             className='group flex items-center gap-4 border-b p-4 transition-colors last:border-b-0 hover:bg-accent/60 focus-visible:bg-accent focus-visible:outline-none md:px-5'
           >
             <ApplicationIcon
@@ -137,11 +157,11 @@ export function ApplicationSettings() {
               aria-hidden='true'
               className='size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5'
             />
-          </Link>
+          </SettingsLink>
         ))}
         {!results.isPending && !results.isError && matches.length === 0 && (
           <p className='p-8 text-center text-sm text-muted-foreground'>
-            No applications found.
+            No projects found.
           </p>
         )}
       </div>
