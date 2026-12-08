@@ -1,4 +1,4 @@
-import { formatForDisplay, useHotkey } from '@tanstack/react-hotkeys';
+import { useFormatForDisplay, useHotkey } from '@tanstack/react-hotkeys';
 import type { PageNode } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -36,6 +36,8 @@ export function EditorToolbar({
   onPreview: () => void;
   onInspector: () => void;
 }) {
+  const formatForDisplay = useFormatForDisplay();
+
   function shortcut(run: () => void) {
     if (
       ![
@@ -118,7 +120,7 @@ export function EditorToolbar({
                 </TooltipContent>
               </Tooltip>
             ))}
-            <div role='separator' className='mx-1 h-5 w-px bg-border' />
+            <hr className='mx-1 h-5 w-px bg-border' />
           </>
         )}
         <Tooltip>
