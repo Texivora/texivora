@@ -1,6 +1,103 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { browserCommand, checkCommands, runCommands } from './ci.mjs';
+
+const workflow = readFileSync(
+  new URL('../.github/workflows/ci.yml', import.meta.url),
+  'utf8',
+).replaceAll('\r\n', '\n');
+
+// Evaluate the actual workflow guards, including GitHub's implicit success()
+// when a guard omits a status function and an ancestor job was skipped.
+function jobRuns(job, { github, needs, cancelled = false, skipped = false }) {
+  const block = workflow.split(`\n  ${job}:\n`)[1]?.split(/\n  [\w-]+:\n/)[0];
+  const guard = block?.match(/^    if: (.+)$/m)?.[1];
+  assert.ok(guard, `Missing guard for ${job}`);
+
+  if (!/\b(cancelled|always|success|failure)\(/.test(guard) && skipped) {
+    return false;
+  }
+
+  return runInNewContext(guard.replace(/^\$\{\{\s*|\s*\}\}$/g, ''), {
+    github,
+    needs,
+    cancelled: () => cancelled,
+  });
+}
+
+test('release jobs proceed after passing CI with skipped browser tests', () => {
+  for (const [job, event, ref] of [
+    ['release', 'push', 'main'],
+    ['release', 'workflow_dispatch', 'main'],
+    ['merge-release', 'workflow_dispatch', 'changeset-release/main'],
+  ]) {
+    const context = {
+      github: { event_name: event, ref: `refs/heads/${ref}` },
+      needs: { passed: { result: 'success' } },
+      skipped: true,
+    };
+    assert.equal(jobRuns(job, context), true, job);
+    assert.equal(jobRuns(job, { ...context, cancelled: true }), false, job);
+
+    for (const result of ['failure', 'cancelled', 'skipped']) {
+      assert.equal(
+        jobRuns(job, { ...context, needs: { passed: { result } } }),
+        false,
+        `${job}: ${result}`,
+      );
+    }
+
+    for (const github of [
+      { event_name: 'pull_request', ref: `refs/heads/${ref}` },
+      { event_name: event, ref: 'refs/heads/feature' },
+    ]) {
+      assert.equal(jobRuns(job, { ...context, github }), false, job);
+    }
+  }
+});
+
+test('Discord waits for successful release and deployment without a pending version PR', () => {
+  const context = {
+    needs: {
+      deploy: { result: 'success' },
+      release: { result: 'success', outputs: { release_pr: '' } },
+    },
+    skipped: true,
+  };
+  assert.equal(jobRuns('notify-deploy', context), true);
+  assert.equal(
+    jobRuns('notify-deploy', { ...context, cancelled: true }),
+    false,
+  );
+  assert.equal(
+    jobRuns('notify-deploy', {
+      ...context,
+      needs: {
+        ...context.needs,
+        release: { result: 'success', outputs: { release_pr: '48' } },
+      },
+    }),
+    false,
+  );
+
+  for (const job of ['deploy', 'release']) {
+    for (const result of ['failure', 'cancelled', 'skipped']) {
+      assert.equal(
+        jobRuns('notify-deploy', {
+          ...context,
+          needs: {
+            ...context.needs,
+            [job]: { ...context.needs[job], result },
+          },
+        }),
+        false,
+        `${job}: ${result}`,
+      );
+    }
+  }
+});
 
 const projects = [
   {

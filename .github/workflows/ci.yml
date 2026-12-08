@@ -142,8 +142,10 @@ jobs:
 
   notify-deploy:
     name: Notify Discord of deployment
-    needs: [affected, deploy]
-    if: ${{ !cancelled() && needs.deploy.result == 'success' }}
+    needs: [affected, deploy, release]
+    # Suppress intermediate deploy announcements while a version PR is pending.
+    # Its merged main run waits for both deployment and release preparation.
+    if: ${{ !cancelled() && needs.deploy.result == 'success' && needs.release.result == 'success' && needs.release.outputs.release_pr == '' }}
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -245,13 +247,15 @@ jobs:
   release:
     name: Prepare project releases
     needs: passed
-    if: github.event_name != 'pull_request' && github.ref == 'refs/heads/main'
+    if: ${{ !cancelled() && needs.passed.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 10
     permissions:
       contents: write
       pull-requests: write
       actions: write
+    outputs:
+      release_pr: ${{ steps.changesets.outputs.pr-number }}
     steps:
       - uses: actions/checkout@v7
         with:
@@ -291,7 +295,7 @@ jobs:
   merge-release:
     name: Merge release PR
     needs: passed
-    if: github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/changeset-release/main'
+    if: ${{ !cancelled() && needs.passed.result == 'success' && github.event_name == 'workflow_dispatch' && github.ref == 'refs/heads/changeset-release/main' }}
     runs-on: ubuntu-latest
     timeout-minutes: 5
     permissions:
