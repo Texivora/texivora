@@ -73,8 +73,7 @@ export const positionedPageDocument = z
         const parent = nodes.get(parentId);
 
         if (
-          !parent ||
-          parent.type !== 'rectangle' ||
+          parent?.type !== 'rectangle' ||
           ancestors.has(parentId) ||
           ancestors.size > 12
         ) {
