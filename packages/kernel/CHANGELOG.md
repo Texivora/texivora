@@ -1,5 +1,17 @@
 # @texivora/kernel
 
+## 0.4.0
+
+### Minor Changes
+
+- ed14969: Introduce project profiles, revision-checked type changes and multistep project creation with workspace project navigation. Preserve existing application IDs, grants and plugin data through an additive migration, redirect legacy application links and disable unsupported Notes execution without deleting records. Project editors remain subsequent work.
+
+### Patch Changes
+
+- a703a9d: Add a workspace-selection step, inline workspace creation and a workspace dropdown to project creation while preserving project drafts and the current page.
+  
+  Replace default validation messages for workspace/project names, descriptions and application URLs with actionable text.
+
 ## 0.3.0
 
 ### Minor Changes

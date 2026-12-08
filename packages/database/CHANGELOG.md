@@ -1,5 +1,11 @@
 # @texivora/database
 
+## 0.5.0
+
+### Minor Changes
+
+- ed14969: Introduce project profiles, revision-checked type changes and multistep project creation with workspace project navigation. Preserve existing application IDs, grants and plugin data through an additive migration, redirect legacy application links and disable unsupported Notes execution without deleting records. Project editors remain subsequent work.
+
 ## 0.4.0
 
 ### Minor Changes

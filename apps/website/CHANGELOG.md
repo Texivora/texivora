@@ -1,5 +1,15 @@
 # @texivora/website
 
+## 0.1.6
+
+### Patch Changes
+
+- d6b0419: Allow explicit public cross-app origins for isolated previews and browser-test builds while retaining default development and production URLs.
+- Updated dependencies [0cabd08]
+- Updated dependencies [f819c7e]
+- Updated dependencies [ef0b784]
+  - @texivora/ui@0.3.2
+
 ## 0.1.5
 
 ### Patch Changes
