@@ -15,7 +15,10 @@ export function CanvasElement(props: {
   draft: CanvasDraft | null;
   scope: string;
   onChange?: ((node: PageNode) => void) | undefined;
-  onSelect: (id: string) => void;
+  onSelect: (id: string, additive?: boolean) => void;
+  selectedIds: string[];
+  onSelection?: ((ids: string[]) => void) | undefined;
+  onChangeNodes?: ((nodes: PageNode[]) => void) | undefined;
 }) {
   const { node, model, selectedId, preview, tool, draft, onSelect } = props;
   const { sourceRef, targetRef, dragging, over } = useElementDrag({
@@ -42,13 +45,17 @@ export function CanvasElement(props: {
         ? `${8 * node.height.value}px`
         : cssLength(node.height),
   };
-  const selected = !preview && selectedId === node.id;
+  const selected =
+    !preview &&
+    (props.selectedIds.includes(node.id) ||
+      (props.selectedIds.length === 0 && selectedId === node.id));
 
   return (
     <div
       ref={sourceRef}
       data-element-id={node.id}
       data-element-type={node.type}
+      data-selected={selected ? true : undefined}
       style={style}
       tabIndex={preview ? undefined : 0}
       role={preview ? undefined : 'group'}
@@ -56,12 +63,17 @@ export function CanvasElement(props: {
       onClick={(event) => {
         if (!preview) {
           event.stopPropagation();
-          onSelect(node.id);
+          onSelect(node.id, event.shiftKey);
         }
       }}
-      onFocus={(event) => {
-        if (!preview && event.target === event.currentTarget) {
-          onSelect(node.id);
+      onKeyDown={(event) => {
+        if (
+          !preview &&
+          event.target === event.currentTarget &&
+          (event.key === 'Enter' || event.key === ' ')
+        ) {
+          event.preventDefault();
+          onSelect(node.id, event.shiftKey);
         }
       }}
       className={cn(
@@ -129,7 +141,10 @@ export function CanvasElement(props: {
           </p>
         ))
       )}
-      {selected && !isRoot && tool === 'select' && <ResizeHandles />}
+      {selected &&
+        !isRoot &&
+        tool === 'select' &&
+        props.selectedIds.length <= 1 && <ResizeHandles />}
     </div>
   );
 }

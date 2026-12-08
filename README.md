@@ -22,7 +22,7 @@ An AI-optional app and service builder for creating, operating and sharing proje
 
 ## First usable release
 
-The original central-management alpha is complete. The current priority is project creation and navigation, followed by the application editor. Projects can represent applications, static sites, CMSs or API/backends and evolve without losing stored content. Application and static-site profiles include an owner-only draft page editor with a starter Home page, drawn rectangles, circles and text, drag/resize geometry, Page/Overview/Split view modes and immutable save revisions. CMS and API profiles retain stored pages while page editing is disabled. Publishing, plugin elements, CMS editing and endpoint building remain subsequent slices. See the [current roadmap priority](docs/roadmap.md#current-priority-project-foundation-and-application-builder).
+The original central-management alpha is complete. The current priority is project creation and navigation, followed by the application editor. Projects can represent applications, static sites, CMSs or API/backends and evolve without losing stored content. Application and static-site profiles include an owner-only draft page editor with a starter Home page, drawn rectangles, circles and text, drag/resize geometry, fitted Page/Overview/Split view modes, global Studio tabs, multi-selection/context actions and immutable save revisions. CMS and API profiles retain stored pages while page editing is disabled. Publishing, plugin elements, CMS editing and endpoint building remain subsequent slices. See the [current roadmap priority](docs/roadmap.md#current-priority-project-foundation-and-application-builder).
 
 ## Status
 

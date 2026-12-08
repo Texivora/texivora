@@ -4,6 +4,7 @@ import {
   createApplication,
   createWorkspace,
   pageAction,
+  showProjectTools,
   waitForHydration,
 } from './helpers';
 
@@ -25,6 +26,7 @@ test('settings overlay persists across sections, deep-links resources and suppor
     workspaceUrl,
     applicationName,
   );
+  await showProjectTools(page);
   const projectTools = await page
     .getByRole('complementary', { name: 'Project tools' })
     .elementHandle();
@@ -154,16 +156,16 @@ test('settings overlay persists across sections, deep-links resources and suppor
       .getByRole('button', { name: 'Save workspace', exact: true }),
   ).toBeInViewport();
   await dialog.getByRole('link', { name: 'Back', exact: true }).click();
-  await expect(page).toHaveURL(/\/settings\/workspaces$/);
+  await expect(page).toHaveURL(/\/settings\/workspaces(?:\?.*)?$/);
   await dialog.getByRole('link', { name: 'Back', exact: true }).click();
-  await expect(page).toHaveURL(/\/settings$/);
+  await expect(page).toHaveURL(/\/settings(?:\?.*)?$/);
   await expect(dialog.getByText('Settings owner')).toBeVisible();
   expect(await dialog.evaluate((element) => element.scrollTop)).toBe(0);
   await dialog.getByRole('link', { name: 'Projects', exact: true }).click();
-  await expect(page).toHaveURL(/\/settings\/applications$/);
+  await expect(page).toHaveURL(/\/settings\/applications(?:\?.*)?$/);
   await dialog.getByRole('button', { name: 'Close settings' }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(page).toHaveURL(applicationUrl);
+  await expect.poll(() => new URL(page.url()).pathname).toBe(applicationUrl);
   expect(await reloadedTools?.evaluate((element) => element.isConnected)).toBe(
     true,
   );
@@ -179,9 +181,11 @@ test('settings overlay persists across sections, deep-links resources and suppor
     dialog.getByRole('link', { name: new RegExp(applicationName) }),
   ).toBeVisible();
   await dialog.getByRole('link', { name: new RegExp(applicationName) }).click();
-  await expect(page).toHaveURL(
-    `${applicationUrl}/settings/applications/${applicationUrl.split('/').at(-1)}`,
-  );
+  await expect
+    .poll(() => new URL(page.url()).pathname)
+    .toBe(
+      `${applicationUrl}/settings/applications/${applicationUrl.split('/').at(-1)}`,
+    );
   await expect(dialog.getByLabel('Project name')).toHaveValue(applicationName);
   await dialog.getByRole('combobox', { name: 'Project type' }).click();
   await page.getByRole('option', { name: 'CMS', exact: true }).click();

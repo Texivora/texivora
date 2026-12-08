@@ -1,0 +1,276 @@
+import { expect, type Page, test } from '@playwright/test';
+import {
+  createAccount,
+  createApplication,
+  createWorkspace,
+  placeElement,
+  showProjectTools,
+  waitForHydration,
+} from './helpers';
+
+async function addPage(page: Page, name: string) {
+  await showProjectTools(page);
+  await page.getByRole('button', { name: 'Add page', exact: true }).click();
+  await page.getByLabel('New page name', { exact: true }).fill(name);
+  await page.getByRole('button', { name: 'Create page', exact: true }).click();
+  await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(name);
+}
+
+test('fit and wheel zoom, hover navigation, native keycaps and multi-selection actions', async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(90000);
+  await createAccount(
+    page,
+    `workspace-canvas-${crypto.randomUUID()}@example.test`,
+    'Canvas owner',
+  );
+  const workspace = await createWorkspace(page, 'Canvas workspace');
+  await createApplication(page, workspace, 'Canvas tools');
+  await expect(
+    page.getByRole('complementary', { name: 'Project tools', exact: true }),
+  ).toHaveCount(0);
+  const viewport = page.getByRole('region', {
+    name: 'Left canvas',
+    exact: true,
+  });
+  const canvas = page.getByLabel('Page canvas', { exact: true });
+  const frame = await viewport.boundingBox();
+  const board = await canvas.locator('[data-element-id="root"]').boundingBox();
+  expect(board!.width).toBeLessThan(frame!.width);
+  expect(board!.height).toBeLessThan(frame!.height);
+  expect(
+    Math.abs(board!.x + board!.width / 2 - frame!.x - frame!.width / 2),
+  ).toBeLessThan(3);
+  const before = Number(await viewport.getAttribute('data-zoom'));
+  await page.mouse.move(frame!.x + frame!.width / 2, frame!.y + 80);
+  await page.keyboard.down('Control');
+  await page.mouse.wheel(0, -120);
+  await page.keyboard.up('Control');
+  await expect
+    .poll(async () => Number(await viewport.getAttribute('data-zoom')))
+    .toBeGreaterThan(before);
+  await page
+    .getByRole('button', { name: 'Collapse inspector', exact: true })
+    .click();
+  const mini = await page
+    .getByRole('complementary', { name: 'Quick inspector' })
+    .boundingBox();
+  const zoom = await page
+    .getByRole('combobox', { name: 'Canvas zoom' })
+    .boundingBox();
+  expect(mini!.y).toBeGreaterThan(zoom!.y + zoom!.height);
+  await page
+    .getByRole('button', { name: 'Expand inspector', exact: true })
+    .click();
+  await page.getByRole('link', { name: 'Canvas tools', exact: true }).hover();
+  await expect(
+    page.getByRole('complementary', { name: 'Project preview navigation' }),
+  ).toBeVisible();
+  await page.mouse.move(800, 120);
+  await expect(
+    page.getByRole('complementary', { name: 'Project preview navigation' }),
+  ).toHaveCount(0);
+  await page.getByRole('button', { name: 'Preview page', exact: true }).hover();
+  await expect(
+    page.getByRole('tooltip').locator('[data-slot="kbd"]'),
+  ).toHaveCount(2);
+  await placeElement(page, 'Rectangle', 50, 50, 180, 100);
+  await placeElement(page, 'Circle', 400, 80, 80, 80);
+  const shape = canvas
+    .locator(
+      '[data-element-type="rectangle"][data-element-id]:not([data-element-id="root"])',
+    )
+    .first();
+  await shape.click({ position: { x: 10, y: 10 }, modifiers: ['Shift'] });
+  await expect(canvas.locator('[data-selected="true"]')).toHaveCount(2);
+  const beforeGroup = await shape.boundingBox();
+  const beforeCircle = await canvas
+    .locator('[data-element-type="circle"]')
+    .boundingBox();
+  await page.mouse.move(beforeGroup!.x + 12, beforeGroup!.y + 12);
+  await page.mouse.down();
+  await page.mouse.move(beforeGroup!.x + 42, beforeGroup!.y + 32, { steps: 5 });
+  await page.mouse.up();
+  await expect(canvas.locator('[data-selected="true"]')).toHaveCount(2);
+  const afterCircle = await canvas
+    .locator('[data-element-type="circle"]')
+    .boundingBox();
+  expect(afterCircle!.x - beforeCircle!.x).toBeCloseTo(30, 0);
+  expect(afterCircle!.y - beforeCircle!.y).toBeCloseTo(20, 0);
+
+  await shape.click({ button: 'right', position: { x: 12, y: 12 } });
+  await page.getByRole('menuitem', { name: /Duplicate selection/ }).click();
+  await expect(canvas.locator('[data-element-id]')).toHaveCount(5);
+  await canvas
+    .locator('[data-selected="true"]')
+    .first()
+    .click({ button: 'right', position: { x: 10, y: 10 } });
+  await page.getByRole('menuitem', { name: /Delete selection/ }).click();
+  await expect(canvas.locator('[data-element-id]')).toHaveCount(3);
+  await page.getByRole('button', { name: 'Save page', exact: true }).click();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await page.reload();
+  await waitForHydration(page);
+  await expect(canvas.locator('[data-element-id]')).toHaveCount(3);
+  await page.screenshot({ path: testInfo.outputPath('fitted-workspace.png') });
+});
+
+test('split panes choose pages, auto-open a sole companion and keep separate zoom and drafts', async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(90000);
+  await createAccount(
+    page,
+    `split-${crypto.randomUUID()}@example.test`,
+    'Split owner',
+  );
+  const workspace = await createWorkspace(page, 'Split workspace');
+  await createApplication(page, workspace, 'Split project');
+  await expect(
+    page.getByRole('radio', { name: 'Split view', exact: true }),
+  ).toBeDisabled();
+  await addPage(page, 'About');
+  await page.getByRole('radio', { name: 'Split view', exact: true }).click();
+  await expect(
+    page.getByRole('region', { name: 'Left canvas', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: 'Right canvas', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Edit Home', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: 'Choose a split page' }),
+  ).toHaveCount(0);
+  await addPage(page, 'Contact');
+  await page.getByRole('radio', { name: 'Split view', exact: true }).click();
+  await expect(
+    page.getByRole('region', { name: 'Choose a split page' }),
+  ).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Open Home in split view', exact: true })
+    .click();
+  const left = page.getByRole('region', { name: 'Left canvas', exact: true });
+  const right = page.getByRole('region', { name: 'Right canvas', exact: true });
+  const a = await left.boundingBox();
+  const b = await right.boundingBox();
+  expect(Math.abs(a!.width - b!.width)).toBeLessThan(2);
+  expect(Math.abs(a!.height - b!.height)).toBeLessThan(2);
+  expect(b!.x).toBeGreaterThanOrEqual(a!.x + a!.width);
+  const oldLeft = await left.getAttribute('data-zoom');
+  const oldRight = Number(await right.getAttribute('data-zoom'));
+  await page.mouse.move(b!.x + b!.width / 2, b!.y + 80);
+  await page.keyboard.down('Control');
+  await page.mouse.wheel(0, -100);
+  await page.keyboard.up('Control');
+  await expect
+    .poll(async () => Number(await right.getAttribute('data-zoom')))
+    .toBeGreaterThan(oldRight);
+  await expect(left).toHaveAttribute('data-zoom', oldLeft!);
+  await page.getByRole('button', { name: 'Edit Home', exact: true }).click();
+  await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(
+    'Home',
+  );
+  await expect(
+    page.getByRole('button', { name: 'Edit Contact', exact: true }),
+  ).toBeVisible();
+  await placeElement(page, 'Text');
+  await page.getByLabel('Text content').fill('Draft in right pane');
+  await page.getByRole('button', { name: 'Edit Contact', exact: true }).click();
+  await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(
+    'Contact',
+  );
+  await page.getByRole('button', { name: 'Edit Home', exact: true }).click();
+  await expect(page.getByLabel('Text content')).toHaveValue(
+    'Draft in right pane',
+  );
+  await page.getByRole('button', { name: 'Save page', exact: true }).click();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await page.reload();
+  await waitForHydration(page);
+  await expect(
+    page.getByRole('region', { name: 'Right canvas', exact: true }),
+  ).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('split-panes.png') });
+});
+
+test('global Studio tabs preserve drafts and confirm closing dirty projects', async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(90000);
+  await createAccount(
+    page,
+    `tabs-${crypto.randomUUID()}@example.test`,
+    'Tabs owner',
+  );
+  const workspace = await createWorkspace(page, 'Tabs workspace');
+  await createApplication(page, workspace, 'Project Alpha');
+  await page
+    .getByRole('navigation', { name: 'Project navigation' })
+    .getByRole('link', { name: 'New project', exact: true })
+    .click();
+  const creation = page.getByRole('dialog');
+  await creation.getByRole('button', { name: /^Application Build/ }).click();
+  await creation
+    .getByRole('button', { name: 'Tabs workspace', exact: true })
+    .click();
+  await creation.getByLabel('Project name').fill('Project Beta');
+  await creation
+    .getByRole('button', { name: 'Create project', exact: true })
+    .click();
+  await expect(
+    page.getByRole('tab').filter({ hasText: 'Project Beta' }),
+  ).toBeVisible();
+  await placeElement(page, 'Text');
+  await page.getByLabel('Text content').fill('Beta draft');
+  await page.getByRole('tab').filter({ hasText: 'Project Alpha' }).click();
+  await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(
+    'Home',
+  );
+  await placeElement(page, 'Text');
+  await page.getByLabel('Text content').fill('Alpha draft');
+  await page
+    .getByRole('button', { name: 'New Studio tab', exact: true })
+    .click();
+  await expect(
+    page.getByRole('dialog', { name: 'Open a Studio tab' }),
+  ).toBeVisible();
+  await page
+    .getByRole('combobox', { name: 'Search Studio' })
+    .fill('Manage workspaces');
+  await page
+    .getByRole('option', { name: 'Manage workspaces', exact: true })
+    .click();
+  await expect(
+    page.getByRole('tablist', { name: 'Studio tabs' }),
+  ).toBeVisible();
+  expect(
+    await page.evaluate(
+      () =>
+        !window.dispatchEvent(new Event('beforeunload', { cancelable: true })),
+    ),
+  ).toBe(true);
+  await page.getByRole('tab').filter({ hasText: 'Project Beta' }).click();
+  await expect(page.getByLabel('Text content')).toHaveValue('Beta draft');
+  await page
+    .getByRole('button', { name: 'Close Project Beta tab', exact: true })
+    .click();
+  await expect(page.getByRole('alertdialog')).toContainText(
+    'Discard unsaved changes',
+  );
+  await page.getByRole('button', { name: 'Keep tab', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Close Project Beta tab', exact: true })
+    .click();
+  await page
+    .getByRole('button', { name: 'Discard and close', exact: true })
+    .click();
+  await expect(
+    page.getByRole('tab').filter({ hasText: 'Project Beta' }),
+  ).toHaveCount(0);
+  await page.getByRole('tab').filter({ hasText: 'Project Alpha' }).click();
+  await expect(page.getByLabel('Text content')).toHaveValue('Alpha draft');
+  await page.screenshot({ path: testInfo.outputPath('studio-tabs.png') });
+});

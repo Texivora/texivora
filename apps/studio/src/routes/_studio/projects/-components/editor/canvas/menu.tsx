@@ -1,0 +1,78 @@
+import {
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuSeparator,
+} from '@texivora/ui/components/context-menu';
+import {
+  ArrowDownToLine,
+  ArrowUpToLine,
+  Copy,
+  MousePointer2,
+  Trash2,
+  X,
+} from 'lucide-react';
+import { Shortcut } from '../shortcut';
+
+export type SelectionAction =
+  | 'duplicate'
+  | 'delete'
+  | 'front'
+  | 'back'
+  | 'all'
+  | 'clear';
+
+export function CanvasMenu({
+  count,
+  disabled,
+  onAction,
+}: {
+  count: number;
+  disabled: boolean;
+  onAction: (action: SelectionAction) => void;
+}) {
+  return (
+    <ContextMenuContent aria-label='Canvas actions'>
+      <ContextMenuItem
+        disabled={disabled || !count}
+        onSelect={() => onAction('duplicate')}
+      >
+        <Copy className='size-4' />
+        Duplicate selection
+        <Shortcut hotkey='Mod+D' />
+      </ContextMenuItem>
+      <ContextMenuItem
+        disabled={disabled || !count}
+        onSelect={() => onAction('front')}
+      >
+        <ArrowUpToLine className='size-4' />
+        Bring to front
+      </ContextMenuItem>
+      <ContextMenuItem
+        disabled={disabled || !count}
+        onSelect={() => onAction('back')}
+      >
+        <ArrowDownToLine className='size-4' />
+        Send to back
+      </ContextMenuItem>
+      <ContextMenuSeparator />
+      <ContextMenuItem disabled={disabled} onSelect={() => onAction('all')}>
+        <MousePointer2 className='size-4' />
+        Select all
+      </ContextMenuItem>
+      <ContextMenuItem onSelect={() => onAction('clear')}>
+        <X className='size-4' />
+        Deselect
+      </ContextMenuItem>
+      <ContextMenuSeparator />
+      <ContextMenuItem
+        disabled={disabled || !count}
+        className='text-destructive focus:text-destructive'
+        onSelect={() => onAction('delete')}
+      >
+        <Trash2 className='size-4' />
+        Delete selection
+        <Shortcut hotkey='Delete' />
+      </ContextMenuItem>
+    </ContextMenuContent>
+  );
+}

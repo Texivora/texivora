@@ -1,6 +1,11 @@
 import { expect, test } from '@playwright/test';
 import { studioOrigin } from '../../scripts/browser-config.mjs';
-import { createAccount, createApplication, createWorkspace } from './helpers';
+import {
+  createAccount,
+  createApplication,
+  createWorkspace,
+  showProjectTools,
+} from './helpers';
 
 test('application icons default to a monogram and can be uploaded and switched', async ({
   page,
@@ -95,6 +100,7 @@ test('application icons default to a monogram and can be uploaded and switched',
     new RegExp(`/settings/applications/${applicationId}$`),
   );
   await page.goto(applicationUrl);
+  await showProjectTools(page);
   await expect(
     page.locator(
       'main [aria-label="Project tools"] [data-slot="avatar-fallback"]',

@@ -76,7 +76,7 @@ export async function createApplication(
   await page.getByLabel('Description').fill('A real persisted application.');
   await page.getByRole('button', { name: 'Create project' }).click();
   await expect(
-    page.getByRole('heading', { name, exact: true, level: 1 }),
+    page.getByRole('form', { name: 'Page editor', exact: true }),
   ).toBeVisible({ timeout: 20000 });
 
   return new URL(page.url()).pathname;
@@ -128,4 +128,16 @@ export async function placeElement(
   await expect
     .poll(() => new URL(page.url()).searchParams.get('node'))
     .not.toBe(previousId);
+}
+
+export async function showProjectTools(page: Page) {
+  if (
+    !(await page
+      .getByRole('complementary', { name: 'Project tools', exact: true })
+      .isVisible())
+  ) {
+    await page
+      .getByRole('button', { name: 'Toggle project sidebar', exact: true })
+      .click();
+  }
 }

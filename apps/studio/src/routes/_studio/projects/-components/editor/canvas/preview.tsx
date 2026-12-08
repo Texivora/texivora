@@ -7,7 +7,7 @@ export function CanvasDragPreview() {
     dragging:
       monitor.isDragging() && monitor.getItemType() === canvasElementType,
     item: monitor.getItem<CanvasDragItem>(),
-    offset: monitor.getSourceClientOffset(),
+    offset: monitor.getDifferenceFromInitialOffset(),
   }));
 
   if (!dragging || !item || !offset) {
@@ -16,17 +16,20 @@ export function CanvasDragPreview() {
 
   return (
     <div aria-hidden className='pointer-events-none fixed inset-0 z-50'>
-      <div
-        className={cn(
-          'absolute border-2 border-primary bg-primary/15',
-          item.node.type === 'circle' && 'rounded-full',
-        )}
-        style={{
-          transform: `translate(${offset.x}px, ${offset.y}px)`,
-          width: item.width,
-          height: item.height,
-        }}
-      />
+      {item.nodes.map((selected) => (
+        <div
+          key={selected.node.id}
+          className={cn(
+            'absolute border-2 border-primary bg-primary/15',
+            selected.node.type === 'circle' && 'rounded-full',
+          )}
+          style={{
+            transform: `translate(${selected.left + offset.x}px, ${selected.top + offset.y}px)`,
+            width: selected.width,
+            height: selected.height,
+          }}
+        />
+      ))}
     </div>
   );
 }

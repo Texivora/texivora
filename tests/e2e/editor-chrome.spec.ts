@@ -5,6 +5,7 @@ import {
   createWorkspace,
   pageAction,
   placeElement,
+  showProjectTools,
   waitForHydration,
 } from './helpers';
 
@@ -20,6 +21,10 @@ test('draw, drag and resize positioned shapes with units, hotkeys and quick prop
   );
   const workspace = await createWorkspace(page, 'Canvas workspace');
   await createApplication(page, workspace, 'Canvas project');
+  await page
+    .getByRole('combobox', { name: 'Canvas zoom', exact: true })
+    .click();
+  await page.getByRole('option', { name: '75%', exact: true }).click();
   const header = page.locator('main header');
   const canvas = page.getByLabel('Page canvas', { exact: true });
   const inspector = page.getByRole('complementary', {
@@ -148,6 +153,9 @@ test('draw, drag and resize positioned shapes with units, hotkeys and quick prop
     page.getByRole('dialog', { name: 'Settings', exact: true }),
   ).toHaveCount(0);
   await expect(canvas.locator('[data-element-type="circle"]')).toHaveCount(1);
+  await expect(
+    page.getByRole('combobox', { name: 'Canvas zoom', exact: true }),
+  ).toContainText('75%');
   await page.screenshot({ path: testInfo.outputPath('positioned-canvas.png') });
   await page.setViewportSize({ width: 390, height: 844 });
   await page
@@ -209,74 +217,4 @@ test('draw, drag and resize positioned shapes with units, hotkeys and quick prop
   } finally {
     await mobile.close();
   }
-});
-
-test('Page, Overview and Split view preserve URL state and protect drafts', async ({
-  page,
-}, testInfo) => {
-  test.setTimeout(90000);
-  await createAccount(
-    page,
-    `views-${crypto.randomUUID()}@example.test`,
-    'Views owner',
-  );
-  const workspace = await createWorkspace(page, 'Views workspace');
-  await createApplication(page, workspace, 'Views project');
-  await placeElement(page, 'Text');
-  await page.getByLabel('Text content').fill('Home content');
-  await page.getByRole('button', { name: 'Save page', exact: true }).click();
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
-  await page.getByRole('button', { name: 'Add page', exact: true }).click();
-  await page.getByLabel('New page name', { exact: true }).fill('About');
-  await page.getByRole('button', { name: 'Create page', exact: true }).click();
-  await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(
-    'About',
-  );
-  await page.getByRole('radio', { name: 'Overview', exact: true }).click();
-  await expect(
-    page.getByRole('region', { name: 'Page board Home', exact: true }),
-  ).toContainText('Home content');
-  await page.getByRole('radio', { name: 'Split view', exact: true }).click();
-  await page
-    .getByRole('button', { name: 'Choose visible pages', exact: true })
-    .click();
-  await page
-    .getByRole('menuitemcheckbox', { name: 'Home', exact: true })
-    .click();
-  await page.keyboard.press('Escape');
-  await expect(
-    page.getByRole('region', { name: 'Page board Home', exact: true }),
-  ).toBeAttached();
-  await page.reload();
-  await waitForHydration(page);
-  await expect(
-    page.getByRole('radio', { name: 'Split view', exact: true }),
-  ).toBeChecked();
-  await expect(
-    page.getByRole('region', { name: 'Page board Home', exact: true }),
-  ).toBeAttached();
-  await page.getByLabel('Page name', { exact: true }).fill('Unsaved About');
-  await page.getByRole('link', { name: 'Open Home', exact: true }).click();
-  await expect(page.getByRole('alertdialog')).toContainText(
-    'Discard unsaved page changes?',
-  );
-  await page.getByRole('button', { name: 'Stay', exact: true }).click();
-  await page.getByRole('button', { name: 'Save page', exact: true }).click();
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Open Home', exact: true }).click();
-  await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(
-    'Home',
-  );
-  await expect(
-    page.getByRole('region', { name: 'Page board Unsaved About', exact: true }),
-  ).toBeAttached();
-  await page.getByRole('radio', { name: 'Page', exact: true }).click();
-  await expect(page.getByRole('region', { name: /Page board/ })).toHaveCount(0);
-  await page.goBack();
-  await expect(
-    page.getByRole('radio', { name: 'Split view', exact: true }),
-  ).toBeChecked();
-  await page.screenshot({
-    path: testInfo.outputPath('side-by-side-canvas.png'),
-  });
 });

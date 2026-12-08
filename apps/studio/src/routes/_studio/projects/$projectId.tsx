@@ -22,19 +22,26 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@texivora/ui/components/select';
-import { ExternalLink, MoreHorizontal, Settings2, Share2 } from 'lucide-react';
+import { cn } from '@texivora/ui/lib/utils';
+import {
+  ExternalLink,
+  MoreHorizontal,
+  PanelLeft,
+  Settings2,
+  Share2,
+} from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { z } from 'zod';
-import { ApplicationIcon } from '../-components/projects/icon';
 import { SettingsLink } from '../-settings/link';
 import { projectTypes } from '../-utils/project-types';
 import { applicationQueryOptions, loadStudioData } from '../-utils/queries';
 import { SharingDialog } from '../applications/-components/sharing-dialog';
 import { EditorHeaderContext } from './-components/editor/header';
-import { PageNavigation } from './-components/editor/navigation';
+import { ProjectTools } from './-components/tools';
 import { ProjectTypeChange } from './-components/type-change';
 
 const searchSchema = z.object({
+  projectSidebar: z.boolean().optional().catch(undefined),
   panel: z.enum(['sharing', 'type', 'new-page']).optional().catch(undefined),
   type: projectType.optional().catch(undefined),
 });
@@ -84,6 +91,7 @@ function Project() {
   const editorOpen = useLocation({
     select: (location) => location.pathname.includes('/pages/'),
   });
+  const locationSearch = useLocation({ select: (location) => location.search });
   const query = useQuery({
     ...applicationQueryOptions(),
     initialData: initialData.applications,
@@ -113,49 +121,56 @@ function Project() {
   }
 
   const definition = projectTypes[project.type];
+  const canvasOpen = editorOpen && supportsPages(project.type);
+  const sidebarVisible =
+    !canvasOpen || searchSchema.parse(locationSearch).projectSidebar === true;
 
   return (
     <EditorHeaderContext value={headerSlots}>
-      <section className='grid h-dvh min-w-0 grid-rows-[auto_auto_minmax(0,1fr)] overflow-hidden sm:grid-cols-[12rem_minmax(0,1fr)] sm:grid-rows-[auto_minmax(0,1fr)]'>
-        <aside
-          className='min-h-0 overflow-y-auto border-r bg-card/70 p-4 pt-6 sm:row-span-2'
-          aria-label='Project tools'
-        >
-          <div className='mb-4 flex h-10 items-center gap-2'>
-            <ApplicationIcon
-              name={project.name}
-              url={project.icon.url}
-              monogramColor={project.icon.monogramColor}
-              className='size-7'
-            />
-            <h1 className='min-w-0 truncate text-sm font-semibold'>
-              {project.name}
-            </h1>
-          </div>
-          <p className='mb-4 text-xs font-medium text-muted-foreground'>
-            {definition.label}
-          </p>
-          {canManage && supportsPages(project.type) && (
-            <PageNavigation key={project.id} projectId={project.id} />
-          )}
-          <div className='hidden sm:block'>
-            {definition.tools
-              .filter((tool) => tool !== 'Pages')
-              .map((tool) => (
-                <div
-                  key={tool}
-                  className='mb-3 flex items-center justify-between text-sm text-muted-foreground'
-                >
-                  <span>{tool}</span>
-                  <span className='text-[10px]'>Planned</span>
-                </div>
-              ))}
-          </div>
-        </aside>
+      <section
+        className={cn(
+          'grid h-full min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden',
+          sidebarVisible &&
+            'grid-rows-[auto_auto_minmax(0,1fr)] sm:grid-cols-[12rem_minmax(0,1fr)] sm:grid-rows-[auto_minmax(0,1fr)]',
+        )}
+      >
+        {!sidebarVisible && <h1 className='sr-only'>{project.name}</h1>}
+        {sidebarVisible && (
+          <aside
+            className='min-h-0 overflow-y-auto border-r bg-card/70 p-4 pt-6 sm:row-span-2'
+            aria-label='Project tools'
+          >
+            <ProjectTools project={project} canManage={canManage} />
+          </aside>
+        )}
         <header
           data-slot='page-header'
-          className='flex h-14 shrink-0 items-center gap-2 border-b bg-card px-3 sm:col-start-2'
+          className={cn(
+            'flex h-14 shrink-0 items-center gap-2 border-b bg-card px-3',
+            sidebarVisible && 'sm:col-start-2',
+          )}
         >
+          {canvasOpen && (
+            <Button
+              type='button'
+              variant='ghost'
+              size='icon-sm'
+              aria-label='Toggle project sidebar'
+              aria-pressed={sidebarVisible}
+              className='cursor-pointer'
+              onClick={() =>
+                void navigate({
+                  to: '.',
+                  search: (previous) => ({
+                    ...previous,
+                    projectSidebar: !sidebarVisible,
+                  }),
+                })
+              }
+            >
+              <PanelLeft />
+            </Button>
+          )}
           <div
             ref={setLeading}
             className='flex min-w-0 flex-1 items-center gap-2'
@@ -262,11 +277,21 @@ function Project() {
             />
           )}
         {editorOpen ? (
-          <div className='min-h-0 min-w-0 overflow-hidden sm:col-start-2'>
+          <div
+            className={cn(
+              'min-h-0 min-w-0 overflow-hidden',
+              sidebarVisible && 'sm:col-start-2',
+            )}
+          >
             <Outlet />
           </div>
         ) : (
-          <div className='flex min-h-0 min-w-0 items-center justify-center overflow-auto p-8 sm:col-start-2'>
+          <div
+            className={cn(
+              'flex min-h-0 min-w-0 items-center justify-center overflow-auto p-8',
+              sidebarVisible && 'sm:col-start-2',
+            )}
+          >
             <div className='max-w-lg space-y-3'>
               <definition.icon className='size-8 text-muted-foreground' />
               <h2 className='text-xl font-semibold'>

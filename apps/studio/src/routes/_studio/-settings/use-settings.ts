@@ -37,6 +37,13 @@ export function useSettings() {
           node: previous.node,
           view: previous.view,
           inspector: previous.inspector,
+          canvas: previous.canvas,
+          pages: previous.pages,
+          zoom: previous.zoom,
+          sideZoom: previous.sideZoom,
+          pane: previous.pane,
+          selection: previous.selection,
+          projectSidebar: previous.projectSidebar,
         }),
       });
 

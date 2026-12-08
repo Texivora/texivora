@@ -18,10 +18,13 @@ import { ArrowLeft, Layers, LayoutGrid } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { websiteUrl } from '../../../../lib/website';
 import { useWorkspace } from '../../-hooks/workspace';
+import { ProjectFlyout } from '../navigation/flyout';
 import { StudioNavigation } from '../navigation/projects';
 import { WorkspaceAvatar } from '../navigation/workspace-avatar';
 import { WorkspaceHeading } from '../navigation/workspace-heading';
 import { WorkspaceSwitcher } from '../navigation/workspace-switcher';
+import { StudioTabs } from '../tabs/bar';
+import { tabIdentity } from '../tabs/location';
 import { UserMenu } from './user-menu';
 
 export function StudioChrome({ children }: { children: ReactNode }) {
@@ -146,12 +149,24 @@ export function StudioChrome({ children }: { children: ReactNode }) {
           )}
         </div>
       </Sidebar>
+      <ProjectFlyout />
       <SidebarInset
-        className={cn('min-w-0 bg-stone-100/70 dark:bg-background', {
-          'ml-16': Boolean(applicationId),
-        })}
+        className={cn(
+          'h-dvh min-w-0 overflow-hidden bg-stone-100/70 dark:bg-background',
+          {
+            'ml-16': Boolean(applicationId),
+          },
+        )}
       >
-        {children}
+        <StudioTabs />
+        <div
+          id='studio-tab-panel'
+          role='tabpanel'
+          aria-labelledby={`studio-tab-${tabIdentity(pathname).key}`}
+          className='min-h-0 flex-1 overflow-auto'
+        >
+          {children}
+        </div>
       </SidebarInset>
     </>
   );

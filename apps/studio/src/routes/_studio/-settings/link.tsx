@@ -16,6 +16,13 @@ export function useSettingsLink() {
       node: search.node,
       view: search.view,
       inspector: search.inspector,
+      canvas: search.canvas,
+      pages: search.pages,
+      zoom: search.zoom,
+      sideZoom: search.sideZoom,
+      pane: search.pane,
+      selection: search.selection,
+      projectSidebar: search.projectSidebar,
     }),
   });
 

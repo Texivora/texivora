@@ -2,6 +2,7 @@ import type { PageDocument, PageNode } from '@texivora/kernel';
 import { useCallback, useRef } from 'react';
 import { useDrag, useDrop } from 'react-dnd';
 import { getEmptyImage } from 'react-dnd-html5-backend';
+import { selectionRoots } from '../../../-utils/selection';
 import { roundCoordinate } from './geometry';
 
 export const canvasElementType = 'texivora-canvas-element';
@@ -11,6 +12,13 @@ export type CanvasDragItem = {
   scale: number;
   width: number;
   height: number;
+  nodes: {
+    node: PageNode;
+    left: number;
+    top: number;
+    width: number;
+    height: number;
+  }[];
 };
 
 export function useElementDrag({
@@ -20,6 +28,9 @@ export function useElementDrag({
   enabled,
   onChange,
   onSelect,
+  selectedIds,
+  onSelection,
+  onChangeNodes,
 }: {
   node: PageNode;
   model: PageDocument;
@@ -27,6 +38,9 @@ export function useElementDrag({
   enabled: boolean;
   onChange?: ((node: PageNode) => void) | undefined;
   onSelect: (id: string) => void;
+  selectedIds: string[];
+  onSelection?: ((ids: string[]) => void) | undefined;
+  onChangeNodes?: ((nodes: PageNode[]) => void) | undefined;
 }) {
   const source = useRef<HTMLDivElement | null>(null);
   const target = useRef<HTMLDivElement | null>(null);
@@ -44,6 +58,23 @@ export function useElementDrag({
 
         return {
           node,
+          nodes: (selectedIds.includes(node.id)
+            ? selectionRoots(model, selectedIds)
+            : [node]
+          ).map((item) => {
+            const bounds = element
+              .closest('[data-page-surface]')!
+              .querySelector<HTMLElement>(`[data-element-id="${item.id}"]`)!
+              .getBoundingClientRect();
+
+            return {
+              node: item,
+              left: bounds.left,
+              top: bounds.top,
+              width: bounds.width,
+              height: bounds.height,
+            };
+          }),
           scope,
           scale: bounds.width / element.offsetWidth || 1,
           width: bounds.width,
@@ -52,7 +83,7 @@ export function useElementDrag({
       },
       collect: (monitor) => ({ dragging: monitor.isDragging() }),
     }),
-    [node, scope, enabled],
+    [node, model, scope, enabled, selectedIds],
   );
   const [{ over }, drop] = useDrop<
     CanvasDragItem,
@@ -69,7 +100,7 @@ export function useElementDrag({
         let parent: PageNode | undefined = node;
 
         while (parent) {
-          if (parent.id === item.node.id) {
+          if (item.nodes.some((selected) => selected.node.id === parent!.id)) {
             return false;
           }
 
@@ -95,16 +126,15 @@ export function useElementDrag({
 
         const bounds = target.current.getBoundingClientRect();
         const scale = bounds.width / target.current.offsetWidth || 1;
-        onChange?.({
-          ...item.node,
+        const nodes = item.nodes.map((selected) => ({
+          ...selected.node,
           parentId: node.id,
           x: roundCoordinate(
             Math.min(
               100000,
               Math.max(
                 0,
-                (pointer.x - bounds.left) / scale -
-                  (initial.x - origin.x) / item.scale,
+                (selected.left + pointer.x - initial.x - bounds.left) / scale,
               ),
             ),
           ),
@@ -113,13 +143,23 @@ export function useElementDrag({
               100000,
               Math.max(
                 0,
-                (pointer.y - bounds.top) / scale -
-                  (initial.y - origin.y) / item.scale,
+                (selected.top + pointer.y - initial.y - bounds.top) / scale,
               ),
             ),
           ),
-        });
-        onSelect(item.node.id);
+        }));
+
+        if (onChangeNodes) {
+          onChangeNodes(nodes);
+        } else if (nodes[0]) {
+          onChange?.(nodes[0]);
+        }
+
+        if (nodes.length > 1 && onSelection) {
+          onSelection(nodes.map((node) => node.id));
+        } else {
+          onSelect(item.node.id);
+        }
 
         return { nodeId: item.node.id };
       },
@@ -127,7 +167,16 @@ export function useElementDrag({
         over: monitor.isOver({ shallow: true }) && monitor.canDrop(),
       }),
     }),
-    [node, model, scope, enabled, onChange, onSelect],
+    [
+      node,
+      model,
+      scope,
+      enabled,
+      onChange,
+      onSelect,
+      onChangeNodes,
+      onSelection,
+    ],
   );
   const sourceRef = useCallback(
     (element: HTMLDivElement | null) => {

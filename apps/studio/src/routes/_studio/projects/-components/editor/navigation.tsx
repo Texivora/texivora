@@ -31,13 +31,19 @@ import { pagesQueryOptions } from '../../-utils/pages';
 
 const schema = z.object({ name: pageName });
 
-export function PageNavigation({ projectId }: { projectId: string }) {
+export function PageNavigation({
+  projectId,
+  preview = false,
+}: {
+  projectId: string;
+  preview?: boolean;
+}) {
   const pages = useQuery(pagesQueryOptions(projectId));
   const { pageId } = useParams({ strict: false });
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const { panel } = useSearch({ strict: false });
-  const creating = panel === 'new-page';
+  const creating = !preview && panel === 'new-page';
   const [error, setError] = useState('');
 
   function setCreating(open: boolean) {
@@ -90,6 +96,7 @@ export function PageNavigation({ projectId }: { projectId: string }) {
           variant='ghost'
           size='icon-xs'
           aria-label='Add page'
+          disabled={preview}
           className='cursor-pointer'
           onClick={() => setCreating(true)}
         >

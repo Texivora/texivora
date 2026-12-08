@@ -1,4 +1,4 @@
-import { useFormatForDisplay, useHotkey } from '@tanstack/react-hotkeys';
+import { useHotkey } from '@tanstack/react-hotkeys';
 import type { PageNode } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -16,6 +16,7 @@ import {
   Square,
   Type,
 } from 'lucide-react';
+import { Shortcut } from './shortcut';
 
 export function EditorToolbar({
   disabled,
@@ -36,8 +37,6 @@ export function EditorToolbar({
   onPreview: () => void;
   onInspector: () => void;
 }) {
-  const formatForDisplay = useFormatForDisplay();
-
   function shortcut(run: () => void) {
     if (
       ![
@@ -116,7 +115,7 @@ export function EditorToolbar({
                   </Button>
                 </TooltipTrigger>
                 <TooltipContent>
-                  {label} <kbd className='ml-2 opacity-60'>{key}</kbd>
+                  {label} <Shortcut hotkey={{ key }} />
                 </TooltipContent>
               </Tooltip>
             ))}
@@ -143,9 +142,7 @@ export function EditorToolbar({
           </TooltipTrigger>
           <TooltipContent>
             {preview ? 'Edit page' : 'Preview page'}{' '}
-            <kbd className='ml-2 opacity-60'>
-              {formatForDisplay('Mod+Enter')}
-            </kbd>
+            <Shortcut hotkey='Mod+Enter' />
           </TooltipContent>
         </Tooltip>
         {!preview && (
@@ -164,10 +161,7 @@ export function EditorToolbar({
               </Button>
             </TooltipTrigger>
             <TooltipContent>
-              Inspector{' '}
-              <kbd className='ml-2 opacity-60'>
-                {formatForDisplay('Mod+Alt+B')}
-              </kbd>
+              Inspector <Shortcut hotkey='Mod+Alt+B' />
             </TooltipContent>
           </Tooltip>
         )}

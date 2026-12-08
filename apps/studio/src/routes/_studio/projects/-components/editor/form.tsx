@@ -1,4 +1,5 @@
 import { useForm, useStore } from '@tanstack/react-form';
+import { useHotkey } from '@tanstack/react-hotkeys';
 import { useQueryClient } from '@tanstack/react-query';
 import { useBlocker } from '@tanstack/react-router';
 import {
@@ -31,6 +32,7 @@ import { MultiBackend } from 'react-dnd-multi-backend';
 import { createPortal } from 'react-dom';
 import { z } from 'zod';
 import { getPage, savePage } from '../../../../../server/functions';
+import { useStudioTabs } from '../../../-components/tabs/state';
 import {
   addElement,
   moveElement,
@@ -38,11 +40,14 @@ import {
   pagesQueryOptions,
   removeElement,
 } from '../../-utils/pages';
+import { duplicateSelection, selectionRoots } from '../../-utils/selection';
 import { canvasBackends } from './canvas/backends';
+import type { SelectionAction } from './canvas/menu';
 import { CanvasDragPreview } from './canvas/preview';
 import { PageCanvas } from './canvas/surface';
 import { EditorHeaderContext } from './header';
 import { ElementInspector } from './inspector';
+import { SelectionInspector } from './selection';
 import { EditorToolbar } from './toolbar';
 import { EditorViews } from './views';
 import { InspectorWidget } from './widget';
@@ -67,6 +72,11 @@ export function PageEditorForm({
   onCanvasMode,
   onOpenPages,
   onZoom,
+  sideZoom,
+  focusedPane,
+  onFocusPage,
+  selectedIds,
+  onSelection,
 }: {
   initialPage: Awaited<ReturnType<typeof getPage>>;
   selectedId?: string | undefined;
@@ -74,24 +84,60 @@ export function PageEditorForm({
   inspector: 'open' | 'closed' | 'floating';
   canvasMode: 'page' | 'overview' | 'split';
   openPages: string[];
-  zoom: number;
-  onCanvasMode: (mode: 'page' | 'overview' | 'split') => void;
+  zoom?: number | undefined;
+  sideZoom?: number | undefined;
+  focusedPane: 'left' | 'right';
+  onFocusPage: (id: string, pane: 'left' | 'right', node?: string) => void;
+  selectedIds: string[];
+  onSelection: (ids: string[]) => void;
+  onCanvasMode: (
+    mode: 'page' | 'overview' | 'split',
+    companion?: string,
+  ) => void;
   onOpenPages: (pages: string[]) => void;
-  onZoom: (zoom: number) => void;
+  onZoom: (zoom: number | undefined, pane?: 'left' | 'right') => void;
   onSelect: (id: string) => void;
   onPreview: () => void;
   onInspector: () => void;
   onQuickInspector: (open: boolean) => void;
 }) {
   const queryClient = useQueryClient();
+  const tabs = useStudioTabs();
+  const draftKey = `${initialPage.applicationId}/${initialPage.id}`;
+  const cachedDraft = tabs.getDraft(draftKey);
+  const [baseline, setBaseline] = useState(
+    () =>
+      cachedDraft?.baseline ?? {
+        name: initialPage.name,
+        document: initialPage.document,
+      },
+  );
   const header = useContext(EditorHeaderContext);
   const formId = `page-editor-${initialPage.id}`;
   const [tool, setTool] = useState<'select' | PageNode['type']>('select');
-  const [revision, setRevision] = useState(initialPage.revision);
+  const [revision, setRevision] = useState(
+    cachedDraft?.revision ?? initialPage.revision,
+  );
   const [error, setError] = useState('');
   const [reloading, setReloading] = useState(false);
+  const [initialValues, setInitialValues] = useState(
+    () =>
+      cachedDraft?.values ?? {
+        name: initialPage.name,
+        document: initialPage.document,
+      },
+  );
   const form = useForm({
-    defaultValues: { name: initialPage.name, document: initialPage.document },
+    defaultValues: initialValues,
+    listeners: {
+      onChange: ({ formApi }) =>
+        tabs.setDraft(draftKey, {
+          values: formApi.state.values,
+          baseline,
+          revision,
+          selection: selectedIds,
+        }),
+    },
     validators: { onSubmit: formSchema },
     onSubmit: async ({ value }) => {
       setError('');
@@ -106,7 +152,10 @@ export function PageEditorForm({
           },
         });
         setRevision(saved.revision);
+        setBaseline({ name: saved.name, document: saved.document });
+        setInitialValues({ name: saved.name, document: saved.document });
         form.reset({ name: saved.name, document: saved.document });
+        tabs.setDraft(draftKey, undefined);
         queryClient.setQueryData(
           pageQueryOptions(saved.applicationId, saved.id).queryKey,
           saved,
@@ -124,7 +173,8 @@ export function PageEditorForm({
     },
   });
   const document = useStore(form.store, (state) => state.values.document);
-  const dirty = useStore(form.store, (state) => !state.isDefaultValue);
+  const values = useStore(form.store, (state) => state.values);
+  const dirty = JSON.stringify(values) !== JSON.stringify(baseline);
   const submitting = useStore(form.store, (state) => state.isSubmitting);
   const disabled = submitting || reloading;
   const selected =
@@ -133,6 +183,7 @@ export function PageEditorForm({
   const blocker = useBlocker({
     shouldBlockFn: ({ current, next }) =>
       dirty &&
+      !tabs.isSwitching() &&
       (current.pathname.split('/settings')[0] !==
         next.pathname.split('/settings')[0] ||
         ('panel' in next.search && next.search.panel === 'type') ||
@@ -152,6 +203,12 @@ export function PageEditorForm({
 
     setError('');
     form.setFieldValue('document', parsed.data);
+    tabs.setDraft(draftKey, {
+      values: { name: form.state.values.name, document: parsed.data },
+      baseline,
+      revision,
+      selection: selectedIds,
+    });
 
     return true;
   }
@@ -177,7 +234,10 @@ export function PageEditorForm({
         data: { projectId: initialPage.applicationId, pageId: initialPage.id },
       });
       setRevision(saved.revision);
+      setBaseline({ name: saved.name, document: saved.document });
+      setInitialValues({ name: saved.name, document: saved.document });
       form.reset({ name: saved.name, document: saved.document });
+      tabs.setDraft(draftKey, undefined);
       queryClient.setQueryData(
         pageQueryOptions(saved.applicationId, saved.id).queryKey,
         saved,
@@ -191,6 +251,128 @@ export function PageEditorForm({
       setReloading(false);
     }
   }
+
+  const selection = selectedIds.filter((id) =>
+    document.nodes.some((node) => node.id === id && node.parentId !== null),
+  );
+
+  function select(id: string, additive = false) {
+    if (
+      document.nodes.some((node) => node.id === id && node.parentId === null)
+    ) {
+      if (!additive) {
+        onSelection([]);
+      }
+
+      return;
+    }
+
+    if (additive) {
+      onSelection(
+        selection.includes(id)
+          ? selection.filter((item) => item !== id)
+          : [
+              ...selection.filter(
+                (item) =>
+                  item !==
+                  document.nodes.find((node) => node.parentId === null)!.id,
+              ),
+              id,
+            ],
+      );
+    } else {
+      onSelect(id);
+    }
+  }
+
+  function action(action: SelectionAction) {
+    if (disabled || preview) {
+      return;
+    }
+
+    const roots = selectionRoots(document, selection);
+
+    if (action === 'clear') {
+      onSelection([]);
+
+      return;
+    }
+
+    if (action === 'all') {
+      onSelection(
+        document.nodes
+          .filter((node) => node.parentId !== null)
+          .map((node) => node.id),
+      );
+
+      return;
+    }
+
+    if (!roots.length) {
+      return;
+    }
+
+    if (action === 'duplicate') {
+      const result = duplicateSelection(document, selection);
+
+      if (update(result.document)) {
+        onSelection(result.ids);
+      }
+
+      return;
+    }
+
+    if (action === 'delete') {
+      let next = document;
+
+      for (const node of roots) {
+        next = removeElement(next, node.id);
+      }
+
+      if (update(next)) {
+        onSelection([]);
+      }
+
+      return;
+    }
+
+    const ids = new Set(roots.map((node) => node.id));
+    const others = document.nodes.filter((node) => !ids.has(node.id));
+    update({
+      ...document,
+      nodes:
+        action === 'front'
+          ? [...others, ...roots]
+          : [
+              others.find((node) => node.parentId === null)!,
+              ...roots,
+              ...others.filter((node) => node.parentId !== null),
+            ],
+    });
+  }
+
+  function shortcut(actionName: SelectionAction) {
+    if (
+      !window.document.querySelector(
+        '[role="dialog"][data-state="open"], [role="alertdialog"][data-state="open"]',
+      )
+    ) {
+      action(actionName);
+    }
+  }
+
+  useHotkey('Delete', () => shortcut('delete'), {
+    enabled: !preview,
+    ignoreInputs: true,
+  });
+  useHotkey('Backspace', () => shortcut('delete'), {
+    enabled: !preview,
+    ignoreInputs: true,
+  });
+  useHotkey('Mod+D', () => shortcut('duplicate'), {
+    enabled: !preview,
+    ignoreInputs: true,
+  });
 
   const controls = {
     node: selected,
@@ -209,6 +391,20 @@ export function PageEditorForm({
       }
     },
   } satisfies ComponentProps<typeof ElementInspector>;
+
+  const collapse = (
+    <Button
+      type='button'
+      variant='ghost'
+      size='icon-xs'
+      aria-label='Collapse inspector'
+      title='Collapse inspector'
+      className='cursor-pointer'
+      onClick={onInspector}
+    >
+      <PanelRightClose />
+    </Button>
+  );
 
   return (
     <DndProvider backend={MultiBackend} options={canvasBackends}>
@@ -304,6 +500,9 @@ export function PageEditorForm({
               mode={canvasMode}
               openPages={openPages}
               zoom={zoom}
+              sideZoom={sideZoom}
+              focusedPane={focusedPane}
+              onFocusPage={onFocusPage}
               onMode={onCanvasMode}
               onPages={onOpenPages}
               onZoom={onZoom}
@@ -312,11 +511,23 @@ export function PageEditorForm({
                 document={document}
                 scope={formId}
                 selectedId={selected.id}
+                selectedIds={selection}
+                onSelection={onSelection}
+                onAction={action}
+                onChangeNodes={(nodes) =>
+                  update({
+                    ...document,
+                    nodes: document.nodes.map(
+                      (node) =>
+                        nodes.find((item) => item.id === node.id) ?? node,
+                    ),
+                  })
+                }
                 preview={preview || disabled}
                 tool={tool}
                 onCreate={add}
                 onChange={(node) => controls.onChange(node)}
-                onSelect={disabled ? () => undefined : onSelect}
+                onSelect={disabled ? () => undefined : select}
               />
             </EditorViews>
             <EditorToolbar
@@ -332,6 +543,8 @@ export function PageEditorForm({
             {!preview && inspector !== 'open' && (
               <InspectorWidget
                 {...controls}
+                selectionCount={selection.length}
+                onAction={action}
                 open={inspector === 'floating'}
                 onOpenChange={onQuickInspector}
                 onExpand={onInspector}
@@ -344,19 +557,19 @@ export function PageEditorForm({
               collapsible='none'
               className='min-h-0 w-full bg-card lg:w-68'
             >
-              <ElementInspector {...controls} className='h-full'>
-                <Button
-                  type='button'
-                  variant='ghost'
-                  size='icon-xs'
-                  aria-label='Collapse inspector'
-                  title='Collapse inspector'
-                  className='cursor-pointer'
-                  onClick={onInspector}
+              {selection.length > 1 ? (
+                <SelectionInspector
+                  count={selection.length}
+                  disabled={disabled}
+                  onAction={action}
                 >
-                  <PanelRightClose />
-                </Button>
-              </ElementInspector>
+                  {collapse}
+                </SelectionInspector>
+              ) : (
+                <ElementInspector {...controls} className='h-full'>
+                  {collapse}
+                </ElementInspector>
+              )}
             </Sidebar>
           )}
         </SidebarProvider>
@@ -388,7 +601,9 @@ export function PageEditorForm({
               disabled={disabled}
               className='cursor-pointer'
               onClick={() => {
-                form.reset();
+                setInitialValues(baseline);
+                form.reset(baseline);
+                tabs.setDraft(draftKey, undefined);
                 blocker.proceed?.();
               }}
             >

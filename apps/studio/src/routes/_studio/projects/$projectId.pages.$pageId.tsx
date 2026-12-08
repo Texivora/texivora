@@ -1,8 +1,14 @@
 import { useQuery } from '@tanstack/react-query';
-import { createFileRoute, Outlet, useLocation } from '@tanstack/react-router';
+import {
+  createFileRoute,
+  Outlet,
+  useLocation,
+  useRouter,
+} from '@tanstack/react-router';
 import { supportsPages } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import { z } from 'zod';
+import { useStudioTabs } from '../-components/tabs/state';
 import {
   applicationQueryOptions,
   loadStudioData,
@@ -19,15 +25,12 @@ const editorSearch = z.object({
     .catch(undefined),
   canvas: z.enum(['page', 'overview', 'split']).optional().catch(undefined),
   pages: z.array(z.string().uuid()).max(8).optional().catch(undefined),
-  zoom: z
-    .union([
-      z.literal(0.25),
-      z.literal(0.5),
-      z.literal(0.75),
-      z.literal(1),
-      z.literal(1.5),
-      z.literal(2),
-    ])
+  zoom: z.number().min(0.05).max(4).optional().catch(undefined),
+  sideZoom: z.number().min(0.05).max(4).optional().catch(undefined),
+  pane: z.enum(['left', 'right']).optional().catch(undefined),
+  selection: z
+    .array(z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/))
+    .max(100)
     .optional()
     .catch(undefined),
   view: z.enum(['edit', 'preview']).optional().catch(undefined),
@@ -60,9 +63,20 @@ export const Route = createFileRoute(
 function PageEditor() {
   const { projectId, pageId } = Route.useParams();
   const search = useLocation({ select: (location) => location.search });
-  const { node, view, inspector, canvas, pages, zoom } =
-    editorSearch.parse(search);
+  const {
+    node,
+    view,
+    inspector,
+    canvas,
+    pages,
+    zoom,
+    sideZoom,
+    pane,
+    selection,
+  } = editorSearch.parse(search);
   const navigate = Route.useNavigate();
+  const router = useRouter();
+  const tabs = useStudioTabs();
   const projects = useQuery(applicationQueryOptions());
   const project = projects.data?.find((item) => item.id === projectId);
   const workspaces = useQuery(workspaceQueryOptions());
@@ -116,13 +130,43 @@ function PageEditor() {
           inspector={inspector ?? 'open'}
           canvasMode={canvas ?? 'page'}
           openPages={pages ?? []}
-          zoom={
-            zoom ?? (canvas === 'overview' || canvas === 'split' ? 0.25 : 0.75)
+          zoom={zoom}
+          sideZoom={sideZoom}
+          focusedPane={pane ?? 'left'}
+          selectedIds={selection ?? (node ? [node] : [])}
+          onFocusPage={(id, pane, node) =>
+            void tabs.navigate(
+              router.buildLocation({
+                to: '/projects/$projectId/pages/$pageId',
+                params: { projectId, pageId: id },
+                search: {
+                  canvas: canvas ?? 'page',
+                  pages: [pageId],
+                  pane,
+                  zoom,
+                  sideZoom,
+                  inspector,
+                  node:
+                    node ??
+                    tabs.getDraft(`${projectId}/${id}`)?.selection?.at(-1),
+                  selection: node
+                    ? [node]
+                    : tabs.getDraft(`${projectId}/${id}`)?.selection,
+                },
+              }).href,
+            )
           }
-          onCanvasMode={(canvas) =>
+          onCanvasMode={(canvas, companion) =>
             void navigate({
               resetScroll: false,
-              search: (previous) => ({ ...previous, canvas }),
+              search: (previous) => ({
+                ...previous,
+                canvas,
+                pages: companion ? [companion] : [],
+                pane: 'left',
+                zoom: undefined,
+                sideZoom: undefined,
+              }),
             })
           }
           onOpenPages={(pages) =>
@@ -131,19 +175,34 @@ function PageEditor() {
               search: (previous) => ({ ...previous, pages }),
             })
           }
-          onZoom={(zoom) =>
+          onZoom={(zoom, pane = 'left') =>
+            void navigate({
+              resetScroll: false,
+              replace: true,
+              search: (previous) => ({
+                ...previous,
+                [pane === 'right' ? 'sideZoom' : 'zoom']: zoom,
+              }),
+            })
+          }
+          onSelection={(selection) =>
             void navigate({
               resetScroll: false,
               search: (previous) => ({
                 ...previous,
-                zoom: editorSearch.shape.zoom.parse(zoom),
+                selection,
+                node: selection.at(-1),
               }),
             })
           }
           onSelect={(id) =>
             void navigate({
               resetScroll: false,
-              search: (previous) => ({ ...previous, node: id }),
+              search: (previous) => ({
+                ...previous,
+                node: id,
+                selection: [id],
+              }),
             })
           }
           onPreview={() =>

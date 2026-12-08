@@ -16,15 +16,21 @@ import {
   Type,
 } from 'lucide-react';
 import type { ComponentProps } from 'react';
+import type { SelectionAction } from './canvas/menu';
 import { ElementInspector } from './inspector';
+import { SelectionInspector } from './selection';
 
 export function InspectorWidget({
   open,
   onOpenChange,
   onExpand,
+  selectionCount = 1,
+  onAction,
   ...props
 }: ComponentProps<typeof ElementInspector> & {
   open: boolean;
+  selectionCount?: number;
+  onAction?: (action: SelectionAction) => void;
   onOpenChange: (open: boolean) => void;
   onExpand: () => void;
 }) {
@@ -40,7 +46,7 @@ export function InspectorWidget({
   return (
     <aside
       aria-label='Quick inspector'
-      className='absolute top-4 right-4 z-30 flex flex-col gap-1 rounded-2xl border bg-card/95 p-1.5 shadow-lg backdrop-blur-sm'
+      className='absolute top-24 right-4 z-30 flex flex-col gap-1 rounded-2xl border bg-card/95 p-1.5 shadow-lg backdrop-blur-sm'
     >
       <Popover open={open} onOpenChange={onOpenChange}>
         <PopoverTrigger asChild>
@@ -62,19 +68,38 @@ export function InspectorWidget({
           className='w-68 max-w-[calc(100vw-2rem)] gap-0 rounded-2xl p-0 shadow-xl'
         >
           <PopoverTitle className='sr-only'>Element properties</PopoverTitle>
-          <ElementInspector {...props} className='border-0'>
-            <Button
-              type='button'
-              size='icon-xs'
-              variant='ghost'
-              aria-label='Expand inspector'
-              title='Dock inspector'
-              className='cursor-pointer'
-              onClick={onExpand}
+          {selectionCount > 1 && onAction ? (
+            <SelectionInspector
+              count={selectionCount}
+              disabled={props.disabled}
+              onAction={onAction}
             >
-              <PanelRightOpen />
-            </Button>
-          </ElementInspector>
+              <Button
+                type='button'
+                size='icon-xs'
+                variant='ghost'
+                aria-label='Expand inspector'
+                className='cursor-pointer'
+                onClick={onExpand}
+              >
+                <PanelRightOpen />
+              </Button>
+            </SelectionInspector>
+          ) : (
+            <ElementInspector {...props} className='border-0'>
+              <Button
+                type='button'
+                size='icon-xs'
+                variant='ghost'
+                aria-label='Expand inspector'
+                title='Dock inspector'
+                className='cursor-pointer'
+                onClick={onExpand}
+              >
+                <PanelRightOpen />
+              </Button>
+            </ElementInspector>
+          )}
         </PopoverContent>
       </Popover>
       <Button
@@ -88,7 +113,7 @@ export function InspectorWidget({
       >
         <PanelRightOpen className='size-4' />
       </Button>
-      {props.node.parentId !== null && (
+      {selectionCount <= 1 && props.node.parentId !== null && (
         <>
           <div className='mx-1 my-1 h-px bg-border' />
           <Button

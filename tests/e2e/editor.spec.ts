@@ -5,6 +5,7 @@ import {
   createWorkspace,
   pageAction,
   placeElement,
+  showProjectTools,
   waitForHydration,
 } from './helpers';
 
@@ -134,6 +135,7 @@ test('page drafts survive settings and reject stale saves from another tab', asy
     await otherContext.close();
   }
 
+  await showProjectTools(page);
   await page.getByRole('button', { name: 'Add page', exact: true }).click();
   await expect(page).toHaveURL(/panel=new-page/);
   await page.getByLabel('New page name', { exact: true }).fill('About');
@@ -157,6 +159,7 @@ test('page drafts survive settings and reject stale saves from another tab', asy
   ).toBeVisible();
   await page.keyboard.press('Escape');
   await expect.poll(() => new URL(page.url()).pathname).toBe(aboutUrl);
+  await showProjectTools(page);
   await page
     .getByRole('navigation', { name: 'Pages', exact: true })
     .getByRole('link', { name: 'Home', exact: true })
@@ -170,10 +173,12 @@ test('page drafts survive settings and reject stale saves from another tab', asy
   );
   await page.getByRole('button', { name: 'Save page', exact: true }).click();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await showProjectTools(page);
   await page
     .getByRole('navigation', { name: 'Pages', exact: true })
     .getByRole('link', { name: 'Home', exact: true })
     .click();
+  await showProjectTools(page);
   await page
     .getByRole('navigation', { name: 'Pages', exact: true })
     .getByRole('link', { name: 'About us', exact: true })
@@ -182,6 +187,7 @@ test('page drafts survive settings and reject stale saves from another tab', asy
     'About us',
   );
   await page.setViewportSize({ width: 390, height: 844 });
+  await showProjectTools(page);
   await expect(
     page.getByRole('combobox', { name: 'Select page', exact: true }),
   ).toBeVisible();
