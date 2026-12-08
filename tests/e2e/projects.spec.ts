@@ -166,8 +166,10 @@ test('project creation preserves drafts across type selection and changes profil
   await expect(
     page.getByRole('complementary', { name: 'Project tools' }),
   ).toContainText('Collections');
-  await page.goto(projectUrl.replace('/projects/', '/applications/'));
-  await expect(page).toHaveURL(projectUrl);
+  const projectBase = projectUrl.split('/pages/')[0]!;
+  await page.goto(projectBase.replace('/projects/', '/applications/'));
+  await expect(page).toHaveURL(projectBase);
+  await page.goto(projectUrl);
   await waitForHydration(page);
   const originalTools = await page
     .getByRole('complementary', { name: 'Project tools' })

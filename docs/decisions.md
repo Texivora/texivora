@@ -1,5 +1,13 @@
 # Decision register
 
+## 2026-12-08 — Persisted application editor foundation
+
+Page composition is platform-owned draft configuration, with a bounded kernel schema and private owner-authorized operations shared by Studio server functions. Additive migration `0007` backfills a starter Home page and creates future defaults atomically with project insertion, including compatibility creation paths. Application and Static site enable the editor; other profiles retain pages with access paused. Existing application identities, grants, Notes data and settings paths remain intact. Client grants do not implicitly expose owner draft documents.
+
+Page metadata points at an immutable document/name revision. Saves require the expected revision and atomically recheck scope/profile, advance metadata, append a snapshot and audit the operation. This establishes save concurrency and retained revisions, without claiming a published release, undo/history UI or data migration rollback. Element selection and editor panels use validated URL state; unsaved forms stay local, survive settings overlays and require a discard decision before navigation away. The initial native elements are containers, text and labeled buttons. Plugin contributions, action bindings, customer routing and publishing remain later slices. No SDK API or production resources change in this slice.
+
+Oversized inbound image requests return the existing 413 rejection without explicitly cancelling the HTTP request stream, which can otherwise reset the local Worker proxy before the response reaches its client. Unknown-length uploads still use bounded reads and release the reader; oversized remote downloads retain cancellation. The size limit, signature validation, ownership and audit contracts are unchanged.
+
 ## 2026-12-07 — Reduce private-repository Actions usage
 
 CI consolidates formatting, release-policy validation and affected-package checks into one runner setup. All affected browser projects share one runner and service setup, with two Playwright workers rather than separate Studio shards and a Website runner. Identical package build/typecheck commands run once; distinct app builds and unit/integration/browser coverage remain required.

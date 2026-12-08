@@ -7,6 +7,7 @@ import {
   mutationChecks,
   notes,
   pluginInstallations,
+  projectPages,
   user,
 } from '@texivora/database/schema';
 import { note, notePage } from '@texivora/notes-plugin';
@@ -101,6 +102,12 @@ afterAll(async () => {
 });
 
 it('migrates existing application identities and grants without rebuilding tables', async () => {
+  expect(
+    await db
+      .select()
+      .from(projectPages)
+      .where(eq(projectPages.applicationId, legacyId)),
+  ).toMatchObject([{ id: legacyId, name: 'Home', revision: 1 }]);
   const projects = await createProjects(db, clientId).listProjects();
   expect(projects).toMatchObject([
     {

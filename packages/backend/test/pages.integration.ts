@@ -1,0 +1,262 @@
+import { readdir, readFile } from 'node:fs/promises';
+import { createDatabase } from '@texivora/database';
+import {
+  applicationGrants,
+  auditEvents,
+  pageRevisions,
+  projectPages,
+  user,
+} from '@texivora/database/schema';
+import { createPageDocument } from '@texivora/kernel';
+import { and, eq } from 'drizzle-orm';
+import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
+import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
+import { createManagement, createPages, createProjects } from './helpers';
+
+const runtime = new Miniflare(
+  convertV4MiniflareOptions({
+    modules: true,
+    script: 'export default { fetch() { return new Response("test"); } }',
+    compatibilityDate: '2026-11-30',
+    d1Databases: ['DB'],
+  }),
+);
+const binding = await runtime.getD1Database('DB');
+const { db } = createDatabase(binding);
+
+beforeAll(async () => {
+  const directory = new URL('../../database/d1-migrations/', import.meta.url);
+
+  for (const filename of (await readdir(directory))
+    .filter((name) => name.endsWith('.sql'))
+    .sort()) {
+    for (const statement of (
+      await readFile(new URL(filename, directory), 'utf8')
+    )
+      .split('--> statement-breakpoint')
+      .map((value) => value.trim())
+      .filter(Boolean)) {
+      await binding.prepare(statement).run();
+    }
+  }
+});
+afterAll(() => runtime.dispose());
+
+async function fixture() {
+  const ownerId = crypto.randomUUID();
+  const clientId = crypto.randomUUID();
+  const strangerId = crypto.randomUUID();
+  await db.insert(user).values(
+    [ownerId, clientId, strangerId].map((id) => ({
+      id,
+      email: `${id}@example.test`,
+      name: 'Pages test',
+    })),
+  );
+  const management = createManagement(db, ownerId);
+  const workspace = await management.saveWorkspace({ name: 'Editor' });
+  const projects = createProjects(db, ownerId);
+  const project = await projects.createProject(workspace.id, {
+    name: 'Application',
+    description: '',
+    type: 'application',
+  });
+  const sibling = await projects.createProject(workspace.id, {
+    name: 'Sibling',
+    description: '',
+    type: 'application',
+  });
+  await db
+    .insert(applicationGrants)
+    .values({ applicationId: project.id, userId: clientId, role: 'client' });
+  const executionId = crypto.randomUUID();
+
+  return {
+    project,
+    sibling,
+    workspace,
+    owner: createPages(db, ownerId, executionId),
+    client: createPages(db, clientId),
+    stranger: createPages(db, strangerId),
+    projects,
+    management,
+    executionId,
+  };
+}
+
+it('creates a starter Home with the project and returns a validated document', async () => {
+  const { owner, project } = await fixture();
+  expect(await owner.listPages(project.id)).toMatchObject([
+    { id: project.id, name: 'Home', revision: 1 },
+  ]);
+  expect((await owner.getPage(project.id, project.id)).document).toEqual(
+    createPageDocument(),
+  );
+});
+
+it('creates and renames pages with immutable revisions and correlated audit', async () => {
+  const { owner, project, sibling, executionId } = await fixture();
+  const page = await owner.createPage(project.id, 'About');
+  const saved = await owner.savePage(project.id, page.id, 1, {
+    name: 'About us',
+    document: page.document,
+  });
+  expect(saved).toMatchObject({ name: 'About us', revision: 2 });
+  expect(
+    (
+      await db
+        .select()
+        .from(pageRevisions)
+        .where(eq(pageRevisions.pageId, page.id))
+    ).map((record) => record.name),
+  ).toEqual(['About', 'About us']);
+  expect(
+    await db
+      .select()
+      .from(auditEvents)
+      .where(
+        and(
+          eq(auditEvents.applicationId, project.id),
+          eq(auditEvents.operation, 'page.saved'),
+        ),
+      ),
+  ).toMatchObject([{ executionId }]);
+  await expect(
+    db
+      .update(pageRevisions)
+      .set({ name: 'Tampered' })
+      .where(eq(pageRevisions.pageId, page.id)),
+  ).rejects.toThrow();
+  await expect(
+    db.delete(pageRevisions).where(eq(pageRevisions.pageId, page.id)),
+  ).rejects.toThrow();
+  await expect(
+    db.insert(pageRevisions).values({
+      pageId: page.id,
+      applicationId: sibling.id,
+      revision: 3,
+      name: 'Wrong scope',
+      document: JSON.stringify(createPageDocument()),
+    }),
+  ).rejects.toThrow();
+  await expect(
+    db
+      .update(projectPages)
+      .set({ applicationId: sibling.id })
+      .where(eq(projectPages.id, page.id)),
+  ).rejects.toThrow();
+});
+
+it('denies client and stranger draft reads/writes and sibling page IDs', async () => {
+  const { owner, client, stranger, project, sibling } = await fixture();
+
+  for (const denied of [client, stranger]) {
+    await expect(denied.listPages(project.id)).rejects.toThrow();
+    await expect(denied.getPage(project.id, project.id)).rejects.toThrow();
+    await expect(denied.createPage(project.id, 'Denied')).rejects.toThrow();
+    await expect(
+      denied.savePage(project.id, project.id, 1, {
+        name: 'Denied',
+        document: createPageDocument(),
+      }),
+    ).rejects.toThrow();
+  }
+
+  await expect(owner.getPage(sibling.id, project.id)).rejects.toThrow();
+  await expect(
+    owner.savePage(sibling.id, project.id, 1, {
+      name: 'Denied',
+      document: createPageDocument(),
+    }),
+  ).rejects.toThrow();
+});
+
+it('accepts exactly one concurrent save and rejects stale revisions without an audit', async () => {
+  const { owner, project } = await fixture();
+  const save = () =>
+    owner.savePage(project.id, project.id, 1, {
+      name: 'Saved',
+      document: createPageDocument(),
+    });
+  const results = await Promise.allSettled([save(), save()]);
+  expect(
+    results.filter((result) => result.status === 'fulfilled'),
+  ).toHaveLength(1);
+  expect((await owner.getPage(project.id, project.id)).revision).toBe(2);
+  await expect(save()).rejects.toThrow('Reload');
+  expect(
+    await db
+      .select()
+      .from(auditEvents)
+      .where(
+        and(
+          eq(auditEvents.applicationId, project.id),
+          eq(auditEvents.operation, 'page.saved'),
+        ),
+      ),
+  ).toHaveLength(1);
+});
+
+it('retains drafts through a disabled profile and rejects reads and writes until restored', async () => {
+  const { owner, project, projects } = await fixture();
+  await owner.savePage(project.id, project.id, 1, {
+    name: 'Retained',
+    document: createPageDocument(),
+  });
+  await projects.changeProjectType(project.id, 1, 'api');
+  await expect(owner.getPage(project.id, project.id)).rejects.toThrow();
+  await expect(
+    owner.savePage(project.id, project.id, 2, {
+      name: 'Denied',
+      document: createPageDocument(),
+    }),
+  ).rejects.toThrow();
+  await projects.changeProjectType(project.id, 2, 'static-site');
+  expect(await owner.getPage(project.id, project.id)).toMatchObject({
+    name: 'Retained',
+    revision: 2,
+  });
+});
+
+it('rejects malformed documents and deleted workspaces without changing a revision', async () => {
+  const { owner, project, management, workspace } = await fixture();
+  await expect(
+    owner.savePage(project.id, project.id, 1, {
+      name: 'Invalid',
+      document: { version: 9, nodes: [] },
+    }),
+  ).rejects.toThrow();
+  expect((await owner.getPage(project.id, project.id)).revision).toBe(1);
+  await management.deleteWorkspace(workspace.id);
+  await expect(owner.getPage(project.id, project.id)).rejects.toThrow();
+});
+
+it('rolls back document, revision and metadata when audit insertion fails', async () => {
+  const { owner, project } = await fixture();
+  await binding
+    .prepare(
+      "CREATE TRIGGER reject_page_audit BEFORE INSERT ON audit_events WHEN NEW.operation = 'page.saved' BEGIN SELECT RAISE(ABORT, 'test'); END",
+    )
+    .run();
+
+  try {
+    await expect(
+      owner.savePage(project.id, project.id, 1, {
+        name: 'Never saved',
+        document: createPageDocument(),
+      }),
+    ).rejects.toThrow();
+    expect(await owner.getPage(project.id, project.id)).toMatchObject({
+      name: 'Home',
+      revision: 1,
+    });
+    expect(
+      await db
+        .select()
+        .from(pageRevisions)
+        .where(eq(pageRevisions.pageId, project.id)),
+    ).toHaveLength(1);
+  } finally {
+    await binding.prepare('DROP TRIGGER reject_page_audit').run();
+  }
+});

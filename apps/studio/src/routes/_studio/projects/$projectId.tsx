@@ -3,9 +3,11 @@ import {
   createFileRoute,
   Link,
   Outlet,
+  redirect,
   useLocation,
+  useNavigate,
 } from '@tanstack/react-router';
-import { projectType } from '@texivora/kernel';
+import { projectType, supportsPages } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
   Select,
@@ -14,32 +16,59 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@texivora/ui/components/select';
+import { ExternalLink } from 'lucide-react';
 import { z } from 'zod';
 import { ApplicationIcon } from '../-components/projects/icon';
 import { SettingsLink } from '../-settings/link';
 import { projectTypes } from '../-utils/project-types';
 import { applicationQueryOptions, loadStudioData } from '../-utils/queries';
 import { SharingDialog } from '../applications/-components/sharing-dialog';
+import { PageNavigation } from './-components/editor/navigation';
 import { ProjectTypeChange } from './-components/type-change';
 
 const searchSchema = z.object({
-  panel: z.enum(['sharing', 'type']).optional().catch(undefined),
+  panel: z.enum(['sharing', 'type', 'new-page']).optional().catch(undefined),
   type: projectType.optional().catch(undefined),
 });
 
 export const Route = createFileRoute('/_studio/projects/$projectId')({
   validateSearch: searchSchema,
-  loader: ({ context }) => loadStudioData(context.queryClient),
+  loader: async ({ context, params, location }) => {
+    const data = await loadStudioData(context.queryClient);
+    const project = data.applications.find(
+      (item) => item.id === params.projectId,
+    );
+
+    if (
+      location.pathname.replace(/\/$/, '') ===
+        `/projects/${params.projectId}` &&
+      project &&
+      supportsPages(project.type) &&
+      data.workspaces.some((workspace) => workspace.id === project.workspaceId)
+    ) {
+      throw redirect({
+        to: '/projects/$projectId/pages/$pageId',
+        params: { projectId: project.id, pageId: project.id },
+        search: true,
+        replace: true,
+      });
+    }
+
+    return data;
+  },
   component: Project,
 });
 
 function Project() {
   const { projectId } = Route.useParams();
   const { panel, type } = Route.useSearch();
-  const navigate = Route.useNavigate();
+  const navigate = useNavigate();
   const initialData = Route.useLoaderData();
   const settingsOpen = useLocation({
     select: (location) => location.pathname.includes('/settings'),
+  });
+  const editorOpen = useLocation({
+    select: (location) => location.pathname.includes('/pages/'),
   });
   const query = useQuery({
     ...applicationQueryOptions(),
@@ -91,16 +120,21 @@ function Project() {
         <p className='mb-4 text-xs font-medium text-muted-foreground'>
           {definition.label}
         </p>
+        {canManage && supportsPages(project.type) && (
+          <PageNavigation key={project.id} projectId={project.id} />
+        )}
         <div className='hidden sm:block'>
-          {definition.tools.map((tool) => (
-            <div
-              key={tool}
-              className='mb-3 flex items-center justify-between text-sm text-muted-foreground'
-            >
-              <span>{tool}</span>
-              <span className='text-[10px]'>Planned</span>
-            </div>
-          ))}
+          {definition.tools
+            .filter((tool) => tool !== 'Pages')
+            .map((tool) => (
+              <div
+                key={tool}
+                className='mb-3 flex items-center justify-between text-sm text-muted-foreground'
+              >
+                <span>{tool}</span>
+                <span className='text-[10px]'>Planned</span>
+              </div>
+            ))}
         </div>
       </aside>
       <header
@@ -114,7 +148,14 @@ function Project() {
               const next = projectType.parse(value);
 
               if (next !== project.type) {
-                void navigate({ search: { panel: 'type', type: next } });
+                void navigate({
+                  to: '.',
+                  search: (previous) => ({
+                    ...previous,
+                    panel: 'type',
+                    type: next,
+                  }),
+                });
               }
             }}
           >
@@ -143,6 +184,20 @@ function Project() {
             {definition.label}
           </span>
         )}
+        {project.externalUrl && (
+          <Button variant='ghost' size='icon-sm' asChild>
+            <a
+              href={project.externalUrl}
+              target='_blank'
+              rel='noreferrer'
+              aria-label='Open connected site'
+              title='Open connected site'
+              className='cursor-pointer'
+            >
+              <ExternalLink className='size-4' />
+            </a>
+          </Button>
+        )}
         {canManage && (
           <>
             <Button variant='ghost' size='sm' asChild>
@@ -169,30 +224,36 @@ function Project() {
             target={type}
           />
         )}
-      <div className='flex min-h-0 min-w-0 items-center justify-center overflow-auto p-8 sm:col-start-2'>
-        <div className='max-w-lg space-y-3'>
-          <definition.icon className='size-8 text-muted-foreground' />
-          <h2 className='text-xl font-semibold'>
-            Your {definition.label.toLowerCase()} workspace
-          </h2>
-          <p className='text-sm text-muted-foreground'>
-            {project.description || definition.description}
-          </p>
-          <p className='text-sm text-muted-foreground'>
-            Project setup is ready. The visual builder and project tools are the
-            next implementation phase.
-          </p>
-          {project.externalUrl && (
-            <Button variant='outline' asChild>
-              <a href={project.externalUrl} target='_blank' rel='noreferrer'>
-                Open connected site
-              </a>
-            </Button>
-          )}
+      {editorOpen ? (
+        <div className='min-h-0 min-w-0 overflow-hidden sm:col-start-2'>
+          <Outlet />
         </div>
-      </div>
+      ) : (
+        <div className='flex min-h-0 min-w-0 items-center justify-center overflow-auto p-8 sm:col-start-2'>
+          <div className='max-w-lg space-y-3'>
+            <definition.icon className='size-8 text-muted-foreground' />
+            <h2 className='text-xl font-semibold'>
+              Your {definition.label.toLowerCase()} workspace
+            </h2>
+            <p className='text-sm text-muted-foreground'>
+              {project.description || definition.description}
+            </p>
+            <p className='text-sm text-muted-foreground'>
+              Project setup is ready. The visual builder and project tools are
+              the next implementation phase.
+            </p>
+            {project.externalUrl && (
+              <Button variant='outline' asChild>
+                <a href={project.externalUrl} target='_blank' rel='noreferrer'>
+                  Open connected site
+                </a>
+              </Button>
+            )}
+          </div>
+        </div>
+      )}
       {!settingsOpen && <SharingDialog />}
-      <Outlet />
+      {!editorOpen && <Outlet />}
     </section>
   );
 }

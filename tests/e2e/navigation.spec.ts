@@ -232,7 +232,9 @@ test('dialogs become drawers on phones and keep their actions on screen', async 
       'Create project',
     ],
     [
-      applicationUrl.replace('/projects/', '/settings/applications/'),
+      applicationUrl
+        .split('/pages/')[0]!
+        .replace('/projects/', '/settings/applications/'),
       'Save project',
     ],
   ] as const) {

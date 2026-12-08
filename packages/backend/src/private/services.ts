@@ -7,6 +7,7 @@ import { Applications } from '../services/applications';
 import { Database } from '../services/database';
 import { Execution } from '../services/execution';
 import { Notes } from '../services/notes';
+import { Pages } from '../services/pages';
 import { Projects } from '../services/projects';
 import { Sharing } from '../services/sharing';
 import { Storage } from '../services/storage';
@@ -37,6 +38,7 @@ export function createServices(
     Feedback.layer,
     Notes.layer,
     Projects.layer,
+    Pages.layer,
   ).pipe(
     Layer.provideMerge(
       Layer.mergeAll(

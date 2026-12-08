@@ -127,7 +127,8 @@ test('dedicated application routes enforce invitation scope, direct denial and r
     .getByRole('navigation', { name: 'Project navigation' })
     .getByRole('link', { name: updatedName, exact: true })
     .click();
-  await expect(clientPage).toHaveURL(firstUrl);
+  const firstProjectUrl = firstUrl.split('/pages/')[0]!;
+  await expect(clientPage).toHaveURL(firstProjectUrl);
   await expect(
     clientPage.getByRole('link', { name: 'Manage project' }),
   ).toHaveCount(0);
@@ -135,7 +136,7 @@ test('dedicated application routes enforce invitation scope, direct denial and r
     clientPage.getByRole('button', { name: 'More actions' }),
   ).toHaveCount(0);
   await clientPage.goto(
-    firstUrl.replace('/projects/', '/settings/applications/'),
+    firstProjectUrl.replace('/projects/', '/settings/applications/'),
   );
   const clientSettings = clientPage.getByRole('dialog', {
     name: 'Settings',

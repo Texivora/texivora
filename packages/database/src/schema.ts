@@ -182,6 +182,52 @@ export const applications = sqliteTable(
   ],
 );
 
+export const projectPages = sqliteTable(
+  'project_pages',
+  {
+    id: text().primaryKey(),
+    applicationId: text('application_id')
+      .notNull()
+      .references(() => applications.id),
+    name: text().notNull(),
+    revision: integer().notNull().default(1),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [
+    unique('project_pages_scope_unique').on(table.id, table.applicationId),
+    index('project_pages_application_idx').on(
+      table.applicationId,
+      table.createdAt,
+    ),
+    check('project_page_revision_positive', sql`${table.revision} > 0`),
+  ],
+);
+
+export const pageRevisions = sqliteTable(
+  'page_revisions',
+  {
+    pageId: text('page_id').notNull(),
+    applicationId: text('application_id').notNull(),
+    revision: integer().notNull(),
+    name: text().notNull(),
+    document: text().notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [
+    primaryKey({ columns: [table.pageId, table.revision] }),
+    foreignKey({
+      columns: [table.pageId, table.applicationId],
+      foreignColumns: [projectPages.id, projectPages.applicationId],
+    }),
+    check('page_revision_positive', sql`${table.revision} > 0`),
+    check('page_document_json', sql`json_valid(${table.document})`),
+  ],
+);
+
 export const applicationGrants = sqliteTable(
   'application_grants',
   {

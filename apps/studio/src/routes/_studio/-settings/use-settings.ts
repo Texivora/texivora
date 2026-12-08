@@ -25,8 +25,23 @@ export function useSettings() {
   );
 
   function close() {
+    const page = /^\/projects\/([^/]+)\/pages\/([^/]+)$/.exec(location.base);
     const project = /^\/projects\/([^/]+)$/.exec(location.base);
     const workspace = /^\/workspaces\/([^/]+)$/.exec(location.base);
+
+    if (page) {
+      void navigate({
+        to: '/projects/$projectId/pages/$pageId',
+        params: { projectId: page[1]!, pageId: page[2]! },
+        search: (previous) => ({
+          node: previous.node,
+          view: previous.view,
+          inspector: previous.inspector,
+        }),
+      });
+
+      return;
+    }
 
     if (project) {
       void navigate({

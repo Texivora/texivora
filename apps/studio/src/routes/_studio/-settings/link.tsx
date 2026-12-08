@@ -1,14 +1,36 @@
-import { Link, linkOptions, useLocation } from '@tanstack/react-router';
+import {
+  Link,
+  linkOptions,
+  useLocation,
+  useSearch,
+} from '@tanstack/react-router';
 import type { ComponentProps } from 'react';
 import { settingsLocation } from './location';
 
 export function useSettingsLink() {
   const pathname = useLocation({ select: (location) => location.pathname });
   const { base } = settingsLocation(pathname);
+  const editor = useSearch({
+    strict: false,
+    select: (search) => ({
+      node: search.node,
+      view: search.view,
+      inspector: search.inspector,
+    }),
+  });
 
   function destination(path: string) {
+    const page = /^\/projects\/([^/]+)\/pages\/([^/]+)$/.exec(base);
     const project = /^\/projects\/([^/]+)$/.exec(base);
     const workspace = /^\/workspaces\/([^/]+)$/.exec(base);
+
+    if (page) {
+      return linkOptions({
+        to: '/projects/$projectId/pages/$pageId/settings/$',
+        params: { projectId: page[1]!, pageId: page[2]!, _splat: path },
+        search: editor,
+      });
+    }
 
     if (project) {
       return linkOptions({
