@@ -1,5 +1,29 @@
 # @texivora/studio
 
+## 0.6.0
+
+### Minor Changes
+
+- 4d1b86c: Add owner-scoped draft pages with a starter Home page, validated container/text/button documents, immutable save revisions and atomic audit. Application and Static site projects open a page canvas with an inspector, page creation and renaming, structural editing and preview. Preserve drafts through settings overlays, reject stale and cross-project saves, and retain stored pages while unsupported project profiles pause editing.
+- 0375638: Add global Studio tabs with an authorized command picker and in-memory draft retention, a hidden-by-default canvas project sidebar with pin/hover navigation, cursor-centered modifier-wheel zoom, automatic page fit, and independent split panes with page preview cards. Add Shift multi-selection, group drag and context actions, and native TanStack keycap formatting. Export shared shadcn Command primitives. No page-document or database migration is required.
+- 1f4f179: Use clean masked settings URLs with a single Studio overlay. Preserve the current page and unsaved drafts while switching settings sections, restore the underlying URL on close, and support direct links and older appended settings URLs.
+- f964b5e: Add version 2 page geometry, rectangles and circles, free placement, React DnD movement/drop targets and pointer resize, numeric dimensions and spacing with CSS units, Page/Overview/Split view canvas modes and TanStack keyboard shortcuts. Read legacy page revisions through a validated conversion that preserves IDs, text, hierarchy and spacing; subsequent saves append version 2 snapshots without rewriting history. Replace dedicated button elements with labeled shapes. Keep draft authorization and revision checks in place.
+- c29c092: Unify the Studio header with scrolling tabs, page switching and global search. Add a no-tabs start screen, middle-click and close-all, global creation commands and contextual keyboard shortcuts with a Settings reference. Fix page creation across sidebar and command entry points, preserve draggable Overview board positions, constrain canvas dragging and allow direct resumption of paused page workspaces. No data migration is required.
+
+### Patch Changes
+
+- 2e9d67b: Unify the editor header, move element tools into a floating bottom toolbar, and replace inspector dropdowns with compact visual choices. Add a floating quick-inspector rail and properties card when the sidebar is collapsed, with URL-owned presentation state and shared draft editing. Move project settings and sharing into an icon-labeled overflow menu while preserving the current page and selection.
+- df5720d: Keep page naming and switching available on compact screens, and commit nested canvas-margin drops at the position shown by the bounded preview.
+- 8d93479: Reject oversized image uploads with the intended 413 response without explicitly cancelling the inbound HTTP transport. Preserve bounded reads and cancellation of oversized remote downloads.
+- 1f4f179: List workspace projects with icons and direct navigation to the existing Projects settings section. Preserve workspace return context with desktop/mobile back controls, including refresh and browser history.
+- Updated dependencies [4d1b86c]
+- Updated dependencies [0375638]
+- Updated dependencies [8d93479]
+- Updated dependencies [f964b5e]
+  - @texivora/kernel@0.5.0
+  - @texivora/backend@0.7.0
+  - @texivora/ui@0.4.0
+
 ## 0.5.0
 
 ### Minor Changes
