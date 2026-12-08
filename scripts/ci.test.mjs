@@ -1,6 +1,128 @@
 import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
+import { runInNewContext } from 'node:vm';
 import { browserCommand, checkCommands, runCommands } from './ci.mjs';
+
+const workflow = readFileSync(
+  new URL('../.github/workflows/ci.yml', import.meta.url),
+  'utf8',
+).replaceAll('\r\n', '\n');
+
+// Evaluate the actual workflow guards, including GitHub's implicit success()
+// when a guard omits a status function and an ancestor job was skipped.
+function jobRuns(job, { github, needs, cancelled = false, skipped = false }) {
+  const block = workflow.split(`\n  ${job}:\n`)[1]?.split(/\n  [\w-]+:\n/)[0];
+  const guard = block?.match(/^    if: (.+)$/m)?.[1];
+  assert.ok(guard, `Missing guard for ${job}`);
+
+  if (!/\b(cancelled|always|success|failure)\(/.test(guard) && skipped) {
+    return false;
+  }
+
+  return runInNewContext(guard.replace(/^\$\{\{\s*|\s*\}\}$/g, ''), {
+    github,
+    needs,
+    always: () => true,
+    cancelled: () => cancelled,
+  });
+}
+
+test('release jobs proceed after passing CI with skipped browser tests', () => {
+  for (const [job, event, ref] of [
+    ['release', 'push', 'main'],
+    ['release', 'workflow_dispatch', 'main'],
+    ['merge-release', 'workflow_dispatch', 'changeset-release/main'],
+  ]) {
+    const context = {
+      github: { event_name: event, ref: `refs/heads/${ref}` },
+      needs: { passed: { result: 'success' } },
+      skipped: true,
+    };
+    assert.equal(jobRuns(job, context), true, job);
+    assert.equal(jobRuns(job, { ...context, cancelled: true }), false, job);
+
+    for (const result of ['failure', 'cancelled', 'skipped']) {
+      assert.equal(
+        jobRuns(job, { ...context, needs: { passed: { result } } }),
+        false,
+        `${job}: ${result}`,
+      );
+    }
+
+    for (const github of [
+      { event_name: 'pull_request', ref: `refs/heads/${ref}` },
+      { event_name: event, ref: 'refs/heads/feature' },
+    ]) {
+      assert.equal(jobRuns(job, { ...context, github }), false, job);
+    }
+  }
+});
+
+test('Discord announces successful deploys and reports failed release preparation', () => {
+  const context = {
+    needs: {
+      passed: { result: 'success' },
+      deploy: { result: 'success' },
+      release: { result: 'success' },
+    },
+    skipped: true,
+  };
+
+  // Release results only decide which apps are deferred, never whether to announce.
+  for (const result of ['success', 'failure', 'skipped']) {
+    assert.equal(
+      jobRuns('notify-deploy', {
+        ...context,
+        needs: { ...context.needs, release: { result } },
+      }),
+      true,
+      `release: ${result}`,
+    );
+  }
+
+  assert.equal(
+    jobRuns('notify-deploy', { ...context, cancelled: true }),
+    false,
+  );
+
+  for (const result of ['failure', 'cancelled', 'skipped']) {
+    assert.equal(
+      jobRuns('notify-deploy', {
+        ...context,
+        needs: { ...context.needs, deploy: { result } },
+      }),
+      false,
+      `deploy: ${result}`,
+    );
+  }
+
+  assert.equal(jobRuns('notify-failure', context), false);
+
+  for (const job of ['passed', 'deploy', 'release']) {
+    assert.equal(
+      jobRuns('notify-failure', {
+        ...context,
+        needs: { ...context.needs, [job]: { result: 'failure' } },
+      }),
+      true,
+      job,
+    );
+  }
+});
+
+test('Discord sends nothing when every deployed app waits for the version PR', () => {
+  const block = workflow
+    .split('\n  notify-deploy:\n')[1]
+    .split(/\n  [\w-]+:\n/)[0];
+  const skip = block.indexOf('if [ -z "$PAYLOAD" ]; then');
+
+  // Node exiting inside $(...) does not end the step, so the shell must stop
+  // before posting an empty webhook body.
+  assert.ok(skip > block.indexOf('PAYLOAD=$(node'), 'skip follows the payload');
+  assert.ok(skip < block.indexOf('curl '), 'skip precedes the webhook');
+  assert.match(block.slice(skip), /^[^\n]+\n\s+echo [^\n]+\n\s+exit 0\n/);
+});
 
 const projects = [
   {

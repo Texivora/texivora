@@ -130,14 +130,22 @@ export async function placeElement(
     .not.toBe(previousId);
 }
 
+// Sidebar state lives in the URL, so a toggle can be lost to a pending navigation.
 export async function showProjectTools(page: Page) {
-  if (
-    !(await page
-      .getByRole('complementary', { name: 'Project tools', exact: true })
-      .isVisible())
-  ) {
-    await page
-      .getByRole('button', { name: 'Toggle project sidebar', exact: true })
-      .click();
-  }
+  const toggle = page.getByRole('button', {
+    name: 'Toggle project sidebar',
+    exact: true,
+  });
+  const tools = page.getByRole('complementary', {
+    name: 'Project tools',
+    exact: true,
+  });
+
+  await expect(async () => {
+    if ((await toggle.getAttribute('aria-pressed')) !== 'true') {
+      await toggle.click();
+    }
+
+    await expect(tools).toBeVisible({ timeout: 2_000 });
+  }).toPass();
 }

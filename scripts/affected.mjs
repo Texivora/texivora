@@ -4,6 +4,7 @@
 //   deploy    apps to deploy
 // BASE_SHA scopes PR validation; otherwise validated/main is the baseline.
 // Deployments independently compare each app with its deployed/<app> tag.
+// `affected.mjs pending <from> <to>` prints the apps a version PR will redeploy.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import { pathToFileURL } from 'node:url';
@@ -106,6 +107,11 @@ export function resolveAffected(files, workspace) {
   };
 }
 
+// Apps that a pending version PR redeploys are announced after it merges.
+export function announcedApps(deployed, pending) {
+  return deployed.filter((app) => !pending.includes(app));
+}
+
 // Fail closed: only generated release metadata may bypass runtime validation.
 // Lockfile content, dependency ranges, scripts and workflow changes still run CI.
 export function isReleaseMetadataOnly(files, workspace, readBefore, readAfter) {
@@ -168,7 +174,7 @@ function readGitFile(ref, file) {
 }
 
 // Undefined means the base cannot be compared, so everything is affected.
-function readChangedFiles(base, separator) {
+function readChangedFiles(base, separator, head = 'HEAD') {
   if (!base || /^0+$/.test(base)) {
     return undefined;
   }
@@ -176,7 +182,7 @@ function readChangedFiles(base, separator) {
   try {
     return execFileSync(
       'git',
-      ['diff', '--name-only', '--no-renames', `${base}${separator}HEAD`],
+      ['diff', '--name-only', '--no-renames', `${base}${separator}${head}`],
       { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
     )
       .split('\n')
@@ -186,7 +192,23 @@ function readChangedFiles(base, separator) {
   }
 }
 
+// The version merge deploys what the version PR changes after this run's
+// deployed/<app> tags. An unreadable diff defers nothing, so no deploy goes
+// unannounced; at worst a deploy is announced twice.
+function printPendingDeploys(from, to) {
+  const files = readChangedFiles(from, '..', to);
+  const pending = files ? resolveAffected(files, readWorkspace()).deploy : [];
+
+  console.log(`pending_deploys=${JSON.stringify(pending)}`);
+}
+
 function main() {
+  if (process.argv[2] === 'pending') {
+    printPendingDeploys(process.argv[3], process.argv[4]);
+
+    return;
+  }
+
   const workspace = readWorkspace();
   const base = process.env.BASE_SHA || validatedRef;
   const separator = process.env.BASE_SHA ? '...' : '..';
