@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import {
+  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -10,8 +11,9 @@ import {
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { fileURLToPath } from 'node:url';
+import { fileURLToPath, pathToFileURL } from 'node:url';
 import { checkCoverage } from './check-changesets.mjs';
+import { formatChangelogs } from './format-changelogs.mjs';
 import {
   planReleaseTags,
   readProjects,
@@ -137,6 +139,10 @@ test('Changesets versions private apps independently, generates changelogs and c
     });
     write('pnpm-workspace.yaml', 'packages:\n  - apps/*\n  - packages/*\n');
     write('.changeset/config.json', config);
+    write(
+      'biome.json',
+      readFileSync(new URL('../biome.json', import.meta.url), 'utf8'),
+    );
     write('apps/studio/package.json', {
       name: '@texivora/studio',
       private: true,
@@ -155,12 +161,13 @@ test('Changesets versions private apps independently, generates changelogs and c
     });
     write(
       '.changeset/studio-feature.md',
-      '---\n"@texivora/studio": minor\n---\n\nAdd feedback capture.\n',
+      '---\n"@texivora/studio": minor\n---\n\nAdd feedback capture.\n\nKeep the original page visible.\n',
     );
     write(
       '.changeset/ui-fix.md',
       '---\n"@texivora/ui": patch\n---\n\nFix keyboard hints.\n',
     );
+    write('.changeset/tooling.md', '---\n{}\n\n---\n\n\n');
     execFileSync('git', ['init', '--initial-branch=main'], {
       cwd: directory,
       stdio: 'pipe',
@@ -186,6 +193,23 @@ test('Changesets versions private apps independently, generates changelogs and c
       [fileURLToPath(import.meta.resolve('@changesets/cli/bin.js')), 'version'],
       { cwd: directory, stdio: 'pipe' },
     );
+
+    const changelog = join(directory, 'apps/studio/CHANGELOG.md');
+    const biome = fileURLToPath(
+      import.meta.resolve('@biomejs/biome/bin/biome'),
+    );
+    const checkFormat = () =>
+      execFileSync(process.execPath, [biome, 'format', changelog], {
+        cwd: directory,
+        stdio: 'pipe',
+      });
+    formatChangelogs(pathToFileURL(`${directory}/`));
+    checkFormat();
+    const formatted = readFileSync(changelog, 'utf8');
+    formatChangelogs(pathToFileURL(`${directory}/`));
+    assert.equal(readFileSync(changelog, 'utf8'), formatted);
+    assert.match(formatted, /Keep the original page visible\./);
+    assert.equal(existsSync(join(directory, '.changeset/tooling.md')), false);
 
     function manifest(path) {
       return JSON.parse(readFileSync(join(directory, path), 'utf8'));
