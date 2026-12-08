@@ -3,15 +3,17 @@ import { useCallback, useRef } from 'react';
 import { useDrag, useDrop } from 'react-dnd';
 import { getEmptyImage } from 'react-dnd-html5-backend';
 import { selectionRoots } from '../../../-utils/selection';
-import { roundCoordinate } from './geometry';
+import { constrainMovement, roundCoordinate } from './geometry';
 
 export const canvasElementType = 'texivora-canvas-element';
 export type CanvasDragItem = {
+  cancelled?: boolean;
   node: PageNode;
   scope: string;
   scale: number;
   width: number;
   height: number;
+  pageBounds: { left: number; top: number; right: number; bottom: number };
   nodes: {
     node: PageNode;
     left: number;
@@ -55,9 +57,19 @@ export function useElementDrag({
       item: () => {
         const element = source.current!;
         const bounds = element.getBoundingClientRect();
+        const pageBounds = element
+          .closest('[data-page-surface]')!
+          .querySelector('[aria-label="Page bounds"]')!
+          .getBoundingClientRect();
 
         return {
           node,
+          pageBounds: {
+            left: pageBounds.left,
+            top: pageBounds.top,
+            right: pageBounds.right,
+            bottom: pageBounds.bottom,
+          },
           nodes: (selectedIds.includes(node.id)
             ? selectionRoots(model, selectedIds)
             : [node]
@@ -83,7 +95,7 @@ export function useElementDrag({
       },
       collect: (monitor) => ({ dragging: monitor.isDragging() }),
     }),
-    [node, model, scope, enabled, selectedIds],
+    [node, model, scope, enabled, selectedIds, onChangeNodes, onChange],
   );
   const [{ over }, drop] = useDrop<
     CanvasDragItem,
@@ -112,7 +124,7 @@ export function useElementDrag({
         return true;
       },
       drop: (item, monitor) => {
-        if (monitor.didDrop() || !target.current) {
+        if (item.cancelled || monitor.didDrop() || !target.current) {
           return;
         }
 
@@ -126,25 +138,29 @@ export function useElementDrag({
 
         const bounds = target.current.getBoundingClientRect();
         const scale = bounds.width / target.current.offsetWidth || 1;
+        const delta = constrainMovement(
+          {
+            left: Math.max(bounds.left, item.pageBounds.left),
+            top: Math.max(bounds.top, item.pageBounds.top),
+            right: Math.min(bounds.right, item.pageBounds.right),
+            bottom: Math.min(bounds.bottom, item.pageBounds.bottom),
+          },
+          item.nodes,
+          { x: pointer.x - initial.x, y: pointer.y - initial.y },
+        );
         const nodes = item.nodes.map((selected) => ({
           ...selected.node,
           parentId: node.id,
           x: roundCoordinate(
             Math.min(
               100000,
-              Math.max(
-                0,
-                (selected.left + pointer.x - initial.x - bounds.left) / scale,
-              ),
+              Math.max(0, (selected.left + delta.x - bounds.left) / scale),
             ),
           ),
           y: roundCoordinate(
             Math.min(
               100000,
-              Math.max(
-                0,
-                (selected.top + pointer.y - initial.y - bounds.top) / scale,
-              ),
+              Math.max(0, (selected.top + delta.y - bounds.top) / scale),
             ),
           ),
         }));

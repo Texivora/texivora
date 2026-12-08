@@ -1,0 +1,271 @@
+import { expect, type Page, test } from '@playwright/test';
+import {
+  createAccount,
+  createApplication,
+  createWorkspace,
+  placeElement,
+  showProjectTools,
+} from './helpers';
+
+async function command(page: Page, name: string) {
+  await page.keyboard.press('Control+k');
+  const dialog = page.getByRole('dialog', {
+    name: 'Search Studio',
+    exact: true,
+  });
+  await expect(dialog).toBeVisible();
+  await dialog.getByRole('combobox', { name: 'Search Studio' }).fill(name);
+  await dialog.getByRole('option', { name, exact: true }).click();
+}
+
+async function newPage(page: Page, name: string) {
+  await showProjectTools(page);
+  await page.getByRole('button', { name: 'Add page', exact: true }).click();
+  await page.getByLabel('New page name').fill(name);
+  await page.getByRole('button', { name: 'Create page', exact: true }).click();
+  await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(name);
+}
+
+test('empty tabs, middle close and global creation commands share one Studio header', async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(90000);
+  await createAccount(
+    page,
+    `start-${crypto.randomUUID()}@example.test`,
+    'Studio starter',
+  );
+  await page
+    .getByRole('tab', { name: 'Projects', exact: true })
+    .click({ button: 'middle' });
+  await expect(
+    page.getByRole('heading', { name: 'Texivora Studio', exact: true }),
+  ).toBeVisible();
+  await expect(page.getByRole('tablist')).toHaveCount(0);
+  await expect(page.locator('main header')).toHaveCount(0);
+  await page.keyboard.press('Control+,');
+  await expect(
+    page.getByRole('dialog', { name: 'Settings', exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('tablist')).toHaveCount(0);
+  await expect(
+    page.getByRole('heading', { name: 'Texivora Studio', exact: true }),
+  ).toBeVisible();
+  await command(page, 'New workspace');
+  await page.getByLabel('Workspace name').fill('Command workspace');
+  await page
+    .getByRole('button', { name: 'Save workspace', exact: true })
+    .click();
+  await expect(
+    page.getByRole('heading', { name: 'Command workspace', exact: true }),
+  ).toBeVisible();
+  await command(page, 'New project');
+  const dialog = page.getByRole('dialog');
+  await dialog.getByRole('button', { name: /^Application Build/ }).click();
+  await dialog
+    .getByRole('button', { name: 'Command workspace', exact: true })
+    .click();
+  await dialog.getByLabel('Project name').fill('Command project');
+  await dialog
+    .getByRole('button', { name: 'Create project', exact: true })
+    .click();
+  await expect(
+    page.getByRole('form', { name: 'Page editor', exact: true }),
+  ).toBeVisible();
+  const header = page.locator('main [data-slot=page-header]');
+  await expect(page.locator('main header')).toHaveCount(1);
+  const toggle = await header
+    .getByRole('button', { name: 'Toggle project sidebar' })
+    .boundingBox();
+  const tabs = await header.getByRole('tablist').boundingBox();
+  const search = await header
+    .getByRole('button', { name: 'Search Studio' })
+    .boundingBox();
+  const view = await header
+    .getByRole('radiogroup', { name: 'Canvas view' })
+    .boundingBox();
+  const type = await header
+    .getByRole('combobox', { name: 'Project type' })
+    .boundingBox();
+  const save = await header
+    .getByRole('button', { name: 'Save page' })
+    .boundingBox();
+  const menu = await header
+    .getByRole('button', { name: 'Project actions' })
+    .boundingBox();
+  expect(toggle!.x).toBeLessThan(tabs!.x);
+  expect(search!.x).toBeGreaterThanOrEqual(tabs!.x + tabs!.width);
+  expect(view!.x).toBeGreaterThan(search!.x);
+  expect(type!.x).toBeGreaterThan(view!.x);
+  expect(save!.x).toBeGreaterThan(type!.x);
+  expect(menu!.x).toBeGreaterThan(save!.x);
+  await header
+    .getByRole('tablist')
+    .click({ button: 'right', position: { x: 10, y: 10 } });
+  await page
+    .getByRole('menuitem', { name: 'Close all tabs', exact: true })
+    .click();
+  await expect(page.getByRole('tablist')).toHaveCount(0);
+  await expect(
+    page.getByRole('heading', { name: 'Recent projects' }),
+  ).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('studio-start.png') });
+  await page.getByRole('button', { name: /Command project/ }).click();
+  await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(
+    'Home',
+  );
+});
+
+test('project shortcuts, page commands, contextual settings and direct profile switches', async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(90000);
+  await createAccount(
+    page,
+    `commands-${crypto.randomUUID()}@example.test`,
+    'Command owner',
+  );
+  const workspace = await createWorkspace(page, 'Shortcut workspace');
+  await createApplication(page, workspace, 'Shortcut project');
+  await command(page, 'New page in Shortcut project');
+  await page.getByLabel('New page name').fill('Contact');
+  await page.getByRole('button', { name: 'Create page', exact: true }).click();
+  await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(
+    'Contact',
+  );
+  await page.getByRole('button', { name: 'Switch page', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Home', exact: true }).click();
+  await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(
+    'Home',
+  );
+  await page.keyboard.press('Control+b');
+  await expect(
+    page.getByRole('complementary', { name: 'Project tools', exact: true }),
+  ).toHaveCount(0);
+  await page.keyboard.press('Control+b');
+  await expect(
+    page.getByRole('complementary', { name: 'Project tools', exact: true }),
+  ).toBeVisible();
+  await placeElement(page, 'Text');
+  await page.getByLabel('Text content').fill('Saved by shortcut');
+  await page.keyboard.press('Control+s');
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await page.keyboard.press('Control+Shift+s');
+  await expect(page.getByRole('dialog')).toBeVisible();
+  await page.keyboard.press('Escape');
+  const viewport = page.getByRole('region', {
+    name: 'Left canvas',
+    exact: true,
+  });
+  const before = Number(await viewport.getAttribute('data-zoom'));
+  await page.keyboard.press('Control+=');
+  await expect
+    .poll(async () => Number(await viewport.getAttribute('data-zoom')))
+    .toBeGreaterThan(before);
+  await page.keyboard.press('Control+-');
+  await expect
+    .poll(async () =>
+      Math.abs(Number(await viewport.getAttribute('data-zoom')) - before),
+    )
+    .toBeLessThan(0.001);
+  await page.keyboard.press('Control+,');
+  const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
+  await expect(settings.getByLabel('Project name')).toHaveValue(
+    'Shortcut project',
+  );
+  await settings
+    .getByRole('link', { name: 'Keyboard shortcuts', exact: true })
+    .click();
+  await expect(settings.getByText('Save page', { exact: true })).toBeVisible();
+  await expect(
+    settings.getByText('Share project', { exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await page
+    .getByRole('combobox', { name: 'Project type', exact: true })
+    .click();
+  await page.getByRole('option', { name: 'CMS', exact: true }).click();
+  await page
+    .getByRole('button', { name: 'Change to CMS', exact: true })
+    .click();
+  await expect(
+    page.getByRole('heading', { name: 'Pages are paused' }),
+  ).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Switch to Application', exact: true })
+    .click();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(
+    page
+      .getByLabel('Page canvas', { exact: true })
+      .getByText('Saved by shortcut'),
+  ).toBeVisible();
+  await page.screenshot({ path: testInfo.outputPath('unified-header.png') });
+});
+
+test('canvas bounds constrain dragging and Overview keeps page positions when focus changes', async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(90000);
+  await createAccount(
+    page,
+    `boards-${crypto.randomUUID()}@example.test`,
+    'Board owner',
+  );
+  const workspace = await createWorkspace(page, 'Board workspace');
+  await createApplication(page, workspace, 'Board project');
+  await placeElement(page, 'Rectangle', 70, 80, 150, 80);
+  const canvas = page.getByLabel('Page canvas', { exact: true });
+  const root = await canvas.locator('[data-element-id="root"]').boundingBox();
+  const shape = canvas.locator(
+    '[data-element-type="rectangle"]:not([data-element-id="root"])',
+  );
+  const bounds = await shape.boundingBox();
+  await page.mouse.move(bounds!.x + 10, bounds!.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(root!.x - 15, root!.y - 15, { steps: 6 });
+  await page.mouse.up();
+  const moved = await shape.boundingBox();
+  expect(moved!.x).toBeGreaterThanOrEqual(root!.x - 1);
+  expect(moved!.y).toBeGreaterThanOrEqual(root!.y - 1);
+  await page.keyboard.press('Control+s');
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await newPage(page, 'About');
+  await page.getByRole('radio', { name: 'Overview', exact: true }).click();
+  const home = page.getByRole('region', {
+    name: 'Overview page Home',
+    exact: true,
+  });
+  const about = page.getByRole('region', {
+    name: 'Overview page About',
+    exact: true,
+  });
+  const homePosition = await home.getAttribute('data-board-position');
+  const aboutPosition = await about.getAttribute('data-board-position');
+  const handle = await page
+    .getByRole('button', { name: 'Move page Home', exact: true })
+    .boundingBox();
+  await page.mouse.move(
+    handle!.x + handle!.width / 2,
+    handle!.y + handle!.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(
+    handle!.x + handle!.width / 2 + 50,
+    handle!.y + handle!.height / 2 + 35,
+    { steps: 5 },
+  );
+  await page.mouse.up();
+  await expect(home).not.toHaveAttribute('data-board-position', homePosition!);
+  const nextPosition = await home.getAttribute('data-board-position');
+  await page.getByRole('button', { name: 'Edit Home', exact: true }).click();
+  await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(
+    'Home',
+  );
+  await expect(home).toHaveAttribute('data-board-position', nextPosition!);
+  await expect(about).toHaveAttribute('data-board-position', aboutPosition!);
+  await page.screenshot({
+    path: testInfo.outputPath('overview-board-positions.png'),
+  });
+});

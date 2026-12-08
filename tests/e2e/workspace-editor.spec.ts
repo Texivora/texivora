@@ -271,7 +271,7 @@ test('global Studio tabs preserve drafts and confirm closing dirty projects', as
     .getByRole('button', { name: 'New Studio tab', exact: true })
     .click();
   await expect(
-    page.getByRole('dialog', { name: 'Open a Studio tab' }),
+    page.getByRole('dialog', { name: 'Search Studio' }),
   ).toBeVisible();
   await page
     .getByRole('combobox', { name: 'Search Studio' })

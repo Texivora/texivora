@@ -58,3 +58,23 @@ export function resizeBox(
 export function roundCoordinate(value: number) {
   return Math.round(value * 100) / 100;
 }
+
+export function constrainMovement(
+  bounds: { left: number; top: number; right: number; bottom: number },
+  nodes: { left: number; top: number; width: number; height: number }[],
+  offset: { x: number; y: number },
+) {
+  const left = Math.min(...nodes.map((node) => node.left));
+  const top = Math.min(...nodes.map((node) => node.top));
+  const right = Math.max(...nodes.map((node) => node.left + node.width));
+  const bottom = Math.max(...nodes.map((node) => node.top + node.height));
+  const minX = bounds.left - left;
+  const maxX = bounds.right - right;
+  const minY = bounds.top - top;
+  const maxY = bounds.bottom - bottom;
+
+  return {
+    x: minX <= maxX ? Math.max(minX, Math.min(maxX, offset.x)) : 0,
+    y: minY <= maxY ? Math.max(minY, Math.min(maxY, offset.y)) : 0,
+  };
+}

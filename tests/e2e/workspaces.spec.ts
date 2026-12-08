@@ -24,14 +24,11 @@ async function expectContentLayout(page: Page, title: string) {
     header.getByRole('button', { name: 'More actions' }),
   ).toBeVisible();
   await expect(header.getByText('Studio', { exact: true })).toHaveCount(0);
-  const tabs = await page
-    .getByRole('tablist', { name: 'Studio tabs' })
-    .boundingBox();
   await expect
     .poll(() =>
       header.evaluate((element) => element.getBoundingClientRect().top),
     )
-    .toBe((tabs?.y ?? 0) + (tabs?.height ?? 0));
+    .toBe(0);
   const main = await page.locator('main').boundingBox();
   const content = await page
     .locator('main [data-slot="page-content"]')

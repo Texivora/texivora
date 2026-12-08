@@ -18,10 +18,9 @@ import {
   PageTitle,
 } from '@texivora/ui/components/page';
 import { Plus } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { Fragment, type ReactNode } from 'react';
 import { z } from 'zod';
 import { StudioPageContent } from './-components/pages/content';
-import { StudioPageHeader } from './-components/pages/header';
 import { StudioPageMenu } from './-components/pages/menu';
 import { StudioPage } from './-components/pages/page';
 import { RetryPage } from './-components/pages/retry';
@@ -35,6 +34,7 @@ import {
   WorkspaceCardSkeleton,
 } from './-components/pages/skeleton';
 import { StudioFrame } from './-components/shell/frame';
+import { StudioHeaderSlot } from './-components/shell/header';
 
 function LoadingStatus({
   label,
@@ -73,7 +73,7 @@ export const {
     }),
     Header: create({
       name: ({ capitalize, resource }) => `${capitalize(resource)}Header`,
-      wrapWith: StudioPageHeader,
+      wrapWith: Fragment,
     }),
     Heading: create({
       name: ({ capitalize, resource }) => `${capitalize(resource)}Heading`,
@@ -175,16 +175,20 @@ const layoutRenderState = createRenderState({
     return (
       <composables.Layout>
         <composables.Header>
-          <composables.Heading>
-            <composables.Title>{title ?? 'Studio'}</composables.Title>
-            <composables.Description renderIf={description}>
-              {description}
-            </composables.Description>
-          </composables.Heading>
-          <composables.Actions renderIf={actions || menu}>
-            {actions}
-            <composables.Menu renderIf={menu}>{menu}</composables.Menu>
-          </composables.Actions>
+          <StudioHeaderSlot name='heading'>
+            <composables.Heading>
+              <composables.Title>{title ?? 'Studio'}</composables.Title>
+              <composables.Description renderIf={description}>
+                {description}
+              </composables.Description>
+            </composables.Heading>
+          </StudioHeaderSlot>
+          <StudioHeaderSlot name='actions'>
+            <composables.Actions renderIf={actions || menu}>
+              {actions}
+              <composables.Menu renderIf={menu}>{menu}</composables.Menu>
+            </composables.Actions>
+          </StudioHeaderSlot>
         </composables.Header>
         <composables.Content>{children}</composables.Content>
       </composables.Layout>

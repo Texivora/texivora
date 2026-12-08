@@ -1,12 +1,5 @@
-import { useForm, useStore } from '@tanstack/react-form';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
-import {
-  Link,
-  useNavigate,
-  useParams,
-  useSearch,
-} from '@tanstack/react-router';
-import { pageName } from '@texivora/kernel';
+import { useQuery } from '@tanstack/react-query';
+import { Link, useNavigate, useParams } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import {
   ContextMenu,
@@ -14,8 +7,6 @@ import {
   ContextMenuItem,
   ContextMenuTrigger,
 } from '@texivora/ui/components/context-menu';
-import { Field, FieldError, FieldLabel } from '@texivora/ui/components/field';
-import { Input } from '@texivora/ui/components/input';
 import {
   Select,
   SelectContent,
@@ -23,13 +14,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@texivora/ui/components/select';
-import { Plus, X } from 'lucide-react';
-import { useState } from 'react';
-import { z } from 'zod';
-import { createPage } from '../../../../../server/functions';
+import { Plus } from 'lucide-react';
 import { pagesQueryOptions } from '../../-utils/pages';
-
-const schema = z.object({ name: pageName });
 
 export function PageNavigation({
   projectId,
@@ -41,52 +27,21 @@ export function PageNavigation({
   const pages = useQuery(pagesQueryOptions(projectId));
   const { pageId } = useParams({ strict: false });
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
-  const { panel } = useSearch({ strict: false });
-  const creating = !preview && panel === 'new-page';
-  const [error, setError] = useState('');
 
-  function setCreating(open: boolean) {
-    void navigate({
-      to: '.',
-      resetScroll: false,
-      search: (previous) => ({
-        ...previous,
-        panel: open ? 'new-page' : undefined,
-      }),
-    });
+  function setCreating() {
+    if (pageId && !preview) {
+      void navigate({
+        to: '.',
+        search: (previous) => ({ ...previous, panel: 'new-page' }),
+      });
+    } else {
+      void navigate({
+        to: '/projects/$projectId/pages/$pageId',
+        params: { projectId, pageId: projectId },
+        search: { panel: 'new-page' },
+      });
+    }
   }
-
-  const form = useForm({
-    defaultValues: { name: '' },
-    validators: { onSubmit: schema },
-    onSubmit: async ({ value }) => {
-      setError('');
-
-      try {
-        const page = await createPage({
-          data: { projectId, name: value.name },
-        });
-        await queryClient.invalidateQueries({
-          queryKey: pagesQueryOptions(projectId).queryKey,
-        });
-        setCreating(false);
-        form.reset();
-        await navigate({
-          to: '/projects/$projectId/pages/$pageId',
-          params: { projectId, pageId: page.id },
-          search: {},
-        });
-      } catch (cause) {
-        setError(
-          cause instanceof Error
-            ? cause.message
-            : 'Unable to create this page.',
-        );
-      }
-    },
-  });
-  const pending = useStore(form.store, (state) => state.isSubmitting);
 
   return (
     <nav aria-label='Pages' className='mb-5'>
@@ -96,76 +51,12 @@ export function PageNavigation({
           variant='ghost'
           size='icon-xs'
           aria-label='Add page'
-          disabled={preview}
           className='cursor-pointer'
-          onClick={() => setCreating(true)}
+          onClick={setCreating}
         >
           <Plus />
         </Button>
       </div>
-      {creating && (
-        <form
-          className='mb-3 space-y-2'
-          onSubmit={(event) => {
-            event.preventDefault();
-            void form.handleSubmit();
-          }}
-        >
-          <form.Field name='name'>
-            {(field) => (
-              <Field className='gap-1'>
-                <FieldLabel htmlFor='new-page-name' className='sr-only'>
-                  New page name
-                </FieldLabel>
-                <Input
-                  id='new-page-name'
-                  disabled={pending}
-                  autoFocus
-                  placeholder='Page name'
-                  value={field.state.value}
-                  maxLength={100}
-                  onChange={(event) => field.handleChange(event.target.value)}
-                />
-                <FieldError errors={field.state.meta.errors} />
-              </Field>
-            )}
-          </form.Field>
-          <form.Subscribe selector={(state) => state.isSubmitting}>
-            {(pending) => (
-              <div className='flex gap-1'>
-                <Button
-                  size='xs'
-                  type='submit'
-                  disabled={pending}
-                  className='cursor-pointer'
-                >
-                  Create page
-                </Button>
-                <Button
-                  variant='ghost'
-                  type='button'
-                  size='icon-xs'
-                  disabled={pending}
-                  aria-label='Cancel new page'
-                  className='cursor-pointer'
-                  onClick={() => {
-                    setCreating(false);
-                    form.reset();
-                    setError('');
-                  }}
-                >
-                  <X />
-                </Button>
-              </div>
-            )}
-          </form.Subscribe>
-          {error && (
-            <p role='alert' className='text-xs text-destructive'>
-              {error}
-            </p>
-          )}
-        </form>
-      )}
       <div className='sm:hidden'>
         <Select
           value={pageId}

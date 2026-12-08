@@ -1,4 +1,5 @@
 import { useLocation, useNavigate, useSearch } from '@tanstack/react-router';
+import { useStudioTabs } from '../-components/tabs/state';
 import { useWorkspace } from '../-hooks/workspace';
 import { settingsLocation } from './location';
 
@@ -8,6 +9,7 @@ export function useSettings() {
   });
   const data = useWorkspace();
   const navigate = useNavigate();
+  const tabs = useStudioTabs();
   const pathname = useLocation({ select: (location) => location.pathname });
   const location = settingsLocation(pathname);
   const scope = location.scope;
@@ -25,6 +27,12 @@ export function useSettings() {
   );
 
   function close() {
+    if (!location.base && !tabs.tabs.length) {
+      void navigate({ to: '/', search: {} });
+
+      return;
+    }
+
     const page = /^\/projects\/([^/]+)\/pages\/([^/]+)$/.exec(location.base);
     const project = /^\/projects\/([^/]+)$/.exec(location.base);
     const workspace = /^\/workspaces\/([^/]+)$/.exec(location.base);

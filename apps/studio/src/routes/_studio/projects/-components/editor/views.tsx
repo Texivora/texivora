@@ -1,3 +1,4 @@
+import { useHotkey } from '@tanstack/react-hotkeys';
 import { useQuery } from '@tanstack/react-query';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -13,9 +14,12 @@ import {
 } from '@texivora/ui/components/select';
 import { Columns2, File, Grid2X2, Maximize } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { StudioHeaderSlot } from '../../../-components/shell/header';
+import { hasOpenDialog, studioKeys } from '../../../-utils/keybindings';
 import { pagesQueryOptions } from '../../-utils/pages';
 import { CanvasViewport } from './canvas/viewport';
 import { CompanionBoard } from './companion';
+import { OverviewCanvas } from './overview';
 import { PageChooser } from './page-chooser';
 
 export function EditorViews({
@@ -70,6 +74,37 @@ export function EditorViews({
       ...(activeZoom ? [activeZoom] : []),
     ]),
   ].sort((a, b) => a - b);
+
+  function changeZoom(factor: number) {
+    if (!hasOpenDialog()) {
+      const viewport =
+        window.document.querySelector<HTMLElement>(
+          `[aria-label="${zoomPane === 'right' ? 'Right' : 'Left'} canvas"]`,
+        ) ??
+        window.document.querySelector<HTMLElement>('[data-canvas-viewport]');
+      const current = activeZoom ?? Number(viewport?.dataset.zoom ?? 1);
+      onZoom(
+        Math.max(
+          0.05,
+          Math.min(4, Math.round(current * factor * 10000) / 10000),
+        ),
+        zoomPane,
+      );
+    }
+  }
+
+  useHotkey(studioKeys.zoomIn, () => changeZoom(1.2), {
+    ignoreInputs: false,
+    preventDefault: true,
+  });
+  useHotkey('Mod+Shift+=', () => changeZoom(1.2), {
+    ignoreInputs: false,
+    preventDefault: true,
+  });
+  useHotkey(studioKeys.zoomOut, () => changeZoom(1 / 1.2), {
+    ignoreInputs: false,
+    preventDefault: true,
+  });
 
   function active(pane: 'left' | 'right') {
     return (
@@ -171,58 +206,60 @@ export function EditorViews({
 
   return (
     <div className='flex h-full min-h-0 flex-col'>
-      <div className='flex h-11 shrink-0 items-center gap-2 border-b bg-card/80 px-3'>
-        <RadioGroup
-          aria-label='Canvas view'
-          value={split ? 'split' : mode === 'overview' ? 'overview' : 'page'}
-          className='flex-nowrap gap-1'
-          onValueChange={(value) => {
-            const option = options.find((option) => option.value === value);
+      <StudioHeaderSlot name='views'>
+        <div className='flex items-center gap-1'>
+          <RadioGroup
+            aria-label='Canvas view'
+            value={split ? 'split' : mode === 'overview' ? 'overview' : 'page'}
+            className='flex-nowrap gap-1'
+            onValueChange={(value) => {
+              const option = options.find((option) => option.value === value);
 
-            if (option) {
-              onMode(
-                option.value,
-                others.length === 1 ? others[0]?.id : undefined,
-              );
-            }
-          }}
-        >
-          {options.map(({ value, label, icon: Icon }) => (
-            <RadioGroupItem
-              key={value}
-              value={value}
-              disabled={value === 'split' && others.length === 0}
-              aria-label={label}
-              title={label}
-              className='flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-xs disabled:cursor-not-allowed disabled:opacity-40 data-[state=checked]:bg-muted'
-            >
-              <Icon className='size-3.5' />
-              <span className='hidden 2xl:inline'>{label}</span>
-            </RadioGroupItem>
-          ))}
-        </RadioGroup>
-        <Select
-          value={activeZoom === undefined ? 'fit' : String(activeZoom)}
-          onValueChange={(value) =>
-            onZoom(value === 'fit' ? undefined : Number(value), zoomPane)
-          }
-        >
-          <SelectTrigger
-            aria-label='Canvas zoom'
-            className='ml-auto h-7 w-24 cursor-pointer border-0 text-xs shadow-none'
+              if (option) {
+                onMode(
+                  option.value,
+                  others.length === 1 ? others[0]?.id : undefined,
+                );
+              }
+            }}
           >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value='fit'>Zoom to fit</SelectItem>
-            {levels.map((level) => (
-              <SelectItem key={level} value={String(level)}>
-                {Math.round(level * 100)}%
-              </SelectItem>
+            {options.map(({ value, label, icon: Icon }) => (
+              <RadioGroupItem
+                key={value}
+                value={value}
+                disabled={value === 'split' && others.length === 0}
+                aria-label={label}
+                title={label}
+                className='flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-xs disabled:cursor-not-allowed disabled:opacity-40 data-[state=checked]:bg-muted'
+              >
+                <Icon className='size-3.5' />
+                <span className='hidden 2xl:inline'>{label}</span>
+              </RadioGroupItem>
             ))}
-          </SelectContent>
-        </Select>
-      </div>
+          </RadioGroup>
+          <Select
+            value={activeZoom === undefined ? 'fit' : String(activeZoom)}
+            onValueChange={(value) =>
+              onZoom(value === 'fit' ? undefined : Number(value), zoomPane)
+            }
+          >
+            <SelectTrigger
+              aria-label='Canvas zoom'
+              className='ml-auto hidden h-7 w-24 cursor-pointer border-0 text-xs shadow-none md:flex'
+            >
+              <SelectValue />
+            </SelectTrigger>
+            <SelectContent>
+              <SelectItem value='fit'>Zoom to fit</SelectItem>
+              {levels.map((level) => (
+                <SelectItem key={level} value={String(level)}>
+                  {Math.round(level * 100)}%
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+        </div>
+      </StudioHeaderSlot>
       {split ? (
         <div
           role='group'
@@ -243,18 +280,16 @@ export function EditorViews({
           onZoom={onZoom}
           centered={false}
         >
-          <div className='grid grid-cols-2 items-start gap-16'>
-            <section aria-label='Active page canvas'>{children}</section>
-            {others.map((page) => (
-              <CompanionBoard
-                key={page.id}
-                projectId={projectId}
-                pageId={page.id}
-                name={page.name}
-                onFocus={(node) => onFocusPage(page.id, 'left', node)}
-              />
-            ))}
-          </div>
+          {pages.data && (
+            <OverviewCanvas
+              projectId={projectId}
+              pageId={pageId}
+              pages={pages.data}
+              onFocus={(id, node) => onFocusPage(id, 'left', node)}
+            >
+              {children}
+            </OverviewCanvas>
+          )}
         </CanvasViewport>
       ) : (
         active('left')

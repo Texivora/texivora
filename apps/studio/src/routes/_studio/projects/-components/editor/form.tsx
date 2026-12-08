@@ -25,14 +25,15 @@ import { Field, FieldError, FieldLabel } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
 import { Sidebar, SidebarProvider } from '@texivora/ui/components/sidebar';
 import { cn } from '@texivora/ui/lib/utils';
-import { PanelRightClose, Save } from 'lucide-react';
-import { type ComponentProps, useContext, useState } from 'react';
+import { PanelRight, Save } from 'lucide-react';
+import { type ComponentProps, useState } from 'react';
 import { DndProvider } from 'react-dnd';
 import { MultiBackend } from 'react-dnd-multi-backend';
-import { createPortal } from 'react-dom';
 import { z } from 'zod';
 import { getPage, savePage } from '../../../../../server/functions';
+import { StudioHeaderSlot } from '../../../-components/shell/header';
 import { useStudioTabs } from '../../../-components/tabs/state';
+import { hasOpenDialog, studioKeys } from '../../../-utils/keybindings';
 import {
   addElement,
   moveElement,
@@ -42,11 +43,12 @@ import {
 } from '../../-utils/pages';
 import { duplicateSelection, selectionRoots } from '../../-utils/selection';
 import { canvasBackends } from './canvas/backends';
+import { CanvasBoundary } from './canvas/boundary';
 import type { SelectionAction } from './canvas/menu';
 import { CanvasDragPreview } from './canvas/preview';
 import { PageCanvas } from './canvas/surface';
-import { EditorHeaderContext } from './header';
 import { ElementInspector } from './inspector';
+import { PageSwitcher } from './page-switcher';
 import { SelectionInspector } from './selection';
 import { EditorToolbar } from './toolbar';
 import { EditorViews } from './views';
@@ -112,7 +114,6 @@ export function PageEditorForm({
         document: initialPage.document,
       },
   );
-  const header = useContext(EditorHeaderContext);
   const formId = `page-editor-${initialPage.id}`;
   const [tool, setTool] = useState<'select' | PageNode['type']>('select');
   const [revision, setRevision] = useState(
@@ -361,6 +362,16 @@ export function PageEditorForm({
     }
   }
 
+  useHotkey(
+    studioKeys.save,
+    () => {
+      if (!disabled && !hasOpenDialog()) {
+        void form.handleSubmit();
+      }
+    },
+    { ignoreInputs: false, preventDefault: true },
+  );
+
   useHotkey('Delete', () => shortcut('delete'), {
     enabled: !preview,
     ignoreInputs: true,
@@ -402,7 +413,7 @@ export function PageEditorForm({
       className='cursor-pointer'
       onClick={onInspector}
     >
-      <PanelRightClose />
+      <PanelRight />
     </Button>
   );
 
@@ -419,8 +430,12 @@ export function PageEditorForm({
           void form.handleSubmit();
         }}
       >
-        {header.leading &&
-          createPortal(
+        <StudioHeaderSlot name='heading'>
+          <PageSwitcher
+            projectId={initialPage.applicationId}
+            pageId={initialPage.id}
+            onSelect={(id) => onFocusPage(id, focusedPane)}
+          >
             <form.Field name='name'>
               {(field) => (
                 <Field className='min-w-0 max-w-48 gap-0'>
@@ -440,32 +455,30 @@ export function PageEditorForm({
                   <FieldError errors={field.state.meta.errors} />
                 </Field>
               )}
-            </form.Field>,
-            header.leading,
-          )}
-        {header.trailing &&
-          createPortal(
-            <>
-              <span
-                role='status'
-                className='sr-only text-xs whitespace-nowrap text-muted-foreground sm:not-sr-only'
-              >
-                {submitting ? 'Saving…' : dirty ? 'Unsaved changes' : 'Saved'}
-              </span>
-              <Button
-                form={formId}
-                type='submit'
-                size='sm'
-                aria-label='Save page'
-                disabled={disabled || !dirty}
-                className='cursor-pointer px-2 sm:px-3'
-              >
-                <Save />
-                <span className='hidden sm:inline'>Save</span>
-              </Button>
-            </>,
-            header.trailing,
-          )}
+            </form.Field>
+          </PageSwitcher>
+        </StudioHeaderSlot>
+        <StudioHeaderSlot name='save'>
+          <>
+            <span
+              role='status'
+              className='sr-only text-xs whitespace-nowrap text-muted-foreground sm:not-sr-only'
+            >
+              {submitting ? 'Saving…' : dirty ? 'Unsaved changes' : 'Saved'}
+            </span>
+            <Button
+              form={formId}
+              type='submit'
+              size='sm'
+              aria-label='Save page'
+              disabled={disabled || !dirty}
+              className='cursor-pointer px-2 sm:px-3'
+            >
+              <Save />
+              <span className='hidden sm:inline'>Save</span>
+            </Button>
+          </>
+        </StudioHeaderSlot>
         {error && (
           <Alert variant='destructive' className='shrink-0 rounded-none'>
             <AlertDescription>
@@ -493,7 +506,17 @@ export function PageEditorForm({
               'grid-rows-[minmax(18rem,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_17rem] lg:grid-rows-1',
           )}
         >
-          <div className='relative min-h-0 min-w-0 overflow-hidden'>
+          <CanvasBoundary
+            scope={formId}
+            onChangeNodes={(nodes) =>
+              update({
+                ...document,
+                nodes: document.nodes.map(
+                  (node) => nodes.find((item) => item.id === node.id) ?? node,
+                ),
+              })
+            }
+          >
             <EditorViews
               projectId={initialPage.applicationId}
               pageId={initialPage.id}
@@ -550,7 +573,7 @@ export function PageEditorForm({
                 onExpand={onInspector}
               />
             )}
-          </div>
+          </CanvasBoundary>
           {inspector === 'open' && !preview && (
             <Sidebar
               side='right'

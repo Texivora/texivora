@@ -23,13 +23,16 @@ import { StudioNavigation } from '../navigation/projects';
 import { WorkspaceAvatar } from '../navigation/workspace-avatar';
 import { WorkspaceHeading } from '../navigation/workspace-heading';
 import { WorkspaceSwitcher } from '../navigation/workspace-switcher';
-import { StudioTabs } from '../tabs/bar';
 import { tabIdentity } from '../tabs/location';
+import { StudioCommand } from '../tabs/picker';
+import { useStudioTabs } from '../tabs/state';
+import { StudioHeaderProvider } from './header';
 import { UserMenu } from './user-menu';
 
 export function StudioChrome({ children }: { children: ReactNode }) {
   const pathname = useLocation({ select: (location) => location.pathname });
   const { state, isMobile } = useSidebar();
+  const tabs = useStudioTabs();
   const { selected, applicationId } = useWorkspace();
   const collapsed =
     Boolean(applicationId) || (state === 'collapsed' && !isMobile);
@@ -158,15 +161,21 @@ export function StudioChrome({ children }: { children: ReactNode }) {
           },
         )}
       >
-        <StudioTabs />
-        <div
-          id='studio-tab-panel'
-          role='tabpanel'
-          aria-labelledby={`studio-tab-${tabIdentity(pathname).key}`}
-          className='min-h-0 flex-1 overflow-auto'
-        >
-          {children}
-        </div>
+        <StudioHeaderProvider>
+          <StudioCommand />
+          <div
+            id='studio-tab-panel'
+            role={tabs.tabs.length ? 'tabpanel' : undefined}
+            aria-labelledby={
+              tabs.tabs.length
+                ? `studio-tab-${tabIdentity(pathname).key}`
+                : undefined
+            }
+            className='min-h-0 flex-1 overflow-auto'
+          >
+            {children}
+          </div>
+        </StudioHeaderProvider>
       </SidebarInset>
     </>
   );

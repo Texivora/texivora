@@ -108,7 +108,6 @@ test('project creation preserves drafts across type selection and changes profil
         const railBounds = rail.getBoundingClientRect();
         const sidebarBounds = sidebar.getBoundingClientRect();
         const headerBounds = header.getBoundingClientRect();
-        const tabBounds = tabs.getBoundingClientRect();
 
         return (
           getComputedStyle(rail).position === 'fixed' &&
@@ -116,12 +115,12 @@ test('project creation preserves drafts across type selection and changes profil
           railBounds.left === 0 &&
           Math.round(railBounds.height) === window.innerHeight &&
           rail.scrollWidth <= rail.clientWidth &&
-          sidebarBounds.top === tabBounds.bottom &&
+          sidebarBounds.top === headerBounds.bottom &&
           Math.round(sidebarBounds.height) ===
-            window.innerHeight - tabBounds.height &&
+            window.innerHeight - headerBounds.height &&
           sidebarBounds.left === railBounds.right &&
-          headerBounds.left === sidebarBounds.right &&
-          headerBounds.top === tabBounds.bottom
+          headerBounds.left === railBounds.right &&
+          headerBounds.top === 0
         );
       }),
     )

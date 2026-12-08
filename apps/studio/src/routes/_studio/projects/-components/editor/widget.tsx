@@ -10,7 +10,7 @@ import {
   ArrowUp,
   Circle,
   MousePointer2,
-  PanelRightOpen,
+  PanelRight,
   Square,
   Trash2,
   Type,
@@ -46,7 +46,7 @@ export function InspectorWidget({
   return (
     <aside
       aria-label='Quick inspector'
-      className='absolute top-24 right-4 z-30 flex flex-col gap-1 rounded-2xl border bg-card/95 p-1.5 shadow-lg backdrop-blur-sm'
+      className='absolute top-3 right-4 z-30 flex flex-col gap-1 rounded-2xl border bg-card/95 p-1.5 shadow-lg backdrop-blur-sm'
     >
       <Popover open={open} onOpenChange={onOpenChange}>
         <PopoverTrigger asChild>
@@ -82,7 +82,7 @@ export function InspectorWidget({
                 className='cursor-pointer'
                 onClick={onExpand}
               >
-                <PanelRightOpen />
+                <PanelRight />
               </Button>
             </SelectionInspector>
           ) : (
@@ -96,7 +96,7 @@ export function InspectorWidget({
                 className='cursor-pointer'
                 onClick={onExpand}
               >
-                <PanelRightOpen />
+                <PanelRight />
               </Button>
             </ElementInspector>
           )}
@@ -111,7 +111,7 @@ export function InspectorWidget({
         className='cursor-pointer rounded-lg'
         onClick={onExpand}
       >
-        <PanelRightOpen className='size-4' />
+        <PanelRight className='size-4' />
       </Button>
       {selectionCount <= 1 && props.node.parentId !== null && (
         <>

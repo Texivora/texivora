@@ -1,3 +1,4 @@
+import { useHotkey } from '@tanstack/react-hotkeys';
 import { useQuery } from '@tanstack/react-query';
 import {
   createFileRoute,
@@ -30,13 +31,14 @@ import {
   Settings2,
   Share2,
 } from 'lucide-react';
-import { useMemo, useState } from 'react';
 import { z } from 'zod';
+import { StudioHeaderSlot } from '../-components/shell/header';
 import { SettingsLink } from '../-settings/link';
+import { hasOpenDialog, studioKeys } from '../-utils/keybindings';
 import { projectTypes } from '../-utils/project-types';
 import { applicationQueryOptions, loadStudioData } from '../-utils/queries';
 import { SharingDialog } from '../applications/-components/sharing-dialog';
-import { EditorHeaderContext } from './-components/editor/header';
+import { PageCreation } from './-components/editor/page-creation';
 import { ProjectTools } from './-components/tools';
 import { ProjectTypeChange } from './-components/type-change';
 
@@ -79,12 +81,6 @@ function Project() {
   const { panel, type } = Route.useSearch();
   const navigate = useNavigate();
   const initialData = Route.useLoaderData();
-  const [leading, setLeading] = useState<HTMLElement | null>(null);
-  const [trailing, setTrailing] = useState<HTMLElement | null>(null);
-  const headerSlots = useMemo(
-    () => ({ leading, trailing }),
-    [leading, trailing],
-  );
   const settingsOpen = useLocation({
     select: (location) => location.pathname.includes('/settings'),
   });
@@ -99,6 +95,39 @@ function Project() {
   const project = query.data.find((item) => item.id === projectId);
   const canManage = initialData.workspaces.some(
     (workspace) => workspace.id === project?.workspaceId,
+  );
+
+  const canvasOpen = editorOpen && !!project && supportsPages(project.type);
+  const sidebarVisible =
+    searchSchema.parse(locationSearch).projectSidebar ?? !canvasOpen;
+
+  function toggleSidebar() {
+    if (!hasOpenDialog()) {
+      void navigate({
+        to: '.',
+        search: (previous) => ({
+          ...previous,
+          projectSidebar: !sidebarVisible,
+        }),
+      });
+    }
+  }
+
+  useHotkey(studioKeys.sidebar, toggleSidebar, {
+    ignoreInputs: false,
+    preventDefault: true,
+  });
+  useHotkey(
+    studioKeys.share,
+    () => {
+      if (canManage && !hasOpenDialog()) {
+        void navigate({
+          to: '.',
+          search: (previous) => ({ ...previous, panel: 'sharing' }),
+        });
+      }
+    },
+    { ignoreInputs: false, preventDefault: true },
   );
 
   if (query.isError) {
@@ -121,60 +150,39 @@ function Project() {
   }
 
   const definition = projectTypes[project.type];
-  const canvasOpen = editorOpen && supportsPages(project.type);
-  const sidebarVisible =
-    !canvasOpen || searchSchema.parse(locationSearch).projectSidebar === true;
 
   return (
-    <EditorHeaderContext value={headerSlots}>
+    <>
       <section
         className={cn(
-          'grid h-full min-h-0 min-w-0 grid-rows-[auto_minmax(0,1fr)] overflow-hidden',
+          'grid h-full min-h-0 min-w-0 grid-rows-[minmax(0,1fr)] overflow-hidden',
           sidebarVisible &&
-            'grid-rows-[auto_auto_minmax(0,1fr)] sm:grid-cols-[12rem_minmax(0,1fr)] sm:grid-rows-[auto_minmax(0,1fr)]',
+            'grid-cols-[10rem_minmax(0,1fr)] sm:grid-cols-[12rem_minmax(0,1fr)]',
         )}
       >
         {!sidebarVisible && <h1 className='sr-only'>{project.name}</h1>}
         {sidebarVisible && (
           <aside
-            className='min-h-0 overflow-y-auto border-r bg-card/70 p-4 pt-6 sm:row-span-2'
+            className='min-h-0 overflow-y-auto border-r bg-card/70 p-4 pt-6 '
             aria-label='Project tools'
           >
             <ProjectTools project={project} canManage={canManage} />
           </aside>
         )}
-        <header
-          data-slot='page-header'
-          className={cn(
-            'flex h-14 shrink-0 items-center gap-2 border-b bg-card px-3',
-            sidebarVisible && 'sm:col-start-2',
-          )}
-        >
-          {canvasOpen && (
-            <Button
-              type='button'
-              variant='ghost'
-              size='icon-sm'
-              aria-label='Toggle project sidebar'
-              aria-pressed={sidebarVisible}
-              className='cursor-pointer'
-              onClick={() =>
-                void navigate({
-                  to: '.',
-                  search: (previous) => ({
-                    ...previous,
-                    projectSidebar: !sidebarVisible,
-                  }),
-                })
-              }
-            >
-              <PanelLeft />
-            </Button>
-          )}
-          <div
-            ref={setLeading}
-            className='flex min-w-0 flex-1 items-center gap-2'
-          />
+        <StudioHeaderSlot name='sidebar'>
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon-sm'
+            aria-label='Toggle project sidebar'
+            aria-pressed={sidebarVisible}
+            className='cursor-pointer'
+            onClick={toggleSidebar}
+          >
+            <PanelLeft />
+          </Button>
+        </StudioHeaderSlot>
+        <StudioHeaderSlot name='type'>
           {canManage ? (
             <Select
               value={project.type}
@@ -196,9 +204,10 @@ function Project() {
               <SelectTrigger
                 id='project-type'
                 aria-label='Project type'
-                className='h-8 w-auto border-0 bg-transparent text-xs shadow-none'
+                className='h-8 w-auto border-0 bg-transparent text-xs shadow-none max-sm:w-9 max-sm:px-1'
               >
-                <SelectValue />
+                <definition.icon className='size-4 sm:hidden' />
+                <SelectValue className='hidden sm:inline' />
               </SelectTrigger>
               <SelectContent>
                 {projectType.options.map((value) => {
@@ -218,6 +227,8 @@ function Project() {
               {definition.label}
             </span>
           )}
+        </StudioHeaderSlot>
+        <StudioHeaderSlot name='actions'>
           {project.externalUrl && (
             <Button variant='ghost' size='icon-sm' asChild>
               <a
@@ -232,7 +243,6 @@ function Project() {
               </a>
             </Button>
           )}
-          <div ref={setTrailing} className='flex shrink-0 items-center gap-2' />
           {canManage && (
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
@@ -264,7 +274,7 @@ function Project() {
               </DropdownMenuContent>
             </DropdownMenu>
           )}
-        </header>
+        </StudioHeaderSlot>
         {!settingsOpen &&
           panel === 'type' &&
           type &&
@@ -319,8 +329,14 @@ function Project() {
           </div>
         )}
         {!settingsOpen && <SharingDialog />}
+        {canManage && supportsPages(project.type) && (
+          <PageCreation
+            projectId={project.id}
+            open={!settingsOpen && panel === 'new-page'}
+          />
+        )}
         {!editorOpen && <Outlet />}
       </section>
-    </EditorHeaderContext>
+    </>
   );
 }

@@ -22,7 +22,7 @@ export async function createAccount(page: Page, email: string, name: string) {
   ]);
   await page.goto(`${origin}/projects`, { waitUntil: 'domcontentloaded' });
   await expect(
-    page.getByRole('heading', { name: 'Projects', exact: true }),
+    page.getByRole('tab', { name: 'Projects', exact: true }),
   ).toBeVisible({ timeout: 20000 });
   await waitForHydration(page);
 }
@@ -40,7 +40,7 @@ export async function signUpWithForm(page: Page, email: string, name: string) {
     .getByRole('button', { name: 'Create account', exact: true })
     .click();
   await expect(
-    page.getByRole('heading', { name: 'Projects', exact: true }),
+    page.getByRole('heading', { name: 'Texivora Studio', exact: true }),
   ).toBeVisible({ timeout: 20000 });
 }
 

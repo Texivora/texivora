@@ -1,6 +1,8 @@
+import { useHotkey } from '@tanstack/react-hotkeys';
 import { cn } from '@texivora/ui/lib/utils';
 import { useDragLayer } from 'react-dnd';
 import { type CanvasDragItem, canvasElementType } from './drag';
+import { constrainMovement } from './geometry';
 
 export function CanvasDragPreview() {
   const { dragging, item, offset } = useDragLayer((monitor) => ({
@@ -10,9 +12,21 @@ export function CanvasDragPreview() {
     offset: monitor.getDifferenceFromInitialOffset(),
   }));
 
-  if (!dragging || !item || !offset) {
+  useHotkey(
+    'Escape',
+    () => {
+      if (item) {
+        item.cancelled = true;
+      }
+    },
+    { enabled: dragging, ignoreInputs: false },
+  );
+
+  if (!dragging || !item || !offset || item.cancelled) {
     return null;
   }
+
+  const delta = constrainMovement(item.pageBounds, item.nodes, offset);
 
   return (
     <div aria-hidden className='pointer-events-none fixed inset-0 z-50'>
@@ -24,7 +38,7 @@ export function CanvasDragPreview() {
             selected.node.type === 'circle' && 'rounded-full',
           )}
           style={{
-            transform: `translate(${selected.left + offset.x}px, ${selected.top + offset.y}px)`,
+            transform: `translate(${selected.left + delta.x}px, ${selected.top + delta.y}px)`,
             width: selected.width,
             height: selected.height,
           }}

@@ -7,22 +7,13 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@texivora/ui/components/tooltip';
-import {
-  Circle,
-  Eye,
-  MousePointer2,
-  PanelRight,
-  Pencil,
-  Square,
-  Type,
-} from 'lucide-react';
+import { Circle, Eye, MousePointer2, Pencil, Square, Type } from 'lucide-react';
 import { Shortcut } from './shortcut';
 
 export function EditorToolbar({
   disabled,
   full,
   preview,
-  inspector,
   tool,
   onTool,
   onPreview,
@@ -145,26 +136,6 @@ export function EditorToolbar({
             <Shortcut hotkey='Mod+Enter' />
           </TooltipContent>
         </Tooltip>
-        {!preview && (
-          <Tooltip>
-            <TooltipTrigger asChild>
-              <Button
-                type='button'
-                size='icon'
-                variant={inspector ? 'secondary' : 'ghost'}
-                aria-label='Toggle inspector'
-                aria-pressed={inspector}
-                className='cursor-pointer rounded-xl'
-                onClick={onInspector}
-              >
-                <PanelRight className='size-4' />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>
-              Inspector <Shortcut hotkey='Mod+Alt+B' />
-            </TooltipContent>
-          </Tooltip>
-        )}
       </div>
     </TooltipProvider>
   );

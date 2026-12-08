@@ -15,6 +15,7 @@ import {
   workspaceQueryOptions,
 } from '../-utils/queries';
 import { PageEditorForm } from './-components/editor/form';
+import { PausedPages } from './-components/paused-pages';
 import { pageQueryOptions } from './-utils/pages';
 
 const editorSearch = z.object({
@@ -97,13 +98,7 @@ function PageEditor() {
           <p>You do not have permission to edit pages in this project.</p>
         </div>
       ) : !supported ? (
-        <div className='p-8'>
-          <h2 className='text-lg font-semibold'>Pages are paused</h2>
-          <p className='mt-2 text-sm text-muted-foreground'>
-            Your pages are preserved. Switch this project to Application or
-            Static site to continue editing.
-          </p>
-        </div>
+        project && <PausedPages project={project} />
       ) : page.isPending ? (
         <p className='p-8' role='status'>
           Loading page…

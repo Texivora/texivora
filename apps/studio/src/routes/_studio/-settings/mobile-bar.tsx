@@ -14,6 +14,10 @@ export function SettingsMobileBar() {
     title = 'Appearance';
   }
 
+  if (section === 'keybindings') {
+    title = 'Keyboard shortcuts';
+  }
+
   if (isHub) {
     title = 'Settings';
   } else if (isNew) {

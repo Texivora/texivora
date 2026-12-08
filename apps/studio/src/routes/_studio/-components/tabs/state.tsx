@@ -35,14 +35,31 @@ const TabsContext = createContext<{
   isSwitching: () => boolean;
   discardProject: (projectId: string) => void;
   close: (key: string) => Promise<void>;
+  closeAll: () => Promise<void>;
+  recent: StudioTab[];
+  commandOpen: boolean;
+  setCommandOpen: (open: boolean) => void;
+  getBoardPosition: (key: string) => { x: number; y: number } | undefined;
+  setBoardPosition: (key: string, position: { x: number; y: number }) => void;
 } | null>(null);
 
 export function StudioTabsProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const location = useLocation();
   const [tabs, setTabs] = useState<StudioTab[]>(() => [
-    { ...tabIdentity(location.pathname), href: tabHref(location.href) },
+    ...(location.pathname === '/'
+      ? []
+      : [{ ...tabIdentity(location.pathname), href: tabHref(location.href) }]),
   ]);
+  const [recent, setRecent] = useState<StudioTab[]>(() => {
+    const identity = tabIdentity(location.pathname);
+
+    return identity.projectId
+      ? [{ ...identity, href: tabHref(location.href) }]
+      : [];
+  });
+  const [commandOpen, setCommandOpen] = useState(false);
+  const boards = useRef(new Map<string, { x: number; y: number }>());
   const [dirtyKeys, setDirtyKeys] = useState(new Set<string>());
   const drafts = useRef(new Map<string, PageDraft>());
   const selections = useRef(new Map<string, string[]>());
@@ -67,6 +84,16 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
     () =>
       router.subscribe('onResolved', () => {
         const current = router.state.location;
+
+        if (
+          current.pathname === '/' ||
+          current.pathname.startsWith('/settings')
+        ) {
+          switching.current = false;
+
+          return;
+        }
+
         const tab = {
           ...tabIdentity(current.pathname),
           href: tabHref(current.href),
@@ -76,6 +103,16 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
             ? previous.map((item) => (item.key === tab.key ? tab : item))
             : [...previous, tab],
         );
+
+        if (tab.projectId) {
+          setRecent((previous) =>
+            [tab, ...previous.filter((item) => item.key !== tab.key)].slice(
+              0,
+              8,
+            ),
+          );
+        }
+
         switching.current = false;
       }),
     [router],
@@ -136,8 +173,8 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
     const next = tabs.filter((tab) => tab.key !== key);
 
     if (!next.length) {
-      await navigate('/projects');
-      setTabs([{ key: '/projects', href: '/projects' }]);
+      await navigate('/');
+      setTabs([]);
 
       return;
     }
@@ -148,6 +185,14 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
     }
 
     setTabs((previous) => previous.filter((tab) => tab.key !== key));
+  }
+
+  async function closeAll() {
+    await navigate('/');
+    drafts.current.clear();
+    selections.current.clear();
+    setDirtyKeys(new Set());
+    setTabs([]);
   }
 
   return (
@@ -164,6 +209,12 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
         isSwitching: () => switching.current,
         discardProject,
         close,
+        closeAll,
+        recent,
+        commandOpen,
+        setCommandOpen,
+        getBoardPosition: (key) => boards.current.get(key),
+        setBoardPosition: (key, position) => boards.current.set(key, position),
       }}
     >
       {children}
