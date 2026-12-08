@@ -1,5 +1,11 @@
 # @texivora/ui
 
+## 0.4.0
+
+### Minor Changes
+
+- 0375638: Add global Studio tabs with an authorized command picker and in-memory draft retention, a hidden-by-default canvas project sidebar with pin/hover navigation, cursor-centered modifier-wheel zoom, automatic page fit, and independent split panes with page preview cards. Add Shift multi-selection, group drag and context actions, and native TanStack keycap formatting. Export shared shadcn Command primitives. No page-document or database migration is required.
+
 ## 0.3.2
 
 ### Patch Changes
