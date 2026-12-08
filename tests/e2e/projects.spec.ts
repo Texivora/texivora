@@ -161,7 +161,7 @@ test('project creation preserves drafts across type selection and changes profil
   await page.getByRole('button', { name: /^Application Build/ }).click();
   await expect(
     page.getByRole('combobox', { name: 'Project workspace' }),
-  ).toContainText(`Builder ${suffix}`);
+  ).toHaveCount(0);
   await page
     .getByLabel('Project name')
     .fill('A draft over the current project');
@@ -179,6 +179,13 @@ test('project creation preserves drafts across type selection and changes profil
   await expect.poll(() => new URL(page.url()).pathname).toBe('/projects');
   await page.getByRole('button', { name: /^Application Build/ }).click();
   await expect(page.getByLabel('Project name')).toHaveValue('');
+  await expect(
+    page.getByRole('combobox', { name: 'Project workspace' }),
+  ).toBeVisible();
+  await page.getByRole('combobox', { name: 'Project workspace' }).click();
+  await page
+    .getByRole('option', { name: `Builder ${suffix}`, exact: true })
+    .click();
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await page.goto(workspace);
   await expect(page.locator('[data-slot="sidebar"]').first()).toHaveAttribute(

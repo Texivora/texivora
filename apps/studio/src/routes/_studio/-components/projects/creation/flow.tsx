@@ -32,14 +32,11 @@ export default function ProjectCreation() {
   const { type } = useSearch({ strict: false });
   const { projectCreation } = useRouteContext({ from: '/_studio' });
   const { form: projectForm, Details: ProjectDetails } = projectCreation;
-  const { workspaces, selected } = useWorkspace();
-  const [workspaceId, setWorkspaceId] = useState(
-    () =>
-      projectCreation.workspaceId ??
-      selected?.id ??
-      (workspaces.data?.length === 1 ? workspaces.data[0]?.id : '') ??
-      '',
+  const { workspaces, selectedId: currentWorkspaceId } = useWorkspace();
+  const [workspaceChoice, setWorkspaceChoice] = useState(
+    projectCreation.workspaceId ?? '',
   );
+  const workspaceId = workspaceChoice || currentWorkspaceId;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const mutation = useMutation({
@@ -153,33 +150,35 @@ export default function ProjectCreation() {
               <p className='mb-5 text-sm text-muted-foreground'>
                 {projectTypes[type].description}
               </p>
-              <div className='mb-5 space-y-2'>
-                <Label htmlFor='creation-workspace'>Workspace</Label>
-                <Select
-                  value={workspaceId}
-                  onValueChange={setWorkspaceId}
-                  disabled={mutation.isPending}
-                >
-                  <SelectTrigger
-                    id='creation-workspace'
-                    aria-label='Project workspace'
+              {!currentWorkspaceId && (
+                <div className='mb-5 space-y-2'>
+                  <Label htmlFor='creation-workspace'>Workspace</Label>
+                  <Select
+                    value={workspaceChoice}
+                    onValueChange={setWorkspaceChoice}
+                    disabled={mutation.isPending}
                   >
-                    <SelectValue placeholder='Choose a workspace' />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {workspaces.data?.map((workspace) => (
-                      <SelectItem key={workspace.id} value={workspace.id}>
-                        {workspace.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-                {workspaces.data?.length === 0 && (
-                  <p className='text-sm text-muted-foreground'>
-                    Create a workspace before creating a project.
-                  </p>
-                )}
-              </div>
+                    <SelectTrigger
+                      id='creation-workspace'
+                      aria-label='Project workspace'
+                    >
+                      <SelectValue placeholder='Choose a workspace' />
+                    </SelectTrigger>
+                    <SelectContent>
+                      {workspaces.data?.map((workspace) => (
+                        <SelectItem key={workspace.id} value={workspace.id}>
+                          {workspace.name}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                  {workspaces.data?.length === 0 && (
+                    <p className='text-sm text-muted-foreground'>
+                      Create a workspace before creating a project.
+                    </p>
+                  )}
+                </div>
+              )}
               <ProjectDetails
                 onSubmit={(event) => {
                   event.preventDefault();

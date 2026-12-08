@@ -1,6 +1,5 @@
 import { Link, useRouteContext } from '@tanstack/react-router';
 import type { ComponentProps } from 'react';
-import { useWorkspace } from '../../../-hooks/workspace';
 
 export function NewProjectLink({
   workspaceId,
@@ -11,7 +10,6 @@ export function NewProjectLink({
   'children' | 'className' | 'aria-label' | 'onClick'
 > & { workspaceId?: string }) {
   const { projectCreation } = useRouteContext({ from: '/_studio' });
-  const { selected } = useWorkspace();
 
   return (
     <Link
@@ -35,7 +33,7 @@ export function NewProjectLink({
           !event.shiftKey &&
           !event.altKey
         ) {
-          projectCreation.start(workspaceId ?? selected?.id);
+          projectCreation.start(workspaceId);
         }
       }}
     />

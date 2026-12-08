@@ -65,7 +65,6 @@ export function StudioNavigation() {
             {selected && applications.length ? (
               <SidebarGroupAction asChild>
                 <NewProjectLink
-                  workspaceId={selected.id}
                   aria-label='New project'
                   onClick={() => setOpenMobile(false)}
                 >
@@ -168,10 +167,7 @@ export function StudioNavigation() {
               selected ? (
                 <SidebarMenuItem>
                   <SidebarMenuButton asChild tooltip='New project'>
-                    <NewProjectLink
-                      workspaceId={selected.id}
-                      aria-label='New project'
-                    >
+                    <NewProjectLink aria-label='New project'>
                       <Plus />
                     </NewProjectLink>
                   </SidebarMenuButton>
@@ -184,10 +180,7 @@ export function StudioNavigation() {
                 </p>
                 {selected ? (
                   <SidebarMenuButton asChild>
-                    <NewProjectLink
-                      workspaceId={selected.id}
-                      onClick={() => setOpenMobile(false)}
-                    >
+                    <NewProjectLink onClick={() => setOpenMobile(false)}>
                       <Plus />
                       New project
                     </NewProjectLink>
@@ -199,7 +192,6 @@ export function StudioNavigation() {
               <SidebarMenuItem>
                 <SidebarMenuButton asChild tooltip='New project'>
                   <NewProjectLink
-                    workspaceId={selected.id}
                     aria-label='New project'
                     onClick={() => setOpenMobile(false)}
                   >

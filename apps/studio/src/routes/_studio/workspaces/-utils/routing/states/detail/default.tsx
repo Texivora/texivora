@@ -77,10 +77,7 @@ export const detailState = createRenderState({
               </SettingsLink>
             </Button>
             <Button asChild>
-              <NewProjectLink
-                workspaceId={workspaceId}
-                aria-label='New project'
-              >
+              <NewProjectLink aria-label='New project'>
                 <Plus />
                 <span className='hidden sm:inline'>New project</span>
               </NewProjectLink>
