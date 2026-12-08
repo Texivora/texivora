@@ -66,6 +66,9 @@ export async function createApplication(
     waitUntil: 'domcontentloaded',
   });
   await waitForHydration(page);
+  await page
+    .locator(`[data-workspace-id="${workspaceUrl.split('/').at(-1)}"]`)
+    .click();
   await page.getByLabel('Project name').fill(name);
   await page.getByLabel('Description').fill('A real persisted application.');
   await page.getByRole('button', { name: 'Create project' }).click();

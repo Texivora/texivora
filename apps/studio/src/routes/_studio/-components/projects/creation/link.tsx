@@ -21,6 +21,8 @@ export function NewProjectLink({
         createProject: true,
         panel: undefined,
         type: undefined,
+        creationStep: undefined,
+        createWorkspace: undefined,
       })}
       onClick={(event) => {
         onClick?.(event);

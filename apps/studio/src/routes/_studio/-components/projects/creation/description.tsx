@@ -3,7 +3,7 @@ import { Textarea } from '@texivora/ui/components/textarea';
 import { projectFields } from './definition';
 
 export const ProjectDescription = projectFields.createComponent.forField({
-  step: 'step2',
+  step: 'step3',
   field: 'description',
   render: function ProjectDescription({ defaultValue, onInputChange }) {
     return (

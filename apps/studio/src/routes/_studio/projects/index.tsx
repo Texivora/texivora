@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { createFileRoute, Link } from '@tanstack/react-router';
+import { createFileRoute } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import { ApplicationCard } from '../-components/projects/card';
 import { NewProjectLink } from '../-components/projects/creation/link';
@@ -39,11 +39,7 @@ export function Projects() {
     <ProjectsLayout
       actions={
         <Button asChild>
-          {workspaces.length ? (
-            <NewProjectLink>New project</NewProjectLink>
-          ) : (
-            <Link to='/workspaces'>Create workspace</Link>
-          )}
+          <NewProjectLink>New project</NewProjectLink>
         </Button>
       }
     >
@@ -63,7 +59,7 @@ export function Projects() {
         <div className='rounded-xl border bg-card p-8'>
           <h2 className='font-medium'>Your next project starts here</h2>
           <p className='mt-2 text-sm text-muted-foreground'>
-            Create a workspace, then choose what you want to build.
+            Choose what you want to build, then select or create its workspace.
           </p>
         </div>
       )}

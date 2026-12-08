@@ -5,7 +5,6 @@ import { ProjectDescription } from './description';
 import { ProjectName } from './name';
 
 export function createProjectCreation() {
-  let workspaceId: string | undefined;
   const form = projectDefinition
     .configure()()
     .withForm({
@@ -23,7 +22,7 @@ export function createProjectCreation() {
     })
     .withContext();
   const Details = form.createComponent({
-    stepData: ['step1', 'step2'],
+    stepData: ['step1', 'step2', 'step3'],
     render: function ProjectDetails(
       { Form },
       { children, ...props }: ComponentProps<'form'>,
@@ -39,14 +38,20 @@ export function createProjectCreation() {
   });
 
   function reset() {
-    workspaceId = undefined;
     form.stepSchema.value.step1.reset();
     form.stepSchema.value.step2.reset();
+    form.stepSchema.value.step3.reset();
   }
 
   function start(targetWorkspaceId?: string) {
     reset();
-    workspaceId = targetWorkspaceId;
+
+    if (targetWorkspaceId) {
+      form.stepSchema.value.step2.update({
+        fields: ['fields.workspaceId.defaultValue'],
+        updater: targetWorkspaceId,
+      });
+    }
   }
 
   return {
@@ -54,8 +59,5 @@ export function createProjectCreation() {
     Details,
     reset,
     start,
-    get workspaceId() {
-      return workspaceId;
-    },
   };
 }

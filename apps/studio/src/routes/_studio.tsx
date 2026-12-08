@@ -19,6 +19,8 @@ import { appearanceQueryOptions } from './_studio/-utils/appearance';
 
 const searchSchema = z.object({
   createProject: z.literal(true).optional().catch(undefined),
+  creationStep: z.enum(['workspace', 'details']).optional().catch(undefined),
+  createWorkspace: z.literal(true).optional().catch(undefined),
   type: projectType.optional().catch(undefined),
   feedback: z.enum(['panel', 'review']).optional().catch(undefined),
 });

@@ -4,7 +4,7 @@ import { pageAction, signUpWithForm } from './helpers';
 async function manageWorkspaces(page: Page) {
   await page.getByRole('button', { name: 'Switch workspace' }).click();
   await page
-    .getByRole('menuitem', { name: 'Manage workspaces…', exact: true })
+    .getByRole('menuitem', { name: 'Manage workspacesâ€¦', exact: true })
     .click();
   await expect(
     page.getByRole('heading', { name: 'Workspaces', exact: true }),
@@ -90,6 +90,7 @@ async function openAndCreateApplication(page: Page, name: string) {
     page.getByRole('button', { name: 'Create project', exact: true }),
   ).toHaveCount(0);
   await page.getByRole('button', { name: /^Application Build/ }).click();
+  await page.locator('[data-slot=workspace-card]').first().click();
   await page.getByLabel('Project name').fill(name);
   await page.getByLabel('Description').fill('A persisted project.');
   await page

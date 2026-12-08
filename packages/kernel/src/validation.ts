@@ -1,23 +1,35 @@
 import { z } from 'zod';
 
 export const workspaceInput = z.object({
-  name: z.string().trim().min(1).max(100),
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Enter a workspace name.')
+    .max(100, 'Use 100 characters or fewer.'),
 });
 export const projectType = z.enum(['application', 'static-site', 'cms', 'api']);
 export const projectInput = z
   .object({
-    name: z.string().trim().min(1).max(100),
-    description: z.string().trim().max(1000),
+    name: z
+      .string()
+      .trim()
+      .min(1, 'Enter a project name.')
+      .max(100, 'Use 100 characters or fewer.'),
+    description: z.string().trim().max(1000, 'Use 1,000 characters or fewer.'),
     type: projectType,
   })
   .strict();
 export const applicationInput = z.object({
-  name: z.string().trim().min(1).max(100),
-  description: z.string().trim().max(1000),
+  name: z
+    .string()
+    .trim()
+    .min(1, 'Enter a project name.')
+    .max(100, 'Use 100 characters or fewer.'),
+  description: z.string().trim().max(1000, 'Use 1,000 characters or fewer.'),
   externalUrl: z.union([
     z.literal(''),
     z
-      .url()
+      .url('Enter a valid URL.')
       .refine(
         (value) => /^https?:\/\//.test(value),
         'Use an HTTP or HTTPS URL.',

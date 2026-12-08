@@ -3,7 +3,7 @@ import { Label } from '@texivora/ui/components/label';
 import { projectFields } from './definition';
 
 export const ProjectName = projectFields.createComponent.forField({
-  step: 'step2',
+  step: 'step3',
   field: 'name',
   render: function ProjectName({ defaultValue, onInputChange }) {
     return (
