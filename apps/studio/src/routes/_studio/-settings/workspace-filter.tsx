@@ -1,4 +1,3 @@
-import { useNavigate } from '@tanstack/react-router';
 import {
   Select,
   SelectContent,
@@ -8,22 +7,19 @@ import {
 } from '@texivora/ui/components/select';
 import { Layers } from 'lucide-react';
 import { WorkspaceAvatar } from '../-components/navigation/workspace-avatar';
+import { useSettingsNavigate } from './mask';
 import { useSettings } from './use-settings';
 
 export function SettingsWorkspaceFilter() {
   const { workspaceFilter, workspaces } = useSettings();
-  const navigate = useNavigate();
+  const navigateSettings = useSettingsNavigate();
 
   return (
     <Select
       value={workspaceFilter ?? 'all'}
       onValueChange={(workspace) => {
-        void navigate({
-          to: '.',
-          search: (previous) => ({
-            ...previous,
-            workspace: workspace === 'all' ? undefined : workspace,
-          }),
+        void navigateSettings({
+          workspace: workspace === 'all' ? undefined : workspace,
         });
       }}
     >

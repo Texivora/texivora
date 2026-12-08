@@ -1,23 +1,16 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { SettingsShell } from '../-settings/layout';
 import { settingsSearchSchema } from '../-settings/location';
-import { SettingsScreen } from '../-settings/screen';
+import { settingsRedirect } from '../-settings/mask';
 import { loadStudioData } from '../-utils/queries';
 
 export const Route = createFileRoute('/_studio/projects/$projectId/settings/$')(
   {
+    ssr: false,
     validateSearch: settingsSearchSchema,
-    loader: ({ context }) => loadStudioData(context.queryClient),
-    component: Settings,
+    beforeLoad: async ({ context, location }) => {
+      await loadStudioData(context.queryClient);
+
+      throw settingsRedirect(location.pathname, location.search);
+    },
   },
 );
-
-function Settings() {
-  return (
-    <>
-      <SettingsShell>
-        <SettingsScreen />
-      </SettingsShell>
-    </>
-  );
-}

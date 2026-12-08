@@ -1,4 +1,4 @@
-import { useNavigate, useSearch } from '@tanstack/react-router';
+import { useSearch } from '@tanstack/react-router';
 import { projectType } from '@texivora/kernel';
 import {
   FieldContent,
@@ -21,6 +21,7 @@ import {
 import type { listProjects } from '../../../server/functions';
 import { projectTypes } from '../-utils/project-types';
 import { ProjectTypeChange } from '../projects/-components/type-change';
+import { useSettingsNavigate } from './mask';
 
 export function ProjectSettingsType({
   project,
@@ -28,7 +29,7 @@ export function ProjectSettingsType({
   project: Awaited<ReturnType<typeof listProjects>>[number];
 }) {
   const { confirmType } = useSearch({ strict: false });
-  const navigate = useNavigate();
+  const navigateSettings = useSettingsNavigate();
 
   return (
     <SettingsSection aria-labelledby='project-profile-title'>
@@ -50,10 +51,7 @@ export function ProjectSettingsType({
               const next = projectType.parse(value);
 
               if (next !== project.type) {
-                void navigate({
-                  to: '.',
-                  search: (previous) => ({ ...previous, confirmType: next }),
-                });
+                void navigateSettings({ confirmType: next });
               }
             }}
           >

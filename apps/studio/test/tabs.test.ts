@@ -5,6 +5,13 @@ import {
 } from '../src/routes/_studio/-components/tabs/location';
 
 describe('Studio tab locations', () => {
+  it('excludes settings state while preserving the background editor view', () => {
+    const href = tabHref(
+      '/projects/p/pages/q?node=shape&zoom=0.6&settings=applications/p&fromWorkspace=w&workspace=w&settingsQuery=portal&icon=upload&confirmType=cms',
+    );
+    expect(href).toBe('/projects/p/pages/q?node=shape&zoom=0.6');
+  });
+
   it('retains page and viewport state while excluding temporary creation flows', () => {
     const href = tabHref(
       '/projects/p/pages/q?node=shape&canvas=split&zoom=0.6&createProject=true&creationStep=details&panel=new-page&type=application',

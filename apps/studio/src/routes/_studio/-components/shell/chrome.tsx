@@ -18,6 +18,7 @@ import { ArrowLeft, Layers, LayoutGrid } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { websiteUrl } from '../../../../lib/website';
 import { useWorkspace } from '../../-hooks/workspace';
+import { SettingsOutlet } from '../../-settings/outlet';
 import { ProjectFlyout } from '../navigation/flyout';
 import { StudioNavigation } from '../navigation/projects';
 import { WorkspaceAvatar } from '../navigation/workspace-avatar';
@@ -163,6 +164,7 @@ export function StudioChrome({ children }: { children: ReactNode }) {
       >
         <StudioHeaderProvider>
           <StudioCommand />
+          <SettingsOutlet />
           <div
             id='studio-tab-panel'
             role={tabs.tabs.length ? 'tabpanel' : undefined}

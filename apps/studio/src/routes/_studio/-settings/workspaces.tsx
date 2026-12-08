@@ -7,8 +7,15 @@ import {
   SettingsSection,
   SettingsTitle,
 } from '@texivora/ui/components/settings';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@texivora/ui/components/tooltip';
 import { ChevronRight, Plus, Trash2 } from 'lucide-react';
 import { WorkspaceAvatar } from '../-components/navigation/workspace-avatar';
+import { NewProjectLink } from '../-components/projects/creation/link';
+import { ApplicationIcon } from '../-components/projects/icon';
 import { WorkspaceForm } from '../workspaces/-components/form';
 import { WorkspaceImageEditor } from '../workspaces/-components/image-editor';
 import { SettingsFilter } from './filter';
@@ -54,6 +61,79 @@ export function WorkspaceSettings() {
         <SettingsSection aria-labelledby='workspace-brand'>
           <SettingsTitle id='workspace-brand'>Appearance</SettingsTitle>
           <WorkspaceImageEditor />
+        </SettingsSection>
+        <SettingsSection aria-labelledby='workspace-projects'>
+          <div className='flex items-center justify-between'>
+            <SettingsTitle id='workspace-projects'>Projects</SettingsTitle>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant='ghost' size='icon-sm' asChild>
+                  <NewProjectLink
+                    workspaceId={workspace.id}
+                    className='cursor-pointer'
+                  >
+                    <Plus className='size-4' />
+                    <span className='sr-only'>New project</span>
+                  </NewProjectLink>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>
+                <p>New project</p>
+              </TooltipContent>
+            </Tooltip>
+          </div>
+          <SettingsGroup>
+            {applications.isError ? (
+              <div role='alert' className='p-4 text-sm'>
+                Unable to load projects.{' '}
+                <Button
+                  variant='link'
+                  className='cursor-pointer'
+                  onClick={() => void applications.refetch()}
+                >
+                  Retry
+                </Button>
+              </div>
+            ) : applications.isPending ? (
+              <p role='status' className='p-4 text-sm text-muted-foreground'>
+                Loading projects…
+              </p>
+            ) : (
+              <>
+                {applications.data
+                  .filter((project) => project.workspaceId === workspace.id)
+                  .map((project) => (
+                    <SettingsLink
+                      key={project.id}
+                      path={`applications/${project.id}`}
+                      fromWorkspace={workspace.id}
+                      className='group flex cursor-pointer items-center gap-3 p-4 transition-colors hover:bg-accent/60 focus-visible:bg-accent focus-visible:outline-none'
+                    >
+                      <ApplicationIcon
+                        name={project.name}
+                        url={project.icon.url}
+                        monogramColor={project.icon.monogramColor}
+                        className='size-8 shrink-0 text-xs'
+                      />
+                      <span className='min-w-0 flex-1 truncate text-sm font-medium'>
+                        {project.name}
+                      </span>
+                      <ChevronRight
+                        aria-hidden='true'
+                        className='size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5'
+                      />
+                    </SettingsLink>
+                  ))}
+                {!applications.data.some(
+                  (project) => project.workspaceId === workspace.id,
+                ) && (
+                  <p className='p-4 text-sm text-muted-foreground'>
+                    No projects in this workspace yet.
+                  </p>
+                )}
+              </>
+            )}
+          </SettingsGroup>
         </SettingsSection>
         <SettingsSection aria-labelledby='workspace-danger'>
           <SettingsTitle id='workspace-danger'>
@@ -130,7 +210,7 @@ export function WorkspaceSettings() {
                 {applications.data?.filter(
                   (application) => application.workspaceId === item.id,
                 ).length ?? 0}{' '}
-                applications
+                projects
               </span>
             </span>
             <ChevronRight

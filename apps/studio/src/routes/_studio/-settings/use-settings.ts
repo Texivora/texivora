@@ -1,17 +1,22 @@
-import { useLocation, useNavigate, useSearch } from '@tanstack/react-router';
-import { useStudioTabs } from '../-components/tabs/state';
+import { useLocation, useNavigate } from '@tanstack/react-router';
 import { useWorkspace } from '../-hooks/workspace';
 import { settingsLocation } from './location';
 
 export function useSettings() {
-  const { settingsQuery, workspace: workspaceFilter } = useSearch({
-    strict: false,
-  });
+  const search = useLocation({ select: (location) => location.search });
+  const {
+    settingsQuery,
+    workspace: workspaceFilter,
+    settings,
+    fromWorkspace,
+  } = search;
   const data = useWorkspace();
   const navigate = useNavigate();
-  const tabs = useStudioTabs();
-  const pathname = useLocation({ select: (location) => location.pathname });
-  const location = settingsLocation(pathname);
+  const location = settingsLocation(
+    settings === undefined
+      ? ''
+      : `/settings/${settings === 'index' ? '' : settings}`,
+  );
   const scope = location.scope;
   const applicationId = location.isOpen
     ? scope?.applicationId
@@ -27,90 +32,20 @@ export function useSettings() {
   );
 
   function close() {
-    if (!location.base && !tabs.tabs.length) {
-      void navigate({ to: '/', search: {} });
-
-      return;
-    }
-
-    const page = /^\/projects\/([^/]+)\/pages\/([^/]+)$/.exec(location.base);
-    const project = /^\/projects\/([^/]+)$/.exec(location.base);
-    const workspace = /^\/workspaces\/([^/]+)$/.exec(location.base);
-
-    if (page) {
-      void navigate({
-        to: '/projects/$projectId/pages/$pageId',
-        params: { projectId: page[1]!, pageId: page[2]! },
-        search: (previous) => ({
-          node: previous.node,
-          view: previous.view,
-          inspector: previous.inspector,
-          canvas: previous.canvas,
-          pages: previous.pages,
-          zoom: previous.zoom,
-          sideZoom: previous.sideZoom,
-          pane: previous.pane,
-          selection: previous.selection,
-          projectSidebar: previous.projectSidebar,
-        }),
-      });
-
-      return;
-    }
-
-    if (project) {
-      void navigate({
-        to: '/projects/$projectId',
-        params: { projectId: project[1]! },
-        search: {},
-      });
-
-      return;
-    }
-
-    if (workspace) {
-      void navigate({
-        to: '/workspaces/$workspaceId',
-        params: { workspaceId: workspace[1]! },
-        search: {},
-      });
-
-      return;
-    }
-
-    if (location.base === '/workspaces') {
-      void navigate({ to: '/workspaces', search: {} });
-
-      return;
-    }
-
-    if (location.base === '/projects') {
-      void navigate({ to: '/projects', search: {} });
-
-      return;
-    }
-
-    if (applicationId) {
-      void navigate({
-        to: '/projects/$projectId',
-        params: { projectId: applicationId },
-        search: {},
-      });
-
-      return;
-    }
-
-    if (scope?.workspaceId) {
-      void navigate({
-        to: '/workspaces/$workspaceId',
-        params: { workspaceId: scope.workspaceId },
-        search: {},
-      });
-
-      return;
-    }
-
-    void navigate({ to: '/projects', search: {} });
+    void navigate({
+      to: '.',
+      replace: true,
+      resetScroll: false,
+      search: (previous) => ({
+        ...previous,
+        settings: undefined,
+        fromWorkspace: undefined,
+        settingsQuery: undefined,
+        workspace: undefined,
+        icon: undefined,
+        confirmType: undefined,
+      }),
+    });
   }
 
   return {
@@ -120,6 +55,12 @@ export function useSettings() {
     applicationId,
     application,
     scope,
+    parentWorkspaceId:
+      scope?.section === 'applications' &&
+      selected &&
+      fromWorkspace === selected.id
+        ? selected.id
+        : undefined,
     section: scope?.section ?? 'workspaces',
     isHub: scope?.isHub ?? false,
     isNew: scope?.isNew ?? false,

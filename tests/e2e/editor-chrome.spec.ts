@@ -144,14 +144,31 @@ test('draw, drag and resize positioned shapes with units, hotkeys and quick prop
   await expect(canvas.getByText('Custom shape', { exact: true })).toBeVisible();
   await expect(shape).toHaveCSS('left', '150px');
   await expect(shape).toHaveCSS('width', '240px');
+  await shape.click({ position: { x: 5, y: 5 } });
+  await page.getByLabel('Shape text').fill('Unsaved canvas text');
+  await page.getByLabel('Shape text').blur();
+  const canvasElement = await canvas.elementHandle();
+  const backgroundUrl = page.url();
   await pageAction(page, 'Manage project');
   await expect(
     page.getByRole('dialog', { name: 'Settings', exact: true }),
   ).toBeVisible();
+  await expect
+    .poll(() => new URL(page.url()).pathname)
+    .toMatch(/^\/settings\/applications\/[0-9a-f-]+$/);
   await page.keyboard.press('Escape');
   await expect(
     page.getByRole('dialog', { name: 'Settings', exact: true }),
   ).toHaveCount(0);
+  await expect(page).toHaveURL(backgroundUrl);
+  expect(await canvasElement?.evaluate((element) => element.isConnected)).toBe(
+    true,
+  );
+  await expect(page.getByLabel('Shape text')).toHaveValue(
+    'Unsaved canvas text',
+  );
+  await header.getByRole('button', { name: 'Save page', exact: true }).click();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await expect(canvas.locator('[data-element-type="circle"]')).toHaveCount(1);
   await expect(
     page.getByRole('combobox', { name: 'Canvas zoom', exact: true }),

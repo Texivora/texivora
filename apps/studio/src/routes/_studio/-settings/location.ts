@@ -1,13 +1,27 @@
 import { projectType } from '@texivora/kernel';
 import { z } from 'zod';
 
-export const settingsSearchSchema = z.object({
+export const settingsViewSearchSchema = z.object({
+  fromWorkspace: z.uuid().optional().catch(undefined),
   workspace: z.uuid().optional().catch(undefined),
   settingsQuery: z.string().max(100).optional().catch(undefined),
   icon: z.enum(['favicon', 'upload', 'monogram']).optional().catch(undefined),
   confirmType: projectType.optional().catch(undefined),
   panel: z.literal('type').optional().catch(undefined),
   type: projectType.optional().catch(undefined),
+});
+
+export const settingsSearchSchema = settingsViewSearchSchema.extend({
+  settings: z
+    .string()
+    .max(200)
+    .refine(
+      (value) =>
+        value === 'index' ||
+        settingsLocation(`/settings/${value}`).scope !== undefined,
+    )
+    .optional()
+    .catch(undefined),
 });
 
 const scopeSchema = z.object({

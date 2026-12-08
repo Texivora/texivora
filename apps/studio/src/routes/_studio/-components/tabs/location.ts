@@ -14,6 +14,18 @@ export function tabIdentity(pathname: string) {
 export function tabHref(href: string) {
   const url = new URL(href, 'https://studio.invalid');
 
+  if (url.searchParams.has('settings')) {
+    for (const key of [
+      'settings',
+      'fromWorkspace',
+      'settingsQuery',
+      'workspace',
+      'icon',
+    ]) {
+      url.searchParams.delete(key);
+    }
+  }
+
   for (const key of [
     'createProject',
     'creationStep',

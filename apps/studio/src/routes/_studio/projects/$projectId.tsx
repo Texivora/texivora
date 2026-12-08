@@ -82,7 +82,7 @@ function Project() {
   const navigate = useNavigate();
   const initialData = Route.useLoaderData();
   const settingsOpen = useLocation({
-    select: (location) => location.pathname.includes('/settings'),
+    select: (location) => location.search.settings !== undefined,
   });
   const editorOpen = useLocation({
     select: (location) => location.pathname.includes('/pages/'),

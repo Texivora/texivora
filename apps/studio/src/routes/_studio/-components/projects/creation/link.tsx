@@ -19,6 +19,12 @@ export function NewProjectLink({
       search={(previous) => ({
         ...previous,
         createProject: true,
+        settings: undefined,
+        fromWorkspace: undefined,
+        settingsQuery: undefined,
+        workspace: undefined,
+        icon: undefined,
+        confirmType: undefined,
         panel: undefined,
         type: undefined,
         creationStep: undefined,

@@ -186,9 +186,7 @@ test('workspace images persist privately and fall back to initials', async ({
   await expect(switcher.locator('[data-slot="avatar-fallback"]')).toHaveText(
     'G',
   );
-  await page.goto(
-    workspaceUrl.replace('/workspaces/', '/settings/workspaces/'),
-  );
+  await page.getByRole('link', { name: 'Edit workspace', exact: true }).click();
   const png = Buffer.from(
     'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAQAAAC1HAwCAAAAC0lEQVR42mP8/x8AAwMCAO+jG5kAAAAASUVORK5CYII=',
     'base64',

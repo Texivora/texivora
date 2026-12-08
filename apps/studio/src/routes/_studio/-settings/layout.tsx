@@ -1,16 +1,19 @@
 import { defineResourceLayout } from '@jfdevelops/react-layout';
+import { Button } from '@texivora/ui/components/button';
 import {
   ResponsiveDialog,
   ResponsiveDialogContent,
   ResponsiveDialogTitle,
 } from '@texivora/ui/components/responsive-dialog';
 import { useIsMobile } from '@texivora/ui/hooks/use-mobile';
+import { ChevronLeft } from 'lucide-react';
 import { z } from 'zod';
 import { SettingsBreadcrumbs } from './breadcrumbs';
 import { SettingsContent } from './content';
 import { SettingsFooter } from './footer';
 import { SettingsFrame } from './frame';
 import { SettingsHeader } from './header';
+import { SettingsLink } from './link';
 import { SettingsMobileBar } from './mobile-bar';
 import { SettingsNavigation } from './navigation';
 import { useSettings } from './use-settings';
@@ -85,8 +88,15 @@ const settingsLayout = defineResourceLayout.withLayout({
       { title, description, children },
       { composables },
     ) {
-      const { isDetail, isNew, workspaces, section, selected, application } =
-        useSettings();
+      const {
+        isDetail,
+        isNew,
+        workspaces,
+        section,
+        selected,
+        application,
+        parentWorkspaceId,
+      } = useSettings();
       const isMobile = useIsMobile();
       const canEdit =
         (isNew && Boolean(workspaces.data?.length)) ||
@@ -100,6 +110,21 @@ const settingsLayout = defineResourceLayout.withLayout({
         <composables.Frame>
           {isMobile ? null : (
             <composables.Header>
+              {parentWorkspaceId && (
+                <Button
+                  variant='ghost'
+                  size='icon-sm'
+                  className='mr-2 shrink-0 cursor-pointer'
+                  asChild
+                >
+                  <SettingsLink
+                    path={`workspaces/${parentWorkspaceId}`}
+                    aria-label='Back to workspace settings'
+                  >
+                    <ChevronLeft />
+                  </SettingsLink>
+                </Button>
+              )}
               <SettingsBreadcrumbs />
             </composables.Header>
           )}

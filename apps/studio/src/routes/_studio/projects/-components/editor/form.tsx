@@ -34,6 +34,10 @@ import { z } from 'zod';
 import { getPage, savePage } from '../../../../../server/functions';
 import { StudioHeaderSlot } from '../../../-components/shell/header';
 import { useStudioTabs } from '../../../-components/tabs/state';
+import {
+  settingsLocation,
+  settingsSearchSchema,
+} from '../../../-settings/location';
 import { hasOpenDialog, studioKeys } from '../../../-utils/keybindings';
 import {
   addElement,
@@ -184,13 +188,22 @@ export function PageEditorForm({
     document.nodes.find((node) => node.id === selectedId) ??
     document.nodes.find((node) => node.parentId === null)!;
   const blocker = useBlocker({
-    shouldBlockFn: ({ current, next }) =>
-      dirty &&
-      !tabs.isSwitching() &&
-      (current.pathname.split('/settings')[0] !==
-        next.pathname.split('/settings')[0] ||
-        ('panel' in next.search && next.search.panel === 'type') ||
-        ('confirmType' in next.search && !!next.search.confirmType)),
+    shouldBlockFn: ({ current, next }) => {
+      const nextSearch = settingsSearchSchema.parse(next.search);
+      const settingsProject = nextSearch.settings
+        ? settingsLocation(`/settings/${nextSearch.settings}`).scope
+            ?.applicationId
+        : undefined;
+
+      return (
+        dirty &&
+        !tabs.isSwitching() &&
+        (current.pathname !== next.pathname ||
+          nextSearch.panel === 'type' ||
+          (nextSearch.confirmType !== undefined &&
+            settingsProject === initialPage.applicationId))
+      );
+    },
     enableBeforeUnload: dirty,
     withResolver: true,
   });
