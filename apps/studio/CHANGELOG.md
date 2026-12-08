@@ -1,5 +1,36 @@
 # @texivora/studio
 
+## 0.5.0
+
+### Minor Changes
+
+- ed14969: Introduce project profiles, revision-checked type changes and multistep project creation with workspace project navigation. Preserve existing application IDs, grants and plugin data through an additive migration, redirect legacy application links and disable unsupported Notes execution without deleting records. Project editors remain subsequent work.
+
+### Patch Changes
+
+- d62488c: Run silent version refresh from each auth form and retry the readiness check when that form hydrates, while preserving protections for entered credentials, focused fields and repeated reloads.
+- 25ef2b0: Derive project creation's current workspace from route scope instead of copying it into form state. Offer workspace selection only on unscoped list pages.
+- a703a9d: Add a workspace-selection step, inline workspace creation and a workspace dropdown to project creation while preserving project drafts and the current page.
+  
+  Replace default validation messages for workspace/project names, descriptions and application URLs with actionable text.
+- d6b0419: Allow explicit public cross-app origins for isolated previews and browser-test builds while retaining default development and production URLs.
+- ab6437a: Render the page-error retry action as a React component so failed background queries do not trigger an invalid-hook crash. Preserve navigation to sign-in after session expiration.
+- a16e9cd: Open project creation over the current Studio page from every New project entry point. Keep workspace selection in the creation draft and preserve the underlying page and URL view state when closing.
+- 0cabd08: Refine project creation with module-level Multi-step Form definitions and a shared form layout, header back navigation, and visual confirmation for project type changes. Organize Studio support components by responsibility and use pointer cursors for interactive controls.
+- f819c7e: Keep project identity in its tools sidebar, preserve the originating page beneath settings, and include project type and sharing controls in Manage project. Scope creation drafts to the router and reset them through navigation without React effects.
+- 0e99137: Make the project tools sidebar span the full desktop viewport, keep the workspace rail fixed, and consistently render compact project navigation with working tooltips. Align the project title with the workspace switcher.
+- 5cf4885: Use a centered, consistent rail selection highlight for the active project, preserve icon size, and expose the current project to assistive technology. Highlight All projects only on its list views.
+- ef0b784: Standardize workspace, project and Appearance settings with reusable sections, headings, bordered groups and responsive label/control rows.
+- 7fb0a10: Initialize feedback controls before accepting interaction, wait for hydration before silent version refresh checks, and preserve project type confirmations in workspace settings.
+- Updated dependencies [a703a9d]
+- Updated dependencies [0cabd08]
+- Updated dependencies [ed14969]
+- Updated dependencies [f819c7e]
+- Updated dependencies [ef0b784]
+  - @texivora/kernel@0.4.0
+  - @texivora/ui@0.3.2
+  - @texivora/backend@0.6.0
+
 ## 0.4.1
 
 ### Patch Changes
