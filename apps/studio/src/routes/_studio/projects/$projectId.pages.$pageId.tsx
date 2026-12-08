@@ -134,7 +134,16 @@ function PageEditor() {
           sideZoom={sideZoom}
           focusedPane={pane ?? 'left'}
           selectedIds={selection ?? (node ? [node] : [])}
-          onFocusPage={(id, pane, node) =>
+          onFocusPage={(id, pane, targetNode) => {
+            tabs.setSelection(
+              `${projectId}/${pageId}`,
+              selection ?? (node ? [node] : []),
+            );
+            const destinationSelection = targetNode
+              ? [targetNode]
+              : (tabs.getSelection(`${projectId}/${id}`) ??
+                tabs.getDraft(`${projectId}/${id}`)?.selection);
+
             void tabs.navigate(
               router.buildLocation({
                 to: '/projects/$projectId/pages/$pageId',
@@ -146,16 +155,13 @@ function PageEditor() {
                   zoom,
                   sideZoom,
                   inspector,
-                  node:
-                    node ??
-                    tabs.getDraft(`${projectId}/${id}`)?.selection?.at(-1),
-                  selection: node
-                    ? [node]
-                    : tabs.getDraft(`${projectId}/${id}`)?.selection,
+                  projectSidebar: search.projectSidebar,
+                  node: destinationSelection?.at(-1),
+                  selection: destinationSelection,
                 },
               }).href,
-            )
-          }
+            );
+          }}
           onCanvasMode={(canvas, companion) =>
             void navigate({
               resetScroll: false,

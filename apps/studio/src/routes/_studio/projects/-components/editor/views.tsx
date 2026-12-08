@@ -56,8 +56,19 @@ export function EditorViews({
     { value: 'overview' as const, label: 'Overview', icon: Grid2X2 },
     { value: 'split' as const, label: 'Split view', icon: Columns2 },
   ];
+  const zoomPane = split ? focusedPane : 'left';
+  const activeZoom = zoomPane === 'right' ? sideZoom : zoom;
   const levels = [
-    ...new Set([0.1, 0.25, 0.5, 0.75, 1, 1.5, 2, ...(zoom ? [zoom] : [])]),
+    ...new Set([
+      0.1,
+      0.25,
+      0.5,
+      0.75,
+      1,
+      1.5,
+      2,
+      ...(activeZoom ? [activeZoom] : []),
+    ]),
   ].sort((a, b) => a - b);
 
   function active(pane: 'left' | 'right') {
@@ -191,9 +202,9 @@ export function EditorViews({
           ))}
         </RadioGroup>
         <Select
-          value={zoom === undefined ? 'fit' : String(zoom)}
+          value={activeZoom === undefined ? 'fit' : String(activeZoom)}
           onValueChange={(value) =>
-            onZoom(value === 'fit' ? undefined : Number(value), 'left')
+            onZoom(value === 'fit' ? undefined : Number(value), zoomPane)
           }
         >
           <SelectTrigger

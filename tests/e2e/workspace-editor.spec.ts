@@ -152,6 +152,7 @@ test('split panes choose pages, auto-open a sole companion and keep separate zoo
   await page
     .getByRole('button', { name: 'Open Home in split view', exact: true })
     .click();
+  await showProjectTools(page);
   const left = page.getByRole('region', { name: 'Left canvas', exact: true });
   const right = page.getByRole('region', { name: 'Right canvas', exact: true });
   const a = await left.boundingBox();
@@ -176,8 +177,30 @@ test('split panes choose pages, auto-open a sole companion and keep separate zoo
   await expect(
     page.getByRole('button', { name: 'Edit Contact', exact: true }),
   ).toBeVisible();
+  await expect(
+    page.getByRole('complementary', { name: 'Project tools' }),
+  ).toBeVisible();
+  const companionZoom = await left.getAttribute('data-zoom');
+  await page
+    .getByRole('combobox', { name: 'Canvas zoom', exact: true })
+    .click();
+  await page.getByRole('option', { name: '50%', exact: true }).click();
+  await expect(right).toHaveAttribute('data-zoom', '0.5');
+  await expect(left).toHaveAttribute('data-zoom', companionZoom!);
   await placeElement(page, 'Text');
   await page.getByLabel('Text content').fill('Draft in right pane');
+  await page.getByRole('button', { name: 'Save page', exact: true }).click();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  const selectedNode = new URL(page.url()).searchParams.get('node');
+  await page.getByLabel('Text content').blur();
+  await page
+    .getByLabel('Page canvas', { exact: true })
+    .locator('[data-element-id="root"]')
+    .click({ position: { x: 5, y: 5 } });
+  await page
+    .getByLabel('Page canvas', { exact: true })
+    .locator(`[data-element-id="${selectedNode}"]`)
+    .click();
   await page.getByRole('button', { name: 'Edit Contact', exact: true }).click();
   await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(
     'Contact',
@@ -185,6 +208,19 @@ test('split panes choose pages, auto-open a sole companion and keep separate zoo
   await page.getByRole('button', { name: 'Edit Home', exact: true }).click();
   await expect(page.getByLabel('Text content')).toHaveValue(
     'Draft in right pane',
+  );
+  await expect(
+    page.getByRole('complementary', { name: 'Project tools' }),
+  ).toBeVisible();
+  expect(new URL(page.url()).searchParams.get('node')).toBe(selectedNode);
+  await expect(
+    page.getByRole('combobox', { name: 'Canvas zoom', exact: true }),
+  ).toContainText('50%');
+  await page.getByLabel('Text content').fill('Updated draft in right pane');
+  await page.getByRole('button', { name: 'Edit Contact', exact: true }).click();
+  await page.getByRole('button', { name: 'Edit Home', exact: true }).click();
+  await expect(page.getByLabel('Text content')).toHaveValue(
+    'Updated draft in right pane',
   );
   await page.getByRole('button', { name: 'Save page', exact: true }).click();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();

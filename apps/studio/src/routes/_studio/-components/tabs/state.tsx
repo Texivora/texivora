@@ -29,6 +29,8 @@ const TabsContext = createContext<{
   dirtyKeys: Set<string>;
   getDraft: (key: string) => PageDraft | undefined;
   setDraft: (key: string, draft: PageDraft | undefined) => void;
+  getSelection: (key: string) => string[] | undefined;
+  setSelection: (key: string, selection: string[]) => void;
   navigate: (href: string) => Promise<void>;
   isSwitching: () => boolean;
   discardProject: (projectId: string) => void;
@@ -43,6 +45,7 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
   ]);
   const [dirtyKeys, setDirtyKeys] = useState(new Set<string>());
   const drafts = useRef(new Map<string, PageDraft>());
+  const selections = useRef(new Map<string, string[]>());
   const switching = useRef(false);
 
   useEffect(() => {
@@ -116,6 +119,12 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
   }
 
   function discardProject(projectId: string) {
+    for (const key of selections.current.keys()) {
+      if (key.startsWith(`${projectId}/`)) {
+        selections.current.delete(key);
+      }
+    }
+
     for (const key of drafts.current.keys()) {
       if (key.startsWith(`${projectId}/`)) {
         setDraft(key, undefined);
@@ -148,6 +157,9 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
         dirtyKeys,
         getDraft: (key) => drafts.current.get(key),
         setDraft,
+        getSelection: (key) => selections.current.get(key),
+        setSelection: (key, selection) =>
+          selections.current.set(key, selection),
         navigate,
         isSwitching: () => switching.current,
         discardProject,
