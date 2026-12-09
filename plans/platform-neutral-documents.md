@@ -35,7 +35,7 @@ Native, extension and PWA build targets themselves, images and media, form input
 
 ## Proposed decisions
 
-These are recommendations and must be confirmed before slice 1 starts, because slice 1 writes them into stored documents.
+These must be confirmed before slice 1 starts, because slice 1 writes them into stored documents. On 2026-12-09 the size-class boundaries (2) and the project-scoped theme (5) were confirmed, along with finishing publishing before slice 1. The base size class (1) is still open. The others remain recommendations.
 
 1. **Desktop-first base.** An element's base values apply at every width, and overrides apply to the `medium` and `compact` size classes. Existing pages were drawn at 1200 pixels wide, so desktop-first converts them without change. Mobile-first would be cleaner for native targets but would invert every existing page.
 2. **Size classes, not arbitrary breakpoints.** Three named classes: `compact` below 600, `medium` from 600 to below 1024, and `expanded` from 1024. They match Material window size classes and map onto Apple size classes. Named classes keep overrides portable; a native target cannot honor a breakpoint at an arbitrary pixel width the way CSS can.
