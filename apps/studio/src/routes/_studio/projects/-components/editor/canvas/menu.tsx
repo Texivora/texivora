@@ -7,8 +7,10 @@ import {
   ArrowDownToLine,
   ArrowUpToLine,
   Copy,
+  Group,
   MousePointer2,
   Trash2,
+  Ungroup,
   X,
 } from 'lucide-react';
 import { Shortcut } from '../shortcut';
@@ -18,6 +20,8 @@ export type SelectionAction =
   | 'delete'
   | 'front'
   | 'back'
+  | 'group'
+  | 'ungroup'
   | 'all'
   | 'clear';
 
@@ -32,6 +36,23 @@ export function CanvasMenu({
 }) {
   return (
     <ContextMenuContent aria-label='Canvas actions'>
+      <ContextMenuItem
+        disabled={disabled || count < 2}
+        onSelect={() => onAction('group')}
+      >
+        <Group />
+        Group selection
+        <Shortcut hotkey='Mod+G' />
+      </ContextMenuItem>
+      <ContextMenuItem
+        disabled={disabled || !count}
+        onSelect={() => onAction('ungroup')}
+      >
+        <Ungroup />
+        Ungroup
+        <Shortcut hotkey='Mod+Shift+G' />
+      </ContextMenuItem>
+      <ContextMenuSeparator />
       <ContextMenuItem
         disabled={disabled || !count}
         onSelect={() => onAction('duplicate')}

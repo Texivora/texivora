@@ -4,9 +4,11 @@ import {
   ContextMenuTrigger,
 } from '@texivora/ui/components/context-menu';
 import { cn } from '@texivora/ui/lib/utils';
+import { useId } from 'react';
 import { CanvasElement } from './element';
 import type { drawBox } from './geometry';
 import { useCanvasGestures } from './gestures';
+import { useMarquee } from './marquee';
 import { CanvasMenu, type SelectionAction } from './menu';
 
 export function PageCanvas({
@@ -23,6 +25,9 @@ export function PageCanvas({
   onSelection,
   onChangeNodes,
   onAction,
+  onFollow,
+  contextMenu = true,
+  interactive = true,
 }: {
   document: PageDocument;
   selectedId: string;
@@ -32,6 +37,9 @@ export function PageCanvas({
   onSelection?: ((ids: string[]) => void) | undefined;
   onChangeNodes?: ((nodes: PageNode[]) => void) | undefined;
   onAction?: ((action: SelectionAction) => void) | undefined;
+  onFollow?: ((pageId: string) => void) | undefined;
+  contextMenu?: boolean;
+  interactive?: boolean;
   tool?: 'select' | PageNode['type'];
   scope?: string;
   onCreate?: (
@@ -52,10 +60,16 @@ export function PageCanvas({
       onSelect,
     });
   const root = model.nodes.find((node) => node.parentId === null)!;
+  const instance = useId();
+  const marquee = useMarquee({
+    enabled: !preview && tool === 'select',
+    selectedIds,
+    onSelection,
+  });
 
   return (
     <ContextMenu>
-      <ContextMenuTrigger asChild disabled={preview}>
+      <ContextMenuTrigger asChild disabled={preview || !contextMenu}>
         <div
           onContextMenuCapture={(event) => {
             if (!preview && event.target instanceof HTMLElement) {
@@ -75,14 +89,30 @@ export function PageCanvas({
             'relative w-max touch-none select-none',
             tool !== 'select' && !preview && 'cursor-crosshair',
           )}
-          onClickCapture={consumeClick}
+          onClickCapture={(event) => {
+            marquee.consumeClick(event);
+            consumeClick(event);
+          }}
+          onPointerDownCapture={marquee.begin}
           onPointerDown={begin}
-          onPointerMove={moving}
-          onPointerUp={finish}
-          onPointerCancel={cancel}
+          onPointerMove={(event) => {
+            if (!marquee.move(event)) {
+              moving(event);
+            }
+          }}
+          onPointerUp={(event) => {
+            if (!marquee.finish(event)) {
+              finish(event);
+            }
+          }}
+          onPointerCancel={() => {
+            cancel();
+            marquee.cancel();
+          }}
           onKeyDown={(event) => {
             if (event.key === 'Escape') {
               cancel();
+              marquee.cancel();
             }
           }}
         >
@@ -94,15 +124,29 @@ export function PageCanvas({
             onSelection={onSelection}
             onChangeNodes={onChangeNodes}
             preview={preview}
+            interactive={interactive}
             tool={tool}
             draft={draft}
-            scope={scope}
+            scope={`${scope}:${instance}`}
             onChange={onChange}
+            onFollow={onFollow}
             onSelect={onSelect}
           />
+          {marquee.box && (
+            <div
+              data-selection-marquee
+              className='pointer-events-none absolute border border-primary bg-primary/10'
+              style={{
+                left: marquee.box.x,
+                top: marquee.box.y,
+                width: marquee.box.width,
+                height: marquee.box.height,
+              }}
+            />
+          )}
         </div>
       </ContextMenuTrigger>
-      {!preview && onAction && (
+      {!preview && contextMenu && onAction && (
         <CanvasMenu
           count={
             selectedIds.filter((id) =>

@@ -2,17 +2,20 @@ import type { PageDocument, PageNode } from '@texivora/kernel';
 import { useCallback, useRef } from 'react';
 import { useDrag, useDrop } from 'react-dnd';
 import { getEmptyImage } from 'react-dnd-html5-backend';
+import { freePlacementNodes, measureLayers } from '../../../-utils/layers';
 import { selectionRoots } from '../../../-utils/selection';
-import { constrainMovement, roundCoordinate } from './geometry';
+import { roundCoordinate, snapMovement } from './geometry';
 
 export const canvasElementType = 'texivora-canvas-element';
 export type CanvasDragItem = {
   cancelled?: boolean;
   node: PageNode;
+  page: HTMLElement;
   scope: string;
   scale: number;
   width: number;
   height: number;
+  targets: { left: number; top: number; width: number; height: number }[];
   pageBounds: { left: number; top: number; right: number; bottom: number };
   nodes: {
     node: PageNode;
@@ -61,14 +64,43 @@ export function useElementDrag({
           .closest('[data-page-surface]')!
           .querySelector('[aria-label="Page bounds"]')!
           .getBoundingClientRect();
+        const movingNodes = selectedIds.includes(node.id)
+          ? selectionRoots(model, selectedIds)
+          : [node];
+        const surface = element.closest('[data-page-surface]')!;
+        const targets = [
+          ...surface.querySelectorAll<HTMLElement>('[data-element-id]'),
+        ]
+          .filter(
+            (candidate) =>
+              !movingNodes.some((selected) =>
+                candidate.closest(`[data-element-id="${selected.id}"]`),
+              ),
+          )
+          .map((candidate) => candidate.getBoundingClientRect())
+          .map((box) => ({
+            left: box.left,
+            top: box.top,
+            width: box.width,
+            height: box.height,
+          }));
+        const root = model.nodes.find((item) => item.parentId === null)!;
 
         return {
           node,
+          page: surface.querySelector<HTMLElement>(
+            '[aria-label="Page bounds"]',
+          )!,
+          targets,
           pageBounds: {
             left: pageBounds.left,
             top: pageBounds.top,
             right: pageBounds.right,
-            bottom: pageBounds.bottom,
+            bottom:
+              root.type === 'rectangle' && root.sizing === 'content'
+                ? pageBounds.top +
+                  100000 * (bounds.width / element.offsetWidth || 1)
+                : pageBounds.bottom,
           },
           nodes: (selectedIds.includes(node.id)
             ? selectionRoots(model, selectedIds)
@@ -104,7 +136,7 @@ export function useElementDrag({
   >(
     () => ({
       accept: canvasElementType,
-      canDrop: (item) => {
+      canDrop: (item, monitor) => {
         if (!enabled || node.type !== 'rectangle' || item.scope !== scope) {
           return false;
         }
@@ -118,6 +150,24 @@ export function useElementDrag({
 
           parent = model.nodes.find(
             (candidate) => candidate.id === parent!.parentId,
+          );
+        }
+
+        const offset = monitor.getDifferenceFromInitialOffset();
+
+        if (node.parentId !== null && target.current && offset) {
+          const bounds = target.current.getBoundingClientRect();
+          const delta = snapMovement(
+            item.pageBounds,
+            item.nodes,
+            item.targets,
+            offset,
+          );
+
+          return item.nodes.every(
+            (selected) =>
+              selected.left + delta.x >= bounds.left &&
+              selected.top + delta.y >= bounds.top,
           );
         }
 
@@ -138,16 +188,10 @@ export function useElementDrag({
 
         const bounds = target.current.getBoundingClientRect();
         const scale = bounds.width / target.current.offsetWidth || 1;
-        const delta = constrainMovement(
-          {
-            left: Math.max(bounds.left, item.pageBounds.left),
-            top: Math.max(bounds.top, item.pageBounds.top),
-            right: Math.min(bounds.right, item.pageBounds.right),
-            bottom: Math.min(bounds.bottom, item.pageBounds.bottom),
-          },
-          item.nodes,
-          { x: pointer.x - initial.x, y: pointer.y - initial.y },
-        );
+        const delta = snapMovement(item.pageBounds, item.nodes, item.targets, {
+          x: pointer.x - initial.x,
+          y: pointer.y - initial.y,
+        });
         const nodes = item.nodes.map((selected) => ({
           ...selected.node,
           parentId: node.id,
@@ -166,7 +210,16 @@ export function useElementDrag({
         }));
 
         if (onChangeNodes) {
-          onChangeNodes(nodes);
+          const converted = freePlacementNodes(
+            model,
+            node.id,
+            measureLayers(
+              target.current.closest<HTMLElement>('[data-page-surface]')!,
+            ),
+          ).filter(
+            (child) => !nodes.some((selected) => selected.id === child.id),
+          );
+          onChangeNodes([...converted, ...nodes]);
         } else if (nodes[0]) {
           onChange?.(nodes[0]);
         }
@@ -197,13 +250,13 @@ export function useElementDrag({
   const sourceRef = useCallback(
     (element: HTMLDivElement | null) => {
       source.current = element;
-      drag(element);
+      drag(enabled && node.parentId !== null ? element : null);
 
       if (element) {
         preview(getEmptyImage(), { captureDraggingState: true });
       }
     },
-    [drag, preview],
+    [drag, preview, enabled, node.parentId],
   );
   const targetRef = useCallback(
     (element: HTMLDivElement | null) => {

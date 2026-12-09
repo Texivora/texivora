@@ -129,7 +129,7 @@ function PageEditor() {
           sideZoom={sideZoom}
           focusedPane={pane ?? 'left'}
           selectedIds={selection ?? (node ? [node] : [])}
-          onFocusPage={(id, pane, targetNode) => {
+          onFocusPage={(id, pane, targetNode, mode) => {
             tabs.setSelection(
               `${projectId}/${pageId}`,
               selection ?? (node ? [node] : []),
@@ -144,8 +144,8 @@ function PageEditor() {
                 to: '/projects/$projectId/pages/$pageId',
                 params: { projectId, pageId: id },
                 search: {
-                  canvas: canvas ?? 'page',
-                  pages: [pageId],
+                  canvas: mode ?? canvas ?? 'page',
+                  pages: id === pageId ? pages : [pageId],
                   pane,
                   zoom,
                   sideZoom,
@@ -224,15 +224,16 @@ function PageEditor() {
               }),
             })
           }
-          onInspector={() =>
-            void navigate({
+          onInspector={(next) =>
+            navigate({
               resetScroll: false,
               search: (previous) => ({
                 ...previous,
                 inspector:
-                  inspector === undefined || inspector === 'open'
+                  next ??
+                  (inspector === undefined || inspector === 'open'
                     ? 'closed'
-                    : 'open',
+                    : 'open'),
               }),
             })
           }

@@ -1,23 +1,26 @@
-import type { PageNode } from '@texivora/kernel';
+import type { PageDocument, PageNode } from '@texivora/kernel';
 import { type ReactNode, useRef } from 'react';
 import { useDrop } from 'react-dnd';
+import { freePlacementNodes, measureLayers } from '../../../-utils/layers';
 import { type CanvasDragItem, canvasElementType } from './drag';
-import { constrainMovement, roundCoordinate } from './geometry';
+import { roundCoordinate, snapMovement } from './geometry';
 
 export function CanvasBoundary({
   scope,
   onChangeNodes,
   children,
+  document,
 }: {
   scope: string;
   onChangeNodes: (nodes: PageNode[]) => void;
   children: ReactNode;
+  document: PageDocument;
 }) {
   const boundary = useRef<HTMLDivElement | null>(null);
   const [, drop] = useDrop<CanvasDragItem>(
     () => ({
       accept: canvasElementType,
-      canDrop: (item) => !item.cancelled && item.scope === scope,
+      canDrop: (item) => !item.cancelled && item.scope.startsWith(`${scope}:`),
       drop: (item, monitor) => {
         const offset = monitor.getDifferenceFromInitialOffset();
 
@@ -25,19 +28,30 @@ export function CanvasBoundary({
           return;
         }
 
-        const root = boundary.current?.querySelector<HTMLElement>(
-          '[aria-label="Page canvas"] [aria-label="Page bounds"]',
-        );
+        const root = item.page;
 
-        if (!root?.dataset.elementId) {
+        if (!root?.dataset.elementId || !boundary.current?.contains(root)) {
           return;
         }
 
         const bounds = root.getBoundingClientRect();
         const scale = bounds.width / root.offsetWidth || 1;
-        const delta = constrainMovement(bounds, item.nodes, offset);
-        onChangeNodes(
-          item.nodes.map((selected) => ({
+        const delta = snapMovement(
+          item.pageBounds,
+          item.nodes,
+          item.targets,
+          offset,
+        );
+        onChangeNodes([
+          ...freePlacementNodes(
+            document,
+            root.dataset.elementId,
+            measureLayers(root.closest<HTMLElement>('[data-page-surface]')!),
+          ).filter(
+            (node) =>
+              !item.nodes.some((selected) => selected.node.id === node.id),
+          ),
+          ...item.nodes.map((selected) => ({
             ...selected.node,
             parentId: root.dataset.elementId!,
             x: roundCoordinate(
@@ -47,12 +61,12 @@ export function CanvasBoundary({
               Math.max(0, (selected.top + delta.y - bounds.top) / scale),
             ),
           })),
-        );
+        ]);
 
         return { bounded: true };
       },
     }),
-    [scope, onChangeNodes],
+    [scope, onChangeNodes, document],
   );
 
   return (

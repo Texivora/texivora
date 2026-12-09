@@ -52,3 +52,13 @@ export function duplicateSelection(document: PageDocument, ids: string[]) {
     ids: roots.map((node) => replacements.get(node.id)!),
   };
 }
+
+/** The non-root element under a click, if any, for focusing another page. */
+export function clickedElement(target: EventTarget) {
+  const id =
+    target instanceof HTMLElement
+      ? target.closest<HTMLElement>('[data-element-id]')?.dataset.elementId
+      : undefined;
+
+  return id === 'root' ? undefined : id;
+}

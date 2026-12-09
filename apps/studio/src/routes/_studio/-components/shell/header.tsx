@@ -9,11 +9,19 @@ import { Shortcut } from '../../projects/-components/editor/shortcut';
 import { StudioTabs } from '../tabs/bar';
 import { useStudioTabs } from '../tabs/state';
 
-type HeaderSlot = 'sidebar' | 'heading' | 'views' | 'type' | 'save' | 'actions';
+type HeaderSlot =
+  | 'sidebar'
+  | 'heading'
+  | 'views'
+  | 'type'
+  | 'save'
+  | 'actions'
+  | 'layers';
 
-const HeaderContext = createContext<
-  Partial<Record<HeaderSlot, HTMLElement | null>>
->({});
+const HeaderContext = createContext<{
+  slots: Partial<Record<HeaderSlot, HTMLElement | null>>;
+  setLayers?: (element: HTMLDivElement | null) => void;
+}>({ slots: {} });
 
 export function StudioHeaderProvider({ children }: { children: ReactNode }) {
   const [sidebar, setSidebar] = useState<HTMLElement | null>(null);
@@ -22,11 +30,17 @@ export function StudioHeaderProvider({ children }: { children: ReactNode }) {
   const [type, setType] = useState<HTMLElement | null>(null);
   const [save, setSave] = useState<HTMLElement | null>(null);
   const [actions, setActions] = useState<HTMLElement | null>(null);
+  const [layers, setLayers] = useState<HTMLElement | null>(null);
   const { applicationId } = useWorkspace();
   const tabs = useStudioTabs();
 
   return (
-    <HeaderContext value={{ sidebar, heading, views, type, save, actions }}>
+    <HeaderContext
+      value={{
+        slots: { sidebar, heading, views, type, save, actions, layers },
+        setLayers,
+      }}
+    >
       {tabs.tabs.length > 0 && (
         <header
           data-slot='page-header'
@@ -88,8 +102,14 @@ export function StudioHeaderSlot({
   name: HeaderSlot;
   children: ReactNode;
 }) {
-  const slots = useContext(HeaderContext);
+  const { slots } = useContext(HeaderContext);
   const target = slots[name];
 
   return target ? createPortal(children, target) : null;
+}
+
+export function StudioLayersTarget() {
+  const { setLayers } = useContext(HeaderContext);
+
+  return <div ref={setLayers} className='min-w-0' />;
 }

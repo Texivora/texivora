@@ -20,6 +20,7 @@ import {
   Type,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { AppearanceInspector } from './appearance';
 import { LengthInput } from './length';
 
 export function ElementInspector({
@@ -60,6 +61,26 @@ export function ElementInspector({
       </SidebarHeader>
       <SidebarContent className='pb-24'>
         <fieldset disabled={disabled} className='divide-y'>
+          <section className='p-4'>
+            <FieldLabel className='flex-col items-stretch gap-1 text-xs'>
+              Layer name
+              <Input
+                aria-label='Layer name'
+                key={node.id}
+                defaultValue={node.name ?? ''}
+                placeholder={
+                  node.type === 'rectangle' && node.isGroup
+                    ? 'Group'
+                    : node.type
+                }
+                maxLength={100}
+                onBlur={(event) => {
+                  const name = event.target.value.trim();
+                  onChange({ ...node, name: name || undefined });
+                }}
+              />
+            </FieldLabel>
+          </section>
           {node.parentId !== null && (
             <section className='flex items-center gap-2 p-4' aria-label='Layer'>
               <Button
@@ -99,6 +120,30 @@ export function ElementInspector({
           )}
           <section className='space-y-3 p-4' aria-label='Geometry'>
             <h3 className='text-xs font-semibold'>Position and size</h3>
+            {node.parentId === null && node.type === 'rectangle' && (
+              <RadioGroup
+                aria-label='Page height mode'
+                value={node.sizing ?? 'fixed'}
+                onValueChange={(value) => {
+                  if (value === 'fixed' || value === 'content') {
+                    onChange({ ...node, sizing: value });
+                  }
+                }}
+              >
+                <RadioGroupItem
+                  value='content'
+                  className='cursor-pointer rounded-md p-2 text-xs data-[state=checked]:bg-muted'
+                >
+                  Grow with content
+                </RadioGroupItem>
+                <RadioGroupItem
+                  value='fixed'
+                  className='cursor-pointer rounded-md p-2 text-xs data-[state=checked]:bg-muted'
+                >
+                  Fixed height
+                </RadioGroupItem>
+              </RadioGroup>
+            )}
             {node.parentId !== null && (
               <div className='grid grid-cols-2 gap-2'>
                 {(['x', 'y'] as const).map((axis) => (
@@ -255,6 +300,7 @@ export function ElementInspector({
               />
             </section>
           )}
+          <AppearanceInspector key={node.id} node={node} onChange={onChange} />
         </fieldset>
       </SidebarContent>
     </aside>

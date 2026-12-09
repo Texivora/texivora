@@ -1,5 +1,6 @@
 import { useHotkey } from '@tanstack/react-hotkeys';
 import { useQuery } from '@tanstack/react-query';
+import type { PageNode } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
   RadioGroup,
@@ -12,6 +13,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@texivora/ui/components/select';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@texivora/ui/components/tooltip';
 import { Columns2, File, Grid2X2, Maximize } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { StudioHeaderSlot } from '../../../-components/shell/header';
@@ -21,6 +27,7 @@ import { CanvasViewport } from './canvas/viewport';
 import { CompanionBoard } from './companion';
 import { OverviewCanvas } from './overview';
 import { PageChooser } from './page-chooser';
+import { PaneHeader } from './pane-header';
 
 export function EditorViews({
   projectId,
@@ -35,6 +42,7 @@ export function EditorViews({
   onZoom,
   onFocusPage,
   children,
+  tool,
 }: {
   projectId: string;
   pageId: string;
@@ -46,15 +54,25 @@ export function EditorViews({
   onMode: (mode: 'page' | 'overview' | 'split', companion?: string) => void;
   onPages: (pages: string[]) => void;
   onZoom: (zoom: number | undefined, pane?: 'left' | 'right') => void;
-  onFocusPage: (id: string, pane: 'left' | 'right', node?: string) => void;
+  onFocusPage: (
+    id: string,
+    pane: 'left' | 'right',
+    node?: string,
+    mode?: 'page' | 'overview' | 'split',
+  ) => void;
+  tool: 'select' | PageNode['type'];
   children: ReactNode;
 }) {
   const pages = useQuery(pagesQueryOptions(projectId));
   const others = (pages.data ?? []).filter((page) => page.id !== pageId);
-  const split = mode === 'split' && others.length > 0;
+  const split = mode === 'split';
   const companion =
-    others.find((page) => page.id === openPages[0]) ??
-    (others.length === 1 ? others[0] : undefined);
+    pages.data?.find((page) => page.id === openPages[0]) ??
+    (others.length === 1
+      ? others[0]
+      : pages.data?.length === 1
+        ? pages.data[0]
+        : undefined);
   const options = [
     { value: 'page' as const, label: 'Page', icon: File },
     { value: 'overview' as const, label: 'Overview', icon: Grid2X2 },
@@ -110,31 +128,33 @@ export function EditorViews({
     return (
       <div className='flex min-h-0 min-w-0 flex-1 flex-col'>
         {split && (
-          <div className='flex h-9 shrink-0 items-center gap-2 border-b px-3 text-xs'>
-            <span className='truncate'>
-              {pages.data?.find((page) => page.id === pageId)?.name}
-            </span>
-            <span className='ml-auto text-[10px] text-muted-foreground'>
-              Editing
-            </span>
-            <Button
-              type='button'
-              size='icon-xs'
-              variant='ghost'
-              aria-label={`Fit ${pane} page`}
-              className='cursor-pointer'
-              onClick={() => onZoom(undefined, pane)}
-            >
-              <Maximize />
-            </Button>
-          </div>
+          <PaneHeader
+            pane={pane}
+            pageId={pageId}
+            pages={pages.data ?? []}
+            onChoose={(id) => onFocusPage(id, pane)}
+            onFit={() => onZoom(undefined, pane)}
+            onClose={() =>
+              companion && companion.id !== pageId
+                ? onFocusPage(companion.id, 'left', undefined, 'page')
+                : onMode('page')
+            }
+          />
         )}
         <CanvasViewport
           label={`${pane === 'left' ? 'Left' : 'Right'} canvas`}
           zoom={pane === 'left' ? zoom : sideZoom}
           onZoom={(value) => onZoom(value, pane)}
         >
-          {children}
+          <div
+            onPointerDownCapture={() => {
+              if (split && focusedPane !== pane && companion?.id === pageId) {
+                onFocusPage(pageId, pane);
+              }
+            }}
+          >
+            {children}
+          </div>
         </CanvasViewport>
       </div>
     );
@@ -145,7 +165,7 @@ export function EditorViews({
       return (
         <PageChooser
           projectId={projectId}
-          pages={others}
+          pages={pages.data ?? []}
           onChoose={(id) => onPages([id])}
         />
       );
@@ -153,52 +173,40 @@ export function EditorViews({
 
     return (
       <div className='flex min-h-0 min-w-0 flex-1 flex-col'>
-        <div className='flex h-9 shrink-0 items-center border-b px-3 text-xs'>
-          <span className='truncate'>{companion.name}</span>
-          <Button
-            type='button'
-            size='xs'
-            variant='ghost'
-            className='ml-auto cursor-pointer'
-            onClick={() => onFocusPage(companion.id, pane)}
-          >
-            Edit {companion.name}
-          </Button>
-          {others.length > 1 && (
-            <Button
-              type='button'
-              size='xs'
-              variant='ghost'
-              className='ml-auto cursor-pointer'
-              onClick={() => onPages([])}
-            >
-              Change page
-            </Button>
-          )}
-          <Button
-            type='button'
-            size='icon-xs'
-            variant='ghost'
-            aria-label={`Fit ${pane} page`}
-            title='Fit side page'
-            className='ml-auto cursor-pointer'
-            onClick={() => onZoom(undefined, pane)}
-          >
-            <Maximize />
-          </Button>
-        </div>
+        <PaneHeader
+          pane={pane}
+          pageId={companion.id}
+          pages={pages.data ?? []}
+          onChoose={(id) => onPages([id])}
+          onFit={() => onZoom(undefined, pane)}
+          onClose={() => onMode('page')}
+        />
         <CanvasViewport
           label={`${pane === 'left' ? 'Left' : 'Right'} canvas`}
           zoom={pane === 'left' ? zoom : sideZoom}
           onZoom={(value) => onZoom(value, pane)}
         >
-          <CompanionBoard
-            projectId={projectId}
-            pageId={companion.id}
-            name={companion.name}
-            showTitle={false}
-            onFocus={(node) => onFocusPage(companion.id, pane, node)}
-          />
+          {companion.id === pageId ? (
+            <div
+              onPointerDownCapture={() => {
+                if (focusedPane !== pane) {
+                  onFocusPage(pageId, pane);
+                }
+              }}
+            >
+              {children}
+            </div>
+          ) : (
+            <CompanionBoard
+              projectId={projectId}
+              pageId={companion.id}
+              name={companion.name}
+              showTitle={false}
+              onFocus={(node) => onFocusPage(companion.id, pane, node)}
+              tool={tool}
+              editable
+            />
+          )}
         </CanvasViewport>
       </div>
     );
@@ -218,23 +226,31 @@ export function EditorViews({
               if (option) {
                 onMode(
                   option.value,
-                  others.length === 1 ? others[0]?.id : undefined,
+                  others.length === 1
+                    ? others[0]?.id
+                    : pages.data?.length === 1
+                      ? pageId
+                      : undefined,
                 );
               }
             }}
           >
             {options.map(({ value, label, icon: Icon }) => (
-              <RadioGroupItem
-                key={value}
-                value={value}
-                disabled={value === 'split' && others.length === 0}
-                aria-label={label}
-                title={label}
-                className='flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-xs disabled:cursor-not-allowed disabled:opacity-40 data-[state=checked]:bg-muted'
-              >
-                <Icon className='size-3.5' />
-                <span className='hidden 2xl:inline'>{label}</span>
-              </RadioGroupItem>
+              <Tooltip key={value}>
+                <TooltipTrigger asChild>
+                  <RadioGroupItem
+                    key={value}
+                    value={value}
+                    disabled={value === 'split' && !pages.data?.length}
+                    aria-label={label}
+                    title={label}
+                    className='flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-xs disabled:cursor-not-allowed disabled:opacity-40 data-[state=checked]:bg-muted'
+                  >
+                    <Icon className='size-3.5' />
+                  </RadioGroupItem>
+                </TooltipTrigger>
+                <TooltipContent>{label}</TooltipContent>
+              </Tooltip>
             ))}
           </RadioGroup>
           <Select
@@ -286,6 +302,7 @@ export function EditorViews({
               pageId={pageId}
               pages={pages.data}
               onFocus={(id, node) => onFocusPage(id, 'left', node)}
+              tool={tool}
             >
               {children}
             </OverviewCanvas>

@@ -41,6 +41,8 @@ export const keybindings = [
   },
   { label: 'Toggle preview', key: 'Mod+Enter', scope: 'Canvas' },
   { label: 'Duplicate selection', key: 'Mod+D', scope: 'Canvas' },
+  { label: 'Group selection', key: 'Mod+G', scope: 'Canvas' },
+  { label: 'Ungroup', key: 'Mod+Shift+G', scope: 'Canvas' },
   { label: 'Delete selection', key: 'Delete', scope: 'Canvas' },
   { label: 'Delete selection', key: 'Backspace', scope: 'Canvas' },
 ] as const;

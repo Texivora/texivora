@@ -29,6 +29,9 @@ export const createPage = createServerFn({ method: 'POST' })
 export const savePage = createServerFn({ method: 'POST' })
   .validator(getPageInput('save'))
   .handler(({ data }) => getOperations().pages.save(data));
+export const deletePage = createServerFn({ method: 'POST' })
+  .validator(getPageInput('delete'))
+  .handler(({ data }) => getOperations().pages.delete(data));
 export const createProject = createServerFn({ method: 'POST' })
   .validator(getProjectInput('create'))
   .handler(({ data }) => getOperations().projects.create(data));

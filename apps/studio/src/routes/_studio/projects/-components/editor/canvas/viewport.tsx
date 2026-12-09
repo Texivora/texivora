@@ -29,6 +29,13 @@ export function CanvasViewport({
     clientY: number;
   } | null>(null);
   const [fit, setFit] = useState(0.5);
+  const pan = useRef<{
+    pointer: number;
+    x: number;
+    y: number;
+    left: number;
+    top: number;
+  } | null>(null);
   const scale = zoom ?? fit;
 
   useLayoutEffect(() => {
@@ -41,7 +48,11 @@ export function CanvasViewport({
         Math.min(
           4,
           (box.clientWidth - 64) / Math.max(1, board.offsetWidth),
-          (box.clientHeight - 120) / Math.max(1, board.offsetHeight),
+          (box.clientHeight - 120) /
+            Math.max(
+              1,
+              centered ? Math.min(800, board.offsetHeight) : board.offsetHeight,
+            ),
         ),
       );
       setFit(next);
@@ -110,6 +121,44 @@ export function CanvasViewport({
       aria-label={label}
       data-canvas-viewport
       data-zoom={scale}
+      onAuxClick={(event) => {
+        if (event.button === 1) {
+          event.preventDefault();
+        }
+      }}
+      onPointerDownCapture={(event) => {
+        if (event.button === 1) {
+          event.preventDefault();
+          event.stopPropagation();
+          pan.current = {
+            pointer: event.pointerId,
+            x: event.clientX,
+            y: event.clientY,
+            left: event.currentTarget.scrollLeft,
+            top: event.currentTarget.scrollTop,
+          };
+          event.currentTarget.setPointerCapture(event.pointerId);
+          event.currentTarget.style.cursor = 'grabbing';
+        }
+      }}
+      onPointerMove={(event) => {
+        const start = pan.current;
+
+        if (start?.pointer === event.pointerId) {
+          event.currentTarget.scrollLeft = start.left + start.x - event.clientX;
+          event.currentTarget.scrollTop = start.top + start.y - event.clientY;
+        }
+      }}
+      onPointerUp={(event) => {
+        if (pan.current?.pointer === event.pointerId) {
+          pan.current = null;
+          event.currentTarget.style.cursor = '';
+        }
+      }}
+      onPointerCancel={(event) => {
+        pan.current = null;
+        event.currentTarget.style.cursor = '';
+      }}
       className='min-h-0 min-w-0 flex-1 overflow-auto bg-muted/40'
     >
       <div

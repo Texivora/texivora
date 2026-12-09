@@ -156,7 +156,7 @@ export function StudioChrome({ children }: { children: ReactNode }) {
       <ProjectFlyout />
       <SidebarInset
         className={cn(
-          'h-dvh min-w-0 overflow-hidden bg-stone-100/70 dark:bg-background',
+          'h-dvh min-w-0 overflow-clip bg-stone-100/70 dark:bg-background',
           {
             'ml-16': Boolean(applicationId),
           },
@@ -173,7 +173,10 @@ export function StudioChrome({ children }: { children: ReactNode }) {
                 ? `studio-tab-${tabIdentity(pathname).key}`
                 : undefined
             }
-            className='min-h-0 flex-1 overflow-auto'
+            className={cn(
+              'min-h-0 flex-1',
+              pathname.includes('/pages/') ? 'overflow-clip' : 'overflow-auto',
+            )}
           >
             {children}
           </div>
