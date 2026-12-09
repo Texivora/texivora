@@ -1,5 +1,15 @@
 # @texivora/kernel
 
+## 0.6.0
+
+### Minor Changes
+
+- 338dd87: Page documents move to version 3, adding layer names, group flags, whitelisted appearance and typography, content-sized roots and one page or URL click action per element. Older documents convert on read without rewriting stored history. Add a revision-checked `page.delete` operation that soft-deletes a page with audit and refuses to delete the last page; page action targets must be live pages in the same project. Migration `0008` adds the nullable `deleted_at` column.
+
+### Patch Changes
+
+- 75bd312: Saving a page whose action links to a deleted page now fails with an `invalid_page_link` error that asks the owner to change or remove the link, instead of reporting lost access or a changed revision.
+
 ## 0.5.0
 
 ### Minor Changes
