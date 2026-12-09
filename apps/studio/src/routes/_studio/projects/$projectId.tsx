@@ -31,6 +31,7 @@ import {
   Settings2,
   Share2,
 } from 'lucide-react';
+import { startTransition, useOptimistic } from 'react';
 import { z } from 'zod';
 import { StudioHeaderSlot } from '../-components/shell/header';
 import { SettingsLink } from '../-settings/link';
@@ -98,17 +99,22 @@ function Project() {
   );
 
   const canvasOpen = editorOpen && !!project && supportsPages(project.type);
-  const sidebarVisible =
+  const urlSidebarVisible =
     searchSchema.parse(locationSearch).projectSidebar ?? !canvasOpen;
+  const [sidebarVisible, setSidebarVisible] = useOptimistic(urlSidebarVisible);
 
   function toggleSidebar() {
     if (!hasOpenDialog()) {
-      void navigate({
-        to: '.',
-        search: (previous) => ({
-          ...previous,
-          projectSidebar: !sidebarVisible,
-        }),
+      const next = !sidebarVisible;
+      startTransition(async () => {
+        setSidebarVisible(next);
+        await navigate({
+          to: '.',
+          search: (previous) => ({
+            ...previous,
+            projectSidebar: next,
+          }),
+        });
       });
     }
   }
@@ -155,20 +161,28 @@ function Project() {
     <>
       <section
         className={cn(
-          'grid h-full min-h-0 min-w-0 grid-rows-[minmax(0,1fr)] overflow-hidden',
-          sidebarVisible &&
-            'grid-cols-[10rem_minmax(0,1fr)] sm:grid-cols-[12rem_minmax(0,1fr)]',
+          'grid h-full min-h-0 min-w-0 grid-rows-[minmax(0,1fr)] overflow-hidden transition-[grid-template-columns] duration-150 ease-out motion-reduce:transition-none [--project-tools-width:10rem] sm:[--project-tools-width:12rem]',
         )}
+        style={{
+          gridTemplateColumns: sidebarVisible
+            ? 'var(--project-tools-width) minmax(0,1fr)'
+            : '0rem minmax(0,1fr)',
+        }}
       >
         {!sidebarVisible && <h1 className='sr-only'>{project.name}</h1>}
-        {sidebarVisible && (
-          <aside
-            className='min-h-0 overflow-y-auto border-r bg-card/70 p-4 pt-6 '
-            aria-label='Project tools'
-          >
+        <aside
+          aria-hidden={!sidebarVisible}
+          inert={!sidebarVisible}
+          className={cn(
+            'min-h-0 overflow-hidden bg-card/70 transition-opacity duration-150 motion-reduce:transition-none',
+            !sidebarVisible && 'opacity-0',
+          )}
+          aria-label='Project tools'
+        >
+          <div className='h-full w-(--project-tools-width) overflow-y-auto border-r p-4 pt-6'>
             <ProjectTools project={project} canManage={canManage} />
-          </aside>
-        )}
+          </div>
+        </aside>
         <StudioHeaderSlot name='sidebar'>
           <Button
             type='button'

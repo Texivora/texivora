@@ -169,18 +169,15 @@ const layoutRenderState = createRenderState({
     },
   },
   render: function LayoutRender(
-    { children, title, actions, description, menu },
+    { children, title, actions, menu },
     { composables },
   ) {
     return (
       <composables.Layout>
         <composables.Header>
           <StudioHeaderSlot name='heading'>
-            <composables.Heading>
+            <composables.Heading className='sr-only'>
               <composables.Title>{title ?? 'Studio'}</composables.Title>
-              <composables.Description renderIf={description}>
-                {description}
-              </composables.Description>
             </composables.Heading>
           </StudioHeaderSlot>
           <StudioHeaderSlot name='actions'>

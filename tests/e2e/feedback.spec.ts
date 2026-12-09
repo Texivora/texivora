@@ -41,8 +41,8 @@ test('several elements share one note', async ({ page }) => {
   await page.mouse.move(700, 450);
   await expect(help).toBeVisible();
 
-  const heading = page.getByRole('heading', {
-    name: 'Projects',
+  // The page title is screen-reader only; annotate the visible empty state.
+  const heading = page.getByText('Your next project starts here', {
     exact: true,
   });
   const account = page.getByRole('button', { name: 'Account menu' });
