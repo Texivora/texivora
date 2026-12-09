@@ -7,6 +7,7 @@ import {
 import {
   AccessDeniedError,
   createPageDocument,
+  InvalidPageLinkError,
   pageDocument,
   pageName,
   RevisionConflictError,
@@ -149,10 +150,15 @@ const makePages = Effect.gen(function* () {
       node.action?.type === 'page' ? [node.action.pageId] : [],
     );
     const validTargets = sql`NOT EXISTS (SELECT 1 FROM json_each(${JSON.stringify(targets)}) target WHERE NOT EXISTS (SELECT 1 FROM project_pages WHERE id = target.value AND application_id = ${projectId} AND deleted_at IS NULL))`;
-    const pages = yield* listPages(projectId);
+    // Other projects' pages read as missing, so the error reveals nothing about them.
+    const linksValid = listPages(projectId).pipe(
+      Effect.map((pages) =>
+        targets.every((id) => pages.some((page) => page.id === id)),
+      ),
+    );
 
-    if (targets.some((id) => !pages.some((page) => page.id === id))) {
-      return yield* Effect.fail(new AccessDeniedError(undefined));
+    if (!(yield* linksValid)) {
+      return yield* Effect.fail(new InvalidPageLinkError(undefined));
     }
 
     if (current.revision !== expectedRevision) {
@@ -194,7 +200,17 @@ const makePages = Effect.gen(function* () {
       .pipe(
         Effect.catchIf(
           (error) => error instanceof AccessDeniedError,
-          () => Effect.fail(new RevisionConflictError(undefined)),
+          // A target deleted while saving fails the same guard as a stale revision.
+          () =>
+            linksValid.pipe(
+              Effect.flatMap((valid) =>
+                Effect.fail(
+                  valid
+                    ? new RevisionConflictError(undefined)
+                    : new InvalidPageLinkError(undefined),
+                ),
+              ),
+            ),
         ),
       );
 

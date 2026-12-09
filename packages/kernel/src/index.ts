@@ -8,6 +8,7 @@ export { authorizeApplication } from './authorization';
 export {
   AccessDeniedError,
   AuthenticationRequiredError,
+  InvalidPageLinkError,
   PayloadTooLargeError,
   PlatformError,
   RevisionConflictError,

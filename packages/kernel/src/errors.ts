@@ -27,6 +27,17 @@ export class PayloadTooLargeError extends createPlatformError({
   .defineContext(z.undefined())
   .implement(() => 'The request payload exceeds the allowed size.') {}
 
+/** A page action points at a page that is deleted or not in this project. */
+export class InvalidPageLinkError extends createPlatformError({
+  code: 'invalid_page_link',
+  status: 422,
+})
+  .defineContext(z.undefined())
+  .implement(
+    () =>
+      'A link goes to a page that no longer exists. Change or remove it, then save.',
+  ) {}
+
 export class AccessDeniedError extends createPlatformError({
   code: 'access_denied',
   status: 403,

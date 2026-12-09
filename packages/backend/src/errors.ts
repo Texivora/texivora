@@ -2,6 +2,7 @@ import { createError } from '@jfdevelops/create-error';
 import type {
   AccessDeniedError,
   AuthenticationRequiredError,
+  InvalidPageLinkError,
   PayloadTooLargeError,
   RevisionConflictError,
 } from '@texivora/kernel';
@@ -76,6 +77,7 @@ export type BackendError =
   | EmailDeliveryError
   | GitHubError
   | InvalidInputError
+  | InvalidPageLinkError
   | PayloadTooLargeError
   | RevisionConflictError
   | StorageError;

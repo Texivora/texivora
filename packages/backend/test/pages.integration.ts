@@ -133,7 +133,7 @@ it('deletes pages with scope checks and an atomic audit while retaining revision
   await expect(owner.deletePage(project.id, project.id, 1)).rejects.toThrow();
 });
 
-it('allows local page actions and rejects sibling and deleted targets', async () => {
+it('allows local page actions and explains sibling and deleted targets', async () => {
   const { owner, project, sibling } = await fixture();
   const page = await owner.createPage(project.id, 'Target');
   const document = createPageDocument();
@@ -145,7 +145,7 @@ it('allows local page actions and rejects sibling and deleted targets', async ()
   });
   await expect(
     owner.savePage(project.id, project.id, 1, { name: 'Home', document }),
-  ).rejects.toThrow();
+  ).rejects.toMatchObject({ code: 'invalid_page_link' });
   document.nodes[1] = {
     ...document.nodes[1]!,
     action: { type: 'page', pageId: page.id },
@@ -161,7 +161,12 @@ it('allows local page actions and rejects sibling and deleted targets', async ()
   await owner.deletePage(project.id, page.id, 1);
   await expect(
     owner.savePage(project.id, project.id, 2, { name: 'Home', document }),
-  ).rejects.toThrow();
+  ).rejects.toMatchObject({ code: 'invalid_page_link' });
+  const { action: _removed, ...unlinked } = document.nodes[1]!;
+  document.nodes[1] = unlinked;
+  await expect(
+    owner.savePage(project.id, project.id, 2, { name: 'Home', document }),
+  ).resolves.toMatchObject({ revision: 3 });
 });
 
 it('rolls back page deletion when its audit cannot commit', async () => {
