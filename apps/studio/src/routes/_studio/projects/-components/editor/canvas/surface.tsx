@@ -4,7 +4,7 @@ import {
   ContextMenuTrigger,
 } from '@texivora/ui/components/context-menu';
 import { cn } from '@texivora/ui/lib/utils';
-import { useId } from 'react';
+import { type Ref, useId } from 'react';
 import { CanvasElement } from './element';
 import type { drawBox } from './geometry';
 import { useCanvasGestures } from './gestures';
@@ -28,6 +28,7 @@ export function PageCanvas({
   onFollow,
   contextMenu = true,
   interactive = true,
+  surfaceRef,
 }: {
   document: PageDocument;
   selectedId: string;
@@ -40,6 +41,8 @@ export function PageCanvas({
   onFollow?: ((pageId: string) => void) | undefined;
   contextMenu?: boolean;
   interactive?: boolean;
+  /** The surface element, for measuring this canvas's layers. */
+  surfaceRef?: Ref<HTMLDivElement>;
   tool?: 'select' | PageNode['type'];
   scope?: string;
   onCreate?: (
@@ -71,6 +74,7 @@ export function PageCanvas({
     <ContextMenu>
       <ContextMenuTrigger asChild disabled={preview || !contextMenu}>
         <div
+          ref={surfaceRef}
           onContextMenuCapture={(event) => {
             if (!preview && event.target instanceof HTMLElement) {
               const id =

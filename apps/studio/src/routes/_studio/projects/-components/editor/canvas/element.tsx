@@ -29,6 +29,7 @@ export function CanvasElement(props: {
     enabled: !preview && tool === 'select' && !draft,
   });
   const isRoot = node.parentId === null;
+  const following = preview && props.interactive !== false;
   const parent = model.nodes.find((item) => item.id === node.parentId);
   const free = parent?.type === 'rectangle' && parent.layout === 'free';
   const box = draft?.id === node.id && !draft.creating ? draft.box : null;
@@ -81,6 +82,7 @@ export function CanvasElement(props: {
         node.type === 'rectangle' && node.isGroup ? true : undefined
       }
       id={`element-${node.id}`}
+      data-section={node.name ? sectionId(node.name) : undefined}
       data-selected={selected ? true : undefined}
       style={style}
       tabIndex={preview ? undefined : 0}
@@ -115,14 +117,56 @@ export function CanvasElement(props: {
         selected && 'outline-2 outline-primary',
         dragging && 'opacity-30',
         over && 'ring-2 ring-primary',
+        // Elements without an action let clicks reach an ancestor's action.
+        following &&
+          (node.action ? 'pointer-events-auto' : 'pointer-events-none'),
       )}
     >
+      {/* Painted beneath children so the deepest action under the pointer wins. */}
+      {following &&
+        node.action &&
+        (node.action.type === 'url' ? (
+          <a
+            href={node.action.url}
+            className='absolute inset-0 cursor-pointer'
+            onClick={(event) => {
+              const url = node.action?.type === 'url' ? node.action.url : '';
+
+              if (url.startsWith('#')) {
+                // Section links scroll the canvas instead of changing the Studio URL.
+                event.preventDefault();
+                event.currentTarget
+                  .closest('[data-page-surface]')
+                  ?.querySelector(`[data-section="${sectionId(url.slice(1))}"]`)
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }
+            }}
+            aria-label={
+              node.name ??
+              ((node.type !== 'circle' ? node.text : '') || 'Open link')
+            }
+          />
+        ) : (
+          <Button
+            variant='ghost'
+            type='button'
+            className='absolute inset-0 h-full w-full cursor-pointer bg-transparent p-0 hover:bg-transparent'
+            aria-label={node.name ?? 'Open page'}
+            onClick={(event) => {
+              event.stopPropagation();
+              props.onFollow?.(
+                node.action!.type === 'page' ? node.action!.pageId : '',
+              );
+            }}
+          />
+        ))}
       {node.type === 'rectangle' ? (
         <div
           ref={targetRef}
           data-node-children={node.id}
           className={cn(
             'relative h-full w-full',
+            following && 'pointer-events-none',
             node.layout !== 'free' && 'flex',
             node.layout === 'vertical' && 'flex-col',
             node.layout === 'horizontal' && 'flex-row',
@@ -174,36 +218,19 @@ export function CanvasElement(props: {
           </p>
         ))
       )}
-      {preview &&
-        props.interactive !== false &&
-        node.action &&
-        (node.action.type === 'url' ? (
-          <a
-            href={node.action.url}
-            className='absolute inset-0 cursor-pointer'
-            aria-label={
-              node.name ??
-              ((node.type !== 'circle' ? node.text : '') || 'Open link')
-            }
-          />
-        ) : (
-          <Button
-            variant='ghost'
-            type='button'
-            className='absolute inset-0 h-full w-full cursor-pointer bg-transparent p-0 hover:bg-transparent'
-            aria-label={node.name ?? 'Open page'}
-            onClick={(event) => {
-              event.stopPropagation();
-              props.onFollow?.(
-                node.action!.type === 'page' ? node.action!.pageId : '',
-              );
-            }}
-          />
-        ))}
       {selected &&
         !isRoot &&
         tool === 'select' &&
         props.selectedIds.length <= 1 && <ResizeHandles />}
     </div>
   );
+}
+
+/** The section anchor a layer name answers to, as used by `#section` links. */
+export function sectionId(name: string) {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
 }

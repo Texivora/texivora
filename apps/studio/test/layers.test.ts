@@ -69,6 +69,46 @@ describe('builder layers', () => {
     expect(ungrouped.ids).toEqual(['first', 'second']);
   });
 
+  it('keeps a group inside the card that contains its selection', () => {
+    const { document, bounds } = fixture();
+    const card = document.nodes.find((node) => node.id === 'first')!;
+    const root = document.nodes[0]!;
+    document.nodes.push(
+      {
+        ...root,
+        id: 'title',
+        parentId: card.id,
+        x: 10,
+        y: 10,
+        width: { value: 80, unit: 'px' },
+        height: { value: 20, unit: 'px' },
+      },
+      {
+        ...root,
+        id: 'button',
+        parentId: card.id,
+        x: 10,
+        y: 50,
+        width: { value: 60, unit: 'px' },
+        height: { value: 30, unit: 'px' },
+      },
+    );
+    const grouped = groupLayers(document, ['title', 'button'], {
+      ...bounds,
+      title: { x: 110, y: 160, width: 80, height: 20 },
+      button: { x: 110, y: 200, width: 60, height: 30 },
+    });
+    const group = grouped.document.nodes.find(
+      (node) => node.id === grouped.ids[0],
+    )!;
+
+    expect(group).toMatchObject({ parentId: card.id, x: 10, y: 10 });
+    expect(
+      grouped.document.nodes.find((node) => node.id === 'button'),
+    ).toMatchObject({ parentId: group.id, x: 0, y: 40 });
+    expect(pageDocument.safeParse(grouped.document).success).toBe(true);
+  });
+
   it('reorders the same array used for stacking and rejects circular reparenting', () => {
     const { document, bounds } = fixture();
     const moved = reorderLayer(document, 'second', 'first', 'before', bounds);

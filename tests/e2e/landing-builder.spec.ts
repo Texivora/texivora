@@ -264,3 +264,62 @@ test('overview preserves drafts while adding, drawing, moving and deleting pages
     page.getByText('Unsaved Home heading', { exact: true }),
   ).toBeVisible();
 });
+
+test('preview follows the deepest action and Overview groups the edited page', async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await setup(page);
+  await addPage(page, 'About');
+  const aboutId = new URL(page.url()).pathname.split('/').at(-1)!;
+  await page.getByRole('button', { name: 'Switch page', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Home', exact: true }).click();
+  const canvas = page.getByLabel('Page canvas', { exact: true });
+  await placeElement(page, 'Rectangle', 80, 80, 600, 300);
+  await page.getByLabel('Layer name', { exact: true }).fill('Card');
+  await page.getByLabel('Layer name', { exact: true }).blur();
+  await page
+    .getByRole('combobox', { name: 'Click action', exact: true })
+    .click();
+  await page.getByRole('option', { name: 'Open link', exact: true }).click();
+  await page.getByLabel('Link URL', { exact: true }).fill('#footer');
+  await page.getByLabel('Link URL', { exact: true }).blur();
+  const cardId = new URL(page.url()).searchParams.get('node')!;
+  await placeElement(page, 'Rectangle', 120, 120, 200, 60);
+  await expect(
+    canvas.locator(
+      `[data-element-id="${cardId}"] > [data-node-children] > [data-element-id]`,
+    ),
+  ).toHaveCount(1);
+  await page.getByLabel('Layer name', { exact: true }).fill('Card CTA');
+  await page.getByLabel('Layer name', { exact: true }).blur();
+  await page
+    .getByRole('combobox', { name: 'Click action', exact: true })
+    .click();
+  await page.getByRole('option', { name: 'Go to page', exact: true }).click();
+  await page
+    .getByRole('combobox', { name: 'Destination page', exact: true })
+    .click();
+  await page.getByRole('option', { name: 'About', exact: true }).click();
+  await page.getByRole('button', { name: 'Preview page', exact: true }).click();
+  await page.getByRole('button', { name: 'Card CTA', exact: true }).click();
+  await expect
+    .poll(() => new URL(page.url()).pathname.split('/').at(-1))
+    .toBe(aboutId);
+
+  await page.getByRole('button', { name: 'Edit page', exact: true }).click();
+  await placeElement(page, 'Rectangle', 80, 80, 160, 100);
+  const first = new URL(page.url()).searchParams.get('node')!;
+  await placeElement(page, 'Rectangle', 320, 80, 160, 100);
+  await page.getByRole('radio', { name: 'Overview', exact: true }).click();
+  // The edited page is not the first board, so grouping must measure its own canvas.
+  await expect(page.getByLabel('Preview Home', { exact: true })).toBeVisible();
+  await canvas
+    .locator(`[data-element-id="${first}"]`)
+    .click({ modifiers: ['Control'], position: { x: 5, y: 5 } });
+  await expect(
+    page.getByText('2 elements selected', { exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press('Control+g');
+  await expect(canvas.locator('[data-element-group]')).toHaveCount(1);
+});

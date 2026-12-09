@@ -71,7 +71,15 @@ export function groupLayers(
 ) {
   const roots = selectionRoots(document, ids);
 
-  if (roots.length < 2 || roots.some((node) => !bounds[node.id])) {
+  const parentId = commonParent(document, roots);
+  const origin = parentId ? bounds[parentId] : undefined;
+
+  if (
+    roots.length < 2 ||
+    !parentId ||
+    !origin ||
+    roots.some((node) => !bounds[node.id])
+  ) {
     return { document, ids };
   }
 
@@ -82,13 +90,13 @@ export function groupLayers(
   const id = crypto.randomUUID();
   const group: PageNode = {
     id,
-    parentId: document.nodes.find((node) => node.parentId === null)!.id,
+    parentId,
     type: 'rectangle',
     name: 'Group',
     isGroup: true,
     layout: 'free',
-    x,
-    y,
+    x: x - origin.x,
+    y: y - origin.y,
     width: {
       value: Math.max(...boxes.map((box) => box.x + box.width)) - x,
       unit: 'px',
@@ -120,6 +128,25 @@ export function groupLayers(
   });
 
   return { document: { ...document, nodes: [...nodes, group] }, ids: [id] };
+}
+
+/** The nearest rectangle that contains every node, so a group stays inside it. */
+function commonParent(document: PageDocument, nodes: PageNode[]) {
+  const ancestors = (node: PageNode) => {
+    const ids: string[] = [];
+    let parent = document.nodes.find((item) => item.id === node.parentId);
+
+    while (parent) {
+      ids.push(parent.id);
+      parent = document.nodes.find((item) => item.id === parent!.parentId);
+    }
+
+    return ids;
+  };
+
+  const [first, ...rest] = nodes.map(ancestors);
+
+  return first?.find((id) => rest.every((ids) => ids.includes(id)));
 }
 
 export function ungroupLayers(

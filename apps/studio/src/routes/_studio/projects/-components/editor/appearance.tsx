@@ -312,6 +312,11 @@ export function AppearanceInspector({
               }}
             />
           )}
+          {actionType === 'url' && (
+            <p className='text-muted-foreground text-xs'>
+              Use #name to scroll to the layer with that name.
+            </p>
+          )}
           {actionType === 'page' && (
             <Select
               value={node.action?.type === 'page' ? node.action.pageId : ''}

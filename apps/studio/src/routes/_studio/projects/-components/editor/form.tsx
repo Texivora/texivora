@@ -32,6 +32,7 @@ import {
   type CSSProperties,
   startTransition,
   useOptimistic,
+  useRef,
   useState,
 } from 'react';
 import { DndProvider } from 'react-dnd';
@@ -150,6 +151,8 @@ export function PageEditorForm({
       },
   );
   const formId = `page-editor-${initialPage.id}`;
+  // Companion boards render their own surfaces, so measure this canvas directly.
+  const surfaceRef = useRef<HTMLDivElement>(null);
   const [tool, setTool] = useState<'select' | PageNode['type']>('select');
   const [revision, setRevision] = useState(
     cachedDraft?.revision ?? initialPage.revision,
@@ -338,9 +341,7 @@ export function PageEditorForm({
     const roots = selectionRoots(document, selection);
 
     if (action === 'group' || action === 'ungroup') {
-      const surface = window.document.querySelector<HTMLElement>(
-        `[data-editor-page="${initialPage.id}"] [data-page-surface]`,
-      );
+      const surface = surfaceRef.current;
 
       if (surface) {
         const result =
@@ -549,9 +550,7 @@ export function PageEditorForm({
                 })
               }
               onReorder={(id, target, placement) => {
-                const surface = window.document.querySelector<HTMLElement>(
-                  `[data-editor-page="${initialPage.id}"] [data-page-surface]`,
-                );
+                const surface = surfaceRef.current;
 
                 if (surface) {
                   update(
@@ -662,6 +661,7 @@ export function PageEditorForm({
                 document={document}
                 contextMenu={canvasMode !== 'overview'}
                 scope={formId}
+                surfaceRef={surfaceRef}
                 selectedId={selected.id}
                 selectedIds={selection}
                 onSelection={onSelection}
