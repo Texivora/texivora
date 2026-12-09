@@ -1,5 +1,20 @@
 # @texivora/studio
 
+## 0.7.0
+
+### Minor Changes
+
+- c50768f: Make the page editor usable for building a basic landing page. Add a Layers hierarchy with renaming, reordering and a context menu, grouping, Ctrl/Cmd-click and Shift-drag marquee selection, snapping and spacing guides, and inspector controls for appearance, typography, page sizing and page or link click actions. Overview pages can be moved by their background, panned with the middle mouse button, drawn on directly, and added or deleted from a context menu without losing drafts. Split panes choose any page, including the same page, and can be closed. Fix shape placement at the drop position, make view switches icon-only and animate the inspector.
+
+### Patch Changes
+
+- 6e8c8da: Group and reorder layers using the edited page's canvas in Overview and Split view, keep new groups inside the card that holds the selection, let a click in preview follow the deepest element with an action, and scroll `#name` section links to the layer with that name.
+- 3a1b04b: Make Studio search an input-style button with its keyboard shortcut, keep the page title for screen readers only, and animate the project sidebar open and closed.
+- Updated dependencies [338dd87]
+- Updated dependencies [75bd312]
+  - @texivora/kernel@0.6.0
+  - @texivora/backend@0.8.0
+
 ## 0.6.0
 
 ### Minor Changes
