@@ -9,6 +9,7 @@ import {
   AccessDeniedError,
   InvalidPageLinkError,
   pageDocument,
+  releaseKey,
   SiteSlugTakenError,
   siteSlug,
   slugFromName,
@@ -24,11 +25,6 @@ import { Execution } from './execution';
 import { parseInput } from './input';
 import { ownsWorkspace } from './ownership';
 import { SiteStorage } from './site-storage';
-
-/** Where one file of a release lives in the sites bucket. */
-export function releaseKey(projectId: string, releaseId: string, path: string) {
-  return `sites/${projectId}/${releaseId}/${path}`;
-}
 
 // Gives each page without a pinned slug a unique one derived from its name.
 function assignSlugs<

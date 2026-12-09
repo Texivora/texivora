@@ -7,11 +7,10 @@ import {
   projectPages,
   user,
 } from '@texivora/database/schema';
-import { createPageDocument } from '@texivora/kernel';
+import { createPageDocument, releaseKey } from '@texivora/kernel';
 import { and, eq } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
-import { releaseKey } from '../src/services/sites';
 import {
   createManagement,
   createPages,

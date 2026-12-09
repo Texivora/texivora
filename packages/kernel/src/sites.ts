@@ -51,3 +51,11 @@ export function slugFromName(name: string) {
 
   return slug || 'page';
 }
+
+/**
+ * Where one file of a release lives in the sites bucket. Studio writes
+ * releases here and the sites Worker serves them, so both use this layout.
+ */
+export function releaseKey(projectId: string, releaseId: string, path: string) {
+  return `sites/${projectId}/${releaseId}/${path}`;
+}

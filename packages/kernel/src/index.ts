@@ -26,7 +26,7 @@ export {
   positionedPageDocument,
   supportsPages,
 } from './pages';
-export { pageSlug, siteSlug, slugFromName } from './sites';
+export { pageSlug, releaseKey, siteSlug, slugFromName } from './sites';
 export {
   applicationIconSource,
   applicationInput,

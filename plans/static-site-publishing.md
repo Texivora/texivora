@@ -117,4 +117,6 @@ Step 1 is implemented. `packages/page-renderer` holds the shared styles, content
 
 Step 2 is implemented. Migration `0009` adds the slug columns, the live release pointer and `project_releases`. `renderSite` writes each page to `index.html` or `<slug>/index.html`, a stylesheet per page under `_site/`, and `404.html`. The backend exposes `project.publish`, `project.unpublish` and `project_releases.list`. Releases are stored under `sites/<projectId>/<releaseId>/` in the `SITES` bucket, which is bound locally only; production and alpha need an operator to create the bucket. Editing a page slug directly is deferred to step 4.
 
-Steps 3–5 are not started.
+Step 3 is implemented. `apps/sites` resolves the host to a site slug, then the live release, then the stored file. It also covers 404s, headers and ETag revalidation. Miniflare tests cover cross-site isolation, unpublished, unsupported and deleted-workspace sites, unsafe paths and a release swap. CI does not deploy it; the operator steps are in [development](../docs/development.md). The release key layout moved to the kernel so Studio and the Worker share it.
+
+Steps 4–6 are not started.
