@@ -265,7 +265,7 @@ test('overview preserves drafts while adding, drawing, moving and deleting pages
   ).toBeVisible();
 });
 
-test('preview follows the deepest action and Overview groups the edited page', async ({
+test('preview follows the deepest action and Overview groups the edited page @polish', async ({
   page,
 }) => {
   test.setTimeout(120000);

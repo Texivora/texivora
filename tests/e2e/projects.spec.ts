@@ -238,7 +238,7 @@ test('project creation preserves drafts across type selection and changes profil
   await expect(page.getByLabel('Project name')).toHaveValue('');
 });
 
-test('project creation creates workspaces inline and keeps drafts when changing workspace', async ({
+test('project creation creates workspaces inline and keeps drafts when changing workspace @polish', async ({
   page,
 }) => {
   const suffix = crypto.randomUUID().slice(0, 8);
@@ -368,7 +368,7 @@ test('project creation creates workspaces inline and keeps drafts when changing 
   ).toHaveAttribute('title', headerWorkspace);
 });
 
-test('a first workspace can be created inline and survives cancelling the project', async ({
+test('a first workspace can be created inline and survives cancelling the project @polish', async ({
   page,
 }) => {
   const suffix = crypto.randomUUID().slice(0, 8);

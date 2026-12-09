@@ -9,7 +9,7 @@ import {
   waitForHydration,
 } from './helpers';
 
-test('draw, drag and resize positioned shapes with units, hotkeys and quick properties', async ({
+test('draw, drag and resize positioned shapes with units, hotkeys and quick properties @polish', async ({
   page,
   browser,
 }, testInfo) => {

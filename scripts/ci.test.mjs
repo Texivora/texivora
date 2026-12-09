@@ -99,7 +99,7 @@ test('Discord announces successful deploys and reports failed release preparatio
 
   assert.equal(jobRuns('notify-failure', context), false);
 
-  for (const job of ['passed', 'deploy', 'release']) {
+  for (const job of ['deploy', 'release']) {
     assert.equal(
       jobRuns('notify-failure', {
         ...context,
@@ -109,6 +109,21 @@ test('Discord announces successful deploys and reports failed release preparatio
       job,
     );
   }
+
+  // The passed job reports CI failures itself, before it fails the run.
+  assert.equal(
+    jobRuns('notify-failure', {
+      ...context,
+      needs: { ...context.needs, passed: { result: 'failure' } },
+    }),
+    false,
+  );
+  const passed = workflow.split('\n  passed:\n')[1].split(/\n  [\w-]+:\n/)[0];
+  assert.match(
+    passed,
+    /if: contains\(needs\.\*\.result, 'failure'\)\n\s+env:\n\s+DISCORD_WEBHOOK_URL/,
+  );
+  assert.ok(passed.indexOf('curl ') < passed.indexOf('run: exit 1'));
 });
 
 test('Discord sends nothing when every deployed app waits for the version PR', () => {
@@ -182,6 +197,8 @@ test('checks selected packages together and omits only identical duplicate build
 test('runs all selected browser projects once without cross-machine sharding', () => {
   assert.deepEqual(browserCommand(['studio', 'website', 'studio']), [
     'test:e2e',
+    '--grep-invert',
+    '@polish',
     '--project',
     'studio',
     '--project',
@@ -189,6 +206,8 @@ test('runs all selected browser projects once without cross-machine sharding', (
   ]);
   assert.deepEqual(browserCommand(['website']), [
     'test:e2e',
+    '--grep-invert',
+    '@polish',
     '--project',
     'website',
   ]);

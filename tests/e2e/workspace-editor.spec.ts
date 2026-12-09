@@ -16,7 +16,7 @@ async function addPage(page: Page, name: string) {
   await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(name);
 }
 
-test('fit and wheel zoom, hover navigation, native keycaps and multi-selection actions', async ({
+test('fit and wheel zoom, hover navigation, native keycaps and multi-selection actions @polish', async ({
   page,
 }, testInfo) => {
   test.setTimeout(90000);
@@ -125,7 +125,7 @@ async function focusSplitPage(page: Page, name: string) {
   await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(name);
 }
 
-test('split panes choose pages, auto-open a sole companion and keep separate zoom and drafts', async ({
+test('split panes choose pages, auto-open a sole companion and keep separate zoom and drafts @polish', async ({
   page,
 }, testInfo) => {
   test.setTimeout(90000);

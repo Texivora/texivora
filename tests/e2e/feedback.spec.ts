@@ -29,7 +29,7 @@ async function saveNote(page: Page, note: string) {
   await expect(page.getByLabel('Annotation note')).toHaveCount(0);
 }
 
-test('several elements share one note', async ({ page }) => {
+test('several elements share one note @polish', async ({ page }) => {
   await openFeedback(page);
   await page.getByRole('button', { name: 'Annotate this page' }).click();
   const toolbar = page.getByRole('toolbar', { name: 'Annotation tools' });
@@ -101,7 +101,7 @@ test('several elements share one note', async ({ page }) => {
   await expect(toolbar).toHaveCount(0);
 });
 
-test('one element opens its note right away, also on phones', async ({
+test('one element opens its note right away, also on phones @polish', async ({
   page,
 }) => {
   await page.setViewportSize({ width: 390, height: 844 });
@@ -116,7 +116,9 @@ test('one element opens its note right away, also on phones', async ({
   expect(await annotations(page)).toHaveLength(1);
 });
 
-test('an open drawer can be annotated and stays open', async ({ page }) => {
+test('an open drawer can be annotated and stays open @polish', async ({
+  page,
+}) => {
   await page.setViewportSize({ width: 390, height: 844 });
   await openFeedback(page);
   await page.goto('/workspaces?editor=new');
@@ -164,7 +166,9 @@ test('an open drawer can be annotated and stays open', async ({ page }) => {
   await expect(drawer).toHaveCount(0);
 });
 
-test('holding the key adds elements to an open note', async ({ page }) => {
+test('holding the key adds elements to an open note @polish', async ({
+  page,
+}) => {
   await openFeedback(page);
   await page.getByRole('button', { name: 'Annotate this page' }).click();
   const toolbar = page.getByRole('toolbar', { name: 'Annotation tools' });

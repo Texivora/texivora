@@ -10,6 +10,18 @@ Page metadata points at an immutable document/name revision. Saves require the e
 
 Oversized inbound image requests return the existing 413 rejection without explicitly cancelling the HTTP request stream, which can otherwise reset the local Worker proxy before the response reaches its client. Unknown-length uploads still use bounded reads and release the reader; oversized remote downloads retain cancellation. The size limit, signature validation, ownership and audit contracts are unchanged.
 
+## 2026-12-09 — Run browser tests once per change
+
+Actions usage reached most of the monthly budget in under two days. From Dec 7 to 9, Pullfrog reviews took 37% of billed minutes, browser tests 32%, checks 13%, and jobs rounded up to a minute 11%. Browser tests also ran on every stacked layer and again on `main` after each merge.
+
+- Pullfrog keeps its automatic first review; re-reviews on new commits are off and can be requested with `@pullfrog`.
+- CI excludes 25 `@polish` browser tests that cover interface details. The 22 that remain cover access, auth, saves and conflicts, drafts, uploads, publishing, account isolation and the website boundary. The full suite still runs locally.
+- Stacked PRs run browser tests once they target `main`.
+- A merge to `main` reuses its PR's browser run only for the exact tested tree on top of a validated `main`, confirmed through the check run.
+- The `CI passed` job reports CI failures itself.
+
+Risk: a polish regression can reach `main` when nobody runs the full suite locally. That is acceptable for interface details; anything that protects data or access stays in CI.
+
 ## 2026-12-07 — Reduce private-repository Actions usage
 
 CI consolidates formatting, release-policy validation and affected-package checks into one runner setup. All affected browser projects share one runner and service setup, with two Playwright workers rather than separate Studio shards and a Website runner. Identical package build/typecheck commands run once; distinct app builds and unit/integration/browser coverage remain required.

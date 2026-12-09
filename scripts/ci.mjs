@@ -44,8 +44,11 @@ export function browserCommand(apps) {
     throw new Error('APPS must contain studio and/or website.');
   }
 
+  // Polish tests cover interface details and run locally with pnpm test:e2e.
   return [
     'test:e2e',
+    '--grep-invert',
+    '@polish',
     ...[...new Set(apps)].flatMap((app) => ['--project', app]),
   ];
 }

@@ -168,7 +168,7 @@ test('loader data is rendered on the server, hydrates once, and is cleared betwe
   ).toBeVisible();
 });
 
-test('cached navigation does not show loading states or wait for server requests', async ({
+test('cached navigation does not show loading states or wait for server requests @polish', async ({
   page,
 }) => {
   test.setTimeout(60000);
@@ -212,7 +212,7 @@ test('cached navigation does not show loading states or wait for server requests
   await page.unroute('**/*_serverFn*');
 });
 
-test('dialogs become drawers on phones and keep their actions on screen', async ({
+test('dialogs become drawers on phones and keep their actions on screen @polish', async ({
   page,
 }) => {
   test.setTimeout(90000);
