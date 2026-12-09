@@ -105,6 +105,22 @@ A conversion report lists anything that didn't carry over, such as web-only capa
 
 A Studio preview app for iOS and Android opens any authorized mobile app by QR code, like Expo Go. It renders draft documents at runtime through the native translator, so previewing needs no Apple or Google developer account. Store builds, signing and submission are a separate target flow, planned with the native target.
 
+### Delivery and updates
+
+Texivora builds; the owner decides how to deliver, as with web publishing. Each target offers two levels:
+
+1. **Export:** web releases as static files, mobile apps as an Expo project the owner builds, and extensions as store-ready zips.
+2. **Deliver from Texivora into the owner's accounts:** the owner connects their own Cloudflare account, App Store Connect API key or Google Play service account as encrypted workspace secrets. Texivora then deploys or submits on their behalf, but everything lands in accounts they own.
+
+Texivora hosting remains an option for web and for over-the-air updates.
+
+Updates come in three kinds:
+- **Web:** a new release replaces the old one.
+- **Native changes:** new native modules, permissions and SDK upgrades always need a new store build and review, whoever publishes.
+- **Content and UI changes:** these ship over the air using the open Expo updates protocol. The update server can be the owner's Expo account, a Worker and R2 bucket that Texivora deploys into the owner's Cloudflare account, or a channel Texivora hosts.
+
+The backend follows the same choice. It is either hosted by Texivora or generated as a Worker and D1 database deployed into the owner's account. Every app and update channel points at it.
+
 ### Data and storage
 
 Additive migrations:

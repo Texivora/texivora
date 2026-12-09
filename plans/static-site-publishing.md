@@ -6,6 +6,8 @@ This is the implementation plan for the next builder slice: publishing a project
 
 An owner of an Application or Static site project clicks Publish. Every page's current saved revision is rendered to static HTML and CSS, and a public URL serves it. The owner can republish, unpublish and see which release is live. Drafts never become public, and no customer code runs.
 
+Texivora is a builder first. A release is the build output, and the owner chooses how to deliver it: Texivora hosts it, or they take it to their own hosting. Both are supported. This slice builds Texivora hosting and a downloadable export. Deploying into the owner's own Cloudflare account follows as its own slice.
+
 ## Scope
 
 - Page URL slugs, with Home at `/`. Page click actions become links between published pages.
@@ -19,7 +21,7 @@ An owner of an Application or Static site project clicks Publish. Every page's c
 
 ## Out of scope
 
-Custom domains, images and uploads, forms, analytics, scheduled publishing, rollback to an older release, publishing CMS or API projects, and SDK targets. Each is a later slice. Rollback becomes small once releases are immutable, so it could follow directly.
+Deploying to the owner's own Cloudflare account (its own slice, below), custom domains for either delivery path, images and uploads, forms, analytics, scheduled publishing, rollback to an older release, publishing CMS or API projects, and SDK targets. Each is a later slice. Rollback becomes small once releases are immutable, so it could follow directly.
 
 ## Decisions
 
@@ -29,6 +31,7 @@ These were confirmed on 2026-12-08.
 2. **When to render:** render at publish time and store the files. Requests then read stored output without rendering anything. This is the build-target model, it makes a release immutable and inspectable, and it keeps the public Worker trivial. Rendering per request would be simpler at first, but every request would run the renderer, and it doesn't set up targets.
 3. **Storage:** the release record and page list live in D1. Rendered files live in a new R2 bucket under `sites/<projectId>/<releaseId>/`. The live release is a pointer on the project, so publish and unpublish swap one row atomically.
 4. **Who can publish:** workspace owners only, like page editing. Client grants still never expose drafts.
+5. **Delivery is the owner's choice (confirmed 2026-12-09):** Texivora hosting and bring-your-own hosting are both supported, and custom domains will come to both later. Bring-your-own starts as an export of a release and then gains deployment into the owner's own Cloudflare account through a connected API token. Credentials for that are workspace secrets: they are encrypted at rest, used only server-side and never returned to the browser or written to logs. Texivora hosting stays available for owners who don't want their own accounts.
 
 ## Design
 
@@ -89,7 +92,10 @@ Each step is one reviewable commit with its own changeset, tests and docs.
    - ownership and profile checks, unpublishing, and a missing bucket.
 3. **Sites Worker:** host and path resolution, headers, 404s and caching. Miniflare tests cover cross-site isolation, unpublished sites and a release swap.
 4. **Studio UI:** the Publish control, slug prompt, releases panel and page slug and SEO fields. A browser test publishes, opens the public URL, follows a page link, edits and republishes, then unpublishes.
-5. **Docs:** architecture, roadmap, decisions, operations (domain, bucket and deploy steps) and security (content isolation and CSP).
+5. **Export:** `project_release.export` streams a release's stored files as a zip for the owner to host anywhere, with a short README covering static hosting requirements. A Download control joins the releases panel. Integration tests cover authorization, unpublished and older releases, and that the zip matches the stored output byte for byte.
+6. **Docs:** architecture, roadmap, decisions, operations (domain, bucket and deploy steps) and security (content isolation, CSP and export).
+
+After this plan, a separate slice deploys releases into the owner's own Cloudflare account: connecting an API token as an encrypted workspace secret, deploying a release as Workers static assets, and tracking that deployment alongside Texivora hosting. Custom domains for both delivery paths follow it.
 
 ## Completion evidence
 
