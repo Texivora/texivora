@@ -165,10 +165,13 @@ it('keeps pinned page slugs and numbers releases in order', async () => {
     siteSlug: site,
     liveReleaseId: second.release.id,
     releases: [
-      { number: 2, pageCount: 2 },
-      { number: 1, pageCount: 2 },
+      { number: 2, pageCount: 2, actorName: 'Sites test' },
+      { number: 1, pageCount: 2, actorName: 'Sites test' },
     ],
   });
+  expect(
+    (await owner.listReleases(project.id)).releases[0]!.pages,
+  ).toContainEqual({ pageId: about.id, revision: 2, slug: 'about' });
 });
 
 it('rejects taken, reserved and missing site addresses', async () => {

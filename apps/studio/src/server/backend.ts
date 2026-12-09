@@ -21,3 +21,11 @@ export function getOperations() {
     headers: getRequestHeaders(),
   });
 }
+
+/**
+ * The public address pattern of published sites, with `{slug}` for the site
+ * address, or null where this Studio has no sites Worker.
+ */
+export function getSitesUrl() {
+  return env.SITES_URL ?? null;
+}

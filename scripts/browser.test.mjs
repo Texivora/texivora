@@ -4,6 +4,8 @@ import { test } from 'node:test';
 import { browserAccount } from './browser-account.mjs';
 import {
   browserWorkerConfig,
+  sitesOrigin,
+  sitesWorkerConfig,
   studioOrigin,
   websiteOrigin,
 } from './browser-config.mjs';
@@ -52,6 +54,27 @@ test('Website tests get no Studio credentials or storage bindings', () => {
   assert.equal(new URL(websiteOrigin).hostname, 'localhost');
   assert.notEqual(studioOrigin, websiteOrigin);
   assert.throws(() => browserWorkerConfig('production', built, '/repository'));
+});
+
+test('the sites Worker shares only Studio test storage', () => {
+  const root = path.resolve('repository');
+  const sites = sitesWorkerConfig(root);
+  const studio = browserWorkerConfig('studio', built, root);
+  assert.equal(sites.main, path.join(root, 'apps/sites/src/index.ts'));
+  assert.equal(
+    sites.d1_databases[0].database_id,
+    studio.d1_databases[0].database_id,
+  );
+  assert.equal(sites.d1_databases[0].remote, false);
+  assert.deepEqual(
+    sites.r2_buckets,
+    studio.r2_buckets.filter((bucket) => bucket.binding === 'SITES'),
+  );
+  assert.equal(sites.r2_buckets[0].remote, false);
+  assert.equal(
+    studio.vars.SITES_URL,
+    `http://{slug}.localhost:${new URL(sitesOrigin).port}`,
+  );
 });
 
 test('browser account fixtures reject a runtime outside the disposable test directory', async () => {

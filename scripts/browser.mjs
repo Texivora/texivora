@@ -14,6 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   browserWorkerConfig,
+  sitesWorkerConfig,
   studioOrigin,
   websiteOrigin,
 } from './browser-config.mjs';
@@ -113,6 +114,12 @@ try {
       ]);
     }
   }
+
+  mkdirSync(path.join(directory, 'sites'), { recursive: true });
+  writeFileSync(
+    path.join(directory, 'sites', 'wrangler.json'),
+    JSON.stringify(sitesWorkerConfig(root)),
+  );
 
   const result = spawnSync(
     process.execPath,

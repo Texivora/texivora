@@ -1,5 +1,5 @@
 import { createServerFn } from '@tanstack/react-start';
-import { getOperations } from './backend';
+import { getOperations, getSitesUrl } from './backend';
 import {
   getAppearanceInput,
   getApplicationAccessInput,
@@ -7,6 +7,7 @@ import {
   getInvitationInput,
   getPageInput,
   getProjectInput,
+  getSiteInput,
   getWorkspaceInput,
 } from './input';
 
@@ -38,6 +39,19 @@ export const createProject = createServerFn({ method: 'POST' })
 export const changeProjectType = createServerFn({ method: 'POST' })
   .validator(getProjectInput('changeType'))
   .handler(({ data }) => getOperations().projects.changeType(data));
+export const publishSite = createServerFn({ method: 'POST' })
+  .validator(getSiteInput('publish'))
+  .handler(({ data }) => getOperations().sites.publish(data));
+export const unpublishSite = createServerFn({ method: 'POST' })
+  .validator(getSiteInput('unpublish'))
+  .handler(({ data }) => getOperations().sites.unpublish(data));
+export const listReleases = createServerFn({ method: 'GET' })
+  .validator(getSiteInput('releases'))
+  .handler(async ({ data }) => {
+    const result = await getOperations().sites.releases(data);
+
+    return { ...result, sitesUrl: getSitesUrl() };
+  });
 export const saveAppearance = createServerFn({ method: 'POST' })
   .validator(getAppearanceInput('save'))
   .handler(({ data }) => getOperations().appearance.save(data));

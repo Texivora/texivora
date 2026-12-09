@@ -2,17 +2,23 @@ import { spawn } from 'node:child_process';
 import { createWriteStream, mkdirSync } from 'node:fs';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
-import { studioOrigin, websiteOrigin } from './browser-config.mjs';
+import { sitesOrigin, studioOrigin, websiteOrigin } from './browser-config.mjs';
 
 const app = process.argv[2];
 const runDirectory = process.env.BROWSER_TEST_RUN_DIR;
 
-if (!runDirectory || !['studio', 'website'].includes(app)) {
+if (!runDirectory || !['studio', 'website', 'sites'].includes(app)) {
   throw new Error('Start browser servers through pnpm test:e2e.');
 }
 
 const root = fileURLToPath(new URL('../', import.meta.url));
-const origins = { studio: studioOrigin, website: websiteOrigin };
+const origins = {
+  studio: studioOrigin,
+  website: websiteOrigin,
+  sites: sitesOrigin,
+};
+// The sites Worker reads the releases Studio writes.
+const state = app === 'sites' ? 'studio' : app;
 const config = path.join(runDirectory, app, 'wrangler.json');
 mkdirSync(path.join(runDirectory, 'logs'), { recursive: true });
 const log = createWriteStream(path.join(runDirectory, 'logs', `${app}.log`));
@@ -39,7 +45,7 @@ const server = spawn(
     '--inspector-port',
     '0',
     '--persist-to',
-    path.join(runDirectory, 'state', app),
+    path.join(runDirectory, 'state', state),
     '--log-level',
     'warn',
     '--no-live-reload',

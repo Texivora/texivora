@@ -119,4 +119,6 @@ Step 2 is implemented. Migration `0009` adds the slug columns, the live release 
 
 Step 3 is implemented. `apps/sites` resolves the host to a site slug, then the live release, then the stored file. It also covers 404s, headers and ETag revalidation. Miniflare tests cover cross-site isolation, unpublished, unsupported and deleted-workspace sites, unsafe paths and a release swap. CI does not deploy it; the operator steps are in [development](../docs/development.md). The release key layout moved to the kernel so Studio and the Worker share it.
 
-Steps 4–6 are not started.
+Step 4 is split in two. Step 4a is implemented: owners of an Application or Static site project open Publish from the project header (`panel=publish` in the URL). The dialog asks for the site address on the first publish, prefilled from the project name, then shows the public URL, whether saved pages differ from the live release, Publish changes and Unpublish, and the last ten releases with number, actor, page count, time and the live one marked. `project_releases.list` now returns each release's actor name and page revisions for that comparison. Studio builds the public URL from its `SITES_URL` variable, so an environment without one says publishing is unavailable. The browser test harness now runs the sites Worker against Studio's test data; a browser test publishes, opens the public URL, edits and republishes, then unpublishes. Step 4b adds the page slug and SEO fields, and its browser test follows a page link on the published site.
+
+Steps 4b, 5 and 6 are not started.

@@ -108,7 +108,7 @@ The sites Worker (`apps/sites`) is not deployed by CI. Before its first deployme
 3. apply migration `0009` to production D1;
 4. run `pnpm --filter @texivora/sites exec wrangler deploy --env production`.
 
-Locally, `pnpm dev` also starts it on port 3002 with Studio's local D1 and R2 state, so a site published in local Studio opens at `http://<slug>.localhost:3002`.
+Locally, `pnpm dev` also starts it on port 3002 with Studio's local D1 and R2 state, so a site published in local Studio opens at `http://<slug>.localhost:3002`. Studio's `SITES_URL` variable is the public address pattern it shows owners, with `{slug}` for the site address: `http://{slug}.localhost:3002` locally and `https://{slug}.texivora.app` in production. Alpha has none, so its Publish dialog says publishing is unavailable. Browser tests run the sites Worker on port 3102 against the run's Studio D1 and sites bucket.
 
 Alpha is a config only: its Worker was renamed to texivora-website. `deploy:alpha` would create it again. Before risky database work, run `wrangler d1 time-travel info DB --env production` and keep the bookmark; restore by bookmark, not timestamp.
 

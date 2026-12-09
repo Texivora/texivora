@@ -1,5 +1,9 @@
 import { defineConfig } from '@playwright/test';
-import { studioOrigin, websiteOrigin } from './scripts/browser-config.mjs';
+import {
+  sitesOrigin,
+  studioOrigin,
+  websiteOrigin,
+} from './scripts/browser-config.mjs';
 
 if (!process.env.BROWSER_TEST_RUN_DIR) {
   throw new Error(
@@ -39,6 +43,13 @@ export default defineConfig({
     {
       command: 'node scripts/browser-server.mjs website',
       url: websiteOrigin,
+      reuseExistingServer: false,
+      timeout: 120000,
+    },
+    {
+      command: 'node scripts/browser-server.mjs sites',
+      // The bare origin has no site, so wait for the port instead of a 200.
+      port: Number(new URL(sitesOrigin).port),
       reuseExistingServer: false,
       timeout: 120000,
     },

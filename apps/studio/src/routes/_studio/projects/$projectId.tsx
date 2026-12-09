@@ -26,6 +26,7 @@ import {
 import { cn } from '@texivora/ui/lib/utils';
 import {
   ExternalLink,
+  Globe,
   MoreHorizontal,
   PanelLeft,
   Settings2,
@@ -40,12 +41,16 @@ import { projectTypes } from '../-utils/project-types';
 import { applicationQueryOptions, loadStudioData } from '../-utils/queries';
 import { SharingDialog } from '../applications/-components/sharing-dialog';
 import { PageCreation } from './-components/editor/page-creation';
+import { PublishDialog } from './-components/publish-dialog';
 import { ProjectTools } from './-components/tools';
 import { ProjectTypeChange } from './-components/type-change';
 
 const searchSchema = z.object({
   projectSidebar: z.boolean().optional().catch(undefined),
-  panel: z.enum(['sharing', 'type', 'new-page']).optional().catch(undefined),
+  panel: z
+    .enum(['sharing', 'type', 'new-page', 'publish'])
+    .optional()
+    .catch(undefined),
   type: projectType.optional().catch(undefined),
 });
 
@@ -243,6 +248,20 @@ function Project() {
           )}
         </StudioHeaderSlot>
         <StudioHeaderSlot name='actions'>
+          {canManage && supportsPages(project.type) && (
+            <Button size='sm' variant='outline' asChild>
+              <Link
+                to='.'
+                search={(previous) => ({ ...previous, panel: 'publish' })}
+                aria-label='Publish'
+                title='Publish'
+                className='cursor-pointer'
+              >
+                <Globe className='size-4' />
+                <span className='hidden sm:inline'>Publish</span>
+              </Link>
+            </Button>
+          )}
           {project.externalUrl && (
             <Button variant='ghost' size='icon-sm' asChild>
               <a
@@ -347,6 +366,12 @@ function Project() {
           <PageCreation
             projectId={project.id}
             open={!settingsOpen && panel === 'new-page'}
+          />
+        )}
+        {canManage && supportsPages(project.type) && (
+          <PublishDialog
+            project={project}
+            open={!settingsOpen && panel === 'publish'}
           />
         )}
         {!editorOpen && <Outlet />}

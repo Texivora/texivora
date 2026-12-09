@@ -4,6 +4,7 @@ import {
   pageRevisions,
   projectPages,
   projectReleases,
+  user,
 } from '@texivora/database/schema';
 import {
   AccessDeniedError,
@@ -279,11 +280,13 @@ const makeSites = Effect.gen(function* () {
           id: projectReleases.id,
           number: projectReleases.number,
           actorId: projectReleases.actorId,
+          actorName: user.name,
           size: projectReleases.size,
           pages: projectReleases.pages,
           createdAt: projectReleases.createdAt,
         })
         .from(projectReleases)
+        .innerJoin(user, eq(user.id, projectReleases.actorId))
         .where(and(eq(projectReleases.applicationId, projectId), authorized))
         .orderBy(desc(projectReleases.number))
         .limit(10),
@@ -292,10 +295,17 @@ const makeSites = Effect.gen(function* () {
     return {
       siteSlug: project.siteSlug,
       liveReleaseId: project.liveReleaseId,
-      releases: releases.map(({ pages, ...release }) => ({
-        ...release,
-        pageCount: (JSON.parse(pages) as unknown[]).length,
-      })),
+      // Each release lists the page revisions it contains, so Studio can tell
+      // when saved pages differ from the live site.
+      releases: releases.map(({ pages, ...release }) => {
+        const contents = JSON.parse(pages) as {
+          pageId: string;
+          revision: number;
+          slug: string;
+        }[];
+
+        return { ...release, pages: contents, pageCount: contents.length };
+      }),
     };
   });
 
