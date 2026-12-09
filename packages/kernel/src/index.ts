@@ -15,6 +15,8 @@ export {
 export type { PageDocument, PageLength, PageNode } from './pages';
 export {
   createPageDocument,
+  pageAction,
+  pageAppearance,
   pageDocument,
   pageLength,
   pageName,

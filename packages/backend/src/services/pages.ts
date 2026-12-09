@@ -12,7 +12,7 @@ import {
   RevisionConflictError,
   supportsPages,
 } from '@texivora/kernel';
-import { and, asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { Actor } from './actor';
 import { Applications } from './applications';
@@ -52,7 +52,13 @@ const makePages = Effect.gen(function* () {
       db
         .select()
         .from(projectPages)
-        .where(and(eq(projectPages.applicationId, projectId), authorized))
+        .where(
+          and(
+            eq(projectPages.applicationId, projectId),
+            isNull(projectPages.deletedAt),
+            authorized,
+          ),
+        )
         .orderBy(asc(projectPages.createdAt), asc(projectPages.id)),
     );
   });
@@ -78,6 +84,7 @@ const makePages = Effect.gen(function* () {
           and(
             eq(projectPages.applicationId, projectId),
             eq(projectPages.id, pageId),
+            isNull(projectPages.deletedAt),
             authorized,
           ),
         ),
@@ -138,6 +145,15 @@ const makePages = Effect.gen(function* () {
     const current = yield* getPage(projectId, pageId);
     const name = yield* parseInput(pageName, input.name);
     const document = yield* parseInput(pageDocument, input.document);
+    const targets = document.nodes.flatMap((node) =>
+      node.action?.type === 'page' ? [node.action.pageId] : [],
+    );
+    const validTargets = sql`NOT EXISTS (SELECT 1 FROM json_each(${JSON.stringify(targets)}) target WHERE NOT EXISTS (SELECT 1 FROM project_pages WHERE id = target.value AND application_id = ${projectId} AND deleted_at IS NULL))`;
+    const pages = yield* listPages(projectId);
+
+    if (targets.some((id) => !pages.some((page) => page.id === id))) {
+      return yield* Effect.fail(new AccessDeniedError(undefined));
+    }
 
     if (current.revision !== expectedRevision) {
       return yield* Effect.fail(new RevisionConflictError(undefined));
@@ -146,7 +162,7 @@ const makePages = Effect.gen(function* () {
     const revision = expectedRevision + 1;
     const [, records] = yield* database
       .commit(
-        sql`${authorized} AND EXISTS (SELECT 1 FROM project_pages WHERE id = ${pageId} AND application_id = ${projectId} AND revision = ${expectedRevision})`,
+        sql`${authorized} AND ${validTargets} AND EXISTS (SELECT 1 FROM project_pages WHERE id = ${pageId} AND application_id = ${projectId} AND revision = ${expectedRevision} AND deleted_at IS NULL)`,
         [
           db
             .update(projectPages)
@@ -185,7 +201,43 @@ const makePages = Effect.gen(function* () {
     return { ...records[0]!, document };
   });
 
-  return { listPages, getPage, createPage, savePage };
+  const deletePage = Effect.fnUntraced(function* (
+    projectId: string,
+    pageId: string,
+    expectedRevision: number,
+  ) {
+    const { project, actor, authorized } = yield* scope(projectId);
+    const current = yield* getPage(projectId, pageId);
+
+    if (current.revision !== expectedRevision) {
+      return yield* Effect.fail(new RevisionConflictError(undefined));
+    }
+
+    yield* database.commit(
+      sql`${authorized} AND EXISTS (SELECT 1 FROM project_pages WHERE id = ${pageId} AND application_id = ${projectId} AND revision = ${expectedRevision} AND deleted_at IS NULL) AND (SELECT COUNT(*) FROM project_pages WHERE application_id = ${projectId} AND deleted_at IS NULL) > 1`,
+      [
+        db
+          .update(projectPages)
+          .set({ deletedAt: new Date() })
+          .where(
+            and(
+              eq(projectPages.id, pageId),
+              eq(projectPages.applicationId, projectId),
+            ),
+          ),
+        db.insert(auditEvents).values({
+          id: crypto.randomUUID(),
+          actorId: actor.id,
+          workspaceId: project.workspaceId,
+          applicationId: projectId,
+          operation: 'page.deleted',
+          executionId: execution.id,
+        }),
+      ],
+    );
+  });
+
+  return { listPages, getPage, createPage, savePage, deletePage };
 });
 
 export class Pages extends Context.Service<Pages>()('@texivora/backend/Pages', {

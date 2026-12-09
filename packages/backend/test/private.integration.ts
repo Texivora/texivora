@@ -104,6 +104,12 @@ const memberCalls = {
       }),
   },
   pages: {
+    delete: () =>
+      operations.pages.delete({
+        projectId: id,
+        pageId: id,
+        expectedRevision: 1,
+      }),
     get: () => operations.pages.get({ projectId: id, pageId: id }),
     list: () => operations.pages.list({ projectId: id }),
     create: () => operations.pages.create({ projectId: id, name: 'Page' }),
