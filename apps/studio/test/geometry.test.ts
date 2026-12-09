@@ -1,8 +1,8 @@
 import { createPageDocument } from '@texivora/kernel';
+import { contentHeight } from '@texivora/page-renderer';
 import { describe, expect, it } from 'vite-plus/test';
 import {
   constrainMovement,
-  contentHeight,
   drawBox,
   resizeBox,
   snapMovement,

@@ -95,6 +95,9 @@ importers:
       '@texivora/kernel':
         specifier: workspace:*
         version: link:../../packages/kernel
+      '@texivora/page-renderer':
+        specifier: workspace:*
+        version: link:../../packages/page-renderer
       '@texivora/ui':
         specifier: workspace:*
         version: link:../../packages/ui
@@ -309,6 +312,19 @@ importers:
       zod:
         specifier: ^4.3.6
         version: 4.6.7
+    devDependencies:
+      typescript:
+        specifier: ^6.0.3
+        version: 6.0.3
+      vite-plus:
+        specifier: ^1.5.0
+        version: 1.8.0(@types/node@22.20.7)(@vitest/ui@5.1.1(vitest@5.1.1))(esbuild@0.28.2)(jiti@2.7.0)(playwright@1.65.1)(tsx@4.23.15)(typescript@6.0.3)(yaml@2.9.1)
+
+  packages/page-renderer:
+    dependencies:
+      '@texivora/kernel':
+        specifier: workspace:*
+        version: link:../kernel
     devDependencies:
       typescript:
         specifier: ^6.0.3

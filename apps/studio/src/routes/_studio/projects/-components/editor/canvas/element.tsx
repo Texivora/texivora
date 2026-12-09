@@ -1,9 +1,9 @@
 import type { PageDocument, PageNode } from '@texivora/kernel';
+import { childrenStyle, nodeStyle, sectionId } from '@texivora/page-renderer';
 import { Button } from '@texivora/ui/components/button';
 import { cn } from '@texivora/ui/lib/utils';
 import type { CSSProperties } from 'react';
 import { useElementDrag } from './drag';
-import { contentHeight, cssLength } from './geometry';
 import type { CanvasDraft } from './gestures';
 import { ResizeHandles } from './handles';
 
@@ -30,44 +30,17 @@ export function CanvasElement(props: {
   });
   const isRoot = node.parentId === null;
   const following = preview && props.interactive !== false;
-  const parent = model.nodes.find((item) => item.id === node.parentId);
-  const free = parent?.type === 'rectangle' && parent.layout === 'free';
   const box = draft?.id === node.id && !draft.creating ? draft.box : null;
-  const style: CSSProperties = {
-    position: isRoot ? 'relative' : free ? 'absolute' : 'relative',
-    flexShrink: 0,
-    left: free ? (box?.x ?? node.x) : undefined,
-    top: free ? (box?.y ?? node.y) : undefined,
-    width: box
-      ? `${box.width}px`
-      : isRoot && node.width.unit === '%'
-        ? `${12 * node.width.value}px`
-        : cssLength(node.width),
-    height:
-      isRoot && node.type === 'rectangle' && node.sizing === 'content'
-        ? `${contentHeight(model, node.id)}px`
-        : box
-          ? `${box.height}px`
-          : isRoot && node.height.unit === '%'
-            ? `${8 * node.height.value}px`
-            : cssLength(node.height),
-    backgroundColor: node.appearance?.fill,
-    color: node.appearance?.color,
-    borderColor: node.appearance?.borderColor,
-    borderWidth: node.appearance?.borderWidth,
-    borderStyle: node.appearance?.borderWidth ? 'solid' : undefined,
-    borderRadius: node.type === 'circle' ? undefined : node.appearance?.radius,
-    opacity: node.appearance?.opacity,
-    fontFamily: node.appearance?.fontFamily,
-    fontSize:
-      node.appearance?.fontSize ??
-      (node.type === 'text' && node.variant === 'heading' ? 32 : undefined),
-    fontWeight:
-      node.appearance?.fontWeight ??
-      (node.type === 'text' && node.variant === 'heading' ? 600 : undefined),
-    lineHeight: node.appearance?.lineHeight,
-    textAlign: node.appearance?.textAlign,
-  };
+  const style: CSSProperties = nodeStyle(
+    model,
+    node,
+    typeof window === 'undefined'
+      ? { box }
+      : {
+          box,
+          viewport: { width: window.innerWidth, height: window.innerHeight },
+        },
+  );
   const selected =
     !preview &&
     (props.selectedIds.includes(node.id) ||
@@ -164,14 +137,8 @@ export function CanvasElement(props: {
         <div
           ref={targetRef}
           data-node-children={node.id}
-          className={cn(
-            'relative h-full w-full',
-            following && 'pointer-events-none',
-            node.layout !== 'free' && 'flex',
-            node.layout === 'vertical' && 'flex-col',
-            node.layout === 'horizontal' && 'flex-row',
-          )}
-          style={{ gap: cssLength(node.gap), padding: cssLength(node.padding) }}
+          className={cn(following && 'pointer-events-none')}
+          style={childrenStyle(node)}
         >
           {node.text && (
             <span className='pointer-events-none whitespace-pre-wrap'>
@@ -224,13 +191,4 @@ export function CanvasElement(props: {
         props.selectedIds.length <= 1 && <ResizeHandles />}
     </div>
   );
-}
-
-/** The section anchor a layer name answers to, as used by `#section` links. */
-export function sectionId(name: string) {
-  return name
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]+/g, '-')
-    .replace(/^-+|-+$/g, '');
 }

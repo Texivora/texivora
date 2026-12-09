@@ -1,0 +1,21 @@
+{
+  "name": "@texivora/page-renderer",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc",
+    "test": "vp test run"
+  },
+  "dependencies": {
+    "@texivora/kernel": "workspace:*"
+  },
+  "devDependencies": {
+    "typescript": "^6.0.3",
+    "vite-plus": "^1.5.0"
+  }
+}

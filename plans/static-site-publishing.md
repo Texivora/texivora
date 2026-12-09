@@ -102,3 +102,7 @@ Run formatting, lint, typecheck, unit, integration and browser tests, and the ch
 - **Slug collisions:** backfill and renames need deterministic suffixes and a clear validation message.
 - **Orphaned R2 output:** a failed batch after upload leaves unreferenced files. They are harmless but need a cleanup job before storage grows.
 - **Renderer drift:** if preview and the published site ever diverge, owners lose trust. The shared package and snapshot tests are the guard.
+
+## Status
+
+Step 1 is implemented. `packages/page-renderer` holds the shared styles, content height, section anchors and `renderPage`, and Studio's canvas uses its styles. Studio keeps its own React markup for editing, so the static renderer and the canvas share style rules but not markup; snapshot tests cover the static output. Steps 2–5 are not started, and the three decisions above are still unconfirmed.
