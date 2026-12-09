@@ -24,6 +24,65 @@ const legacy = {
 };
 
 describe('positioned page documents', () => {
+  it('reads version 2 without changing it and validates version 3 presentation and safe actions', () => {
+    const current = createPageDocument();
+    const old = {
+      ...current,
+      version: 2,
+      nodes: current.nodes.map((node) =>
+        Object.fromEntries(
+          Object.entries(node).filter(([key]) => key !== 'sizing'),
+        ),
+      ),
+    };
+    const before = JSON.stringify(old);
+    const upgraded = pageDocument.parse(old);
+    expect(upgraded.version).toBe(3);
+    expect(JSON.stringify(old)).toBe(before);
+    const root = upgraded.nodes[0]!;
+    const document = {
+      ...upgraded,
+      nodes: [
+        root,
+        {
+          ...root,
+          id: 'cta',
+          parentId: 'root',
+          name: 'Get started',
+          isGroup: true,
+          appearance: { fill: '#18274b', fontFamily: 'Arial', fontSize: 24 },
+          action: { type: 'url', url: 'https://example.com' },
+        },
+      ],
+    };
+    expect(pageDocument.safeParse(document).success).toBe(true);
+
+    for (const url of [
+      'javascript:alert(1)',
+      'data:text/html,hello',
+      '//untrusted.test',
+    ]) {
+      expect(
+        pageDocument.safeParse({
+          ...document,
+          nodes: [root, { ...document.nodes[1], action: { type: 'url', url } }],
+        }).success,
+      ).toBe(false);
+    }
+
+    expect(
+      pageDocument.safeParse({
+        ...document,
+        nodes: [
+          root,
+          {
+            ...document.nodes[1],
+            appearance: { fill: 'url(evil)', fontFamily: 'arbitrary-css' },
+          },
+        ],
+      }).success,
+    ).toBe(false);
+  });
   it('leaves space for geometry when upgrading a legacy document near its size limit', () => {
     const document = {
       version: 1,
@@ -49,7 +108,7 @@ describe('positioned page documents', () => {
   it('upgrades legacy content without mutating the input and preserves hierarchy, labels and spacing', () => {
     const before = JSON.stringify(legacy);
     const document = pageDocument.parse(legacy);
-    expect(document.version).toBe(2);
+    expect(document.version).toBe(3);
     expect(document.nodes[0]).toMatchObject({
       type: 'rectangle',
       layout: 'vertical',

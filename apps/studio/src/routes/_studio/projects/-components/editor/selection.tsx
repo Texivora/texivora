@@ -28,6 +28,24 @@ export function SelectionInspector({
         {children}
       </SidebarHeader>
       <SidebarContent className='gap-3 p-4 text-xs'>
+        <Button
+          type='button'
+          variant='outline'
+          size='sm'
+          disabled={disabled || count < 2}
+          onClick={() => onAction('group')}
+        >
+          Group selection
+        </Button>
+        <Button
+          type='button'
+          variant='outline'
+          size='sm'
+          disabled={disabled}
+          onClick={() => onAction('ungroup')}
+        >
+          Ungroup
+        </Button>
         <p className='text-muted-foreground'>
           Shift-click to change the selection. Drag a selected element to move
           the selection together.

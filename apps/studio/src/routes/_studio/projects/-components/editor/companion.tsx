@@ -1,7 +1,10 @@
+import { useForm, useStore } from '@tanstack/react-form';
 import { useQuery } from '@tanstack/react-query';
+import { type PageNode, pageDocument } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
+import type { getPage } from '../../../../../server/functions';
 import { useStudioTabs } from '../../../-components/tabs/state';
-import { pageQueryOptions } from '../../-utils/pages';
+import { addElement, pageQueryOptions } from '../../-utils/pages';
 import { PageCanvas } from './canvas/surface';
 
 export function CompanionBoard({
@@ -10,16 +13,20 @@ export function CompanionBoard({
   name,
   onFocus,
   showTitle = true,
+  tool = 'select',
+  editable = false,
+  contextMenu = true,
 }: {
   projectId: string;
   pageId: string;
   name: string;
   showTitle?: boolean;
   onFocus: (node?: string) => void;
+  tool?: 'select' | PageNode['type'];
+  editable?: boolean;
+  contextMenu?: boolean;
 }) {
   const query = useQuery(pageQueryOptions(projectId, pageId));
-  const tabs = useStudioTabs();
-  const draft = tabs.getDraft(`${projectId}/${pageId}`);
 
   return (
     <section aria-label={`Page board ${name}`} className='w-max'>
@@ -45,13 +52,15 @@ export function CompanionBoard({
             )
           }
         >
-          <PageCanvas
-            document={draft?.values.document ?? query.data.document}
-            selectedId=''
-            preview
-            onSelect={() => undefined}
+          <CompanionEditor
+            key={pageId}
+            initialPage={query.data}
+            tool={tool}
+            editable={editable}
+            contextMenu={contextMenu}
+            // Clicking a page's background focuses it but keeps its selection.
+            onFocus={(node) => onFocus(node === 'root' ? undefined : node)}
             label={`Preview ${name}`}
-            scope={pageId}
           />
         </div>
       ) : query.isError ? (
@@ -72,5 +81,87 @@ export function CompanionBoard({
         </p>
       )}
     </section>
+  );
+}
+
+function CompanionEditor({
+  initialPage,
+  tool,
+  editable,
+  contextMenu,
+  onFocus,
+  label,
+}: {
+  initialPage: Awaited<ReturnType<typeof getPage>>;
+  tool: 'select' | PageNode['type'];
+  editable: boolean;
+  contextMenu: boolean;
+  onFocus: (node?: string) => void;
+  label: string;
+}) {
+  const tabs = useStudioTabs();
+  const key = `${initialPage.applicationId}/${initialPage.id}`;
+  const cached = tabs.getDraft(key);
+  const baseline = cached?.baseline ?? {
+    name: initialPage.name,
+    document: initialPage.document,
+  };
+  const revision = cached?.revision ?? initialPage.revision;
+  const form = useForm({ defaultValues: cached?.values ?? baseline });
+  const document = useStore(form.store, (state) => state.values.document);
+
+  function update(next: typeof document, selected?: string) {
+    const parsed = pageDocument.safeParse(next);
+
+    if (parsed.success) {
+      form.setFieldValue('document', parsed.data);
+      tabs.setDraft(key, {
+        values: { name: form.state.values.name, document: parsed.data },
+        baseline,
+        revision,
+        selection: selected ? [selected] : [],
+      });
+      onFocus(selected);
+    }
+  }
+
+  return (
+    <PageCanvas
+      document={document}
+      selectedId=''
+      preview={!editable}
+      interactive={false}
+      tool={tool}
+      contextMenu={contextMenu}
+      onSelect={(id) => onFocus(id)}
+      label={label}
+      scope={`page-editor-${initialPage.id}`}
+      onCreate={(parentId, type, box) => {
+        const result = addElement(document, parentId, type, box);
+        update(result.document, result.id);
+      }}
+      onChange={(node) =>
+        update(
+          {
+            ...document,
+            nodes: document.nodes.map((item) =>
+              item.id === node.id ? node : item,
+            ),
+          },
+          node.id,
+        )
+      }
+      onChangeNodes={(nodes) =>
+        update(
+          {
+            ...document,
+            nodes: document.nodes.map(
+              (node) => nodes.find((item) => item.id === node.id) ?? node,
+            ),
+          },
+          nodes[0]?.id,
+        )
+      }
+    />
   );
 }

@@ -4,7 +4,7 @@ import { registerOperations } from './register';
 
 export const operations = [
   ...registerOperations('pages', 'list'),
-  ...registerOperations('page', 'read', 'create', 'save'),
+  ...registerOperations('page', 'read', 'create', 'save', 'delete'),
   ...registerOperations('projects', 'list'),
   ...registerOperations('project', 'create', 'change_type'),
   ...registerOperations('appearance', 'read', 'save'),

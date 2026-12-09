@@ -1,8 +1,9 @@
 import type { PageDocument, PageNode } from '@texivora/kernel';
+import { Button } from '@texivora/ui/components/button';
 import { cn } from '@texivora/ui/lib/utils';
 import type { CSSProperties } from 'react';
 import { useElementDrag } from './drag';
-import { cssLength } from './geometry';
+import { contentHeight, cssLength } from './geometry';
 import type { CanvasDraft } from './gestures';
 import { ResizeHandles } from './handles';
 
@@ -11,6 +12,7 @@ export function CanvasElement(props: {
   model: PageDocument;
   selectedId: string;
   preview: boolean;
+  interactive?: boolean;
   tool: 'select' | PageNode['type'];
   draft: CanvasDraft | null;
   scope: string;
@@ -19,6 +21,7 @@ export function CanvasElement(props: {
   selectedIds: string[];
   onSelection?: ((ids: string[]) => void) | undefined;
   onChangeNodes?: ((nodes: PageNode[]) => void) | undefined;
+  onFollow?: ((pageId: string) => void) | undefined;
 }) {
   const { node, model, selectedId, preview, tool, draft, onSelect } = props;
   const { sourceRef, targetRef, dragging, over } = useElementDrag({
@@ -26,6 +29,7 @@ export function CanvasElement(props: {
     enabled: !preview && tool === 'select' && !draft,
   });
   const isRoot = node.parentId === null;
+  const following = preview && props.interactive !== false;
   const parent = model.nodes.find((item) => item.id === node.parentId);
   const free = parent?.type === 'rectangle' && parent.layout === 'free';
   const box = draft?.id === node.id && !draft.creating ? draft.box : null;
@@ -39,11 +43,30 @@ export function CanvasElement(props: {
       : isRoot && node.width.unit === '%'
         ? `${12 * node.width.value}px`
         : cssLength(node.width),
-    height: box
-      ? `${box.height}px`
-      : isRoot && node.height.unit === '%'
-        ? `${8 * node.height.value}px`
-        : cssLength(node.height),
+    height:
+      isRoot && node.type === 'rectangle' && node.sizing === 'content'
+        ? `${contentHeight(model, node.id)}px`
+        : box
+          ? `${box.height}px`
+          : isRoot && node.height.unit === '%'
+            ? `${8 * node.height.value}px`
+            : cssLength(node.height),
+    backgroundColor: node.appearance?.fill,
+    color: node.appearance?.color,
+    borderColor: node.appearance?.borderColor,
+    borderWidth: node.appearance?.borderWidth,
+    borderStyle: node.appearance?.borderWidth ? 'solid' : undefined,
+    borderRadius: node.type === 'circle' ? undefined : node.appearance?.radius,
+    opacity: node.appearance?.opacity,
+    fontFamily: node.appearance?.fontFamily,
+    fontSize:
+      node.appearance?.fontSize ??
+      (node.type === 'text' && node.variant === 'heading' ? 32 : undefined),
+    fontWeight:
+      node.appearance?.fontWeight ??
+      (node.type === 'text' && node.variant === 'heading' ? 600 : undefined),
+    lineHeight: node.appearance?.lineHeight,
+    textAlign: node.appearance?.textAlign,
   };
   const selected =
     !preview &&
@@ -55,6 +78,11 @@ export function CanvasElement(props: {
       ref={sourceRef}
       data-element-id={node.id}
       data-element-type={node.type}
+      data-element-group={
+        node.type === 'rectangle' && node.isGroup ? true : undefined
+      }
+      id={`element-${node.id}`}
+      data-section={node.name ? sectionId(node.name) : undefined}
       data-selected={selected ? true : undefined}
       style={style}
       tabIndex={preview ? undefined : 0}
@@ -63,7 +91,7 @@ export function CanvasElement(props: {
       onClick={(event) => {
         if (!preview) {
           event.stopPropagation();
-          onSelect(node.id, event.shiftKey);
+          onSelect(node.id, event.shiftKey || event.ctrlKey || event.metaKey);
         }
       }}
       onKeyDown={(event) => {
@@ -73,7 +101,7 @@ export function CanvasElement(props: {
           (event.key === 'Enter' || event.key === ' ')
         ) {
           event.preventDefault();
-          onSelect(node.id, event.shiftKey);
+          onSelect(node.id, event.shiftKey || event.ctrlKey || event.metaKey);
         }
       }}
       className={cn(
@@ -89,14 +117,56 @@ export function CanvasElement(props: {
         selected && 'outline-2 outline-primary',
         dragging && 'opacity-30',
         over && 'ring-2 ring-primary',
+        // Elements without an action let clicks reach an ancestor's action.
+        following &&
+          (node.action ? 'pointer-events-auto' : 'pointer-events-none'),
       )}
     >
+      {/* Painted beneath children so the deepest action under the pointer wins. */}
+      {following &&
+        node.action &&
+        (node.action.type === 'url' ? (
+          <a
+            href={node.action.url}
+            className='absolute inset-0 cursor-pointer'
+            onClick={(event) => {
+              const url = node.action?.type === 'url' ? node.action.url : '';
+
+              if (url.startsWith('#')) {
+                // Section links scroll the canvas instead of changing the Studio URL.
+                event.preventDefault();
+                event.currentTarget
+                  .closest('[data-page-surface]')
+                  ?.querySelector(`[data-section="${sectionId(url.slice(1))}"]`)
+                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+              }
+            }}
+            aria-label={
+              node.name ??
+              ((node.type !== 'circle' ? node.text : '') || 'Open link')
+            }
+          />
+        ) : (
+          <Button
+            variant='ghost'
+            type='button'
+            className='absolute inset-0 h-full w-full cursor-pointer bg-transparent p-0 hover:bg-transparent'
+            aria-label={node.name ?? 'Open page'}
+            onClick={(event) => {
+              event.stopPropagation();
+              props.onFollow?.(
+                node.action!.type === 'page' ? node.action!.pageId : '',
+              );
+            }}
+          />
+        ))}
       {node.type === 'rectangle' ? (
         <div
           ref={targetRef}
           data-node-children={node.id}
           className={cn(
             'relative h-full w-full',
+            following && 'pointer-events-none',
             node.layout !== 'free' && 'flex',
             node.layout === 'vertical' && 'flex-col',
             node.layout === 'horizontal' && 'flex-row',
@@ -132,11 +202,18 @@ export function CanvasElement(props: {
       ) : (
         node.type === 'text' &&
         (node.variant === 'heading' ? (
-          <h2 className='pointer-events-none whitespace-pre-wrap text-3xl font-semibold break-words'>
+          <h2
+            style={{
+              fontSize: 'inherit',
+              fontWeight: 'inherit',
+              lineHeight: 'inherit',
+            }}
+            className='pointer-events-none whitespace-pre-wrap break-words'
+          >
             {node.text}
           </h2>
         ) : (
-          <p className='pointer-events-none whitespace-pre-wrap leading-relaxed break-words'>
+          <p className='pointer-events-none whitespace-pre-wrap break-words'>
             {node.text}
           </p>
         ))
@@ -147,4 +224,13 @@ export function CanvasElement(props: {
         props.selectedIds.length <= 1 && <ResizeHandles />}
     </div>
   );
+}
+
+/** The section anchor a layer name answers to, as used by `#section` links. */
+export function sectionId(name: string) {
+  return name
+    .trim()
+    .toLowerCase()
+    .replace(/[^a-z0-9_-]+/g, '-')
+    .replace(/^-+|-+$/g, '');
 }

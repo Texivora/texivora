@@ -94,6 +94,101 @@ it('creates a starter Home with the project and returns a validated document', a
   );
 });
 
+it('deletes pages with scope checks and an atomic audit while retaining revisions and the final page', async () => {
+  const { owner, client, stranger, project, sibling, executionId } =
+    await fixture();
+  const page = await owner.createPage(project.id, 'Delete me');
+  await expect(client.deletePage(project.id, page.id, 1)).rejects.toThrow();
+  await expect(stranger.deletePage(project.id, page.id, 1)).rejects.toThrow();
+  await expect(owner.deletePage(sibling.id, page.id, 1)).rejects.toThrow();
+  await expect(owner.deletePage(project.id, page.id, 2)).rejects.toThrow();
+  await owner.deletePage(project.id, page.id, 1);
+  expect((await owner.listPages(project.id)).map((item) => item.id)).toEqual([
+    project.id,
+  ]);
+  await expect(owner.getPage(project.id, page.id)).rejects.toThrow();
+  await expect(
+    owner.savePage(project.id, page.id, 1, {
+      name: 'Revive',
+      document: page.document,
+    }),
+  ).rejects.toThrow();
+  expect(
+    await db
+      .select()
+      .from(pageRevisions)
+      .where(eq(pageRevisions.pageId, page.id)),
+  ).toHaveLength(1);
+  expect(
+    await db
+      .select()
+      .from(auditEvents)
+      .where(
+        and(
+          eq(auditEvents.applicationId, project.id),
+          eq(auditEvents.operation, 'page.deleted'),
+        ),
+      ),
+  ).toMatchObject([{ executionId }]);
+  await expect(owner.deletePage(project.id, project.id, 1)).rejects.toThrow();
+});
+
+it('allows local page actions and explains sibling and deleted targets', async () => {
+  const { owner, project, sibling } = await fixture();
+  const page = await owner.createPage(project.id, 'Target');
+  const document = createPageDocument();
+  document.nodes.push({
+    ...document.nodes[0]!,
+    id: 'button',
+    parentId: 'root',
+    action: { type: 'page', pageId: sibling.id },
+  });
+  await expect(
+    owner.savePage(project.id, project.id, 1, { name: 'Home', document }),
+  ).rejects.toMatchObject({ code: 'invalid_page_link' });
+  document.nodes[1] = {
+    ...document.nodes[1]!,
+    action: { type: 'page', pageId: page.id },
+  };
+  const saved = await owner.savePage(project.id, project.id, 1, {
+    name: 'Home',
+    document,
+  });
+  expect(saved.document.nodes[1]?.action).toEqual({
+    type: 'page',
+    pageId: page.id,
+  });
+  await owner.deletePage(project.id, page.id, 1);
+  await expect(
+    owner.savePage(project.id, project.id, 2, { name: 'Home', document }),
+  ).rejects.toMatchObject({ code: 'invalid_page_link' });
+  const { action: _removed, ...unlinked } = document.nodes[1]!;
+  document.nodes[1] = unlinked;
+  await expect(
+    owner.savePage(project.id, project.id, 2, { name: 'Home', document }),
+  ).resolves.toMatchObject({ revision: 3 });
+});
+
+it('rolls back page deletion when its audit cannot commit', async () => {
+  const { owner, project } = await fixture();
+  const page = await owner.createPage(project.id, 'Keep me');
+  await binding
+    .prepare(
+      "CREATE TRIGGER reject_page_delete BEFORE INSERT ON audit_events WHEN NEW.operation = 'page.deleted' BEGIN SELECT RAISE(ABORT, 'test'); END",
+    )
+    .run();
+
+  try {
+    await expect(owner.deletePage(project.id, page.id, 1)).rejects.toThrow();
+    expect(await owner.getPage(project.id, page.id)).toMatchObject({
+      name: 'Keep me',
+      revision: 1,
+    });
+  } finally {
+    await binding.prepare('DROP TRIGGER reject_page_delete').run();
+  }
+});
+
 it('creates and renames pages with immutable revisions and correlated audit', async () => {
   const { owner, project, sibling, executionId } = await fixture();
   const page = await owner.createPage(project.id, 'About');
@@ -261,7 +356,7 @@ it('rolls back document, revision and metadata when audit insertion fails', asyn
   }
 });
 
-it('reads legacy shapes without rewriting revisions and persists version 2 geometry and units', async () => {
+it('reads legacy shapes without rewriting revisions and persists current geometry and units', async () => {
   const { owner, project, client, stranger, sibling } = await fixture();
   const legacy = {
     version: 1,
@@ -294,7 +389,7 @@ it('reads legacy shapes without rewriting revisions and persists version 2 geome
     document: JSON.stringify(legacy),
   });
   const page = await owner.getPage(project.id, pageId);
-  expect(page.document.version).toBe(2);
+  expect(page.document.version).toBe(3);
   expect(page.document.nodes[1]).toMatchObject({
     type: 'rectangle',
     text: 'Preserved action label',

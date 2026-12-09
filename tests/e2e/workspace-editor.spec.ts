@@ -116,6 +116,15 @@ test('fit and wheel zoom, hover navigation, native keycaps and multi-selection a
   await page.screenshot({ path: testInfo.outputPath('fitted-workspace.png') });
 });
 
+/** Clicks the page background of the split pane showing a page that is not being edited. */
+async function focusSplitPage(page: Page, name: string) {
+  await page
+    .getByLabel(`Preview ${name}`, { exact: true })
+    .locator('[data-element-id="root"]')
+    .click({ position: { x: 5, y: 5 } });
+  await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(name);
+}
+
 test('split panes choose pages, auto-open a sole companion and keep separate zoom and drafts', async ({
   page,
 }, testInfo) => {
@@ -127,9 +136,10 @@ test('split panes choose pages, auto-open a sole companion and keep separate zoo
   );
   const workspace = await createWorkspace(page, 'Split workspace');
   await createApplication(page, workspace, 'Split project');
+  // A single page can be compared with itself in split view.
   await expect(
     page.getByRole('radio', { name: 'Split view', exact: true }),
-  ).toBeDisabled();
+  ).toBeEnabled();
   await addPage(page, 'About');
   await page.getByRole('radio', { name: 'Split view', exact: true }).click();
   await expect(
@@ -139,8 +149,8 @@ test('split panes choose pages, auto-open a sole companion and keep separate zoo
     page.getByRole('region', { name: 'Right canvas', exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByRole('button', { name: 'Edit Home', exact: true }),
-  ).toBeVisible();
+    page.getByRole('combobox', { name: 'Right pane page', exact: true }),
+  ).toContainText('Home');
   await expect(
     page.getByRole('region', { name: 'Choose a split page' }),
   ).toHaveCount(0);
@@ -170,12 +180,12 @@ test('split panes choose pages, auto-open a sole companion and keep separate zoo
     .poll(async () => Number(await right.getAttribute('data-zoom')))
     .toBeGreaterThan(oldRight);
   await expect(left).toHaveAttribute('data-zoom', oldLeft!);
-  await page.getByRole('button', { name: 'Edit Home', exact: true }).click();
+  await focusSplitPage(page, 'Home');
   await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(
     'Home',
   );
   await expect(
-    page.getByRole('button', { name: 'Edit Contact', exact: true }),
+    page.getByLabel('Preview Contact', { exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole('complementary', { name: 'Project tools' }),
@@ -201,11 +211,11 @@ test('split panes choose pages, auto-open a sole companion and keep separate zoo
     .getByLabel('Page canvas', { exact: true })
     .locator(`[data-element-id="${selectedNode}"]`)
     .click();
-  await page.getByRole('button', { name: 'Edit Contact', exact: true }).click();
+  await focusSplitPage(page, 'Contact');
   await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(
     'Contact',
   );
-  await page.getByRole('button', { name: 'Edit Home', exact: true }).click();
+  await focusSplitPage(page, 'Home');
   await expect(page.getByLabel('Text content')).toHaveValue(
     'Draft in right pane',
   );
@@ -217,8 +227,8 @@ test('split panes choose pages, auto-open a sole companion and keep separate zoo
     page.getByRole('combobox', { name: 'Canvas zoom', exact: true }),
   ).toContainText('50%');
   await page.getByLabel('Text content').fill('Updated draft in right pane');
-  await page.getByRole('button', { name: 'Edit Contact', exact: true }).click();
-  await page.getByRole('button', { name: 'Edit Home', exact: true }).click();
+  await focusSplitPage(page, 'Contact');
+  await focusSplitPage(page, 'Home');
   await expect(page.getByLabel('Text content')).toHaveValue(
     'Updated draft in right pane',
   );

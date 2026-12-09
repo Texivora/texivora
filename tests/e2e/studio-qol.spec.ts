@@ -311,7 +311,7 @@ test('canvas bounds constrain dragging and Overview keeps page positions when fo
   await page.mouse.up();
   await expect(home).not.toHaveAttribute('data-board-position', homePosition!);
   const nextPosition = await home.getAttribute('data-board-position');
-  await page.getByRole('button', { name: 'Edit Home', exact: true }).click();
+  // Moving a page board also makes it the edited page.
   await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(
     'Home',
   );

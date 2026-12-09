@@ -22,7 +22,7 @@ const geometry = {
     'Enter a positive height.',
   ),
 };
-export const pageNode = z.discriminatedUnion('type', [
+const legacyPageNode = z.discriminatedUnion('type', [
   z
     .object({
       ...geometry,
@@ -44,67 +44,70 @@ export const pageNode = z.discriminatedUnion('type', [
     .strict(),
 ]);
 
-export const positionedPageDocument = z
+const legacyPositionedPageDocument = z
   .object({
     version: z.literal(2),
-    nodes: z.array(pageNode).min(1).max(100),
+    nodes: z.array(legacyPageNode).min(1).max(100),
   })
   .strict()
-  .superRefine((document, context) => {
-    const nodes = new Map(document.nodes.map((node) => [node.id, node]));
-    const roots = document.nodes.filter((node) => node.parentId === null);
+  .superRefine(validatePageDocument);
 
-    if (
-      nodes.size !== document.nodes.length ||
-      roots.length !== 1 ||
-      roots[0]?.type !== 'rectangle'
-    ) {
-      context.addIssue({
-        code: 'custom',
-        message: 'Use unique elements and one page rectangle.',
-      });
-    }
+function validatePageDocument(
+  document: { nodes: z.infer<typeof legacyPageNode>[] },
+  context: z.RefinementCtx,
+) {
+  const nodes = new Map(document.nodes.map((node) => [node.id, node]));
+  const roots = document.nodes.filter((node) => node.parentId === null);
 
-    for (const node of document.nodes) {
-      const ancestors = new Set([node.id]);
-      let parentId = node.parentId;
+  if (
+    nodes.size !== document.nodes.length ||
+    roots.length !== 1 ||
+    roots[0]?.type !== 'rectangle'
+  ) {
+    context.addIssue({
+      code: 'custom',
+      message: 'Use unique elements and one page rectangle.',
+    });
+  }
 
-      while (parentId !== null) {
-        const parent = nodes.get(parentId);
+  for (const node of document.nodes) {
+    const ancestors = new Set([node.id]);
+    let parentId = node.parentId;
 
-        if (
-          parent?.type !== 'rectangle' ||
-          ancestors.has(parentId) ||
-          ancestors.size > 12
-        ) {
-          context.addIssue({
-            code: 'custom',
-            message:
-              'Elements must belong to a rectangle without circular or deeply nested relationships.',
-          });
-          break;
-        }
+    while (parentId !== null) {
+      const parent = nodes.get(parentId);
 
-        ancestors.add(parentId);
-        parentId = parent.parentId;
+      if (
+        parent?.type !== 'rectangle' ||
+        ancestors.has(parentId) ||
+        ancestors.size > 12
+      ) {
+        context.addIssue({
+          code: 'custom',
+          message:
+            'Elements must belong to a rectangle without circular or deeply nested relationships.',
+        });
+        break;
       }
-    }
 
-    if (
-      new TextEncoder().encode(JSON.stringify(document)).byteLength > 131072
-    ) {
-      context.addIssue({
-        code: 'custom',
-        message: 'Keep this page under 128 KiB.',
-      });
+      ancestors.add(parentId);
+      parentId = parent.parentId;
     }
-  });
+  }
 
-export const pageDocument = z.union([
-  positionedPageDocument,
+  if (new TextEncoder().encode(JSON.stringify(document)).byteLength > 131072) {
+    context.addIssue({
+      code: 'custom',
+      message: 'Keep this page under 128 KiB.',
+    });
+  }
+}
+
+const legacyPageReader = z.union([
+  legacyPositionedPageDocument,
   legacyPageDocument
     .transform(
-      (document): z.input<typeof positionedPageDocument> => ({
+      (document): z.input<typeof legacyPositionedPageDocument> => ({
         version: 2 as const,
         nodes: document.nodes.map((node) => {
           const geometry = {
@@ -172,6 +175,94 @@ export const pageDocument = z.union([
         }),
       }),
     )
+    .pipe(legacyPositionedPageDocument),
+]);
+
+const color = z.string().regex(/^(?:#[0-9a-fA-F]{3,8}|transparent)$/);
+export const pageAppearance = z
+  .object({
+    fill: color.optional(),
+    color: color.optional(),
+    borderColor: color.optional(),
+    borderWidth: z.number().min(0).max(100).optional(),
+    radius: z.number().min(0).max(10000).optional(),
+    opacity: z.number().min(0).max(1).optional(),
+    fontFamily: z
+      .enum([
+        'sans-serif',
+        'serif',
+        'monospace',
+        'Arial',
+        'Georgia',
+        'Verdana',
+        'Trebuchet MS',
+      ])
+      .optional(),
+    fontSize: z.number().min(1).max(1000).optional(),
+    fontWeight: z
+      .enum(['300', '400', '500', '600', '700', '800', '900'])
+      .optional(),
+    lineHeight: z.number().min(0.5).max(5).optional(),
+    textAlign: z.enum(['left', 'center', 'right', 'justify']).optional(),
+  })
+  .strict();
+export const pageAction = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('page'), pageId: z.uuid() }).strict(),
+  z
+    .object({
+      type: z.literal('url'),
+      url: z
+        .string()
+        .trim()
+        .min(1)
+        .max(2048)
+        .refine((value) => {
+          if (/^#[a-zA-Z0-9_-]+$/.test(value)) {
+            return true;
+          }
+
+          try {
+            return ['https:', 'http:', 'mailto:', 'tel:'].includes(
+              new URL(value).protocol,
+            );
+          } catch {
+            return false;
+          }
+        }, 'Use an https, http, email, telephone or section link.'),
+    })
+    .strict(),
+]);
+const presentation = {
+  name: z.string().trim().min(1).max(100).optional(),
+  appearance: pageAppearance.optional(),
+  action: pageAction.optional(),
+};
+export const pageNode = z.discriminatedUnion('type', [
+  legacyPageNode.options[0].extend({
+    ...presentation,
+    isGroup: z.boolean().optional(),
+    sizing: z.enum(['fixed', 'content']).optional(),
+  }),
+  legacyPageNode.options[1].extend(presentation),
+  legacyPageNode.options[2].extend(presentation),
+]);
+export const positionedPageDocument = z
+  .object({
+    version: z.literal(3),
+    nodes: z.array(pageNode).min(1).max(100),
+  })
+  .strict()
+  .superRefine(validatePageDocument);
+export const pageDocument = z.union([
+  positionedPageDocument,
+  legacyPageReader
+    .transform((document) => ({
+      ...document,
+      version: 3 as const,
+      nodes: document.nodes.map((node) =>
+        node.parentId === null ? { ...node, sizing: 'content' as const } : node,
+      ),
+    }))
     .pipe(positionedPageDocument),
 ]);
 export const pageName = z
@@ -185,7 +276,7 @@ export type PageLength = z.infer<typeof pageLength>;
 
 export function createPageDocument() {
   return positionedPageDocument.parse({
-    version: 2,
+    version: 3,
     nodes: [
       {
         id: 'root',
@@ -199,6 +290,7 @@ export function createPageDocument() {
         gap: { value: 0, unit: 'px' },
         padding: { value: 0, unit: 'px' },
         text: '',
+        sizing: 'content',
       },
     ],
   });

@@ -1,7 +1,7 @@
 import { useForm, useStore } from '@tanstack/react-form';
 import { useHotkey } from '@tanstack/react-hotkeys';
 import { useQueryClient } from '@tanstack/react-query';
-import { useBlocker } from '@tanstack/react-router';
+import { useBlocker, useRouter } from '@tanstack/react-router';
 import {
   type PageDocument,
   type PageNode,
@@ -27,7 +27,14 @@ import { Sidebar, SidebarProvider } from '@texivora/ui/components/sidebar';
 import { useIsMobile } from '@texivora/ui/hooks/use-mobile';
 import { cn } from '@texivora/ui/lib/utils';
 import { PanelRight, Save } from 'lucide-react';
-import { type ComponentProps, useState } from 'react';
+import {
+  type ComponentProps,
+  type CSSProperties,
+  startTransition,
+  useOptimistic,
+  useRef,
+  useState,
+} from 'react';
 import { DndProvider } from 'react-dnd';
 import { MultiBackend } from 'react-dnd-multi-backend';
 import { z } from 'zod';
@@ -39,6 +46,12 @@ import {
   settingsSearchSchema,
 } from '../../../-settings/location';
 import { hasOpenDialog, studioKeys } from '../../../-utils/keybindings';
+import {
+  groupLayers,
+  measureLayers,
+  reorderLayer,
+  ungroupLayers,
+} from '../../-utils/layers';
 import {
   addElement,
   moveElement,
@@ -53,6 +66,7 @@ import type { SelectionAction } from './canvas/menu';
 import { CanvasDragPreview } from './canvas/preview';
 import { PageCanvas } from './canvas/surface';
 import { ElementInspector } from './inspector';
+import { EditorLayers } from './layers';
 import { PageSwitcher } from './page-switcher';
 import { SelectionInspector } from './selection';
 import { EditorToolbar } from './toolbar';
@@ -94,7 +108,12 @@ export function PageEditorForm({
   zoom?: number | undefined;
   sideZoom?: number | undefined;
   focusedPane: 'left' | 'right';
-  onFocusPage: (id: string, pane: 'left' | 'right', node?: string) => void;
+  onFocusPage: (
+    id: string,
+    pane: 'left' | 'right',
+    node?: string,
+    mode?: 'page' | 'overview' | 'split',
+  ) => void;
   selectedIds: string[];
   onSelection: (ids: string[]) => void;
   onCanvasMode: (
@@ -105,11 +124,22 @@ export function PageEditorForm({
   onZoom: (zoom: number | undefined, pane?: 'left' | 'right') => void;
   onSelect: (id: string) => void;
   onPreview: () => void;
-  onInspector: () => void;
+  onInspector: (next?: 'open' | 'closed') => Promise<void>;
   onQuickInspector: (open: boolean) => void;
 }) {
   const queryClient = useQueryClient();
+  const router = useRouter();
   const isMobile = useIsMobile();
+  const [visibleInspector, setVisibleInspector] = useOptimistic(inspector);
+
+  function toggleInspector() {
+    const next = visibleInspector === 'open' ? 'closed' : 'open';
+    startTransition(async () => {
+      setVisibleInspector(next);
+      await onInspector(next);
+    });
+  }
+
   const tabs = useStudioTabs();
   const draftKey = `${initialPage.applicationId}/${initialPage.id}`;
   const cachedDraft = tabs.getDraft(draftKey);
@@ -121,6 +151,8 @@ export function PageEditorForm({
       },
   );
   const formId = `page-editor-${initialPage.id}`;
+  // Companion boards render their own surfaces, so measure this canvas directly.
+  const surfaceRef = useRef<HTMLDivElement>(null);
   const [tool, setTool] = useState<'select' | PageNode['type']>('select');
   const [revision, setRevision] = useState(
     cachedDraft?.revision ?? initialPage.revision,
@@ -308,6 +340,23 @@ export function PageEditorForm({
 
     const roots = selectionRoots(document, selection);
 
+    if (action === 'group' || action === 'ungroup') {
+      const surface = surfaceRef.current;
+
+      if (surface) {
+        const result =
+          action === 'group'
+            ? groupLayers(document, selection, measureLayers(surface))
+            : ungroupLayers(document, selection, measureLayers(surface));
+
+        if (update(result.document)) {
+          onSelection(result.ids);
+        }
+      }
+
+      return;
+    }
+
     if (action === 'clear') {
       onSelection([]);
 
@@ -399,6 +448,16 @@ export function PageEditorForm({
     enabled: !preview,
     ignoreInputs: true,
   });
+  useHotkey('Mod+G', () => shortcut('group'), {
+    enabled: !preview,
+    ignoreInputs: true,
+    preventDefault: true,
+  });
+  useHotkey('Mod+Shift+G', () => shortcut('ungroup'), {
+    enabled: !preview,
+    ignoreInputs: true,
+    preventDefault: true,
+  });
 
   const controls = {
     node: selected,
@@ -426,7 +485,7 @@ export function PageEditorForm({
       aria-label='Collapse inspector'
       title='Collapse inspector'
       className='cursor-pointer'
-      onClick={onInspector}
+      onClick={toggleInspector}
     >
       <PanelRight />
     </Button>
@@ -467,6 +526,7 @@ export function PageEditorForm({
       <form
         id={formId}
         aria-label='Page editor'
+        data-editor-page={initialPage.id}
         className='flex h-full min-h-0 flex-col'
         onSubmit={(event) => {
           event.preventDefault();
@@ -474,6 +534,39 @@ export function PageEditorForm({
           void form.handleSubmit();
         }}
       >
+        {!preview && (
+          <StudioHeaderSlot name='layers'>
+            <EditorLayers
+              document={document}
+              selectedIds={selection}
+              onSelect={select}
+              onAction={action}
+              onChange={(node) =>
+                update({
+                  ...document,
+                  nodes: document.nodes.map((item) =>
+                    item.id === node.id ? node : item,
+                  ),
+                })
+              }
+              onReorder={(id, target, placement) => {
+                const surface = surfaceRef.current;
+
+                if (surface) {
+                  update(
+                    reorderLayer(
+                      document,
+                      id,
+                      target,
+                      placement,
+                      measureLayers(surface),
+                    ),
+                  );
+                }
+              }}
+            />
+          </StudioHeaderSlot>
+        )}
         {!isMobile && (
           <StudioHeaderSlot name='heading'>{pageNameControl}</StudioHeaderSlot>
         )}
@@ -517,15 +610,24 @@ export function PageEditorForm({
         )}
         <SidebarProvider
           keyboardShortcut={false}
-          open={inspector === 'open'}
+          open={visibleInspector === 'open'}
+          // Phones and tablets stack the inspector under the canvas; wide
+          // screens animate it in as a side column.
           className={cn(
-            'grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-auto',
-            inspector === 'open' &&
+            'grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden lg:grid-cols-[minmax(0,1fr)_var(--inspector-width)] lg:transition-[grid-template-columns] lg:duration-150 lg:ease-out motion-reduce:transition-none',
+            visibleInspector === 'open' &&
               !preview &&
-              'grid-rows-[minmax(18rem,1fr)_auto] lg:grid-cols-[minmax(0,1fr)_17rem] lg:grid-rows-1',
+              'max-lg:grid-rows-[minmax(18rem,1fr)_auto] max-lg:overflow-auto',
           )}
+          style={
+            {
+              '--inspector-width':
+                visibleInspector === 'open' && !preview ? '17rem' : '0rem',
+            } as CSSProperties
+          }
         >
           <CanvasBoundary
+            document={document}
             scope={formId}
             onChangeNodes={(nodes) =>
               update({
@@ -553,10 +655,13 @@ export function PageEditorForm({
               onMode={onCanvasMode}
               onPages={onOpenPages}
               onZoom={onZoom}
+              tool={tool}
             >
               <PageCanvas
                 document={document}
+                contextMenu={canvasMode !== 'overview'}
                 scope={formId}
+                surfaceRef={surfaceRef}
                 selectedId={selected.id}
                 selectedIds={selection}
                 onSelection={onSelection}
@@ -575,34 +680,51 @@ export function PageEditorForm({
                 onCreate={add}
                 onChange={(node) => controls.onChange(node)}
                 onSelect={disabled ? () => undefined : select}
+                onFollow={(pageId) =>
+                  void tabs.navigate(
+                    router.buildLocation({
+                      to: '/projects/$projectId/pages/$pageId',
+                      params: { projectId: initialPage.applicationId, pageId },
+                      search: { view: 'preview' },
+                    }).href,
+                  )
+                }
               />
             </EditorViews>
             <EditorToolbar
               disabled={disabled}
               full={document.nodes.length >= 100}
               preview={preview}
-              inspector={inspector === 'open'}
+              inspector={visibleInspector === 'open'}
               tool={tool}
               onTool={setTool}
               onPreview={onPreview}
-              onInspector={onInspector}
+              onInspector={toggleInspector}
             />
-            {!preview && inspector !== 'open' && (
+            {!preview && visibleInspector !== 'open' && (
               <InspectorWidget
                 {...controls}
                 selectionCount={selection.length}
                 onAction={action}
-                open={inspector === 'floating'}
+                open={visibleInspector === 'floating'}
                 onOpenChange={onQuickInspector}
-                onExpand={onInspector}
+                onExpand={toggleInspector}
               />
             )}
           </CanvasBoundary>
-          {inspector === 'open' && !preview && (
+          <div
+            aria-hidden={visibleInspector !== 'open' || preview}
+            inert={visibleInspector !== 'open' || preview}
+            className={cn(
+              'relative min-h-0 overflow-hidden transition-opacity duration-150 motion-reduce:transition-none',
+              (visibleInspector !== 'open' || preview) &&
+                'opacity-0 max-lg:hidden',
+            )}
+          >
             <Sidebar
               side='right'
               collapsible='none'
-              className='min-h-0 w-full bg-card lg:w-68'
+              className='min-h-0 w-full bg-card lg:absolute lg:inset-y-0 lg:right-0 lg:h-full lg:w-68'
             >
               {selection.length > 1 ? (
                 <SelectionInspector
@@ -618,7 +740,7 @@ export function PageEditorForm({
                 </ElementInspector>
               )}
             </Sidebar>
-          )}
+          </div>
         </SidebarProvider>
       </form>
       <AlertDialog

@@ -8,6 +8,7 @@ export { authorizeApplication } from './authorization';
 export {
   AccessDeniedError,
   AuthenticationRequiredError,
+  InvalidPageLinkError,
   PayloadTooLargeError,
   PlatformError,
   RevisionConflictError,
@@ -15,6 +16,8 @@ export {
 export type { PageDocument, PageLength, PageNode } from './pages';
 export {
   createPageDocument,
+  pageAction,
+  pageAppearance,
   pageDocument,
   pageLength,
   pageName,

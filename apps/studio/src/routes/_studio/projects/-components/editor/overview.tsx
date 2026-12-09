@@ -1,12 +1,12 @@
+import type { PageNode } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import { cn } from '@texivora/ui/lib/utils';
 import { GripHorizontal } from 'lucide-react';
-import { type ReactNode, useRef, useState } from 'react';
-import { useDrag, useDrop } from 'react-dnd';
+import { type PointerEvent, type ReactNode, useRef, useState } from 'react';
 import { useStudioTabs } from '../../../-components/tabs/state';
+import { clickedElement } from '../../-utils/selection';
 import { CompanionBoard } from './companion';
-
-const boardType = 'texivora-overview-board';
+import { PageMenu } from './page-menu';
 
 export function OverviewCanvas({
   projectId,
@@ -14,10 +14,12 @@ export function OverviewCanvas({
   pages,
   onFocus,
   children,
+  tool,
 }: {
   projectId: string;
   pageId: string;
-  pages: { id: string; name: string }[];
+  pages: { id: string; name: string; revision: number }[];
+  tool: 'select' | PageNode['type'];
   onFocus: (id: string, node?: string) => void;
   children: ReactNode;
 }) {
@@ -57,135 +59,225 @@ export function OverviewCanvas({
       }),
     );
   });
-  const [, drop] = useDrop<{
-    id: string;
-    position: { x: number; y: number };
-    scale: number;
-  }>(
-    () => ({
-      accept: boardType,
-      drop: (item, monitor) => {
-        const delta = monitor.getDifferenceFromInitialOffset();
+  const currentPositions = { ...positions };
 
-        if (delta) {
-          const position = {
-            x: Math.max(0, Math.round(item.position.x + delta.x / item.scale)),
-            y: Math.max(0, Math.round(item.position.y + delta.y / item.scale)),
-          };
-          tabs.setBoardPosition(`${projectId}/${item.id}`, position);
-          setPositions((previous) => ({ ...previous, [item.id]: position }));
-        }
+  for (const [index, page] of pages.entries()) {
+    if (!currentPositions[page.id]) {
+      let slot = index;
+      let position = { x: (slot % 3) * 1400, y: Math.floor(slot / 3) * 1100 };
 
-        return { board: true };
-      },
-    }),
-    [projectId, tabs],
-  );
+      while (
+        Object.values(currentPositions).some(
+          (item) => item.x === position.x && item.y === position.y,
+        )
+      ) {
+        slot++;
+        position = { x: (slot % 3) * 1400, y: Math.floor(slot / 3) * 1100 };
+      }
+
+      currentPositions[page.id] = position;
+      tabs.setBoardPosition(`${projectId}/${page.id}`, position);
+      setPositions(currentPositions);
+    }
+  }
+
+  const move = (id: string, position: { x: number; y: number }) => {
+    tabs.setBoardPosition(`${projectId}/${id}`, position);
+    setPositions((previous) => ({ ...previous, [id]: position }));
+  };
+
   const width = Math.max(
     1400,
-    ...Object.values(positions).map((position) => position.x + 1400),
+    ...Object.values(currentPositions).map((position) => position.x + 1400),
   );
   const height = Math.max(
     1000,
-    ...Object.values(positions).map((position) => position.y + 1100),
+    ...Object.values(currentPositions).map((position) => position.y + 1100),
   );
 
   return (
-    <div
-      ref={(element) => {
-        drop(element);
-      }}
-      role='group'
-      aria-label='Overview boards'
-      className='relative'
-      style={{ width, height }}
+    <PageMenu
+      projectId={projectId}
+      count={pages.length}
+      onDeleted={() => undefined}
     >
-      {pages.map((page, index) => (
-        <OverviewBoard
-          key={page.id}
-          id={page.id}
-          name={page.name}
-          active={page.id === pageId}
-          position={positions[page.id] ?? { x: index * 1400, y: 0 }}
-          onFocus={() => onFocus(page.id)}
-        >
-          {page.id === pageId ? (
-            children
-          ) : (
-            <div
-              onClick={(event) =>
-                onFocus(
-                  page.id,
-                  event.target instanceof HTMLElement
-                    ? event.target.closest<HTMLElement>('[data-element-id]')
-                        ?.dataset.elementId
-                    : undefined,
-                )
+      <div
+        role='group'
+        aria-label='Overview boards'
+        className='relative'
+        style={{ width, height }}
+      >
+        {pages.map((page, index) => (
+          <PageMenu
+            key={page.id}
+            projectId={projectId}
+            page={page}
+            count={pages.length}
+            onDeleted={(id, remaining) => {
+              if (id === pageId) {
+                onFocus(remaining);
               }
+            }}
+          >
+            <OverviewBoard
+              name={page.name}
+              active={page.id === pageId}
+              position={currentPositions[page.id] ?? { x: index * 1400, y: 0 }}
+              tool={tool}
+              onFocus={() => onFocus(page.id)}
+              onMove={(position) => {
+                move(page.id, position);
+                onFocus(page.id);
+              }}
             >
-              <CompanionBoard
-                projectId={projectId}
-                pageId={page.id}
-                name={page.name}
-                showTitle={false}
-                onFocus={(node) => onFocus(page.id, node)}
-              />
-            </div>
-          )}
-        </OverviewBoard>
-      ))}
-    </div>
+              {page.id === pageId ? (
+                children
+              ) : (
+                <div
+                  onClick={(event) =>
+                    onFocus(page.id, clickedElement(event.target))
+                  }
+                >
+                  <CompanionBoard
+                    projectId={projectId}
+                    pageId={page.id}
+                    name={page.name}
+                    showTitle={false}
+                    onFocus={(node) => onFocus(page.id, node)}
+                    tool={tool}
+                    editable={tool !== 'select'}
+                    contextMenu={false}
+                  />
+                </div>
+              )}
+            </OverviewBoard>
+          </PageMenu>
+        ))}
+      </div>
+    </PageMenu>
   );
 }
 
 function OverviewBoard({
-  id,
   name,
   active,
   position,
   onFocus,
+  onMove,
   children,
+  tool,
 }: {
-  id: string;
   name: string;
   active: boolean;
   position: { x: number; y: number };
   onFocus: () => void;
+  onMove: (position: { x: number; y: number }) => void;
   children: ReactNode;
+  tool: 'select' | PageNode['type'];
 }) {
-  const board = useRef<HTMLElement>(null);
-  const [{ dragging }, drag] = useDrag(
-    () => ({
-      type: boardType,
-      item: () => ({
-        id,
-        position,
-        scale:
-          board.current!.getBoundingClientRect().width /
-            board.current!.offsetWidth || 1,
-      }),
-      collect: (monitor) => ({ dragging: monitor.isDragging() }),
-    }),
-    [id, position],
-  );
+  const armed = useRef(false);
+  const suppressClick = useRef(false);
+  const [offset, setOffset] = useState<{ x: number; y: number } | null>(null);
+
+  const begin = (event: PointerEvent<HTMLElement>) => {
+    if (!movable(event, tool)) {
+      return;
+    }
+
+    const pointer = event.pointerId;
+    const origin = { x: event.clientX, y: event.clientY };
+    const scale =
+      event.currentTarget.getBoundingClientRect().width /
+        event.currentTarget.offsetWidth || 1;
+    let moved = false;
+    const change = (next: globalThis.PointerEvent) => ({
+      x: (next.clientX - origin.x) / scale,
+      y: (next.clientY - origin.y) / scale,
+    });
+
+    const stop = () => {
+      armed.current = false;
+      setOffset(null);
+      window.removeEventListener('pointermove', onPointerMove);
+      window.removeEventListener('pointerup', onPointerUp);
+      window.removeEventListener('pointercancel', stop);
+    };
+
+    function onPointerMove(next: globalThis.PointerEvent) {
+      if (next.pointerId !== pointer) {
+        return;
+      }
+
+      if (
+        !moved &&
+        Math.hypot(next.clientX - origin.x, next.clientY - origin.y) < 4
+      ) {
+        return;
+      }
+
+      moved = true;
+      setOffset(change(next));
+    }
+
+    function onPointerUp(next: globalThis.PointerEvent) {
+      if (next.pointerId !== pointer) {
+        return;
+      }
+
+      stop();
+
+      if (moved) {
+        const delta = change(next);
+        suppressClick.current = true;
+        onMove({
+          x: Math.max(0, Math.round(position.x + delta.x)),
+          y: Math.max(0, Math.round(position.y + delta.y)),
+        });
+      }
+    }
+
+    armed.current = true;
+    window.addEventListener('pointermove', onPointerMove);
+    window.addEventListener('pointerup', onPointerUp);
+    window.addEventListener('pointercancel', stop);
+  };
 
   return (
     <section
-      ref={board}
       aria-label={`Overview page ${name}`}
       data-board-position={`${position.x},${position.y}`}
-      className={cn('absolute w-max', dragging && 'opacity-40')}
-      style={{ left: position.x, top: position.y }}
+      className={cn('absolute w-max', offset && 'z-10 opacity-80')}
+      style={{
+        left: position.x,
+        top: position.y,
+        transform: offset
+          ? `translate(${offset.x}px, ${offset.y}px)`
+          : undefined,
+      }}
+      onPointerDownCapture={begin}
+      onDragStartCapture={(event) => {
+        // Page roots are drag sources for elements; a board move must not
+        // start a native drag that would swallow the pointer stream.
+        if (armed.current) {
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }}
+      onClickCapture={(event) => {
+        if (suppressClick.current) {
+          suppressClick.current = false;
+          event.preventDefault();
+          event.stopPropagation();
+        }
+      }}
     >
       <div className='mb-2 flex h-9 items-center gap-2'>
         <Button
-          ref={(element) => {
-            drag(element);
-          }}
           type='button'
           variant='ghost'
           size='icon-sm'
           aria-label={`Move page ${name}`}
+          data-board-grip
           className='cursor-grab active:cursor-grabbing'
         >
           <GripHorizontal />
@@ -207,4 +299,43 @@ function OverviewBoard({
       {children}
     </section>
   );
+}
+
+/**
+ * Whether a primary-button press should move the whole page board: it must
+ * start on the grip or the page background (not an element), with the select
+ * tool and no selection modifiers, which Shift-drag marquee and Ctrl-click use.
+ */
+function movable(
+  event: {
+    button: number;
+    shiftKey: boolean;
+    ctrlKey: boolean;
+    metaKey: boolean;
+    target: EventTarget;
+  },
+  tool: 'select' | PageNode['type'],
+) {
+  if (
+    event.button !== 0 ||
+    tool !== 'select' ||
+    event.shiftKey ||
+    event.ctrlKey ||
+    event.metaKey ||
+    !(event.target instanceof Element)
+  ) {
+    return false;
+  }
+
+  if (event.target.closest('[data-board-grip]')) {
+    return true;
+  }
+
+  if (event.target.closest('[data-resize]')) {
+    return false;
+  }
+
+  const element = event.target.closest<HTMLElement>('[data-element-id]');
+
+  return element?.dataset.elementId === 'root';
 }

@@ -45,6 +45,7 @@ export function PageChooser({
                     document={queries[index]!.data!.document}
                     selectedId=''
                     preview
+                    interactive={false}
                     onSelect={() => undefined}
                     scope={page.id}
                     label={`Thumbnail ${page.name}`}

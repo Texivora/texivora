@@ -1,6 +1,7 @@
 import { supportsPages } from '@texivora/kernel';
 import type { listProjects } from '../../../../server/functions';
 import { ApplicationIcon } from '../../-components/projects/icon';
+import { StudioLayersTarget } from '../../-components/shell/header';
 import { projectTypes } from '../../-utils/project-types';
 import { PageNavigation } from './editor/navigation';
 
@@ -35,6 +36,9 @@ export function ProjectTools({
           projectId={project.id}
           preview={preview}
         />
+      )}
+      {canManage && supportsPages(project.type) && !preview && (
+        <StudioLayersTarget />
       )}
       <div className='hidden sm:block'>
         {projectTypes[project.type].tools

@@ -2,7 +2,7 @@ import { useHotkey } from '@tanstack/react-hotkeys';
 import { cn } from '@texivora/ui/lib/utils';
 import { useDragLayer } from 'react-dnd';
 import { type CanvasDragItem, canvasElementType } from './drag';
-import { constrainMovement } from './geometry';
+import { snapMovement } from './geometry';
 
 export function CanvasDragPreview() {
   const { dragging, item, offset } = useDragLayer((monitor) => ({
@@ -26,10 +26,40 @@ export function CanvasDragPreview() {
     return null;
   }
 
-  const delta = constrainMovement(item.pageBounds, item.nodes, offset);
+  const delta = snapMovement(item.pageBounds, item.nodes, item.targets, offset);
 
   return (
     <div aria-hidden className='pointer-events-none fixed inset-0 z-50'>
+      {(delta.guides.spacingX !== undefined ||
+        delta.guides.spacingY !== undefined) && (
+        <span
+          data-spacing-guide
+          className='absolute rounded bg-fuchsia-600 px-1.5 py-0.5 text-[10px] text-white'
+          style={{
+            left: item.nodes[0]!.left + delta.x,
+            top: item.nodes[0]!.top + delta.y - 22,
+          }}
+        >
+          {Math.round(
+            (delta.guides.spacingX ?? delta.guides.spacingY ?? 0) / item.scale,
+          )}{' '}
+          px
+        </span>
+      )}
+      {delta.guides.x !== undefined && (
+        <div
+          data-alignment-guide='x'
+          className='absolute inset-y-0 w-px bg-fuchsia-500'
+          style={{ left: delta.guides.x }}
+        />
+      )}
+      {delta.guides.y !== undefined && (
+        <div
+          data-alignment-guide='y'
+          className='absolute inset-x-0 h-px bg-fuchsia-500'
+          style={{ top: delta.guides.y }}
+        />
+      )}
       {item.nodes.map((selected) => (
         <div
           key={selected.node.id}

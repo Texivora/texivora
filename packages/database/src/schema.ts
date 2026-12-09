@@ -191,6 +191,7 @@ export const projectPages = sqliteTable(
       .references(() => applications.id),
     name: text().notNull(),
     revision: integer().notNull().default(1),
+    deletedAt: integer('deleted_at', { mode: 'timestamp_ms' }),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .default(sql`(unixepoch() * 1000)`),

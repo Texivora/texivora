@@ -1,6 +1,6 @@
 import { useForm, useStore } from '@tanstack/react-form';
 import { useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { pageName } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -16,6 +16,7 @@ import { X } from 'lucide-react';
 import { useState } from 'react';
 import { z } from 'zod';
 import { createPage } from '../../../../../server/functions';
+import { useStudioTabs } from '../../../-components/tabs/state';
 import { pagesQueryOptions } from '../../-utils/pages';
 
 const schema = z.object({ name: pageName });
@@ -29,6 +30,11 @@ export function PageCreation({
 }) {
   const navigate = useNavigate();
   const queryClient = useQueryClient();
+  const router = useRouter();
+  const tabs = useStudioTabs();
+  const canvasMode = useLocation({
+    select: (location) => location.search.canvas,
+  });
   const [error, setError] = useState('');
 
   function setCreating(open: boolean) {
@@ -56,18 +62,27 @@ export function PageCreation({
           queryKey: pagesQueryOptions(projectId).queryKey,
         });
         form.reset();
-        await navigate({
-          to: '/projects/$projectId/pages/$pageId',
-          params: { projectId, pageId: page.id },
-          search: (previous) => ({
-            ...previous,
-            panel: undefined,
-            node: undefined,
-            selection: undefined,
-            pages: [],
-            canvas: 'page',
-          }),
-        });
+
+        if (canvasMode === 'overview') {
+          setCreating(false);
+
+          return;
+        }
+
+        await tabs.navigate(
+          router.buildLocation({
+            to: '/projects/$projectId/pages/$pageId',
+            params: { projectId, pageId: page.id },
+            search: (previous) => ({
+              ...previous,
+              panel: undefined,
+              node: undefined,
+              selection: undefined,
+              pages: [],
+              canvas: canvasMode ?? 'page',
+            }),
+          }).href,
+        );
       } catch (cause) {
         setError(
           cause instanceof Error

@@ -17,6 +17,14 @@ const saveInput = pageInput.extend({
 });
 
 export const pages = {
+  delete: define
+    .member('page.delete')
+    .input(pageInput.extend({ expectedRevision: z.number().int().positive() }))
+    .run(({ projectId, pageId, expectedRevision }) =>
+      Pages.use((service) =>
+        service.deletePage(projectId, pageId, expectedRevision),
+      ),
+    ),
   list: define
     .member('pages.list')
     .input(projectInput)

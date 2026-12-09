@@ -1,11 +1,49 @@
+import { createPageDocument } from '@texivora/kernel';
 import { describe, expect, it } from 'vite-plus/test';
 import {
   constrainMovement,
+  contentHeight,
   drawBox,
   resizeBox,
+  snapMovement,
 } from '../src/routes/_studio/projects/-components/editor/canvas/geometry';
 
 describe('canvas geometry', () => {
+  it('grows page height past the initial viewport while retaining a fixed-height option', () => {
+    const document = createPageDocument();
+    const root = document.nodes[0]!;
+    document.nodes.push({
+      ...root,
+      id: 'footer',
+      parentId: root.id,
+      y: 2400,
+      height: { value: 200, unit: 'px' },
+    });
+    expect(contentHeight(document, root.id)).toBe(2600);
+    document.nodes[0] = {
+      ...root,
+      type: 'rectangle',
+      layout: 'free',
+      gap: { value: 0, unit: 'px' },
+      padding: { value: 0, unit: 'px' },
+      text: '',
+      sizing: 'fixed',
+    };
+    expect(contentHeight(document, root.id)).toBe(800);
+  });
+  it('snaps aligned edges while permitting overlap', () => {
+    const result = snapMovement(
+      { left: 0, top: 0, right: 1000, bottom: 1000 },
+      [{ left: 100, top: 100, width: 80, height: 80 }],
+      [{ left: 250, top: 250, width: 80, height: 80 }],
+      { x: 148, y: 151 },
+    );
+    expect(result).toMatchObject({
+      x: 150,
+      y: 150,
+      guides: { x: 250, y: 250 },
+    });
+  });
   it('clamps group movement against the page without changing relative positions', () => {
     const bounds = { left: 20, top: 30, right: 420, bottom: 330 };
     const nodes = [

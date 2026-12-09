@@ -1,0 +1,1 @@
+ALTER TABLE `project_pages` ADD `deleted_at` integer;

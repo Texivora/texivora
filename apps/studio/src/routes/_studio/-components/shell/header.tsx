@@ -4,14 +4,24 @@ import { Search } from 'lucide-react';
 import { createContext, type ReactNode, useContext, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useWorkspace } from '../../-hooks/workspace';
+import { studioKeys } from '../../-utils/keybindings';
+import { Shortcut } from '../../projects/-components/editor/shortcut';
 import { StudioTabs } from '../tabs/bar';
 import { useStudioTabs } from '../tabs/state';
 
-type HeaderSlot = 'sidebar' | 'heading' | 'views' | 'type' | 'save' | 'actions';
+type HeaderSlot =
+  | 'sidebar'
+  | 'heading'
+  | 'views'
+  | 'type'
+  | 'save'
+  | 'actions'
+  | 'layers';
 
-const HeaderContext = createContext<
-  Partial<Record<HeaderSlot, HTMLElement | null>>
->({});
+const HeaderContext = createContext<{
+  slots: Partial<Record<HeaderSlot, HTMLElement | null>>;
+  setLayers?: (element: HTMLDivElement | null) => void;
+}>({ slots: {} });
 
 export function StudioHeaderProvider({ children }: { children: ReactNode }) {
   const [sidebar, setSidebar] = useState<HTMLElement | null>(null);
@@ -20,11 +30,17 @@ export function StudioHeaderProvider({ children }: { children: ReactNode }) {
   const [type, setType] = useState<HTMLElement | null>(null);
   const [save, setSave] = useState<HTMLElement | null>(null);
   const [actions, setActions] = useState<HTMLElement | null>(null);
+  const [layers, setLayers] = useState<HTMLElement | null>(null);
   const { applicationId } = useWorkspace();
   const tabs = useStudioTabs();
 
   return (
-    <HeaderContext value={{ sidebar, heading, views, type, save, actions }}>
+    <HeaderContext
+      value={{
+        slots: { sidebar, heading, views, type, save, actions, layers },
+        setLayers,
+      }}
+    >
       {tabs.tabs.length > 0 && (
         <header
           data-slot='page-header'
@@ -43,14 +59,18 @@ export function StudioHeaderProvider({ children }: { children: ReactNode }) {
           />
           <Button
             type='button'
-            variant='ghost'
-            size='icon-sm'
+            variant='outline'
+            size='sm'
             aria-label='Search Studio'
             title='Search Studio'
-            className='shrink-0 cursor-pointer'
+            className='h-8 min-w-8 shrink-0 cursor-pointer justify-start bg-muted/40 px-2 text-muted-foreground md:w-48 lg:w-56'
             onClick={() => tabs.setCommandOpen(true)}
           >
             <Search />
+            <span className='hidden md:inline'>Search Studio…</span>
+            <span className='ml-auto hidden md:inline-flex'>
+              <Shortcut hotkey={studioKeys.search} />
+            </span>
           </Button>
           <div
             ref={setViews}
@@ -82,8 +102,14 @@ export function StudioHeaderSlot({
   name: HeaderSlot;
   children: ReactNode;
 }) {
-  const slots = useContext(HeaderContext);
+  const { slots } = useContext(HeaderContext);
   const target = slots[name];
 
   return target ? createPortal(children, target) : null;
+}
+
+export function StudioLayersTarget() {
+  const { setLayers } = useContext(HeaderContext);
+
+  return <div ref={setLayers} className='min-w-0' />;
 }
