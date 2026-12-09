@@ -38,6 +38,14 @@ export class InvalidPageLinkError extends createPlatformError({
       'A link goes to a page that no longer exists. Change or remove it, then save.',
   ) {}
 
+/** Another project already publishes at the requested subdomain. */
+export class SiteSlugTakenError extends createPlatformError({
+  code: 'site_slug_taken',
+  status: 409,
+})
+  .defineContext(z.undefined())
+  .implement(() => 'That site address is already taken. Choose another one.') {}
+
 export class AccessDeniedError extends createPlatformError({
   code: 'access_denied',
   status: 403,

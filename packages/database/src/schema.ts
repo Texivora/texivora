@@ -8,6 +8,7 @@ import {
   sqliteTable,
   text,
   unique,
+  uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
 
 export const user = sqliteTable('users', {
@@ -164,12 +165,18 @@ export const applications = sqliteTable(
     faviconKey: text('favicon_key'),
     faviconUrl: text('favicon_url'),
     monogramColor: text('monogram_color'),
+    // The public subdomain of the project's published site.
+    siteSlug: text('site_slug'),
+    liveReleaseId: text('live_release_id'),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .default(sql`(unixepoch() * 1000)`),
   },
   (table) => [
     index('applications_workspace_idx').on(table.workspaceId),
+    uniqueIndex('applications_site_slug_unique')
+      .on(table.siteSlug)
+      .where(sql`${table.siteSlug} IS NOT NULL`),
     unique('applications_scope_unique').on(table.id, table.workspaceId),
     check(
       'project_type_valid',
@@ -191,6 +198,8 @@ export const projectPages = sqliteTable(
       .references(() => applications.id),
     name: text().notNull(),
     revision: integer().notNull().default(1),
+    // Pinned at first publish, so renaming a page keeps its public URL.
+    slug: text(),
     deletedAt: integer('deleted_at', { mode: 'timestamp_ms' }),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
@@ -198,6 +207,9 @@ export const projectPages = sqliteTable(
   },
   (table) => [
     unique('project_pages_scope_unique').on(table.id, table.applicationId),
+    uniqueIndex('project_pages_slug_unique')
+      .on(table.applicationId, table.slug)
+      .where(sql`${table.slug} IS NOT NULL AND ${table.deletedAt} IS NULL`),
     index('project_pages_application_idx').on(
       table.applicationId,
       table.createdAt,
@@ -226,6 +238,36 @@ export const pageRevisions = sqliteTable(
     }),
     check('page_revision_positive', sql`${table.revision} > 0`),
     check('page_document_json', sql`json_valid(${table.document})`),
+  ],
+);
+
+/** An immutable published snapshot of a project's pages. */
+export const projectReleases = sqliteTable(
+  'project_releases',
+  {
+    id: text().primaryKey(),
+    applicationId: text('application_id')
+      .notNull()
+      .references(() => applications.id),
+    number: integer().notNull(),
+    actorId: text('actor_id')
+      .notNull()
+      .references(() => user.id),
+    rendererVersion: integer('renderer_version').notNull(),
+    // JSON list of { pageId, revision, slug } the release was built from.
+    pages: text().notNull(),
+    size: integer().notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [
+    unique('project_releases_number_unique').on(
+      table.applicationId,
+      table.number,
+    ),
+    check('project_release_number_positive', sql`${table.number} > 0`),
+    check('project_release_pages_json', sql`json_valid(${table.pages})`),
   ],
 );
 

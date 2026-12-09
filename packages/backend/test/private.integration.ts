@@ -135,6 +135,12 @@ const memberCalls = {
       }),
   },
   session: {},
+  sites: {
+    publish: () =>
+      operations.sites.publish({ projectId: id, siteSlug: 'member-site' }),
+    unpublish: () => operations.sites.unpublish({ projectId: id }),
+    releases: () => operations.sites.releases({ projectId: id }),
+  },
   workspaces: {
     list: () => operations.workspaces.list(),
     search: () => operations.workspaces.search({}),

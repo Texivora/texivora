@@ -18,6 +18,7 @@
     "@texivora/database": "workspace:*",
     "@texivora/kernel": "workspace:*",
     "@texivora/notes-plugin": "workspace:*",
+    "@texivora/page-renderer": "workspace:*",
     "better-auth": "^1.7.29",
     "drizzle-orm": "^0.45.4",
     "effect": "^4.2.0",

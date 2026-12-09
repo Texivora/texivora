@@ -64,6 +64,13 @@
       "when": 1796766276500,
       "tag": "0008_robust_gunslinger",
       "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "6",
+      "when": 1796790676024,
+      "tag": "0009_site_publishing",
+      "breakpoints": true
     }
   ]
 }

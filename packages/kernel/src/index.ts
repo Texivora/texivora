@@ -12,6 +12,7 @@ export {
   PayloadTooLargeError,
   PlatformError,
   RevisionConflictError,
+  SiteSlugTakenError,
 } from './errors';
 export type { PageDocument, PageLength, PageNode } from './pages';
 export {
@@ -25,6 +26,7 @@ export {
   positionedPageDocument,
   supportsPages,
 } from './pages';
+export { pageSlug, siteSlug, slugFromName } from './sites';
 export {
   applicationIconSource,
   applicationInput,

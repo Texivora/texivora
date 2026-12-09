@@ -19,6 +19,11 @@
       "binding": "WORKSPACE_IMAGES",
       "bucket_name": "texivora-workspace-images",
       "remote": false
+    },
+    {
+      "binding": "SITES",
+      "bucket_name": "texivora-sites",
+      "remote": false
     }
   ],
   "observability": {

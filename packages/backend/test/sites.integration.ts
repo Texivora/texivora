@@ -1,0 +1,227 @@
+import { readdir, readFile } from 'node:fs/promises';
+import { createDatabase } from '@texivora/database';
+import {
+  applicationGrants,
+  applications,
+  auditEvents,
+  projectPages,
+  user,
+} from '@texivora/database/schema';
+import { createPageDocument } from '@texivora/kernel';
+import { and, eq } from 'drizzle-orm';
+import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
+import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
+import { releaseKey } from '../src/services/sites';
+import {
+  createManagement,
+  createPages,
+  createProjects,
+  createSites,
+} from './helpers';
+
+const runtime = new Miniflare(
+  convertV4MiniflareOptions({
+    modules: true,
+    script: 'export default { fetch() { return new Response("test"); } }',
+    compatibilityDate: '2026-11-30',
+    d1Databases: ['DB'],
+    r2Buckets: ['SITES'],
+  }),
+);
+const binding = await runtime.getD1Database('DB');
+const bucket = (await runtime.getR2Bucket('SITES')) as unknown as R2Bucket;
+const { db } = createDatabase(binding);
+
+beforeAll(async () => {
+  const directory = new URL('../../database/d1-migrations/', import.meta.url);
+
+  for (const filename of (await readdir(directory))
+    .filter((name) => name.endsWith('.sql'))
+    .sort()) {
+    for (const statement of (
+      await readFile(new URL(filename, directory), 'utf8')
+    )
+      .split('--> statement-breakpoint')
+      .map((value) => value.trim())
+      .filter(Boolean)) {
+      await binding.prepare(statement).run();
+    }
+  }
+});
+afterAll(() => runtime.dispose());
+
+async function fixture(type: 'application' | 'cms' = 'application') {
+  const ownerId = crypto.randomUUID();
+  const clientId = crypto.randomUUID();
+  await db.insert(user).values(
+    [ownerId, clientId].map((id) => ({
+      id,
+      email: `${id}@example.test`,
+      name: 'Sites test',
+    })),
+  );
+  const workspace = await createManagement(db, ownerId).saveWorkspace({
+    name: 'Publishing',
+  });
+  const project = await createProjects(db, ownerId).createProject(
+    workspace.id,
+    { name: 'Launch', description: 'A launch page', type },
+  );
+  await db
+    .insert(applicationGrants)
+    .values({ applicationId: project.id, userId: clientId, role: 'client' });
+  const executionId = crypto.randomUUID();
+
+  return {
+    project,
+    ownerId,
+    executionId,
+    pages: createPages(db, ownerId),
+    owner: createSites(db, ownerId, bucket, executionId),
+    client: createSites(db, clientId, bucket),
+  };
+}
+
+function slug() {
+  return `site-${crypto.randomUUID().slice(0, 8)}`;
+}
+
+async function body(key: string) {
+  return (await bucket.get(key))?.text();
+}
+
+it('publishes saved pages to the bucket and records the release', async () => {
+  const { owner, pages, project, executionId } = await fixture();
+  const about = await pages.createPage(project.id, 'About us');
+  const home = createPageDocument();
+  home.nodes.push({
+    ...home.nodes[0]!,
+    id: 'link',
+    parentId: 'root',
+    action: { type: 'page', pageId: about.id },
+  });
+  await pages.savePage(project.id, project.id, 1, {
+    name: 'Home',
+    document: home,
+  });
+  const site = slug();
+  const published = await owner.publish(project.id, { siteSlug: site });
+
+  expect(published).toMatchObject({
+    siteSlug: site,
+    release: { number: 1, rendererVersion: 1 },
+  });
+  const { id } = published.release;
+  const index = await body(releaseKey(project.id, id, 'index.html'));
+  expect(index).toContain('<title>Launch</title>');
+  expect(index).toContain('href="/about-us/"');
+  expect(
+    await body(releaseKey(project.id, id, 'about-us/index.html')),
+  ).toContain('<title>About us · Launch</title>');
+  expect(await body(releaseKey(project.id, id, '404.html'))).toBeTruthy();
+  expect(
+    await db
+      .select({ slug: projectPages.slug })
+      .from(projectPages)
+      .where(eq(projectPages.id, about.id)),
+  ).toEqual([{ slug: 'about-us' }]);
+  expect(
+    await db
+      .select({
+        siteSlug: applications.siteSlug,
+        liveReleaseId: applications.liveReleaseId,
+      })
+      .from(applications)
+      .where(eq(applications.id, project.id)),
+  ).toEqual([{ siteSlug: site, liveReleaseId: id }]);
+  expect(
+    await db
+      .select({ executionId: auditEvents.executionId })
+      .from(auditEvents)
+      .where(
+        and(
+          eq(auditEvents.applicationId, project.id),
+          eq(auditEvents.operation, 'project.published'),
+        ),
+      ),
+  ).toEqual([{ executionId }]);
+});
+
+it('keeps pinned page slugs and numbers releases in order', async () => {
+  const { owner, pages, project } = await fixture();
+  const about = await pages.createPage(project.id, 'About');
+  const site = slug();
+  await owner.publish(project.id, { siteSlug: site });
+  await pages.savePage(project.id, about.id, 1, {
+    name: 'Our story',
+    document: about.document,
+  });
+  const second = await owner.publish(project.id, {});
+
+  expect(second).toMatchObject({ siteSlug: site, release: { number: 2 } });
+  expect(
+    await body(releaseKey(project.id, second.release.id, 'about/index.html')),
+  ).toContain('<title>Our story · Launch</title>');
+  expect(await owner.listReleases(project.id)).toMatchObject({
+    siteSlug: site,
+    liveReleaseId: second.release.id,
+    releases: [
+      { number: 2, pageCount: 2 },
+      { number: 1, pageCount: 2 },
+    ],
+  });
+});
+
+it('rejects taken, reserved and missing site addresses', async () => {
+  const first = await fixture();
+  const second = await fixture();
+  const site = slug();
+  await first.owner.publish(first.project.id, { siteSlug: site });
+
+  await expect(
+    second.owner.publish(second.project.id, { siteSlug: site }),
+  ).rejects.toMatchObject({ code: 'site_slug_taken' });
+  await expect(
+    second.owner.publish(second.project.id, { siteSlug: 'www' }),
+  ).rejects.toThrow();
+  await expect(second.owner.publish(second.project.id, {})).rejects.toThrow();
+});
+
+it('limits publishing to owners of page projects', async () => {
+  const { client, project } = await fixture();
+  await expect(
+    client.publish(project.id, { siteSlug: slug() }),
+  ).rejects.toThrow();
+  await expect(client.listReleases(project.id)).rejects.toThrow();
+
+  const notes = await fixture('cms');
+  await expect(
+    notes.owner.publish(notes.project.id, { siteSlug: slug() }),
+  ).rejects.toThrow();
+});
+
+it('unpublishes without removing releases', async () => {
+  const { owner, project } = await fixture();
+  await owner.publish(project.id, { siteSlug: slug() });
+  await owner.unpublish(project.id);
+
+  expect(await owner.listReleases(project.id)).toMatchObject({
+    liveReleaseId: null,
+    releases: [{ number: 1 }],
+  });
+});
+
+it('reports a configuration error when the sites bucket is missing', async () => {
+  const { ownerId, project } = await fixture();
+  await expect(
+    createSites(db, ownerId, undefined).publish(project.id, {
+      siteSlug: slug(),
+    }),
+  ).rejects.toMatchObject({ _tag: 'ConfigurationError' });
+  expect(
+    await db
+      .select({ liveReleaseId: applications.liveReleaseId })
+      .from(applications)
+      .where(eq(applications.id, project.id)),
+  ).toEqual([{ liveReleaseId: null }]);
+});

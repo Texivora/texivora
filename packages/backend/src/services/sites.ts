@@ -1,0 +1,313 @@
+import {
+  applications,
+  auditEvents,
+  pageRevisions,
+  projectPages,
+  projectReleases,
+} from '@texivora/database/schema';
+import {
+  AccessDeniedError,
+  InvalidPageLinkError,
+  pageDocument,
+  SiteSlugTakenError,
+  siteSlug,
+  slugFromName,
+  supportsPages,
+} from '@texivora/kernel';
+import { rendererVersion, renderSite } from '@texivora/page-renderer';
+import { and, asc, desc, eq, isNull, ne, sql } from 'drizzle-orm';
+import { Context, Effect, Layer } from 'effect';
+import { Actor } from './actor';
+import { Applications } from './applications';
+import { Database } from './database';
+import { Execution } from './execution';
+import { parseInput } from './input';
+import { ownsWorkspace } from './ownership';
+import { SiteStorage } from './site-storage';
+
+/** Where one file of a release lives in the sites bucket. */
+export function releaseKey(projectId: string, releaseId: string, path: string) {
+  return `sites/${projectId}/${releaseId}/${path}`;
+}
+
+// Gives each page without a pinned slug a unique one derived from its name.
+function assignSlugs<
+  Page extends { id: string; name: string; slug: string | null },
+>(pages: Page[], homeId: string) {
+  const used = new Set(pages.flatMap((page) => (page.slug ? [page.slug] : [])));
+
+  return pages.map((page) => {
+    if (page.id === homeId) {
+      return { ...page, assigned: '', isNew: false };
+    }
+
+    if (page.slug) {
+      return { ...page, assigned: page.slug, isNew: false };
+    }
+
+    const base = slugFromName(page.name);
+    let candidate = base;
+
+    for (let suffix = 2; used.has(candidate); suffix += 1) {
+      candidate = `${base.slice(0, 60).replace(/-+$/, '')}-${suffix}`;
+    }
+
+    used.add(candidate);
+
+    return { ...page, assigned: candidate, isNew: true };
+  });
+}
+
+const makeSites = Effect.gen(function* () {
+  const database = yield* Database;
+  const applicationsService = yield* Applications;
+  const execution = yield* Execution;
+  const storage = yield* SiteStorage;
+  const { db } = database;
+
+  const scope = Effect.fnUntraced(function* (projectId: string) {
+    const actor = yield* Actor;
+    const project = yield* applicationsService.requireApplication(
+      projectId,
+      'manage',
+    );
+
+    if (!supportsPages(project.projectType)) {
+      return yield* Effect.fail(new AccessDeniedError(undefined));
+    }
+
+    return {
+      project,
+      actor,
+      authorized: sql`${ownsWorkspace(actor.id, project.workspaceId)} AND EXISTS (SELECT 1 FROM applications WHERE id = ${projectId} AND project_type IN ('application', 'static-site'))`,
+    };
+  });
+
+  const slugTaken = (slug: string, projectId: string) =>
+    database
+      .query(() =>
+        db
+          .select({ id: applications.id })
+          .from(applications)
+          .where(
+            and(
+              eq(applications.siteSlug, slug),
+              ne(applications.id, projectId),
+            ),
+          ),
+      )
+      .pipe(Effect.map((rows) => rows.length > 0));
+
+  const publish = Effect.fnUntraced(function* (
+    projectId: string,
+    input: { siteSlug?: unknown },
+  ) {
+    const { project, actor, authorized } = yield* scope(projectId);
+    const slug = yield* parseInput(
+      siteSlug,
+      input.siteSlug ?? project.siteSlug ?? undefined,
+    );
+
+    if (yield* slugTaken(slug, projectId)) {
+      return yield* Effect.fail(new SiteSlugTakenError(undefined));
+    }
+
+    // Saved revisions only: drafts never reach a release.
+    const rows = yield* database.query(() =>
+      db
+        .select({
+          id: projectPages.id,
+          name: pageRevisions.name,
+          slug: projectPages.slug,
+          revision: projectPages.revision,
+          document: pageRevisions.document,
+        })
+        .from(projectPages)
+        .innerJoin(
+          pageRevisions,
+          and(
+            eq(pageRevisions.pageId, projectPages.id),
+            eq(pageRevisions.applicationId, projectPages.applicationId),
+            eq(pageRevisions.revision, projectPages.revision),
+          ),
+        )
+        .where(
+          and(
+            eq(projectPages.applicationId, projectId),
+            isNull(projectPages.deletedAt),
+          ),
+        )
+        .orderBy(asc(projectPages.createdAt), asc(projectPages.id)),
+    );
+    const homeId = rows.some((row) => row.id === projectId)
+      ? projectId
+      : rows[0]?.id;
+
+    if (!homeId) {
+      return yield* Effect.fail(new AccessDeniedError(undefined));
+    }
+
+    const pages = assignSlugs(rows, homeId);
+    const documents = yield* Effect.forEach(pages, (page) =>
+      parseInput(pageDocument, JSON.parse(page.document)),
+    );
+    const ids = new Set(pages.map((page) => page.id));
+    const deadLink = documents.some((document) =>
+      document.nodes.some(
+        (node) => node.action?.type === 'page' && !ids.has(node.action.pageId),
+      ),
+    );
+
+    if (deadLink) {
+      return yield* Effect.fail(new InvalidPageLinkError(undefined));
+    }
+
+    const files = renderSite({
+      name: project.name,
+      description: project.description,
+      pages: pages.map((page, index) => ({
+        id: page.id,
+        name: page.name,
+        slug: page.assigned,
+        document: documents[index]!,
+      })),
+    });
+    const releaseId = crypto.randomUUID();
+    const size = files.reduce(
+      (total, file) => total + new TextEncoder().encode(file.body).byteLength,
+      0,
+    );
+
+    // Unreferenced files from a failed commit are never served.
+    yield* Effect.forEach(
+      files,
+      (file) =>
+        storage.put(
+          releaseKey(projectId, releaseId, file.path),
+          file.body,
+          file.contentType,
+        ),
+      { concurrency: 4 },
+    );
+
+    const pinned = pages.filter((page) => page.isNew);
+    const [, release] = yield* database
+      .commit(
+        sql`${authorized} AND NOT EXISTS (SELECT 1 FROM applications WHERE site_slug = ${slug} AND id <> ${projectId})`,
+        [
+          db
+            .insert(projectReleases)
+            .values({
+              id: releaseId,
+              applicationId: projectId,
+              number: sql`(SELECT COALESCE(MAX(number), 0) + 1 FROM project_releases WHERE application_id = ${projectId})`,
+              actorId: actor.id,
+              rendererVersion,
+              pages: JSON.stringify(
+                pages.map((page) => ({
+                  pageId: page.id,
+                  revision: page.revision,
+                  slug: page.assigned,
+                })),
+              ),
+              size,
+            })
+            .returning(),
+          db
+            .update(applications)
+            .set({ siteSlug: slug, liveReleaseId: releaseId })
+            .where(eq(applications.id, projectId)),
+          ...pinned.map((page) =>
+            db
+              .update(projectPages)
+              .set({ slug: page.assigned })
+              .where(
+                and(
+                  eq(projectPages.id, page.id),
+                  eq(projectPages.applicationId, projectId),
+                  isNull(projectPages.slug),
+                ),
+              ),
+          ),
+          db.insert(auditEvents).values({
+            id: crypto.randomUUID(),
+            actorId: actor.id,
+            workspaceId: project.workspaceId,
+            applicationId: projectId,
+            operation: 'project.published',
+            executionId: execution.id,
+          }),
+        ],
+      )
+      .pipe(
+        Effect.catchIf(
+          (error) => error instanceof AccessDeniedError,
+          (error) =>
+            slugTaken(slug, projectId).pipe(
+              Effect.flatMap((taken) =>
+                Effect.fail(taken ? new SiteSlugTakenError(undefined) : error),
+              ),
+            ),
+        ),
+      );
+
+    return { siteSlug: slug, release: release[0]! };
+  });
+
+  const unpublish = Effect.fnUntraced(function* (projectId: string) {
+    const { project, actor, authorized } = yield* scope(projectId);
+
+    yield* database.commit(authorized, [
+      db
+        .update(applications)
+        .set({ liveReleaseId: null })
+        .where(eq(applications.id, projectId)),
+      db.insert(auditEvents).values({
+        id: crypto.randomUUID(),
+        actorId: actor.id,
+        workspaceId: project.workspaceId,
+        applicationId: projectId,
+        operation: 'project.unpublished',
+        executionId: execution.id,
+      }),
+    ]);
+
+    return { published: false };
+  });
+
+  const listReleases = Effect.fnUntraced(function* (projectId: string) {
+    const { project, authorized } = yield* scope(projectId);
+    const releases = yield* database.query(() =>
+      db
+        .select({
+          id: projectReleases.id,
+          number: projectReleases.number,
+          actorId: projectReleases.actorId,
+          size: projectReleases.size,
+          pages: projectReleases.pages,
+          createdAt: projectReleases.createdAt,
+        })
+        .from(projectReleases)
+        .where(and(eq(projectReleases.applicationId, projectId), authorized))
+        .orderBy(desc(projectReleases.number))
+        .limit(10),
+    );
+
+    return {
+      siteSlug: project.siteSlug,
+      liveReleaseId: project.liveReleaseId,
+      releases: releases.map(({ pages, ...release }) => ({
+        ...release,
+        pageCount: (JSON.parse(pages) as unknown[]).length,
+      })),
+    };
+  });
+
+  return { publish, unpublish, listReleases };
+});
+
+export class Sites extends Context.Service<Sites>()('@texivora/backend/Sites', {
+  make: makeSites,
+}) {
+  static layer = Layer.effect(Sites, Sites.make);
+}

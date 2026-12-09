@@ -3,6 +3,7 @@
 // Runtime types generated with workerd@1.20261127.1 2026-11-30 nodejs_compat
 interface __BaseEnv_Env {
 	WORKSPACE_IMAGES: R2Bucket;
+	SITES?: R2Bucket;
 	DB: D1Database;
 	LOG_LEVEL: "info";
 	DATABASE_URL: string;
