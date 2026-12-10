@@ -58,6 +58,13 @@ import {
   isArrangeAction,
 } from '../../-utils/alignment';
 import {
+  emptyHistory,
+  type PageHistory,
+  recordChange,
+  redoChange,
+  undoChange,
+} from '../../-utils/history';
+import {
   changeLayoutDirection,
   groupLayers,
   measureLayers,
@@ -85,6 +92,7 @@ import { CanvasBoundary } from './canvas/boundary';
 import type { SelectionAction } from './canvas/menu';
 import { CanvasDragPreview } from './canvas/preview';
 import { PageCanvas } from './canvas/surface';
+import { HistoryButtons } from './history-buttons';
 import { ElementInspector } from './inspector';
 import { EditorLayers } from './layers';
 import { PageSwitcher } from './page-switcher';
@@ -195,6 +203,10 @@ export function PageEditorForm({
     cachedDraft?.revision ?? initialPage.revision,
   );
   const [error, setError] = useState('');
+  const [history, setHistory] = useState<PageHistory>(emptyHistory);
+  // When the last change was recorded, so a burst of edits, such as typing a
+  // number, undoes as one step.
+  const lastChange = useRef(0);
   const [conversion, setConversion] = useState(() =>
     conversionSummary(initialPage.conversionNotes),
   );
@@ -322,16 +334,49 @@ export function PageEditorForm({
       return false;
     }
 
+    const now = Date.now();
+
+    if (now - lastChange.current > 500) {
+      setHistory(recordChange(history, document));
+    }
+
+    lastChange.current = now;
+    show(parsed.data);
+
+    return true;
+  }
+
+  /** Shows a version of the page and keeps it as the tab's draft. */
+  function show(value: PageDocument) {
     setError('');
-    form.setFieldValue('document', parsed.data);
+    form.setFieldValue('document', value);
     tabs.setDraft(draftKey, {
-      values: { ...form.state.values, document: parsed.data },
+      values: { ...form.state.values, document: value },
       baseline,
       revision,
       selection: selectedIds,
     });
+  }
 
-    return true;
+  /** Steps through the page's history, keeping what is still selected. */
+  function travel(direction: 'undo' | 'redo') {
+    const result =
+      direction === 'undo'
+        ? undoChange(history, document)
+        : redoChange(history, document);
+
+    if (!result) {
+      return;
+    }
+
+    lastChange.current = 0;
+    setHistory(result.history);
+    show(result.document);
+    onSelection(
+      selectedIds.filter((id) =>
+        result.document.nodes.some((node) => node.id === id),
+      ),
+    );
   }
 
   function add(
@@ -363,6 +408,7 @@ export function PageEditorForm({
       setBaseline(next);
       setInitialValues(next);
       form.reset(next);
+      setHistory(emptyHistory);
       tabs.setDraft(draftKey, undefined);
       queryClient.setQueryData(
         pageQueryOptions(saved.applicationId, saved.id).queryKey,
@@ -548,6 +594,15 @@ export function PageEditorForm({
     { ignoreInputs: false, preventDefault: true },
   );
 
+  const historyOptions = {
+    enabled: !preview && !disabled,
+    ignoreInputs: true,
+    preventDefault: true,
+  };
+
+  useHotkey(studioKeys.undo, () => travel('undo'), historyOptions);
+  useHotkey(studioKeys.redo, () => travel('redo'), historyOptions);
+  useHotkey('Mod+Y', () => travel('redo'), historyOptions);
   useHotkey('Delete', () => shortcut('delete'), {
     enabled: !preview,
     ignoreInputs: true,
@@ -814,6 +869,14 @@ export function PageEditorForm({
         )}
         <StudioHeaderSlot name='save'>
           <>
+            {!preview && (
+              <HistoryButtons
+                canUndo={!disabled && history.past.length > 0}
+                canRedo={!disabled && history.future.length > 0}
+                onUndo={() => travel('undo')}
+                onRedo={() => travel('redo')}
+              />
+            )}
             <span
               role='status'
               className='sr-only text-xs whitespace-nowrap text-muted-foreground sm:not-sr-only'
