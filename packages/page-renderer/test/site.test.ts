@@ -9,13 +9,13 @@ function site() {
       ...home.nodes[0]!,
       id: 'about-link',
       parentId: 'root',
-      action: { type: 'page', pageId: 'about' },
+      action: { type: 'navigate', pageId: 'about' },
     },
     {
       ...home.nodes[0]!,
       id: 'missing-link',
       parentId: 'root',
-      action: { type: 'page', pageId: 'deleted' },
+      action: { type: 'navigate', pageId: 'deleted' },
     },
   );
 

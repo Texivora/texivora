@@ -157,7 +157,8 @@ const makeSites = Effect.gen(function* () {
     const ids = new Set(pages.map((page) => page.id));
     const deadLink = documents.some((document) =>
       document.nodes.some(
-        (node) => node.action?.type === 'page' && !ids.has(node.action.pageId),
+        (node) =>
+          node.action?.type === 'navigate' && !ids.has(node.action.pageId),
       ),
     );
 
@@ -208,6 +209,7 @@ const makeSites = Effect.gen(function* () {
               number: sql`(SELECT COALESCE(MAX(number), 0) + 1 FROM project_releases WHERE application_id = ${projectId})`,
               actorId: actor.id,
               rendererVersion,
+              documentVersion: 4,
               pages: JSON.stringify(
                 pages.map((page) => ({
                   pageId: page.id,

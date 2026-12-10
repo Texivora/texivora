@@ -74,9 +74,7 @@ test('draw, drag and resize positioned shapes with units, hotkeys and quick prop
   await page.mouse.up();
   await expect(page.getByLabel('Width', { exact: true })).toHaveValue('240');
   await expect(page.getByLabel('Height', { exact: true })).toHaveValue('140');
-  await page.getByLabel('Gap', { exact: true }).fill('13.5');
-  await page.getByRole('combobox', { name: 'Gap unit', exact: true }).click();
-  await page.getByRole('option', { name: 'rem', exact: true }).click();
+  await page.getByLabel('Gap', { exact: true }).fill('216');
   await page.getByLabel('Padding', { exact: true }).fill('7');
   await expect(shape.locator(':scope > [data-node-children]')).toHaveCSS(
     'gap',

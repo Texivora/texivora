@@ -1,5 +1,10 @@
 import type { PageDocument, PageNode } from '@texivora/kernel';
-import { childrenStyle, nodeStyle, sectionId } from '@texivora/page-renderer';
+import {
+  actionHref,
+  childrenStyle,
+  nodeStyle,
+  sectionAnchors,
+} from '@texivora/page-renderer';
 import { Button } from '@texivora/ui/components/button';
 import { cn } from '@texivora/ui/lib/utils';
 import type { CSSProperties } from 'react';
@@ -31,16 +36,7 @@ export function CanvasElement(props: {
   const isRoot = node.parentId === null;
   const following = preview && props.interactive !== false;
   const box = draft?.id === node.id && !draft.creating ? draft.box : null;
-  const style: CSSProperties = nodeStyle(
-    model,
-    node,
-    typeof window === 'undefined'
-      ? { box }
-      : {
-          box,
-          viewport: { width: window.innerWidth, height: window.innerHeight },
-        },
-  );
+  const style: CSSProperties = nodeStyle(model, node, { box });
   const selected =
     !preview &&
     (props.selectedIds.includes(node.id) ||
@@ -55,7 +51,6 @@ export function CanvasElement(props: {
         node.type === 'rectangle' && node.isGroup ? true : undefined
       }
       id={`element-${node.id}`}
-      data-section={node.name ? sectionId(node.name) : undefined}
       data-selected={selected ? true : undefined}
       style={style}
       tabIndex={preview ? undefined : 0}
@@ -98,19 +93,19 @@ export function CanvasElement(props: {
       {/* Painted beneath children so the deepest action under the pointer wins. */}
       {following &&
         node.action &&
-        (node.action.type === 'url' ? (
+        (node.action.type !== 'navigate' ? (
           <a
-            href={node.action.url}
+            href={actionHref(node.action, sectionAnchors(model))}
             className='absolute inset-0 cursor-pointer'
             onClick={(event) => {
-              const url = node.action?.type === 'url' ? node.action.url : '';
+              const action = node.action;
 
-              if (url.startsWith('#')) {
+              if (action?.type === 'scrollTo') {
                 // Section links scroll the canvas instead of changing the Studio URL.
                 event.preventDefault();
                 event.currentTarget
                   .closest('[data-page-surface]')
-                  ?.querySelector(`[data-section="${sectionId(url.slice(1))}"]`)
+                  ?.querySelector(`[data-element-id="${action.nodeId}"]`)
                   ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
               }
             }}
@@ -128,7 +123,7 @@ export function CanvasElement(props: {
             onClick={(event) => {
               event.stopPropagation();
               props.onFollow?.(
-                node.action!.type === 'page' ? node.action!.pageId : '',
+                node.action?.type === 'navigate' ? node.action.pageId : '',
               );
             }}
           />

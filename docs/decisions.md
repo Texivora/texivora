@@ -1,5 +1,9 @@
 # Decision register
 
+## 2026-12-10 — Page document version 4
+
+Page documents are now stored as version 4, the first slice of the [platform-neutral documents plan](../plans/platform-neutral-documents.md): logical pixels, sizing modes, layout objects with per-side padding, absolute positions with anchors, and actions as intents. Older pages convert on read and keep their look; history is not rewritten, and a save stores version 4. Conversion is lossy only for viewport units, percentage spacing and section links to missing layers, and Studio tells the owner when that happens. Spacing is pixels only, so the gap and padding unit pickers are gone. Additive migration `0012` records each release's document version, 3 for existing releases. A code rollback must keep the version 4 reader.
+
 ## 2026-12-10 — Composable projects and page format confirmed
 
 The six proposed decisions in the [composable projects plan](../plans/composable-projects.md) are confirmed: parts replace project types, the part names, one backend per project, pages copied rather than linked between apps, project-level authorization, and single-part projects looking as they do today. In the [platform-neutral documents plan](../plans/platform-neutral-documents.md), keeping absolute positioning, converted pages keeping their look and the curated font list are confirmed, which completes that plan's decisions. Format slice 1 can start. No storage or runtime change is made by this entry.

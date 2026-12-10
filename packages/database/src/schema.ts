@@ -261,6 +261,8 @@ export const projectReleases = sqliteTable(
       .notNull()
       .references(() => user.id),
     rendererVersion: integer('renderer_version').notNull(),
+    // The page document version the release was rendered from.
+    documentVersion: integer('document_version').notNull().default(3),
     // JSON list of { pageId, revision, slug } the release was built from.
     pages: text().notNull(),
     size: integer().notNull(),

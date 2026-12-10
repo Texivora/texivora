@@ -172,6 +172,15 @@ Each slice is one stacked pull request with its own changeset, tests and docs.
 4. **Size-class overrides.** Size-class switching in the canvas, override editing in the inspector, and override output in the web translator.
 5. **Target capabilities.** The capability table, build validation in publishing, and the translator contract written down for later targets.
 
+## Status
+
+Slice 1 is implemented. The kernel defines version 4 (`currentPageDocument`) and reads versions 1 to 3 through `convertPositionedPage`, which reports viewport lengths, percentage spacing and dropped section links as notes. `em` lengths convert at the element's inherited font size rather than a flat 16. The web translator renders version 4, and a renderer test checks that a converted version 3 landing page produces byte-identical markup and styles. Studio reads and saves version 4: the inspector edits sizing modes, positions and pixel spacing, switching a container between stack and free removes or measures its children's positions, and conversion notes appear when an older page opens. Releases record their document version (migration `0012`).
+
+Deferred from slice 1:
+- Per-corner radius, elevation shadows and letter spacing are not in version 4 yet. They are optional fields, so they can be added with the theme slice without a new version.
+- A stretch anchor insets both sides by the same offset. Separate insets can come with slice 2 if the editor needs them.
+- New pages still start as a free page. Slice 2 makes a vertical stack the default.
+
 ## Relation to publishing
 
 The [static site publishing plan](static-site-publishing.md) is in progress: the renderer package and publish operations exist, and the sites Worker, Studio publishing UI and docs remain. Publishing does not depend on this plan, because each release pins its renderer version. Publishing steps 3–5 can therefore finish first on version 3. Slice 1 then updates the web translator, and new releases build from version 4. The publishing plan's next responsive step is replaced by slices 2 and 4 here.

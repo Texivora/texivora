@@ -1,6 +1,12 @@
 import { useQuery } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
-import { type PageNode, pageAction, pageAppearance } from '@texivora/kernel';
+import {
+  actionLink,
+  linkAction,
+  type PageDocument,
+  type PageNode,
+  pageAppearance,
+} from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import { FieldLabel } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
@@ -16,9 +22,11 @@ import { pagesQueryOptions } from '../../-utils/pages';
 
 export function AppearanceInspector({
   node,
+  document,
   onChange,
 }: {
   node: PageNode;
+  document: PageDocument;
   onChange: (node: PageNode) => void;
 }) {
   const { projectId } = useParams({ strict: false });
@@ -26,7 +34,9 @@ export function AppearanceInspector({
     ...pagesQueryOptions(projectId ?? ''),
     enabled: !!projectId,
   });
-  const [actionType, setActionType] = useState(node.action?.type ?? 'none');
+  const [actionType, setActionType] = useState(
+    node.action?.type === 'navigate' ? 'page' : node.action ? 'url' : 'none',
+  );
   const [error, setError] = useState('');
 
   function appearance(value: NonNullable<PageNode['appearance']>) {
@@ -294,19 +304,22 @@ export function AppearanceInspector({
               key={`${node.id}-url`}
               aria-label='Link URL'
               placeholder='https://example.com'
-              defaultValue={node.action?.type === 'url' ? node.action.url : ''}
+              defaultValue={
+                node.action && node.action.type !== 'navigate'
+                  ? actionLink(node.action, document)
+                  : ''
+              }
               onBlur={(event) => {
-                const parsed = pageAction.safeParse({
-                  type: 'url',
-                  url: event.target.value,
-                });
+                const action = linkAction(event.target.value, document.nodes);
 
-                if (parsed.success) {
+                if (action) {
                   setError('');
-                  onChange({ ...node, action: parsed.data });
+                  onChange({ ...node, action });
                 } else {
                   setError(
-                    'Use a valid website, email, telephone or section link.',
+                    event.target.value.trim().startsWith('#')
+                      ? 'No layer has that name.'
+                      : 'Use a valid website, email, telephone or section link.',
                   );
                 }
               }}
@@ -319,9 +332,9 @@ export function AppearanceInspector({
           )}
           {actionType === 'page' && (
             <Select
-              value={node.action?.type === 'page' ? node.action.pageId : ''}
+              value={node.action?.type === 'navigate' ? node.action.pageId : ''}
               onValueChange={(pageId) =>
-                onChange({ ...node, action: { type: 'page', pageId } })
+                onChange({ ...node, action: { type: 'navigate', pageId } })
               }
             >
               <SelectTrigger aria-label='Destination page'>

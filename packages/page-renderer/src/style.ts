@@ -1,49 +1,150 @@
-import type { PageDocument, PageNode } from '@texivora/kernel';
-import {
-  contentHeight,
-  cssLength,
-  designViewport,
-  type Viewport,
-} from './length';
+import type {
+  PageDocument,
+  PageLayout,
+  PageNode,
+  PageSize,
+} from '@texivora/kernel';
+import { contentHeight } from './length';
 
 export type Box = { x: number; y: number; width: number; height: number };
+
+const flexAlign = {
+  start: 'flex-start',
+  center: 'center',
+  end: 'flex-end',
+  stretch: 'stretch',
+  'space-between': 'space-between',
+} as const;
+
+/** CSS for one axis of an element's size, given how its parent lays it out. */
+function sizeStyle(
+  size: PageSize,
+  axis: 'width' | 'height',
+  parent: PageLayout['direction'] | undefined,
+  placed: boolean,
+) {
+  const main =
+    !placed &&
+    ((parent === 'horizontal' && axis === 'width') ||
+      (parent === 'vertical' && axis === 'height'));
+  const value =
+    size.mode === 'fixed'
+      ? `${size.value}px`
+      : size.mode === 'relative'
+        ? `${size.percent}%`
+        : size.mode === 'hug'
+          ? 'fit-content'
+          : main || (!placed && parent && parent !== 'free')
+            ? 'auto'
+            : '100%';
+
+  return {
+    value,
+    grow: size.mode === 'fill' && main,
+    stretch: size.mode === 'fill' && !main && !placed && parent !== 'free',
+    min: size.min,
+    max: size.max,
+  };
+}
+
+/** CSS offsets for an absolutely placed element, following its anchors. */
+function placement(node: PageNode, box: Box | null | undefined) {
+  const position = node.position ?? {
+    mode: 'absolute' as const,
+    x: 0,
+    y: 0,
+    horizontal: 'left' as const,
+    vertical: 'top' as const,
+  };
+  const x = box?.x ?? position.x;
+  const y = box?.y ?? position.y;
+  const horizontal = box ? 'left' : position.horizontal;
+  const vertical = box ? 'top' : position.vertical;
+  const translate = [
+    horizontal === 'center' ? '-50%' : '0',
+    vertical === 'center' ? '-50%' : '0',
+  ];
+
+  return {
+    left:
+      horizontal === 'left' || horizontal === 'stretch'
+        ? x
+        : horizontal === 'center'
+          ? `calc(50% + ${x}px)`
+          : undefined,
+    right: horizontal === 'right' || horizontal === 'stretch' ? x : undefined,
+    top:
+      vertical === 'top' || vertical === 'stretch'
+        ? y
+        : vertical === 'center'
+          ? `calc(50% + ${y}px)`
+          : undefined,
+    bottom: vertical === 'bottom' || vertical === 'stretch' ? y : undefined,
+    transform:
+      horizontal === 'center' || vertical === 'center'
+        ? `translate(${translate.join(', ')})`
+        : undefined,
+    stretchWidth: horizontal === 'stretch',
+    stretchHeight: vertical === 'stretch',
+  };
+}
 
 /**
  * The CSS for one element, shared by Studio and published pages so both lay
  * out and style a document identically. Property names follow the DOM style
- * object, so React can use the result directly.
+ * object, so React can use the result directly. A `box` overrides the
+ * element's placement and size while Studio drags or resizes it.
  */
 export function nodeStyle(
   document: PageDocument,
   node: PageNode,
-  options: { box?: Box | null; viewport?: Viewport } = {},
+  options: { box?: Box | null } = {},
 ) {
-  const { box, viewport = designViewport } = options;
+  const { box } = options;
   const isRoot = node.parentId === null;
   const parent = document.nodes.find((item) => item.id === node.parentId);
-  const isFree = parent?.type === 'rectangle' && parent.layout === 'free';
-  const position: 'relative' | 'absolute' =
-    !isRoot && isFree ? 'absolute' : 'relative';
+  const direction =
+    parent?.type === 'rectangle' ? parent.layout.direction : undefined;
+  const placed =
+    !isRoot && (direction === 'free' || node.position !== undefined);
+  const offsets = placed ? placement(node, box) : undefined;
   const isHeading = node.type === 'text' && node.variant === 'heading';
+  const width = sizeStyle(node.width, 'width', direction, placed);
+  const height = sizeStyle(node.height, 'height', direction, placed);
+  const hugsPlaced =
+    node.type === 'rectangle' &&
+    node.height.mode === 'hug' &&
+    (isRoot ||
+      (node.layout.direction === 'free' &&
+        document.nodes.some((child) => child.parentId === node.id)));
 
   return {
-    position,
-    flexShrink: 0,
-    left: isFree ? (box?.x ?? node.x) : undefined,
-    top: isFree ? (box?.y ?? node.y) : undefined,
+    position: placed ? ('absolute' as const) : ('relative' as const),
+    flexShrink: width.grow || height.grow ? 1 : 0,
+    flexGrow: width.grow || height.grow ? 1 : undefined,
+    flexBasis: width.grow || height.grow ? 0 : undefined,
+    alignSelf: width.stretch || height.stretch ? 'stretch' : undefined,
+    left: offsets?.left,
+    right: offsets?.right,
+    top: offsets?.top,
+    bottom: offsets?.bottom,
+    transform: offsets?.transform,
     width: box
       ? `${box.width}px`
-      : isRoot && node.width.unit === '%'
-        ? `${12 * node.width.value}px`
-        : cssLength(node.width),
-    height:
-      isRoot && node.type === 'rectangle' && node.sizing === 'content'
-        ? `${contentHeight(document, node.id, viewport)}px`
-        : box
-          ? `${box.height}px`
-          : isRoot && node.height.unit === '%'
-            ? `${8 * node.height.value}px`
-            : cssLength(node.height),
+      : offsets?.stretchWidth
+        ? undefined
+        : width.value,
+    height: hugsPlaced
+      ? `${contentHeight(document, node.id)}px`
+      : box
+        ? `${box.height}px`
+        : offsets?.stretchHeight
+          ? undefined
+          : height.value,
+    minWidth: width.min,
+    maxWidth: width.max,
+    minHeight: hugsPlaced ? undefined : height.min,
+    maxHeight: hugsPlaced ? undefined : height.max,
     backgroundColor: node.appearance?.fill,
     color: node.appearance?.color,
     borderColor: node.appearance?.borderColor,
@@ -61,29 +162,27 @@ export function nodeStyle(
 
 /** The CSS for a rectangle's children container, which applies its layout. */
 export function childrenStyle(node: Extract<PageNode, { type: 'rectangle' }>) {
-  const flexDirection: 'column' | 'row' | undefined =
-    node.layout === 'vertical'
-      ? 'column'
-      : node.layout === 'horizontal'
-        ? 'row'
-        : undefined;
+  const { layout } = node;
+  const stack = layout.direction !== 'free';
+  const { top, right, bottom, left } = layout.padding;
 
   return {
     position: 'relative' as const,
     width: '100%',
     height: '100%',
-    display: node.layout === 'free' ? undefined : 'flex',
-    flexDirection,
-    gap: cssLength(node.gap),
-    padding: cssLength(node.padding),
+    display: stack ? 'flex' : undefined,
+    flexDirection: stack
+      ? layout.direction === 'vertical'
+        ? ('column' as const)
+        : ('row' as const)
+      : undefined,
+    flexWrap: stack && layout.wrap ? ('wrap' as const) : undefined,
+    alignItems: stack ? flexAlign[layout.align] : undefined,
+    justifyContent: stack ? flexAlign[layout.justify] : undefined,
+    gap: `${layout.gap}px`,
+    padding:
+      top === right && right === bottom && bottom === left
+        ? `${top}px`
+        : `${top}px ${right}px ${bottom}px ${left}px`,
   };
-}
-
-/** The section anchor a layer name answers to, as used by `#section` links. */
-export function sectionId(name: string) {
-  return name
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]+/g, '-')
-    .replace(/^-+|-+$/g, '');
 }

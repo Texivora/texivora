@@ -3,6 +3,8 @@ import { useHotkey } from '@tanstack/react-hotkeys';
 import { useQueryClient } from '@tanstack/react-query';
 import { useBlocker, useNavigate, useRouter } from '@tanstack/react-router';
 import {
+  currentPageDocument,
+  type PageConversionNote,
   type PageDocument,
   type PageNode,
   pageDescription,
@@ -10,7 +12,6 @@ import {
   pageName,
   pageSlug,
   pageTitle,
-  positionedPageDocument,
   slugFromName,
 } from '@texivora/kernel';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
@@ -53,6 +54,7 @@ import {
 import { hasOpenDialog, studioKeys } from '../../../-utils/keybindings';
 import { notify } from '../../../-utils/notify';
 import {
+  changeLayoutDirection,
   groupLayers,
   measureLayers,
   reorderLayer,
@@ -84,9 +86,22 @@ import { InspectorWidget } from './widget';
 /** What publishing did after a save: null when it was not attempted. */
 type AutoPublishResult = Awaited<ReturnType<typeof savePage>>['autoPublish'];
 
+const conversionMessages: Record<PageConversionNote['kind'], string> = {
+  droppedLink: 'Links to layers that no longer exist were removed.',
+  viewportLength: 'Sizes in vw or vh are now fixed pixels.',
+  relativeSpacing: 'Percentage spacing is now fixed pixels.',
+};
+
+/** What converting this page from an older format changed, in one sentence each. */
+function conversionSummary(notes: PageConversionNote[]) {
+  return [...new Set(notes.map((note) => note.kind))].map(
+    (kind) => conversionMessages[kind],
+  );
+}
+
 const formSchema = z.object({
   name: pageName,
-  document: positionedPageDocument,
+  document: currentPageDocument,
   slug: pageSlug.or(z.literal('')),
   title: pageTitle,
   description: pageDescription,
@@ -171,6 +186,9 @@ export function PageEditorForm({
     cachedDraft?.revision ?? initialPage.revision,
   );
   const [error, setError] = useState('');
+  const [conversion, setConversion] = useState(() =>
+    conversionSummary(initialPage.conversionNotes),
+  );
   const [reloading, setReloading] = useState(false);
   const [initialValues, setInitialValues] = useState(() => ({
     ...pageFormValues(initialPage),
@@ -586,6 +604,7 @@ export function PageEditorForm({
 
   const controls = {
     node: selected,
+    document,
     disabled,
     pageDetails,
     onChange: (node) =>
@@ -595,6 +614,15 @@ export function PageEditorForm({
           item.id === node.id ? node : item,
         ),
       }),
+    onLayoutDirection: (direction) =>
+      update(
+        changeLayoutDirection(
+          document,
+          selected.id,
+          direction,
+          surfaceRef.current ? measureLayers(surfaceRef.current) : {},
+        ),
+      ),
     onMove: (direction) => update(moveElement(document, selected, direction)),
     onRemove: () => {
       if (update(removeElement(document, selected.id))) {
@@ -717,6 +745,28 @@ export function PageEditorForm({
             </Button>
           </>
         </StudioHeaderSlot>
+        {conversion.length > 0 && (
+          <Alert
+            aria-label='Page format update'
+            className='shrink-0 rounded-none'
+          >
+            <AlertDescription className='flex flex-wrap items-center gap-2'>
+              <span>
+                This page was updated to the new page format.{' '}
+                {conversion.join(' ')} Saving keeps these changes.
+              </span>
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                className='cursor-pointer'
+                onClick={() => setConversion([])}
+              >
+                Dismiss
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
         {error && (
           <Alert variant='destructive' className='shrink-0 rounded-none'>
             <AlertDescription>

@@ -1,81 +1,62 @@
-import type { PageDocument, PageLength } from '@texivora/kernel';
+import type { PageDocument, PageNode, PageSize } from '@texivora/kernel';
 
-export type Viewport = { width: number; height: number };
+/** The design board size pages are drawn on. */
+export const designBoard = { width: 1200, height: 800 };
 
-/** The design board size that root percentages and viewport units resolve against. */
-export const designViewport: Viewport = { width: 1200, height: 800 };
-
-export function cssLength(length: PageLength) {
-  return `${length.value}${length.unit}`;
+/** The smallest height a size allows, used as a hug element's starting height. */
+function baseHeight(size: PageSize, parentHeight: number) {
+  return size.mode === 'fixed'
+    ? size.value
+    : size.mode === 'relative'
+      ? (size.percent * parentHeight) / 100
+      : size.mode === 'fill'
+        ? parentHeight
+        : (size.min ?? 0);
 }
 
-export function lengthPixels(
-  length: PageLength,
-  parent: number,
-  viewport = designViewport,
-) {
-  return (
-    length.value *
-    (length.unit === '%'
-      ? parent / 100
-      : length.unit === 'rem' || length.unit === 'em'
-        ? 16
-        : length.unit === 'vw'
-          ? viewport.width / 100
-          : length.unit === 'vh'
-            ? viewport.height / 100
-            : 1)
-  );
-}
+/**
+ * The height an element needs to contain its descendants, for a root or free
+ * container that hugs its content. Absolutely placed children never stretch
+ * their parent in CSS, so the renderer sets this height explicitly.
+ */
+export function contentHeight(document: PageDocument, nodeId: string) {
+  const node = document.nodes.find((item) => item.id === nodeId)!;
+  const base = baseHeight(node.height, designBoard.height);
 
-/** The height a content-sized root needs to contain every descendant. */
-export function contentHeight(
-  document: PageDocument,
-  rootId: string,
-  viewport = designViewport,
-) {
-  const root = document.nodes.find((node) => node.id === rootId)!;
-  const base = lengthPixels(root.height, designViewport.height, viewport);
-
-  if (root.type !== 'rectangle' || root.sizing !== 'content') {
+  if (node.type !== 'rectangle' || node.height.mode !== 'hug') {
     return base;
   }
 
-  function bottom(parentId: string, height: number): number {
-    const parent = document.nodes.find((node) => node.id === parentId)!;
-    const children = document.nodes.filter(
-      (node) => node.parentId === parentId,
-    );
-    const padding =
-      parent.type === 'rectangle'
-        ? lengthPixels(parent.padding, height, viewport)
-        : 0;
-
-    if (parent.type === 'rectangle' && parent.layout === 'vertical') {
-      return Math.max(
-        height,
-        padding * 2 +
-          children.reduce(
-            (sum, node) =>
-              sum +
-              bottom(node.id, lengthPixels(node.height, height, viewport)),
-            0,
-          ) +
-          Math.max(0, children.length - 1) *
-            lengthPixels(parent.gap, height, viewport),
-      );
+  function bottom(parent: PageNode, height: number): number {
+    if (parent.type !== 'rectangle') {
+      return height;
     }
+
+    const { layout } = parent;
+    const children = document.nodes.filter(
+      (child) => child.parentId === parent.id,
+    );
+    const extent = (child: PageNode) =>
+      bottom(child, baseHeight(child.height, height));
+    const flowing = children.filter(
+      (child) => layout.direction !== 'free' && !child.position,
+    );
+    const placed = children
+      .filter((child) => !flowing.includes(child))
+      .map((child) => (child.position?.y ?? 0) + extent(child));
+    const padding = layout.padding.top + layout.padding.bottom;
+    const flow =
+      layout.direction === 'vertical'
+        ? flowing.reduce((sum, child) => sum + extent(child), 0) +
+          Math.max(0, flowing.length - 1) * layout.gap
+        : Math.max(0, ...flowing.map(extent));
 
     return Math.max(
       height,
-      ...children.map(
-        (node) =>
-          node.y +
-          bottom(node.id, lengthPixels(node.height, height, viewport)) +
-          padding,
-      ),
+      layout.direction === 'free' ? 0 : padding + flow,
+      ...placed.map((end) => end + layout.padding.bottom),
     );
   }
 
-  return Math.min(110000, bottom(rootId, base));
+  return Math.min(110000, bottom(node, base));
 }

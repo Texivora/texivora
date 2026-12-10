@@ -1,4 +1,10 @@
-import { type PageNode, pageNode } from '@texivora/kernel';
+import {
+  type PageDocument,
+  type PageLayout,
+  type PageNode,
+  pageLayout,
+  pageNode,
+} from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import { FieldLabel } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
@@ -21,12 +27,22 @@ import {
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { AppearanceInspector } from './appearance';
-import { LengthInput } from './length';
+import { SizeInput, SpacingInput } from './size';
+
+/** The rendered size of an element on the canvas, in logical pixels. */
+function measured(id: string, axis: 'offsetWidth' | 'offsetHeight') {
+  return () =>
+    document.querySelector<HTMLElement>(
+      `[data-element-id="${CSS.escape(id)}"]`,
+    )?.[axis] ?? 100;
+}
 
 export function ElementInspector({
   node,
+  document: page,
   disabled,
   onChange,
+  onLayoutDirection,
   onMove,
   onRemove,
   pageDetails,
@@ -34,8 +50,12 @@ export function ElementInspector({
   className,
 }: {
   node: PageNode;
+  /** The page the element belongs to. */
+  document: PageDocument;
   disabled: boolean;
   onChange: (node: PageNode) => void;
+  /** Changes a rectangle's layout direction, placing or freeing its children. */
+  onLayoutDirection?: (direction: PageLayout['direction']) => void;
   onMove: (direction: -1 | 1) => void;
   onRemove: () => void;
   /** Page-level fields, shown when the page itself is selected. */
@@ -45,7 +65,6 @@ export function ElementInspector({
 }) {
   const Icon =
     node.type === 'rectangle' ? Square : node.type === 'circle' ? Circle : Type;
-  const rectangle = pageNode.options[0];
 
   return (
     <aside
@@ -127,10 +146,21 @@ export function ElementInspector({
             {node.parentId === null && node.type === 'rectangle' && (
               <RadioGroup
                 aria-label='Page height mode'
-                value={node.sizing ?? 'fixed'}
+                value={node.height.mode === 'hug' ? 'content' : 'fixed'}
                 onValueChange={(value) => {
-                  if (value === 'fixed' || value === 'content') {
-                    onChange({ ...node, sizing: value });
+                  const { height } = node;
+                  const base =
+                    height.mode === 'fixed'
+                      ? height.value
+                      : height.min || measured(node.id, 'offsetHeight')();
+
+                  if (value === 'content') {
+                    onChange({ ...node, height: { mode: 'hug', min: base } });
+                  } else if (value === 'fixed') {
+                    onChange({
+                      ...node,
+                      height: { mode: 'fixed', value: base },
+                    });
                   }
                 }}
               >
@@ -148,7 +178,7 @@ export function ElementInspector({
                 </RadioGroupItem>
               </RadioGroup>
             )}
-            {node.parentId !== null && (
+            {node.position && (
               <div className='grid grid-cols-2 gap-2'>
                 {(['x', 'y'] as const).map((axis) => (
                   <FieldLabel
@@ -162,7 +192,7 @@ export function ElementInspector({
                       min={0}
                       max={100000}
                       step='any'
-                      value={node[axis]}
+                      value={node.position?.[axis] ?? 0}
                       className='h-8 bg-muted/60 text-xs'
                       onChange={(event) => {
                         const value = event.target.valueAsNumber;
@@ -172,7 +202,10 @@ export function ElementInspector({
                           value >= 0 &&
                           value <= 100000
                         ) {
-                          onChange({ ...node, [axis]: value });
+                          onChange({
+                            ...node,
+                            position: { ...node.position!, [axis]: value },
+                          });
                         }
                       }}
                     />
@@ -183,19 +216,19 @@ export function ElementInspector({
             <div className='grid grid-cols-2 gap-2'>
               <FieldLabel className='flex-col items-stretch gap-1 text-xs text-muted-foreground'>
                 Width
-                <LengthInput
+                <SizeInput
                   label='Width'
-                  positive
                   value={node.width}
+                  measure={measured(node.id, 'offsetWidth')}
                   onChange={(width) => onChange({ ...node, width })}
                 />
               </FieldLabel>
               <FieldLabel className='flex-col items-stretch gap-1 text-xs text-muted-foreground'>
                 Height
-                <LengthInput
+                <SizeInput
                   label='Height'
-                  positive
                   value={node.height}
+                  measure={measured(node.id, 'offsetHeight')}
                   onChange={(height) => onChange({ ...node, height })}
                 />
               </FieldLabel>
@@ -206,14 +239,23 @@ export function ElementInspector({
               <h3 className='text-xs font-semibold'>Layout</h3>
               <RadioGroup
                 aria-label='Layout direction'
-                value={node.layout}
+                value={node.layout.direction}
                 disabled={disabled}
                 className='flex-nowrap gap-1 rounded-lg bg-muted p-1'
                 onValueChange={(value) => {
-                  const parsed = rectangle.shape.layout.safeParse(value);
+                  const parsed = pageLayout.shape.direction.safeParse(value);
 
-                  if (parsed.success) {
-                    onChange({ ...node, layout: parsed.data });
+                  if (!parsed.success) {
+                    return;
+                  }
+
+                  if (onLayoutDirection) {
+                    onLayoutDirection(parsed.data);
+                  } else {
+                    onChange({
+                      ...node,
+                      layout: { ...node.layout, direction: parsed.data },
+                    });
                   }
                 }}
               >
@@ -241,18 +283,33 @@ export function ElementInspector({
               </RadioGroup>
               <FieldLabel className='grid grid-cols-[4rem_1fr] items-center gap-2 text-xs text-muted-foreground'>
                 Gap
-                <LengthInput
+                <SpacingInput
                   label='Gap'
-                  value={node.gap}
-                  onChange={(gap) => onChange({ ...node, gap })}
+                  value={node.layout.gap}
+                  onChange={(gap) =>
+                    onChange({ ...node, layout: { ...node.layout, gap } })
+                  }
                 />
               </FieldLabel>
               <FieldLabel className='grid grid-cols-[4rem_1fr] items-center gap-2 text-xs text-muted-foreground'>
                 Padding
-                <LengthInput
+                <SpacingInput
                   label='Padding'
-                  value={node.padding}
-                  onChange={(padding) => onChange({ ...node, padding })}
+                  value={node.layout.padding.top}
+                  onChange={(side) =>
+                    onChange({
+                      ...node,
+                      layout: {
+                        ...node.layout,
+                        padding: {
+                          top: side,
+                          right: side,
+                          bottom: side,
+                          left: side,
+                        },
+                      },
+                    })
+                  }
                 />
               </FieldLabel>
             </section>
@@ -304,7 +361,12 @@ export function ElementInspector({
               />
             </section>
           )}
-          <AppearanceInspector key={node.id} node={node} onChange={onChange} />
+          <AppearanceInspector
+            key={node.id}
+            node={node}
+            document={page}
+            onChange={onChange}
+          />
         </fieldset>
       </SidebarContent>
     </aside>

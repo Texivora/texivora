@@ -1,10 +1,22 @@
-import type { PageDocument, PageNode } from '@texivora/kernel';
-import { childrenStyle, nodeStyle, sectionId } from './style';
+import {
+  type PageAction,
+  type PageDocument,
+  type PageNode,
+  sectionId,
+  treeOrder,
+} from '@texivora/kernel';
+import { childrenStyle, nodeStyle } from './style';
 
 type Style = Record<string, string | number | undefined>;
 
 // React treats these as unitless; every other number is a pixel length.
-const unitless = new Set(['opacity', 'fontWeight', 'lineHeight', 'flexShrink']);
+const unitless = new Set([
+  'opacity',
+  'fontWeight',
+  'lineHeight',
+  'flexShrink',
+  'flexGrow',
+]);
 const baseCss = [
   '*,*::before,*::after{box-sizing:border-box}',
   'body{margin:0;font-family:ui-sans-serif,system-ui,sans-serif;color:#0f172a;background:#f5f5f4}',
@@ -50,6 +62,63 @@ function declarations(style: Style) {
 }
 
 /**
+ * The anchor of each element: its section name, for the first element in
+ * rendering order with that name, or a stable ID-based anchor for elements a
+ * `scrollTo` action targets that have no section of their own.
+ */
+export function sectionAnchors(document: PageDocument) {
+  const anchors = new Map<string, string>();
+  const taken = new Set<string>();
+
+  for (const node of treeOrder(document.nodes)) {
+    const section = node.name ? sectionId(node.name) : '';
+
+    if (section && !taken.has(section)) {
+      taken.add(section);
+      anchors.set(node.id, section);
+    }
+  }
+
+  for (const node of document.nodes) {
+    const action = node.action;
+
+    if (
+      action?.type === 'scrollTo' &&
+      !anchors.has(action.nodeId) &&
+      document.nodes.some((item) => item.id === action.nodeId)
+    ) {
+      anchors.set(action.nodeId, `node-${action.nodeId}`);
+    }
+  }
+
+  return anchors;
+}
+
+/** The address an action links to on the web, if it still has a target. */
+export function actionHref(
+  action: PageAction,
+  anchors: Map<string, string>,
+  pageHref?: (pageId: string) => string | undefined,
+) {
+  switch (action.type) {
+    case 'navigate':
+      return pageHref?.(action.pageId);
+    case 'openUrl':
+      return action.url;
+    case 'email':
+      return `mailto:${action.address}${action.subject ? `?subject=${encodeURIComponent(action.subject)}` : ''}`;
+    case 'call':
+      return `tel:${action.phone}`;
+
+    case 'scrollTo': {
+      const anchor = anchors.get(action.nodeId);
+
+      return anchor ? `#${anchor}` : undefined;
+    }
+  }
+}
+
+/**
  * Renders a page document to static markup and a stylesheet. Output is
  * deterministic for a given document, so a release can be rebuilt and
  * compared. Text is escaped and styles come only from validated appearance
@@ -60,35 +129,22 @@ export function renderPage(
   options: { pageHref?: (pageId: string) => string | undefined } = {},
 ) {
   const rules = [...baseCss];
-  const sections = new Set<string>();
-
-  function href(action: NonNullable<PageNode['action']>) {
-    if (action.type === 'page') {
-      return options.pageHref?.(action.pageId);
-    }
-
-    return action.url.startsWith('#')
-      ? `#${sectionId(action.url.slice(1))}`
-      : action.url;
-  }
+  const anchors = sectionAnchors(document);
 
   function render(node: PageNode, insideAction: boolean): string {
     const index = document.nodes.indexOf(node);
     const isRoot = node.parentId === null;
-    const link = node.action ? href(node.action) : undefined;
-    const section = node.name ? sectionId(node.name) : '';
+    const link = node.action
+      ? actionHref(node.action, anchors, options.pageHref)
+      : undefined;
+    const id = anchors.get(node.id);
     const classes = [
       `e${index}`,
       isRoot ? 'page' : node.type === 'text' ? undefined : 'shape',
       node.type === 'circle' ? 'circle' : undefined,
       insideAction ? (link ? 'target' : 'through') : undefined,
     ].filter(Boolean);
-    const id = section && !sections.has(section) ? section : undefined;
     const parts: string[] = [];
-
-    if (id) {
-      sections.add(id);
-    }
 
     rules.push(`.e${index}{${declarations(nodeStyle(document, node))}}`);
 

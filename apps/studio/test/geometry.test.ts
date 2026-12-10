@@ -1,4 +1,4 @@
-import { createPageDocument } from '@texivora/kernel';
+import { createPageDocument, placedGeometry } from '@texivora/kernel';
 import { contentHeight } from '@texivora/page-renderer';
 import { describe, expect, it } from 'vite-plus/test';
 import {
@@ -16,19 +16,10 @@ describe('canvas geometry', () => {
       ...root,
       id: 'footer',
       parentId: root.id,
-      y: 2400,
-      height: { value: 200, unit: 'px' },
+      ...placedGeometry({ x: 0, y: 2400, width: 1200, height: 200 }),
     });
     expect(contentHeight(document, root.id)).toBe(2600);
-    document.nodes[0] = {
-      ...root,
-      type: 'rectangle',
-      layout: 'free',
-      gap: { value: 0, unit: 'px' },
-      padding: { value: 0, unit: 'px' },
-      text: '',
-      sizing: 'fixed',
-    };
+    document.nodes[0] = { ...root, height: { mode: 'fixed', value: 800 } };
     expect(contentHeight(document, root.id)).toBe(800);
   });
   it('snaps aligned edges while permitting overlap', () => {

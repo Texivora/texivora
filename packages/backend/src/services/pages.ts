@@ -15,6 +15,7 @@ import {
   pageSlug,
   pageTitle,
   RevisionConflictError,
+  readPageDocument,
   supportsPages,
 } from '@texivora/kernel';
 import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
@@ -125,14 +126,15 @@ const makePages = Effect.gen(function* () {
       return yield* Effect.fail(new AccessDeniedError(undefined));
     }
 
-    const document = yield* parseInput(
-      pageDocument,
-      JSON.parse(record.document),
-    );
+    const stored: unknown = JSON.parse(record.document);
+    const document = yield* parseInput(pageDocument, stored);
+    const read = readPageDocument(stored);
 
     return {
       ...record.page,
       document,
+      // What converting an older stored version could not keep exactly.
+      conversionNotes: read.success ? read.notes : [],
       title: record.title ?? '',
       description: record.description ?? '',
     };
@@ -168,7 +170,8 @@ const makePages = Effect.gen(function* () {
       }),
     ]);
 
-    return { ...records[0]!, document };
+    // New pages are created in the current format, so nothing was converted.
+    return { ...records[0]!, document, conversionNotes: [] };
   });
 
   const savePage = Effect.fnUntraced(function* (
@@ -205,7 +208,7 @@ const makePages = Effect.gen(function* () {
     }
 
     const targets = document.nodes.flatMap((node) =>
-      node.action?.type === 'page' ? [node.action.pageId] : [],
+      node.action?.type === 'navigate' ? [node.action.pageId] : [],
     );
     const validTargets = sql`NOT EXISTS (SELECT 1 FROM json_each(${JSON.stringify(targets)}) target WHERE NOT EXISTS (SELECT 1 FROM project_pages WHERE id = target.value AND application_id = ${projectId} AND deleted_at IS NULL))`;
     // Other projects' pages read as missing, so the error reveals nothing about them.
@@ -277,7 +280,14 @@ const makePages = Effect.gen(function* () {
         ),
       );
 
-    return { ...records[0]!, document, title, description };
+    // Saving writes the current format, so the saved page has no conversion notes.
+    return {
+      ...records[0]!,
+      document,
+      title,
+      description,
+      conversionNotes: [],
+    };
   });
 
   const deletePage = Effect.fnUntraced(function* (

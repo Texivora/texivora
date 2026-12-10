@@ -7,7 +7,7 @@ import {
   projectPages,
   user,
 } from '@texivora/database/schema';
-import { createPageDocument } from '@texivora/kernel';
+import { createPageDocument, placedGeometry } from '@texivora/kernel';
 import { and, eq } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
@@ -141,21 +141,21 @@ it('allows local page actions and explains sibling and deleted targets', async (
     ...document.nodes[0]!,
     id: 'button',
     parentId: 'root',
-    action: { type: 'page', pageId: sibling.id },
+    action: { type: 'navigate', pageId: sibling.id },
   });
   await expect(
     owner.savePage(project.id, project.id, 1, { name: 'Home', document }),
   ).rejects.toMatchObject({ code: 'invalid_page_link' });
   document.nodes[1] = {
     ...document.nodes[1]!,
-    action: { type: 'page', pageId: page.id },
+    action: { type: 'navigate', pageId: page.id },
   };
   const saved = await owner.savePage(project.id, project.id, 1, {
     name: 'Home',
     document,
   });
   expect(saved.document.nodes[1]?.action).toEqual({
-    type: 'page',
+    type: 'navigate',
     pageId: page.id,
   });
   await owner.deletePage(project.id, page.id, 1);
@@ -389,7 +389,8 @@ it('reads legacy shapes without rewriting revisions and persists current geometr
     document: JSON.stringify(legacy),
   });
   const page = await owner.getPage(project.id, pageId);
-  expect(page.document.version).toBe(3);
+  expect(page.document.version).toBe(4);
+  expect(page.conversionNotes).toEqual([]);
   expect(page.document.nodes[1]).toMatchObject({
     type: 'rectangle',
     text: 'Preserved action label',
@@ -399,10 +400,7 @@ it('reads legacy shapes without rewriting revisions and persists current geometr
     id: 'circle',
     type: 'circle',
     parentId: 'root',
-    x: 137,
-    y: 241,
-    width: { value: 12.5, unit: 'rem' },
-    height: { value: 12.5, unit: 'rem' },
+    ...placedGeometry({ x: 137, y: 241, width: 200, height: 200 }),
   });
   await owner.savePage(project.id, pageId, 1, { name: page.name, document });
   expect((await owner.getPage(project.id, pageId)).document).toEqual(document);
@@ -423,4 +421,74 @@ it('reads legacy shapes without rewriting revisions and persists current geometr
   await expect(
     owner.savePage(sibling.id, pageId, 2, { name: 'Sibling', document }),
   ).rejects.toThrow();
+});
+
+it('converts a stored version 3 page on read and reports what it could not keep', async () => {
+  const { owner, project } = await fixture();
+  const rectangle = {
+    type: 'rectangle',
+    layout: 'free',
+    gap: { value: 0, unit: 'px' },
+    padding: { value: 0, unit: 'px' },
+    text: '',
+  };
+  const positioned = {
+    version: 3,
+    nodes: [
+      {
+        ...rectangle,
+        id: 'root',
+        parentId: null,
+        x: 0,
+        y: 0,
+        width: { value: 1200, unit: 'px' },
+        height: { value: 800, unit: 'px' },
+        sizing: 'content',
+      },
+      {
+        ...rectangle,
+        id: 'card',
+        parentId: 'root',
+        x: 40,
+        y: 60,
+        width: { value: 50, unit: 'vw' },
+        height: { value: 200, unit: 'px' },
+        action: { type: 'url', url: '#missing' },
+      },
+    ],
+  };
+  const pageId = crypto.randomUUID();
+  await db
+    .insert(projectPages)
+    .values({ id: pageId, applicationId: project.id, name: 'Version 3' });
+  await db.insert(pageRevisions).values({
+    pageId,
+    applicationId: project.id,
+    revision: 1,
+    name: 'Version 3',
+    document: JSON.stringify(positioned),
+  });
+
+  const page = await owner.getPage(project.id, pageId);
+
+  expect(page.document.version).toBe(4);
+  expect(page.document.nodes[1]).toMatchObject({
+    position: { x: 40, y: 60 },
+    width: { mode: 'fixed', value: 600 },
+  });
+  expect(page.document.nodes[1]!.action).toBeUndefined();
+  expect(page.conversionNotes).toEqual([
+    { nodeId: 'card', kind: 'viewportLength' },
+    { nodeId: 'card', kind: 'droppedLink' },
+  ]);
+  expect(
+    JSON.parse(
+      (
+        await db
+          .select({ document: pageRevisions.document })
+          .from(pageRevisions)
+          .where(eq(pageRevisions.pageId, pageId))
+      )[0]!.document,
+    ),
+  ).toEqual(positioned);
 });

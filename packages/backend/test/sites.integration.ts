@@ -98,7 +98,7 @@ it('publishes saved pages to the bucket and records the release', async () => {
     ...home.nodes[0]!,
     id: 'link',
     parentId: 'root',
-    action: { type: 'page', pageId: about.id },
+    action: { type: 'navigate', pageId: about.id },
   });
   await pages.savePage(project.id, project.id, 1, {
     name: 'Home',
@@ -109,7 +109,7 @@ it('publishes saved pages to the bucket and records the release', async () => {
 
   expect(published).toMatchObject({
     siteSlug: site,
-    release: { number: 1, rendererVersion: 1 },
+    release: { number: 1, rendererVersion: 2, documentVersion: 4 },
   });
   const { id } = published.release;
   const index = await body(releaseKey(project.id, id, 'index.html'));
@@ -237,7 +237,7 @@ it('publishes edited page URLs and search details from saved revisions', async (
     ...home.nodes[0]!,
     id: 'link',
     parentId: 'root',
-    action: { type: 'page', pageId: about.id },
+    action: { type: 'navigate', pageId: about.id },
   });
   await pages.savePage(project.id, project.id, 1, {
     name: 'Home',

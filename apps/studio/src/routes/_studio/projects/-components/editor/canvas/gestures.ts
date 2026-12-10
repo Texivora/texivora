@@ -1,8 +1,19 @@
-import type { PageDocument, PageNode } from '@texivora/kernel';
+import type { PageDocument, PageNode, PageSize } from '@texivora/kernel';
 import { type MouseEvent, type PointerEvent, useRef, useState } from 'react';
+import { isFree, positionAt } from '../../../-utils/layers';
 import { drawBox, resizeBox } from './geometry';
 
 type Box = ReturnType<typeof drawBox>;
+
+/** A size scaled by a resize, kept in its own mode where it has a number. */
+function resized(size: PageSize, from: number, to: number): PageSize {
+  return size.mode === 'fixed'
+    ? { ...size, value: (size.value * to) / from }
+    : size.mode === 'relative'
+      ? { ...size, percent: (size.percent * to) / from }
+      : { mode: 'fixed', value: to };
+}
+
 export type CanvasDraft = {
   id: string;
   parentId: string;
@@ -176,20 +187,22 @@ export function useCanvasGestures({
             },
       );
     } else if (moved) {
+      const parent = model.nodes.find(
+        (item) => item.id === current.node.parentId,
+      );
+      const placed =
+        current.node.position || isFree(parent)
+          ? positionAt(current.node, draft.box.x, draft.box.y)
+          : current.node;
+
       onChange?.({
-        ...current.node,
-        x: Math.min(100000, draft.box.x),
-        y: Math.min(100000, draft.box.y),
-        width: {
-          ...current.node.width,
-          value:
-            (current.node.width.value * draft.box.width) / current.box.width,
-        },
-        height: {
-          ...current.node.height,
-          value:
-            (current.node.height.value * draft.box.height) / current.box.height,
-        },
+        ...placed,
+        width: resized(current.node.width, current.box.width, draft.box.width),
+        height: resized(
+          current.node.height,
+          current.box.height,
+          draft.box.height,
+        ),
       });
       onSelect(current.node.id);
     }

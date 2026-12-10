@@ -2,7 +2,11 @@ import type { PageDocument, PageNode } from '@texivora/kernel';
 import { useCallback, useRef } from 'react';
 import { useDrag, useDrop } from 'react-dnd';
 import { getEmptyImage } from 'react-dnd-html5-backend';
-import { freePlacementNodes, measureLayers } from '../../../-utils/layers';
+import {
+  freePlacementNodes,
+  measureLayers,
+  positionAt,
+} from '../../../-utils/layers';
 import { selectionRoots } from '../../../-utils/selection';
 import { roundCoordinate, snapMovement } from './geometry';
 
@@ -97,7 +101,7 @@ export function useElementDrag({
             top: pageBounds.top,
             right: pageBounds.right,
             bottom:
-              root.type === 'rectangle' && root.sizing === 'content'
+              root.height.mode === 'hug'
                 ? pageBounds.top +
                   100000 * (bounds.width / element.offsetWidth || 1)
                 : pageBounds.bottom,
@@ -192,22 +196,23 @@ export function useElementDrag({
           x: pointer.x - initial.x,
           y: pointer.y - initial.y,
         });
-        const nodes = item.nodes.map((selected) => ({
-          ...selected.node,
-          parentId: node.id,
-          x: roundCoordinate(
-            Math.min(
-              100000,
-              Math.max(0, (selected.left + delta.x - bounds.left) / scale),
+        const nodes = item.nodes.map((selected) =>
+          positionAt(
+            { ...selected.node, parentId: node.id },
+            roundCoordinate(
+              Math.min(
+                100000,
+                Math.max(0, (selected.left + delta.x - bounds.left) / scale),
+              ),
+            ),
+            roundCoordinate(
+              Math.min(
+                100000,
+                Math.max(0, (selected.top + delta.y - bounds.top) / scale),
+              ),
             ),
           ),
-          y: roundCoordinate(
-            Math.min(
-              100000,
-              Math.max(0, (selected.top + delta.y - bounds.top) / scale),
-            ),
-          ),
-        }));
+        );
 
         if (onChangeNodes) {
           const converted = freePlacementNodes(

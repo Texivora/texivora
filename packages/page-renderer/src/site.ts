@@ -5,7 +5,7 @@ import { escapeHtml, renderPage } from './html';
  * Bumped whenever output for the same document changes, so a release
  * records which renderer built it.
  */
-export const rendererVersion = 1;
+export const rendererVersion = 2;
 
 export type SitePage = {
   id: string;
@@ -34,11 +34,7 @@ function stylesheetPath(slug: string) {
 function viewportWidth(document: PageDocument) {
   const root = document.nodes.find((node) => node.parentId === null)!;
 
-  return root.width.unit === 'px'
-    ? Math.round(root.width.value)
-    : root.width.unit === '%'
-      ? Math.round(12 * root.width.value)
-      : 1200;
+  return root.width.mode === 'fixed' ? Math.round(root.width.value) : 1200;
 }
 
 function shell(options: {

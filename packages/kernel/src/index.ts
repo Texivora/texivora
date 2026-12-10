@@ -15,18 +15,42 @@ export {
   RevisionConflictError,
   SiteSlugTakenError,
 } from './errors';
-export type { PageDocument, PageLength, PageNode } from './pages';
+export { pageAppearance } from './page-appearance';
+export type {
+  PageAction,
+  PageConversionNote,
+  PageDocument,
+  PageLayout,
+  PageNode,
+  PagePosition,
+  PageSize,
+} from './pages';
 export {
+  actionLink,
+  convertPositionedPage,
   createPageDocument,
+  currentPageDocument,
+  emptyLayout,
+  linkAction,
   pageAction,
-  pageAppearance,
   pageDocument,
-  pageLength,
+  pageLayout,
   pageName,
   pageNode,
-  positionedPageDocument,
+  pagePosition,
+  pageSize,
+  placedGeometry,
+  readPageDocument,
   supportsPages,
+  treeOrder,
 } from './pages';
+export type {
+  PageLength,
+  PositionedPageDocument,
+  PositionedPageNode,
+} from './positioned-pages';
+export { positionedPageDocument } from './positioned-pages';
+export { sectionId } from './sections';
 export {
   pageDescription,
   pageSlug,
