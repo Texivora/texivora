@@ -8,7 +8,9 @@ import { fileURLToPath } from 'node:url';
 import {
   announcedApps,
   isReleaseMetadataOnly,
+  isStackedLayer,
   resolveAffected,
+  reusesTestedMerge,
 } from './affected.mjs';
 
 const workspace = [
@@ -375,4 +377,36 @@ test('deploys are announced now unless the pending version PR redeploys them', (
 
     rmSync(directory, { recursive: true, force: true });
   }
+});
+
+test('browser tests run once a stacked PR targets main', () => {
+  assert.equal(isStackedLayer('feat/site-publishing'), true);
+  assert.equal(isStackedLayer('main'), false);
+  // Pushes and manual runs have no base branch and keep their browser tests.
+  assert.equal(isStackedLayer(''), false);
+  assert.equal(isStackedLayer(undefined), false);
+});
+
+test('a merge reuses browser tests only for the exact tested PR head', () => {
+  const merge = {
+    parents: ['validated-main', 'pr-head'],
+    tree: 'tree-a',
+    headTree: 'tree-a',
+    validated: 'validated-main',
+    browserTests: ['failure', 'success'],
+  };
+
+  assert.equal(reusesTestedMerge(merge), true);
+  // Main moved on without being validated.
+  assert.equal(reusesTestedMerge({ ...merge, validated: 'older-main' }), false);
+  // The merge combined the PR with main changes it never ran with.
+  assert.equal(reusesTestedMerge({ ...merge, headTree: 'tree-b' }), false);
+  // A direct push or squash merge has one parent.
+  assert.equal(reusesTestedMerge({ ...merge, parents: ['pr-head'] }), false);
+  // A skipped, failed or missing browser run proves nothing.
+  assert.equal(
+    reusesTestedMerge({ ...merge, browserTests: ['skipped', 'failure'] }),
+    false,
+  );
+  assert.equal(reusesTestedMerge({ ...merge, browserTests: [] }), false);
 });

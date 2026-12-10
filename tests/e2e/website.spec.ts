@@ -4,7 +4,7 @@ import {
   websiteOrigin as website,
 } from '../../scripts/browser-config.mjs';
 
-test('the website serves its browser favicon as an icon asset', async ({
+test('the website serves its browser favicon as an icon asset @polish', async ({
   request,
 }) => {
   const response = await request.get(`${website}/`);
@@ -68,7 +68,7 @@ test('the website has no Studio routes or sessions', async ({ request }) => {
   expect((await request.get(website)).headers()['set-cookie']).toBeUndefined();
 });
 
-test('both sites show the Texivora icon', async ({ page }) => {
+test('both sites show the Texivora icon @polish', async ({ page }) => {
   for (const url of [website, `${studio}/login`]) {
     await page.goto(url);
     const icons = page.locator(

@@ -8,7 +8,7 @@ import {
   waitForHydration,
 } from './helpers';
 
-test('settings overlay persists across sections, deep-links resources and supports history and mobile', async ({
+test('settings overlay persists across sections, deep-links resources and supports history and mobile @polish', async ({
   page,
 }, testInfo) => {
   test.setTimeout(90000);
@@ -255,7 +255,7 @@ test('settings overlay persists across sections, deep-links resources and suppor
   }
 });
 
-test('settings debounce server search, filter applications by workspace, and onboard inline', async ({
+test('settings debounce server search, filter applications by workspace, and onboard inline @polish', async ({
   page,
 }) => {
   test.setTimeout(90000);
@@ -373,7 +373,7 @@ test('settings debounce server search, filter applications by workspace, and onb
   await expect(page.getByRole('dialog')).toHaveCount(1);
 });
 
-test('workspace settings list scoped projects and retain workspace back navigation', async ({
+test('workspace settings list scoped projects and retain workspace back navigation @polish', async ({
   page,
 }, testInfo) => {
   test.setTimeout(90000);

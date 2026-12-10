@@ -19,6 +19,10 @@ jobs:
     name: Checks
     runs-on: ubuntu-latest
     timeout-minutes: 20
+    permissions:
+      contents: read
+      # Reads whether a merged PR head already passed browser tests.
+      checks: read
     outputs:
       packages: ${{ steps.affected.outputs.packages }}
       e2e: ${{ steps.affected.outputs.e2e }}
@@ -38,6 +42,9 @@ jobs:
           # Main and dispatch runs compare validation with validated/main.
           # Deployments retain their separate deployed/<app> retry baselines.
           BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          # A PR stacked on another branch runs browser tests once it targets main.
+          PR_BASE_REF: ${{ github.base_ref }}
+          GH_TOKEN: ${{ github.token }}
         run: node scripts/affected.mjs | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
 
       - run: pnpm format:check
@@ -96,6 +103,7 @@ jobs:
           retention-days: 7
 
   # One stable result to require before merging; skipped jobs count as passing.
+  # It also reports CI failures, so no separate job is billed for that.
   passed:
     name: CI passed
     needs: [affected, e2e]
@@ -103,6 +111,33 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
+      - name: Post failure to Discord
+        if: contains(needs.*.result, 'failure')
+        env:
+          DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_DEPLOYS }}
+          EVENT_NAME: ${{ github.event_name }}
+          REF_NAME: ${{ github.ref_name }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          if [ -z "$DISCORD_WEBHOOK_URL" ]; then
+            echo "DISCORD_WEBHOOK_DEPLOYS secret is not set — skipping notification."
+            exit 0
+          fi
+
+          PAYLOAD=$(jq -n \
+            --arg ref "$REF_NAME" \
+            --arg event "$EVENT_NAME" \
+            --arg url "$RUN_URL" \
+            --arg ts "$(date -u +%Y-%m-%dT%H:%M:%SZ)" \
+            '{embeds: [{title: "❌ CI failed", description: ("`" + $ref + "` · " + $event + "\n[View run](" + $url + ")"), url: $url, color: 15548997, timestamp: $ts}]}')
+
+          HTTP_STATUS=$(curl -s -o /dev/null -w "%{http_code}" \
+            -H "Content-Type: application/json" \
+            -d "$PAYLOAD" \
+            "$DISCORD_WEBHOOK_URL")
+          if [ "$HTTP_STATUS" -lt 200 ] || [ "$HTTP_STATUS" -ge 300 ]; then
+            echo "::warning::Discord webhook returned HTTP $HTTP_STATUS"
+          fi
       - if: contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled')
         run: exit 1
 
@@ -212,10 +247,11 @@ jobs:
             echo "::warning::Discord webhook returned HTTP $HTTP_STATUS"
           fi
 
+  # CI failures are reported by the passed job; this covers deploys and releases.
   notify-failure:
     name: Notify Discord on failure
     needs: [passed, deploy, release]
-    if: always() && (needs.passed.result == 'failure' || needs.deploy.result == 'failure' || needs.release.result == 'failure')
+    if: always() && (needs.deploy.result == 'failure' || needs.release.result == 'failure')
     runs-on: ubuntu-latest
     timeout-minutes: 2
     steps:
@@ -236,10 +272,8 @@ jobs:
 
           if [ "$DEPLOY_RESULT" = "failure" ]; then
             TITLE="❌ Deploy failed"
-          elif [ "$RELEASE_RESULT" = "failure" ]; then
-            TITLE="❌ Release preparation failed"
           else
-            TITLE="❌ CI failed"
+            TITLE="❌ Release preparation failed"
           fi
 
           PAYLOAD=$(jq -n \

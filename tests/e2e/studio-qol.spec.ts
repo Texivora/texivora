@@ -26,7 +26,7 @@ async function newPage(page: Page, name: string) {
   await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(name);
 }
 
-test('empty tabs, middle close and global creation commands share one Studio header', async ({
+test('empty tabs, middle close and global creation commands share one Studio header @polish', async ({
   page,
 }, testInfo) => {
   test.setTimeout(90000);
@@ -117,7 +117,7 @@ test('empty tabs, middle close and global creation commands share one Studio hea
   );
 });
 
-test('project shortcuts, page commands, contextual settings and direct profile switches', async ({
+test('project shortcuts, page commands, contextual settings and direct profile switches @polish', async ({
   page,
 }, testInfo) => {
   test.setTimeout(90000);
@@ -204,7 +204,7 @@ test('project shortcuts, page commands, contextual settings and direct profile s
   await page.screenshot({ path: testInfo.outputPath('unified-header.png') });
 });
 
-test('canvas bounds constrain dragging and Overview keeps page positions when focus changes', async ({
+test('canvas bounds constrain dragging and Overview keeps page positions when focus changes @polish', async ({
   page,
 }, testInfo) => {
   test.setTimeout(90000);

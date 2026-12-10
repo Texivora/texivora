@@ -14,7 +14,7 @@ test('the version endpoint reports this version and is never cached', async ({
   expect(response.headers()['cache-control']).toBe('no-store');
 });
 
-test('login refreshes silently once and never shows a toast', async ({
+test('login refreshes silently once and never shows a toast @polish', async ({
   page,
 }) => {
   let loads = 0;
@@ -31,7 +31,7 @@ test('login refreshes silently once and never shows a toast', async ({
   await expect(page.locator('[data-sonner-toast]')).toHaveCount(0);
 });
 
-test('login keeps entered credentials when Studio is outdated', async ({
+test('login keeps entered credentials when Studio is outdated @polish', async ({
   page,
 }) => {
   let isOutdated = false;
@@ -62,7 +62,7 @@ test('login keeps entered credentials when Studio is outdated', async ({
   );
 });
 
-test('an outdated tab offers a refresh', async ({ page }) => {
+test('an outdated tab offers a refresh @polish', async ({ page }) => {
   let isOutdated = true;
   await page.route('**/api/version', async (route) => {
     if (isOutdated) {
@@ -90,7 +90,7 @@ test('an outdated tab offers a refresh', async ({ page }) => {
   await expect(toast).toHaveCount(0);
 });
 
-test('dismissing the toast keeps an open dialog and its text', async ({
+test('dismissing the toast keeps an open dialog and its text @polish', async ({
   page,
 }) => {
   await page.route('**/api/version', (route) =>

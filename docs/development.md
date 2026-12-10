@@ -38,7 +38,14 @@ On failure, inspect `playwright-report` for the HTML report and `test-results` f
 
 `scripts/affected.mjs` decides what runs. One checks job shares dependency setup across formatting, release-policy checks and affected-package validation. `scripts/ci.mjs check` runs typechecks, unit/integration tests and distinct builds for changed packages and their dependents; a build identical to its package's typecheck command is not run twice. Documentation-only changes retain formatting and release-policy checks. Lockfile, shared config and `ci.yml` changes run all affected validation; other workflow files retain formatting and release checks.
 
-One browser job starts Mailpit and installs Chromium once, then runs every affected Playwright project serially against isolated built Workers. It reuses validation builds through a one-day artifact when available and builds missing apps for test-only changes. All tests remain selected. Local runs use the same runner and worker count; failure reports retain their seven-day artifact policy.
+One browser job starts Mailpit and installs Chromium once, then runs every affected Playwright project serially against isolated built Workers. It reuses validation builds through a one-day artifact when available and builds missing apps for test-only changes. Local runs use the same runner and worker count; failure reports retain their seven-day artifact policy.
+
+Browser tests run once per change:
+- CI skips tests whose title ends in `@polish`. They cover interface details rather than security, saved data or account isolation. `pnpm test:e2e` still runs them, so run the full suite locally before opening a PR that touches Studio's interface.
+- A PR stacked on another branch skips browser tests until it targets `main`. To run them earlier, start CI on its branch with `gh workflow run ci.yml --ref <branch>`.
+- A merge to `main` skips them when the commit before it is `validated/main`, the merged tree is exactly the PR head, and that head has a successful `Browser tests` check. Anything else, such as a squash merge or a PR that was behind `main`, runs them again.
+
+The `CI passed` job also posts CI failures to Discord, so a failed check does not bill a separate notification job. The notification job now covers only failed deploys and release preparation.
 
 Main validation compares with the mutable `validated/main` tag, recorded by the release job only after successful checks and browser tests. Generated version/changelog/consumed-changeset updates can reuse that validated runtime, including in release PRs and the following main run. Package manifests may change only their version; dependency, script, source, workflow or substantive lockfile changes retain runtime checks. A missing or unreadable baseline runs full validation. Deployment eligibility is calculated separately against each `deployed/<app>` tag, so reducing validation does not suppress failed-deploy retries. The first run after introducing the validation marker performs full checks before establishing it.
 

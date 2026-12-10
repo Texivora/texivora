@@ -7,7 +7,7 @@ import {
   waitForHydration,
 } from './helpers';
 
-test('appearance defaults to circular, updates every app icon, and syncs after a new login', async ({
+test('appearance defaults to circular, updates every app icon, and syncs after a new login @polish', async ({
   page,
   browser,
 }, testInfo) => {

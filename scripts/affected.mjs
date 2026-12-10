@@ -3,6 +3,9 @@
 //   e2e       browser projects to run together on one machine
 //   deploy    apps to deploy
 // BASE_SHA scopes PR validation; otherwise validated/main is the baseline.
+// Browser tests run once per change: a PR stacked on another branch skips them
+// until it targets main, and a merge to main reuses its PR's browser run when
+// the merged tree is exactly the tested PR head.
 // Deployments independently compare each app with its deployed/<app> tag.
 // `affected.mjs pending <from> <to>` prints the apps a version PR will redeploy.
 import { execFileSync } from 'node:child_process';
@@ -107,6 +110,31 @@ export function resolveAffected(files, workspace) {
   };
 }
 
+/** A PR stacked on another PR runs browser tests once it targets main. */
+export function isStackedLayer(baseRef) {
+  return Boolean(baseRef) && baseRef !== 'main';
+}
+
+/**
+ * A merge to main needs no second browser run when main was validated just
+ * before it, the merge changed nothing beyond the PR head, and that head
+ * passed browser tests.
+ */
+export function reusesTestedMerge({
+  parents,
+  tree,
+  headTree,
+  validated,
+  browserTests,
+}) {
+  return (
+    parents.length === 2 &&
+    parents[0] === validated &&
+    tree === headTree &&
+    browserTests.includes('success')
+  );
+}
+
 // Apps that a pending version PR redeploys are announced after it merges.
 export function announcedApps(deployed, pending) {
   return deployed.filter((app) => !pending.includes(app));
@@ -173,6 +201,53 @@ function readGitFile(ref, file) {
   });
 }
 
+function readGit(...args) {
+  try {
+    return execFileSync('git', args, {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    return '';
+  }
+}
+
+// Fails closed: anything unreadable means the merge is tested again.
+function mergeAlreadyTested() {
+  const parents = readGit('rev-parse', 'HEAD^@').split('\n').filter(Boolean);
+  const merge = {
+    parents,
+    tree: readGit('rev-parse', 'HEAD^{tree}'),
+    headTree: parents[1] ? readGit('rev-parse', `${parents[1]}^{tree}`) : '',
+    validated: readGit('rev-parse', `${validatedRef}^{commit}`),
+    browserTests: ['success'],
+  };
+
+  // Ask GitHub only once the commits themselves qualify.
+  if (!merge.tree || !reusesTestedMerge(merge)) {
+    return false;
+  }
+
+  try {
+    merge.browserTests = JSON.parse(
+      execFileSync(
+        'gh',
+        [
+          'api',
+          `repos/${process.env.GITHUB_REPOSITORY}/commits/${parents[1]}/check-runs?check_name=Browser%20tests`,
+          '--jq',
+          '[.check_runs[].conclusion]',
+        ],
+        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+      ),
+    );
+  } catch {
+    return false;
+  }
+
+  return reusesTestedMerge(merge);
+}
+
 // Undefined means the base cannot be compared, so everything is affected.
 function readChangedFiles(base, separator, head = 'HEAD') {
   if (!base || /^0+$/.test(base)) {
@@ -234,6 +309,18 @@ function main() {
     )
   ) {
     result.packages = [];
+    result.e2e = [];
+  }
+
+  if (isStackedLayer(process.env.PR_BASE_REF)) {
+    console.error('Stacked PR: browser tests run once it targets main.');
+    result.e2e = [];
+  } else if (
+    process.env.GITHUB_EVENT_NAME === 'push' &&
+    result.e2e.length > 0 &&
+    mergeAlreadyTested()
+  ) {
+    console.error('The merged PR head already passed browser tests.');
     result.e2e = [];
   }
 
