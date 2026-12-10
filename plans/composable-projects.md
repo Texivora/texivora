@@ -38,7 +38,7 @@ iOS and Android share one mobile app because their UI is almost always the same.
 
 ## Proposed decisions
 
-These are recommendations. Each must be confirmed before the slice that depends on it.
+All six were confirmed on 2026-12-10.
 
 1. **Parts replace project types.** Application, Static site, CMS and API stop being stored profiles and become starting points in creation. This supersedes the type-change design from the 2026-12-07 projects foundation decision. Removing a part is a soft, audited archive that keeps its data, as a type downgrade does today.
 2. **Names.** Parts are called _Web app_, _Mobile app_, _Extension_, _Backend_ and _Content_. The _Application_ starting point becomes _Web app with backend_, so "app" has one meaning. "Surface" stays reserved for its existing meaning in [product](../docs/product.md).

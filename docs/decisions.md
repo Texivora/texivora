@@ -1,5 +1,9 @@
 # Decision register
 
+## 2026-12-10 — Composable projects and page format confirmed
+
+The six proposed decisions in the [composable projects plan](../plans/composable-projects.md) are confirmed: parts replace project types, the part names, one backend per project, pages copied rather than linked between apps, project-level authorization, and single-part projects looking as they do today. In the [platform-neutral documents plan](../plans/platform-neutral-documents.md), keeping absolute positioning, converted pages keeping their look and the curated font list are confirmed, which completes that plan's decisions. Format slice 1 can start. No storage or runtime change is made by this entry.
+
 ## 2026-12-10 — Published sites operations and isolation
 
 Static site publishing (plan steps 1 to 6) is implemented and documented. Production publishing stays off until an operator, with authorization, adds the `texivora.app` zone, creates the `texivora-sites` bucket, adds Studio's production `SITES` binding and `SITES_URL` together, and deploys the sites Worker. Studio's production `SITES_URL` was removed for now, because it was set without the bucket binding, so the dialog offered publishing that would always fail. CI keeps deploying only Studio and the website; the sites Worker is deployed by hand. Release files are retained after unpublishing and republishing, with no cleanup job yet. The isolation rules (separate domain, no cookies, one release per host, script-free output and its content security policy) and owner-only private export are recorded in [security](security.md#published-sites), and the operator steps in [operations](operations.md#published-sites).
