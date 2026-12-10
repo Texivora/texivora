@@ -25,7 +25,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@texivora/ui/components/tooltip';
-import { ExternalLink, Globe, Zap } from 'lucide-react';
+import { Download, ExternalLink, Globe, Zap } from 'lucide-react';
 import { z } from 'zod';
 import {
   publishSite,
@@ -414,6 +414,21 @@ function PublishPanel({ project }: { project: { id: string; name: string } }) {
                 {release.id === liveReleaseId && (
                   <Badge variant='outline'>Live</Badge>
                 )}
+                <Button
+                  variant='ghost'
+                  size='icon-sm'
+                  className='cursor-pointer'
+                  asChild
+                >
+                  <a
+                    href={`/api/projects/${project.id}/releases/${release.id}/export`}
+                    download
+                    aria-label={`Download release #${release.number}`}
+                    title='Download as a zip to host anywhere'
+                  >
+                    <Download className='size-4' />
+                  </a>
+                </Button>
               </li>
             ))}
           </ol>

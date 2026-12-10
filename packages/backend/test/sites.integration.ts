@@ -9,6 +9,7 @@ import {
 } from '@texivora/database/schema';
 import { createPageDocument, releaseKey } from '@texivora/kernel';
 import { and, eq } from 'drizzle-orm';
+import { strFromU8, unzipSync } from 'fflate';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
 import {
@@ -364,4 +365,62 @@ it('reports a failed automatic publish without failing', async () => {
 it('limits auto publish changes to project owners', async () => {
   const { client, project } = await fixture();
   await expect(client.setAutoPublish(project.id, true)).rejects.toThrow();
+});
+
+it('exports any release of the project as a zip matching its stored files', async () => {
+  const { owner, pages, project } = await fixture();
+  const about = await pages.createPage(project.id, 'About');
+  await pages.savePage(project.id, about.id, 1, {
+    name: 'About',
+    document: about.document,
+  });
+  const siteSlug = slug();
+  const { release: first } = await owner.publish(project.id, { siteSlug });
+  const { release: second } = await owner.publish(project.id, {});
+  await owner.unpublish(project.id);
+
+  // Older and unpublished releases export too.
+  for (const release of [first, second]) {
+    const { filename, bytes } = await owner.exportRelease(
+      project.id,
+      release.id,
+    );
+    expect(filename).toBe(`${siteSlug}-release-${release.number}.zip`);
+    const files = unzipSync(bytes);
+    const prefix = releaseKey(project.id, release.id, '');
+    const stored = (await bucket.list({ prefix })).objects.map(
+      (object) => object.key,
+    );
+    expect(Object.keys(files).sort()).toEqual(
+      ['README.md', ...stored.map((key) => key.slice(prefix.length))].sort(),
+    );
+    expect(Object.keys(files)).toEqual(
+      expect.arrayContaining(['index.html', 'about/index.html', '404.html']),
+    );
+
+    for (const key of stored) {
+      const object = await bucket.get(key);
+      expect(files[key.slice(prefix.length)]).toEqual(
+        new Uint8Array(await object!.arrayBuffer()),
+      );
+    }
+
+    expect(strFromU8(files['README.md']!)).toContain(
+      `# Launch, release #${release.number}`,
+    );
+  }
+});
+
+it('limits release exports to owners and to releases of the project', async () => {
+  const { client, owner, project } = await fixture();
+  const { release } = await owner.publish(project.id, { siteSlug: slug() });
+  await expect(client.exportRelease(project.id, release.id)).rejects.toThrow();
+
+  const other = await fixture();
+  await expect(
+    other.owner.exportRelease(other.project.id, release.id),
+  ).rejects.toMatchObject({ code: 'access_denied' });
+  await expect(
+    owner.exportRelease(project.id, crypto.randomUUID()),
+  ).rejects.toMatchObject({ code: 'access_denied' });
 });

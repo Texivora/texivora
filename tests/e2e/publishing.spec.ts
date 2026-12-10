@@ -1,3 +1,4 @@
+import { readFile } from 'node:fs/promises';
 import { expect, type Page, test } from '@playwright/test';
 import { sitesOrigin } from '../../scripts/browser-config.mjs';
 import {
@@ -151,6 +152,16 @@ test('an owner publishes saved pages, auto publishes saves and unpublishes', asy
     'Site owner',
   );
   await expect(dialog.getByRole('listitem').first()).toContainText('2 pages');
+
+  // Any release downloads as a zip to host elsewhere.
+  const download = page.waitForEvent('download');
+  await dialog
+    .getByRole('link', { name: 'Download release #1', exact: true })
+    .click();
+  const zip = await download;
+  expect(zip.suggestedFilename()).toBe(`${slug}-release-1.zip`);
+  const bytes = await readFile((await zip.path())!);
+  expect(bytes.subarray(0, 2).toString()).toBe('PK');
   await site.reload();
   await expect(site.getByText('Hello again')).toBeVisible();
 

@@ -208,6 +208,25 @@ describe('private backend', () => {
     );
   });
 
+  it('refuses release exports without a session or with invalid IDs', async () => {
+    const url = `http://localhost:3000/api/projects/${id}/releases/${id}/export`;
+    expect(
+      (await backend.handleReleaseExport(new Request(url), id, id)).status,
+    ).toBe(401);
+    expect(
+      (await backend.handleReleaseExport(new Request(url), 'x', id)).status,
+    ).toBe(404);
+    expect(
+      (
+        await backend.handleReleaseExport(
+          new Request(url, { method: 'POST' }),
+          id,
+          id,
+        )
+      ).status,
+    ).toBe(405);
+  });
+
   it('refuses image changes from another origin', async () => {
     const response = await backend.handleWorkspaceImage(
       new Request(`http://localhost:3000/api/workspaces/${id}/image`, {

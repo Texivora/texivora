@@ -15,6 +15,7 @@ export const operations = [
     'auto_publish',
   ),
   ...registerOperations('project_releases', 'list'),
+  ...registerOperations('project_release', 'export'),
   ...registerOperations('appearance', 'read', 'save'),
   ...registerOperations('session', 'read'),
   ...registerOperations('auth', 'request'),

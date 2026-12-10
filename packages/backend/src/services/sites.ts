@@ -20,6 +20,8 @@ import {
 import { rendererVersion, renderSite } from '@texivora/page-renderer';
 import { and, asc, desc, eq, isNull, ne, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
+import { strToU8, zipSync } from 'fflate';
+import { StorageError } from '../errors';
 import { Actor } from './actor';
 import { Applications } from './applications';
 import { Database } from './database';
@@ -379,8 +381,78 @@ const makeSites = Effect.gen(function* () {
     };
   });
 
-  return { publish, unpublish, setAutoPublish, publishAfterSave, listReleases };
+  const exportRelease = Effect.fnUntraced(function* (
+    projectId: string,
+    releaseId: string,
+  ) {
+    const { project, authorized } = yield* scope(projectId);
+    const [release] = yield* database.query(() =>
+      db
+        .select({ number: projectReleases.number })
+        .from(projectReleases)
+        .where(
+          and(
+            eq(projectReleases.id, releaseId),
+            eq(projectReleases.applicationId, projectId),
+            authorized,
+          ),
+        ),
+    );
+
+    // Any release of the project, live or not; never another project's.
+    if (!release) {
+      return yield* Effect.fail(new AccessDeniedError(undefined));
+    }
+
+    const prefix = releaseKey(projectId, releaseId, '');
+    const keys = yield* storage.list(prefix);
+    const files: Record<string, Uint8Array> = {
+      'README.md': strToU8(exportReadme(project.name, release.number)),
+    };
+
+    for (const key of keys) {
+      const bytes = yield* storage.bytes(key);
+
+      if (!bytes) {
+        return yield* Effect.fail(new StorageError(undefined));
+      }
+
+      files[key.slice(prefix.length)] = bytes;
+    }
+
+    return {
+      filename: `${project.siteSlug ?? slugFromName(project.name)}-release-${release.number}.zip`,
+      bytes: zipSync(files),
+    };
+  });
+
+  return {
+    publish,
+    unpublish,
+    setAutoPublish,
+    publishAfterSave,
+    listReleases,
+    exportRelease,
+  };
 });
+
+/** Instructions shipped beside an exported release. */
+function exportReadme(name: string, number: number) {
+  return `# ${name}, release #${number}
+
+A static website exported from Texivora. Upload these files to any static host,
+such as Cloudflare Pages, Netlify, GitHub Pages or an S3 bucket.
+
+- \`index.html\` is the home page.
+- Each other page is a folder with an \`index.html\`, such as \`about/index.html\`
+  for \`/about/\`. Hosts that serve folder indexes need no configuration.
+- \`404.html\` is the not-found page. Point your host's error page at it.
+- Links between pages are root-relative, so serve the site from the root of its
+  domain rather than a subfolder.
+
+The pages contain no scripts and need no server code.
+`;
+}
 
 export class Sites extends Context.Service<Sites>()('@texivora/backend/Sites', {
   make: makeSites,

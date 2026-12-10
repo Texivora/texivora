@@ -21,6 +21,29 @@ function makeSiteStorage(bucket: R2Bucket | undefined) {
         sites.put(key, body, { httpMetadata: { contentType } }),
       ),
     get: (key: string) => attempt((sites) => sites.get(key)),
+    /** Every key under a prefix, following R2's pages. */
+    list: (prefix: string) =>
+      attempt(async (sites) => {
+        const keys: string[] = [];
+        let cursor: string | undefined;
+
+        do {
+          const page = await sites.list({
+            prefix,
+            ...(cursor ? { cursor } : {}),
+          });
+          keys.push(...page.objects.map((object) => object.key));
+          cursor = page.truncated ? page.cursor : undefined;
+        } while (cursor);
+
+        return keys;
+      }),
+    bytes: (key: string) =>
+      attempt(async (sites) => {
+        const object = await sites.get(key);
+
+        return object ? new Uint8Array(await object.arrayBuffer()) : null;
+      }),
   };
 }
 

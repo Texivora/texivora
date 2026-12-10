@@ -8,6 +8,7 @@ import { handleFeedbackWebhook } from './feedback-webhook';
 import {
   handleApplicationIcon,
   handleAuth,
+  handleReleaseExport,
   handleWorkspaceImage,
 } from './http';
 import {
@@ -220,6 +221,17 @@ export function createPrivateBackend(
         'feedback_file.read',
         request,
         handleFeedbackFile(request, id, name),
+      ),
+    // Only GET: anything else gets 405.
+    handleReleaseExport: (
+      request: Request,
+      projectId: string,
+      releaseId: string,
+    ) =>
+      respondByMethod(
+        { GET: 'project_release.export' },
+        request,
+        handleReleaseExport(projectId, releaseId),
       ),
     handleApplicationIcon: (request: Request, applicationId: string) =>
       respondByMethod(

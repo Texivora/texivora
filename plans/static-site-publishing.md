@@ -125,4 +125,8 @@ Step 4 is split in two. Step 4a is implemented: owners of an Application or Stat
 
 The fields are part of the page draft and are saved with the page. Migration `0010` stores the title and description on each page revision, so a release uses the saved values and drafts never leak. The slug stays on the page. Saving checks it with the kernel's `pageSlug` and rejects a slug another page of the project uses (`page_slug_taken`). An empty slug clears it, so the next publish derives one from the page name. The browser test now publishes two pages, checks the title and description, follows the home page's link to `/team/`, then edits, republishes and unpublishes.
 
-Steps 5 and 6 are not started.
+After step 4b, auto publish was added. While a site is live and auto publish is on, each page save publishes it again. Migration `0011` adds `applications.auto_publish`, and the first save of a never-published project opens the dialog with auto publish on.
+
+Step 5 is implemented. Each release in the dialog has a Download button. `GET /api/projects/<projectId>/releases/<releaseId>/export` (operation `project_release.export`) returns the release's stored files as a zip, plus a README on static hosting. Only owners can export, and only releases of their own project; older and unpublished releases export too. The zip is built in memory with `fflate`, which is fine for today's HTML-only releases but will need streaming once releases carry large assets. Integration tests compare every file in the zip with the stored object byte for byte, and the publishing browser test downloads a release.
+
+Step 6 is not started.
