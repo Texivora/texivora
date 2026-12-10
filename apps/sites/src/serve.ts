@@ -7,7 +7,12 @@ export type SitesEnv = {
   SITES_DOMAIN: string;
 };
 
-type ServedRelease = { projectId: string; releaseId: string };
+type ServedRelease = {
+  projectId: string;
+  releaseId: string;
+  /** 1 when the release is the site's live one, as SQLite returns it. */
+  live: number;
+};
 
 // Published pages contain no scripts, forms or frames, so the policy allows
 // only their own stylesheets and images.
@@ -40,7 +45,8 @@ function findRelease(
     site.releaseNumber === undefined
       ? db
           .prepare(
-            `SELECT applications.id AS projectId, project_releases.id AS releaseId
+            `SELECT applications.id AS projectId, project_releases.id AS releaseId,
+              1 AS live
        FROM applications
        JOIN workspaces ON workspaces.id = applications.workspace_id
        JOIN project_releases
@@ -51,7 +57,8 @@ function findRelease(
           .bind(site.slug)
       : db
           .prepare(
-            `SELECT applications.id AS projectId, project_releases.id AS releaseId
+            `SELECT applications.id AS projectId, project_releases.id AS releaseId,
+              project_releases.id = applications.live_release_id AS live
        FROM applications
        JOIN workspaces ON workspaces.id = applications.workspace_id
        JOIN project_releases
@@ -132,6 +139,18 @@ export async function serveSite(request: Request, env: SitesEnv) {
 
   if (!live) {
     return notFound(request);
+  }
+
+  // The live release has no version in its address. Its version address
+  // sends visitors to the main one, until another release goes live.
+  if (!legacy && site.releaseNumber !== undefined && live.live) {
+    const main = new URL(url);
+    main.hostname = `${site.slug}.${env.SITES_DOMAIN}`;
+
+    return respond(request, 307, null, {
+      Location: main.toString(),
+      'Cache-Control': 'no-store',
+    });
   }
 
   const path = releasePath(url.pathname);

@@ -298,9 +298,12 @@ it('serves each release at its version address while the site is published', asy
   expect(
     await (await get(`https://${site.slug}-v1.texivora.app/`)).text(),
   ).toBe('one');
-  expect(
-    await (await get(`https://${site.slug}-v2.texivora.app/`)).text(),
-  ).toBe('two');
+  // The live release is served without a version in its address.
+  const current = await get(`https://${site.slug}-v2.texivora.app/about/?a=1`);
+  expect(current.status).toBe(307);
+  expect(current.headers.get('Location')).toBe(
+    `https://${site.slug}.texivora.app/about/?a=1`,
+  );
   expect((await get(`https://${site.slug}-v3.texivora.app/`)).status).toBe(404);
 
   // Rolling back changes what the main address serves.
@@ -311,6 +314,10 @@ it('serves each release at its version address while the site is published', asy
   expect(await (await get(`https://${site.slug}.texivora.app/`)).text()).toBe(
     'one',
   );
+  expect(
+    await (await get(`https://${site.slug}-v2.texivora.app/`)).text(),
+  ).toBe('two');
+  expect((await get(`https://${site.slug}-v1.texivora.app/`)).status).toBe(307);
 
   await db
     .prepare('UPDATE applications SET live_release_id = NULL WHERE id = ?')
@@ -323,12 +330,17 @@ it("never serves another site's release at a version address", async () => {
   const first = await publishedSite({ 'index.html': 'first' });
   const second = await publishedSite({ 'index.html': 'second' });
 
+  // Each live release sends visitors to its own site's main address.
   expect(
-    await (await get(`https://${first.slug}-v1.texivora.app/`)).text(),
-  ).toBe('first');
+    (await get(`https://${first.slug}-v1.texivora.app/`)).headers.get(
+      'Location',
+    ),
+  ).toBe(`https://${first.slug}.texivora.app/`);
   expect(
-    await (await get(`https://${second.slug}-v1.texivora.app/`)).text(),
-  ).toBe('second');
+    (await get(`https://${second.slug}-v1.texivora.app/`)).headers.get(
+      'Location',
+    ),
+  ).toBe(`https://${second.slug}.texivora.app/`);
 });
 
 it('keeps serving a site whose slug predates version addresses', async () => {
