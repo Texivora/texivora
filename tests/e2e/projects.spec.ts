@@ -115,11 +115,11 @@ test('project creation preserves drafts across type selection and changes profil
           railBounds.left === 0 &&
           Math.round(railBounds.height) === window.innerHeight &&
           rail.scrollWidth <= rail.clientWidth &&
-          sidebarBounds.top === headerBounds.bottom &&
-          Math.round(sidebarBounds.height) ===
-            window.innerHeight - headerBounds.height &&
+          // The project sidebar runs the full height; the header sits beside it.
+          sidebarBounds.top === 0 &&
+          Math.round(sidebarBounds.height) === window.innerHeight &&
           sidebarBounds.left === railBounds.right &&
-          headerBounds.left === railBounds.right &&
+          headerBounds.left === sidebarBounds.right &&
           headerBounds.top === 0
         );
       }),

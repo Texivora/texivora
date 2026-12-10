@@ -65,7 +65,7 @@ export function EditorViews({
   ) => void;
   tool: 'select' | PageNode['type'];
   children: ReactNode;
-  /** Shown above the page in page view; split view has pane headers. */
+  /** Shown above the page being edited, so it can be renamed or switched. */
   title: ReactNode;
 }) {
   const pages = useQuery(pagesQueryOptions(projectId));
@@ -203,7 +203,7 @@ export function EditorViews({
               }
             }}
           >
-            {!split && <CanvasLabel>{title}</CanvasLabel>}
+            <CanvasLabel>{title}</CanvasLabel>
             {children}
           </div>
         </CanvasViewport>

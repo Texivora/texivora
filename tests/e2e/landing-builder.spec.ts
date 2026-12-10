@@ -3,14 +3,19 @@ import {
   createAccount,
   createApplication,
   createWorkspace,
+  dismissPublishOffer,
   placeElement,
   showProjectTools,
   waitForHydration,
 } from './helpers';
 
+// The sidebar adds pages in every canvas view; the page switcher is page view only.
 async function addPage(page: Page, name: string) {
-  await page.getByRole('button', { name: 'Switch page', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'New page', exact: true }).click();
+  await showProjectTools(page);
+  await page
+    .getByRole('navigation', { name: 'Pages', exact: true })
+    .getByRole('button', { name: 'Add page', exact: true })
+    .click();
   await page.getByLabel('New page name', { exact: true }).fill(name);
   await page.getByRole('button', { name: 'Create page', exact: true }).click();
   await expect(
@@ -128,6 +133,7 @@ test('builds and saves a scrollable landing page with layers, groups, typography
     .toBeGreaterThanOrEqual(2480);
   await page.keyboard.press('Control+s');
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await dismissPublishOffer(page);
   await page.reload();
   await waitForHydration(page);
   await expect(canvas.getByText('The footer', { exact: true })).toBeVisible();
@@ -177,17 +183,18 @@ test('overview preserves drafts while adding, drawing, moving and deleting pages
     steps: 6,
   });
   await page.mouse.up();
-  await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(
-    'About',
-  );
+  await expect(
+    aboutBoard.getByRole('button', { name: 'About', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
   await expect(page).toHaveURL(/canvas=overview/);
   await expect(
     page.getByText('Unsaved Home heading', { exact: true }),
   ).toBeVisible();
   await addPage(page, 'Contact');
-  await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(
-    'About',
-  );
+  // Adding a page in Overview keeps editing the current one.
+  await expect(
+    aboutBoard.getByRole('button', { name: 'About', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
   const position = await aboutBoard.getAttribute('data-board-position');
   const root = await aboutBoard
     .locator('[data-element-id="root"]')

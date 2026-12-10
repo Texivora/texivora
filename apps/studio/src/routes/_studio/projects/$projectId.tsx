@@ -36,6 +36,7 @@ import { StudioHeaderSlot } from '../-components/shell/header';
 import {
   setProjectSidebar,
   useProjectSidebar,
+  useProjectSidebarMotion,
 } from '../-hooks/project-sidebar';
 import { SettingsLink } from '../-settings/link';
 import { hasOpenDialog, studioKeys } from '../-utils/keybindings';
@@ -104,6 +105,7 @@ function Project() {
   );
 
   const sidebarVisible = useProjectSidebar();
+  const sidebarMotion = useProjectSidebarMotion();
 
   function toggleSidebar() {
     if (!hasOpenDialog()) {
@@ -174,7 +176,9 @@ function Project() {
           aria-hidden={!sidebarVisible}
           inert={!sidebarVisible}
           className={cn(
-            'fixed inset-y-0 left-16 z-10 w-(--project-sidebar-width) overflow-y-auto border-r bg-card p-4 pt-6 transition-[translate,opacity] duration-150 ease-out motion-reduce:transition-none',
+            'fixed inset-y-0 left-16 z-10 w-(--project-sidebar-width) overflow-y-auto border-r bg-card p-4 pt-6',
+            sidebarMotion &&
+              'transition-[translate,opacity] duration-150 ease-out motion-reduce:transition-none',
             !sidebarVisible &&
               'pointer-events-none -translate-x-full opacity-0',
           )}

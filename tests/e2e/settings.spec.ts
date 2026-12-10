@@ -97,7 +97,7 @@ test('settings overlay persists across sections, deep-links resources and suppor
   await dialog.getByLabel('Filter settings resources').fill('');
   await dialog.getByRole('link', { name: new RegExp(workspaceName) }).click();
   await expect(dialog.getByLabel('Workspace name')).toHaveValue(workspaceName);
-  await expect(dialog.locator('[data-slot=settings-group]')).toHaveCount(4);
+  await expect(dialog.locator('[data-slot=settings-group]')).toHaveCount(5);
   await dialog.screenshot({
     path: testInfo.outputPath('workspace-settings.png'),
   });

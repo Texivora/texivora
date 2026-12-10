@@ -22,6 +22,8 @@ test('draw, drag and resize positioned shapes with units, hotkeys and quick prop
   );
   const workspace = await createWorkspace(page, 'Canvas workspace');
   await createApplication(page, workspace, 'Canvas project');
+  // Measured with the full canvas width, as the project sidebar is not tested here.
+  await page.keyboard.press('Control+b');
   await page
     .getByRole('combobox', { name: 'Canvas zoom', exact: true })
     .click();
