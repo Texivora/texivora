@@ -17,9 +17,9 @@ export function releasePages(files: { path: string }[]) {
 }
 
 /**
- * One page of a release as a self-contained document for a sandboxed frame:
- * its stylesheet is inlined, because the frame has no address to load files
- * from, and links do nothing, because the preview is read-only.
+ * One page of a release as a self-contained document for a sandboxed frame.
+ * Its stylesheet is inlined, because the frame has no address to load files
+ * from. Studio follows its links itself, through `releaseLink`.
  */
 export function releasePreview(
   files: { path: string; body: string }[],
@@ -33,11 +33,48 @@ export function releasePreview(
 
   const styles = new Map(files.map((file) => [`/${file.path}`, file.body]));
 
-  return page.body
-    .replace(
-      /<link rel="stylesheet" href="([^"]+)">/g,
-      (_, href: string) =>
-        `<style>${(styles.get(href) ?? '').replaceAll('</', '<\\/')}</style>`,
-    )
-    .replace('</head>', '<style>a{pointer-events:none}</style></head>');
+  return page.body.replace(
+    /<link rel="stylesheet" href="([^"]+)">/g,
+    (_, href: string) =>
+      `<style>${(styles.get(href) ?? '').replaceAll('</', '<\\/')}</style>`,
+  );
+}
+
+/** Where a link in a release preview leads. */
+export type ReleaseLink =
+  | { type: 'page'; path: string }
+  | { type: 'section'; id: string }
+  | { type: 'external'; href: string };
+
+/**
+ * What following a link in a release preview does: a path opens that page of
+ * the release, or its not-found page; `#name` scrolls to a section; any other
+ * address opens outside Studio. Unsafe addresses lead nowhere.
+ */
+export function releaseLink(
+  href: string,
+  pages: string[],
+): ReleaseLink | undefined {
+  if (href.startsWith('#')) {
+    return href.length > 1
+      ? { type: 'section', id: decodeURIComponent(href.slice(1)) }
+      : undefined;
+  }
+
+  if (href.startsWith('/') && !href.startsWith('//')) {
+    const pathname = href.replace(/[?#].*$/, '').replace(/^\/+|\/+$/g, '');
+    const path = pathname ? `${pathname}/index.html` : 'index.html';
+
+    if (pages.includes(path)) {
+      return { type: 'page', path };
+    }
+
+    return pages.includes('404.html')
+      ? { type: 'page', path: '404.html' }
+      : undefined;
+  }
+
+  return /^(https?:|mailto:|tel:)/i.test(href)
+    ? { type: 'external', href }
+    : undefined;
 }

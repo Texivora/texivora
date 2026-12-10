@@ -9,7 +9,7 @@ import {
 import { Download, ExternalLink, RotateCcw } from 'lucide-react';
 import { restoreRelease } from '../../../../server/functions';
 import { notify } from '../../-utils/notify';
-import { releasesKey, releaseUrl } from '../-utils/releases';
+import { releasesKey, releaseUrl, siteUrl } from '../-utils/releases';
 
 /**
  * What can be done with one release: make it live (which publishes the site
@@ -44,9 +44,12 @@ export function ReleaseActions({
     },
     onError: (cause) => notify.error('Rollback failed', cause.message),
   });
+  // Only earlier releases carry a version in their address.
   const address =
     published && siteSlug
-      ? releaseUrl(sitesUrl, siteSlug, release.number)
+      ? live
+        ? siteUrl(sitesUrl, siteSlug)
+        : releaseUrl(sitesUrl, siteSlug, release.number)
       : undefined;
 
   return (
@@ -84,7 +87,11 @@ export function ReleaseActions({
               </a>
             </Button>
           </TooltipTrigger>
-          <TooltipContent>Open this release at its own address</TooltipContent>
+          <TooltipContent>
+            {live
+              ? 'Open the live site'
+              : 'Open this release at its own address'}
+          </TooltipContent>
         </Tooltip>
       )}
       <Tooltip>

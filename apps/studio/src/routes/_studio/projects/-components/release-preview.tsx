@@ -10,7 +10,11 @@ import {
   SelectValue,
 } from '@texivora/ui/components/select';
 import { Spinner } from '@texivora/ui/components/spinner';
-import { releasePages, releasePreview } from '../-utils/release-preview';
+import {
+  releaseLink,
+  releasePages,
+  releasePreview,
+} from '../-utils/release-preview';
 import {
   type ReleaseSummary,
   releaseFilesQueryOptions,
@@ -31,9 +35,10 @@ function pageLabel(path: string) {
 }
 
 /**
- * A read-only look at one release, exactly as it was published. The pages
- * render in a frame with every sandbox permission off, so published markup
- * cannot run scripts or reach Studio.
+ * One release, working as it was published: its links open its other pages,
+ * scroll to sections and open outside addresses in a new tab. Pages render
+ * in a sandboxed frame without scripts. The frame shares Studio's origin only
+ * so Studio can follow its links; with scripts off, the markup cannot use it.
  */
 export function ReleasePreview({
   projectId,
@@ -59,6 +64,42 @@ export function ReleasePreview({
   const html =
     files.data && current ? releasePreview(files.data.files, current) : '';
 
+  function openPage(path: string) {
+    void navigate({
+      to: '.',
+      search: (previous) => ({ ...previous, page: path }),
+    });
+  }
+
+  /** Follows links inside the frame, which cannot navigate on its own. */
+  function followLinks(frame: HTMLIFrameElement) {
+    const content = frame.contentDocument;
+
+    content?.addEventListener('click', (event) => {
+      const anchor =
+        event.target instanceof content.defaultView!.Element
+          ? event.target.closest('a[href]')
+          : null;
+
+      if (!anchor) {
+        return;
+      }
+
+      event.preventDefault();
+      const link = releaseLink(anchor.getAttribute('href') ?? '', pages);
+
+      if (link?.type === 'page') {
+        openPage(link.path);
+      } else if (link?.type === 'section') {
+        content
+          .getElementById(link.id)
+          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+      } else if (link?.type === 'external') {
+        window.open(link.href, '_blank', 'noopener,noreferrer');
+      }
+    });
+  }
+
   return (
     <section
       aria-labelledby='release-heading'
@@ -71,15 +112,7 @@ export function ReleasePreview({
         {live && <Badge variant='outline'>Live</Badge>}
         <div className='ml-auto flex items-center gap-2'>
           {pages.length > 1 && current && (
-            <Select
-              value={current}
-              onValueChange={(value) =>
-                void navigate({
-                  to: '.',
-                  search: (previous) => ({ ...previous, page: value }),
-                })
-              }
-            >
+            <Select value={current} onValueChange={openPage}>
               <SelectTrigger
                 aria-label='Release page'
                 size='sm'
@@ -123,8 +156,9 @@ export function ReleasePreview({
         {files.data && (
           <iframe
             title={`Release #${release.number} preview`}
-            sandbox=''
+            sandbox='allow-same-origin'
             srcDoc={html}
+            onLoad={(event) => followLinks(event.currentTarget)}
             className='size-full rounded-md border bg-white'
           />
         )}
