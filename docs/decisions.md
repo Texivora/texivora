@@ -1,5 +1,9 @@
 # Decision register
 
+## 2026-12-10 — Default canvas view and session sidebar state
+
+A page link that names no canvas view opens the project's default view, then the workspace's, then the person's own default from Appearance settings, then Page. People set their own default; workspace owners set the workspace and project defaults, and each change is audited. Migration `0013` adds a non-null `canvas_view` to `user_appearance` and nullable columns to `workspaces` and `applications`. Zod validates the value instead of a database check, so the migration only adds columns and does not rebuild a table. Whether the project sidebar shows is a per-browser-tab preference in session storage, not URL state or a server setting: it survives page and project switches and reloads in that tab until toggled, and starts open on wide screens and hidden on phones. This replaces the `projectSidebar` search parameter.
+
 ## 2026-12-10 — Page document version 4
 
 Page documents are now stored as version 4, the first slice of the [platform-neutral documents plan](../plans/platform-neutral-documents.md): logical pixels, sizing modes, layout objects with per-side padding, absolute positions with anchors, and actions as intents. Older pages convert on read and keep their look; history is not rewritten, and a save stores version 4. Conversion is lossy only for viewport units, percentage spacing and section links to missing layers, and Studio tells the owner when that happens. Spacing is pixels only, so the gap and padding unit pickers are gone. Additive migration `0012` records each release's document version, 3 for existing releases. A code rollback must keep the version 4 reader.

@@ -51,7 +51,7 @@ Production publishing is off. Studio's production configuration has neither the 
 
 1. Add the `texivora.app` zone to the Cloudflare account, with a proxied wildcard `*` DNS record.
 2. Create the `texivora-sites` R2 bucket. Leave it private; only the two Workers read or write it.
-3. In `apps/studio/wrangler.jsonc`, add a production `SITES` binding to `texivora-sites` and `"SITES_URL": "https://{slug}.texivora.app"` to the production variables, then run `pnpm --filter @texivora/studio cf:typegen`. Merging deploys Studio, and the deploy applies migrations `0009` to `0012` before the new code runs.
+3. In `apps/studio/wrangler.jsonc`, add a production `SITES` binding to `texivora-sites` and `"SITES_URL": "https://{slug}.texivora.app"` to the production variables, then run `pnpm --filter @texivora/studio cf:typegen`. Merging deploys Studio, and the deploy applies migrations `0009` to `0013` before the new code runs.
 4. Deploy the sites Worker: `pnpm --filter @texivora/sites exec wrangler deploy --env production`. Redeploy it the same way after changes to `apps/sites`, because CI does not.
 5. Check end to end: publish a test project, open its address, follow a page link, check that an unknown path returns the site's 404 page, then unpublish it and check that the address returns the platform 404.
 
