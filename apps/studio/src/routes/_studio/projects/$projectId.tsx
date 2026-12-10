@@ -168,29 +168,19 @@ function Project() {
 
   return (
     <>
-      <section
-        className={cn(
-          'grid h-full min-h-0 min-w-0 grid-rows-[minmax(0,1fr)] overflow-hidden transition-[grid-template-columns] duration-150 ease-out motion-reduce:transition-none [--project-tools-width:10rem] sm:[--project-tools-width:12rem]',
-        )}
-        style={{
-          gridTemplateColumns: sidebarVisible
-            ? 'var(--project-tools-width) minmax(0,1fr)'
-            : '0rem minmax(0,1fr)',
-        }}
-      >
+      <section className='h-full min-h-0 min-w-0 overflow-hidden'>
         {!sidebarVisible && <h1 className='sr-only'>{project.name}</h1>}
         <aside
           aria-hidden={!sidebarVisible}
           inert={!sidebarVisible}
           className={cn(
-            'min-h-0 overflow-hidden bg-card/70 transition-opacity duration-150 motion-reduce:transition-none',
-            !sidebarVisible && 'opacity-0',
+            'fixed inset-y-0 left-16 z-10 w-(--project-sidebar-width) overflow-y-auto border-r bg-card p-4 pt-6 transition-[translate,opacity] duration-150 ease-out motion-reduce:transition-none',
+            !sidebarVisible &&
+              'pointer-events-none -translate-x-full opacity-0',
           )}
           aria-label='Project tools'
         >
-          <div className='h-full w-(--project-tools-width) overflow-y-auto border-r p-4 pt-6'>
-            <ProjectTools project={project} canManage={canManage} />
-          </div>
+          <ProjectTools project={project} canManage={canManage} />
         </aside>
         <StudioHeaderSlot name='sidebar'>
           <Button
@@ -313,21 +303,11 @@ function Project() {
             />
           )}
         {editorOpen ? (
-          <div
-            className={cn(
-              'min-h-0 min-w-0 overflow-hidden',
-              sidebarVisible && 'sm:col-start-2',
-            )}
-          >
+          <div className='h-full min-h-0 min-w-0 overflow-hidden'>
             <Outlet />
           </div>
         ) : (
-          <div
-            className={cn(
-              'flex min-h-0 min-w-0 items-center justify-center overflow-auto p-8',
-              sidebarVisible && 'sm:col-start-2',
-            )}
-          >
+          <div className='flex h-full min-h-0 min-w-0 items-center justify-center overflow-auto p-8'>
             <div className='max-w-lg space-y-3'>
               <definition.icon className='size-8 text-muted-foreground' />
               <h2 className='text-xl font-semibold'>

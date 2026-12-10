@@ -17,6 +17,7 @@ import { cn } from '@texivora/ui/lib/utils';
 import { ArrowLeft, Layers, LayoutGrid } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { websiteUrl } from '../../../../lib/website';
+import { useProjectSidebar } from '../../-hooks/project-sidebar';
 import { useWorkspace } from '../../-hooks/workspace';
 import { SettingsOutlet } from '../../-settings/outlet';
 import { ProjectFlyout } from '../navigation/flyout';
@@ -35,6 +36,7 @@ export function StudioChrome({ children }: { children: ReactNode }) {
   const { state, isMobile } = useSidebar();
   const tabs = useStudioTabs();
   const { selected, applicationId } = useWorkspace();
+  const projectSidebar = useProjectSidebar();
   const collapsed =
     Boolean(applicationId) || (state === 'collapsed' && !isMobile);
 
@@ -154,12 +156,14 @@ export function StudioChrome({ children }: { children: ReactNode }) {
         </div>
       </Sidebar>
       <ProjectFlyout />
+      {/* An open project's sidebar runs the full height beside the header and
+          content, which make room for it. */}
       <SidebarInset
         className={cn(
-          'h-dvh min-w-0 overflow-clip bg-stone-100/70 dark:bg-background',
-          {
-            'ml-16': Boolean(applicationId),
-          },
+          'h-dvh min-w-0 overflow-clip bg-stone-100/70 [--project-sidebar-width:10rem] sm:[--project-sidebar-width:12rem] dark:bg-background',
+          applicationId &&
+            'ml-16 transition-[padding-left] duration-150 ease-out motion-reduce:transition-none',
+          applicationId && projectSidebar && 'pl-(--project-sidebar-width)',
         )}
       >
         <StudioHeaderProvider>
