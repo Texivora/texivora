@@ -128,8 +128,16 @@ test('distributes three or more elements evenly', async ({ page }) => {
     page.getByRole('heading', { name: '3 elements selected' }),
   ).toBeVisible();
   await page.keyboard.press('Alt+Shift+h');
-  const lefts = await texts.evaluateAll((elements) =>
-    elements.map((element) => (element as HTMLElement).offsetLeft),
-  );
-  expect(lefts[1]! - lefts[0]!).toBeCloseTo(lefts[2]! - lefts[1]!, 0);
+  // Gaps between the elements, in page pixels. Positions snap to half
+  // pixels, so equal gaps can differ by up to one pixel.
+  const gaps = await texts.evaluateAll((elements) => {
+    const boxes = elements.map((element) => element.getBoundingClientRect());
+    const scale =
+      boxes[0]!.width / (elements[0] as HTMLElement).offsetWidth || 1;
+
+    return boxes
+      .slice(1)
+      .map((box, index) => (box.left - boxes[index]!.right) / scale);
+  });
+  expect(Math.abs(gaps[0]! - gaps[1]!)).toBeLessThanOrEqual(1);
 });
