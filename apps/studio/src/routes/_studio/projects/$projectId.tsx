@@ -92,8 +92,11 @@ function Project() {
   const settingsOpen = useLocation({
     select: (location) => location.search.settings !== undefined,
   });
-  const editorOpen = useLocation({
-    select: (location) => location.pathname.includes('/pages/'),
+  // Pages and releases fill the project's content area themselves.
+  const contentOpen = useLocation({
+    select: (location) =>
+      location.pathname.includes('/pages/') ||
+      /\/releases\/?$/.test(location.pathname),
   });
   const query = useQuery({
     ...applicationQueryOptions(),
@@ -306,7 +309,7 @@ function Project() {
               target={type}
             />
           )}
-        {editorOpen ? (
+        {contentOpen ? (
           <div className='h-full min-h-0 min-w-0 overflow-hidden'>
             <Outlet />
           </div>
@@ -351,7 +354,7 @@ function Project() {
             open={!settingsOpen && panel === 'publish'}
           />
         )}
-        {!editorOpen && <Outlet />}
+        {!contentOpen && <Outlet />}
       </section>
     </>
   );

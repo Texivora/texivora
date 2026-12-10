@@ -1,0 +1,107 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { Button } from '@texivora/ui/components/button';
+import { Spinner } from '@texivora/ui/components/spinner';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@texivora/ui/components/tooltip';
+import { Download, ExternalLink, RotateCcw } from 'lucide-react';
+import { restoreRelease } from '../../../../server/functions';
+import { notify } from '../../-utils/notify';
+import { releasesKey, releaseUrl } from '../-utils/releases';
+
+/**
+ * What can be done with one release: make it live (which publishes the site
+ * again if it was unpublished), open its own address and download it.
+ */
+export function ReleaseActions({
+  projectId,
+  release,
+  live,
+  published,
+  siteSlug,
+  sitesUrl,
+}: {
+  projectId: string;
+  release: { id: string; number: number };
+  live: boolean;
+  /** Version addresses only serve while the site is published. */
+  published: boolean;
+  siteSlug: string | null;
+  sitesUrl: string;
+}) {
+  const queryClient = useQueryClient();
+  const restore = useMutation({
+    mutationFn: () =>
+      restoreRelease({ data: { projectId, releaseId: release.id } }),
+    onSuccess: async () => {
+      notify.success(
+        `Release #${release.number} is live`,
+        'Auto publish is off, so saving will not replace it.',
+      );
+      await queryClient.invalidateQueries({ queryKey: releasesKey(projectId) });
+    },
+    onError: (cause) => notify.error('Rollback failed', cause.message),
+  });
+  const address =
+    published && siteSlug
+      ? releaseUrl(sitesUrl, siteSlug, release.number)
+      : undefined;
+
+  return (
+    <div className='flex shrink-0 items-center gap-0.5'>
+      {!live && siteSlug && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button
+              type='button'
+              variant='ghost'
+              size='icon-sm'
+              aria-label={`Make release #${release.number} live`}
+              disabled={restore.isPending}
+              className='cursor-pointer'
+              onClick={() => restore.mutate()}
+            >
+              {restore.isPending ? <Spinner /> : <RotateCcw />}
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Make this release live</TooltipContent>
+        </Tooltip>
+      )}
+      {address && (
+        <Tooltip>
+          <TooltipTrigger asChild>
+            <Button variant='ghost' size='icon-sm' asChild>
+              <a
+                href={address}
+                target='_blank'
+                rel='noreferrer'
+                aria-label={`Open release #${release.number}`}
+                className='cursor-pointer'
+              >
+                <ExternalLink />
+              </a>
+            </Button>
+          </TooltipTrigger>
+          <TooltipContent>Open this release at its own address</TooltipContent>
+        </Tooltip>
+      )}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <Button variant='ghost' size='icon-sm' asChild>
+            <a
+              href={`/api/projects/${projectId}/releases/${release.id}/export`}
+              download
+              aria-label={`Download release #${release.number}`}
+              className='cursor-pointer'
+            >
+              <Download />
+            </a>
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent>Download as a zip to host anywhere</TooltipContent>
+      </Tooltip>
+    </div>
+  );
+}

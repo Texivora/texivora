@@ -58,6 +58,12 @@ export const listReleases = createServerFn({ method: 'GET' })
 
     return { ...result, sitesUrl: getSitesUrl() };
   });
+export const restoreRelease = createServerFn({ method: 'POST' })
+  .validator(getSiteInput('restore'))
+  .handler(({ data }) => getOperations().sites.restore(data));
+export const readRelease = createServerFn({ method: 'GET' })
+  .validator(getSiteInput('read'))
+  .handler(({ data }) => getOperations().sites.read(data));
 export const saveAppearance = createServerFn({ method: 'POST' })
   .validator(getAppearanceInput('save'))
   .handler(({ data }) => getOperations().appearance.save(data));

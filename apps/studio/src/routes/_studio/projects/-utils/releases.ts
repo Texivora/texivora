@@ -1,11 +1,52 @@
-import { listReleases } from '../../../../server/functions';
+import { releaseSiteLabel } from '@texivora/kernel';
+import { listReleases, readRelease } from '../../../../server/functions';
 
-export function releasesQueryOptions(projectId: string) {
+/** One release as the release lists show it. */
+export type ReleaseSummary = Awaited<
+  ReturnType<typeof listReleases>
+>['releases'][number];
+
+/** How many releases the publish dialog lists before "View all". */
+export const recentReleaseCount = 5;
+
+/**
+ * A project's newest releases: a few for the publish dialog, or all of them
+ * (up to the server's limit) for the releases page.
+ */
+export function releasesQueryOptions(
+  projectId: string,
+  limit = recentReleaseCount,
+) {
   return {
-    queryKey: ['releases', projectId],
-    queryFn: () => listReleases({ data: { projectId } }),
+    queryKey: ['releases', projectId, limit],
+    queryFn: () => listReleases({ data: { projectId, limit } }),
     staleTime: 0,
   };
+}
+
+/** Every release list of a project, to refresh after publishing changes. */
+export function releasesKey(projectId: string) {
+  return ['releases', projectId];
+}
+
+/** A release's published files, which never change once published. */
+export function releaseFilesQueryOptions(projectId: string, releaseId: string) {
+  return {
+    queryKey: ['release-files', projectId, releaseId],
+    queryFn: () => readRelease({ data: { projectId, releaseId } }),
+    staleTime: Number.POSITIVE_INFINITY,
+  };
+}
+
+/** The address that serves one release, or undefined when it has none. */
+export function releaseUrl(
+  pattern: string,
+  siteSlug: string,
+  releaseNumber: number,
+) {
+  const label = releaseSiteLabel(siteSlug, releaseNumber);
+
+  return label ? siteUrl(pattern, label) : undefined;
 }
 
 const offered = new Set<string>();
