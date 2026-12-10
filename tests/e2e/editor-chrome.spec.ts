@@ -12,7 +12,6 @@ import {
 
 test('draw, drag and resize positioned shapes with units, hotkeys and quick properties @polish', async ({
   page,
-  browser,
 }, testInfo) => {
   test.setTimeout(90000);
   await createAccount(
@@ -176,64 +175,12 @@ test('draw, drag and resize positioned shapes with units, hotkeys and quick prop
     page.getByRole('combobox', { name: 'Canvas zoom', exact: true }),
   ).toContainText('75%');
   await page.screenshot({ path: testInfo.outputPath('positioned-canvas.png') });
+  // The builder is not offered on phones.
   await page.setViewportSize({ width: 390, height: 844 });
-  await page
-    .getByRole('button', { name: 'Collapse inspector', exact: true })
-    .click();
   await expect(
-    page.getByRole('toolbar', { name: 'Canvas tools' }),
-  ).toBeInViewport();
-  await page
-    .getByRole('button', { name: 'Quick properties', exact: true })
-    .click();
-  await expect(floating).toBeInViewport();
-  const mobile = await browser.newContext({
-    storageState: await page.context().storageState(),
-    viewport: { width: 390, height: 844 },
-    hasTouch: true,
-    isMobile: true,
-  });
-
-  try {
-    const touch = await mobile.newPage();
-    const url = new URL(page.url());
-    await touch.goto(`${url.origin}${url.pathname}?inspector=closed&zoom=0.25`);
-    await waitForHydration(touch);
-    const touchCanvas = touch.getByLabel('Page canvas', { exact: true });
-    const source = await touchCanvas
-      .locator('[data-element-type="circle"]')
-      .boundingBox();
-    const board = await touchCanvas
-      .locator('[data-element-id="root"]')
-      .boundingBox();
-    const input = await mobile.newCDPSession(touch);
-    await input.send('Input.dispatchTouchEvent', {
-      type: 'touchStart',
-      touchPoints: [{ x: source!.x + 8, y: source!.y + 8 }],
-    });
-
-    for (let step = 1; step <= 5; step++) {
-      await input.send('Input.dispatchTouchEvent', {
-        type: 'touchMove',
-        touchPoints: [
-          {
-            x: source!.x + 8 + ((board!.x + 180 - source!.x - 8) * step) / 5,
-            y: source!.y + 8 + ((board!.y + 80 - source!.y - 8) * step) / 5,
-          },
-        ],
-      });
-    }
-
-    await input.send('Input.dispatchTouchEvent', {
-      type: 'touchEnd',
-      touchPoints: [],
-    });
-    await expect(
-      touchCanvas.locator(
-        '[data-node-children="root"] > [data-element-type="circle"]',
-      ),
-    ).toHaveCount(1);
-  } finally {
-    await mobile.close();
-  }
+    page.getByText("The builder doesn't work on mobile", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel('Page canvas', { exact: true })).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(canvas.locator('[data-element-type="circle"]')).toHaveCount(1);
 });

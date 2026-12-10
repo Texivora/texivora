@@ -268,8 +268,6 @@ test('canvas bounds constrain dragging and Overview keeps page positions when fo
   await page.keyboard.press('Control+s');
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await dismissPublishOffer(page);
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByLabel('Page name', { exact: true })).toBeInViewport();
   await page.getByLabel('Page name', { exact: true }).fill('Mobile Home');
   await page.keyboard.press('Control+s');
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
@@ -284,7 +282,6 @@ test('canvas bounds constrain dragging and Overview keeps page positions when fo
   await page.getByLabel('Page name', { exact: true }).fill('Home');
   await page.keyboard.press('Control+s');
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
-  await page.setViewportSize({ width: 1280, height: 720 });
   await page.getByRole('button', { name: 'Switch page', exact: true }).click();
   await page.getByRole('menuitem', { name: 'About', exact: true }).click();
   await page.getByRole('radio', { name: 'Overview', exact: true }).click();

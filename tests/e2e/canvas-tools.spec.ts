@@ -63,6 +63,35 @@ test('adds and edits text in place, aligns, pins and switches frames', async ({
   await page.keyboard.press('Escape');
   await expect(text).toHaveText('Hi');
 
+  // Text lines up inside its own box, across and down.
+  await inspector.getByRole('button', { name: 'Center text' }).click();
+  await inspector.getByRole('button', { name: 'Text at bottom' }).click();
+  await expect(
+    inspector.getByRole('button', { name: 'Text at bottom' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+  await expect(text).toHaveCSS('text-align', 'center');
+  // The paragraph sits at the bottom of the text box.
+  await expect
+    .poll(() =>
+      text.evaluate((element) => {
+        const line = element.firstElementChild as HTMLElement;
+
+        return (
+          (element as HTMLElement).clientHeight -
+          line.offsetTop -
+          line.offsetHeight
+        );
+      }),
+    )
+    .toBeLessThan(1);
+
+  // The inspector never scrolls sideways.
+  expect(
+    await inspector.evaluate(
+      (element) => element.scrollWidth - element.clientWidth,
+    ),
+  ).toBeLessThanOrEqual(0);
+
   // Alignment from the inspector and from the keyboard.
   await inspector
     .getByRole('button', { name: 'Align horizontal centers', exact: true })

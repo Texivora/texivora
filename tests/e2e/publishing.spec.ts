@@ -219,6 +219,10 @@ test('an owner publishes saved pages, auto publishes saves and unpublishes', asy
   ).toBeVisible();
   await site.reload();
   await expect(site.getByText('Hello visitors')).toBeVisible();
+  // The live release has no version in its address.
+  await expect(
+    dialog.getByRole('link', { name: 'Open release #1', exact: true }),
+  ).toHaveAttribute('href', siteUrl);
 
   // Every release can be looked at, read-only, on the releases page.
   await dialog.getByRole('link', { name: 'View all 3', exact: true }).click();
@@ -232,9 +236,12 @@ test('an owner publishes saved pages, auto publishes saves and unpublishes', asy
   await releases.getByRole('link', { name: /Release #2/ }).click();
   const preview = page.frameLocator('iframe[title="Release #2 preview"]');
   await expect(preview.getByText('Hello again')).toBeVisible();
-  await page.getByRole('combobox', { name: 'Release page' }).click();
-  await page.getByRole('option', { name: '/team', exact: true }).click();
+  // Links work inside the preview, as on the published site.
+  await preview.getByRole('link', { name: 'Hello again' }).click();
   await expect(preview.getByText('Meet the team')).toBeVisible();
+  await expect(
+    page.getByRole('combobox', { name: 'Release page' }),
+  ).toContainText('/team');
   await page.reload();
   await waitForHydration(page);
   await expect(preview.getByText('Meet the team')).toBeVisible();
