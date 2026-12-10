@@ -12,7 +12,8 @@
     "test": "vp test run"
   },
   "dependencies": {
-    "@texivora/kernel": "workspace:*"
+    "@texivora/kernel": "workspace:*",
+    "paper": "0.17.0"
   },
   "devDependencies": {
     "typescript": "^6.0.3",

@@ -109,6 +109,8 @@ export function nodeStyle(
     !isRoot && (direction === 'free' || node.position !== undefined);
   const offsets = placed ? placement(node, box) : undefined;
   const isHeading = node.type === 'text' && node.variant === 'heading';
+  // A combined shape paints its outline instead of its box.
+  const combined = node.type === 'rectangle' && node.operation !== undefined;
   const width = sizeStyle(node.width, 'width', direction, placed);
   const height = sizeStyle(node.height, 'height', direction, placed);
   const hugsPlaced =
@@ -145,12 +147,14 @@ export function nodeStyle(
     maxWidth: width.max,
     minHeight: hugsPlaced ? undefined : height.min,
     maxHeight: hugsPlaced ? undefined : height.max,
-    backgroundColor: node.appearance?.fill,
+    backgroundColor: combined ? undefined : node.appearance?.fill,
     color: node.appearance?.color,
-    borderColor: node.appearance?.borderColor,
-    borderWidth: node.appearance?.borderWidth,
-    borderStyle: node.appearance?.borderWidth ? 'solid' : undefined,
-    borderRadius: node.type === 'circle' ? undefined : node.appearance?.radius,
+    borderColor: combined ? undefined : node.appearance?.borderColor,
+    borderWidth: combined ? undefined : node.appearance?.borderWidth,
+    borderStyle:
+      !combined && node.appearance?.borderWidth ? 'solid' : undefined,
+    borderRadius:
+      node.type === 'circle' || combined ? undefined : node.appearance?.radius,
     opacity: node.appearance?.opacity,
     fontFamily: node.appearance?.fontFamily,
     fontSize: node.appearance?.fontSize ?? (isHeading ? 32 : undefined),
@@ -184,5 +188,19 @@ export function childrenStyle(node: Extract<PageNode, { type: 'rectangle' }>) {
       top === right && right === bottom && bottom === left
         ? `${top}px`
         : `${top}px ${right}px ${bottom}px ${left}px`,
+  };
+}
+
+/**
+ * The paint of a combined shape's outline: its fill, and its border as a
+ * stroke. Shapes are slate until they are given a fill, like rectangles.
+ */
+export function shapePaint(node: PageNode) {
+  return {
+    fill: node.appearance?.fill ?? '#e2e8f0',
+    stroke: node.appearance?.borderWidth
+      ? (node.appearance.borderColor ?? '#0f172a')
+      : undefined,
+    strokeWidth: node.appearance?.borderWidth || undefined,
   };
 }

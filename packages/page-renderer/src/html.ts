@@ -6,7 +6,8 @@ import {
   treeOrder,
 } from '@texivora/kernel';
 import { contentHeight } from './length';
-import { childrenStyle, nodeStyle } from './style';
+import { shapePath } from './shapes';
+import { childrenStyle, nodeStyle, shapePaint } from './style';
 
 type Style = Record<string, string | number | undefined>;
 
@@ -24,6 +25,7 @@ const baseCss = [
   '.page{margin:0 auto;background-color:#ffffff}',
   '.shape{background-color:#e2e8f0}',
   '.circle{border-radius:9999px}',
+  '.path{position:absolute;inset:0;width:100%;height:100%;overflow:visible}',
   '.text{margin:0;font:inherit;white-space:pre-wrap;overflow-wrap:break-word}',
   '.label{white-space:pre-wrap}',
   '.action{position:absolute;inset:0;display:block}',
@@ -148,9 +150,10 @@ export function renderPage(
       ? actionHref(node.action, anchors, options.pageHref)
       : undefined;
     const id = anchors.get(node.id);
+    const combined = node.type === 'rectangle' && node.operation;
     const classes = [
       `e${index}`,
-      isRoot ? 'page' : node.type === 'text' ? undefined : 'shape',
+      isRoot ? 'page' : node.type === 'text' || combined ? undefined : 'shape',
       node.type === 'circle' ? 'circle' : undefined,
       insideAction ? (link ? 'target' : 'through') : undefined,
     ].filter(Boolean);
@@ -180,7 +183,15 @@ export function renderPage(
       );
     }
 
-    if (node.type === 'rectangle') {
+    if (combined) {
+      // Only the outline is published; the shapes it is made from are not.
+      const size = (value: PageNode['width']) =>
+        value.mode === 'fixed' ? value.value : 0;
+      rules.push(`.p${index}{${declarations(shapePaint(node))}}`);
+      parts.push(
+        `<svg class="path" viewBox="0 0 ${size(node.width)} ${size(node.height)}" preserveAspectRatio="none" aria-hidden="true"><path class="p${index}" fill-rule="evenodd" d="${shapePath(document, node.id)}"/></svg>`,
+      );
+    } else if (node.type === 'rectangle') {
       rules.push(`.c${index}{${declarations(childrenStyle(node))}}`);
 
       const children = document.nodes
