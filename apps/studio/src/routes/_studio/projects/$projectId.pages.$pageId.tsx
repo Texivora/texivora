@@ -11,6 +11,7 @@ import {
   supportsPages,
 } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
+import { useIsMobile } from '@texivora/ui/hooks/use-mobile';
 import { z } from 'zod';
 import { useStudioTabs } from '../-components/tabs/state';
 import { appearanceQueryOptions } from '../-utils/appearance';
@@ -19,6 +20,7 @@ import {
   loadStudioData,
   workspaceQueryOptions,
 } from '../-utils/queries';
+import { DesktopOnly } from './-components/editor/desktop-only';
 import { PageEditorForm } from './-components/editor/form';
 import { PausedPages } from './-components/paused-pages';
 import { pageQueryOptions } from './-utils/pages';
@@ -106,14 +108,17 @@ function PageEditor() {
     user: appearance.data?.canvasView ?? defaultAppearance.canvasView,
   });
   const canvasView = canvas ?? defaultView;
+  const isMobile = useIsMobile();
   const page = useQuery({
     ...pageQueryOptions(projectId, pageId),
-    enabled: supported && canEdit === true,
+    enabled: supported && canEdit === true && !isMobile,
   });
 
   return (
     <>
-      {canEdit === false ? (
+      {isMobile ? (
+        <DesktopOnly />
+      ) : canEdit === false ? (
         <div className='p-8'>
           <h2>Page unavailable</h2>
           <p>You do not have permission to edit pages in this project.</p>
