@@ -3,22 +3,22 @@ import {
   SettingsSection,
   SettingsTitle,
 } from '@texivora/ui/components/settings';
-import { keybindings } from '../-utils/keybindings';
+import { studioList, studioScopes } from '../-utils/keybindings';
 import { Shortcut } from '../projects/-components/editor/shortcut';
 import { KeybindingsSettingsLayout } from './layout';
 
 export function KeybindingsSettings() {
   return (
     <KeybindingsSettingsLayout>
-      {['Studio', 'Project', 'Canvas'].map((scope) => (
+      {studioScopes.map((scope) => (
         <SettingsSection key={scope}>
           <SettingsTitle>{scope}</SettingsTitle>
           <SettingsGroup>
-            {keybindings
+            {studioList
               .filter((binding) => binding.scope === scope)
               .map((binding) => (
                 <div
-                  key={binding.key}
+                  key={`${binding.label}-${binding.key}`}
                   className='flex items-center justify-between gap-4 p-4 text-sm'
                 >
                   <span>{binding.label}</span>
