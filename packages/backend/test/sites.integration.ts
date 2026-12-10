@@ -187,7 +187,28 @@ it('rejects taken, reserved and missing site addresses', async () => {
   await expect(
     second.owner.publish(second.project.id, { siteSlug: 'www' }),
   ).rejects.toThrow();
+  // Version addresses use `<slug>-v<number>`.
+  await expect(
+    second.owner.publish(second.project.id, { siteSlug: 'launch-v2' }),
+  ).rejects.toThrow();
   await expect(second.owner.publish(second.project.id, {})).rejects.toThrow();
+});
+
+it('republishes a site whose address predates version addresses', async () => {
+  const { owner, project } = await fixture();
+  const legacy = `${slug()}-v2`;
+  await db
+    .update(applications)
+    .set({ siteSlug: legacy })
+    .where(eq(applications.id, project.id));
+
+  expect(await owner.publish(project.id, {})).toMatchObject({
+    siteSlug: legacy,
+  });
+  // Choosing such an address again is still refused.
+  await expect(
+    owner.publish(project.id, { siteSlug: `${slug()}-v3` }),
+  ).rejects.toThrow();
 });
 
 it('limits publishing to owners of page projects', async () => {
@@ -423,4 +444,68 @@ it('limits release exports to owners and to releases of the project', async () =
   await expect(
     owner.exportRelease(project.id, crypto.randomUUID()),
   ).rejects.toMatchObject({ code: 'access_denied' });
+});
+
+it('rolls back to an earlier release, turning auto publish off, with an audit record', async () => {
+  const { owner, client, project } = await fixture();
+  const first = await owner.publish(project.id, {
+    siteSlug: slug(),
+    autoPublish: true,
+  });
+  await owner.publish(project.id, {});
+  await owner.publish(project.id, {});
+
+  expect(await owner.listReleases(project.id, 2)).toMatchObject({
+    total: 3,
+    live: { number: 3 },
+    releases: [{ number: 3 }, { number: 2 }],
+  });
+  expect(
+    await owner.restoreRelease(project.id, first.release.id),
+  ).toMatchObject({ liveReleaseId: first.release.id, releaseNumber: 1 });
+  // The live release is reported even when it is older than those listed.
+  expect(await owner.listReleases(project.id, 2)).toMatchObject({
+    liveReleaseId: first.release.id,
+    autoPublish: false,
+    live: { number: 1 },
+    releases: [{ number: 3 }, { number: 2 }],
+  });
+  expect(await owner.publishAfterSave(project.id)).toBeNull();
+  await expect(
+    client.restoreRelease(project.id, first.release.id),
+  ).rejects.toThrow();
+
+  const other = await fixture();
+  await other.owner.publish(other.project.id, { siteSlug: slug() });
+  await expect(
+    other.owner.restoreRelease(other.project.id, first.release.id),
+  ).rejects.toThrow();
+  expect(
+    await db
+      .select({ operation: auditEvents.operation })
+      .from(auditEvents)
+      .where(eq(auditEvents.applicationId, project.id)),
+  ).toEqual(
+    expect.arrayContaining([{ operation: 'project.release_restored' }]),
+  );
+});
+
+it("reads a release's published files for preview, only for its owners", async () => {
+  const { owner, client, project } = await fixture();
+  const { release } = await owner.publish(project.id, { siteSlug: slug() });
+  const read = await owner.readRelease(project.id, release.id);
+
+  expect(read.number).toBe(1);
+  expect(read.files.map((file) => file.path)).toEqual(
+    expect.arrayContaining(['index.html', '404.html']),
+  );
+  expect(read.files.find((file) => file.path === 'index.html')?.body).toContain(
+    '<!doctype html>',
+  );
+  await expect(client.readRelease(project.id, release.id)).rejects.toThrow();
+
+  const other = await fixture();
+  await expect(
+    other.owner.readRelease(other.project.id, release.id),
+  ).rejects.toThrow();
 });

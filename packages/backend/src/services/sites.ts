@@ -104,10 +104,13 @@ const makeSites = Effect.gen(function* () {
     input: { siteSlug?: unknown; autoPublish?: boolean | undefined },
   ) {
     const { project, actor, authorized } = yield* scope(projectId);
-    const slug = yield* parseInput(
-      siteSlug,
-      input.siteSlug ?? project.siteSlug ?? undefined,
-    );
+    // A project keeps the address it already has, even one a later rule
+    // refuses, such as a slug ending in -v<n> from before version addresses.
+    const slug =
+      project.siteSlug &&
+      (input.siteSlug === undefined || input.siteSlug === project.siteSlug)
+        ? project.siteSlug
+        : yield* parseInput(siteSlug, input.siteSlug);
 
     if (yield* slugTaken(slug, projectId)) {
       return yield* Effect.fail(new SiteSlugTakenError(undefined));
@@ -345,49 +348,94 @@ const makeSites = Effect.gen(function* () {
       }),
     );
 
-  const listReleases = Effect.fnUntraced(function* (projectId: string) {
+  const releaseColumns = {
+    id: projectReleases.id,
+    number: projectReleases.number,
+    actorId: projectReleases.actorId,
+    actorName: user.name,
+    size: projectReleases.size,
+    pages: projectReleases.pages,
+    createdAt: projectReleases.createdAt,
+  };
+
+  // Each release lists the page revisions it contains, so Studio can tell
+  // when saved pages differ from the live site.
+  function presentRelease({
+    pages,
+    ...release
+  }: {
+    pages: string;
+    id: string;
+    number: number;
+    actorId: string;
+    actorName: string;
+    size: number;
+    createdAt: Date;
+  }) {
+    const contents = JSON.parse(pages) as {
+      pageId: string;
+      revision: number;
+      slug: string;
+    }[];
+
+    return { ...release, pages: contents, pageCount: contents.length };
+  }
+
+  /** The newest releases, up to `limit`, with the total and the live one. */
+  const listReleases = Effect.fnUntraced(function* (
+    projectId: string,
+    limit = 10,
+  ) {
     const { project, authorized } = yield* scope(projectId);
-    const releases = yield* database.query(() =>
-      db
-        .select({
-          id: projectReleases.id,
-          number: projectReleases.number,
-          actorId: projectReleases.actorId,
-          actorName: user.name,
-          size: projectReleases.size,
-          pages: projectReleases.pages,
-          createdAt: projectReleases.createdAt,
-        })
-        .from(projectReleases)
-        .innerJoin(user, eq(user.id, projectReleases.actorId))
-        .where(and(eq(projectReleases.applicationId, projectId), authorized))
-        .orderBy(desc(projectReleases.number))
-        .limit(10),
-    );
+    const [releases, counts, live] = yield* Effect.all([
+      database.query(() =>
+        db
+          .select(releaseColumns)
+          .from(projectReleases)
+          .innerJoin(user, eq(user.id, projectReleases.actorId))
+          .where(and(eq(projectReleases.applicationId, projectId), authorized))
+          .orderBy(desc(projectReleases.number))
+          .limit(limit),
+      ),
+      database.query(() =>
+        db
+          .select({ total: sql<number>`count(*)` })
+          .from(projectReleases)
+          .where(and(eq(projectReleases.applicationId, projectId), authorized)),
+      ),
+      // The live release may be older than the newest few after a rollback.
+      project.liveReleaseId
+        ? database.query(() =>
+            db
+              .select(releaseColumns)
+              .from(projectReleases)
+              .innerJoin(user, eq(user.id, projectReleases.actorId))
+              .where(
+                and(
+                  eq(projectReleases.id, project.liveReleaseId!),
+                  eq(projectReleases.applicationId, projectId),
+                  authorized,
+                ),
+              ),
+          )
+        : Effect.succeed([]),
+    ]);
 
     return {
       siteSlug: project.siteSlug,
       liveReleaseId: project.liveReleaseId,
       autoPublish: project.autoPublish,
-      // Each release lists the page revisions it contains, so Studio can tell
-      // when saved pages differ from the live site.
-      releases: releases.map(({ pages, ...release }) => {
-        const contents = JSON.parse(pages) as {
-          pageId: string;
-          revision: number;
-          slug: string;
-        }[];
-
-        return { ...release, pages: contents, pageCount: contents.length };
-      }),
+      total: counts[0]?.total ?? 0,
+      live: live[0] ? presentRelease(live[0]) : null,
+      releases: releases.map(presentRelease),
     };
   });
 
-  const exportRelease = Effect.fnUntraced(function* (
+  const requireRelease = Effect.fnUntraced(function* (
     projectId: string,
     releaseId: string,
+    authorized: ReturnType<typeof sql>,
   ) {
-    const { project, authorized } = yield* scope(projectId);
     const [release] = yield* database.query(() =>
       db
         .select({ number: projectReleases.number })
@@ -406,6 +454,80 @@ const makeSites = Effect.gen(function* () {
       return yield* Effect.fail(new AccessDeniedError(undefined));
     }
 
+    return release;
+  });
+
+  /**
+   * Makes an earlier (or later) release the live one. Auto publish turns off,
+   * so the next save does not replace the release that was chosen.
+   */
+  const restoreRelease = Effect.fnUntraced(function* (
+    projectId: string,
+    releaseId: string,
+  ) {
+    const { project, actor, authorized } = yield* scope(projectId);
+    const release = yield* requireRelease(projectId, releaseId, authorized);
+
+    if (!project.siteSlug) {
+      return yield* Effect.fail(new AccessDeniedError(undefined));
+    }
+
+    yield* database.commit(
+      sql`${authorized} AND EXISTS (SELECT 1 FROM project_releases WHERE id = ${releaseId} AND application_id = ${projectId})`,
+      [
+        db
+          .update(applications)
+          .set({ liveReleaseId: releaseId, autoPublish: false })
+          .where(eq(applications.id, projectId)),
+        db.insert(auditEvents).values({
+          id: crypto.randomUUID(),
+          actorId: actor.id,
+          workspaceId: project.workspaceId,
+          applicationId: projectId,
+          operation: 'project.release_restored',
+          executionId: execution.id,
+        }),
+      ],
+    );
+
+    return { liveReleaseId: releaseId, releaseNumber: release.number };
+  });
+
+  /** A release's published text files, for a read-only preview in Studio. */
+  const readRelease = Effect.fnUntraced(function* (
+    projectId: string,
+    releaseId: string,
+  ) {
+    const { authorized } = yield* scope(projectId);
+    const release = yield* requireRelease(projectId, releaseId, authorized);
+    const prefix = releaseKey(projectId, releaseId, '');
+    const keys = yield* storage.list(prefix);
+    const decoder = new TextDecoder();
+    const files = yield* Effect.forEach(
+      keys.filter((key) => /\.(html|css)$/.test(key)),
+      (key) =>
+        storage.bytes(key).pipe(
+          Effect.flatMap((bytes) =>
+            bytes
+              ? Effect.succeed({
+                  path: key.slice(prefix.length),
+                  body: decoder.decode(bytes),
+                })
+              : Effect.fail(new StorageError(undefined)),
+          ),
+        ),
+      { concurrency: 4 },
+    );
+
+    return { number: release.number, files };
+  });
+
+  const exportRelease = Effect.fnUntraced(function* (
+    projectId: string,
+    releaseId: string,
+  ) {
+    const { project, authorized } = yield* scope(projectId);
+    const release = yield* requireRelease(projectId, releaseId, authorized);
     const prefix = releaseKey(projectId, releaseId, '');
     const keys = yield* storage.list(prefix);
     const files: Record<string, Uint8Array> = {
@@ -434,6 +556,8 @@ const makeSites = Effect.gen(function* () {
     setAutoPublish,
     publishAfterSave,
     listReleases,
+    restoreRelease,
+    readRelease,
     exportRelease,
   };
 });

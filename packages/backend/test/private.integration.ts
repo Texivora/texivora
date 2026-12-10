@@ -144,6 +144,8 @@ const memberCalls = {
     autoPublish: () =>
       operations.sites.autoPublish({ projectId: id, autoPublish: true }),
     releases: () => operations.sites.releases({ projectId: id }),
+    restore: () => operations.sites.restore({ projectId: id, releaseId: id }),
+    read: () => operations.sites.read({ projectId: id, releaseId: id }),
   },
   workspaces: {
     list: () => operations.workspaces.list(),
