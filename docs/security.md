@@ -45,13 +45,14 @@ The active SQLite schema lives in packages/database/src/schema.ts and its migrat
 Published sites are public, so they are kept apart from Studio:
 - **Separate domain:** sites are served on `*.texivora.app`, never under `texivora.com`. A site cannot read Studio cookies, and the sites Worker sets no cookies and has no sessions.
 - **One site per host:** the host must be exactly one valid site slug label. Reserved slugs such as `www`, `api` and `studio` are refused when publishing. Paths resolve only inside that site's live release, and `..`, encoded separators and undecodable segments return the 404 page, so a site can never read another site's files.
+- **Version addresses:** `<slug>-v<n>` serves release `n` of that site only, and only while the site is published, so unpublishing takes every version address down too. Site slugs cannot end in `-v<number>`, so no site can claim another's version address.
 - **Live sites only:** a site is served only while its project is an Application or Static site, its workspace is not deleted and its live release belongs to the project. Unpublishing takes effect on the next request.
 - **No scripts:** releases contain only HTML and CSS rendered from saved page revisions. Text is escaped, appearance comes from a fixed list of options, and URL actions allow only http(s), mailto, tel and same-page links. Every response sends `Content-Security-Policy: default-src 'none'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`, plus `X-Content-Type-Options: nosniff` and a strict referrer policy. Only GET and HEAD are allowed.
 - **Saved content only:** drafts never reach a release. Search titles and descriptions are stored per revision, so a release uses only saved values.
 
 Publishing, unpublishing and turning auto publish on or off require project ownership and are audited. Auto publish runs on the server after a save commits, under the same owner check as the save, so it cannot publish anything the editor could not publish by hand.
 
-Exporting a release requires an owner of its project. The release and project IDs are checked as UUIDs and must belong together; anything else returns 404, and a signed-out request returns 401. The zip is returned privately with `Cache-Control: private, no-store`. It contains only the stored release files and a README, so it holds nothing the published site did not.
+Reading a release for Studio's preview and making a release live also require an owner of its project, with the same UUID and ownership checks. The preview renders the stored HTML in an iframe with an empty `sandbox` attribute (no scripts, forms, same-origin access or navigation of Studio), and links are inert. Exporting a release requires an owner of its project. The release and project IDs are checked as UUIDs and must belong together; anything else returns 404, and a signed-out request returns 401. The zip is returned privately with `Cache-Control: private, no-store`. It contains only the stored release files and a README, so it holds nothing the published site did not.
 
 ## Application icons
 

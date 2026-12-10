@@ -21,7 +21,7 @@ Texivora is a builder first. A release is the build output, and the owner choose
 
 ## Out of scope
 
-Deploying to the owner's own Cloudflare account (its own slice, below), custom domains for either delivery path, images and uploads, forms, analytics, scheduled publishing, rollback to an older release, publishing CMS or API projects, and SDK targets. Each is a later slice. Rollback becomes small once releases are immutable, so it could follow directly.
+Deploying to the owner's own Cloudflare account (its own slice, below), custom domains for either delivery path, images and uploads, forms, analytics, scheduled publishing, publishing CMS or API projects, and SDK targets. Each is a later slice. Rollback becomes small once releases are immutable, so it could follow directly.
 
 ## Decisions
 
@@ -130,3 +130,5 @@ After step 4b, auto publish was added. While a site is live and auto publish is 
 Step 5 is implemented. Each release in the dialog has a Download button. `GET /api/projects/<projectId>/releases/<releaseId>/export` (operation `project_release.export`) returns the release's stored files as a zip, plus a README on static hosting. Only owners can export, and only releases of their own project; older and unpublished releases export too. The zip is built in memory with `fflate`, which is fine for today's HTML-only releases but will need streaming once releases carry large assets. Integration tests compare every file in the zip with the stored object byte for byte, and the publishing browser test downloads a release.
 
 Step 6 is implemented. [Operations](../docs/operations.md#published-sites) has the production setup steps, retention, recovery and logs, and [security](../docs/security.md#published-sites) covers content isolation, the content security policy and export. Production publishing is off until those steps are done: Studio's production `SITES_URL` was removed until the bucket binding is added with it.
+
+Rollback followed as a small slice. Owners make any release live again (`project_release.restore`, which also turns auto publish off), every release is served at `<slug>-v<n>` while its site is published, and Studio has a releases page with a read-only, sandboxed preview of each release (`project_release.read`). The publish dialog now shows the five newest releases.
