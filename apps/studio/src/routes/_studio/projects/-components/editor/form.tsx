@@ -491,10 +491,13 @@ export function PageEditorForm({
     }
   }
 
+  // Matches the Save button, which is disabled with nothing to save.
+  const canSave = !disabled && dirty;
+
   useHotkey(
     studioKeys.save,
     () => {
-      if (!disabled && !hasOpenDialog()) {
+      if (canSave && !hasOpenDialog()) {
         void form.handleSubmit();
       }
     },
@@ -737,7 +740,7 @@ export function PageEditorForm({
               type='submit'
               size='sm'
               aria-label='Save page'
-              disabled={disabled || !dirty}
+              disabled={!canSave}
               className='cursor-pointer px-2 sm:px-3'
             >
               <Save />
