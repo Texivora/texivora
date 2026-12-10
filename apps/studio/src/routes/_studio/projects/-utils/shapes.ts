@@ -21,6 +21,49 @@ export function shapeOperationOf(action: ShapeAction) {
   return action.slice('shape-'.length) as ShapeOperation;
 }
 
+/**
+ * The outermost combined shape an element is part of, or undefined when it
+ * is not inside one.
+ */
+export function shapeOwner(document: PageDocument, nodeId: string) {
+  let owner: string | undefined;
+  let node = document.nodes.find((item) => item.id === nodeId);
+
+  while (node?.parentId) {
+    const parent = document.nodes.find((item) => item.id === node!.parentId);
+
+    if (parent?.type === 'rectangle' && parent.operation) {
+      owner = parent.id;
+    }
+
+    node = parent;
+  }
+
+  return owner;
+}
+
+/**
+ * What clicking an element selects. Shapes inside a combined shape act as
+ * the whole shape, as in Figma, until one of them was chosen by
+ * double-clicking or from the layers; then clicks pick between them.
+ */
+export function clickTarget(
+  document: PageDocument,
+  nodeId: string,
+  selectedIds: string[],
+) {
+  const owner = shapeOwner(document, nodeId);
+
+  if (
+    !owner ||
+    selectedIds.some((id) => id !== owner && shapeOwner(document, id) === owner)
+  ) {
+    return nodeId;
+  }
+
+  return owner;
+}
+
 /** Whether a selection action combines shapes. */
 export function isShapeAction(action: string): action is ShapeAction {
   return (

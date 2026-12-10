@@ -8,6 +8,7 @@ import {
 import { describe, expect, it } from 'vite-plus/test';
 import {
   canCombine,
+  clickTarget,
   combineLayers,
   isShapeAction,
 } from '../src/routes/_studio/projects/-utils/shapes';
@@ -86,5 +87,22 @@ describe('combineLayers', () => {
     expect(isShapeAction('shape-exclude')).toBe(true);
     expect(isShapeAction('shape-merge')).toBe(false);
     expect(isShapeAction('group')).toBe(false);
+  });
+});
+
+describe('clickTarget', () => {
+  it('selects the whole combined shape until a shape inside is chosen', () => {
+    const { document, ids } = combineLayers(
+      page(),
+      ['square', 'circle'],
+      'subtract',
+      bounds,
+    );
+    const shape = ids[0]!;
+
+    expect(clickTarget(document, 'circle', [])).toBe(shape);
+    expect(clickTarget(document, 'circle', [shape])).toBe(shape);
+    expect(clickTarget(document, 'circle', ['square'])).toBe('circle');
+    expect(clickTarget(document, 'text', [])).toBe('text');
   });
 });

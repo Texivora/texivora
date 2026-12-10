@@ -10,6 +10,7 @@ import {
 import { Button } from '@texivora/ui/components/button';
 import { cn } from '@texivora/ui/lib/utils';
 import { type CSSProperties, useMemo } from 'react';
+import { clickTarget } from '../../../-utils/shapes';
 import { useElementDrag } from './drag';
 import type { CanvasDraft } from './gestures';
 import { ResizeHandles } from './handles';
@@ -38,7 +39,11 @@ export function CanvasElement(props: {
   const { sourceRef, targetRef, dragging, over } = useElementDrag({
     ...props,
     enabled:
-      !preview && tool === 'select' && !draft && props.editingId !== node.id,
+      !preview &&
+      tool === 'select' &&
+      !draft &&
+      props.editingId !== node.id &&
+      clickTarget(model, node.id, props.selectedIds) === node.id,
   });
   const isRoot = node.parentId === null;
   const following = preview && props.interactive !== false;
@@ -79,7 +84,10 @@ export function CanvasElement(props: {
       onClick={(event) => {
         if (!preview) {
           event.stopPropagation();
-          onSelect(node.id, event.shiftKey || event.ctrlKey || event.metaKey);
+          onSelect(
+            clickTarget(model, node.id, props.selectedIds),
+            event.shiftKey || event.ctrlKey || event.metaKey,
+          );
         }
       }}
       onKeyDown={(event) => {

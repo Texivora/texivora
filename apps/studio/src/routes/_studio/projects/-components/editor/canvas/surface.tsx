@@ -5,7 +5,7 @@ import {
 } from '@texivora/ui/components/context-menu';
 import { cn } from '@texivora/ui/lib/utils';
 import { type Ref, useId, useState } from 'react';
-import { canCombine } from '../../../-utils/shapes';
+import { canCombine, shapeOwner } from '../../../-utils/shapes';
 import { CanvasElement } from './element';
 import type { drawBox } from './geometry';
 import { useCanvasGestures } from './gestures';
@@ -141,6 +141,13 @@ export function PageCanvas({
             if (node?.type === 'text') {
               onSelect(node.id);
               setEditingId(node.id);
+
+              return;
+            }
+
+            // Double-clicking a combined shape picks the shape inside it.
+            if (node && shapeOwner(model, node.id)) {
+              onSelect(node.id);
 
               return;
             }
