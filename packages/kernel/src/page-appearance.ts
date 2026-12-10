@@ -26,5 +26,7 @@ export const pageAppearance = z
       .optional(),
     lineHeight: z.number().min(0.5).max(5).optional(),
     textAlign: z.enum(['left', 'center', 'right', 'justify']).optional(),
+    /** Where text sits in its box when the box is taller than the text. */
+    verticalAlign: z.enum(['top', 'middle', 'bottom']).optional(),
   })
   .strict();
