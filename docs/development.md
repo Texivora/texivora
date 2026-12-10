@@ -102,13 +102,9 @@ pnpm --filter @texivora/studio deploy:production
 pnpm --filter @texivora/website deploy:production
 ```
 
-The sites Worker (`apps/sites`) is not deployed by CI. Before its first deployment, an operator must, with authorization:
-1. add the `texivora.app` zone to the account, with a proxied wildcard `*` DNS record;
-2. create the `texivora-sites` R2 bucket and add it to Studio's production `SITES` binding;
-3. apply migration `0009` to production D1;
-4. run `pnpm --filter @texivora/sites exec wrangler deploy --env production`.
+The sites Worker (`apps/sites`) is not deployed by CI, and production publishing is off until an operator sets it up with authorization. The steps are in [published sites](operations.md#published-sites).
 
-Locally, `pnpm dev` also starts it on port 3002 with Studio's local D1 and R2 state, so a site published in local Studio opens at `http://<slug>.localhost:3002`. Studio's `SITES_URL` variable is the public address pattern it shows owners, with `{slug}` for the site address: `http://{slug}.localhost:3002` locally and `https://{slug}.texivora.app` in production. Alpha has none, so its Publish dialog says publishing is unavailable. Browser tests run the sites Worker on port 3102 against the run's Studio D1 and sites bucket.
+Locally, `pnpm dev` also starts it on port 3002 with Studio's local D1 and R2 state, so a site published in local Studio opens at `http://<slug>.localhost:3002`. Studio's `SITES_URL` variable is the public address pattern it shows owners, with `{slug}` for the site address: `http://{slug}.localhost:3002` locally and `https://{slug}.texivora.app` in production once publishing is set up. Alpha and production have none today, so its Publish dialog says publishing is unavailable. Browser tests run the sites Worker on port 3102 against the run's Studio D1 and sites bucket.
 
 Alpha is a config only: its Worker was renamed to texivora-website. `deploy:alpha` would create it again. Before risky database work, run `wrangler d1 time-travel info DB --env production` and keep the bookmark; restore by bookmark, not timestamp.
 

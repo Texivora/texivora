@@ -43,6 +43,26 @@ interface ExecutionContext {
 
 Propagate correlation through jobs, events and external calls. Audit mutations with safe before/after diff, actor, scope, outcome and timestamp. Do not log secrets or raw sensitive content. Events use stable IDs, versioned schemas, scope and idempotency keys; transactional outbox for durable publication, retry/backoff/dead-letter, consumer deduplication. Workflows subscribe to triggers and invoke authorized actions under explicit service identity; record run/step status, retries and failures. No assumption of exactly-once delivery.
 
+## Published sites
+
+Published sites live on `*.texivora.app`, a separate domain from Studio (`studio.texivora.com`), and are served by the `texivora-sites` Worker in `apps/sites`. Release files are stored in the `texivora-sites` R2 bucket under `sites/<projectId>/<releaseId>/`, and D1 records each release and each project's live release. CI deploys Studio and the website, but not the sites Worker.
+
+Production publishing is off. Studio's production configuration has neither the `SITES` bucket binding nor `SITES_URL`, so its Publish dialog says publishing is unavailable, and the operations fail with a configuration error if called. Turning it on needs authorization. The steps, in order:
+
+1. Add the `texivora.app` zone to the Cloudflare account, with a proxied wildcard `*` DNS record.
+2. Create the `texivora-sites` R2 bucket. Leave it private; only the two Workers read or write it.
+3. In `apps/studio/wrangler.jsonc`, add a production `SITES` binding to `texivora-sites` and `"SITES_URL": "https://{slug}.texivora.app"` to the production variables, then run `pnpm --filter @texivora/studio cf:typegen`. Merging deploys Studio, and the deploy applies migrations `0009` to `0011` before the new code runs.
+4. Deploy the sites Worker: `pnpm --filter @texivora/sites exec wrangler deploy --env production`. Redeploy it the same way after changes to `apps/sites`, because CI does not.
+5. Check end to end: publish a test project, open its address, follow a page link, check that an unknown path returns the site's 404 page, then unpublish it and check that the address returns the platform 404.
+
+Alpha has no sites resources and stays without publishing.
+
+Retention: a release is never changed after it is written. Publishing again adds a release and moves the live pointer, and unpublishing clears the pointer and turns auto publish off. Neither deletes release files, so every release stays stored and can still be downloaded by its owners. A publish that fails after uploading leaves unreferenced files behind. There is no cleanup job or lifecycle rule for the bucket yet; add one before storage grows, and never let it delete a release that D1 still references.
+
+Recovery: rolling back a site means publishing again; there is no operation that points a site at an older release. To take a site down quickly, its owner unpublishes it. D1 bookmark recovery restores release rows and live pointers but not R2 objects, so check that the files of the restored live releases still exist.
+
+Logs: the sites Worker emits Workers logs with invocation logs off. Studio logs the publish, unpublish, auto publish and export operations through the structured logger, and a failed publish after a save emits the `site.auto_publish_failed` diagnostic without failing the save. Publishing, unpublishing and changing auto publish are audited.
+
 ## Changesets and versioning
 
 Draft → validate → preview diff → approve → apply → publish/activate → history. Version application manifests, plugin installations, settings, permissions/config where appropriate; optimistic concurrency against base revision, reject stale changes. Restore creates a new audited revision. Separate configuration changesets from operational actions (payments, messages, refunds) and data migrations; compensation or forward fix may be required. Package release Changesets is separate tooling. Upgrade plans include dependency graph, grants, migrations, extension compatibility and rollback limitations. MVP: config revision history, diff, approval for sensitive changes, audit and correlation; advanced branching and staged rollout later.

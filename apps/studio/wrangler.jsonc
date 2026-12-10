@@ -52,8 +52,9 @@
         "AUTH_IP_SOURCE": "cloudflare",
         "SIGNUP_MODE": "invited",
         "EMAIL_DELIVERY": "cloudflare",
-        "EMAIL_FROM": "invitations@texivora.com",
-        "SITES_URL": "https://{slug}.texivora.app"
+        "EMAIL_FROM": "invitations@texivora.com"
+        // Publishing stays off until the operator adds the SITES bucket binding and
+        // "SITES_URL": "https://{slug}.texivora.app" (see docs/operations.md).
       },
       "secrets": { "required": ["BETTER_AUTH_SECRET", "SIGNUP_OWNER_EMAIL"] },
       "send_email": [
