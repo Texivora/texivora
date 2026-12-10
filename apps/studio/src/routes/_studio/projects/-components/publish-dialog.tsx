@@ -25,7 +25,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@texivora/ui/components/tooltip';
-import { Download, ExternalLink, Globe, Zap } from 'lucide-react';
+import { ExternalLink, Globe, Zap } from 'lucide-react';
 import { z } from 'zod';
 import {
   publishSite,
@@ -36,9 +36,11 @@ import { notify } from '../../-utils/notify';
 import { pagesQueryOptions } from '../-utils/pages';
 import {
   hasUnpublishedChanges,
+  releasesKey,
   releasesQueryOptions,
   siteUrl,
 } from '../-utils/releases';
+import { ReleaseActions } from './release-actions';
 
 const schema = z.object({ siteSlug, autoPublish: z.boolean() });
 
@@ -214,14 +216,17 @@ export function PublishDialog({
         });
       }}
     >
-      <DialogContent>
+      {/* A fixed height, so the dialog does not jump as releases load. */}
+      <DialogContent className='flex h-[min(38rem,calc(100dvh-2rem))] flex-col'>
         <DialogHeader>
           <DialogTitle>Publish</DialogTitle>
           <DialogDescription>
             Publish the saved pages of this project as a website.
           </DialogDescription>
         </DialogHeader>
-        {open && <PublishPanel project={project} />}
+        <div className='-mx-1 min-h-0 flex-1 overflow-y-auto px-1'>
+          {open && <PublishPanel project={project} />}
+        </div>
       </DialogContent>
     </Dialog>
   );
@@ -235,7 +240,7 @@ function PublishPanel({ project }: { project: { id: string; name: string } }) {
 
   async function refresh() {
     await queryClient.invalidateQueries({
-      queryKey: releasesQueryOptions(project.id).queryKey,
+      queryKey: releasesKey(project.id),
     });
   }
 
@@ -304,9 +309,7 @@ function PublishPanel({ project }: { project: { id: string; name: string } }) {
     );
   }
 
-  const live = releases.data.releases.find(
-    (release) => release.id === liveReleaseId,
-  );
+  const { live } = releases.data;
   const address = releases.data.siteSlug;
   const pending =
     publish.isPending || unpublish.isPending || autoPublish.isPending;
@@ -394,14 +397,24 @@ function PublishPanel({ project }: { project: { id: string; name: string } }) {
       </p>
       {releases.data.releases.length > 0 && (
         <section aria-labelledby='releases-heading' className='space-y-2'>
-          <h3 id='releases-heading' className='text-sm font-medium'>
-            Releases
-          </h3>
+          <div className='flex items-center justify-between gap-2'>
+            <h3 id='releases-heading' className='text-sm font-medium'>
+              Recent releases
+            </h3>
+            <Button variant='link' size='sm' className='h-auto p-0' asChild>
+              <Link
+                to='/projects/$projectId/releases'
+                params={{ projectId: project.id }}
+              >
+                View all {releases.data.total}
+              </Link>
+            </Button>
+          </div>
           <ol className='divide-y rounded-md border text-sm'>
             {releases.data.releases.map((release) => (
               <li
                 key={release.id}
-                className='flex items-center gap-2 px-3 py-2'
+                className='flex items-center gap-2 py-1 pr-1 pl-3'
               >
                 <span className='font-medium'>#{release.number}</span>
                 <span className='min-w-0 flex-1 truncate text-muted-foreground'>
@@ -414,21 +427,14 @@ function PublishPanel({ project }: { project: { id: string; name: string } }) {
                 {release.id === liveReleaseId && (
                   <Badge variant='outline'>Live</Badge>
                 )}
-                <Button
-                  variant='ghost'
-                  size='icon-sm'
-                  className='cursor-pointer'
-                  asChild
-                >
-                  <a
-                    href={`/api/projects/${project.id}/releases/${release.id}/export`}
-                    download
-                    aria-label={`Download release #${release.number}`}
-                    title='Download as a zip to host anywhere'
-                  >
-                    <Download className='size-4' />
-                  </a>
-                </Button>
+                <ReleaseActions
+                  projectId={project.id}
+                  release={release}
+                  live={release.id === liveReleaseId}
+                  published={!!liveReleaseId}
+                  siteSlug={address}
+                  sitesUrl={sitesUrl}
+                />
               </li>
             ))}
           </ol>
