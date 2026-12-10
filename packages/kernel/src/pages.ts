@@ -105,6 +105,19 @@ export const pageAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('scrollTo'), nodeId }).strict(),
 ]);
 
+/**
+ * How a combined shape joins its shapes, bottom shape first: union keeps the
+ * area any covers, subtract cuts every shape above from the bottom one,
+ * intersect keeps the area all cover and exclude keeps the area an odd number
+ * cover.
+ */
+export const shapeOperation = z.enum([
+  'union',
+  'subtract',
+  'intersect',
+  'exclude',
+]);
+
 const base = {
   id: nodeId,
   parentId: nodeId.nullable(),
@@ -124,6 +137,8 @@ export const pageNode = z.discriminatedUnion('type', [
       layout: pageLayout,
       text: z.string().max(2000),
       isGroup: z.boolean().optional(),
+      /** Makes a group a combined shape: one outline from its shapes. */
+      operation: shapeOperation.optional(),
     })
     .strict(),
   z.object({ ...base, type: z.literal('circle') }).strict(),
@@ -161,6 +176,28 @@ export const currentPageDocument = z
     }
 
     for (const node of document.nodes) {
+      if (node.type === 'rectangle' && node.operation) {
+        const children = document.nodes.filter(
+          (child) => child.parentId === node.id,
+        );
+
+        if (
+          node.parentId === null ||
+          !node.isGroup ||
+          node.layout.direction !== 'free' ||
+          node.width.mode !== 'fixed' ||
+          node.height.mode !== 'fixed' ||
+          children.length === 0 ||
+          !children.every((child) => isShape(child, document.nodes))
+        ) {
+          context.addIssue({
+            code: 'custom',
+            message:
+              'Combined shapes hold only rectangles, circles and other combined shapes.',
+          });
+        }
+      }
+
       const ancestors = new Set([node.id]);
       let parentId = node.parentId;
 
@@ -195,12 +232,32 @@ export const currentPageDocument = z
     }
   });
 
+/**
+ * Whether a node can be part of a combined shape: a circle, a rectangle
+ * without children, or another combined shape.
+ */
+export function isShape(
+  node: PageNode,
+  nodes: readonly { parentId: string | null }[],
+) {
+  if (node.type === 'circle') {
+    return true;
+  }
+
+  return (
+    node.type === 'rectangle' &&
+    (node.operation !== undefined ||
+      (!node.isGroup && !nodes.some((child) => child.parentId === node.id)))
+  );
+}
+
 export type PageDocument = z.output<typeof currentPageDocument>;
 export type PageNode = z.infer<typeof pageNode>;
 export type PageSize = z.infer<typeof pageSize>;
 export type PagePosition = z.infer<typeof pagePosition>;
 export type PageLayout = z.infer<typeof pageLayout>;
 export type PageAction = z.infer<typeof pageAction>;
+export type ShapeOperation = z.infer<typeof shapeOperation>;
 
 /**
  * Something a conversion could not keep exactly. Viewport lengths become

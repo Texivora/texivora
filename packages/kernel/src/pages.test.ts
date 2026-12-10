@@ -7,6 +7,7 @@ import {
   currentPageDocument,
   emptyLayout,
   linkAction,
+  type PageDocument,
   pageDocument,
   pageFrame,
   placedGeometry,
@@ -320,5 +321,69 @@ describe('anchoredPosition', () => {
         parent,
       ),
     ).toMatchObject({ x: -300, y: -230 });
+  });
+});
+
+describe('combined shapes', () => {
+  function rectangle(
+    id: string,
+    parentId: string,
+    box: { x: number; y: number; width: number; height: number },
+  ) {
+    return {
+      id,
+      parentId,
+      type: 'rectangle' as const,
+      layout: emptyLayout,
+      text: '',
+      ...placedGeometry(box),
+    };
+  }
+
+  function combined(children: PageDocument['nodes']) {
+    const document = createPageDocument();
+    document.nodes.push(
+      {
+        ...rectangle('shape', 'root', { x: 0, y: 0, width: 200, height: 100 }),
+        isGroup: true,
+        operation: 'subtract',
+      },
+      ...children,
+    );
+
+    return document;
+  }
+
+  const circle = {
+    id: 'circle',
+    parentId: 'shape',
+    type: 'circle' as const,
+    ...placedGeometry({ x: 0, y: 0, width: 100, height: 100 }),
+  };
+
+  it('accepts rectangles, circles and other combined shapes', () => {
+    const document = combined([
+      circle,
+      rectangle('square', 'shape', { x: 50, y: 0, width: 100, height: 100 }),
+    ]);
+
+    expect(currentPageDocument.safeParse(document).success).toBe(true);
+  });
+
+  it('refuses text, empty and resizable combined shapes', () => {
+    const text = {
+      id: 'text',
+      parentId: 'shape',
+      type: 'text' as const,
+      text: 'Hi',
+      variant: 'paragraph' as const,
+      ...placedGeometry({ x: 0, y: 0, width: 100, height: 40 }),
+    };
+    const hugging = combined([circle]);
+    hugging.nodes[1]!.width = { mode: 'hug' };
+
+    expect(currentPageDocument.safeParse(combined([text])).success).toBe(false);
+    expect(currentPageDocument.safeParse(combined([])).success).toBe(false);
+    expect(currentPageDocument.safeParse(hugging).success).toBe(false);
   });
 });

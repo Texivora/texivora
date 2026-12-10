@@ -28,6 +28,7 @@ export type {
   PageNode,
   PagePosition,
   PageSize,
+  ShapeOperation,
 } from './pages';
 export {
   actionLink,
@@ -36,6 +37,7 @@ export {
   createPageDocument,
   currentPageDocument,
   emptyLayout,
+  isShape,
   linkAction,
   pageAction,
   pageDocument,
@@ -48,6 +50,7 @@ export {
   pageSize,
   placedGeometry,
   readPageDocument,
+  shapeOperation,
   supportsPages,
   treeOrder,
   withPageFrame,
