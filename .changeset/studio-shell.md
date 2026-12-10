@@ -16,3 +16,5 @@ The page name and page switcher sit above the page on the canvas instead of in t
 The canvas view switcher shows which view is active, and Mod+Alt+1, 2 and 3 switch to the page, overview and split views.
 
 Choose the canvas view pages open in: your own default in Appearance settings, which a workspace and then a project can override. Migration `0013` adds the setting.
+
+Delete a page from the project sidebar, with its hover button or right-click menu.

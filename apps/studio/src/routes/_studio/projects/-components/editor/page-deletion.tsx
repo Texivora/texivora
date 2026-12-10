@@ -1,0 +1,106 @@
+import { useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  AlertDialog,
+  AlertDialogAction,
+  AlertDialogCancel,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogFooter,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from '@texivora/ui/components/alert-dialog';
+import { deletePage } from '../../../../../server/functions';
+import { useStudioTabs } from '../../../-components/tabs/state';
+import { pageQueryOptions, pagesQueryOptions } from '../../-utils/pages';
+
+/** Confirms deleting a page, then reports the page to show instead. */
+export function PageDeletion({
+  projectId,
+  page,
+  open,
+  onOpenChange,
+  onDeleted,
+}: {
+  projectId: string;
+  page: { id: string; name: string; revision: number } | undefined;
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onDeleted: (id: string, remaining: string) => void;
+}) {
+  const queryClient = useQueryClient();
+  const tabs = useStudioTabs();
+  const mutation = useMutation({
+    mutationFn: deletePage,
+    onSuccess: async () => {
+      if (page) {
+        tabs.setDraft(`${projectId}/${page.id}`, undefined);
+        queryClient.removeQueries({
+          queryKey: pageQueryOptions(projectId, page.id).queryKey,
+        });
+        await queryClient.invalidateQueries({
+          queryKey: pagesQueryOptions(projectId).queryKey,
+        });
+        const remaining = await queryClient.fetchQuery(
+          pagesQueryOptions(projectId),
+        );
+        onOpenChange(false);
+
+        if (remaining[0]) {
+          onDeleted(page.id, remaining[0].id);
+        }
+      }
+    },
+  });
+
+  return (
+    <AlertDialog
+      open={open}
+      onOpenChange={(next) => {
+        if (!mutation.isPending) {
+          mutation.reset();
+          onOpenChange(next);
+        }
+      }}
+    >
+      <AlertDialogContent>
+        <AlertDialogHeader>
+          <AlertDialogTitle>Delete {page?.name}?</AlertDialogTitle>
+          <AlertDialogDescription>
+            This removes the page from your project and discards its unsaved
+            draft. Saved revisions are retained. Links to this page will stop
+            working.
+          </AlertDialogDescription>
+        </AlertDialogHeader>
+        {mutation.isError && (
+          <p role='alert' className='text-sm text-destructive'>
+            Unable to delete this page. It may have changed; refresh the page
+            list and try again.
+          </p>
+        )}
+        <AlertDialogFooter>
+          <AlertDialogCancel disabled={mutation.isPending}>
+            Cancel
+          </AlertDialogCancel>
+          <AlertDialogAction
+            disabled={mutation.isPending || !page}
+            onClick={(event) => {
+              event.preventDefault();
+
+              if (page) {
+                mutation.mutate({
+                  data: {
+                    projectId,
+                    pageId: page.id,
+                    expectedRevision: page.revision,
+                  },
+                });
+              }
+            }}
+          >
+            Delete page
+          </AlertDialogAction>
+        </AlertDialogFooter>
+      </AlertDialogContent>
+    </AlertDialog>
+  );
+}

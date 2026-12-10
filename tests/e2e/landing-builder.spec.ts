@@ -323,3 +323,31 @@ test('preview follows the deepest action and Overview groups the edited page @po
   await page.keyboard.press('Control+g');
   await expect(canvas.locator('[data-element-group]')).toHaveCount(1);
 });
+
+test('deletes the open page from the project sidebar', async ({ page }) => {
+  await setup(page);
+  await addPage(page, 'Pricing');
+  await showProjectTools(page);
+  const pages = page.getByRole('navigation', { name: 'Pages', exact: true });
+  await expect(
+    pages.getByRole('button', { name: 'Delete Home', exact: true }),
+  ).toBeAttached();
+  await pages.getByRole('link', { name: 'Pricing', exact: true }).hover();
+  await pages
+    .getByRole('button', { name: 'Delete Pricing', exact: true })
+    .click();
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Delete page', exact: true })
+    .click();
+  await expect(
+    pages.getByRole('link', { name: 'Pricing', exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(
+    'Home',
+  );
+  // The last page cannot be deleted.
+  await expect(
+    pages.getByRole('button', { name: 'Delete Home', exact: true }),
+  ).toHaveCount(0);
+});
