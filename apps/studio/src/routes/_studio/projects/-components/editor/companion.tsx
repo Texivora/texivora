@@ -144,6 +144,8 @@ function CompanionEditor({
       onCreate={(parentId, type, box) => {
         const result = addElement(document, parentId, type, box);
         update(result.document, result.id);
+
+        return result.id;
       }}
       onChange={(node) =>
         update(

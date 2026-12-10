@@ -11,6 +11,7 @@ import type { CSSProperties } from 'react';
 import { useElementDrag } from './drag';
 import type { CanvasDraft } from './gestures';
 import { ResizeHandles } from './handles';
+import { TextEditor } from './text-editor';
 
 export function CanvasElement(props: {
   node: PageNode;
@@ -27,11 +28,15 @@ export function CanvasElement(props: {
   onSelection?: ((ids: string[]) => void) | undefined;
   onChangeNodes?: ((nodes: PageNode[]) => void) | undefined;
   onFollow?: ((pageId: string) => void) | undefined;
+  /** The text element being edited in place, if any. */
+  editingId?: string | null;
+  onEditDone?: ((node: PageNode, text: string) => void) | undefined;
 }) {
   const { node, model, selectedId, preview, tool, draft, onSelect } = props;
   const { sourceRef, targetRef, dragging, over } = useElementDrag({
     ...props,
-    enabled: !preview && tool === 'select' && !draft,
+    enabled:
+      !preview && tool === 'select' && !draft && props.editingId !== node.id,
   });
   const isRoot = node.parentId === null;
   const following = preview && props.interactive !== false;
@@ -161,6 +166,11 @@ export function CanvasElement(props: {
             />
           )}
         </div>
+      ) : node.type === 'text' && props.editingId === node.id ? (
+        <TextEditor
+          node={node}
+          onDone={(text) => props.onEditDone?.(node, text)}
+        />
       ) : (
         node.type === 'text' &&
         (node.variant === 'heading' ? (
