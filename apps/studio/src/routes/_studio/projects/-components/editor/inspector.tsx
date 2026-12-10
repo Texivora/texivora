@@ -10,6 +10,7 @@ import {
   pageLayout,
   pageNode,
   pagePosition,
+  shapeOperation,
   withPageFrame,
 } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
@@ -32,19 +33,18 @@ import {
   ArrowDown,
   ArrowRight,
   ArrowUp,
-  Circle,
   MousePointer2,
-  Square,
   Trash2,
-  Type,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { snappedBox } from '../../-utils/layers';
+import { shapeLabels } from '../../-utils/shapes';
 import { AlignmentBar } from './alignment';
 import { AppearanceInspector } from './appearance';
 import type { SelectionAction } from './canvas/menu';
 import { InspectorRow } from './inspector-row';
 import { InspectorSection } from './inspector-section';
+import { nodeIcon, shapeIcons } from './node-icons';
 import { SizeInput, SpacingInput } from './size';
 
 const frameLabels: Record<PageFrame, string> = {
@@ -138,8 +138,8 @@ export function ElementInspector({
   children?: ReactNode;
   className?: string;
 }) {
-  const Icon =
-    node.type === 'rectangle' ? Square : node.type === 'circle' ? Circle : Type;
+  const Icon = nodeIcon(node);
+  const operation = node.type === 'rectangle' ? node.operation : undefined;
   const isRoot = node.parentId === null;
   const frame = isRoot ? pageFrame(page) : undefined;
 
@@ -166,7 +166,7 @@ export function ElementInspector({
       <SidebarHeader className='sticky top-0 z-10 h-12 flex-row items-center gap-2 border-b bg-card px-4'>
         <Icon className='size-4 text-muted-foreground' />
         <h2 className='mr-auto text-xs font-semibold capitalize'>
-          {isRoot ? 'Page' : node.type}
+          {isRoot ? 'Page' : operation ? 'Combined shape' : node.type}
         </h2>
         {children}
       </SidebarHeader>
@@ -188,9 +188,11 @@ export function ElementInspector({
                 key={node.id}
                 defaultValue={node.name ?? ''}
                 placeholder={
-                  node.type === 'rectangle' && node.isGroup
-                    ? 'Group'
-                    : node.type
+                  operation
+                    ? shapeLabels[operation]
+                    : node.type === 'rectangle' && node.isGroup
+                      ? 'Group'
+                      : node.type
                 }
                 maxLength={100}
                 className='h-8 text-xs'
@@ -285,6 +287,50 @@ export function ElementInspector({
             </InspectorSection>
           )}
           {isRoot && pageDetails}
+          {node.type === 'rectangle' && operation && (
+            <InspectorSection title='Shape'>
+              <InspectorRow label='Operation'>
+                <Select
+                  value={operation}
+                  onValueChange={(value) => {
+                    const parsed = shapeOperation.safeParse(value);
+
+                    if (parsed.success) {
+                      onChange({ ...node, operation: parsed.data });
+                    }
+                  }}
+                >
+                  <SelectTrigger
+                    aria-label='Shape operation'
+                    size='sm'
+                    className='w-full cursor-pointer text-xs'
+                  >
+                    <SelectValue />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {shapeOperation.options.map((option) => {
+                      const OptionIcon = shapeIcons[option];
+
+                      return (
+                        <SelectItem
+                          key={option}
+                          value={option}
+                          className='cursor-pointer'
+                        >
+                          <OptionIcon />
+                          {shapeLabels[option]}
+                        </SelectItem>
+                      );
+                    })}
+                  </SelectContent>
+                </Select>
+              </InspectorRow>
+              <p className='pt-1 text-xs text-muted-foreground'>
+                The bottom shape is the base. Ungroup to edit the shapes on
+                their own again.
+              </p>
+            </InspectorSection>
+          )}
           {!isRoot && node.position && (
             <InspectorSection title='Position'>
               {(['x', 'y'] as const).map((axis) => (
@@ -405,7 +451,7 @@ export function ElementInspector({
               </InspectorRow>
             </InspectorSection>
           )}
-          {node.type === 'rectangle' && (
+          {node.type === 'rectangle' && !operation && (
             <InspectorSection title='Layout'>
               <InspectorRow label='Direction'>
                 <RadioGroup
@@ -487,7 +533,7 @@ export function ElementInspector({
               </InspectorRow>
             </InspectorSection>
           )}
-          {node.type !== 'circle' && (
+          {node.type !== 'circle' && !operation && (
             <InspectorSection title='Content'>
               {node.type === 'text' && (
                 <InspectorRow label='Style'>

@@ -1,4 +1,4 @@
-import type { PageDocument, PageNode } from '@texivora/kernel';
+import { isShape, type PageDocument, type PageNode } from '@texivora/kernel';
 import { useCallback, useRef } from 'react';
 import { useDrag, useDrop } from 'react-dnd';
 import { getEmptyImage } from 'react-dnd-html5-backend';
@@ -155,6 +155,14 @@ export function useElementDrag({
           parent = model.nodes.find(
             (candidate) => candidate.id === parent!.parentId,
           );
+        }
+
+        // Combined shapes hold only shapes.
+        if (
+          node.operation &&
+          item.nodes.some((selected) => !isShape(selected.node, model.nodes))
+        ) {
+          return false;
         }
 
         const offset = monitor.getDifferenceFromInitialOffset();

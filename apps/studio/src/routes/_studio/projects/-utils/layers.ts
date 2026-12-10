@@ -1,6 +1,7 @@
 import {
   anchoredPosition,
   emptyLayout,
+  isShape,
   type PageDocument,
   type PageLayout,
   type PageNode,
@@ -279,6 +280,17 @@ export function reorderLayer(
   }
 
   const parentId = placement === 'inside' ? target.id : target.parentId;
+  const destination = document.nodes.find((item) => item.id === parentId);
+
+  // Combined shapes only take shapes.
+  if (
+    destination?.type === 'rectangle' &&
+    destination.operation &&
+    !isShape(node, document.nodes)
+  ) {
+    return document;
+  }
+
   let ancestor = document.nodes.find((item) => item.id === parentId);
 
   while (ancestor) {

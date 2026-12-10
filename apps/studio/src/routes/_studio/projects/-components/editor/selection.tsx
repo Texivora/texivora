@@ -4,10 +4,12 @@ import { Layers } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { AlignmentBar } from './alignment';
 import type { SelectionAction } from './canvas/menu';
+import { ShapeBar } from './shape-bar';
 
 export function SelectionInspector({
   count,
   arrangeable,
+  combinable = false,
   disabled,
   onAction,
   children,
@@ -15,6 +17,8 @@ export function SelectionInspector({
   count: number;
   /** How many selected elements alignment can move. */
   arrangeable: number;
+  /** Whether the selection can become a combined shape. */
+  combinable?: boolean;
   disabled: boolean;
   onAction: (action: SelectionAction) => void;
   children?: ReactNode;
@@ -37,6 +41,7 @@ export function SelectionInspector({
           disabled={disabled}
           onAction={onAction}
         />
+        <ShapeBar disabled={disabled || !combinable} onAction={onAction} />
         <Button
           type='button'
           variant='outline'

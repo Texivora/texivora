@@ -46,6 +46,8 @@ export function AppearanceInspector({
   );
   const [error, setError] = useState('');
 
+  const combined = node.type === 'rectangle' && node.operation !== undefined;
+
   function appearance(value: NonNullable<PageNode['appearance']>) {
     onChange({ ...node, appearance: { ...node.appearance, ...value } });
   }
@@ -82,32 +84,36 @@ export function AppearanceInspector({
             <Ban />
           </Button>
         </InspectorRow>
-        <InspectorRow label='Text color'>
-          <Input
-            type='color'
-            aria-label='Text color'
-            className={colorInput}
-            value={node.appearance?.color ?? '#0f172a'}
-            onChange={(event) => appearance({ color: event.target.value })}
-          />
-        </InspectorRow>
-        <InspectorRow label='Corner radius'>
-          <Input
-            type='number'
-            min={0}
-            max={10000}
-            value={node.appearance?.radius ?? 0}
-            aria-label='Corner radius'
-            className={numberInput}
-            onChange={(event) => {
-              const radius = event.target.valueAsNumber;
+        {!combined && (
+          <InspectorRow label='Text color'>
+            <Input
+              type='color'
+              aria-label='Text color'
+              className={colorInput}
+              value={node.appearance?.color ?? '#0f172a'}
+              onChange={(event) => appearance({ color: event.target.value })}
+            />
+          </InspectorRow>
+        )}
+        {!combined && (
+          <InspectorRow label='Corner radius'>
+            <Input
+              type='number'
+              min={0}
+              max={10000}
+              value={node.appearance?.radius ?? 0}
+              aria-label='Corner radius'
+              className={numberInput}
+              onChange={(event) => {
+                const radius = event.target.valueAsNumber;
 
-              if (Number.isFinite(radius) && radius >= 0 && radius <= 10000) {
-                appearance({ radius });
-              }
-            }}
-          />
-        </InspectorRow>
+                if (Number.isFinite(radius) && radius >= 0 && radius <= 10000) {
+                  appearance({ radius });
+                }
+              }}
+            />
+          </InspectorRow>
+        )}
         <InspectorRow label='Opacity'>
           <Input
             type='number'
@@ -158,7 +164,7 @@ export function AppearanceInspector({
           />
         </InspectorRow>
       </InspectorSection>
-      {node.type !== 'circle' && (
+      {node.type !== 'circle' && !combined && (
         <InspectorSection title='Typography'>
           <InspectorRow label='Font'>
             <Select

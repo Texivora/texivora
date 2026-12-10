@@ -74,6 +74,12 @@ import {
 } from '../../-utils/pages';
 import { offerPublishing, releasesQueryOptions } from '../../-utils/releases';
 import { duplicateSelection, selectionRoots } from '../../-utils/selection';
+import {
+  canCombine,
+  combineLayers,
+  isShapeAction,
+  shapeOperationOf,
+} from '../../-utils/shapes';
 import { canvasBackends } from './canvas/backends';
 import { CanvasBoundary } from './canvas/boundary';
 import type { SelectionAction } from './canvas/menu';
@@ -420,6 +426,25 @@ export function PageEditorForm({
           action === 'group'
             ? groupLayers(document, selection, measureLayers(surface))
             : ungroupLayers(document, selection, measureLayers(surface));
+
+        if (update(result.document)) {
+          onSelection(result.ids);
+        }
+      }
+
+      return;
+    }
+
+    if (isShapeAction(action)) {
+      const surface = surfaceRef.current;
+
+      if (surface) {
+        const result = combineLayers(
+          document,
+          selection,
+          shapeOperationOf(action),
+          measureLayers(surface),
+        );
 
         if (update(result.document)) {
           onSelection(result.ids);
@@ -940,6 +965,7 @@ export function PageEditorForm({
               <InspectorWidget
                 {...controls}
                 selectionCount={selection.length}
+                combinable={canCombine(document, selection)}
                 onAction={action}
                 open={visibleInspector === 'floating'}
                 onOpenChange={onQuickInspector}
@@ -965,6 +991,7 @@ export function PageEditorForm({
                 <SelectionInspector
                   count={selection.length}
                   arrangeable={arrangeable}
+                  combinable={canCombine(document, selection)}
                   disabled={disabled}
                   onAction={action}
                 >

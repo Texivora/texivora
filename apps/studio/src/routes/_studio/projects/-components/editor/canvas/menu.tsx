@@ -1,3 +1,4 @@
+import { shapeOperation } from '@texivora/kernel';
 import {
   ContextMenuContent,
   ContextMenuItem,
@@ -14,10 +15,13 @@ import {
   X,
 } from 'lucide-react';
 import type { ArrangeAction } from '../../../-utils/alignment';
+import { type ShapeAction, shapeLabels } from '../../../-utils/shapes';
+import { shapeIcons } from '../node-icons';
 import { Shortcut } from '../shortcut';
 
 export type SelectionAction =
   | ArrangeAction
+  | ShapeAction
   | 'duplicate'
   | 'delete'
   | 'front'
@@ -29,10 +33,13 @@ export type SelectionAction =
 
 export function CanvasMenu({
   count,
+  combinable,
   disabled,
   onAction,
 }: {
   count: number;
+  /** Whether the selection can become a combined shape. */
+  combinable: boolean;
   disabled: boolean;
   onAction: (action: SelectionAction) => void;
 }) {
@@ -54,6 +61,21 @@ export function CanvasMenu({
         Ungroup
         <Shortcut hotkey='Mod+Shift+G' />
       </ContextMenuItem>
+      <ContextMenuSeparator />
+      {shapeOperation.options.map((operation) => {
+        const Icon = shapeIcons[operation];
+
+        return (
+          <ContextMenuItem
+            key={operation}
+            disabled={disabled || !combinable}
+            onSelect={() => onAction(`shape-${operation}`)}
+          >
+            <Icon className='size-4' />
+            {shapeLabels[operation]} selection
+          </ContextMenuItem>
+        );
+      })}
       <ContextMenuSeparator />
       <ContextMenuItem
         disabled={disabled || !count}

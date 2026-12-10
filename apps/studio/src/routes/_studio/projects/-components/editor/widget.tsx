@@ -26,9 +26,12 @@ export function InspectorWidget({
   onExpand,
   selectionCount = 1,
   onAction,
+  combinable = false,
   ...props
 }: ComponentProps<typeof ElementInspector> & {
   open: boolean;
+  /** Whether the selection can become a combined shape. */
+  combinable?: boolean;
   selectionCount?: number;
   onAction?: (action: SelectionAction) => void;
   onOpenChange: (open: boolean) => void;
@@ -72,6 +75,7 @@ export function InspectorWidget({
             <SelectionInspector
               count={selectionCount}
               arrangeable={props.arrangeable ?? 0}
+              combinable={combinable}
               disabled={props.disabled}
               onAction={onAction}
             >

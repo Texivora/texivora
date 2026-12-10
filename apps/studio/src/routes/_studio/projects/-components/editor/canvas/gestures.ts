@@ -82,11 +82,22 @@ export function useCanvasGestures({
       return;
     }
 
-    const parentNode = creating
+    let parentNode = creating
       ? node.type === 'rectangle'
         ? node
         : model.nodes.find((item) => item.id === node.parentId)!
       : model.nodes.find((item) => item.id === node.parentId)!;
+
+    // New elements land beside a combined shape, not inside it.
+    while (
+      creating &&
+      parentNode.type === 'rectangle' &&
+      parentNode.operation &&
+      parentNode.parentId !== null
+    ) {
+      parentNode = model.nodes.find((item) => item.id === parentNode.parentId)!;
+    }
+
     const parent = event.currentTarget.querySelector<HTMLElement>(
       `[data-node-children="${parentNode.id}"]`,
     );

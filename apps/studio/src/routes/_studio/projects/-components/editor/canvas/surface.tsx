@@ -5,6 +5,7 @@ import {
 } from '@texivora/ui/components/context-menu';
 import { cn } from '@texivora/ui/lib/utils';
 import { type Ref, useId, useState } from 'react';
+import { canCombine } from '../../../-utils/shapes';
 import { CanvasElement } from './element';
 import type { drawBox } from './geometry';
 import { useCanvasGestures } from './gestures';
@@ -218,6 +219,7 @@ export function PageCanvas({
               ),
             ).length
           }
+          combinable={canCombine(model, selectedIds)}
           disabled={preview}
           onAction={onAction}
         />

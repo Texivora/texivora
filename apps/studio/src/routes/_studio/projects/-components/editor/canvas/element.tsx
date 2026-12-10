@@ -4,10 +4,12 @@ import {
   childrenStyle,
   nodeStyle,
   sectionAnchors,
+  shapePaint,
+  shapePath,
 } from '@texivora/page-renderer';
 import { Button } from '@texivora/ui/components/button';
 import { cn } from '@texivora/ui/lib/utils';
-import type { CSSProperties } from 'react';
+import { type CSSProperties, useMemo } from 'react';
 import { useElementDrag } from './drag';
 import type { CanvasDraft } from './gestures';
 import { ResizeHandles } from './handles';
@@ -41,7 +43,19 @@ export function CanvasElement(props: {
   const isRoot = node.parentId === null;
   const following = preview && props.interactive !== false;
   const box = draft?.id === node.id && !draft.creating ? draft.box : null;
-  const style: CSSProperties = nodeStyle(model, node, { box });
+  const combined = node.type === 'rectangle' && node.operation !== undefined;
+  const parent = model.nodes.find((item) => item.id === node.parentId);
+  // Shapes inside a combined shape only lend it their outline.
+  const part = parent?.type === 'rectangle' && parent.operation !== undefined;
+  const style: CSSProperties = {
+    ...nodeStyle(model, node, { box }),
+    ...(part && { background: 'transparent', border: 'none', opacity: 1 }),
+  };
+  const outline = useMemo(
+    () => (combined ? shapePath(model, node.id) : ''),
+    [combined, model, node.id],
+  );
+  const paint = shapePaint(node);
   const selected =
     !preview &&
     (props.selectedIds.includes(node.id) ||
@@ -55,6 +69,7 @@ export function CanvasElement(props: {
       data-element-group={
         node.type === 'rectangle' && node.isGroup ? true : undefined
       }
+      data-element-shape={combined ? node.operation : undefined}
       id={`element-${node.id}`}
       data-selected={selected ? true : undefined}
       style={style}
@@ -81,12 +96,14 @@ export function CanvasElement(props: {
         'box-border',
         isRoot
           ? 'bg-background shadow-sm'
-          : node.type === 'text'
+          : node.type === 'text' || combined || part
             ? 'bg-transparent'
             : 'bg-slate-200',
         node.type === 'circle' && 'rounded-full',
         !preview && (tool === 'select' ? 'cursor-move' : 'cursor-crosshair'),
         !preview && 'outline outline-1 outline-border',
+        !preview && part && 'outline-dashed',
+        preview && part && 'invisible',
         selected && 'outline-2 outline-primary',
         dragging && 'opacity-30',
         over && 'ring-2 ring-primary',
@@ -133,6 +150,23 @@ export function CanvasElement(props: {
             }}
           />
         ))}
+      {combined && (
+        <svg
+          data-shape-outline
+          className='pointer-events-none absolute inset-0 size-full overflow-visible'
+          viewBox={`0 0 ${node.width.mode === 'fixed' ? node.width.value : 0} ${node.height.mode === 'fixed' ? node.height.value : 0}`}
+          preserveAspectRatio='none'
+          aria-hidden='true'
+        >
+          <path
+            d={outline}
+            fill={paint.fill}
+            stroke={paint.stroke}
+            strokeWidth={paint.strokeWidth}
+            fillRule='evenodd'
+          />
+        </svg>
+      )}
       {node.type === 'rectangle' ? (
         <div
           ref={targetRef}
