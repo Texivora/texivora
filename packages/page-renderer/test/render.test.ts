@@ -138,6 +138,22 @@ describe('page renderer', () => {
     expect(html).toContain('id="node-footer"');
   });
 
+  it('lines text up vertically inside its box', () => {
+    const document = landingPage();
+    const text = document.nodes.find((node) => node.type === 'text')!;
+    const style = nodeStyle(document, {
+      ...text,
+      appearance: { verticalAlign: 'bottom' },
+    });
+
+    expect(style).toMatchObject({
+      display: 'flex',
+      flexDirection: 'column',
+      justifyContent: 'flex-end',
+    });
+    expect(nodeStyle(document, text).display).toBeUndefined();
+  });
+
   it('renders email and telephone intents as links', () => {
     const document = landingPage();
     document.nodes[1] = {

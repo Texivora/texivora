@@ -89,6 +89,13 @@ function placement(node: PageNode, box: Box | null | undefined) {
   };
 }
 
+/** How text sits in its box, top to bottom. */
+const verticalAlign = {
+  top: 'flex-start',
+  middle: 'center',
+  bottom: 'flex-end',
+} as const;
+
 /**
  * The CSS for one element, shared by Studio and published pages so both lay
  * out and style a document identically. Property names follow the DOM style
@@ -161,6 +168,12 @@ export function nodeStyle(
     fontWeight: node.appearance?.fontWeight ?? (isHeading ? 600 : undefined),
     lineHeight: node.appearance?.lineHeight,
     textAlign: node.appearance?.textAlign,
+    ...(node.type === 'text' &&
+      node.appearance?.verticalAlign && {
+        display: 'flex',
+        flexDirection: 'column' as const,
+        justifyContent: verticalAlign[node.appearance.verticalAlign],
+      }),
   };
 }
 
