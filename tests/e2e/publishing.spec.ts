@@ -8,6 +8,22 @@ import {
   waitForHydration,
 } from './helpers';
 
+async function addPage(page: Page, name: string) {
+  await page.getByRole('button', { name: 'Switch page', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'New page', exact: true }).click();
+  await page.getByLabel('New page name', { exact: true }).fill(name);
+  await page.getByRole('button', { name: 'Create page', exact: true }).click();
+  await expect(
+    page.getByRole('dialog', { name: 'New page', exact: true }),
+  ).toHaveCount(0);
+  await expect(page.locator('[data-slot="dialog-overlay"]')).toHaveCount(0);
+}
+
+async function savePage(page: Page) {
+  await page.getByRole('button', { name: 'Save page', exact: true }).click();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+}
+
 async function openPublish(page: Page) {
   await page.getByRole('link', { name: 'Publish', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Publish' });
@@ -28,10 +44,37 @@ test('an owner publishes saved pages, republishes changes and unpublishes', asyn
   );
   const workspace = await createWorkspace(page, 'Publishing workspace');
   await createApplication(page, workspace, 'Publish test');
+  const home = new URL(page.url()).pathname;
+
+  // A second page with its own URL, linked from home.
+  await addPage(page, 'About us');
+  await page.getByLabel('Page URL').fill('Our Team');
+  await page.getByRole('button', { name: 'Save page', exact: true }).click();
+  await expect(page.getByText(/Use up to 64 lowercase letters/)).toBeVisible();
+  await page.getByLabel('Page URL').fill('team');
+  await placeElement(page, 'Text', 60, 60, 320, 60);
+  await page.getByLabel('Text content').fill('Meet the team');
+  await savePage(page);
+
+  await page.getByRole('button', { name: 'Switch page', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Home', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(home));
+  await expect(page.getByLabel('Page URL')).toHaveCount(0);
+  await page.getByLabel('Search title').fill('Publish test home');
+  await page
+    .getByLabel('Search description')
+    .fill('A site published from Studio');
   await placeElement(page, 'Text', 60, 60, 320, 60);
   await page.getByLabel('Text content').fill('Hello visitors');
-  await page.getByRole('button', { name: 'Save page', exact: true }).click();
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await page
+    .getByRole('combobox', { name: 'Click action', exact: true })
+    .click();
+  await page.getByRole('option', { name: 'Go to page', exact: true }).click();
+  await page
+    .getByRole('combobox', { name: 'Destination page', exact: true })
+    .click();
+  await page.getByRole('option', { name: 'About us', exact: true }).click();
+  await savePage(page);
 
   const slug = `site-${crypto.randomUUID().slice(0, 8)}`;
   const siteUrl = `http://${slug}.localhost:${new URL(sitesOrigin).port}`;
@@ -54,12 +97,21 @@ test('an owner publishes saved pages, republishes changes and unpublishes', asyn
   const site = await context.newPage();
   await site.goto(siteUrl);
   await expect(site.getByText('Hello visitors')).toBeVisible();
+  await expect(site).toHaveTitle('Publish test home');
+  await expect(site.locator('meta[name="description"]')).toHaveAttribute(
+    'content',
+    'A site published from Studio',
+  );
+  await site.getByRole('link', { name: 'Hello visitors' }).click();
+  await expect(site).toHaveURL(`${siteUrl}/team/`);
+  await expect(site.getByText('Meet the team')).toBeVisible();
+  await expect(site).toHaveTitle('About us · Publish test');
+  await site.goBack();
 
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await page.getByLabel('Text content').fill('Hello again');
-  await page.getByRole('button', { name: 'Save page', exact: true }).click();
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await savePage(page);
   dialog = await openPublish(page);
   await expect(
     dialog.getByText('Saved changes are not published yet.'),
@@ -75,6 +127,7 @@ test('an owner publishes saved pages, republishes changes and unpublishes', asyn
   await expect(dialog.getByRole('listitem').first()).toContainText(
     'Site owner',
   );
+  await expect(dialog.getByRole('listitem').first()).toContainText('2 pages');
 
   await site.reload();
   await expect(site.getByText('Hello again')).toBeVisible();

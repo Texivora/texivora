@@ -9,6 +9,7 @@ export {
   AccessDeniedError,
   AuthenticationRequiredError,
   InvalidPageLinkError,
+  PageSlugTakenError,
   PayloadTooLargeError,
   PlatformError,
   RevisionConflictError,
@@ -26,7 +27,14 @@ export {
   positionedPageDocument,
   supportsPages,
 } from './pages';
-export { pageSlug, releaseKey, siteSlug, slugFromName } from './sites';
+export {
+  pageDescription,
+  pageSlug,
+  pageTitle,
+  releaseKey,
+  siteSlug,
+  slugFromName,
+} from './sites';
 export {
   applicationIconSource,
   applicationInput,

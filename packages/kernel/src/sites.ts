@@ -39,6 +39,12 @@ export const pageSlug = z
     'Use up to 64 lowercase letters, numbers or hyphens, starting and ending with a letter or number.',
   );
 
+/** A page's title in search results and browser tabs. Empty uses the default. */
+export const pageTitle = z.string().trim().max(100);
+
+/** A page's summary in search results. Empty uses the project description. */
+export const pageDescription = z.string().trim().max(300);
+
 /** A page slug derived from a page name, used until an owner sets one. */
 export function slugFromName(name: string) {
   const slug = name

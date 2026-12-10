@@ -118,6 +118,8 @@ const makeSites = Effect.gen(function* () {
           slug: projectPages.slug,
           revision: projectPages.revision,
           document: pageRevisions.document,
+          title: pageRevisions.title,
+          description: pageRevisions.description,
         })
         .from(projectPages)
         .innerJoin(
@@ -167,6 +169,8 @@ const makeSites = Effect.gen(function* () {
         name: page.name,
         slug: page.assigned,
         document: documents[index]!,
+        title: page.title,
+        description: page.description,
       })),
     });
     const releaseId = crypto.randomUUID();

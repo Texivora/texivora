@@ -4,7 +4,11 @@ import { type PageNode, pageDocument } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import type { getPage } from '../../../../../server/functions';
 import { useStudioTabs } from '../../../-components/tabs/state';
-import { addElement, pageQueryOptions } from '../../-utils/pages';
+import {
+  addElement,
+  pageFormValues,
+  pageQueryOptions,
+} from '../../-utils/pages';
 import { PageCanvas } from './canvas/surface';
 
 export function CompanionBoard({
@@ -102,12 +106,13 @@ function CompanionEditor({
   const tabs = useStudioTabs();
   const key = `${initialPage.applicationId}/${initialPage.id}`;
   const cached = tabs.getDraft(key);
-  const baseline = cached?.baseline ?? {
-    name: initialPage.name,
-    document: initialPage.document,
-  };
+  const saved = pageFormValues(initialPage);
+  // Drafts from before page details existed lack them.
+  const baseline = { ...saved, ...cached?.baseline };
   const revision = cached?.revision ?? initialPage.revision;
-  const form = useForm({ defaultValues: cached?.values ?? baseline });
+  const form = useForm({
+    defaultValues: { ...baseline, ...cached?.values },
+  });
   const document = useStore(form.store, (state) => state.values.document);
 
   function update(next: typeof document, selected?: string) {
@@ -116,7 +121,7 @@ function CompanionEditor({
     if (parsed.success) {
       form.setFieldValue('document', parsed.data);
       tabs.setDraft(key, {
-        values: { name: form.state.values.name, document: parsed.data },
+        values: { ...form.state.values, document: parsed.data },
         baseline,
         revision,
         selection: selected ? [selected] : [],

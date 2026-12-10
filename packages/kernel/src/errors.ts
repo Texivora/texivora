@@ -46,6 +46,16 @@ export class SiteSlugTakenError extends createPlatformError({
   .defineContext(z.undefined())
   .implement(() => 'That site address is already taken. Choose another one.') {}
 
+/** Another page of the same project already uses the requested URL slug. */
+export class PageSlugTakenError extends createPlatformError({
+  code: 'page_slug_taken',
+  status: 409,
+})
+  .defineContext(z.undefined())
+  .implement(
+    () => 'Another page already uses that URL. Choose a different one.',
+  ) {}
+
 export class AccessDeniedError extends createPlatformError({
   code: 'access_denied',
   status: 403,

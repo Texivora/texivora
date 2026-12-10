@@ -10,7 +10,13 @@ import {
 } from 'react';
 import { tabHref, tabIdentity } from './location';
 
-type Values = { name: string; document: PageDocument };
+type Values = {
+  name: string;
+  document: PageDocument;
+  slug: string;
+  title: string;
+  description: string;
+};
 export type PageDraft = {
   values: Values;
   baseline: Values;

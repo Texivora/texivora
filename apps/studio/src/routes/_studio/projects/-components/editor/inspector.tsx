@@ -29,6 +29,7 @@ export function ElementInspector({
   onChange,
   onMove,
   onRemove,
+  pageDetails,
   children,
   className,
 }: {
@@ -37,6 +38,8 @@ export function ElementInspector({
   onChange: (node: PageNode) => void;
   onMove: (direction: -1 | 1) => void;
   onRemove: () => void;
+  /** Page-level fields, shown when the page itself is selected. */
+  pageDetails?: ReactNode;
   children?: ReactNode;
   className?: string;
 }) {
@@ -81,6 +84,7 @@ export function ElementInspector({
               />
             </FieldLabel>
           </section>
+          {node.parentId === null && pageDetails}
           {node.parentId !== null && (
             <section className='flex items-center gap-2 p-4' aria-label='Layer'>
               <Button

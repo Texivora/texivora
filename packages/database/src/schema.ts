@@ -226,6 +226,9 @@ export const pageRevisions = sqliteTable(
     revision: integer().notNull(),
     name: text().notNull(),
     document: text().notNull(),
+    // Search title and summary; null uses the defaults when publishing.
+    title: text(),
+    description: text(),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .default(sql`(unixepoch() * 1000)`),

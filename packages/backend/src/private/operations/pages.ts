@@ -1,4 +1,10 @@
-import { pageDocument, pageName } from '@texivora/kernel';
+import {
+  pageDescription,
+  pageDocument,
+  pageName,
+  pageSlug,
+  pageTitle,
+} from '@texivora/kernel';
 import { z } from 'zod';
 import { Pages } from '../../services/pages';
 import { define } from './define';
@@ -14,6 +20,10 @@ const saveInput = pageInput.extend({
     .max(Number.MAX_SAFE_INTEGER - 1),
   name: pageName,
   document: pageDocument,
+  // Omitted details keep their current values; an empty slug clears it.
+  slug: pageSlug.or(z.literal('')).optional(),
+  title: pageTitle.optional(),
+  description: pageDescription.optional(),
 });
 
 export const pages = {
@@ -46,12 +56,9 @@ export const pages = {
   save: define
     .member('page.save')
     .input(saveInput)
-    .run(({ projectId, pageId, expectedRevision, name, document }) =>
+    .run(({ projectId, pageId, expectedRevision, ...input }) =>
       Pages.use((service) =>
-        service.savePage(projectId, pageId, expectedRevision, {
-          name,
-          document,
-        }),
+        service.savePage(projectId, pageId, expectedRevision, input),
       ),
     ),
 };

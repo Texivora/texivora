@@ -1,6 +1,23 @@
 import { type PageDocument, type PageNode } from '@texivora/kernel';
 import { getPage, listPages } from '../../../../server/functions';
 
+/** A saved page as editor form values; an unset slug is empty. */
+export function pageFormValues(page: {
+  name: string;
+  document: PageDocument;
+  slug: string | null;
+  title: string;
+  description: string;
+}) {
+  return {
+    name: page.name,
+    document: page.document,
+    slug: page.slug ?? '',
+    title: page.title,
+    description: page.description,
+  };
+}
+
 export function pagesQueryOptions(projectId: string) {
   return {
     queryKey: ['pages', projectId],

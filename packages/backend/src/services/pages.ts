@@ -8,13 +8,18 @@ import {
   AccessDeniedError,
   createPageDocument,
   InvalidPageLinkError,
+  PageSlugTakenError,
+  pageDescription,
   pageDocument,
   pageName,
+  pageSlug,
+  pageTitle,
   RevisionConflictError,
   supportsPages,
 } from '@texivora/kernel';
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
+import { z } from 'zod';
 import { Actor } from './actor';
 import { Applications } from './applications';
 import { Database } from './database';
@@ -46,6 +51,26 @@ const makePages = Effect.gen(function* () {
     };
   });
 
+  // Slugs are unique among a project's pages that are not deleted.
+  const slugInUse = (projectId: string, pageId: string, slug: string | null) =>
+    slug === null
+      ? Effect.succeed(false)
+      : database
+          .query(() =>
+            db
+              .select({ id: projectPages.id })
+              .from(projectPages)
+              .where(
+                and(
+                  eq(projectPages.applicationId, projectId),
+                  eq(projectPages.slug, slug),
+                  ne(projectPages.id, pageId),
+                  isNull(projectPages.deletedAt),
+                ),
+              ),
+          )
+          .pipe(Effect.map((rows) => rows.length > 0));
+
   const listPages = Effect.fnUntraced(function* (projectId: string) {
     const { authorized } = yield* scope(projectId);
 
@@ -71,7 +96,12 @@ const makePages = Effect.gen(function* () {
     const { authorized } = yield* scope(projectId);
     const [record] = yield* database.query(() =>
       db
-        .select({ page: projectPages, document: pageRevisions.document })
+        .select({
+          page: projectPages,
+          document: pageRevisions.document,
+          title: pageRevisions.title,
+          description: pageRevisions.description,
+        })
         .from(projectPages)
         .innerJoin(
           pageRevisions,
@@ -100,7 +130,12 @@ const makePages = Effect.gen(function* () {
       JSON.parse(record.document),
     );
 
-    return { ...record.page, document };
+    return {
+      ...record.page,
+      document,
+      title: record.title ?? '',
+      description: record.description ?? '',
+    };
   });
 
   const createPage = Effect.fnUntraced(function* (
@@ -140,12 +175,35 @@ const makePages = Effect.gen(function* () {
     projectId: string,
     pageId: string,
     expectedRevision: number,
-    input: { name: unknown; document: unknown },
+    input: {
+      name: unknown;
+      document: unknown;
+      // Omitted details keep their current values.
+      slug?: unknown;
+      title?: unknown;
+      description?: unknown;
+    },
   ) {
     const { project, actor, authorized } = yield* scope(projectId);
     const current = yield* getPage(projectId, pageId);
     const name = yield* parseInput(pageName, input.name);
     const document = yield* parseInput(pageDocument, input.document);
+    // An empty slug clears it, so publishing derives one from the name again.
+    const slug =
+      input.slug === undefined
+        ? current.slug
+        : (yield* parseInput(pageSlug.or(z.literal('')), input.slug)) || null;
+    const title = yield* parseInput(pageTitle, input.title ?? current.title);
+    const description = yield* parseInput(
+      pageDescription,
+      input.description ?? current.description,
+    );
+    const slugTaken = slugInUse(projectId, pageId, slug);
+
+    if (yield* slugTaken) {
+      return yield* Effect.fail(new PageSlugTakenError(undefined));
+    }
+
     const targets = document.nodes.flatMap((node) =>
       node.action?.type === 'page' ? [node.action.pageId] : [],
     );
@@ -168,11 +226,11 @@ const makePages = Effect.gen(function* () {
     const revision = expectedRevision + 1;
     const [, records] = yield* database
       .commit(
-        sql`${authorized} AND ${validTargets} AND EXISTS (SELECT 1 FROM project_pages WHERE id = ${pageId} AND application_id = ${projectId} AND revision = ${expectedRevision} AND deleted_at IS NULL)`,
+        sql`${authorized} AND ${validTargets} AND EXISTS (SELECT 1 FROM project_pages WHERE id = ${pageId} AND application_id = ${projectId} AND revision = ${expectedRevision} AND deleted_at IS NULL) AND NOT EXISTS (SELECT 1 FROM project_pages WHERE application_id = ${projectId} AND slug = ${slug} AND id <> ${pageId} AND deleted_at IS NULL)`,
         [
           db
             .update(projectPages)
-            .set({ name, revision })
+            .set({ name, revision, slug })
             .where(
               and(
                 eq(projectPages.id, pageId),
@@ -186,6 +244,8 @@ const makePages = Effect.gen(function* () {
             revision,
             name,
             document: JSON.stringify(document),
+            title: title || null,
+            description: description || null,
           }),
           db.insert(auditEvents).values({
             id: crypto.randomUUID(),
@@ -200,21 +260,24 @@ const makePages = Effect.gen(function* () {
       .pipe(
         Effect.catchIf(
           (error) => error instanceof AccessDeniedError,
-          // A target deleted while saving fails the same guard as a stale revision.
+          // A target deleted or a slug taken while saving fails the same
+          // guard as a stale revision.
           () =>
-            linksValid.pipe(
-              Effect.flatMap((valid) =>
+            Effect.all([linksValid, slugTaken]).pipe(
+              Effect.flatMap(([valid, taken]) =>
                 Effect.fail(
-                  valid
-                    ? new RevisionConflictError(undefined)
-                    : new InvalidPageLinkError(undefined),
+                  !valid
+                    ? new InvalidPageLinkError(undefined)
+                    : taken
+                      ? new PageSlugTakenError(undefined)
+                      : new RevisionConflictError(undefined),
                 ),
               ),
             ),
         ),
       );
 
-    return { ...records[0]!, document };
+    return { ...records[0]!, document, title, description };
   });
 
   const deletePage = Effect.fnUntraced(function* (

@@ -227,3 +227,77 @@ it('reports a configuration error when the sites bucket is missing', async () =>
       .where(eq(applications.id, project.id)),
   ).toEqual([{ liveReleaseId: null }]);
 });
+
+it('publishes edited page URLs and search details from saved revisions', async () => {
+  const { owner, pages, project } = await fixture();
+  const about = await pages.createPage(project.id, 'About us');
+  const home = createPageDocument();
+  home.nodes.push({
+    ...home.nodes[0]!,
+    id: 'link',
+    parentId: 'root',
+    action: { type: 'page', pageId: about.id },
+  });
+  await pages.savePage(project.id, project.id, 1, {
+    name: 'Home',
+    document: home,
+    title: 'Launch <today>',
+    description: 'Everything about the launch',
+  });
+  const saved = await pages.savePage(project.id, about.id, 1, {
+    name: 'About us',
+    document: about.document,
+    slug: 'team',
+  });
+  expect(saved).toMatchObject({ slug: 'team', title: '', description: '' });
+  expect(await pages.getPage(project.id, project.id)).toMatchObject({
+    title: 'Launch <today>',
+    description: 'Everything about the launch',
+  });
+
+  // Another page cannot take the same URL.
+  const contact = await pages.createPage(project.id, 'Contact');
+  await expect(
+    pages.savePage(project.id, contact.id, 1, {
+      name: 'Contact',
+      document: contact.document,
+      slug: 'team',
+    }),
+  ).rejects.toMatchObject({ code: 'page_slug_taken' });
+  await expect(
+    pages.savePage(project.id, contact.id, 1, {
+      name: 'Contact',
+      document: contact.document,
+      slug: 'Not a slug',
+    }),
+  ).rejects.toThrow();
+
+  const { release } = await owner.publish(project.id, { siteSlug: slug() });
+  const index = await body(releaseKey(project.id, release.id, 'index.html'));
+  expect(index).toContain('<title>Launch &lt;today&gt;</title>');
+  expect(index).toContain(
+    '<meta name="description" content="Everything about the launch">',
+  );
+  expect(index).toContain('href="/team/"');
+  const team = await body(
+    releaseKey(project.id, release.id, 'team/index.html'),
+  );
+  expect(team).toContain('<title>About us · Launch</title>');
+  expect(team).toContain('content="A launch page"');
+  expect(
+    await body(releaseKey(project.id, release.id, 'about-us/index.html')),
+  ).toBeUndefined();
+
+  // Omitting the details keeps them; an empty slug derives one again.
+  const kept = await pages.savePage(project.id, about.id, 2, {
+    name: 'About us',
+    document: about.document,
+  });
+  expect(kept.slug).toBe('team');
+  const cleared = await pages.savePage(project.id, about.id, 3, {
+    name: 'About us',
+    document: about.document,
+    slug: '',
+  });
+  expect(cleared.slug).toBeNull();
+});

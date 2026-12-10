@@ -13,6 +13,10 @@ export type SitePage = {
   /** Empty for the home page. */
   slug: string;
   document: PageDocument;
+  /** Overrides the page's default title. */
+  title?: string | null;
+  /** Overrides the site description for this page. */
+  description?: string | null;
 };
 
 export type SiteFile = { path: string; contentType: string; body: string };
@@ -91,8 +95,10 @@ export function renderSite(site: {
         path: page.slug ? `${page.slug}/index.html` : 'index.html',
         contentType: 'text/html; charset=utf-8',
         body: shell({
-          title: page.slug ? `${page.name} · ${site.name}` : site.name,
-          description: site.description,
+          title:
+            page.title ||
+            (page.slug ? `${page.name} · ${site.name}` : site.name),
+          description: page.description || site.description,
           stylesheet,
           width: viewportWidth(page.document),
           body: html,

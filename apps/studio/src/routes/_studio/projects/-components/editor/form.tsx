@@ -5,9 +5,13 @@ import { useBlocker, useRouter } from '@tanstack/react-router';
 import {
   type PageDocument,
   type PageNode,
+  pageDescription,
   pageDocument,
   pageName,
+  pageSlug,
+  pageTitle,
   positionedPageDocument,
+  slugFromName,
 } from '@texivora/kernel';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import {
@@ -24,6 +28,7 @@ import { Button } from '@texivora/ui/components/button';
 import { Field, FieldError, FieldLabel } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
 import { Sidebar, SidebarProvider } from '@texivora/ui/components/sidebar';
+import { Textarea } from '@texivora/ui/components/textarea';
 import { useIsMobile } from '@texivora/ui/hooks/use-mobile';
 import { cn } from '@texivora/ui/lib/utils';
 import { PanelRight, Save } from 'lucide-react';
@@ -55,6 +60,7 @@ import {
 import {
   addElement,
   moveElement,
+  pageFormValues,
   pageQueryOptions,
   pagesQueryOptions,
   removeElement,
@@ -76,6 +82,9 @@ import { InspectorWidget } from './widget';
 const formSchema = z.object({
   name: pageName,
   document: positionedPageDocument,
+  slug: pageSlug.or(z.literal('')),
+  title: pageTitle,
+  description: pageDescription,
 });
 
 export function PageEditorForm({
@@ -143,13 +152,11 @@ export function PageEditorForm({
   const tabs = useStudioTabs();
   const draftKey = `${initialPage.applicationId}/${initialPage.id}`;
   const cachedDraft = tabs.getDraft(draftKey);
-  const [baseline, setBaseline] = useState(
-    () =>
-      cachedDraft?.baseline ?? {
-        name: initialPage.name,
-        document: initialPage.document,
-      },
-  );
+  // Drafts from before page details existed lack them.
+  const [baseline, setBaseline] = useState(() => ({
+    ...pageFormValues(initialPage),
+    ...cachedDraft?.baseline,
+  }));
   const formId = `page-editor-${initialPage.id}`;
   // Companion boards render their own surfaces, so measure this canvas directly.
   const surfaceRef = useRef<HTMLDivElement>(null);
@@ -159,13 +166,10 @@ export function PageEditorForm({
   );
   const [error, setError] = useState('');
   const [reloading, setReloading] = useState(false);
-  const [initialValues, setInitialValues] = useState(
-    () =>
-      cachedDraft?.values ?? {
-        name: initialPage.name,
-        document: initialPage.document,
-      },
-  );
+  const [initialValues, setInitialValues] = useState(() => ({
+    ...pageFormValues(initialPage),
+    ...cachedDraft?.values,
+  }));
   const form = useForm({
     defaultValues: initialValues,
     listeners: {
@@ -190,10 +194,11 @@ export function PageEditorForm({
             ...value,
           },
         });
+        const next = pageFormValues(saved);
         setRevision(saved.revision);
-        setBaseline({ name: saved.name, document: saved.document });
-        setInitialValues({ name: saved.name, document: saved.document });
-        form.reset({ name: saved.name, document: saved.document });
+        setBaseline(next);
+        setInitialValues(next);
+        form.reset(next);
         tabs.setDraft(draftKey, undefined);
         queryClient.setQueryData(
           pageQueryOptions(saved.applicationId, saved.id).queryKey,
@@ -252,7 +257,7 @@ export function PageEditorForm({
     setError('');
     form.setFieldValue('document', parsed.data);
     tabs.setDraft(draftKey, {
-      values: { name: form.state.values.name, document: parsed.data },
+      values: { ...form.state.values, document: parsed.data },
       baseline,
       revision,
       selection: selectedIds,
@@ -281,10 +286,11 @@ export function PageEditorForm({
       const saved = await getPage({
         data: { projectId: initialPage.applicationId, pageId: initialPage.id },
       });
+      const next = pageFormValues(saved);
       setRevision(saved.revision);
-      setBaseline({ name: saved.name, document: saved.document });
-      setInitialValues({ name: saved.name, document: saved.document });
-      form.reset({ name: saved.name, document: saved.document });
+      setBaseline(next);
+      setInitialValues(next);
+      form.reset(next);
       tabs.setDraft(draftKey, undefined);
       queryClient.setQueryData(
         pageQueryOptions(saved.applicationId, saved.id).queryKey,
@@ -459,9 +465,88 @@ export function PageEditorForm({
     preventDefault: true,
   });
 
+  // The project's first page is the site's home, served at its root.
+  const isHome = initialPage.id === initialPage.applicationId;
+  const pageDetails = (
+    <section aria-label='Page details' className='space-y-3 p-4'>
+      <h3 className='text-xs font-semibold'>Search and sharing</h3>
+      {isHome ? (
+        <p className='text-xs text-muted-foreground'>
+          The home page is published at your site's address.
+        </p>
+      ) : (
+        <form.Field name='slug'>
+          {(field) => (
+            <Field className='gap-1'>
+              <FieldLabel htmlFor={`${formId}-slug`} className='text-xs'>
+                Page URL
+              </FieldLabel>
+              <div className='flex items-center gap-1 text-sm'>
+                <span className='text-muted-foreground'>/</span>
+                <Input
+                  form={formId}
+                  id={`${formId}-slug`}
+                  value={field.state.value}
+                  maxLength={64}
+                  placeholder={initialPage.slug ?? slugFromName(values.name)}
+                  onChange={(event) => field.handleChange(event.target.value)}
+                  onBlur={field.handleBlur}
+                />
+              </div>
+              <FieldError errors={field.state.meta.errors} />
+            </Field>
+          )}
+        </form.Field>
+      )}
+      <form.Field name='title'>
+        {(field) => (
+          <Field className='gap-1'>
+            <FieldLabel htmlFor={`${formId}-title`} className='text-xs'>
+              Search title
+            </FieldLabel>
+            <Input
+              form={formId}
+              id={`${formId}-title`}
+              value={field.state.value}
+              maxLength={100}
+              placeholder={values.name}
+              onChange={(event) => field.handleChange(event.target.value)}
+              onBlur={field.handleBlur}
+            />
+            <FieldError errors={field.state.meta.errors} />
+          </Field>
+        )}
+      </form.Field>
+      <form.Field name='description'>
+        {(field) => (
+          <Field className='gap-1'>
+            <FieldLabel htmlFor={`${formId}-description`} className='text-xs'>
+              Search description
+            </FieldLabel>
+            <Textarea
+              form={formId}
+              id={`${formId}-description`}
+              value={field.state.value}
+              maxLength={300}
+              rows={3}
+              placeholder='Uses the project description'
+              onChange={(event) => field.handleChange(event.target.value)}
+              onBlur={field.handleBlur}
+            />
+            <FieldError errors={field.state.meta.errors} />
+          </Field>
+        )}
+      </form.Field>
+      <p className='text-xs text-muted-foreground'>
+        Published with the next save and publish.
+      </p>
+    </section>
+  );
+
   const controls = {
     node: selected,
     disabled,
+    pageDetails,
     onChange: (node) =>
       update({
         ...document,
