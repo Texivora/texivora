@@ -23,6 +23,7 @@ export type {
   PageAction,
   PageConversionNote,
   PageDocument,
+  PageFrame,
   PageLayout,
   PageNode,
   PagePosition,
@@ -30,6 +31,7 @@ export type {
 } from './pages';
 export {
   actionLink,
+  anchoredPosition,
   convertPositionedPage,
   createPageDocument,
   currentPageDocument,
@@ -37,6 +39,8 @@ export {
   linkAction,
   pageAction,
   pageDocument,
+  pageFrame,
+  pageFrames,
   pageLayout,
   pageName,
   pageNode,
@@ -46,6 +50,7 @@ export {
   readPageDocument,
   supportsPages,
   treeOrder,
+  withPageFrame,
 } from './pages';
 export type {
   PageLength,

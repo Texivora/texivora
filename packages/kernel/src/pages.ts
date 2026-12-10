@@ -553,6 +553,46 @@ export function placedGeometry(box: {
   };
 }
 
+function offsetLimit(value: number) {
+  return Math.round(Math.max(-100000, Math.min(100000, value)) * 100) / 100;
+}
+
+/**
+ * The position that puts an element's box at a point of its parent while
+ * keeping its anchors, so moving an element never changes how it follows its
+ * parent's size. The box and parent size are in logical pixels.
+ */
+export function anchoredPosition(
+  anchors: Pick<PagePosition, 'horizontal' | 'vertical'>,
+  box: { x: number; y: number; width: number; height: number },
+  parent: { width: number; height: number },
+): PagePosition {
+  function offset(
+    anchor: PagePosition['horizontal'] | PagePosition['vertical'],
+    start: number,
+    size: number,
+    available: number,
+  ) {
+    if (anchor === 'right' || anchor === 'bottom') {
+      return available - start - size;
+    }
+
+    if (anchor === 'center') {
+      return start + size / 2 - available / 2;
+    }
+
+    return start;
+  }
+
+  return {
+    mode: 'absolute',
+    x: offsetLimit(offset(anchors.horizontal, box.x, box.width, parent.width)),
+    y: offsetLimit(offset(anchors.vertical, box.y, box.height, parent.height)),
+    horizontal: anchors.horizontal,
+    vertical: anchors.vertical,
+  };
+}
+
 export const emptyLayout: PageLayout = {
   direction: 'free',
   gap: 0,
@@ -562,6 +602,55 @@ export const emptyLayout: PageLayout = {
   wrap: false,
 };
 
+/**
+ * The device frames a page is designed in, in logical pixels. A frame is only
+ * where a design starts: published pages fill the window, and elements follow
+ * it through their anchors. Pages cannot have custom frame sizes.
+ */
+export const pageFrames = {
+  desktop: { width: 1440, height: 1024 },
+  laptop: { width: 1280, height: 832 },
+  tablet: { width: 834, height: 1194 },
+  phone: { width: 393, height: 852 },
+} as const;
+
+export type PageFrame = keyof typeof pageFrames;
+
+/** The frame a page is designed in, or undefined for an older custom width. */
+export function pageFrame(document: PageDocument): PageFrame | undefined {
+  const root = document.nodes.find((node) => node.parentId === null)!;
+
+  return (Object.keys(pageFrames) as PageFrame[]).find(
+    (frame) =>
+      root.width.mode === 'fixed' &&
+      root.width.value === pageFrames[frame].width,
+  );
+}
+
+/**
+ * The page designed in another frame: the page takes the frame's width and
+ * grows with its content from the frame's height.
+ */
+export function withPageFrame(
+  document: PageDocument,
+  frame: PageFrame,
+): PageDocument {
+  const { width, height } = pageFrames[frame];
+
+  return {
+    ...document,
+    nodes: document.nodes.map((node) =>
+      node.parentId === null
+        ? {
+            ...node,
+            width: { mode: 'fixed', value: width },
+            height: { mode: 'hug', min: height },
+          }
+        : node,
+    ),
+  };
+}
+
 export function createPageDocument(): PageDocument {
   return currentPageDocument.parse({
     version: 4,
@@ -570,8 +659,8 @@ export function createPageDocument(): PageDocument {
         id: 'root',
         parentId: null,
         type: 'rectangle',
-        width: { mode: 'fixed', value: 1200 },
-        height: { mode: 'hug', min: 800 },
+        width: { mode: 'fixed', value: pageFrames.desktop.width },
+        height: { mode: 'hug', min: pageFrames.desktop.height },
         layout: emptyLayout,
         text: '',
       },

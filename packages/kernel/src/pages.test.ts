@@ -1,14 +1,17 @@
 import { describe, expect, it } from 'vite-plus/test';
 import {
   actionLink,
+  anchoredPosition,
   convertPositionedPage,
   createPageDocument,
   currentPageDocument,
   emptyLayout,
   linkAction,
   pageDocument,
+  pageFrame,
   placedGeometry,
   readPageDocument,
+  withPageFrame,
 } from './pages';
 import { positionedPageDocument } from './positioned-pages';
 
@@ -181,8 +184,8 @@ describe('version 4 page documents', () => {
     expect(createPageDocument().nodes).toEqual([
       expect.objectContaining({
         id: 'root',
-        width: { mode: 'fixed', value: 1200 },
-        height: { mode: 'hug', min: 800 },
+        width: { mode: 'fixed', value: 1440 },
+        height: { mode: 'hug', min: 1024 },
         layout: expect.objectContaining({ direction: 'free' }),
       }),
     ]);
@@ -263,5 +266,59 @@ describe('version 4 page documents', () => {
     expect(
       actionLink({ type: 'email', address: 'a@b.co', subject: 'Hi' }, document),
     ).toBe('mailto:a@b.co?subject=Hi');
+  });
+});
+
+describe('page frames', () => {
+  it('starts new pages in the desktop frame', () => {
+    expect(pageFrame(createPageDocument())).toBe('desktop');
+  });
+
+  it('switches frames by the page width and starting height', () => {
+    const phone = withPageFrame(createPageDocument(), 'phone');
+
+    expect(pageFrame(phone)).toBe('phone');
+    expect(phone.nodes[0]).toMatchObject({
+      width: { mode: 'fixed', value: 393 },
+      height: { mode: 'hug', min: 852 },
+    });
+    expect(currentPageDocument.safeParse(phone).success).toBe(true);
+  });
+
+  it('has no frame for an older custom width', () => {
+    const page = createPageDocument();
+    page.nodes[0]!.width = { mode: 'fixed', value: 1200 };
+
+    expect(pageFrame(page)).toBeUndefined();
+  });
+});
+
+describe('anchoredPosition', () => {
+  const box = { x: 100, y: 50, width: 200, height: 40 };
+  const parent = { width: 1000, height: 600 };
+
+  it('measures each anchor from its own edge', () => {
+    expect(
+      anchoredPosition({ horizontal: 'left', vertical: 'top' }, box, parent),
+    ).toMatchObject({ x: 100, y: 50 });
+    expect(
+      anchoredPosition(
+        { horizontal: 'right', vertical: 'bottom' },
+        box,
+        parent,
+      ),
+    ).toMatchObject({
+      x: 700,
+      y: 510,
+      horizontal: 'right',
+      vertical: 'bottom',
+    });
+    expect(
+      anchoredPosition(
+        { horizontal: 'center', vertical: 'center' },
+        box,
+        parent,
+      ),
+    ).toMatchObject({ x: -300, y: -230 });
   });
 });
