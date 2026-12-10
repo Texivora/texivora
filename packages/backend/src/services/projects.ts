@@ -1,5 +1,5 @@
 import { applications, auditEvents } from '@texivora/database/schema';
-import { projectInput, projectType } from '@texivora/kernel';
+import { type CanvasView, projectInput, projectType } from '@texivora/kernel';
 import { eq, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { Actor } from './actor';
@@ -81,8 +81,33 @@ const makeProjects = Effect.gen(function* () {
     return records[0]!;
   });
 
+  const setCanvasView = Effect.fnUntraced(function* (
+    id: string,
+    canvasView: CanvasView | null,
+  ) {
+    const actor = yield* Actor;
+    const project = yield* legacy.requireApplication(id, 'manage');
+    yield* database.commit(ownsWorkspace(actor.id, project.workspaceId), [
+      db
+        .update(applications)
+        .set({ canvasView })
+        .where(eq(applications.id, id)),
+      db.insert(auditEvents).values({
+        id: crypto.randomUUID(),
+        actorId: actor.id,
+        workspaceId: project.workspaceId,
+        applicationId: id,
+        operation: 'project.canvas_view_changed',
+        executionId: execution.id,
+      }),
+    ]);
+
+    return { canvasView };
+  });
+
   return {
     listProjects: legacy.listApplications,
+    setCanvasView,
     createProject,
     changeProjectType,
   };

@@ -5,10 +5,15 @@ import {
   useLocation,
   useRouter,
 } from '@tanstack/react-router';
-import { supportsPages } from '@texivora/kernel';
+import {
+  defaultAppearance,
+  defaultCanvasView,
+  supportsPages,
+} from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import { z } from 'zod';
 import { useStudioTabs } from '../-components/tabs/state';
+import { appearanceQueryOptions } from '../-utils/appearance';
 import {
   applicationQueryOptions,
   loadStudioData,
@@ -53,9 +58,14 @@ export const Route = createFileRoute(
       supportsPages(project.type) &&
       data.workspaces.some((workspace) => workspace.id === project.workspaceId)
     ) {
-      await context.queryClient
-        .ensureQueryData(pageQueryOptions(params.projectId, params.pageId))
-        .catch(() => undefined);
+      await Promise.all([
+        context.queryClient
+          .ensureQueryData(pageQueryOptions(params.projectId, params.pageId))
+          .catch(() => undefined),
+        context.queryClient
+          .ensureQueryData(appearanceQueryOptions)
+          .catch(() => undefined),
+      ]);
     }
   },
   component: PageEditor,
@@ -85,6 +95,17 @@ function PageEditor() {
     (workspace) => workspace.id === project?.workspaceId,
   );
   const supported = !!project && supportsPages(project.type);
+  const appearance = useQuery(appearanceQueryOptions);
+  // A link that names no view opens the one chosen for this project.
+  const defaultView = defaultCanvasView({
+    project: project?.canvasView ?? null,
+    workspace:
+      workspaces.data?.find(
+        (workspace) => workspace.id === project?.workspaceId,
+      )?.canvasView ?? null,
+    user: appearance.data?.canvasView ?? defaultAppearance.canvasView,
+  });
+  const canvasView = canvas ?? defaultView;
   const page = useQuery({
     ...pageQueryOptions(projectId, pageId),
     enabled: supported && canEdit === true,
@@ -121,7 +142,7 @@ function PageEditor() {
           selectedId={node}
           preview={view === 'preview'}
           inspector={inspector ?? 'open'}
-          canvasMode={canvas ?? 'page'}
+          canvasMode={canvasView}
           openPages={pages ?? []}
           zoom={zoom}
           sideZoom={sideZoom}
@@ -142,7 +163,7 @@ function PageEditor() {
                 to: '/projects/$projectId/pages/$pageId',
                 params: { projectId, pageId: id },
                 search: {
-                  canvas: mode ?? canvas ?? 'page',
+                  canvas: mode ?? canvasView,
                   pages: id === pageId ? pages : [pageId],
                   pane,
                   zoom,

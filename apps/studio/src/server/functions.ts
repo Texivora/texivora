@@ -39,6 +39,9 @@ export const createProject = createServerFn({ method: 'POST' })
 export const changeProjectType = createServerFn({ method: 'POST' })
   .validator(getProjectInput('changeType'))
   .handler(({ data }) => getOperations().projects.changeType(data));
+export const setProjectCanvasView = createServerFn({ method: 'POST' })
+  .validator(getProjectInput('canvasView'))
+  .handler(({ data }) => getOperations().projects.canvasView(data));
 export const publishSite = createServerFn({ method: 'POST' })
   .validator(getSiteInput('publish'))
   .handler(({ data }) => getOperations().sites.publish(data));
@@ -83,6 +86,9 @@ export const searchApplicationSettings = createServerFn({ method: 'GET' })
   .validator(getApplicationInput('search'))
   .handler(({ data }) => getOperations().applications.search(data));
 
+export const setWorkspaceCanvasView = createServerFn({ method: 'POST' })
+  .validator(getWorkspaceInput('canvasView'))
+  .handler(({ data }) => getOperations().workspaces.canvasView(data));
 export const saveWorkspace = createServerFn({ method: 'POST' })
   .validator(getWorkspaceInput('save'))
   .handler(({ data }) => getOperations().workspaces.save(data));

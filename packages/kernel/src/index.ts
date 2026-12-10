@@ -1,7 +1,10 @@
 export {
   appearanceInput,
   applicationIconShape,
+  type CanvasView,
+  canvasView,
   defaultAppearance,
+  defaultCanvasView,
 } from './appearance';
 export type { ApplicationAccess, ApplicationPermission } from './authorization';
 export { authorizeApplication } from './authorization';

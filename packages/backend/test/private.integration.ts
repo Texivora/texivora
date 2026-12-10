@@ -91,6 +91,8 @@ const memberCalls = {
   },
   projects: {
     list: () => operations.projects.list(),
+    canvasView: () =>
+      operations.projects.canvasView({ id, canvasView: 'overview' }),
     create: () =>
       operations.projects.create({
         workspaceId: id,
@@ -148,6 +150,8 @@ const memberCalls = {
     search: () => operations.workspaces.search({}),
     save: () => operations.workspaces.save({ value: { name: 'Studio' } }),
     delete: () => operations.workspaces.delete({ id }),
+    canvasView: () =>
+      operations.workspaces.canvasView({ id, canvasView: null }),
   },
 } satisfies {
   [Category in keyof OperationCalls]: Category extends 'appearance' | 'pages'

@@ -17,6 +17,7 @@ import {
 } from '@texivora/ui/components/settings';
 import { cn } from '@texivora/ui/lib/utils';
 import { saveAppearance } from '../../../server/functions';
+import { CanvasViewSetting } from '../-settings/canvas-view';
 import { AppearanceSettingsLayout } from '../-settings/layout';
 import { appearanceQueryOptions, iconShapeClasses } from '../-utils/appearance';
 
@@ -126,6 +127,20 @@ export function AppearanceSettings() {
             </div>
           </SettingsRow>
         </SettingsGroup>
+      </SettingsSection>
+      <SettingsSection aria-labelledby='canvas-title'>
+        <SettingsTitle id='canvas-title'>Canvas</SettingsTitle>
+        <CanvasViewSetting
+          id='appearance-canvas-view'
+          value={data.canvasView}
+          description='The view pages open in. A workspace or project can choose its own.'
+          onSave={async (canvasView) => {
+            const value = await saveAppearance({
+              data: { canvasView: canvasView ?? 'page' },
+            });
+            queryClient.setQueryData(appearanceQueryOptions.queryKey, value);
+          }}
+        />
       </SettingsSection>
     </AppearanceSettingsLayout>
   );

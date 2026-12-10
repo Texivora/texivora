@@ -1,5 +1,8 @@
 ---
 "@texivora/studio": minor
+"@texivora/backend": minor
+"@texivora/database": minor
+"@texivora/kernel": minor
 ---
 
 The save shortcut only saves when the Save button is enabled.
@@ -11,3 +14,5 @@ An open project's sidebar runs the full height of the window, and the header and
 The page name and page switcher sit above the page on the canvas instead of in the header, and split view's pane headers line up with the inspector header.
 
 The canvas view switcher shows which view is active, and Mod+Alt+1, 2 and 3 switch to the page, overview and split views.
+
+Choose the canvas view pages open in: your own default in Appearance settings, which a workspace and then a project can override. Migration `0013` adds the setting.

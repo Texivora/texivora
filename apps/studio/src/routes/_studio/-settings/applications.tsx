@@ -1,15 +1,22 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { Button } from '@texivora/ui/components/button';
 import {
   SettingsSection,
   SettingsTitle,
 } from '@texivora/ui/components/settings';
 import { ChevronRight, Plus } from 'lucide-react';
+import { setProjectCanvasView } from '../../../server/functions';
 import { WorkspaceAvatar } from '../-components/navigation/workspace-avatar';
 import { ApplicationForm } from '../-components/projects/form';
 import { ApplicationIcon } from '../-components/projects/icon';
+import { applicationQueryOptions } from '../-utils/queries';
 import { ApplicationIconPicker } from '../applications/-components/icon-picker';
 import { SharingPanel } from '../applications/-components/sharing';
+import { CanvasViewSetting } from './canvas-view';
 import { SettingsFilter } from './filter';
 import { ApplicationsSettingsLayout } from './layout';
 import { SettingsLink } from './link';
@@ -29,6 +36,7 @@ export function ApplicationSettings() {
     settingsQuery,
   } = useSettings();
 
+  const queryClient = useQueryClient();
   const results = useQuery({
     ...settingsApplicationQueryOptions(settingsQuery, workspaceFilter),
     enabled: !isDetail,
@@ -55,6 +63,23 @@ export function ApplicationSettings() {
           <ApplicationForm key={application.id} />
         </SettingsSection>
         <ProjectSettingsType project={application} />
+        <SettingsSection aria-labelledby='project-canvas-title'>
+          <SettingsTitle id='project-canvas-title'>Canvas</SettingsTitle>
+          <CanvasViewSetting
+            id='project-canvas-view'
+            value={application.canvasView}
+            inheritLabel='Workspace default'
+            description='The view pages in this project open in.'
+            onSave={async (canvasView) => {
+              await setProjectCanvasView({
+                data: { id: application.id, canvasView },
+              });
+              await queryClient.invalidateQueries({
+                queryKey: applicationQueryOptions().queryKey,
+              });
+            }}
+          />
+        </SettingsSection>
         <SettingsSection aria-labelledby='project-sharing-title'>
           <SettingsTitle
             id='project-sharing-title'

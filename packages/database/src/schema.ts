@@ -36,6 +36,9 @@ export const userAppearance = sqliteTable(
     iconShape: text('icon_shape', { enum: ['circle', 'rounded', 'square'] })
       .notNull()
       .default('circle'),
+    canvasView: text('canvas_view', { enum: ['page', 'overview', 'split'] })
+      .notNull()
+      .default('page'),
   },
   (table) => [
     check(
@@ -129,6 +132,8 @@ export const workspaces = sqliteTable(
     id: text().primaryKey(),
     name: text().notNull(),
     imageKey: text('image_key'),
+    // The canvas view pages open in; null uses each person's own default.
+    canvasView: text('canvas_view', { enum: ['page', 'overview', 'split'] }),
     deletedAt: integer('deleted_at', { mode: 'timestamp_ms' }),
     ownerId: text('owner_id')
       .notNull()
@@ -172,6 +177,8 @@ export const applications = sqliteTable(
     autoPublish: integer('auto_publish', { mode: 'boolean' })
       .notNull()
       .default(false),
+    // The canvas view pages open in; null uses the workspace's default.
+    canvasView: text('canvas_view', { enum: ['page', 'overview', 'split'] }),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .default(sql`(unixepoch() * 1000)`),
