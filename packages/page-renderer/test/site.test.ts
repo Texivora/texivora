@@ -54,8 +54,17 @@ it('escapes metadata and links pages by slug', () => {
     '<meta name="description" content="Ship &quot;faster&quot;">',
   );
   expect(home).toContain('<link rel="stylesheet" href="/_site/index.css">');
-  expect(home).toContain('<meta name="viewport" content="width=1200">');
+  expect(home).toContain('<meta name="viewport" content="width=1440">');
   expect(home).toContain('href="/about/"');
   expect(home.match(/<a /g)).toHaveLength(1);
   expect(about).toContain('<title>About · Launch &amp; co</title>');
+});
+
+it('fills the browser window with the page', () => {
+  const css = site().find((file) => file.path === '_site/index.css')!.body;
+  const root = css.split('\n').find((rule) => rule.startsWith('.e0{'))!;
+
+  expect(root).toContain('width:100%');
+  expect(root).toContain('min-height:max(1024px, 100vh)');
+  expect(root).not.toMatch(/(^|[;{])height:/);
 });

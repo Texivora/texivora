@@ -5,6 +5,7 @@ import {
   sectionId,
   treeOrder,
 } from '@texivora/kernel';
+import { contentHeight } from './length';
 import { childrenStyle, nodeStyle } from './style';
 
 type Style = Record<string, string | number | undefined>;
@@ -126,7 +127,16 @@ export function actionHref(
  */
 export function renderPage(
   document: PageDocument,
-  options: { pageHref?: (pageId: string) => string | undefined } = {},
+  options: {
+    pageHref?: (pageId: string) => string | undefined;
+    /**
+     * Whether the page fills the browser window, as published sites do,
+     * instead of keeping the width of the frame it was designed in. Anchored
+     * elements then follow the window: centered ones stay centered and
+     * right-anchored ones stay at the right edge.
+     */
+    fillWindow?: boolean;
+  } = {},
 ) {
   const rules = [...baseCss];
   const anchors = sectionAnchors(document);
@@ -146,7 +156,20 @@ export function renderPage(
     ].filter(Boolean);
     const parts: string[] = [];
 
-    rules.push(`.e${index}{${declarations(nodeStyle(document, node))}}`);
+    const style: Style = nodeStyle(document, node);
+
+    if (isRoot && options.fillWindow) {
+      Object.assign(style, {
+        width: '100%',
+        minWidth: undefined,
+        maxWidth: undefined,
+        height: undefined,
+        maxHeight: undefined,
+        minHeight: `max(${contentHeight(document, node.id)}px, 100vh)`,
+      });
+    }
+
+    rules.push(`.e${index}{${declarations(style)}}`);
 
     if (link) {
       const label =

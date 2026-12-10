@@ -5,7 +5,7 @@ import { escapeHtml, renderPage } from './html';
  * Bumped whenever output for the same document changes, so a release
  * records which renderer built it.
  */
-export const rendererVersion = 2;
+export const rendererVersion = 3;
 
 export type SitePage = {
   id: string;
@@ -29,8 +29,9 @@ function stylesheetPath(slug: string) {
   return `_site/${slug || 'index'}.css`;
 }
 
-// Pages are designed at a fixed width, so narrow screens scale the whole
-// layout instead of reflowing it.
+// Pages fill the window, but phones lay a page out at the width of the frame
+// it was designed in and scale it to fit, until pages can adapt by size class.
+// Desktop browsers ignore this and use the window's width.
 function viewportWidth(document: PageDocument) {
   const root = document.nodes.find((node) => node.parentId === null)!;
 
@@ -79,6 +80,7 @@ export function renderSite(site: {
   const files = site.pages.flatMap((page) => {
     const stylesheet = stylesheetPath(page.slug);
     const { html, css } = renderPage(page.document, {
+      fillWindow: true,
       pageHref: (pageId) => {
         const slug = paths.get(pageId);
 
