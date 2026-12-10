@@ -43,15 +43,58 @@ const iconOperations = {
   DELETE: 'application_icon.remove',
 } as const;
 
-function publicMessage(error: unknown) {
-  return error instanceof PlatformError
-    ? error.message
-    : 'Your request could not be completed. Please try again.';
+const genericMessage = 'Your request could not be completed. Please try again.';
+
+/** The messages of an error and the errors that caused it, outermost first. */
+function causeMessages(error: unknown) {
+  const messages: string[] = [];
+
+  for (
+    let current = error;
+    current instanceof Error && messages.length < 5;
+    current = current.cause
+  ) {
+    if (!messages.includes(current.message)) {
+      messages.push(current.message);
+    }
+  }
+
+  return messages;
+}
+
+/**
+ * The message a caller sees. Unexpected failures stay generic, because their
+ * causes can hold internal details, unless `revealErrors` is set for local
+ * development.
+ */
+function publicMessage(error: unknown, revealErrors: boolean) {
+  if (error instanceof PlatformError) {
+    return error.message;
+  }
+
+  if (!revealErrors) {
+    return genericMessage;
+  }
+
+  const details = causeMessages(error).join(' Caused by: ');
+  const hint = /no such (column|table)/i.test(details)
+    ? ' The local database is missing a migration: run pnpm --filter @texivora/database db:migrate, or restart pnpm dev.'
+    : '';
+
+  return `${genericMessage} ${details}${hint}`;
 }
 
 type OperationRequest = { executionId: string; headers: Headers };
 
-export function createPrivateBackend(environment: BackendEnvironment) {
+export type PrivateBackendOptions = {
+  /** Shows the cause of unexpected failures to callers. Only for local development. */
+  revealErrors?: boolean;
+};
+
+export function createPrivateBackend(
+  environment: BackendEnvironment,
+  { revealErrors = false }: PrivateBackendOptions = {},
+) {
   async function run<A>(
     effect: Effect.Effect<A, BackendError, BackendServices>,
     execution: {
@@ -95,7 +138,7 @@ export function createPrivateBackend(environment: BackendEnvironment) {
 
     if ('error' in result) {
       logger.fail(result.error);
-      throw new Error(publicMessage(result.error));
+      throw new Error(publicMessage(result.error, revealErrors));
     }
 
     logger.complete();
@@ -118,7 +161,7 @@ export function createPrivateBackend(environment: BackendEnvironment) {
       logger.fail(result.error);
 
       return Response.json(
-        { message: publicMessage(result.error) },
+        { message: publicMessage(result.error, revealErrors) },
         {
           status:
             result.error instanceof PlatformError ? result.error.status : 500,

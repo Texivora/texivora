@@ -69,7 +69,7 @@ export function CompanionBoard({
         </div>
       ) : query.isError ? (
         <div className='p-6 text-sm'>
-          Page unavailable.{' '}
+          This page could not be loaded. {query.error.message}{' '}
           <Button
             type='button'
             variant='link'

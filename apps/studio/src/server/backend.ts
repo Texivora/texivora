@@ -7,7 +7,8 @@ import {
 import { createPrivateBackend } from '@texivora/backend/private';
 
 export function getBackend() {
-  return createPrivateBackend(env);
+  // Only the local dev server shows why an unexpected request failed.
+  return createPrivateBackend(env, { revealErrors: import.meta.env.DEV });
 }
 
 /** Operations for the current request: `getOperations().{category}.{action}(input)`. */

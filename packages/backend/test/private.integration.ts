@@ -194,6 +194,18 @@ describe('private backend', () => {
     );
   });
 
+  it('shows the cause of an unexpected failure only in development', async () => {
+    const broken = createPrivateBackend(
+      { ...environment, BETTER_AUTH_URL: 'invalid' } as typeof environment,
+      { revealErrors: true },
+    );
+    const failure = broken.operations(request()).session.get();
+
+    await expect(failure).rejects.toThrow(
+      'Your request could not be completed. Please try again. The configuration is invalid.',
+    );
+  });
+
   it('refuses image changes from another origin', async () => {
     const response = await backend.handleWorkspaceImage(
       new Request(`http://localhost:3000/api/workspaces/${id}/image`, {

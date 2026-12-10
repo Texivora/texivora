@@ -92,7 +92,7 @@ function PageEditor() {
 
   return (
     <>
-      {!canEdit ? (
+      {canEdit === false ? (
         <div className='p-8'>
           <h2>Page unavailable</h2>
           <p>You do not have permission to edit pages in this project.</p>
@@ -105,10 +105,8 @@ function PageEditor() {
         </p>
       ) : page.isError ? (
         <div role='alert' className='space-y-3 p-8'>
-          <h2>Page unavailable</h2>
-          <p>
-            This page is unavailable or you do not have permission to edit it.
-          </p>
+          <h2>This page could not be loaded</h2>
+          <p>{page.error.message}</p>
           <Button
             className='cursor-pointer'
             onClick={() => void page.refetch()}
