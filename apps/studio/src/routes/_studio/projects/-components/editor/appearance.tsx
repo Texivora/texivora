@@ -22,6 +22,7 @@ import { useState } from 'react';
 import { pagesQueryOptions } from '../../-utils/pages';
 import { InspectorRow } from './inspector-row';
 import { InspectorSection } from './inspector-section';
+import { TextAlignment } from './text-alignment';
 
 const numberInput = 'h-8 bg-muted/60 text-xs';
 const colorInput = 'h-8 w-full cursor-pointer p-1';
@@ -275,37 +276,15 @@ export function AppearanceInspector({
             />
           </InspectorRow>
           <InspectorRow label='Align'>
-            <Select
-              value={node.appearance?.textAlign ?? 'left'}
-              onValueChange={(value) => {
-                const parsed = pageAppearance.shape.textAlign.safeParse(value);
-
-                if (parsed.success) {
-                  appearance({ textAlign: parsed.data });
-                }
-              }}
-            >
-              <SelectTrigger
-                aria-label='Text alignment'
-                size='sm'
-                className={cn(selectTrigger, 'capitalize')}
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent className='z-100'>
-                {pageAppearance.shape.textAlign
-                  .unwrap()
-                  .options.map((align) => (
-                    <SelectItem
-                      key={align}
-                      value={align}
-                      className='capitalize'
-                    >
-                      {align}
-                    </SelectItem>
-                  ))}
-              </SelectContent>
-            </Select>
+            <TextAlignment
+              textAlign={node.appearance?.textAlign}
+              verticalAlign={
+                node.type === 'text'
+                  ? (node.appearance?.verticalAlign ?? 'top')
+                  : undefined
+              }
+              onChange={(value) => appearance(value)}
+            />
           </InspectorRow>
         </InspectorSection>
       )}

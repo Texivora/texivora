@@ -360,3 +360,11 @@ export function changeLayoutDirection(
     }),
   };
 }
+
+/**
+ * A length as the inspector shows it: at most two decimals, so values that
+ * came from scaled canvas measurements stay readable.
+ */
+export function displayNumber(value: number) {
+  return Math.round(value * 100) / 100;
+}

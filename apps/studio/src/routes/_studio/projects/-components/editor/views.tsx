@@ -288,7 +288,7 @@ export function EditorViews({
                     disabled={value === 'split' && !pages.data?.length}
                     aria-label={label}
                     title={label}
-                    className='flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40 data-[state=checked]:bg-background data-[state=checked]:text-foreground data-[state=checked]:shadow-sm'
+                    className='flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40 aria-checked:bg-background aria-checked:text-foreground aria-checked:shadow-sm'
                   >
                     <Icon className='size-3.5' />
                   </RadioGroupItem>

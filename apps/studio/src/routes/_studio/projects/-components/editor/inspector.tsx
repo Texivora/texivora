@@ -33,11 +33,16 @@ import {
   ArrowDown,
   ArrowRight,
   ArrowUp,
+  Laptop,
+  type LucideIcon,
+  Monitor,
   MousePointer2,
+  Smartphone,
+  Tablet,
   Trash2,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { snappedBox } from '../../-utils/layers';
+import { displayNumber, snappedBox } from '../../-utils/layers';
 import { shapeLabels } from '../../-utils/shapes';
 import { AlignmentBar } from './alignment';
 import { AppearanceInspector } from './appearance';
@@ -52,6 +57,13 @@ const frameLabels: Record<PageFrame, string> = {
   laptop: 'Laptop',
   tablet: 'Tablet',
   phone: 'Phone',
+};
+
+const frameIcons: Record<PageFrame, LucideIcon> = {
+  desktop: Monitor,
+  laptop: Laptop,
+  tablet: Tablet,
+  phone: Smartphone,
 };
 
 const horizontalPins: [PagePosition['horizontal'], string][] = [
@@ -159,7 +171,7 @@ export function ElementInspector({
     <aside
       aria-label='Element inspector'
       className={cn(
-        'flex min-h-0 flex-col overflow-y-auto border-t bg-card text-sm lg:border-t-0 lg:border-l',
+        'flex min-h-0 min-w-0 flex-col overflow-x-hidden overflow-y-auto border-t bg-card text-sm lg:border-t-0 lg:border-l',
         className,
       )}
     >
@@ -171,7 +183,7 @@ export function ElementInspector({
         {children}
       </SidebarHeader>
       <SidebarContent className='pb-24'>
-        <fieldset disabled={disabled} className='divide-y'>
+        <fieldset disabled={disabled} className='min-w-0 divide-y'>
           {!isRoot && onAction && (
             <div className='px-3 py-2'>
               <AlignmentBar
@@ -265,18 +277,23 @@ export function ElementInspector({
                     />
                   </SelectTrigger>
                   <SelectContent>
-                    {(Object.keys(pageFrames) as PageFrame[]).map((key) => (
-                      <SelectItem
-                        key={key}
-                        value={key}
-                        className='cursor-pointer'
-                      >
-                        {frameLabels[key]}
-                        <span className='text-muted-foreground'>
-                          {pageFrames[key].width} × {pageFrames[key].height}
-                        </span>
-                      </SelectItem>
-                    ))}
+                    {(Object.keys(pageFrames) as PageFrame[]).map((key) => {
+                      const FrameIcon = frameIcons[key];
+
+                      return (
+                        <SelectItem
+                          key={key}
+                          value={key}
+                          className='cursor-pointer'
+                        >
+                          <FrameIcon />
+                          {frameLabels[key]}
+                          <span className='text-muted-foreground'>
+                            {pageFrames[key].width} × {pageFrames[key].height}
+                          </span>
+                        </SelectItem>
+                      );
+                    })}
                   </SelectContent>
                 </Select>
               </InspectorRow>
@@ -341,7 +358,7 @@ export function ElementInspector({
                     min={-100000}
                     max={100000}
                     step='any'
-                    value={node.position?.[axis] ?? 0}
+                    value={displayNumber(node.position?.[axis] ?? 0)}
                     className='h-8 bg-muted/60 text-xs'
                     onChange={(event) => {
                       const value = event.target.valueAsNumber;

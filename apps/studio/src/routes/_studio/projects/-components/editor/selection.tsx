@@ -58,7 +58,7 @@ export function SelectionInspector({
           disabled={disabled}
           onClick={() => onAction('ungroup')}
         >
-          Ungroup
+          Ungroup selection
         </Button>
         <p className='text-muted-foreground'>
           Shift-click to change the selection. Drag a selected element to move

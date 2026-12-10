@@ -22,8 +22,10 @@ export function InspectorRow({
         className,
       )}
     >
-      <span className='shrink-0 text-muted-foreground'>{label}</span>
-      <div className='flex w-36 min-w-0 items-center justify-end gap-1'>
+      <span className='w-24 shrink-0 truncate text-muted-foreground'>
+        {label}
+      </span>
+      <div className='flex min-w-0 flex-1 items-center justify-end gap-1'>
         {children}
       </div>
     </div>

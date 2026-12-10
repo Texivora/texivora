@@ -107,7 +107,7 @@ export function AlignmentBar({
             <Button
               type='button'
               variant='ghost'
-              size='icon-sm'
+              size='icon-xs'
               aria-label={item.label}
               disabled={
                 disabled ||

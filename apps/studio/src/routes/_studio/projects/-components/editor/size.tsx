@@ -7,6 +7,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@texivora/ui/components/select';
+import { displayNumber } from '../../-utils/layers';
 
 const modes = [
   { value: 'fixed', label: 'px' },
@@ -43,7 +44,7 @@ export function SizeInput({
         min={0.01}
         max={value.mode === 'relative' ? 1000 : 100000}
         step='any'
-        value={number ?? ''}
+        value={number === undefined ? '' : displayNumber(number)}
         placeholder={value.mode === 'fill' ? 'Fill' : 'Hug'}
         disabled={number === undefined}
         className='h-8 min-w-0 border-0 bg-transparent px-2 text-xs shadow-none'
