@@ -30,7 +30,6 @@ import { Field, FieldError, FieldLabel } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
 import { Sidebar, SidebarProvider } from '@texivora/ui/components/sidebar';
 import { Textarea } from '@texivora/ui/components/textarea';
-import { useIsMobile } from '@texivora/ui/hooks/use-mobile';
 import { cn } from '@texivora/ui/lib/utils';
 import { PanelRight, Save } from 'lucide-react';
 import {
@@ -159,7 +158,6 @@ export function PageEditorForm({
   const queryClient = useQueryClient();
   const router = useRouter();
   const navigate = useNavigate();
-  const isMobile = useIsMobile();
   const [visibleInspector, setVisibleInspector] = useOptimistic(inspector);
 
   function toggleInspector() {
@@ -724,9 +722,6 @@ export function PageEditorForm({
             />
           </StudioHeaderSlot>
         )}
-        {!isMobile && (
-          <StudioHeaderSlot name='heading'>{pageNameControl}</StudioHeaderSlot>
-        )}
         <StudioHeaderSlot name='save'>
           <>
             <span
@@ -817,11 +812,6 @@ export function PageEditorForm({
               })
             }
           >
-            {isMobile && (
-              <div className='absolute top-3 left-3 z-30 max-w-48 rounded-xl border bg-card/95 p-1 shadow-sm'>
-                {pageNameControl}
-              </div>
-            )}
             <EditorViews
               projectId={initialPage.applicationId}
               pageId={initialPage.id}
@@ -835,6 +825,7 @@ export function PageEditorForm({
               onPages={onOpenPages}
               onZoom={onZoom}
               tool={tool}
+              title={pageNameControl}
             >
               <PageCanvas
                 document={document}

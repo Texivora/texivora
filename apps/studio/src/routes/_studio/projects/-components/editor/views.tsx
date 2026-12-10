@@ -23,6 +23,7 @@ import type { ReactNode } from 'react';
 import { StudioHeaderSlot } from '../../../-components/shell/header';
 import { hasOpenDialog, studioKeys } from '../../../-utils/keybindings';
 import { pagesQueryOptions } from '../../-utils/pages';
+import { CanvasLabel } from './canvas/label';
 import { CanvasViewport } from './canvas/viewport';
 import { CompanionBoard } from './companion';
 import { OverviewCanvas } from './overview';
@@ -42,6 +43,7 @@ export function EditorViews({
   onZoom,
   onFocusPage,
   children,
+  title,
   tool,
 }: {
   projectId: string;
@@ -62,6 +64,8 @@ export function EditorViews({
   ) => void;
   tool: 'select' | PageNode['type'];
   children: ReactNode;
+  /** Shown above the page in page view; split view has pane headers. */
+  title: ReactNode;
 }) {
   const pages = useQuery(pagesQueryOptions(projectId));
   const others = (pages.data ?? []).filter((page) => page.id !== pageId);
@@ -153,6 +157,7 @@ export function EditorViews({
               }
             }}
           >
+            {!split && <CanvasLabel>{title}</CanvasLabel>}
             {children}
           </div>
         </CanvasViewport>

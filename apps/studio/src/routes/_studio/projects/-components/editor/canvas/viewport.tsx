@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { CanvasScaleContext } from './scale';
 
 export function CanvasViewport({
   children,
@@ -168,7 +169,7 @@ export function CanvasViewport({
         )}
       >
         <div ref={content} className='w-max shrink-0' style={{ zoom: scale }}>
-          {children}
+          <CanvasScaleContext value={scale}>{children}</CanvasScaleContext>
         </div>
       </div>
     </div>

@@ -24,7 +24,7 @@ export function PaneHeader({
   onClose: () => void;
 }) {
   return (
-    <div className='flex h-10 shrink-0 items-center gap-1 border-b px-2'>
+    <div className='flex h-12 shrink-0 items-center gap-1 border-b px-2'>
       <Select value={pageId} onValueChange={onChoose}>
         <SelectTrigger
           aria-label={`${pane === 'left' ? 'Left' : 'Right'} pane page`}
