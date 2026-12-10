@@ -65,6 +65,13 @@ test('fit and wheel zoom, hover navigation, native keycaps and multi-selection a
     .getByRole('button', { name: 'Expand inspector', exact: true })
     .click();
   await page.getByRole('link', { name: 'Canvas tools', exact: true }).hover();
+  // The open project's sidebar is showing, so the rail does not preview it.
+  await expect(
+    page.getByRole('complementary', { name: 'Project preview navigation' }),
+  ).toHaveCount(0);
+  await page.keyboard.press('Control+b');
+  await page.mouse.move(800, 120);
+  await page.getByRole('link', { name: 'Canvas tools', exact: true }).hover();
   await expect(
     page.getByRole('complementary', { name: 'Project preview navigation' }),
   ).toBeVisible();

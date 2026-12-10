@@ -31,9 +31,12 @@ import {
   Settings2,
   Share2,
 } from 'lucide-react';
-import { startTransition, useOptimistic } from 'react';
 import { z } from 'zod';
 import { StudioHeaderSlot } from '../-components/shell/header';
+import {
+  setProjectSidebar,
+  useProjectSidebar,
+} from '../-hooks/project-sidebar';
 import { SettingsLink } from '../-settings/link';
 import { hasOpenDialog, studioKeys } from '../-utils/keybindings';
 import { projectTypes } from '../-utils/project-types';
@@ -45,7 +48,6 @@ import { ProjectTools } from './-components/tools';
 import { ProjectTypeChange } from './-components/type-change';
 
 const searchSchema = z.object({
-  projectSidebar: z.boolean().optional().catch(undefined),
   panel: z
     .enum(['sharing', 'type', 'new-page', 'publish'])
     .optional()
@@ -92,7 +94,6 @@ function Project() {
   const editorOpen = useLocation({
     select: (location) => location.pathname.includes('/pages/'),
   });
-  const locationSearch = useLocation({ select: (location) => location.search });
   const query = useQuery({
     ...applicationQueryOptions(),
     initialData: initialData.applications,
@@ -102,24 +103,11 @@ function Project() {
     (workspace) => workspace.id === project?.workspaceId,
   );
 
-  const canvasOpen = editorOpen && !!project && supportsPages(project.type);
-  const urlSidebarVisible =
-    searchSchema.parse(locationSearch).projectSidebar ?? !canvasOpen;
-  const [sidebarVisible, setSidebarVisible] = useOptimistic(urlSidebarVisible);
+  const sidebarVisible = useProjectSidebar();
 
   function toggleSidebar() {
     if (!hasOpenDialog()) {
-      const next = !sidebarVisible;
-      startTransition(async () => {
-        setSidebarVisible(next);
-        await navigate({
-          to: '.',
-          search: (previous) => ({
-            ...previous,
-            projectSidebar: next,
-          }),
-        });
-      });
+      setProjectSidebar(!sidebarVisible);
     }
   }
 

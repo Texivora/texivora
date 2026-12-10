@@ -148,7 +148,6 @@ function PageEditor() {
                   zoom,
                   sideZoom,
                   inspector,
-                  projectSidebar: search.projectSidebar,
                   node: destinationSelection?.at(-1),
                   selection: destinationSelection,
                 },

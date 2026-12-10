@@ -130,7 +130,7 @@ export async function placeElement(
     .not.toBe(previousId);
 }
 
-// Sidebar state lives in the URL, so a toggle can be lost to a pending navigation.
+// Sidebar state lasts for the browser tab, so an earlier test step may have hidden it.
 export async function showProjectTools(page: Page) {
   const toggle = page.getByRole('button', {
     name: 'Toggle project sidebar',

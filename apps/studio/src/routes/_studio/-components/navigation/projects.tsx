@@ -17,6 +17,7 @@ import {
 } from '@texivora/ui/components/sidebar';
 import { cn } from '@texivora/ui/lib/utils';
 import { Plus } from 'lucide-react';
+import { useProjectSidebar } from '../../-hooks/project-sidebar';
 import { useWorkspace } from '../../-hooks/workspace';
 import { SettingsLink } from '../../-settings/link';
 import { NewProjectLink } from '../projects/creation/link';
@@ -33,8 +34,11 @@ export function StudioNavigation() {
   } = useWorkspace();
   const preview = useProjectPreview();
   const { setOpenMobile, state, isMobile } = useSidebar();
+  const sidebarVisible = useProjectSidebar();
   const compact =
     Boolean(applicationId) || (state === 'collapsed' && !isMobile);
+  // An open project already shows its sidebar; only preview while it is hidden.
+  const previews = compact && !(applicationId && sidebarVisible);
   const applications = (query.data ?? [])
     .filter(
       (application) => !selectedId || application.workspaceId === selectedId,
@@ -115,13 +119,13 @@ export function StudioNavigation() {
                           params={{ projectId: application.id }}
                           aria-label={application.name}
                           onPointerEnter={() => {
-                            if (compact) {
+                            if (previews) {
                               preview.show(application.id);
                             }
                           }}
                           onPointerLeave={preview.leave}
                           onFocus={() => {
-                            if (compact) {
+                            if (previews) {
                               preview.show(application.id);
                             }
                           }}
