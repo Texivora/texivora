@@ -25,14 +25,18 @@ async function savePage(page: Page) {
 }
 
 async function openPublish(page: Page) {
-  await page.getByRole('link', { name: 'Publish', exact: true }).click();
+  await page
+    .getByRole('link', {
+      name: /^Publish( \(auto publish is on\))?$/,
+    })
+    .click();
   const dialog = page.getByRole('dialog', { name: 'Publish' });
   await expect(dialog).toBeVisible();
 
   return dialog;
 }
 
-test('an owner publishes saved pages, republishes changes and unpublishes', async ({
+test('an owner publishes saved pages, auto publishes saves and unpublishes', async ({
   page,
   context,
 }) => {
@@ -56,6 +60,16 @@ test('an owner publishes saved pages, republishes changes and unpublishes', asyn
   await page.getByLabel('Text content').fill('Meet the team');
   await savePage(page);
 
+  // The first save of a project that was never published offers publishing,
+  // with auto publish on. It is offered only once.
+  let dialog = page.getByRole('dialog', { name: 'Publish' });
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByRole('switch', { name: 'Auto publish' }),
+  ).toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+
   await page.getByRole('button', { name: 'Switch page', exact: true }).click();
   await page.getByRole('menuitem', { name: 'Home', exact: true }).click();
   await expect(page).toHaveURL(new RegExp(home));
@@ -75,10 +89,13 @@ test('an owner publishes saved pages, republishes changes and unpublishes', asyn
     .click();
   await page.getByRole('option', { name: 'About us', exact: true }).click();
   await savePage(page);
+  await expect(dialog).toHaveCount(0);
 
   const slug = `site-${crypto.randomUUID().slice(0, 8)}`;
   const siteUrl = `http://${slug}.localhost:${new URL(sitesOrigin).port}`;
-  let dialog = await openPublish(page);
+  // The publishing keybinding opens the dialog.
+  await page.keyboard.press('Control+Alt+p');
+  await expect(dialog).toBeVisible();
   await expect(dialog.getByLabel('Site address')).toHaveValue('publish-test');
   await dialog.getByLabel('Site address').fill('www');
   await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
@@ -110,7 +127,36 @@ test('an owner publishes saved pages, republishes changes and unpublishes', asyn
 
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
+  await expect(
+    page.getByRole('link', { name: 'Publish (auto publish is on)' }),
+  ).toContainText('Auto');
+
+  // With auto publish on, saving publishes the site.
   await page.getByLabel('Text content').fill('Hello again');
+  await savePage(page);
+  dialog = await openPublish(page);
+  await expect(
+    dialog.getByText('The live site matches your saved pages.'),
+  ).toBeVisible();
+  await expect(dialog.getByRole('listitem')).toHaveCount(2);
+  await expect(dialog.getByRole('listitem').first()).toContainText('#2');
+  await expect(dialog.getByRole('listitem').first()).toContainText(
+    'Site owner',
+  );
+  await expect(dialog.getByRole('listitem').first()).toContainText('2 pages');
+  await site.reload();
+  await expect(site.getByText('Hello again')).toBeVisible();
+
+  // With it off, saved changes wait for Publish changes.
+  const auto = dialog.getByRole('switch', { name: 'Auto publish' });
+  await auto.click();
+  await expect(auto).not.toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    page.getByRole('link', { name: 'Publish', exact: true }),
+  ).toBeVisible();
+  await page.getByLabel('Text content').fill('Hello once more');
   await savePage(page);
   dialog = await openPublish(page);
   await expect(
@@ -122,15 +168,9 @@ test('an owner publishes saved pages, republishes changes and unpublishes', asyn
   await expect(
     dialog.getByText('The live site matches your saved pages.'),
   ).toBeVisible();
-  await expect(dialog.getByRole('listitem')).toHaveCount(2);
-  await expect(dialog.getByRole('listitem').first()).toContainText('#2');
-  await expect(dialog.getByRole('listitem').first()).toContainText(
-    'Site owner',
-  );
-  await expect(dialog.getByRole('listitem').first()).toContainText('2 pages');
-
+  await expect(dialog.getByRole('listitem').first()).toContainText('#3');
   await site.reload();
-  await expect(site.getByText('Hello again')).toBeVisible();
+  await expect(site.getByText('Hello once more')).toBeVisible();
 
   await dialog.getByRole('button', { name: 'Unpublish', exact: true }).click();
   await expect(

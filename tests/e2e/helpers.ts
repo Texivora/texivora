@@ -149,3 +149,14 @@ export async function showProjectTools(page: Page) {
     await expect(tools).toBeVisible({ timeout: 2_000 });
   }).toPass();
 }
+
+/**
+ * Closes the publishing dialog that Studio opens after the first save of a
+ * project that was never published.
+ */
+export async function dismissPublishOffer(page: Page) {
+  const dialog = page.getByRole('dialog', { name: 'Publish' });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+}

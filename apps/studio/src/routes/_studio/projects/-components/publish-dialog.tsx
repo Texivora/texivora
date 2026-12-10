@@ -1,6 +1,6 @@
 import { useForm } from '@tanstack/react-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
 import { siteSlug, slugFromName } from '@texivora/kernel';
 import { Badge } from '@texivora/ui/components/badge';
 import { Button } from '@texivora/ui/components/button';
@@ -19,9 +19,14 @@ import {
 } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
 import { Spinner } from '@texivora/ui/components/spinner';
-import { ExternalLink } from 'lucide-react';
+import { Switch } from '@texivora/ui/components/switch';
+import { ExternalLink, Globe, Zap } from 'lucide-react';
 import { z } from 'zod';
-import { publishSite, unpublishSite } from '../../../../server/functions';
+import {
+  publishSite,
+  setAutoPublish,
+  unpublishSite,
+} from '../../../../server/functions';
 import { pagesQueryOptions } from '../-utils/pages';
 import {
   hasUnpublishedChanges,
@@ -29,7 +34,151 @@ import {
   siteUrl,
 } from '../-utils/releases';
 
-const schema = z.object({ siteSlug });
+const schema = z.object({ siteSlug, autoPublish: z.boolean() });
+
+type PublishInput = { siteSlug?: string; autoPublish?: boolean };
+
+/** Opens publishing, and shows when each save publishes the live site. */
+export function PublishButton({ projectId }: { projectId: string }) {
+  const releases = useQuery(releasesQueryOptions(projectId));
+  const auto = !!releases.data?.liveReleaseId && releases.data.autoPublish;
+
+  return (
+    <Button size='sm' variant='outline' asChild>
+      <Link
+        to='.'
+        search={(previous) => ({ ...previous, panel: 'publish' })}
+        aria-label={auto ? 'Publish (auto publish is on)' : 'Publish'}
+        title={
+          auto ? 'Auto publish is on: each save publishes the site' : 'Publish'
+        }
+        className='cursor-pointer'
+      >
+        <Globe className='size-4' />
+        <span className='hidden sm:inline'>Publish</span>
+        {auto && (
+          <Badge
+            variant='secondary'
+            className='gap-0.5 px-1.5 py-0 text-[10px]'
+          >
+            <Zap className='size-3' />
+            Auto
+          </Badge>
+        )}
+      </Link>
+    </Button>
+  );
+}
+
+function AutoPublishField({
+  checked,
+  disabled,
+  onCheckedChange,
+}: {
+  checked: boolean;
+  disabled: boolean;
+  onCheckedChange: (checked: boolean) => void;
+}) {
+  return (
+    <div className='flex items-center justify-between gap-4 rounded-md border p-3'>
+      <div className='space-y-0.5'>
+        <FieldLabel htmlFor='auto-publish'>Auto publish</FieldLabel>
+        <p
+          id='auto-publish-description'
+          className='text-xs text-muted-foreground'
+        >
+          Publish the site again each time a page is saved.
+        </p>
+      </div>
+      <Switch
+        id='auto-publish'
+        aria-describedby='auto-publish-description'
+        checked={checked}
+        disabled={disabled}
+        onCheckedChange={onCheckedChange}
+      />
+    </div>
+  );
+}
+
+/** Publishes a site that is not live, choosing its address the first time. */
+function PublishForm({
+  projectName,
+  address,
+  sitesUrl,
+  pending,
+  onPublish,
+}: {
+  projectName: string;
+  address: string | null;
+  sitesUrl: string;
+  pending: boolean;
+  onPublish: (input: PublishInput) => Promise<unknown>;
+}) {
+  const form = useForm({
+    defaultValues: {
+      siteSlug: address ?? slugFromName(projectName),
+      // On by default, so the live site keeps up with saved pages.
+      autoPublish: true,
+    },
+    validators: { onSubmit: schema },
+    onSubmit: async ({ value }) => {
+      await onPublish(
+        address ? { autoPublish: value.autoPublish } : value,
+      ).catch(() => {});
+    },
+  });
+
+  return (
+    <form
+      className='space-y-3'
+      onSubmit={(event) => {
+        event.preventDefault();
+        void form.handleSubmit();
+      }}
+    >
+      {!address && (
+        <form.Field name='siteSlug'>
+          {(field) => (
+            <Field className='gap-1'>
+              <FieldLabel htmlFor='site-address'>Site address</FieldLabel>
+              <Input
+                id='site-address'
+                disabled={pending}
+                autoFocus
+                value={field.state.value}
+                maxLength={63}
+                onChange={(event) => field.handleChange(event.target.value)}
+              />
+              <FieldDescription className='truncate'>
+                {siteUrl(sitesUrl, field.state.value || 'your-site')}
+              </FieldDescription>
+              <FieldError errors={field.state.meta.errors} />
+            </Field>
+          )}
+        </form.Field>
+      )}
+      <form.Field name='autoPublish'>
+        {(field) => (
+          <AutoPublishField
+            checked={field.state.value}
+            disabled={pending}
+            onCheckedChange={field.handleChange}
+          />
+        )}
+      </form.Field>
+      <Button
+        size='sm'
+        type='submit'
+        disabled={pending}
+        className='cursor-pointer'
+      >
+        {pending && <Spinner />}
+        Publish
+      </Button>
+    </form>
+  );
+}
 
 export function PublishDialog({
   project,
@@ -80,7 +229,7 @@ function PublishPanel({ project }: { project: { id: string; name: string } }) {
   }
 
   const publish = useMutation({
-    mutationFn: (input: { siteSlug?: string }) =>
+    mutationFn: (input: PublishInput) =>
       publishSite({ data: { projectId: project.id, ...input } }),
     onSuccess: refresh,
   });
@@ -88,12 +237,10 @@ function PublishPanel({ project }: { project: { id: string; name: string } }) {
     mutationFn: () => unpublishSite({ data: { projectId: project.id } }),
     onSuccess: refresh,
   });
-  const form = useForm({
-    defaultValues: { siteSlug: slugFromName(project.name) },
-    validators: { onSubmit: schema },
-    onSubmit: async ({ value }) => {
-      await publish.mutateAsync({ siteSlug: value.siteSlug }).catch(() => {});
-    },
+  const autoPublish = useMutation({
+    mutationFn: (enabled: boolean) =>
+      setAutoPublish({ data: { projectId: project.id, autoPublish: enabled } }),
+    onSuccess: refresh,
   });
 
   if (releases.isPending || pages.isPending) {
@@ -137,13 +284,14 @@ function PublishPanel({ project }: { project: { id: string; name: string } }) {
     (release) => release.id === liveReleaseId,
   );
   const address = releases.data.siteSlug;
-  const pending = publish.isPending || unpublish.isPending;
-  const error = publish.error ?? unpublish.error;
+  const pending =
+    publish.isPending || unpublish.isPending || autoPublish.isPending;
+  const error = publish.error ?? unpublish.error ?? autoPublish.error;
   const changed = !live || hasUnpublishedChanges(pages.data, live.pages);
 
   return (
     <div className='min-w-0 space-y-4'>
-      {address ? (
+      {address && (
         <section aria-label='Site status' className='space-y-3'>
           <div className='flex min-w-0 items-center gap-2'>
             {liveReleaseId ? (
@@ -174,6 +322,19 @@ function PublishPanel({ project }: { project: { id: string; name: string } }) {
                 : 'The live site matches your saved pages.'}
             </p>
           )}
+        </section>
+      )}
+      {liveReleaseId ? (
+        <div className='space-y-3'>
+          <AutoPublishField
+            checked={
+              autoPublish.isPending
+                ? autoPublish.variables
+                : releases.data.autoPublish
+            }
+            disabled={pending}
+            onCheckedChange={(enabled) => autoPublish.mutate(enabled)}
+          />
           <div className='flex gap-2'>
             <Button
               size='sm'
@@ -182,59 +343,28 @@ function PublishPanel({ project }: { project: { id: string; name: string } }) {
               onClick={() => publish.mutate({})}
             >
               {publish.isPending && <Spinner />}
-              {liveReleaseId ? 'Publish changes' : 'Publish'}
+              Publish changes
             </Button>
-            {liveReleaseId && (
-              <Button
-                size='sm'
-                variant='outline'
-                disabled={pending}
-                className='cursor-pointer'
-                onClick={() => unpublish.mutate()}
-              >
-                {unpublish.isPending && <Spinner />}
-                Unpublish
-              </Button>
-            )}
+            <Button
+              size='sm'
+              variant='outline'
+              disabled={pending}
+              className='cursor-pointer'
+              onClick={() => unpublish.mutate()}
+            >
+              {unpublish.isPending && <Spinner />}
+              Unpublish
+            </Button>
           </div>
-        </section>
+        </div>
       ) : (
-        <form
-          className='space-y-3'
-          onSubmit={(event) => {
-            event.preventDefault();
-            void form.handleSubmit();
-          }}
-        >
-          <form.Field name='siteSlug'>
-            {(field) => (
-              <Field className='gap-1'>
-                <FieldLabel htmlFor='site-address'>Site address</FieldLabel>
-                <Input
-                  id='site-address'
-                  disabled={pending}
-                  autoFocus
-                  value={field.state.value}
-                  maxLength={63}
-                  onChange={(event) => field.handleChange(event.target.value)}
-                />
-                <FieldDescription className='truncate'>
-                  {siteUrl(sitesUrl, field.state.value || 'your-site')}
-                </FieldDescription>
-                <FieldError errors={field.state.meta.errors} />
-              </Field>
-            )}
-          </form.Field>
-          <Button
-            size='sm'
-            type='submit'
-            disabled={pending}
-            className='cursor-pointer'
-          >
-            {publish.isPending && <Spinner />}
-            Publish
-          </Button>
-        </form>
+        <PublishForm
+          projectName={project.name}
+          address={address}
+          sitesUrl={sitesUrl}
+          pending={pending}
+          onPublish={(input) => publish.mutateAsync(input)}
+        />
       )}
       {error && (
         <p role='alert' className='text-sm text-destructive'>

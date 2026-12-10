@@ -3,6 +3,7 @@ import {
   createAccount,
   createApplication,
   createWorkspace,
+  dismissPublishOffer,
   pageAction,
   placeElement,
   showProjectTools,
@@ -50,6 +51,7 @@ test('application pages edit, reorder, reload and preserve data across profiles'
   ).toHaveAttribute('data-element-id', buttonId!);
   await page.getByRole('button', { name: 'Save page', exact: true }).click();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await dismissPublishOffer(page);
   await page.reload();
   await waitForHydration(page);
   await expect(
@@ -122,6 +124,7 @@ test('page drafts survive settings and reject stale saves from another tab', asy
     await page.getByLabel('Text content').fill('Saved from the first tab');
     await page.getByRole('button', { name: 'Save page', exact: true }).click();
     await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+    await dismissPublishOffer(page);
     await placeElement(other, 'Text');
     await other.getByLabel('Text content').fill('Stale draft');
     await other.getByRole('button', { name: 'Save page', exact: true }).click();

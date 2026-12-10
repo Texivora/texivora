@@ -3,6 +3,7 @@ import {
   createAccount,
   createApplication,
   createWorkspace,
+  dismissPublishOffer,
   placeElement,
   showProjectTools,
 } from './helpers';
@@ -151,6 +152,7 @@ test('project shortcuts, page commands, contextual settings and direct profile s
   await page.getByLabel('Text content').fill('Saved by shortcut');
   await page.keyboard.press('Control+s');
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await dismissPublishOffer(page);
   await page.keyboard.press('Control+Shift+s');
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -265,6 +267,7 @@ test('canvas bounds constrain dragging and Overview keeps page positions when fo
   expect(Math.abs((await circle.boundingBox())!.x - root!.x)).toBeLessThan(2);
   await page.keyboard.press('Control+s');
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await dismissPublishOffer(page);
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(page.getByLabel('Page name', { exact: true })).toBeInViewport();
   await page.getByLabel('Page name', { exact: true }).fill('Mobile Home');

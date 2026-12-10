@@ -8,6 +8,35 @@ export function releasesQueryOptions(projectId: string) {
   };
 }
 
+const offered = new Set<string>();
+
+/**
+ * Whether to offer publishing after a save, once per project: true the first
+ * time it is asked for a project in this browser. Without browser storage it
+ * still asks only once per session.
+ */
+export function offerPublishing(projectId: string) {
+  const key = `texivora:publish-offered:${projectId}`;
+
+  if (offered.has(projectId)) {
+    return false;
+  }
+
+  offered.add(projectId);
+
+  try {
+    if (localStorage.getItem(key)) {
+      return false;
+    }
+
+    localStorage.setItem(key, '1');
+  } catch {
+    // Private windows can refuse storage; the session set still applies.
+  }
+
+  return true;
+}
+
 /** A published site's address from the `{slug}` pattern Studio is given. */
 export function siteUrl(pattern: string, siteSlug: string) {
   return pattern.replace('{slug}', siteSlug);

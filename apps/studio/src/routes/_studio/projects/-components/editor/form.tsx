@@ -1,7 +1,7 @@
 import { useForm, useStore } from '@tanstack/react-form';
 import { useHotkey } from '@tanstack/react-hotkeys';
 import { useQueryClient } from '@tanstack/react-query';
-import { useBlocker, useRouter } from '@tanstack/react-router';
+import { useBlocker, useNavigate, useRouter } from '@tanstack/react-router';
 import {
   type PageDocument,
   type PageNode,
@@ -28,6 +28,7 @@ import { Button } from '@texivora/ui/components/button';
 import { Field, FieldError, FieldLabel } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
 import { Sidebar, SidebarProvider } from '@texivora/ui/components/sidebar';
+import { toast } from '@texivora/ui/components/sonner';
 import { Textarea } from '@texivora/ui/components/textarea';
 import { useIsMobile } from '@texivora/ui/hooks/use-mobile';
 import { cn } from '@texivora/ui/lib/utils';
@@ -65,6 +66,7 @@ import {
   pagesQueryOptions,
   removeElement,
 } from '../../-utils/pages';
+import { offerPublishing, releasesQueryOptions } from '../../-utils/releases';
 import { duplicateSelection, selectionRoots } from '../../-utils/selection';
 import { canvasBackends } from './canvas/backends';
 import { CanvasBoundary } from './canvas/boundary';
@@ -78,6 +80,9 @@ import { SelectionInspector } from './selection';
 import { EditorToolbar } from './toolbar';
 import { EditorViews } from './views';
 import { InspectorWidget } from './widget';
+
+/** What publishing did after a save: null when it was not attempted. */
+type AutoPublishResult = Awaited<ReturnType<typeof savePage>>['autoPublish'];
 
 const formSchema = z.object({
   name: pageName,
@@ -138,6 +143,7 @@ export function PageEditorForm({
 }) {
   const queryClient = useQueryClient();
   const router = useRouter();
+  const navigate = useNavigate();
   const isMobile = useIsMobile();
   const [visibleInspector, setVisibleInspector] = useOptimistic(inspector);
 
@@ -186,7 +192,7 @@ export function PageEditorForm({
       setError('');
 
       try {
-        const saved = await savePage({
+        const { autoPublish, ...saved } = await savePage({
           data: {
             projectId: initialPage.applicationId,
             pageId: initialPage.id,
@@ -207,6 +213,7 @@ export function PageEditorForm({
         await queryClient.invalidateQueries({
           queryKey: pagesQueryOptions(saved.applicationId).queryKey,
         });
+        await afterSave(saved.applicationId, autoPublish);
       } catch (cause) {
         setError(
           cause instanceof Error
@@ -216,6 +223,34 @@ export function PageEditorForm({
       }
     },
   });
+
+  // Keeps publishing current, and offers it on the first save of a project
+  // that has never been published.
+  async function afterSave(projectId: string, autoPublish: AutoPublishResult) {
+    if (autoPublish?.published === false) {
+      toast.error('Saved, but the site was not published', {
+        description: autoPublish.message,
+      });
+    }
+
+    const releases = await queryClient
+      .fetchQuery(releasesQueryOptions(projectId))
+      .catch(() => null);
+
+    if (
+      releases?.sitesUrl &&
+      releases.releases.length === 0 &&
+      !hasOpenDialog() &&
+      offerPublishing(projectId)
+    ) {
+      await navigate({
+        to: '.',
+        resetScroll: false,
+        search: (previous) => ({ ...previous, panel: 'publish' }),
+      });
+    }
+  }
+
   const document = useStore(form.store, (state) => state.values.document);
   const values = useStore(form.store, (state) => state.values);
   const dirty = JSON.stringify(values) !== JSON.stringify(baseline);

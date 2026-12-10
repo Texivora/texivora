@@ -45,6 +45,9 @@ export const publishSite = createServerFn({ method: 'POST' })
 export const unpublishSite = createServerFn({ method: 'POST' })
   .validator(getSiteInput('unpublish'))
   .handler(({ data }) => getOperations().sites.unpublish(data));
+export const setAutoPublish = createServerFn({ method: 'POST' })
+  .validator(getSiteInput('autoPublish'))
+  .handler(({ data }) => getOperations().sites.autoPublish(data));
 export const listReleases = createServerFn({ method: 'GET' })
   .validator(getSiteInput('releases'))
   .handler(async ({ data }) => {

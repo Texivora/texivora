@@ -9,6 +9,7 @@ import {
 import {
   AccessDeniedError,
   InvalidPageLinkError,
+  PlatformError,
   pageDocument,
   releaseKey,
   SiteSlugTakenError,
@@ -61,6 +62,7 @@ const makeSites = Effect.gen(function* () {
   const execution = yield* Execution;
   const storage = yield* SiteStorage;
   const { db } = database;
+  const { logger } = execution;
 
   const scope = Effect.fnUntraced(function* (projectId: string) {
     const actor = yield* Actor;
@@ -97,7 +99,7 @@ const makeSites = Effect.gen(function* () {
 
   const publish = Effect.fnUntraced(function* (
     projectId: string,
-    input: { siteSlug?: unknown },
+    input: { siteSlug?: unknown; autoPublish?: boolean | undefined },
   ) {
     const { project, actor, authorized } = yield* scope(projectId);
     const slug = yield* parseInput(
@@ -216,7 +218,13 @@ const makeSites = Effect.gen(function* () {
             .returning(),
           db
             .update(applications)
-            .set({ siteSlug: slug, liveReleaseId: releaseId })
+            .set({
+              siteSlug: slug,
+              liveReleaseId: releaseId,
+              ...(input.autoPublish === undefined
+                ? {}
+                : { autoPublish: input.autoPublish }),
+            })
             .where(eq(applications.id, projectId)),
           ...pinned.map((page) =>
             db
@@ -261,7 +269,8 @@ const makeSites = Effect.gen(function* () {
     yield* database.commit(authorized, [
       db
         .update(applications)
-        .set({ liveReleaseId: null })
+        // A site that is not live has nothing to keep up to date.
+        .set({ liveReleaseId: null, autoPublish: false })
         .where(eq(applications.id, projectId)),
       db.insert(auditEvents).values({
         id: crypto.randomUUID(),
@@ -275,6 +284,62 @@ const makeSites = Effect.gen(function* () {
 
     return { published: false };
   });
+
+  const setAutoPublish = Effect.fnUntraced(function* (
+    projectId: string,
+    autoPublish: boolean,
+  ) {
+    const { project, actor, authorized } = yield* scope(projectId);
+
+    yield* database.commit(authorized, [
+      db
+        .update(applications)
+        .set({ autoPublish })
+        .where(eq(applications.id, projectId)),
+      db.insert(auditEvents).values({
+        id: crypto.randomUUID(),
+        actorId: actor.id,
+        workspaceId: project.workspaceId,
+        applicationId: projectId,
+        operation: autoPublish
+          ? 'project.auto_publish_enabled'
+          : 'project.auto_publish_disabled',
+        executionId: execution.id,
+      }),
+    ]);
+
+    return { autoPublish };
+  });
+
+  /**
+   * Publishes the saved pages again when the project publishes automatically
+   * and its site is live. A failure never fails the save that triggered it:
+   * the result says what happened, and null means nothing was attempted.
+   */
+  const publishAfterSave = (projectId: string) =>
+    Effect.gen(function* () {
+      const { project } = yield* scope(projectId);
+
+      if (!project.autoPublish || !project.liveReleaseId) {
+        return null;
+      }
+
+      const { release } = yield* publish(projectId, {});
+
+      return { published: true as const, releaseNumber: release.number };
+    }).pipe(
+      Effect.catch((error) => {
+        logger.diagnostic('site.auto_publish_failed');
+
+        return Effect.succeed({
+          published: false as const,
+          message:
+            error instanceof PlatformError
+              ? error.message
+              : 'The site could not be published.',
+        });
+      }),
+    );
 
   const listReleases = Effect.fnUntraced(function* (projectId: string) {
     const { project, authorized } = yield* scope(projectId);
@@ -299,6 +364,7 @@ const makeSites = Effect.gen(function* () {
     return {
       siteSlug: project.siteSlug,
       liveReleaseId: project.liveReleaseId,
+      autoPublish: project.autoPublish,
       // Each release lists the page revisions it contains, so Studio can tell
       // when saved pages differ from the live site.
       releases: releases.map(({ pages, ...release }) => {
@@ -313,7 +379,7 @@ const makeSites = Effect.gen(function* () {
     };
   });
 
-  return { publish, unpublish, listReleases };
+  return { publish, unpublish, setAutoPublish, publishAfterSave, listReleases };
 });
 
 export class Sites extends Context.Service<Sites>()('@texivora/backend/Sites', {

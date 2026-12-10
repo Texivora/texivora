@@ -7,7 +7,8 @@ type Diagnostic =
   | 'workspace_image.cleanup_failed'
   | 'application_icon.cleanup_failed'
   | 'auth.provider_diagnostic'
-  | 'database.cleanup_failed';
+  | 'database.cleanup_failed'
+  | 'site.auto_publish_failed';
 export type LogRecord = {
   timestamp: string;
   level: LogLevel;

@@ -4,14 +4,25 @@ import { define } from './define';
 
 const projectInput = z.object({ projectId: z.uuid() }).strict();
 // The kernel schema validates the slug, so a stored slug can be reused.
-const publishInput = projectInput.extend({ siteSlug: z.string().optional() });
+const publishInput = projectInput.extend({
+  siteSlug: z.string().optional(),
+  // Omitted keeps the current setting.
+  autoPublish: z.boolean().optional(),
+});
+const autoPublishInput = projectInput.extend({ autoPublish: z.boolean() });
 
 export const sites = {
   publish: define
     .member('project.publish')
     .input(publishInput)
-    .run(({ projectId, siteSlug }) =>
-      Sites.use((service) => service.publish(projectId, { siteSlug })),
+    .run(({ projectId, ...input }) =>
+      Sites.use((service) => service.publish(projectId, input)),
+    ),
+  autoPublish: define
+    .member('project.auto_publish')
+    .input(autoPublishInput)
+    .run(({ projectId, autoPublish }) =>
+      Sites.use((service) => service.setAutoPublish(projectId, autoPublish)),
     ),
   unpublish: define
     .member('project.unpublish')

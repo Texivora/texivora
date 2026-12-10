@@ -168,6 +168,10 @@ export const applications = sqliteTable(
     // The public subdomain of the project's published site.
     siteSlug: text('site_slug'),
     liveReleaseId: text('live_release_id'),
+    // Whether each page save publishes the site again while it is live.
+    autoPublish: integer('auto_publish', { mode: 'boolean' })
+      .notNull()
+      .default(false),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .default(sql`(unixepoch() * 1000)`),

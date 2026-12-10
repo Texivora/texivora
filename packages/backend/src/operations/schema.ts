@@ -12,6 +12,7 @@ export const operations = [
     'change_type',
     'publish',
     'unpublish',
+    'auto_publish',
   ),
   ...registerOperations('project_releases', 'list'),
   ...registerOperations('appearance', 'read', 'save'),

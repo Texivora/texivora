@@ -5,8 +5,10 @@ import {
   pageSlug,
   pageTitle,
 } from '@texivora/kernel';
+import { Effect } from 'effect';
 import { z } from 'zod';
 import { Pages } from '../../services/pages';
+import { Sites } from '../../services/sites';
 import { define } from './define';
 
 const projectInput = z.object({ projectId: z.uuid() }).strict();
@@ -57,8 +59,16 @@ export const pages = {
     .member('page.save')
     .input(saveInput)
     .run(({ projectId, pageId, expectedRevision, ...input }) =>
-      Pages.use((service) =>
-        service.savePage(projectId, pageId, expectedRevision, input),
-      ),
+      Effect.gen(function* () {
+        const page = yield* Pages.use((service) =>
+          service.savePage(projectId, pageId, expectedRevision, input),
+        );
+        // After the save commits, so a failed publish never loses the save.
+        const autoPublish = yield* Sites.use((service) =>
+          service.publishAfterSave(projectId),
+        );
+
+        return { ...page, autoPublish };
+      }),
     ),
 };

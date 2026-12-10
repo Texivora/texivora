@@ -301,3 +301,67 @@ it('publishes edited page URLs and search details from saved revisions', async (
   });
   expect(cleared.slug).toBeNull();
 });
+
+it('publishes after a save only while auto publish is on and the site is live', async () => {
+  const { owner, pages, project } = await fixture();
+  const save = (revision: number) =>
+    pages.savePage(project.id, project.id, revision, {
+      name: 'Home',
+      document: createPageDocument(),
+    });
+
+  // Nothing is live yet, so there is nothing to keep up to date.
+  await owner.setAutoPublish(project.id, true);
+  expect(await owner.publishAfterSave(project.id)).toBeNull();
+
+  await owner.publish(project.id, { siteSlug: slug(), autoPublish: true });
+  expect(await owner.listReleases(project.id)).toMatchObject({
+    autoPublish: true,
+  });
+  await save(1);
+  expect(await owner.publishAfterSave(project.id)).toEqual({
+    published: true,
+    releaseNumber: 2,
+  });
+
+  await owner.setAutoPublish(project.id, false);
+  await save(2);
+  expect(await owner.publishAfterSave(project.id)).toBeNull();
+  expect(
+    await db
+      .select({ operation: auditEvents.operation })
+      .from(auditEvents)
+      .where(eq(auditEvents.applicationId, project.id)),
+  ).toEqual(
+    expect.arrayContaining([
+      { operation: 'project.auto_publish_enabled' },
+      { operation: 'project.auto_publish_disabled' },
+    ]),
+  );
+
+  // Unpublishing turns it off, so a later save cannot bring the site back.
+  await owner.setAutoPublish(project.id, true);
+  await owner.unpublish(project.id);
+  expect(await owner.listReleases(project.id)).toMatchObject({
+    autoPublish: false,
+    liveReleaseId: null,
+  });
+  expect(await owner.publishAfterSave(project.id)).toBeNull();
+});
+
+it('reports a failed automatic publish without failing', async () => {
+  const { ownerId, owner, project } = await fixture();
+  await owner.publish(project.id, { siteSlug: slug(), autoPublish: true });
+
+  expect(
+    await createSites(db, ownerId, undefined).publishAfterSave(project.id),
+  ).toEqual({
+    published: false,
+    message: 'The site could not be published.',
+  });
+});
+
+it('limits auto publish changes to project owners', async () => {
+  const { client, project } = await fixture();
+  await expect(client.setAutoPublish(project.id, true)).rejects.toThrow();
+});

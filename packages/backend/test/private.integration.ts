@@ -139,6 +139,8 @@ const memberCalls = {
     publish: () =>
       operations.sites.publish({ projectId: id, siteSlug: 'member-site' }),
     unpublish: () => operations.sites.unpublish({ projectId: id }),
+    autoPublish: () =>
+      operations.sites.autoPublish({ projectId: id, autoPublish: true }),
     releases: () => operations.sites.releases({ projectId: id }),
   },
   workspaces: {

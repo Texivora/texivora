@@ -1,5 +1,9 @@
 # Decision register
 
+## 2026-12-09 — Auto publish on save
+
+Owners asked for saved pages to reach the live site without a separate step. A project can now publish automatically: while its site is live and auto publish is on, each page save publishes the saved pages again in the same request, after the save commits. Saving and publishing need the same owner permission, so the server can do this for every editor and a closed tab cannot skip it. A failed publish never fails the save; Studio shows the reason and the site keeps its previous release. Unpublishing turns auto publish off, so a later save cannot bring a site back. The first save of a never-published project opens the publish dialog, with auto publish switched on; Studio offers this once per project in each browser. Additive migration `0011` adds `applications.auto_publish`, off for existing projects. Enabling and disabling it is audited.
+
 ## 2026-12-08 — Persisted application editor foundation
 
 The editor uses a single header with project actions in an overflow menu, canvas-relative floating bottom tools, and a compact docked inspector with visual choices. A collapsed inspector becomes a floating rail and quick-properties card. Docked and floating properties update one draft; URL state controls the inspector presentation and preserves browser history. Pixel-labeled spacing choices preserve the existing version-1 document values, so no document or storage migration is required.

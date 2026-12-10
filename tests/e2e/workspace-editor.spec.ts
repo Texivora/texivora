@@ -3,6 +3,7 @@ import {
   createAccount,
   createApplication,
   createWorkspace,
+  dismissPublishOffer,
   placeElement,
   showProjectTools,
   waitForHydration,
@@ -201,6 +202,7 @@ test('split panes choose pages, auto-open a sole companion and keep separate zoo
   await page.getByLabel('Text content').fill('Draft in right pane');
   await page.getByRole('button', { name: 'Save page', exact: true }).click();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await dismissPublishOffer(page);
   const selectedNode = new URL(page.url()).searchParams.get('node');
   await page.getByLabel('Text content').blur();
   await page

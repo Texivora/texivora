@@ -3,6 +3,7 @@ import {
   createAccount,
   createApplication,
   createWorkspace,
+  dismissPublishOffer,
   pageAction,
   placeElement,
   showProjectTools,
@@ -138,6 +139,7 @@ test('draw, drag and resize positioned shapes with units, hotkeys and quick prop
   );
   await header.getByRole('button', { name: 'Save page', exact: true }).click();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await dismissPublishOffer(page);
   await page.reload();
   await waitForHydration(page);
   await expect(canvas.locator('[data-element-type="circle"]')).toHaveCount(1);

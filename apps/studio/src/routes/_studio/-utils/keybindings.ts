@@ -54,6 +54,7 @@ export const {
     sidebar: 'Mod+B',
     save: 'Mod+S',
     share: 'Mod+Shift+S',
+    publish: 'Mod+Alt+P',
     zoomIn: 'Mod+=',
     zoomOut: 'Mod+-',
     inspector: 'Mod+Alt+B',
@@ -67,7 +68,10 @@ export const {
       },
       { label: 'Toggle navigation sidebar', key: 'sidebar' },
     ],
-    Project: [{ label: 'Share project', key: 'share' }],
+    Project: [
+      { label: 'Share project', key: 'share' },
+      { label: 'Open publishing', key: 'publish' },
+    ],
     Canvas: [
       { label: 'Save page', key: 'save' },
       { label: 'Zoom in', key: 'zoomIn' },
