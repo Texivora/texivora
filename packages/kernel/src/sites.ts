@@ -17,6 +17,9 @@ const reservedSiteSlugs = new Set([
   'www',
 ]);
 
+// `<slug>-v<number>` names one release of a site, so site slugs cannot end so.
+const versionSuffix = /-v[0-9]+$/;
+
 /** A published site's subdomain, as in `<slug>.texivora.app`. */
 export const siteSlug = z
   .string()
@@ -25,10 +28,43 @@ export const siteSlug = z
     /^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/,
     'Use 3–63 lowercase letters, numbers or hyphens, starting and ending with a letter or number.',
   )
+  .refine((value) => !reservedSiteSlugs.has(value), 'That address is reserved.')
   .refine(
-    (value) => !reservedSiteSlugs.has(value),
-    'That address is reserved.',
+    (value) => !versionSuffix.test(value),
+    'Addresses ending in -v and a number are kept for release versions.',
   );
+
+/**
+ * The host label that serves one release of a site, as in
+ * `<slug>-v3.texivora.app`, or undefined when it would be too long for DNS.
+ */
+export function releaseSiteLabel(slug: string, releaseNumber: number) {
+  const label = `${slug}-v${releaseNumber}`;
+
+  return label.length <= 63 ? label : undefined;
+}
+
+/**
+ * The site and, for a release address, the release number a host label
+ * names. Labels that are neither name nothing.
+ */
+export function parseSiteLabel(label: string) {
+  const version = /^(.+)-v([1-9][0-9]{0,8})$/.exec(label);
+
+  if (version) {
+    const slug = siteSlug.safeParse(version[1]);
+
+    return slug.success
+      ? { slug: slug.data, releaseNumber: Number(version[2]) }
+      : undefined;
+  }
+
+  const slug = siteSlug.safeParse(label);
+
+  return slug.success
+    ? { slug: slug.data, releaseNumber: undefined }
+    : undefined;
+}
 
 /** One page's path segment on its published site. Home has no slug. */
 export const pageSlug = z

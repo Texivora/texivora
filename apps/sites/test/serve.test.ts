@@ -2,7 +2,7 @@ import { readdir, readFile } from 'node:fs/promises';
 import { releaseKey } from '@texivora/kernel';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
-import { releasePath, siteSlugFromHost } from '../src/paths';
+import { releasePath, siteFromHost } from '../src/paths';
 import { type SitesEnv, serveSite } from '../src/serve';
 
 const runtime = new Miniflare(
@@ -121,18 +121,27 @@ const siteFiles = {
   '404.html': '<h1>Missing</h1>',
 };
 
-it('reads the site slug from a single subdomain label', () => {
-  expect(siteSlugFromHost('launch.texivora.app', 'texivora.app')).toBe(
-    'launch',
-  );
-  expect(siteSlugFromHost('LAUNCH.Texivora.App', 'texivora.app')).toBe(
-    'launch',
-  );
-  expect(siteSlugFromHost('texivora.app', 'texivora.app')).toBeUndefined();
-  expect(siteSlugFromHost('a.b.texivora.app', 'texivora.app')).toBeUndefined();
-  expect(siteSlugFromHost('www.texivora.app', 'texivora.app')).toBeUndefined();
+it('reads the site and release version from a single subdomain label', () => {
+  expect(siteFromHost('launch.texivora.app', 'texivora.app')).toEqual({
+    slug: 'launch',
+    releaseNumber: undefined,
+  });
+  expect(siteFromHost('LAUNCH.Texivora.App', 'texivora.app')).toMatchObject({
+    slug: 'launch',
+  });
+  expect(siteFromHost('launch-v12.texivora.app', 'texivora.app')).toEqual({
+    slug: 'launch',
+    releaseNumber: 12,
+  });
   expect(
-    siteSlugFromHost('launch.texivora.app.evil.test', 'texivora.app'),
+    siteFromHost('launch-v0.texivora.app', 'texivora.app'),
+  ).toBeUndefined();
+  expect(siteFromHost('www-v2.texivora.app', 'texivora.app')).toBeUndefined();
+  expect(siteFromHost('texivora.app', 'texivora.app')).toBeUndefined();
+  expect(siteFromHost('a.b.texivora.app', 'texivora.app')).toBeUndefined();
+  expect(siteFromHost('www.texivora.app', 'texivora.app')).toBeUndefined();
+  expect(
+    siteFromHost('launch.texivora.app.evil.test', 'texivora.app'),
   ).toBeUndefined();
 });
 
@@ -274,4 +283,66 @@ it('switches to a new release immediately and revalidates by ETag', async () => 
   expect(updated.status).toBe(200);
   expect(await updated.text()).toBe('two');
   expect(updated.headers.get('ETag')).not.toBe(etag);
+});
+
+it('serves each release at its version address while the site is published', async () => {
+  const site = await publishedSite({ 'index.html': 'one' });
+  const second = crypto.randomUUID();
+  await publishRelease(site.projectId, second, site.userId, {
+    'index.html': 'two',
+  });
+
+  expect(await (await get(`https://${site.slug}.texivora.app/`)).text()).toBe(
+    'two',
+  );
+  expect(
+    await (await get(`https://${site.slug}-v1.texivora.app/`)).text(),
+  ).toBe('one');
+  expect(
+    await (await get(`https://${site.slug}-v2.texivora.app/`)).text(),
+  ).toBe('two');
+  expect((await get(`https://${site.slug}-v3.texivora.app/`)).status).toBe(404);
+
+  // Rolling back changes what the main address serves.
+  await db
+    .prepare('UPDATE applications SET live_release_id = ? WHERE id = ?')
+    .bind(site.releaseId, site.projectId)
+    .run();
+  expect(await (await get(`https://${site.slug}.texivora.app/`)).text()).toBe(
+    'one',
+  );
+
+  await db
+    .prepare('UPDATE applications SET live_release_id = NULL WHERE id = ?')
+    .bind(site.projectId)
+    .run();
+  expect((await get(`https://${site.slug}-v2.texivora.app/`)).status).toBe(404);
+});
+
+it("never serves another site's release at a version address", async () => {
+  const first = await publishedSite({ 'index.html': 'first' });
+  const second = await publishedSite({ 'index.html': 'second' });
+
+  expect(
+    await (await get(`https://${first.slug}-v1.texivora.app/`)).text(),
+  ).toBe('first');
+  expect(
+    await (await get(`https://${second.slug}-v1.texivora.app/`)).text(),
+  ).toBe('second');
+});
+
+it('keeps serving a site whose slug predates version addresses', async () => {
+  const older = await publishedSite({ 'index.html': 'older' });
+  const legacy = await publishedSite({ 'index.html': 'legacy' });
+  await db
+    .prepare('UPDATE applications SET site_slug = ? WHERE id = ?')
+    .bind(`${older.slug}-v1`, legacy.projectId)
+    .run();
+
+  expect(
+    await (await get(`https://${older.slug}-v1.texivora.app/`)).text(),
+  ).toBe('legacy');
+  expect(await (await get(`https://${older.slug}.texivora.app/`)).text()).toBe(
+    'older',
+  );
 });

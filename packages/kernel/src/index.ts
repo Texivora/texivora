@@ -58,7 +58,9 @@ export {
   pageDescription,
   pageSlug,
   pageTitle,
+  parseSiteLabel,
   releaseKey,
+  releaseSiteLabel,
   siteSlug,
   slugFromName,
 } from './sites';

@@ -1,10 +1,11 @@
-import { siteSlug } from '@texivora/kernel';
+import { parseSiteLabel } from '@texivora/kernel';
 
 /**
- * The site slug a request host names, as in `<slug>.texivora.app`. Only one
+ * The site a request host names, as in `<slug>.texivora.app`, and the release
+ * number for a version address such as `<slug>-v3.texivora.app`. Only one
  * label may precede the sites domain, so nested subdomains never match.
  */
-export function siteSlugFromHost(hostname: string, domain: string) {
+export function siteFromHost(hostname: string, domain: string) {
   const host = hostname.toLowerCase();
   const suffix = `.${domain.toLowerCase()}`;
 
@@ -12,10 +13,7 @@ export function siteSlugFromHost(hostname: string, domain: string) {
     return undefined;
   }
 
-  const label = host.slice(0, -suffix.length);
-  const parsed = siteSlug.safeParse(label);
-
-  return parsed.success ? parsed.data : undefined;
+  return parseSiteLabel(host.slice(0, -suffix.length));
 }
 
 /**

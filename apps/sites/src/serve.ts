@@ -1,5 +1,5 @@
 import { releaseKey } from '@texivora/kernel';
-import { releasePath, siteSlugFromHost } from './paths';
+import { releasePath, siteFromHost } from './paths';
 
 export type SitesEnv = {
   DB: D1Database;
@@ -7,7 +7,7 @@ export type SitesEnv = {
   SITES_DOMAIN: string;
 };
 
-type LiveRelease = { projectId: string; releaseId: string };
+type ServedRelease = { projectId: string; releaseId: string };
 
 // Published pages contain no scripts, forms or frames, so the policy allows
 // only their own stylesheets and images.
@@ -20,23 +20,48 @@ const securityHeaders = {
 const platformNotFound =
   '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Site not found</title></head><body><h1>Site not found</h1><p>No published site lives at this address.</p></body></html>';
 
-// A site is live only while its project can have pages, its workspace exists
-// and its live release belongs to it.
-function findLiveRelease(db: D1Database, slug: string) {
-  return db
-    .prepare(
-      `SELECT applications.id AS projectId, project_releases.id AS releaseId
+// A site is published only while its project can have pages, its workspace
+// exists and it has a live release.
+const publishedSite = `applications.site_slug = ?
+         AND applications.live_release_id IS NOT NULL
+         AND workspaces.deleted_at IS NULL
+         AND applications.project_type IN ('application', 'static-site')`;
+
+/**
+ * The release a host serves: the live release, or for a version address
+ * another release of the same site. Versions are served only while the site
+ * is published, so unpublishing takes every address down.
+ */
+function findRelease(
+  db: D1Database,
+  site: { slug: string; releaseNumber: number | undefined },
+) {
+  const query =
+    site.releaseNumber === undefined
+      ? db
+          .prepare(
+            `SELECT applications.id AS projectId, project_releases.id AS releaseId
        FROM applications
        JOIN workspaces ON workspaces.id = applications.workspace_id
        JOIN project_releases
          ON project_releases.id = applications.live_release_id
         AND project_releases.application_id = applications.id
-       WHERE applications.site_slug = ?
-         AND workspaces.deleted_at IS NULL
-         AND applications.project_type IN ('application', 'static-site')`,
-    )
-    .bind(slug)
-    .first<LiveRelease>();
+       WHERE ${publishedSite}`,
+          )
+          .bind(site.slug)
+      : db
+          .prepare(
+            `SELECT applications.id AS projectId, project_releases.id AS releaseId
+       FROM applications
+       JOIN workspaces ON workspaces.id = applications.workspace_id
+       JOIN project_releases
+         ON project_releases.application_id = applications.id
+        AND project_releases.number = ?
+       WHERE ${publishedSite}`,
+          )
+          .bind(site.releaseNumber, site.slug);
+
+  return query.first<ServedRelease>();
 }
 
 function respond(
@@ -61,7 +86,7 @@ function notFound(request: Request) {
 async function releaseNotFound(
   request: Request,
   env: SitesEnv,
-  live: LiveRelease,
+  live: ServedRelease,
 ) {
   const page = await env.SITES.get(
     releaseKey(live.projectId, live.releaseId, '404.html'),
@@ -78,8 +103,9 @@ async function releaseNotFound(
 }
 
 /**
- * Serves one request for a published site. Only the live release of the
- * site the host names is readable, and responses never set cookies.
+ * Serves one request for a published site. Only releases of the site the
+ * host names are readable: the live one, or the one a version address names.
+ * Responses never set cookies.
  */
 export async function serveSite(request: Request, env: SitesEnv) {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
@@ -87,13 +113,22 @@ export async function serveSite(request: Request, env: SitesEnv) {
   }
 
   const url = new URL(request.url);
-  const slug = siteSlugFromHost(url.hostname, env.SITES_DOMAIN);
+  const site = siteFromHost(url.hostname, env.SITES_DOMAIN);
 
-  if (!slug) {
+  if (!site) {
     return notFound(request);
   }
 
-  const live = await findLiveRelease(env.DB, slug);
+  // A site published before version addresses existed may have a slug that
+  // ends in -v<n>. Its own address wins; new slugs cannot end that way.
+  const legacy =
+    site.releaseNumber === undefined
+      ? undefined
+      : await findRelease(env.DB, {
+          slug: `${site.slug}-v${site.releaseNumber}`,
+          releaseNumber: undefined,
+        });
+  const live = legacy ?? (await findRelease(env.DB, site));
 
   if (!live) {
     return notFound(request);
