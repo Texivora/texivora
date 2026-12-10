@@ -58,6 +58,9 @@ export const {
     zoomIn: 'Mod+=',
     zoomOut: 'Mod+-',
     inspector: 'Mod+Alt+B',
+    pageView: 'Mod+Alt+1',
+    overviewView: 'Mod+Alt+2',
+    splitView: 'Mod+Alt+3',
   },
   bindings: {
     Studio: [
@@ -77,6 +80,9 @@ export const {
       { label: 'Zoom in', key: 'zoomIn' },
       { label: 'Zoom out', key: 'zoomOut' },
       { label: 'Toggle right inspector', key: 'inspector' },
+      { label: 'Page view', key: 'pageView' },
+      { label: 'Overview', key: 'overviewView' },
+      { label: 'Split view', key: 'splitView' },
       { label: 'Select', key: 'V' },
       { label: 'Draw rectangle', key: 'R' },
       { label: 'Draw circle', key: 'O' },
