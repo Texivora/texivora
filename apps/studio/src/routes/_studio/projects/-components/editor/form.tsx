@@ -53,6 +53,11 @@ import {
 import { hasOpenDialog, studioKeys } from '../../../-utils/keybindings';
 import { notify } from '../../../-utils/notify';
 import {
+  arrangeableCount,
+  arrangeLayers,
+  isArrangeAction,
+} from '../../-utils/alignment';
+import {
   changeLayoutDirection,
   groupLayers,
   measureLayers,
@@ -330,10 +335,14 @@ export function PageEditorForm({
   ) {
     const result = addElement(document, parentId, type, box);
 
-    if (update(result.document)) {
-      setTool('select');
-      onSelect(result.id);
+    if (!update(result.document)) {
+      return undefined;
     }
+
+    setTool('select');
+    onSelect(result.id);
+
+    return result.id;
   }
 
   async function reload() {
@@ -415,6 +424,18 @@ export function PageEditorForm({
         if (update(result.document)) {
           onSelection(result.ids);
         }
+      }
+
+      return;
+    }
+
+    if (isArrangeAction(action)) {
+      const surface = surfaceRef.current;
+
+      if (surface) {
+        update(
+          arrangeLayers(document, selection, action, measureLayers(surface)),
+        );
       }
 
       return;
@@ -525,6 +546,47 @@ export function PageEditorForm({
     preventDefault: true,
   });
 
+  const arrangeOptions = {
+    enabled: !preview,
+    ignoreInputs: true,
+    preventDefault: true,
+  };
+
+  useHotkey(studioKeys.alignLeft, () => shortcut('align-left'), arrangeOptions);
+  useHotkey(
+    studioKeys.alignCenter,
+    () => shortcut('align-center'),
+    arrangeOptions,
+  );
+  useHotkey(
+    studioKeys.alignRight,
+    () => shortcut('align-right'),
+    arrangeOptions,
+  );
+  useHotkey(studioKeys.alignTop, () => shortcut('align-top'), arrangeOptions);
+  useHotkey(
+    studioKeys.alignMiddle,
+    () => shortcut('align-middle'),
+    arrangeOptions,
+  );
+  useHotkey(
+    studioKeys.alignBottom,
+    () => shortcut('align-bottom'),
+    arrangeOptions,
+  );
+  useHotkey(
+    studioKeys.distributeHorizontal,
+    () => shortcut('distribute-horizontal'),
+    arrangeOptions,
+  );
+  useHotkey(
+    studioKeys.distributeVertical,
+    () => shortcut('distribute-vertical'),
+    arrangeOptions,
+  );
+
+  const arrangeable = arrangeableCount(document, selection);
+
   // The project's first page is the site's home, served at its root.
   const isHome = initialPage.id === initialPage.applicationId;
   const pageDetails = (
@@ -608,6 +670,9 @@ export function PageEditorForm({
     document,
     disabled,
     pageDetails,
+    arrangeable,
+    onAction: action,
+    onPageChange: (next) => update(next),
     onChange: (node) =>
       update({
         ...document,
@@ -899,6 +964,7 @@ export function PageEditorForm({
               {selection.length > 1 ? (
                 <SelectionInspector
                   count={selection.length}
+                  arrangeable={arrangeable}
                   disabled={disabled}
                   onAction={action}
                 >

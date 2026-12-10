@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { browserAccount } from '../../scripts/browser-account.mjs';
 import { studioOrigin as origin } from '../../scripts/browser-config.mjs';
 
@@ -99,6 +99,11 @@ export async function pageAction(page: Page, name: string) {
     .click();
 }
 
+/** A page's width in logical pixels, whatever its frame. */
+export async function pageWidth(root: Locator) {
+  return root.evaluate((element) => (element as HTMLElement).offsetWidth);
+}
+
 export async function placeElement(
   page: Page,
   type: 'Rectangle' | 'Circle' | 'Text',
@@ -109,11 +114,11 @@ export async function placeElement(
 ) {
   const previousId = new URL(page.url()).searchParams.get('node');
   await page.getByRole('button', { name: type, exact: true }).click();
-  const root = await page
+  const rootElement = page
     .getByLabel('Page canvas', { exact: true })
-    .locator('[data-element-id="root"]')
-    .boundingBox();
-  const scale = root!.width / 1200;
+    .locator('[data-element-id="root"]');
+  const root = await rootElement.boundingBox();
+  const scale = root!.width / (await pageWidth(rootElement));
   await page.mouse.move(root!.x + x * scale, root!.y + y * scale);
   await page.mouse.down();
   await page.mouse.move(

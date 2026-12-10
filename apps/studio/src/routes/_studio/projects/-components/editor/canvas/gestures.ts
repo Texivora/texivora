@@ -29,6 +29,8 @@ type Gesture = {
   handle: string;
   creating: boolean;
   origin: { x: number; y: number };
+  /** The parent's size in logical pixels, which anchored offsets follow. */
+  parentSize: { width: number; height: number };
 };
 
 export function useCanvasGestures({
@@ -121,6 +123,7 @@ export function useCanvasGestures({
       handle,
       creating,
       origin: { x: event.clientX, y: event.clientY },
+      parentSize: { width: parent.offsetWidth, height: parent.offsetHeight },
     };
     setDraft({
       id: creating ? 'drawing' : node.id,
@@ -192,7 +195,7 @@ export function useCanvasGestures({
       );
       const placed =
         current.node.position || isFree(parent)
-          ? positionAt(current.node, draft.box.x, draft.box.y)
+          ? positionAt(current.node, draft.box, current.parentSize)
           : current.node;
 
       onChange?.({

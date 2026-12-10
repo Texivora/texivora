@@ -4,6 +4,7 @@ import {
   createApplication,
   createWorkspace,
   dismissPublishOffer,
+  pageWidth,
   placeElement,
   showProjectTools,
   waitForHydration,
@@ -173,10 +174,9 @@ test('overview preserves drafts while adding, drawing, moving and deleting pages
     name: 'Overview page About',
     exact: true,
   });
-  const bounds = await aboutBoard
-    .locator('[data-element-id="root"]')
-    .boundingBox();
-  const scale = bounds!.width / 1200;
+  const aboutRoot = aboutBoard.locator('[data-element-id="root"]');
+  const bounds = await aboutRoot.boundingBox();
+  const scale = bounds!.width / (await pageWidth(aboutRoot));
   await page.mouse.move(bounds!.x + 200 * scale, bounds!.y + 150 * scale);
   await page.mouse.down();
   await page.mouse.move(bounds!.x + 440 * scale, bounds!.y + 270 * scale, {

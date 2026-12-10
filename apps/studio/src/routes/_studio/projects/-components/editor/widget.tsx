@@ -71,6 +71,7 @@ export function InspectorWidget({
           {selectionCount > 1 && onAction ? (
             <SelectionInspector
               count={selectionCount}
+              arrangeable={props.arrangeable ?? 0}
               disabled={props.disabled}
               onAction={onAction}
             >
@@ -86,7 +87,11 @@ export function InspectorWidget({
               </Button>
             </SelectionInspector>
           ) : (
-            <ElementInspector {...props} className='border-0'>
+            <ElementInspector
+              {...props}
+              onAction={onAction}
+              className='border-0'
+            >
               <Button
                 type='button'
                 size='icon-xs'

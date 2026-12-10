@@ -13,9 +13,11 @@ import {
   Ungroup,
   X,
 } from 'lucide-react';
+import type { ArrangeAction } from '../../../-utils/alignment';
 import { Shortcut } from '../shortcut';
 
 export type SelectionAction =
+  | ArrangeAction
   | 'duplicate'
   | 'delete'
   | 'front'

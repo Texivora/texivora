@@ -199,18 +199,26 @@ export function useElementDrag({
         const nodes = item.nodes.map((selected) =>
           positionAt(
             { ...selected.node, parentId: node.id },
-            roundCoordinate(
-              Math.min(
-                100000,
-                Math.max(0, (selected.left + delta.x - bounds.left) / scale),
+            {
+              x: roundCoordinate(
+                Math.min(
+                  100000,
+                  Math.max(0, (selected.left + delta.x - bounds.left) / scale),
+                ),
               ),
-            ),
-            roundCoordinate(
-              Math.min(
-                100000,
-                Math.max(0, (selected.top + delta.y - bounds.top) / scale),
+              y: roundCoordinate(
+                Math.min(
+                  100000,
+                  Math.max(0, (selected.top + delta.y - bounds.top) / scale),
+                ),
               ),
-            ),
+              width: selected.width / scale,
+              height: selected.height / scale,
+            },
+            {
+              width: target.current!.offsetWidth,
+              height: target.current!.offsetHeight,
+            },
           ),
         );
 

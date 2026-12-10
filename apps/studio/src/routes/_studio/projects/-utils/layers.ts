@@ -1,4 +1,5 @@
 import {
+  anchoredPosition,
   emptyLayout,
   type PageDocument,
   type PageLayout,
@@ -10,6 +11,21 @@ import { selectionRoots } from './selection';
 export type LayerBox = { x: number; y: number; width: number; height: number };
 
 export type LayerBounds = Record<string, LayerBox>;
+
+/**
+ * A box measured on a zoomed canvas, to the nearest half pixel, so the noise
+ * of scaling never ends up in a stored position.
+ */
+export function snappedBox(box: LayerBox): LayerBox {
+  const snap = (value: number) => Math.round(value * 2) / 2;
+
+  return {
+    x: snap(box.x),
+    y: snap(box.y),
+    width: snap(box.width),
+    height: snap(box.height),
+  };
+}
 
 /** A node without an absolute position, so it flows in a stack. */
 export function withoutPosition(node: PageNode): PageNode {
@@ -48,11 +64,22 @@ export function placeNode(
       };
 }
 
-/** A node placed at a point of its free parent, keeping its size. */
-export function positionAt(node: PageNode, x: number, y: number): PageNode {
+/**
+ * A node placed with its box at a point of its free parent, keeping its size
+ * and anchors. The box and parent size are in logical pixels.
+ */
+export function positionAt(
+  node: PageNode,
+  box: LayerBox,
+  parent: { width: number; height: number },
+): PageNode {
   return {
     ...node,
-    position: placedGeometry({ x, y, width: 1, height: 1 }).position,
+    position: anchoredPosition(
+      node.position ?? { horizontal: 'left', vertical: 'top' },
+      box,
+      parent,
+    ),
   };
 }
 

@@ -58,12 +58,17 @@ export function CanvasBoundary({
           ...item.nodes.map((selected) =>
             positionAt(
               { ...selected.node, parentId: root.dataset.elementId! },
-              roundCoordinate(
-                Math.max(0, (selected.left + delta.x - bounds.left) / scale),
-              ),
-              roundCoordinate(
-                Math.max(0, (selected.top + delta.y - bounds.top) / scale),
-              ),
+              {
+                x: roundCoordinate(
+                  Math.max(0, (selected.left + delta.x - bounds.left) / scale),
+                ),
+                y: roundCoordinate(
+                  Math.max(0, (selected.top + delta.y - bounds.top) / scale),
+                ),
+                width: selected.width / scale,
+                height: selected.height / scale,
+              },
+              { width: root.offsetWidth, height: root.offsetHeight },
             ),
           ),
         ]);

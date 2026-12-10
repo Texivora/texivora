@@ -2,15 +2,19 @@ import { Button } from '@texivora/ui/components/button';
 import { SidebarContent, SidebarHeader } from '@texivora/ui/components/sidebar';
 import { Layers } from 'lucide-react';
 import type { ReactNode } from 'react';
+import { AlignmentBar } from './alignment';
 import type { SelectionAction } from './canvas/menu';
 
 export function SelectionInspector({
   count,
+  arrangeable,
   disabled,
   onAction,
   children,
 }: {
   count: number;
+  /** How many selected elements alignment can move. */
+  arrangeable: number;
   disabled: boolean;
   onAction: (action: SelectionAction) => void;
   children?: ReactNode;
@@ -28,6 +32,11 @@ export function SelectionInspector({
         {children}
       </SidebarHeader>
       <SidebarContent className='gap-3 p-4 text-xs'>
+        <AlignmentBar
+          count={arrangeable}
+          disabled={disabled}
+          onAction={onAction}
+        />
         <Button
           type='button'
           variant='outline'
