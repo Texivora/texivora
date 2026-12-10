@@ -20,6 +20,11 @@ import {
 import { Input } from '@texivora/ui/components/input';
 import { Spinner } from '@texivora/ui/components/spinner';
 import { Switch } from '@texivora/ui/components/switch';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@texivora/ui/components/tooltip';
 import { ExternalLink, Globe, Zap } from 'lucide-react';
 import { z } from 'zod';
 import {
@@ -27,6 +32,7 @@ import {
   setAutoPublish,
   unpublishSite,
 } from '../../../../server/functions';
+import { notify } from '../../-utils/notify';
 import { pagesQueryOptions } from '../-utils/pages';
 import {
   hasUnpublishedChanges,
@@ -49,21 +55,26 @@ export function PublishButton({ projectId }: { projectId: string }) {
         to='.'
         search={(previous) => ({ ...previous, panel: 'publish' })}
         aria-label={auto ? 'Publish (auto publish is on)' : 'Publish'}
-        title={
-          auto ? 'Auto publish is on: each save publishes the site' : 'Publish'
-        }
+        // The auto publish icon has its own tooltip.
+        {...(auto ? {} : { title: 'Publish' })}
         className='cursor-pointer'
       >
         <Globe className='size-4' />
         <span className='hidden sm:inline'>Publish</span>
         {auto && (
-          <Badge
-            variant='secondary'
-            className='gap-0.5 px-1.5 py-0 text-[10px]'
-          >
-            <Zap className='size-3' />
-            Auto
-          </Badge>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <span
+                data-testid='auto-publish-indicator'
+                className='inline-flex'
+              >
+                <Zap className='size-3.5 fill-current text-amber-500' />
+              </span>
+            </TooltipTrigger>
+            <TooltipContent>
+              Auto publish is on: each save publishes the site
+            </TooltipContent>
+          </Tooltip>
         )}
       </Link>
     </Button>
@@ -231,16 +242,29 @@ function PublishPanel({ project }: { project: { id: string; name: string } }) {
   const publish = useMutation({
     mutationFn: (input: PublishInput) =>
       publishSite({ data: { projectId: project.id, ...input } }),
-    onSuccess: refresh,
+    onSuccess: async ({ release }) => {
+      notify.success('Site published', `Release #${release.number} is live.`);
+      await refresh();
+    },
+    onError: (cause) => notify.error('Publish failed', cause.message),
   });
   const unpublish = useMutation({
     mutationFn: () => unpublishSite({ data: { projectId: project.id } }),
-    onSuccess: refresh,
+    onSuccess: async () => {
+      notify.success('Site unpublished');
+      await refresh();
+    },
+    onError: (cause) => notify.error('Unpublish failed', cause.message),
   });
   const autoPublish = useMutation({
     mutationFn: (enabled: boolean) =>
       setAutoPublish({ data: { projectId: project.id, autoPublish: enabled } }),
-    onSuccess: refresh,
+    onSuccess: async ({ autoPublish: enabled }) => {
+      notify.success(enabled ? 'Auto publish is on' : 'Auto publish is off');
+      await refresh();
+    },
+    onError: (cause) =>
+      notify.error('Auto publish could not be changed', cause.message),
   });
 
   if (releases.isPending || pages.isPending) {
@@ -286,7 +310,6 @@ function PublishPanel({ project }: { project: { id: string; name: string } }) {
   const address = releases.data.siteSlug;
   const pending =
     publish.isPending || unpublish.isPending || autoPublish.isPending;
-  const error = publish.error ?? unpublish.error ?? autoPublish.error;
   const changed = !live || hasUnpublishedChanges(pages.data, live.pages);
 
   return (
@@ -365,11 +388,6 @@ function PublishPanel({ project }: { project: { id: string; name: string } }) {
           pending={pending}
           onPublish={(input) => publish.mutateAsync(input)}
         />
-      )}
-      {error && (
-        <p role='alert' className='text-sm text-destructive'>
-          {error.message}
-        </p>
       )}
       <p className='text-xs text-muted-foreground'>
         Only saved pages are published. Unsaved edits stay in Studio.

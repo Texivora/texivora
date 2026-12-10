@@ -28,7 +28,6 @@ import { Button } from '@texivora/ui/components/button';
 import { Field, FieldError, FieldLabel } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
 import { Sidebar, SidebarProvider } from '@texivora/ui/components/sidebar';
-import { toast } from '@texivora/ui/components/sonner';
 import { Textarea } from '@texivora/ui/components/textarea';
 import { useIsMobile } from '@texivora/ui/hooks/use-mobile';
 import { cn } from '@texivora/ui/lib/utils';
@@ -52,6 +51,7 @@ import {
   settingsSearchSchema,
 } from '../../../-settings/location';
 import { hasOpenDialog, studioKeys } from '../../../-utils/keybindings';
+import { notify } from '../../../-utils/notify';
 import {
   groupLayers,
   measureLayers,
@@ -227,10 +227,16 @@ export function PageEditorForm({
   // Keeps publishing current, and offers it on the first save of a project
   // that has never been published.
   async function afterSave(projectId: string, autoPublish: AutoPublishResult) {
-    if (autoPublish?.published === false) {
-      toast.error('Saved, but the site was not published', {
-        description: autoPublish.message,
-      });
+    if (autoPublish?.published) {
+      notify.success(
+        'Saved and published',
+        `Release #${autoPublish.releaseNumber} is live.`,
+      );
+    } else if (autoPublish) {
+      notify.error(
+        'Saved, but the site was not published',
+        autoPublish.message,
+      );
     }
 
     const releases = await queryClient

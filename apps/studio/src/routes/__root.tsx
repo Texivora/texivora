@@ -47,7 +47,8 @@ function Root() {
       </head>
       <body>
         <QueryClientProvider client={queryClient}>
-          <Toaster closeButton position='top-right' />
+          {/* Below the 48px Studio header, so toasts never cover its actions. */}
+          <Toaster closeButton position='top-right' offset={{ top: 60 }} />
           <Outlet />
           {Devtools ? (
             <ClientOnly>

@@ -102,6 +102,7 @@ test('an owner publishes saved pages, auto publishes saves and unpublishes', asy
   await expect(dialog.getByText('That address is reserved.')).toBeVisible();
   await dialog.getByLabel('Site address').fill(slug);
   await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByText('Site published', { exact: true })).toBeVisible();
   await expect(dialog.getByText('Live', { exact: true }).first()).toBeVisible();
   await expect(dialog.getByRole('link', { name: siteUrl })).toHaveAttribute(
     'href',
@@ -127,13 +128,19 @@ test('an owner publishes saved pages, auto publishes saves and unpublishes', asy
 
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
-  await expect(
-    page.getByRole('link', { name: 'Publish (auto publish is on)' }),
-  ).toContainText('Auto');
+  // While auto publish is on, the Publish button shows an icon with a tooltip.
+  const indicator = page
+    .getByRole('link', { name: 'Publish (auto publish is on)' })
+    .getByTestId('auto-publish-indicator');
+  await indicator.hover();
+  await expect(page.getByRole('tooltip')).toContainText('Auto publish is on');
 
   // With auto publish on, saving publishes the site.
   await page.getByLabel('Text content').fill('Hello again');
   await savePage(page);
+  await expect(
+    page.getByText('Saved and published', { exact: true }),
+  ).toBeVisible();
   dialog = await openPublish(page);
   await expect(
     dialog.getByText('The live site matches your saved pages.'),
@@ -150,6 +157,9 @@ test('an owner publishes saved pages, auto publishes saves and unpublishes', asy
   // With it off, saved changes wait for Publish changes.
   const auto = dialog.getByRole('switch', { name: 'Auto publish' });
   await auto.click();
+  await expect(
+    page.getByText('Auto publish is off', { exact: true }),
+  ).toBeVisible();
   await expect(auto).not.toBeChecked();
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
