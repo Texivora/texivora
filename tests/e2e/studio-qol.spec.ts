@@ -415,7 +415,9 @@ test('unsaved drafts survive a reload and are forgotten on sign-out', async ({
   const workspace = await createWorkspace(page, 'Session workspace');
   await createApplication(page, workspace, 'Session app');
   const bar = page.getByRole('toolbar', { name: 'Project bar' });
-  await expect(bar.getByText('Home', { exact: true })).toBeVisible();
+  await expect(bar.getByLabel('Page name', { exact: true })).toHaveValue(
+    'Home',
+  );
   await placeElement(page, 'Rectangle', 40, 40, 200, 120);
   const id = await selectedNodeId(page);
   await page.reload();
@@ -436,9 +438,12 @@ test('unsaved drafts survive a reload and are forgotten on sign-out', async ({
   await page.getByRole('button', { name: 'Account menu' }).click();
   await page.getByRole('menuitem', { name: 'Sign out' }).click();
   await expect(page).toHaveURL(/\/login/);
-  expect(
-    await page.evaluate(() =>
-      window.sessionStorage.getItem('texivora-studio-session'),
-    ),
-  ).toBeNull();
+  // Storage is cleared just after the sign-in page opens.
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        window.sessionStorage.getItem('texivora-studio-session'),
+      ),
+    )
+    .toBeNull();
 });
