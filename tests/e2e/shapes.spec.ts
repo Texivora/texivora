@@ -75,6 +75,10 @@ test('combines shapes into one outline and splits them again', async ({
     inspector.getByRole('combobox', { name: 'Shape operation' }),
   ).toContainText('Subtract');
 
+  // Changes less than half a second apart undo together, so the move below
+  // must not join the combine's history step on a fast machine.
+  await page.waitForTimeout(600);
+
   // Dragging from a shape inside moves the whole combined shape.
   const left = () =>
     shape.evaluate((element) => (element as HTMLElement).offsetLeft);
