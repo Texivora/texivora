@@ -60,21 +60,19 @@ async function publishedSite(
       .bind(workspaceId, 'Sites', userId),
     db
       .prepare(
-        'INSERT INTO applications (id, workspace_id, name, project_type, site_slug) VALUES (?, ?, ?, ?, ?)',
+        'INSERT INTO applications (id, workspace_id, name, project_type) VALUES (?, ?, ?, ?)',
       )
-      .bind(
-        projectId,
-        workspaceId,
-        'Launch',
-        options.type ?? 'static-site',
-        slug,
-      ),
+      .bind(projectId, workspaceId, 'Launch', options.type ?? 'static-site'),
+    // The project's default Web app and its site target share its ID.
+    db
+      .prepare('UPDATE part_targets SET site_slug = ? WHERE id = ?')
+      .bind(slug, projectId),
   ]);
   await publishRelease(projectId, releaseId, userId, files);
 
   if (options.live === false) {
     await db
-      .prepare('UPDATE applications SET live_release_id = NULL WHERE id = ?')
+      .prepare('UPDATE part_targets SET live_release_id = NULL WHERE id = ?')
       .bind(projectId)
       .run();
   }
@@ -101,11 +99,11 @@ async function publishRelease(
   await db.batch([
     db
       .prepare(
-        "INSERT INTO project_releases (id, application_id, number, actor_id, renderer_version, pages, size) VALUES (?, ?, (SELECT COALESCE(MAX(number), 0) + 1 FROM project_releases WHERE application_id = ?), ?, 1, '[]', 0)",
+        "INSERT INTO project_releases (id, application_id, target_id, number, actor_id, renderer_version, pages, size) VALUES (?, ?, ?, (SELECT COALESCE(MAX(number), 0) + 1 FROM project_releases WHERE target_id = ?), ?, 1, '[]', 0)",
       )
-      .bind(releaseId, projectId, projectId, userId),
+      .bind(releaseId, projectId, projectId, projectId, userId),
     db
-      .prepare('UPDATE applications SET live_release_id = ? WHERE id = ?')
+      .prepare('UPDATE part_targets SET live_release_id = ? WHERE id = ?')
       .bind(releaseId, projectId),
   ]);
 }
@@ -322,7 +320,7 @@ it('serves each release at its version address while the site is published', asy
 
   // Rolling back changes what the main address serves.
   await db
-    .prepare('UPDATE applications SET live_release_id = ? WHERE id = ?')
+    .prepare('UPDATE part_targets SET live_release_id = ? WHERE id = ?')
     .bind(site.releaseId, site.projectId)
     .run();
   expect(await (await get(`https://${site.slug}.texivora.app/`)).text()).toBe(
@@ -334,7 +332,7 @@ it('serves each release at its version address while the site is published', asy
   expect((await get(`https://${site.slug}-v1.texivora.app/`)).status).toBe(307);
 
   await db
-    .prepare('UPDATE applications SET live_release_id = NULL WHERE id = ?')
+    .prepare('UPDATE part_targets SET live_release_id = NULL WHERE id = ?')
     .bind(site.projectId)
     .run();
   expect((await get(`https://${site.slug}-v2.texivora.app/`)).status).toBe(404);
@@ -361,7 +359,7 @@ it('keeps serving a site whose slug predates version addresses', async () => {
   const older = await publishedSite({ 'index.html': 'older' });
   const legacy = await publishedSite({ 'index.html': 'legacy' });
   await db
-    .prepare('UPDATE applications SET site_slug = ? WHERE id = ?')
+    .prepare('UPDATE part_targets SET site_slug = ? WHERE id = ?')
     .bind(`${older.slug}-v1`, legacy.projectId)
     .run();
 
@@ -378,7 +376,7 @@ it('serves older addresses that only look like version addresses', async () => {
     const site = await publishedSite({ 'index.html': label });
     const slug = `${site.slug}-${label}`;
     await db
-      .prepare('UPDATE applications SET site_slug = ? WHERE id = ?')
+      .prepare('UPDATE part_targets SET site_slug = ? WHERE id = ?')
       .bind(slug, site.projectId)
       .run();
 
@@ -390,7 +388,7 @@ it('serves older addresses that only look like version addresses', async () => {
   // `go` is too short to be a site, so `go-v1` can only be this one.
   const short = await publishedSite({ 'index.html': 'short' });
   await db
-    .prepare('UPDATE applications SET site_slug = ? WHERE id = ?')
+    .prepare('UPDATE part_targets SET site_slug = ? WHERE id = ?')
     .bind('go-v1', short.projectId)
     .run();
 

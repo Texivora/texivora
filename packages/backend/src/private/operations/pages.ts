@@ -11,9 +11,10 @@ import { Pages } from '../../services/pages';
 import { Sites } from '../../services/sites';
 import { define } from './define';
 
-const projectInput = z.object({ projectId: z.uuid() }).strict();
-const pageInput = projectInput.extend({ pageId: z.uuid() });
-const createInput = projectInput.extend({ name: pageName });
+// Pages belong to an app part of the project.
+const partInput = z.object({ projectId: z.uuid(), partId: z.uuid() }).strict();
+const pageInput = partInput.extend({ pageId: z.uuid() });
+const createInput = partInput.extend({ name: pageName });
 const saveInput = pageInput.extend({
   expectedRevision: z
     .number()
@@ -32,36 +33,36 @@ export const pages = {
   delete: define
     .member('page.delete')
     .input(pageInput.extend({ expectedRevision: z.number().int().positive() }))
-    .run(({ projectId, pageId, expectedRevision }) =>
+    .run(({ projectId, partId, pageId, expectedRevision }) =>
       Pages.use((service) =>
-        service.deletePage(projectId, pageId, expectedRevision),
+        service.deletePage(projectId, partId, pageId, expectedRevision),
       ),
     ),
   list: define
     .member('pages.list')
-    .input(projectInput)
-    .run(({ projectId }) =>
-      Pages.use((service) => service.listPages(projectId)),
+    .input(partInput)
+    .run(({ projectId, partId }) =>
+      Pages.use((service) => service.listPages(projectId, partId)),
     ),
   get: define
     .member('page.read')
     .input(pageInput)
-    .run(({ projectId, pageId }) =>
-      Pages.use((service) => service.getPage(projectId, pageId)),
+    .run(({ projectId, partId, pageId }) =>
+      Pages.use((service) => service.getPage(projectId, partId, pageId)),
     ),
   create: define
     .member('page.create')
     .input(createInput)
-    .run(({ projectId, name }) =>
-      Pages.use((service) => service.createPage(projectId, name)),
+    .run(({ projectId, partId, name }) =>
+      Pages.use((service) => service.createPage(projectId, partId, name)),
     ),
   save: define
     .member('page.save')
     .input(saveInput)
-    .run(({ projectId, pageId, expectedRevision, ...input }) =>
+    .run(({ projectId, partId, pageId, expectedRevision, ...input }) =>
       Effect.gen(function* () {
         const page = yield* Pages.use((service) =>
-          service.savePage(projectId, pageId, expectedRevision, input),
+          service.savePage(projectId, partId, pageId, expectedRevision, input),
         );
         // After the save commits, so a failed publish never loses the save.
         const autoPublish = yield* Sites.use((service) =>

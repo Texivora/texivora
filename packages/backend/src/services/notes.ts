@@ -13,6 +13,7 @@ import { DatabaseError, InvalidInputError } from '../errors';
 import { Actor } from './actor';
 import { Database } from './database';
 import { Execution } from './execution';
+import { activePart } from './parts';
 
 // The proof executes this bundled implementation only. This fingerprint identifies
 // its source snapshot; it does not claim a published registry artifact exists.
@@ -48,7 +49,7 @@ function applicationAccess(
       ? sql`OR EXISTS (SELECT 1 FROM application_grants g WHERE g.application_id = a.id AND g.user_id = ${actorId})`
       : sql``;
 
-  return sql`EXISTS (SELECT 1 FROM applications a JOIN workspaces w ON w.id = a.workspace_id WHERE a.id = ${applicationId} AND a.project_type IN ('application', 'api') AND w.deleted_at IS NULL AND (w.owner_id = ${actorId} ${client}))`;
+  return sql`EXISTS (SELECT 1 FROM applications a JOIN workspaces w ON w.id = a.workspace_id WHERE a.id = ${applicationId} AND ${activePart(applicationId, 'backend')} AND w.deleted_at IS NULL AND (w.owner_id = ${actorId} ${client}))`;
 }
 
 function installationAccess(

@@ -109,15 +109,18 @@ const memberCalls = {
     delete: () =>
       operations.pages.delete({
         projectId: id,
+        partId: id,
         pageId: id,
         expectedRevision: 1,
       }),
-    get: () => operations.pages.get({ projectId: id, pageId: id }),
-    list: () => operations.pages.list({ projectId: id }),
-    create: () => operations.pages.create({ projectId: id, name: 'Page' }),
+    get: () => operations.pages.get({ projectId: id, partId: id, pageId: id }),
+    list: () => operations.pages.list({ projectId: id, partId: id }),
+    create: () =>
+      operations.pages.create({ projectId: id, partId: id, name: 'Page' }),
     save: () =>
       operations.pages.save({
         projectId: id,
+        partId: id,
         pageId: id,
         expectedRevision: 1,
         name: 'Page',

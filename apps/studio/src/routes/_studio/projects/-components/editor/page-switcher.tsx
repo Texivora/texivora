@@ -13,16 +13,18 @@ import { pagesQueryOptions } from '../../-utils/pages';
 
 export function PageSwitcher({
   projectId,
+  partId,
   pageId,
   onSelect,
   children,
 }: {
   projectId: string;
+  partId: string;
   pageId: string;
   onSelect: (id: string) => void;
   children: ReactNode;
 }) {
-  const pages = useQuery(pagesQueryOptions(projectId));
+  const pages = useQuery(pagesQueryOptions(projectId, partId));
   const navigate = useNavigate();
 
   return (

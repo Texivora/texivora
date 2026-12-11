@@ -32,6 +32,7 @@ import { Shortcut } from './shortcut';
 
 export function EditorViews({
   projectId,
+  partId,
   pageId,
   mode,
   openPages,
@@ -46,6 +47,7 @@ export function EditorViews({
   tool,
 }: {
   projectId: string;
+  partId: string;
   pageId: string;
   mode: 'page' | 'overview' | 'split';
   openPages: string[];
@@ -64,7 +66,7 @@ export function EditorViews({
   tool: 'select' | PageNode['type'];
   children: ReactNode;
 }) {
-  const pages = useQuery(pagesQueryOptions(projectId));
+  const pages = useQuery(pagesQueryOptions(projectId, partId));
   const others = (pages.data ?? []).filter((page) => page.id !== pageId);
   const split = mode === 'split';
   const companion =
@@ -211,6 +213,7 @@ export function EditorViews({
       return (
         <PageChooser
           projectId={projectId}
+          partId={partId}
           pages={pages.data ?? []}
           onChoose={(id) => onPages([id])}
         />
@@ -245,6 +248,7 @@ export function EditorViews({
           ) : (
             <CompanionBoard
               projectId={projectId}
+              partId={partId}
               pageId={companion.id}
               name={companion.name}
               showTitle={false}
@@ -341,6 +345,7 @@ export function EditorViews({
           {pages.data && (
             <OverviewCanvas
               projectId={projectId}
+              partId={partId}
               pageId={pageId}
               pages={pages.data}
               onFocus={(id, node) => onFocusPage(id, 'left', node)}

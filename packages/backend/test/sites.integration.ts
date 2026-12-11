@@ -2,8 +2,8 @@ import { readdir, readFile } from 'node:fs/promises';
 import { createDatabase } from '@texivora/database';
 import {
   applicationGrants,
-  applications,
   auditEvents,
+  partTargets,
   projectPages,
   user,
 } from '@texivora/database/schema';
@@ -92,7 +92,7 @@ async function body(key: string) {
 
 it('publishes saved pages to the bucket and records the release', async () => {
   const { owner, pages, project, executionId } = await fixture();
-  const about = await pages.createPage(project.id, 'About us');
+  const about = await pages.createPage(project.id, project.id, 'About us');
   const home = createPageDocument();
   home.nodes.push({
     ...home.nodes[0]!,
@@ -100,7 +100,7 @@ it('publishes saved pages to the bucket and records the release', async () => {
     parentId: 'root',
     action: { type: 'navigate', pageId: about.id },
   });
-  await pages.savePage(project.id, project.id, 1, {
+  await pages.savePage(project.id, project.id, project.id, 1, {
     name: 'Home',
     document: home,
   });
@@ -128,11 +128,11 @@ it('publishes saved pages to the bucket and records the release', async () => {
   expect(
     await db
       .select({
-        siteSlug: applications.siteSlug,
-        liveReleaseId: applications.liveReleaseId,
+        siteSlug: partTargets.siteSlug,
+        liveReleaseId: partTargets.liveReleaseId,
       })
-      .from(applications)
-      .where(eq(applications.id, project.id)),
+      .from(partTargets)
+      .where(eq(partTargets.id, project.id)),
   ).toEqual([{ siteSlug: site, liveReleaseId: id }]);
   expect(
     await db
@@ -149,10 +149,10 @@ it('publishes saved pages to the bucket and records the release', async () => {
 
 it('keeps pinned page slugs and numbers releases in order', async () => {
   const { owner, pages, project } = await fixture();
-  const about = await pages.createPage(project.id, 'About');
+  const about = await pages.createPage(project.id, project.id, 'About');
   const site = slug();
   await owner.publish(project.id, { siteSlug: site });
-  await pages.savePage(project.id, about.id, 1, {
+  await pages.savePage(project.id, project.id, about.id, 1, {
     name: 'Our story',
     document: about.document,
   });
@@ -198,9 +198,9 @@ it('republishes a site whose address predates version addresses', async () => {
   const { owner, project } = await fixture();
   const legacy = `${slug()}-v2`;
   await db
-    .update(applications)
+    .update(partTargets)
     .set({ siteSlug: legacy })
-    .where(eq(applications.id, project.id));
+    .where(eq(partTargets.id, project.id));
 
   expect(await owner.publish(project.id, {})).toMatchObject({
     siteSlug: legacy,
@@ -244,15 +244,15 @@ it('reports a configuration error when the sites bucket is missing', async () =>
   ).rejects.toMatchObject({ _tag: 'ConfigurationError' });
   expect(
     await db
-      .select({ liveReleaseId: applications.liveReleaseId })
-      .from(applications)
-      .where(eq(applications.id, project.id)),
+      .select({ liveReleaseId: partTargets.liveReleaseId })
+      .from(partTargets)
+      .where(eq(partTargets.id, project.id)),
   ).toEqual([{ liveReleaseId: null }]);
 });
 
 it('publishes edited page URLs and search details from saved revisions', async () => {
   const { owner, pages, project } = await fixture();
-  const about = await pages.createPage(project.id, 'About us');
+  const about = await pages.createPage(project.id, project.id, 'About us');
   const home = createPageDocument();
   home.nodes.push({
     ...home.nodes[0]!,
@@ -260,34 +260,36 @@ it('publishes edited page URLs and search details from saved revisions', async (
     parentId: 'root',
     action: { type: 'navigate', pageId: about.id },
   });
-  await pages.savePage(project.id, project.id, 1, {
+  await pages.savePage(project.id, project.id, project.id, 1, {
     name: 'Home',
     document: home,
     title: 'Launch <today>',
     description: 'Everything about the launch',
   });
-  const saved = await pages.savePage(project.id, about.id, 1, {
+  const saved = await pages.savePage(project.id, project.id, about.id, 1, {
     name: 'About us',
     document: about.document,
     slug: 'team',
   });
   expect(saved).toMatchObject({ slug: 'team', title: '', description: '' });
-  expect(await pages.getPage(project.id, project.id)).toMatchObject({
-    title: 'Launch <today>',
-    description: 'Everything about the launch',
-  });
+  expect(await pages.getPage(project.id, project.id, project.id)).toMatchObject(
+    {
+      title: 'Launch <today>',
+      description: 'Everything about the launch',
+    },
+  );
 
   // Another page cannot take the same URL.
-  const contact = await pages.createPage(project.id, 'Contact');
+  const contact = await pages.createPage(project.id, project.id, 'Contact');
   await expect(
-    pages.savePage(project.id, contact.id, 1, {
+    pages.savePage(project.id, project.id, contact.id, 1, {
       name: 'Contact',
       document: contact.document,
       slug: 'team',
     }),
   ).rejects.toMatchObject({ code: 'page_slug_taken' });
   await expect(
-    pages.savePage(project.id, contact.id, 1, {
+    pages.savePage(project.id, project.id, contact.id, 1, {
       name: 'Contact',
       document: contact.document,
       slug: 'Not a slug',
@@ -311,12 +313,12 @@ it('publishes edited page URLs and search details from saved revisions', async (
   ).toBeUndefined();
 
   // Omitting the details keeps them; an empty slug derives one again.
-  const kept = await pages.savePage(project.id, about.id, 2, {
+  const kept = await pages.savePage(project.id, project.id, about.id, 2, {
     name: 'About us',
     document: about.document,
   });
   expect(kept.slug).toBe('team');
-  const cleared = await pages.savePage(project.id, about.id, 3, {
+  const cleared = await pages.savePage(project.id, project.id, about.id, 3, {
     name: 'About us',
     document: about.document,
     slug: '',
@@ -327,7 +329,7 @@ it('publishes edited page URLs and search details from saved revisions', async (
 it('publishes after a save only while auto publish is on and the site is live', async () => {
   const { owner, pages, project } = await fixture();
   const save = (revision: number) =>
-    pages.savePage(project.id, project.id, revision, {
+    pages.savePage(project.id, project.id, project.id, revision, {
       name: 'Home',
       document: createPageDocument(),
     });
@@ -390,8 +392,8 @@ it('limits auto publish changes to project owners', async () => {
 
 it('exports any release of the project as a zip matching its stored files', async () => {
   const { owner, pages, project } = await fixture();
-  const about = await pages.createPage(project.id, 'About');
-  await pages.savePage(project.id, about.id, 1, {
+  const about = await pages.createPage(project.id, project.id, 'About');
+  await pages.savePage(project.id, project.id, about.id, 1, {
     name: 'About',
     document: about.document,
   });
@@ -543,13 +545,13 @@ it('lets a rollback win over an automatic publish that was already uploading', a
 
 it('gives Home to another page without keeping two addresses for it', async () => {
   const { owner, pages, project } = await fixture();
-  const about = await pages.createPage(project.id, 'About');
-  await pages.savePage(project.id, about.id, 1, {
+  const about = await pages.createPage(project.id, project.id, 'About');
+  await pages.savePage(project.id, project.id, about.id, 1, {
     name: 'About',
     document: about.document,
   });
   await owner.publish(project.id, { siteSlug: slug() });
-  await pages.deletePage(project.id, project.id, 1);
+  await pages.deletePage(project.id, project.id, project.id, 1);
   const { release } = await owner.publish(project.id, {});
 
   expect((await owner.listReleases(project.id)).releases[0]!.pages).toEqual([
@@ -576,11 +578,11 @@ it('takes a published site down when its project stops having pages', async () =
 
   const [row] = await db
     .select({
-      liveReleaseId: applications.liveReleaseId,
-      autoPublish: applications.autoPublish,
+      liveReleaseId: partTargets.liveReleaseId,
+      autoPublish: partTargets.autoPublish,
     })
-    .from(applications)
-    .where(eq(applications.id, project.id));
+    .from(partTargets)
+    .where(eq(partTargets.id, project.id));
   expect(row).toEqual({ liveReleaseId: null, autoPublish: false });
   expect(
     await db

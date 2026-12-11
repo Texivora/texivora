@@ -11,12 +11,14 @@ import { PageDeletion } from './page-deletion';
 
 export function PageMenu({
   projectId,
+  partId,
   page,
   count,
   onDeleted,
   children,
 }: {
   projectId: string;
+  partId: string;
   page?: { id: string; name: string; revision: number };
   count: number;
   onDeleted: (id: string, remaining: string) => void;
@@ -57,6 +59,7 @@ export function PageMenu({
       </ContextMenu>
       <PageDeletion
         projectId={projectId}
+        partId={partId}
         page={page}
         open={confirm}
         onOpenChange={setConfirm}

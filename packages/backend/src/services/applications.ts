@@ -10,6 +10,7 @@ import {
   applicationInput,
   authorizeApplication,
   monogramColor,
+  type PartKind,
 } from '@texivora/kernel';
 import { and, asc, eq, exists, isNull, or, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
@@ -21,8 +22,18 @@ import { parseInput } from './input';
 import { ownsWorkspace } from './ownership';
 
 type Application = typeof applications.$inferSelect;
+/** A part as project lists show it. */
+type PresentedPart = {
+  id: string;
+  kind: PartKind;
+  name: string;
+  archived: boolean;
+};
 
-function presentApplication(application: Application) {
+// A project's parts as JSON, oldest first, read alongside the project.
+const projectParts = sql<string>`(SELECT json_group_array(json_object('id', id, 'kind', kind, 'name', name, 'archived', json(CASE WHEN archived_at IS NULL THEN 'false' ELSE 'true' END))) FROM (SELECT * FROM project_parts WHERE application_id = ${applications.id} ORDER BY created_at, id))`;
+
+function presentApplication(application: Application, parts: string) {
   return {
     id: application.id,
     workspaceId: application.workspaceId,
@@ -33,6 +44,7 @@ function presentApplication(application: Application) {
     externalUrl: application.externalUrl,
     canvasView: application.canvasView,
     icon: applicationIcon(application).present(),
+    parts: JSON.parse(parts) as PresentedPart[],
   };
 }
 
@@ -90,7 +102,7 @@ const makeApplications = Effect.gen(function* () {
     const { id: actorId } = yield* Actor;
     const records = yield* database.query(() =>
       db
-        .select({ application: applications })
+        .select({ application: applications, parts: projectParts })
         .from(applications)
         .innerJoin(workspaces, eq(applications.workspaceId, workspaces.id))
         .where(
@@ -114,7 +126,9 @@ const makeApplications = Effect.gen(function* () {
         ),
     );
 
-    return records.map(({ application }) => presentApplication(application));
+    return records.map(({ application, parts }) =>
+      presentApplication(application, parts),
+    );
   });
 
   const searchManagedApplications = Effect.fnUntraced(function* (
@@ -124,7 +138,7 @@ const makeApplications = Effect.gen(function* () {
     const { id: actorId } = yield* Actor;
     const records = yield* database.query(() =>
       db
-        .select({ application: applications })
+        .select({ application: applications, parts: projectParts })
         .from(applications)
         .innerJoin(workspaces, eq(applications.workspaceId, workspaces.id))
         .where(
@@ -140,7 +154,9 @@ const makeApplications = Effect.gen(function* () {
         .orderBy(asc(applications.name), asc(applications.id)),
     );
 
-    return records.map(({ application }) => presentApplication(application));
+    return records.map(({ application, parts }) =>
+      presentApplication(application, parts),
+    );
   });
 
   const saveApplication = Effect.fnUntraced(function* (

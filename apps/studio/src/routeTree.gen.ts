@@ -45,7 +45,8 @@ import { Route as StudioProjectsProjectIdPagesPageIdRouteImport } from './routes
 import { Route as StudioProjectsProjectIdSettingsSplatRouteImport } from './routes/_studio/projects/$projectId.settings.$'
 import { Route as StudioWorkspacesWorkspaceIdSettingsSplatRouteImport } from './routes/_studio/workspaces/$workspaceId.settings.$'
 import { Route as ApiProjectsProjectIdReleasesReleaseIdExportRouteImport } from './routes/api/projects/$projectId/releases/$releaseId/export'
-import { Route as StudioProjectsProjectIdPagesPageIdSettingsSplatRouteImport } from './routes/_studio/projects/$projectId.pages.$pageId.settings.$'
+import { Route as StudioProjectsProjectIdAppsPartIdPagesPageIdRouteImport } from './routes/_studio/projects/$projectId.apps.$partId.pages.$pageId'
+import { Route as StudioProjectsProjectIdAppsPartIdPagesPageIdSettingsSplatRouteImport } from './routes/_studio/projects/$projectId.apps.$partId.pages.$pageId.settings.$'
 
 const AuthRoute = AuthRouteImport.update({
   id: '/_auth',
@@ -242,11 +243,17 @@ const ApiProjectsProjectIdReleasesReleaseIdExportRoute =
     path: '/api/projects/$projectId/releases/$releaseId/export',
     getParentRoute: () => rootRouteImport,
   } as any)
-const StudioProjectsProjectIdPagesPageIdSettingsSplatRoute =
-  StudioProjectsProjectIdPagesPageIdSettingsSplatRouteImport.update({
+const StudioProjectsProjectIdAppsPartIdPagesPageIdRoute =
+  StudioProjectsProjectIdAppsPartIdPagesPageIdRouteImport.update({
+    id: '/apps/$partId/pages/$pageId',
+    path: '/apps/$partId/pages/$pageId',
+    getParentRoute: () => StudioProjectsProjectIdRoute,
+  } as any)
+const StudioProjectsProjectIdAppsPartIdPagesPageIdSettingsSplatRoute =
+  StudioProjectsProjectIdAppsPartIdPagesPageIdSettingsSplatRouteImport.update({
     id: '/settings/$',
     path: '/settings/$',
-    getParentRoute: () => StudioProjectsProjectIdPagesPageIdRoute,
+    getParentRoute: () => StudioProjectsProjectIdAppsPartIdPagesPageIdRoute,
   } as any)
 
 export interface FileRoutesByFullPath {
@@ -280,11 +287,12 @@ export interface FileRoutesByFullPath {
   '/api/workspaces/$workspaceId/image': typeof ApiWorkspacesWorkspaceIdImageRoute
   '/settings/applications/': typeof StudioSettingsApplicationsIndexRoute
   '/settings/workspaces/': typeof StudioSettingsWorkspacesIndexRoute
-  '/projects/$projectId/pages/$pageId': typeof StudioProjectsProjectIdPagesPageIdRouteWithChildren
+  '/projects/$projectId/pages/$pageId': typeof StudioProjectsProjectIdPagesPageIdRoute
   '/projects/$projectId/settings/$': typeof StudioProjectsProjectIdSettingsSplatRoute
   '/workspaces/$workspaceId/settings/$': typeof StudioWorkspacesWorkspaceIdSettingsSplatRoute
   '/api/projects/$projectId/releases/$releaseId/export': typeof ApiProjectsProjectIdReleasesReleaseIdExportRoute
-  '/projects/$projectId/pages/$pageId/settings/$': typeof StudioProjectsProjectIdPagesPageIdSettingsSplatRoute
+  '/projects/$projectId/apps/$partId/pages/$pageId': typeof StudioProjectsProjectIdAppsPartIdPagesPageIdRouteWithChildren
+  '/projects/$projectId/apps/$partId/pages/$pageId/settings/$': typeof StudioProjectsProjectIdAppsPartIdPagesPageIdSettingsSplatRoute
 }
 export interface FileRoutesByTo {
   '/': typeof StudioIndexRoute
@@ -316,11 +324,12 @@ export interface FileRoutesByTo {
   '/api/workspaces/$workspaceId/image': typeof ApiWorkspacesWorkspaceIdImageRoute
   '/settings/applications': typeof StudioSettingsApplicationsIndexRoute
   '/settings/workspaces': typeof StudioSettingsWorkspacesIndexRoute
-  '/projects/$projectId/pages/$pageId': typeof StudioProjectsProjectIdPagesPageIdRouteWithChildren
+  '/projects/$projectId/pages/$pageId': typeof StudioProjectsProjectIdPagesPageIdRoute
   '/projects/$projectId/settings/$': typeof StudioProjectsProjectIdSettingsSplatRoute
   '/workspaces/$workspaceId/settings/$': typeof StudioWorkspacesWorkspaceIdSettingsSplatRoute
   '/api/projects/$projectId/releases/$releaseId/export': typeof ApiProjectsProjectIdReleasesReleaseIdExportRoute
-  '/projects/$projectId/pages/$pageId/settings/$': typeof StudioProjectsProjectIdPagesPageIdSettingsSplatRoute
+  '/projects/$projectId/apps/$partId/pages/$pageId': typeof StudioProjectsProjectIdAppsPartIdPagesPageIdRouteWithChildren
+  '/projects/$projectId/apps/$partId/pages/$pageId/settings/$': typeof StudioProjectsProjectIdAppsPartIdPagesPageIdSettingsSplatRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -356,11 +365,12 @@ export interface FileRoutesById {
   '/api/workspaces/$workspaceId/image': typeof ApiWorkspacesWorkspaceIdImageRoute
   '/_studio/settings/applications/': typeof StudioSettingsApplicationsIndexRoute
   '/_studio/settings/workspaces/': typeof StudioSettingsWorkspacesIndexRoute
-  '/_studio/projects/$projectId/pages/$pageId': typeof StudioProjectsProjectIdPagesPageIdRouteWithChildren
+  '/_studio/projects/$projectId/pages/$pageId': typeof StudioProjectsProjectIdPagesPageIdRoute
   '/_studio/projects/$projectId/settings/$': typeof StudioProjectsProjectIdSettingsSplatRoute
   '/_studio/workspaces/$workspaceId/settings/$': typeof StudioWorkspacesWorkspaceIdSettingsSplatRoute
   '/api/projects/$projectId/releases/$releaseId/export': typeof ApiProjectsProjectIdReleasesReleaseIdExportRoute
-  '/_studio/projects/$projectId/pages/$pageId/settings/$': typeof StudioProjectsProjectIdPagesPageIdSettingsSplatRoute
+  '/_studio/projects/$projectId/apps/$partId/pages/$pageId': typeof StudioProjectsProjectIdAppsPartIdPagesPageIdRouteWithChildren
+  '/_studio/projects/$projectId/apps/$partId/pages/$pageId/settings/$': typeof StudioProjectsProjectIdAppsPartIdPagesPageIdSettingsSplatRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -399,7 +409,8 @@ export interface FileRouteTypes {
     | '/projects/$projectId/settings/$'
     | '/workspaces/$workspaceId/settings/$'
     | '/api/projects/$projectId/releases/$releaseId/export'
-    | '/projects/$projectId/pages/$pageId/settings/$'
+    | '/projects/$projectId/apps/$partId/pages/$pageId'
+    | '/projects/$projectId/apps/$partId/pages/$pageId/settings/$'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -435,7 +446,8 @@ export interface FileRouteTypes {
     | '/projects/$projectId/settings/$'
     | '/workspaces/$workspaceId/settings/$'
     | '/api/projects/$projectId/releases/$releaseId/export'
-    | '/projects/$projectId/pages/$pageId/settings/$'
+    | '/projects/$projectId/apps/$partId/pages/$pageId'
+    | '/projects/$projectId/apps/$partId/pages/$pageId/settings/$'
   id:
     | '__root__'
     | '/_auth'
@@ -474,7 +486,8 @@ export interface FileRouteTypes {
     | '/_studio/projects/$projectId/settings/$'
     | '/_studio/workspaces/$workspaceId/settings/$'
     | '/api/projects/$projectId/releases/$releaseId/export'
-    | '/_studio/projects/$projectId/pages/$pageId/settings/$'
+    | '/_studio/projects/$projectId/apps/$partId/pages/$pageId'
+    | '/_studio/projects/$projectId/apps/$partId/pages/$pageId/settings/$'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -746,12 +759,19 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiProjectsProjectIdReleasesReleaseIdExportRouteImport
       parentRoute: typeof rootRouteImport
     }
-    '/_studio/projects/$projectId/pages/$pageId/settings/$': {
-      id: '/_studio/projects/$projectId/pages/$pageId/settings/$'
+    '/_studio/projects/$projectId/apps/$partId/pages/$pageId': {
+      id: '/_studio/projects/$projectId/apps/$partId/pages/$pageId'
+      path: '/apps/$partId/pages/$pageId'
+      fullPath: '/projects/$projectId/apps/$partId/pages/$pageId'
+      preLoaderRoute: typeof StudioProjectsProjectIdAppsPartIdPagesPageIdRouteImport
+      parentRoute: typeof StudioProjectsProjectIdRoute
+    }
+    '/_studio/projects/$projectId/apps/$partId/pages/$pageId/settings/$': {
+      id: '/_studio/projects/$projectId/apps/$partId/pages/$pageId/settings/$'
       path: '/settings/$'
-      fullPath: '/projects/$projectId/pages/$pageId/settings/$'
-      preLoaderRoute: typeof StudioProjectsProjectIdPagesPageIdSettingsSplatRouteImport
-      parentRoute: typeof StudioProjectsProjectIdPagesPageIdRoute
+      fullPath: '/projects/$projectId/apps/$partId/pages/$pageId/settings/$'
+      preLoaderRoute: typeof StudioProjectsProjectIdAppsPartIdPagesPageIdSettingsSplatRouteImport
+      parentRoute: typeof StudioProjectsProjectIdAppsPartIdPagesPageIdRoute
     }
   }
 }
@@ -796,34 +816,37 @@ const StudioSettingsRouteWithChildren = StudioSettingsRoute._addFileChildren(
   StudioSettingsRouteChildren,
 )
 
-interface StudioProjectsProjectIdPagesPageIdRouteChildren {
-  StudioProjectsProjectIdPagesPageIdSettingsSplatRoute: typeof StudioProjectsProjectIdPagesPageIdSettingsSplatRoute
+interface StudioProjectsProjectIdAppsPartIdPagesPageIdRouteChildren {
+  StudioProjectsProjectIdAppsPartIdPagesPageIdSettingsSplatRoute: typeof StudioProjectsProjectIdAppsPartIdPagesPageIdSettingsSplatRoute
 }
 
-const StudioProjectsProjectIdPagesPageIdRouteChildren: StudioProjectsProjectIdPagesPageIdRouteChildren =
+const StudioProjectsProjectIdAppsPartIdPagesPageIdRouteChildren: StudioProjectsProjectIdAppsPartIdPagesPageIdRouteChildren =
   {
-    StudioProjectsProjectIdPagesPageIdSettingsSplatRoute:
-      StudioProjectsProjectIdPagesPageIdSettingsSplatRoute,
+    StudioProjectsProjectIdAppsPartIdPagesPageIdSettingsSplatRoute:
+      StudioProjectsProjectIdAppsPartIdPagesPageIdSettingsSplatRoute,
   }
 
-const StudioProjectsProjectIdPagesPageIdRouteWithChildren =
-  StudioProjectsProjectIdPagesPageIdRoute._addFileChildren(
-    StudioProjectsProjectIdPagesPageIdRouteChildren,
+const StudioProjectsProjectIdAppsPartIdPagesPageIdRouteWithChildren =
+  StudioProjectsProjectIdAppsPartIdPagesPageIdRoute._addFileChildren(
+    StudioProjectsProjectIdAppsPartIdPagesPageIdRouteChildren,
   )
 
 interface StudioProjectsProjectIdRouteChildren {
   StudioProjectsProjectIdReleasesRoute: typeof StudioProjectsProjectIdReleasesRoute
-  StudioProjectsProjectIdPagesPageIdRoute: typeof StudioProjectsProjectIdPagesPageIdRouteWithChildren
+  StudioProjectsProjectIdPagesPageIdRoute: typeof StudioProjectsProjectIdPagesPageIdRoute
   StudioProjectsProjectIdSettingsSplatRoute: typeof StudioProjectsProjectIdSettingsSplatRoute
+  StudioProjectsProjectIdAppsPartIdPagesPageIdRoute: typeof StudioProjectsProjectIdAppsPartIdPagesPageIdRouteWithChildren
 }
 
 const StudioProjectsProjectIdRouteChildren: StudioProjectsProjectIdRouteChildren =
   {
     StudioProjectsProjectIdReleasesRoute: StudioProjectsProjectIdReleasesRoute,
     StudioProjectsProjectIdPagesPageIdRoute:
-      StudioProjectsProjectIdPagesPageIdRouteWithChildren,
+      StudioProjectsProjectIdPagesPageIdRoute,
     StudioProjectsProjectIdSettingsSplatRoute:
       StudioProjectsProjectIdSettingsSplatRoute,
+    StudioProjectsProjectIdAppsPartIdPagesPageIdRoute:
+      StudioProjectsProjectIdAppsPartIdPagesPageIdRouteWithChildren,
   }
 
 const StudioProjectsProjectIdRouteWithChildren =

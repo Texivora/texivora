@@ -16,12 +16,14 @@ import { pageQueryOptions, pagesQueryOptions } from '../../-utils/pages';
 /** Confirms deleting a page, then reports the page to show instead. */
 export function PageDeletion({
   projectId,
+  partId,
   page,
   open,
   onOpenChange,
   onDeleted,
 }: {
   projectId: string;
+  partId: string;
   page: { id: string; name: string; revision: number } | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
@@ -35,13 +37,13 @@ export function PageDeletion({
       if (page) {
         tabs.setDraft(`${projectId}/${page.id}`, undefined);
         queryClient.removeQueries({
-          queryKey: pageQueryOptions(projectId, page.id).queryKey,
+          queryKey: pageQueryOptions(projectId, partId, page.id).queryKey,
         });
         await queryClient.invalidateQueries({
-          queryKey: pagesQueryOptions(projectId).queryKey,
+          queryKey: pagesQueryOptions(projectId, partId).queryKey,
         });
         const remaining = await queryClient.fetchQuery(
-          pagesQueryOptions(projectId),
+          pagesQueryOptions(projectId, partId),
         );
         onOpenChange(false);
 
@@ -90,6 +92,7 @@ export function PageDeletion({
                 mutation.mutate({
                   data: {
                     projectId,
+                    partId,
                     pageId: page.id,
                     expectedRevision: page.revision,
                   },

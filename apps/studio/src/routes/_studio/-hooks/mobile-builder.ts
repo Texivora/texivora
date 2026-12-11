@@ -6,5 +6,8 @@ export function useMobileBuilder() {
   const pathname = useLocation({ select: (location) => location.pathname });
   const isMobile = useIsMobile();
 
-  return isMobile && /^\/projects\/[^/]+\/pages\/[^/]+(?:\/|$)/.test(pathname);
+  return (
+    isMobile &&
+    /^\/projects\/[^/]+\/apps\/[^/]+\/pages\/[^/]+(?:\/|$)/.test(pathname)
+  );
 }

@@ -1,11 +1,11 @@
-import { Link } from '@tanstack/react-router';
-import { supportsPages } from '@texivora/kernel';
+import { Link, useParams } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import { History } from 'lucide-react';
 import type { listProjects } from '../../../../server/functions';
 import { ApplicationIcon } from '../../-components/projects/icon';
 import { StudioLayersTarget } from '../../-components/shell/header';
 import { projectTypes } from '../../-utils/project-types';
+import { webApp } from '../-utils/parts';
 import { PageNavigation } from './editor/navigation';
 
 export function ProjectTools({
@@ -17,6 +17,11 @@ export function ProjectTools({
   canManage: boolean;
   preview?: boolean;
 }) {
+  // The open app's pages, or the Web app's outside the page editor.
+  const { partId } = useParams({ strict: false });
+  const app = partId ?? webApp(project.parts)?.id;
+  const pages = canManage && !!webApp(project.parts);
+
   return (
     <>
       <div className='mb-4 flex h-10 items-center gap-2'>
@@ -33,14 +38,15 @@ export function ProjectTools({
       <p className='mb-4 text-xs font-medium text-muted-foreground'>
         {projectTypes[project.type].label}
       </p>
-      {canManage && supportsPages(project.type) && (
+      {pages && app && (
         <PageNavigation
-          key={project.id}
+          key={`${project.id}/${app}`}
           projectId={project.id}
+          partId={app}
           preview={preview}
         />
       )}
-      {canManage && supportsPages(project.type) && !preview && (
+      {pages && !preview && (
         <Button
           variant='ghost'
           size='sm'
@@ -57,9 +63,7 @@ export function ProjectTools({
           </Link>
         </Button>
       )}
-      {canManage && supportsPages(project.type) && !preview && (
-        <StudioLayersTarget />
-      )}
+      {pages && !preview && <StudioLayersTarget />}
       <div className='hidden sm:block'>
         {projectTypes[project.type].tools
           .filter((tool) => tool !== 'Pages')

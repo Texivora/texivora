@@ -199,11 +199,14 @@ function PublishForm({
   );
 }
 
+/** Publishes a project's site from the pages of its Web app, `partId`. */
 export function PublishDialog({
   project,
+  partId,
   open,
 }: {
   project: { id: string; name: string };
+  partId: string;
   open: boolean;
 }) {
   const navigate = useNavigate();
@@ -231,18 +234,27 @@ export function PublishDialog({
           </DialogDescription>
         </DialogHeader>
         <div className='-mx-1 min-h-0 flex-1 overflow-y-auto px-1'>
-          {open && <PublishPanel project={project} />}
+          {open && <PublishPanel project={project} partId={partId} />}
         </div>
       </DialogContent>
     </Dialog>
   );
 }
 
-function PublishPanel({ project }: { project: { id: string; name: string } }) {
+function PublishPanel({
+  project,
+  partId,
+}: {
+  project: { id: string; name: string };
+  partId: string;
+}) {
   const queryClient = useQueryClient();
   const releases = useQuery(releasesQueryOptions(project.id));
   // Fresh revisions, so a page saved a moment ago counts as a change.
-  const pages = useQuery({ ...pagesQueryOptions(project.id), staleTime: 0 });
+  const pages = useQuery({
+    ...pagesQueryOptions(project.id, partId),
+    staleTime: 0,
+  });
 
   async function refresh() {
     await queryClient.invalidateQueries({

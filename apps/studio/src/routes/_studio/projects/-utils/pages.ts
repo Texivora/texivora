@@ -23,18 +23,22 @@ export function pageFormValues(page: {
   };
 }
 
-export function pagesQueryOptions(projectId: string) {
+export function pagesQueryOptions(projectId: string, partId: string) {
   return {
-    queryKey: ['pages', projectId],
-    queryFn: () => listPages({ data: { projectId } }),
+    queryKey: ['pages', projectId, partId],
+    queryFn: () => listPages({ data: { projectId, partId } }),
     staleTime: 30_000,
   };
 }
 
-export function pageQueryOptions(projectId: string, pageId: string) {
+export function pageQueryOptions(
+  projectId: string,
+  partId: string,
+  pageId: string,
+) {
   return {
-    queryKey: ['page', projectId, pageId],
-    queryFn: () => getPage({ data: { projectId, pageId } }),
+    queryKey: ['page', projectId, partId, pageId],
+    queryFn: () => getPage({ data: { projectId, partId, pageId } }),
     staleTime: 30_000,
     refetchOnWindowFocus: false,
     refetchOnMount: false,

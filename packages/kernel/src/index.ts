@@ -55,6 +55,8 @@ export {
   treeOrder,
   withPageFrame,
 } from './pages';
+export type { PartKind, TargetPlatform } from './parts';
+export { appPartKinds, partKind, targetPlatform, typeParts } from './parts';
 export type {
   PageLength,
   PositionedPageDocument,

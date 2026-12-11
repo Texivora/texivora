@@ -7,8 +7,9 @@ import {
   redirect,
   useLocation,
   useNavigate,
+  useParams,
 } from '@tanstack/react-router';
-import { projectType, supportsPages } from '@texivora/kernel';
+import { projectType } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
   DropdownMenu,
@@ -46,6 +47,7 @@ import { PageCreation } from './-components/editor/page-creation';
 import { PublishButton, PublishDialog } from './-components/publish-dialog';
 import { ProjectTools } from './-components/tools';
 import { ProjectTypeChange } from './-components/type-change';
+import { webApp } from './-utils/parts';
 
 const searchSchema = z.object({
   panel: z
@@ -62,17 +64,19 @@ export const Route = createFileRoute('/_studio/projects/$projectId')({
     const project = data.applications.find(
       (item) => item.id === params.projectId,
     );
+    const web = project && webApp(project.parts);
 
     if (
       location.pathname.replace(/\/$/, '') ===
         `/projects/${params.projectId}` &&
       project &&
-      supportsPages(project.type) &&
+      web &&
       data.workspaces.some((workspace) => workspace.id === project.workspaceId)
     ) {
+      // A default Web app and its Home page share their project's ID.
       throw redirect({
-        to: '/projects/$projectId/pages/$pageId',
-        params: { projectId: project.id, pageId: project.id },
+        to: '/projects/$projectId/apps/$partId/pages/$pageId',
+        params: { projectId: project.id, partId: web.id, pageId: web.id },
         search: true,
         replace: true,
       });
@@ -85,6 +89,8 @@ export const Route = createFileRoute('/_studio/projects/$projectId')({
 
 function Project() {
   const { projectId } = Route.useParams();
+  // Pages are added to the open app, or the Web app from the project page.
+  const { partId } = useParams({ strict: false });
   const { panel, type } = Route.useSearch();
   const navigate = useNavigate();
   const initialData = Route.useLoaderData();
@@ -105,6 +111,7 @@ function Project() {
   const canManage = initialData.workspaces.some(
     (workspace) => workspace.id === project?.workspaceId,
   );
+  const web = project && webApp(project.parts);
 
   const sidebarVisible = useProjectSidebar();
   const sidebarMotion = useProjectSidebarMotion();
@@ -122,12 +129,7 @@ function Project() {
   useHotkey(
     studioKeys.publish,
     () => {
-      if (
-        canManage &&
-        project &&
-        supportsPages(project.type) &&
-        !hasOpenDialog()
-      ) {
+      if (canManage && web && !hasOpenDialog()) {
         void navigate({
           to: '.',
           search: (previous) => ({ ...previous, panel: 'publish' }),
@@ -202,9 +204,7 @@ function Project() {
           </Button>
         </StudioHeaderSlot>
         <StudioHeaderSlot name='actions'>
-          {canManage && supportsPages(project.type) && (
-            <PublishButton projectId={project.id} />
-          )}
+          {canManage && web && <PublishButton projectId={project.id} />}
           {project.externalUrl && (
             <Button variant='ghost' size='icon-sm' asChild>
               <a
@@ -341,15 +341,17 @@ function Project() {
           </div>
         )}
         {!settingsOpen && <SharingDialog />}
-        {canManage && supportsPages(project.type) && (
+        {canManage && web && (
           <PageCreation
             projectId={project.id}
+            partId={partId ?? web.id}
             open={!settingsOpen && panel === 'new-page'}
           />
         )}
-        {canManage && supportsPages(project.type) && (
+        {canManage && web && (
           <PublishDialog
             project={project}
+            partId={web.id}
             open={!settingsOpen && panel === 'publish'}
           />
         )}
