@@ -8,9 +8,6 @@ if (!pnpmPath) {
   throw new Error('Run this script with pnpm setup:local.');
 }
 
-execFileSync('docker', ['compose', 'up', '-d', '--wait', 'mailpit'], {
-  stdio: 'inherit',
-});
 const configPath = 'apps/studio/.dev.vars';
 
 if (!existsSync(configPath)) {
@@ -19,8 +16,6 @@ if (!existsSync(configPath)) {
     [
       `BETTER_AUTH_SECRET="${randomBytes(32).toString('hex')}"`,
       'BETTER_AUTH_URL="http://localhost:3000"',
-      'EMAIL_DELIVERY="mailpit"',
-      'MAILPIT_URL="http://127.0.0.1:8025"',
       '',
     ].join('\n'),
   );
@@ -42,6 +37,4 @@ execFileSync(
   ],
   { stdio: 'inherit' },
 );
-console.log(
-  'Local D1 and Mailpit are ready. Existing PostgreSQL data and environment settings were preserved.',
-);
+console.log('Local D1 is ready. Existing environment settings were preserved.');

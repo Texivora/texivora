@@ -7,8 +7,12 @@
   "vars": {
     "LOG_LEVEL": "info",
     // Public address of a published site; {slug} is the site address.
-    "SITES_URL": "http://{slug}.localhost:3002"
+    "SITES_URL": "http://{slug}.localhost:3002",
+    // Wrangler keeps local email in its Local Explorer instead of sending it.
+    "EMAIL_DELIVERY": "cloudflare",
+    "EMAIL_FROM": "invitations@texivora.com"
   },
+  "send_email": [{ "name": "EMAIL" }],
   "d1_databases": [
     {
       "binding": "DB",
