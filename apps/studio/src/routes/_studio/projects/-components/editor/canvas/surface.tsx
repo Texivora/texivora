@@ -7,6 +7,8 @@ import { cn } from '@texivora/ui/lib/utils';
 import { type Ref, useId, useState } from 'react';
 import {
   canCombine,
+  clickTarget,
+  enterTarget,
   resizeCombinedShape,
   shapeOwner,
 } from '../../../-utils/shapes';
@@ -104,8 +106,15 @@ export function PageCanvas({
                 event.target.closest<HTMLElement>('[data-element-id]')?.dataset
                   .elementId;
 
-              if (id && !selectedIds.includes(id)) {
-                onSelect(id);
+              // Right-click selects what a click would.
+              const target =
+                id &&
+                (event.ctrlKey || event.metaKey
+                  ? id
+                  : clickTarget(model, id, selectedIds));
+
+              if (target && !selectedIds.includes(target)) {
+                onSelect(target);
               }
             }
           }}
@@ -142,7 +151,7 @@ export function PageCanvas({
               marquee.cancel();
             }
           }}
-          // Double-click edits text in place, or adds text where it lands.
+          // Double-click steps into groups, edits text in place, or adds text where it lands.
           onDoubleClick={(event) => {
             if (
               preview ||
@@ -157,6 +166,15 @@ export function PageCanvas({
             const node = model.nodes.find(
               (item) => item.id === element?.dataset.elementId,
             );
+
+            // Double-clicking inside a group steps one level into it.
+            const entered = node && enterTarget(model, node.id, selectedIds);
+
+            if (entered) {
+              onSelect(entered);
+
+              return;
+            }
 
             if (node?.type === 'text') {
               onSelect(node.id);

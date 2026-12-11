@@ -93,9 +93,12 @@ export function CanvasElement(props: {
       onClick={(event) => {
         if (!preview) {
           event.stopPropagation();
+          // Ctrl/Cmd-click selects the element itself, even inside a group.
           onSelect(
-            clickTarget(model, node.id, props.selectedIds),
-            event.shiftKey || event.ctrlKey || event.metaKey,
+            event.ctrlKey || event.metaKey
+              ? node.id
+              : clickTarget(model, node.id, props.selectedIds),
+            event.shiftKey,
           );
         }
       }}
@@ -106,7 +109,8 @@ export function CanvasElement(props: {
           (event.key === 'Enter' || event.key === ' ')
         ) {
           event.preventDefault();
-          onSelect(node.id, event.shiftKey || event.ctrlKey || event.metaKey);
+          // Keyboard users reached the element itself, so it is selected.
+          onSelect(node.id, event.shiftKey);
         }
       }}
       className={cn(

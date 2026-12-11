@@ -29,9 +29,11 @@ export function KeybindingsSettings() {
         </SettingsSection>
       ))}
       <p className='text-sm text-muted-foreground'>
-        Shift-click toggles element selection. Ctrl/Cmd + mouse wheel zooms the
-        canvas. Middle-click closes a tab. Canvas tools keep normal text-entry
-        keys available while typing.
+        Clicking an element in a group selects the group; double-click to step
+        into it, or Ctrl/Cmd-click to select the element directly. Shift-click
+        toggles element selection. Ctrl/Cmd + mouse wheel zooms the canvas.
+        Middle-click closes a tab. Canvas tools keep normal text-entry keys
+        available while typing.
       </p>
     </KeybindingsSettingsLayout>
   );

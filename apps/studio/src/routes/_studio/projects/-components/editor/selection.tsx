@@ -61,8 +61,8 @@ export function SelectionInspector({
           Ungroup selection
         </Button>
         <p className='text-muted-foreground'>
-          Shift-click to change the selection. Drag a selected element to move
-          the selection together.
+          Shift-click to change the selection; double-click a group to step into
+          it. Drag a selected element to move the selection together.
         </p>
         <Button
           type='button'

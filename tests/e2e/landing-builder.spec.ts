@@ -86,7 +86,7 @@ test('builds and saves a scrollable landing page with layers, groups, typography
   await hero.click({ position: { x: 5, y: 5 } });
   await canvas
     .locator(`[data-element-id="${headingId}"]`)
-    .click({ modifiers: ['Control'], position: { x: 5, y: 5 } });
+    .click({ modifiers: ['Shift'], position: { x: 5, y: 5 } });
   await expect(
     page.getByText('2 elements selected', { exact: true }),
   ).toBeVisible();
@@ -324,7 +324,7 @@ test('preview follows the deepest action and Overview groups the edited page @po
   await expect(page.getByLabel('Preview Home', { exact: true })).toBeVisible();
   await canvas
     .locator(`[data-element-id="${first}"]`)
-    .click({ modifiers: ['Control'], position: { x: 5, y: 5 } });
+    .click({ modifiers: ['Shift'], position: { x: 5, y: 5 } });
   await expect(
     page.getByText('2 elements selected', { exact: true }),
   ).toBeVisible();
@@ -409,4 +409,80 @@ test('each page keeps its undo history and zoom while switching pages', async ({
   await expect(element).toHaveCount(0);
   await switchTo('About');
   await expect(zoom).toHaveText('200%');
+});
+
+test('clicks select groups, double-clicks step in and dragging moves the group', async ({
+  page,
+}) => {
+  await setup(page);
+  const canvas = page.getByLabel('Page canvas', { exact: true });
+  const selected = () => selectedNodeId(page);
+  await placeElement(page, 'Rectangle', 80, 80, 160, 100);
+  const firstId = (await selected())!;
+  await placeElement(page, 'Rectangle', 320, 80, 160, 100);
+  const secondId = (await selected())!;
+  const first = canvas.locator(`[data-element-id="${firstId}"]`);
+  const second = canvas.locator(`[data-element-id="${secondId}"]`);
+  await first.click({ modifiers: ['Shift'], position: { x: 5, y: 5 } });
+  await expect(
+    page.getByText('2 elements selected', { exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press('Control+g');
+  const group = canvas.locator('[data-element-group]');
+  await expect(group).toHaveCount(1);
+  const groupId = (await group.getAttribute('data-element-id'))!;
+
+  // A click on an element in the group selects the group.
+  await canvas
+    .locator('[data-element-id="root"]')
+    .click({ position: { x: 5, y: 5 } });
+  await first.click({ position: { x: 10, y: 10 } });
+  await expect.poll(selected).toBe(groupId);
+
+  // Dragging an element in the group moves the whole group.
+  const [firstBefore, secondBefore] = [
+    (await first.boundingBox())!,
+    (await second.boundingBox())!,
+  ];
+  await page.mouse.move(firstBefore.x + 10, firstBefore.y + 10);
+  await page.mouse.down();
+  await page.mouse.move(firstBefore.x + 70, firstBefore.y + 50, { steps: 8 });
+  await page.mouse.up();
+  await expect
+    .poll(async () => (await second.boundingBox())!.x)
+    .toBeGreaterThan(secondBefore.x + 30);
+  const [firstAfter, secondAfter] = [
+    (await first.boundingBox())!,
+    (await second.boundingBox())!,
+  ];
+  expect(
+    Math.abs(firstAfter.x - firstBefore.x - (secondAfter.x - secondBefore.x)),
+  ).toBeLessThan(2);
+  expect(
+    Math.abs(firstAfter.y - firstBefore.y - (secondAfter.y - secondBefore.y)),
+  ).toBeLessThan(2);
+  await expect(
+    group.locator(':scope > [data-node-children] > [data-element-id]'),
+  ).toHaveCount(2);
+  await expect.poll(selected).toBe(groupId);
+
+  // Double-click steps into the group; siblings then stay at that level.
+  await first.dblclick({ position: { x: 10, y: 10 } });
+  await expect.poll(selected).toBe(firstId);
+  await second.click({ position: { x: 10, y: 10 } });
+  await expect.poll(selected).toBe(secondId);
+
+  // Clicking outside the group returns to top-level selection.
+  await canvas
+    .locator('[data-element-id="root"]')
+    .click({ position: { x: 5, y: 5 } });
+  await second.click({ position: { x: 10, y: 10 } });
+  await expect.poll(selected).toBe(groupId);
+
+  // Ctrl/Cmd-click selects the element itself.
+  await first.click({
+    modifiers: ['ControlOrMeta'],
+    position: { x: 10, y: 10 },
+  });
+  await expect.poll(selected).toBe(firstId);
 });
