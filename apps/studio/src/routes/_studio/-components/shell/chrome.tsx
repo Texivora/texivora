@@ -17,12 +17,14 @@ import { cn } from '@texivora/ui/lib/utils';
 import { ArrowLeft, Layers, LayoutGrid } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { websiteUrl } from '../../../../lib/website';
+import { useMobileBuilder } from '../../-hooks/mobile-builder';
 import {
   useProjectSidebar,
   useProjectSidebarMotion,
 } from '../../-hooks/project-sidebar';
 import { useWorkspace } from '../../-hooks/workspace';
 import { SettingsOutlet } from '../../-settings/outlet';
+import { DesktopOnly } from '../../projects/-components/editor/desktop-only';
 import { ProjectFlyout } from '../navigation/flyout';
 import { StudioNavigation } from '../navigation/projects';
 import { WorkspaceAvatar } from '../navigation/workspace-avatar';
@@ -41,8 +43,13 @@ export function StudioChrome({ children }: { children: ReactNode }) {
   const { selected, applicationId } = useWorkspace();
   const projectSidebar = useProjectSidebar();
   const sidebarMotion = useProjectSidebarMotion();
+  const mobileBuilder = useMobileBuilder();
   const collapsed =
     Boolean(applicationId) || (state === 'collapsed' && !isMobile);
+
+  if (mobileBuilder) {
+    return <DesktopOnly />;
+  }
 
   return (
     <>

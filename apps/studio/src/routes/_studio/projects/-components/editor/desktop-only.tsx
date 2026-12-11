@@ -10,7 +10,11 @@ import { MonitorSmartphone } from 'lucide-react';
 /** Shown instead of the builder on phones, which it does not support. */
 export function DesktopOnly() {
   return (
-    <Empty className='h-full'>
+    <Empty
+      className='h-dvh w-full rounded-none bg-background'
+      role='main'
+      aria-label='Builder unavailable on mobile'
+    >
       <EmptyHeader>
         <EmptyMedia variant='icon'>
           <MonitorSmartphone />

@@ -14,6 +14,7 @@ import { ProjectDialog } from './_studio/-components/projects/creation/dialog';
 import { UpdateNotice } from './_studio/-components/shell/update-notice';
 import { Feedback } from './_studio/-feedback/feedback';
 import { feedbackQueryOptions } from './_studio/-feedback/query';
+import { useMobileBuilder } from './_studio/-hooks/mobile-builder';
 import { StudioShell } from './_studio/-layout';
 import { settingsSearchSchema } from './_studio/-settings/location';
 import { appearanceQueryOptions } from './_studio/-utils/appearance';
@@ -62,6 +63,7 @@ export const Route = createFileRoute('/_studio')({
 
 function Studio() {
   const { user, queryClient } = Route.useRouteContext();
+  const mobileBuilder = useMobileBuilder();
 
   // Before the feedback tools read their notes.
   useLayoutEffect(
@@ -74,9 +76,13 @@ function Studio() {
       <StudioShell>
         <Outlet />
       </StudioShell>
-      <ProjectDialog />
-      <Feedback />
-      <UpdateNotice />
+      {!mobileBuilder && (
+        <>
+          <ProjectDialog />
+          <Feedback />
+          <UpdateNotice />
+        </>
+      )}
     </>
   );
 }
