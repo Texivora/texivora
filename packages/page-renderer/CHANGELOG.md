@@ -1,0 +1,63 @@
+# @texivora/page-renderer
+
+## 0.1.0
+
+### Minor Changes
+
+- 7bf84df: Combine two or more shapes into one by union, subtract, intersect or exclude, from the canvas menu or the inspector. The shapes stay editable inside the combined shape, its operation can be changed in the inspector, and ungrouping splits it again. Published pages show the combined outline, with circles and rounded corners kept exact.
+- 6a7fc07: Design pages in a device frame: Desktop, Laptop, Tablet or Phone. New pages and new projects' home pages start in Desktop (migration `0014`), and published pages fill the browser window instead of a fixed-width box.
+
+  Pin elements to the left, right, center or both sides of their parent, so they follow the window on published pages. Moving and resizing keep the pins.
+
+  Align elements to each other or to their parent, and distribute three or more evenly, from the inspector or with Alt shortcuts.
+
+  Double-click the page to add text where you clicked, and double-click text to edit it in place.
+
+  The inspector puts each setting on its own row, with the label on the left and the control on the right.
+- 32a9328: Undo and redo page changes with the buttons beside Save or with `Mod+Z`, `Mod+Shift+Z` and `Mod+Y`.
+
+  Combined shapes move as one: clicking any shape inside selects the whole shape, and double-clicking picks the shape inside.
+
+  Line text up at the top, middle or bottom of its box, as well as left, center, right or justified, from icon toggles in the inspector.
+
+  The live release is served at the site's main address only; its version address redirects there. Release previews in Studio follow their links to other pages, sections and outside addresses.
+
+  On phones, the page builder shows a message that it does not work on mobile instead of a cramped editor.
+
+  Device frames have icons, the active canvas view is highlighted, canvas menu shortcuts line up on the right, and the inspector no longer scrolls sideways.
+- a4dd7e3: Rotate elements from the inspector or by dragging the handle above them, with Shift for 15 degree steps.
+
+  Every color control uses a full color picker with opacity, which opens beside the inspector. Borders can be removed, and `Mod+A` selects everything on the page.
+
+  Combined shapes with an action link from their outline on published pages.
+
+  The live release is marked with a green dot, the project type moves into the project actions menu, Save is an icon button, and the floating inspector stays below the header.
+- cc24c97: Store pages in the platform-neutral version 4 format, converting older pages on read so they look the same, and tell owners when a conversion changed something.
+- afea96a: Add `@texivora/page-renderer`, which computes element styles, content-sized page height and section anchors, and renders a page document to escaped static HTML and a deterministic stylesheet for publishing. Studio's canvas now takes its element styles from it, with no visible change.
+- 93985a1: Set a page's URL, search title and search description from the inspector. Published sites use them, and another page of the project cannot take the same URL.
+- ddfbe6e: Add site publishing operations. Migration `0009` adds page and site slugs, a live release pointer and `project_releases`. `renderSite` renders every saved page, its stylesheet and a 404 page, and the backend's `project.publish`, `project.unpublish` and `project_releases.list` store releases in the optional `SITES` R2 bucket, which Studio binds locally.
+
+### Patch Changes
+
+- 4f69401: Signing out clears unsaved drafts and undo history from the browser tab, and closing a project's tab forgets its session. Each page keeps its own undo history and zoom while switching pages. Resizing text while editing it keeps the new text. The page name and page switcher move from above the canvas into the project bar.
+
+  Elements pinned to both sides keep their size, and published pages place bottom and center pins at the bottom and middle of the window. Nested combined shapes open one level at a time and keep their parts in place, and links to a part of a combined shape go to the whole shape.
+
+  Older site addresses that look like version addresses keep working. An automatic publish no longer undoes a rollback, a page that replaces a deleted Home keeps one address, and changing a published project to CMS or API/backend takes its site offline.
+- 11e2cc8: Scale the editable shapes inside combined geometry when resizing with handles or inspector dimensions, including nested combinations and live drag previews.
+
+  Replace the entire Studio builder on phones with a full-screen unsupported message, without a header, navigation, editor controls or command shortcuts.
+
+  Fit a combined shape's box to the outline it makes, so it selects, moves and resizes by the new shape. The shapes it was made from no longer show outlines or catch clicks until you double-click into it. Combined shapes inside another combined shape no longer paint over the result, so combining combined shapes shows the new outline.
+- Updated dependencies [7bf84df]
+- Updated dependencies [6a7fc07]
+- Updated dependencies [32a9328]
+- Updated dependencies [a4dd7e3]
+- Updated dependencies [cc24c97]
+- Updated dependencies [93985a1]
+- Updated dependencies [1f15ab9]
+- Updated dependencies [4f69401]
+- Updated dependencies [ddfbe6e]
+- Updated dependencies [7fe650f]
+- Updated dependencies [f58edfd]
+  - @texivora/kernel@0.7.0

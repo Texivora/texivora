@@ -1,5 +1,62 @@
 # @texivora/backend
 
+## 0.9.0
+
+### Minor Changes
+
+- e33c1e6: Publish sites automatically on save. The first save of a never-published project opens the publish dialog with auto publish on, the Publish button shows an icon with a tooltip while auto publish is on, publishing outcomes appear as short toasts, and Mod+Alt+P opens publishing.
+- cc24c97: Store pages in the platform-neutral version 4 format, converting older pages on read so they look the same, and tell owners when a conversion changed something.
+- 93985a1: Set a page's URL, search title and search description from the inspector. Published sites use them, and another page of the project cannot take the same URL.
+- 8916b91: Download any release as a zip to host elsewhere, with a README on static hosting.
+- 1f15ab9: Roll a site back by making an earlier release live from the publish dialog or the releases page. Rollback turns auto publish off, so the next save does not replace it.
+
+  Every release has its own address while the site is published, such as `launch-v3.texivora.app` for release #3. New site addresses cannot end in `-v` and a number; sites that already have one keep it.
+
+  The publish dialog has a fixed height and shows the five newest releases, with View all opening the project's releases page. The releases page, also linked from the project sidebar, lists every release and shows a read-only preview of each one.
+- ddfbe6e: Add site publishing operations. Migration `0009` adds page and site slugs, a live release pointer and `project_releases`. `renderSite` renders every saved page, its stylesheet and a 404 page, and the backend's `project.publish`, `project.unpublish` and `project_releases.list` store releases in the optional `SITES` R2 bucket, which Studio binds locally.
+- f58edfd: The save shortcut only saves when the Save button is enabled.
+
+  The project sidebar stays open or hidden across pages, projects and reloads in a browser tab until you toggle it. It starts open on wide screens and hidden on phones, and only slides when you toggle it. Hovering a project in the rail previews it only while the sidebar is hidden.
+
+  An open project's sidebar runs the full height of the window, and the header and canvas slide over to make room for it.
+
+  The page name and page switcher sit above the page on the canvas instead of in the header, and split view's pane headers line up with the inspector header.
+
+  The canvas view switcher shows which view is active, and Mod+Alt+1, 2 and 3 switch to the page, overview and split views.
+
+  Choose the canvas view pages open in: your own default in Appearance settings, which a workspace and then a project can override. Migration `0013` adds the setting.
+
+  Delete a page from the project sidebar, with its hover button or right-click menu.
+
+### Patch Changes
+
+- 704d638: Show why a page could not be loaded instead of a guess about permissions, show the cause of unexpected failures in local development, and apply pending local D1 migrations when the dev server starts or a migration file appears.
+- 3f99166: Local development and browser tests no longer need Docker. Email sent locally stays in Wrangler's simulated Cloudflare email binding, viewable in its Local Explorer, instead of Mailpit. The `mailpit` delivery mode and `MAILPIT_URL` are removed.
+- 06c9dfa: Publish a project's saved pages from the project header: choose a site address, see the public URL and whether saved changes are live, publish changes, unpublish and review the last ten releases.
+- 4f69401: Signing out clears unsaved drafts and undo history from the browser tab, and closing a project's tab forgets its session. Each page keeps its own undo history and zoom while switching pages. Resizing text while editing it keeps the new text. The page name and page switcher move from above the canvas into the project bar.
+
+  Elements pinned to both sides keep their size, and published pages place bottom and center pins at the bottom and middle of the window. Nested combined shapes open one level at a time and keep their parts in place, and links to a part of a combined shape go to the whole shape.
+
+  Older site addresses that look like version addresses keep working. An automatic publish no longer undoes a rollback, a page that replaces a deleted Home keeps one address, and changing a published project to CMS or API/backend takes its site offline.
+- 7fe650f: Share the release storage layout through the kernel's `releaseKey`, used by Studio publishing and the new sites Worker that serves live releases on `*.texivora.app`.
+- Updated dependencies [e33c1e6]
+- Updated dependencies [7bf84df]
+- Updated dependencies [6a7fc07]
+- Updated dependencies [32a9328]
+- Updated dependencies [a4dd7e3]
+- Updated dependencies [cc24c97]
+- Updated dependencies [afea96a]
+- Updated dependencies [93985a1]
+- Updated dependencies [1f15ab9]
+- Updated dependencies [4f69401]
+- Updated dependencies [11e2cc8]
+- Updated dependencies [ddfbe6e]
+- Updated dependencies [7fe650f]
+- Updated dependencies [f58edfd]
+  - @texivora/database@0.8.0
+  - @texivora/kernel@0.7.0
+  - @texivora/page-renderer@0.1.0
+
 ## 0.8.0
 
 ### Minor Changes
