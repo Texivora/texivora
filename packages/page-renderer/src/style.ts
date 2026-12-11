@@ -137,7 +137,10 @@ export function nodeStyle(
     right: offsets?.right,
     top: offsets?.top,
     bottom: offsets?.bottom,
-    transform: offsets?.transform,
+    transform:
+      [offsets?.transform, node.rotation ? `rotate(${node.rotation}deg)` : '']
+        .filter(Boolean)
+        .join(' ') || undefined,
     width: box
       ? `${box.width}px`
       : offsets?.stretchWidth

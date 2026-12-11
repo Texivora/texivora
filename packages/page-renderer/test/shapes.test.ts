@@ -105,6 +105,22 @@ describe('shapePath', () => {
     ]);
   });
 
+  it('turns rotated shapes around their centers', () => {
+    const square = rectangle('square', 'shape', {
+      x: 50,
+      y: 0,
+      width: 100,
+      height: 100,
+    });
+    const bounds = new paper.CompoundPath(
+      shapePath(page('union', [{ ...square, rotation: 45 }]), 'shape'),
+    ).bounds;
+    const diagonal = 100 * Math.SQRT2;
+
+    expect(bounds.width).toBeCloseTo(diagonal, 1);
+    expect(bounds.x).toBeCloseTo(100 - diagonal / 2, 1);
+  });
+
   it('has no outline for other elements', () => {
     expect(shapePath(page('union', [left]), 'left')).toBe('');
   });
@@ -117,4 +133,20 @@ it('publishes a combined shape as its outline only', () => {
   expect(html).toContain('d="M');
   expect(html).not.toContain('class="e2 shape"');
   expect(css).toContain('fill:#ff0000');
+});
+
+it('links a combined shape from its outline only', () => {
+  const document = page('subtract', [left, right]);
+  document.nodes[1] = {
+    ...document.nodes[1]!,
+    action: { type: 'openUrl', url: 'https://example.com' },
+  };
+  const { html, css } = renderPage(document);
+
+  expect(html).toContain(
+    '<a href="https://example.com" aria-label="Open link"><path',
+  );
+  expect(html).not.toContain('class="action"');
+  expect(html).not.toContain('aria-hidden="true"><a');
+  expect(css).toContain('.path a{pointer-events:visiblePainted');
 });

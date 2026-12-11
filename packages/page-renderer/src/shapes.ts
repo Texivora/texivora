@@ -83,12 +83,31 @@ export function shapeBox(node: PageNode, parent: Size): Box {
   };
 }
 
+/** A shape's outline as it sits in its combined shape, turned if rotated. */
 function outline(
   document: PageDocument,
   node: PageNode,
   size: Size,
 ): PathItem | undefined {
   const box = shapeBox(node, size);
+  const path = upright(document, node, box);
+
+  if (path && node.rotation) {
+    const { Point } = shapes();
+    path.rotate(
+      node.rotation,
+      new Point(box.x + box.width / 2, box.y + box.height / 2),
+    );
+  }
+
+  return path;
+}
+
+function upright(
+  document: PageDocument,
+  node: PageNode,
+  box: Box,
+): PathItem | undefined {
   const { Path, Point, Rectangle, Size: PaperSize } = shapes();
 
   if (node.type === 'circle') {

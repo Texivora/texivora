@@ -25,7 +25,9 @@ const baseCss = [
   '.page{margin:0 auto;background-color:#ffffff}',
   '.shape{background-color:#e2e8f0}',
   '.circle{border-radius:9999px}',
-  '.path{position:absolute;inset:0;width:100%;height:100%;overflow:visible}',
+  '.path{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}',
+  // A linked combined shape takes clicks on its outline only.
+  '.path a{pointer-events:visiblePainted;cursor:pointer}',
   '.text{margin:0;font:inherit;white-space:pre-wrap;overflow-wrap:break-word}',
   '.label{white-space:pre-wrap}',
   '.action{position:absolute;inset:0;display:block}',
@@ -174,10 +176,11 @@ export function renderPage(
 
     rules.push(`.e${index}{${declarations(style)}}`);
 
-    if (link) {
-      const label =
-        node.name ?? ((node.type !== 'circle' ? node.text : '') || 'Open link');
+    const label =
+      node.name ?? ((node.type !== 'circle' ? node.text : '') || 'Open link');
 
+    // A combined shape links from its outline instead, inside its SVG.
+    if (link && !combined) {
       parts.push(
         `<a class="action" href="${escapeHtml(link)}" aria-label="${escapeHtml(label)}"></a>`,
       );
@@ -188,8 +191,9 @@ export function renderPage(
       const size = (value: PageNode['width']) =>
         value.mode === 'fixed' ? value.value : 0;
       rules.push(`.p${index}{${declarations(shapePaint(node))}}`);
+      const path = `<path class="p${index}" fill-rule="evenodd" d="${shapePath(document, node.id)}"/>`;
       parts.push(
-        `<svg class="path" viewBox="0 0 ${size(node.width)} ${size(node.height)}" preserveAspectRatio="none" aria-hidden="true"><path class="p${index}" fill-rule="evenodd" d="${shapePath(document, node.id)}"/></svg>`,
+        `<svg class="path" viewBox="0 0 ${size(node.width)} ${size(node.height)}" preserveAspectRatio="none"${link ? '' : ' aria-hidden="true"'}>${link ? `<a href="${escapeHtml(link)}" aria-label="${escapeHtml(label)}">${path}</a>` : path}</svg>`,
       );
     } else if (node.type === 'rectangle') {
       rules.push(`.c${index}{${declarations(childrenStyle(node))}}`);
