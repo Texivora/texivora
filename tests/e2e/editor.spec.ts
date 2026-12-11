@@ -190,9 +190,8 @@ test('page drafts survive settings and reject stale saves from another tab', asy
     'About us',
   );
   await page.setViewportSize({ width: 390, height: 844 });
-  await showProjectTools(page);
   await expect(
-    page.getByRole('combobox', { name: 'Select page', exact: true }),
+    page.getByRole('main', { name: 'Builder unavailable on mobile' }),
   ).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath('page-editor-mobile.png'),

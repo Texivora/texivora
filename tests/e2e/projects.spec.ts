@@ -149,11 +149,9 @@ test('project creation preserves drafts across type selection and changes profil
   ).toContainText('Pages');
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(
-    confirmation.getByRole('button', { name: 'Change to CMS', exact: true }),
-  ).toBeInViewport();
-  await confirmation.screenshot({
-    path: testInfo.outputPath('project-type-mobile.png'),
-  });
+    page.getByRole('main', { name: 'Builder unavailable on mobile' }),
+  ).toBeVisible();
+  await expect(confirmation).toHaveCount(0);
   await page.setViewportSize({ width: 1280, height: 720 });
   await confirmation.getByRole('button', { name: 'Keep Application' }).click();
   await expect(confirmation).toHaveCount(0);

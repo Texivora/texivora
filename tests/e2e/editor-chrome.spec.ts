@@ -181,6 +181,26 @@ test('draw, drag and resize positioned shapes with units, hotkeys and quick prop
     page.getByText("The builder doesn't work on mobile", { exact: true }),
   ).toBeVisible();
   await expect(page.getByLabel('Page canvas', { exact: true })).toHaveCount(0);
+  const mobileNotice = page.getByRole('main', {
+    name: 'Builder unavailable on mobile',
+  });
+  await expect(mobileNotice).toHaveCSS('width', '390px');
+  await expect(mobileNotice).toHaveCSS('height', '844px');
+  await expect(page.getByRole('banner', { name: 'Studio header' })).toHaveCount(
+    0,
+  );
+  await expect(
+    page.getByRole('complementary', { name: 'Studio tools' }),
+  ).toHaveCount(0);
+  await expect(page.getByRole('form', { name: 'Page editor' })).toHaveCount(0);
+  await page.keyboard.press('Control+k');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.reload();
+  await expect(mobileNotice).toBeVisible();
+  await expect(page.getByRole('banner', { name: 'Studio header' })).toHaveCount(
+    0,
+  );
+  await expect(page.getByRole('form', { name: 'Page editor' })).toHaveCount(0);
   await page.setViewportSize({ width: 1280, height: 720 });
   await expect(canvas.locator('[data-element-type="circle"]')).toHaveCount(1);
 });

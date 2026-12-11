@@ -52,6 +52,20 @@ test('combines shapes into one outline and splits them again', async ({
     'd',
     /^M.+c/,
   );
+  // The box fits what is left of the circle right of the rectangle, 98
+  // tall where it is cut 10 pixels past its center, and
+  // the shapes it was made from neither show nor take clicks.
+  const geometry = () =>
+    shape.evaluate((element) => {
+      const box = element as HTMLElement;
+
+      return [box.offsetLeft, box.offsetTop, box.offsetWidth, box.offsetHeight];
+    });
+  await expect.poll(geometry).toEqual([260, 71, 40, 98]);
+  await expect(canvas.locator('[data-element-type="circle"]')).toHaveCSS(
+    'pointer-events',
+    'none',
+  );
   await showProjectTools(page);
   const tree = page.getByRole('tree', { name: 'Page layers' });
   await expect(
@@ -105,11 +119,67 @@ test('combines shapes into one outline and splits them again', async ({
   await page.getByRole('option', { name: 'Union' }).click();
   await expect(canvas.locator('[data-element-shape="union"]')).toHaveCount(1);
 
+  const union = canvas.locator('[data-element-shape="union"]');
+  const width = inspector.getByRole('spinbutton', {
+    name: 'Width',
+    exact: true,
+  });
+  const originalWidth = Number(await width.inputValue());
+  const originalCircleWidth = await part.evaluate(
+    (element) => (element as HTMLElement).offsetWidth,
+  );
+  const originalPath = await union
+    .locator('[data-shape-outline] path')
+    .getAttribute('d');
+  await width.fill(String(originalWidth * 2));
+  await width.press('Tab');
+  await expect
+    .poll(() =>
+      part.evaluate((element) => (element as HTMLElement).offsetWidth),
+    )
+    .toBeCloseTo(originalCircleWidth * 2, 0);
+  await expect(union.locator('[data-shape-outline] path')).not.toHaveAttribute(
+    'd',
+    originalPath!,
+  );
+
+  // Handle resizing scales the operands during the gesture and after committing.
+  const handle = union.locator('[data-resize="se"]');
+  const handleBox = (await handle.boundingBox())!;
+  const widthBeforeDrag = await part.evaluate(
+    (element) => (element as HTMLElement).offsetWidth,
+  );
+  await page.mouse.move(
+    handleBox.x + handleBox.width / 2,
+    handleBox.y + handleBox.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(handleBox.x + 60, handleBox.y + 30, { steps: 8 });
+  await expect
+    .poll(() =>
+      part.evaluate((element) => (element as HTMLElement).offsetWidth),
+    )
+    .toBeGreaterThan(widthBeforeDrag + 5);
+  await page.mouse.up();
+  await expect
+    .poll(() =>
+      part.evaluate((element) => (element as HTMLElement).offsetWidth),
+    )
+    .toBeGreaterThan(widthBeforeDrag + 5);
+  const resizedCircleWidth = await part.evaluate(
+    (element) => (element as HTMLElement).offsetWidth,
+  );
+
   await page.getByRole('button', { name: 'Save page', exact: true }).click();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await dismissPublishOffer(page);
   await page.reload();
   await expect(canvas.locator('[data-element-shape="union"]')).toHaveCount(1);
+  await expect
+    .poll(() =>
+      part.evaluate((element) => (element as HTMLElement).offsetWidth),
+    )
+    .toBe(resizedCircleWidth);
 
   await showProjectTools(page);
   await tree
@@ -119,4 +189,59 @@ test('combines shapes into one outline and splits them again', async ({
   await page.keyboard.press('Control+Shift+g');
   await expect(canvas.locator('[data-element-shape]')).toHaveCount(0);
   await expect(canvas.locator('[data-element-type="circle"]')).toHaveCount(1);
+});
+
+test('combines combined shapes into one outline', async ({ page }) => {
+  test.setTimeout(90000);
+  await createAccount(
+    page,
+    `nested-shapes-${crypto.randomUUID()}@example.test`,
+    'Canvas owner',
+  );
+  const workspace = await createWorkspace(page, 'Nested shapes workspace');
+  await createApplication(page, workspace, 'Nested shapes');
+  await page.keyboard.press('Control+b');
+  const canvas = page.getByLabel('Page canvas', { exact: true });
+
+  // Each drawing starts on empty page, so all four land on the page.
+  await placeElement(page, 'Rectangle', 200, 150, 100, 80);
+  await placeElement(page, 'Rectangle', 170, 120, 100, 80);
+  await placeElement(page, 'Circle', 70, 180, 80, 80);
+  await placeElement(page, 'Rectangle', 60, 70, 300, 200);
+  await showProjectTools(page);
+  const tree = page.getByRole('tree', { name: 'Page layers' });
+  const top = (label: string) =>
+    tree
+      .locator(`:scope > [role="treeitem"][aria-label="${label}"]`)
+      .locator(':scope > div:not([role="group"]) button:not([aria-label])');
+  const combine = (name: string) =>
+    page
+      .getByRole('button', { name: `${name} selection`, exact: true })
+      .click();
+
+  // The big rectangle joined with the circle.
+  await top('rectangle').first().click();
+  await top('circle').click({ modifiers: ['Shift'] });
+  await combine('Union');
+  await expect(canvas.locator('[data-element-shape="union"]')).toHaveCount(1);
+  // The two other rectangles, kept where they overlap.
+  await showProjectTools(page);
+  await top('rectangle').first().click();
+  await top('rectangle')
+    .last()
+    .click({ modifiers: ['Shift'] });
+  await combine('Intersect');
+  await expect(canvas.locator('[data-element-shape="intersect"]')).toHaveCount(
+    1,
+  );
+
+  // Then one combined shape cut from the other.
+  await showProjectTools(page);
+  await top('Union').click();
+  await top('Intersect').click({ modifiers: ['Shift'] });
+  await combine('Subtract');
+  await expect(canvas.locator('[data-element-shape]')).toHaveCount(3);
+  // Only the outermost shape is painted, so the cut shows.
+  await expect(canvas.locator('[data-shape-outline]')).toHaveCount(1);
+  await expect(top('Subtract')).toHaveCount(1);
 });
