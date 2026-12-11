@@ -208,24 +208,22 @@ export function useCanvasGestures({
             },
       );
     } else if (moved) {
-      const parent = model.nodes.find(
-        (item) => item.id === current.node.parentId,
-      );
+      // The element as it is now: starting the gesture can commit an inline
+      // text edit, which this resize must keep.
+      const node =
+        model.nodes.find((item) => item.id === current.node.id) ?? current.node;
+      const parent = model.nodes.find((item) => item.id === node.parentId);
       const placed =
-        current.node.position || isFree(parent)
-          ? positionAt(current.node, draft.box, current.parentSize)
-          : current.node;
+        node.position || isFree(parent)
+          ? positionAt(node, draft.box, current.parentSize)
+          : node;
 
       onChange?.({
         ...placed,
-        width: resized(current.node.width, current.box.width, draft.box.width),
-        height: resized(
-          current.node.height,
-          current.box.height,
-          draft.box.height,
-        ),
+        width: resized(node.width, current.box.width, draft.box.width),
+        height: resized(node.height, current.box.height, draft.box.height),
       });
-      onSelect(current.node.id);
+      onSelect(node.id);
     }
   }
 
