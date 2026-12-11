@@ -148,7 +148,7 @@ Every project gets a Web app because every project already has a Home page (migr
 - Existing pages join the project's default Web app.
 - The Home page keeps the project ID as its page ID.
 - Publishing's `site_slug` and live release move from the project to the Web app's `site` target, and the sites Worker resolves a host to that target. Release files keep their bucket keys, so nothing in R2 moves.
-- The `project_starter_page` trigger is rewritten in the SQL migration to insert the default Web app and its Home page together. Drizzle snapshots do not record triggers, so this is written by hand, and `part_id` becomes required only after the backfill.
+- The `project_starter_page` trigger is rewritten in the SQL migration to insert the default Web app and its Home page together. Drizzle snapshots do not record triggers, so this is written by hand.
 
 The type column and its configuration revision stay readable during rollout, and are dropped only after a release has run on parts alone.
 
@@ -167,7 +167,7 @@ Pages move to `/projects/$projectId/apps/$partId/pages/$pageId`. A backend lives
 
 Each slice is one stacked pull request with its own changeset, tests and docs.
 
-1. **Parts foundation.** The tables, the backfill, part-scoped page routes with redirects, and releases on targets. There is no visible change for single-part projects. This comes before format slice 2, because the editor's routes and page scope change here.
+1. **Parts foundation.** The tables, the backfill, part-scoped page routes with redirects, and releases on targets. There is no visible change for single-part projects. This comes before format slice 2, because the editor's routes and page scope change here. Implemented in migration `0015`; see the decision register entry of 2026-12-11 for where it differs from this plan.
 2. **Creation and Add to project.** The starting-point step, the Add to project action, the project sidebar tree and archiving parts. Adding a Backend part creates an empty shell until data binding exists.
 3. **Copying an app.** Copying a web app into a mobile app, with the conversion report. This needs format slices 1 and 4.
 
