@@ -1,5 +1,19 @@
 # @texivora/studio
 
+## 0.10.0
+
+### Minor Changes
+
+- 6a2dfca: Add project parts and targets. Pages belong to an app part, releases and the site address to its `site` target, and project types now add or archive parts. Studio pages move to `/projects/$projectId/apps/$partId/pages/$pageId`, and old links redirect.
+
+### Patch Changes
+
+- 90e2783: Escape closes the application icon picker again after choosing a custom monogram color.
+- Updated dependencies [6a2dfca]
+  - @texivora/kernel@0.8.0
+  - @texivora/backend@0.10.0
+  - @texivora/page-renderer@0.1.1
+
 ## 0.9.0
 
 ### Minor Changes
