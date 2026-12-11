@@ -1,6 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
-import { Badge } from '@texivora/ui/components/badge';
 import { Button } from '@texivora/ui/components/button';
 import {
   Select,
@@ -19,6 +18,7 @@ import {
   type ReleaseSummary,
   releaseFilesQueryOptions,
 } from '../-utils/releases';
+import { LiveDot } from './live-dot';
 import { ReleaseActions } from './release-actions';
 
 /** The page a release serves at a path, named for the page picker. */
@@ -109,7 +109,7 @@ export function ReleasePreview({
         <h2 id='release-heading' className='text-sm font-semibold'>
           Release #{release.number}
         </h2>
-        {live && <Badge variant='outline'>Live</Badge>}
+        {live && <LiveDot label='This release is live' />}
         <div className='ml-auto flex items-center gap-2'>
           {pages.length > 1 && current && (
             <Select value={current} onValueChange={openPage}>

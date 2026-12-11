@@ -1,7 +1,7 @@
 import { Link } from '@tanstack/react-router';
-import { Badge } from '@texivora/ui/components/badge';
 import { cn } from '@texivora/ui/lib/utils';
 import type { ReleaseSummary } from '../-utils/releases';
+import { LiveDot } from './live-dot';
 
 /** Every release of a project, newest first, each opening its preview. */
 export function ReleaseList({
@@ -33,7 +33,7 @@ export function ReleaseList({
             <span className='flex items-center justify-between gap-2'>
               <span className='font-medium'>Release #{release.number}</span>
               {release.id === liveReleaseId && (
-                <Badge variant='outline'>Live</Badge>
+                <LiveDot label='This release is live' />
               )}
             </span>
             <span className='truncate text-xs text-muted-foreground'>

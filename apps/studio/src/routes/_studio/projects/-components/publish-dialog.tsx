@@ -40,6 +40,7 @@ import {
   releasesQueryOptions,
   siteUrl,
 } from '../-utils/releases';
+import { LiveDot } from './live-dot';
 import { ReleaseActions } from './release-actions';
 
 const schema = z.object({ siteSlug, autoPublish: z.boolean() });
@@ -425,7 +426,7 @@ function PublishPanel({ project }: { project: { id: string; name: string } }) {
                   · {new Date(release.createdAt).toLocaleString()}
                 </span>
                 {release.id === liveReleaseId && (
-                  <Badge variant='outline'>Live</Badge>
+                  <LiveDot label='This release is live' />
                 )}
                 <ReleaseActions
                   projectId={project.id}
