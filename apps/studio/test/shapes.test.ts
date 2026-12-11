@@ -92,6 +92,59 @@ describe('combineLayers', () => {
   });
 });
 
+describe('combining across parents', () => {
+  it('takes the bottom shape by paint order, not by document order', () => {
+    const document = createPageDocument();
+    document.nodes.push(
+      {
+        id: 'lower',
+        parentId: 'root',
+        type: 'rectangle',
+        layout: emptyLayout,
+        text: '',
+        isGroup: true,
+        ...placedGeometry({ x: 0, y: 0, width: 300, height: 300 }),
+      },
+      {
+        id: 'top',
+        parentId: 'root',
+        type: 'rectangle',
+        layout: emptyLayout,
+        text: '',
+        appearance: { fill: '#0000ff' },
+        ...placedGeometry({ x: 50, y: 50, width: 100, height: 100 }),
+      },
+      {
+        id: 'inner',
+        parentId: 'lower',
+        type: 'rectangle',
+        layout: emptyLayout,
+        text: '',
+        appearance: { fill: '#00ff00' },
+        ...placedGeometry({ x: 0, y: 0, width: 100, height: 100 }),
+      },
+    );
+    const { document: combined, ids } = combineLayers(
+      document,
+      ['top', 'inner'],
+      'subtract',
+      {
+        root: { x: 0, y: 0, width: 1440, height: 1024 },
+        lower: { x: 0, y: 0, width: 300, height: 300 },
+        top: { x: 50, y: 50, width: 100, height: 100 },
+        inner: { x: 0, y: 0, width: 100, height: 100 },
+      },
+    );
+    const shape = combined.nodes.find((node) => node.id === ids[0])!;
+    const operands = combined.nodes.filter((node) => node.parentId === ids[0]);
+
+    expect(shape.type === 'rectangle' && shape.appearance?.fill).toBe(
+      '#00ff00',
+    );
+    expect(operands.map((node) => node.id)).toEqual(['inner', 'top']);
+  });
+});
+
 describe('clickTarget', () => {
   it('selects the whole combined shape until a shape inside is chosen', () => {
     const { document, ids } = combineLayers(
@@ -106,6 +159,39 @@ describe('clickTarget', () => {
     expect(clickTarget(document, 'circle', [shape])).toBe(shape);
     expect(clickTarget(document, 'circle', ['square'])).toBe('circle');
     expect(clickTarget(document, 'text', [])).toBe('text');
+  });
+
+  it('opens nested combined shapes one level at a time', () => {
+    const { document, ids } = combineLayers(
+      page(),
+      ['square', 'circle'],
+      'subtract',
+      bounds,
+    );
+    const inner = ids[0]!;
+    const nested = {
+      ...document,
+      nodes: [
+        ...document.nodes.map((node) =>
+          node.id === inner ? { ...node, parentId: 'outer' } : node,
+        ),
+        {
+          id: 'outer',
+          parentId: 'root',
+          type: 'rectangle' as const,
+          layout: emptyLayout,
+          text: '',
+          isGroup: true,
+          operation: 'union' as const,
+          ...placedGeometry({ x: 0, y: 0, width: 300, height: 300 }),
+        },
+      ],
+    };
+
+    expect(clickTarget(nested, 'circle', [])).toBe('outer');
+    expect(clickTarget(nested, 'circle', ['outer'])).toBe('outer');
+    expect(clickTarget(nested, 'circle', [inner])).toBe(inner);
+    expect(clickTarget(nested, 'circle', ['square'])).toBe('circle');
   });
 });
 
@@ -235,5 +321,71 @@ describe('fitCombinedShapes', () => {
     expect(circle.position).toMatchObject({ x: 0, y: 0 });
     expect(currentPageDocument.safeParse(fitted).success).toBe(true);
     expect(fitCombinedShapes(fitted)).toBe(fitted);
+  });
+
+  it('keeps the size of parts sized relative to the shape', () => {
+    const { document, ids } = combineLayers(
+      page(),
+      ['square', 'circle'],
+      'union',
+      bounds,
+    );
+    const relative = {
+      ...document,
+      nodes: document.nodes.map((node) => {
+        if (node.id === 'square') {
+          return { ...node, width: { mode: 'relative' as const, percent: 50 } };
+        }
+
+        if (node.id === 'circle') {
+          return {
+            ...node,
+            width: { mode: 'fixed' as const, value: 10 },
+            position: { ...node.position!, x: 0, y: 0 },
+          };
+        }
+
+        return node;
+      }),
+    };
+    const once = fitCombinedShapes(relative);
+    const twice = fitCombinedShapes(once);
+    const shape = once.nodes.find((node) => node.id === ids[0])!;
+    const square = once.nodes.find((node) => node.id === 'square')!;
+
+    // Half of the 150 px wide shape, kept once the box shrinks to it.
+    expect(square.width).toEqual({ mode: 'fixed', value: 75 });
+    expect(shape.width.mode === 'fixed' && shape.width.value).toBeCloseTo(75);
+    expect(twice).toBe(once);
+  });
+
+  it('fits shapes laid out by a stack without giving them a position', () => {
+    const { document, ids } = combineLayers(
+      page(),
+      ['square', 'circle'],
+      'intersect',
+      bounds,
+    );
+    const id = ids[0]!;
+    const flowing = {
+      ...document,
+      nodes: document.nodes.map((node) => {
+        if (node.id !== id) {
+          return node;
+        }
+
+        const { position: _position, ...rest } = node;
+
+        return rest;
+      }),
+    };
+    const fitted = fitCombinedShapes(flowing);
+    const shape = fitted.nodes.find((node) => node.id === id)!;
+
+    expect(shape.position).toBeUndefined();
+    expect(shape.width.mode === 'fixed' && shape.width.value).toBeCloseTo(50);
+    expect(
+      fitted.nodes.find((node) => node.id === 'square')?.position,
+    ).toMatchObject({ x: -50, y: -50 });
   });
 });

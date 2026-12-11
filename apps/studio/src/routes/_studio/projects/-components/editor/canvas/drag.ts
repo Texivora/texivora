@@ -167,7 +167,19 @@ export function useElementDrag({
 
         const offset = monitor.getDifferenceFromInitialOffset();
 
-        if (node.parentId !== null && target.current && offset) {
+        // Parts of a combined shape may reach past its fitted box, so
+        // moving them within it keeps them inside.
+        const withinShape =
+          node.type === 'rectangle' &&
+          node.operation !== undefined &&
+          item.nodes.every((selected) => selected.node.parentId === node.id);
+
+        if (
+          node.parentId !== null &&
+          !withinShape &&
+          target.current &&
+          offset
+        ) {
           const bounds = target.current.getBoundingClientRect();
           const delta = snapMovement(
             item.pageBounds,
@@ -200,6 +212,12 @@ export function useElementDrag({
 
         const bounds = target.current.getBoundingClientRect();
         const scale = bounds.width / target.current.offsetWidth || 1;
+        // Combined shapes fit their outline, so their parts can start before
+        // its box; elsewhere elements stay inside their parent.
+        const least =
+          node.type === 'rectangle' && node.operation !== undefined
+            ? -100000
+            : 0;
         const delta = snapMovement(item.pageBounds, item.nodes, item.targets, {
           x: pointer.x - initial.x,
           y: pointer.y - initial.y,
@@ -211,13 +229,19 @@ export function useElementDrag({
               x: roundCoordinate(
                 Math.min(
                   100000,
-                  Math.max(0, (selected.left + delta.x - bounds.left) / scale),
+                  Math.max(
+                    least,
+                    (selected.left + delta.x - bounds.left) / scale,
+                  ),
                 ),
               ),
               y: roundCoordinate(
                 Math.min(
                   100000,
-                  Math.max(0, (selected.top + delta.y - bounds.top) / scale),
+                  Math.max(
+                    least,
+                    (selected.top + delta.y - bounds.top) / scale,
+                  ),
                 ),
               ),
               width: selected.width / scale,

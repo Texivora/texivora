@@ -71,10 +71,14 @@ export function CanvasElement(props: {
     (props.selectedIds.includes(node.id) ||
       (props.selectedIds.length === 0 && selectedId === node.id));
 
+  // Parts of a closed combined shape are not there to select.
+  const hiddenPart = part && !entered && !selected;
+
   return (
     <div
       ref={sourceRef}
       data-element-id={node.id}
+      data-hidden-part={hiddenPart ? '' : undefined}
       data-element-type={node.type}
       data-element-group={
         node.type === 'rectangle' && node.isGroup ? true : undefined
@@ -116,7 +120,7 @@ export function CanvasElement(props: {
         !preview && (tool === 'select' ? 'cursor-move' : 'cursor-crosshair'),
         !preview && 'outline outline-1 outline-border',
         !preview && entered && 'outline-dashed',
-        part && !entered && !selected && 'pointer-events-none outline-none',
+        hiddenPart && 'pointer-events-none outline-none',
         preview && part && 'invisible',
         selected && 'outline-2 outline-primary',
         dragging && 'opacity-30',

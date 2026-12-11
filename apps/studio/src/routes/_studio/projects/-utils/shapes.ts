@@ -88,47 +88,88 @@ export function shapeOperationOf(action: ShapeAction) {
   return action.slice('shape-'.length) as ShapeOperation;
 }
 
-/**
- * The outermost combined shape an element is part of, or undefined when it
- * is not inside one.
- */
-export function shapeOwner(document: PageDocument, nodeId: string) {
-  let owner: string | undefined;
+/** The combined shapes an element is part of, outermost first. */
+function shapeOwners(document: PageDocument, nodeId: string) {
+  const owners: string[] = [];
   let node = document.nodes.find((item) => item.id === nodeId);
 
   while (node?.parentId) {
     const parent = document.nodes.find((item) => item.id === node!.parentId);
 
     if (parent?.type === 'rectangle' && parent.operation) {
-      owner = parent.id;
+      owners.unshift(parent.id);
     }
 
     node = parent;
   }
 
-  return owner;
+  return owners;
+}
+
+/**
+ * The outermost combined shape an element is part of, or undefined when it
+ * is not inside one.
+ */
+export function shapeOwner(document: PageDocument, nodeId: string) {
+  return shapeOwners(document, nodeId)[0];
+}
+
+/** Whether an element sits somewhere inside another. */
+function isInside(document: PageDocument, nodeId: string, ancestorId: string) {
+  let parentId = document.nodes.find((item) => item.id === nodeId)?.parentId;
+
+  while (parentId) {
+    if (parentId === ancestorId) {
+      return true;
+    }
+
+    parentId = document.nodes.find((item) => item.id === parentId)?.parentId;
+  }
+
+  return false;
 }
 
 /**
  * What clicking an element selects. Shapes inside a combined shape act as
  * the whole shape, as in Figma, until one of them was chosen by
- * double-clicking or from the layers; then clicks pick between them.
+ * double-clicking or from the layers; then clicks pick between them. Nested
+ * combined shapes open one level at a time.
  */
 export function clickTarget(
   document: PageDocument,
   nodeId: string,
   selectedIds: string[],
 ) {
-  const owner = shapeOwner(document, nodeId);
+  const owners = shapeOwners(document, nodeId);
+  let level = owners[0];
 
-  if (
-    !owner ||
-    selectedIds.some((id) => id !== owner && shapeOwner(document, id) === owner)
-  ) {
-    return nodeId;
+  while (level) {
+    const current = level;
+    const entered = selectedIds.some(
+      (id) => id !== current && isInside(document, id, current),
+    );
+
+    if (!entered) {
+      return current;
+    }
+
+    // The clicked element's ancestor directly inside this combined shape.
+    let child = nodeId;
+
+    while (
+      document.nodes.find((item) => item.id === child)?.parentId !== current
+    ) {
+      child = document.nodes.find((item) => item.id === child)!.parentId!;
+    }
+
+    if (!owners.includes(child)) {
+      return child;
+    }
+
+    level = child;
   }
 
-  return owner;
+  return nodeId;
 }
 
 /** Whether a selection action combines shapes. */
@@ -234,12 +275,11 @@ function fitCombinedShape(document: PageDocument, id: string) {
 
   if (
     node?.type !== 'rectangle' ||
-    !node.position ||
     !bounds ||
     node.width.mode !== 'fixed' ||
     node.height.mode !== 'fixed' ||
-    node.position.horizontal === 'stretch' ||
-    node.position.vertical === 'stretch'
+    node.position?.horizontal === 'stretch' ||
+    node.position?.vertical === 'stretch'
   ) {
     return document;
   }
@@ -264,10 +304,19 @@ function fitCombinedShape(document: PageDocument, id: string) {
     ...document,
     nodes: document.nodes.map((item): PageNode => {
       if (item.id === id) {
-        return {
+        const resized = {
           ...node,
           width: { ...width, value: fitted.width },
           height: { ...height, value: fitted.height },
+        };
+
+        // In a stack, the flow places the shape; only its size changes.
+        if (!position) {
+          return resized;
+        }
+
+        return {
+          ...resized,
           position: {
             ...position,
             x:
@@ -296,10 +345,24 @@ function fitCombinedShape(document: PageDocument, id: string) {
 
       const box = shapeBox(item, size);
 
+      // Sizes relative to the shape, and stretched edges, would change with
+      // its box, so the parts keep the size they resolve to now.
       return {
         ...item,
+        width: { mode: 'fixed', value: box.width },
+        height: { mode: 'fixed', value: box.height },
         position: anchoredPosition(
-          item.position,
+          {
+            ...item.position,
+            horizontal:
+              item.position.horizontal === 'stretch'
+                ? 'left'
+                : item.position.horizontal,
+            vertical:
+              item.position.vertical === 'stretch'
+                ? 'top'
+                : item.position.vertical,
+          },
           { ...box, x: box.x - bounds.x, y: box.y - bounds.y },
           fitted,
         ),

@@ -1,9 +1,10 @@
-import type { PageDocument } from '@texivora/kernel';
+import { type PageDocument, treeOrder } from '@texivora/kernel';
 
 export function selectionRoots(document: PageDocument, ids: string[]) {
   const selected = new Set(ids);
 
-  return document.nodes.filter((node) => {
+  // In paint order, bottom first, even across parents.
+  return treeOrder(document.nodes).filter((node) => {
     if (node.parentId === null || !selected.has(node.id)) {
       return false;
     }

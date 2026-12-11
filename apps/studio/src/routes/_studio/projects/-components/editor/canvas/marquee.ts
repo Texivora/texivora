@@ -102,6 +102,7 @@ export function useMarquee({
 
         return (
           element.getAttribute('aria-label') !== 'Page bounds' &&
+          !element.hasAttribute('data-hidden-part') &&
           bounds.right >= left &&
           bounds.left <= right &&
           bounds.bottom >= top &&

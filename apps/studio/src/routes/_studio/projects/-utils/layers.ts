@@ -190,11 +190,9 @@ export function groupLayers(
       height: Math.max(...boxes.map((box) => box.y + box.height)) - y,
     },
   );
-  const nodes = document.nodes.map((node) => {
-    if (!selected.has(node.id)) {
-      return node;
-    }
-
+  // The grouped elements keep the order they painted in, even when they
+  // came from different parents.
+  const grouped = roots.map((node) => {
     const box = bounds[node.id]!;
 
     return placeNode({ ...node, parentId: id }, group, {
@@ -203,8 +201,12 @@ export function groupLayers(
       y: box.y - y,
     });
   });
+  const nodes = document.nodes.filter((node) => !selected.has(node.id));
 
-  return { document: { ...document, nodes: [...nodes, group] }, ids: [id] };
+  return {
+    document: { ...document, nodes: [...nodes, ...grouped, group] },
+    ids: [id],
+  };
 }
 
 /** The nearest rectangle that contains every node, so a group stays inside it. */

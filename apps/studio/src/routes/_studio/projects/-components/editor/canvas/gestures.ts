@@ -1,6 +1,7 @@
 import type { PageDocument, PageNode, PageSize } from '@texivora/kernel';
 import { type MouseEvent, type PointerEvent, useRef, useState } from 'react';
 import { isFree, positionAt } from '../../../-utils/layers';
+import { shapeOwner } from '../../../-utils/shapes';
 import { drawBox, resizeBox } from './geometry';
 
 type Box = ReturnType<typeof drawBox>;
@@ -88,7 +89,13 @@ export function useCanvasGestures({
         : model.nodes.find((item) => item.id === node.parentId)!
       : model.nodes.find((item) => item.id === node.parentId)!;
 
-    // New elements land beside a combined shape, not inside it.
+    // New elements land beside a combined shape, not inside it or its parts.
+    const owner = creating ? shapeOwner(model, parentNode.id) : undefined;
+
+    if (owner) {
+      parentNode = model.nodes.find((item) => item.id === owner)!;
+    }
+
     while (
       creating &&
       parentNode.type === 'rectangle' &&
