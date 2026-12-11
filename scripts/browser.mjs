@@ -53,8 +53,6 @@ const directory = mkdtempSync(path.join(temporaryRoot, 'texivora-browser-'));
 environment.BROWSER_TEST_RUN_DIR = directory;
 
 try {
-  run('docker', ['compose', 'up', '-d', '--wait', 'mailpit']);
-
   for (const app of ['studio', 'website']) {
     const builtPath = path.join(
       root,

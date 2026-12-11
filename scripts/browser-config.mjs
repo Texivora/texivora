@@ -38,11 +38,13 @@ export function browserWorkerConfig(app, built, root) {
       ? {
           vars: {
             BETTER_AUTH_URL: studioOrigin,
-            EMAIL_DELIVERY: 'mailpit',
-            MAILPIT_URL: 'http://127.0.0.1:8025',
+            // Wrangler keeps sent email in its Local Explorer for the tests.
+            EMAIL_DELIVERY: 'cloudflare',
+            EMAIL_FROM: 'studio@example.test',
             LOG_LEVEL: 'warn',
             SITES_URL: `http://{slug}.localhost:${new URL(sitesOrigin).port}`,
           },
+          send_email: [{ name: 'EMAIL' }],
           d1_databases: [
             {
               ...database,
