@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import {
+  chooseProjectType,
   createAccount,
   createApplication,
   createWorkspace,
@@ -86,9 +87,6 @@ test('empty tabs, middle close and global creation commands share one Studio hea
   const view = await header
     .getByRole('radiogroup', { name: 'Canvas view' })
     .boundingBox();
-  const type = await header
-    .getByRole('combobox', { name: 'Project type' })
-    .boundingBox();
   const save = await header
     .getByRole('button', { name: 'Save page' })
     .boundingBox();
@@ -98,8 +96,7 @@ test('empty tabs, middle close and global creation commands share one Studio hea
   expect(toggle!.x).toBeLessThan(tabs!.x);
   expect(search!.x).toBeGreaterThanOrEqual(tabs!.x + tabs!.width);
   expect(view!.x).toBeGreaterThan(search!.x);
-  expect(type!.x).toBeGreaterThan(view!.x);
-  expect(save!.x).toBeGreaterThan(type!.x);
+  expect(save!.x).toBeGreaterThan(view!.x);
   expect(menu!.x).toBeGreaterThan(save!.x);
   await header
     .getByRole('tablist')
@@ -184,10 +181,7 @@ test('project shortcuts, page commands, contextual settings and direct profile s
     settings.getByText('Share project', { exact: true }),
   ).toBeVisible();
   await page.keyboard.press('Escape');
-  await page
-    .getByRole('combobox', { name: 'Project type', exact: true })
-    .click();
-  await page.getByRole('option', { name: 'CMS', exact: true }).click();
+  await chooseProjectType(page, 'CMS');
   await page
     .getByRole('button', { name: 'Change to CMS', exact: true })
     .click();
