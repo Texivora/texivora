@@ -1,5 +1,18 @@
 # @texivora/ui
 
+## 0.5.0
+
+### Minor Changes
+
+- e33c1e6: Publish sites automatically on save. The first save of a never-published project opens the publish dialog with auto publish on, the Publish button shows an icon with a tooltip while auto publish is on, publishing outcomes appear as short toasts, and Mod+Alt+P opens publishing.
+- a4dd7e3: Rotate elements from the inspector or by dragging the handle above them, with Shift for 15 degree steps.
+
+  Every color control uses a full color picker with opacity, which opens beside the inspector. Borders can be removed, and `Mod+A` selects everything on the page.
+
+  Combined shapes with an action link from their outline on published pages.
+
+  The live release is marked with a green dot, the project type moves into the project actions menu, Save is an icon button, and the floating inspector stays below the header.
+
 ## 0.4.0
 
 ### Minor Changes

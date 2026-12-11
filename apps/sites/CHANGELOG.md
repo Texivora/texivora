@@ -1,0 +1,43 @@
+# @texivora/sites
+
+## 0.1.0
+
+### Minor Changes
+
+- 32a9328: Undo and redo page changes with the buttons beside Save or with `Mod+Z`, `Mod+Shift+Z` and `Mod+Y`.
+
+  Combined shapes move as one: clicking any shape inside selects the whole shape, and double-clicking picks the shape inside.
+
+  Line text up at the top, middle or bottom of its box, as well as left, center, right or justified, from icon toggles in the inspector.
+
+  The live release is served at the site's main address only; its version address redirects there. Release previews in Studio follow their links to other pages, sections and outside addresses.
+
+  On phones, the page builder shows a message that it does not work on mobile instead of a cramped editor.
+
+  Device frames have icons, the active canvas view is highlighted, canvas menu shortcuts line up on the right, and the inspector no longer scrolls sideways.
+- 1f15ab9: Roll a site back by making an earlier release live from the publish dialog or the releases page. Rollback turns auto publish off, so the next save does not replace it.
+
+  Every release has its own address while the site is published, such as `launch-v3.texivora.app` for release #3. New site addresses cannot end in `-v` and a number; sites that already have one keep it.
+
+  The publish dialog has a fixed height and shows the five newest releases, with View all opening the project's releases page. The releases page, also linked from the project sidebar, lists every release and shows a read-only preview of each one.
+- 7fe650f: Share the release storage layout through the kernel's `releaseKey`, used by Studio publishing and the new sites Worker that serves live releases on `*.texivora.app`.
+
+### Patch Changes
+
+- 4f69401: Signing out clears unsaved drafts and undo history from the browser tab, and closing a project's tab forgets its session. Each page keeps its own undo history and zoom while switching pages. Resizing text while editing it keeps the new text. The page name and page switcher move from above the canvas into the project bar.
+
+  Elements pinned to both sides keep their size, and published pages place bottom and center pins at the bottom and middle of the window. Nested combined shapes open one level at a time and keep their parts in place, and links to a part of a combined shape go to the whole shape.
+
+  Older site addresses that look like version addresses keep working. An automatic publish no longer undoes a rollback, a page that replaces a deleted Home keeps one address, and changing a published project to CMS or API/backend takes its site offline.
+- Updated dependencies [7bf84df]
+- Updated dependencies [6a7fc07]
+- Updated dependencies [32a9328]
+- Updated dependencies [a4dd7e3]
+- Updated dependencies [cc24c97]
+- Updated dependencies [93985a1]
+- Updated dependencies [1f15ab9]
+- Updated dependencies [4f69401]
+- Updated dependencies [ddfbe6e]
+- Updated dependencies [7fe650f]
+- Updated dependencies [f58edfd]
+  - @texivora/kernel@0.7.0
