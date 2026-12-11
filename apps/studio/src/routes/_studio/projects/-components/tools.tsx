@@ -1,4 +1,7 @@
+import { Link } from '@tanstack/react-router';
 import { supportsPages } from '@texivora/kernel';
+import { Button } from '@texivora/ui/components/button';
+import { History } from 'lucide-react';
 import type { listProjects } from '../../../../server/functions';
 import { ApplicationIcon } from '../../-components/projects/icon';
 import { StudioLayersTarget } from '../../-components/shell/header';
@@ -36,6 +39,23 @@ export function ProjectTools({
           projectId={project.id}
           preview={preview}
         />
+      )}
+      {canManage && supportsPages(project.type) && !preview && (
+        <Button
+          variant='ghost'
+          size='sm'
+          className='mb-3 w-full justify-start'
+          asChild
+        >
+          <Link
+            to='/projects/$projectId/releases'
+            params={{ projectId: project.id }}
+            activeProps={{ className: 'bg-accent' }}
+          >
+            <History className='size-4' />
+            Releases
+          </Link>
+        </Button>
       )}
       {canManage && supportsPages(project.type) && !preview && (
         <StudioLayersTarget />

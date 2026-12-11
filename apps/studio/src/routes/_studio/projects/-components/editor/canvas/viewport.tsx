@@ -6,6 +6,7 @@ import {
   useRef,
   useState,
 } from 'react';
+import { CanvasScaleContext } from './scale';
 
 export function CanvasViewport({
   children,
@@ -48,7 +49,7 @@ export function CanvasViewport({
         Math.min(
           4,
           (box.clientWidth - 64) / Math.max(1, board.offsetWidth),
-          (box.clientHeight - 120) /
+          (box.clientHeight - 152) /
             Math.max(
               1,
               centered ? Math.min(800, board.offsetHeight) : board.offsetHeight,
@@ -163,12 +164,16 @@ export function CanvasViewport({
     >
       <div
         className={cn(
-          'flex min-h-full min-w-full w-max p-8 pb-24',
+          'flex min-h-full min-w-full w-max p-8 pt-14 pb-24',
           centered && 'items-center justify-center',
         )}
       >
-        <div ref={content} className='w-max shrink-0' style={{ zoom: scale }}>
-          {children}
+        <div
+          ref={content}
+          className='relative w-max shrink-0'
+          style={{ zoom: scale }}
+        >
+          <CanvasScaleContext value={scale}>{children}</CanvasScaleContext>
         </div>
       </div>
     </div>

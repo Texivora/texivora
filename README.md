@@ -30,7 +30,7 @@ Stage 1 central management is deployed at studio.texivora.com, with invitation-o
 
 ## Run locally
 
-Install Node.js 24 or newer, pnpm as declared in `package.json`, and Docker with its Linux engine running. From the repository root:
+Install Node.js 24 or newer and pnpm as declared in `package.json`. From the repository root:
 
 ```sh
 pnpm install --frozen-lockfile
@@ -38,7 +38,7 @@ pnpm setup:local
 pnpm dev
 ```
 
-`pnpm dev` runs Studio at `http://localhost:3000` and Website at `http://localhost:3001`. Use `/signup` to create an account or `/login` to sign in. Email verification is temporarily disabled. Application invitations are captured in the local inbox at `http://localhost:8025` and are not delivered to real recipients. Production uses Cloudflare email delivery; see [delivery configuration](docs/development.md#email-delivery). D1 runs locally through Wrangler, with persisted SQLite state under the ignored Studio `.wrangler` directory. Docker is used only for the local Mailpit inbox. Setup generates an ignored `apps/studio/.dev.vars` with a random auth secret and preserves an existing file.
+`pnpm dev` runs Studio at `http://localhost:3000` and Website at `http://localhost:3001`. Use `/signup` to create an account or `/login` to sign in. Email verification is temporarily disabled. Application invitations are not delivered to real recipients: Wrangler keeps them, and its Local Explorer at `http://localhost:3000/cdn-cgi/local/explorer` lists them under Email. Production uses Cloudflare email delivery; see [delivery configuration](docs/development.md#email-delivery). D1 runs locally through Wrangler, with persisted SQLite state under the ignored Studio `.wrangler` directory. Setup generates an ignored `apps/studio/.dev.vars` with a random auth secret and preserves an existing file.
 
 Create a workspace, register two applications, and share one with a second account. The client receives read access to that application only. See [development](docs/development.md) for checks and [Stage 1 implementation status](docs/stage-one.md) for boundaries and remaining alpha work.
 

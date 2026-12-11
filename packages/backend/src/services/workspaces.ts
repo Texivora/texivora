@@ -5,7 +5,11 @@ import {
   invitations,
   workspaces,
 } from '@texivora/database/schema';
-import { AccessDeniedError, workspaceInput } from '@texivora/kernel';
+import {
+  AccessDeniedError,
+  type CanvasView,
+  workspaceInput,
+} from '@texivora/kernel';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { Actor } from './actor';
@@ -51,6 +55,7 @@ const makeWorkspaces = Effect.gen(function* () {
           id: workspaces.id,
           name: workspaces.name,
           imageKey: workspaces.imageKey,
+          canvasView: workspaces.canvasView,
         })
         .from(workspaces)
         .where(
@@ -65,9 +70,10 @@ const makeWorkspaces = Effect.gen(function* () {
         .orderBy(asc(workspaces.name), asc(workspaces.id)),
     );
 
-    return records.map(({ id, name, imageKey }) => ({
+    return records.map(({ id, name, imageKey, canvasView }) => ({
       id,
       name,
+      canvasView,
       imageUrl: imageKey
         ? `/api/workspaces/${encodeURIComponent(id)}/image?v=${encodeURIComponent(imageKey.split('/').at(-1) ?? '')}`
         : null,
@@ -100,6 +106,28 @@ const makeWorkspaces = Effect.gen(function* () {
     );
 
     return previous.imageKey;
+  });
+
+  const setCanvasView = Effect.fnUntraced(function* (
+    workspaceId: string,
+    canvasView: CanvasView | null,
+  ) {
+    const { id: actorId } = yield* Actor;
+    yield* database.commit(ownsWorkspace(actorId, workspaceId), [
+      db
+        .update(workspaces)
+        .set({ canvasView })
+        .where(eq(workspaces.id, workspaceId)),
+      db.insert(auditEvents).values({
+        id: crypto.randomUUID(),
+        actorId,
+        workspaceId,
+        operation: 'workspace.canvas_view_changed',
+        executionId: execution.id,
+      }),
+    ]);
+
+    return { canvasView };
   });
 
   const saveWorkspace = Effect.fnUntraced(function* (
@@ -178,6 +206,7 @@ const makeWorkspaces = Effect.gen(function* () {
     requireWorkspaceOwner,
     listWorkspaces,
     setWorkspaceImage,
+    setCanvasView,
     saveWorkspace,
     deleteWorkspace,
   };

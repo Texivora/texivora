@@ -1,11 +1,21 @@
 import type { PageDocument, PageNode } from '@texivora/kernel';
+import {
+  actionHref,
+  childrenStyle,
+  nodeStyle,
+  sectionAnchors,
+  shapePaint,
+  shapePath,
+} from '@texivora/page-renderer';
 import { Button } from '@texivora/ui/components/button';
 import { cn } from '@texivora/ui/lib/utils';
-import type { CSSProperties } from 'react';
+import { type CSSProperties, useMemo } from 'react';
+import { clickTarget } from '../../../-utils/shapes';
 import { useElementDrag } from './drag';
-import { contentHeight, cssLength } from './geometry';
 import type { CanvasDraft } from './gestures';
 import { ResizeHandles } from './handles';
+import { RotateHandle } from './rotate-handle';
+import { TextEditor } from './text-editor';
 
 export function CanvasElement(props: {
   node: PageNode;
@@ -22,67 +32,59 @@ export function CanvasElement(props: {
   onSelection?: ((ids: string[]) => void) | undefined;
   onChangeNodes?: ((nodes: PageNode[]) => void) | undefined;
   onFollow?: ((pageId: string) => void) | undefined;
+  /** The text element being edited in place, if any. */
+  editingId?: string | null;
+  onEditDone?: ((node: PageNode, text: string) => void) | undefined;
 }) {
   const { node, model, selectedId, preview, tool, draft, onSelect } = props;
   const { sourceRef, targetRef, dragging, over } = useElementDrag({
     ...props,
-    enabled: !preview && tool === 'select' && !draft,
+    enabled:
+      !preview &&
+      tool === 'select' &&
+      !draft &&
+      props.editingId !== node.id &&
+      clickTarget(model, node.id, props.selectedIds) === node.id,
   });
   const isRoot = node.parentId === null;
   const following = preview && props.interactive !== false;
-  const parent = model.nodes.find((item) => item.id === node.parentId);
-  const free = parent?.type === 'rectangle' && parent.layout === 'free';
   const box = draft?.id === node.id && !draft.creating ? draft.box : null;
+  const combined = node.type === 'rectangle' && node.operation !== undefined;
+  const parent = model.nodes.find((item) => item.id === node.parentId);
+  // Shapes inside a combined shape only lend it their outline.
+  const part = parent?.type === 'rectangle' && parent.operation !== undefined;
+  // Until one of them is chosen, they draw no outline and take no clicks, so
+  // only the combined outline is there to select.
+  const entered =
+    part && clickTarget(model, node.id, props.selectedIds) === node.id;
   const style: CSSProperties = {
-    position: isRoot ? 'relative' : free ? 'absolute' : 'relative',
-    flexShrink: 0,
-    left: free ? (box?.x ?? node.x) : undefined,
-    top: free ? (box?.y ?? node.y) : undefined,
-    width: box
-      ? `${box.width}px`
-      : isRoot && node.width.unit === '%'
-        ? `${12 * node.width.value}px`
-        : cssLength(node.width),
-    height:
-      isRoot && node.type === 'rectangle' && node.sizing === 'content'
-        ? `${contentHeight(model, node.id)}px`
-        : box
-          ? `${box.height}px`
-          : isRoot && node.height.unit === '%'
-            ? `${8 * node.height.value}px`
-            : cssLength(node.height),
-    backgroundColor: node.appearance?.fill,
-    color: node.appearance?.color,
-    borderColor: node.appearance?.borderColor,
-    borderWidth: node.appearance?.borderWidth,
-    borderStyle: node.appearance?.borderWidth ? 'solid' : undefined,
-    borderRadius: node.type === 'circle' ? undefined : node.appearance?.radius,
-    opacity: node.appearance?.opacity,
-    fontFamily: node.appearance?.fontFamily,
-    fontSize:
-      node.appearance?.fontSize ??
-      (node.type === 'text' && node.variant === 'heading' ? 32 : undefined),
-    fontWeight:
-      node.appearance?.fontWeight ??
-      (node.type === 'text' && node.variant === 'heading' ? 600 : undefined),
-    lineHeight: node.appearance?.lineHeight,
-    textAlign: node.appearance?.textAlign,
+    ...nodeStyle(model, node, { box }),
+    ...(part && { background: 'transparent', border: 'none', opacity: 1 }),
   };
+  const outline = useMemo(
+    () => (combined && !part ? shapePath(model, node.id) : ''),
+    [combined, part, model, node.id],
+  );
+  const paint = shapePaint(node);
   const selected =
     !preview &&
     (props.selectedIds.includes(node.id) ||
       (props.selectedIds.length === 0 && selectedId === node.id));
 
+  // Parts of a closed combined shape are not there to select.
+  const hiddenPart = part && !entered && !selected;
+
   return (
     <div
       ref={sourceRef}
       data-element-id={node.id}
+      data-hidden-part={hiddenPart ? '' : undefined}
       data-element-type={node.type}
       data-element-group={
         node.type === 'rectangle' && node.isGroup ? true : undefined
       }
+      data-element-shape={combined ? node.operation : undefined}
       id={`element-${node.id}`}
-      data-section={node.name ? sectionId(node.name) : undefined}
       data-selected={selected ? true : undefined}
       style={style}
       tabIndex={preview ? undefined : 0}
@@ -91,7 +93,10 @@ export function CanvasElement(props: {
       onClick={(event) => {
         if (!preview) {
           event.stopPropagation();
-          onSelect(node.id, event.shiftKey || event.ctrlKey || event.metaKey);
+          onSelect(
+            clickTarget(model, node.id, props.selectedIds),
+            event.shiftKey || event.ctrlKey || event.metaKey,
+          );
         }
       }}
       onKeyDown={(event) => {
@@ -108,12 +113,15 @@ export function CanvasElement(props: {
         'box-border',
         isRoot
           ? 'bg-background shadow-sm'
-          : node.type === 'text'
+          : node.type === 'text' || combined || part
             ? 'bg-transparent'
             : 'bg-slate-200',
         node.type === 'circle' && 'rounded-full',
         !preview && (tool === 'select' ? 'cursor-move' : 'cursor-crosshair'),
         !preview && 'outline outline-1 outline-border',
+        !preview && entered && 'outline-dashed',
+        hiddenPart && 'pointer-events-none outline-none',
+        preview && part && 'invisible',
         selected && 'outline-2 outline-primary',
         dragging && 'opacity-30',
         over && 'ring-2 ring-primary',
@@ -125,19 +133,19 @@ export function CanvasElement(props: {
       {/* Painted beneath children so the deepest action under the pointer wins. */}
       {following &&
         node.action &&
-        (node.action.type === 'url' ? (
+        (node.action.type !== 'navigate' ? (
           <a
-            href={node.action.url}
+            href={actionHref(node.action, sectionAnchors(model))}
             className='absolute inset-0 cursor-pointer'
             onClick={(event) => {
-              const url = node.action?.type === 'url' ? node.action.url : '';
+              const action = node.action;
 
-              if (url.startsWith('#')) {
+              if (action?.type === 'scrollTo') {
                 // Section links scroll the canvas instead of changing the Studio URL.
                 event.preventDefault();
                 event.currentTarget
                   .closest('[data-page-surface]')
-                  ?.querySelector(`[data-section="${sectionId(url.slice(1))}"]`)
+                  ?.querySelector(`[data-element-id="${action.nodeId}"]`)
                   ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
               }
             }}
@@ -155,23 +163,35 @@ export function CanvasElement(props: {
             onClick={(event) => {
               event.stopPropagation();
               props.onFollow?.(
-                node.action!.type === 'page' ? node.action!.pageId : '',
+                node.action?.type === 'navigate' ? node.action.pageId : '',
               );
             }}
           />
         ))}
+      {/* A combined shape inside another only lends it its outline. */}
+      {combined && !part && (
+        <svg
+          data-shape-outline
+          className='pointer-events-none absolute inset-0 size-full overflow-visible'
+          viewBox={`0 0 ${node.width.mode === 'fixed' ? node.width.value : 0} ${node.height.mode === 'fixed' ? node.height.value : 0}`}
+          preserveAspectRatio='none'
+          aria-hidden='true'
+        >
+          <path
+            d={outline}
+            fill={paint.fill}
+            stroke={paint.stroke}
+            strokeWidth={paint.strokeWidth}
+            fillRule='evenodd'
+          />
+        </svg>
+      )}
       {node.type === 'rectangle' ? (
         <div
           ref={targetRef}
           data-node-children={node.id}
-          className={cn(
-            'relative h-full w-full',
-            following && 'pointer-events-none',
-            node.layout !== 'free' && 'flex',
-            node.layout === 'vertical' && 'flex-col',
-            node.layout === 'horizontal' && 'flex-row',
-          )}
-          style={{ gap: cssLength(node.gap), padding: cssLength(node.padding) }}
+          className={cn(following && 'pointer-events-none')}
+          style={childrenStyle(node)}
         >
           {node.text && (
             <span className='pointer-events-none whitespace-pre-wrap'>
@@ -199,6 +219,11 @@ export function CanvasElement(props: {
             />
           )}
         </div>
+      ) : node.type === 'text' && props.editingId === node.id ? (
+        <TextEditor
+          node={node}
+          onDone={(text) => props.onEditDone?.(node, text)}
+        />
       ) : (
         node.type === 'text' &&
         (node.variant === 'heading' ? (
@@ -222,15 +247,13 @@ export function CanvasElement(props: {
         !isRoot &&
         tool === 'select' &&
         props.selectedIds.length <= 1 && <ResizeHandles />}
+      {selected &&
+        !isRoot &&
+        tool === 'select' &&
+        props.selectedIds.length <= 1 &&
+        props.onChange && (
+          <RotateHandle node={node} onChange={props.onChange} />
+        )}
     </div>
   );
-}
-
-/** The section anchor a layer name answers to, as used by `#section` links. */
-export function sectionId(name: string) {
-  return name
-    .trim()
-    .toLowerCase()
-    .replace(/[^a-z0-9_-]+/g, '-')
-    .replace(/^-+|-+$/g, '');
 }

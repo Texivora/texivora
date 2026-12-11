@@ -1,0 +1,277 @@
+import {
+  createPageDocument,
+  emptyLayout,
+  type PageDocument,
+  pageDocument,
+  placedGeometry,
+  positionedPageDocument,
+} from '@texivora/kernel';
+import { describe, expect, it } from 'vite-plus/test';
+import { contentHeight, nodeStyle, renderPage, sectionId } from '../src/index';
+
+const rectangle = {
+  type: 'rectangle' as const,
+  layout: 'free' as const,
+  gap: { value: 0, unit: 'px' as const },
+  padding: { value: 0, unit: 'px' as const },
+  text: '',
+};
+
+/** A version 3 landing page, as stored before version 4. */
+function positionedLandingPage() {
+  return positionedPageDocument.parse({
+    version: 3,
+    nodes: [
+      {
+        ...rectangle,
+        id: 'root',
+        parentId: null,
+        x: 0,
+        y: 0,
+        width: { value: 1200, unit: 'px' },
+        height: { value: 800, unit: 'px' },
+        sizing: 'content',
+      },
+      {
+        ...rectangle,
+        id: 'card',
+        parentId: 'root',
+        name: 'Pricing card',
+        x: 40,
+        y: 60,
+        width: { value: 400, unit: 'px' },
+        height: { value: 300, unit: 'px' },
+        appearance: { fill: '#112233', radius: 12 },
+        action: { type: 'url', url: '#footer' },
+      },
+      {
+        ...rectangle,
+        id: 'cta',
+        parentId: 'card',
+        name: 'Buy now',
+        x: 20,
+        y: 200,
+        width: { value: 160, unit: 'px' },
+        height: { value: 48, unit: 'px' },
+        text: 'Buy <now> & "save"',
+        action: {
+          type: 'page',
+          pageId: '6f9619ff-8b86-4011-b42d-00c04fc964ff',
+        },
+      },
+      {
+        id: 'title',
+        parentId: 'card',
+        type: 'text',
+        variant: 'heading',
+        x: 20,
+        y: 20,
+        width: { value: 300, unit: 'px' },
+        height: { value: 60, unit: 'px' },
+        text: '<script>alert(1)</script>',
+      },
+      {
+        ...rectangle,
+        id: 'footer',
+        parentId: 'root',
+        name: 'Footer',
+        x: 0,
+        y: 2400,
+        width: { value: 1200, unit: 'px' },
+        height: { value: 200, unit: 'px' },
+      },
+    ],
+  });
+}
+
+function landingPage(): PageDocument {
+  return pageDocument.parse(positionedLandingPage());
+}
+
+describe('page renderer', () => {
+  // The snapshot was recorded by the version 3 renderer, so a converted page
+  // must produce exactly the markup and styles it produced before.
+  it('renders deterministic, escaped markup and styles', () => {
+    const document = landingPage();
+    const first = renderPage(document, { pageHref: () => '/about' });
+
+    expect(renderPage(document, { pageHref: () => '/about' })).toEqual(first);
+    expect(first.html).not.toContain('<script>');
+    expect(first.html).toContain('&lt;script&gt;alert(1)&lt;/script&gt;');
+    expect(first.html).toContain('Buy &lt;now&gt; &amp; &quot;save&quot;');
+    expect(first.css).toContain('background-color:#112233');
+    expect(first.css).toContain('border-radius:12px');
+    expect(first.css).toContain(`height:${contentHeight(document, 'root')}px`);
+    expect(first).toMatchSnapshot();
+  });
+
+  it('lets the deepest action take clicks inside a linked card', () => {
+    const { html } = renderPage(landingPage(), { pageHref: () => '/about' });
+    const card = html.indexOf('aria-label="Pricing card"');
+    const cta = html.indexOf('aria-label="Buy now"');
+
+    expect(html).toMatch(
+      /<div class="e1 shape"[^>]*><a class="action" href="#footer"/,
+    );
+    expect(html).toContain('<div class="c1 through">');
+    expect(html).toContain('<div class="e2 shape target" id="buy-now">');
+    expect(html).toContain('<div class="e3 through">');
+    expect(card).toBeGreaterThan(-1);
+    expect(cta).toBeGreaterThan(card);
+  });
+
+  it('anchors sections once and drops page links without a destination', () => {
+    const document = landingPage();
+    document.nodes.push({ ...document.nodes[4]!, id: 'footer-copy' });
+    const { html } = renderPage(document);
+
+    expect(html.match(/id="footer"/g)).toHaveLength(1);
+    expect(html).toContain('id="pricing-card"');
+    expect(html).not.toContain('aria-label="Buy now"');
+    expect(sectionId('  Our Team! ')).toBe('our-team');
+  });
+
+  it('links scroll targets without a section name by their ID', () => {
+    const document = landingPage();
+    const footer = document.nodes.find((node) => node.id === 'footer')!;
+    delete footer.name;
+    const { html } = renderPage(document);
+
+    expect(html).toContain('href="#node-footer"');
+    expect(html).toContain('id="node-footer"');
+  });
+
+  it('lines text up vertically inside its box', () => {
+    const document = landingPage();
+    const text = document.nodes.find((node) => node.type === 'text')!;
+    const style = nodeStyle(document, {
+      ...text,
+      appearance: { verticalAlign: 'bottom' },
+    });
+
+    expect(style).toMatchObject({
+      display: 'flex',
+      flexDirection: 'column',
+      justifyContent: 'flex-end',
+    });
+    expect(nodeStyle(document, text).display).toBeUndefined();
+  });
+
+  it('renders email and telephone intents as links', () => {
+    const document = landingPage();
+    document.nodes[1] = {
+      ...document.nodes[1]!,
+      action: { type: 'email', address: 'hi@example.com', subject: 'A & B' },
+    };
+    document.nodes[2] = {
+      ...document.nodes[2]!,
+      action: { type: 'call', phone: '+1 555 0100' },
+    };
+    const { html } = renderPage(document);
+
+    expect(html).toContain('href="mailto:hi@example.com?subject=A%20%26%20B"');
+    expect(html).toContain('href="tel:+1 555 0100"');
+  });
+
+  it('positions free children absolutely and stacks flow children', () => {
+    const document = landingPage();
+    const card = document.nodes.find((node) => node.id === 'card')!;
+
+    expect(nodeStyle(document, card)).toMatchObject({
+      position: 'absolute',
+      left: 40,
+      top: 60,
+      width: '400px',
+    });
+
+    if (card.type === 'rectangle') {
+      card.layout = { ...card.layout, direction: 'vertical' };
+    }
+
+    const cta = document.nodes.find((node) => node.id === 'cta')!;
+    delete cta.position;
+
+    expect(nodeStyle(document, cta)).toMatchObject({
+      position: 'relative',
+      left: undefined,
+    });
+  });
+
+  it('anchors absolute children and sizes fill and hug elements', () => {
+    const document = landingPage();
+    const card = document.nodes.find((node) => node.id === 'card')!;
+    const cta = document.nodes.find((node) => node.id === 'cta')!;
+
+    cta.position = {
+      mode: 'absolute',
+      x: 16,
+      y: 8,
+      horizontal: 'right',
+      vertical: 'center',
+    };
+    expect(nodeStyle(document, cta)).toMatchObject({
+      right: 16,
+      left: undefined,
+      top: 'calc(50% + 8px)',
+      transform: 'translate(0, -50%)',
+    });
+
+    if (card.type === 'rectangle') {
+      card.layout = { ...card.layout, direction: 'horizontal' };
+    }
+
+    delete cta.position;
+    cta.width = { mode: 'fill' };
+    cta.height = { mode: 'hug' };
+    expect(nodeStyle(document, cta)).toMatchObject({
+      flexGrow: 1,
+      flexBasis: 0,
+      width: 'auto',
+      height: 'fit-content',
+    });
+  });
+});
+
+it('insets stretched elements from each side, and older ones evenly', () => {
+  const document = createPageDocument();
+  document.nodes.push(
+    {
+      id: 'both',
+      parentId: 'root',
+      type: 'rectangle',
+      layout: emptyLayout,
+      text: '',
+      ...placedGeometry({ x: 0, y: 0, width: 10, height: 10 }),
+      position: {
+        mode: 'absolute',
+        x: 100,
+        y: 0,
+        horizontal: 'stretch',
+        vertical: 'top',
+        right: 1100,
+      },
+    },
+    {
+      id: 'even',
+      parentId: 'root',
+      type: 'rectangle',
+      layout: emptyLayout,
+      text: '',
+      ...placedGeometry({ x: 0, y: 0, width: 10, height: 10 }),
+      position: {
+        mode: 'absolute',
+        x: 40,
+        y: 0,
+        horizontal: 'stretch',
+        vertical: 'top',
+      },
+    },
+  );
+  const { css } = renderPage(document, { fillWindow: true });
+
+  expect(css).toContain('left:100px;right:1100px');
+  expect(css).toContain('left:40px;right:40px');
+  // The root's children fill the window, for bottom and center pins.
+  expect(css).toMatch(/\.e0\{[^}]*display:flex;flex-direction:column/);
+  expect(css).toMatch(/\.c0\{[^}]*flex:1 0 auto/);
+});

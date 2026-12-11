@@ -1,0 +1,183 @@
+import { releaseKey } from '@texivora/kernel';
+import { releasePath, siteFromHost } from './paths';
+
+export type SitesEnv = {
+  DB: D1Database;
+  SITES: R2Bucket;
+  SITES_DOMAIN: string;
+};
+
+type ServedRelease = {
+  projectId: string;
+  releaseId: string;
+  /** 1 when the release is the site's live one, as SQLite returns it. */
+  live: number;
+};
+
+// Published pages contain no scripts, forms or frames, so the policy allows
+// only their own stylesheets and images.
+const securityHeaders = {
+  'Content-Security-Policy':
+    "default-src 'none'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  'X-Content-Type-Options': 'nosniff',
+  'Referrer-Policy': 'strict-origin-when-cross-origin',
+};
+const platformNotFound =
+  '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Site not found</title></head><body><h1>Site not found</h1><p>No published site lives at this address.</p></body></html>';
+
+// A site is published only while its project can have pages, its workspace
+// exists and it has a live release.
+const publishedSite = `applications.site_slug = ?
+         AND applications.live_release_id IS NOT NULL
+         AND workspaces.deleted_at IS NULL
+         AND applications.project_type IN ('application', 'static-site')`;
+
+/**
+ * The release a host serves: the live release, or for a version address
+ * another release of the same site. Versions are served only while the site
+ * is published, so unpublishing takes every address down.
+ */
+function findRelease(
+  db: D1Database,
+  site: { slug: string; releaseNumber: number | undefined },
+) {
+  const query =
+    site.releaseNumber === undefined
+      ? db
+          .prepare(
+            `SELECT applications.id AS projectId, project_releases.id AS releaseId,
+              1 AS live
+       FROM applications
+       JOIN workspaces ON workspaces.id = applications.workspace_id
+       JOIN project_releases
+         ON project_releases.id = applications.live_release_id
+        AND project_releases.application_id = applications.id
+       WHERE ${publishedSite}`,
+          )
+          .bind(site.slug)
+      : db
+          .prepare(
+            `SELECT applications.id AS projectId, project_releases.id AS releaseId,
+              project_releases.id = applications.live_release_id AS live
+       FROM applications
+       JOIN workspaces ON workspaces.id = applications.workspace_id
+       JOIN project_releases
+         ON project_releases.application_id = applications.id
+        AND project_releases.number = ?
+       WHERE ${publishedSite}`,
+          )
+          .bind(site.releaseNumber, site.slug);
+
+  return query.first<ServedRelease>();
+}
+
+function respond(
+  request: Request,
+  status: number,
+  body: BodyInit | null,
+  headers: Record<string, string>,
+) {
+  return new Response(request.method === 'HEAD' ? null : body, {
+    status,
+    headers: { ...securityHeaders, ...headers },
+  });
+}
+
+function notFound(request: Request) {
+  return respond(request, 404, platformNotFound, {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'no-store',
+  });
+}
+
+async function releaseNotFound(
+  request: Request,
+  env: SitesEnv,
+  live: ServedRelease,
+) {
+  const page = await env.SITES.get(
+    releaseKey(live.projectId, live.releaseId, '404.html'),
+  );
+
+  if (!page) {
+    return notFound(request);
+  }
+
+  return respond(request, 404, page.body, {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'no-store',
+  });
+}
+
+/**
+ * Serves one request for a published site. Only releases of the site the
+ * host names are readable: the live one, or the one a version address names.
+ * Responses never set cookies.
+ */
+export async function serveSite(request: Request, env: SitesEnv) {
+  if (request.method !== 'GET' && request.method !== 'HEAD') {
+    return respond(request, 405, null, { Allow: 'GET, HEAD' });
+  }
+
+  const url = new URL(request.url);
+  const site = siteFromHost(url.hostname, env.SITES_DOMAIN);
+
+  if (!site) {
+    return notFound(request);
+  }
+
+  // A site published before version addresses existed may have a slug that
+  // ends in -v<n>. Its own address wins; new slugs cannot end that way.
+  const exact = site.slug
+    ? await findRelease(env.DB, { slug: site.slug, releaseNumber: undefined })
+    : null;
+  const version =
+    !exact && site.release ? await findRelease(env.DB, site.release) : null;
+  const live = exact ?? version;
+
+  if (!live) {
+    return notFound(request);
+  }
+
+  // The live release has no version in its address. Its version address
+  // sends visitors to the main one, until another release goes live.
+  if (version && site.release && live.live) {
+    const main = new URL(url);
+    main.hostname = `${site.release.slug}.${env.SITES_DOMAIN}`;
+
+    return respond(request, 307, null, {
+      Location: main.toString(),
+      'Cache-Control': 'no-store',
+    });
+  }
+
+  const path = releasePath(url.pathname);
+
+  if (!path) {
+    return releaseNotFound(request, env, live);
+  }
+
+  const file = await env.SITES.get(
+    releaseKey(live.projectId, live.releaseId, path),
+  );
+
+  if (!file) {
+    return releaseNotFound(request, env, live);
+  }
+
+  // The release is part of the tag, so publishing again changes every ETag
+  // and browsers fetch the new release on their next request.
+  const etag = `"${live.releaseId}-${file.etag}"`;
+  const headers = {
+    'Content-Type':
+      file.httpMetadata?.contentType ?? 'application/octet-stream',
+    'Cache-Control': 'public, max-age=0, must-revalidate',
+    ETag: etag,
+  };
+
+  if (request.headers.get('If-None-Match') === etag) {
+    return respond(request, 304, null, headers);
+  }
+
+  return respond(request, 200, file.body, headers);
+}

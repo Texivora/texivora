@@ -3,7 +3,9 @@ import {
   createAccount,
   createApplication,
   createWorkspace,
+  dismissPublishOffer,
   placeElement,
+  selectedNodeId,
   showProjectTools,
   waitForHydration,
 } from './helpers';
@@ -13,7 +15,9 @@ async function addPage(page: Page, name: string) {
   await page.getByRole('button', { name: 'Add page', exact: true }).click();
   await page.getByLabel('New page name', { exact: true }).fill(name);
   await page.getByRole('button', { name: 'Create page', exact: true }).click();
-  await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(name);
+  await expect(
+    page.getByRole('dialog', { name: 'New page', exact: true }),
+  ).toHaveCount(0);
 }
 
 test('fit and wheel zoom, hover navigation, native keycaps and multi-selection actions @polish', async ({
@@ -27,21 +31,32 @@ test('fit and wheel zoom, hover navigation, native keycaps and multi-selection a
   );
   const workspace = await createWorkspace(page, 'Canvas workspace');
   await createApplication(page, workspace, 'Canvas tools');
+  // The project sidebar shows until it is toggled, on the canvas too.
   await expect(
     page.getByRole('complementary', { name: 'Project tools', exact: true }),
-  ).toHaveCount(0);
+  ).toBeVisible();
   const viewport = page.getByRole('region', {
     name: 'Left canvas',
     exact: true,
   });
   const canvas = page.getByLabel('Page canvas', { exact: true });
+  // The canvas slides over while the project sidebar opens, so let it settle.
+  await expect
+    .poll(async () => {
+      const frame = await viewport.boundingBox();
+      const board = await canvas
+        .locator('[data-element-id="root"]')
+        .boundingBox();
+
+      return Math.abs(
+        board!.x + board!.width / 2 - frame!.x - frame!.width / 2,
+      );
+    })
+    .toBeLessThan(3);
   const frame = await viewport.boundingBox();
   const board = await canvas.locator('[data-element-id="root"]').boundingBox();
   expect(board!.width).toBeLessThan(frame!.width);
   expect(board!.height).toBeLessThan(frame!.height);
-  expect(
-    Math.abs(board!.x + board!.width / 2 - frame!.x - frame!.width / 2),
-  ).toBeLessThan(3);
   const before = Number(await viewport.getAttribute('data-zoom'));
   await page.mouse.move(frame!.x + frame!.width / 2, frame!.y + 80);
   await page.keyboard.down('Control');
@@ -63,6 +78,13 @@ test('fit and wheel zoom, hover navigation, native keycaps and multi-selection a
   await page
     .getByRole('button', { name: 'Expand inspector', exact: true })
     .click();
+  await page.getByRole('link', { name: 'Canvas tools', exact: true }).hover();
+  // The open project's sidebar is showing, so the rail does not preview it.
+  await expect(
+    page.getByRole('complementary', { name: 'Project preview navigation' }),
+  ).toHaveCount(0);
+  await page.keyboard.press('Control+b');
+  await page.mouse.move(800, 120);
   await page.getByRole('link', { name: 'Canvas tools', exact: true }).hover();
   await expect(
     page.getByRole('complementary', { name: 'Project preview navigation' }),
@@ -201,7 +223,8 @@ test('split panes choose pages, auto-open a sole companion and keep separate zoo
   await page.getByLabel('Text content').fill('Draft in right pane');
   await page.getByRole('button', { name: 'Save page', exact: true }).click();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
-  const selectedNode = new URL(page.url()).searchParams.get('node');
+  await dismissPublishOffer(page);
+  const selectedNode = await selectedNodeId(page);
   await page.getByLabel('Text content').blur();
   await page
     .getByLabel('Page canvas', { exact: true })
@@ -222,7 +245,7 @@ test('split panes choose pages, auto-open a sole companion and keep separate zoo
   await expect(
     page.getByRole('complementary', { name: 'Project tools' }),
   ).toBeVisible();
-  expect(new URL(page.url()).searchParams.get('node')).toBe(selectedNode);
+  expect(await selectedNodeId(page)).toBe(selectedNode);
   await expect(
     page.getByRole('combobox', { name: 'Canvas zoom', exact: true }),
   ).toContainText('50%');

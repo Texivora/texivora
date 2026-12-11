@@ -1,10 +1,14 @@
 import { expect, type Page, test } from '@playwright/test';
 import {
+  chooseProjectType,
   createAccount,
   createApplication,
   createWorkspace,
+  dismissPublishOffer,
   placeElement,
+  selectedNodeId,
   showProjectTools,
+  waitForHydration,
 } from './helpers';
 
 async function command(page: Page, name: string) {
@@ -85,20 +89,18 @@ test('empty tabs, middle close and global creation commands share one Studio hea
   const view = await header
     .getByRole('radiogroup', { name: 'Canvas view' })
     .boundingBox();
-  const type = await header
-    .getByRole('combobox', { name: 'Project type' })
-    .boundingBox();
   const save = await header
     .getByRole('button', { name: 'Save page' })
     .boundingBox();
   const menu = await header
     .getByRole('button', { name: 'Project actions' })
     .boundingBox();
-  expect(toggle!.x).toBeLessThan(tabs!.x);
+  // Tabs and search share the first bar; the project's controls sit in a
+  // second bar below, sidebar toggle first.
   expect(search!.x).toBeGreaterThanOrEqual(tabs!.x + tabs!.width);
-  expect(view!.x).toBeGreaterThan(search!.x);
-  expect(type!.x).toBeGreaterThan(view!.x);
-  expect(save!.x).toBeGreaterThan(type!.x);
+  expect(toggle!.y).toBeGreaterThan(tabs!.y + tabs!.height - 1);
+  expect(view!.x).toBeGreaterThan(toggle!.x);
+  expect(save!.x).toBeGreaterThan(view!.x);
   expect(menu!.x).toBeGreaterThan(save!.x);
   await header
     .getByRole('tablist')
@@ -151,6 +153,7 @@ test('project shortcuts, page commands, contextual settings and direct profile s
   await page.getByLabel('Text content').fill('Saved by shortcut');
   await page.keyboard.press('Control+s');
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await dismissPublishOffer(page);
   await page.keyboard.press('Control+Shift+s');
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
@@ -182,10 +185,7 @@ test('project shortcuts, page commands, contextual settings and direct profile s
     settings.getByText('Share project', { exact: true }),
   ).toBeVisible();
   await page.keyboard.press('Escape');
-  await page
-    .getByRole('combobox', { name: 'Project type', exact: true })
-    .click();
-  await page.getByRole('option', { name: 'CMS', exact: true }).click();
+  await chooseProjectType(page, 'CMS');
   await page
     .getByRole('button', { name: 'Change to CMS', exact: true })
     .click();
@@ -230,7 +230,7 @@ test('canvas bounds constrain dragging and Overview keeps page positions when fo
   expect(moved!.x).toBeGreaterThanOrEqual(root!.x - 1);
   expect(moved!.y).toBeGreaterThanOrEqual(root!.y - 1);
   await placeElement(page, 'Rectangle', 300, 100, 250, 250);
-  const parentId = new URL(page.url()).searchParams.get('node');
+  const parentId = await selectedNodeId(page);
   await placeElement(page, 'Circle', 800, 150, 80, 80);
   const circle = canvas.locator('[data-element-type="circle"]');
   const circleBox = await circle.boundingBox();
@@ -265,8 +265,7 @@ test('canvas bounds constrain dragging and Overview keeps page positions when fo
   expect(Math.abs((await circle.boundingBox())!.x - root!.x)).toBeLessThan(2);
   await page.keyboard.press('Control+s');
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(page.getByLabel('Page name', { exact: true })).toBeInViewport();
+  await dismissPublishOffer(page);
   await page.getByLabel('Page name', { exact: true }).fill('Mobile Home');
   await page.keyboard.press('Control+s');
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
@@ -281,7 +280,6 @@ test('canvas bounds constrain dragging and Overview keeps page positions when fo
   await page.getByLabel('Page name', { exact: true }).fill('Home');
   await page.keyboard.press('Control+s');
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
-  await page.setViewportSize({ width: 1280, height: 720 });
   await page.getByRole('button', { name: 'Switch page', exact: true }).click();
   await page.getByRole('menuitem', { name: 'About', exact: true }).click();
   await page.getByRole('radio', { name: 'Overview', exact: true }).click();
@@ -312,12 +310,140 @@ test('canvas bounds constrain dragging and Overview keeps page positions when fo
   await expect(home).not.toHaveAttribute('data-board-position', homePosition!);
   const nextPosition = await home.getAttribute('data-board-position');
   // Moving a page board also makes it the edited page.
-  await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(
-    'Home',
-  );
+  await expect(
+    home.getByRole('button', { name: 'Home', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
   await expect(home).toHaveAttribute('data-board-position', nextPosition!);
   await expect(about).toHaveAttribute('data-board-position', aboutPosition!);
   await page.screenshot({
     path: testInfo.outputPath('overview-board-positions.png'),
   });
+});
+
+test('the header fits narrow windows and tablets get a bottom inspector', async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(90000);
+  await createAccount(
+    page,
+    `layout-${crypto.randomUUID()}@example.test`,
+    'Layout owner',
+  );
+  const workspace = await createWorkspace(page, 'Layout workspace');
+  await createApplication(page, workspace, 'Layout');
+  const header = page.locator('header[aria-label="Studio header"]');
+  const bars = [
+    header.locator(':scope > div').first(),
+    header.getByRole('toolbar', { name: 'Project bar' }),
+  ];
+
+  const fits = async () => {
+    for (const bar of bars) {
+      if (
+        !(await bar.evaluate(
+          (element) => element.scrollWidth <= element.clientWidth,
+        ))
+      ) {
+        return false;
+      }
+    }
+
+    return true;
+  };
+
+  for (const width of [1920, 1280, 1024]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(fits).toBe(true);
+  }
+
+  // The first bar holds tabs and search, the second the project's controls.
+  await expect(bars[0]!.getByRole('tablist')).toBeVisible();
+  await expect(
+    bars[1]!.getByRole('button', { name: 'Save page' }),
+  ).toBeVisible();
+
+  // Tablets put the inspector in the bottom half and the tools on the right.
+  await page.setViewportSize({ width: 834, height: 1194 });
+  await expect.poll(fits).toBe(true);
+  // Below large widths the search keeps only its icon.
+  await expect(header.getByText('Search Studio…')).toBeHidden();
+  await expect(
+    header.getByRole('button', { name: 'Project actions' }),
+  ).toBeInViewport({ ratio: 1 });
+  const inspector = page.getByRole('complementary', {
+    name: 'Element inspector',
+    exact: true,
+  });
+  await expect(inspector).toBeVisible();
+  const panel = (await inspector.boundingBox())!;
+  expect(panel.height).toBeGreaterThan(1194 * 0.35);
+  const tools = (await page
+    .getByRole('toolbar', { name: 'Canvas tools' })
+    .boundingBox())!;
+  expect(tools.height).toBeGreaterThan(tools.width);
+  expect(tools.x + tools.width).toBeGreaterThan(834 - 40);
+  await page.screenshot({ path: testInfo.outputPath('tablet-open.png') });
+
+  // Closed, the quick properties button sits right under the tools.
+  await page.getByRole('button', { name: 'Collapse inspector' }).click();
+  const quick = (await page
+    .getByRole('button', { name: 'Quick properties' })
+    .boundingBox())!;
+  const closedTools = (await page
+    .getByRole('toolbar', { name: 'Canvas tools' })
+    .boundingBox())!;
+  expect(quick.y).toBeGreaterThan(closedTools.y + closedTools.height);
+  expect(quick.y - (closedTools.y + closedTools.height)).toBeLessThan(40);
+  await page.screenshot({ path: testInfo.outputPath('tablet-closed.png') });
+});
+
+test('unsaved drafts survive a reload and are forgotten on sign-out', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  const errors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error') {
+      errors.push(message.text());
+    }
+  });
+  await createAccount(
+    page,
+    `session-${crypto.randomUUID()}@example.test`,
+    'Session owner',
+  );
+  const workspace = await createWorkspace(page, 'Session workspace');
+  await createApplication(page, workspace, 'Session app');
+  const bar = page.getByRole('toolbar', { name: 'Project bar' });
+  await expect(bar.getByLabel('Page name', { exact: true })).toHaveValue(
+    'Home',
+  );
+  await placeElement(page, 'Rectangle', 40, 40, 200, 120);
+  const id = await selectedNodeId(page);
+  await page.reload();
+  await waitForHydration(page);
+  const canvas = page.getByLabel('Page canvas', { exact: true });
+  await expect(canvas.locator(`[data-element-id="${id}"]`)).toBeVisible();
+  expect(errors.filter((text) => /hydrat/i.test(text))).toEqual([]);
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        window.sessionStorage.getItem('texivora-studio-session'),
+      ),
+    )
+    .toContain(id!);
+  // Leave the project with its draft still unsaved, as in another tab.
+  await page.goto('/projects');
+  await waitForHydration(page);
+  await page.getByRole('button', { name: 'Account menu' }).click();
+  await page.getByRole('menuitem', { name: 'Sign out' }).click();
+  await expect(page).toHaveURL(/\/login/);
+  // Storage is cleared just after the sign-in page opens.
+  await expect
+    .poll(() =>
+      page.evaluate(() =>
+        window.sessionStorage.getItem('texivora-studio-session'),
+      ),
+    )
+    .toBeNull();
 });

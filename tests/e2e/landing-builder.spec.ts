@@ -3,14 +3,21 @@ import {
   createAccount,
   createApplication,
   createWorkspace,
+  dismissPublishOffer,
+  pageWidth,
   placeElement,
+  selectedNodeId,
   showProjectTools,
   waitForHydration,
 } from './helpers';
 
+// The sidebar adds pages in every canvas view.
 async function addPage(page: Page, name: string) {
-  await page.getByRole('button', { name: 'Switch page', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'New page', exact: true }).click();
+  await showProjectTools(page);
+  await page
+    .getByRole('navigation', { name: 'Pages', exact: true })
+    .getByRole('button', { name: 'Add page', exact: true })
+    .click();
   await page.getByLabel('New page name', { exact: true }).fill(name);
   await page.getByRole('button', { name: 'Create page', exact: true }).click();
   await expect(
@@ -46,7 +53,7 @@ test('builds and saves a scrollable landing page with layers, groups, typography
   await expect(page).toHaveURL(new RegExp(home));
   const canvas = page.getByLabel('Page canvas', { exact: true });
   await placeElement(page, 'Rectangle', 80, 80, 360, 160);
-  const heroId = new URL(page.url()).searchParams.get('node')!;
+  const heroId = (await selectedNodeId(page))!;
   const hero = canvas.locator(`[data-element-id="${heroId}"]`);
   await page.getByLabel('Shape text').fill('A better way to build');
   const before = await hero.boundingBox();
@@ -65,7 +72,7 @@ test('builds and saves a scrollable landing page with layers, groups, typography
     )
     .toBeGreaterThan(90);
   await placeElement(page, 'Text', 80, 360, 500, 100);
-  const headingId = new URL(page.url()).searchParams.get('node')!;
+  const headingId = (await selectedNodeId(page))!;
   await page.getByLabel('Text content').fill('Your next idea starts here');
   await page.getByLabel('Font size', { exact: true }).fill('48');
   await page
@@ -128,6 +135,7 @@ test('builds and saves a scrollable landing page with layers, groups, typography
     .toBeGreaterThanOrEqual(2480);
   await page.keyboard.press('Control+s');
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await dismissPublishOffer(page);
   await page.reload();
   await waitForHydration(page);
   await expect(canvas.getByText('The footer', { exact: true })).toBeVisible();
@@ -167,27 +175,27 @@ test('overview preserves drafts while adding, drawing, moving and deleting pages
     name: 'Overview page About',
     exact: true,
   });
-  const bounds = await aboutBoard
-    .locator('[data-element-id="root"]')
-    .boundingBox();
-  const scale = bounds!.width / 1200;
+  const aboutRoot = aboutBoard.locator('[data-element-id="root"]');
+  const bounds = await aboutRoot.boundingBox();
+  const scale = bounds!.width / (await pageWidth(aboutRoot));
   await page.mouse.move(bounds!.x + 200 * scale, bounds!.y + 150 * scale);
   await page.mouse.down();
   await page.mouse.move(bounds!.x + 440 * scale, bounds!.y + 270 * scale, {
     steps: 6,
   });
   await page.mouse.up();
-  await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(
-    'About',
-  );
+  await expect(
+    aboutBoard.getByRole('button', { name: 'About', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
   await expect(page).toHaveURL(/canvas=overview/);
   await expect(
     page.getByText('Unsaved Home heading', { exact: true }),
   ).toBeVisible();
   await addPage(page, 'Contact');
-  await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(
-    'About',
-  );
+  // Adding a page in Overview keeps editing the current one.
+  await expect(
+    aboutBoard.getByRole('button', { name: 'About', exact: true }),
+  ).toHaveAttribute('aria-pressed', 'true');
   const position = await aboutBoard.getAttribute('data-board-position');
   const root = await aboutBoard
     .locator('[data-element-id="root"]')
@@ -284,7 +292,7 @@ test('preview follows the deepest action and Overview groups the edited page @po
   await page.getByRole('option', { name: 'Open link', exact: true }).click();
   await page.getByLabel('Link URL', { exact: true }).fill('#footer');
   await page.getByLabel('Link URL', { exact: true }).blur();
-  const cardId = new URL(page.url()).searchParams.get('node')!;
+  const cardId = (await selectedNodeId(page))!;
   await placeElement(page, 'Rectangle', 120, 120, 200, 60);
   await expect(
     canvas.locator(
@@ -309,7 +317,7 @@ test('preview follows the deepest action and Overview groups the edited page @po
 
   await page.getByRole('button', { name: 'Edit page', exact: true }).click();
   await placeElement(page, 'Rectangle', 80, 80, 160, 100);
-  const first = new URL(page.url()).searchParams.get('node')!;
+  const first = (await selectedNodeId(page))!;
   await placeElement(page, 'Rectangle', 320, 80, 160, 100);
   await page.getByRole('radio', { name: 'Overview', exact: true }).click();
   // The edited page is not the first board, so grouping must measure its own canvas.
@@ -322,4 +330,83 @@ test('preview follows the deepest action and Overview groups the edited page @po
   ).toBeVisible();
   await page.keyboard.press('Control+g');
   await expect(canvas.locator('[data-element-group]')).toHaveCount(1);
+});
+
+test('deletes the open page from the project sidebar', async ({ page }) => {
+  await setup(page);
+  await addPage(page, 'Pricing');
+  await showProjectTools(page);
+  const pages = page.getByRole('navigation', { name: 'Pages', exact: true });
+  await expect(
+    pages.getByRole('button', { name: 'Delete Home', exact: true }),
+  ).toBeAttached();
+  await pages.getByRole('link', { name: 'Pricing', exact: true }).hover();
+  await pages
+    .getByRole('button', { name: 'Delete Pricing', exact: true })
+    .click();
+  await page
+    .getByRole('alertdialog')
+    .getByRole('button', { name: 'Delete page', exact: true })
+    .click();
+  await expect(
+    pages.getByRole('link', { name: 'Pricing', exact: true }),
+  ).toHaveCount(0);
+  await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(
+    'Home',
+  );
+  // The last page cannot be deleted.
+  await expect(
+    pages.getByRole('button', { name: 'Delete Home', exact: true }),
+  ).toHaveCount(0);
+});
+
+test('each page keeps its undo history and zoom while switching pages', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await setup(page);
+  await addPage(page, 'About');
+
+  async function switchTo(name: string) {
+    await page
+      .getByRole('button', { name: 'Switch page', exact: true })
+      .click();
+    await page.getByRole('menuitem', { name, exact: true }).click();
+    await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(
+      name,
+    );
+  }
+
+  async function zoomTo(level: string) {
+    await page
+      .getByRole('combobox', { name: 'Canvas zoom', exact: true })
+      .click();
+    await page.getByRole('option', { name: level, exact: true }).click();
+  }
+
+  const zoom = page.getByRole('combobox', { name: 'Canvas zoom', exact: true });
+  const undo = page.getByRole('button', { name: 'Undo', exact: true });
+  await switchTo('Home');
+  await placeElement(page, 'Rectangle', 80, 80, 200, 120);
+  const id = (await selectedNodeId(page))!;
+  await zoomTo('50%');
+  await switchTo('About');
+  await expect(undo).toBeDisabled();
+  await zoomTo('200%');
+  await switchTo('Home');
+  await expect(zoom).toHaveText('50%');
+  await expect(undo).toBeEnabled();
+  const element = page
+    .getByLabel('Page canvas', { exact: true })
+    .locator(`[data-element-id="${id}"]`);
+  await expect(element).toHaveCount(1);
+
+  // Drawing can take more than one step; undo them all.
+  while (await undo.isEnabled()) {
+    await undo.click();
+  }
+
+  await expect(element).toHaveCount(0);
+  await switchTo('About');
+  await expect(zoom).toHaveText('200%');
 });

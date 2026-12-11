@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import {
+  chooseProjectType,
   createAccount,
   createWorkspace,
   showProjectTools,
@@ -115,19 +116,18 @@ test('project creation preserves drafts across type selection and changes profil
           railBounds.left === 0 &&
           Math.round(railBounds.height) === window.innerHeight &&
           rail.scrollWidth <= rail.clientWidth &&
-          sidebarBounds.top === headerBounds.bottom &&
-          Math.round(sidebarBounds.height) ===
-            window.innerHeight - headerBounds.height &&
+          // The project sidebar runs the full height; the header sits beside it.
+          sidebarBounds.top === 0 &&
+          Math.round(sidebarBounds.height) === window.innerHeight &&
           sidebarBounds.left === railBounds.right &&
-          headerBounds.left === railBounds.right &&
+          headerBounds.left === sidebarBounds.right &&
           headerBounds.top === 0
         );
       }),
     )
     .toBe(true);
   await page.screenshot({ path: testInfo.outputPath('project-shell.png') });
-  await page.getByRole('combobox', { name: 'Project type' }).click();
-  await page.getByRole('option', { name: 'CMS', exact: true }).click();
+  await chooseProjectType(page, 'CMS');
   const confirmation = page.getByRole('alertdialog');
   await expect(confirmation.getByRole('figure')).toHaveAccessibleName(
     'Project type changes from Application to CMS',
@@ -149,19 +149,16 @@ test('project creation preserves drafts across type selection and changes profil
   ).toContainText('Pages');
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(
-    confirmation.getByRole('button', { name: 'Change to CMS', exact: true }),
-  ).toBeInViewport();
-  await confirmation.screenshot({
-    path: testInfo.outputPath('project-type-mobile.png'),
-  });
+    page.getByRole('main', { name: 'Builder unavailable on mobile' }),
+  ).toBeVisible();
+  await expect(confirmation).toHaveCount(0);
   await page.setViewportSize({ width: 1280, height: 720 });
   await confirmation.getByRole('button', { name: 'Keep Application' }).click();
   await expect(confirmation).toHaveCount(0);
   await expect(
-    page.getByRole('combobox', { name: 'Project type' }),
+    page.getByRole('button', { name: 'Project actions', exact: true }),
   ).toBeFocused();
-  await page.getByRole('combobox', { name: 'Project type' }).click();
-  await page.getByRole('option', { name: 'CMS', exact: true }).click();
+  await chooseProjectType(page, 'CMS');
   await confirmation
     .getByRole('button', { name: 'Change to CMS', exact: true })
     .click();

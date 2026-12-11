@@ -1,4 +1,4 @@
-import { projectInput, projectType } from '@texivora/kernel';
+import { canvasView, projectInput, projectType } from '@texivora/kernel';
 import { z } from 'zod';
 import { Projects } from '../../services/projects';
 import { define } from './define';
@@ -14,6 +14,10 @@ const changeTypeInput = z
   })
   .strict();
 
+const canvasViewInput = z
+  .object({ id: z.uuid(), canvasView: canvasView.nullable() })
+  .strict();
+
 export const projects = {
   list: define
     .member('projects.list')
@@ -23,6 +27,12 @@ export const projects = {
     .input(createInput)
     .run(({ workspaceId, value }) =>
       Projects.use((service) => service.createProject(workspaceId, value)),
+    ),
+  canvasView: define
+    .member('project.canvas_view')
+    .input(canvasViewInput)
+    .run(({ id, canvasView }) =>
+      Projects.use((service) => service.setCanvasView(id, canvasView)),
     ),
   changeType: define
     .member('project.change_type')

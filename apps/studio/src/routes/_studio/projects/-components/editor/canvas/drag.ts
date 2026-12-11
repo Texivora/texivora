@@ -1,8 +1,12 @@
-import type { PageDocument, PageNode } from '@texivora/kernel';
+import { isShape, type PageDocument, type PageNode } from '@texivora/kernel';
 import { useCallback, useRef } from 'react';
 import { useDrag, useDrop } from 'react-dnd';
 import { getEmptyImage } from 'react-dnd-html5-backend';
-import { freePlacementNodes, measureLayers } from '../../../-utils/layers';
+import {
+  freePlacementNodes,
+  measureLayers,
+  positionAt,
+} from '../../../-utils/layers';
 import { selectionRoots } from '../../../-utils/selection';
 import { roundCoordinate, snapMovement } from './geometry';
 
@@ -97,7 +101,7 @@ export function useElementDrag({
             top: pageBounds.top,
             right: pageBounds.right,
             bottom:
-              root.type === 'rectangle' && root.sizing === 'content'
+              root.height.mode === 'hug'
                 ? pageBounds.top +
                   100000 * (bounds.width / element.offsetWidth || 1)
                 : pageBounds.bottom,
@@ -153,9 +157,29 @@ export function useElementDrag({
           );
         }
 
+        // Combined shapes hold only shapes.
+        if (
+          node.operation &&
+          item.nodes.some((selected) => !isShape(selected.node, model.nodes))
+        ) {
+          return false;
+        }
+
         const offset = monitor.getDifferenceFromInitialOffset();
 
-        if (node.parentId !== null && target.current && offset) {
+        // Parts of a combined shape may reach past its fitted box, so
+        // moving them within it keeps them inside.
+        const withinShape =
+          node.type === 'rectangle' &&
+          node.operation !== undefined &&
+          item.nodes.every((selected) => selected.node.parentId === node.id);
+
+        if (
+          node.parentId !== null &&
+          !withinShape &&
+          target.current &&
+          offset
+        ) {
           const bounds = target.current.getBoundingClientRect();
           const delta = snapMovement(
             item.pageBounds,
@@ -188,26 +212,47 @@ export function useElementDrag({
 
         const bounds = target.current.getBoundingClientRect();
         const scale = bounds.width / target.current.offsetWidth || 1;
+        // Combined shapes fit their outline, so their parts can start before
+        // its box; elsewhere elements stay inside their parent.
+        const least =
+          node.type === 'rectangle' && node.operation !== undefined
+            ? -100000
+            : 0;
         const delta = snapMovement(item.pageBounds, item.nodes, item.targets, {
           x: pointer.x - initial.x,
           y: pointer.y - initial.y,
         });
-        const nodes = item.nodes.map((selected) => ({
-          ...selected.node,
-          parentId: node.id,
-          x: roundCoordinate(
-            Math.min(
-              100000,
-              Math.max(0, (selected.left + delta.x - bounds.left) / scale),
-            ),
+        const nodes = item.nodes.map((selected) =>
+          positionAt(
+            { ...selected.node, parentId: node.id },
+            {
+              x: roundCoordinate(
+                Math.min(
+                  100000,
+                  Math.max(
+                    least,
+                    (selected.left + delta.x - bounds.left) / scale,
+                  ),
+                ),
+              ),
+              y: roundCoordinate(
+                Math.min(
+                  100000,
+                  Math.max(
+                    least,
+                    (selected.top + delta.y - bounds.top) / scale,
+                  ),
+                ),
+              ),
+              width: selected.width / scale,
+              height: selected.height / scale,
+            },
+            {
+              width: target.current!.offsetWidth,
+              height: target.current!.offsetHeight,
+            },
           ),
-          y: roundCoordinate(
-            Math.min(
-              100000,
-              Math.max(0, (selected.top + delta.y - bounds.top) / scale),
-            ),
-          ),
-        }));
+        );
 
         if (onChangeNodes) {
           const converted = freePlacementNodes(

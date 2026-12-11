@@ -1,13 +1,18 @@
 import { useForm, useStore } from '@tanstack/react-form';
 import { useHotkey } from '@tanstack/react-hotkeys';
 import { useQueryClient } from '@tanstack/react-query';
-import { useBlocker, useRouter } from '@tanstack/react-router';
+import { useBlocker, useNavigate, useRouter } from '@tanstack/react-router';
 import {
+  currentPageDocument,
+  type PageConversionNote,
   type PageDocument,
   type PageNode,
+  pageDescription,
   pageDocument,
   pageName,
-  positionedPageDocument,
+  pageSlug,
+  pageTitle,
+  slugFromName,
 } from '@texivora/kernel';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import {
@@ -24,9 +29,14 @@ import { Button } from '@texivora/ui/components/button';
 import { Field, FieldError, FieldLabel } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
 import { Sidebar, SidebarProvider } from '@texivora/ui/components/sidebar';
-import { useIsMobile } from '@texivora/ui/hooks/use-mobile';
+import { Textarea } from '@texivora/ui/components/textarea';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@texivora/ui/components/tooltip';
 import { cn } from '@texivora/ui/lib/utils';
-import { PanelRight, Save } from 'lucide-react';
+import { PanelBottomClose, PanelRight, Save } from 'lucide-react';
 import {
   type ComponentProps,
   type CSSProperties,
@@ -46,7 +56,23 @@ import {
   settingsSearchSchema,
 } from '../../../-settings/location';
 import { hasOpenDialog, studioKeys } from '../../../-utils/keybindings';
+import { notify } from '../../../-utils/notify';
 import {
+  arrangeableCount,
+  arrangeLayers,
+  isArrangeAction,
+} from '../../-utils/alignment';
+import {
+  emptyHistory,
+  type PageHistory,
+  pageHistory,
+  recordChange,
+  redoChange,
+  setPageHistory,
+  undoChange,
+} from '../../-utils/history';
+import {
+  changeLayoutDirection,
   groupLayers,
   measureLayers,
   reorderLayer,
@@ -55,27 +81,58 @@ import {
 import {
   addElement,
   moveElement,
+  pageFormValues,
   pageQueryOptions,
   pagesQueryOptions,
   removeElement,
 } from '../../-utils/pages';
+import { offerPublishing, releasesQueryOptions } from '../../-utils/releases';
 import { duplicateSelection, selectionRoots } from '../../-utils/selection';
+import {
+  canCombine,
+  combineLayers,
+  fitCombinedShapes,
+  isShapeAction,
+  resizeCombinedShape,
+  shapeOperationOf,
+} from '../../-utils/shapes';
 import { canvasBackends } from './canvas/backends';
 import { CanvasBoundary } from './canvas/boundary';
 import type { SelectionAction } from './canvas/menu';
 import { CanvasDragPreview } from './canvas/preview';
 import { PageCanvas } from './canvas/surface';
+import { HistoryButtons } from './history-buttons';
 import { ElementInspector } from './inspector';
 import { EditorLayers } from './layers';
 import { PageSwitcher } from './page-switcher';
 import { SelectionInspector } from './selection';
+import { Shortcut } from './shortcut';
 import { EditorToolbar } from './toolbar';
 import { EditorViews } from './views';
 import { InspectorWidget } from './widget';
 
+/** What publishing did after a save: null when it was not attempted. */
+type AutoPublishResult = Awaited<ReturnType<typeof savePage>>['autoPublish'];
+
+const conversionMessages: Record<PageConversionNote['kind'], string> = {
+  droppedLink: 'Links to layers that no longer exist were removed.',
+  viewportLength: 'Sizes in vw or vh are now fixed pixels.',
+  relativeSpacing: 'Percentage spacing is now fixed pixels.',
+};
+
+/** What converting this page from an older format changed, in one sentence each. */
+function conversionSummary(notes: PageConversionNote[]) {
+  return [...new Set(notes.map((note) => note.kind))].map(
+    (kind) => conversionMessages[kind],
+  );
+}
+
 const formSchema = z.object({
   name: pageName,
-  document: positionedPageDocument,
+  document: currentPageDocument,
+  slug: pageSlug.or(z.literal('')),
+  title: pageTitle,
+  description: pageDescription,
 });
 
 export function PageEditorForm({
@@ -129,7 +186,7 @@ export function PageEditorForm({
 }) {
   const queryClient = useQueryClient();
   const router = useRouter();
-  const isMobile = useIsMobile();
+  const navigate = useNavigate();
   const [visibleInspector, setVisibleInspector] = useOptimistic(inspector);
 
   function toggleInspector() {
@@ -143,13 +200,11 @@ export function PageEditorForm({
   const tabs = useStudioTabs();
   const draftKey = `${initialPage.applicationId}/${initialPage.id}`;
   const cachedDraft = tabs.getDraft(draftKey);
-  const [baseline, setBaseline] = useState(
-    () =>
-      cachedDraft?.baseline ?? {
-        name: initialPage.name,
-        document: initialPage.document,
-      },
-  );
+  // Drafts from before page details existed lack them.
+  const [baseline, setBaseline] = useState(() => ({
+    ...pageFormValues(initialPage),
+    ...cachedDraft?.baseline,
+  }));
   const formId = `page-editor-${initialPage.id}`;
   // Companion boards render their own surfaces, so measure this canvas directly.
   const surfaceRef = useRef<HTMLDivElement>(null);
@@ -158,14 +213,20 @@ export function PageEditorForm({
     cachedDraft?.revision ?? initialPage.revision,
   );
   const [error, setError] = useState('');
-  const [reloading, setReloading] = useState(false);
-  const [initialValues, setInitialValues] = useState(
-    () =>
-      cachedDraft?.values ?? {
-        name: initialPage.name,
-        document: initialPage.document,
-      },
+  const [history, setLocalHistory] = useState<PageHistory>(() =>
+    pageHistory(draftKey),
   );
+  // When the last change was recorded, so a burst of edits, such as typing a
+  // number, undoes as one step.
+  const lastChange = useRef(0);
+  const [conversion, setConversion] = useState(() =>
+    conversionSummary(initialPage.conversionNotes),
+  );
+  const [reloading, setReloading] = useState(false);
+  const [initialValues, setInitialValues] = useState(() => ({
+    ...pageFormValues(initialPage),
+    ...cachedDraft?.values,
+  }));
   const form = useForm({
     defaultValues: initialValues,
     listeners: {
@@ -182,7 +243,7 @@ export function PageEditorForm({
       setError('');
 
       try {
-        const saved = await savePage({
+        const { autoPublish, ...saved } = await savePage({
           data: {
             projectId: initialPage.applicationId,
             pageId: initialPage.id,
@@ -190,10 +251,11 @@ export function PageEditorForm({
             ...value,
           },
         });
+        const next = pageFormValues(saved);
         setRevision(saved.revision);
-        setBaseline({ name: saved.name, document: saved.document });
-        setInitialValues({ name: saved.name, document: saved.document });
-        form.reset({ name: saved.name, document: saved.document });
+        setBaseline(next);
+        setInitialValues(next);
+        form.reset(next);
         tabs.setDraft(draftKey, undefined);
         queryClient.setQueryData(
           pageQueryOptions(saved.applicationId, saved.id).queryKey,
@@ -202,6 +264,7 @@ export function PageEditorForm({
         await queryClient.invalidateQueries({
           queryKey: pagesQueryOptions(saved.applicationId).queryKey,
         });
+        await afterSave(saved.applicationId, autoPublish);
       } catch (cause) {
         setError(
           cause instanceof Error
@@ -211,6 +274,40 @@ export function PageEditorForm({
       }
     },
   });
+
+  // Keeps publishing current, and offers it on the first save of a project
+  // that has never been published.
+  async function afterSave(projectId: string, autoPublish: AutoPublishResult) {
+    if (autoPublish?.published) {
+      notify.success(
+        'Saved and published',
+        `Release #${autoPublish.releaseNumber} is live.`,
+      );
+    } else if (autoPublish) {
+      notify.error(
+        'Saved, but the site was not published',
+        autoPublish.message,
+      );
+    }
+
+    const releases = await queryClient
+      .fetchQuery(releasesQueryOptions(projectId))
+      .catch(() => null);
+
+    if (
+      releases?.sitesUrl &&
+      releases.releases.length === 0 &&
+      !hasOpenDialog() &&
+      offerPublishing(projectId)
+    ) {
+      await navigate({
+        to: '.',
+        resetScroll: false,
+        search: (previous) => ({ ...previous, panel: 'publish' }),
+      });
+    }
+  }
+
   const document = useStore(form.store, (state) => state.values.document);
   const values = useStore(form.store, (state) => state.values);
   const dirty = JSON.stringify(values) !== JSON.stringify(baseline);
@@ -240,8 +337,13 @@ export function PageEditorForm({
     withResolver: true,
   });
 
+  function setHistory(next: PageHistory) {
+    setLocalHistory(next);
+    setPageHistory(draftKey, next);
+  }
+
   function update(value: PageDocument) {
-    const parsed = pageDocument.safeParse(value);
+    const parsed = pageDocument.safeParse(fitCombinedShapes(value));
 
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? 'This page is invalid.');
@@ -249,16 +351,60 @@ export function PageEditorForm({
       return false;
     }
 
+    // Changes that change nothing, such as choosing the current alignment,
+    // leave the history and what can be redone alone.
+    if (JSON.stringify(parsed.data) === JSON.stringify(document)) {
+      return true;
+    }
+
+    const now = Date.now();
+
+    if (now - lastChange.current > 500) {
+      setHistory(recordChange(history, document));
+    }
+
+    lastChange.current = now;
+    show(parsed.data);
+
+    return true;
+  }
+
+  /** Shows a version of the page and keeps it as the tab's draft. */
+  function show(value: PageDocument) {
     setError('');
-    form.setFieldValue('document', parsed.data);
+    form.setFieldValue('document', value);
     tabs.setDraft(draftKey, {
-      values: { name: form.state.values.name, document: parsed.data },
+      values: { ...form.state.values, document: value },
       baseline,
       revision,
       selection: selectedIds,
     });
+  }
 
-    return true;
+  /** Steps through the page's history, keeping what is still selected. */
+  function travel(direction: 'undo' | 'redo') {
+    // Dialogs keep their keys; the page behind them stays as it is.
+    if (hasOpenDialog()) {
+      return;
+    }
+
+    const result =
+      direction === 'undo'
+        ? undoChange(history, document)
+        : redoChange(history, document);
+
+    if (!result) {
+      return;
+    }
+
+    lastChange.current = 0;
+    setHistory(result.history);
+    show(result.document);
+    onSelection(
+      selectedIds.filter((id) =>
+        result.document.nodes.some((node) => node.id === id),
+      ),
+    );
   }
 
   function add(
@@ -268,10 +414,14 @@ export function PageEditorForm({
   ) {
     const result = addElement(document, parentId, type, box);
 
-    if (update(result.document)) {
-      setTool('select');
-      onSelect(result.id);
+    if (!update(result.document)) {
+      return undefined;
     }
+
+    setTool('select');
+    onSelect(result.id);
+
+    return result.id;
   }
 
   async function reload() {
@@ -281,10 +431,12 @@ export function PageEditorForm({
       const saved = await getPage({
         data: { projectId: initialPage.applicationId, pageId: initialPage.id },
       });
+      const next = pageFormValues(saved);
       setRevision(saved.revision);
-      setBaseline({ name: saved.name, document: saved.document });
-      setInitialValues({ name: saved.name, document: saved.document });
-      form.reset({ name: saved.name, document: saved.document });
+      setBaseline(next);
+      setInitialValues(next);
+      form.reset(next);
+      setHistory(emptyHistory);
       tabs.setDraft(draftKey, undefined);
       queryClient.setQueryData(
         pageQueryOptions(saved.applicationId, saved.id).queryKey,
@@ -357,6 +509,37 @@ export function PageEditorForm({
       return;
     }
 
+    if (isShapeAction(action)) {
+      const surface = surfaceRef.current;
+
+      if (surface) {
+        const result = combineLayers(
+          document,
+          selection,
+          shapeOperationOf(action),
+          measureLayers(surface),
+        );
+
+        if (update(result.document)) {
+          onSelection(result.ids);
+        }
+      }
+
+      return;
+    }
+
+    if (isArrangeAction(action)) {
+      const surface = surfaceRef.current;
+
+      if (surface) {
+        update(
+          arrangeLayers(document, selection, action, measureLayers(surface)),
+        );
+      }
+
+      return;
+    }
+
     if (action === 'clear') {
       onSelection([]);
 
@@ -364,9 +547,12 @@ export function PageEditorForm({
     }
 
     if (action === 'all') {
+      const root = document.nodes.find((node) => node.parentId === null)!;
+
+      // Like Figma, everything on the page, not the elements inside them.
       onSelection(
         document.nodes
-          .filter((node) => node.parentId !== null)
+          .filter((node) => node.parentId === root.id)
           .map((node) => node.id),
       );
 
@@ -426,16 +612,28 @@ export function PageEditorForm({
     }
   }
 
+  // Matches the Save button, which is disabled with nothing to save.
+  const canSave = !disabled && dirty;
+
   useHotkey(
     studioKeys.save,
     () => {
-      if (!disabled && !hasOpenDialog()) {
+      if (canSave && !hasOpenDialog()) {
         void form.handleSubmit();
       }
     },
     { ignoreInputs: false, preventDefault: true },
   );
 
+  const historyOptions = {
+    enabled: !preview && !disabled,
+    ignoreInputs: true,
+    preventDefault: true,
+  };
+
+  useHotkey(studioKeys.undo, () => travel('undo'), historyOptions);
+  useHotkey(studioKeys.redo, () => travel('redo'), historyOptions);
+  useHotkey('Mod+Y', () => travel('redo'), historyOptions);
   useHotkey('Delete', () => shortcut('delete'), {
     enabled: !preview,
     ignoreInputs: true,
@@ -443,6 +641,11 @@ export function PageEditorForm({
   useHotkey('Backspace', () => shortcut('delete'), {
     enabled: !preview,
     ignoreInputs: true,
+  });
+  useHotkey(studioKeys.selectAll, () => shortcut('all'), {
+    enabled: !preview,
+    ignoreInputs: true,
+    preventDefault: true,
   });
   useHotkey('Mod+D', () => shortcut('duplicate'), {
     enabled: !preview,
@@ -459,16 +662,143 @@ export function PageEditorForm({
     preventDefault: true,
   });
 
+  const arrangeOptions = {
+    enabled: !preview,
+    ignoreInputs: true,
+    preventDefault: true,
+  };
+
+  useHotkey(studioKeys.alignLeft, () => shortcut('align-left'), arrangeOptions);
+  useHotkey(
+    studioKeys.alignCenter,
+    () => shortcut('align-center'),
+    arrangeOptions,
+  );
+  useHotkey(
+    studioKeys.alignRight,
+    () => shortcut('align-right'),
+    arrangeOptions,
+  );
+  useHotkey(studioKeys.alignTop, () => shortcut('align-top'), arrangeOptions);
+  useHotkey(
+    studioKeys.alignMiddle,
+    () => shortcut('align-middle'),
+    arrangeOptions,
+  );
+  useHotkey(
+    studioKeys.alignBottom,
+    () => shortcut('align-bottom'),
+    arrangeOptions,
+  );
+  useHotkey(
+    studioKeys.distributeHorizontal,
+    () => shortcut('distribute-horizontal'),
+    arrangeOptions,
+  );
+  useHotkey(
+    studioKeys.distributeVertical,
+    () => shortcut('distribute-vertical'),
+    arrangeOptions,
+  );
+
+  const arrangeable = arrangeableCount(document, selection);
+
+  // The project's first page is the site's home, served at its root.
+  const isHome = initialPage.id === initialPage.applicationId;
+  const pageDetails = (
+    <section aria-label='Page details' className='space-y-3 p-4'>
+      <h3 className='text-xs font-semibold'>Search and sharing</h3>
+      {isHome ? (
+        <p className='text-xs text-muted-foreground'>
+          The home page is published at your site's address.
+        </p>
+      ) : (
+        <form.Field name='slug'>
+          {(field) => (
+            <Field className='gap-1'>
+              <FieldLabel htmlFor={`${formId}-slug`} className='text-xs'>
+                Page URL
+              </FieldLabel>
+              <div className='flex items-center gap-1 text-sm'>
+                <span className='text-muted-foreground'>/</span>
+                <Input
+                  form={formId}
+                  id={`${formId}-slug`}
+                  value={field.state.value}
+                  maxLength={64}
+                  placeholder={initialPage.slug ?? slugFromName(values.name)}
+                  onChange={(event) => field.handleChange(event.target.value)}
+                  onBlur={field.handleBlur}
+                />
+              </div>
+              <FieldError errors={field.state.meta.errors} />
+            </Field>
+          )}
+        </form.Field>
+      )}
+      <form.Field name='title'>
+        {(field) => (
+          <Field className='gap-1'>
+            <FieldLabel htmlFor={`${formId}-title`} className='text-xs'>
+              Search title
+            </FieldLabel>
+            <Input
+              form={formId}
+              id={`${formId}-title`}
+              value={field.state.value}
+              maxLength={100}
+              placeholder={values.name}
+              onChange={(event) => field.handleChange(event.target.value)}
+              onBlur={field.handleBlur}
+            />
+            <FieldError errors={field.state.meta.errors} />
+          </Field>
+        )}
+      </form.Field>
+      <form.Field name='description'>
+        {(field) => (
+          <Field className='gap-1'>
+            <FieldLabel htmlFor={`${formId}-description`} className='text-xs'>
+              Search description
+            </FieldLabel>
+            <Textarea
+              form={formId}
+              id={`${formId}-description`}
+              value={field.state.value}
+              maxLength={300}
+              rows={3}
+              placeholder='Uses the project description'
+              onChange={(event) => field.handleChange(event.target.value)}
+              onBlur={field.handleBlur}
+            />
+            <FieldError errors={field.state.meta.errors} />
+          </Field>
+        )}
+      </form.Field>
+      <p className='text-xs text-muted-foreground'>
+        Published with the next save and publish.
+      </p>
+    </section>
+  );
+
   const controls = {
     node: selected,
+    document,
     disabled,
-    onChange: (node) =>
-      update({
-        ...document,
-        nodes: document.nodes.map((item) =>
-          item.id === node.id ? node : item,
+    pageDetails,
+    arrangeable,
+    onAction: action,
+    onPageChange: (next) => update(next),
+    onChange: (node) => update(resizeCombinedShape(document, node)),
+    onLayoutDirection: (direction) =>
+      update(
+        changeLayoutDirection(
+          document,
+          selected.id,
+          direction,
+          surfaceRef.current ? measureLayers(surfaceRef.current) : {},
         ),
-      }),
+      ),
     onMove: (direction) => update(moveElement(document, selected, direction)),
     onRemove: () => {
       if (update(removeElement(document, selected.id))) {
@@ -487,7 +817,9 @@ export function PageEditorForm({
       className='cursor-pointer'
       onClick={toggleInspector}
     >
-      <PanelRight />
+      {/* Under the canvas on tablets, it drops down out of view. */}
+      <PanelBottomClose className='lg:hidden' />
+      <PanelRight className='max-lg:hidden' />
     </Button>
   );
 
@@ -534,6 +866,7 @@ export function PageEditorForm({
           void form.handleSubmit();
         }}
       >
+        <StudioHeaderSlot name='heading'>{pageNameControl}</StudioHeaderSlot>
         {!preview && (
           <StudioHeaderSlot name='layers'>
             <EditorLayers
@@ -567,30 +900,62 @@ export function PageEditorForm({
             />
           </StudioHeaderSlot>
         )}
-        {!isMobile && (
-          <StudioHeaderSlot name='heading'>{pageNameControl}</StudioHeaderSlot>
-        )}
         <StudioHeaderSlot name='save'>
           <>
-            <span
-              role='status'
-              className='sr-only text-xs whitespace-nowrap text-muted-foreground sm:not-sr-only'
-            >
+            {!preview && (
+              <HistoryButtons
+                canUndo={!disabled && history.past.length > 0}
+                canRedo={!disabled && history.future.length > 0}
+                onUndo={() => travel('undo')}
+                onRedo={() => travel('redo')}
+              />
+            )}
+            {/* Announced to screen readers; the button shows the state. */}
+            <span role='status' className='sr-only'>
               {submitting ? 'Saving…' : dirty ? 'Unsaved changes' : 'Saved'}
             </span>
-            <Button
-              form={formId}
-              type='submit'
-              size='sm'
-              aria-label='Save page'
-              disabled={disabled || !dirty}
-              className='cursor-pointer px-2 sm:px-3'
-            >
-              <Save />
-              <span className='hidden sm:inline'>Save</span>
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  form={formId}
+                  type='submit'
+                  size='icon-sm'
+                  aria-label='Save page'
+                  disabled={!canSave}
+                  className='cursor-pointer'
+                >
+                  <Save />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent className='flex items-center gap-2'>
+                {submitting ? 'Saving…' : dirty ? 'Save page' : 'Saved'}
+                <Shortcut hotkey={studioKeys.save} />
+              </TooltipContent>
+            </Tooltip>
           </>
         </StudioHeaderSlot>
+        {conversion.length > 0 && (
+          <Alert
+            aria-label='Page format update'
+            className='shrink-0 rounded-none'
+          >
+            <AlertDescription className='flex flex-wrap items-center gap-2'>
+              <span>
+                This page was updated to the new page format.{' '}
+                {conversion.join(' ')} Saving keeps these changes.
+              </span>
+              <Button
+                type='button'
+                variant='outline'
+                size='sm'
+                className='cursor-pointer'
+                onClick={() => setConversion([])}
+              >
+                Dismiss
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
         {error && (
           <Alert variant='destructive' className='shrink-0 rounded-none'>
             <AlertDescription>
@@ -617,7 +982,7 @@ export function PageEditorForm({
             'grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden lg:grid-cols-[minmax(0,1fr)_var(--inspector-width)] lg:transition-[grid-template-columns] lg:duration-150 lg:ease-out motion-reduce:transition-none',
             visibleInspector === 'open' &&
               !preview &&
-              'max-lg:grid-rows-[minmax(18rem,1fr)_auto] max-lg:overflow-auto',
+              'max-lg:grid-rows-[minmax(0,1fr)_minmax(0,1fr)]',
           )}
           style={
             {
@@ -638,11 +1003,6 @@ export function PageEditorForm({
               })
             }
           >
-            {isMobile && (
-              <div className='absolute top-3 left-3 z-30 max-w-48 rounded-xl border bg-card/95 p-1 shadow-sm'>
-                {pageNameControl}
-              </div>
-            )}
             <EditorViews
               projectId={initialPage.applicationId}
               pageId={initialPage.id}
@@ -705,6 +1065,7 @@ export function PageEditorForm({
               <InspectorWidget
                 {...controls}
                 selectionCount={selection.length}
+                combinable={canCombine(document, selection)}
                 onAction={action}
                 open={visibleInspector === 'floating'}
                 onOpenChange={onQuickInspector}
@@ -729,6 +1090,8 @@ export function PageEditorForm({
               {selection.length > 1 ? (
                 <SelectionInspector
                   count={selection.length}
+                  arrangeable={arrangeable}
+                  combinable={canCombine(document, selection)}
                   disabled={disabled}
                   onAction={action}
                 >

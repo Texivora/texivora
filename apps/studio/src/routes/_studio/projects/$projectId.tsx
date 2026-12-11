@@ -14,15 +14,14 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@texivora/ui/components/dropdown-menu';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@texivora/ui/components/select';
 import { cn } from '@texivora/ui/lib/utils';
 import {
   ExternalLink,
@@ -31,21 +30,28 @@ import {
   Settings2,
   Share2,
 } from 'lucide-react';
-import { startTransition, useOptimistic } from 'react';
 import { z } from 'zod';
 import { StudioHeaderSlot } from '../-components/shell/header';
+import {
+  setProjectSidebar,
+  useProjectSidebar,
+  useProjectSidebarMotion,
+} from '../-hooks/project-sidebar';
 import { SettingsLink } from '../-settings/link';
 import { hasOpenDialog, studioKeys } from '../-utils/keybindings';
 import { projectTypes } from '../-utils/project-types';
 import { applicationQueryOptions, loadStudioData } from '../-utils/queries';
 import { SharingDialog } from '../applications/-components/sharing-dialog';
 import { PageCreation } from './-components/editor/page-creation';
+import { PublishButton, PublishDialog } from './-components/publish-dialog';
 import { ProjectTools } from './-components/tools';
 import { ProjectTypeChange } from './-components/type-change';
 
 const searchSchema = z.object({
-  projectSidebar: z.boolean().optional().catch(undefined),
-  panel: z.enum(['sharing', 'type', 'new-page']).optional().catch(undefined),
+  panel: z
+    .enum(['sharing', 'type', 'new-page', 'publish'])
+    .optional()
+    .catch(undefined),
   type: projectType.optional().catch(undefined),
 });
 
@@ -85,10 +91,12 @@ function Project() {
   const settingsOpen = useLocation({
     select: (location) => location.search.settings !== undefined,
   });
-  const editorOpen = useLocation({
-    select: (location) => location.pathname.includes('/pages/'),
+  // Pages and releases fill the project's content area themselves.
+  const contentOpen = useLocation({
+    select: (location) =>
+      location.pathname.includes('/pages/') ||
+      /\/releases\/?$/.test(location.pathname),
   });
-  const locationSearch = useLocation({ select: (location) => location.search });
   const query = useQuery({
     ...applicationQueryOptions(),
     initialData: initialData.applications,
@@ -98,24 +106,12 @@ function Project() {
     (workspace) => workspace.id === project?.workspaceId,
   );
 
-  const canvasOpen = editorOpen && !!project && supportsPages(project.type);
-  const urlSidebarVisible =
-    searchSchema.parse(locationSearch).projectSidebar ?? !canvasOpen;
-  const [sidebarVisible, setSidebarVisible] = useOptimistic(urlSidebarVisible);
+  const sidebarVisible = useProjectSidebar();
+  const sidebarMotion = useProjectSidebarMotion();
 
   function toggleSidebar() {
     if (!hasOpenDialog()) {
-      const next = !sidebarVisible;
-      startTransition(async () => {
-        setSidebarVisible(next);
-        await navigate({
-          to: '.',
-          search: (previous) => ({
-            ...previous,
-            projectSidebar: next,
-          }),
-        });
-      });
+      setProjectSidebar(projectId, !sidebarVisible);
     }
   }
 
@@ -123,6 +119,23 @@ function Project() {
     ignoreInputs: false,
     preventDefault: true,
   });
+  useHotkey(
+    studioKeys.publish,
+    () => {
+      if (
+        canManage &&
+        project &&
+        supportsPages(project.type) &&
+        !hasOpenDialog()
+      ) {
+        void navigate({
+          to: '.',
+          search: (previous) => ({ ...previous, panel: 'publish' }),
+        });
+      }
+    },
+    { ignoreInputs: false, preventDefault: true },
+  );
   useHotkey(
     studioKeys.share,
     () => {
@@ -159,29 +172,21 @@ function Project() {
 
   return (
     <>
-      <section
-        className={cn(
-          'grid h-full min-h-0 min-w-0 grid-rows-[minmax(0,1fr)] overflow-hidden transition-[grid-template-columns] duration-150 ease-out motion-reduce:transition-none [--project-tools-width:10rem] sm:[--project-tools-width:12rem]',
-        )}
-        style={{
-          gridTemplateColumns: sidebarVisible
-            ? 'var(--project-tools-width) minmax(0,1fr)'
-            : '0rem minmax(0,1fr)',
-        }}
-      >
+      <section className='h-full min-h-0 min-w-0 overflow-hidden'>
         {!sidebarVisible && <h1 className='sr-only'>{project.name}</h1>}
         <aside
           aria-hidden={!sidebarVisible}
           inert={!sidebarVisible}
           className={cn(
-            'min-h-0 overflow-hidden bg-card/70 transition-opacity duration-150 motion-reduce:transition-none',
-            !sidebarVisible && 'opacity-0',
+            'fixed inset-y-0 left-16 z-10 w-(--project-sidebar-width) overflow-y-auto border-r bg-card p-4 pt-6',
+            sidebarMotion &&
+              'transition-[translate,opacity] duration-150 ease-out motion-reduce:transition-none',
+            !sidebarVisible &&
+              'pointer-events-none -translate-x-full opacity-0',
           )}
           aria-label='Project tools'
         >
-          <div className='h-full w-(--project-tools-width) overflow-y-auto border-r p-4 pt-6'>
-            <ProjectTools project={project} canManage={canManage} />
-          </div>
+          <ProjectTools project={project} canManage={canManage} />
         </aside>
         <StudioHeaderSlot name='sidebar'>
           <Button
@@ -196,53 +201,10 @@ function Project() {
             <PanelLeft />
           </Button>
         </StudioHeaderSlot>
-        <StudioHeaderSlot name='type'>
-          {canManage ? (
-            <Select
-              value={project.type}
-              onValueChange={(value) => {
-                const next = projectType.parse(value);
-
-                if (next !== project.type) {
-                  void navigate({
-                    to: '.',
-                    search: (previous) => ({
-                      ...previous,
-                      panel: 'type',
-                      type: next,
-                    }),
-                  });
-                }
-              }}
-            >
-              <SelectTrigger
-                id='project-type'
-                aria-label='Project type'
-                className='h-8 w-auto border-0 bg-transparent text-xs shadow-none max-sm:w-9 max-sm:px-1'
-              >
-                <definition.icon className='size-4 sm:hidden' />
-                <SelectValue className='hidden sm:inline' />
-              </SelectTrigger>
-              <SelectContent>
-                {projectType.options.map((value) => {
-                  const Icon = projectTypes[value].icon;
-
-                  return (
-                    <SelectItem key={value} value={value}>
-                      <Icon className='size-4' />
-                      {projectTypes[value].label}
-                    </SelectItem>
-                  );
-                })}
-              </SelectContent>
-            </Select>
-          ) : (
-            <span className='text-xs text-muted-foreground'>
-              {definition.label}
-            </span>
-          )}
-        </StudioHeaderSlot>
         <StudioHeaderSlot name='actions'>
+          {canManage && supportsPages(project.type) && (
+            <PublishButton projectId={project.id} />
+          )}
           {project.externalUrl && (
             <Button variant='ghost' size='icon-sm' asChild>
               <a
@@ -261,6 +223,7 @@ function Project() {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
+                  id='project-actions'
                   variant='ghost'
                   size='icon-sm'
                   aria-label='Project actions'
@@ -270,6 +233,50 @@ function Project() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align='end'>
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger className='cursor-pointer'>
+                    <definition.icon className='size-4' />
+                    Project type
+                    <span className='ml-auto pl-4 text-xs text-muted-foreground'>
+                      {definition.label}
+                    </span>
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>
+                    <DropdownMenuRadioGroup
+                      value={project.type}
+                      onValueChange={(value) => {
+                        const next = projectType.parse(value);
+
+                        if (next !== project.type) {
+                          void navigate({
+                            to: '.',
+                            search: (previous) => ({
+                              ...previous,
+                              panel: 'type',
+                              type: next,
+                            }),
+                          });
+                        }
+                      }}
+                    >
+                      {projectType.options.map((value) => {
+                        const Icon = projectTypes[value].icon;
+
+                        return (
+                          <DropdownMenuRadioItem
+                            key={value}
+                            value={value}
+                            className='cursor-pointer'
+                          >
+                            <Icon className='size-4' />
+                            {projectTypes[value].label}
+                          </DropdownMenuRadioItem>
+                        );
+                      })}
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+                <DropdownMenuSeparator />
                 <DropdownMenuItem asChild className='cursor-pointer'>
                   <SettingsLink path={`applications/${project.id}`}>
                     <Settings2 className='size-4' />
@@ -298,24 +305,15 @@ function Project() {
               key={`${project.id}:${type}`}
               project={project}
               target={type}
+              focusTarget='project-actions'
             />
           )}
-        {editorOpen ? (
-          <div
-            className={cn(
-              'min-h-0 min-w-0 overflow-hidden',
-              sidebarVisible && 'sm:col-start-2',
-            )}
-          >
+        {contentOpen ? (
+          <div className='h-full min-h-0 min-w-0 overflow-hidden'>
             <Outlet />
           </div>
         ) : (
-          <div
-            className={cn(
-              'flex min-h-0 min-w-0 items-center justify-center overflow-auto p-8',
-              sidebarVisible && 'sm:col-start-2',
-            )}
-          >
+          <div className='flex h-full min-h-0 min-w-0 items-center justify-center overflow-auto p-8'>
             <div className='max-w-lg space-y-3'>
               <definition.icon className='size-8 text-muted-foreground' />
               <h2 className='text-xl font-semibold'>
@@ -349,7 +347,13 @@ function Project() {
             open={!settingsOpen && panel === 'new-page'}
           />
         )}
-        {!editorOpen && <Outlet />}
+        {canManage && supportsPages(project.type) && (
+          <PublishDialog
+            project={project}
+            open={!settingsOpen && panel === 'publish'}
+          />
+        )}
+        {!contentOpen && <Outlet />}
       </section>
     </>
   );

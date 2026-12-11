@@ -14,6 +14,7 @@ import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   browserWorkerConfig,
+  sitesWorkerConfig,
   studioOrigin,
   websiteOrigin,
 } from './browser-config.mjs';
@@ -52,8 +53,6 @@ const directory = mkdtempSync(path.join(temporaryRoot, 'texivora-browser-'));
 environment.BROWSER_TEST_RUN_DIR = directory;
 
 try {
-  run('docker', ['compose', 'up', '-d', '--wait', 'mailpit']);
-
   for (const app of ['studio', 'website']) {
     const builtPath = path.join(
       root,
@@ -113,6 +112,12 @@ try {
       ]);
     }
   }
+
+  mkdirSync(path.join(directory, 'sites'), { recursive: true });
+  writeFileSync(
+    path.join(directory, 'sites', 'wrangler.json'),
+    JSON.stringify(sitesWorkerConfig(root)),
+  );
 
   const result = spawnSync(
     process.execPath,

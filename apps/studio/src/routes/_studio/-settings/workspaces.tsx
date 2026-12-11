@@ -1,4 +1,8 @@
-import { keepPreviousData, useQuery } from '@tanstack/react-query';
+import {
+  keepPreviousData,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -13,11 +17,14 @@ import {
   TooltipTrigger,
 } from '@texivora/ui/components/tooltip';
 import { ChevronRight, Plus, Trash2 } from 'lucide-react';
+import { setWorkspaceCanvasView } from '../../../server/functions';
 import { WorkspaceAvatar } from '../-components/navigation/workspace-avatar';
 import { NewProjectLink } from '../-components/projects/creation/link';
 import { ApplicationIcon } from '../-components/projects/icon';
+import { workspaceQueryOptions } from '../-utils/queries';
 import { WorkspaceForm } from '../workspaces/-components/form';
 import { WorkspaceImageEditor } from '../workspaces/-components/image-editor';
+import { CanvasViewSetting } from './canvas-view';
 import { SettingsFilter } from './filter';
 import { WorkspacesSettingsLayout } from './layout';
 import { SettingsLink } from './link';
@@ -33,6 +40,7 @@ export function WorkspaceSettings() {
     settingsQuery,
   } = useSettings();
 
+  const queryClient = useQueryClient();
   const results = useQuery({
     ...settingsWorkspaceQueryOptions(settingsQuery),
     enabled: !isDetail,
@@ -61,6 +69,23 @@ export function WorkspaceSettings() {
         <SettingsSection aria-labelledby='workspace-brand'>
           <SettingsTitle id='workspace-brand'>Appearance</SettingsTitle>
           <WorkspaceImageEditor />
+        </SettingsSection>
+        <SettingsSection aria-labelledby='workspace-canvas'>
+          <SettingsTitle id='workspace-canvas'>Canvas</SettingsTitle>
+          <CanvasViewSetting
+            id='workspace-canvas-view'
+            value={workspace.canvasView}
+            inheritLabel="Each person's default"
+            description='The view pages in this workspace open in. A project can choose its own.'
+            onSave={async (canvasView) => {
+              await setWorkspaceCanvasView({
+                data: { id: workspace.id, canvasView },
+              });
+              await queryClient.invalidateQueries({
+                queryKey: workspaceQueryOptions().queryKey,
+              });
+            }}
+          />
         </SettingsSection>
         <SettingsSection aria-labelledby='workspace-projects'>
           <div className='flex items-center justify-between'>

@@ -7,7 +7,8 @@ import {
 import { createPrivateBackend } from '@texivora/backend/private';
 
 export function getBackend() {
-  return createPrivateBackend(env);
+  // Only the local dev server shows why an unexpected request failed.
+  return createPrivateBackend(env, { revealErrors: import.meta.env.DEV });
 }
 
 /** Operations for the current request: `getOperations().{category}.{action}(input)`. */
@@ -20,4 +21,17 @@ export function getOperations() {
     executionId,
     headers: getRequestHeaders(),
   });
+}
+
+/**
+ * The public address pattern of published sites, with `{slug}` for the site
+ * address, or null where this Studio cannot publish: it has no sites Worker
+ * address, or no sites bucket to store releases in.
+ */
+export function getSitesUrl() {
+  if (!env.SITES) {
+    return null;
+  }
+
+  return env.SITES_URL ?? null;
 }

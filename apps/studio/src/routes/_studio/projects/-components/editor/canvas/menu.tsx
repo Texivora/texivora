@@ -1,3 +1,4 @@
+import { shapeOperation } from '@texivora/kernel';
 import {
   ContextMenuContent,
   ContextMenuItem,
@@ -13,9 +14,14 @@ import {
   Ungroup,
   X,
 } from 'lucide-react';
+import type { ArrangeAction } from '../../../-utils/alignment';
+import { type ShapeAction, shapeLabels } from '../../../-utils/shapes';
+import { shapeIcons } from '../node-icons';
 import { Shortcut } from '../shortcut';
 
 export type SelectionAction =
+  | ArrangeAction
+  | ShapeAction
   | 'duplicate'
   | 'delete'
   | 'front'
@@ -27,10 +33,13 @@ export type SelectionAction =
 
 export function CanvasMenu({
   count,
+  combinable,
   disabled,
   onAction,
 }: {
   count: number;
+  /** Whether the selection can become a combined shape. */
+  combinable: boolean;
   disabled: boolean;
   onAction: (action: SelectionAction) => void;
 }) {
@@ -42,16 +51,31 @@ export function CanvasMenu({
       >
         <Group />
         Group selection
-        <Shortcut hotkey='Mod+G' />
+        <Shortcut className='ml-auto pl-4' hotkey='Mod+G' />
       </ContextMenuItem>
       <ContextMenuItem
         disabled={disabled || !count}
         onSelect={() => onAction('ungroup')}
       >
         <Ungroup />
-        Ungroup
-        <Shortcut hotkey='Mod+Shift+G' />
+        Ungroup selection
+        <Shortcut className='ml-auto pl-4' hotkey='Mod+Shift+G' />
       </ContextMenuItem>
+      <ContextMenuSeparator />
+      {shapeOperation.options.map((operation) => {
+        const Icon = shapeIcons[operation];
+
+        return (
+          <ContextMenuItem
+            key={operation}
+            disabled={disabled || !combinable}
+            onSelect={() => onAction(`shape-${operation}`)}
+          >
+            <Icon className='size-4' />
+            {shapeLabels[operation]} selection
+          </ContextMenuItem>
+        );
+      })}
       <ContextMenuSeparator />
       <ContextMenuItem
         disabled={disabled || !count}
@@ -59,7 +83,7 @@ export function CanvasMenu({
       >
         <Copy className='size-4' />
         Duplicate selection
-        <Shortcut hotkey='Mod+D' />
+        <Shortcut className='ml-auto pl-4' hotkey='Mod+D' />
       </ContextMenuItem>
       <ContextMenuItem
         disabled={disabled || !count}
@@ -79,6 +103,7 @@ export function CanvasMenu({
       <ContextMenuItem disabled={disabled} onSelect={() => onAction('all')}>
         <MousePointer2 className='size-4' />
         Select all
+        <Shortcut className='ml-auto pl-4' hotkey='Mod+A' />
       </ContextMenuItem>
       <ContextMenuItem onSelect={() => onAction('clear')}>
         <X className='size-4' />
@@ -92,7 +117,7 @@ export function CanvasMenu({
       >
         <Trash2 className='size-4' />
         Delete selection
-        <Shortcut hotkey='Delete' />
+        <Shortcut className='ml-auto pl-4' hotkey='Delete' />
       </ContextMenuItem>
     </ContextMenuContent>
   );

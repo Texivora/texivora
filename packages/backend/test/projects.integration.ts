@@ -272,3 +272,49 @@ it('commits the type revision and audit atomically and rejects concurrent stale 
     await db.select().from(applications).where(eq(applications.id, project.id)),
   ).toMatchObject([{ configurationRevision: 2 }]);
 });
+
+it('saves default canvas views for owned workspaces and projects, with an audit record', async () => {
+  const owner = createProjects(db, ownerId);
+  const management = createManagement(db, ownerId);
+  const project = await owner.createProject(workspaceId, {
+    name: 'Canvas views',
+    description: '',
+    type: 'application',
+  });
+
+  await management.setCanvasView(workspaceId, 'split');
+  await owner.setCanvasView(project.id, 'overview');
+  expect(
+    (await management.listWorkspaces()).find(
+      (workspace) => workspace.id === workspaceId,
+    ),
+  ).toMatchObject({ canvasView: 'split' });
+  expect(
+    (await owner.listProjects()).find((item) => item.id === project.id),
+  ).toMatchObject({ canvasView: 'overview' });
+
+  await owner.setCanvasView(project.id, null);
+  expect(
+    (await owner.listProjects()).find((item) => item.id === project.id),
+  ).toMatchObject({ canvasView: null });
+  await expect(
+    createProjects(db, clientId).setCanvasView(legacyId, 'split'),
+  ).rejects.toThrow();
+  await expect(
+    createManagement(db, strangerId).setCanvasView(workspaceId, 'page'),
+  ).rejects.toThrow();
+  expect(
+    await db
+      .select({ operation: auditEvents.operation })
+      .from(auditEvents)
+      .where(eq(auditEvents.applicationId, project.id)),
+  ).toEqual(
+    expect.arrayContaining([{ operation: 'project.canvas_view_changed' }]),
+  );
+  expect(
+    await db
+      .select({ operation: auditEvents.operation })
+      .from(auditEvents)
+      .where(eq(auditEvents.operation, 'workspace.canvas_view_changed')),
+  ).toHaveLength(1);
+});

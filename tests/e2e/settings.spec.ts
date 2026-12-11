@@ -97,7 +97,7 @@ test('settings overlay persists across sections, deep-links resources and suppor
   await dialog.getByLabel('Filter settings resources').fill('');
   await dialog.getByRole('link', { name: new RegExp(workspaceName) }).click();
   await expect(dialog.getByLabel('Workspace name')).toHaveValue(workspaceName);
-  await expect(dialog.locator('[data-slot=settings-group]')).toHaveCount(4);
+  await expect(dialog.locator('[data-slot=settings-group]')).toHaveCount(5);
   await dialog.screenshot({
     path: testInfo.outputPath('workspace-settings.png'),
   });
@@ -123,28 +123,13 @@ test('settings overlay persists across sections, deep-links resources and suppor
   await page.goForward();
   await expect(dialog.getByLabel('Workspace name')).toHaveValue(workspaceName);
   await page.setViewportSize({ width: 390, height: 844 });
-  await expect(breadcrumbs).toHaveCount(0);
-  await expect
-    .poll(() =>
-      dialog.getByLabel('Workspace name').evaluate((input) => {
-        const content = input
-          .closest('[data-slot=settings-row]')
-          ?.querySelector('[data-slot=field-content]');
-
-        return (
-          !!content &&
-          input.getBoundingClientRect().top >=
-            content.getBoundingClientRect().bottom
-        );
-      }),
-    )
-    .toBe(true);
-  await dialog.screenshot({
-    path: testInfo.outputPath('workspace-settings-mobile.png'),
-  });
   await expect(
-    dialog.getByRole('heading', { name: workspaceName, exact: true }),
+    page.getByRole('main', { name: 'Builder unavailable on mobile' }),
   ).toBeVisible();
+  await expect(dialog).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(dialog.getByLabel('Workspace name')).toHaveValue(workspaceName);
+  await expect(breadcrumbs).toContainText(workspaceName);
   expect(
     await dialog.evaluate(
       (element) => element.scrollWidth <= element.clientWidth,
@@ -155,19 +140,26 @@ test('settings overlay persists across sections, deep-links resources and suppor
       .locator('[data-slot="settings-footer"]')
       .getByRole('button', { name: 'Save workspace', exact: true }),
   ).toBeInViewport();
-  await dialog.getByRole('link', { name: 'Back', exact: true }).click();
+  await breadcrumbs
+    .getByRole('link', { name: 'Workspaces', exact: true })
+    .click();
   await expect(page).toHaveURL(/\/settings\/workspaces(?:\?.*)?$/);
-  await dialog.getByRole('link', { name: 'Back', exact: true }).click();
+  await breadcrumbs
+    .getByRole('link', { name: 'Settings', exact: true })
+    .click();
   await expect(page).toHaveURL(/\/settings(?:\?.*)?$/);
   await expect(dialog.getByText('Settings owner')).toBeVisible();
   expect(await dialog.evaluate((element) => element.scrollTop)).toBe(0);
-  await dialog.getByRole('link', { name: 'Projects', exact: true }).click();
+  await dialog
+    .getByRole('navigation', { name: 'Settings sections' })
+    .getByRole('link', { name: 'Projects', exact: true })
+    .click();
   await expect(page).toHaveURL(/\/settings\/applications(?:\?.*)?$/);
-  await dialog.getByRole('button', { name: 'Close settings' }).click();
+  await dialog.getByRole('button', { name: 'Close', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect.poll(() => new URL(page.url()).pathname).toBe(applicationUrl);
   expect(await reloadedTools?.evaluate((element) => element.isConnected)).toBe(
-    true,
+    false,
   );
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.getByRole('button', { name: 'Account menu' }).click();

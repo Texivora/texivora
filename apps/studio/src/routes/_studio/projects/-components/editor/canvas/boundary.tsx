@@ -1,7 +1,11 @@
 import type { PageDocument, PageNode } from '@texivora/kernel';
 import { type ReactNode, useRef } from 'react';
 import { useDrop } from 'react-dnd';
-import { freePlacementNodes, measureLayers } from '../../../-utils/layers';
+import {
+  freePlacementNodes,
+  measureLayers,
+  positionAt,
+} from '../../../-utils/layers';
 import { type CanvasDragItem, canvasElementType } from './drag';
 import { roundCoordinate, snapMovement } from './geometry';
 
@@ -51,16 +55,22 @@ export function CanvasBoundary({
             (node) =>
               !item.nodes.some((selected) => selected.node.id === node.id),
           ),
-          ...item.nodes.map((selected) => ({
-            ...selected.node,
-            parentId: root.dataset.elementId!,
-            x: roundCoordinate(
-              Math.max(0, (selected.left + delta.x - bounds.left) / scale),
+          ...item.nodes.map((selected) =>
+            positionAt(
+              { ...selected.node, parentId: root.dataset.elementId! },
+              {
+                x: roundCoordinate(
+                  Math.max(0, (selected.left + delta.x - bounds.left) / scale),
+                ),
+                y: roundCoordinate(
+                  Math.max(0, (selected.top + delta.y - bounds.top) / scale),
+                ),
+                width: selected.width / scale,
+                height: selected.height / scale,
+              },
+              { width: root.offsetWidth, height: root.offsetHeight },
             ),
-            y: roundCoordinate(
-              Math.max(0, (selected.top + delta.y - bounds.top) / scale),
-            ),
-          })),
+          ),
         ]);
 
         return { bounded: true };

@@ -1,0 +1,266 @@
+import {
+  type PageAction,
+  type PageDocument,
+  type PageNode,
+  sectionId,
+  treeOrder,
+} from '@texivora/kernel';
+import { contentHeight } from './length';
+import { shapePath } from './shapes';
+import { childrenStyle, nodeStyle, shapePaint } from './style';
+
+type Style = Record<string, string | number | undefined>;
+
+// React treats these as unitless; every other number is a pixel length.
+const unitless = new Set([
+  'opacity',
+  'fontWeight',
+  'lineHeight',
+  'flexShrink',
+  'flexGrow',
+]);
+const baseCss = [
+  '*,*::before,*::after{box-sizing:border-box}',
+  'body{margin:0;font-family:ui-sans-serif,system-ui,sans-serif;color:#0f172a;background:#f5f5f4}',
+  '.page{margin:0 auto;background-color:#ffffff}',
+  '.shape{background-color:#e2e8f0}',
+  '.circle{border-radius:9999px}',
+  '.path{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}',
+  // A linked combined shape takes clicks on its outline only.
+  '.path a{pointer-events:visiblePainted;cursor:pointer}',
+  '.text{margin:0;font:inherit;white-space:pre-wrap;overflow-wrap:break-word}',
+  '.label{white-space:pre-wrap}',
+  '.action{position:absolute;inset:0;display:block}',
+  // Inside an action, only nested actions take clicks, so the deepest one wins.
+  '.through{pointer-events:none}',
+  '.target{pointer-events:auto}',
+];
+
+export function escapeHtml(value: string) {
+  return value
+    .replaceAll('&', '&amp;')
+    .replaceAll('<', '&lt;')
+    .replaceAll('>', '&gt;')
+    .replaceAll('"', '&quot;')
+    .replaceAll("'", '&#39;');
+}
+
+function declarations(style: Style) {
+  return Object.entries(style)
+    .filter(
+      (entry): entry is [string, string | number] =>
+        entry[1] !== undefined && !/[;{}<>]/.test(String(entry[1])),
+    )
+    .map(([property, value]) => {
+      const name = property.replace(
+        /[A-Z]/g,
+        (letter) => `-${letter.toLowerCase()}`,
+      );
+      const text =
+        typeof value === 'number' && !unitless.has(property)
+          ? `${value}px`
+          : String(value);
+
+      return `${name}:${text}`;
+    })
+    .join(';');
+}
+
+/**
+ * The outermost combined shape an element is part of. Its parts are not
+ * published on their own, so links to them lead to the whole shape.
+ */
+function publishedTarget(document: PageDocument, nodeId: string) {
+  let target = nodeId;
+  let node = document.nodes.find((item) => item.id === nodeId);
+
+  while (node?.parentId) {
+    const parent = document.nodes.find((item) => item.id === node!.parentId);
+
+    if (parent?.type === 'rectangle' && parent.operation) {
+      target = parent.id;
+    }
+
+    node = parent;
+  }
+
+  return target;
+}
+
+/**
+ * The anchor of each element: its section name, for the first element in
+ * rendering order with that name, or a stable ID-based anchor for elements a
+ * `scrollTo` action targets that have no section of their own. Parts of a
+ * combined shape share the shape's anchor.
+ */
+export function sectionAnchors(document: PageDocument) {
+  const anchors = new Map<string, string>();
+  const taken = new Set<string>();
+
+  for (const node of treeOrder(document.nodes)) {
+    const section = node.name ? sectionId(node.name) : '';
+
+    if (
+      section &&
+      !taken.has(section) &&
+      publishedTarget(document, node.id) === node.id
+    ) {
+      taken.add(section);
+      anchors.set(node.id, section);
+    }
+  }
+
+  for (const node of document.nodes) {
+    const action = node.action;
+
+    if (
+      action?.type !== 'scrollTo' ||
+      anchors.has(action.nodeId) ||
+      !document.nodes.some((item) => item.id === action.nodeId)
+    ) {
+      continue;
+    }
+
+    const target = publishedTarget(document, action.nodeId);
+
+    if (!anchors.has(target)) {
+      anchors.set(target, `node-${target}`);
+    }
+
+    anchors.set(action.nodeId, anchors.get(target)!);
+  }
+
+  return anchors;
+}
+
+/** The address an action links to on the web, if it still has a target. */
+export function actionHref(
+  action: PageAction,
+  anchors: Map<string, string>,
+  pageHref?: (pageId: string) => string | undefined,
+) {
+  switch (action.type) {
+    case 'navigate':
+      return pageHref?.(action.pageId);
+    case 'openUrl':
+      return action.url;
+    case 'email':
+      return `mailto:${action.address}${action.subject ? `?subject=${encodeURIComponent(action.subject)}` : ''}`;
+    case 'call':
+      return `tel:${action.phone}`;
+
+    case 'scrollTo': {
+      const anchor = anchors.get(action.nodeId);
+
+      return anchor ? `#${anchor}` : undefined;
+    }
+  }
+}
+
+/**
+ * Renders a page document to static markup and a stylesheet. Output is
+ * deterministic for a given document, so a release can be rebuilt and
+ * compared. Text is escaped and styles come only from validated appearance
+ * values; no customer code is emitted.
+ */
+export function renderPage(
+  document: PageDocument,
+  options: {
+    pageHref?: (pageId: string) => string | undefined;
+    /**
+     * Whether the page fills the browser window, as published sites do,
+     * instead of keeping the width of the frame it was designed in. Anchored
+     * elements then follow the window: centered ones stay centered and
+     * right-anchored ones stay at the right edge.
+     */
+    fillWindow?: boolean;
+  } = {},
+) {
+  const rules = [...baseCss];
+  const anchors = sectionAnchors(document);
+
+  function render(node: PageNode, insideAction: boolean): string {
+    const index = document.nodes.indexOf(node);
+    const isRoot = node.parentId === null;
+    const link = node.action
+      ? actionHref(node.action, anchors, options.pageHref)
+      : undefined;
+    const id = anchors.get(node.id);
+    const combined = node.type === 'rectangle' && node.operation;
+    const classes = [
+      `e${index}`,
+      isRoot ? 'page' : node.type === 'text' || combined ? undefined : 'shape',
+      node.type === 'circle' ? 'circle' : undefined,
+      insideAction ? (link ? 'target' : 'through') : undefined,
+    ].filter(Boolean);
+    const parts: string[] = [];
+
+    const style: Style = nodeStyle(document, node);
+
+    if (isRoot && options.fillWindow) {
+      Object.assign(style, {
+        width: '100%',
+        minWidth: undefined,
+        maxWidth: undefined,
+        height: undefined,
+        maxHeight: undefined,
+        minHeight: `max(${contentHeight(document, node.id)}px, 100vh)`,
+        // The children's box grows to the page's height, so elements pinned
+        // to the bottom or center follow the window.
+        display: 'flex',
+        flexDirection: 'column',
+      });
+    }
+
+    rules.push(`.e${index}{${declarations(style)}}`);
+
+    const label =
+      node.name ?? ((node.type !== 'circle' ? node.text : '') || 'Open link');
+
+    // A combined shape links from its outline instead, inside its SVG.
+    if (link && !combined) {
+      parts.push(
+        `<a class="action" href="${escapeHtml(link)}" aria-label="${escapeHtml(label)}"></a>`,
+      );
+    }
+
+    if (combined) {
+      // Only the outline is published; the shapes it is made from are not.
+      const size = (value: PageNode['width']) =>
+        value.mode === 'fixed' ? value.value : 0;
+      rules.push(`.p${index}{${declarations(shapePaint(node))}}`);
+      const path = `<path class="p${index}" fill-rule="evenodd" d="${shapePath(document, node.id)}"/>`;
+      parts.push(
+        `<svg class="path" viewBox="0 0 ${size(node.width)} ${size(node.height)}" preserveAspectRatio="none"${link ? '' : ' aria-hidden="true"'}>${link ? `<a href="${escapeHtml(link)}" aria-label="${escapeHtml(label)}">${path}</a>` : path}</svg>`,
+      );
+    } else if (node.type === 'rectangle') {
+      rules.push(
+        `.c${index}{${declarations({
+          ...childrenStyle(node),
+          ...(isRoot &&
+            options.fillWindow && { height: undefined, flex: '1 0 auto' }),
+        })}}`,
+      );
+
+      const children = document.nodes
+        .filter((child) => child.parentId === node.id)
+        .map((child) => render(child, insideAction || Boolean(link)))
+        .join('');
+
+      parts.push(
+        `<div class="c${index}${link ? ' through' : ''}">${node.text ? `<span class="label">${escapeHtml(node.text)}</span>` : ''}${children}</div>`,
+      );
+    } else if (node.type === 'text') {
+      const tag = node.variant === 'heading' ? 'h2' : 'p';
+
+      parts.push(`<${tag} class="text">${escapeHtml(node.text)}</${tag}>`);
+    }
+
+    return `<div class="${classes.join(' ')}"${id ? ` id="${escapeHtml(id)}"` : ''}>${parts.join('')}</div>`;
+  }
+
+  const root = document.nodes.find((node) => node.parentId === null)!;
+  const html = render(root, false);
+
+  return { html, css: rules.join('\n') };
+}

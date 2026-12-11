@@ -10,7 +10,7 @@
     "test": "vp run -r test && node --test scripts/browser.test.mjs scripts/affected.test.mjs scripts/ci.test.mjs scripts/releases.test.mjs",
     "format": "biome check --write --linter-enabled=false . && eslint --fix .",
     "format:check": "biome check --linter-enabled=false . && eslint .",
-    "dev": "pnpm --parallel --filter @texivora/studio --filter @texivora/website dev",
+    "dev": "pnpm --parallel --filter @texivora/studio --filter @texivora/website --filter @texivora/sites dev",
     "setup:local": "node scripts/setup-local.mjs",
     "test:integration": "node scripts/test-integration.mjs",
     "ci:check": "node scripts/ci.mjs check",

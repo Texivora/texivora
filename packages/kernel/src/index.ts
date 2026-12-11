@@ -1,7 +1,10 @@
 export {
   appearanceInput,
   applicationIconShape,
+  type CanvasView,
+  canvasView,
   defaultAppearance,
+  defaultCanvasView,
 } from './appearance';
 export type { ApplicationAccess, ApplicationPermission } from './authorization';
 export { authorizeApplication } from './authorization';
@@ -9,22 +12,66 @@ export {
   AccessDeniedError,
   AuthenticationRequiredError,
   InvalidPageLinkError,
+  PageSlugTakenError,
   PayloadTooLargeError,
   PlatformError,
   RevisionConflictError,
+  SiteSlugTakenError,
 } from './errors';
-export type { PageDocument, PageLength, PageNode } from './pages';
+export { pageAppearance } from './page-appearance';
+export type {
+  PageAction,
+  PageConversionNote,
+  PageDocument,
+  PageFrame,
+  PageLayout,
+  PageNode,
+  PagePosition,
+  PageSize,
+  ShapeOperation,
+} from './pages';
 export {
+  actionLink,
+  anchoredPosition,
+  convertPositionedPage,
   createPageDocument,
+  currentPageDocument,
+  emptyLayout,
+  isShape,
+  linkAction,
   pageAction,
-  pageAppearance,
   pageDocument,
-  pageLength,
+  pageFrame,
+  pageFrames,
+  pageLayout,
   pageName,
   pageNode,
-  positionedPageDocument,
+  pagePosition,
+  pageSize,
+  placedGeometry,
+  readPageDocument,
+  shapeOperation,
   supportsPages,
+  treeOrder,
+  withPageFrame,
 } from './pages';
+export type {
+  PageLength,
+  PositionedPageDocument,
+  PositionedPageNode,
+} from './positioned-pages';
+export { positionedPageDocument } from './positioned-pages';
+export { sectionId } from './sections';
+export {
+  pageDescription,
+  pageSlug,
+  pageTitle,
+  parseSiteLabel,
+  releaseKey,
+  releaseSiteLabel,
+  siteSlug,
+  slugFromName,
+} from './sites';
 export {
   applicationIconSource,
   applicationInput,

@@ -4,7 +4,17 @@ import { type PageNode, pageDocument } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import type { getPage } from '../../../../../server/functions';
 import { useStudioTabs } from '../../../-components/tabs/state';
-import { addElement, pageQueryOptions } from '../../-utils/pages';
+import {
+  pageHistory,
+  recordChange,
+  setPageHistory,
+} from '../../-utils/history';
+import {
+  addElement,
+  pageFormValues,
+  pageQueryOptions,
+} from '../../-utils/pages';
+import { fitCombinedShapes, resizeCombinedShape } from '../../-utils/shapes';
 import { PageCanvas } from './canvas/surface';
 
 export function CompanionBoard({
@@ -65,7 +75,7 @@ export function CompanionBoard({
         </div>
       ) : query.isError ? (
         <div className='p-6 text-sm'>
-          Page unavailable.{' '}
+          This page could not be loaded. {query.error.message}{' '}
           <Button
             type='button'
             variant='link'
@@ -102,21 +112,24 @@ function CompanionEditor({
   const tabs = useStudioTabs();
   const key = `${initialPage.applicationId}/${initialPage.id}`;
   const cached = tabs.getDraft(key);
-  const baseline = cached?.baseline ?? {
-    name: initialPage.name,
-    document: initialPage.document,
-  };
+  const saved = pageFormValues(initialPage);
+  // Drafts from before page details existed lack them.
+  const baseline = { ...saved, ...cached?.baseline };
   const revision = cached?.revision ?? initialPage.revision;
-  const form = useForm({ defaultValues: cached?.values ?? baseline });
+  const form = useForm({
+    defaultValues: { ...baseline, ...cached?.values },
+  });
   const document = useStore(form.store, (state) => state.values.document);
 
   function update(next: typeof document, selected?: string) {
-    const parsed = pageDocument.safeParse(next);
+    const parsed = pageDocument.safeParse(fitCombinedShapes(next));
 
     if (parsed.success) {
+      // Edits here can be undone once this page is the one being edited.
+      setPageHistory(key, recordChange(pageHistory(key), document));
       form.setFieldValue('document', parsed.data);
       tabs.setDraft(key, {
-        values: { name: form.state.values.name, document: parsed.data },
+        values: { ...form.state.values, document: parsed.data },
         baseline,
         revision,
         selection: selected ? [selected] : [],
@@ -139,18 +152,10 @@ function CompanionEditor({
       onCreate={(parentId, type, box) => {
         const result = addElement(document, parentId, type, box);
         update(result.document, result.id);
+
+        return result.id;
       }}
-      onChange={(node) =>
-        update(
-          {
-            ...document,
-            nodes: document.nodes.map((item) =>
-              item.id === node.id ? node : item,
-            ),
-          },
-          node.id,
-        )
-      }
+      onChange={(node) => update(resizeCombinedShape(document, node), node.id)}
       onChangeNodes={(nodes) =>
         update(
           {

@@ -96,7 +96,7 @@ test('sidebar lists only the selected workspace applications and preserves the S
     .click();
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await expect(
-    page.getByRole('heading', { name: secondApp, level: 1, exact: true }),
+    page.getByRole('main', { name: 'Builder unavailable on mobile' }),
   ).toBeVisible();
   expect(
     await page.evaluate(

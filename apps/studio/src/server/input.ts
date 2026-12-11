@@ -30,3 +30,4 @@ export const getInvitationInput = createInput('invitations');
 export const getApplicationAccessInput = createInput('applicationAccess');
 export const getProjectInput = createInput('projects');
 export const getPageInput = createInput('pages');
+export const getSiteInput = createInput('sites');

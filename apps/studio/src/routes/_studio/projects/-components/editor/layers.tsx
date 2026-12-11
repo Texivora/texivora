@@ -6,18 +6,12 @@ import {
 } from '@texivora/ui/components/context-menu';
 import { Input } from '@texivora/ui/components/input';
 import { cn } from '@texivora/ui/lib/utils';
-import {
-  ChevronDown,
-  ChevronRight,
-  Circle,
-  Group,
-  Layers,
-  Square,
-  Type,
-} from 'lucide-react';
+import { ChevronDown, ChevronRight, Layers } from 'lucide-react';
 import { useState } from 'react';
 import { useDrag, useDrop } from 'react-dnd';
+import { canCombine, shapeLabels } from '../../-utils/shapes';
 import { CanvasMenu, type SelectionAction } from './canvas/menu';
+import { nodeIcon } from './node-icons';
 
 const layerType = 'texivora-layer';
 
@@ -68,21 +62,16 @@ function LayerRow({
   const children = props.document.nodes
     .filter((item) => item.parentId === node.id)
     .toReversed();
-  const Icon =
-    node.type === 'rectangle'
-      ? node.isGroup
-        ? Group
-        : Square
-      : node.type === 'circle'
-        ? Circle
-        : Type;
+  const Icon = nodeIcon(node);
   const label =
     node.name ??
-    (node.type === 'rectangle' && node.isGroup
-      ? 'Group'
-      : node.type === 'text'
-        ? node.text.slice(0, 30) || 'Text'
-        : node.type);
+    (node.type === 'rectangle' && node.operation
+      ? shapeLabels[node.operation]
+      : node.type === 'rectangle' && node.isGroup
+        ? 'Group'
+        : node.type === 'text'
+          ? node.text.slice(0, 30) || 'Text'
+          : node.type);
   const [{ dragging }, drag] = useDrag(
     () => ({
       type: layerType,
@@ -222,6 +211,7 @@ function LayerRow({
         </ContextMenuTrigger>
         <CanvasMenu
           count={props.selectedIds.length}
+          combinable={canCombine(props.document, props.selectedIds)}
           disabled={false}
           onAction={props.onAction}
         />

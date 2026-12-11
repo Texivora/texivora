@@ -10,6 +10,8 @@ import { Notes } from '../services/notes';
 import { Pages } from '../services/pages';
 import { Projects } from '../services/projects';
 import { Sharing } from '../services/sharing';
+import { SiteStorage } from '../services/site-storage';
+import { Sites } from '../services/sites';
 import { Storage } from '../services/storage';
 import { StoredImages } from '../services/stored-images';
 import { Workspaces } from '../services/workspaces';
@@ -17,6 +19,8 @@ import { Workspaces } from '../services/workspaces';
 export type BackendEnvironment = {
   DB: D1Database;
   WORKSPACE_IMAGES: R2Bucket;
+  /** Published site files; absent until an operator creates the bucket. */
+  SITES?: R2Bucket | undefined;
   LOG_LEVEL?: 'debug' | 'info' | 'warn' | 'error' | undefined;
 };
 
@@ -29,6 +33,7 @@ export function createServices(
     Config.layer(environment),
     Database.layer(environment.DB),
     Storage.layer(environment.WORKSPACE_IMAGES),
+    SiteStorage.layer(environment.SITES),
     Layer.succeed(Execution, execution),
   );
 
@@ -39,6 +44,7 @@ export function createServices(
     Notes.layer,
     Projects.layer,
     Pages.layer,
+    Sites.layer,
   ).pipe(
     Layer.provideMerge(
       Layer.mergeAll(

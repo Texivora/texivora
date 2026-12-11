@@ -1,0 +1,54 @@
+{
+  "$schema": "node_modules/wrangler/config-schema.json",
+  "name": "texivora-sites",
+  "main": "src/index.ts",
+  "compatibility_date": "2026-11-30",
+  // Local development serves <slug>.localhost and shares Studio's local state.
+  "vars": { "SITES_DOMAIN": "localhost" },
+  "d1_databases": [
+    {
+      "binding": "DB",
+      "database_name": "texivora-studio",
+      "database_id": "00000000-0000-0000-0000-000000000000",
+      "migrations_dir": "../../packages/database/d1-migrations",
+      "remote": false
+    }
+  ],
+  "r2_buckets": [
+    { "binding": "SITES", "bucket_name": "texivora-sites", "remote": false }
+  ],
+  "observability": {
+    "enabled": true,
+    "logs": {
+      "enabled": true,
+      "head_sampling_rate": 1,
+      "invocation_logs": false
+    },
+    "traces": { "enabled": false }
+  },
+  "env": {
+    // Not deployed by CI. An operator creates the bucket and the
+    // texivora.app zone before deploying; see docs/operations.md.
+    "production": {
+      "name": "texivora-sites",
+      "workers_dev": false,
+      "preview_urls": false,
+      "routes": [
+        { "pattern": "*.texivora.app/*", "zone_name": "texivora.app" }
+      ],
+      "vars": { "SITES_DOMAIN": "texivora.app" },
+      "d1_databases": [
+        {
+          "binding": "DB",
+          "database_name": "texivora-studio",
+          "database_id": "d9a50053-fb85-4516-b9a9-187a4e82f593",
+          "migrations_dir": "../../packages/database/d1-migrations",
+          "remote": false
+        }
+      ],
+      "r2_buckets": [
+        { "binding": "SITES", "bucket_name": "texivora-sites", "remote": false }
+      ]
+    }
+  }
+}

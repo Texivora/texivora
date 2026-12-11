@@ -1,10 +1,88 @@
-import type { PageDocument, PageNode } from '@texivora/kernel';
+import {
+  anchoredPosition,
+  emptyLayout,
+  isShape,
+  type PageDocument,
+  type PageLayout,
+  type PageNode,
+  placedGeometry,
+} from '@texivora/kernel';
 import { selectionRoots } from './selection';
 
-export type LayerBounds = Record<
-  string,
-  { x: number; y: number; width: number; height: number }
->;
+export type LayerBox = { x: number; y: number; width: number; height: number };
+
+export type LayerBounds = Record<string, LayerBox>;
+
+/**
+ * A box measured on a zoomed canvas, to the nearest half pixel, so the noise
+ * of scaling never ends up in a stored position.
+ */
+export function snappedBox(box: LayerBox): LayerBox {
+  const snap = (value: number) => Math.round(value * 2) / 2;
+
+  return {
+    x: snap(box.x),
+    y: snap(box.y),
+    width: snap(box.width),
+    height: snap(box.height),
+  };
+}
+
+/** A node without an absolute position, so it flows in a stack. */
+export function withoutPosition(node: PageNode): PageNode {
+  const flowing = { ...node };
+  delete flowing.position;
+
+  return flowing;
+}
+
+/** Whether a node lays its children out freely rather than as a stack. */
+export function isFree(node: PageNode | undefined) {
+  return node?.type === 'rectangle' && node.layout.direction === 'free';
+}
+
+/**
+ * A node moved to a box measured against its new parent, with a fixed size:
+ * placed at the box in a free parent, flowing in a stack.
+ */
+export function placeNode(
+  node: PageNode,
+  parent: PageNode | undefined,
+  box: LayerBox,
+): PageNode {
+  const geometry = placedGeometry({
+    ...box,
+    x: Math.max(0, box.x),
+    y: Math.max(0, box.y),
+  });
+
+  return isFree(parent)
+    ? { ...node, ...geometry }
+    : {
+        ...withoutPosition(node),
+        width: geometry.width,
+        height: geometry.height,
+      };
+}
+
+/**
+ * A node placed with its box at a point of its free parent, keeping its size
+ * and anchors. The box and parent size are in logical pixels.
+ */
+export function positionAt(
+  node: PageNode,
+  box: LayerBox,
+  parent: { width: number; height: number },
+): PageNode {
+  return {
+    ...node,
+    position: anchoredPosition(
+      node.position ?? { horizontal: 'left', vertical: 'top' },
+      box,
+      parent,
+    ),
+  };
+}
 
 export function freePlacementNodes(
   document: PageDocument,
@@ -14,25 +92,28 @@ export function freePlacementNodes(
   const parent = document.nodes.find((node) => node.id === parentId);
   const origin = bounds[parentId];
 
-  if (parent?.type !== 'rectangle' || parent.layout === 'free' || !origin) {
+  if (parent?.type !== 'rectangle' || isFree(parent) || !origin) {
     return [];
   }
 
+  const free: PageNode = {
+    ...parent,
+    layout: { ...parent.layout, direction: 'free' },
+  };
+
   return [
-    { ...parent, layout: 'free' as const },
+    free,
     ...document.nodes
       .filter((node) => node.parentId === parentId)
       .map((node) => {
         const box = bounds[node.id];
 
         return box
-          ? {
-              ...node,
-              x: Math.max(0, box.x - origin.x),
-              y: Math.max(0, box.y - origin.y),
-              width: { value: box.width, unit: 'px' as const },
-              height: { value: box.height, unit: 'px' as const },
-            }
+          ? placeNode(node, free, {
+              ...box,
+              x: box.x - origin.x,
+              y: box.y - origin.y,
+            })
           : node;
       }),
   ];
@@ -88,46 +169,44 @@ export function groupLayers(
   const x = Math.min(...boxes.map((box) => box.x));
   const y = Math.min(...boxes.map((box) => box.y));
   const id = crypto.randomUUID();
-  const group: PageNode = {
-    id,
-    parentId,
-    type: 'rectangle',
-    name: 'Group',
-    isGroup: true,
-    layout: 'free',
-    x: x - origin.x,
-    y: y - origin.y,
-    width: {
-      value: Math.max(...boxes.map((box) => box.x + box.width)) - x,
-      unit: 'px',
+  const group = placeNode(
+    {
+      id,
+      parentId,
+      type: 'rectangle',
+      name: 'Group',
+      isGroup: true,
+      layout: emptyLayout,
+      width: { mode: 'hug' },
+      height: { mode: 'hug' },
+      text: '',
+      appearance: { fill: 'transparent' },
     },
-    height: {
-      value: Math.max(...boxes.map((box) => box.y + box.height)) - y,
-      unit: 'px',
+    document.nodes.find((node) => node.id === parentId),
+    {
+      x: x - origin.x,
+      y: y - origin.y,
+      width: Math.max(...boxes.map((box) => box.x + box.width)) - x,
+      height: Math.max(...boxes.map((box) => box.y + box.height)) - y,
     },
-    gap: { value: 0, unit: 'px' },
-    padding: { value: 0, unit: 'px' },
-    text: '',
-    appearance: { fill: 'transparent' },
-  };
-  const nodes = document.nodes.map((node) => {
-    if (!selected.has(node.id)) {
-      return node;
-    }
-
+  );
+  // The grouped elements keep the order they painted in, even when they
+  // came from different parents.
+  const grouped = roots.map((node) => {
     const box = bounds[node.id]!;
 
-    return {
-      ...node,
-      parentId: id,
+    return placeNode({ ...node, parentId: id }, group, {
+      ...box,
       x: box.x - x,
       y: box.y - y,
-      width: { value: box.width, unit: 'px' as const },
-      height: { value: box.height, unit: 'px' as const },
-    };
+    });
   });
+  const nodes = document.nodes.filter((node) => !selected.has(node.id));
 
-  return { document: { ...document, nodes: [...nodes, group] }, ids: [id] };
+  return {
+    document: { ...document, nodes: [...nodes, ...grouped, group] },
+    ids: [id],
+  };
 }
 
 /** The nearest rectangle that contains every node, so a group stays inside it. */
@@ -173,14 +252,11 @@ export function ungroupLayers(
 
       children.push(node.id);
 
-      return {
-        ...node,
-        parentId: parent.parentId,
-        x: Math.max(0, box.x - origin.x),
-        y: Math.max(0, box.y - origin.y),
-        width: { value: box.width, unit: 'px' as const },
-        height: { value: box.height, unit: 'px' as const },
-      };
+      return placeNode(
+        { ...node, parentId: parent.parentId },
+        document.nodes.find((item) => item.id === parent.parentId),
+        { ...box, x: box.x - origin.x, y: box.y - origin.y },
+      );
     });
 
   return { document: { ...document, nodes }, ids: children };
@@ -206,6 +282,17 @@ export function reorderLayer(
   }
 
   const parentId = placement === 'inside' ? target.id : target.parentId;
+  const destination = document.nodes.find((item) => item.id === parentId);
+
+  // Combined shapes only take shapes.
+  if (
+    destination?.type === 'rectangle' &&
+    destination.operation &&
+    !isShape(node, document.nodes)
+  ) {
+    return document;
+  }
+
   let ancestor = document.nodes.find((item) => item.id === parentId);
 
   while (ancestor) {
@@ -224,18 +311,62 @@ export function reorderLayer(
   const parent = bounds[parentId];
   const moved =
     box && parent && node.parentId !== parentId
-      ? {
-          ...node,
-          parentId,
-          x: Math.max(0, box.x - parent.x),
-          y: Math.max(0, box.y - parent.y),
-          width: { value: box.width, unit: 'px' as const },
-          height: { value: box.height, unit: 'px' as const },
-        }
+      ? placeNode(
+          { ...node, parentId },
+          document.nodes.find((item) => item.id === parentId),
+          { ...box, x: box.x - parent.x, y: box.y - parent.y },
+        )
       : { ...node, parentId };
   const nodes = document.nodes.filter((item) => item.id !== id);
   const index = nodes.findIndex((item) => item.id === targetId);
   nodes.splice(index + (placement === 'before' ? 0 : 1), 0, moved);
 
   return { ...document, nodes };
+}
+
+/**
+ * Changes a rectangle's layout direction. Children of a stack flow, so they
+ * lose their positions; children of a free container keep where they were
+ * drawn, measured from the canvas.
+ */
+export function changeLayoutDirection(
+  document: PageDocument,
+  id: string,
+  direction: PageLayout['direction'],
+  bounds: LayerBounds,
+): PageDocument {
+  const node = document.nodes.find((item) => item.id === id);
+
+  if (node?.type !== 'rectangle' || node.layout.direction === direction) {
+    return document;
+  }
+
+  const placed =
+    direction === 'free' ? freePlacementNodes(document, id, bounds) : [];
+  const replacements = new Map(placed.map((item) => [item.id, item]));
+
+  return {
+    ...document,
+    nodes: document.nodes.map((item) => {
+      if (item.id === id) {
+        return { ...node, layout: { ...node.layout, direction } };
+      }
+
+      if (item.parentId !== id) {
+        return item;
+      }
+
+      return direction === 'free'
+        ? (replacements.get(item.id) ?? item)
+        : withoutPosition(item);
+    }),
+  };
+}
+
+/**
+ * A length as the inspector shows it: at most two decimals, so values that
+ * came from scaled canvas measurements stay readable.
+ */
+export function displayNumber(value: number) {
+  return Math.round(value * 100) / 100;
 }

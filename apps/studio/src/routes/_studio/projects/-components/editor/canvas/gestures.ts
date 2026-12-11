@@ -1,8 +1,20 @@
-import type { PageDocument, PageNode } from '@texivora/kernel';
+import type { PageDocument, PageNode, PageSize } from '@texivora/kernel';
 import { type MouseEvent, type PointerEvent, useRef, useState } from 'react';
+import { isFree, positionAt } from '../../../-utils/layers';
+import { shapeOwner } from '../../../-utils/shapes';
 import { drawBox, resizeBox } from './geometry';
 
 type Box = ReturnType<typeof drawBox>;
+
+/** A size scaled by a resize, kept in its own mode where it has a number. */
+function resized(size: PageSize, from: number, to: number): PageSize {
+  return size.mode === 'fixed'
+    ? { ...size, value: (size.value * to) / from }
+    : size.mode === 'relative'
+      ? { ...size, percent: (size.percent * to) / from }
+      : { mode: 'fixed', value: to };
+}
+
 export type CanvasDraft = {
   id: string;
   parentId: string;
@@ -18,6 +30,8 @@ type Gesture = {
   handle: string;
   creating: boolean;
   origin: { x: number; y: number };
+  /** The parent's size in logical pixels, which anchored offsets follow. */
+  parentSize: { width: number; height: number };
 };
 
 export function useCanvasGestures({
@@ -69,11 +83,28 @@ export function useCanvasGestures({
       return;
     }
 
-    const parentNode = creating
+    let parentNode = creating
       ? node.type === 'rectangle'
         ? node
         : model.nodes.find((item) => item.id === node.parentId)!
       : model.nodes.find((item) => item.id === node.parentId)!;
+
+    // New elements land beside a combined shape, not inside it or its parts.
+    const owner = creating ? shapeOwner(model, parentNode.id) : undefined;
+
+    if (owner) {
+      parentNode = model.nodes.find((item) => item.id === owner)!;
+    }
+
+    while (
+      creating &&
+      parentNode.type === 'rectangle' &&
+      parentNode.operation &&
+      parentNode.parentId !== null
+    ) {
+      parentNode = model.nodes.find((item) => item.id === parentNode.parentId)!;
+    }
+
     const parent = event.currentTarget.querySelector<HTMLElement>(
       `[data-node-children="${parentNode.id}"]`,
     );
@@ -110,6 +141,7 @@ export function useCanvasGestures({
       handle,
       creating,
       origin: { x: event.clientX, y: event.clientY },
+      parentSize: { width: parent.offsetWidth, height: parent.offsetHeight },
     };
     setDraft({
       id: creating ? 'drawing' : node.id,
@@ -176,22 +208,22 @@ export function useCanvasGestures({
             },
       );
     } else if (moved) {
+      // The element as it is now: starting the gesture can commit an inline
+      // text edit, which this resize must keep.
+      const node =
+        model.nodes.find((item) => item.id === current.node.id) ?? current.node;
+      const parent = model.nodes.find((item) => item.id === node.parentId);
+      const placed =
+        node.position || isFree(parent)
+          ? positionAt(node, draft.box, current.parentSize)
+          : node;
+
       onChange?.({
-        ...current.node,
-        x: Math.min(100000, draft.box.x),
-        y: Math.min(100000, draft.box.y),
-        width: {
-          ...current.node.width,
-          value:
-            (current.node.width.value * draft.box.width) / current.box.width,
-        },
-        height: {
-          ...current.node.height,
-          value:
-            (current.node.height.value * draft.box.height) / current.box.height,
-        },
+        ...placed,
+        width: resized(node.width, current.box.width, draft.box.width),
+        height: resized(node.height, current.box.height, draft.box.height),
       });
-      onSelect(current.node.id);
+      onSelect(node.id);
     }
   }
 

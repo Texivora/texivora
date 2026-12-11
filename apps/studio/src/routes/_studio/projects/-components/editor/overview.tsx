@@ -2,8 +2,15 @@ import type { PageNode } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import { cn } from '@texivora/ui/lib/utils';
 import { GripHorizontal } from 'lucide-react';
-import { type PointerEvent, type ReactNode, useRef, useState } from 'react';
+import {
+  type PointerEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { useStudioTabs } from '../../../-components/tabs/state';
+import { updateProjectSession } from '../../../-utils/studio-session';
 import { clickedElement } from '../../-utils/selection';
 import { CompanionBoard } from './companion';
 import { PageMenu } from './page-menu';
@@ -53,12 +60,31 @@ export function OverviewCanvas({
           occupied.push(position);
         }
 
-        tabs.setBoardPosition(key, position);
-
         return [page.id, position];
       }),
     );
   });
+
+  // Remember newly placed boards after render, in one session write.
+  useEffect(() => {
+    const placed = Object.entries(positions).filter(
+      ([id]) => !tabs.getBoardPosition(`${projectId}/${id}`),
+    );
+
+    if (!placed.length) {
+      return;
+    }
+
+    updateProjectSession(projectId, (project) => {
+      const next = { ...project.pages };
+
+      for (const [id, board] of placed) {
+        next[id] = { ...next[id], board };
+      }
+
+      return { ...project, pages: next };
+    });
+  }, [positions, projectId, tabs]);
   const currentPositions = { ...positions };
 
   for (const [index, page] of pages.entries()) {

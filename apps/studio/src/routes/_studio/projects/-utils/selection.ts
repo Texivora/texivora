@@ -1,9 +1,10 @@
-import type { PageDocument } from '@texivora/kernel';
+import { type PageDocument, treeOrder } from '@texivora/kernel';
 
 export function selectionRoots(document: PageDocument, ids: string[]) {
   const selected = new Set(ids);
 
-  return document.nodes.filter((node) => {
+  // In paint order, bottom first, even across parents.
+  return treeOrder(document.nodes).filter((node) => {
     if (node.parentId === null || !selected.has(node.id)) {
       return false;
     }
@@ -43,8 +44,15 @@ export function duplicateSelection(document: PageDocument, ids: string[]) {
       ...node,
       id: replacements.get(node.id)!,
       parentId: replacements.get(node.parentId!) ?? node.parentId,
-      x: Math.min(100000, node.x + (replacements.has(node.parentId!) ? 0 : 24)),
-      y: Math.min(100000, node.y + (replacements.has(node.parentId!) ? 0 : 24)),
+      ...(node.position && !replacements.has(node.parentId!)
+        ? {
+            position: {
+              ...node.position,
+              x: Math.min(100000, node.position.x + 24),
+              y: Math.min(100000, node.position.y + 24),
+            },
+          }
+        : {}),
     }));
 
   return {

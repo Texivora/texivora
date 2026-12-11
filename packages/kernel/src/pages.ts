@@ -1,42 +1,156 @@
 import { z } from 'zod';
-import { legacyPageDocument } from './legacy-pages';
+import { pageAppearance } from './page-appearance';
+import {
+  type PageLength,
+  type PositionedPageDocument,
+  type PositionedPageNode,
+  positionedPageDocument,
+} from './positioned-pages';
+import { sectionId } from './sections';
 
-export const pageLength = z
-  .object({
-    value: z.number().finite().min(0).max(10000),
-    unit: z.enum(['px', '%', 'rem', 'em', 'vw', 'vh']),
-  })
-  .strict();
 const nodeId = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/);
-const geometry = {
-  id: nodeId,
-  parentId: nodeId.nullable(),
-  x: z.number().finite().min(0).max(100000),
-  y: z.number().finite().min(0).max(100000),
-  width: pageLength.refine(
-    (length) => length.value > 0,
-    'Enter a positive width.',
-  ),
-  height: pageLength.refine(
-    (length) => length.value > 0,
-    'Enter a positive height.',
-  ),
-};
-const legacyPageNode = z.discriminatedUnion('type', [
+const sizeLimit = z.number().finite().min(0).max(100000);
+const sizeLimits = { min: sizeLimit.optional(), max: sizeLimit.optional() };
+
+/** How an element's width or height is decided, in logical pixels. */
+export const pageSize = z.discriminatedUnion('mode', [
   z
     .object({
-      ...geometry,
-      type: z.literal('rectangle'),
-      layout: z.enum(['free', 'vertical', 'horizontal']),
-      gap: pageLength,
-      padding: pageLength,
-      text: z.string().max(2000),
+      mode: z.literal('fixed'),
+      value: z.number().finite().gt(0, 'Enter a positive size.').max(100000),
+      ...sizeLimits,
     })
     .strict(),
-  z.object({ ...geometry, type: z.literal('circle') }).strict(),
+  z.object({ mode: z.literal('fill'), ...sizeLimits }).strict(),
+  z.object({ mode: z.literal('hug'), ...sizeLimits }).strict(),
   z
     .object({
-      ...geometry,
+      mode: z.literal('relative'),
+      percent: z.number().finite().gt(0, 'Enter a positive size.').max(1000),
+      ...sizeLimits,
+    })
+    .strict(),
+]);
+
+const offset = z.number().finite().min(-100000).max(100000);
+
+/**
+ * Places an element against its parent instead of in its parent's flow. The
+ * anchors match Figma constraints. `stretch` insets the near side by the
+ * offset and the far side by `right` or `bottom`, or by the offset too when
+ * that is missing, as older pages store it.
+ */
+export const pagePosition = z
+  .object({
+    mode: z.literal('absolute'),
+    x: offset,
+    y: offset,
+    horizontal: z.enum(['left', 'right', 'center', 'stretch']),
+    vertical: z.enum(['top', 'bottom', 'center', 'stretch']),
+    right: offset.optional(),
+    bottom: offset.optional(),
+  })
+  .strict();
+
+const spacing = z.number().finite().min(0).max(10000);
+
+/** How a rectangle arranges its children: a flexbox subset, or free placement. */
+export const pageLayout = z
+  .object({
+    direction: z.enum(['vertical', 'horizontal', 'free']),
+    gap: spacing,
+    padding: z
+      .object({ top: spacing, right: spacing, bottom: spacing, left: spacing })
+      .strict(),
+    align: z.enum(['start', 'center', 'end', 'stretch']),
+    justify: z.enum(['start', 'center', 'end', 'space-between']),
+    wrap: z.boolean(),
+  })
+  .strict();
+
+const emailAddress = z
+  .string()
+  .trim()
+  .max(320)
+  .regex(/^[^\s@<>"]+@[^\s@<>"]+$/, 'Enter an email address.');
+const phoneNumber = z
+  .string()
+  .trim()
+  .regex(/^\+?[0-9][0-9 ()*#.-]{0,39}$/, 'Enter a telephone number.');
+
+/** What clicking an element does, as an intent each target translates. */
+export const pageAction = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('navigate'), pageId: z.uuid() }).strict(),
+  z
+    .object({
+      type: z.literal('openUrl'),
+      url: z
+        .string()
+        .trim()
+        .min(1)
+        .max(2048)
+        .refine((value) => {
+          try {
+            return ['https:', 'http:'].includes(new URL(value).protocol);
+          } catch {
+            return false;
+          }
+        }, 'Use an https or http link.'),
+    })
+    .strict(),
+  z
+    .object({
+      type: z.literal('email'),
+      address: emailAddress,
+      subject: z.string().max(200).optional(),
+    })
+    .strict(),
+  z.object({ type: z.literal('call'), phone: phoneNumber }).strict(),
+  z.object({ type: z.literal('scrollTo'), nodeId }).strict(),
+]);
+
+/**
+ * How a combined shape joins its shapes, bottom shape first: union keeps the
+ * area any covers, subtract cuts every shape above from the bottom one,
+ * intersect keeps the area all cover and exclude keeps the area an odd number
+ * cover.
+ */
+export const shapeOperation = z.enum([
+  'union',
+  'subtract',
+  'intersect',
+  'exclude',
+]);
+
+const base = {
+  id: nodeId,
+  parentId: nodeId.nullable(),
+  name: z.string().trim().min(1).max(100).optional(),
+  appearance: pageAppearance.optional(),
+  action: pageAction.optional(),
+  width: pageSize,
+  height: pageSize,
+  position: pagePosition.optional(),
+  /** Clockwise turn in degrees around the element's center. */
+  rotation: z.number().min(-360).max(360).optional(),
+};
+
+export const pageNode = z.discriminatedUnion('type', [
+  z
+    .object({
+      ...base,
+      type: z.literal('rectangle'),
+      layout: pageLayout,
+      text: z.string().max(2000),
+      isGroup: z.boolean().optional(),
+      /** Makes a group a combined shape: one outline from its shapes. */
+      operation: shapeOperation.optional(),
+    })
+    .strict(),
+  z.object({ ...base, type: z.literal('circle') }).strict(),
+  z
+    .object({
+      ...base,
       type: z.literal('text'),
       text: z.string().max(2000),
       variant: z.enum(['heading', 'paragraph']),
@@ -44,253 +158,581 @@ const legacyPageNode = z.discriminatedUnion('type', [
     .strict(),
 ]);
 
-const legacyPositionedPageDocument = z
+/** A version 4 page document, as Studio saves it. */
+export const currentPageDocument = z
   .object({
-    version: z.literal(2),
-    nodes: z.array(legacyPageNode).min(1).max(100),
-  })
-  .strict()
-  .superRefine(validatePageDocument);
-
-function validatePageDocument(
-  document: { nodes: z.infer<typeof legacyPageNode>[] },
-  context: z.RefinementCtx,
-) {
-  const nodes = new Map(document.nodes.map((node) => [node.id, node]));
-  const roots = document.nodes.filter((node) => node.parentId === null);
-
-  if (
-    nodes.size !== document.nodes.length ||
-    roots.length !== 1 ||
-    roots[0]?.type !== 'rectangle'
-  ) {
-    context.addIssue({
-      code: 'custom',
-      message: 'Use unique elements and one page rectangle.',
-    });
-  }
-
-  for (const node of document.nodes) {
-    const ancestors = new Set([node.id]);
-    let parentId = node.parentId;
-
-    while (parentId !== null) {
-      const parent = nodes.get(parentId);
-
-      if (
-        parent?.type !== 'rectangle' ||
-        ancestors.has(parentId) ||
-        ancestors.size > 12
-      ) {
-        context.addIssue({
-          code: 'custom',
-          message:
-            'Elements must belong to a rectangle without circular or deeply nested relationships.',
-        });
-        break;
-      }
-
-      ancestors.add(parentId);
-      parentId = parent.parentId;
-    }
-  }
-
-  if (new TextEncoder().encode(JSON.stringify(document)).byteLength > 131072) {
-    context.addIssue({
-      code: 'custom',
-      message: 'Keep this page under 128 KiB.',
-    });
-  }
-}
-
-const legacyPageReader = z.union([
-  legacyPositionedPageDocument,
-  legacyPageDocument
-    .transform(
-      (document): z.input<typeof legacyPositionedPageDocument> => ({
-        version: 2 as const,
-        nodes: document.nodes.map((node) => {
-          const geometry = {
-            id: node.id,
-            parentId: node.parentId,
-            x: 0,
-            y: 0,
-            width: {
-              value:
-                node.parentId === null
-                  ? 1200
-                  : node.type === 'container'
-                    ? 600
-                    : 240,
-              unit: 'px' as const,
-            },
-            height: {
-              value:
-                node.parentId === null
-                  ? 800
-                  : node.type === 'container'
-                    ? 200
-                    : 64,
-              unit: 'px' as const,
-            },
-          };
-
-          if (node.type === 'text') {
-            return {
-              ...geometry,
-              type: node.type,
-              text: node.text,
-              variant: node.variant,
-            };
-          }
-
-          const emptyRoot =
-            node.parentId === null && document.nodes.length === 1;
-
-          return {
-            ...geometry,
-            type: 'rectangle' as const,
-            layout:
-              node.type === 'container' && !emptyRoot
-                ? node.layout
-                : ('free' as const),
-            gap: {
-              value:
-                node.type === 'container' && !emptyRoot
-                  ? { small: 8, medium: 16, large: 32 }[node.gap]
-                  : 0,
-              unit: 'px' as const,
-            },
-            padding: {
-              value:
-                node.type === 'container' && !emptyRoot
-                  ? { small: 12, medium: 24, large: 40 }[node.padding]
-                  : node.type === 'button'
-                    ? 8
-                    : 0,
-              unit: 'px' as const,
-            },
-            text: node.type === 'button' ? node.label : '',
-          };
-        }),
-      }),
-    )
-    .pipe(legacyPositionedPageDocument),
-]);
-
-const color = z.string().regex(/^(?:#[0-9a-fA-F]{3,8}|transparent)$/);
-export const pageAppearance = z
-  .object({
-    fill: color.optional(),
-    color: color.optional(),
-    borderColor: color.optional(),
-    borderWidth: z.number().min(0).max(100).optional(),
-    radius: z.number().min(0).max(10000).optional(),
-    opacity: z.number().min(0).max(1).optional(),
-    fontFamily: z
-      .enum([
-        'sans-serif',
-        'serif',
-        'monospace',
-        'Arial',
-        'Georgia',
-        'Verdana',
-        'Trebuchet MS',
-      ])
-      .optional(),
-    fontSize: z.number().min(1).max(1000).optional(),
-    fontWeight: z
-      .enum(['300', '400', '500', '600', '700', '800', '900'])
-      .optional(),
-    lineHeight: z.number().min(0.5).max(5).optional(),
-    textAlign: z.enum(['left', 'center', 'right', 'justify']).optional(),
-  })
-  .strict();
-export const pageAction = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('page'), pageId: z.uuid() }).strict(),
-  z
-    .object({
-      type: z.literal('url'),
-      url: z
-        .string()
-        .trim()
-        .min(1)
-        .max(2048)
-        .refine((value) => {
-          if (/^#[a-zA-Z0-9_-]+$/.test(value)) {
-            return true;
-          }
-
-          try {
-            return ['https:', 'http:', 'mailto:', 'tel:'].includes(
-              new URL(value).protocol,
-            );
-          } catch {
-            return false;
-          }
-        }, 'Use an https, http, email, telephone or section link.'),
-    })
-    .strict(),
-]);
-const presentation = {
-  name: z.string().trim().min(1).max(100).optional(),
-  appearance: pageAppearance.optional(),
-  action: pageAction.optional(),
-};
-export const pageNode = z.discriminatedUnion('type', [
-  legacyPageNode.options[0].extend({
-    ...presentation,
-    isGroup: z.boolean().optional(),
-    sizing: z.enum(['fixed', 'content']).optional(),
-  }),
-  legacyPageNode.options[1].extend(presentation),
-  legacyPageNode.options[2].extend(presentation),
-]);
-export const positionedPageDocument = z
-  .object({
-    version: z.literal(3),
+    version: z.literal(4),
     nodes: z.array(pageNode).min(1).max(100),
   })
   .strict()
-  .superRefine(validatePageDocument);
+  .superRefine((document, context) => {
+    const nodes = new Map(document.nodes.map((node) => [node.id, node]));
+    const roots = document.nodes.filter((node) => node.parentId === null);
+
+    if (
+      nodes.size !== document.nodes.length ||
+      roots.length !== 1 ||
+      roots[0]?.type !== 'rectangle' ||
+      roots[0].position
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message: 'Use unique elements and one page rectangle.',
+      });
+    }
+
+    for (const node of document.nodes) {
+      if (node.type === 'rectangle' && node.operation) {
+        const children = document.nodes.filter(
+          (child) => child.parentId === node.id,
+        );
+
+        if (
+          node.parentId === null ||
+          !node.isGroup ||
+          node.layout.direction !== 'free' ||
+          node.width.mode !== 'fixed' ||
+          node.height.mode !== 'fixed' ||
+          children.length === 0 ||
+          !children.every((child) => isShape(child, document.nodes))
+        ) {
+          context.addIssue({
+            code: 'custom',
+            message:
+              'Combined shapes hold only rectangles, circles and other combined shapes.',
+          });
+        }
+      }
+
+      const ancestors = new Set([node.id]);
+      let parentId = node.parentId;
+
+      while (parentId !== null) {
+        const parent = nodes.get(parentId);
+
+        if (
+          parent?.type !== 'rectangle' ||
+          ancestors.has(parentId) ||
+          ancestors.size > 12
+        ) {
+          context.addIssue({
+            code: 'custom',
+            message:
+              'Elements must belong to a rectangle without circular or deeply nested relationships.',
+          });
+          break;
+        }
+
+        ancestors.add(parentId);
+        parentId = parent.parentId;
+      }
+    }
+
+    if (
+      new TextEncoder().encode(JSON.stringify(document)).byteLength > 131072
+    ) {
+      context.addIssue({
+        code: 'custom',
+        message: 'Keep this page under 128 KiB.',
+      });
+    }
+  });
+
+/**
+ * Whether a node can be part of a combined shape: a circle, a rectangle
+ * without children, or another combined shape.
+ */
+export function isShape(
+  node: PageNode,
+  nodes: readonly { parentId: string | null }[],
+) {
+  if (node.type === 'circle') {
+    return true;
+  }
+
+  return (
+    node.type === 'rectangle' &&
+    (node.operation !== undefined ||
+      (!node.isGroup && !nodes.some((child) => child.parentId === node.id)))
+  );
+}
+
+export type PageDocument = z.output<typeof currentPageDocument>;
+export type PageNode = z.infer<typeof pageNode>;
+export type PageSize = z.infer<typeof pageSize>;
+export type PagePosition = z.infer<typeof pagePosition>;
+export type PageLayout = z.infer<typeof pageLayout>;
+export type PageAction = z.infer<typeof pageAction>;
+export type ShapeOperation = z.infer<typeof shapeOperation>;
+
+/**
+ * Something a conversion could not keep exactly. Viewport lengths become
+ * pixels at the 1200 by 800 design board, percentage spacing resolves against
+ * the element's width, and links that no longer fit an action are dropped.
+ */
+export type PageConversionNote = {
+  nodeId: string;
+  kind: 'viewportLength' | 'relativeSpacing' | 'droppedLink';
+};
+
+const board = { width: 1200, height: 800 };
+
+/** An element a section link can name. */
+type LinkTarget = {
+  id: string;
+  parentId: string | null;
+  name?: string | undefined;
+};
+
+/**
+ * The action a link means, as typed into Studio or stored by version 3:
+ * http(s), mailto and tel URLs, or `#name` for the first layer with that
+ * section name. Returns undefined for anything else.
+ */
+export function linkAction(
+  link: string,
+  nodes: readonly LinkTarget[],
+): PageAction | undefined {
+  const value = link.trim();
+
+  if (value.startsWith('#')) {
+    const section = sectionId(value.slice(1));
+    const target = section
+      ? treeOrder(nodes).find(
+          (node) => node.name && sectionId(node.name) === section,
+        )
+      : undefined;
+
+    return target ? { type: 'scrollTo', nodeId: target.id } : undefined;
+  }
+
+  let url: URL;
+
+  try {
+    url = new URL(value);
+  } catch {
+    return undefined;
+  }
+
+  const action =
+    url.protocol === 'mailto:'
+      ? {
+          type: 'email' as const,
+          address: safeDecode(url.pathname),
+          subject: url.searchParams.get('subject') ?? undefined,
+        }
+      : url.protocol === 'tel:'
+        ? { type: 'call' as const, phone: safeDecode(url.pathname) }
+        : { type: 'openUrl' as const, url: value };
+  const parsed = pageAction.safeParse(action);
+
+  return parsed.success ? parsed.data : undefined;
+}
+
+/** The link Studio shows for an action that a link can express. */
+export function actionLink(action: PageAction, document: PageDocument) {
+  switch (action.type) {
+    case 'openUrl':
+      return action.url;
+    case 'email':
+      return `mailto:${action.address}${action.subject ? `?subject=${encodeURIComponent(action.subject)}` : ''}`;
+    case 'call':
+      return `tel:${action.phone}`;
+
+    case 'scrollTo': {
+      const name = document.nodes.find(
+        (node) => node.id === action.nodeId,
+      )?.name;
+
+      return name ? `#${sectionId(name)}` : '';
+    }
+
+    default:
+      return '';
+  }
+}
+
+function safeDecode(value: string) {
+  try {
+    return decodeURIComponent(value);
+  } catch {
+    return value;
+  }
+}
+
+/** Nodes in rendering order: each parent before its children, depth first. */
+export function treeOrder<
+  TNode extends { id: string; parentId: string | null },
+>(nodes: readonly TNode[]) {
+  const ordered: TNode[] = [];
+
+  const visit = (parentId: string | null) => {
+    for (const node of nodes) {
+      if (node.parentId === parentId) {
+        ordered.push(node);
+        visit(node.id);
+      }
+    }
+  };
+
+  visit(null);
+
+  return ordered;
+}
+
+/**
+ * Converts a version 1 to 3 document to version 4 so it renders as before:
+ * free rectangles become free containers with absolutely placed children,
+ * stacks keep their direction and spacing, and lengths become logical pixels.
+ */
+export function convertPositionedPage(document: PositionedPageDocument) {
+  const notes: PageConversionNote[] = [];
+  const byId = new Map(document.nodes.map((node) => [node.id, node]));
+
+  function fontSize(node: PositionedPageNode | undefined): number {
+    if (!node) {
+      return 16;
+    }
+
+    return (
+      node.appearance?.fontSize ??
+      (node.type === 'text' && node.variant === 'heading'
+        ? 32
+        : fontSize(node.parentId ? byId.get(node.parentId) : undefined))
+    );
+  }
+
+  function pixels(
+    length: PageLength,
+    node: PositionedPageNode,
+    viewport: number,
+  ) {
+    if (length.unit === 'vw' || length.unit === 'vh') {
+      notes.push({ nodeId: node.id, kind: 'viewportLength' });
+    }
+
+    const value =
+      length.value *
+      (length.unit === 'rem'
+        ? 16
+        : length.unit === 'em'
+          ? fontSize(node)
+          : length.unit === 'vw'
+            ? board.width / 100
+            : length.unit === 'vh'
+              ? board.height / 100
+              : length.unit === '%'
+                ? viewport / 100
+                : 1);
+
+    return Math.min(100000, value);
+  }
+
+  function size(
+    length: PageLength,
+    node: PositionedPageNode,
+    axis: 'width' | 'height',
+  ): PageSize {
+    if (length.unit === '%' && node.parentId !== null) {
+      return { mode: 'relative', percent: Math.min(1000, length.value) };
+    }
+
+    return {
+      mode: 'fixed',
+      value: Math.max(0.01, pixels(length, node, board[axis])),
+    };
+  }
+
+  function spacing(length: PageLength, node: PositionedPageNode) {
+    if (length.unit === '%') {
+      notes.push({ nodeId: node.id, kind: 'relativeSpacing' });
+    }
+
+    const width = size(node.width, node, 'width');
+
+    return Math.min(
+      10000,
+      pixels(length, node, width.mode === 'fixed' ? width.value : board.width),
+    );
+  }
+
+  function action(node: PositionedPageNode): PageAction | undefined {
+    if (!node.action) {
+      return undefined;
+    }
+
+    if (node.action.type === 'page') {
+      return { type: 'navigate', pageId: node.action.pageId };
+    }
+
+    const converted = linkAction(node.action.url, document.nodes);
+
+    if (!converted) {
+      notes.push({ nodeId: node.id, kind: 'droppedLink' });
+    }
+
+    return converted;
+  }
+
+  const nodes = document.nodes.map((node): PageNode => {
+    const parent = node.parentId ? byId.get(node.parentId) : undefined;
+    const width = size(node.width, node, 'width');
+    const height = size(node.height, node, 'height');
+    const intent = action(node);
+    const converted = {
+      id: node.id,
+      parentId: node.parentId,
+      ...(node.name === undefined ? {} : { name: node.name }),
+      ...(node.appearance === undefined ? {} : { appearance: node.appearance }),
+      ...(intent === undefined ? {} : { action: intent }),
+      width,
+      height:
+        node.parentId === null &&
+        node.type === 'rectangle' &&
+        node.sizing === 'content'
+          ? {
+              mode: 'hug' as const,
+              min: height.mode === 'fixed' ? height.value : 0,
+            }
+          : height,
+      ...(parent?.type === 'rectangle' && parent.layout === 'free'
+        ? {
+            position: {
+              mode: 'absolute' as const,
+              x: node.x,
+              y: node.y,
+              horizontal: 'left' as const,
+              vertical: 'top' as const,
+            },
+          }
+        : {}),
+    };
+
+    if (node.type === 'rectangle') {
+      const padding = spacing(node.padding, node);
+
+      return {
+        ...converted,
+        type: 'rectangle',
+        layout: {
+          direction: node.layout,
+          gap: spacing(node.gap, node),
+          padding: {
+            top: padding,
+            right: padding,
+            bottom: padding,
+            left: padding,
+          },
+          align: 'start',
+          justify: 'start',
+          wrap: false,
+        },
+        text: node.text,
+        ...(node.isGroup === undefined ? {} : { isGroup: node.isGroup }),
+      };
+    }
+
+    return node.type === 'circle'
+      ? { ...converted, type: 'circle' }
+      : {
+          ...converted,
+          type: 'text',
+          text: node.text,
+          variant: node.variant,
+        };
+  });
+
+  return {
+    document: { version: 4 as const, nodes },
+    notes: notes.filter(
+      (note, index) =>
+        notes.findIndex(
+          (other) => other.nodeId === note.nodeId && other.kind === note.kind,
+        ) === index,
+    ),
+  };
+}
+
+/** Reads any stored page version as version 4. */
 export const pageDocument = z.union([
-  positionedPageDocument,
-  legacyPageReader
-    .transform((document) => ({
-      ...document,
-      version: 3 as const,
-      nodes: document.nodes.map((node) =>
-        node.parentId === null ? { ...node, sizing: 'content' as const } : node,
-      ),
-    }))
-    .pipe(positionedPageDocument),
+  currentPageDocument,
+  positionedPageDocument
+    .transform((document) => convertPositionedPage(document).document)
+    .pipe(currentPageDocument),
 ]);
+
+/**
+ * Reads a stored page with the notes from converting it, so Studio can tell
+ * the owner what an older page lost. Version 4 pages have no notes.
+ */
+export function readPageDocument(value: unknown) {
+  const current = currentPageDocument.safeParse(value);
+
+  if (current.success) {
+    return { success: true as const, document: current.data, notes: [] };
+  }
+
+  const positioned = positionedPageDocument.safeParse(value);
+
+  if (!positioned.success) {
+    return { success: false as const, error: current.error };
+  }
+
+  const converted = convertPositionedPage(positioned.data);
+  const document = currentPageDocument.safeParse(converted.document);
+
+  return document.success
+    ? {
+        success: true as const,
+        document: document.data,
+        notes: converted.notes,
+      }
+    : { success: false as const, error: document.error };
+}
+
 export const pageName = z
   .string()
   .trim()
   .min(1, 'Enter a page name.')
   .max(100, 'Use 100 characters or fewer.');
-export type PageDocument = z.output<typeof pageDocument>;
-export type PageNode = z.infer<typeof pageNode>;
-export type PageLength = z.infer<typeof pageLength>;
 
-export function createPageDocument() {
-  return positionedPageDocument.parse({
-    version: 3,
+/** Places an element at a point of its free parent with a fixed size. */
+export function placedGeometry(box: {
+  x: number;
+  y: number;
+  width: number;
+  height: number;
+}) {
+  return {
+    position: {
+      mode: 'absolute' as const,
+      x: Math.max(-100000, Math.min(100000, box.x)),
+      y: Math.max(-100000, Math.min(100000, box.y)),
+      horizontal: 'left' as const,
+      vertical: 'top' as const,
+    },
+    width: { mode: 'fixed' as const, value: Math.max(0.01, box.width) },
+    height: { mode: 'fixed' as const, value: Math.max(0.01, box.height) },
+  };
+}
+
+function offsetLimit(value: number) {
+  return Math.round(Math.max(-100000, Math.min(100000, value)) * 100) / 100;
+}
+
+/**
+ * The position that puts an element's box at a point of its parent while
+ * keeping its anchors, so moving an element never changes how it follows its
+ * parent's size. The box and parent size are in logical pixels.
+ */
+export function anchoredPosition(
+  anchors: Pick<PagePosition, 'horizontal' | 'vertical'>,
+  box: { x: number; y: number; width: number; height: number },
+  parent: { width: number; height: number },
+): PagePosition {
+  function offset(
+    anchor: PagePosition['horizontal'] | PagePosition['vertical'],
+    start: number,
+    size: number,
+    available: number,
+  ) {
+    if (anchor === 'right' || anchor === 'bottom') {
+      return available - start - size;
+    }
+
+    if (anchor === 'center') {
+      return start + size / 2 - available / 2;
+    }
+
+    return start;
+  }
+
+  return {
+    mode: 'absolute',
+    x: offsetLimit(offset(anchors.horizontal, box.x, box.width, parent.width)),
+    y: offsetLimit(offset(anchors.vertical, box.y, box.height, parent.height)),
+    horizontal: anchors.horizontal,
+    vertical: anchors.vertical,
+    // Stretched elements keep both insets, so pinning keeps their size.
+    ...(anchors.horizontal === 'stretch' && {
+      right: offsetLimit(parent.width - box.x - box.width),
+    }),
+    ...(anchors.vertical === 'stretch' && {
+      bottom: offsetLimit(parent.height - box.y - box.height),
+    }),
+  };
+}
+
+export const emptyLayout: PageLayout = {
+  direction: 'free',
+  gap: 0,
+  padding: { top: 0, right: 0, bottom: 0, left: 0 },
+  align: 'start',
+  justify: 'start',
+  wrap: false,
+};
+
+/**
+ * The device frames a page is designed in, in logical pixels. A frame is only
+ * where a design starts: published pages fill the window, and elements follow
+ * it through their anchors. Pages cannot have custom frame sizes.
+ */
+export const pageFrames = {
+  desktop: { width: 1440, height: 1024 },
+  laptop: { width: 1280, height: 832 },
+  tablet: { width: 834, height: 1194 },
+  phone: { width: 393, height: 852 },
+} as const;
+
+export type PageFrame = keyof typeof pageFrames;
+
+/** The frame a page is designed in, or undefined for an older custom width. */
+export function pageFrame(document: PageDocument): PageFrame | undefined {
+  const root = document.nodes.find((node) => node.parentId === null)!;
+
+  return (Object.keys(pageFrames) as PageFrame[]).find(
+    (frame) =>
+      root.width.mode === 'fixed' &&
+      root.width.value === pageFrames[frame].width,
+  );
+}
+
+/**
+ * The page designed in another frame: the page takes the frame's width and
+ * grows with its content from the frame's height.
+ */
+export function withPageFrame(
+  document: PageDocument,
+  frame: PageFrame,
+): PageDocument {
+  const { width, height } = pageFrames[frame];
+
+  return {
+    ...document,
+    nodes: document.nodes.map((node) =>
+      node.parentId === null
+        ? {
+            ...node,
+            width: { mode: 'fixed', value: width },
+            height: { mode: 'hug', min: height },
+          }
+        : node,
+    ),
+  };
+}
+
+export function createPageDocument(): PageDocument {
+  return currentPageDocument.parse({
+    version: 4,
     nodes: [
       {
         id: 'root',
         parentId: null,
         type: 'rectangle',
-        x: 0,
-        y: 0,
-        width: { value: 1200, unit: 'px' },
-        height: { value: 800, unit: 'px' },
-        layout: 'free',
-        gap: { value: 0, unit: 'px' },
-        padding: { value: 0, unit: 'px' },
+        width: { mode: 'fixed', value: pageFrames.desktop.width },
+        height: { mode: 'hug', min: pageFrames.desktop.height },
+        layout: emptyLayout,
         text: '',
-        sizing: 'content',
       },
     ],
   });

@@ -1,0 +1,264 @@
+import { readFile } from 'node:fs/promises';
+import { expect, type Page, test } from '@playwright/test';
+import { sitesOrigin } from '../../scripts/browser-config.mjs';
+import {
+  createAccount,
+  createApplication,
+  createWorkspace,
+  placeElement,
+  waitForHydration,
+} from './helpers';
+
+async function addPage(page: Page, name: string) {
+  await page.getByRole('button', { name: 'Switch page', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'New page', exact: true }).click();
+  await page.getByLabel('New page name', { exact: true }).fill(name);
+  await page.getByRole('button', { name: 'Create page', exact: true }).click();
+  await expect(
+    page.getByRole('dialog', { name: 'New page', exact: true }),
+  ).toHaveCount(0);
+  await expect(page.locator('[data-slot="dialog-overlay"]')).toHaveCount(0);
+}
+
+async function savePage(page: Page) {
+  await page.getByRole('button', { name: 'Save page', exact: true }).click();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+}
+
+async function openPublish(page: Page) {
+  await page
+    .getByRole('link', {
+      name: /^Publish( \(auto publish is on\))?$/,
+    })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Publish' });
+  await expect(dialog).toBeVisible();
+
+  return dialog;
+}
+
+test('an owner publishes saved pages, auto publishes saves and unpublishes', async ({
+  page,
+  context,
+}) => {
+  test.setTimeout(90000);
+  await createAccount(
+    page,
+    `publish-${crypto.randomUUID()}@example.test`,
+    'Site owner',
+  );
+  const workspace = await createWorkspace(page, 'Publishing workspace');
+  await createApplication(page, workspace, 'Publish test');
+  const home = new URL(page.url()).pathname;
+
+  // A second page with its own URL, linked from home.
+  await addPage(page, 'About us');
+  await page.getByLabel('Page URL').fill('Our Team');
+  await page.getByRole('button', { name: 'Save page', exact: true }).click();
+  await expect(page.getByText(/Use up to 64 lowercase letters/)).toBeVisible();
+  await page.getByLabel('Page URL').fill('team');
+  await placeElement(page, 'Text', 60, 60, 320, 60);
+  await page.getByLabel('Text content').fill('Meet the team');
+  await savePage(page);
+
+  // The first save of a project that was never published offers publishing,
+  // with auto publish on. It is offered only once.
+  let dialog = page.getByRole('dialog', { name: 'Publish' });
+  await expect(dialog).toBeVisible();
+  await expect(
+    dialog.getByRole('switch', { name: 'Auto publish' }),
+  ).toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+
+  await page.getByRole('button', { name: 'Switch page', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'Home', exact: true }).click();
+  await expect(page).toHaveURL(new RegExp(home));
+  await expect(page.getByLabel('Page URL')).toHaveCount(0);
+  await page.getByLabel('Search title').fill('Publish test home');
+  await page
+    .getByLabel('Search description')
+    .fill('A site published from Studio');
+  await placeElement(page, 'Text', 60, 60, 320, 60);
+  await page.getByLabel('Text content').fill('Hello visitors');
+  await page
+    .getByRole('combobox', { name: 'Click action', exact: true })
+    .click();
+  await page.getByRole('option', { name: 'Go to page', exact: true }).click();
+  await page
+    .getByRole('combobox', { name: 'Destination page', exact: true })
+    .click();
+  await page.getByRole('option', { name: 'About us', exact: true }).click();
+  await savePage(page);
+  await expect(dialog).toHaveCount(0);
+
+  const slug = `site-${crypto.randomUUID().slice(0, 8)}`;
+  const siteUrl = `http://${slug}.localhost:${new URL(sitesOrigin).port}`;
+  // The publishing keybinding opens the dialog.
+  await page.keyboard.press('Control+Alt+p');
+  await expect(dialog).toBeVisible();
+  await expect(dialog.getByLabel('Site address')).toHaveValue('publish-test');
+  await dialog.getByLabel('Site address').fill('www');
+  await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(dialog.getByText('That address is reserved.')).toBeVisible();
+  await dialog.getByLabel('Site address').fill(slug);
+  await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByText('Site published', { exact: true })).toBeVisible();
+  await expect(dialog.getByText('Live', { exact: true }).first()).toBeVisible();
+  await expect(dialog.getByRole('link', { name: siteUrl })).toHaveAttribute(
+    'href',
+    siteUrl,
+  );
+  await expect(
+    dialog.getByText('The live site matches your saved pages.'),
+  ).toBeVisible();
+
+  const site = await context.newPage();
+  await site.goto(siteUrl);
+  await expect(site.getByText('Hello visitors')).toBeVisible();
+  await expect(site).toHaveTitle('Publish test home');
+  await expect(site.locator('meta[name="description"]')).toHaveAttribute(
+    'content',
+    'A site published from Studio',
+  );
+  await site.getByRole('link', { name: 'Hello visitors' }).click();
+  await expect(site).toHaveURL(`${siteUrl}/team/`);
+  await expect(site.getByText('Meet the team')).toBeVisible();
+  await expect(site).toHaveTitle('About us · Publish test');
+  await site.goBack();
+
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  // While auto publish is on, the Publish button shows an icon with a tooltip.
+  const indicator = page
+    .getByRole('link', { name: 'Publish (auto publish is on)' })
+    .getByTestId('auto-publish-indicator');
+  await indicator.hover();
+  await expect(page.getByRole('tooltip')).toContainText('Auto publish is on');
+
+  // With auto publish on, saving publishes the site.
+  await page.getByLabel('Text content').fill('Hello again');
+  await savePage(page);
+  await expect(
+    page.getByText('Saved and published', { exact: true }),
+  ).toBeVisible();
+  dialog = await openPublish(page);
+  await expect(
+    dialog.getByText('The live site matches your saved pages.'),
+  ).toBeVisible();
+  await expect(dialog.getByRole('listitem')).toHaveCount(2);
+  await expect(dialog.getByRole('listitem').first()).toContainText('#2');
+  await expect(dialog.getByRole('listitem').first()).toContainText(
+    'Site owner',
+  );
+  await expect(dialog.getByRole('listitem').first()).toContainText('2 pages');
+
+  // Any release downloads as a zip to host elsewhere.
+  const download = page.waitForEvent('download');
+  await dialog
+    .getByRole('link', { name: 'Download release #1', exact: true })
+    .click();
+  const zip = await download;
+  expect(zip.suggestedFilename()).toBe(`${slug}-release-1.zip`);
+  const bytes = await readFile((await zip.path())!);
+  expect(bytes.subarray(0, 2).toString()).toBe('PK');
+  await site.reload();
+  await expect(site.getByText('Hello again')).toBeVisible();
+
+  // With it off, saved changes wait for Publish changes.
+  const auto = dialog.getByRole('switch', { name: 'Auto publish' });
+  await auto.click();
+  await expect(
+    page.getByText('Auto publish is off', { exact: true }),
+  ).toBeVisible();
+  await expect(auto).not.toBeChecked();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    page.getByRole('link', { name: 'Publish', exact: true }),
+  ).toBeVisible();
+  await page.getByLabel('Text content').fill('Hello once more');
+  await savePage(page);
+  dialog = await openPublish(page);
+  await expect(
+    dialog.getByText('Saved changes are not published yet.'),
+  ).toBeVisible();
+  await dialog
+    .getByRole('button', { name: 'Publish changes', exact: true })
+    .click();
+  await expect(
+    dialog.getByText('The live site matches your saved pages.'),
+  ).toBeVisible();
+  await expect(dialog.getByRole('listitem').first()).toContainText('#3');
+  await site.reload();
+  await expect(site.getByText('Hello once more')).toBeVisible();
+
+  // Each release keeps its own address.
+  const firstUrl = `http://${slug}-v1.localhost:${new URL(sitesOrigin).port}`;
+  await expect(
+    dialog.getByRole('link', { name: 'Open release #1', exact: true }),
+  ).toHaveAttribute('href', firstUrl);
+  const first = await context.newPage();
+  await first.goto(firstUrl);
+  await expect(first.getByText('Hello visitors')).toBeVisible();
+  await first.close();
+
+  // Making an older release live rolls the site back and turns auto publish
+  // off, so the next save does not replace it.
+  await dialog
+    .getByRole('button', { name: 'Make release #1 live', exact: true })
+    .click();
+  await expect(
+    page.getByText('Release #1 is live', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    dialog.getByRole('listitem').filter({ hasText: '#1' }),
+  ).toContainText('Live');
+  await expect(
+    dialog.getByText('Saved changes are not published yet.'),
+  ).toBeVisible();
+  await site.reload();
+  await expect(site.getByText('Hello visitors')).toBeVisible();
+  // The live release has no version in its address.
+  await expect(
+    dialog.getByRole('link', { name: 'Open release #1', exact: true }),
+  ).toHaveAttribute('href', siteUrl);
+
+  // Every release can be looked at, read-only, on the releases page.
+  await dialog.getByRole('link', { name: 'View all 3', exact: true }).click();
+  await expect(page).toHaveURL(/\/releases/);
+  await expect(dialog).toHaveCount(0);
+  const releases = page.getByRole('list', { name: 'Releases' });
+  await expect(releases.getByRole('link')).toHaveCount(3);
+  await expect(
+    page.getByRole('heading', { name: 'Release #1', exact: true }),
+  ).toBeVisible();
+  await releases.getByRole('link', { name: /Release #2/ }).click();
+  const preview = page.frameLocator('iframe[title="Release #2 preview"]');
+  await expect(preview.getByText('Hello again')).toBeVisible();
+  // Links work inside the preview, as on the published site.
+  await preview.getByRole('link', { name: 'Hello again' }).click();
+  await expect(preview.getByText('Meet the team')).toBeVisible();
+  await expect(
+    page.getByRole('combobox', { name: 'Release page' }),
+  ).toContainText('/team');
+  await page.reload();
+  await waitForHydration(page);
+  await expect(preview.getByText('Meet the team')).toBeVisible();
+
+  // The project sidebar links to the releases page.
+  await page.getByRole('link', { name: 'Releases', exact: true }).click();
+  await expect(page).toHaveURL(/\/releases$/);
+  dialog = await openPublish(page);
+
+  await dialog.getByRole('button', { name: 'Unpublish', exact: true }).click();
+  await expect(
+    dialog.getByText('Not published', { exact: true }),
+  ).toBeVisible();
+  expect((await site.reload())?.status()).toBe(404);
+
+  // The open state is part of the URL, so a reload keeps the dialog open.
+  await page.reload();
+  await waitForHydration(page);
+  await expect(page.getByRole('dialog', { name: 'Publish' })).toBeVisible();
+});

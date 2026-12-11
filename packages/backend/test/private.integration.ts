@@ -91,6 +91,8 @@ const memberCalls = {
   },
   projects: {
     list: () => operations.projects.list(),
+    canvasView: () =>
+      operations.projects.canvasView({ id, canvasView: 'overview' }),
     create: () =>
       operations.projects.create({
         workspaceId: id,
@@ -135,11 +137,23 @@ const memberCalls = {
       }),
   },
   session: {},
+  sites: {
+    publish: () =>
+      operations.sites.publish({ projectId: id, siteSlug: 'member-site' }),
+    unpublish: () => operations.sites.unpublish({ projectId: id }),
+    autoPublish: () =>
+      operations.sites.autoPublish({ projectId: id, autoPublish: true }),
+    releases: () => operations.sites.releases({ projectId: id }),
+    restore: () => operations.sites.restore({ projectId: id, releaseId: id }),
+    read: () => operations.sites.read({ projectId: id, releaseId: id }),
+  },
   workspaces: {
     list: () => operations.workspaces.list(),
     search: () => operations.workspaces.search({}),
     save: () => operations.workspaces.save({ value: { name: 'Studio' } }),
     delete: () => operations.workspaces.delete({ id }),
+    canvasView: () =>
+      operations.workspaces.canvasView({ id, canvasView: null }),
   },
 } satisfies {
   [Category in keyof OperationCalls]: Category extends 'appearance' | 'pages'
@@ -186,6 +200,37 @@ describe('private backend', () => {
     await expect(broken.operations(request()).session.get()).rejects.toThrow(
       'Your request could not be completed. Please try again.',
     );
+  });
+
+  it('shows the cause of an unexpected failure only in development', async () => {
+    const broken = createPrivateBackend(
+      { ...environment, BETTER_AUTH_URL: 'invalid' } as typeof environment,
+      { revealErrors: true },
+    );
+    const failure = broken.operations(request()).session.get();
+
+    await expect(failure).rejects.toThrow(
+      'Your request could not be completed. Please try again. The configuration is invalid.',
+    );
+  });
+
+  it('refuses release exports without a session or with invalid IDs', async () => {
+    const url = `http://localhost:3000/api/projects/${id}/releases/${id}/export`;
+    expect(
+      (await backend.handleReleaseExport(new Request(url), id, id)).status,
+    ).toBe(401);
+    expect(
+      (await backend.handleReleaseExport(new Request(url), 'x', id)).status,
+    ).toBe(404);
+    expect(
+      (
+        await backend.handleReleaseExport(
+          new Request(url, { method: 'POST' }),
+          id,
+          id,
+        )
+      ).status,
+    ).toBe(405);
   });
 
   it('refuses image changes from another origin', async () => {

@@ -1,6 +1,11 @@
-import { createPageDocument, pageDocument } from '@texivora/kernel';
+import {
+  createPageDocument,
+  pageDocument,
+  placedGeometry,
+} from '@texivora/kernel';
 import { describe, expect, it } from 'vite-plus/test';
 import {
+  changeLayoutDirection,
   groupLayers,
   reorderLayer,
   ungroupLayers,
@@ -14,19 +19,13 @@ function fixture() {
       ...root,
       id: 'first',
       parentId: 'root',
-      x: 100,
-      y: 150,
-      width: { value: 200, unit: 'px' },
-      height: { value: 100, unit: 'px' },
+      ...placedGeometry({ x: 100, y: 150, width: 200, height: 100 }),
     },
     {
       ...root,
       id: 'second',
       parentId: 'root',
-      x: 350,
-      y: 160,
-      width: { value: 100, unit: 'px' },
-      height: { value: 80, unit: 'px' },
+      ...placedGeometry({ x: 350, y: 160, width: 100, height: 80 }),
     },
   );
 
@@ -51,14 +50,13 @@ describe('builder layers', () => {
     expect(group).toMatchObject({
       type: 'rectangle',
       isGroup: true,
-      x: 100,
-      y: 150,
-      width: { value: 350 },
-      height: { value: 100 },
+      position: { x: 100, y: 150 },
+      width: { mode: 'fixed', value: 350 },
+      height: { mode: 'fixed', value: 100 },
     });
     expect(
       grouped.document.nodes.find((node) => node.id === 'second'),
-    ).toMatchObject({ parentId: group.id, x: 250, y: 10 });
+    ).toMatchObject({ parentId: group.id, position: { x: 250, y: 10 } });
     expect(pageDocument.safeParse(grouped.document).success).toBe(true);
     expect(JSON.stringify(document)).toBe(before);
     const ungrouped = ungroupLayers(grouped.document, [group.id], {
@@ -78,19 +76,13 @@ describe('builder layers', () => {
         ...root,
         id: 'title',
         parentId: card.id,
-        x: 10,
-        y: 10,
-        width: { value: 80, unit: 'px' },
-        height: { value: 20, unit: 'px' },
+        ...placedGeometry({ x: 10, y: 10, width: 80, height: 20 }),
       },
       {
         ...root,
         id: 'button',
         parentId: card.id,
-        x: 10,
-        y: 50,
-        width: { value: 60, unit: 'px' },
-        height: { value: 30, unit: 'px' },
+        ...placedGeometry({ x: 10, y: 50, width: 60, height: 30 }),
       },
     );
     const grouped = groupLayers(document, ['title', 'button'], {
@@ -102,10 +94,13 @@ describe('builder layers', () => {
       (node) => node.id === grouped.ids[0],
     )!;
 
-    expect(group).toMatchObject({ parentId: card.id, x: 10, y: 10 });
+    expect(group).toMatchObject({
+      parentId: card.id,
+      position: { x: 10, y: 10 },
+    });
     expect(
       grouped.document.nodes.find((node) => node.id === 'button'),
-    ).toMatchObject({ parentId: group.id, x: 0, y: 40 });
+    ).toMatchObject({ parentId: group.id, position: { x: 0, y: 40 } });
     expect(pageDocument.safeParse(grouped.document).success).toBe(true);
   });
 
@@ -120,12 +115,37 @@ describe('builder layers', () => {
     const nested = reorderLayer(document, 'second', 'first', 'inside', bounds);
     expect(nested.nodes.find((node) => node.id === 'second')).toMatchObject({
       parentId: 'first',
-      x: 250,
-      y: 10,
+      position: { x: 250, y: 10 },
     });
     expect(reorderLayer(nested, 'first', 'second', 'inside', bounds)).toBe(
       nested,
     );
     expect(pageDocument.safeParse(nested).success).toBe(true);
+  });
+
+  it('frees stack children when stacking and places them when freed', () => {
+    const { document, bounds } = fixture();
+    const stacked = changeLayoutDirection(document, 'root', 'vertical', bounds);
+
+    expect(stacked.nodes[0]).toMatchObject({
+      layout: { direction: 'vertical' },
+    });
+    expect(stacked.nodes.slice(1).map((node) => node.position)).toEqual([
+      undefined,
+      undefined,
+    ]);
+    expect(pageDocument.safeParse(stacked).success).toBe(true);
+
+    const freed = changeLayoutDirection(stacked, 'root', 'free', {
+      ...bounds,
+      first: { x: 0, y: 0, width: 200, height: 100 },
+      second: { x: 0, y: 100, width: 100, height: 80 },
+    });
+
+    expect(freed.nodes.find((node) => node.id === 'second')).toMatchObject({
+      position: { x: 0, y: 100 },
+      width: { mode: 'fixed', value: 100 },
+    });
+    expect(changeLayoutDirection(freed, 'root', 'free', bounds)).toBe(freed);
   });
 });

@@ -1,4 +1,4 @@
-import { createPageDocument } from '@texivora/kernel';
+import { createPageDocument, placedGeometry } from '@texivora/kernel';
 import { describe, expect, it } from 'vite-plus/test';
 import {
   duplicateSelection,
@@ -13,17 +13,13 @@ describe('canvas selection', () => {
       ...root,
       id: 'rectangle',
       parentId: 'root',
-      x: 30,
-      y: 40,
+      ...placedGeometry({ x: 30, y: 40, width: 300, height: 200 }),
     });
     document.nodes.push({
       id: 'text',
       parentId: 'rectangle',
       type: 'text',
-      x: 10,
-      y: 20,
-      width: { value: 100, unit: 'px' },
-      height: { value: 40, unit: 'px' },
+      ...placedGeometry({ x: 10, y: 20, width: 100, height: 40 }),
       text: 'Keep content',
       variant: 'paragraph',
     });
@@ -38,10 +34,17 @@ describe('canvas selection', () => {
     const copy = result.document.nodes.find(
       (node) => node.id === result.ids[0],
     )!;
-    expect(copy).toMatchObject({ parentId: 'root', x: 54, y: 64 });
+    expect(copy).toMatchObject({
+      parentId: 'root',
+      position: { x: 54, y: 64 },
+    });
     expect(
       result.document.nodes.find((node) => node.parentId === copy.id),
-    ).toMatchObject({ type: 'text', text: 'Keep content', x: 10, y: 20 });
+    ).toMatchObject({
+      type: 'text',
+      text: 'Keep content',
+      position: { x: 10, y: 20 },
+    });
     expect(new Set(result.document.nodes.map((node) => node.id)).size).toBe(5);
     expect(document.nodes).toHaveLength(3);
   });

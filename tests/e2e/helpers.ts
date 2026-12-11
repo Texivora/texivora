@@ -1,4 +1,4 @@
-import { expect, type Page } from '@playwright/test';
+import { expect, type Locator, type Page } from '@playwright/test';
 import { browserAccount } from '../../scripts/browser-account.mjs';
 import { studioOrigin as origin } from '../../scripts/browser-config.mjs';
 
@@ -99,6 +99,26 @@ export async function pageAction(page: Page, name: string) {
     .click();
 }
 
+/** A page's width in logical pixels, whatever its frame. */
+export async function pageWidth(root: Locator) {
+  return root.evaluate((element) => (element as HTMLElement).offsetWidth);
+}
+
+/**
+ * The element the canvas has selected last, or null. Selection lives in the
+ * Studio session, not the URL, so it is read from the canvas.
+ */
+export async function selectedNodeId(page: Page) {
+  const ids = await page
+    .getByLabel('Page canvas', { exact: true })
+    .locator('[data-element-id][data-selected]')
+    .evaluateAll((elements) =>
+      elements.map((element) => element.getAttribute('data-element-id')),
+    );
+
+  return ids.at(-1) ?? null;
+}
+
 export async function placeElement(
   page: Page,
   type: 'Rectangle' | 'Circle' | 'Text',
@@ -107,13 +127,13 @@ export async function placeElement(
   width = 200,
   height = 100,
 ) {
-  const previousId = new URL(page.url()).searchParams.get('node');
+  const previousId = await selectedNodeId(page);
   await page.getByRole('button', { name: type, exact: true }).click();
-  const root = await page
+  const rootElement = page
     .getByLabel('Page canvas', { exact: true })
-    .locator('[data-element-id="root"]')
-    .boundingBox();
-  const scale = root!.width / 1200;
+    .locator('[data-element-id="root"]');
+  const root = await rootElement.boundingBox();
+  const scale = root!.width / (await pageWidth(rootElement));
   await page.mouse.move(root!.x + x * scale, root!.y + y * scale);
   await page.mouse.down();
   await page.mouse.move(
@@ -125,12 +145,10 @@ export async function placeElement(
   await expect(
     page.getByRole('button', { name: 'Select', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
-  await expect
-    .poll(() => new URL(page.url()).searchParams.get('node'))
-    .not.toBe(previousId);
+  await expect.poll(() => selectedNodeId(page)).not.toBe(previousId);
 }
 
-// Sidebar state lives in the URL, so a toggle can be lost to a pending navigation.
+// Sidebar state lasts for the browser tab, so an earlier test step may have hidden it.
 export async function showProjectTools(page: Page) {
   const toggle = page.getByRole('button', {
     name: 'Toggle project sidebar',
@@ -148,4 +166,25 @@ export async function showProjectTools(page: Page) {
 
     await expect(tools).toBeVisible({ timeout: 2_000 });
   }).toPass();
+}
+
+/**
+ * Closes the publishing dialog that Studio opens after the first save of a
+ * project that was never published.
+ */
+export async function dismissPublishOffer(page: Page) {
+  const dialog = page.getByRole('dialog', { name: 'Publish' });
+  await expect(dialog).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+}
+
+/** Picks a project type from the project header's actions menu. */
+export async function chooseProjectType(page: Page, type: string) {
+  await page
+    .locator('main [data-slot="page-header"]')
+    .getByRole('button', { name: 'Project actions', exact: true })
+    .click();
+  await page.getByRole('menuitem', { name: /^Project type/ }).click();
+  await page.getByRole('menuitemradio', { name: type, exact: true }).click();
 }

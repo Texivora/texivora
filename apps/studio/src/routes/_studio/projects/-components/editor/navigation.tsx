@@ -14,8 +14,12 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@texivora/ui/components/select';
-import { Plus } from 'lucide-react';
+import { Plus, Trash2 } from 'lucide-react';
+import { useState } from 'react';
 import { pagesQueryOptions } from '../../-utils/pages';
+import { PageDeletion } from './page-deletion';
+
+type DeletingPage = { id: string; name: string; revision: number };
 
 export function PageNavigation({
   projectId,
@@ -27,6 +31,10 @@ export function PageNavigation({
   const pages = useQuery(pagesQueryOptions(projectId));
   const { pageId } = useParams({ strict: false });
   const navigate = useNavigate();
+  const [deleting, setDeleting] = useState<DeletingPage>();
+  // A project keeps at least one page, and the rail preview closes too
+  // readily to hold a confirmation.
+  const deletable = !preview && (pages.data?.length ?? 0) > 1;
 
   function setCreating() {
     if (pageId && !preview) {
@@ -94,22 +102,37 @@ export function PageNavigation({
           pages.data?.map((page) => (
             <ContextMenu key={page.id}>
               <ContextMenuTrigger asChild>
-                <Button
-                  variant={page.id === pageId ? 'secondary' : 'ghost'}
-                  size='sm'
-                  asChild
-                  className='mb-1 w-full justify-start truncate'
-                >
-                  <Link
-                    to='/projects/$projectId/pages/$pageId'
-                    params={{ projectId, pageId: page.id }}
-                    search={{}}
-                    aria-current={page.id === pageId ? 'page' : undefined}
-                    className='cursor-pointer'
+                <div className='group/page mb-1 flex items-center gap-0.5'>
+                  <Button
+                    variant={page.id === pageId ? 'secondary' : 'ghost'}
+                    size='sm'
+                    asChild
+                    className='min-w-0 flex-1 justify-start'
                   >
-                    {page.name}
-                  </Link>
-                </Button>
+                    <Link
+                      to='/projects/$projectId/pages/$pageId'
+                      params={{ projectId, pageId: page.id }}
+                      search={{}}
+                      aria-current={page.id === pageId ? 'page' : undefined}
+                      className='cursor-pointer'
+                    >
+                      <span className='truncate'>{page.name}</span>
+                    </Link>
+                  </Button>
+                  {deletable && (
+                    <Button
+                      type='button'
+                      variant='ghost'
+                      size='icon-xs'
+                      aria-label={`Delete ${page.name}`}
+                      title='Delete page'
+                      className='shrink-0 cursor-pointer text-muted-foreground opacity-0 group-hover/page:opacity-100 hover:text-destructive focus-visible:opacity-100'
+                      onClick={() => setDeleting(page)}
+                    >
+                      <Trash2 />
+                    </Button>
+                  )}
+                </div>
               </ContextMenuTrigger>
               <ContextMenuContent>
                 <ContextMenuItem className='cursor-pointer' asChild>
@@ -130,11 +153,39 @@ export function PageNavigation({
                     Preview page
                   </Link>
                 </ContextMenuItem>
+                {deletable && (
+                  <ContextMenuItem
+                    className='cursor-pointer text-destructive'
+                    onSelect={() => setDeleting(page)}
+                  >
+                    <Trash2 />
+                    Delete page
+                  </ContextMenuItem>
+                )}
               </ContextMenuContent>
             </ContextMenu>
           ))
         )}
       </div>
+      <PageDeletion
+        projectId={projectId}
+        page={deleting}
+        open={deleting !== undefined}
+        onOpenChange={(open) => {
+          if (!open) {
+            setDeleting(undefined);
+          }
+        }}
+        onDeleted={(id, remaining) => {
+          if (id === pageId) {
+            void navigate({
+              to: '/projects/$projectId/pages/$pageId',
+              params: { projectId, pageId: remaining },
+              search: {},
+            });
+          }
+        }}
+      />
     </nav>
   );
 }

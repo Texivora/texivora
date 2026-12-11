@@ -1,5 +1,4 @@
 import { useLocation, useRouter } from '@tanstack/react-router';
-import type { PageDocument } from '@texivora/kernel';
 import {
   createContext,
   type ReactNode,
@@ -8,15 +7,18 @@ import {
   useRef,
   useState,
 } from 'react';
+import {
+  draftKeys,
+  forgetAllProjects,
+  forgetProject,
+  type PageDraft,
+  readPageSession,
+  updatePageSession,
+} from '../../-utils/studio-session';
+import { forgetPageHistories } from '../../projects/-utils/history';
 import { tabHref, tabIdentity } from './location';
 
-type Values = { name: string; document: PageDocument };
-export type PageDraft = {
-  values: Values;
-  baseline: Values;
-  revision: number;
-  selection?: string[];
-};
+export type { PageDraft };
 export type StudioTab = {
   key: string;
   href: string;
@@ -43,14 +45,21 @@ const TabsContext = createContext<{
   setBoardPosition: (key: string, position: { x: number; y: number }) => void;
 } | null>(null);
 
+/** A page's session from its `project/page` key. */
+function pageSessionOf(key: string) {
+  const [projectId = '', pageId = ''] = key.split('/');
+
+  return readPageSession(projectId, pageId);
+}
+
 export function StudioTabsProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const location = useLocation();
-  const [tabs, setTabs] = useState<StudioTab[]>(() => [
-    ...(location.pathname === '/'
+  const [tabs, setTabs] = useState<StudioTab[]>(() =>
+    location.pathname === '/'
       ? []
-      : [{ ...tabIdentity(location.pathname), href: tabHref(location.href) }]),
-  ]);
+      : [{ ...tabIdentity(location.pathname), href: tabHref(location.href) }],
+  );
   const [recent, setRecent] = useState<StudioTab[]>(() => {
     const identity = tabIdentity(location.pathname);
 
@@ -59,11 +68,18 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
       : [];
   });
   const [commandOpen, setCommandOpen] = useState(false);
-  const boards = useRef(new Map<string, { x: number; y: number }>());
-  const [dirtyKeys, setDirtyKeys] = useState(new Set<string>());
-  const drafts = useRef(new Map<string, PageDraft>());
-  const selections = useRef(new Map<string, string[]>());
+  const [dirtyKeys, setDirtyKeys] = useState(() => new Set<string>());
   const switching = useRef(false);
+
+  // Drafts outlive reloads in session storage, so they start dirty. They are
+  // read after hydration, because the server has no session storage.
+  useEffect(() => {
+    const keys = draftKeys();
+
+    if (keys.length) {
+      setDirtyKeys(new Set(keys));
+    }
+  }, []);
 
   useEffect(() => {
     if (dirtyKeys.size === 0) {
@@ -122,11 +138,8 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
     const dirty =
       draft && JSON.stringify(draft.values) !== JSON.stringify(draft.baseline);
 
-    if (dirty) {
-      drafts.current.set(key, draft);
-    } else {
-      drafts.current.delete(key);
-    }
+    const [projectId = '', pageId = ''] = key.split('/');
+    updatePageSession(projectId, pageId, { draft: dirty ? draft : undefined });
 
     setDirtyKeys((previous) => {
       if (previous.has(key) === !!dirty) {
@@ -156,21 +169,25 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
   }
 
   function discardProject(projectId: string) {
-    for (const key of selections.current.keys()) {
-      if (key.startsWith(`${projectId}/`)) {
-        selections.current.delete(key);
-      }
-    }
+    forgetProject(projectId);
+    forgetPageHistories(projectId);
+    setDirtyKeys((previous) => {
+      const next = new Set(
+        [...previous].filter((key) => !key.startsWith(`${projectId}/`)),
+      );
 
-    for (const key of drafts.current.keys()) {
-      if (key.startsWith(`${projectId}/`)) {
-        setDraft(key, undefined);
-      }
-    }
+      return next.size === previous.size ? previous : next;
+    });
   }
 
   async function close(key: string) {
     const next = tabs.filter((tab) => tab.key !== key);
+    const projectId = tabs.find((tab) => tab.key === key)?.projectId;
+
+    // Closing a project's tab forgets its session, drafts or not.
+    if (projectId) {
+      discardProject(projectId);
+    }
 
     if (!next.length) {
       await navigate('/');
@@ -189,8 +206,8 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
 
   async function closeAll() {
     await navigate('/');
-    drafts.current.clear();
-    selections.current.clear();
+    forgetAllProjects();
+    forgetPageHistories();
     setDirtyKeys(new Set());
     setTabs([]);
   }
@@ -200,11 +217,13 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
       value={{
         tabs,
         dirtyKeys,
-        getDraft: (key) => drafts.current.get(key),
+        getDraft: (key) => pageSessionOf(key).draft,
         setDraft,
-        getSelection: (key) => selections.current.get(key),
-        setSelection: (key, selection) =>
-          selections.current.set(key, selection),
+        getSelection: (key) => pageSessionOf(key).selection,
+        setSelection: (key, selection) => {
+          const [projectId = '', pageId = ''] = key.split('/');
+          updatePageSession(projectId, pageId, { selection });
+        },
         navigate,
         isSwitching: () => switching.current,
         discardProject,
@@ -213,8 +232,11 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
         recent,
         commandOpen,
         setCommandOpen,
-        getBoardPosition: (key) => boards.current.get(key),
-        setBoardPosition: (key, position) => boards.current.set(key, position),
+        getBoardPosition: (key) => pageSessionOf(key).board,
+        setBoardPosition: (key, board) => {
+          const [projectId = '', pageId = ''] = key.split('/');
+          updatePageSession(projectId, pageId, { board });
+        },
       }}
     >
       {children}

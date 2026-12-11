@@ -43,6 +43,27 @@ interface ExecutionContext {
 
 Propagate correlation through jobs, events and external calls. Audit mutations with safe before/after diff, actor, scope, outcome and timestamp. Do not log secrets or raw sensitive content. Events use stable IDs, versioned schemas, scope and idempotency keys; transactional outbox for durable publication, retry/backoff/dead-letter, consumer deduplication. Workflows subscribe to triggers and invoke authorized actions under explicit service identity; record run/step status, retries and failures. No assumption of exactly-once delivery.
 
+## Published sites
+
+Published sites live on `*.texivora.app`, a separate domain from Studio (`studio.texivora.com`), and are served by the `texivora-sites` Worker in `apps/sites`. Release files are stored in the `texivora-sites` R2 bucket under `sites/<projectId>/<releaseId>/`, and D1 records each release and each project's live release. CI deploys Studio and the website, but not the sites Worker.
+
+Production publishing is off. Studio's production configuration has neither the `SITES` bucket binding nor `SITES_URL`, so its Publish dialog says publishing is unavailable. Without the bucket, the operations that read or write release files fail with a configuration error: publishing, ZIP export and release previews. Listing releases, unpublishing and changing auto publish only use D1 and keep working, so an owner can always take a site down. Turning it on needs authorization. Serve sites before Studio can publish them, in this order:
+
+1. Add the `texivora.app` zone to the Cloudflare account, with a proxied wildcard `*` DNS record, and turn on Always Use HTTPS so `http://` addresses redirect instead of serving pages without TLS.
+2. Create the `texivora-sites` R2 bucket. Leave it private; only the two Workers read or write it.
+3. Apply the pending production D1 migrations (`0009` to `0014`) while Studio publishing is still off. The sites Worker queries those tables.
+4. Deploy the sites Worker: `pnpm --filter @texivora/sites exec wrangler deploy --env production`, and check that `https://<unused-slug>.texivora.app/` returns the platform 404. Redeploy the Worker the same way after changes to `apps/sites`, because CI does not.
+5. Only then, in `apps/studio/wrangler.jsonc`, add a production `SITES` binding to `texivora-sites` and `"SITES_URL": "https://{slug}.texivora.app"` to the production variables, run `pnpm --filter @texivora/studio cf:typegen`, and merge, which deploys Studio.
+6. Check end to end: publish a test project, open its address, follow a page link, check that an unknown path returns the site's 404 page, then unpublish it and check that the address returns the platform 404.
+
+Alpha has no sites resources and stays without publishing.
+
+Retention: a release is never changed after it is written. Publishing again adds a release and moves the live pointer, and unpublishing clears the pointer and turns auto publish off. Neither deletes release files, so every release stays stored and can still be downloaded by its owners. The publish dialog lists the five newest releases and the releases page the newest 500; an older release can still be exported through the authenticated export operation by its ID until the releases page pages through history. A publish that fails after uploading leaves unreferenced files behind. There is no cleanup job or lifecycle rule for the bucket yet; add one before storage grows, and never let it delete a release that D1 still references.
+
+Recovery: publishing again always renders the latest saved pages, so it cannot undo a bad edit; revert and save the affected pages first, or make an older release live. An owner rolls a site back by making an older release live from the publish dialog or the releases page. This moves the live pointer, turns auto publish off and is audited as `project.release_restored`; every earlier release also stays reachable at its version address, `<slug>-v<n>`, while the site is published; the live release's version address redirects to the main address. To take a site down quickly, its owner unpublishes it, which also takes down its version addresses. D1 bookmark recovery restores release rows and live pointers but not R2 objects, so check that the files of the restored live releases still exist.
+
+Logs: the sites Worker emits Workers logs with invocation logs off. Studio logs the publish, unpublish, auto publish and export operations through the structured logger, and a failed publish after a save emits the `site.auto_publish_failed` diagnostic without failing the save. Publishing, unpublishing and changing auto publish are audited.
+
 ## Changesets and versioning
 
 Draft → validate → preview diff → approve → apply → publish/activate → history. Version application manifests, plugin installations, settings, permissions/config where appropriate; optimistic concurrency against base revision, reject stale changes. Restore creates a new audited revision. Separate configuration changesets from operational actions (payments, messages, refunds) and data migrations; compensation or forward fix may be required. Package release Changesets is separate tooling. Upgrade plans include dependency graph, grants, migrations, extension compatibility and rollback limitations. MVP: config revision history, diff, approval for sensitive changes, audit and correlation; advanced branching and staged rollout later.

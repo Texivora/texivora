@@ -4,7 +4,12 @@ import {
   ContextMenuTrigger,
 } from '@texivora/ui/components/context-menu';
 import { cn } from '@texivora/ui/lib/utils';
-import { type Ref, useId } from 'react';
+import { type Ref, useId, useState } from 'react';
+import {
+  canCombine,
+  resizeCombinedShape,
+  shapeOwner,
+} from '../../../-utils/shapes';
 import { CanvasElement } from './element';
 import type { drawBox } from './geometry';
 import { useCanvasGestures } from './gestures';
@@ -45,11 +50,12 @@ export function PageCanvas({
   surfaceRef?: Ref<HTMLDivElement>;
   tool?: 'select' | PageNode['type'];
   scope?: string;
+  /** Adds an element and returns its ID, or undefined if it was refused. */
   onCreate?: (
     parentId: string,
     type: PageNode['type'],
     box: ReturnType<typeof drawBox>,
-  ) => void;
+  ) => string | undefined;
   onChange?: (node: PageNode) => void;
   label?: string;
 }) {
@@ -62,8 +68,25 @@ export function PageCanvas({
       onChange,
       onSelect,
     });
-  const root = model.nodes.find((node) => node.parentId === null)!;
+  const resizing =
+    draft && !draft.creating
+      ? model.nodes.find((node) => node.id === draft.id)
+      : undefined;
+  const displayed =
+    resizing && draft && resizing.type === 'rectangle' && resizing.operation
+      ? resizeCombinedShape(model, {
+          ...resizing,
+          width: { ...resizing.width, mode: 'fixed', value: draft.box.width },
+          height: {
+            ...resizing.height,
+            mode: 'fixed',
+            value: draft.box.height,
+          },
+        })
+      : model;
+  const root = displayed.nodes.find((node) => node.parentId === null)!;
   const instance = useId();
+  const [editingId, setEditingId] = useState<string | null>(null);
   const marquee = useMarquee({
     enabled: !preview && tool === 'select',
     selectedIds,
@@ -119,10 +142,92 @@ export function PageCanvas({
               marquee.cancel();
             }
           }}
+          // Double-click edits text in place, or adds text where it lands.
+          onDoubleClick={(event) => {
+            if (
+              preview ||
+              tool !== 'select' ||
+              !(event.target instanceof HTMLElement)
+            ) {
+              return;
+            }
+
+            const element =
+              event.target.closest<HTMLElement>('[data-element-id]');
+            const node = model.nodes.find(
+              (item) => item.id === element?.dataset.elementId,
+            );
+
+            if (node?.type === 'text') {
+              onSelect(node.id);
+              setEditingId(node.id);
+
+              return;
+            }
+
+            // Double-clicking a combined shape picks the shape inside it
+            // under the pointer, the topmost first.
+            if (element && node?.type === 'rectangle' && node.operation) {
+              const inside = [
+                ...element.querySelectorAll<HTMLElement>(
+                  `[data-node-children="${CSS.escape(node.id)}"] > [data-element-id]`,
+                ),
+              ]
+                .reverse()
+                .find((child) => {
+                  const box = child.getBoundingClientRect();
+
+                  return (
+                    event.clientX >= box.left &&
+                    event.clientX <= box.right &&
+                    event.clientY >= box.top &&
+                    event.clientY <= box.bottom
+                  );
+                });
+
+              if (inside?.dataset.elementId) {
+                onSelect(inside.dataset.elementId);
+              }
+
+              return;
+            }
+
+            if (node && shapeOwner(model, node.id)) {
+              onSelect(node.id);
+
+              return;
+            }
+
+            const container = element?.querySelector<HTMLElement>(
+              `[data-node-children="${CSS.escape(node?.id ?? '')}"]`,
+            );
+
+            if (
+              node?.type !== 'rectangle' ||
+              node.isGroup ||
+              !container ||
+              !onCreate
+            ) {
+              return;
+            }
+
+            const bounds = container.getBoundingClientRect();
+            const scale = bounds.width / container.offsetWidth || 1;
+            const id = onCreate(node.id, 'text', {
+              x: Math.max(0, (event.clientX - bounds.left) / scale),
+              y: Math.max(0, (event.clientY - bounds.top) / scale),
+              width: 240,
+              height: 64,
+            });
+
+            if (id) {
+              setEditingId(id);
+            }
+          }}
         >
           <CanvasElement
             node={root}
-            model={model}
+            model={displayed}
             selectedId={selectedId}
             selectedIds={selectedIds}
             onSelection={onSelection}
@@ -135,6 +240,14 @@ export function PageCanvas({
             onChange={onChange}
             onFollow={onFollow}
             onSelect={onSelect}
+            editingId={editingId}
+            onEditDone={(node, text) => {
+              setEditingId(null);
+
+              if (node.type === 'text' && text !== node.text) {
+                onChange?.({ ...node, text });
+              }
+            }}
           />
           {marquee.box && (
             <div
@@ -159,6 +272,7 @@ export function PageCanvas({
               ),
             ).length
           }
+          combinable={canCombine(model, selectedIds)}
           disabled={preview}
           onAction={onAction}
         />

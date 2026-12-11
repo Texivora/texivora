@@ -3,15 +3,16 @@ import {
   createAccount,
   createApplication,
   createWorkspace,
+  dismissPublishOffer,
   pageAction,
   placeElement,
+  selectedNodeId,
   showProjectTools,
   waitForHydration,
 } from './helpers';
 
 test('draw, drag and resize positioned shapes with units, hotkeys and quick properties @polish', async ({
   page,
-  browser,
 }, testInfo) => {
   test.setTimeout(90000);
   await createAccount(
@@ -21,6 +22,8 @@ test('draw, drag and resize positioned shapes with units, hotkeys and quick prop
   );
   const workspace = await createWorkspace(page, 'Canvas workspace');
   await createApplication(page, workspace, 'Canvas project');
+  // Measured with the full canvas width, as the project sidebar is not tested here.
+  await page.keyboard.press('Control+b');
   await page
     .getByRole('combobox', { name: 'Canvas zoom', exact: true })
     .click();
@@ -44,7 +47,7 @@ test('draw, drag and resize positioned shapes with units, hotkeys and quick prop
       .getByRole('button', { name: 'Button', exact: true }),
   ).toHaveCount(0);
   await placeElement(page, 'Rectangle', 70, 80, 200, 120);
-  const id = new URL(page.url()).searchParams.get('node');
+  const id = await selectedNodeId(page);
   const shape = canvas.locator(`[data-element-id="${id}"]`);
   await expect(page.getByLabel('Position X', { exact: true })).toHaveValue(
     '70',
@@ -73,9 +76,7 @@ test('draw, drag and resize positioned shapes with units, hotkeys and quick prop
   await page.mouse.up();
   await expect(page.getByLabel('Width', { exact: true })).toHaveValue('240');
   await expect(page.getByLabel('Height', { exact: true })).toHaveValue('140');
-  await page.getByLabel('Gap', { exact: true }).fill('13.5');
-  await page.getByRole('combobox', { name: 'Gap unit', exact: true }).click();
-  await page.getByRole('option', { name: 'rem', exact: true }).click();
+  await page.getByLabel('Gap', { exact: true }).fill('216');
   await page.getByLabel('Padding', { exact: true }).fill('7');
   await expect(shape.locator(':scope > [data-node-children]')).toHaveCSS(
     'gap',
@@ -138,6 +139,7 @@ test('draw, drag and resize positioned shapes with units, hotkeys and quick prop
   );
   await header.getByRole('button', { name: 'Save page', exact: true }).click();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await dismissPublishOffer(page);
   await page.reload();
   await waitForHydration(page);
   await expect(canvas.locator('[data-element-type="circle"]')).toHaveCount(1);
@@ -174,64 +176,32 @@ test('draw, drag and resize positioned shapes with units, hotkeys and quick prop
     page.getByRole('combobox', { name: 'Canvas zoom', exact: true }),
   ).toContainText('75%');
   await page.screenshot({ path: testInfo.outputPath('positioned-canvas.png') });
+  // The builder is not offered on phones.
   await page.setViewportSize({ width: 390, height: 844 });
-  await page
-    .getByRole('button', { name: 'Collapse inspector', exact: true })
-    .click();
   await expect(
-    page.getByRole('toolbar', { name: 'Canvas tools' }),
-  ).toBeInViewport();
-  await page
-    .getByRole('button', { name: 'Quick properties', exact: true })
-    .click();
-  await expect(floating).toBeInViewport();
-  const mobile = await browser.newContext({
-    storageState: await page.context().storageState(),
-    viewport: { width: 390, height: 844 },
-    hasTouch: true,
-    isMobile: true,
+    page.getByText("The builder doesn't work on mobile", { exact: true }),
+  ).toBeVisible();
+  await expect(page.getByLabel('Page canvas', { exact: true })).toHaveCount(0);
+  const mobileNotice = page.getByRole('main', {
+    name: 'Builder unavailable on mobile',
   });
-
-  try {
-    const touch = await mobile.newPage();
-    const url = new URL(page.url());
-    await touch.goto(`${url.origin}${url.pathname}?inspector=closed&zoom=0.25`);
-    await waitForHydration(touch);
-    const touchCanvas = touch.getByLabel('Page canvas', { exact: true });
-    const source = await touchCanvas
-      .locator('[data-element-type="circle"]')
-      .boundingBox();
-    const board = await touchCanvas
-      .locator('[data-element-id="root"]')
-      .boundingBox();
-    const input = await mobile.newCDPSession(touch);
-    await input.send('Input.dispatchTouchEvent', {
-      type: 'touchStart',
-      touchPoints: [{ x: source!.x + 8, y: source!.y + 8 }],
-    });
-
-    for (let step = 1; step <= 5; step++) {
-      await input.send('Input.dispatchTouchEvent', {
-        type: 'touchMove',
-        touchPoints: [
-          {
-            x: source!.x + 8 + ((board!.x + 180 - source!.x - 8) * step) / 5,
-            y: source!.y + 8 + ((board!.y + 80 - source!.y - 8) * step) / 5,
-          },
-        ],
-      });
-    }
-
-    await input.send('Input.dispatchTouchEvent', {
-      type: 'touchEnd',
-      touchPoints: [],
-    });
-    await expect(
-      touchCanvas.locator(
-        '[data-node-children="root"] > [data-element-type="circle"]',
-      ),
-    ).toHaveCount(1);
-  } finally {
-    await mobile.close();
-  }
+  await expect(mobileNotice).toHaveCSS('width', '390px');
+  await expect(mobileNotice).toHaveCSS('height', '844px');
+  await expect(page.getByRole('banner', { name: 'Studio header' })).toHaveCount(
+    0,
+  );
+  await expect(
+    page.getByRole('complementary', { name: 'Studio tools' }),
+  ).toHaveCount(0);
+  await expect(page.getByRole('form', { name: 'Page editor' })).toHaveCount(0);
+  await page.keyboard.press('Control+k');
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await page.reload();
+  await expect(mobileNotice).toBeVisible();
+  await expect(page.getByRole('banner', { name: 'Studio header' })).toHaveCount(
+    0,
+  );
+  await expect(page.getByRole('form', { name: 'Page editor' })).toHaveCount(0);
+  await page.setViewportSize({ width: 1280, height: 720 });
+  await expect(canvas.locator('[data-element-type="circle"]')).toHaveCount(1);
 });

@@ -28,6 +28,7 @@ import { CompanionBoard } from './companion';
 import { OverviewCanvas } from './overview';
 import { PageChooser } from './page-chooser';
 import { PaneHeader } from './pane-header';
+import { Shortcut } from './shortcut';
 
 export function EditorViews({
   projectId,
@@ -74,9 +75,24 @@ export function EditorViews({
         ? pages.data[0]
         : undefined);
   const options = [
-    { value: 'page' as const, label: 'Page', icon: File },
-    { value: 'overview' as const, label: 'Overview', icon: Grid2X2 },
-    { value: 'split' as const, label: 'Split view', icon: Columns2 },
+    {
+      value: 'page' as const,
+      label: 'Page',
+      icon: File,
+      hotkey: studioKeys.pageView,
+    },
+    {
+      value: 'overview' as const,
+      label: 'Overview',
+      icon: Grid2X2,
+      hotkey: studioKeys.overviewView,
+    },
+    {
+      value: 'split' as const,
+      label: 'Split view',
+      icon: Columns2,
+      hotkey: studioKeys.splitView,
+    },
   ];
   const zoomPane = split ? focusedPane : 'left';
   const activeZoom = zoomPane === 'right' ? sideZoom : zoom;
@@ -111,6 +127,36 @@ export function EditorViews({
     }
   }
 
+  function choose(next: 'page' | 'overview' | 'split') {
+    if (next === 'split' && !pages.data?.length) {
+      return;
+    }
+
+    onMode(
+      next,
+      others.length === 1
+        ? others[0]?.id
+        : pages.data?.length === 1
+          ? pageId
+          : undefined,
+    );
+  }
+
+  function chooseByKey(next: 'page' | 'overview' | 'split') {
+    if (!hasOpenDialog() && next !== mode) {
+      choose(next);
+    }
+  }
+
+  const viewKeyOptions = { ignoreInputs: false, preventDefault: true };
+
+  useHotkey(studioKeys.pageView, () => chooseByKey('page'), viewKeyOptions);
+  useHotkey(
+    studioKeys.overviewView,
+    () => chooseByKey('overview'),
+    viewKeyOptions,
+  );
+  useHotkey(studioKeys.splitView, () => chooseByKey('split'), viewKeyOptions);
   useHotkey(studioKeys.zoomIn, () => changeZoom(1.2), {
     ignoreInputs: false,
     preventDefault: true,
@@ -219,23 +265,16 @@ export function EditorViews({
           <RadioGroup
             aria-label='Canvas view'
             value={split ? 'split' : mode === 'overview' ? 'overview' : 'page'}
-            className='flex-nowrap gap-1'
+            className='flex-nowrap gap-0.5 rounded-lg bg-muted p-0.5'
             onValueChange={(value) => {
               const option = options.find((option) => option.value === value);
 
               if (option) {
-                onMode(
-                  option.value,
-                  others.length === 1
-                    ? others[0]?.id
-                    : pages.data?.length === 1
-                      ? pageId
-                      : undefined,
-                );
+                choose(option.value);
               }
             }}
           >
-            {options.map(({ value, label, icon: Icon }) => (
+            {options.map(({ value, label, icon: Icon, hotkey }) => (
               <Tooltip key={value}>
                 <TooltipTrigger asChild>
                   <RadioGroupItem
@@ -244,12 +283,15 @@ export function EditorViews({
                     disabled={value === 'split' && !pages.data?.length}
                     aria-label={label}
                     title={label}
-                    className='flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-xs disabled:cursor-not-allowed disabled:opacity-40 data-[state=checked]:bg-muted'
+                    className='flex cursor-pointer items-center gap-2 rounded-md px-2 py-1.5 text-xs text-muted-foreground transition-colors hover:text-foreground disabled:cursor-not-allowed disabled:opacity-40 aria-checked:bg-background aria-checked:text-foreground aria-checked:shadow-sm'
                   >
                     <Icon className='size-3.5' />
                   </RadioGroupItem>
                 </TooltipTrigger>
-                <TooltipContent>{label}</TooltipContent>
+                <TooltipContent className='flex items-center gap-2'>
+                  {label}
+                  <Shortcut hotkey={hotkey} />
+                </TooltipContent>
               </Tooltip>
             ))}
           </RadioGroup>

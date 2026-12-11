@@ -7,27 +7,28 @@ import {
   pageAction,
 } from './helpers';
 
+// Wrangler keeps the email Studio sends in its Local Explorer instead of delivering it.
+const sentEmail = `${studioOrigin}/cdn-cgi/local/explorer/api/local/email/sending`;
+
 async function emailLink(page: Page, email: string, subject: string) {
   async function findMessage() {
-    const response = await page.request.get(
-      'http://127.0.0.1:8025/api/v1/messages',
-    );
+    const response = await page.request.get(`${sentEmail}?per_page=100`);
     const data = await response.json();
 
-    return data.messages.find(
-      (message: { Subject: string; To: { Address: string }[] }) =>
-        message.Subject === subject &&
-        message.To.some((recipient) => recipient.Address === email),
+    return data.result?.find(
+      (message: { subject: string; to: string[] }) =>
+        message.subject === subject &&
+        message.to.some((recipient) => recipient.includes(email)),
     );
   }
 
   await expect.poll(async () => Boolean(await findMessage())).toBe(true);
   const message = await findMessage();
-  const response = await page.request.get(
-    `http://127.0.0.1:8025/api/v1/message/${message.ID}`,
-  );
+  const response = await page.request.get(sentEmail, {
+    params: { email_id: message.messageId },
+  });
   const body = await response.json();
-  const link = body.Text.match(/https?:\/\/\S+/)?.[0];
+  const link = body.result?.text?.match(/https?:\/\/\S+/)?.[0];
 
   if (!link || new URL(link).origin !== studioOrigin) {
     throw new Error('Email did not contain an application link.');

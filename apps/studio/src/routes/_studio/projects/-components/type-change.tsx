@@ -1,6 +1,6 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useNavigate } from '@tanstack/react-router';
-import { projectType } from '@texivora/kernel';
+import { projectType, supportsPages } from '@texivora/kernel';
 import {
   AlertDialog,
   AlertDialogCancel,
@@ -27,6 +27,7 @@ import {
 } from '../../../../server/functions';
 import { useSettingsNavigate } from '../../-settings/mask';
 import { projectTypes } from '../../-utils/project-types';
+import { releasesQueryOptions } from '../-utils/releases';
 
 export function ProjectTypeChange({
   project,
@@ -62,10 +63,18 @@ export function ProjectTypeChange({
   const hidden = before.tools.filter((tool) => !after.tools.includes(tool));
   const added = after.tools.filter((tool) => !before.tools.includes(tool));
   const supportsNotes = target === 'application' || target === 'api';
+  const releases = useQuery({
+    ...releasesQueryOptions(project.id),
+    enabled: supportsPages(project.type) && !supportsPages(target),
+  });
+  const takenDown = !!releases.data?.liveReleaseId;
   const mutation = useMutation({
     mutationFn: changeProjectType,
     onSuccess: async () => {
       await queryClient.invalidateQueries({ queryKey: ['applications'] });
+      await queryClient.invalidateQueries({
+        queryKey: ['releases', project.id],
+      });
       await clearConfirmation();
     },
   });
@@ -188,6 +197,13 @@ export function ProjectTypeChange({
               : 'Notes will pause. Your notes and setup stay saved.'}{' '}
             Switch back to restore compatible features.
           </p>
+          {takenDown && (
+            <p className='rounded-lg border border-amber-500/40 p-3 text-sm'>
+              {after.label} projects have no pages, so the published site goes
+              offline. Its releases stay saved for when you switch back and
+              publish again.
+            </p>
+          )}
           {mutation.isError && (
             <p role='alert' className='text-sm text-destructive'>
               Could not change the type. Refresh the project and try again.

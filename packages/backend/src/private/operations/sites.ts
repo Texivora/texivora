@@ -1,0 +1,56 @@
+import { z } from 'zod';
+import { Sites } from '../../services/sites';
+import { define } from './define';
+
+const projectInput = z.object({ projectId: z.uuid() }).strict();
+// The kernel schema validates the slug, so a stored slug can be reused.
+const publishInput = projectInput.extend({
+  siteSlug: z.string().optional(),
+  // Omitted keeps the current setting.
+  autoPublish: z.boolean().optional(),
+});
+const autoPublishInput = projectInput.extend({ autoPublish: z.boolean() });
+const releasesInput = projectInput.extend({
+  // The newest releases to list; the dialog shows a few, the releases page all.
+  limit: z.number().int().min(1).max(500).optional(),
+});
+const releaseInput = projectInput.extend({ releaseId: z.uuid() });
+
+export const sites = {
+  publish: define
+    .member('project.publish')
+    .input(publishInput)
+    .run(({ projectId, ...input }) =>
+      Sites.use((service) => service.publish(projectId, input)),
+    ),
+  autoPublish: define
+    .member('project.auto_publish')
+    .input(autoPublishInput)
+    .run(({ projectId, autoPublish }) =>
+      Sites.use((service) => service.setAutoPublish(projectId, autoPublish)),
+    ),
+  unpublish: define
+    .member('project.unpublish')
+    .input(projectInput)
+    .run(({ projectId }) =>
+      Sites.use((service) => service.unpublish(projectId)),
+    ),
+  releases: define
+    .member('project_releases.list')
+    .input(releasesInput)
+    .run(({ projectId, limit }) =>
+      Sites.use((service) => service.listReleases(projectId, limit)),
+    ),
+  restore: define
+    .member('project_release.restore')
+    .input(releaseInput)
+    .run(({ projectId, releaseId }) =>
+      Sites.use((service) => service.restoreRelease(projectId, releaseId)),
+    ),
+  read: define
+    .member('project_release.read')
+    .input(releaseInput)
+    .run(({ projectId, releaseId }) =>
+      Sites.use((service) => service.readRelease(projectId, releaseId)),
+    ),
+};

@@ -24,6 +24,7 @@ import {
   Plus,
   Settings2,
 } from 'lucide-react';
+import { setProjectSidebar } from '../../-hooks/project-sidebar';
 import { useWorkspace } from '../../-hooks/workspace';
 import { useSettingsLink } from '../../-settings/link';
 import { hasOpenDialog, studioKeys } from '../../-utils/keybindings';
@@ -122,6 +123,7 @@ export function StudioCommand() {
                   value={`New page in ${project.name}`}
                   onSelect={() => {
                     tabs.setCommandOpen(false);
+                    setProjectSidebar(project.id, true);
 
                     if (applicationId === project.id) {
                       void navigate({
@@ -129,12 +131,11 @@ export function StudioCommand() {
                         search: (previous) => ({
                           ...previous,
                           panel: 'new-page',
-                          projectSidebar: true,
                         }),
                       });
                     } else {
                       openTab(
-                        `/projects/${project.id}/pages/${project.id}?panel=new-page&projectSidebar=true`,
+                        `/projects/${project.id}/pages/${project.id}?panel=new-page`,
                       );
                     }
                   }}

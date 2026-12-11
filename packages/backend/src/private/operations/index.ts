@@ -7,6 +7,7 @@ import { notes } from './notes';
 import { pages } from './pages';
 import { projects } from './projects';
 import { session } from './session';
+import { sites } from './sites';
 import { workspaces } from './workspaces';
 
 export const operations = {
@@ -20,4 +21,5 @@ export const operations = {
   workspaces,
   projects,
   pages,
+  sites,
 };

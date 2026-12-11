@@ -10,29 +10,38 @@ import { Database } from '../../services/database';
 import { Execution } from '../../services/execution';
 import { define } from './define';
 
-export const appearance = {
-  get: define.member('appearance.read').run(() =>
-    Effect.gen(function* () {
-      const actor = yield* Actor;
-      const { db, query } = yield* Database;
-      const [value] = yield* query(() =>
-        db
-          .select({ iconShape: userAppearance.iconShape })
-          .from(userAppearance)
-          .where(eq(userAppearance.userId, actor.id)),
-      );
+const readAppearance = Effect.gen(function* () {
+  const actor = yield* Actor;
+  const { db, query } = yield* Database;
+  const [value] = yield* query(() =>
+    db
+      .select({
+        iconShape: userAppearance.iconShape,
+        canvasView: userAppearance.canvasView,
+      })
+      .from(userAppearance)
+      .where(eq(userAppearance.userId, actor.id)),
+  );
 
-      return value ?? defaultAppearance;
-    }),
-  ),
+  return value ?? defaultAppearance;
+});
+
+export const appearance = {
+  get: define.member('appearance.read').run(() => readAppearance),
+  // Each setting saves on its own, keeping the others as they are.
   save: define
     .member('appearance.save')
-    .input(appearanceInput.strict())
-    .run((value) =>
+    .input(appearanceInput.partial().strict())
+    .run((changes) =>
       Effect.gen(function* () {
         const actor = yield* Actor;
         const execution = yield* Execution;
         const { db, commit } = yield* Database;
+        const current = yield* readAppearance;
+        const value = {
+          iconShape: changes.iconShape ?? current.iconShape,
+          canvasView: changes.canvasView ?? current.canvasView,
+        };
         yield* commit(sql`1`, [
           db
             .insert(userAppearance)

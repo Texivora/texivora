@@ -5,6 +5,7 @@ import { devtools } from '@tanstack/devtools-vite';
 import { tanstackStart } from '@tanstack/react-start/plugin/vite';
 import react from '@vitejs/plugin-react';
 import { defineConfig } from 'vite-plus';
+import { localMigrations } from './local-migrations';
 import manifest from './package.json' with { type: 'json' };
 
 export default defineConfig({
@@ -18,6 +19,7 @@ export default defineConfig({
     ssr: { optimizeDeps: { exclude: ['@tanstack/devtools'] } },
   },
   plugins: [
+    localMigrations(),
     devtools(),
     cloudflare({ viteEnvironment: { name: 'ssr' } }),
     tanstackStart(),

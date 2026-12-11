@@ -1,0 +1,62 @@
+import type { PageDocument, PageNode, PageSize } from '@texivora/kernel';
+
+/** The design board size pages are drawn on. */
+export const designBoard = { width: 1200, height: 800 };
+
+/** The smallest height a size allows, used as a hug element's starting height. */
+function baseHeight(size: PageSize, parentHeight: number) {
+  return size.mode === 'fixed'
+    ? size.value
+    : size.mode === 'relative'
+      ? (size.percent * parentHeight) / 100
+      : size.mode === 'fill'
+        ? parentHeight
+        : (size.min ?? 0);
+}
+
+/**
+ * The height an element needs to contain its descendants, for a root or free
+ * container that hugs its content. Absolutely placed children never stretch
+ * their parent in CSS, so the renderer sets this height explicitly.
+ */
+export function contentHeight(document: PageDocument, nodeId: string) {
+  const node = document.nodes.find((item) => item.id === nodeId)!;
+  const base = baseHeight(node.height, designBoard.height);
+
+  if (node.type !== 'rectangle' || node.height.mode !== 'hug') {
+    return base;
+  }
+
+  function bottom(parent: PageNode, height: number): number {
+    if (parent.type !== 'rectangle') {
+      return height;
+    }
+
+    const { layout } = parent;
+    const children = document.nodes.filter(
+      (child) => child.parentId === parent.id,
+    );
+    const extent = (child: PageNode) =>
+      bottom(child, baseHeight(child.height, height));
+    const flowing = children.filter(
+      (child) => layout.direction !== 'free' && !child.position,
+    );
+    const placed = children
+      .filter((child) => !flowing.includes(child))
+      .map((child) => (child.position?.y ?? 0) + extent(child));
+    const padding = layout.padding.top + layout.padding.bottom;
+    const flow =
+      layout.direction === 'vertical'
+        ? flowing.reduce((sum, child) => sum + extent(child), 0) +
+          Math.max(0, flowing.length - 1) * layout.gap
+        : Math.max(0, ...flowing.map(extent));
+
+    return Math.max(
+      height,
+      layout.direction === 'free' ? 0 : padding + flow,
+      ...placed.map((end) => end + layout.padding.bottom),
+    );
+  }
+
+  return Math.min(110000, bottom(node, base));
+}

@@ -8,6 +8,7 @@ import { fetchFavicon } from '../media/favicon';
 import { imageContentType, readImage } from '../media/image-validation';
 import { Actor } from '../services/actor';
 import { Applications } from '../services/applications';
+import { Sites } from '../services/sites';
 import { StoredImages } from '../services/stored-images';
 import { Workspaces } from '../services/workspaces';
 
@@ -147,6 +148,36 @@ const workspaceImage = Effect.fnUntraced(function* (
   });
 
   return Response.json({ saved: true });
+});
+
+const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
+
+/** A release's files as a zip download, for the project's owners only. */
+export const handleReleaseExport = Effect.fnUntraced(function* (
+  projectId: string,
+  releaseId: string,
+) {
+  if (!uuid.test(projectId) || !uuid.test(releaseId)) {
+    return new Response(null, {
+      status: 404,
+      headers: { 'cache-control': 'private, no-store' },
+    });
+  }
+
+  const auth = yield* Auth;
+  const actor = yield* auth.requireUser;
+  const { filename, bytes } = yield* Sites.use((sites) =>
+    sites.exportRelease(projectId, releaseId),
+  ).pipe(Effect.provideService(Actor, actor));
+
+  return new Response(bytes, {
+    headers: {
+      'content-type': 'application/zip',
+      'content-disposition': `attachment; filename="${filename}"`,
+      'cache-control': 'private, no-store',
+      'x-content-type-options': 'nosniff',
+    },
+  });
 });
 
 export const handleApplicationIcon = Effect.fnUntraced(function* (

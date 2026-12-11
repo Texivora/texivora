@@ -1,5 +1,27 @@
-import { type PageDocument, type PageNode } from '@texivora/kernel';
+import {
+  emptyLayout,
+  type PageDocument,
+  type PageNode,
+} from '@texivora/kernel';
 import { getPage, listPages } from '../../../../server/functions';
+import { type LayerBox, placeNode } from './layers';
+
+/** A saved page as editor form values; an unset slug is empty. */
+export function pageFormValues(page: {
+  name: string;
+  document: PageDocument;
+  slug: string | null;
+  title: string;
+  description: string;
+}) {
+  return {
+    name: page.name,
+    document: page.document,
+    slug: page.slug ?? '',
+    title: page.title,
+    description: page.description,
+  };
+}
 
 export function pagesQueryOptions(projectId: string) {
   return {
@@ -23,30 +45,22 @@ export function addElement(
   document: PageDocument,
   parentId: string,
   type: PageNode['type'],
-  box: { x: number; y: number; width: number; height: number },
+  box: LayerBox,
 ) {
   const id = crypto.randomUUID();
-  const geometry = {
-    id,
-    parentId,
-    x: box.x,
-    y: box.y,
-    width: { value: box.width, unit: 'px' as const },
-    height: { value: box.height, unit: 'px' as const },
-  };
-  const node: PageNode =
+  const size = { mode: 'fixed' as const, value: 1 };
+  const geometry = { id, parentId, width: size, height: size };
+  const created: PageNode =
     type === 'rectangle'
-      ? {
-          ...geometry,
-          type,
-          layout: 'free',
-          gap: { value: 0, unit: 'px' },
-          padding: { value: 0, unit: 'px' },
-          text: '',
-        }
+      ? { ...geometry, type, layout: emptyLayout, text: '' }
       : type === 'circle'
         ? { ...geometry, type }
         : { ...geometry, type, text: 'New text', variant: 'paragraph' };
+  const node = placeNode(
+    created,
+    document.nodes.find((item) => item.id === parentId),
+    box,
+  );
 
   return { document: { ...document, nodes: [...document.nodes, node] }, id };
 }

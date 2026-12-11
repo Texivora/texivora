@@ -78,7 +78,7 @@ Saving a new external URL starts a favicon lookup that never blocks or fails the
 
 Structured, redacted request logging is a Stage 1 requirement. Auth, server-function and image boundaries emit operation, severity, timing, outcome, safe error code and execution ID, with `x-execution-id` correlation and matching mutation audit IDs. `LOG_LEVEL` defaults to info. See [operations](operations.md#implemented-stage-1-logging-foundation) for the contract, redaction policy and production limits. Viewers, complete cross-service tracing and retention/alerting validation remain separate release work.
 
-Email delivery supports disabled, local Mailpit and explicitly enabled Cloudflare modes. Production configures the Cloudflare binding and invitations@texivora.com sender; the user confirmed application invitations work. Existing loopback Mailpit configurations continue capturing invitations locally, while environments with no delivery settings reject sending. A delivery failure continues revoking the newly created invitation. Email verification remains disabled independently of transport readiness.
+Email delivery supports disabled and explicitly enabled Cloudflare modes; local development uses Wrangler's simulated Cloudflare binding, which replaced Mailpit on 2026-12-11. Production configures the Cloudflare binding and invitations@texivora.com sender; the user confirmed application invitations work. Environments with no delivery settings reject sending. A delivery failure continues revoking the newly created invitation. Email verification remains disabled independently of transport readiness.
 
 ## Dialogs and cached navigation
 

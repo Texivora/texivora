@@ -10,6 +10,8 @@ import { Notes } from '../src/services/notes';
 import { Pages } from '../src/services/pages';
 import { Projects } from '../src/services/projects';
 import { Sharing } from '../src/services/sharing';
+import { SiteStorage } from '../src/services/site-storage';
+import { Sites } from '../src/services/sites';
 import { Workspaces } from '../src/services/workspaces';
 
 export {
@@ -25,9 +27,14 @@ type Promised<T> = {
     : never;
 };
 
-function servicesFor(db: DatabaseClient, executionId: string) {
+function servicesFor(
+  db: DatabaseClient,
+  executionId: string,
+  sites?: R2Bucket,
+) {
   const platform = Layer.mergeAll(
     Database.layer(db.$client),
+    SiteStorage.layer(sites),
     Layer.succeed(Execution, {
       id: executionId,
       headers: new Headers(),
@@ -41,6 +48,7 @@ function servicesFor(db: DatabaseClient, executionId: string) {
     Notes.layer,
     Projects.layer,
     Pages.layer,
+    Sites.layer,
   ).pipe(Layer.provideMerge(Applications.layer), Layer.provideMerge(platform));
 }
 
@@ -54,6 +62,7 @@ function promised<T extends object>(
   db: DatabaseClient,
   actor: { id: string; email?: string },
   executionId: string,
+  sites?: R2Bucket,
 ) {
   return new Proxy({} as Promised<T>, {
     get:
@@ -69,7 +78,7 @@ function promised<T extends object>(
               return method(...args);
             }),
             Effect.provideService(Actor, { email: '', name: '', ...actor }),
-            Effect.provide(servicesFor(db, executionId)),
+            Effect.provide(servicesFor(db, executionId, sites)),
           ),
         ),
   });
@@ -121,6 +130,21 @@ export function createPages(
   executionId = crypto.randomUUID(),
 ) {
   return promised(Pages.use(Effect.succeed), db, { id: actorId }, executionId);
+}
+
+export function createSites(
+  db: DatabaseClient,
+  actorId: string,
+  sites: R2Bucket | undefined,
+  executionId = crypto.randomUUID(),
+) {
+  return promised(
+    Sites.use(Effect.succeed),
+    db,
+    { id: actorId },
+    executionId,
+    sites,
+  );
 }
 
 export function commitMutation<

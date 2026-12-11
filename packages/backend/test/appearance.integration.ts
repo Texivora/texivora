@@ -74,13 +74,27 @@ beforeAll(async () => {
 afterAll(() => runtime.dispose());
 
 it('defaults to circular, persists per account across requests, and audits each change', async () => {
-  expect(await calls(first).get()).toEqual({ iconShape: 'circle' });
+  expect(await calls(first).get()).toEqual({
+    iconShape: 'circle',
+    canvasView: 'page',
+  });
   const executionId = crypto.randomUUID();
   await calls(first, executionId).save({ iconShape: 'rounded' });
-  expect(await calls(first).get()).toEqual({ iconShape: 'rounded' });
-  expect(await calls(second).get()).toEqual({ iconShape: 'circle' });
+  expect(await calls(first).get()).toEqual({
+    iconShape: 'rounded',
+    canvasView: 'page',
+  });
+  expect(await calls(second).get()).toEqual({
+    iconShape: 'circle',
+    canvasView: 'page',
+  });
   await calls(second).save({ iconShape: 'square' });
-  expect(await calls(first).get()).toEqual({ iconShape: 'rounded' });
+  // Each setting saves on its own and keeps the others.
+  await calls(first).save({ canvasView: 'overview' });
+  expect(await calls(first).get()).toEqual({
+    iconShape: 'rounded',
+    canvasView: 'overview',
+  });
   const event = await binding
     .prepare(
       'SELECT execution_id FROM user_appearance_events WHERE execution_id = ?',
@@ -99,9 +113,12 @@ it('defaults to circular, persists per account across requests, and audits each 
   ).rejects.toThrow('audit_append_only');
 });
 
-it('rejects unknown shapes and attempts to supply another account identity', async () => {
+it('rejects unknown shapes and views, and attempts to supply another account identity', async () => {
   const save = calls(first).save as (input: unknown) => Promise<unknown>;
   await expect(save({ iconShape: 'triangle' })).rejects.toThrow(
+    'Invalid request input.',
+  );
+  await expect(save({ canvasView: 'grid' })).rejects.toThrow(
     'Invalid request input.',
   );
   await expect(

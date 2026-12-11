@@ -1,212 +1,402 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { createPageDocument, pageDocument } from './pages';
+import {
+  actionLink,
+  anchoredPosition,
+  convertPositionedPage,
+  createPageDocument,
+  currentPageDocument,
+  emptyLayout,
+  linkAction,
+  type PageDocument,
+  pageDocument,
+  pageFrame,
+  placedGeometry,
+  readPageDocument,
+  withPageFrame,
+} from './pages';
+import { positionedPageDocument } from './positioned-pages';
 
-const legacy = {
-  version: 1,
+const rectangle = {
+  type: 'rectangle',
+  x: 0,
+  y: 0,
+  layout: 'free',
+  gap: { value: 0, unit: 'px' },
+  padding: { value: 0, unit: 'px' },
+  text: '',
+};
+
+/** A version 3 page using every feature conversion must keep. */
+const positioned = {
+  version: 3,
   nodes: [
     {
+      ...rectangle,
       id: 'root',
-      type: 'container',
       parentId: null,
-      layout: 'vertical',
-      gap: 'medium',
-      padding: 'medium',
+      width: { value: 100, unit: '%' },
+      height: { value: 800, unit: 'px' },
+      sizing: 'content',
+      appearance: { fontSize: 20 },
     },
-    { id: 'old-button', type: 'button', parentId: 'root', label: 'Book now' },
     {
-      id: 'old-text',
-      type: 'text',
+      ...rectangle,
+      id: 'hero',
       parentId: 'root',
-      text: 'Preserved',
+      name: 'Hero',
+      x: 40,
+      y: 60,
+      width: { value: 50, unit: '%' },
+      height: { value: 20, unit: 'rem' },
+      layout: 'vertical',
+      gap: { value: 1, unit: 'em' },
+      padding: { value: 24, unit: 'px' },
+      isGroup: true,
+      action: { type: 'url', url: '#contact-us' },
+    },
+    {
+      id: 'title',
+      parentId: 'hero',
+      type: 'text',
       variant: 'heading',
+      x: 300,
+      y: 300,
+      width: { value: 10, unit: 'em' },
+      height: { value: 10, unit: 'vh' },
+      text: 'Welcome',
+      action: {
+        type: 'url',
+        url: 'mailto:hello@example.com?subject=Hi%20there',
+      },
+    },
+    {
+      id: 'dot',
+      parentId: 'root',
+      type: 'circle',
+      x: 12,
+      y: 900,
+      width: { value: 80, unit: 'px' },
+      height: { value: 80, unit: 'px' },
+      action: { type: 'url', url: 'tel:+1 555 0100' },
+    },
+    {
+      ...rectangle,
+      id: 'contact',
+      parentId: 'root',
+      name: 'Contact us',
+      x: 0,
+      y: 1200,
+      width: { value: 1200, unit: 'px' },
+      height: { value: 200, unit: 'px' },
+      padding: { value: 10, unit: '%' },
+      action: {
+        type: 'page',
+        pageId: '6f9619ff-8b86-4011-b42d-00c04fc964ff',
+      },
+    },
+    {
+      ...rectangle,
+      id: 'missing',
+      parentId: 'contact',
+      x: 0,
+      y: 0,
+      width: { value: 10, unit: 'px' },
+      height: { value: 10, unit: 'px' },
+      action: { type: 'url', url: '#nowhere' },
     },
   ],
 };
 
-describe('positioned page documents', () => {
-  it('reads version 2 without changing it and validates version 3 presentation and safe actions', () => {
-    const current = createPageDocument();
-    const old = {
-      ...current,
-      version: 2,
-      nodes: current.nodes.map((node) =>
-        Object.fromEntries(
-          Object.entries(node).filter(([key]) => key !== 'sizing'),
-        ),
-      ),
-    };
-    const before = JSON.stringify(old);
-    const upgraded = pageDocument.parse(old);
-    expect(upgraded.version).toBe(3);
-    expect(JSON.stringify(old)).toBe(before);
-    const root = upgraded.nodes[0]!;
-    const document = {
-      ...upgraded,
-      nodes: [
-        root,
-        {
-          ...root,
-          id: 'cta',
-          parentId: 'root',
-          name: 'Get started',
-          isGroup: true,
-          appearance: { fill: '#18274b', fontFamily: 'Arial', fontSize: 24 },
-          action: { type: 'url', url: 'https://example.com' },
-        },
-      ],
-    };
-    expect(pageDocument.safeParse(document).success).toBe(true);
+describe('version 4 page documents', () => {
+  it('converts every version 3 feature so the page renders the same', () => {
+    const before = JSON.stringify(positioned);
+    const { document, notes } = convertPositionedPage(
+      positionedPageDocument.parse(positioned),
+    );
+    const node = (id: string) => document.nodes.find((item) => item.id === id)!;
 
-    for (const url of [
-      'javascript:alert(1)',
-      'data:text/html,hello',
-      '//untrusted.test',
-    ]) {
-      expect(
-        pageDocument.safeParse({
-          ...document,
-          nodes: [root, { ...document.nodes[1], action: { type: 'url', url } }],
-        }).success,
-      ).toBe(false);
-    }
-
-    expect(
-      pageDocument.safeParse({
-        ...document,
-        nodes: [
-          root,
-          {
-            ...document.nodes[1],
-            appearance: { fill: 'url(evil)', fontFamily: 'arbitrary-css' },
-          },
-        ],
-      }).success,
-    ).toBe(false);
-  });
-  it('leaves space for geometry when upgrading a legacy document near its size limit', () => {
-    const document = {
-      version: 1,
-      nodes: [
-        legacy.nodes[0],
-        ...Array.from({ length: 30 }, (_, index) => ({
-          id: `text-${index}`,
-          type: 'text',
-          parentId: 'root',
-          text: 'a'.repeat(1950),
-          variant: 'paragraph',
-        })),
-      ],
-    };
-    expect(
-      new TextEncoder().encode(JSON.stringify(document)).byteLength,
-    ).toBeLessThan(65536);
-    const upgraded = pageDocument.parse(document);
-    expect(upgraded.nodes).toHaveLength(31);
-    expect(pageDocument.safeParse(upgraded).success).toBe(true);
+    expect(JSON.stringify(positioned)).toBe(before);
+    expect(currentPageDocument.safeParse(document).success).toBe(true);
+    expect(node('root')).toMatchObject({
+      width: { mode: 'fixed', value: 1200 },
+      height: { mode: 'hug', min: 800 },
+      layout: { direction: 'free', gap: 0, align: 'start', justify: 'start' },
+    });
+    expect(node('root').position).toBeUndefined();
+    expect(node('hero')).toMatchObject({
+      name: 'Hero',
+      isGroup: true,
+      position: {
+        mode: 'absolute',
+        x: 40,
+        y: 60,
+        horizontal: 'left',
+        vertical: 'top',
+      },
+      width: { mode: 'relative', percent: 50 },
+      height: { mode: 'fixed', value: 320 },
+      layout: {
+        direction: 'vertical',
+        // 1em at the inherited 20px font size.
+        gap: 20,
+        padding: { top: 24, right: 24, bottom: 24, left: 24 },
+      },
+      action: { type: 'scrollTo', nodeId: 'contact' },
+    });
+    // Stack children flow, so their old coordinates are dropped.
+    expect(node('title').position).toBeUndefined();
+    expect(node('title')).toMatchObject({
+      // 10em at the heading's 32px size; 10vh of the 800px board.
+      width: { mode: 'fixed', value: 320 },
+      height: { mode: 'fixed', value: 80 },
+      action: {
+        type: 'email',
+        address: 'hello@example.com',
+        subject: 'Hi there',
+      },
+    });
+    expect(node('dot').action).toEqual({ type: 'call', phone: '+1 555 0100' });
+    expect(node('contact')).toMatchObject({
+      action: {
+        type: 'navigate',
+        pageId: '6f9619ff-8b86-4011-b42d-00c04fc964ff',
+      },
+      layout: { padding: { top: 120, left: 120 } },
+    });
+    expect(node('missing').action).toBeUndefined();
+    expect(notes).toEqual([
+      { nodeId: 'title', kind: 'viewportLength' },
+      { nodeId: 'contact', kind: 'relativeSpacing' },
+      { nodeId: 'missing', kind: 'droppedLink' },
+    ]);
   });
 
-  it('upgrades legacy content without mutating the input and preserves hierarchy, labels and spacing', () => {
-    const before = JSON.stringify(legacy);
-    const document = pageDocument.parse(legacy);
-    expect(document.version).toBe(3);
-    expect(document.nodes[0]).toMatchObject({
-      type: 'rectangle',
-      layout: 'vertical',
-      gap: { value: 16, unit: 'px' },
-    });
-    expect(document.nodes[1]).toMatchObject({
-      id: 'old-button',
-      parentId: 'root',
-      type: 'rectangle',
-      text: 'Book now',
-    });
-    expect(document.nodes[2]).toMatchObject({
-      id: 'old-text',
-      text: 'Preserved',
-      variant: 'heading',
-    });
-    expect(JSON.stringify(legacy)).toBe(before);
+  it('reads every stored version and reports what conversion changed', () => {
+    const converted = readPageDocument(positioned);
+    const current = readPageDocument(createPageDocument());
+
+    expect(converted.success && converted.notes).toHaveLength(3);
+    expect(current).toMatchObject({ success: true, notes: [] });
+    expect(pageDocument.parse(positioned).version).toBe(4);
+    expect(readPageDocument({ version: 9, nodes: [] }).success).toBe(false);
   });
 
-  it('creates free-positioned pages and validates numeric lengths without arbitrary CSS', () => {
+  it('starts new pages as a free page that grows with its content', () => {
+    expect(createPageDocument().nodes).toEqual([
+      expect.objectContaining({
+        id: 'root',
+        width: { mode: 'fixed', value: 1440 },
+        height: { mode: 'hug', min: 1024 },
+        layout: expect.objectContaining({ direction: 'free' }),
+      }),
+    ]);
+  });
+
+  it('validates sizes, positions, layout and actions without arbitrary CSS', () => {
     const document = createPageDocument();
     const root = document.nodes[0]!;
-    expect(root).toMatchObject({ type: 'rectangle', layout: 'free' });
-    expect(pageDocument.safeParse({ ...document, version: 9 }).success).toBe(
-      false,
-    );
+    const child = {
+      ...root,
+      id: 'child',
+      parentId: 'root',
+      ...placedGeometry({ x: 10, y: 20, width: 100, height: 50 }),
+    };
+    const valid = (nodes: unknown[]) =>
+      currentPageDocument.safeParse({ version: 4, nodes }).success;
 
-    for (const unit of ['px', '%', 'rem', 'em', 'vw', 'vh']) {
-      expect(
-        pageDocument.safeParse({
-          ...document,
-          nodes: [{ ...root, width: { value: 37.5, unit } }],
-        }).success,
-      ).toBe(true);
+    expect(valid([root, child])).toBe(true);
+
+    for (const width of [
+      { mode: 'fill' },
+      { mode: 'hug', min: 10, max: 400 },
+      { mode: 'relative', percent: 50 },
+    ]) {
+      expect(valid([root, { ...child, width }])).toBe(true);
     }
 
     for (const width of [
-      { value: -1, unit: 'px' },
-      { value: Infinity, unit: 'px' },
-      { value: 0, unit: 'px' },
-      { value: 10, unit: 'url(x)' },
+      { mode: 'fixed', value: 0 },
+      { mode: 'fixed', value: Infinity },
+      { mode: 'relative', percent: -5 },
+      { mode: 'fixed', value: 10, unit: 'px' },
+      { mode: 'calc(100% - 1px)' },
     ]) {
-      expect(
-        pageDocument.safeParse({ ...document, nodes: [{ ...root, width }] })
-          .success,
-      ).toBe(false);
+      expect(valid([root, { ...child, width }])).toBe(false);
+    }
+
+    for (const action of [
+      { type: 'openUrl', url: 'javascript:alert(1)' },
+      { type: 'openUrl', url: 'data:text/html,hello' },
+      { type: 'email', address: 'not an address' },
+      { type: 'call', phone: 'call me' },
+      { type: 'navigate', pageId: 'home' },
+    ]) {
+      expect(valid([root, { ...child, action }])).toBe(false);
     }
 
     expect(
-      pageDocument.safeParse({ ...document, script: 'execute()' }).success,
+      valid([root, { ...child, layout: { ...emptyLayout, gap: -1 } }]),
     ).toBe(false);
+    expect(valid([{ ...root, position: child.position }])).toBe(false);
+    expect(valid([root, { ...child, parentId: 'missing' }])).toBe(false);
+    expect(valid([root, root])).toBe(false);
   });
 
-  it('rejects duplicate IDs, missing parents, cycles, shape children and unbounded documents', () => {
+  it('turns typed links into intents and back', () => {
     const document = createPageDocument();
-    const root = document.nodes[0]!;
-    const circle = {
-      id: 'circle',
-      type: 'circle',
+    document.nodes.push({
+      ...document.nodes[0]!,
+      id: 'team',
       parentId: 'root',
-      x: 12,
-      y: 14,
-      width: { value: 80, unit: 'px' },
-      height: { value: 80, unit: 'px' },
-    };
-    expect(
-      pageDocument.safeParse({ ...document, nodes: [root, circle] }).success,
-    ).toBe(true);
+      name: 'Our Team',
+    });
 
-    for (const nodes of [
-      [root, root],
-      [root, { ...circle, parentId: 'missing' }],
-      [root, { ...root, id: 'cycle', parentId: 'cycle' }],
-      [root, circle, { ...circle, id: 'child', parentId: 'circle' }],
-      Array.from({ length: 15 }, (_, index) => ({
-        ...root,
-        id: `node-${index}`,
-        parentId: index ? `node-${index - 1}` : null,
-      })),
-      [
-        root,
-        ...Array.from({ length: 100 }, (_, index) => ({
-          ...circle,
-          id: `child-${index}`,
-        })),
-      ],
-      [
-        root,
-        ...Array.from({ length: 40 }, (_, index) => ({
-          ...circle,
-          id: `text-${index}`,
-          type: 'text',
-          text: '🌍'.repeat(900),
-          variant: 'paragraph',
-        })),
-      ],
-    ]) {
-      expect(pageDocument.safeParse({ version: 2, nodes }).success).toBe(false);
-    }
+    expect(linkAction('https://example.com', document.nodes)).toEqual({
+      type: 'openUrl',
+      url: 'https://example.com',
+    });
+    expect(linkAction('#our-team', document.nodes)).toEqual({
+      type: 'scrollTo',
+      nodeId: 'team',
+    });
+    expect(linkAction('#nobody', document.nodes)).toBeUndefined();
+    expect(linkAction('javascript:alert(1)', document.nodes)).toBeUndefined();
+    expect(actionLink({ type: 'scrollTo', nodeId: 'team' }, document)).toBe(
+      '#our-team',
+    );
+    expect(
+      actionLink({ type: 'email', address: 'a@b.co', subject: 'Hi' }, document),
+    ).toBe('mailto:a@b.co?subject=Hi');
+  });
+});
+
+describe('page frames', () => {
+  it('starts new pages in the desktop frame', () => {
+    expect(pageFrame(createPageDocument())).toBe('desktop');
+  });
+
+  it('switches frames by the page width and starting height', () => {
+    const phone = withPageFrame(createPageDocument(), 'phone');
+
+    expect(pageFrame(phone)).toBe('phone');
+    expect(phone.nodes[0]).toMatchObject({
+      width: { mode: 'fixed', value: 393 },
+      height: { mode: 'hug', min: 852 },
+    });
+    expect(currentPageDocument.safeParse(phone).success).toBe(true);
+  });
+
+  it('has no frame for an older custom width', () => {
+    const page = createPageDocument();
+    page.nodes[0]!.width = { mode: 'fixed', value: 1200 };
+
+    expect(pageFrame(page)).toBeUndefined();
+  });
+});
+
+describe('anchoredPosition', () => {
+  const box = { x: 100, y: 50, width: 200, height: 40 };
+  const parent = { width: 1000, height: 600 };
+
+  it('measures each anchor from its own edge', () => {
+    expect(
+      anchoredPosition({ horizontal: 'left', vertical: 'top' }, box, parent),
+    ).toMatchObject({ x: 100, y: 50 });
+    expect(
+      anchoredPosition(
+        { horizontal: 'right', vertical: 'bottom' },
+        box,
+        parent,
+      ),
+    ).toMatchObject({
+      x: 700,
+      y: 510,
+      horizontal: 'right',
+      vertical: 'bottom',
+    });
+    expect(
+      anchoredPosition(
+        { horizontal: 'center', vertical: 'center' },
+        box,
+        parent,
+      ),
+    ).toMatchObject({ x: -300, y: -230 });
+  });
+
+  it('keeps both insets when pinned to both sides', () => {
+    const position = anchoredPosition(
+      { horizontal: 'stretch', vertical: 'stretch' },
+      box,
+      parent,
+    );
+
+    expect(position).toMatchObject({ x: 100, right: 700, y: 50, bottom: 510 });
+    expect(
+      anchoredPosition({ horizontal: 'left', vertical: 'top' }, box, parent),
+    ).not.toHaveProperty('right');
+  });
+});
+
+describe('combined shapes', () => {
+  function rectangle(
+    id: string,
+    parentId: string,
+    box: { x: number; y: number; width: number; height: number },
+  ) {
+    return {
+      id,
+      parentId,
+      type: 'rectangle' as const,
+      layout: emptyLayout,
+      text: '',
+      ...placedGeometry(box),
+    };
+  }
+
+  function combined(children: PageDocument['nodes']) {
+    const document = createPageDocument();
+    document.nodes.push(
+      {
+        ...rectangle('shape', 'root', { x: 0, y: 0, width: 200, height: 100 }),
+        isGroup: true,
+        operation: 'subtract',
+      },
+      ...children,
+    );
+
+    return document;
+  }
+
+  const circle = {
+    id: 'circle',
+    parentId: 'shape',
+    type: 'circle' as const,
+    ...placedGeometry({ x: 0, y: 0, width: 100, height: 100 }),
+  };
+
+  it('accepts rectangles, circles and other combined shapes', () => {
+    const document = combined([
+      circle,
+      rectangle('square', 'shape', { x: 50, y: 0, width: 100, height: 100 }),
+    ]);
+
+    expect(currentPageDocument.safeParse(document).success).toBe(true);
+  });
+
+  it('refuses text, empty and resizable combined shapes', () => {
+    const text = {
+      id: 'text',
+      parentId: 'shape',
+      type: 'text' as const,
+      text: 'Hi',
+      variant: 'paragraph' as const,
+      ...placedGeometry({ x: 0, y: 0, width: 100, height: 40 }),
+    };
+    const hugging = combined([circle]);
+    hugging.nodes[1]!.width = { mode: 'hug' };
+
+    expect(currentPageDocument.safeParse(combined([text])).success).toBe(false);
+    expect(currentPageDocument.safeParse(combined([])).success).toBe(false);
+    expect(currentPageDocument.safeParse(hugging).success).toBe(false);
   });
 });

@@ -1,5 +1,5 @@
 import { createServerFn } from '@tanstack/react-start';
-import { getOperations } from './backend';
+import { getOperations, getSitesUrl } from './backend';
 import {
   getAppearanceInput,
   getApplicationAccessInput,
@@ -7,6 +7,7 @@ import {
   getInvitationInput,
   getPageInput,
   getProjectInput,
+  getSiteInput,
   getWorkspaceInput,
 } from './input';
 
@@ -38,6 +39,31 @@ export const createProject = createServerFn({ method: 'POST' })
 export const changeProjectType = createServerFn({ method: 'POST' })
   .validator(getProjectInput('changeType'))
   .handler(({ data }) => getOperations().projects.changeType(data));
+export const setProjectCanvasView = createServerFn({ method: 'POST' })
+  .validator(getProjectInput('canvasView'))
+  .handler(({ data }) => getOperations().projects.canvasView(data));
+export const publishSite = createServerFn({ method: 'POST' })
+  .validator(getSiteInput('publish'))
+  .handler(({ data }) => getOperations().sites.publish(data));
+export const unpublishSite = createServerFn({ method: 'POST' })
+  .validator(getSiteInput('unpublish'))
+  .handler(({ data }) => getOperations().sites.unpublish(data));
+export const setAutoPublish = createServerFn({ method: 'POST' })
+  .validator(getSiteInput('autoPublish'))
+  .handler(({ data }) => getOperations().sites.autoPublish(data));
+export const listReleases = createServerFn({ method: 'GET' })
+  .validator(getSiteInput('releases'))
+  .handler(async ({ data }) => {
+    const result = await getOperations().sites.releases(data);
+
+    return { ...result, sitesUrl: getSitesUrl() };
+  });
+export const restoreRelease = createServerFn({ method: 'POST' })
+  .validator(getSiteInput('restore'))
+  .handler(({ data }) => getOperations().sites.restore(data));
+export const readRelease = createServerFn({ method: 'GET' })
+  .validator(getSiteInput('read'))
+  .handler(({ data }) => getOperations().sites.read(data));
 export const saveAppearance = createServerFn({ method: 'POST' })
   .validator(getAppearanceInput('save'))
   .handler(({ data }) => getOperations().appearance.save(data));
@@ -66,6 +92,9 @@ export const searchApplicationSettings = createServerFn({ method: 'GET' })
   .validator(getApplicationInput('search'))
   .handler(({ data }) => getOperations().applications.search(data));
 
+export const setWorkspaceCanvasView = createServerFn({ method: 'POST' })
+  .validator(getWorkspaceInput('canvasView'))
+  .handler(({ data }) => getOperations().workspaces.canvasView(data));
 export const saveWorkspace = createServerFn({ method: 'POST' })
   .validator(getWorkspaceInput('save'))
   .handler(({ data }) => getOperations().workspaces.save(data));

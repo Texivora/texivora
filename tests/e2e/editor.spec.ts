@@ -1,10 +1,13 @@
 import { expect, test } from '@playwright/test';
 import {
+  chooseProjectType,
   createAccount,
   createApplication,
   createWorkspace,
+  dismissPublishOffer,
   pageAction,
   placeElement,
+  selectedNodeId,
   showProjectTools,
   waitForHydration,
 } from './helpers';
@@ -26,7 +29,7 @@ test('application pages edit, reorder, reload and preserve data across profiles'
     'Home',
   );
   await placeElement(page, 'Rectangle', 40, 40, 400, 250);
-  const containerId = new URL(page.url()).searchParams.get('node');
+  const containerId = await selectedNodeId(page);
   await placeElement(page, 'Text', 70, 70, 240, 70);
   await page.getByLabel('Text content').fill('Hello <b>world</b>');
   const canvas = page.getByLabel('Page canvas', { exact: true });
@@ -40,7 +43,7 @@ test('application pages edit, reorder, reload and preserve data across profiles'
     .getByRole('radio', { name: 'Heading', exact: true })
     .click();
   await placeElement(page, 'Rectangle', 70, 170, 160, 50);
-  const buttonId = new URL(page.url()).searchParams.get('node');
+  const buttonId = await selectedNodeId(page);
   await page.getByLabel('Shape text').fill('Get started');
   await page.getByRole('button', { name: 'Move element up' }).click();
   await expect(
@@ -50,6 +53,7 @@ test('application pages edit, reorder, reload and preserve data across profiles'
   ).toHaveAttribute('data-element-id', buttonId!);
   await page.getByRole('button', { name: 'Save page', exact: true }).click();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await dismissPublishOffer(page);
   await page.reload();
   await waitForHydration(page);
   await expect(
@@ -69,10 +73,7 @@ test('application pages edit, reorder, reload and preserve data across profiles'
   await page.getByRole('button', { name: 'Save page', exact: true }).click();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('page-editor.png') });
-  await page
-    .getByRole('combobox', { name: 'Project type', exact: true })
-    .click();
-  await page.getByRole('option', { name: 'API/backend', exact: true }).click();
+  await chooseProjectType(page, 'API/backend');
   await page
     .getByRole('alertdialog')
     .getByRole('button', { name: 'Change to API/backend', exact: true })
@@ -82,10 +83,7 @@ test('application pages edit, reorder, reload and preserve data across profiles'
   ).toBeVisible();
   await page.reload();
   await waitForHydration(page);
-  await page
-    .getByRole('combobox', { name: 'Project type', exact: true })
-    .click();
-  await page.getByRole('option', { name: 'Static site', exact: true }).click();
+  await chooseProjectType(page, 'Static site');
   await page
     .getByRole('alertdialog')
     .getByRole('button', { name: 'Change to Static site', exact: true })
@@ -122,6 +120,7 @@ test('page drafts survive settings and reject stale saves from another tab', asy
     await page.getByLabel('Text content').fill('Saved from the first tab');
     await page.getByRole('button', { name: 'Save page', exact: true }).click();
     await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+    await dismissPublishOffer(page);
     await placeElement(other, 'Text');
     await other.getByLabel('Text content').fill('Stale draft');
     await other.getByRole('button', { name: 'Save page', exact: true }).click();
@@ -187,9 +186,8 @@ test('page drafts survive settings and reject stale saves from another tab', asy
     'About us',
   );
   await page.setViewportSize({ width: 390, height: 844 });
-  await showProjectTools(page);
   await expect(
-    page.getByRole('combobox', { name: 'Select page', exact: true }),
+    page.getByRole('main', { name: 'Builder unavailable on mobile' }),
   ).toBeVisible();
   await page.screenshot({
     path: testInfo.outputPath('page-editor-mobile.png'),

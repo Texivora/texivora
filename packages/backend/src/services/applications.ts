@@ -31,6 +31,7 @@ function presentApplication(application: Application) {
     type: application.projectType,
     configurationRevision: application.configurationRevision,
     externalUrl: application.externalUrl,
+    canvasView: application.canvasView,
     icon: applicationIcon(application).present(),
   };
 }

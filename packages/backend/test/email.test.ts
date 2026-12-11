@@ -28,7 +28,7 @@ it('requires a sender and binding before enabling Cloudflare delivery', () => {
   ).toThrow('EMAIL_FROM, EMAIL');
   expect(() =>
     parseEnvironment({ ...base, EMAIL_DELIVERY: 'mailpit' }),
-  ).toThrow('MAILPIT_URL');
+  ).toThrow('EMAIL_DELIVERY');
 });
 
 it('sends the invitation through the explicitly enabled binding', async () => {
@@ -60,28 +60,10 @@ it('redacts provider errors and never silently falls back to another transport',
     EMAIL_DELIVERY: 'cloudflare',
     EMAIL_FROM: 'hello@example.test',
     EMAIL: { send },
-    MAILPIT_URL: 'http://localhost:8025',
   });
 
   await expect(
     createMailer(config)('client@example.test', 'Invitation', 'Private token'),
   ).rejects.toThrow('Email delivery failed. Please try again.');
   expect(send).toHaveBeenCalledTimes(1);
-});
-
-it('preserves the local inbox configuration and honors an explicit disabled setting', () => {
-  expect(
-    parseEnvironment({ ...base, MAILPIT_URL: 'http://localhost:8025' })
-      .EMAIL_DELIVERY,
-  ).toBe('mailpit');
-  expect(
-    parseEnvironment({
-      ...base,
-      MAILPIT_URL: 'http://localhost:8025',
-      EMAIL_DELIVERY: 'disabled',
-    }).EMAIL_DELIVERY,
-  ).toBe('disabled');
-  expect(() =>
-    parseEnvironment({ ...base, MAILPIT_URL: 'https://external.example.test' }),
-  ).toThrow('MAILPIT_URL');
 });

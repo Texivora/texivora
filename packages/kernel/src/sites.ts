@@ -1,0 +1,120 @@
+import { z } from 'zod';
+
+// Subdomains the platform keeps for itself.
+const reservedSiteSlugs = new Set([
+  'admin',
+  'api',
+  'app',
+  'assets',
+  'cdn',
+  'docs',
+  'help',
+  'mail',
+  'static',
+  'status',
+  'studio',
+  'support',
+  'www',
+]);
+
+// `<slug>-v<number>` names one release of a site, so site slugs cannot end so.
+const versionSuffix = /-v[0-9]+$/;
+
+/**
+ * Any site address that can be served, including ones chosen before version
+ * addresses existed, which may end in -v and a number.
+ */
+const servedSiteSlug = z
+  .string()
+  .trim()
+  .regex(
+    /^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/,
+    'Use 3–63 lowercase letters, numbers or hyphens, starting and ending with a letter or number.',
+  )
+  .refine(
+    (value) => !reservedSiteSlugs.has(value),
+    'That address is reserved.',
+  );
+
+/**
+ * A new published site's subdomain, as in `<slug>.texivora.app`. It leaves
+ * room for every release's version address within DNS's 63 characters.
+ */
+export const siteSlug = servedSiteSlug
+  .refine(
+    (value) => value.length <= 52,
+    'Use 52 characters or fewer, so every release has its own address.',
+  )
+  .refine(
+    (value) => !versionSuffix.test(value),
+    'Addresses ending in -v and a number are kept for release versions.',
+  );
+
+/**
+ * The host label that serves one release of a site, as in
+ * `<slug>-v3.texivora.app`, or undefined when it would be too long for DNS.
+ */
+export function releaseSiteLabel(slug: string, releaseNumber: number) {
+  const label = `${slug}-v${releaseNumber}`;
+
+  return label.length <= 63 ? label : undefined;
+}
+
+/**
+ * What a host label can name: a site by its exact address, and, when it
+ * ends in -v and a number, one release of another site. A site whose own
+ * address looks like a version address is served there first.
+ */
+export function parseSiteLabel(label: string) {
+  const exact = servedSiteSlug.safeParse(label);
+  const version = /^(.+)-v([1-9][0-9]{0,8})$/.exec(label);
+  const base = version ? servedSiteSlug.safeParse(version[1]) : undefined;
+
+  if (!exact.success && !base?.success) {
+    return undefined;
+  }
+
+  return {
+    slug: exact.success ? exact.data : undefined,
+    release:
+      base?.success && version
+        ? { slug: base.data, releaseNumber: Number(version[2]) }
+        : undefined,
+  };
+}
+
+/** One page's path segment on its published site. Home has no slug. */
+export const pageSlug = z
+  .string()
+  .trim()
+  .regex(
+    /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/,
+    'Use up to 64 lowercase letters, numbers or hyphens, starting and ending with a letter or number.',
+  );
+
+/** A page's title in search results and browser tabs. Empty uses the default. */
+export const pageTitle = z.string().trim().max(100);
+
+/** A page's summary in search results. Empty uses the project description. */
+export const pageDescription = z.string().trim().max(300);
+
+/** A page slug derived from a page name, used until an owner sets one. */
+export function slugFromName(name: string) {
+  const slug = name
+    .toLowerCase()
+    .normalize('NFKD')
+    .replace(/[^a-z0-9]+/g, '-')
+    .replace(/^-+|-+$/g, '')
+    .slice(0, 64)
+    .replace(/-+$/, '');
+
+  return slug || 'page';
+}
+
+/**
+ * Where one file of a release lives in the sites bucket. Studio writes
+ * releases here and the sites Worker serves them, so both use this layout.
+ */
+export function releaseKey(projectId: string, releaseId: string, path: string) {
+  return `sites/${projectId}/${releaseId}/${path}`;
+}
