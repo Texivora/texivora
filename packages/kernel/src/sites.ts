@@ -20,15 +20,31 @@ const reservedSiteSlugs = new Set([
 // `<slug>-v<number>` names one release of a site, so site slugs cannot end so.
 const versionSuffix = /-v[0-9]+$/;
 
-/** A published site's subdomain, as in `<slug>.texivora.app`. */
-export const siteSlug = z
+/**
+ * Any site address that can be served, including ones chosen before version
+ * addresses existed, which may end in -v and a number.
+ */
+const servedSiteSlug = z
   .string()
   .trim()
   .regex(
     /^[a-z0-9](?:[a-z0-9-]{1,61}[a-z0-9])$/,
     'Use 3–63 lowercase letters, numbers or hyphens, starting and ending with a letter or number.',
   )
-  .refine((value) => !reservedSiteSlugs.has(value), 'That address is reserved.')
+  .refine(
+    (value) => !reservedSiteSlugs.has(value),
+    'That address is reserved.',
+  );
+
+/**
+ * A new published site's subdomain, as in `<slug>.texivora.app`. It leaves
+ * room for every release's version address within DNS's 63 characters.
+ */
+export const siteSlug = servedSiteSlug
+  .refine(
+    (value) => value.length <= 52,
+    'Use 52 characters or fewer, so every release has its own address.',
+  )
   .refine(
     (value) => !versionSuffix.test(value),
     'Addresses ending in -v and a number are kept for release versions.',
@@ -45,25 +61,26 @@ export function releaseSiteLabel(slug: string, releaseNumber: number) {
 }
 
 /**
- * The site and, for a release address, the release number a host label
- * names. Labels that are neither name nothing.
+ * What a host label can name: a site by its exact address, and, when it
+ * ends in -v and a number, one release of another site. A site whose own
+ * address looks like a version address is served there first.
  */
 export function parseSiteLabel(label: string) {
+  const exact = servedSiteSlug.safeParse(label);
   const version = /^(.+)-v([1-9][0-9]{0,8})$/.exec(label);
+  const base = version ? servedSiteSlug.safeParse(version[1]) : undefined;
 
-  if (version) {
-    const slug = siteSlug.safeParse(version[1]);
-
-    return slug.success
-      ? { slug: slug.data, releaseNumber: Number(version[2]) }
-      : undefined;
+  if (!exact.success && !base?.success) {
+    return undefined;
   }
 
-  const slug = siteSlug.safeParse(label);
-
-  return slug.success
-    ? { slug: slug.data, releaseNumber: undefined }
-    : undefined;
+  return {
+    slug: exact.success ? exact.data : undefined,
+    release:
+      base?.success && version
+        ? { slug: base.data, releaseNumber: Number(version[2]) }
+        : undefined,
+  };
 }
 
 /** One page's path segment on its published site. Home has no slug. */
