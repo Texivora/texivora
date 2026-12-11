@@ -103,6 +103,7 @@ export function CanvasMenu({
       <ContextMenuItem disabled={disabled} onSelect={() => onAction('all')}>
         <MousePointer2 className='size-4' />
         Select all
+        <Shortcut className='ml-auto pl-4' hotkey='Mod+A' />
       </ContextMenuItem>
       <ContextMenuItem onSelect={() => onAction('clear')}>
         <X className='size-4' />

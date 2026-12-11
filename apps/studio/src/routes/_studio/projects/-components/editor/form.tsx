@@ -30,6 +30,11 @@ import { Field, FieldError, FieldLabel } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
 import { Sidebar, SidebarProvider } from '@texivora/ui/components/sidebar';
 import { Textarea } from '@texivora/ui/components/textarea';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@texivora/ui/components/tooltip';
 import { cn } from '@texivora/ui/lib/utils';
 import { PanelRight, Save } from 'lucide-react';
 import {
@@ -99,6 +104,7 @@ import { ElementInspector } from './inspector';
 import { EditorLayers } from './layers';
 import { PageSwitcher } from './page-switcher';
 import { SelectionInspector } from './selection';
+import { Shortcut } from './shortcut';
 import { EditorToolbar } from './toolbar';
 import { EditorViews } from './views';
 import { InspectorWidget } from './widget';
@@ -521,9 +527,12 @@ export function PageEditorForm({
     }
 
     if (action === 'all') {
+      const root = document.nodes.find((node) => node.parentId === null)!;
+
+      // Like Figma, everything on the page, not the elements inside them.
       onSelection(
         document.nodes
-          .filter((node) => node.parentId !== null)
+          .filter((node) => node.parentId === root.id)
           .map((node) => node.id),
       );
 
@@ -612,6 +621,11 @@ export function PageEditorForm({
   useHotkey('Backspace', () => shortcut('delete'), {
     enabled: !preview,
     ignoreInputs: true,
+  });
+  useHotkey(studioKeys.selectAll, () => shortcut('all'), {
+    enabled: !preview,
+    ignoreInputs: true,
+    preventDefault: true,
   });
   useHotkey('Mod+D', () => shortcut('duplicate'), {
     enabled: !preview,
@@ -873,23 +887,28 @@ export function PageEditorForm({
                 onRedo={() => travel('redo')}
               />
             )}
-            <span
-              role='status'
-              className='sr-only text-xs whitespace-nowrap text-muted-foreground sm:not-sr-only'
-            >
+            {/* Announced to screen readers; the button shows the state. */}
+            <span role='status' className='sr-only'>
               {submitting ? 'Saving…' : dirty ? 'Unsaved changes' : 'Saved'}
             </span>
-            <Button
-              form={formId}
-              type='submit'
-              size='sm'
-              aria-label='Save page'
-              disabled={!canSave}
-              className='cursor-pointer px-2 sm:px-3'
-            >
-              <Save />
-              <span className='hidden sm:inline'>Save</span>
-            </Button>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button
+                  form={formId}
+                  type='submit'
+                  size='icon-sm'
+                  aria-label='Save page'
+                  disabled={!canSave}
+                  className='cursor-pointer'
+                >
+                  <Save />
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent className='flex items-center gap-2'>
+                {submitting ? 'Saving…' : dirty ? 'Save page' : 'Saved'}
+                <Shortcut hotkey={studioKeys.save} />
+              </TooltipContent>
+            </Tooltip>
           </>
         </StudioHeaderSlot>
         {conversion.length > 0 && (

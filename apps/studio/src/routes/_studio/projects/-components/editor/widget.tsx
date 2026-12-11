@@ -68,7 +68,9 @@ export function InspectorWidget({
           side='left'
           align='start'
           sideOffset={12}
-          className='w-68 max-w-[calc(100vw-2rem)] gap-0 rounded-2xl p-0 shadow-xl'
+          // Keeps it below the Studio header and within the window.
+          collisionPadding={{ top: 56, bottom: 8 }}
+          className='max-h-(--radix-popover-content-available-height) w-68 max-w-[calc(100vw-2rem)] gap-0 overflow-y-auto rounded-2xl p-0 shadow-xl'
         >
           <PopoverTitle className='sr-only'>Element properties</PopoverTitle>
           {selectionCount > 1 && onAction ? (

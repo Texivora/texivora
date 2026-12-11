@@ -14,15 +14,14 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
+  DropdownMenuSeparator,
+  DropdownMenuSub,
+  DropdownMenuSubContent,
+  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@texivora/ui/components/dropdown-menu';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@texivora/ui/components/select';
 import { cn } from '@texivora/ui/lib/utils';
 import {
   ExternalLink,
@@ -202,52 +201,6 @@ function Project() {
             <PanelLeft />
           </Button>
         </StudioHeaderSlot>
-        <StudioHeaderSlot name='type'>
-          {canManage ? (
-            <Select
-              value={project.type}
-              onValueChange={(value) => {
-                const next = projectType.parse(value);
-
-                if (next !== project.type) {
-                  void navigate({
-                    to: '.',
-                    search: (previous) => ({
-                      ...previous,
-                      panel: 'type',
-                      type: next,
-                    }),
-                  });
-                }
-              }}
-            >
-              <SelectTrigger
-                id='project-type'
-                aria-label='Project type'
-                className='h-8 w-auto border-0 bg-transparent text-xs shadow-none max-sm:w-9 max-sm:px-1'
-              >
-                <definition.icon className='size-4 sm:hidden' />
-                <SelectValue className='hidden sm:inline' />
-              </SelectTrigger>
-              <SelectContent>
-                {projectType.options.map((value) => {
-                  const Icon = projectTypes[value].icon;
-
-                  return (
-                    <SelectItem key={value} value={value}>
-                      <Icon className='size-4' />
-                      {projectTypes[value].label}
-                    </SelectItem>
-                  );
-                })}
-              </SelectContent>
-            </Select>
-          ) : (
-            <span className='text-xs text-muted-foreground'>
-              {definition.label}
-            </span>
-          )}
-        </StudioHeaderSlot>
         <StudioHeaderSlot name='actions'>
           {canManage && supportsPages(project.type) && (
             <PublishButton projectId={project.id} />
@@ -270,6 +223,7 @@ function Project() {
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button
+                  id='project-actions'
                   variant='ghost'
                   size='icon-sm'
                   aria-label='Project actions'
@@ -279,6 +233,50 @@ function Project() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align='end'>
+                <DropdownMenuSub>
+                  <DropdownMenuSubTrigger className='cursor-pointer'>
+                    <definition.icon className='size-4' />
+                    Project type
+                    <span className='ml-auto pl-4 text-xs text-muted-foreground'>
+                      {definition.label}
+                    </span>
+                  </DropdownMenuSubTrigger>
+                  <DropdownMenuSubContent>
+                    <DropdownMenuRadioGroup
+                      value={project.type}
+                      onValueChange={(value) => {
+                        const next = projectType.parse(value);
+
+                        if (next !== project.type) {
+                          void navigate({
+                            to: '.',
+                            search: (previous) => ({
+                              ...previous,
+                              panel: 'type',
+                              type: next,
+                            }),
+                          });
+                        }
+                      }}
+                    >
+                      {projectType.options.map((value) => {
+                        const Icon = projectTypes[value].icon;
+
+                        return (
+                          <DropdownMenuRadioItem
+                            key={value}
+                            value={value}
+                            className='cursor-pointer'
+                          >
+                            <Icon className='size-4' />
+                            {projectTypes[value].label}
+                          </DropdownMenuRadioItem>
+                        );
+                      })}
+                    </DropdownMenuRadioGroup>
+                  </DropdownMenuSubContent>
+                </DropdownMenuSub>
+                <DropdownMenuSeparator />
                 <DropdownMenuItem asChild className='cursor-pointer'>
                   <SettingsLink path={`applications/${project.id}`}>
                     <Settings2 className='size-4' />
@@ -307,6 +305,7 @@ function Project() {
               key={`${project.id}:${type}`}
               project={project}
               target={type}
+              focusTarget='project-actions'
             />
           )}
         {contentOpen ? (
