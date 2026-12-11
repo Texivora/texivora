@@ -4,7 +4,7 @@ import { History } from 'lucide-react';
 import type { listProjects } from '../../../../server/functions';
 import { ApplicationIcon } from '../../-components/projects/icon';
 import { StudioLayersTarget } from '../../-components/shell/header';
-import { projectSummary, projectTools, webApp } from '../-utils/parts';
+import { projectSummary, projectTools, selectedWebApp } from '../-utils/parts';
 import { PageNavigation } from './editor/navigation';
 
 export function ProjectTools({
@@ -18,7 +18,7 @@ export function ProjectTools({
 }) {
   // The open app's pages, or the Web app's outside the page editor.
   const { partId } = useParams({ strict: false });
-  const web = webApp(project.parts);
+  const web = selectedWebApp(project.parts, partId);
   const app = partId ?? web?.id;
   const pages = canManage && !!web;
 

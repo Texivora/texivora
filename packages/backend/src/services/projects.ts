@@ -23,7 +23,6 @@ import {
   withPageFrame,
 } from '@texivora/kernel';
 import { and, eq, isNotNull, isNull, ne, sql } from 'drizzle-orm';
-import type { BatchItem } from 'drizzle-orm/batch';
 import { Context, Effect, Layer } from 'effect';
 import { Actor } from './actor';
 import { Applications } from './applications';
@@ -313,31 +312,18 @@ const makeProjects = Effect.gen(function* () {
       return yield* Effect.fail(new PartConflictError(undefined));
     }
 
-    const [others, live] = yield* Effect.all([
-      database.query(() =>
-        db
-          .select({ id: projectParts.id })
-          .from(projectParts)
-          .where(
-            and(
-              eq(projectParts.applicationId, projectId),
-              ne(projectParts.id, partId),
-              isNull(projectParts.archivedAt),
-            ),
+    const others = yield* database.query(() =>
+      db
+        .select({ id: projectParts.id })
+        .from(projectParts)
+        .where(
+          and(
+            eq(projectParts.applicationId, projectId),
+            ne(projectParts.id, partId),
+            isNull(projectParts.archivedAt),
           ),
-      ),
-      database.query(() =>
-        db
-          .select({ id: partTargets.id })
-          .from(partTargets)
-          .where(
-            and(
-              eq(partTargets.partId, partId),
-              isNotNull(partTargets.liveReleaseId),
-            ),
-          ),
-      ),
-    ]);
+        ),
+    );
 
     if (others.length === 0) {
       return yield* Effect.fail(new LastPartError(undefined));
@@ -357,20 +343,34 @@ const makeProjects = Effect.gen(function* () {
             .where(eq(projectParts.id, partId))
             .returning(),
           audit(actor.id, project.workspaceId, projectId, 'part.archived'),
-          ...(live.length > 0
-            ? ([
-                db
-                  .update(partTargets)
-                  .set({ liveReleaseId: null, autoPublish: false })
-                  .where(eq(partTargets.partId, partId)),
-                audit(
-                  actor.id,
-                  project.workspaceId,
-                  projectId,
-                  'project.unpublished',
+          // Decided inside the batch, so a publish that commits after the
+          // reads above still goes offline and is recorded.
+          db.insert(auditEvents).select(
+            db
+              .select({
+                id: sql<string>`${crypto.randomUUID()}`.as('id'),
+                actorId: sql<string>`${actor.id}`.as('actor_id'),
+                workspaceId: sql<string>`${project.workspaceId}`.as(
+                  'workspace_id',
                 ),
-              ] satisfies BatchItem<'sqlite'>[])
-            : []),
+                applicationId: sql<string>`${projectId}`.as('application_id'),
+                operation: sql<string>`'project.unpublished'`.as('operation'),
+                executionId: sql<string>`${execution.id}`.as('execution_id'),
+                createdAt: sql<Date>`unixepoch() * 1000`.as('created_at'),
+              })
+              .from(partTargets)
+              .where(
+                and(
+                  eq(partTargets.partId, partId),
+                  isNotNull(partTargets.liveReleaseId),
+                ),
+              )
+              .limit(1),
+          ),
+          db
+            .update(partTargets)
+            .set({ liveReleaseId: null, autoPublish: false })
+            .where(eq(partTargets.partId, partId)),
         ],
       )
       .pipe(Effect.catchIf(isAccessDenied, failConflict));

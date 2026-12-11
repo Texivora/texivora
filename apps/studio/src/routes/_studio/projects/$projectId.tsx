@@ -38,7 +38,12 @@ import { SharingDialog } from '../applications/-components/sharing-dialog';
 import { PageCreation } from './-components/editor/page-creation';
 import { PublishButton, PublishDialog } from './-components/publish-dialog';
 import { ProjectTools } from './-components/tools';
-import { projectIcon, projectSummary, webApp } from './-utils/parts';
+import {
+  projectIcon,
+  projectSummary,
+  selectedWebApp,
+  webApp,
+} from './-utils/parts';
 
 const searchSchema = z.object({
   panel: z.enum(['sharing', 'new-page', 'publish']).optional().catch(undefined),
@@ -98,7 +103,8 @@ function Project() {
   const canManage = initialData.workspaces.some(
     (workspace) => workspace.id === project?.workspaceId,
   );
-  const web = project && webApp(project.parts);
+  // Publishing follows the open Web app.
+  const web = project && selectedWebApp(project.parts, partId);
 
   const sidebarVisible = useProjectSidebar();
   const sidebarMotion = useProjectSidebarMotion();

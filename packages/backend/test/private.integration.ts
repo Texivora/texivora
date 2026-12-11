@@ -206,6 +206,31 @@ describe('private backend', () => {
     ).rejects.toThrow('Invalid request input.');
   });
 
+  it('accepts the hex IDs of database-made parts, and only those', async () => {
+    // Starter and backfilled Backends get 32-character hex IDs, not UUIDs.
+    const hexId = crypto.randomUUID().replaceAll('-', '');
+
+    for (const partId of [hexId, id]) {
+      await expect(
+        operations.parts.archive({
+          projectId: id,
+          partId,
+          expectedRevision: 1,
+        }),
+      ).rejects.toThrow('Sign in to continue.');
+    }
+
+    for (const partId of [hexId.toUpperCase(), `${hexId}0`, 'backend']) {
+      await expect(
+        operations.parts.archive({
+          projectId: id,
+          partId,
+          expectedRevision: 1,
+        }),
+      ).rejects.toThrow('Invalid request input.');
+    }
+  });
+
   it('rejects input to an operation that takes none', async () => {
     const list = operations.workspaces.list as (
       input: unknown,

@@ -25,6 +25,18 @@ export function webApp(parts: ProjectPart[]) {
   return parts.find((part) => part.kind === 'web' && !part.archived);
 }
 
+/**
+ * The Web app that publishing acts on: the open app when it is a Web app,
+ * else the project's first open Web app.
+ */
+export function selectedWebApp(parts: ProjectPart[], partId?: string) {
+  return (
+    parts.find(
+      (part) => part.id === partId && part.kind === 'web' && !part.archived,
+    ) ?? webApp(parts)
+  );
+}
+
 /** Whether a part is one of the project's open apps, whose pages can be edited. */
 export function isOpenApp(parts: ProjectPart[], partId: string) {
   return parts.some(

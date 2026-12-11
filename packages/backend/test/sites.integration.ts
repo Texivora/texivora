@@ -645,3 +645,15 @@ it('takes a published site down when its Web app is archived', async () => {
       .where(eq(auditEvents.applicationId, project.id)),
   ).toContainEqual({ operation: 'project.unpublished' });
 });
+
+it('records no unpublish when an archived Web app was never published', async () => {
+  const { ownerId, project } = await fixture();
+  await createProjects(db, ownerId).archivePart(project.id, project.id, 1);
+
+  const operations = await db
+    .select({ operation: auditEvents.operation })
+    .from(auditEvents)
+    .where(eq(auditEvents.applicationId, project.id));
+  expect(operations).toContainEqual({ operation: 'part.archived' });
+  expect(operations).not.toContainEqual({ operation: 'project.unpublished' });
+});

@@ -2,6 +2,10 @@ import { z } from 'zod';
 import { Projects } from '../../services/projects';
 import { define } from './define';
 
+// Parts made by the database (a starter or backfilled Backend) have 32
+// character hex IDs; the rest are UUIDs.
+const partId = z.union([z.uuid(), z.string().regex(/^[0-9a-f]{32}$/)]);
+
 // The service validates the kind and name, so the messages stay its own.
 const addInput = z
   .object({
@@ -13,7 +17,7 @@ const addInput = z
 const partInput = z
   .object({
     projectId: z.uuid(),
-    partId: z.uuid(),
+    partId,
     expectedRevision: z.number().int().positive(),
   })
   .strict();
