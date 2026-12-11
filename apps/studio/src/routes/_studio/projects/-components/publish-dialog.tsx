@@ -53,8 +53,14 @@ const republishSchema = z.object({
 type PublishInput = { siteSlug?: string; autoPublish?: boolean };
 
 /** Opens publishing, and shows when each save publishes the live site. */
-export function PublishButton({ projectId }: { projectId: string }) {
-  const releases = useQuery(releasesQueryOptions(projectId));
+export function PublishButton({
+  projectId,
+  partId,
+}: {
+  projectId: string;
+  partId: string;
+}) {
+  const releases = useQuery(releasesQueryOptions(projectId, partId));
   const auto = !!releases.data?.liveReleaseId && releases.data.autoPublish;
 
   return (
@@ -249,7 +255,7 @@ function PublishPanel({
   partId: string;
 }) {
   const queryClient = useQueryClient();
-  const releases = useQuery(releasesQueryOptions(project.id));
+  const releases = useQuery(releasesQueryOptions(project.id, partId));
   // Fresh revisions, so a page saved a moment ago counts as a change.
   const pages = useQuery({
     ...pagesQueryOptions(project.id, partId),
@@ -264,7 +270,7 @@ function PublishPanel({
 
   const publish = useMutation({
     mutationFn: (input: PublishInput) =>
-      publishSite({ data: { projectId: project.id, ...input } }),
+      publishSite({ data: { projectId: project.id, partId, ...input } }),
     onSuccess: async ({ release }) => {
       notify.success('Site published', `Release #${release.number} is live.`);
       await refresh();
@@ -272,7 +278,8 @@ function PublishPanel({
     onError: (cause) => notify.error('Publish failed', cause.message),
   });
   const unpublish = useMutation({
-    mutationFn: () => unpublishSite({ data: { projectId: project.id } }),
+    mutationFn: () =>
+      unpublishSite({ data: { projectId: project.id, partId } }),
     onSuccess: async () => {
       notify.success('Site unpublished');
       await refresh();
@@ -281,7 +288,9 @@ function PublishPanel({
   });
   const autoPublish = useMutation({
     mutationFn: (enabled: boolean) =>
-      setAutoPublish({ data: { projectId: project.id, autoPublish: enabled } }),
+      setAutoPublish({
+        data: { projectId: project.id, partId, autoPublish: enabled },
+      }),
     onSuccess: async ({ autoPublish: enabled }) => {
       notify.success(enabled ? 'Auto publish is on' : 'Auto publish is off');
       await refresh();
@@ -421,8 +430,8 @@ function PublishPanel({
             </h3>
             <Button variant='link' size='sm' className='h-auto p-0' asChild>
               <Link
-                to='/projects/$projectId/releases'
-                params={{ projectId: project.id }}
+                to='/projects/$projectId/apps/$partId/releases'
+                params={{ projectId: project.id, partId }}
               >
                 View all {releases.data.total}
               </Link>
@@ -447,6 +456,7 @@ function PublishPanel({
                 )}
                 <ReleaseActions
                   projectId={project.id}
+                  partId={partId}
                   release={release}
                   live={release.id === liveReleaseId}
                   published={!!liveReleaseId}

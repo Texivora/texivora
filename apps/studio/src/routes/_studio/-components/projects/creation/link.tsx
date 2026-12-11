@@ -24,9 +24,8 @@ export function NewProjectLink({
         settingsQuery: undefined,
         workspace: undefined,
         icon: undefined,
-        confirmType: undefined,
         panel: undefined,
-        type: undefined,
+        start: undefined,
         creationStep: undefined,
         createWorkspace: undefined,
       })}

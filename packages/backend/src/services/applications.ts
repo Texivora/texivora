@@ -27,11 +27,12 @@ type PresentedPart = {
   id: string;
   kind: PartKind;
   name: string;
+  revision: number;
   archived: boolean;
 };
 
 // A project's parts as JSON, oldest first, read alongside the project.
-const projectParts = sql<string>`(SELECT json_group_array(json_object('id', id, 'kind', kind, 'name', name, 'archived', json(CASE WHEN archived_at IS NULL THEN 'false' ELSE 'true' END))) FROM (SELECT * FROM project_parts WHERE application_id = ${applications.id} ORDER BY created_at, id))`;
+const projectParts = sql<string>`(SELECT json_group_array(json_object('id', id, 'kind', kind, 'name', name, 'revision', revision, 'archived', json(CASE WHEN archived_at IS NULL THEN 'false' ELSE 'true' END))) FROM (SELECT * FROM project_parts WHERE application_id = ${applications.id} ORDER BY created_at, id))`;
 
 function presentApplication(application: Application, parts: string) {
   return {

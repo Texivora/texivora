@@ -60,12 +60,12 @@ async function fixture() {
   const project = await projects.createProject(workspace.id, {
     name: 'Application',
     description: '',
-    type: 'application',
+    start: 'web-app-with-backend',
   });
   const sibling = await projects.createProject(workspace.id, {
     name: 'Sibling',
     description: '',
-    type: 'application',
+    start: 'web-app-with-backend',
   });
   await db
     .insert(applicationGrants)
@@ -324,13 +324,13 @@ it('accepts exactly one concurrent save and rejects stale revisions without an a
   ).toHaveLength(1);
 });
 
-it('retains drafts through a disabled profile and rejects reads and writes until restored', async () => {
+it('retains drafts of an archived app and rejects reads and writes until it is restored', async () => {
   const { owner, project, projects } = await fixture();
   await owner.savePage(project.id, project.id, project.id, 1, {
     name: 'Retained',
     document: createPageDocument(),
   });
-  await projects.changeProjectType(project.id, 1, 'api');
+  await projects.archivePart(project.id, project.id, 1);
   await expect(
     owner.getPage(project.id, project.id, project.id),
   ).rejects.toThrow();
@@ -340,7 +340,7 @@ it('retains drafts through a disabled profile and rejects reads and writes until
       document: createPageDocument(),
     }),
   ).rejects.toThrow();
-  await projects.changeProjectType(project.id, 2, 'static-site');
+  await projects.restorePart(project.id, project.id, 2);
   expect(await owner.getPage(project.id, project.id, project.id)).toMatchObject(
     {
       name: 'Retained',
@@ -620,8 +620,8 @@ it('keeps pages inside one active app part of the project', async () => {
     'About',
   );
 
-  // Changing to a type without a web app archives it and closes its pages.
-  await projects.changeProjectType(project.id, 1, 'api');
+  // Archiving the Web app closes its pages and leaves the other app open.
+  await projects.archivePart(project.id, project.id, 1);
   await expect(owner.listPages(project.id, project.id)).rejects.toThrow();
   expect(await owner.listPages(project.id, mobile)).toHaveLength(1);
 });

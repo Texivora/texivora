@@ -65,9 +65,12 @@ export async function createApplication(
   workspaceUrl: string,
   name: string,
 ) {
-  await page.goto(`${workspaceUrl}?panel=create-project&type=application`, {
-    waitUntil: 'domcontentloaded',
-  });
+  await page.goto(
+    `${workspaceUrl}?panel=create-project&start=web-app-with-backend`,
+    {
+      waitUntil: 'domcontentloaded',
+    },
+  );
   await waitForHydration(page);
   await page
     .locator(`[data-workspace-id="${workspaceUrl.split('/').at(-1)}"]`)
@@ -180,11 +183,3 @@ export async function dismissPublishOffer(page: Page) {
 }
 
 /** Picks a project type from the project header's actions menu. */
-export async function chooseProjectType(page: Page, type: string) {
-  await page
-    .locator('main [data-slot="page-header"]')
-    .getByRole('button', { name: 'Project actions', exact: true })
-    .click();
-  await page.getByRole('menuitem', { name: /^Project type/ }).click();
-  await page.getByRole('menuitemradio', { name: type, exact: true }).click();
-}

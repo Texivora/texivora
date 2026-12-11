@@ -31,9 +31,8 @@ export function tabHref(href: string) {
     'creationStep',
     'createWorkspace',
     'panel',
-    'type',
+    'start',
     'editor',
-    'confirmType',
   ]) {
     url.searchParams.delete(key);
   }

@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { z } from 'zod';
-import { creationSearch } from '../-utils/project-types';
 import { loadStudioData } from '../-utils/queries';
+import { creationSearch } from '../-utils/starting-points';
 import { renderWorkspacesComponents } from '.';
 
 const searchSchema = creationSearch.extend({

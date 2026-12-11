@@ -9,12 +9,12 @@ export const operations = [
   ...registerOperations(
     'project',
     'create',
-    'change_type',
     'publish',
     'unpublish',
     'auto_publish',
     'canvas_view',
   ),
+  ...registerOperations('part', 'add', 'archive', 'restore', 'rename'),
   ...registerOperations('project_releases', 'list'),
   ...registerOperations('project_release', 'export', 'restore', 'read'),
   ...registerOperations('appearance', 'read', 'save'),

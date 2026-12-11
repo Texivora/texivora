@@ -228,7 +228,7 @@ test('dialogs become drawers on phones and keep their actions on screen @polish'
 
   for (const [path, action] of [
     [
-      `${workspaceUrl}?panel=create-project&type=application&creationStep=details`,
+      `${workspaceUrl}?panel=create-project&start=web-app-with-backend&creationStep=details`,
       'Create project',
     ],
     [
@@ -249,7 +249,7 @@ test('dialogs become drawers on phones and keep their actions on screen @polish'
 
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto(
-    `${workspaceUrl}?panel=create-project&type=application&creationStep=details`,
+    `${workspaceUrl}?panel=create-project&start=web-app-with-backend&creationStep=details`,
   );
   await expect(page.locator('[data-slot="dialog-content"]')).toBeVisible();
   await expect(page.locator('[data-vaul-drawer]')).toHaveCount(0);

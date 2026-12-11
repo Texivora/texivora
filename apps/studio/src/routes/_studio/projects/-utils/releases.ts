@@ -10,30 +10,35 @@ export type ReleaseSummary = Awaited<
 export const recentReleaseCount = 5;
 
 /**
- * A project's newest releases: a few for the publish dialog, or all of them
+ * A Web app's newest releases: a few for the publish dialog, or all of them
  * (up to the server's limit) for the releases page.
  */
 export function releasesQueryOptions(
   projectId: string,
+  partId: string,
   limit = recentReleaseCount,
 ) {
   return {
-    queryKey: ['releases', projectId, limit],
-    queryFn: () => listReleases({ data: { projectId, limit } }),
+    queryKey: ['releases', projectId, partId, limit],
+    queryFn: () => listReleases({ data: { projectId, partId, limit } }),
     staleTime: 0,
   };
 }
 
-/** Every release list of a project, to refresh after publishing changes. */
+/** Every release list of a project's apps, to refresh after publishing changes. */
 export function releasesKey(projectId: string) {
   return ['releases', projectId];
 }
 
 /** A release's published files, which never change once published. */
-export function releaseFilesQueryOptions(projectId: string, releaseId: string) {
+export function releaseFilesQueryOptions(
+  projectId: string,
+  partId: string,
+  releaseId: string,
+) {
   return {
-    queryKey: ['release-files', projectId, releaseId],
-    queryFn: () => readRelease({ data: { projectId, releaseId } }),
+    queryKey: ['release-files', projectId, partId, releaseId],
+    queryFn: () => readRelease({ data: { projectId, partId, releaseId } }),
     staleTime: Number.POSITIVE_INFINITY,
   };
 }

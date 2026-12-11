@@ -20,11 +20,11 @@ import {
 import { cn } from '@texivora/ui/lib/utils';
 import { Folder, Layers, LayoutGrid, Plus, X } from 'lucide-react';
 import { useState } from 'react';
-import { projectTypes } from '../../-utils/project-types';
 import {
   applicationQueryOptions,
   workspaceQueryOptions,
 } from '../../-utils/queries';
+import { projectIcon } from '../../projects/-utils/parts';
 import { WorkspaceAvatar } from '../navigation/workspace-avatar';
 import { ApplicationIcon } from '../projects/icon';
 import { tabIdentity } from './location';
@@ -104,7 +104,7 @@ export function StudioTabs() {
                 workspace?.name ??
                 (tab.key === '/workspaces' ? 'Workspaces' : 'Projects');
               const Icon = project
-                ? projectTypes[project.type].icon
+                ? projectIcon(project.parts)
                 : workspace
                   ? Folder
                   : tab.key === '/workspaces'

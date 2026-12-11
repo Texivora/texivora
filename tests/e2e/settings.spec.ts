@@ -55,9 +55,6 @@ test('settings overlay persists across sections, deep-links resources and suppor
     true,
   );
   await expect(
-    dialog.getByRole('combobox', { name: 'Project type' }),
-  ).toContainText('Application');
-  await expect(
     dialog.getByRole('heading', { name: 'Sharing and access' }),
   ).toBeVisible();
   await expect(
@@ -177,20 +174,7 @@ test('settings overlay persists across sections, deep-links resources and suppor
     .poll(() => new URL(page.url()).pathname)
     .toBe(`/settings/applications/${applicationUrl.split('/').at(-1)}`);
   await expect(dialog.getByLabel('Project name')).toHaveValue(applicationName);
-  await dialog.getByRole('combobox', { name: 'Project type' }).click();
-  await page.getByRole('option', { name: 'CMS', exact: true }).click();
-  await expect(page.getByRole('alertdialog')).toHaveCount(1);
-  await page
-    .getByRole('alertdialog')
-    .getByRole('button', { name: 'Change to CMS', exact: true })
-    .click();
-  await expect(
-    dialog.getByRole('combobox', { name: 'Project type' }),
-  ).toContainText('CMS');
   await dialog.getByRole('button', { name: 'Close', exact: true }).click();
-  await expect(
-    page.getByRole('complementary', { name: 'Project tools' }),
-  ).toContainText('Collections');
   await expect(dialog).toHaveCount(0);
   await page.goto(workspaceUrl);
   await waitForHydration(page);
@@ -213,14 +197,6 @@ test('settings overlay persists across sections, deep-links resources and suppor
     .getByRole('link', { name: 'Projects', exact: true })
     .click();
   await dialog.getByRole('link', { name: new RegExp(applicationName) }).click();
-  await dialog.getByRole('combobox', { name: 'Project type' }).click();
-  await page.getByRole('option', { name: 'Static site', exact: true }).click();
-  await expect(page.getByRole('alertdialog')).toBeVisible();
-  await expect(page).toHaveURL(/confirmType=static-site/);
-  await page
-    .getByRole('alertdialog')
-    .getByRole('button', { name: 'Keep CMS', exact: true })
-    .click();
   await dialog
     .getByRole('navigation', { name: 'Settings sections' })
     .getByRole('link', { name: 'Appearance', exact: true })

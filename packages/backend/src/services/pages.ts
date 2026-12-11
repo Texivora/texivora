@@ -6,9 +6,11 @@ import {
 } from '@texivora/database/schema';
 import {
   AccessDeniedError,
+  appFrames,
   appPartKinds,
   createPageDocument,
   InvalidPageLinkError,
+  isAppPart,
   PageSlugTakenError,
   pageDescription,
   pageDocument,
@@ -17,6 +19,7 @@ import {
   pageTitle,
   RevisionConflictError,
   readPageDocument,
+  withPageFrame,
 } from '@texivora/kernel';
 import { and, asc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
@@ -47,7 +50,7 @@ const makePages = Effect.gen(function* () {
     );
     const [part] = yield* database.query(() =>
       db
-        .select({ id: projectParts.id })
+        .select({ id: projectParts.id, kind: projectParts.kind })
         .from(projectParts)
         .where(
           and(
@@ -59,13 +62,14 @@ const makePages = Effect.gen(function* () {
         ),
     );
 
-    if (!part) {
+    if (!part || !isAppPart(part.kind)) {
       return yield* Effect.fail(new AccessDeniedError(undefined));
     }
 
     return {
       project,
       actor,
+      kind: part.kind,
       authorized: sql`${ownsWorkspace(actor.id, project.workspaceId)} AND ${activeAppPart(projectId, partId)}`,
     };
   });
@@ -171,10 +175,14 @@ const makePages = Effect.gen(function* () {
     partId: string,
     input: unknown,
   ) {
-    const { project, actor, authorized } = yield* scope(projectId, partId);
+    const { project, actor, kind, authorized } = yield* scope(
+      projectId,
+      partId,
+    );
     const name = yield* parseInput(pageName, input);
     const id = crypto.randomUUID();
-    const document = createPageDocument();
+    // New pages start in their app's frame: desktop for web, phone for mobile.
+    const document = withPageFrame(createPageDocument(), appFrames[kind]);
     const [, records] = yield* database.commit(authorized, [
       db
         .insert(projectPages)

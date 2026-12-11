@@ -17,6 +17,7 @@ import { releasesKey, releaseUrl, siteUrl } from '../-utils/releases';
  */
 export function ReleaseActions({
   projectId,
+  partId,
   release,
   live,
   published,
@@ -24,6 +25,7 @@ export function ReleaseActions({
   sitesUrl,
 }: {
   projectId: string;
+  partId: string;
   release: { id: string; number: number };
   live: boolean;
   /** Version addresses only serve while the site is published. */
@@ -34,7 +36,7 @@ export function ReleaseActions({
   const queryClient = useQueryClient();
   const restore = useMutation({
     mutationFn: () =>
-      restoreRelease({ data: { projectId, releaseId: release.id } }),
+      restoreRelease({ data: { projectId, partId, releaseId: release.id } }),
     onSuccess: async () => {
       notify.success(
         `Release #${release.number} is live`,
@@ -98,7 +100,7 @@ export function ReleaseActions({
         <TooltipTrigger asChild>
           <Button variant='ghost' size='icon-sm' asChild>
             <a
-              href={`/api/projects/${projectId}/releases/${release.id}/export`}
+              href={`/api/projects/${projectId}/apps/${partId}/releases/${release.id}/export`}
               download
               aria-label={`Download release #${release.number}`}
               className='cursor-pointer'

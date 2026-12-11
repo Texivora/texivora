@@ -9,18 +9,11 @@ import {
   useNavigate,
   useParams,
 } from '@tanstack/react-router';
-import { projectType } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
-  DropdownMenuRadioGroup,
-  DropdownMenuRadioItem,
-  DropdownMenuSeparator,
-  DropdownMenuSub,
-  DropdownMenuSubContent,
-  DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@texivora/ui/components/dropdown-menu';
 import { cn } from '@texivora/ui/lib/utils';
@@ -40,21 +33,15 @@ import {
 } from '../-hooks/project-sidebar';
 import { SettingsLink } from '../-settings/link';
 import { hasOpenDialog, studioKeys } from '../-utils/keybindings';
-import { projectTypes } from '../-utils/project-types';
 import { applicationQueryOptions, loadStudioData } from '../-utils/queries';
 import { SharingDialog } from '../applications/-components/sharing-dialog';
 import { PageCreation } from './-components/editor/page-creation';
 import { PublishButton, PublishDialog } from './-components/publish-dialog';
 import { ProjectTools } from './-components/tools';
-import { ProjectTypeChange } from './-components/type-change';
-import { webApp } from './-utils/parts';
+import { projectIcon, projectSummary, webApp } from './-utils/parts';
 
 const searchSchema = z.object({
-  panel: z
-    .enum(['sharing', 'type', 'new-page', 'publish'])
-    .optional()
-    .catch(undefined),
-  type: projectType.optional().catch(undefined),
+  panel: z.enum(['sharing', 'new-page', 'publish']).optional().catch(undefined),
 });
 
 export const Route = createFileRoute('/_studio/projects/$projectId')({
@@ -91,7 +78,7 @@ function Project() {
   const { projectId } = Route.useParams();
   // Pages are added to the open app, or the Web app from the project page.
   const { partId } = useParams({ strict: false });
-  const { panel, type } = Route.useSearch();
+  const { panel } = Route.useSearch();
   const navigate = useNavigate();
   const initialData = Route.useLoaderData();
   const settingsOpen = useLocation({
@@ -170,7 +157,7 @@ function Project() {
     );
   }
 
-  const definition = projectTypes[project.type];
+  const Icon = projectIcon(project.parts);
 
   return (
     <>
@@ -204,7 +191,9 @@ function Project() {
           </Button>
         </StudioHeaderSlot>
         <StudioHeaderSlot name='actions'>
-          {canManage && web && <PublishButton projectId={project.id} />}
+          {canManage && web && (
+            <PublishButton projectId={project.id} partId={web.id} />
+          )}
           {project.externalUrl && (
             <Button variant='ghost' size='icon-sm' asChild>
               <a
@@ -233,50 +222,6 @@ function Project() {
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent align='end'>
-                <DropdownMenuSub>
-                  <DropdownMenuSubTrigger className='cursor-pointer'>
-                    <definition.icon className='size-4' />
-                    Project type
-                    <span className='ml-auto pl-4 text-xs text-muted-foreground'>
-                      {definition.label}
-                    </span>
-                  </DropdownMenuSubTrigger>
-                  <DropdownMenuSubContent>
-                    <DropdownMenuRadioGroup
-                      value={project.type}
-                      onValueChange={(value) => {
-                        const next = projectType.parse(value);
-
-                        if (next !== project.type) {
-                          void navigate({
-                            to: '.',
-                            search: (previous) => ({
-                              ...previous,
-                              panel: 'type',
-                              type: next,
-                            }),
-                          });
-                        }
-                      }}
-                    >
-                      {projectType.options.map((value) => {
-                        const Icon = projectTypes[value].icon;
-
-                        return (
-                          <DropdownMenuRadioItem
-                            key={value}
-                            value={value}
-                            className='cursor-pointer'
-                          >
-                            <Icon className='size-4' />
-                            {projectTypes[value].label}
-                          </DropdownMenuRadioItem>
-                        );
-                      })}
-                    </DropdownMenuRadioGroup>
-                  </DropdownMenuSubContent>
-                </DropdownMenuSub>
-                <DropdownMenuSeparator />
                 <DropdownMenuItem asChild className='cursor-pointer'>
                   <SettingsLink path={`applications/${project.id}`}>
                     <Settings2 className='size-4' />
@@ -296,18 +241,6 @@ function Project() {
             </DropdownMenu>
           )}
         </StudioHeaderSlot>
-        {!settingsOpen &&
-          panel === 'type' &&
-          type &&
-          type !== project.type &&
-          canManage && (
-            <ProjectTypeChange
-              key={`${project.id}:${type}`}
-              project={project}
-              target={type}
-              focusTarget='project-actions'
-            />
-          )}
         {contentOpen ? (
           <div className='h-full min-h-0 min-w-0 overflow-hidden'>
             <Outlet />
@@ -315,13 +248,15 @@ function Project() {
         ) : (
           <div className='flex h-full min-h-0 min-w-0 items-center justify-center overflow-auto p-8'>
             <div className='max-w-lg space-y-3'>
-              <definition.icon className='size-8 text-muted-foreground' />
+              <Icon className='size-8 text-muted-foreground' />
               <h2 className='text-xl font-semibold'>
-                Your {definition.label.toLowerCase()} workspace
+                {projectSummary(project.parts)}
               </h2>
-              <p className='text-sm text-muted-foreground'>
-                {project.description || definition.description}
-              </p>
+              {project.description && (
+                <p className='text-sm text-muted-foreground'>
+                  {project.description}
+                </p>
+              )}
               <p className='text-sm text-muted-foreground'>
                 Project setup is ready. The visual builder and project tools are
                 the next implementation phase.

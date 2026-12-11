@@ -96,13 +96,29 @@ const memberCalls = {
     create: () =>
       operations.projects.create({
         workspaceId: id,
-        value: { name: 'Project', description: '', type: 'application' },
+        value: { name: 'Project', description: '', start: 'website' },
       }),
-    changeType: () =>
-      operations.projects.changeType({
-        id,
+  },
+  parts: {
+    add: () => operations.parts.add({ projectId: id, kind: 'mobile' }),
+    archive: () =>
+      operations.parts.archive({
+        projectId: id,
+        partId: id,
         expectedRevision: 1,
-        type: 'static-site',
+      }),
+    restore: () =>
+      operations.parts.restore({
+        projectId: id,
+        partId: id,
+        expectedRevision: 1,
+      }),
+    rename: () =>
+      operations.parts.rename({
+        projectId: id,
+        partId: id,
+        expectedRevision: 1,
+        name: 'Admin',
       }),
   },
   pages: {
@@ -142,13 +158,23 @@ const memberCalls = {
   session: {},
   sites: {
     publish: () =>
-      operations.sites.publish({ projectId: id, siteSlug: 'member-site' }),
-    unpublish: () => operations.sites.unpublish({ projectId: id }),
+      operations.sites.publish({
+        projectId: id,
+        partId: id,
+        siteSlug: 'member-site',
+      }),
+    unpublish: () => operations.sites.unpublish({ projectId: id, partId: id }),
     autoPublish: () =>
-      operations.sites.autoPublish({ projectId: id, autoPublish: true }),
-    releases: () => operations.sites.releases({ projectId: id }),
-    restore: () => operations.sites.restore({ projectId: id, releaseId: id }),
-    read: () => operations.sites.read({ projectId: id, releaseId: id }),
+      operations.sites.autoPublish({
+        projectId: id,
+        partId: id,
+        autoPublish: true,
+      }),
+    releases: () => operations.sites.releases({ projectId: id, partId: id }),
+    restore: () =>
+      operations.sites.restore({ projectId: id, partId: id, releaseId: id }),
+    read: () =>
+      operations.sites.read({ projectId: id, partId: id, releaseId: id }),
   },
   workspaces: {
     list: () => operations.workspaces.list(),
@@ -218,17 +244,18 @@ describe('private backend', () => {
   });
 
   it('refuses release exports without a session or with invalid IDs', async () => {
-    const url = `http://localhost:3000/api/projects/${id}/releases/${id}/export`;
+    const url = `http://localhost:3000/api/projects/${id}/apps/${id}/releases/${id}/export`;
     expect(
-      (await backend.handleReleaseExport(new Request(url), id, id)).status,
+      (await backend.handleReleaseExport(new Request(url), id, id, id)).status,
     ).toBe(401);
     expect(
-      (await backend.handleReleaseExport(new Request(url), 'x', id)).status,
+      (await backend.handleReleaseExport(new Request(url), id, 'x', id)).status,
     ).toBe(404);
     expect(
       (
         await backend.handleReleaseExport(
           new Request(url, { method: 'POST' }),
+          id,
           id,
           id,
         )

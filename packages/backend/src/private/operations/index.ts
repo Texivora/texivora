@@ -5,6 +5,7 @@ import { feedback } from './feedback';
 import { invitations } from './invitations';
 import { notes } from './notes';
 import { pages } from './pages';
+import { parts } from './parts';
 import { projects } from './projects';
 import { session } from './session';
 import { sites } from './sites';
@@ -21,5 +22,6 @@ export const operations = {
   workspaces,
   projects,
   pages,
+  parts,
   sites,
 };

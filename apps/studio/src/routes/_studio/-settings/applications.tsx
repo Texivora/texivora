@@ -20,7 +20,6 @@ import { CanvasViewSetting } from './canvas-view';
 import { SettingsFilter } from './filter';
 import { ApplicationsSettingsLayout } from './layout';
 import { SettingsLink } from './link';
-import { ProjectSettingsType } from './project-type';
 import { settingsApplicationQueryOptions } from './queries';
 import { useSettings } from './use-settings';
 import { SettingsWorkspaceFilter } from './workspace-filter';
@@ -62,7 +61,6 @@ export function ApplicationSettings() {
           <SettingsTitle id='application-general'>General</SettingsTitle>
           <ApplicationForm key={application.id} />
         </SettingsSection>
-        <ProjectSettingsType project={application} />
         <SettingsSection aria-labelledby='project-canvas-title'>
           <SettingsTitle id='project-canvas-title'>Canvas</SettingsTitle>
           <CanvasViewSetting

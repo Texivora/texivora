@@ -1,71 +1,61 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { Button } from '@texivora/ui/components/button';
-import { AppWindow, FileCode } from 'lucide-react';
-import {
-  changeProjectType,
-  type listProjects,
-} from '../../../../server/functions';
+import { ArchiveRestore } from 'lucide-react';
+import { type listProjects, restorePart } from '../../../../server/functions';
 
 export function PausedPages({
   project,
+  partId,
 }: {
   project: Awaited<ReturnType<typeof listProjects>>[number];
+  partId: string;
 }) {
-  const client = useQueryClient();
+  const part = project.parts.find((item) => item.id === partId);
   const mutation = useMutation({
-    mutationFn: changeProjectType,
-    onSuccess: async () => {
-      await client.invalidateQueries({ queryKey: ['applications'] });
-    },
+    mutationFn: restorePart,
+    onSettled: (_data, _error, _variables, _result, { client }) =>
+      client.invalidateQueries({ queryKey: ['applications'] }),
   });
+
+  if (!part?.archived) {
+    return (
+      <div className='space-y-3 p-8'>
+        <h2 className='text-lg font-semibold'>App unavailable</h2>
+        <p className='text-sm text-muted-foreground'>
+          This app is not part of the project.
+        </p>
+      </div>
+    );
+  }
 
   return (
     <div className='space-y-3 p-8'>
-      <h2 className='text-lg font-semibold'>Pages are paused</h2>
+      <h2 className='text-lg font-semibold'>{part.name} is archived</h2>
       <p className='text-sm text-muted-foreground'>
-        Your pages are preserved. Switch this project to continue editing.
+        Its pages are preserved. Restore it to continue editing.
       </p>
-      <div className='flex gap-2'>
-        <Button
-          variant='outline'
-          disabled={mutation.isPending}
-          className='cursor-pointer'
-          onClick={() =>
-            mutation.mutate({
-              data: {
-                id: project.id,
-                expectedRevision: project.configurationRevision,
-                type: 'application',
-              },
-            })
-          }
-        >
-          <AppWindow />
-          Switch to Application
-        </Button>
-        <Button
-          variant='outline'
-          disabled={mutation.isPending}
-          className='cursor-pointer'
-          onClick={() =>
-            mutation.mutate({
-              data: {
-                id: project.id,
-                expectedRevision: project.configurationRevision,
-                type: 'static-site',
-              },
-            })
-          }
-        >
-          <FileCode />
-          Switch to Static site
-        </Button>
-      </div>
+      <Button
+        variant='outline'
+        disabled={mutation.isPending}
+        className='cursor-pointer'
+        onClick={() =>
+          mutation.mutate({
+            data: {
+              projectId: project.id,
+              partId: part.id,
+              expectedRevision: part.revision,
+            },
+          })
+        }
+      >
+        <ArchiveRestore />
+        Restore {part.name}
+      </Button>
       {mutation.isError && (
         <p role='alert' className='text-sm text-destructive'>
           {mutation.error instanceof Error
             ? mutation.error.message
-            : 'Unable to change project type.'}
+            : 'Unable to restore this app.'}
         </p>
       )}
     </div>

@@ -4,7 +4,7 @@ import {
   useRouteContext,
   useSearch,
 } from '@tanstack/react-router';
-import { projectType } from '@texivora/kernel';
+import { startingPoint } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import { Card } from '@texivora/ui/components/card';
 import {
@@ -25,7 +25,7 @@ import {
 import { ArrowLeft, Plus } from 'lucide-react';
 import { createProject, saveWorkspace } from '../../../../../server/functions';
 import { useWorkspace } from '../../../-hooks/workspace';
-import { projectTypes } from '../../../-utils/project-types';
+import { startingPoints } from '../../../-utils/starting-points';
 import { WorkspaceAvatar } from '../../navigation/workspace-avatar';
 import { CreationWorkspaceForm } from './workspace-form';
 import { CreationWorkspaceInput } from './workspace-input';
@@ -33,7 +33,7 @@ import { CreationWorkspaces } from './workspaces';
 
 export default function ProjectCreation() {
   const {
-    type,
+    start,
     creationStep,
     createWorkspace: isCreatingWorkspace,
   } = useSearch({ strict: false });
@@ -44,7 +44,7 @@ export default function ProjectCreation() {
     (schema) => schema.stepSchema.value.step2.fields.workspaceId.defaultValue,
   );
   const workspaceId = workspaceChoice || currentWorkspaceId;
-  const isDetails = !!type && creationStep === 'details' && !!workspaceId;
+  const isDetails = !!start && creationStep === 'details' && !!workspaceId;
   const navigate = useNavigate();
   const queryClient = useQueryClient();
   const mutation = useMutation({
@@ -119,7 +119,7 @@ export default function ProjectCreation() {
           ...previous,
           createProject: undefined,
           panel: undefined,
-          type: undefined,
+          start: undefined,
           creationStep: undefined,
           createWorkspace: undefined,
         }),
@@ -138,14 +138,14 @@ export default function ProjectCreation() {
     >
       <ResponsiveDialogContent aria-describedby={undefined}>
         <ResponsiveDialogHeader className='flex-row items-center gap-2 space-y-0 text-left'>
-          {type && (
+          {start && (
             <Button
               variant='ghost'
               size='icon-sm'
               aria-label={
                 isCreatingWorkspace || isDetails
                   ? 'Back to workspaces'
-                  : 'Back to project types'
+                  : 'Back to starting points'
               }
               disabled={isPending}
               onClick={() => {
@@ -156,7 +156,7 @@ export default function ProjectCreation() {
                     ...previous,
                     createProject: true,
                     panel: undefined,
-                    type: isDetails || isCreatingWorkspace ? type : undefined,
+                    start: isDetails || isCreatingWorkspace ? start : undefined,
                     creationStep: undefined,
                     createWorkspace: undefined,
                   }),
@@ -168,13 +168,13 @@ export default function ProjectCreation() {
           )}
           <div className='flex min-w-0 flex-wrap items-center gap-2'>
             <ResponsiveDialogTitle>
-              {type && !isDetails ? (
+              {start && !isDetails ? (
                 'Choose a workspace'
-              ) : type ? (
+              ) : start ? (
                 <span className='flex flex-wrap items-center gap-2'>
                   Create a
                   <Select
-                    value={type}
+                    value={start}
                     disabled={isPending}
                     onValueChange={(value) => {
                       void navigate({
@@ -184,26 +184,26 @@ export default function ProjectCreation() {
                           ...previous,
                           createProject: true,
                           panel: undefined,
-                          type: projectType.parse(value),
+                          start: startingPoint.parse(value),
                         }),
                       });
                     }}
                   >
                     <SelectTrigger
                       size='sm'
-                      aria-label='Project type'
+                      aria-label='Starting point'
                       className='h-8 w-auto border-0 bg-transparent shadow-none'
                     >
                       <SelectValue />
                     </SelectTrigger>
                     <SelectContent>
-                      {projectType.options.map((value) => {
-                        const Icon = projectTypes[value].icon;
+                      {startingPoint.options.map((value) => {
+                        const Icon = startingPoints[value].icon;
 
                         return (
                           <SelectItem key={value} value={value}>
                             <Icon className='size-4' />
-                            {projectTypes[value].label}
+                            {startingPoints[value].label}
                           </SelectItem>
                         );
                       })}
@@ -270,7 +270,7 @@ export default function ProjectCreation() {
           </div>
         </ResponsiveDialogHeader>
         <ResponsiveDialogBody>
-          {type && !isDetails ? (
+          {start && !isDetails ? (
             <CreationWorkspaces
               disabled={isPending}
               onSelect={selectWorkspace}
@@ -312,10 +312,10 @@ export default function ProjectCreation() {
                 </Card>
               ) : undefined}
             </CreationWorkspaces>
-          ) : type ? (
+          ) : start ? (
             <>
               <p className='mb-5 text-sm text-muted-foreground'>
-                {projectTypes[type].description}
+                {startingPoints[start].description}
               </p>
               <ProjectDetails
                 onSubmit={(event) => {
@@ -335,7 +335,7 @@ export default function ProjectCreation() {
                     data: {
                       workspaceId,
                       value: {
-                        type,
+                        start,
                         name: fields.name.defaultValue,
                         description: fields.description.defaultValue,
                       },
@@ -357,8 +357,8 @@ export default function ProjectCreation() {
             </>
           ) : (
             <div className='grid gap-3 sm:grid-cols-2'>
-              {projectType.options.map((value) => {
-                const definition = projectTypes[value];
+              {startingPoint.options.map((value) => {
+                const definition = startingPoints[value];
 
                 return (
                   <Button
@@ -373,7 +373,7 @@ export default function ProjectCreation() {
                           ...previous,
                           createProject: true,
                           panel: undefined,
-                          type: value,
+                          start: value,
                         }),
                       });
                     }}

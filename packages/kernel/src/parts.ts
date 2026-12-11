@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import type { PageFrame } from './pages';
 import type { projectType } from './validation';
 
 /** What a project contains. App parts have their own pages and targets. */
@@ -20,20 +21,63 @@ export const targetPlatform = z.enum([
 ]);
 /** Part kinds that have pages. */
 export const appPartKinds = ['web', 'mobile', 'extension'] as const;
+/** Parts an owner can add. Content arrives with its own editor. */
+export const addablePartKind = z.enum([
+  'web',
+  'mobile',
+  'extension',
+  'backend',
+]);
+export const partName = z
+  .string()
+  .trim()
+  .min(1, 'Enter a name.')
+  .max(60, 'Use 60 characters or fewer.');
+/** What a project is created to build first. Everything can be added later. */
+export const startingPoint = z.enum([
+  'website',
+  'web-app-with-backend',
+  'mobile-app',
+  'backend',
+  'blank',
+]);
 
 export type PartKind = z.infer<typeof partKind>;
+export type AppPartKind = (typeof appPartKinds)[number];
+export type AddablePartKind = z.infer<typeof addablePartKind>;
 export type TargetPlatform = z.infer<typeof targetPlatform>;
+export type StartingPoint = z.infer<typeof startingPoint>;
 type ProjectType = z.infer<typeof projectType>;
 
+export const partNames = {
+  web: 'Web app',
+  mobile: 'Mobile app',
+  extension: 'Extension',
+  backend: 'Backend',
+  content: 'Content',
+} as const satisfies Record<PartKind, string>;
+
+/** The frame an app's new pages start in. */
+export const appFrames = {
+  web: 'desktop',
+  mobile: 'phone',
+  extension: 'phone',
+} as const satisfies Record<AppPartKind, PageFrame>;
+
 /**
- * The parts a project type implies, until types give way to starting points.
- * Every project keeps a Web app, because every project has a Home page; CMS
- * and API projects keep it archived, so their pages stay stored but closed.
+ * The stored project type for a starting point, until the column is dropped.
+ * The starter trigger reads it to create the first parts: every project gets
+ * a Web app, archived when it starts without one. A Mobile app start also gets
+ * its Mobile app from the project service.
  */
-export function typeParts(type: ProjectType) {
-  return {
-    web: type === 'application' || type === 'static-site',
-    backend: type === 'application' || type === 'api',
-    content: type === 'cms',
-  } satisfies Record<'web' | 'backend' | 'content', boolean>;
+export const startingPointTypes = {
+  website: 'static-site',
+  'web-app-with-backend': 'application',
+  'mobile-app': 'api',
+  backend: 'api',
+  blank: 'static-site',
+} as const satisfies Record<StartingPoint, ProjectType>;
+
+export function isAppPart(kind: PartKind): kind is AppPartKind {
+  return kind === 'web' || kind === 'mobile' || kind === 'extension';
 }

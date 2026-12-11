@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { startingPoint } from './parts';
 
 export const workspaceInput = z.object({
   name: z
@@ -16,7 +17,7 @@ export const projectInput = z
       .min(1, 'Enter a project name.')
       .max(100, 'Use 100 characters or fewer.'),
     description: z.string().trim().max(1000, 'Use 1,000 characters or fewer.'),
-    type: projectType,
+    start: startingPoint,
   })
   .strict();
 export const applicationInput = z.object({

@@ -66,7 +66,7 @@ export const pages = {
         );
         // After the save commits, so a failed publish never loses the save.
         const autoPublish = yield* Sites.use((service) =>
-          service.publishAfterSave(projectId),
+          service.publishAfterSave(projectId, partId),
         );
 
         return { ...page, autoPublish };

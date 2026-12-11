@@ -111,7 +111,7 @@ function PageEditor() {
           <p>You do not have permission to edit pages in this project.</p>
         </div>
       ) : !supported ? (
-        project && <PausedPages project={project} />
+        project && <PausedPages project={project} partId={partId} />
       ) : page.isPending ? (
         <p className='p-8' role='status'>
           Loading page…

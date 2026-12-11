@@ -56,6 +56,33 @@ export class PageSlugTakenError extends createPlatformError({
     () => 'Another page already uses that URL. Choose a different one.',
   ) {}
 
+/** A part changed or was archived while it was being changed. */
+export class PartConflictError extends createPlatformError({
+  code: 'part_conflict',
+  status: 409,
+})
+  .defineContext(z.undefined())
+  .implement(() => 'This part changed. Reload the project and try again.') {}
+
+/** A project has one Backend, so data stays shared by all of its apps. */
+export class BackendExistsError extends createPlatformError({
+  code: 'backend_exists',
+  status: 409,
+})
+  .defineContext(z.undefined())
+  .implement(() => 'This project already has a Backend.') {}
+
+/** Archiving the last open part would leave the project empty. */
+export class LastPartError extends createPlatformError({
+  code: 'last_part',
+  status: 409,
+})
+  .defineContext(z.undefined())
+  .implement(
+    () =>
+      'A project needs at least one part. Add another before archiving this one.',
+  ) {}
+
 export class AccessDeniedError extends createPlatformError({
   code: 'access_denied',
   status: 403,

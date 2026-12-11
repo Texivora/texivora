@@ -51,10 +51,6 @@ import { z } from 'zod';
 import { getPage, savePage } from '../../../../../server/functions';
 import { StudioHeaderSlot } from '../../../-components/shell/header';
 import { useStudioTabs } from '../../../-components/tabs/state';
-import {
-  settingsLocation,
-  settingsSearchSchema,
-} from '../../../-settings/location';
 import { hasOpenDialog, studioKeys } from '../../../-utils/keybindings';
 import { notify } from '../../../-utils/notify';
 import {
@@ -294,7 +290,7 @@ export function PageEditorForm({
     }
 
     const releases = await queryClient
-      .fetchQuery(releasesQueryOptions(projectId))
+      .fetchQuery(releasesQueryOptions(projectId, initialPage.partId))
       .catch(() => null);
 
     if (
@@ -320,22 +316,8 @@ export function PageEditorForm({
     document.nodes.find((node) => node.id === selectedId) ??
     document.nodes.find((node) => node.parentId === null)!;
   const blocker = useBlocker({
-    shouldBlockFn: ({ current, next }) => {
-      const nextSearch = settingsSearchSchema.parse(next.search);
-      const settingsProject = nextSearch.settings
-        ? settingsLocation(`/settings/${nextSearch.settings}`).scope
-            ?.applicationId
-        : undefined;
-
-      return (
-        dirty &&
-        !tabs.isSwitching() &&
-        (current.pathname !== next.pathname ||
-          nextSearch.panel === 'type' ||
-          (nextSearch.confirmType !== undefined &&
-            settingsProject === initialPage.applicationId))
-      );
-    },
+    shouldBlockFn: ({ current, next }) =>
+      dirty && !tabs.isSwitching() && current.pathname !== next.pathname,
     enableBeforeUnload: dirty,
     withResolver: true,
   });
