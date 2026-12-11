@@ -36,7 +36,7 @@ import {
   TooltipTrigger,
 } from '@texivora/ui/components/tooltip';
 import { cn } from '@texivora/ui/lib/utils';
-import { PanelRight, Save } from 'lucide-react';
+import { PanelBottomClose, PanelRight, Save } from 'lucide-react';
 import {
   type ComponentProps,
   type CSSProperties,
@@ -797,7 +797,9 @@ export function PageEditorForm({
       className='cursor-pointer'
       onClick={toggleInspector}
     >
-      <PanelRight />
+      {/* Under the canvas on tablets, it drops down out of view. */}
+      <PanelBottomClose className='lg:hidden' />
+      <PanelRight className='max-lg:hidden' />
     </Button>
   );
 
@@ -959,7 +961,7 @@ export function PageEditorForm({
             'grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden lg:grid-cols-[minmax(0,1fr)_var(--inspector-width)] lg:transition-[grid-template-columns] lg:duration-150 lg:ease-out motion-reduce:transition-none',
             visibleInspector === 'open' &&
               !preview &&
-              'max-lg:grid-rows-[minmax(18rem,1fr)_auto] max-lg:overflow-auto',
+              'max-lg:grid-rows-[minmax(0,1fr)_minmax(0,1fr)]',
           )}
           style={
             {

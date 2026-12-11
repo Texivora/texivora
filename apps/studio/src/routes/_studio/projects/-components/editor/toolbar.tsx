@@ -84,7 +84,8 @@ export function EditorToolbar({
       <div
         role='toolbar'
         aria-label='Canvas tools'
-        className='absolute bottom-20 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-2xl border bg-card/95 p-1.5 shadow-xl backdrop-blur-sm xl:bottom-6'
+        // Tablets keep it upright, centered on the right edge of the canvas.
+        className='absolute bottom-20 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-2xl border bg-card/95 p-1.5 shadow-xl backdrop-blur-sm max-lg:top-1/2 max-lg:right-4 max-lg:bottom-auto max-lg:left-auto max-lg:translate-x-0 max-lg:-translate-y-1/2 max-lg:flex-col xl:bottom-6'
       >
         {!preview && (
           <>
@@ -110,7 +111,7 @@ export function EditorToolbar({
                 </TooltipContent>
               </Tooltip>
             ))}
-            <hr className='mx-1 h-5 w-px bg-border' />
+            <hr className='mx-1 h-5 w-px bg-border max-lg:mx-0 max-lg:my-1 max-lg:h-px max-lg:w-5' />
           </>
         )}
         <Tooltip>
