@@ -1,5 +1,11 @@
 # @texivora/studio
 
+## 0.9.0
+
+### Minor Changes
+
+- 01e5125: Canvas selection respects groups: a click selects the outermost group and dragging moves it, double-click steps into a group, Ctrl/Cmd-click selects the element directly, and Shift-click toggles selection.
+
 ## 0.8.0
 
 ### Minor Changes
