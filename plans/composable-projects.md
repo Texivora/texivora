@@ -126,26 +126,29 @@ The backend follows the same choice. It is either hosted by Texivora or generate
 Additive migrations:
 
 - `project_parts`:
-  - id, project, kind (`web`, `mobile`, `extension`, `backend`) and name;
+  - id, project, kind (`web`, `mobile`, `extension`, `backend`, `content`) and name;
   - app settings as JSON: base size class, navigation and entry page;
   - an archived time, revision, and created and updated times.
 - `project_pages.part_id`: every page belongs to one app part.
 - `part_targets`:
   - id, part, platform (`site`, `pwa`, `ios`, `android`, `chrome`, `firefox`);
-  - target settings as JSON, and a revision.
-- Releases reference a target instead of a project.
+  - target settings as JSON, and a revision;
+  - for `site` targets, a globally unique site slug and the live release.
+- Releases reference a target instead of a project, and release numbers count per target.
+- Page slugs are unique per app part, not per project, so a second web app or a copied app can have its own `/about`. Slice 1 moves the unique index even though only one web app exists then.
 
 Backfill for existing projects:
 
 - `application` → Web app and Backend;
 - `static-site` → Web app;
-- `cms` → Content;
-- `api` → Backend.
+- `cms` → Web app and Content;
+- `api` → Web app and Backend.
 
-CMS and API projects are still shells, so no content moves for them.
+Every project gets a Web app because every project already has a Home page (migration `0007` inserted one for each, CMS and API included). For CMS and API projects that app stays hidden until the owner adds pages, so they look unchanged. Content and Backend are still shells, so no content moves for them.
 - Existing pages join the project's default Web app.
 - The Home page keeps the project ID as its page ID.
-- Publishing's `site_slug` and live release move from the project to the Web app's `site` target.
+- Publishing's `site_slug` and live release move from the project to the Web app's `site` target, and the sites Worker resolves a host to that target. Release files keep their bucket keys, so nothing in R2 moves.
+- The `project_starter_page` trigger is rewritten in the SQL migration to insert the default Web app and its Home page together. Drizzle snapshots do not record triggers, so this is written by hand, and `part_id` becomes required only after the backfill.
 
 The type column and its configuration revision stay readable during rollout, and are dropped only after a release has run on parts alone.
 
@@ -156,7 +159,8 @@ Pages move to `/projects/$projectId/apps/$partId/pages/$pageId`. A backend lives
 ### Operations and audit
 
 - `part.add`, `part.update` and `part.archive` follow the existing pattern: actor from the session, workspace ownership, the expected revision and a correlated audit event in one D1 batch.
-- `part.copy` creates the new app and its copied pages in one batch.
+- `part.copy` creates the new app and its copied pages in one batch. Copied pages keep their slugs, which are unique per app; a copy has no site target until the owner adds one, so it is never published at the original's address.
+- Every check that reads the stored type moves to the parts a project has, before the type column is dropped: page operations ask for an app part, publishing for a `site` target, and Notes for a Backend part. A website that adds a Backend can then use Notes, and a mobile-only project can still edit its pages.
 - Page operations check that the page's part belongs to the project and is not archived. Cross-project and cross-part access tests sit alongside the existing sibling-project denial tests.
 
 ## Delivery sequence

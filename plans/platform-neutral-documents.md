@@ -38,7 +38,7 @@ Native, extension and PWA build targets themselves, images and media, form input
 These must be confirmed before slice 1 starts, because slice 1 writes them into stored documents. On 2026-12-09 the size-class boundaries (2) and the project-scoped theme (5) were confirmed, along with finishing publishing before slice 1. The base size class (1) became an app setting in the [composable projects plan](composable-projects.md). Absolute positioning (3), converted pages keeping their look (4) and the curated font list (6) were confirmed on 2026-12-10.
 
 1. **Base size class per app.** An element's base values apply at every width, and overrides apply to the other size classes. The base is a setting of the app that owns the page, as described in the [composable projects plan](composable-projects.md): web apps are desktop-first, so base values are `expanded`, and mobile apps are phone-first, so base values are `compact`. Existing pages were drawn at 1200 pixels wide and join the default web app, so they convert without change. An app can switch base without loss, because every size class's final values can be calculated and re-expressed from the other end.
-2. **Size classes, not arbitrary breakpoints.** Three named classes: `compact` below 600, `medium` from 600 to below 1024, and `expanded` from 1024. They match Material window size classes and map onto Apple size classes. Named classes keep overrides portable; a native target cannot honor a breakpoint at an arbitrary pixel width the way CSS can.
+2. **Size classes, not arbitrary breakpoints.** Three named classes: `compact` below 600, `medium` from 600 to below 1024, and `expanded` from 1024. The 1024 cut is deliberate, so tablets in landscape get the desktop layout; Material's window size classes put the start of `expanded` at 840dp instead. Compact and the rest map onto Apple's compact and regular size classes. Named classes keep overrides portable; a native target cannot honor a breakpoint at an arbitrary pixel width the way CSS can.
 3. **Keep absolute positioning.** Overlays, badges and decorative shapes need it. Absolute children are positioned against their parent, with a horizontal and vertical anchor, instead of against the design board.
 4. **Converted pages keep their look.** Version 3 free-layout pages become version 4 free-layout containers with absolute children and a fixed-width root. They render exactly as before, and the owner switches them to auto layout when ready. New pages start with a vertical auto-layout root that fills the width, with a 1200-pixel maximum content width.
 5. **Theme belongs to the project.** Each project gets one versioned theme document. Workspace-level themes shared across projects can come later as a default the project theme extends.
@@ -148,9 +148,9 @@ Conversion runs on read, like the version 1 and 2 conversions. Stored history is
 - **Lengths:**
   - `px` keeps its value;
   - `%` becomes `relative`;
-  - `rem` and `em` multiply by 16;
+  - `rem` multiplies by 16, and `em` by the element's own font size (32 for headings);
   - `vw` and `vh` resolve against the 1200 by 800 board.
-- **The root:** keeps a fixed width when its width was fixed. A content-sized root becomes `hug` height.
+- **The root:** keeps a fixed width when its width was fixed. A content-sized root becomes `hug` height with its stored height as the minimum; for free containers, hug covers absolutely placed children too, measured as `contentHeight` does, so the page keeps the height it has today. Root `%` lengths resolve against the 1200 by 800 board, as they render today, and fonts keep their family names.
 - **Free layout:** free rectangles become `free` containers. Their children keep their pixel positions with `left` and `top` anchors.
 - **Stacks:** vertical and horizontal rectangles keep their direction and gap. A single padding value applies to all four sides. `align` becomes `start` and `justify` becomes `start`, matching how they render today.
 - **Actions:** each converts by the action table above.
