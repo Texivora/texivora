@@ -411,3 +411,9 @@ Designers need shapes other than rectangles and circles, so selected shapes can 
 ## 2026-12-10 — Live releases without a version address, and working release previews
 
 The live release is the site, so its address carries no version: Studio links it to the main address, and its version address redirects there with a temporary redirect, because a rollback makes it an earlier release again. Release previews in Studio now work like the published site. Serving them from the version addresses was rejected because those exist only while a site is published and the sites Worker forbids framing. Instead the preview frame keeps scripts off but shares Studio's origin, which lets Studio follow its links; without scripts, the published markup still cannot act in Studio. The text's vertical alignment is an additive optional field in page version 4, so, as with combined shapes, a code rollback must keep the reader.
+
+## 2026-12-10 — Combined geometry scaling and mobile builder boundary
+
+Resizing combined geometry scales the stored editable operands together with the group's box, including nested combinations, anchored offsets and size limits. Inspector edits and handle gestures use the same mutation, and the drag preview shows the scaled operands before committing one undoable change. Boolean outlines still use Paper.js. Existing saved pages keep their geometry until resized; this needs no document-version, renderer-version or database migration.
+
+On phone-width screens, the builder is unavailable at the Studio shell boundary. A full-screen message replaces the header, navigation, commands, editor and auxiliary dialogs, including on direct loads. Returning to tablet or desktop width restores the builder from the existing session draft cache. Other Studio resource pages keep their mobile interface.
