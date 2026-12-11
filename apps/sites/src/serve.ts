@@ -128,14 +128,12 @@ export async function serveSite(request: Request, env: SitesEnv) {
 
   // A site published before version addresses existed may have a slug that
   // ends in -v<n>. Its own address wins; new slugs cannot end that way.
-  const legacy =
-    site.releaseNumber === undefined
-      ? undefined
-      : await findRelease(env.DB, {
-          slug: `${site.slug}-v${site.releaseNumber}`,
-          releaseNumber: undefined,
-        });
-  const live = legacy ?? (await findRelease(env.DB, site));
+  const exact = site.slug
+    ? await findRelease(env.DB, { slug: site.slug, releaseNumber: undefined })
+    : null;
+  const version =
+    !exact && site.release ? await findRelease(env.DB, site.release) : null;
+  const live = exact ?? version;
 
   if (!live) {
     return notFound(request);
@@ -143,9 +141,9 @@ export async function serveSite(request: Request, env: SitesEnv) {
 
   // The live release has no version in its address. Its version address
   // sends visitors to the main one, until another release goes live.
-  if (!legacy && site.releaseNumber !== undefined && live.live) {
+  if (version && site.release && live.live) {
     const main = new URL(url);
-    main.hostname = `${site.slug}.${env.SITES_DOMAIN}`;
+    main.hostname = `${site.release.slug}.${env.SITES_DOMAIN}`;
 
     return respond(request, 307, null, {
       Location: main.toString(),

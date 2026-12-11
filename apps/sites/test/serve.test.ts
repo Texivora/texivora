@@ -124,19 +124,33 @@ const siteFiles = {
 it('reads the site and release version from a single subdomain label', () => {
   expect(siteFromHost('launch.texivora.app', 'texivora.app')).toEqual({
     slug: 'launch',
-    releaseNumber: undefined,
+    release: undefined,
   });
   expect(siteFromHost('LAUNCH.Texivora.App', 'texivora.app')).toMatchObject({
     slug: 'launch',
   });
+  // A version address may also be an older site's own address.
   expect(siteFromHost('launch-v12.texivora.app', 'texivora.app')).toEqual({
-    slug: 'launch',
-    releaseNumber: 12,
+    slug: 'launch-v12',
+    release: { slug: 'launch', releaseNumber: 12 },
   });
-  expect(
-    siteFromHost('launch-v0.texivora.app', 'texivora.app'),
-  ).toBeUndefined();
-  expect(siteFromHost('www-v2.texivora.app', 'texivora.app')).toBeUndefined();
+  // Older sites keep addresses that are not version addresses at all.
+  expect(siteFromHost('launch-v0.texivora.app', 'texivora.app')).toEqual({
+    slug: 'launch-v0',
+    release: undefined,
+  });
+  expect(siteFromHost('launch-v01.texivora.app', 'texivora.app')).toEqual({
+    slug: 'launch-v01',
+    release: undefined,
+  });
+  expect(siteFromHost('go-v1.texivora.app', 'texivora.app')).toEqual({
+    slug: 'go-v1',
+    release: undefined,
+  });
+  expect(siteFromHost('www-v2.texivora.app', 'texivora.app')).toEqual({
+    slug: 'www-v2',
+    release: undefined,
+  });
   expect(siteFromHost('texivora.app', 'texivora.app')).toBeUndefined();
   expect(siteFromHost('a.b.texivora.app', 'texivora.app')).toBeUndefined();
   expect(siteFromHost('www.texivora.app', 'texivora.app')).toBeUndefined();
@@ -357,4 +371,28 @@ it('keeps serving a site whose slug predates version addresses', async () => {
   expect(await (await get(`https://${older.slug}.texivora.app/`)).text()).toBe(
     'older',
   );
+});
+
+it('serves older addresses that only look like version addresses', async () => {
+  for (const label of ['v0', 'v01']) {
+    const site = await publishedSite({ 'index.html': label });
+    const slug = `${site.slug}-${label}`;
+    await db
+      .prepare('UPDATE applications SET site_slug = ? WHERE id = ?')
+      .bind(slug, site.projectId)
+      .run();
+
+    expect(await (await get(`https://${slug}.texivora.app/`)).text()).toBe(
+      label,
+    );
+  }
+
+  // `go` is too short to be a site, so `go-v1` can only be this one.
+  const short = await publishedSite({ 'index.html': 'short' });
+  await db
+    .prepare('UPDATE applications SET site_slug = ? WHERE id = ?')
+    .bind('go-v1', short.projectId)
+    .run();
+
+  expect(await (await get('https://go-v1.texivora.app/')).text()).toBe('short');
 });
