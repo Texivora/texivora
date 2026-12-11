@@ -42,7 +42,7 @@ function length(size: PageSize, available: number) {
 }
 
 /** Where a shape sits in its combined shape, following its anchors. */
-function shapeBox(node: PageNode, parent: Size): Box {
+export function shapeBox(node: PageNode, parent: Size): Box {
   const position = node.position ?? {
     x: 0,
     y: 0,
@@ -161,4 +161,22 @@ export function shapePath(document: PageDocument, nodeId: string) {
   const path = node && combine(document, node);
 
   return path ? (path as unknown as PathData).getPathData(null, 2) : '';
+}
+
+/**
+ * The box the outline of a combined shape covers, in its own coordinates,
+ * or undefined when it covers nothing. Subtracting or intersecting usually
+ * leaves less than the shapes covered before.
+ */
+export function shapeBounds(document: PageDocument, nodeId: string) {
+  const node = document.nodes.find((item) => item.id === nodeId);
+  const path = node && combine(document, node);
+
+  if (!path || path.isEmpty() || path.bounds.width <= 0) {
+    return undefined;
+  }
+
+  const { x, y, width, height } = path.bounds;
+
+  return { x, y, width, height };
 }

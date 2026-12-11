@@ -1,7 +1,7 @@
 export { sectionId } from '@texivora/kernel';
 export { actionHref, escapeHtml, renderPage, sectionAnchors } from './html';
 export { contentHeight, designBoard } from './length';
-export { shapePath } from './shapes';
+export { shapeBounds, shapeBox, shapePath } from './shapes';
 export {
   rendererVersion,
   renderSite,
