@@ -64,6 +64,33 @@ test('adds and edits text in place, aligns, pins and switches frames', async ({
   await page.keyboard.press('Escape');
   await expect(text).toHaveText('Hi');
 
+  // Resizing straight from the text editor keeps what was typed.
+  await text.dblclick();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' there');
+  const handle = text.locator('[data-resize="se"]');
+  const corner = (await handle.boundingBox())!;
+  const widthBefore = (await text.boundingBox())!.width;
+  await page.mouse.move(corner.x + 2, corner.y + 2);
+  await page.mouse.down();
+  await page.mouse.move(corner.x + 60, corner.y + 20, { steps: 6 });
+  await page.mouse.up();
+  await expect(text).toHaveText('Hi there');
+  await expect
+    .poll(async () => (await text.boundingBox())!.width)
+    .toBeGreaterThan(widthBefore + 30);
+  // Back to how the rest of this test expects it.
+  await inspector.getByLabel('Text content').fill('Hi');
+  await inspector
+    .getByRole('spinbutton', { name: 'Width', exact: true })
+    .fill('240');
+  await inspector
+    .getByRole('spinbutton', { name: 'Width', exact: true })
+    .press('Tab');
+  await expect
+    .poll(async () => (await text.boundingBox())!.width)
+    .toBeCloseTo(widthBefore, 0);
+
   // Text lines up inside its own box, across and down.
   await inspector.getByRole('button', { name: 'Center text' }).click();
   await inspector.getByRole('button', { name: 'Text at bottom' }).click();
