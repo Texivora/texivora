@@ -11,7 +11,7 @@ import {
   waitForHydration,
 } from './helpers';
 
-// The sidebar adds pages in every canvas view; the page switcher is page view only.
+// The sidebar adds pages in every canvas view.
 async function addPage(page: Page, name: string) {
   await showProjectTools(page);
   await page

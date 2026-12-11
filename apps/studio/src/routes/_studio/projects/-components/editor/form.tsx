@@ -866,13 +866,7 @@ export function PageEditorForm({
           void form.handleSubmit();
         }}
       >
-        <StudioHeaderSlot name='heading'>
-          <form.Subscribe selector={(state) => state.values.name}>
-            {(name) => (
-              <span className='truncate px-1 text-sm font-medium'>{name}</span>
-            )}
-          </form.Subscribe>
-        </StudioHeaderSlot>
+        <StudioHeaderSlot name='heading'>{pageNameControl}</StudioHeaderSlot>
         {!preview && (
           <StudioHeaderSlot name='layers'>
             <EditorLayers
@@ -1022,7 +1016,6 @@ export function PageEditorForm({
               onPages={onOpenPages}
               onZoom={onZoom}
               tool={tool}
-              title={pageNameControl}
             >
               <PageCanvas
                 document={document}
