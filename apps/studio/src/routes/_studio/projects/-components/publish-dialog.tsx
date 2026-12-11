@@ -44,6 +44,11 @@ import { LiveDot } from './live-dot';
 import { ReleaseActions } from './release-actions';
 
 const schema = z.object({ siteSlug, autoPublish: z.boolean() });
+// Publishing again keeps the saved address, which may predate today's rules.
+const republishSchema = z.object({
+  siteSlug: z.string(),
+  autoPublish: z.boolean(),
+});
 
 type PublishInput = { siteSlug?: string; autoPublish?: boolean };
 
@@ -135,7 +140,7 @@ function PublishForm({
       // On by default, so the live site keeps up with saved pages.
       autoPublish: true,
     },
-    validators: { onSubmit: schema },
+    validators: { onSubmit: address ? republishSchema : schema },
     onSubmit: async ({ value }) => {
       await onPublish(
         address ? { autoPublish: value.autoPublish } : value,
@@ -161,7 +166,7 @@ function PublishForm({
                 disabled={pending}
                 autoFocus
                 value={field.state.value}
-                maxLength={63}
+                maxLength={52}
                 onChange={(event) => field.handleChange(event.target.value)}
               />
               <FieldDescription className='truncate'>
