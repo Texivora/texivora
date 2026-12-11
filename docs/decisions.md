@@ -439,3 +439,9 @@ An automated review of the stacked pull requests found bugs that are fixed toget
 - **Format and parts plans.** The 1024 size-class cut is a deliberate choice rather than Material's 840. The parts backfill gives every project a Web app, because every project already has a Home page, and site slugs, live releases and page slugs become per target and per app. Native apps follow the Expo direction, which supersedes the earlier Capacitor and Tauri candidates.
 
 Not changed yet: the releases page still lists the newest 500 releases without paging, and Studio cannot tell when an older site's address takes a release's version address. Neither affects production, where publishing is not on yet.
+
+## 2026-12-11 — Local email through Wrangler instead of Mailpit
+
+Mailpit was the only reason local development and browser tests needed Docker once D1 replaced PostgreSQL. Wrangler simulates the `send_email` binding locally: it sends nothing and keeps each message in its Local Explorer. Studio's local configuration and the browser tests now use `EMAIL_DELIVERY=cloudflare` with that simulated binding, so they run the same delivery code as production, and the access tests read invitations from the Local Explorer's sent-email API.
+
+The `mailpit` delivery mode, `MAILPIT_URL` and the Docker Compose file are removed; the legacy PostgreSQL service went with the Compose file. An existing `.dev.vars` that sets `EMAIL_DELIVERY="mailpit"` is rejected at startup and needs that line removed, while a leftover `MAILPIT_URL` is ignored. The tests depend on the Local Explorer's API, which Wrangler marks as local tooling; if a Wrangler update changes it, the access tests fail rather than pass silently.
