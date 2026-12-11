@@ -359,3 +359,54 @@ test('deletes the open page from the project sidebar', async ({ page }) => {
     pages.getByRole('button', { name: 'Delete Home', exact: true }),
   ).toHaveCount(0);
 });
+
+test('each page keeps its undo history and zoom while switching pages', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await setup(page);
+  await addPage(page, 'About');
+
+  async function switchTo(name: string) {
+    await page
+      .getByRole('button', { name: 'Switch page', exact: true })
+      .click();
+    await page.getByRole('menuitem', { name, exact: true }).click();
+    await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(
+      name,
+    );
+  }
+
+  async function zoomTo(level: string) {
+    await page
+      .getByRole('combobox', { name: 'Canvas zoom', exact: true })
+      .click();
+    await page.getByRole('option', { name: level, exact: true }).click();
+  }
+
+  const zoom = page.getByRole('combobox', { name: 'Canvas zoom', exact: true });
+  const undo = page.getByRole('button', { name: 'Undo', exact: true });
+  await switchTo('Home');
+  await placeElement(page, 'Rectangle', 80, 80, 200, 120);
+  const id = (await selectedNodeId(page))!;
+  await zoomTo('50%');
+  await switchTo('About');
+  await expect(undo).toBeDisabled();
+  await zoomTo('200%');
+  await switchTo('Home');
+  await expect(zoom).toHaveText('50%');
+  await expect(undo).toBeEnabled();
+  const element = page
+    .getByLabel('Page canvas', { exact: true })
+    .locator(`[data-element-id="${id}"]`);
+  await expect(element).toHaveCount(1);
+
+  // Drawing can take more than one step; undo them all.
+  while (await undo.isEnabled()) {
+    await undo.click();
+  }
+
+  await expect(element).toHaveCount(0);
+  await switchTo('About');
+  await expect(zoom).toHaveText('200%');
+});
