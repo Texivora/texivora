@@ -36,7 +36,9 @@ const offset = z.number().finite().min(-100000).max(100000);
 
 /**
  * Places an element against its parent instead of in its parent's flow. The
- * anchors match Figma constraints; `stretch` insets both sides by the offset.
+ * anchors match Figma constraints. `stretch` insets the near side by the
+ * offset and the far side by `right` or `bottom`, or by the offset too when
+ * that is missing, as older pages store it.
  */
 export const pagePosition = z
   .object({
@@ -45,6 +47,8 @@ export const pagePosition = z
     y: offset,
     horizontal: z.enum(['left', 'right', 'center', 'stretch']),
     vertical: z.enum(['top', 'bottom', 'center', 'stretch']),
+    right: offset.optional(),
+    bottom: offset.optional(),
   })
   .strict();
 
@@ -649,6 +653,13 @@ export function anchoredPosition(
     y: offsetLimit(offset(anchors.vertical, box.y, box.height, parent.height)),
     horizontal: anchors.horizontal,
     vertical: anchors.vertical,
+    // Stretched elements keep both insets, so pinning keeps their size.
+    ...(anchors.horizontal === 'stretch' && {
+      right: offsetLimit(parent.width - box.x - box.width),
+    }),
+    ...(anchors.vertical === 'stretch' && {
+      bottom: offsetLimit(parent.height - box.y - box.height),
+    }),
   };
 }
 

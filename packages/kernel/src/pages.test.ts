@@ -322,6 +322,19 @@ describe('anchoredPosition', () => {
       ),
     ).toMatchObject({ x: -300, y: -230 });
   });
+
+  it('keeps both insets when pinned to both sides', () => {
+    const position = anchoredPosition(
+      { horizontal: 'stretch', vertical: 'stretch' },
+      box,
+      parent,
+    );
+
+    expect(position).toMatchObject({ x: 100, right: 700, y: 50, bottom: 510 });
+    expect(
+      anchoredPosition({ horizontal: 'left', vertical: 'top' }, box, parent),
+    ).not.toHaveProperty('right');
+  });
 });
 
 describe('combined shapes', () => {
