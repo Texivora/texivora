@@ -37,12 +37,14 @@ function assignSlugs<
   const used = new Set(pages.flatMap((page) => (page.slug ? [page.slug] : [])));
 
   return pages.map((page) => {
+    // Home is served at `/`. A page that takes over as Home after the first
+    // one was deleted gives up the path it had, in the same release.
     if (page.id === homeId) {
-      return { ...page, assigned: '', isNew: false };
+      return { ...page, assigned: '', isNew: false, unpin: !!page.slug };
     }
 
     if (page.slug) {
-      return { ...page, assigned: page.slug, isNew: false };
+      return { ...page, assigned: page.slug, isNew: false, unpin: false };
     }
 
     const base = slugFromName(page.name);
@@ -54,7 +56,7 @@ function assignSlugs<
 
     used.add(candidate);
 
-    return { ...page, assigned: candidate, isNew: true };
+    return { ...page, assigned: candidate, isNew: true, unpin: false };
   });
 }
 
@@ -102,6 +104,7 @@ const makeSites = Effect.gen(function* () {
   const publish = Effect.fnUntraced(function* (
     projectId: string,
     input: { siteSlug?: unknown; autoPublish?: boolean | undefined },
+    options: { automatic?: boolean } = {},
   ) {
     const { project, actor, authorized } = yield* scope(projectId);
     // A project keeps the address it already has, even one a later rule
@@ -200,9 +203,16 @@ const makeSites = Effect.gen(function* () {
     );
 
     const pinned = pages.filter((page) => page.isNew);
+    const unpinned = pages.filter((page) => page.unpin);
     const [, release] = yield* database
       .commit(
-        sql`${authorized} AND NOT EXISTS (SELECT 1 FROM applications WHERE site_slug = ${slug} AND id <> ${projectId})`,
+        sql`${authorized} AND NOT EXISTS (SELECT 1 FROM applications WHERE site_slug = ${slug} AND id <> ${projectId})${
+          // A rollback or unpublish while this was uploading turned auto
+          // publish off, and wins.
+          options.automatic
+            ? sql` AND EXISTS (SELECT 1 FROM applications WHERE id = ${projectId} AND auto_publish = 1 AND live_release_id IS NOT NULL)`
+            : sql``
+        }`,
         [
           db
             .insert(projectReleases)
@@ -233,6 +243,17 @@ const makeSites = Effect.gen(function* () {
                 : { autoPublish: input.autoPublish }),
             })
             .where(eq(applications.id, projectId)),
+          ...unpinned.map((page) =>
+            db
+              .update(projectPages)
+              .set({ slug: null })
+              .where(
+                and(
+                  eq(projectPages.id, page.id),
+                  eq(projectPages.applicationId, projectId),
+                ),
+              ),
+          ),
           ...pinned.map((page) =>
             db
               .update(projectPages)
@@ -331,9 +352,30 @@ const makeSites = Effect.gen(function* () {
         return null;
       }
 
-      const { release } = yield* publish(projectId, {});
+      const outcome = yield* publish(projectId, {}, { automatic: true }).pipe(
+        Effect.catchIf(
+          (error) => error instanceof AccessDeniedError,
+          (error) =>
+            // Auto publish was turned off meanwhile, so there is nothing to
+            // report; anything else is a real failure.
+            scope(projectId).pipe(
+              Effect.flatMap(({ project: current }) =>
+                current.autoPublish && current.liveReleaseId
+                  ? Effect.fail(error)
+                  : Effect.succeed(null),
+              ),
+            ),
+        ),
+      );
 
-      return { published: true as const, releaseNumber: release.number };
+      if (!outcome) {
+        return null;
+      }
+
+      return {
+        published: true as const,
+        releaseNumber: outcome.release.number,
+      };
     }).pipe(
       Effect.catch((error) => {
         logger.diagnostic('site.auto_publish_failed');

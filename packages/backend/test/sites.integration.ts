@@ -509,3 +509,83 @@ it("reads a release's published files for preview, only for its owners", async (
     other.owner.readRelease(other.project.id, release.id),
   ).rejects.toThrow();
 });
+
+it('lets a rollback win over an automatic publish that was already uploading', async () => {
+  const { ownerId, owner, project } = await fixture();
+  const { release: first } = await owner.publish(project.id, {
+    siteSlug: slug(),
+    autoPublish: true,
+  });
+  await owner.publish(project.id, {});
+  let rolledBack = false;
+  // The rollback lands while the automatic publish uploads its files.
+  const racing = {
+    get: bucket.get.bind(bucket),
+    list: bucket.list.bind(bucket),
+    put: async (...args: Parameters<R2Bucket['put']>) => {
+      if (!rolledBack) {
+        rolledBack = true;
+        await owner.restoreRelease(project.id, first.id);
+      }
+
+      return bucket.put(...args);
+    },
+  } as unknown as R2Bucket;
+
+  expect(
+    await createSites(db, ownerId, racing).publishAfterSave(project.id),
+  ).toBeNull();
+  expect(await owner.listReleases(project.id)).toMatchObject({
+    liveReleaseId: first.id,
+    autoPublish: false,
+  });
+});
+
+it('gives Home to another page without keeping two addresses for it', async () => {
+  const { owner, pages, project } = await fixture();
+  const about = await pages.createPage(project.id, 'About');
+  await pages.savePage(project.id, about.id, 1, {
+    name: 'About',
+    document: about.document,
+  });
+  await owner.publish(project.id, { siteSlug: slug() });
+  await pages.deletePage(project.id, project.id, 1);
+  const { release } = await owner.publish(project.id, {});
+
+  expect((await owner.listReleases(project.id)).releases[0]!.pages).toEqual([
+    { pageId: about.id, revision: 2, slug: '' },
+  ]);
+  expect(
+    await db
+      .select({ slug: projectPages.slug })
+      .from(projectPages)
+      .where(eq(projectPages.id, about.id)),
+  ).toEqual([{ slug: null }]);
+  expect(
+    await body(releaseKey(project.id, release.id, 'index.html')),
+  ).toBeDefined();
+  expect(
+    await body(releaseKey(project.id, release.id, 'about/index.html')),
+  ).toBeUndefined();
+});
+
+it('takes a published site down when its project stops having pages', async () => {
+  const { ownerId, owner, project } = await fixture();
+  await owner.publish(project.id, { siteSlug: slug(), autoPublish: true });
+  await createProjects(db, ownerId).changeProjectType(project.id, 1, 'cms');
+
+  const [row] = await db
+    .select({
+      liveReleaseId: applications.liveReleaseId,
+      autoPublish: applications.autoPublish,
+    })
+    .from(applications)
+    .where(eq(applications.id, project.id));
+  expect(row).toEqual({ liveReleaseId: null, autoPublish: false });
+  expect(
+    await db
+      .select({ operation: auditEvents.operation })
+      .from(auditEvents)
+      .where(eq(auditEvents.applicationId, project.id)),
+  ).toContainEqual({ operation: 'project.unpublished' });
+});
