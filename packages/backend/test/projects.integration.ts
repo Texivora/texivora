@@ -8,6 +8,7 @@ import {
   notes,
   pluginInstallations,
   projectPages,
+  projectParts,
   user,
 } from '@texivora/database/schema';
 import { note, notePage } from '@texivora/notes-plugin';
@@ -227,6 +228,28 @@ it('preserves notes and installs across type changes and enforces current compat
     }),
   );
   expect(restored.items).toEqual([created]);
+  // Type changes archive and restore parts in place, keeping their IDs.
+  const parts = await db
+    .select({
+      id: projectParts.id,
+      kind: projectParts.kind,
+      archivedAt: projectParts.archivedAt,
+    })
+    .from(projectParts)
+    .where(eq(projectParts.applicationId, application.id));
+  expect(
+    parts.map((part) => ({
+      kind: part.kind,
+      archived: part.archivedAt !== null,
+    })),
+  ).toEqual(
+    expect.arrayContaining([
+      { kind: 'web', archived: true },
+      { kind: 'backend', archived: false },
+    ]),
+  );
+  expect(parts).toHaveLength(2);
+  expect(parts.find((part) => part.kind === 'web')?.id).toBe(application.id);
   const events = await db
     .select()
     .from(auditEvents)
@@ -234,6 +257,12 @@ it('preserves notes and installs across type changes and enforces current compat
   expect(
     events.filter((event) => event.operation === 'project.type_changed'),
   ).toHaveLength(2);
+  expect(
+    events
+      .map((event) => event.operation)
+      .filter((operation) => operation.startsWith('part.'))
+      .sort(),
+  ).toEqual(['part.archived', 'part.archived', 'part.restored']);
 });
 
 it('commits the type revision and audit atomically and rejects concurrent stale changes', async () => {

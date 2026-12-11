@@ -1,5 +1,5 @@
 import { useForm } from '@tanstack/react-form';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { useMutation } from '@tanstack/react-query';
 import { useSearch } from '@tanstack/react-router';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { Button } from '@texivora/ui/components/button';
@@ -17,44 +17,19 @@ import { Spinner } from '@texivora/ui/components/spinner';
 import { Tabs, TabsList, TabsTrigger } from '@texivora/ui/components/tabs';
 import { Check, RefreshCw, Trash2, Upload } from 'lucide-react';
 import { useRef } from 'react';
-import { z } from 'zod';
-import {
-  type listApplications,
-  setApplicationIconSource,
-  setApplicationMonogram,
-} from '../../../../server/functions';
+import type { listApplications } from '../../../../server/functions';
 import { ApplicationIcon } from '../../-components/projects/icon';
 import { useSettingsNavigate } from '../../-settings/mask';
+import {
+  iconFailures,
+  iconLabels,
+  iconMutationOptions,
+  iconSources,
+} from '../-utils/icon';
 import { IconTabPanel } from './icon-tab-panel';
 import { MonogramColorField } from './monogram-color-field';
 
 type Application = Awaited<ReturnType<typeof listApplications>>[number];
-
-const labels = {
-  favicon: 'Site logo',
-  upload: 'Custom',
-  monogram: 'Monogram',
-} as const;
-const sources = ['favicon', 'upload', 'monogram'] as const;
-const failures = {
-  useSource: 'Unable to change the icon. Please try again.',
-  useMonogram: 'Unable to change the icon. Please try again.',
-  refresh: 'Unable to refresh the site logo. Please try again.',
-  upload:
-    'Unable to save the icon. Choose a PNG, JPEG or WebP image up to 1 MB and try again.',
-  remove: 'Unable to remove the icon. Please try again.',
-} as const;
-const imageSchema = z
-  .file()
-  .max(1024 * 1024)
-  .mime(['image/png', 'image/jpeg', 'image/webp']);
-
-type IconChange =
-  | { type: 'useSource'; source: 'favicon' | 'upload' }
-  | { type: 'useMonogram'; color: string | null }
-  | { type: 'upload'; file: File }
-  | { type: 'refresh' }
-  | { type: 'remove' };
 
 export function ApplicationIconPicker({
   application,
@@ -62,66 +37,10 @@ export function ApplicationIconPicker({
   application: Application;
 }) {
   const { icon } = application;
-  const queryClient = useQueryClient();
   const navigateSettings = useSettingsNavigate();
   const tab = useSearch({ strict: false, select: (search) => search.icon });
   const fileInput = useRef<HTMLInputElement>(null);
-  const endpoint = `/api/applications/${encodeURIComponent(application.id)}/icon`;
-
-  function showTab(next: typeof tab, replace: boolean) {
-    void navigateSettings({ icon: next }, replace);
-  }
-
-  async function send(init: RequestInit) {
-    const response = await fetch(endpoint, init);
-
-    if (!response.ok) {
-      throw new Error(`The icon request failed with ${response.status}.`);
-    }
-  }
-
-  async function changeIcon(change: IconChange) {
-    switch (change.type) {
-      case 'useSource':
-        await setApplicationIconSource({
-          data: { id: application.id, source: change.source },
-        });
-        break;
-
-      case 'useMonogram':
-        await setApplicationMonogram({
-          data: { id: application.id, color: change.color },
-        });
-        break;
-
-      case 'upload': {
-        const file = imageSchema.parse(change.file);
-
-        await send({
-          method: 'PUT',
-          headers: { 'content-type': file.type },
-          body: file,
-        });
-        break;
-      }
-
-      case 'refresh':
-        await send({ method: 'POST' });
-        break;
-
-      case 'remove':
-        await send({ method: 'DELETE' });
-        break;
-    }
-  }
-
-  const iconChange = useMutation({
-    mutationFn: changeIcon,
-    // Fail while offline instead of waiting for a connection.
-    networkMode: 'always',
-    onSettled: () =>
-      queryClient.invalidateQueries({ queryKey: ['applications'] }),
-  });
+  const iconChange = useMutation(iconMutationOptions(application.id));
   const pending = iconChange.isPending ? iconChange.variables : null;
   const busy = iconChange.isPending;
   const form = useForm({
@@ -140,7 +59,7 @@ export function ApplicationIconPicker({
   function onOpenChange(open: boolean) {
     clearError();
     form.reset();
-    showTab(open ? icon.source : undefined, !open);
+    void navigateSettings({ icon: open ? icon.source : undefined }, !open);
   }
 
   return (
@@ -154,7 +73,7 @@ export function ApplicationIconPicker({
             className='size-12 text-base'
           />
           <p className='min-w-0 flex-1 text-sm'>
-            <span className='block font-medium'>{labels[icon.source]}</span>
+            <span className='block font-medium'>{iconLabels[icon.source]}</span>
             {icon.source === 'favicon' && !icon.faviconUrl ? (
               <span className='block text-muted-foreground'>
                 No logo found, so a monogram takes its place.
@@ -184,16 +103,16 @@ export function ApplicationIconPicker({
                   value={tab ?? icon.source}
                   onValueChange={(value) => {
                     clearError();
-                    showTab(
-                      sources.find((source) => source === value),
+                    void navigateSettings(
+                      { icon: iconSources.find((source) => source === value) },
                       true,
                     );
                   }}
                 >
                   <TabsList aria-label='Icon type'>
-                    {sources.map((source) => (
+                    {iconSources.map((source) => (
                       <TabsTrigger key={source} value={source}>
-                        {labels[source]}
+                        {iconLabels[source]}
                       </TabsTrigger>
                     ))}
                   </TabsList>
@@ -405,7 +324,7 @@ export function ApplicationIconPicker({
                 {iconChange.isError ? (
                   <Alert variant='destructive'>
                     <AlertDescription>
-                      {failures[iconChange.variables.type]}
+                      {iconFailures[iconChange.variables.type]}
                     </AlertDescription>
                   </Alert>
                 ) : null}

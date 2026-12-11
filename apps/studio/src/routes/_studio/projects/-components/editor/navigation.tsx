@@ -23,12 +23,14 @@ type DeletingPage = { id: string; name: string; revision: number };
 
 export function PageNavigation({
   projectId,
+  partId,
   preview = false,
 }: {
   projectId: string;
+  partId: string;
   preview?: boolean;
 }) {
-  const pages = useQuery(pagesQueryOptions(projectId));
+  const pages = useQuery(pagesQueryOptions(projectId, partId));
   const { pageId } = useParams({ strict: false });
   const navigate = useNavigate();
   const [deleting, setDeleting] = useState<DeletingPage>();
@@ -44,8 +46,8 @@ export function PageNavigation({
       });
     } else {
       void navigate({
-        to: '/projects/$projectId/pages/$pageId',
-        params: { projectId, pageId: projectId },
+        to: '/projects/$projectId/apps/$partId/pages/$pageId',
+        params: { projectId, partId, pageId: projectId },
         search: { panel: 'new-page' },
       });
     }
@@ -70,8 +72,8 @@ export function PageNavigation({
           value={pageId}
           onValueChange={(id) =>
             void navigate({
-              to: '/projects/$projectId/pages/$pageId',
-              params: { projectId, pageId: id },
+              to: '/projects/$projectId/apps/$partId/pages/$pageId',
+              params: { projectId, partId, pageId: id },
               search: {},
             })
           }
@@ -110,8 +112,8 @@ export function PageNavigation({
                     className='min-w-0 flex-1 justify-start'
                   >
                     <Link
-                      to='/projects/$projectId/pages/$pageId'
-                      params={{ projectId, pageId: page.id }}
+                      to='/projects/$projectId/apps/$partId/pages/$pageId'
+                      params={{ projectId, partId, pageId: page.id }}
                       search={{}}
                       aria-current={page.id === pageId ? 'page' : undefined}
                       className='cursor-pointer'
@@ -137,8 +139,8 @@ export function PageNavigation({
               <ContextMenuContent>
                 <ContextMenuItem className='cursor-pointer' asChild>
                   <Link
-                    to='/projects/$projectId/pages/$pageId'
-                    params={{ projectId, pageId: page.id }}
+                    to='/projects/$projectId/apps/$partId/pages/$pageId'
+                    params={{ projectId, partId, pageId: page.id }}
                     search={{}}
                   >
                     Edit page
@@ -146,8 +148,8 @@ export function PageNavigation({
                 </ContextMenuItem>
                 <ContextMenuItem className='cursor-pointer' asChild>
                   <Link
-                    to='/projects/$projectId/pages/$pageId'
-                    params={{ projectId, pageId: page.id }}
+                    to='/projects/$projectId/apps/$partId/pages/$pageId'
+                    params={{ projectId, partId, pageId: page.id }}
                     search={{ view: 'preview' }}
                   >
                     Preview page
@@ -169,6 +171,7 @@ export function PageNavigation({
       </div>
       <PageDeletion
         projectId={projectId}
+        partId={partId}
         page={deleting}
         open={deleting !== undefined}
         onOpenChange={(open) => {
@@ -179,8 +182,8 @@ export function PageNavigation({
         onDeleted={(id, remaining) => {
           if (id === pageId) {
             void navigate({
-              to: '/projects/$projectId/pages/$pageId',
-              params: { projectId, pageId: remaining },
+              to: '/projects/$projectId/apps/$partId/pages/$pageId',
+              params: { projectId, partId, pageId: remaining },
               search: {},
             });
           }

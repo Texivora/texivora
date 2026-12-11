@@ -246,6 +246,7 @@ export function PageEditorForm({
         const { autoPublish, ...saved } = await savePage({
           data: {
             projectId: initialPage.applicationId,
+            partId: initialPage.partId,
             pageId: initialPage.id,
             expectedRevision: revision,
             ...value,
@@ -258,11 +259,13 @@ export function PageEditorForm({
         form.reset(next);
         tabs.setDraft(draftKey, undefined);
         queryClient.setQueryData(
-          pageQueryOptions(saved.applicationId, saved.id).queryKey,
+          pageQueryOptions(saved.applicationId, saved.partId, saved.id)
+            .queryKey,
           saved,
         );
         await queryClient.invalidateQueries({
-          queryKey: pagesQueryOptions(saved.applicationId).queryKey,
+          queryKey: pagesQueryOptions(saved.applicationId, saved.partId)
+            .queryKey,
         });
         await afterSave(saved.applicationId, autoPublish);
       } catch (cause) {
@@ -429,7 +432,11 @@ export function PageEditorForm({
 
     try {
       const saved = await getPage({
-        data: { projectId: initialPage.applicationId, pageId: initialPage.id },
+        data: {
+          projectId: initialPage.applicationId,
+          partId: initialPage.partId,
+          pageId: initialPage.id,
+        },
       });
       const next = pageFormValues(saved);
       setRevision(saved.revision);
@@ -439,7 +446,7 @@ export function PageEditorForm({
       setHistory(emptyHistory);
       tabs.setDraft(draftKey, undefined);
       queryClient.setQueryData(
-        pageQueryOptions(saved.applicationId, saved.id).queryKey,
+        pageQueryOptions(saved.applicationId, saved.partId, saved.id).queryKey,
         saved,
       );
       setError('');
@@ -826,6 +833,7 @@ export function PageEditorForm({
   const pageNameControl = (
     <PageSwitcher
       projectId={initialPage.applicationId}
+      partId={initialPage.partId}
       pageId={initialPage.id}
       onSelect={(id) => onFocusPage(id, focusedPane)}
     >
@@ -1005,6 +1013,7 @@ export function PageEditorForm({
           >
             <EditorViews
               projectId={initialPage.applicationId}
+              partId={initialPage.partId}
               pageId={initialPage.id}
               mode={canvasMode}
               openPages={openPages}
@@ -1043,8 +1052,12 @@ export function PageEditorForm({
                 onFollow={(pageId) =>
                   void tabs.navigate(
                     router.buildLocation({
-                      to: '/projects/$projectId/pages/$pageId',
-                      params: { projectId: initialPage.applicationId, pageId },
+                      to: '/projects/$projectId/apps/$partId/pages/$pageId',
+                      params: {
+                        projectId: initialPage.applicationId,
+                        partId: initialPage.partId,
+                        pageId,
+                      },
                       search: { view: 'preview' },
                     }).href,
                   )

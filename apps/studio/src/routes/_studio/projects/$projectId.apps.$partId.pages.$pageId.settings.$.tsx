@@ -4,7 +4,7 @@ import { settingsRedirect } from '../-settings/mask';
 import { loadStudioData } from '../-utils/queries';
 
 export const Route = createFileRoute(
-  '/_studio/projects/$projectId/pages/$pageId/settings/$',
+  '/_studio/projects/$projectId/apps/$partId/pages/$pageId/settings/$',
 )({
   ssr: false,
   validateSearch: settingsSearchSchema,

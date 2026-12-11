@@ -1,11 +1,12 @@
 import {
-  applications,
   auditEvents,
   pageRevisions,
   projectPages,
+  projectParts,
 } from '@texivora/database/schema';
 import {
   AccessDeniedError,
+  appPartKinds,
   createPageDocument,
   InvalidPageLinkError,
   PageSlugTakenError,
@@ -16,9 +17,8 @@ import {
   pageTitle,
   RevisionConflictError,
   readPageDocument,
-  supportsPages,
 } from '@texivora/kernel';
-import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
 import { Actor } from './actor';
@@ -27,6 +27,7 @@ import { Database } from './database';
 import { Execution } from './execution';
 import { parseInput } from './input';
 import { ownsWorkspace } from './ownership';
+import { activeAppPart } from './parts';
 
 const makePages = Effect.gen(function* () {
   const database = yield* Database;
@@ -34,26 +35,43 @@ const makePages = Effect.gen(function* () {
   const execution = yield* Execution;
   const { db } = database;
 
-  const scope = Effect.fnUntraced(function* (projectId: string) {
+  // Pages belong to an app part of the project that is not archived.
+  const scope = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+  ) {
     const actor = yield* Actor;
     const project = yield* applicationsService.requireApplication(
       projectId,
       'manage',
     );
+    const [part] = yield* database.query(() =>
+      db
+        .select({ id: projectParts.id })
+        .from(projectParts)
+        .where(
+          and(
+            eq(projectParts.id, partId),
+            eq(projectParts.applicationId, projectId),
+            inArray(projectParts.kind, [...appPartKinds]),
+            isNull(projectParts.archivedAt),
+          ),
+        ),
+    );
 
-    if (!supportsPages(project.projectType)) {
+    if (!part) {
       return yield* Effect.fail(new AccessDeniedError(undefined));
     }
 
     return {
       project,
       actor,
-      authorized: sql`${ownsWorkspace(actor.id, project.workspaceId)} AND EXISTS (SELECT 1 FROM applications WHERE id = ${projectId} AND project_type IN ('application', 'static-site'))`,
+      authorized: sql`${ownsWorkspace(actor.id, project.workspaceId)} AND ${activeAppPart(projectId, partId)}`,
     };
   });
 
-  // Slugs are unique among a project's pages that are not deleted.
-  const slugInUse = (projectId: string, pageId: string, slug: string | null) =>
+  // Slugs are unique among an app's pages that are not deleted.
+  const slugInUse = (partId: string, pageId: string, slug: string | null) =>
     slug === null
       ? Effect.succeed(false)
       : database
@@ -63,7 +81,7 @@ const makePages = Effect.gen(function* () {
               .from(projectPages)
               .where(
                 and(
-                  eq(projectPages.applicationId, projectId),
+                  eq(projectPages.partId, partId),
                   eq(projectPages.slug, slug),
                   ne(projectPages.id, pageId),
                   isNull(projectPages.deletedAt),
@@ -72,8 +90,11 @@ const makePages = Effect.gen(function* () {
           )
           .pipe(Effect.map((rows) => rows.length > 0));
 
-  const listPages = Effect.fnUntraced(function* (projectId: string) {
-    const { authorized } = yield* scope(projectId);
+  const listPages = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+  ) {
+    const { authorized } = yield* scope(projectId, partId);
 
     return yield* database.query(() =>
       db
@@ -82,6 +103,7 @@ const makePages = Effect.gen(function* () {
         .where(
           and(
             eq(projectPages.applicationId, projectId),
+            eq(projectPages.partId, partId),
             isNull(projectPages.deletedAt),
             authorized,
           ),
@@ -92,9 +114,10 @@ const makePages = Effect.gen(function* () {
 
   const getPage = Effect.fnUntraced(function* (
     projectId: string,
+    partId: string,
     pageId: string,
   ) {
-    const { authorized } = yield* scope(projectId);
+    const { authorized } = yield* scope(projectId, partId);
     const [record] = yield* database.query(() =>
       db
         .select({
@@ -115,6 +138,7 @@ const makePages = Effect.gen(function* () {
         .where(
           and(
             eq(projectPages.applicationId, projectId),
+            eq(projectPages.partId, partId),
             eq(projectPages.id, pageId),
             isNull(projectPages.deletedAt),
             authorized,
@@ -132,6 +156,8 @@ const makePages = Effect.gen(function* () {
 
     return {
       ...record.page,
+      // The trigger requires the part, which the stored column cannot say.
+      partId,
       document,
       // What converting an older stored version could not keep exactly.
       conversionNotes: read.success ? read.notes : [],
@@ -142,16 +168,17 @@ const makePages = Effect.gen(function* () {
 
   const createPage = Effect.fnUntraced(function* (
     projectId: string,
+    partId: string,
     input: unknown,
   ) {
-    const { project, actor, authorized } = yield* scope(projectId);
+    const { project, actor, authorized } = yield* scope(projectId, partId);
     const name = yield* parseInput(pageName, input);
     const id = crypto.randomUUID();
     const document = createPageDocument();
     const [, records] = yield* database.commit(authorized, [
       db
         .insert(projectPages)
-        .values({ id, applicationId: projectId, name })
+        .values({ id, applicationId: projectId, partId, name })
         .returning(),
       db.insert(pageRevisions).values({
         pageId: id,
@@ -171,11 +198,12 @@ const makePages = Effect.gen(function* () {
     ]);
 
     // New pages are created in the current format, so nothing was converted.
-    return { ...records[0]!, document, conversionNotes: [] };
+    return { ...records[0]!, partId, document, conversionNotes: [] };
   });
 
   const savePage = Effect.fnUntraced(function* (
     projectId: string,
+    partId: string,
     pageId: string,
     expectedRevision: number,
     input: {
@@ -187,8 +215,8 @@ const makePages = Effect.gen(function* () {
       description?: unknown;
     },
   ) {
-    const { project, actor, authorized } = yield* scope(projectId);
-    const current = yield* getPage(projectId, pageId);
+    const { project, actor, authorized } = yield* scope(projectId, partId);
+    const current = yield* getPage(projectId, partId, pageId);
     const name = yield* parseInput(pageName, input.name);
     const document = yield* parseInput(pageDocument, input.document);
     // An empty slug clears it, so publishing derives one from the name again.
@@ -201,7 +229,7 @@ const makePages = Effect.gen(function* () {
       pageDescription,
       input.description ?? current.description,
     );
-    const slugTaken = slugInUse(projectId, pageId, slug);
+    const slugTaken = slugInUse(partId, pageId, slug);
 
     if (yield* slugTaken) {
       return yield* Effect.fail(new PageSlugTakenError(undefined));
@@ -210,9 +238,10 @@ const makePages = Effect.gen(function* () {
     const targets = document.nodes.flatMap((node) =>
       node.action?.type === 'navigate' ? [node.action.pageId] : [],
     );
-    const validTargets = sql`NOT EXISTS (SELECT 1 FROM json_each(${JSON.stringify(targets)}) target WHERE NOT EXISTS (SELECT 1 FROM project_pages WHERE id = target.value AND application_id = ${projectId} AND deleted_at IS NULL))`;
-    // Other projects' pages read as missing, so the error reveals nothing about them.
-    const linksValid = listPages(projectId).pipe(
+    const validTargets = sql`NOT EXISTS (SELECT 1 FROM json_each(${JSON.stringify(targets)}) target WHERE NOT EXISTS (SELECT 1 FROM project_pages WHERE id = target.value AND application_id = ${projectId} AND part_id = ${partId} AND deleted_at IS NULL))`;
+    // Links stay inside the app. Other projects' pages read as missing, so
+    // the error reveals nothing about them.
+    const linksValid = listPages(projectId, partId).pipe(
       Effect.map((pages) =>
         targets.every((id) => pages.some((page) => page.id === id)),
       ),
@@ -229,7 +258,7 @@ const makePages = Effect.gen(function* () {
     const revision = expectedRevision + 1;
     const [, records] = yield* database
       .commit(
-        sql`${authorized} AND ${validTargets} AND EXISTS (SELECT 1 FROM project_pages WHERE id = ${pageId} AND application_id = ${projectId} AND revision = ${expectedRevision} AND deleted_at IS NULL) AND NOT EXISTS (SELECT 1 FROM project_pages WHERE application_id = ${projectId} AND slug = ${slug} AND id <> ${pageId} AND deleted_at IS NULL)`,
+        sql`${authorized} AND ${validTargets} AND EXISTS (SELECT 1 FROM project_pages WHERE id = ${pageId} AND application_id = ${projectId} AND part_id = ${partId} AND revision = ${expectedRevision} AND deleted_at IS NULL) AND NOT EXISTS (SELECT 1 FROM project_pages WHERE part_id = ${partId} AND slug = ${slug} AND id <> ${pageId} AND deleted_at IS NULL)`,
         [
           db
             .update(projectPages)
@@ -238,6 +267,7 @@ const makePages = Effect.gen(function* () {
               and(
                 eq(projectPages.id, pageId),
                 eq(projectPages.applicationId, projectId),
+                eq(projectPages.partId, partId),
               ),
             )
             .returning(),
@@ -283,6 +313,7 @@ const makePages = Effect.gen(function* () {
     // Saving writes the current format, so the saved page has no conversion notes.
     return {
       ...records[0]!,
+      partId,
       document,
       title,
       description,
@@ -292,18 +323,19 @@ const makePages = Effect.gen(function* () {
 
   const deletePage = Effect.fnUntraced(function* (
     projectId: string,
+    partId: string,
     pageId: string,
     expectedRevision: number,
   ) {
-    const { project, actor, authorized } = yield* scope(projectId);
-    const current = yield* getPage(projectId, pageId);
+    const { project, actor, authorized } = yield* scope(projectId, partId);
+    const current = yield* getPage(projectId, partId, pageId);
 
     if (current.revision !== expectedRevision) {
       return yield* Effect.fail(new RevisionConflictError(undefined));
     }
 
     yield* database.commit(
-      sql`${authorized} AND EXISTS (SELECT 1 FROM project_pages WHERE id = ${pageId} AND application_id = ${projectId} AND revision = ${expectedRevision} AND deleted_at IS NULL) AND (SELECT COUNT(*) FROM project_pages WHERE application_id = ${projectId} AND deleted_at IS NULL) > 1`,
+      sql`${authorized} AND EXISTS (SELECT 1 FROM project_pages WHERE id = ${pageId} AND application_id = ${projectId} AND part_id = ${partId} AND revision = ${expectedRevision} AND deleted_at IS NULL) AND (SELECT COUNT(*) FROM project_pages WHERE part_id = ${partId} AND deleted_at IS NULL) > 1`,
       [
         db
           .update(projectPages)
@@ -312,6 +344,7 @@ const makePages = Effect.gen(function* () {
             and(
               eq(projectPages.id, pageId),
               eq(projectPages.applicationId, projectId),
+              eq(projectPages.partId, partId),
             ),
           ),
         db.insert(auditEvents).values({

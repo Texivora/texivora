@@ -1,8 +1,9 @@
 import {
-  applications,
   auditEvents,
   pageRevisions,
+  partTargets,
   projectPages,
+  projectParts,
   projectReleases,
   user,
 } from '@texivora/database/schema';
@@ -15,7 +16,6 @@ import {
   SiteSlugTakenError,
   siteSlug,
   slugFromName,
-  supportsPages,
 } from '@texivora/kernel';
 import { rendererVersion, renderSite } from '@texivora/page-renderer';
 import { and, asc, desc, eq, isNull, ne, sql } from 'drizzle-orm';
@@ -68,35 +68,63 @@ const makeSites = Effect.gen(function* () {
   const { db } = database;
   const { logger } = execution;
 
+  // A project publishes its Web app's site target. Archived apps publish
+  // nothing.
   const scope = Effect.fnUntraced(function* (projectId: string) {
     const actor = yield* Actor;
     const project = yield* applicationsService.requireApplication(
       projectId,
       'manage',
     );
+    const [target] = yield* database.query(() =>
+      db
+        .select({
+          id: partTargets.id,
+          partId: partTargets.partId,
+          siteSlug: partTargets.siteSlug,
+          liveReleaseId: partTargets.liveReleaseId,
+          autoPublish: partTargets.autoPublish,
+        })
+        .from(partTargets)
+        .innerJoin(
+          projectParts,
+          and(
+            eq(projectParts.id, partTargets.partId),
+            eq(projectParts.applicationId, partTargets.applicationId),
+          ),
+        )
+        .where(
+          and(
+            eq(partTargets.applicationId, projectId),
+            eq(partTargets.platform, 'site'),
+            eq(projectParts.kind, 'web'),
+            isNull(projectParts.archivedAt),
+          ),
+        )
+        .orderBy(asc(projectParts.createdAt), asc(projectParts.id))
+        .limit(1),
+    );
 
-    if (!supportsPages(project.projectType)) {
+    if (!target) {
       return yield* Effect.fail(new AccessDeniedError(undefined));
     }
 
     return {
       project,
       actor,
-      authorized: sql`${ownsWorkspace(actor.id, project.workspaceId)} AND EXISTS (SELECT 1 FROM applications WHERE id = ${projectId} AND project_type IN ('application', 'static-site'))`,
+      target,
+      authorized: sql`${ownsWorkspace(actor.id, project.workspaceId)} AND EXISTS (SELECT 1 FROM part_targets t JOIN project_parts p ON p.id = t.part_id AND p.application_id = t.application_id WHERE t.id = ${target.id} AND t.application_id = ${projectId} AND t.platform = 'site' AND p.archived_at IS NULL)`,
     };
   });
 
-  const slugTaken = (slug: string, projectId: string) =>
+  const slugTaken = (slug: string, targetId: string) =>
     database
       .query(() =>
         db
-          .select({ id: applications.id })
-          .from(applications)
+          .select({ id: partTargets.id })
+          .from(partTargets)
           .where(
-            and(
-              eq(applications.siteSlug, slug),
-              ne(applications.id, projectId),
-            ),
+            and(eq(partTargets.siteSlug, slug), ne(partTargets.id, targetId)),
           ),
       )
       .pipe(Effect.map((rows) => rows.length > 0));
@@ -106,16 +134,16 @@ const makeSites = Effect.gen(function* () {
     input: { siteSlug?: unknown; autoPublish?: boolean | undefined },
     options: { automatic?: boolean } = {},
   ) {
-    const { project, actor, authorized } = yield* scope(projectId);
-    // A project keeps the address it already has, even one a later rule
+    const { project, actor, target, authorized } = yield* scope(projectId);
+    // A site keeps the address it already has, even one a later rule
     // refuses, such as a slug ending in -v<n> from before version addresses.
     const slug =
-      project.siteSlug &&
-      (input.siteSlug === undefined || input.siteSlug === project.siteSlug)
-        ? project.siteSlug
+      target.siteSlug &&
+      (input.siteSlug === undefined || input.siteSlug === target.siteSlug)
+        ? target.siteSlug
         : yield* parseInput(siteSlug, input.siteSlug);
 
-    if (yield* slugTaken(slug, projectId)) {
+    if (yield* slugTaken(slug, target.id)) {
       return yield* Effect.fail(new SiteSlugTakenError(undefined));
     }
 
@@ -143,13 +171,16 @@ const makeSites = Effect.gen(function* () {
         .where(
           and(
             eq(projectPages.applicationId, projectId),
+            eq(projectPages.partId, target.partId),
             isNull(projectPages.deletedAt),
           ),
         )
         .orderBy(asc(projectPages.createdAt), asc(projectPages.id)),
     );
-    const homeId = rows.some((row) => row.id === projectId)
-      ? projectId
+    // An app's starter page has the app's ID; the default Web app's is the
+    // project's Home page.
+    const homeId = rows.some((row) => row.id === target.partId)
+      ? target.partId
       : rows[0]?.id;
 
     if (!homeId) {
@@ -206,11 +237,11 @@ const makeSites = Effect.gen(function* () {
     const unpinned = pages.filter((page) => page.unpin);
     const [, release] = yield* database
       .commit(
-        sql`${authorized} AND NOT EXISTS (SELECT 1 FROM applications WHERE site_slug = ${slug} AND id <> ${projectId})${
+        sql`${authorized} AND NOT EXISTS (SELECT 1 FROM part_targets WHERE site_slug = ${slug} AND id <> ${target.id})${
           // A rollback or unpublish while this was uploading turned auto
           // publish off, and wins.
           options.automatic
-            ? sql` AND EXISTS (SELECT 1 FROM applications WHERE id = ${projectId} AND auto_publish = 1 AND live_release_id IS NOT NULL)`
+            ? sql` AND EXISTS (SELECT 1 FROM part_targets WHERE id = ${target.id} AND auto_publish = 1 AND live_release_id IS NOT NULL)`
             : sql``
         }`,
         [
@@ -219,7 +250,8 @@ const makeSites = Effect.gen(function* () {
             .values({
               id: releaseId,
               applicationId: projectId,
-              number: sql`(SELECT COALESCE(MAX(number), 0) + 1 FROM project_releases WHERE application_id = ${projectId})`,
+              targetId: target.id,
+              number: sql`(SELECT COALESCE(MAX(number), 0) + 1 FROM project_releases WHERE target_id = ${target.id})`,
               actorId: actor.id,
               rendererVersion,
               documentVersion: 4,
@@ -234,7 +266,7 @@ const makeSites = Effect.gen(function* () {
             })
             .returning(),
           db
-            .update(applications)
+            .update(partTargets)
             .set({
               siteSlug: slug,
               liveReleaseId: releaseId,
@@ -242,7 +274,7 @@ const makeSites = Effect.gen(function* () {
                 ? {}
                 : { autoPublish: input.autoPublish }),
             })
-            .where(eq(applications.id, projectId)),
+            .where(eq(partTargets.id, target.id)),
           ...unpinned.map((page) =>
             db
               .update(projectPages)
@@ -250,7 +282,7 @@ const makeSites = Effect.gen(function* () {
               .where(
                 and(
                   eq(projectPages.id, page.id),
-                  eq(projectPages.applicationId, projectId),
+                  eq(projectPages.partId, target.partId),
                 ),
               ),
           ),
@@ -261,7 +293,7 @@ const makeSites = Effect.gen(function* () {
               .where(
                 and(
                   eq(projectPages.id, page.id),
-                  eq(projectPages.applicationId, projectId),
+                  eq(projectPages.partId, target.partId),
                   isNull(projectPages.slug),
                 ),
               ),
@@ -280,7 +312,7 @@ const makeSites = Effect.gen(function* () {
         Effect.catchIf(
           (error) => error instanceof AccessDeniedError,
           (error) =>
-            slugTaken(slug, projectId).pipe(
+            slugTaken(slug, target.id).pipe(
               Effect.flatMap((taken) =>
                 Effect.fail(taken ? new SiteSlugTakenError(undefined) : error),
               ),
@@ -292,14 +324,14 @@ const makeSites = Effect.gen(function* () {
   });
 
   const unpublish = Effect.fnUntraced(function* (projectId: string) {
-    const { project, actor, authorized } = yield* scope(projectId);
+    const { project, actor, target, authorized } = yield* scope(projectId);
 
     yield* database.commit(authorized, [
       db
-        .update(applications)
+        .update(partTargets)
         // A site that is not live has nothing to keep up to date.
         .set({ liveReleaseId: null, autoPublish: false })
-        .where(eq(applications.id, projectId)),
+        .where(eq(partTargets.id, target.id)),
       db.insert(auditEvents).values({
         id: crypto.randomUUID(),
         actorId: actor.id,
@@ -317,13 +349,13 @@ const makeSites = Effect.gen(function* () {
     projectId: string,
     autoPublish: boolean,
   ) {
-    const { project, actor, authorized } = yield* scope(projectId);
+    const { project, actor, target, authorized } = yield* scope(projectId);
 
     yield* database.commit(authorized, [
       db
-        .update(applications)
+        .update(partTargets)
         .set({ autoPublish })
-        .where(eq(applications.id, projectId)),
+        .where(eq(partTargets.id, target.id)),
       db.insert(auditEvents).values({
         id: crypto.randomUUID(),
         actorId: actor.id,
@@ -346,9 +378,9 @@ const makeSites = Effect.gen(function* () {
    */
   const publishAfterSave = (projectId: string) =>
     Effect.gen(function* () {
-      const { project } = yield* scope(projectId);
+      const { target } = yield* scope(projectId);
 
-      if (!project.autoPublish || !project.liveReleaseId) {
+      if (!target.autoPublish || !target.liveReleaseId) {
         return null;
       }
 
@@ -359,7 +391,7 @@ const makeSites = Effect.gen(function* () {
             // Auto publish was turned off meanwhile, so there is nothing to
             // report; anything else is a real failure.
             scope(projectId).pipe(
-              Effect.flatMap(({ project: current }) =>
+              Effect.flatMap(({ target: current }) =>
                 current.autoPublish && current.liveReleaseId
                   ? Effect.fail(error)
                   : Effect.succeed(null),
@@ -428,14 +460,14 @@ const makeSites = Effect.gen(function* () {
     projectId: string,
     limit = 10,
   ) {
-    const { project, authorized } = yield* scope(projectId);
+    const { target, authorized } = yield* scope(projectId);
     const [releases, counts, live] = yield* Effect.all([
       database.query(() =>
         db
           .select(releaseColumns)
           .from(projectReleases)
           .innerJoin(user, eq(user.id, projectReleases.actorId))
-          .where(and(eq(projectReleases.applicationId, projectId), authorized))
+          .where(and(eq(projectReleases.targetId, target.id), authorized))
           .orderBy(desc(projectReleases.number))
           .limit(limit),
       ),
@@ -443,10 +475,10 @@ const makeSites = Effect.gen(function* () {
         db
           .select({ total: sql<number>`count(*)` })
           .from(projectReleases)
-          .where(and(eq(projectReleases.applicationId, projectId), authorized)),
+          .where(and(eq(projectReleases.targetId, target.id), authorized)),
       ),
       // The live release may be older than the newest few after a rollback.
-      project.liveReleaseId
+      target.liveReleaseId
         ? database.query(() =>
             db
               .select(releaseColumns)
@@ -454,8 +486,8 @@ const makeSites = Effect.gen(function* () {
               .innerJoin(user, eq(user.id, projectReleases.actorId))
               .where(
                 and(
-                  eq(projectReleases.id, project.liveReleaseId!),
-                  eq(projectReleases.applicationId, projectId),
+                  eq(projectReleases.id, target.liveReleaseId!),
+                  eq(projectReleases.targetId, target.id),
                   authorized,
                 ),
               ),
@@ -464,9 +496,9 @@ const makeSites = Effect.gen(function* () {
     ]);
 
     return {
-      siteSlug: project.siteSlug,
-      liveReleaseId: project.liveReleaseId,
-      autoPublish: project.autoPublish,
+      siteSlug: target.siteSlug,
+      liveReleaseId: target.liveReleaseId,
+      autoPublish: target.autoPublish,
       total: counts[0]?.total ?? 0,
       live: live[0] ? presentRelease(live[0]) : null,
       releases: releases.map(presentRelease),
@@ -474,7 +506,7 @@ const makeSites = Effect.gen(function* () {
   });
 
   const requireRelease = Effect.fnUntraced(function* (
-    projectId: string,
+    targetId: string,
     releaseId: string,
     authorized: ReturnType<typeof sql>,
   ) {
@@ -485,13 +517,13 @@ const makeSites = Effect.gen(function* () {
         .where(
           and(
             eq(projectReleases.id, releaseId),
-            eq(projectReleases.applicationId, projectId),
+            eq(projectReleases.targetId, targetId),
             authorized,
           ),
         ),
     );
 
-    // Any release of the project, live or not; never another project's.
+    // Any release of the site, live or not; never another site's.
     if (!release) {
       return yield* Effect.fail(new AccessDeniedError(undefined));
     }
@@ -507,20 +539,20 @@ const makeSites = Effect.gen(function* () {
     projectId: string,
     releaseId: string,
   ) {
-    const { project, actor, authorized } = yield* scope(projectId);
-    const release = yield* requireRelease(projectId, releaseId, authorized);
+    const { project, actor, target, authorized } = yield* scope(projectId);
+    const release = yield* requireRelease(target.id, releaseId, authorized);
 
-    if (!project.siteSlug) {
+    if (!target.siteSlug) {
       return yield* Effect.fail(new AccessDeniedError(undefined));
     }
 
     yield* database.commit(
-      sql`${authorized} AND EXISTS (SELECT 1 FROM project_releases WHERE id = ${releaseId} AND application_id = ${projectId})`,
+      sql`${authorized} AND EXISTS (SELECT 1 FROM project_releases WHERE id = ${releaseId} AND target_id = ${target.id})`,
       [
         db
-          .update(applications)
+          .update(partTargets)
           .set({ liveReleaseId: releaseId, autoPublish: false })
-          .where(eq(applications.id, projectId)),
+          .where(eq(partTargets.id, target.id)),
         db.insert(auditEvents).values({
           id: crypto.randomUUID(),
           actorId: actor.id,
@@ -540,8 +572,8 @@ const makeSites = Effect.gen(function* () {
     projectId: string,
     releaseId: string,
   ) {
-    const { authorized } = yield* scope(projectId);
-    const release = yield* requireRelease(projectId, releaseId, authorized);
+    const { target, authorized } = yield* scope(projectId);
+    const release = yield* requireRelease(target.id, releaseId, authorized);
     const prefix = releaseKey(projectId, releaseId, '');
     const keys = yield* storage.list(prefix);
     const decoder = new TextDecoder();
@@ -568,8 +600,8 @@ const makeSites = Effect.gen(function* () {
     projectId: string,
     releaseId: string,
   ) {
-    const { project, authorized } = yield* scope(projectId);
-    const release = yield* requireRelease(projectId, releaseId, authorized);
+    const { project, target, authorized } = yield* scope(projectId);
+    const release = yield* requireRelease(target.id, releaseId, authorized);
     const prefix = releaseKey(projectId, releaseId, '');
     const keys = yield* storage.list(prefix);
     const files: Record<string, Uint8Array> = {
@@ -587,7 +619,7 @@ const makeSites = Effect.gen(function* () {
     }
 
     return {
-      filename: `${project.siteSlug ?? slugFromName(project.name)}-release-${release.number}.zip`,
+      filename: `${target.siteSlug ?? slugFromName(project.name)}-release-${release.number}.zip`,
       bytes: zipSync(files),
     };
   });

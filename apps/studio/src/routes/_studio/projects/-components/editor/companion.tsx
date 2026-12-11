@@ -19,6 +19,7 @@ import { PageCanvas } from './canvas/surface';
 
 export function CompanionBoard({
   projectId,
+  partId,
   pageId,
   name,
   onFocus,
@@ -28,6 +29,7 @@ export function CompanionBoard({
   contextMenu = true,
 }: {
   projectId: string;
+  partId: string;
   pageId: string;
   name: string;
   showTitle?: boolean;
@@ -36,7 +38,7 @@ export function CompanionBoard({
   editable?: boolean;
   contextMenu?: boolean;
 }) {
-  const query = useQuery(pageQueryOptions(projectId, pageId));
+  const query = useQuery(pageQueryOptions(projectId, partId, pageId));
 
   return (
     <section aria-label={`Page board ${name}`} className='w-max'>

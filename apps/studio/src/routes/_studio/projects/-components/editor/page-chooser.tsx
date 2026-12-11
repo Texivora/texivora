@@ -5,15 +5,17 @@ import { PageCanvas } from './canvas/surface';
 
 export function PageChooser({
   projectId,
+  partId,
   pages,
   onChoose,
 }: {
   projectId: string;
+  partId: string;
   pages: { id: string; name: string }[];
   onChoose: (id: string) => void;
 }) {
   const queries = useQueries({
-    queries: pages.map((page) => pageQueryOptions(projectId, page.id)),
+    queries: pages.map((page) => pageQueryOptions(projectId, partId, page.id)),
   });
 
   return (

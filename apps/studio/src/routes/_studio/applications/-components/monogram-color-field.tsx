@@ -86,7 +86,15 @@ export function MonogramColorField({
               <Pipette aria-hidden='true' className='size-4' />
             </Button>
           </PopoverTrigger>
-          <PopoverContent align='start' className='w-72'>
+          {/*
+            No exit animation: a popover closed during its open animation can
+            stay mounted, and inside the icon picker it would then take the
+            Escape meant to close the picker.
+          */}
+          <PopoverContent
+            align='start'
+            className='w-72 data-[state=closed]:animate-none!'
+          >
             <PopoverTitle className='sr-only'>Custom color</PopoverTitle>
             {/* Icons are opaque, so opacity is dropped. */}
             <ColorPicker01

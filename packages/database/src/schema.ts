@@ -170,13 +170,6 @@ export const applications = sqliteTable(
     faviconKey: text('favicon_key'),
     faviconUrl: text('favicon_url'),
     monogramColor: text('monogram_color'),
-    // The public subdomain of the project's published site.
-    siteSlug: text('site_slug'),
-    liveReleaseId: text('live_release_id'),
-    // Whether each page save publishes the site again while it is live.
-    autoPublish: integer('auto_publish', { mode: 'boolean' })
-      .notNull()
-      .default(false),
     // The canvas view pages open in; null uses the workspace's default.
     canvasView: text('canvas_view', { enum: ['page', 'overview', 'split'] }),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
@@ -185,9 +178,6 @@ export const applications = sqliteTable(
   },
   (table) => [
     index('applications_workspace_idx').on(table.workspaceId),
-    uniqueIndex('applications_site_slug_unique')
-      .on(table.siteSlug)
-      .where(sql`${table.siteSlug} IS NOT NULL`),
     unique('applications_scope_unique').on(table.id, table.workspaceId),
     check(
       'project_type_valid',
@@ -200,6 +190,94 @@ export const applications = sqliteTable(
   ],
 );
 
+/**
+ * Something a project contains: an app with its own pages, or its backend or
+ * content. A project's default Web app has the project's ID, as its Home page
+ * does.
+ */
+export const projectParts = sqliteTable(
+  'project_parts',
+  {
+    id: text().primaryKey(),
+    applicationId: text('application_id')
+      .notNull()
+      .references(() => applications.id),
+    kind: text({
+      enum: ['web', 'mobile', 'extension', 'backend', 'content'],
+    }).notNull(),
+    name: text().notNull(),
+    // App settings as JSON: base size class, navigation and entry page.
+    settings: text().notNull().default('{}'),
+    revision: integer().notNull().default(1),
+    // Archived parts keep their data; their pages and targets are closed.
+    archivedAt: integer('archived_at', { mode: 'timestamp_ms' }),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [
+    unique('project_parts_scope_unique').on(table.id, table.applicationId),
+    index('project_parts_application_idx').on(table.applicationId),
+    check(
+      'project_part_kind_valid',
+      sql`${table.kind} IN ('web', 'mobile', 'extension', 'backend', 'content')`,
+    ),
+    check('project_part_settings_json', sql`json_valid(${table.settings})`),
+    check('project_part_revision_positive', sql`${table.revision} > 0`),
+  ],
+);
+
+/**
+ * A platform an app part ships to. A `site` target holds the published
+ * site's address and live release. A default Web app's site target has the
+ * project's ID.
+ */
+export const partTargets = sqliteTable(
+  'part_targets',
+  {
+    id: text().primaryKey(),
+    partId: text('part_id').notNull(),
+    applicationId: text('application_id').notNull(),
+    platform: text({
+      enum: ['site', 'pwa', 'ios', 'android', 'chrome', 'firefox'],
+    }).notNull(),
+    settings: text().notNull().default('{}'),
+    revision: integer().notNull().default(1),
+    // The public subdomain of a published site.
+    siteSlug: text('site_slug'),
+    liveReleaseId: text('live_release_id'),
+    // Whether each page save publishes the site again while it is live.
+    autoPublish: integer('auto_publish', { mode: 'boolean' })
+      .notNull()
+      .default(false),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.partId, table.applicationId],
+      foreignColumns: [projectParts.id, projectParts.applicationId],
+    }),
+    uniqueIndex('part_targets_platform_unique').on(
+      table.partId,
+      table.platform,
+    ),
+    uniqueIndex('part_targets_site_slug_unique')
+      .on(table.siteSlug)
+      .where(sql`${table.siteSlug} IS NOT NULL`),
+    check(
+      'part_target_platform_valid',
+      sql`${table.platform} IN ('site', 'pwa', 'ios', 'android', 'chrome', 'firefox')`,
+    ),
+    check('part_target_settings_json', sql`json_valid(${table.settings})`),
+    check('part_target_revision_positive', sql`${table.revision} > 0`),
+  ],
+);
+
 export const projectPages = sqliteTable(
   'project_pages',
   {
@@ -207,6 +285,9 @@ export const projectPages = sqliteTable(
     applicationId: text('application_id')
       .notNull()
       .references(() => applications.id),
+    // The app part the page belongs to. Required and kept in the page's
+    // project by triggers, because SQLite cannot add a required column.
+    partId: text('part_id').references(() => projectParts.id),
     name: text().notNull(),
     revision: integer().notNull().default(1),
     // Pinned at first publish, so renaming a page keeps its public URL.
@@ -219,7 +300,7 @@ export const projectPages = sqliteTable(
   (table) => [
     unique('project_pages_scope_unique').on(table.id, table.applicationId),
     uniqueIndex('project_pages_slug_unique')
-      .on(table.applicationId, table.slug)
+      .on(table.partId, table.slug)
       .where(sql`${table.slug} IS NOT NULL AND ${table.deletedAt} IS NULL`),
     index('project_pages_application_idx').on(
       table.applicationId,
@@ -255,7 +336,7 @@ export const pageRevisions = sqliteTable(
   ],
 );
 
-/** An immutable published snapshot of a project's pages. */
+/** An immutable published snapshot of an app's pages for one target. */
 export const projectReleases = sqliteTable(
   'project_releases',
   {
@@ -263,6 +344,9 @@ export const projectReleases = sqliteTable(
     applicationId: text('application_id')
       .notNull()
       .references(() => applications.id),
+    // Required and kept in the release's project by triggers.
+    targetId: text('target_id').references(() => partTargets.id),
+    // Counts per target.
     number: integer().notNull(),
     actorId: text('actor_id')
       .notNull()
@@ -278,8 +362,8 @@ export const projectReleases = sqliteTable(
       .default(sql`(unixepoch() * 1000)`),
   },
   (table) => [
-    unique('project_releases_number_unique').on(
-      table.applicationId,
+    uniqueIndex('project_releases_number_unique').on(
+      table.targetId,
       table.number,
     ),
     check('project_release_number_positive', sql`${table.number} > 0`),

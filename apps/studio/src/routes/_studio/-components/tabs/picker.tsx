@@ -1,7 +1,6 @@
 import { useHotkey } from '@tanstack/react-hotkeys';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useRouteContext } from '@tanstack/react-router';
-import { supportsPages } from '@texivora/kernel';
 import {
   Command,
   CommandEmpty,
@@ -33,6 +32,7 @@ import {
   applicationQueryOptions,
   workspaceQueryOptions,
 } from '../../-utils/queries';
+import { webApp } from '../../projects/-utils/parts';
 import { useStudioTabs } from './state';
 
 export function StudioCommand() {
@@ -43,14 +43,18 @@ export function StudioCommand() {
   const destination = useSettingsLink();
   const { applicationId, selectedId } = useWorkspace();
   const { projectCreation } = useRouteContext({ from: '/_studio' });
+  // Owned projects with a Web app, which new pages are added to.
   const ownedProjects =
-    projects.data?.filter(
-      (project) =>
-        supportsPages(project.type) &&
+    projects.data?.flatMap((project) => {
+      const web = webApp(project.parts);
+
+      return web &&
         workspaces.data?.some(
           (workspace) => workspace.id === project.workspaceId,
-        ),
-    ) ?? [];
+        )
+        ? [{ ...project, web }]
+        : [];
+    }) ?? [];
 
   useHotkey(studioKeys.search, () => tabs.setCommandOpen(!tabs.commandOpen), {
     ignoreInputs: false,
@@ -135,7 +139,7 @@ export function StudioCommand() {
                       });
                     } else {
                       openTab(
-                        `/projects/${project.id}/pages/${project.id}?panel=new-page`,
+                        `/projects/${project.id}/apps/${project.web.id}/pages/${project.web.id}?panel=new-page`,
                       );
                     }
                   }}

@@ -25,12 +25,19 @@ const securityHeaders = {
 const platformNotFound =
   '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Site not found</title></head><body><h1>Site not found</h1><p>No published site lives at this address.</p></body></html>';
 
-// A site is published only while its project can have pages, its workspace
-// exists and it has a live release.
-const publishedSite = `applications.site_slug = ?
-         AND applications.live_release_id IS NOT NULL
-         AND workspaces.deleted_at IS NULL
-         AND applications.project_type IN ('application', 'static-site')`;
+// A site is a site target. It is published only while its app is not
+// archived, its workspace exists and it has a live release.
+const sites = `part_targets
+       JOIN project_parts
+         ON project_parts.id = part_targets.part_id
+        AND project_parts.application_id = part_targets.application_id
+       JOIN applications ON applications.id = part_targets.application_id
+       JOIN workspaces ON workspaces.id = applications.workspace_id`;
+const publishedSite = `part_targets.site_slug = ?
+         AND part_targets.platform = 'site'
+         AND part_targets.live_release_id IS NOT NULL
+         AND project_parts.archived_at IS NULL
+         AND workspaces.deleted_at IS NULL`;
 
 /**
  * The release a host serves: the live release, or for a version address
@@ -45,24 +52,23 @@ function findRelease(
     site.releaseNumber === undefined
       ? db
           .prepare(
-            `SELECT applications.id AS projectId, project_releases.id AS releaseId,
-              1 AS live
-       FROM applications
-       JOIN workspaces ON workspaces.id = applications.workspace_id
+            `SELECT part_targets.application_id AS projectId,
+              project_releases.id AS releaseId, 1 AS live
+       FROM ${sites}
        JOIN project_releases
-         ON project_releases.id = applications.live_release_id
-        AND project_releases.application_id = applications.id
+         ON project_releases.id = part_targets.live_release_id
+        AND project_releases.target_id = part_targets.id
        WHERE ${publishedSite}`,
           )
           .bind(site.slug)
       : db
           .prepare(
-            `SELECT applications.id AS projectId, project_releases.id AS releaseId,
-              project_releases.id = applications.live_release_id AS live
-       FROM applications
-       JOIN workspaces ON workspaces.id = applications.workspace_id
+            `SELECT part_targets.application_id AS projectId,
+              project_releases.id AS releaseId,
+              project_releases.id = part_targets.live_release_id AS live
+       FROM ${sites}
        JOIN project_releases
-         ON project_releases.application_id = applications.id
+         ON project_releases.target_id = part_targets.id
         AND project_releases.number = ?
        WHERE ${publishedSite}`,
           )

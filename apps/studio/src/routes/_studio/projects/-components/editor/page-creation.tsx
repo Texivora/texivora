@@ -23,9 +23,11 @@ const schema = z.object({ name: pageName });
 
 export function PageCreation({
   projectId,
+  partId,
   open,
 }: {
   projectId: string;
+  partId: string;
   open: boolean;
 }) {
   const navigate = useNavigate();
@@ -56,10 +58,10 @@ export function PageCreation({
 
       try {
         const page = await createPage({
-          data: { projectId, name: value.name },
+          data: { projectId, partId, name: value.name },
         });
         await queryClient.invalidateQueries({
-          queryKey: pagesQueryOptions(projectId).queryKey,
+          queryKey: pagesQueryOptions(projectId, partId).queryKey,
         });
         form.reset();
 
@@ -71,8 +73,8 @@ export function PageCreation({
 
         await tabs.navigate(
           router.buildLocation({
-            to: '/projects/$projectId/pages/$pageId',
-            params: { projectId, pageId: page.id },
+            to: '/projects/$projectId/apps/$partId/pages/$pageId',
+            params: { projectId, partId, pageId: page.id },
             search: (previous) => ({
               ...previous,
               panel: undefined,

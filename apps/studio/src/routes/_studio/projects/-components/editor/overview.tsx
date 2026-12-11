@@ -17,6 +17,7 @@ import { PageMenu } from './page-menu';
 
 export function OverviewCanvas({
   projectId,
+  partId,
   pageId,
   pages,
   onFocus,
@@ -24,6 +25,7 @@ export function OverviewCanvas({
   tool,
 }: {
   projectId: string;
+  partId: string;
   pageId: string;
   pages: { id: string; name: string; revision: number }[];
   tool: 'select' | PageNode['type'];
@@ -124,6 +126,7 @@ export function OverviewCanvas({
   return (
     <PageMenu
       projectId={projectId}
+      partId={partId}
       count={pages.length}
       onDeleted={() => undefined}
     >
@@ -137,6 +140,7 @@ export function OverviewCanvas({
           <PageMenu
             key={page.id}
             projectId={projectId}
+            partId={partId}
             page={page}
             count={pages.length}
             onDeleted={(id, remaining) => {
@@ -166,6 +170,7 @@ export function OverviewCanvas({
                 >
                   <CompanionBoard
                     projectId={projectId}
+                    partId={partId}
                     pageId={page.id}
                     name={page.name}
                     showTitle={false}

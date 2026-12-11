@@ -233,7 +233,7 @@ test('dialogs become drawers on phones and keep their actions on screen @polish'
     ],
     [
       applicationUrl
-        .split('/pages/')[0]!
+        .split('/apps/')[0]!
         .replace('/projects/', '/settings/applications/'),
       'Save project',
     ],

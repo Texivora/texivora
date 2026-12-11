@@ -42,10 +42,10 @@ export function AppearanceInspector({
   document: PageDocument;
   onChange: (node: PageNode) => void;
 }) {
-  const { projectId } = useParams({ strict: false });
+  const { projectId, partId } = useParams({ strict: false });
   const pages = useQuery({
-    ...pagesQueryOptions(projectId ?? ''),
-    enabled: !!projectId,
+    ...pagesQueryOptions(projectId ?? '', partId ?? ''),
+    enabled: !!projectId && !!partId,
   });
   const [actionType, setActionType] = useState(
     node.action?.type === 'navigate' ? 'page' : node.action ? 'url' : 'none',

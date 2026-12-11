@@ -23,7 +23,9 @@ test('application pages edit, reorder, reload and preserve data across profiles'
   );
   const workspace = await createWorkspace(page, 'Editor workspace');
   const url = await createApplication(page, workspace, 'My application');
-  await expect(page).toHaveURL(/\/projects\/[0-9a-f-]+\/pages\/[0-9a-f-]+$/);
+  await expect(page).toHaveURL(
+    /\/projects\/[0-9a-f-]+\/apps\/[0-9a-f-]+\/pages\/[0-9a-f-]+$/,
+  );
   await expect(page.getByRole('form', { name: 'Page editor' })).toBeVisible();
   await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(
     'Home',
