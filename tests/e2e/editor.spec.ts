@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import {
+  chooseProjectType,
   createAccount,
   createApplication,
   createWorkspace,
@@ -71,10 +72,7 @@ test('application pages edit, reorder, reload and preserve data across profiles'
   await page.getByRole('button', { name: 'Save page', exact: true }).click();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('page-editor.png') });
-  await page
-    .getByRole('combobox', { name: 'Project type', exact: true })
-    .click();
-  await page.getByRole('option', { name: 'API/backend', exact: true }).click();
+  await chooseProjectType(page, 'API/backend');
   await page
     .getByRole('alertdialog')
     .getByRole('button', { name: 'Change to API/backend', exact: true })
@@ -84,10 +82,7 @@ test('application pages edit, reorder, reload and preserve data across profiles'
   ).toBeVisible();
   await page.reload();
   await waitForHydration(page);
-  await page
-    .getByRole('combobox', { name: 'Project type', exact: true })
-    .click();
-  await page.getByRole('option', { name: 'Static site', exact: true }).click();
+  await chooseProjectType(page, 'Static site');
   await page
     .getByRole('alertdialog')
     .getByRole('button', { name: 'Change to Static site', exact: true })

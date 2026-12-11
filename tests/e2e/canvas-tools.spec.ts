@@ -5,6 +5,7 @@ import {
   createWorkspace,
   dismissPublishOffer,
   pageWidth,
+  placeElement,
 } from './helpers';
 
 async function center(locator: Locator) {
@@ -169,4 +170,73 @@ test('distributes three or more elements evenly', async ({ page }) => {
       .map((box, index) => (box.left - boxes[index]!.right) / scale);
   });
   expect(Math.abs(gaps[0]! - gaps[1]!)).toBeLessThanOrEqual(1);
+});
+
+test('rotates, colors and removes borders, and selects all with a shortcut', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await createAccount(
+    page,
+    `canvas-style-${crypto.randomUUID()}@example.test`,
+    'Canvas owner',
+  );
+  const workspace = await createWorkspace(page, 'Canvas style workspace');
+  await createApplication(page, workspace, 'Canvas style');
+  await page.keyboard.press('Control+b');
+  const canvas = page.getByLabel('Page canvas', { exact: true });
+  const inspector = page.getByRole('complementary', {
+    name: 'Element inspector',
+    exact: true,
+  });
+  await placeElement(page, 'Rectangle', 100, 100, 200, 100);
+  const shape = canvas.locator('[data-element-type="rectangle"]').last();
+
+  // Typing a rotation turns the element around its center.
+  await inspector.getByLabel('Rotation', { exact: true }).fill('45');
+  await expect(shape).toHaveAttribute('style', /rotate\(45deg\)/);
+  // Dragging the handle a quarter turn from the top to the right side.
+  await inspector.getByLabel('Rotation', { exact: true }).fill('0');
+  const handle = (await canvas
+    .getByRole('button', { name: 'Rotate', exact: true })
+    .boundingBox())!;
+  const box = (await shape.boundingBox())!;
+  const middle = { x: box.x + box.width / 2, y: box.y + box.height / 2 };
+  await page.mouse.move(
+    handle.x + handle.width / 2,
+    handle.y + handle.height / 2,
+  );
+  await page.mouse.down();
+  await page.keyboard.down('Shift');
+  await page.mouse.move(middle.x + 200, middle.y, { steps: 8 });
+  await page.keyboard.up('Shift');
+  await page.mouse.up();
+  await expect(inspector.getByLabel('Rotation', { exact: true })).toHaveValue(
+    '90',
+  );
+
+  // Colors come from the color picker.
+  await inspector
+    .getByRole('button', { name: 'Fill color', exact: true })
+    .click();
+  await page.getByLabel('Hex value', { exact: true }).fill('#ff0000');
+  await page.keyboard.press('Escape');
+  await expect(shape).toHaveCSS('background-color', 'rgb(255, 0, 0)');
+
+  // A border can be taken off again.
+  await inspector.getByLabel('Border width', { exact: true }).fill('4');
+  // Computed widths follow the canvas zoom, so check the style itself.
+  await expect(shape).toHaveAttribute('style', /border-width: 4px/);
+  await inspector
+    .getByRole('button', { name: 'Remove border', exact: true })
+    .click();
+  await expect(shape).not.toHaveAttribute('style', /border-width/);
+
+  // Select all takes every element on the page.
+  await placeElement(page, 'Circle', 500, 100, 100, 100);
+  await canvas.focus();
+  await page.keyboard.press('Control+a');
+  await expect(
+    page.getByRole('heading', { name: '2 elements selected' }),
+  ).toBeVisible();
 });

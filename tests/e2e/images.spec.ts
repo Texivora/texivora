@@ -91,7 +91,11 @@ test('application icons default to a monogram and can be uploaded and switched',
   await picker.getByLabel('Blue', { exact: true }).check();
   await picker.getByRole('button', { name: 'Use monogram' }).click();
   await expect(inUse).toBeVisible();
-  await picker.getByLabel('Custom color', { exact: true }).fill('#facc16');
+  await picker
+    .getByRole('button', { name: 'Custom color', exact: true })
+    .click();
+  await page.getByLabel('Hex value', { exact: true }).fill('#facc16');
+  await page.keyboard.press('Escape');
   await picker.getByRole('button', { name: 'Save color' }).click();
   await expect(inUse).toBeVisible();
   await page.keyboard.press('Escape');

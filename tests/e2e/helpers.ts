@@ -165,3 +165,13 @@ export async function dismissPublishOffer(page: Page) {
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
 }
+
+/** Picks a project type from the project header's actions menu. */
+export async function chooseProjectType(page: Page, type: string) {
+  await page
+    .locator('main [data-slot="page-header"]')
+    .getByRole('button', { name: 'Project actions', exact: true })
+    .click();
+  await page.getByRole('menuitem', { name: /^Project type/ }).click();
+  await page.getByRole('menuitemradio', { name: type, exact: true }).click();
+}

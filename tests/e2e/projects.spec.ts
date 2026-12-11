@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import {
+  chooseProjectType,
   createAccount,
   createWorkspace,
   showProjectTools,
@@ -126,8 +127,7 @@ test('project creation preserves drafts across type selection and changes profil
     )
     .toBe(true);
   await page.screenshot({ path: testInfo.outputPath('project-shell.png') });
-  await page.getByRole('combobox', { name: 'Project type' }).click();
-  await page.getByRole('option', { name: 'CMS', exact: true }).click();
+  await chooseProjectType(page, 'CMS');
   const confirmation = page.getByRole('alertdialog');
   await expect(confirmation.getByRole('figure')).toHaveAccessibleName(
     'Project type changes from Application to CMS',
@@ -156,10 +156,9 @@ test('project creation preserves drafts across type selection and changes profil
   await confirmation.getByRole('button', { name: 'Keep Application' }).click();
   await expect(confirmation).toHaveCount(0);
   await expect(
-    page.getByRole('combobox', { name: 'Project type' }),
+    page.getByRole('button', { name: 'Project actions', exact: true }),
   ).toBeFocused();
-  await page.getByRole('combobox', { name: 'Project type' }).click();
-  await page.getByRole('option', { name: 'CMS', exact: true }).click();
+  await chooseProjectType(page, 'CMS');
   await confirmation
     .getByRole('button', { name: 'Change to CMS', exact: true })
     .click();
