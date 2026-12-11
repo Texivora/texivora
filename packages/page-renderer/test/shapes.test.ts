@@ -150,3 +150,22 @@ it('links a combined shape from its outline only', () => {
   expect(html).not.toContain('aria-hidden="true"><a');
   expect(css).toContain('.path a{pointer-events:visiblePainted');
 });
+
+it('sends links to a part of a combined shape to the whole shape', () => {
+  const document = page('subtract', [{ ...left, name: 'Hero' }, right]);
+  document.nodes.push({
+    id: 'link',
+    parentId: 'root',
+    type: 'text',
+    text: 'Go',
+    variant: 'paragraph',
+    action: { type: 'scrollTo', nodeId: 'right' },
+    ...placedGeometry({ x: 0, y: 300, width: 100, height: 40 }),
+  });
+  const { html } = renderPage(document);
+  const target = /href="#([^"]+)"/.exec(html)?.[1];
+
+  expect(target).toBe('node-shape');
+  expect(html).toContain(`id="${target}"`);
+  expect(html).not.toContain('id="hero"');
+});

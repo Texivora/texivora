@@ -67,9 +67,31 @@ function declarations(style: Style) {
 }
 
 /**
+ * The outermost combined shape an element is part of. Its parts are not
+ * published on their own, so links to them lead to the whole shape.
+ */
+function publishedTarget(document: PageDocument, nodeId: string) {
+  let target = nodeId;
+  let node = document.nodes.find((item) => item.id === nodeId);
+
+  while (node?.parentId) {
+    const parent = document.nodes.find((item) => item.id === node!.parentId);
+
+    if (parent?.type === 'rectangle' && parent.operation) {
+      target = parent.id;
+    }
+
+    node = parent;
+  }
+
+  return target;
+}
+
+/**
  * The anchor of each element: its section name, for the first element in
  * rendering order with that name, or a stable ID-based anchor for elements a
- * `scrollTo` action targets that have no section of their own.
+ * `scrollTo` action targets that have no section of their own. Parts of a
+ * combined shape share the shape's anchor.
  */
 export function sectionAnchors(document: PageDocument) {
   const anchors = new Map<string, string>();
@@ -78,7 +100,11 @@ export function sectionAnchors(document: PageDocument) {
   for (const node of treeOrder(document.nodes)) {
     const section = node.name ? sectionId(node.name) : '';
 
-    if (section && !taken.has(section)) {
+    if (
+      section &&
+      !taken.has(section) &&
+      publishedTarget(document, node.id) === node.id
+    ) {
       taken.add(section);
       anchors.set(node.id, section);
     }
@@ -88,12 +114,20 @@ export function sectionAnchors(document: PageDocument) {
     const action = node.action;
 
     if (
-      action?.type === 'scrollTo' &&
-      !anchors.has(action.nodeId) &&
-      document.nodes.some((item) => item.id === action.nodeId)
+      action?.type !== 'scrollTo' ||
+      anchors.has(action.nodeId) ||
+      !document.nodes.some((item) => item.id === action.nodeId)
     ) {
-      anchors.set(action.nodeId, `node-${action.nodeId}`);
+      continue;
     }
+
+    const target = publishedTarget(document, action.nodeId);
+
+    if (!anchors.has(target)) {
+      anchors.set(target, `node-${target}`);
+    }
+
+    anchors.set(action.nodeId, anchors.get(target)!);
   }
 
   return anchors;
