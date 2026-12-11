@@ -1,6 +1,7 @@
 import type {
   PageDocument,
   PageNode,
+  PagePosition,
   PageSize,
   ShapeOperation,
 } from '@texivora/kernel';
@@ -43,7 +44,7 @@ function length(size: PageSize, available: number) {
 
 /** Where a shape sits in its combined shape, following its anchors. */
 export function shapeBox(node: PageNode, parent: Size): Box {
-  const position = node.position ?? {
+  const position: Omit<PagePosition, 'mode'> = node.position ?? {
     x: 0,
     y: 0,
     horizontal: 'left' as const,
@@ -51,11 +52,11 @@ export function shapeBox(node: PageNode, parent: Size): Box {
   };
   const width =
     position.horizontal === 'stretch'
-      ? parent.width - 2 * position.x
+      ? parent.width - position.x - (position.right ?? position.x)
       : length(node.width, parent.width);
   const height =
     position.vertical === 'stretch'
-      ? parent.height - 2 * position.y
+      ? parent.height - position.y - (position.bottom ?? position.y)
       : length(node.height, parent.height);
 
   function start(

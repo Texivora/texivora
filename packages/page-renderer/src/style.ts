@@ -2,6 +2,7 @@ import type {
   PageDocument,
   PageLayout,
   PageNode,
+  PagePosition,
   PageSize,
 } from '@texivora/kernel';
 import { contentHeight } from './length';
@@ -49,7 +50,7 @@ function sizeStyle(
 
 /** CSS offsets for an absolutely placed element, following its anchors. */
 function placement(node: PageNode, box: Box | null | undefined) {
-  const position = node.position ?? {
+  const position: Omit<PagePosition, 'mode'> = node.position ?? {
     mode: 'absolute' as const,
     x: 0,
     y: 0,
@@ -72,14 +73,24 @@ function placement(node: PageNode, box: Box | null | undefined) {
         : horizontal === 'center'
           ? `calc(50% + ${x}px)`
           : undefined,
-    right: horizontal === 'right' || horizontal === 'stretch' ? x : undefined,
+    right:
+      horizontal === 'right'
+        ? x
+        : horizontal === 'stretch'
+          ? (position.right ?? x)
+          : undefined,
     top:
       vertical === 'top' || vertical === 'stretch'
         ? y
         : vertical === 'center'
           ? `calc(50% + ${y}px)`
           : undefined,
-    bottom: vertical === 'bottom' || vertical === 'stretch' ? y : undefined,
+    bottom:
+      vertical === 'bottom'
+        ? y
+        : vertical === 'stretch'
+          ? (position.bottom ?? y)
+          : undefined,
     transform:
       horizontal === 'center' || vertical === 'center'
         ? `translate(${translate.join(', ')})`

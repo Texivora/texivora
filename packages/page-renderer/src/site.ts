@@ -5,7 +5,7 @@ import { escapeHtml, renderPage } from './html';
  * Bumped whenever output for the same document changes, so a release
  * records which renderer built it.
  */
-export const rendererVersion = 5;
+export const rendererVersion = 6;
 
 export type SitePage = {
   id: string;

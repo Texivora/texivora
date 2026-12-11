@@ -205,6 +205,10 @@ export function renderPage(
         height: undefined,
         maxHeight: undefined,
         minHeight: `max(${contentHeight(document, node.id)}px, 100vh)`,
+        // The children's box grows to the page's height, so elements pinned
+        // to the bottom or center follow the window.
+        display: 'flex',
+        flexDirection: 'column',
       });
     }
 
@@ -230,7 +234,13 @@ export function renderPage(
         `<svg class="path" viewBox="0 0 ${size(node.width)} ${size(node.height)}" preserveAspectRatio="none"${link ? '' : ' aria-hidden="true"'}>${link ? `<a href="${escapeHtml(link)}" aria-label="${escapeHtml(label)}">${path}</a>` : path}</svg>`,
       );
     } else if (node.type === 'rectangle') {
-      rules.push(`.c${index}{${declarations(childrenStyle(node))}}`);
+      rules.push(
+        `.c${index}{${declarations({
+          ...childrenStyle(node),
+          ...(isRoot &&
+            options.fillWindow && { height: undefined, flex: '1 0 auto' }),
+        })}}`,
+      );
 
       const children = document.nodes
         .filter((child) => child.parentId === node.id)

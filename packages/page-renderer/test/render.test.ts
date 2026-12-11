@@ -1,6 +1,9 @@
 import {
+  createPageDocument,
+  emptyLayout,
   type PageDocument,
   pageDocument,
+  placedGeometry,
   positionedPageDocument,
 } from '@texivora/kernel';
 import { describe, expect, it } from 'vite-plus/test';
@@ -227,4 +230,48 @@ describe('page renderer', () => {
       height: 'fit-content',
     });
   });
+});
+
+it('insets stretched elements from each side, and older ones evenly', () => {
+  const document = createPageDocument();
+  document.nodes.push(
+    {
+      id: 'both',
+      parentId: 'root',
+      type: 'rectangle',
+      layout: emptyLayout,
+      text: '',
+      ...placedGeometry({ x: 0, y: 0, width: 10, height: 10 }),
+      position: {
+        mode: 'absolute',
+        x: 100,
+        y: 0,
+        horizontal: 'stretch',
+        vertical: 'top',
+        right: 1100,
+      },
+    },
+    {
+      id: 'even',
+      parentId: 'root',
+      type: 'rectangle',
+      layout: emptyLayout,
+      text: '',
+      ...placedGeometry({ x: 0, y: 0, width: 10, height: 10 }),
+      position: {
+        mode: 'absolute',
+        x: 40,
+        y: 0,
+        horizontal: 'stretch',
+        vertical: 'top',
+      },
+    },
+  );
+  const { css } = renderPage(document, { fillWindow: true });
+
+  expect(css).toContain('left:100px;right:1100px');
+  expect(css).toContain('left:40px;right:40px');
+  // The root's children fill the window, for bottom and center pins.
+  expect(css).toMatch(/\.e0\{[^}]*display:flex;flex-direction:column/);
+  expect(css).toMatch(/\.c0\{[^}]*flex:1 0 auto/);
 });
