@@ -127,6 +127,8 @@ const base = {
   width: pageSize,
   height: pageSize,
   position: pagePosition.optional(),
+  /** Clockwise turn in degrees around the element's center. */
+  rotation: z.number().min(-360).max(360).optional(),
 };
 
 export const pageNode = z.discriminatedUnion('type', [
