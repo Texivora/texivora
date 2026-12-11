@@ -84,7 +84,9 @@ import { duplicateSelection, selectionRoots } from '../../-utils/selection';
 import {
   canCombine,
   combineLayers,
+  fitCombinedShapes,
   isShapeAction,
+  resizeCombinedShape,
   shapeOperationOf,
 } from '../../-utils/shapes';
 import { canvasBackends } from './canvas/backends';
@@ -326,7 +328,7 @@ export function PageEditorForm({
   });
 
   function update(value: PageDocument) {
-    const parsed = pageDocument.safeParse(value);
+    const parsed = pageDocument.safeParse(fitCombinedShapes(value));
 
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? 'This page is invalid.');
@@ -753,13 +755,7 @@ export function PageEditorForm({
     arrangeable,
     onAction: action,
     onPageChange: (next) => update(next),
-    onChange: (node) =>
-      update({
-        ...document,
-        nodes: document.nodes.map((item) =>
-          item.id === node.id ? node : item,
-        ),
-      }),
+    onChange: (node) => update(resizeCombinedShape(document, node)),
     onLayoutDirection: (direction) =>
       update(
         changeLayoutDirection(

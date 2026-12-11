@@ -1,9 +1,13 @@
 import {
+  anchoredPosition,
   isShape,
   type PageDocument,
+  type PageNode,
+  type PageSize,
   type ShapeOperation,
   shapeOperation,
 } from '@texivora/kernel';
+import { shapeBounds, shapeBox } from '@texivora/page-renderer';
 import { groupLayers, type LayerBounds } from './layers';
 import { selectionRoots } from './selection';
 
@@ -15,6 +19,69 @@ export const shapeLabels: Record<ShapeOperation, string> = {
   intersect: 'Intersect',
   exclude: 'Exclude',
 };
+
+/** Resizing a combined shape scales its editable operands with its box. */
+export function resizeCombinedShape(document: PageDocument, next: PageNode) {
+  const previous = document.nodes.find((node) => node.id === next.id);
+  const replacements = new Map([[next.id, next]]);
+
+  if (
+    previous?.type === 'rectangle' &&
+    previous.operation &&
+    previous.width.mode === 'fixed' &&
+    previous.height.mode === 'fixed' &&
+    next.width.mode === 'fixed' &&
+    next.height.mode === 'fixed'
+  ) {
+    const x = next.width.value / previous.width.value;
+    const y = next.height.value / previous.height.value;
+
+    function scaleChildren(parentId: string) {
+      for (const node of document.nodes.filter(
+        (item) => item.parentId === parentId,
+      )) {
+        replacements.set(node.id, {
+          ...node,
+          width: scaleShapeSize(node.width, x),
+          height: scaleShapeSize(node.height, y),
+          ...(node.position && {
+            position: {
+              ...node.position,
+              x: node.position.x * x,
+              y: node.position.y * y,
+            },
+          }),
+          ...(node.appearance?.radius !== undefined && {
+            appearance: {
+              ...node.appearance,
+              radius: node.appearance.radius * Math.min(x, y),
+            },
+          }),
+        });
+        scaleChildren(node.id);
+      }
+    }
+
+    if (x !== 1 || y !== 1) {
+      scaleChildren(next.id);
+    }
+  }
+
+  return {
+    ...document,
+    nodes: document.nodes.map((node) => replacements.get(node.id) ?? node),
+  };
+}
+
+/** Percentages already follow the scaled parent; fixed lengths scale once. */
+function scaleShapeSize(size: PageSize, scale: number): PageSize {
+  return {
+    ...size,
+    ...(size.mode === 'fixed' && { value: size.value * scale }),
+    ...(size.min !== undefined && { min: size.min * scale }),
+    ...(size.max !== undefined && { max: size.max * scale }),
+  };
+}
 
 /** The operation a shape action applies. */
 export function shapeOperationOf(action: ShapeAction) {
@@ -133,4 +200,135 @@ export function combineLayers(
     },
     ids: [id],
   };
+}
+
+/** Below this, a combined shape already fits its outline. */
+const fitTolerance = 0.01;
+
+/** How far a combined shape's own offset moves when its box changes. */
+function offsetShift(
+  anchor: string,
+  start: number,
+  size: number,
+  previousSize: number,
+) {
+  if (anchor === 'right' || anchor === 'bottom') {
+    return previousSize - start - size;
+  }
+
+  if (anchor === 'center') {
+    return start + size / 2 - previousSize / 2;
+  }
+
+  return start;
+}
+
+/**
+ * Fits one combined shape's box to its outline, so it selects and moves by
+ * the shape it makes rather than by the shapes it was made from. The shapes
+ * inside move the other way, so nothing moves on the page.
+ */
+function fitCombinedShape(document: PageDocument, id: string) {
+  const node = document.nodes.find((item) => item.id === id);
+  const bounds = shapeBounds(document, id);
+
+  if (
+    node?.type !== 'rectangle' ||
+    !node.position ||
+    !bounds ||
+    node.width.mode !== 'fixed' ||
+    node.height.mode !== 'fixed' ||
+    node.position.horizontal === 'stretch' ||
+    node.position.vertical === 'stretch'
+  ) {
+    return document;
+  }
+
+  const width = node.width;
+  const height = node.height;
+  const size = { width: width.value, height: height.value };
+
+  if (
+    Math.abs(bounds.x) < fitTolerance &&
+    Math.abs(bounds.y) < fitTolerance &&
+    Math.abs(bounds.width - size.width) < fitTolerance &&
+    Math.abs(bounds.height - size.height) < fitTolerance
+  ) {
+    return document;
+  }
+
+  const fitted = { width: bounds.width, height: bounds.height };
+  const { position } = node;
+
+  return {
+    ...document,
+    nodes: document.nodes.map((item): PageNode => {
+      if (item.id === id) {
+        return {
+          ...node,
+          width: { ...width, value: fitted.width },
+          height: { ...height, value: fitted.height },
+          position: {
+            ...position,
+            x:
+              position.x +
+              offsetShift(
+                position.horizontal,
+                bounds.x,
+                bounds.width,
+                size.width,
+              ),
+            y:
+              position.y +
+              offsetShift(
+                position.vertical,
+                bounds.y,
+                bounds.height,
+                size.height,
+              ),
+          },
+        };
+      }
+
+      if (item.parentId !== id || !item.position) {
+        return item;
+      }
+
+      const box = shapeBox(item, size);
+
+      return {
+        ...item,
+        position: anchoredPosition(
+          item.position,
+          { ...box, x: box.x - bounds.x, y: box.y - bounds.y },
+          fitted,
+        ),
+      };
+    }),
+  };
+}
+
+/** How deep an element sits in the page, the root being 0. */
+function depth(document: PageDocument, node: PageNode) {
+  let level = 0;
+  let parentId = node.parentId;
+
+  while (parentId) {
+    level += 1;
+    parentId =
+      document.nodes.find((item) => item.id === parentId)?.parentId ?? null;
+  }
+
+  return level;
+}
+
+/**
+ * Fits every combined shape on a page to its outline, innermost first,
+ * after any change that may have reshaped one.
+ */
+export function fitCombinedShapes(document: PageDocument) {
+  return document.nodes
+    .filter((node) => node.type === 'rectangle' && node.operation)
+    .sort((a, b) => depth(document, b) - depth(document, a))
+    .reduce((page, node) => fitCombinedShape(page, node.id), document);
 }

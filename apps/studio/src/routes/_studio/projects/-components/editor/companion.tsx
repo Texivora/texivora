@@ -9,6 +9,7 @@ import {
   pageFormValues,
   pageQueryOptions,
 } from '../../-utils/pages';
+import { fitCombinedShapes, resizeCombinedShape } from '../../-utils/shapes';
 import { PageCanvas } from './canvas/surface';
 
 export function CompanionBoard({
@@ -116,7 +117,7 @@ function CompanionEditor({
   const document = useStore(form.store, (state) => state.values.document);
 
   function update(next: typeof document, selected?: string) {
-    const parsed = pageDocument.safeParse(next);
+    const parsed = pageDocument.safeParse(fitCombinedShapes(next));
 
     if (parsed.success) {
       form.setFieldValue('document', parsed.data);
@@ -147,17 +148,7 @@ function CompanionEditor({
 
         return result.id;
       }}
-      onChange={(node) =>
-        update(
-          {
-            ...document,
-            nodes: document.nodes.map((item) =>
-              item.id === node.id ? node : item,
-            ),
-          },
-          node.id,
-        )
-      }
+      onChange={(node) => update(resizeCombinedShape(document, node), node.id)}
       onChangeNodes={(nodes) =>
         update(
           {

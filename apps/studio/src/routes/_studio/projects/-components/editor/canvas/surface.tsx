@@ -5,7 +5,11 @@ import {
 } from '@texivora/ui/components/context-menu';
 import { cn } from '@texivora/ui/lib/utils';
 import { type Ref, useId, useState } from 'react';
-import { canCombine, shapeOwner } from '../../../-utils/shapes';
+import {
+  canCombine,
+  resizeCombinedShape,
+  shapeOwner,
+} from '../../../-utils/shapes';
 import { CanvasElement } from './element';
 import type { drawBox } from './geometry';
 import { useCanvasGestures } from './gestures';
@@ -64,7 +68,23 @@ export function PageCanvas({
       onChange,
       onSelect,
     });
-  const root = model.nodes.find((node) => node.parentId === null)!;
+  const resizing =
+    draft && !draft.creating
+      ? model.nodes.find((node) => node.id === draft.id)
+      : undefined;
+  const displayed =
+    resizing && draft && resizing.type === 'rectangle' && resizing.operation
+      ? resizeCombinedShape(model, {
+          ...resizing,
+          width: { ...resizing.width, mode: 'fixed', value: draft.box.width },
+          height: {
+            ...resizing.height,
+            mode: 'fixed',
+            value: draft.box.height,
+          },
+        })
+      : model;
+  const root = displayed.nodes.find((node) => node.parentId === null)!;
   const instance = useId();
   const [editingId, setEditingId] = useState<string | null>(null);
   const marquee = useMarquee({
@@ -145,7 +165,33 @@ export function PageCanvas({
               return;
             }
 
-            // Double-clicking a combined shape picks the shape inside it.
+            // Double-clicking a combined shape picks the shape inside it
+            // under the pointer, the topmost first.
+            if (element && node?.type === 'rectangle' && node.operation) {
+              const inside = [
+                ...element.querySelectorAll<HTMLElement>(
+                  `[data-node-children="${CSS.escape(node.id)}"] > [data-element-id]`,
+                ),
+              ]
+                .reverse()
+                .find((child) => {
+                  const box = child.getBoundingClientRect();
+
+                  return (
+                    event.clientX >= box.left &&
+                    event.clientX <= box.right &&
+                    event.clientY >= box.top &&
+                    event.clientY <= box.bottom
+                  );
+                });
+
+              if (inside?.dataset.elementId) {
+                onSelect(inside.dataset.elementId);
+              }
+
+              return;
+            }
+
             if (node && shapeOwner(model, node.id)) {
               onSelect(node.id);
 
@@ -181,7 +227,7 @@ export function PageCanvas({
         >
           <CanvasElement
             node={root}
-            model={model}
+            model={displayed}
             selectedId={selectedId}
             selectedIds={selectedIds}
             onSelection={onSelection}

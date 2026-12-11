@@ -10,7 +10,9 @@ import {
   canCombine,
   clickTarget,
   combineLayers,
+  fitCombinedShapes,
   isShapeAction,
+  resizeCombinedShape,
 } from '../src/routes/_studio/projects/-utils/shapes';
 
 function page() {
@@ -104,5 +106,134 @@ describe('clickTarget', () => {
     expect(clickTarget(document, 'circle', [shape])).toBe(shape);
     expect(clickTarget(document, 'circle', ['square'])).toBe('circle');
     expect(clickTarget(document, 'text', [])).toBe('text');
+  });
+});
+
+describe('resizeCombinedShape', () => {
+  it('scales operands and their anchored offsets, keeping siblings unchanged', () => {
+    const combined = combineLayers(
+      page(),
+      ['square', 'circle'],
+      'subtract',
+      bounds,
+    );
+    const shape = combined.document.nodes.find(
+      (node) => node.id === combined.ids[0],
+    )!;
+    const circle = combined.document.nodes.find(
+      (node) => node.id === 'circle',
+    )!;
+    const document = {
+      ...combined.document,
+      nodes: combined.document.nodes.map((node) =>
+        node.id === circle.id
+          ? {
+              ...node,
+              width: { mode: 'relative' as const, percent: 50 },
+              position: {
+                mode: 'absolute' as const,
+                x: 10,
+                y: -5,
+                horizontal: 'right' as const,
+                vertical: 'center' as const,
+              },
+            }
+          : node,
+      ),
+    };
+    const result = resizeCombinedShape(document, {
+      ...shape,
+      width: { mode: 'fixed', value: 300 },
+      height: { mode: 'fixed', value: 450 },
+    });
+
+    expect(result.nodes.find((node) => node.id === 'square')).toMatchObject({
+      position: { x: 0, y: 0 },
+      width: { mode: 'fixed', value: 200 },
+      height: { mode: 'fixed', value: 300 },
+    });
+    expect(result.nodes.find((node) => node.id === 'circle')).toMatchObject({
+      position: { x: 20, y: -15, horizontal: 'right', vertical: 'center' },
+      width: { mode: 'relative', percent: 50 },
+      height: { mode: 'fixed', value: 300 },
+    });
+    expect(result.nodes.find((node) => node.id === 'text')).toBe(
+      document.nodes.find((node) => node.id === 'text'),
+    );
+    expect(currentPageDocument.safeParse(result).success).toBe(true);
+    expect(document.nodes.find((node) => node.id === 'square')?.width).toEqual({
+      mode: 'fixed',
+      value: 100,
+    });
+  });
+
+  it('scales nested combinations and preserves the outline when scaled back', () => {
+    const combined = combineLayers(
+      page(),
+      ['square', 'circle'],
+      'subtract',
+      bounds,
+    );
+    const id = combined.ids[0]!;
+    const nested = {
+      ...combined.document,
+      nodes: [
+        ...combined.document.nodes.map((node) =>
+          node.id === id ? { ...node, parentId: 'outer' } : node,
+        ),
+        {
+          id: 'outer',
+          parentId: 'root',
+          type: 'rectangle' as const,
+          layout: emptyLayout,
+          text: '',
+          isGroup: true,
+          operation: 'union' as const,
+          ...placedGeometry({ x: 0, y: 0, width: 300, height: 300 }),
+        },
+      ],
+    };
+    const outer = nested.nodes.find((node) => node.id === 'outer')!;
+    const scaled = resizeCombinedShape(nested, {
+      ...outer,
+      width: { mode: 'fixed', value: 600 },
+      height: { mode: 'fixed', value: 600 },
+    });
+
+    expect(scaled.nodes.find((node) => node.id === id)).toMatchObject({
+      width: { mode: 'fixed', value: 300 },
+      position: { x: 200, y: 200 },
+    });
+    expect(scaled.nodes.find((node) => node.id === 'circle')).toMatchObject({
+      width: { mode: 'fixed', value: 200 },
+      position: { x: 100, y: 100 },
+    });
+    expect(currentPageDocument.safeParse(scaled).success).toBe(true);
+    expect(resizeCombinedShape(scaled, outer)).toEqual(nested);
+  });
+});
+
+describe('fitCombinedShapes', () => {
+  it('fits a combined shape to its outline without moving anything', () => {
+    const { document, ids } = combineLayers(
+      page(),
+      ['square', 'circle'],
+      'intersect',
+      bounds,
+    );
+    const fitted = fitCombinedShapes(document);
+    const shape = fitted.nodes.find((node) => node.id === ids[0])!;
+    const square = fitted.nodes.find((node) => node.id === 'square')!;
+    const circle = fitted.nodes.find((node) => node.id === 'circle')!;
+
+    // Only the quarter of the circle inside the square is left.
+    expect(shape.position).toMatchObject({ x: 150, y: 150 });
+    expect(shape.width).toMatchObject({ mode: 'fixed' });
+    expect(shape.width.mode === 'fixed' && shape.width.value).toBeCloseTo(50);
+    expect(shape.height.mode === 'fixed' && shape.height.value).toBeCloseTo(50);
+    expect(square.position).toMatchObject({ x: -50, y: -50 });
+    expect(circle.position).toMatchObject({ x: 0, y: 0 });
+    expect(currentPageDocument.safeParse(fitted).success).toBe(true);
+    expect(fitCombinedShapes(fitted)).toBe(fitted);
   });
 });

@@ -52,13 +52,17 @@ export function CanvasElement(props: {
   const parent = model.nodes.find((item) => item.id === node.parentId);
   // Shapes inside a combined shape only lend it their outline.
   const part = parent?.type === 'rectangle' && parent.operation !== undefined;
+  // Until one of them is chosen, they draw no outline and take no clicks, so
+  // only the combined outline is there to select.
+  const entered =
+    part && clickTarget(model, node.id, props.selectedIds) === node.id;
   const style: CSSProperties = {
     ...nodeStyle(model, node, { box }),
     ...(part && { background: 'transparent', border: 'none', opacity: 1 }),
   };
   const outline = useMemo(
-    () => (combined ? shapePath(model, node.id) : ''),
-    [combined, model, node.id],
+    () => (combined && !part ? shapePath(model, node.id) : ''),
+    [combined, part, model, node.id],
   );
   const paint = shapePaint(node);
   const selected =
@@ -110,7 +114,8 @@ export function CanvasElement(props: {
         node.type === 'circle' && 'rounded-full',
         !preview && (tool === 'select' ? 'cursor-move' : 'cursor-crosshair'),
         !preview && 'outline outline-1 outline-border',
-        !preview && part && 'outline-dashed',
+        !preview && entered && 'outline-dashed',
+        part && !entered && !selected && 'pointer-events-none outline-none',
         preview && part && 'invisible',
         selected && 'outline-2 outline-primary',
         dragging && 'opacity-30',
@@ -158,7 +163,8 @@ export function CanvasElement(props: {
             }}
           />
         ))}
-      {combined && (
+      {/* A combined shape inside another only lends it its outline. */}
+      {combined && !part && (
         <svg
           data-shape-outline
           className='pointer-events-none absolute inset-0 size-full overflow-visible'
