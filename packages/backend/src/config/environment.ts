@@ -9,13 +9,8 @@ const environmentSchema = z
     AUTH_IP_SOURCE: z.enum(['local', 'cloudflare']).default('local'),
     BETTER_AUTH_SECRET: z.string().min(32),
     BETTER_AUTH_URL: z.url(),
-    EMAIL_DELIVERY: z.enum(['disabled', 'mailpit', 'cloudflare']).optional(),
-    MAILPIT_URL: z
-      .url()
-      .refine((value) =>
-        /^http:\/\/(localhost|127\.0\.0\.1):\d+\/?$/.test(value),
-      )
-      .optional(),
+    // Locally, Wrangler keeps sent email for inspection instead of delivering it.
+    EMAIL_DELIVERY: z.enum(['disabled', 'cloudflare']).default('disabled'),
     EMAIL_FROM: z.email().optional(),
     SIGNUP_MODE: z.enum(['open', 'invited']).optional(),
     SIGNUP_OWNER_EMAIL: z.email().optional(),
@@ -70,21 +65,13 @@ const environmentSchema = z
       });
     }
 
-    if (config.EMAIL_DELIVERY === 'mailpit' && !config.MAILPIT_URL) {
-      context.addIssue({
-        code: 'custom',
-        path: ['MAILPIT_URL'],
-        message: 'Local inbox URL required.',
-      });
-    }
-
     if (config.EMAIL_DELIVERY === 'cloudflare') {
       for (const key of ['EMAIL_FROM', 'EMAIL'] as const) {
         if (!config[key]) {
           context.addIssue({
             code: 'custom',
             path: [key],
-            message: 'Production email configuration required.',
+            message: 'Cloudflare email configuration required.',
           });
         }
       }
@@ -99,8 +86,6 @@ const environmentSchema = z
       SIGNUP_MODE:
         config.SIGNUP_MODE ??
         (isLocal ? ('open' as const) : ('invited' as const)),
-      EMAIL_DELIVERY:
-        config.EMAIL_DELIVERY ?? (config.MAILPIT_URL ? 'mailpit' : 'disabled'),
     };
   });
 
