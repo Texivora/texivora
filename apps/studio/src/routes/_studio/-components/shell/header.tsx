@@ -13,7 +13,6 @@ type HeaderSlot =
   | 'sidebar'
   | 'heading'
   | 'views'
-  | 'type'
   | 'save'
   | 'actions'
   | 'layers';
@@ -27,7 +26,6 @@ export function StudioHeaderProvider({ children }: { children: ReactNode }) {
   const [sidebar, setSidebar] = useState<HTMLElement | null>(null);
   const [heading, setHeading] = useState<HTMLElement | null>(null);
   const [views, setViews] = useState<HTMLElement | null>(null);
-  const [type, setType] = useState<HTMLElement | null>(null);
   const [save, setSave] = useState<HTMLElement | null>(null);
   const [actions, setActions] = useState<HTMLElement | null>(null);
   const [layers, setLayers] = useState<HTMLElement | null>(null);
@@ -37,7 +35,7 @@ export function StudioHeaderProvider({ children }: { children: ReactNode }) {
   return (
     <HeaderContext
       value={{
-        slots: { sidebar, heading, views, type, save, actions, layers },
+        slots: { sidebar, heading, views, save, actions, layers },
         setLayers,
       }}
     >
@@ -45,49 +43,72 @@ export function StudioHeaderProvider({ children }: { children: ReactNode }) {
         <header
           data-slot='page-header'
           aria-label='Studio header'
-          className='flex h-12 min-w-0 shrink-0 items-center gap-1 border-b bg-card px-2'
+          className='flex min-w-0 shrink-0 flex-col border-b bg-card'
         >
-          {applicationId ? (
-            <div ref={setSidebar} className='flex shrink-0 items-center' />
-          ) : (
-            <SidebarTrigger className='shrink-0 cursor-pointer' />
+          {/* Studio-wide: open tabs and search. */}
+          <div className='flex h-12 min-w-0 items-center gap-1 px-2'>
+            {!applicationId && (
+              <SidebarTrigger className='shrink-0 cursor-pointer' />
+            )}
+            <StudioTabs />
+            {/* Pages outside a project title themselves here. */}
+            {!applicationId && (
+              <div
+                ref={setHeading}
+                className='hidden min-w-0 max-w-44 shrink items-center empty:hidden md:flex'
+              />
+            )}
+            <Button
+              type='button'
+              variant='outline'
+              size='sm'
+              aria-label='Search Studio'
+              title='Search Studio'
+              className='h-8 min-w-8 shrink-0 cursor-pointer justify-start bg-muted/40 px-2 text-muted-foreground lg:w-56'
+              onClick={() => tabs.setCommandOpen(true)}
+            >
+              <Search />
+              {/* Smaller headers keep only the icon. */}
+              <span className='hidden lg:inline'>Search Studio…</span>
+              <span className='ml-auto hidden lg:inline-flex'>
+                <Shortcut hotkey={studioKeys.search} />
+              </span>
+            </Button>
+            {/* Outside a project, page actions such as New project. */}
+            {!applicationId && (
+              <div
+                ref={setActions}
+                className='flex shrink-0 items-center gap-1 empty:hidden'
+              />
+            )}
+          </div>
+          {/* The open project's own controls, in a second bar. */}
+          {applicationId && (
+            <div
+              role='toolbar'
+              aria-label='Project bar'
+              className='flex h-11 min-w-0 items-center gap-1 overflow-hidden border-t px-2'
+            >
+              <div ref={setSidebar} className='flex shrink-0 items-center' />
+              <div
+                ref={setHeading}
+                className='flex min-w-0 shrink items-center empty:hidden'
+              />
+              <div className='min-w-0 flex-1' />
+              <div
+                ref={setViews}
+                className='flex shrink-0 items-center gap-1 empty:hidden'
+              />
+              <div
+                ref={setSave}
+                className='flex shrink-0 items-center gap-1 empty:hidden'
+              />
+              <div
+                ref={setActions}
+                className='flex shrink-0 items-center gap-1 empty:hidden'
+              />
+            </div>
           )}
-          <StudioTabs />
-          <div
-            ref={setHeading}
-            className='hidden min-w-0 max-w-44 shrink-0 items-center empty:hidden md:flex'
-          />
-          <Button
-            type='button'
-            variant='outline'
-            size='sm'
-            aria-label='Search Studio'
-            title='Search Studio'
-            className='h-8 min-w-8 shrink-0 cursor-pointer justify-start bg-muted/40 px-2 text-muted-foreground md:w-48 lg:w-56'
-            onClick={() => tabs.setCommandOpen(true)}
-          >
-            <Search />
-            <span className='hidden md:inline'>Search Studio…</span>
-            <span className='ml-auto hidden md:inline-flex'>
-              <Shortcut hotkey={studioKeys.search} />
-            </span>
-          </Button>
-          <div
-            ref={setViews}
-            className='flex shrink-0 items-center gap-1 empty:hidden'
-          />
-          <div
-            ref={setType}
-            className='flex shrink-0 items-center empty:hidden'
-          />
-          <div
-            ref={setSave}
-            className='flex shrink-0 items-center gap-1 empty:hidden'
-          />
-          <div
-            ref={setActions}
-            className='flex shrink-0 items-center gap-1 empty:hidden'
-          />
         </header>
       )}
       {children}

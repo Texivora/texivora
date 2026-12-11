@@ -49,7 +49,8 @@ export function InspectorWidget({
   return (
     <aside
       aria-label='Quick inspector'
-      className='absolute top-3 right-4 z-30 flex flex-col gap-1 rounded-2xl border bg-card/95 p-1.5 shadow-lg backdrop-blur-sm'
+      // On tablets it sits right under the canvas tools on the right edge.
+      className='absolute top-3 right-4 z-30 flex flex-col gap-1 rounded-2xl border bg-card/95 p-1.5 shadow-lg backdrop-blur-sm max-lg:top-[calc(50%+7.5rem)]'
     >
       <Popover open={open} onOpenChange={onOpenChange}>
         <PopoverTrigger asChild>
@@ -68,8 +69,8 @@ export function InspectorWidget({
           side='left'
           align='start'
           sideOffset={12}
-          // Keeps it below the Studio header and within the window.
-          collisionPadding={{ top: 56, bottom: 8 }}
+          // Keeps it below both Studio header bars and within the window.
+          collisionPadding={{ top: 104, bottom: 8 }}
           className='max-h-(--radix-popover-content-available-height) w-68 max-w-[calc(100vw-2rem)] gap-0 overflow-y-auto rounded-2xl p-0 shadow-xl'
         >
           <PopoverTitle className='sr-only'>Element properties</PopoverTitle>

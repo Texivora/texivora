@@ -63,7 +63,7 @@ export function PublishButton({ projectId }: { projectId: string }) {
         className='cursor-pointer'
       >
         <Globe className='size-4' />
-        <span className='hidden sm:inline'>Publish</span>
+        <span className='hidden md:inline'>Publish</span>
         {auto && (
           <Tooltip>
             <TooltipTrigger asChild>
