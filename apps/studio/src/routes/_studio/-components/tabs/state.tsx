@@ -15,6 +15,7 @@ import {
   readPageSession,
   updatePageSession,
 } from '../../-utils/studio-session';
+import { forgetPageHistories } from '../../projects/-utils/history';
 import { tabHref, tabIdentity } from './location';
 
 export type { PageDraft };
@@ -169,6 +170,7 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
 
   function discardProject(projectId: string) {
     forgetProject(projectId);
+    forgetPageHistories(projectId);
     setDirtyKeys((previous) => {
       const next = new Set(
         [...previous].filter((key) => !key.startsWith(`${projectId}/`)),
@@ -205,6 +207,7 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
   async function closeAll() {
     await navigate('/');
     forgetAllProjects();
+    forgetPageHistories();
     setDirtyKeys(new Set());
     setTabs([]);
   }

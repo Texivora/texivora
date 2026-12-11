@@ -1,4 +1,5 @@
 import type { PageDocument } from '@texivora/kernel';
+import { onAccountCleared } from '../../../../lib/account';
 
 /** Earlier and undone versions of a page, newest last. */
 export type PageHistory = { past: PageDocument[]; future: PageDocument[] };
@@ -48,4 +49,29 @@ export function redoChange(history: PageHistory, current: PageDocument) {
       future: history.future.slice(0, -1),
     },
   };
+}
+
+// Each open page's history, by `project/page`, so it outlives switching
+// between pages and canvases. It is kept in memory only.
+const histories = new Map<string, PageHistory>();
+
+onAccountCleared(() => histories.clear());
+
+/** The history of an open page. */
+export function pageHistory(key: string) {
+  return histories.get(key) ?? emptyHistory;
+}
+
+/** Keeps the history of an open page for when it is shown again. */
+export function setPageHistory(key: string, history: PageHistory) {
+  histories.set(key, history);
+}
+
+/** Forgets the histories of a project's pages, as closing its tab does. */
+export function forgetPageHistories(projectId?: string) {
+  for (const key of histories.keys()) {
+    if (!projectId || key.startsWith(`${projectId}/`)) {
+      histories.delete(key);
+    }
+  }
 }

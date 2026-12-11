@@ -5,6 +5,11 @@ import { Button } from '@texivora/ui/components/button';
 import type { getPage } from '../../../../../server/functions';
 import { useStudioTabs } from '../../../-components/tabs/state';
 import {
+  pageHistory,
+  recordChange,
+  setPageHistory,
+} from '../../-utils/history';
+import {
   addElement,
   pageFormValues,
   pageQueryOptions,
@@ -120,6 +125,8 @@ function CompanionEditor({
     const parsed = pageDocument.safeParse(fitCombinedShapes(next));
 
     if (parsed.success) {
+      // Edits here can be undone once this page is the one being edited.
+      setPageHistory(key, recordChange(pageHistory(key), document));
       form.setFieldValue('document', parsed.data);
       tabs.setDraft(key, {
         values: { ...form.state.values, document: parsed.data },

@@ -65,8 +65,10 @@ import {
 import {
   emptyHistory,
   type PageHistory,
+  pageHistory,
   recordChange,
   redoChange,
+  setPageHistory,
   undoChange,
 } from '../../-utils/history';
 import {
@@ -211,7 +213,9 @@ export function PageEditorForm({
     cachedDraft?.revision ?? initialPage.revision,
   );
   const [error, setError] = useState('');
-  const [history, setHistory] = useState<PageHistory>(emptyHistory);
+  const [history, setLocalHistory] = useState<PageHistory>(() =>
+    pageHistory(draftKey),
+  );
   // When the last change was recorded, so a burst of edits, such as typing a
   // number, undoes as one step.
   const lastChange = useRef(0);
@@ -333,6 +337,11 @@ export function PageEditorForm({
     withResolver: true,
   });
 
+  function setHistory(next: PageHistory) {
+    setLocalHistory(next);
+    setPageHistory(draftKey, next);
+  }
+
   function update(value: PageDocument) {
     const parsed = pageDocument.safeParse(fitCombinedShapes(value));
 
@@ -340,6 +349,12 @@ export function PageEditorForm({
       setError(parsed.error.issues[0]?.message ?? 'This page is invalid.');
 
       return false;
+    }
+
+    // Changes that change nothing, such as choosing the current alignment,
+    // leave the history and what can be redone alone.
+    if (JSON.stringify(parsed.data) === JSON.stringify(document)) {
+      return true;
     }
 
     const now = Date.now();
@@ -368,6 +383,11 @@ export function PageEditorForm({
 
   /** Steps through the page's history, keeping what is still selected. */
   function travel(direction: 'undo' | 'redo') {
+    // Dialogs keep their keys; the page behind them stays as it is.
+    if (hasOpenDialog()) {
+      return;
+    }
+
     const result =
       direction === 'undo'
         ? undoChange(history, document)
