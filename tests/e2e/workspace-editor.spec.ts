@@ -5,6 +5,7 @@ import {
   createWorkspace,
   dismissPublishOffer,
   placeElement,
+  selectedNodeId,
   showProjectTools,
   waitForHydration,
 } from './helpers';
@@ -223,7 +224,7 @@ test('split panes choose pages, auto-open a sole companion and keep separate zoo
   await page.getByRole('button', { name: 'Save page', exact: true }).click();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await dismissPublishOffer(page);
-  const selectedNode = new URL(page.url()).searchParams.get('node');
+  const selectedNode = await selectedNodeId(page);
   await page.getByLabel('Text content').blur();
   await page
     .getByLabel('Page canvas', { exact: true })
@@ -244,7 +245,7 @@ test('split panes choose pages, auto-open a sole companion and keep separate zoo
   await expect(
     page.getByRole('complementary', { name: 'Project tools' }),
   ).toBeVisible();
-  expect(new URL(page.url()).searchParams.get('node')).toBe(selectedNode);
+  expect(await selectedNodeId(page)).toBe(selectedNode);
   await expect(
     page.getByRole('combobox', { name: 'Canvas zoom', exact: true }),
   ).toContainText('50%');

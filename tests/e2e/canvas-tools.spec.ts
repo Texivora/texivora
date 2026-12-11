@@ -115,7 +115,9 @@ test('adds and edits text in place, aligns, pins and switches frames', async ({
   expect(Math.abs((await center(text)) - (await center(root)))).toBeLessThan(1);
 
   // A smaller frame keeps the pinned text centered.
-  await page.mouse.click(rootBox.x + 20, rootBox.y + rootBox.height - 20);
+  // Clicking the page's empty top-left corner selects the page itself.
+  const pageBox = (await root.boundingBox())!;
+  await page.mouse.click(pageBox.x + 20, pageBox.y + 20);
   await inspector.getByRole('combobox', { name: 'Page frame' }).click();
   await page.getByRole('option', { name: /^Phone/ }).click();
   await expect.poll(() => pageWidth(root)).toBe(393);

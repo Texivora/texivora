@@ -7,6 +7,7 @@ import {
   dismissPublishOffer,
   pageAction,
   placeElement,
+  selectedNodeId,
   showProjectTools,
   waitForHydration,
 } from './helpers';
@@ -28,7 +29,7 @@ test('application pages edit, reorder, reload and preserve data across profiles'
     'Home',
   );
   await placeElement(page, 'Rectangle', 40, 40, 400, 250);
-  const containerId = new URL(page.url()).searchParams.get('node');
+  const containerId = await selectedNodeId(page);
   await placeElement(page, 'Text', 70, 70, 240, 70);
   await page.getByLabel('Text content').fill('Hello <b>world</b>');
   const canvas = page.getByLabel('Page canvas', { exact: true });
@@ -42,7 +43,7 @@ test('application pages edit, reorder, reload and preserve data across profiles'
     .getByRole('radio', { name: 'Heading', exact: true })
     .click();
   await placeElement(page, 'Rectangle', 70, 170, 160, 50);
-  const buttonId = new URL(page.url()).searchParams.get('node');
+  const buttonId = await selectedNodeId(page);
   await page.getByLabel('Shape text').fill('Get started');
   await page.getByRole('button', { name: 'Move element up' }).click();
   await expect(

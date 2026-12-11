@@ -6,6 +6,7 @@ import {
   createWorkspace,
   dismissPublishOffer,
   placeElement,
+  selectedNodeId,
   showProjectTools,
 } from './helpers';
 
@@ -93,9 +94,11 @@ test('empty tabs, middle close and global creation commands share one Studio hea
   const menu = await header
     .getByRole('button', { name: 'Project actions' })
     .boundingBox();
-  expect(toggle!.x).toBeLessThan(tabs!.x);
+  // Tabs and search share the first bar; the project's controls sit in a
+  // second bar below, sidebar toggle first.
   expect(search!.x).toBeGreaterThanOrEqual(tabs!.x + tabs!.width);
-  expect(view!.x).toBeGreaterThan(search!.x);
+  expect(toggle!.y).toBeGreaterThan(tabs!.y + tabs!.height - 1);
+  expect(view!.x).toBeGreaterThan(toggle!.x);
   expect(save!.x).toBeGreaterThan(view!.x);
   expect(menu!.x).toBeGreaterThan(save!.x);
   await header
@@ -226,7 +229,7 @@ test('canvas bounds constrain dragging and Overview keeps page positions when fo
   expect(moved!.x).toBeGreaterThanOrEqual(root!.x - 1);
   expect(moved!.y).toBeGreaterThanOrEqual(root!.y - 1);
   await placeElement(page, 'Rectangle', 300, 100, 250, 250);
-  const parentId = new URL(page.url()).searchParams.get('node');
+  const parentId = await selectedNodeId(page);
   await placeElement(page, 'Circle', 800, 150, 80, 80);
   const circle = canvas.locator('[data-element-type="circle"]');
   const circleBox = await circle.boundingBox();
@@ -314,4 +317,81 @@ test('canvas bounds constrain dragging and Overview keeps page positions when fo
   await page.screenshot({
     path: testInfo.outputPath('overview-board-positions.png'),
   });
+});
+
+test('the header fits narrow windows and tablets get a bottom inspector', async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(90000);
+  await createAccount(
+    page,
+    `layout-${crypto.randomUUID()}@example.test`,
+    'Layout owner',
+  );
+  const workspace = await createWorkspace(page, 'Layout workspace');
+  await createApplication(page, workspace, 'Layout');
+  const header = page.locator('header[aria-label="Studio header"]');
+  const bars = [
+    header.locator(':scope > div').first(),
+    header.getByRole('toolbar', { name: 'Project bar' }),
+  ];
+
+  const fits = async () => {
+    for (const bar of bars) {
+      if (
+        !(await bar.evaluate(
+          (element) => element.scrollWidth <= element.clientWidth,
+        ))
+      ) {
+        return false;
+      }
+    }
+
+    return true;
+  };
+
+  for (const width of [1920, 1280, 1024]) {
+    await page.setViewportSize({ width, height: 900 });
+    await expect.poll(fits).toBe(true);
+  }
+
+  // The first bar holds tabs and search, the second the project's controls.
+  await expect(bars[0]!.getByRole('tablist')).toBeVisible();
+  await expect(
+    bars[1]!.getByRole('button', { name: 'Save page' }),
+  ).toBeVisible();
+
+  // Tablets put the inspector in the bottom half and the tools on the right.
+  await page.setViewportSize({ width: 834, height: 1194 });
+  await expect.poll(fits).toBe(true);
+  // Below large widths the search keeps only its icon.
+  await expect(header.getByText('Search Studio…')).toBeHidden();
+  await expect(
+    header.getByRole('button', { name: 'Project actions' }),
+  ).toBeInViewport({ ratio: 1 });
+  const inspector = page.getByRole('complementary', {
+    name: 'Element inspector',
+    exact: true,
+  });
+  await expect(inspector).toBeVisible();
+  const panel = (await inspector.boundingBox())!;
+  expect(panel.height).toBeGreaterThan(1194 * 0.35);
+  const tools = (await page
+    .getByRole('toolbar', { name: 'Canvas tools' })
+    .boundingBox())!;
+  expect(tools.height).toBeGreaterThan(tools.width);
+  expect(tools.x + tools.width).toBeGreaterThan(834 - 40);
+  await page.screenshot({ path: testInfo.outputPath('tablet-open.png') });
+
+  // Closed, the quick properties button sits right under the tools.
+  await page.getByRole('button', { name: 'Collapse inspector' }).click();
+  const quick = (await page
+    .getByRole('button', { name: 'Quick properties' })
+    .boundingBox())!;
+  const closedTools = (await page
+    .getByRole('toolbar', { name: 'Canvas tools' })
+    .boundingBox())!;
+  expect(quick.y).toBeGreaterThan(closedTools.y + closedTools.height);
+  expect(quick.y - (closedTools.y + closedTools.height)).toBeLessThan(40);
+  await page.screenshot({ path: testInfo.outputPath('tablet-closed.png') });
 });

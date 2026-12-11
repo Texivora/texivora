@@ -6,6 +6,7 @@ import {
   dismissPublishOffer,
   pageAction,
   placeElement,
+  selectedNodeId,
   showProjectTools,
   waitForHydration,
 } from './helpers';
@@ -46,7 +47,7 @@ test('draw, drag and resize positioned shapes with units, hotkeys and quick prop
       .getByRole('button', { name: 'Button', exact: true }),
   ).toHaveCount(0);
   await placeElement(page, 'Rectangle', 70, 80, 200, 120);
-  const id = new URL(page.url()).searchParams.get('node');
+  const id = await selectedNodeId(page);
   const shape = canvas.locator(`[data-element-id="${id}"]`);
   await expect(page.getByLabel('Position X', { exact: true })).toHaveValue(
     '70',

@@ -6,6 +6,7 @@ import {
   dismissPublishOffer,
   pageWidth,
   placeElement,
+  selectedNodeId,
   showProjectTools,
   waitForHydration,
 } from './helpers';
@@ -52,7 +53,7 @@ test('builds and saves a scrollable landing page with layers, groups, typography
   await expect(page).toHaveURL(new RegExp(home));
   const canvas = page.getByLabel('Page canvas', { exact: true });
   await placeElement(page, 'Rectangle', 80, 80, 360, 160);
-  const heroId = new URL(page.url()).searchParams.get('node')!;
+  const heroId = (await selectedNodeId(page))!;
   const hero = canvas.locator(`[data-element-id="${heroId}"]`);
   await page.getByLabel('Shape text').fill('A better way to build');
   const before = await hero.boundingBox();
@@ -71,7 +72,7 @@ test('builds and saves a scrollable landing page with layers, groups, typography
     )
     .toBeGreaterThan(90);
   await placeElement(page, 'Text', 80, 360, 500, 100);
-  const headingId = new URL(page.url()).searchParams.get('node')!;
+  const headingId = (await selectedNodeId(page))!;
   await page.getByLabel('Text content').fill('Your next idea starts here');
   await page.getByLabel('Font size', { exact: true }).fill('48');
   await page
@@ -291,7 +292,7 @@ test('preview follows the deepest action and Overview groups the edited page @po
   await page.getByRole('option', { name: 'Open link', exact: true }).click();
   await page.getByLabel('Link URL', { exact: true }).fill('#footer');
   await page.getByLabel('Link URL', { exact: true }).blur();
-  const cardId = new URL(page.url()).searchParams.get('node')!;
+  const cardId = (await selectedNodeId(page))!;
   await placeElement(page, 'Rectangle', 120, 120, 200, 60);
   await expect(
     canvas.locator(
@@ -316,7 +317,7 @@ test('preview follows the deepest action and Overview groups the edited page @po
 
   await page.getByRole('button', { name: 'Edit page', exact: true }).click();
   await placeElement(page, 'Rectangle', 80, 80, 160, 100);
-  const first = new URL(page.url()).searchParams.get('node')!;
+  const first = (await selectedNodeId(page))!;
   await placeElement(page, 'Rectangle', 320, 80, 160, 100);
   await page.getByRole('radio', { name: 'Overview', exact: true }).click();
   // The edited page is not the first board, so grouping must measure its own canvas.

@@ -104,6 +104,21 @@ export async function pageWidth(root: Locator) {
   return root.evaluate((element) => (element as HTMLElement).offsetWidth);
 }
 
+/**
+ * The element the canvas has selected last, or null. Selection lives in the
+ * Studio session, not the URL, so it is read from the canvas.
+ */
+export async function selectedNodeId(page: Page) {
+  const ids = await page
+    .getByLabel('Page canvas', { exact: true })
+    .locator('[data-element-id][data-selected]')
+    .evaluateAll((elements) =>
+      elements.map((element) => element.getAttribute('data-element-id')),
+    );
+
+  return ids.at(-1) ?? null;
+}
+
 export async function placeElement(
   page: Page,
   type: 'Rectangle' | 'Circle' | 'Text',
@@ -112,7 +127,7 @@ export async function placeElement(
   width = 200,
   height = 100,
 ) {
-  const previousId = new URL(page.url()).searchParams.get('node');
+  const previousId = await selectedNodeId(page);
   await page.getByRole('button', { name: type, exact: true }).click();
   const rootElement = page
     .getByLabel('Page canvas', { exact: true })
@@ -130,9 +145,7 @@ export async function placeElement(
   await expect(
     page.getByRole('button', { name: 'Select', exact: true }),
   ).toHaveAttribute('aria-pressed', 'true');
-  await expect
-    .poll(() => new URL(page.url()).searchParams.get('node'))
-    .not.toBe(previousId);
+  await expect.poll(() => selectedNodeId(page)).not.toBe(previousId);
 }
 
 // Sidebar state lasts for the browser tab, so an earlier test step may have hidden it.
