@@ -114,6 +114,31 @@ export function shapeOwner(document: PageDocument, nodeId: string) {
   return shapeOwners(document, nodeId)[0];
 }
 
+/**
+ * The groups and combined shapes an element is inside, outermost first. They
+ * take clicks on what they contain.
+ */
+function clickOwners(document: PageDocument, nodeId: string) {
+  const owners: string[] = [];
+  let node = document.nodes.find((item) => item.id === nodeId);
+
+  while (node?.parentId) {
+    const parent = document.nodes.find((item) => item.id === node!.parentId);
+
+    if (
+      parent?.type === 'rectangle' &&
+      parent.parentId !== null &&
+      (parent.operation || parent.isGroup)
+    ) {
+      owners.unshift(parent.id);
+    }
+
+    node = parent;
+  }
+
+  return owners;
+}
+
 /** Whether an element sits somewhere inside another. */
 function isInside(document: PageDocument, nodeId: string, ancestorId: string) {
   let parentId = document.nodes.find((item) => item.id === nodeId)?.parentId;
@@ -130,17 +155,17 @@ function isInside(document: PageDocument, nodeId: string, ancestorId: string) {
 }
 
 /**
- * What clicking an element selects. Shapes inside a combined shape act as
- * the whole shape, as in Figma, until one of them was chosen by
- * double-clicking or from the layers; then clicks pick between them. Nested
- * combined shapes open one level at a time.
+ * What clicking an element selects. Elements inside a group or a combined
+ * shape act as the whole of it, as in Figma, until one of them was chosen by
+ * double-clicking, Ctrl/Cmd-clicking or from the layers; then clicks pick
+ * between them. Nested groups and combined shapes open one level at a time.
  */
 export function clickTarget(
   document: PageDocument,
   nodeId: string,
   selectedIds: string[],
 ) {
-  const owners = shapeOwners(document, nodeId);
+  const owners = clickOwners(document, nodeId);
   let level = owners[0];
 
   while (level) {
@@ -170,6 +195,34 @@ export function clickTarget(
   }
 
   return nodeId;
+}
+
+/**
+ * What double-clicking an element selects: one level into the group a click
+ * there selects, toward the element. Undefined when that is not a group.
+ * Combined shapes pick their part under the pointer on the canvas instead.
+ */
+export function enterTarget(
+  document: PageDocument,
+  nodeId: string,
+  selectedIds: string[],
+) {
+  const target = clickTarget(document, nodeId, selectedIds);
+  const group = document.nodes.find((item) => item.id === target);
+
+  if (target === nodeId || group?.type !== 'rectangle' || !group.isGroup) {
+    return undefined;
+  }
+
+  let child = nodeId;
+
+  while (
+    document.nodes.find((item) => item.id === child)?.parentId !== target
+  ) {
+    child = document.nodes.find((item) => item.id === child)!.parentId!;
+  }
+
+  return child;
 }
 
 /** Whether a selection action combines shapes. */
