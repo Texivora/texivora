@@ -1,5 +1,11 @@
-import { Input } from '@texivora/ui/components/input';
-import { Label } from '@texivora/ui/components/label';
+import { Button } from '@texivora/ui/components/button';
+import { ColorPicker01 } from '@texivora/ui/components/color-picker/color-picker-01';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTitle,
+  PopoverTrigger,
+} from '@texivora/ui/components/popover';
 import {
   RadioGroup,
   RadioGroupItem,
@@ -63,23 +69,32 @@ export function MonogramColorField({
             />
           ))}
         </RadioGroup>
-        <Label
-          title='Custom color'
-          className={cn(
-            swatch,
-            'relative cursor-pointer justify-center gap-0 bg-background focus-within:ring-2 focus-within:ring-ring',
-            { 'outline-2 outline-offset-2 outline-foreground': isCustom },
-          )}
-        >
-          <Pipette aria-hidden='true' className='size-4' />
-          <Input
-            type='color'
-            aria-label='Custom color'
-            className='absolute inset-0 size-full cursor-pointer p-0 opacity-0'
-            value={value ?? '#ff9e48'}
-            onChange={(event) => onChange(event.target.value.toLowerCase())}
-          />
-        </Label>
+        <Popover>
+          <PopoverTrigger asChild>
+            <Button
+              type='button'
+              variant='outline'
+              size='icon'
+              title='Custom color'
+              aria-label='Custom color'
+              className={cn(
+                swatch,
+                'flex cursor-pointer items-center justify-center bg-background outline-none focus-visible:ring-2 focus-visible:ring-ring',
+                { 'outline-2 outline-offset-2 outline-foreground': isCustom },
+              )}
+            >
+              <Pipette aria-hidden='true' className='size-4' />
+            </Button>
+          </PopoverTrigger>
+          <PopoverContent align='start' className='w-72'>
+            <PopoverTitle className='sr-only'>Custom color</PopoverTitle>
+            {/* Icons are opaque, so opacity is dropped. */}
+            <ColorPicker01
+              value={value ?? '#ff9e48'}
+              onChange={(hex) => onChange(hex.slice(0, 7).toLowerCase())}
+            />
+          </PopoverContent>
+        </Popover>
       </div>
     </div>
   );

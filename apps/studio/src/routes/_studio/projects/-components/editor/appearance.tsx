@@ -8,6 +8,7 @@ import {
   pageAppearance,
 } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
+import { ColorInput } from '@texivora/ui/components/color-input';
 import { Input } from '@texivora/ui/components/input';
 import {
   Select,
@@ -25,8 +26,12 @@ import { InspectorSection } from './inspector-section';
 import { TextAlignment } from './text-alignment';
 
 const numberInput = 'h-8 bg-muted/60 text-xs';
-const colorInput = 'h-8 w-full cursor-pointer p-1';
 const selectTrigger = 'w-full cursor-pointer text-xs';
+
+/** The inspector a color input sits in, so its picker opens beside it. */
+function inspectorPanel(trigger: HTMLElement) {
+  return trigger.closest<HTMLElement>('aside, [role="dialog"]');
+}
 
 export function AppearanceInspector({
   node,
@@ -53,25 +58,30 @@ export function AppearanceInspector({
     onChange({ ...node, appearance: { ...node.appearance, ...value } });
   }
 
+  /** Takes the border off entirely: its width and its color. */
+  function removeBorder() {
+    const {
+      borderColor: _color,
+      borderWidth: _width,
+      ...rest
+    } = node.appearance ?? {};
+    onChange({ ...node, appearance: rest });
+  }
+
   return (
     <>
       <InspectorSection title='Appearance'>
         <InspectorRow label='Fill'>
-          <Input
-            type='color'
-            aria-label='Fill color'
-            className={colorInput}
+          <ColorInput
+            label='Fill color'
+            beside={inspectorPanel}
             value={
-              node.appearance?.fill === 'transparent'
+              node.appearance?.fill ??
+              (node.parentId === null || node.type === 'text'
                 ? '#ffffff'
-                : (node.appearance?.fill ??
-                  (node.parentId === null
-                    ? '#ffffff'
-                    : node.type === 'text'
-                      ? '#ffffff'
-                      : '#e2e8f0'))
+                : '#e2e8f0')
             }
-            onChange={(event) => appearance({ fill: event.target.value })}
+            onChange={(fill) => appearance({ fill })}
           />
           <Button
             variant='ghost'
@@ -87,12 +97,11 @@ export function AppearanceInspector({
         </InspectorRow>
         {!combined && (
           <InspectorRow label='Text color'>
-            <Input
-              type='color'
-              aria-label='Text color'
-              className={colorInput}
+            <ColorInput
+              label='Text color'
+              beside={inspectorPanel}
               value={node.appearance?.color ?? '#0f172a'}
-              onChange={(event) => appearance({ color: event.target.value })}
+              onChange={(color) => appearance({ color })}
             />
           </InspectorRow>
         )}
@@ -154,15 +163,23 @@ export function AppearanceInspector({
           />
         </InspectorRow>
         <InspectorRow label='Border color'>
-          <Input
-            type='color'
-            aria-label='Border color'
+          <ColorInput
+            label='Border color'
+            beside={inspectorPanel}
             value={node.appearance?.borderColor ?? '#0f172a'}
-            className={colorInput}
-            onChange={(event) =>
-              appearance({ borderColor: event.target.value })
-            }
+            onChange={(borderColor) => appearance({ borderColor })}
           />
+          <Button
+            variant='ghost'
+            size='icon-sm'
+            type='button'
+            aria-label='Remove border'
+            title='Remove border'
+            className='shrink-0 cursor-pointer'
+            onClick={removeBorder}
+          >
+            <Ban />
+          </Button>
         </InspectorRow>
       </InspectorSection>
       {node.type !== 'circle' && !combined && (

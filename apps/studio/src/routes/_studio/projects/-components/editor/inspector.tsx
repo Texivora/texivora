@@ -154,6 +154,7 @@ export function ElementInspector({
   const operation = node.type === 'rectangle' ? node.operation : undefined;
   const isRoot = node.parentId === null;
   const frame = isRoot ? pageFrame(page) : undefined;
+  const FrameIcon = frame ? frameIcons[frame] : undefined;
 
   /** Pins the element to other edges without moving it. */
   function pin(anchors: Pick<PagePosition, 'horizontal' | 'vertical'>) {
@@ -268,25 +269,33 @@ export function ElementInspector({
                     size='sm'
                     className='w-full cursor-pointer text-xs'
                   >
+                    {/* Only the frame's name fits beside the label. */}
                     <SelectValue
                       placeholder={
                         node.width.mode === 'fixed'
                           ? `Custom ${node.width.value}`
                           : 'Custom'
                       }
-                    />
+                    >
+                      {frame && (
+                        <span className='flex items-center gap-2'>
+                          {FrameIcon && <FrameIcon className='size-4' />}
+                          {frameLabels[frame]}
+                        </span>
+                      )}
+                    </SelectValue>
                   </SelectTrigger>
-                  <SelectContent>
+                  <SelectContent className='min-w-56'>
                     {(Object.keys(pageFrames) as PageFrame[]).map((key) => {
-                      const FrameIcon = frameIcons[key];
+                      const Icon = frameIcons[key];
 
                       return (
                         <SelectItem
                           key={key}
                           value={key}
-                          className='cursor-pointer'
+                          className='cursor-pointer whitespace-nowrap'
                         >
-                          <FrameIcon />
+                          <Icon />
                           {frameLabels[key]}
                           <span className='text-muted-foreground'>
                             {pageFrames[key].width} × {pageFrames[key].height}
@@ -377,6 +386,27 @@ export function ElementInspector({
                   />
                 </InspectorRow>
               ))}
+              <InspectorRow label='Rotation'>
+                <Input
+                  aria-label='Rotation'
+                  type='number'
+                  min={-360}
+                  max={360}
+                  step='any'
+                  value={displayNumber(node.rotation ?? 0)}
+                  className='h-8 bg-muted/60 text-xs'
+                  onChange={(event) => {
+                    const value = event.target.valueAsNumber;
+
+                    if (Number.isFinite(value) && Math.abs(value) <= 360) {
+                      const { rotation: _rotation, ...rest } = node;
+                      onChange(
+                        value === 0 ? rest : { ...rest, rotation: value },
+                      );
+                    }
+                  }}
+                />
+              </InspectorRow>
               <InspectorRow label='Pin horizontally'>
                 <Select
                   value={node.position.horizontal}

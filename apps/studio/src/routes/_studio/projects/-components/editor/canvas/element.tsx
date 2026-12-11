@@ -14,6 +14,7 @@ import { clickTarget } from '../../../-utils/shapes';
 import { useElementDrag } from './drag';
 import type { CanvasDraft } from './gestures';
 import { ResizeHandles } from './handles';
+import { RotateHandle } from './rotate-handle';
 import { TextEditor } from './text-editor';
 
 export function CanvasElement(props: {
@@ -242,6 +243,13 @@ export function CanvasElement(props: {
         !isRoot &&
         tool === 'select' &&
         props.selectedIds.length <= 1 && <ResizeHandles />}
+      {selected &&
+        !isRoot &&
+        tool === 'select' &&
+        props.selectedIds.length <= 1 &&
+        props.onChange && (
+          <RotateHandle node={node} onChange={props.onChange} />
+        )}
     </div>
   );
 }
