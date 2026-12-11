@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import {
+  ClientOnly,
   createFileRoute,
   Outlet,
   useLocation,
@@ -128,104 +129,108 @@ function PageEditor() {
           </Button>
         </div>
       ) : (
-        <PageEditorForm
-          key={pageId}
-          initialPage={page.data}
-          selectedId={node}
-          preview={view === 'preview'}
-          inspector={inspector ?? 'open'}
-          canvasMode={canvasView}
-          openPages={pages ?? []}
-          zoom={zoom}
-          sideZoom={sideZoom}
-          focusedPane={pane ?? 'left'}
-          selectedIds={selection}
-          onFocusPage={(id, pane, targetNode, mode) => {
-            // The page being opened keeps its own selection unless a node
-            // is named, and takes over the zoom of the page it replaces.
-            updatePageSession(projectId, id, {
-              pane,
-              zoom,
-              sideZoom,
-              ...(targetNode && { selection: [targetNode] }),
-            });
+        // Unsaved drafts live in session storage, which the server cannot
+        // read, so the editor renders after hydration.
+        <ClientOnly fallback={<div aria-busy='true' className='flex-1' />}>
+          <PageEditorForm
+            key={pageId}
+            initialPage={page.data}
+            selectedId={node}
+            preview={view === 'preview'}
+            inspector={inspector ?? 'open'}
+            canvasMode={canvasView}
+            openPages={pages ?? []}
+            zoom={zoom}
+            sideZoom={sideZoom}
+            focusedPane={pane ?? 'left'}
+            selectedIds={selection}
+            onFocusPage={(id, pane, targetNode, mode) => {
+              // The page being opened keeps its own selection unless a node
+              // is named. In Page view it keeps its own zoom too; otherwise
+              // the panes keep theirs while focus moves between them.
+              updatePageSession(projectId, id, {
+                pane,
+                ...((mode ?? canvasView) !== 'page' && { zoom, sideZoom }),
+                ...(targetNode && { selection: [targetNode] }),
+              });
 
-            void tabs.navigate(
-              router.buildLocation({
-                to: '/projects/$projectId/pages/$pageId',
-                params: { projectId, pageId: id },
-                search: {
-                  canvas: mode ?? canvasView,
-                  pages: id === pageId ? pages : [pageId],
-                  inspector,
-                },
-              }).href,
-            );
-          }}
-          onCanvasMode={(canvas, companion) => {
-            updatePageSession(projectId, pageId, {
-              pane: 'left',
-              zoom: undefined,
-              sideZoom: undefined,
-            });
-            void navigate({
-              resetScroll: false,
-              search: (previous) => ({
-                ...previous,
-                canvas,
-                pages: companion ? [companion] : [],
-              }),
-            });
-          }}
-          onOpenPages={(pages) =>
-            void navigate({
-              resetScroll: false,
-              search: (previous) => ({ ...previous, pages }),
-            })
-          }
-          onZoom={(zoom, pane = 'left') =>
-            updatePageSession(projectId, pageId, {
-              [pane === 'right' ? 'sideZoom' : 'zoom']: zoom,
-            })
-          }
-          onSelection={(selection) =>
-            updatePageSession(projectId, pageId, { selection })
-          }
-          onSelect={(id) =>
-            updatePageSession(projectId, pageId, { selection: [id] })
-          }
-          onPreview={() =>
-            void navigate({
-              resetScroll: false,
-              search: (previous) => ({
-                ...previous,
-                view: view === 'preview' ? 'edit' : 'preview',
-              }),
-            })
-          }
-          onQuickInspector={(open) =>
-            void navigate({
-              resetScroll: false,
-              search: (previous) => ({
-                ...previous,
-                inspector: open ? 'floating' : 'closed',
-              }),
-            })
-          }
-          onInspector={(next) =>
-            navigate({
-              resetScroll: false,
-              search: (previous) => ({
-                ...previous,
-                inspector:
-                  next ??
-                  (inspector === undefined || inspector === 'open'
-                    ? 'closed'
-                    : 'open'),
-              }),
-            })
-          }
-        />
+              void tabs.navigate(
+                router.buildLocation({
+                  to: '/projects/$projectId/pages/$pageId',
+                  params: { projectId, pageId: id },
+                  search: {
+                    canvas: mode ?? canvasView,
+                    pages: id === pageId ? pages : [pageId],
+                    inspector,
+                  },
+                }).href,
+              );
+            }}
+            onCanvasMode={(canvas, companion) => {
+              updatePageSession(projectId, pageId, {
+                pane: 'left',
+                zoom: undefined,
+                sideZoom: undefined,
+              });
+              void navigate({
+                resetScroll: false,
+                search: (previous) => ({
+                  ...previous,
+                  canvas,
+                  pages: companion ? [companion] : [],
+                }),
+              });
+            }}
+            onOpenPages={(pages) =>
+              void navigate({
+                resetScroll: false,
+                search: (previous) => ({ ...previous, pages }),
+              })
+            }
+            onZoom={(zoom, pane = 'left') =>
+              updatePageSession(projectId, pageId, {
+                [pane === 'right' ? 'sideZoom' : 'zoom']: zoom,
+              })
+            }
+            onSelection={(selection) =>
+              updatePageSession(projectId, pageId, { selection })
+            }
+            onSelect={(id) =>
+              updatePageSession(projectId, pageId, { selection: [id] })
+            }
+            onPreview={() =>
+              void navigate({
+                resetScroll: false,
+                search: (previous) => ({
+                  ...previous,
+                  view: view === 'preview' ? 'edit' : 'preview',
+                }),
+              })
+            }
+            onQuickInspector={(open) =>
+              void navigate({
+                resetScroll: false,
+                search: (previous) => ({
+                  ...previous,
+                  inspector: open ? 'floating' : 'closed',
+                }),
+              })
+            }
+            onInspector={(next) =>
+              navigate({
+                resetScroll: false,
+                search: (previous) => ({
+                  ...previous,
+                  inspector:
+                    next ??
+                    (inspector === undefined || inspector === 'open'
+                      ? 'closed'
+                      : 'open'),
+                }),
+              })
+            }
+          />
+        </ClientOnly>
       )}
       <Outlet />
     </>

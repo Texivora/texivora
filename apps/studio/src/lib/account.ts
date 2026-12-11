@@ -6,6 +6,8 @@ const OWNER_KEY = `${PREFIX}account`;
 
 // The account each open page belongs to.
 const accounts = new WeakMap<QueryClient, string>();
+// Stores that keep account data in memory as well as in browser storage.
+const clearListeners = new Set<() => void>();
 
 function attempt(change: () => void) {
   try {
@@ -17,6 +19,10 @@ function attempt(change: () => void) {
 }
 
 function clearStorage() {
+  for (const listener of clearListeners) {
+    listener();
+  }
+
   attempt(() => {
     for (const storage of [window.localStorage, window.sessionStorage]) {
       for (const key of Object.keys(storage)) {
@@ -26,6 +32,16 @@ function clearStorage() {
       }
     }
   });
+}
+
+/**
+ * Runs when the account's browser data is cleared, so in-memory copies of
+ * it can be forgotten too.
+ */
+export function onAccountCleared(listener: () => void) {
+  clearListeners.add(listener);
+
+  return () => clearListeners.delete(listener);
 }
 
 /** Remembers the page's account, and clears what another one left in storage. */

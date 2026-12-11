@@ -67,9 +67,18 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
       : [];
   });
   const [commandOpen, setCommandOpen] = useState(false);
-  // Drafts outlive reloads in session storage, so they start dirty.
-  const [dirtyKeys, setDirtyKeys] = useState(() => new Set(draftKeys()));
+  const [dirtyKeys, setDirtyKeys] = useState(() => new Set<string>());
   const switching = useRef(false);
+
+  // Drafts outlive reloads in session storage, so they start dirty. They are
+  // read after hydration, because the server has no session storage.
+  useEffect(() => {
+    const keys = draftKeys();
+
+    if (keys.length) {
+      setDirtyKeys(new Set(keys));
+    }
+  }, []);
 
   useEffect(() => {
     if (dirtyKeys.size === 0) {
@@ -171,6 +180,12 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
 
   async function close(key: string) {
     const next = tabs.filter((tab) => tab.key !== key);
+    const projectId = tabs.find((tab) => tab.key === key)?.projectId;
+
+    // Closing a project's tab forgets its session, drafts or not.
+    if (projectId) {
+      discardProject(projectId);
+    }
 
     if (!next.length) {
       await navigate('/');

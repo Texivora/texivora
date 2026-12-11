@@ -1,8 +1,10 @@
 import { pageDocument } from '@texivora/kernel';
 import { useSyncExternalStore } from 'react';
 import { z } from 'zod';
+import { onAccountCleared } from '../../../lib/account';
 
-const storageKey = 'texivora:studio-session';
+// The `texivora-` prefix lets account cleanup remove it on sign-out.
+const storageKey = 'texivora-studio-session';
 const nodeId = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/);
 const zoom = z.number().min(0.05).max(4);
 const pageValues = z.object({
@@ -82,10 +84,20 @@ function write(next: StudioSession) {
     // Storage is blocked or full; the cached session lasts until reload.
   }
 
+  notify();
+}
+
+function notify() {
   for (const listener of listeners) {
     listener();
   }
 }
+
+// Signing out or switching accounts forgets the in-memory copy as well.
+onAccountCleared(() => {
+  cached = { projects: {} };
+  notify();
+});
 
 function subscribe(listener: () => void) {
   listeners.add(listener);
