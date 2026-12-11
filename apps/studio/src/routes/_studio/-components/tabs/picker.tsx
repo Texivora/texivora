@@ -123,7 +123,7 @@ export function StudioCommand() {
                   value={`New page in ${project.name}`}
                   onSelect={() => {
                     tabs.setCommandOpen(false);
-                    setProjectSidebar(true);
+                    setProjectSidebar(project.id, true);
 
                     if (applicationId === project.id) {
                       void navigate({

@@ -20,27 +20,17 @@ import {
   loadStudioData,
   workspaceQueryOptions,
 } from '../-utils/queries';
+import { updatePageSession, usePageSession } from '../-utils/studio-session';
 import { DesktopOnly } from './-components/editor/desktop-only';
 import { PageEditorForm } from './-components/editor/form';
 import { PausedPages } from './-components/paused-pages';
 import { pageQueryOptions } from './-utils/pages';
 
+// Selection, zoom and the focused pane are kept per page in the Studio
+// session instead, so they stay out of shared links.
 const editorSearch = z.object({
-  node: z
-    .string()
-    .regex(/^[a-zA-Z0-9_-]{1,64}$/)
-    .optional()
-    .catch(undefined),
   canvas: z.enum(['page', 'overview', 'split']).optional().catch(undefined),
   pages: z.array(z.string().uuid()).max(8).optional().catch(undefined),
-  zoom: z.number().min(0.05).max(4).optional().catch(undefined),
-  sideZoom: z.number().min(0.05).max(4).optional().catch(undefined),
-  pane: z.enum(['left', 'right']).optional().catch(undefined),
-  selection: z
-    .array(z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/))
-    .max(100)
-    .optional()
-    .catch(undefined),
   view: z.enum(['edit', 'preview']).optional().catch(undefined),
   inspector: z.enum(['open', 'closed', 'floating']).optional().catch(undefined),
 });
@@ -76,17 +66,14 @@ export const Route = createFileRoute(
 function PageEditor() {
   const { projectId, pageId } = Route.useParams();
   const search = useLocation({ select: (location) => location.search });
+  const { view, inspector, canvas, pages } = editorSearch.parse(search);
   const {
-    node,
-    view,
-    inspector,
-    canvas,
-    pages,
+    selection = [],
     zoom,
     sideZoom,
     pane,
-    selection,
-  } = editorSearch.parse(search);
+  } = usePageSession(projectId, pageId);
+  const node = selection.at(-1);
   const navigate = Route.useNavigate();
   const router = useRouter();
   const tabs = useStudioTabs();
@@ -152,16 +139,16 @@ function PageEditor() {
           zoom={zoom}
           sideZoom={sideZoom}
           focusedPane={pane ?? 'left'}
-          selectedIds={selection ?? (node ? [node] : [])}
+          selectedIds={selection}
           onFocusPage={(id, pane, targetNode, mode) => {
-            tabs.setSelection(
-              `${projectId}/${pageId}`,
-              selection ?? (node ? [node] : []),
-            );
-            const destinationSelection = targetNode
-              ? [targetNode]
-              : (tabs.getSelection(`${projectId}/${id}`) ??
-                tabs.getDraft(`${projectId}/${id}`)?.selection);
+            // The page being opened keeps its own selection unless a node
+            // is named, and takes over the zoom of the page it replaces.
+            updatePageSession(projectId, id, {
+              pane,
+              zoom,
+              sideZoom,
+              ...(targetNode && { selection: [targetNode] }),
+            });
 
             void tabs.navigate(
               router.buildLocation({
@@ -170,29 +157,26 @@ function PageEditor() {
                 search: {
                   canvas: mode ?? canvasView,
                   pages: id === pageId ? pages : [pageId],
-                  pane,
-                  zoom,
-                  sideZoom,
                   inspector,
-                  node: destinationSelection?.at(-1),
-                  selection: destinationSelection,
                 },
               }).href,
             );
           }}
-          onCanvasMode={(canvas, companion) =>
+          onCanvasMode={(canvas, companion) => {
+            updatePageSession(projectId, pageId, {
+              pane: 'left',
+              zoom: undefined,
+              sideZoom: undefined,
+            });
             void navigate({
               resetScroll: false,
               search: (previous) => ({
                 ...previous,
                 canvas,
                 pages: companion ? [companion] : [],
-                pane: 'left',
-                zoom: undefined,
-                sideZoom: undefined,
               }),
-            })
-          }
+            });
+          }}
           onOpenPages={(pages) =>
             void navigate({
               resetScroll: false,
@@ -200,34 +184,15 @@ function PageEditor() {
             })
           }
           onZoom={(zoom, pane = 'left') =>
-            void navigate({
-              resetScroll: false,
-              replace: true,
-              search: (previous) => ({
-                ...previous,
-                [pane === 'right' ? 'sideZoom' : 'zoom']: zoom,
-              }),
+            updatePageSession(projectId, pageId, {
+              [pane === 'right' ? 'sideZoom' : 'zoom']: zoom,
             })
           }
           onSelection={(selection) =>
-            void navigate({
-              resetScroll: false,
-              search: (previous) => ({
-                ...previous,
-                selection,
-                node: selection.at(-1),
-              }),
-            })
+            updatePageSession(projectId, pageId, { selection })
           }
           onSelect={(id) =>
-            void navigate({
-              resetScroll: false,
-              search: (previous) => ({
-                ...previous,
-                node: id,
-                selection: [id],
-              }),
-            })
+            updatePageSession(projectId, pageId, { selection: [id] })
           }
           onPreview={() =>
             void navigate({

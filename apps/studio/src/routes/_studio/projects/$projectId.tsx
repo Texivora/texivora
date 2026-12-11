@@ -111,7 +111,7 @@ function Project() {
 
   function toggleSidebar() {
     if (!hasOpenDialog()) {
-      setProjectSidebar(!sidebarVisible);
+      setProjectSidebar(projectId, !sidebarVisible);
     }
   }
 

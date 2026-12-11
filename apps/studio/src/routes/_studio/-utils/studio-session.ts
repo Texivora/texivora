@@ -1,0 +1,184 @@
+import { pageDocument } from '@texivora/kernel';
+import { useSyncExternalStore } from 'react';
+import { z } from 'zod';
+
+const storageKey = 'texivora:studio-session';
+const nodeId = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/);
+const zoom = z.number().min(0.05).max(4);
+const pageValues = z.object({
+  name: z.string(),
+  document: pageDocument,
+  slug: z.string(),
+  title: z.string(),
+  description: z.string(),
+});
+const pageDraft = z.object({
+  values: pageValues,
+  baseline: pageValues,
+  revision: z.number(),
+  selection: z.array(nodeId).max(100).optional(),
+});
+const pageSession = z.object({
+  /** The selected elements, the last one being the one inspected. */
+  selection: z.array(nodeId).max(100).optional(),
+  zoom: zoom.optional(),
+  /** The zoom of the page shown beside this one in split view. */
+  sideZoom: zoom.optional(),
+  pane: z.enum(['left', 'right']).optional(),
+  /** Unsaved changes, kept while switching tabs and across reloads. */
+  draft: pageDraft.optional(),
+  /** Where the page's board sits in the overview. */
+  board: z.object({ x: z.number(), y: z.number() }).optional(),
+});
+const projectSession = z.object({
+  sidebar: z.boolean().optional(),
+  pages: z.record(z.string(), pageSession).default({}),
+});
+const studioSession = z.object({
+  projects: z.record(z.string(), projectSession).default({}),
+});
+
+export type PageDraft = z.infer<typeof pageDraft>;
+export type PageSession = z.infer<typeof pageSession>;
+export type ProjectSession = z.infer<typeof projectSession>;
+type StudioSession = z.infer<typeof studioSession>;
+/** Fields to change on a page; undefined forgets a field. */
+type PageSessionChange = {
+  [Key in keyof PageSession]?: PageSession[Key] | undefined;
+};
+
+const listeners = new Set<() => void>();
+const emptyPage: PageSession = {};
+const emptyProject: ProjectSession = { pages: {} };
+// The parsed session, kept so snapshots stay the same object between writes.
+// It also holds the session when storage is blocked, until the page reloads.
+let cached: StudioSession | undefined;
+
+function read(): StudioSession {
+  if (cached) {
+    return cached;
+  }
+
+  let stored: unknown;
+
+  try {
+    stored = JSON.parse(window.sessionStorage.getItem(storageKey) ?? '{}');
+  } catch {
+    stored = {};
+  }
+
+  const parsed = studioSession.safeParse(stored);
+  cached = parsed.success ? parsed.data : { projects: {} };
+
+  return cached;
+}
+
+function write(next: StudioSession) {
+  cached = next;
+
+  try {
+    window.sessionStorage.setItem(storageKey, JSON.stringify(next));
+  } catch {
+    // Storage is blocked or full; the cached session lasts until reload.
+  }
+
+  for (const listener of listeners) {
+    listener();
+  }
+}
+
+function subscribe(listener: () => void) {
+  listeners.add(listener);
+
+  return () => listeners.delete(listener);
+}
+
+export function readProjectSession(projectId: string) {
+  return read().projects[projectId] ?? emptyProject;
+}
+
+export function readPageSession(projectId: string, pageId: string) {
+  return readProjectSession(projectId).pages[pageId] ?? emptyPage;
+}
+
+/** Changes what this browser tab remembers about a project. */
+export function updateProjectSession(
+  projectId: string,
+  change: (project: ProjectSession) => ProjectSession,
+) {
+  const session = read();
+
+  write({
+    ...session,
+    projects: {
+      ...session.projects,
+      [projectId]: change(readProjectSession(projectId)),
+    },
+  });
+}
+
+/**
+ * Changes what this browser tab remembers about one page. Fields set to
+ * undefined are forgotten.
+ */
+export function updatePageSession(
+  projectId: string,
+  pageId: string,
+  change: PageSessionChange,
+) {
+  updateProjectSession(projectId, (project) => {
+    const next: Record<string, unknown> = {
+      ...project.pages[pageId],
+      ...change,
+    };
+
+    for (const [key, value] of Object.entries(next)) {
+      if (value === undefined) {
+        delete next[key];
+      }
+    }
+
+    return {
+      ...project,
+      pages: { ...project.pages, [pageId]: next as PageSession },
+    };
+  });
+}
+
+/** Forgets a project's unsaved drafts and selections, as closing it does. */
+export function forgetProject(projectId: string) {
+  const session = read();
+  const { [projectId]: _forgotten, ...projects } = session.projects;
+
+  write({ ...session, projects });
+}
+
+/** Forgets every project, as closing all tabs does. */
+export function forgetAllProjects() {
+  write({ projects: {} });
+}
+
+/** Every page of every project with unsaved changes, as `project/page`. */
+export function draftKeys() {
+  return Object.entries(read().projects).flatMap(([projectId, project]) =>
+    Object.entries(project.pages)
+      .filter(([, page]) => page.draft)
+      .map(([pageId]) => `${projectId}/${pageId}`),
+  );
+}
+
+export function useProjectSession(projectId: string | undefined) {
+  return useSyncExternalStore(
+    subscribe,
+    () => (projectId ? readProjectSession(projectId) : emptyProject),
+    () => emptyProject,
+  );
+}
+
+export function usePageSession(projectId: string, pageId: string) {
+  return useSyncExternalStore(
+    subscribe,
+    () => readPageSession(projectId, pageId),
+    () => emptyPage,
+  );
+}

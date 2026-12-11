@@ -76,8 +76,6 @@ export function PageCreation({
             search: (previous) => ({
               ...previous,
               panel: undefined,
-              node: undefined,
-              selection: undefined,
               pages: [],
               canvas: canvasMode ?? 'page',
             }),
