@@ -31,6 +31,8 @@ export type ResourceLabel = {
   /** What the resource is, such as "Page in Web app". */
   description: string | undefined;
   workspace: string | undefined;
+  /** The icon of the project the resource belongs to, if any. */
+  projectIcon: ReactNode;
 };
 
 function partKey(resource: TabResource) {
@@ -138,6 +140,14 @@ export function useResourceLabels(hrefs: string[]): ResourceLabel[] {
       label: title && project ? `${title} · ${project.name}` : name,
       description,
       workspace: workspace?.name,
+      projectIcon: project && (
+        <ApplicationIcon
+          name={project.name}
+          url={project.icon.url}
+          monogramColor={project.icon.monogramColor}
+          className='size-4 shrink-0 text-[8px]'
+        />
+      ),
       icon:
         resource.kind === 'releases' ? (
           <History className='size-3.5 shrink-0' />

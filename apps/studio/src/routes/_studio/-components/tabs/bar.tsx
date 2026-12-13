@@ -318,8 +318,14 @@ function StudioTabItem({
             <p className='text-muted-foreground'>{label.description}</p>
           )}
           {context && (
-            <p className='truncate text-muted-foreground'>
-              {label.workspace ? `${context} · ${label.workspace}` : context}
+            <p
+              data-slot='tab-preview-project'
+              className='flex min-w-0 items-center gap-2 text-muted-foreground'
+            >
+              {label.projectIcon}
+              <span className='truncate'>
+                {label.workspace ? `${context} · ${label.workspace}` : context}
+              </span>
             </p>
           )}
           {!context && label.workspace && label.workspace !== name && (

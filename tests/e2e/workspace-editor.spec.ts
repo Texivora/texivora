@@ -401,6 +401,13 @@ test('tabs per resource share page drafts and survive a reload', async ({
   await expect(preview).toBeVisible({ timeout: 4000 });
   await expect(preview).toContainText('Releases of');
   await expect(preview).toContainText('Tabbed site');
+  // The project row shows the project's own icon.
+  await expect(
+    preview.locator('[data-slot="tab-preview-project"]'),
+  ).toContainText('Tabbed site');
+  await expect(
+    preview.locator('[data-slot="tab-preview-project"] > :first-child'),
+  ).toBeVisible();
   await page.mouse.move(0, 400);
   await expect(preview).toHaveCount(0);
 
