@@ -26,7 +26,13 @@ import { useStudioTabs } from '../../../-components/tabs/state';
 import { addPartMutationOptions } from '../../-utils/part-mutations';
 import { addableKinds } from '../../-utils/parts';
 import { ArchivedParts } from './archived-parts';
-import { PartChoice } from './part-choice';
+import {
+  PartChoice,
+  PartChoiceContent,
+  PartChoiceDescription,
+  PartChoiceTitle,
+} from './part-choice';
+import { PartIcon } from './part-icon';
 
 type Project = Awaited<ReturnType<typeof listProjects>>[number];
 
@@ -134,16 +140,22 @@ export function AddPart({
                 className='grid gap-2'
               >
                 {kinds.map((kind) => (
-                  <PartChoice
-                    key={kind}
-                    kind={kind}
-                    label={
-                      kind === 'web' && hasWebApp
-                        ? 'Another Web app'
-                        : partNames[kind]
-                    }
-                    description={descriptions[kind]}
-                  />
+                  <PartChoice key={kind} value={kind}>
+                    <PartIcon
+                      kind={kind}
+                      className='mt-0.5 text-muted-foreground'
+                    />
+                    <PartChoiceContent>
+                      <PartChoiceTitle>
+                        {kind === 'web' && hasWebApp
+                          ? 'Another Web app'
+                          : partNames[kind]}
+                      </PartChoiceTitle>
+                      <PartChoiceDescription>
+                        {descriptions[kind]}
+                      </PartChoiceDescription>
+                    </PartChoiceContent>
+                  </PartChoice>
                 ))}
               </RadioGroup>
             )}

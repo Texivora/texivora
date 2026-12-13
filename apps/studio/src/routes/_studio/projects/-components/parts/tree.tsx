@@ -1,10 +1,23 @@
-import { useNavigate } from '@tanstack/react-router';
+import { Link, useNavigate } from '@tanstack/react-router';
+import { isAppPart } from '@texivora/kernel';
+import { DropdownMenuItem } from '@texivora/ui/components/dropdown-menu';
+import { Archive, Pencil } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import type { listProjects } from '../../../../../server/functions';
 import { openParts, selectedApp, sortParts } from '../../-utils/parts';
 import { ArchivePart } from './archive-part';
-import { PartRow } from './part-row';
+import { PartIcon } from './part-icon';
+import {
+  PartRow,
+  PartRowActions,
+  PartRowBadge,
+  PartRowButton,
+  PartRowContent,
+  PartRowHeader,
+  PartRowLabel,
+  PartRowName,
+} from './part-row';
 import { RenamePart } from './rename-part';
 
 type Project = Awaited<ReturnType<typeof listProjects>>[number];
@@ -34,17 +47,51 @@ export function PartTree({
     <nav aria-label='Parts' className='mb-5'>
       <ul>
         {parts.map((part) => (
-          <PartRow
-            key={part.id}
-            projectId={project.id}
-            part={part}
-            selected={part.id === selectedId}
-            // A project keeps at least one open part.
-            actions={{ rename: manage, archive: manage && parts.length > 1 }}
-            onRename={() => setRenaming(part)}
-            onArchive={() => setArchiving(part)}
-          >
-            {children}
+          <PartRow key={part.id}>
+            <PartRowHeader>
+              {isAppPart(part.kind) ? (
+                <PartRowButton active={part.id === selectedId}>
+                  <Link
+                    to='/projects/$projectId/apps/$partId'
+                    params={{ projectId: project.id, partId: part.id }}
+                    search={{}}
+                  >
+                    <PartIcon kind={part.kind} />
+                    <PartRowName>{part.name}</PartRowName>
+                  </Link>
+                </PartRowButton>
+              ) : (
+                <PartRowLabel>
+                  <PartIcon kind={part.kind} />
+                  <PartRowName>{part.name}</PartRowName>
+                  <PartRowBadge>Coming soon</PartRowBadge>
+                </PartRowLabel>
+              )}
+              {manage && (
+                <PartRowActions aria-label={`${part.name} actions`}>
+                  <DropdownMenuItem
+                    className='cursor-pointer'
+                    onSelect={() => setRenaming(part)}
+                  >
+                    <Pencil className='size-4' />
+                    Rename
+                  </DropdownMenuItem>
+                  {/* A project keeps at least one open part. */}
+                  {parts.length > 1 && (
+                    <DropdownMenuItem
+                      className='cursor-pointer'
+                      onSelect={() => setArchiving(part)}
+                    >
+                      <Archive className='size-4' />
+                      Archive
+                    </DropdownMenuItem>
+                  )}
+                </PartRowActions>
+              )}
+            </PartRowHeader>
+            {part.id === selectedId && children && (
+              <PartRowContent>{children}</PartRowContent>
+            )}
           </PartRow>
         ))}
       </ul>

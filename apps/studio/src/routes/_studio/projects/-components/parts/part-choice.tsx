@@ -1,32 +1,47 @@
-import type { AddablePartKind } from '@texivora/kernel';
 import { RadioGroupItem } from '@texivora/ui/components/radio-group';
-import { partDetails } from '../../-utils/parts';
+import { cn } from '@texivora/ui/lib/utils';
+import type { ComponentProps } from 'react';
 
-/** One kind of part in the Add to project choice. */
+/** A selectable card in the Add to project choice. */
 export function PartChoice({
-  kind,
-  label,
-  description,
-}: {
-  kind: AddablePartKind;
-  label: string;
-  description: string;
-}) {
-  const Icon = partDetails[kind].icon;
-
+  className,
+  ...props
+}: ComponentProps<typeof RadioGroupItem>) {
   return (
     <RadioGroupItem
-      value={kind}
-      aria-label={label}
-      className='flex w-full items-start gap-3 rounded-md border p-3 text-left hover:bg-accent/50 data-[state=checked]:border-primary data-[state=checked]:bg-accent'
-    >
-      <Icon className='mt-0.5 size-4 shrink-0 text-muted-foreground' />
-      <span className='space-y-0.5'>
-        <span className='block text-sm font-medium'>{label}</span>
-        <span className='block text-xs text-muted-foreground'>
-          {description}
-        </span>
-      </span>
-    </RadioGroupItem>
+      className={cn(
+        'flex w-full items-start gap-3 rounded-md border p-3 text-left hover:bg-accent/50 data-[state=checked]:border-primary data-[state=checked]:bg-accent',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function PartChoiceContent({
+  className,
+  ...props
+}: ComponentProps<'span'>) {
+  return <span className={cn('space-y-0.5', className)} {...props} />;
+}
+
+export function PartChoiceTitle({
+  className,
+  ...props
+}: ComponentProps<'span'>) {
+  return (
+    <span className={cn('block text-sm font-medium', className)} {...props} />
+  );
+}
+
+export function PartChoiceDescription({
+  className,
+  ...props
+}: ComponentProps<'span'>) {
+  return (
+    <span
+      className={cn('block text-xs text-muted-foreground', className)}
+      {...props}
+    />
   );
 }
