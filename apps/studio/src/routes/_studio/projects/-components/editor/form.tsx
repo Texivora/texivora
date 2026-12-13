@@ -72,6 +72,7 @@ import {
   changeLayoutDirection,
   groupLayers,
   measureLayers,
+  moveInFlow,
   reorderLayer,
   ungroupLayers,
 } from '../../-utils/layers';
@@ -657,6 +658,56 @@ export function PageEditorForm({
     ignoreInputs: true,
     preventDefault: true,
   };
+
+  /**
+   * Moves the selected element one place along its stack. Only keys pressed
+   * on the canvas count, so arrow keys keep working in inspector controls.
+   */
+  function reorderByKey(
+    event: KeyboardEvent,
+    axis: 'vertical' | 'horizontal',
+    step: -1 | 1,
+  ) {
+    const target = event.target;
+    const onCanvas =
+      target === window.document.body ||
+      (target instanceof HTMLElement &&
+        target.closest('[data-page-surface]') !== null);
+
+    if (!onCanvas || hasOpenDialog() || selection.length > 1) {
+      return;
+    }
+
+    const next = moveInFlow(document, selected.id, axis, step);
+
+    if (next !== document) {
+      event.preventDefault();
+      update(next);
+    }
+  }
+
+  const reorderOptions = { enabled: !preview && !disabled, ignoreInputs: true };
+
+  useHotkey(
+    'ArrowUp',
+    (event) => reorderByKey(event, 'vertical', -1),
+    reorderOptions,
+  );
+  useHotkey(
+    'ArrowDown',
+    (event) => reorderByKey(event, 'vertical', 1),
+    reorderOptions,
+  );
+  useHotkey(
+    'ArrowLeft',
+    (event) => reorderByKey(event, 'horizontal', -1),
+    reorderOptions,
+  );
+  useHotkey(
+    'ArrowRight',
+    (event) => reorderByKey(event, 'horizontal', 1),
+    reorderOptions,
+  );
 
   useHotkey(studioKeys.alignLeft, () => shortcut('align-left'), arrangeOptions);
   useHotkey(

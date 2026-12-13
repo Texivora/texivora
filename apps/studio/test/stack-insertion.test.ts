@@ -16,6 +16,7 @@ import {
   addElement,
   changeLayoutDirection,
   insertIntoStack,
+  moveInFlow,
   placeInFree,
 } from '../src/routes/_studio/projects/-utils/layers';
 
@@ -253,5 +254,25 @@ describe('stacks from free containers and new elements', () => {
     expect(order(result.document, 'stack').at(-1)).toBe(result.id);
     expect(added.width).toEqual(fixed(120));
     expect(added.height).toEqual({ mode: 'fill' });
+  });
+});
+
+describe('keyboard reordering', () => {
+  it('moves a flowing child one place along its stack only', () => {
+    const document = fixture();
+
+    expect(order(moveInFlow(document, 'b', 'vertical', -1), 'stack')).toEqual([
+      'b',
+      'a',
+      'c',
+    ]);
+    expect(order(moveInFlow(document, 'b', 'vertical', 1), 'stack')).toEqual([
+      'a',
+      'c',
+      'b',
+    ]);
+    expect(moveInFlow(document, 'a', 'vertical', -1)).toBe(document);
+    expect(moveInFlow(document, 'b', 'horizontal', 1)).toBe(document);
+    expect(moveInFlow(document, 'loose', 'vertical', 1)).toBe(document);
   });
 });

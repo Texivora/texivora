@@ -560,3 +560,38 @@ export function addElement(
 
   return { document: { ...document, nodes: [...document.nodes, node] }, id };
 }
+
+/**
+ * Moves a flowing child of a stack one place along the stack, when the stack
+ * runs along `axis`. Anything else is left as it is, so the arrow keys across
+ * a stack do nothing.
+ */
+export function moveInFlow(
+  document: PageDocument,
+  id: string,
+  axis: 'vertical' | 'horizontal',
+  step: -1 | 1,
+): PageDocument {
+  const node = document.nodes.find((item) => item.id === id);
+  const parent = document.nodes.find((item) => item.id === node?.parentId);
+
+  if (
+    !node ||
+    node.position ||
+    parent?.type !== 'rectangle' ||
+    parent.layout.direction !== axis
+  ) {
+    return document;
+  }
+
+  const flowing = document.nodes.filter(
+    (item) => item.parentId === parent.id && !item.position,
+  );
+  const index = flowing.indexOf(node) + step;
+
+  if (index < 0 || index >= flowing.length) {
+    return document;
+  }
+
+  return insertIntoStack(document, [id], parent.id, index);
+}

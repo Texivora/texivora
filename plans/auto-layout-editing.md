@@ -34,7 +34,7 @@ Confirmed on 2026-12-13.
 7. **New elements fit their parent.** In a vertical stack, rectangles and text fill the width; rectangles are 160 high, and text hugs its height. In a horizontal stack, rectangles are 160 wide and fill the height; text hugs both. Circles stay 160 by 160. Drawing in a stack inserts at the position nearest where the drag started, not at the end.
 8. **New pages start as a vertical stack** that stretches its children, with no gap or padding. Converted pages are not changed. A centred content column with a maximum width is left to templates, since pages now use device frames rather than a fixed column.
 9. **Resizing changes only the axis that moved.** A handle that moves one edge sets that axis to fixed and leaves the other axis's mode alone.
-10. **Keyboard reordering in stacks.** For a flowing child, the arrow keys along its parent's direction move it one place, and the arrow keys across it do nothing. Elsewhere, the arrow keys nudge as today.
+10. **Keyboard reordering in stacks.** For a flowing child, the arrow keys along its parent's direction move it one place, and the arrow keys across it do nothing. Studio has no arrow-key nudging yet, so elsewhere the arrow keys do nothing. Only keys pressed on the canvas count, so inspector controls keep their arrow keys.
 
 ## Design
 

@@ -335,4 +335,16 @@ test('stacks a free container in page order and draws into the gap', async ({
         .width,
       0,
     );
+
+  // The arrow keys along the stack move the new box; across it, nothing.
+  await page.keyboard.press('ArrowDown');
+  await expect
+    .poll(() => childOrder(canvas, cardId))
+    .toEqual([upperId, lowerId, drawnId]);
+  await page.keyboard.press('ArrowRight');
+  await page.keyboard.press('ArrowUp');
+  await page.keyboard.press('ArrowUp');
+  await expect
+    .poll(() => childOrder(canvas, cardId))
+    .toEqual([drawnId, upperId, lowerId]);
 });
