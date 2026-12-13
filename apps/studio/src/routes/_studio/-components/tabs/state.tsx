@@ -1,6 +1,7 @@
 import { useLocation, useRouter } from '@tanstack/react-router';
 import {
   createContext,
+  type MouseEvent,
   type ReactNode,
   useContext,
   useEffect,
@@ -122,7 +123,6 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
     target: CommandTarget;
   }>({ open: false, target: 'current' });
   const [dirtyKeys, setDirtyKeys] = useState(() => new Set<string>());
-  const [restored, setRestored] = useState(false);
   const switching = useRef(false);
   const reloading = useRef(false);
   const restoring = useRef(false);
@@ -131,18 +131,40 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
   const entries = useRef<Record<string, string>>({});
   // Whether the browser is moving through history rather than navigating.
   const traversing = useRef(false);
-  // Set at once, so a navigation started right after knows its tab.
+  // Set at once, so a navigation started right after knows its tab, and
+  // so each change can be stored with the latest of both.
   const currentRef = useRef(currentId);
+  const tabsRef = useRef(tabs);
+
+  /** Keeps the tabs for a reload, once the stored ones have been read. */
+  function persist() {
+    if (restoring.current) {
+      storeTabs({
+        tabs: tabsRef.current,
+        current: currentRef.current,
+        entries: entries.current,
+      });
+    }
+  }
+
+  function updateTabs(update: (previous: StudioTab[]) => StudioTab[]) {
+    tabsRef.current = update(tabsRef.current);
+    setTabs(tabsRef.current);
+    persist();
+  }
 
   function setCurrent(id: string | undefined) {
     currentRef.current = id;
     setCurrentId(id);
+    persist();
   }
 
   /** Brings back the tabs stored before a reload. */
   function restoreTabs() {
     const stored = readStoredTabs();
     entries.current = { ...stored?.entries, ...entries.current };
+    // Nothing is stored until the stored tabs have been read.
+    restoring.current = true;
 
     if (!stored?.tabs.length) {
       return;
@@ -151,7 +173,7 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
     const current = router.state.location;
 
     if (current.pathname === '/') {
-      setTabs(stored.tabs);
+      updateTabs(() => stored.tabs);
       setCurrent(undefined);
 
       return;
@@ -162,7 +184,7 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
     const href = tabHref(current.href);
     const id =
       stored.tabs.find((tab) => tab.id === stored.current)?.id ?? createTabId();
-    setTabs(
+    updateTabs(() =>
       stored.tabs.some((tab) => tab.id === id)
         ? stored.tabs.map((tab) => (tab.id === id ? { id, href } : tab))
         : [...stored.tabs, { id, href }],
@@ -175,11 +197,10 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
       return;
     }
 
-    restoring.current = true;
     restoreTabs();
     // The entry Studio opened on belongs to the tab it restored.
     remember(window.history.state);
-    setRestored(true);
+    persist();
   });
 
   // Drafts and tabs outlive reloads in session storage. They are read after
@@ -194,18 +215,12 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
     restore();
   }, []);
 
-  useEffect(() => {
-    if (restored) {
-      storeTabs({ tabs, current: currentId, entries: entries.current });
-    }
-  }, [restored, tabs, currentId]);
-
   /** The open tab that showed a history entry, if it is still open. */
   function entryTab(state: EntryState) {
     const key = entryKey(state);
     const id = key ? entries.current[key] : undefined;
 
-    return id && tabs.some((tab) => tab.id === id) ? id : undefined;
+    return id && tabsRef.current.some((tab) => tab.id === id) ? id : undefined;
   }
 
   /** Records that the current tab shows a history entry. */
@@ -273,8 +288,7 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
     }
 
     remember(current.state);
-
-    setTabs((previous) =>
+    updateTabs((previous) =>
       previous.some((tab) => tab.id === id)
         ? previous.map((tab) => (tab.id === id ? { id, href } : tab))
         : [...previous, { id, href }],
@@ -340,8 +354,10 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
 
   async function openTab(href: string) {
     const tab = { id: createTabId(), href: tabHref(href) };
-    const index = tabs.findIndex((item) => item.id === currentRef.current);
-    setTabs((previous) =>
+    const index = tabsRef.current.findIndex(
+      (item) => item.id === currentRef.current,
+    );
+    updateTabs((previous) =>
       index === -1
         ? [...previous, tab]
         : [...previous.slice(0, index + 1), tab, ...previous.slice(index + 1)],
@@ -396,7 +412,7 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
     if (!next.length) {
       setCurrent(undefined);
       await navigate('/');
-      setTabs([]);
+      updateTabs(() => []);
 
       return;
     }
@@ -407,7 +423,7 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
       await navigate(neighbour?.href ?? '/projects');
     }
 
-    setTabs((previous) => previous.filter((tab) => tab.id !== id));
+    updateTabs((previous) => previous.filter((tab) => tab.id !== id));
   }
 
   async function closeAll() {
@@ -416,37 +432,25 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
     forgetAllProjects();
     forgetPageHistories();
     setDirtyKeys(new Set());
-    setTabs([]);
+    updateTabs(() => []);
   }
 
   // Ctrl-click, Cmd-click and middle-click on a Studio link open it in a new
   // Studio tab, as they would open a browser tab.
-  const openLink = useEffectEvent((event: MouseEvent) => {
+  // React events bubble through portals, so this covers menus too.
+  function openLink(event: MouseEvent) {
     const modified =
       event.button === 1 ||
       (event.button === 0 && (event.ctrlKey || event.metaKey));
-    const href =
-      modified && !event.defaultPrevented && studioLink(event.target);
+    const handled =
+      event.defaultPrevented || event.nativeEvent.defaultPrevented;
+    const href = modified && !handled && studioLink(event.target);
 
     if (href) {
       event.preventDefault();
       void openTab(href);
     }
-  });
-
-  useEffect(() => {
-    function open(event: MouseEvent) {
-      openLink(event);
-    }
-
-    document.addEventListener('click', open);
-    document.addEventListener('auxclick', open);
-
-    return () => {
-      document.removeEventListener('click', open);
-      document.removeEventListener('auxclick', open);
-    };
-  }, []);
+  }
 
   return (
     <TabsContext
@@ -495,7 +499,10 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
         },
       }}
     >
-      {children}
+      {/* biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: delegates modified clicks on the Studio links inside; it adds no interaction of its own. */}
+      <div className='contents' onClick={openLink} onAuxClick={openLink}>
+        {children}
+      </div>
     </TabsContext>
   );
 }
