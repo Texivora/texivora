@@ -120,6 +120,7 @@ function Releases() {
                   page: undefined,
                 })}
                 aria-current={release.id === selected.id ? 'true' : undefined}
+                data-selected={release.id === selected.id ? '' : undefined}
               >
                 <ReleaseListHeading>
                   <ReleaseListTitle>Release #{release.number}</ReleaseListTitle>

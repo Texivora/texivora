@@ -19,15 +19,15 @@ import {
 import { ColorPicker01 } from '@texivora/ui/components/color-picker/color-picker-01';
 import { Input } from '@texivora/ui/components/input';
 import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from '@texivora/ui/components/segmented-control';
+import {
   Select,
   SelectContent,
   SelectItem,
   SelectValue,
 } from '@texivora/ui/components/select';
-import {
-  ToggleGroup,
-  ToggleGroupItem,
-} from '@texivora/ui/components/toggle-group';
 import {
   Tooltip,
   TooltipContent,
@@ -354,106 +354,105 @@ export function AppearanceInspector({
             <InspectorRowLabel>Align</InspectorRowLabel>
             <InspectorRowControl>
               <div className='flex flex-wrap gap-1'>
-                <ToggleGroup
-                  type='single'
+                <SegmentedControl
                   aria-label='Text alignment'
                   value={node.appearance?.textAlign ?? 'left'}
                   onValueChange={(value) => {
-                    // Choosing the chosen item again leaves the alignment as it is.
-                    if (value) {
-                      appearance({
-                        textAlign: pageAppearance.shape.textAlign.parse(value),
-                      });
-                    }
+                    appearance({
+                      textAlign: pageAppearance.shape.textAlign.parse(value),
+                    });
                   }}
                 >
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <ToggleGroupItem
+                      <SegmentedControlItem
                         value='left'
                         aria-label='Align text left'
                       >
                         <AlignLeft />
-                      </ToggleGroupItem>
+                      </SegmentedControlItem>
                     </TooltipTrigger>
                     <TooltipContent>Align text left</TooltipContent>
                   </Tooltip>
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <ToggleGroupItem value='center' aria-label='Center text'>
+                      <SegmentedControlItem
+                        value='center'
+                        aria-label='Center text'
+                      >
                         <AlignCenter />
-                      </ToggleGroupItem>
+                      </SegmentedControlItem>
                     </TooltipTrigger>
                     <TooltipContent>Center text</TooltipContent>
                   </Tooltip>
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <ToggleGroupItem
+                      <SegmentedControlItem
                         value='right'
                         aria-label='Align text right'
                       >
                         <AlignRight />
-                      </ToggleGroupItem>
+                      </SegmentedControlItem>
                     </TooltipTrigger>
                     <TooltipContent>Align text right</TooltipContent>
                   </Tooltip>
                   <Tooltip>
                     <TooltipTrigger asChild>
-                      <ToggleGroupItem
+                      <SegmentedControlItem
                         value='justify'
                         aria-label='Justify text'
                       >
                         <AlignJustify />
-                      </ToggleGroupItem>
+                      </SegmentedControlItem>
                     </TooltipTrigger>
                     <TooltipContent>Justify text</TooltipContent>
                   </Tooltip>
-                </ToggleGroup>
+                </SegmentedControl>
                 {node.type === 'text' && (
-                  <ToggleGroup
-                    type='single'
+                  <SegmentedControl
                     aria-label='Vertical text alignment'
                     value={node.appearance?.verticalAlign ?? 'top'}
                     onValueChange={(value) => {
-                      if (value) {
-                        appearance({
-                          verticalAlign:
-                            pageAppearance.shape.verticalAlign.parse(value),
-                        });
-                      }
+                      appearance({
+                        verticalAlign:
+                          pageAppearance.shape.verticalAlign.parse(value),
+                      });
                     }}
                   >
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <ToggleGroupItem value='top' aria-label='Text at top'>
+                        <SegmentedControlItem
+                          value='top'
+                          aria-label='Text at top'
+                        >
                           <AlignVerticalJustifyStart />
-                        </ToggleGroupItem>
+                        </SegmentedControlItem>
                       </TooltipTrigger>
                       <TooltipContent>Text at top</TooltipContent>
                     </Tooltip>
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <ToggleGroupItem
+                        <SegmentedControlItem
                           value='middle'
                           aria-label='Text in middle'
                         >
                           <AlignVerticalJustifyCenter />
-                        </ToggleGroupItem>
+                        </SegmentedControlItem>
                       </TooltipTrigger>
                       <TooltipContent>Text in middle</TooltipContent>
                     </Tooltip>
                     <Tooltip>
                       <TooltipTrigger asChild>
-                        <ToggleGroupItem
+                        <SegmentedControlItem
                           value='bottom'
                           aria-label='Text at bottom'
                         >
                           <AlignVerticalJustifyEnd />
-                        </ToggleGroupItem>
+                        </SegmentedControlItem>
                       </TooltipTrigger>
                       <TooltipContent>Text at bottom</TooltipContent>
                     </Tooltip>
-                  </ToggleGroup>
+                  </SegmentedControl>
                 )}
               </div>
             </InspectorRowControl>

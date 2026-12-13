@@ -113,6 +113,16 @@ test('adds and edits text in place, aligns, pins and switches frames', async ({
     )
     .toBeLessThan(1);
 
+  // Arrow keys move between alignments and select them. The key is held as a
+  // person would, since the radio group selects as focus arrives.
+  await inspector.getByRole('radio', { name: 'Center text' }).focus();
+  await page.keyboard.down('ArrowRight');
+  await expect(
+    inspector.getByRole('radio', { name: 'Align text right' }),
+  ).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.up('ArrowRight');
+  await expect(text).toHaveCSS('text-align', 'right');
+
   // The inspector never scrolls sideways.
   expect(
     await inspector.evaluate(
