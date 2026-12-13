@@ -1,4 +1,5 @@
 import {
+  addablePartKind,
   appPartKinds,
   type PartKind,
   partKind,
@@ -26,14 +27,33 @@ export function webApp(parts: ProjectPart[]) {
 }
 
 /**
- * The Web app that publishing acts on: the open app when it is a Web app,
- * else the project's first open Web app.
+ * The Web app that publishing acts on. Inside an app it is that app, and none
+ * when the app is not an open Web app; outside one it is the first Web app.
  */
 export function selectedWebApp(parts: ProjectPart[], partId?: string) {
-  return (
-    parts.find(
-      (part) => part.id === partId && part.kind === 'web' && !part.archived,
-    ) ?? webApp(parts)
+  if (partId === undefined) {
+    return webApp(parts);
+  }
+
+  return parts.find(
+    (part) => part.id === partId && part.kind === 'web' && !part.archived,
+  );
+}
+
+/**
+ * The app whose pages the project shows: the open app inside one, else the
+ * project's first open app, Web apps first.
+ */
+export function selectedApp(parts: ProjectPart[], partId?: string) {
+  if (partId !== undefined) {
+    return parts.find(
+      (part) =>
+        part.id === partId && !part.archived && appKinds.includes(part.kind),
+    );
+  }
+
+  return sortParts(openParts(parts)).find((part) =>
+    appKinds.includes(part.kind),
   );
 }
 
@@ -45,25 +65,49 @@ export function isOpenApp(parts: ProjectPart[], partId: string) {
   );
 }
 
-function openParts(parts: ProjectPart[]) {
+export function openParts<TPart extends ProjectPart>(parts: TPart[]) {
   return parts.filter((part) => !part.archived);
+}
+
+/** Parts in a fixed order, apps first, whatever order they were added in. */
+export function sortParts<TPart extends ProjectPart>(parts: TPart[]) {
+  return [...parts].sort(
+    (left, right) =>
+      partKind.options.indexOf(left.kind) -
+      partKind.options.indexOf(right.kind),
+  );
+}
+
+/** The sidebar lists parts only once a project has more than one open part. */
+export function showsParts(parts: ProjectPart[]) {
+  return openParts(parts).length > 1;
+}
+
+/**
+ * Part kinds the project can add: a Backend only while it has none, since an
+ * archived Backend is restored rather than added again.
+ */
+export function addableKinds(parts: ProjectPart[]) {
+  return addablePartKind.options.filter(
+    (kind) =>
+      kind !== 'backend' || !parts.some((part) => part.kind === 'backend'),
+  );
 }
 
 /** The icon of the project's first open part, apps before services. */
 export function projectIcon(parts: ProjectPart[]) {
-  const open = openParts(parts);
-  const lead = open.find((part) => appKinds.includes(part.kind)) ?? open.at(0);
+  const lead = sortParts(openParts(parts)).at(0);
 
   return partDetails[lead?.kind ?? 'web'].icon;
 }
 
 /** A short summary of the project's open parts, such as "Web app + Backend". */
 export function projectSummary(parts: ProjectPart[]) {
-  const open = new Set(openParts(parts).map((part) => part.kind));
-  // In a fixed order, apps first, whatever order the parts were added in.
-  const kinds = partKind.options.filter((kind) => open.has(kind));
+  const kinds = new Set(sortParts(openParts(parts)).map((part) => part.kind));
 
-  return kinds.map((kind) => partNames[kind]).join(' + ') || 'No open parts';
+  return (
+    [...kinds].map((kind) => partNames[kind]).join(' + ') || 'No open parts'
+  );
 }
 
 /** The planned tools of the project's open parts, without duplicates. */

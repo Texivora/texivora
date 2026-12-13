@@ -45,9 +45,10 @@ export function PageNavigation({
         search: (previous) => ({ ...previous, panel: 'new-page' }),
       });
     } else {
+      // The app route opens the app's first page.
       void navigate({
-        to: '/projects/$projectId/apps/$partId/pages/$pageId',
-        params: { projectId, partId, pageId: projectId },
+        to: '/projects/$projectId/apps/$partId',
+        params: { projectId, partId },
         search: { panel: 'new-page' },
       });
     }

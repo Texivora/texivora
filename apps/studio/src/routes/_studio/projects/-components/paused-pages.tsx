@@ -1,7 +1,10 @@
 import { useMutation } from '@tanstack/react-query';
+import { useRouter } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import { ArchiveRestore } from 'lucide-react';
-import { type listProjects, restorePart } from '../../../../server/functions';
+import type { listProjects } from '../../../../server/functions';
+import { applicationQueryOptions } from '../../-utils/queries';
+import { restorePartMutationOptions } from '../-utils/part-mutations';
 
 export function PausedPages({
   project,
@@ -11,10 +14,16 @@ export function PausedPages({
   partId: string;
 }) {
   const part = project.parts.find((item) => item.id === partId);
+  const router = useRouter();
   const mutation = useMutation({
-    mutationFn: restorePart,
-    onSettled: (_data, _error, _variables, _result, { client }) =>
-      client.invalidateQueries({ queryKey: ['applications'] }),
+    ...restorePartMutationOptions(),
+    // Reloading the route opens the restored app, even from a bookmarked link.
+    onSuccess: async (_data, _variables, _result, { client }) => {
+      await client.invalidateQueries({
+        queryKey: applicationQueryOptions().queryKey,
+      });
+      await router.invalidate();
+    },
   });
 
   if (!part?.archived) {

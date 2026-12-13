@@ -36,17 +36,31 @@ import { hasOpenDialog, studioKeys } from '../-utils/keybindings';
 import { applicationQueryOptions, loadStudioData } from '../-utils/queries';
 import { SharingDialog } from '../applications/-components/sharing-dialog';
 import { PageCreation } from './-components/editor/page-creation';
+import { AddPart } from './-components/parts/add-part';
+import { PartDialogs } from './-components/parts/part-dialogs';
 import { PublishButton, PublishDialog } from './-components/publish-dialog';
 import { ProjectTools } from './-components/tools';
 import {
   projectIcon,
   projectSummary,
+  selectedApp,
   selectedWebApp,
-  webApp,
 } from './-utils/parts';
 
 const searchSchema = z.object({
-  panel: z.enum(['sharing', 'new-page', 'publish']).optional().catch(undefined),
+  panel: z
+    .enum([
+      'sharing',
+      'new-page',
+      'publish',
+      'add-part',
+      'rename-part',
+      'archive-part',
+    ])
+    .optional()
+    .catch(undefined),
+  // The part a rename or archive dialog acts on.
+  part: z.string().optional().catch(undefined),
 });
 
 export const Route = createFileRoute('/_studio/projects/$projectId')({
@@ -56,19 +70,19 @@ export const Route = createFileRoute('/_studio/projects/$projectId')({
     const project = data.applications.find(
       (item) => item.id === params.projectId,
     );
-    const web = project && webApp(project.parts);
+    const app = project && selectedApp(project.parts);
 
     if (
       location.pathname.replace(/\/$/, '') ===
         `/projects/${params.projectId}` &&
       project &&
-      web &&
+      app &&
       data.workspaces.some((workspace) => workspace.id === project.workspaceId)
     ) {
-      // A default Web app and its Home page share their project's ID.
+      // The app route opens the app at its first page.
       throw redirect({
-        to: '/projects/$projectId/apps/$partId/pages/$pageId',
-        params: { projectId: project.id, partId: web.id, pageId: web.id },
+        to: '/projects/$projectId/apps/$partId',
+        params: { projectId: project.id, partId: app.id },
         search: true,
         replace: true,
       });
@@ -81,19 +95,17 @@ export const Route = createFileRoute('/_studio/projects/$projectId')({
 
 function Project() {
   const { projectId } = Route.useParams();
-  // Pages are added to the open app, or the Web app from the project page.
+  // The header acts on the open app, or the first app outside one.
   const { partId } = useParams({ strict: false });
-  const { panel } = Route.useSearch();
+  const { panel, part } = Route.useSearch();
   const navigate = useNavigate();
   const initialData = Route.useLoaderData();
   const settingsOpen = useLocation({
     select: (location) => location.search.settings !== undefined,
   });
-  // Pages and releases fill the project's content area themselves.
+  // An app's pages and releases fill the project's content area themselves.
   const contentOpen = useLocation({
-    select: (location) =>
-      location.pathname.includes('/pages/') ||
-      /\/releases\/?$/.test(location.pathname),
+    select: (location) => location.pathname.includes('/apps/'),
   });
   const query = useQuery({
     ...applicationQueryOptions(),
@@ -103,7 +115,7 @@ function Project() {
   const canManage = initialData.workspaces.some(
     (workspace) => workspace.id === project?.workspaceId,
   );
-  // Publishing follows the open Web app.
+  const app = project && selectedApp(project.parts, partId);
   const web = project && selectedWebApp(project.parts, partId);
 
   const sidebarVisible = useProjectSidebar();
@@ -282,11 +294,25 @@ function Project() {
           </div>
         )}
         {!settingsOpen && <SharingDialog />}
-        {canManage && web && (
+        {canManage && app && (
           <PageCreation
             projectId={project.id}
-            partId={partId ?? web.id}
+            partId={app.id}
             open={!settingsOpen && panel === 'new-page'}
+          />
+        )}
+        {canManage && !settingsOpen && (
+          <PartDialogs
+            project={project}
+            panel={panel}
+            partId={part}
+            selectedId={app?.id}
+          />
+        )}
+        {canManage && (
+          <AddPart
+            project={project}
+            open={!settingsOpen && panel === 'add-part'}
           />
         )}
         {canManage && web && (
