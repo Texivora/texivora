@@ -2,4 +2,4 @@
 "@texivora/studio": minor
 ---
 
-Dragging an element onto a stack on the canvas now places it in the stack's flow, at the line that shows where it goes, instead of turning the stack into a free container. Dragging within a stack reorders it, and elements moved into a free container keep their place on the page.
+Dragging an element onto a stack on the canvas now places it in the stack's flow, at the line that shows where it goes, instead of turning the stack into a free container. Dragging within a stack reorders it, and elements moved into a free container keep their place on the page. The Layout section sets a stack's alignment from a grid, spaces its children out or stretches them, wraps horizontal stacks and sets padding per side. Fill is offered only inside stacks and Hug only for elements with content, and resizing one side of an element no longer turns the other side's Fill or Hug into a fixed size.

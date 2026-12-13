@@ -17,15 +17,21 @@ const modes = [
   { value: 'hug', label: 'Hug' },
 ] as const;
 
-/** A size in logical pixels or a percentage of the parent, or fill or hug. */
+/**
+ * A size in logical pixels or a percentage of the parent, or fill or hug.
+ * `offered` limits the modes to those that mean something where the element
+ * is; the current mode always stays listed.
+ */
 export function SizeInput({
   label,
   value,
+  offered,
   measure,
   onChange,
 }: {
   label: string;
   value: PageSize;
+  offered?: readonly PageSize['mode'][];
   /** The rendered size, used when switching to a mode that needs a number. */
   measure: () => number;
   onChange: (value: PageSize) => void;
@@ -78,15 +84,22 @@ export function SizeInput({
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
-          {modes.map((mode) => (
-            <SelectItem
-              key={mode.value}
-              value={mode.value}
-              className='cursor-pointer'
-            >
-              {mode.label}
-            </SelectItem>
-          ))}
+          {modes
+            .filter(
+              (mode) =>
+                !offered ||
+                offered.includes(mode.value) ||
+                mode.value === value.mode,
+            )
+            .map((mode) => (
+              <SelectItem
+                key={mode.value}
+                value={mode.value}
+                className='cursor-pointer'
+              >
+                {mode.label}
+              </SelectItem>
+            ))}
         </SelectContent>
       </Select>
     </div>

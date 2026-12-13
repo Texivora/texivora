@@ -66,10 +66,10 @@ The Layout section for a rectangle:
 | Distribute       | stacks            | Packed or Space between (`justify: space-between`); the grid then sets only `align`                                                                                                            |
 | Stretch children | stacks            | sets `align: stretch`                                                                                                                                                                          |
 | Gap              | stacks            | number (existing)                                                                                                                                                                              |
-| Padding          | every rectangle   | one value, expandable to horizontal and vertical, then to four sides                                                                                                                           |
+| Padding          | stacks            | one value, or one per side                                                                                                                                                                     |
 | Wrap             | horizontal stacks | on or off                                                                                                                                                                                      |
 
-Free containers keep only direction and padding. Padding matters to free containers only through pins, so its label there explains that.
+Free containers show only direction. Absolutely placed children ignore padding, so it has no visible effect there.
 
 Sizing changes:
 - **Fill** is offered only for children of stacks.

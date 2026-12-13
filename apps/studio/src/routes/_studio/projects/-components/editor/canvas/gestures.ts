@@ -6,8 +6,16 @@ import { drawBox, resizeBox } from './geometry';
 
 type Box = ReturnType<typeof drawBox>;
 
-/** A size scaled by a resize, kept in its own mode where it has a number. */
+/**
+ * A size scaled by a resize, kept in its own mode where it has a number. An
+ * axis the handle didn't move keeps its mode, so fill and hug survive
+ * resizing the other way.
+ */
 function resized(size: PageSize, from: number, to: number): PageSize {
+  if (from === to) {
+    return size;
+  }
+
   return size.mode === 'fixed'
     ? { ...size, value: (size.value * to) / from }
     : size.mode === 'relative'

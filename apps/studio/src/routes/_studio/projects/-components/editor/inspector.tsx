@@ -5,9 +5,9 @@ import {
   type PageLayout,
   type PageNode,
   type PagePosition,
+  type PageSize,
   pageFrame,
   pageFrames,
-  pageLayout,
   pageNode,
   pagePosition,
   shapeOperation,
@@ -30,12 +30,10 @@ import { Textarea } from '@texivora/ui/components/textarea';
 import { cn } from '@texivora/ui/lib/utils';
 import {
   ArrowDown,
-  ArrowRight,
   ArrowUp,
   Laptop,
   type LucideIcon,
   Monitor,
-  MousePointer2,
   Smartphone,
   Tablet,
   Trash2,
@@ -54,9 +52,10 @@ import {
 } from './inspector-row';
 import { InspectorSection, InspectorSectionTitle } from './inspector-section';
 import { InspectorSelectTrigger } from './inspector-select-trigger';
+import { LayoutInspector } from './layout-inspector';
 import { nodeIcon, shapeIcons } from './node-icons';
 import { NumberInput } from './number-input';
-import { SizeInput, SpacingInput } from './size';
+import { SizeInput } from './size';
 
 const frameLabels: Record<PageFrame, string> = {
   desktop: 'Desktop',
@@ -85,6 +84,26 @@ const verticalPins: [PagePosition['vertical'], string][] = [
   ['center', 'Center'],
   ['stretch', 'Top and bottom'],
 ];
+
+/**
+ * The sizing modes that mean something for an element: fill only for
+ * children flowing in a stack, and hug only for text and rectangles, which
+ * have content to fit.
+ */
+function sizeModes(node: PageNode, page: PageDocument): PageSize['mode'][] {
+  const parent = page.nodes.find((item) => item.id === node.parentId);
+  const flowing =
+    parent?.type === 'rectangle' &&
+    parent.layout.direction !== 'free' &&
+    !node.position;
+
+  return [
+    'fixed',
+    'relative',
+    ...(flowing ? (['fill'] as const) : []),
+    ...(node.type !== 'circle' ? (['hug'] as const) : []),
+  ];
+}
 
 /** The rendered size of an element on the canvas, in logical pixels. */
 function measured(id: string, axis: 'offsetWidth' | 'offsetHeight') {
@@ -496,6 +515,7 @@ export function ElementInspector({
                   <SizeInput
                     label='Width'
                     value={node.width}
+                    offered={sizeModes(node, page)}
                     measure={measured(node.id, 'offsetWidth')}
                     onChange={(width) => onChange({ ...node, width })}
                   />
@@ -507,6 +527,7 @@ export function ElementInspector({
                   <SizeInput
                     label='Height'
                     value={node.height}
+                    offered={sizeModes(node, page)}
                     measure={measured(node.id, 'offsetHeight')}
                     onChange={(height) => onChange({ ...node, height })}
                   />
@@ -515,97 +536,12 @@ export function ElementInspector({
             </InspectorSection>
           )}
           {node.type === 'rectangle' && !operation && (
-            <InspectorSection>
-              <InspectorSectionTitle>Layout</InspectorSectionTitle>
-              <InspectorRow>
-                <InspectorRowLabel>Direction</InspectorRowLabel>
-                <InspectorRowControl>
-                  <RadioGroup
-                    aria-label='Layout direction'
-                    value={node.layout.direction}
-                    disabled={disabled}
-                    className='flex w-full flex-nowrap gap-0.5 rounded-md bg-muted p-0.5'
-                    onValueChange={(value) => {
-                      const parsed =
-                        pageLayout.shape.direction.safeParse(value);
-
-                      if (!parsed.success) {
-                        return;
-                      }
-
-                      if (onLayoutDirection) {
-                        onLayoutDirection(parsed.data);
-                      } else {
-                        onChange({
-                          ...node,
-                          layout: { ...node.layout, direction: parsed.data },
-                        });
-                      }
-                    }}
-                  >
-                    <RadioGroupItem
-                      value='free'
-                      aria-label='Free position'
-                      title='Free position'
-                      className='flex h-7 flex-1 cursor-pointer items-center justify-center rounded data-[state=checked]:bg-background data-[state=checked]:shadow-sm'
-                    >
-                      <MousePointer2 className='size-3.5' />
-                    </RadioGroupItem>
-                    <RadioGroupItem
-                      value='vertical'
-                      aria-label='Vertical'
-                      title='Vertical'
-                      className='flex h-7 flex-1 cursor-pointer items-center justify-center rounded data-[state=checked]:bg-background data-[state=checked]:shadow-sm'
-                    >
-                      <ArrowDown className='size-3.5' />
-                    </RadioGroupItem>
-                    <RadioGroupItem
-                      value='horizontal'
-                      aria-label='Horizontal'
-                      title='Horizontal'
-                      className='flex h-7 flex-1 cursor-pointer items-center justify-center rounded data-[state=checked]:bg-background data-[state=checked]:shadow-sm'
-                    >
-                      <ArrowRight className='size-3.5' />
-                    </RadioGroupItem>
-                  </RadioGroup>
-                </InspectorRowControl>
-              </InspectorRow>
-              <InspectorRow>
-                <InspectorRowLabel>Gap</InspectorRowLabel>
-                <InspectorRowControl>
-                  <SpacingInput
-                    label='Gap'
-                    value={node.layout.gap}
-                    onChange={(gap) =>
-                      onChange({ ...node, layout: { ...node.layout, gap } })
-                    }
-                  />
-                </InspectorRowControl>
-              </InspectorRow>
-              <InspectorRow>
-                <InspectorRowLabel>Padding</InspectorRowLabel>
-                <InspectorRowControl>
-                  <SpacingInput
-                    label='Padding'
-                    value={node.layout.padding.top}
-                    onChange={(side) =>
-                      onChange({
-                        ...node,
-                        layout: {
-                          ...node.layout,
-                          padding: {
-                            top: side,
-                            right: side,
-                            bottom: side,
-                            left: side,
-                          },
-                        },
-                      })
-                    }
-                  />
-                </InspectorRowControl>
-              </InspectorRow>
-            </InspectorSection>
+            <LayoutInspector
+              node={node}
+              disabled={disabled}
+              onChange={onChange}
+              onLayoutDirection={onLayoutDirection}
+            />
           )}
           {node.type !== 'circle' && !operation && (
             <InspectorSection>

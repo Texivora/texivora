@@ -21,7 +21,9 @@ function fixed(value: number) {
   return { mode: 'fixed' as const, value };
 }
 
-function card(id: string, parentId: string): PageNode {
+type Rectangle = Extract<PageNode, { type: 'rectangle' }>;
+
+function card(id: string, parentId: string): Rectangle {
   return {
     id,
     parentId,

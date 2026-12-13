@@ -97,3 +97,95 @@ test('drags elements into and within a stack without freeing it', async ({
     await expect(element!).toHaveCSS('position', 'relative');
   }
 });
+
+test('lays out a stack from the inspector and keeps fill while resizing', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await createAccount(
+    page,
+    `stack-inspector-${crypto.randomUUID()}@example.test`,
+    'Layout owner',
+  );
+  const workspace = await createWorkspace(page, 'Stack inspector workspace');
+  await createApplication(page, workspace, 'Stack inspector');
+  await page.keyboard.press('Control+b');
+  const canvas = page.getByLabel('Page canvas', { exact: true });
+  const inspector = page.getByRole('complementary', {
+    name: 'Element inspector',
+    exact: true,
+  });
+
+  await placeElement(page, 'Rectangle', 60, 70, 400, 500);
+  const cardId = (await selectedNodeId(page))!;
+  const content = canvas.locator(`[data-node-children="${cardId}"]`);
+
+  // Free containers show only their direction.
+  await expect(inspector.getByRole('switch', { name: 'Wrap' })).toHaveCount(0);
+  await expect(inspector.getByLabel('Padding', { exact: true })).toHaveCount(0);
+  await inspector.getByRole('radio', { name: 'Vertical' }).click();
+
+  // The grid reads as the page does: bottom right is bottom right.
+  await inspector.getByRole('button', { name: 'Align bottom right' }).click();
+  // Browsers report flex-end by other names, such as flow-end.
+  await expect(content).toHaveCSS('justify-content', /end$/);
+  await expect(content).toHaveCSS('align-items', /end$/);
+  await expect(
+    inspector.getByRole('button', { name: 'Align bottom right' }),
+  ).toHaveAttribute('aria-pressed', 'true');
+
+  await inspector.getByRole('switch', { name: 'Space between' }).click();
+  await expect(content).toHaveCSS('justify-content', 'space-between');
+  await inspector.getByRole('button', { name: 'Align top center' }).click();
+  await expect(content).toHaveCSS('align-items', 'center');
+  await expect(content).toHaveCSS('justify-content', 'space-between');
+
+  await inspector.getByRole('switch', { name: 'Stretch children' }).click();
+  await expect(content).toHaveCSS('align-items', 'stretch');
+
+  // Padding per side.
+  await inspector.getByLabel('Padding', { exact: true }).fill('12');
+  await expect(content).toHaveCSS('padding-top', '12px');
+  await inspector.getByRole('button', { name: 'Padding per side' }).click();
+  await inspector.getByLabel('Padding left', { exact: true }).fill('40');
+  await expect(content).toHaveCSS('padding-left', '40px');
+  await expect(content).toHaveCSS('padding-right', '12px');
+
+  // Wrapping is for horizontal stacks.
+  await expect(inspector.getByRole('switch', { name: 'Wrap' })).toHaveCount(0);
+  await inspector.getByRole('radio', { name: 'Horizontal' }).click();
+  await inspector.getByRole('switch', { name: 'Wrap' }).click();
+  await expect(content).toHaveCSS('flex-wrap', 'wrap');
+  await inspector.getByRole('radio', { name: 'Vertical' }).click();
+  await inspector.getByRole('switch', { name: 'Stretch children' }).click();
+
+  // A child that fills the stack's width keeps filling it when only its
+  // height is resized.
+  await placeElement(page, 'Rectangle', 100, 100, 200, 60);
+  const childId = (await selectedNodeId(page))!;
+  const child = canvas.locator(`[data-element-id="${childId}"]`);
+  await inspector.getByRole('combobox', { name: 'Width unit' }).click();
+  await page.getByRole('option', { name: 'Fill', exact: true }).click();
+  await expect(
+    inspector.getByRole('combobox', { name: 'Width unit' }),
+  ).toContainText('Fill');
+  const handle = child.locator('[data-resize="s"]');
+  const edge = (await handle.boundingBox())!;
+  await page.mouse.move(edge.x + edge.width / 2, edge.y + edge.height / 2);
+  await page.mouse.down();
+  await page.mouse.move(edge.x + edge.width / 2, edge.y + 40, { steps: 6 });
+  await page.mouse.up();
+  await expect(
+    inspector.getByRole('combobox', { name: 'Width unit' }),
+  ).toContainText('Fill');
+  await expect(
+    inspector.getByRole('combobox', { name: 'Height unit' }),
+  ).toContainText('px');
+
+  // Circles have no content to hug, and nothing in a free container fills.
+  await placeElement(page, 'Circle', 700, 100, 100, 100);
+  await inspector.getByRole('combobox', { name: 'Width unit' }).click();
+  await expect(page.getByRole('option', { name: 'Fill' })).toHaveCount(0);
+  await expect(page.getByRole('option', { name: 'Hug' })).toHaveCount(0);
+  await page.keyboard.press('Escape');
+});

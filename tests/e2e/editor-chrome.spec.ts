@@ -76,6 +76,8 @@ test('draw, drag and resize positioned shapes with units, hotkeys and quick prop
   await page.mouse.up();
   await expect(page.getByLabel('Width', { exact: true })).toHaveValue('240');
   await expect(page.getByLabel('Height', { exact: true })).toHaveValue('140');
+  // Gap and padding belong to stacks.
+  await page.getByRole('radio', { name: 'Vertical', exact: true }).click();
   await page.getByLabel('Gap', { exact: true }).fill('216');
   await page.getByLabel('Padding', { exact: true }).fill('7');
   await expect(shape.locator(':scope > [data-node-children]')).toHaveCSS(
@@ -99,6 +101,8 @@ test('draw, drag and resize positioned shapes with units, hotkeys and quick prop
   await page.keyboard.press('Escape');
   await page.keyboard.press('Control+Alt+b');
   await expect(inspector).toBeVisible();
+  // Back to free placement, so a dropped circle keeps where it lands.
+  await page.getByRole('radio', { name: 'Free position', exact: true }).click();
   await page.getByRole('button', { name: 'Select', exact: true }).click();
   await page.keyboard.press('o');
   await expect(
