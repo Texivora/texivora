@@ -37,6 +37,12 @@ test('drags elements into and within a stack without freeing it', async ({
   );
   const workspace = await createWorkspace(page, 'Auto layout workspace');
   await createApplication(page, workspace, 'Auto layout');
+  // A new page stacks its content vertically.
+  await expect(
+    page
+      .getByRole('complementary', { name: 'Element inspector', exact: true })
+      .getByRole('radio', { name: 'Vertical', exact: true }),
+  ).toBeChecked();
   await freePage(page);
   await page.keyboard.press('Control+b');
   const canvas = page.getByLabel('Page canvas', { exact: true });
