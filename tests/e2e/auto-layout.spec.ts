@@ -213,6 +213,12 @@ test('takes a stack child out of flow and pins it to a corner', async ({
   await inspector.getByRole('radio', { name: 'Vertical' }).click();
   await placeElement(page, 'Rectangle', 100, 100, 60, 40);
   const badgeId = (await selectedNodeId(page))!;
+  // New elements fill a vertical stack's width; a badge is narrow.
+  await inspector.getByRole('combobox', { name: 'Width unit' }).click();
+  await page.getByRole('option', { name: 'px', exact: true }).click();
+  await inspector
+    .getByRole('spinbutton', { name: 'Width', exact: true })
+    .fill('60');
   await placeElement(page, 'Rectangle', 100, 200, 200, 60);
   const bodyId = (await selectedNodeId(page))!;
   const card = canvas.locator(`[data-element-id="${cardId}"]`);
@@ -252,11 +258,81 @@ test('takes a stack child out of flow and pins it to a corner', async ({
     .press('Tab');
   await expect.poll(gap).toBeCloseTo(before, 0);
 
-  // Back in flow, it takes its place in the stack again.
-  await badge.click();
+  // Back in flow, it takes its place in the stack again. The body now sits
+  // over it, so it is chosen from the keyboard.
+  await badge.focus();
+  await page.keyboard.press('Enter');
+  await expect.poll(() => selectedNodeId(page)).toBe(badgeId);
   await inspector.getByRole('switch', { name: 'Absolute position' }).click();
   await expect(badge).toHaveCSS('position', 'relative');
   await expect(inspector.getByLabel('Position X', { exact: true })).toHaveCount(
     0,
   );
+});
+
+test('stacks a free container in page order and draws into the gap', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await createAccount(
+    page,
+    `stack-order-${crypto.randomUUID()}@example.test`,
+    'Layout owner',
+  );
+  const workspace = await createWorkspace(page, 'Stack order workspace');
+  await createApplication(page, workspace, 'Stack order');
+  await page.keyboard.press('Control+b');
+  const canvas = page.getByLabel('Page canvas', { exact: true });
+  const inspector = page.getByRole('complementary', {
+    name: 'Element inspector',
+    exact: true,
+  });
+
+  await placeElement(page, 'Rectangle', 60, 70, 400, 500);
+  const cardId = (await selectedNodeId(page))!;
+  // Drawn bottom first, then top.
+  await placeElement(page, 'Rectangle', 100, 300, 200, 60);
+  const lowerId = (await selectedNodeId(page))!;
+  await placeElement(page, 'Rectangle', 100, 100, 200, 60);
+  const upperId = (await selectedNodeId(page))!;
+  const card = canvas.locator(`[data-element-id="${cardId}"]`);
+  const cardBox = (await card.boundingBox())!;
+  await card.click({
+    position: { x: cardBox.width - 10, y: cardBox.height - 10 },
+  });
+  await inspector.getByRole('radio', { name: 'Vertical' }).click();
+  await expect
+    .poll(() => childOrder(canvas, cardId))
+    .toEqual([upperId, lowerId]);
+  // A gap leaves room to draw between them on the card itself.
+  await inspector.getByLabel('Gap', { exact: true }).fill('80');
+
+  // Drawing between the two inserts there, filling the stack's width.
+  const upper = (await canvas
+    .locator(`[data-element-id="${upperId}"]`)
+    .boundingBox())!;
+  const lower = (await canvas
+    .locator(`[data-element-id="${lowerId}"]`)
+    .boundingBox())!;
+  await page.getByRole('button', { name: 'Rectangle', exact: true }).click();
+  await page.mouse.click(upper.x + 20, (upper.y + upper.height + lower.y) / 2);
+  await expect.poll(() => selectedNodeId(page)).not.toBe(upperId);
+  const drawnId = (await selectedNodeId(page))!;
+  await expect
+    .poll(() => childOrder(canvas, cardId))
+    .toEqual([upperId, drawnId, lowerId]);
+  await expect(
+    inspector.getByRole('combobox', { name: 'Width unit' }),
+  ).toContainText('Fill');
+  await expect
+    .poll(
+      async () =>
+        (await canvas.locator(`[data-element-id="${drawnId}"]`).boundingBox())!
+          .width,
+    )
+    .toBeCloseTo(
+      (await canvas.locator(`[data-node-children="${cardId}"]`).boundingBox())!
+        .width,
+      0,
+    );
 });

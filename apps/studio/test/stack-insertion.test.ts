@@ -13,6 +13,8 @@ import {
   insertionLine,
 } from '../src/routes/_studio/projects/-components/editor/canvas/geometry';
 import {
+  addElement,
+  changeLayoutDirection,
   insertIntoStack,
   placeInFree,
 } from '../src/routes/_studio/projects/-utils/layers';
@@ -183,5 +185,73 @@ describe('stack insertion geometry', () => {
     expect(inEdgeBand('vertical', box, { x: 50, y: 4 })).toBe(true);
     expect(inEdgeBand('vertical', box, { x: 50, y: 50 })).toBe(false);
     expect(inEdgeBand('horizontal', box, { x: 97, y: 50 })).toBe(true);
+  });
+});
+
+describe('stacks from free containers and new elements', () => {
+  it('stacks a free container in the order its children sit', () => {
+    const document = fixture();
+    const free: PageDocument = {
+      ...document,
+      nodes: [
+        ...document.nodes,
+        {
+          ...card('upper', 'free'),
+          ...placedGeometry({ x: 200, y: 10, width: 100, height: 50 }),
+        },
+      ],
+    };
+    const bounds = {
+      free: { x: 500, y: 0, width: 400, height: 400 },
+      loose: { x: 520, y: 30, width: 100, height: 50 },
+      upper: { x: 700, y: 10, width: 100, height: 50 },
+    };
+
+    expect(
+      order(changeLayoutDirection(free, 'free', 'vertical', bounds), 'free'),
+    ).toEqual(['upper', 'loose']);
+    expect(
+      order(changeLayoutDirection(free, 'free', 'horizontal', bounds), 'free'),
+    ).toEqual(['loose', 'upper']);
+  });
+
+  it('sizes new elements to fit a vertical stack and inserts them in place', () => {
+    const result = addElement(
+      fixture(),
+      'stack',
+      'text',
+      { x: 0, y: 0, width: 240, height: 64 },
+      1,
+    );
+    const text = result.document.nodes.find((node) => node.id === result.id)!;
+
+    expect(order(result.document, 'stack')).toEqual(['a', result.id, 'b', 'c']);
+    expect(text.width).toEqual({ mode: 'fill' });
+    expect(text.height).toEqual({ mode: 'hug' });
+    expect(text.position).toBeUndefined();
+    expect(pageDocument.safeParse(result.document).success).toBe(true);
+  });
+
+  it('fills the height of a horizontal stack and keeps drawn widths', () => {
+    const document = fixture();
+    const horizontal: PageDocument = {
+      ...document,
+      nodes: document.nodes.map((node) =>
+        node.id === 'stack' && node.type === 'rectangle'
+          ? { ...node, layout: { ...node.layout, direction: 'horizontal' } }
+          : node,
+      ),
+    };
+    const result = addElement(horizontal, 'stack', 'rectangle', {
+      x: 0,
+      y: 0,
+      width: 120,
+      height: 60,
+    });
+    const added = result.document.nodes.find((node) => node.id === result.id)!;
+
+    expect(order(result.document, 'stack').at(-1)).toBe(result.id);
+    expect(added.width).toEqual(fixed(120));
+    expect(added.height).toEqual({ mode: 'fill' });
   });
 });

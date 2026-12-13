@@ -325,6 +325,35 @@ export function reorderLayer(
 }
 
 /**
+ * The document with a container's children reordered by where they sit:
+ * top to bottom for a vertical stack and left to right for a horizontal one,
+ * the other axis breaking ties. Other nodes keep their places.
+ */
+export function flowOrder(
+  document: PageDocument,
+  parentId: string,
+  direction: 'vertical' | 'horizontal',
+  bounds: LayerBounds,
+): PageNode[] {
+  const children = document.nodes.filter((node) => node.parentId === parentId);
+  const [main, cross] =
+    direction === 'vertical' ? (['y', 'x'] as const) : (['x', 'y'] as const);
+  const sorted = children
+    .map((node, index) => ({ node, index, box: bounds[node.id] }))
+    .sort((a, b) =>
+      a.box && b.box
+        ? a.box[main] - b.box[main] || a.box[cross] - b.box[cross]
+        : a.index - b.index,
+    )
+    .map((item) => item.node);
+  let next = 0;
+
+  return document.nodes.map((node) =>
+    node.parentId === parentId ? sorted[next++]! : node,
+  );
+}
+
+/**
  * Changes a rectangle's layout direction. Children of a stack flow, so they
  * lose their positions; children of a free container keep where they were
  * drawn, measured from the canvas.
@@ -344,10 +373,16 @@ export function changeLayoutDirection(
   const placed =
     direction === 'free' ? freePlacementNodes(document, id, bounds) : [];
   const replacements = new Map(placed.map((item) => [item.id, item]));
+  // Children of a free container stack in the order they sit on the page,
+  // not the order they were drawn.
+  const ordered =
+    node.layout.direction === 'free' && direction !== 'free'
+      ? flowOrder(document, id, direction, bounds)
+      : document.nodes;
 
   return {
     ...document,
-    nodes: document.nodes.map((item) => {
+    nodes: ordered.map((item) => {
       if (item.id === id) {
         return { ...node, layout: { ...node.layout, direction } };
       }
@@ -447,4 +482,81 @@ export function placeInFree(
     box,
     parent,
   );
+}
+
+/**
+ * The sizes a new element takes in a stack: it fits across the stack, takes
+ * its drawn length along it, and text hugs its content. Circles keep their
+ * drawn size.
+ */
+function stackSizes(
+  type: PageNode['type'],
+  direction: 'vertical' | 'horizontal',
+  box: LayerBox,
+): Pick<PageNode, 'width' | 'height'> {
+  const fixed = (value: number) => ({
+    mode: 'fixed' as const,
+    value: Math.max(0.01, value),
+  });
+
+  if (type === 'circle') {
+    return { width: fixed(box.width), height: fixed(box.height) };
+  }
+
+  if (type === 'text') {
+    return direction === 'vertical'
+      ? { width: { mode: 'fill' }, height: { mode: 'hug' } }
+      : { width: { mode: 'hug' }, height: { mode: 'hug' } };
+  }
+
+  return direction === 'vertical'
+    ? { width: { mode: 'fill' }, height: fixed(box.height) }
+    : { width: fixed(box.width), height: { mode: 'fill' } };
+}
+
+/**
+ * Adds an element drawn at a box of its parent. In a stack it flows, sized
+ * for the stack, before the flowing child at `index` or at the end.
+ */
+export function addElement(
+  document: PageDocument,
+  parentId: string,
+  type: PageNode['type'],
+  box: LayerBox,
+  index?: number,
+) {
+  const id = crypto.randomUUID();
+  const size = { mode: 'fixed' as const, value: 1 };
+  const geometry = { id, parentId, width: size, height: size };
+  const created: PageNode =
+    type === 'rectangle'
+      ? { ...geometry, type, layout: emptyLayout, text: '' }
+      : type === 'circle'
+        ? { ...geometry, type }
+        : { ...geometry, type, text: 'New text', variant: 'paragraph' };
+  const parent = document.nodes.find((item) => item.id === parentId);
+
+  if (parent?.type === 'rectangle' && !isFree(parent)) {
+    const node: PageNode = {
+      ...created,
+      ...stackSizes(
+        type,
+        parent.layout.direction === 'horizontal' ? 'horizontal' : 'vertical',
+        box,
+      ),
+    };
+    const added = { ...document, nodes: [...document.nodes, node] };
+
+    return {
+      document:
+        index === undefined
+          ? added
+          : insertIntoStack(added, [id], parentId, index),
+      id,
+    };
+  }
+
+  const node = placeNode(created, parent, box);
+
+  return { document: { ...document, nodes: [...document.nodes, node] }, id };
 }

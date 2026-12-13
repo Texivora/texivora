@@ -9,11 +9,8 @@ import {
   recordChange,
   setPageHistory,
 } from '../../-utils/history';
-import {
-  addElement,
-  pageFormValues,
-  pageQueryOptions,
-} from '../../-utils/pages';
+import { addElement } from '../../-utils/layers';
+import { pageFormValues, pageQueryOptions } from '../../-utils/pages';
 import { fitCombinedShapes, resizeCombinedShape } from '../../-utils/shapes';
 import { PageCanvas } from './canvas/surface';
 
@@ -151,8 +148,8 @@ function CompanionEditor({
       onSelect={(id) => onFocus(id)}
       label={label}
       scope={`page-editor-${initialPage.id}`}
-      onCreate={(parentId, type, box) => {
-        const result = addElement(document, parentId, type, box);
+      onCreate={(parentId, type, box, index) => {
+        const result = addElement(document, parentId, type, box, index);
         update(result.document, result.id);
 
         return result.id;

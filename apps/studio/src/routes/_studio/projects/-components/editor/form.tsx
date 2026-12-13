@@ -68,6 +68,7 @@ import {
   undoChange,
 } from '../../-utils/history';
 import {
+  addElement,
   changeLayoutDirection,
   groupLayers,
   measureLayers,
@@ -75,7 +76,6 @@ import {
   ungroupLayers,
 } from '../../-utils/layers';
 import {
-  addElement,
   moveElement,
   pageFormValues,
   pageQueryOptions,
@@ -396,8 +396,9 @@ export function PageEditorForm({
     parentId: string,
     type: PageNode['type'],
     box: { x: number; y: number; width: number; height: number },
+    index?: number,
   ) {
-    const result = addElement(document, parentId, type, box);
+    const result = addElement(document, parentId, type, box, index);
 
     if (!update(result.document)) {
       return undefined;

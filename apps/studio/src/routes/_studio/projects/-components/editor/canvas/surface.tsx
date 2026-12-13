@@ -5,6 +5,7 @@ import {
 } from '@texivora/ui/components/context-menu';
 import { cn } from '@texivora/ui/lib/utils';
 import { type Ref, useId, useState } from 'react';
+import { isFree } from '../../../-utils/layers';
 import {
   canCombine,
   clickTarget,
@@ -12,8 +13,9 @@ import {
   resizeCombinedShape,
   shapeOwner,
 } from '../../../-utils/shapes';
+import { flowingBoxes } from './drag';
 import { CanvasElement } from './element';
-import type { drawBox } from './geometry';
+import { type drawBox, insertionIndex } from './geometry';
 import { useCanvasGestures } from './gestures';
 import { useMarquee } from './marquee';
 import { CanvasMenu, type SelectionAction } from './menu';
@@ -59,6 +61,8 @@ export function PageCanvas({
     parentId: string,
     type: PageNode['type'],
     box: ReturnType<typeof drawBox>,
+    /** Where it goes among a stack's flowing children. */
+    index?: number,
   ) => string | undefined;
   onChange?: (node: PageNode) => void;
   label?: string;
@@ -233,12 +237,25 @@ export function PageCanvas({
 
             const bounds = container.getBoundingClientRect();
             const scale = bounds.width / container.offsetWidth || 1;
-            const id = onCreate(node.id, 'text', {
-              x: Math.max(0, (event.clientX - bounds.left) / scale),
-              y: Math.max(0, (event.clientY - bounds.top) / scale),
-              width: 240,
-              height: 64,
-            });
+            const id = onCreate(
+              node.id,
+              'text',
+              {
+                x: Math.max(0, (event.clientX - bounds.left) / scale),
+                y: Math.max(0, (event.clientY - bounds.top) / scale),
+                width: 240,
+                height: 64,
+              },
+              isFree(node)
+                ? undefined
+                : insertionIndex(
+                    node.layout.direction === 'horizontal'
+                      ? 'horizontal'
+                      : 'vertical',
+                    flowingBoxes(container, model, node.id, []),
+                    { x: event.clientX, y: event.clientY },
+                  ),
+            );
 
             if (id) {
               setEditingId(id);

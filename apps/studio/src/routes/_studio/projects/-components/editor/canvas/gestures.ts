@@ -2,7 +2,8 @@ import type { PageDocument, PageNode, PageSize } from '@texivora/kernel';
 import { type MouseEvent, type PointerEvent, useRef, useState } from 'react';
 import { isFree, positionAt } from '../../../-utils/layers';
 import { shapeOwner } from '../../../-utils/shapes';
-import { drawBox, resizeBox } from './geometry';
+import { flowingBoxes } from './drag';
+import { drawBox, insertionIndex, resizeBox } from './geometry';
 
 type Box = ReturnType<typeof drawBox>;
 
@@ -40,6 +41,8 @@ type Gesture = {
   origin: { x: number; y: number };
   /** The parent's size in logical pixels, which anchored offsets follow. */
   parentSize: { width: number; height: number };
+  /** Where a new element goes among a stack's flowing children. */
+  index?: number | undefined;
 };
 
 export function useCanvasGestures({
@@ -54,7 +57,12 @@ export function useCanvasGestures({
   preview: boolean;
   tool: 'select' | PageNode['type'];
   onCreate?:
-    | ((parentId: string, type: PageNode['type'], box: Box) => void)
+    | ((
+        parentId: string,
+        type: PageNode['type'],
+        box: Box,
+        index?: number,
+      ) => void)
     | undefined;
   onChange?: ((node: PageNode) => void) | undefined;
   onSelect: (id: string) => void;
@@ -150,6 +158,16 @@ export function useCanvasGestures({
       creating,
       origin: { x: event.clientX, y: event.clientY },
       parentSize: { width: parent.offsetWidth, height: parent.offsetHeight },
+      index:
+        creating && parentNode.type === 'rectangle' && !isFree(parentNode)
+          ? insertionIndex(
+              parentNode.layout.direction === 'horizontal'
+                ? 'horizontal'
+                : 'vertical',
+              flowingBoxes(parent, model, parentNode.id, []),
+              { x: event.clientX, y: event.clientY },
+            )
+          : undefined,
     };
     setDraft({
       id: creating ? 'drawing' : node.id,
@@ -214,6 +232,7 @@ export function useCanvasGestures({
               width: tool === 'text' ? 240 : 160,
               height: tool === 'text' ? 64 : 160,
             },
+        current.index,
       );
     } else if (moved) {
       // The element as it is now: starting the gesture can commit an inline
