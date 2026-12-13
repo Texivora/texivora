@@ -1,11 +1,17 @@
 import { Link, useParams } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
-import { History } from 'lucide-react';
+import { History, Plus } from 'lucide-react';
 import type { listProjects } from '../../../../server/functions';
 import { ApplicationIcon } from '../../-components/projects/icon';
 import { StudioLayersTarget } from '../../-components/shell/header';
-import { projectSummary, projectTools, selectedWebApp } from '../-utils/parts';
+import {
+  projectSummary,
+  projectTools,
+  selectedApp,
+  showsParts,
+} from '../-utils/parts';
 import { PageNavigation } from './editor/navigation';
+import { PartTree } from './parts/tree';
 
 export function ProjectTools({
   project,
@@ -16,11 +22,36 @@ export function ProjectTools({
   canManage: boolean;
   preview?: boolean;
 }) {
-  // The open app's pages, or the Web app's outside the page editor.
+  // The open app's pages, or the first app's outside the page editor.
   const { partId } = useParams({ strict: false });
-  const web = selectedWebApp(project.parts, partId);
-  const app = partId ?? web?.id;
-  const pages = canManage && !!web;
+  const app = selectedApp(project.parts, partId);
+  const pages = canManage && app && (
+    <>
+      <PageNavigation
+        key={`${project.id}/${app.id}`}
+        projectId={project.id}
+        partId={app.id}
+        preview={preview}
+      />
+      {app.kind === 'web' && !preview && (
+        <Button
+          variant='ghost'
+          size='sm'
+          className='mb-3 w-full justify-start'
+          asChild
+        >
+          <Link
+            to='/projects/$projectId/apps/$partId/releases'
+            params={{ projectId: project.id, partId: app.id }}
+            activeProps={{ className: 'bg-accent' }}
+          >
+            <History className='size-4' />
+            Releases
+          </Link>
+        </Button>
+      )}
+    </>
+  );
 
   return (
     <>
@@ -38,32 +69,34 @@ export function ProjectTools({
       <p className='mb-4 text-xs font-medium text-muted-foreground'>
         {projectSummary(project.parts)}
       </p>
-      {pages && app && (
-        <PageNavigation
-          key={`${project.id}/${app}`}
-          projectId={project.id}
-          partId={app}
-          preview={preview}
-        />
+      {showsParts(project.parts) ? (
+        <PartTree
+          project={project}
+          selectedId={app?.id}
+          manage={canManage && !preview}
+        >
+          {pages}
+        </PartTree>
+      ) : (
+        pages
       )}
-      {pages && web && !preview && (
+      {canManage && !preview && (
         <Button
           variant='ghost'
           size='sm'
-          className='mb-3 w-full justify-start'
+          className='mb-3 w-full justify-start text-muted-foreground'
           asChild
         >
           <Link
-            to='/projects/$projectId/apps/$partId/releases'
-            params={{ projectId: project.id, partId: web.id }}
-            activeProps={{ className: 'bg-accent' }}
+            to='.'
+            search={(previous) => ({ ...previous, panel: 'add-part' })}
           >
-            <History className='size-4' />
-            Releases
+            <Plus className='size-4' />
+            Add to project
           </Link>
         </Button>
       )}
-      {pages && !preview && <StudioLayersTarget />}
+      {canManage && app && !preview && <StudioLayersTarget />}
       <div className='hidden sm:block'>
         {projectTools(project.parts)
           .filter((tool) => tool !== 'Pages')

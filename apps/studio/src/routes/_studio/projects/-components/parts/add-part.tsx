@@ -1,0 +1,197 @@
+import { useForm } from '@tanstack/react-form';
+import { useMutation } from '@tanstack/react-query';
+import { useNavigate, useRouter } from '@tanstack/react-router';
+import {
+  type AddablePartKind,
+  addablePartKind,
+  isAppPart,
+  partName,
+  partNames,
+} from '@texivora/kernel';
+import { Button } from '@texivora/ui/components/button';
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from '@texivora/ui/components/dialog';
+import { Field, FieldError, FieldLabel } from '@texivora/ui/components/field';
+import { Input } from '@texivora/ui/components/input';
+import { RadioGroup } from '@texivora/ui/components/radio-group';
+import { z } from 'zod';
+import type { listProjects } from '../../../../../server/functions';
+import { useStudioTabs } from '../../../-components/tabs/state';
+import { addPartMutationOptions } from '../../-utils/part-mutations';
+import { addableKinds } from '../../-utils/parts';
+import { ArchivedParts } from './archived-parts';
+import { PartChoice } from './part-choice';
+
+type Project = Awaited<ReturnType<typeof listProjects>>[number];
+
+const schema = z.object({
+  kind: addablePartKind,
+  // Left empty, the part takes its kind's name.
+  name: z.union([z.literal(''), partName]),
+});
+
+const descriptions = {
+  web: 'Pages published together as a website.',
+  mobile: 'An iPhone and Android app with its own pages.',
+  extension: 'A browser extension with its own pages.',
+  backend:
+    'Data and logic that every app in the project shares. Coming soon: it starts empty.',
+} satisfies Record<AddablePartKind, string>;
+
+/** Adds an app or a backend to a project, or restores an archived part. */
+export function AddPart({
+  project,
+  open,
+}: {
+  project: Project;
+  open: boolean;
+}) {
+  const navigate = useNavigate();
+  const router = useRouter();
+  const tabs = useStudioTabs();
+  const mutation = useMutation(addPartMutationOptions());
+  const kinds = addableKinds(project.parts);
+  const hasWebApp = project.parts.some(
+    (part) => part.kind === 'web' && !part.archived,
+  );
+
+  const form = useForm({
+    defaultValues: { kind: kinds[0] ?? 'web', name: '' },
+    validators: { onSubmit: schema },
+    onSubmit: async ({ value }) => {
+      const part = await mutation.mutateAsync({
+        data: {
+          projectId: project.id,
+          kind: value.kind,
+          name: value.name.trim() || undefined,
+        },
+      });
+      form.reset();
+
+      if (!isAppPart(part.kind)) {
+        setOpen(false);
+
+        return;
+      }
+
+      // A new app opens at its Home page.
+      await tabs.navigate(
+        router.buildLocation({
+          to: '/projects/$projectId/apps/$partId',
+          params: { projectId: project.id, partId: part.id },
+          search: {},
+        }).href,
+      );
+    },
+  });
+
+  function setOpen(next: boolean) {
+    if (!next) {
+      form.reset();
+      mutation.reset();
+    }
+
+    void navigate({
+      to: '.',
+      resetScroll: false,
+      search: (previous) => ({
+        ...previous,
+        panel: next ? 'add-part' : undefined,
+      }),
+    });
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={setOpen}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Add to project</DialogTitle>
+          <DialogDescription>
+            Every part of {project.name} shares its members, theme and backend.
+          </DialogDescription>
+        </DialogHeader>
+        <form
+          className='space-y-4'
+          onSubmit={(event) => {
+            event.preventDefault();
+            void form.handleSubmit().catch(() => undefined);
+          }}
+        >
+          <form.Field name='kind'>
+            {(field) => (
+              <RadioGroup
+                aria-label='Part'
+                value={field.state.value}
+                onValueChange={(kind) =>
+                  field.handleChange(addablePartKind.parse(kind))
+                }
+                className='grid gap-2'
+              >
+                {kinds.map((kind) => (
+                  <PartChoice
+                    key={kind}
+                    kind={kind}
+                    label={
+                      kind === 'web' && hasWebApp
+                        ? 'Another Web app'
+                        : partNames[kind]
+                    }
+                    description={descriptions[kind]}
+                  />
+                ))}
+              </RadioGroup>
+            )}
+          </form.Field>
+          <form.Field name='name'>
+            {(field) => (
+              <Field className='gap-1'>
+                <FieldLabel htmlFor='new-part-name'>Name</FieldLabel>
+                <form.Subscribe selector={(state) => state.values.kind}>
+                  {(kind) => (
+                    <Input
+                      id='new-part-name'
+                      placeholder={partNames[kind]}
+                      value={field.state.value}
+                      maxLength={60}
+                      onChange={(event) =>
+                        field.handleChange(event.target.value)
+                      }
+                    />
+                  )}
+                </form.Subscribe>
+                <FieldError errors={field.state.meta.errors} />
+              </Field>
+            )}
+          </form.Field>
+          {mutation.isError && (
+            <p role='alert' className='text-sm text-destructive'>
+              {mutation.error instanceof Error
+                ? mutation.error.message
+                : 'Unable to add this part.'}
+            </p>
+          )}
+          <ArchivedParts project={project} />
+          <DialogFooter>
+            <form.Subscribe selector={(state) => state.isSubmitting}>
+              {(pending) => (
+                <Button
+                  type='submit'
+                  disabled={pending}
+                  className='cursor-pointer'
+                >
+                  Add
+                </Button>
+              )}
+            </form.Subscribe>
+          </DialogFooter>
+        </form>
+      </DialogContent>
+    </Dialog>
+  );
+}

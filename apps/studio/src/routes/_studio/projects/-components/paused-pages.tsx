@@ -1,7 +1,8 @@
 import { useMutation } from '@tanstack/react-query';
 import { Button } from '@texivora/ui/components/button';
 import { ArchiveRestore } from 'lucide-react';
-import { type listProjects, restorePart } from '../../../../server/functions';
+import type { listProjects } from '../../../../server/functions';
+import { restorePartMutationOptions } from '../-utils/part-mutations';
 
 export function PausedPages({
   project,
@@ -11,11 +12,7 @@ export function PausedPages({
   partId: string;
 }) {
   const part = project.parts.find((item) => item.id === partId);
-  const mutation = useMutation({
-    mutationFn: restorePart,
-    onSettled: (_data, _error, _variables, _result, { client }) =>
-      client.invalidateQueries({ queryKey: ['applications'] }),
-  });
+  const mutation = useMutation(restorePartMutationOptions());
 
   if (!part?.archived) {
     return (

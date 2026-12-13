@@ -64,13 +64,11 @@ export async function createApplication(
   page: Page,
   workspaceUrl: string,
   name: string,
+  start = 'web-app-with-backend',
 ) {
-  await page.goto(
-    `${workspaceUrl}?panel=create-project&start=web-app-with-backend`,
-    {
-      waitUntil: 'domcontentloaded',
-    },
-  );
+  await page.goto(`${workspaceUrl}?panel=create-project&start=${start}`, {
+    waitUntil: 'domcontentloaded',
+  });
   await waitForHydration(page);
   await page
     .locator(`[data-workspace-id="${workspaceUrl.split('/').at(-1)}"]`)

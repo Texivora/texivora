@@ -22,6 +22,7 @@ import {
   LayoutGrid,
   Plus,
   Settings2,
+  SquarePlus,
 } from 'lucide-react';
 import { setProjectSidebar } from '../../-hooks/project-sidebar';
 import { useWorkspace } from '../../-hooks/workspace';
@@ -31,7 +32,7 @@ import {
   applicationQueryOptions,
   workspaceQueryOptions,
 } from '../../-utils/queries';
-import { projectIcon, webApp } from '../../projects/-utils/parts';
+import { projectIcon, selectedApp } from '../../projects/-utils/parts';
 import { useStudioTabs } from './state';
 
 export function StudioCommand() {
@@ -42,18 +43,19 @@ export function StudioCommand() {
   const destination = useSettingsLink();
   const { applicationId, selectedId } = useWorkspace();
   const { projectCreation } = useRouteContext({ from: '/_studio' });
-  // Owned projects with a Web app, which new pages are added to.
+  // Projects the account manages, which parts are added to.
   const ownedProjects =
-    projects.data?.flatMap((project) => {
-      const web = webApp(project.parts);
+    projects.data?.filter((project) =>
+      workspaces.data?.some(
+        (workspace) => workspace.id === project.workspaceId,
+      ),
+    ) ?? [];
+  // Owned projects with an open app, whose first app new pages are added to.
+  const appProjects = ownedProjects.flatMap((project) => {
+    const app = selectedApp(project.parts);
 
-      return web &&
-        workspaces.data?.some(
-          (workspace) => workspace.id === project.workspaceId,
-        )
-        ? [{ ...project, web }]
-        : [];
-    }) ?? [];
+    return app ? [{ ...project, app }] : [];
+  });
 
   useHotkey(studioKeys.search, () => tabs.setCommandOpen(!tabs.commandOpen), {
     ignoreInputs: false,
@@ -106,7 +108,7 @@ export function StudioCommand() {
                     search: (previous) => ({
                       ...previous,
                       createProject: true,
-                      type: undefined,
+                      start: undefined,
                       creationStep: undefined,
                       panel: undefined,
                     }),
@@ -120,7 +122,7 @@ export function StudioCommand() {
                 <Plus />
                 New workspace
               </CommandItem>
-              {ownedProjects.map((project) => (
+              {appProjects.map((project) => (
                 <CommandItem
                   key={project.id}
                   value={`New page in ${project.name}`}
@@ -138,13 +140,37 @@ export function StudioCommand() {
                       });
                     } else {
                       openTab(
-                        `/projects/${project.id}/apps/${project.web.id}/pages/${project.web.id}?panel=new-page`,
+                        `/projects/${project.id}/apps/${project.app.id}?panel=new-page`,
                       );
                     }
                   }}
                 >
                   <FilePlus />
                   New page in {project.name}
+                </CommandItem>
+              ))}
+              {ownedProjects.map((project) => (
+                <CommandItem
+                  key={project.id}
+                  value={`Add to ${project.name}`}
+                  onSelect={() => {
+                    tabs.setCommandOpen(false);
+
+                    if (applicationId === project.id) {
+                      void navigate({
+                        to: '.',
+                        search: (previous) => ({
+                          ...previous,
+                          panel: 'add-part',
+                        }),
+                      });
+                    } else {
+                      openTab(`/projects/${project.id}?panel=add-part`);
+                    }
+                  }}
+                >
+                  <SquarePlus />
+                  Add to {project.name}
                 </CommandItem>
               ))}
             </CommandGroup>
