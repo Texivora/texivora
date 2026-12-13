@@ -1,4 +1,5 @@
 ---
+"@texivora/database": minor
 "@texivora/kernel": minor
 "@texivora/studio": minor
 ---
