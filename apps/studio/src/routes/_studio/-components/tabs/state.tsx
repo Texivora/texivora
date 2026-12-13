@@ -1,8 +1,9 @@
-import { useLocation, useRouter } from '@tanstack/react-router';
+import { useBlocker, useLocation, useRouter } from '@tanstack/react-router';
 import {
   createContext,
   type MouseEvent,
   type ReactNode,
+  useCallback,
   useContext,
   useEffect,
   useEffectEvent,
@@ -75,6 +76,11 @@ function pageSessionOf(key: string) {
   const [projectId = '', pageId = ''] = key.split('/');
 
   return readPageSession(projectId, pageId);
+}
+
+/** Studio navigation is never blocked here; only leaving the page is. */
+function allowNavigation() {
+  return false;
 }
 
 /** The key the router gives a browser history entry. */
@@ -244,25 +250,14 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
     entries.current = next;
   }
 
-  useEffect(() => {
-    if (dirtyKeys.size === 0) {
-      return;
-    }
-
-    function warn(event: BeforeUnloadEvent) {
-      // Drafts survive reloads, and Studio has already asked.
-      if (reloading.current) {
-        return;
-      }
-
-      event.preventDefault();
-      event.returnValue = '';
-    }
-
-    window.addEventListener('beforeunload', warn);
-
-    return () => window.removeEventListener('beforeunload', warn);
-  }, [dirtyKeys.size]);
+  // The browser asks before leaving while any page has a draft. Drafts
+  // survive reloads, so a refresh Studio has already asked about goes ahead.
+  const warnBeforeUnload = useCallback(() => !reloading.current, []);
+  useBlocker({
+    shouldBlockFn: allowNavigation,
+    enableBeforeUnload: warnBeforeUnload,
+    disabled: dirtyKeys.size === 0,
+  });
 
   // Navigating shows the new location in the current tab, or in a new one
   // when none is open.
