@@ -14,6 +14,7 @@ import {
   Ungroup,
   X,
 } from 'lucide-react';
+import type { ComponentProps } from 'react';
 import type { ArrangeAction } from '../../../-utils/alignment';
 import { type ShapeAction, shapeLabels } from '../../../-utils/shapes';
 import { shapeIcons } from '../node-icons';
@@ -32,11 +33,13 @@ export type SelectionAction =
   | 'clear';
 
 export function CanvasMenu({
+  'aria-label': label = 'Canvas actions',
   count,
   combinable,
   disabled,
   onAction,
-}: {
+  ...props
+}: ComponentProps<typeof ContextMenuContent> & {
   count: number;
   /** Whether the selection can become a combined shape. */
   combinable: boolean;
@@ -44,7 +47,7 @@ export function CanvasMenu({
   onAction: (action: SelectionAction) => void;
 }) {
   return (
-    <ContextMenuContent aria-label='Canvas actions'>
+    <ContextMenuContent aria-label={label} {...props}>
       <ContextMenuItem
         disabled={disabled || count < 2}
         onSelect={() => onAction('group')}

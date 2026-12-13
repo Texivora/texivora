@@ -1,6 +1,5 @@
 import { useHotkey } from '@tanstack/react-hotkeys';
 import type { PageNode } from '@texivora/kernel';
-import { Button } from '@texivora/ui/components/button';
 import {
   Tooltip,
   TooltipContent,
@@ -9,6 +8,7 @@ import {
 } from '@texivora/ui/components/tooltip';
 import { Circle, Eye, MousePointer2, Pencil, Square, Type } from 'lucide-react';
 import { Shortcut } from './shortcut';
+import { ToolButton } from './tool-button';
 
 export function EditorToolbar({
   disabled,
@@ -22,12 +22,13 @@ export function EditorToolbar({
   disabled: boolean;
   full: boolean;
   preview: boolean;
-  inspector: boolean;
   tool: 'select' | PageNode['type'];
   onTool: (tool: 'select' | PageNode['type']) => void;
   onPreview: () => void;
   onInspector: () => void;
 }) {
+  const drawable = !disabled && !full;
+
   function shortcut(run: () => void) {
     if (
       ![
@@ -47,15 +48,15 @@ export function EditorToolbar({
     ignoreInputs: true,
   });
   useHotkey('R', () => shortcut(() => onTool('rectangle')), {
-    enabled: !preview && !disabled && !full,
+    enabled: !preview && drawable,
     ignoreInputs: true,
   });
   useHotkey('O', () => shortcut(() => onTool('circle')), {
-    enabled: !preview && !disabled && !full,
+    enabled: !preview && drawable,
     ignoreInputs: true,
   });
   useHotkey('T', () => shortcut(() => onTool('text')), {
-    enabled: !preview && !disabled && !full,
+    enabled: !preview && drawable,
     ignoreInputs: true,
   });
   useHotkey('Escape', () => onTool('select'), {
@@ -67,17 +68,6 @@ export function EditorToolbar({
     enabled: !preview,
     ignoreInputs: false,
   });
-  const tools = [
-    {
-      value: 'select' as const,
-      label: 'Select',
-      icon: MousePointer2,
-      key: 'V',
-    },
-    { value: 'rectangle' as const, label: 'Rectangle', icon: Square, key: 'R' },
-    { value: 'circle' as const, label: 'Circle', icon: Circle, key: 'O' },
-    { value: 'text' as const, label: 'Text', icon: Type, key: 'T' },
-  ];
 
   return (
     <TooltipProvider delayDuration={200}>
@@ -89,40 +79,92 @@ export function EditorToolbar({
       >
         {!preview && (
           <>
-            {tools.map(({ value, label, icon: Icon, key }) => (
-              <Tooltip key={value}>
-                <TooltipTrigger asChild>
-                  <Button
-                    type='button'
-                    size='icon'
-                    variant={tool === value ? 'secondary' : 'ghost'}
-                    aria-label={label}
-                    aria-pressed={tool === value}
-                    aria-keyshortcuts={key}
-                    disabled={value !== 'select' && (disabled || full)}
-                    className='cursor-pointer rounded-xl'
-                    onClick={() => onTool(value)}
-                  >
-                    <Icon className='size-4' />
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent>
-                  {label} <Shortcut hotkey={{ key }} />
-                </TooltipContent>
-              </Tooltip>
-            ))}
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <ToolButton
+                  size='icon'
+                  variant={tool === 'select' ? 'secondary' : 'ghost'}
+                  aria-label='Select'
+                  aria-pressed={tool === 'select'}
+                  aria-keyshortcuts='V'
+                  className='rounded-xl'
+                  onClick={() => onTool('select')}
+                >
+                  <MousePointer2 className='size-4' />
+                </ToolButton>
+              </TooltipTrigger>
+              <TooltipContent>
+                Select <Shortcut hotkey={{ key: 'V' }} />
+              </TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <ToolButton
+                  size='icon'
+                  variant={tool === 'rectangle' ? 'secondary' : 'ghost'}
+                  aria-label='Rectangle'
+                  aria-pressed={tool === 'rectangle'}
+                  aria-keyshortcuts='R'
+                  disabled={!drawable}
+                  className='rounded-xl'
+                  onClick={() => onTool('rectangle')}
+                >
+                  <Square className='size-4' />
+                </ToolButton>
+              </TooltipTrigger>
+              <TooltipContent>
+                Rectangle <Shortcut hotkey={{ key: 'R' }} />
+              </TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <ToolButton
+                  size='icon'
+                  variant={tool === 'circle' ? 'secondary' : 'ghost'}
+                  aria-label='Circle'
+                  aria-pressed={tool === 'circle'}
+                  aria-keyshortcuts='O'
+                  disabled={!drawable}
+                  className='rounded-xl'
+                  onClick={() => onTool('circle')}
+                >
+                  <Circle className='size-4' />
+                </ToolButton>
+              </TooltipTrigger>
+              <TooltipContent>
+                Circle <Shortcut hotkey={{ key: 'O' }} />
+              </TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <ToolButton
+                  size='icon'
+                  variant={tool === 'text' ? 'secondary' : 'ghost'}
+                  aria-label='Text'
+                  aria-pressed={tool === 'text'}
+                  aria-keyshortcuts='T'
+                  disabled={!drawable}
+                  className='rounded-xl'
+                  onClick={() => onTool('text')}
+                >
+                  <Type className='size-4' />
+                </ToolButton>
+              </TooltipTrigger>
+              <TooltipContent>
+                Text <Shortcut hotkey={{ key: 'T' }} />
+              </TooltipContent>
+            </Tooltip>
             <hr className='mx-1 h-5 w-px bg-border max-lg:mx-0 max-lg:my-1 max-lg:h-px max-lg:w-5' />
           </>
         )}
         <Tooltip>
           <TooltipTrigger asChild>
-            <Button
-              type='button'
+            <ToolButton
               size='icon'
               variant={preview ? 'secondary' : 'ghost'}
               aria-label={preview ? 'Edit page' : 'Preview page'}
               aria-pressed={preview}
-              className='cursor-pointer rounded-xl'
+              className='rounded-xl'
               onClick={onPreview}
             >
               {preview ? (
@@ -130,7 +172,7 @@ export function EditorToolbar({
               ) : (
                 <Eye className='size-4' />
               )}
-            </Button>
+            </ToolButton>
           </TooltipTrigger>
           <TooltipContent>
             {preview ? 'Edit page' : 'Preview page'}{' '}

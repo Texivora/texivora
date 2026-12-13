@@ -18,7 +18,7 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@texivora/ui/components/tooltip';
-import { Columns2, File, Grid2X2, Maximize } from 'lucide-react';
+import { Columns2, File, Grid2X2, Maximize, X } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { StudioHeaderSlot } from '../../../-components/shell/header';
 import { hasOpenDialog, studioKeys } from '../../../-utils/keybindings';
@@ -27,8 +27,9 @@ import { CanvasViewport } from './canvas/viewport';
 import { CompanionBoard } from './companion';
 import { OverviewCanvas } from './overview';
 import { PageChooser } from './page-chooser';
-import { PaneHeader } from './pane-header';
+import { PaneHeader, PaneSelectTrigger } from './pane-header';
 import { Shortcut } from './shortcut';
+import { ToolButton } from './tool-button';
 
 export function EditorViews({
   projectId,
@@ -176,18 +177,41 @@ export function EditorViews({
     return (
       <div className='flex min-h-0 min-w-0 flex-1 flex-col'>
         {split && (
-          <PaneHeader
-            pane={pane}
-            pageId={pageId}
-            pages={pages.data ?? []}
-            onChoose={(id) => onFocusPage(id, pane)}
-            onFit={() => onZoom(undefined, pane)}
-            onClose={() =>
-              companion && companion.id !== pageId
-                ? onFocusPage(companion.id, 'left', undefined, 'page')
-                : onMode('page')
-            }
-          />
+          <PaneHeader>
+            <Select
+              value={pageId}
+              onValueChange={(id) => onFocusPage(id, pane)}
+            >
+              <PaneSelectTrigger
+                aria-label={`${pane === 'left' ? 'Left' : 'Right'} pane page`}
+              >
+                <SelectValue />
+              </PaneSelectTrigger>
+              <SelectContent>
+                {pages.data?.map((page) => (
+                  <SelectItem key={page.id} value={page.id}>
+                    {page.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+            <ToolButton
+              aria-label={`Fit ${pane} page`}
+              onClick={() => onZoom(undefined, pane)}
+            >
+              <Maximize />
+            </ToolButton>
+            <ToolButton
+              aria-label={`Close ${pane} pane`}
+              onClick={() =>
+                companion && companion.id !== pageId
+                  ? onFocusPage(companion.id, 'left', undefined, 'page')
+                  : onMode('page')
+              }
+            >
+              <X />
+            </ToolButton>
+          </PaneHeader>
         )}
         <CanvasViewport
           label={`${pane === 'left' ? 'Left' : 'Right'} canvas`}
@@ -222,14 +246,34 @@ export function EditorViews({
 
     return (
       <div className='flex min-h-0 min-w-0 flex-1 flex-col'>
-        <PaneHeader
-          pane={pane}
-          pageId={companion.id}
-          pages={pages.data ?? []}
-          onChoose={(id) => onPages([id])}
-          onFit={() => onZoom(undefined, pane)}
-          onClose={() => onMode('page')}
-        />
+        <PaneHeader>
+          <Select value={companion.id} onValueChange={(id) => onPages([id])}>
+            <PaneSelectTrigger
+              aria-label={`${pane === 'left' ? 'Left' : 'Right'} pane page`}
+            >
+              <SelectValue />
+            </PaneSelectTrigger>
+            <SelectContent>
+              {pages.data?.map((page) => (
+                <SelectItem key={page.id} value={page.id}>
+                  {page.name}
+                </SelectItem>
+              ))}
+            </SelectContent>
+          </Select>
+          <ToolButton
+            aria-label={`Fit ${pane} page`}
+            onClick={() => onZoom(undefined, pane)}
+          >
+            <Maximize />
+          </ToolButton>
+          <ToolButton
+            aria-label={`Close ${pane} pane`}
+            onClick={() => onMode('page')}
+          >
+            <X />
+          </ToolButton>
+        </PaneHeader>
         <CanvasViewport
           label={`${pane === 'left' ? 'Left' : 'Right'} canvas`}
           zoom={pane === 'left' ? zoom : sideZoom}

@@ -3,7 +3,15 @@ import { useMutation } from '@tanstack/react-query';
 import { useSearch } from '@tanstack/react-router';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { Button } from '@texivora/ui/components/button';
+import { ColorPicker01 } from '@texivora/ui/components/color-picker/color-picker-01';
 import { Input } from '@texivora/ui/components/input';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTitle,
+  PopoverTrigger,
+} from '@texivora/ui/components/popover';
+import { RadioGroup } from '@texivora/ui/components/radio-group';
 import {
   ResponsivePopover,
   ResponsivePopoverBody,
@@ -15,8 +23,8 @@ import {
 import { SettingsGroup, SettingsRow } from '@texivora/ui/components/settings';
 import { Spinner } from '@texivora/ui/components/spinner';
 import { Tabs, TabsList, TabsTrigger } from '@texivora/ui/components/tabs';
-import { Check, RefreshCw, Trash2, Upload } from 'lucide-react';
-import { useRef } from 'react';
+import { Check, Pipette, RefreshCw, Trash2, Upload } from 'lucide-react';
+import { useId, useRef } from 'react';
 import type { listApplications } from '../../../../server/functions';
 import { ApplicationIcon } from '../../-components/projects/icon';
 import { useSettingsNavigate } from '../../-settings/mask';
@@ -27,7 +35,10 @@ import {
   iconSources,
 } from '../-utils/icon';
 import { IconTabPanel } from './icon-tab-panel';
-import { MonogramColorField } from './monogram-color-field';
+import {
+  MonogramColorSwatch,
+  MonogramCustomColorButton,
+} from './monogram-color-field';
 
 type Application = Awaited<ReturnType<typeof listApplications>>[number];
 
@@ -43,6 +54,7 @@ export function ApplicationIconPicker({
   const iconChange = useMutation(iconMutationOptions(application.id));
   const pending = iconChange.isPending ? iconChange.variables : null;
   const busy = iconChange.isPending;
+  const colorTitleId = useId();
   const form = useForm({
     defaultValues: { color: icon.monogramColor },
     onSubmit: ({ value }) =>
@@ -281,10 +293,116 @@ export function ApplicationIconPicker({
                         </form.Subscribe>
                         <form.Field name='color'>
                           {(field) => (
-                            <MonogramColorField
-                              value={field.state.value}
-                              onChange={field.handleChange}
-                            />
+                            <div className='w-full space-y-3'>
+                              <p
+                                id={colorTitleId}
+                                className='text-sm font-medium'
+                              >
+                                Background color
+                              </p>
+                              <div className='group/swatches flex flex-wrap gap-3'>
+                                <RadioGroup
+                                  aria-labelledby={colorTitleId}
+                                  className='contents'
+                                  value={field.state.value ?? 'default'}
+                                  onValueChange={(next) =>
+                                    field.handleChange(
+                                      next === 'default' ? null : next,
+                                    )
+                                  }
+                                >
+                                  <MonogramColorSwatch
+                                    value='default'
+                                    title='Default'
+                                    aria-label='Default'
+                                    className='bg-accent'
+                                  />
+                                  <MonogramColorSwatch
+                                    value='#1b2a4a'
+                                    title='Navy'
+                                    aria-label='Navy'
+                                    style={{ backgroundColor: '#1b2a4a' }}
+                                  />
+                                  <MonogramColorSwatch
+                                    value='#2563eb'
+                                    title='Blue'
+                                    aria-label='Blue'
+                                    style={{ backgroundColor: '#2563eb' }}
+                                  />
+                                  <MonogramColorSwatch
+                                    value='#0f766e'
+                                    title='Teal'
+                                    aria-label='Teal'
+                                    style={{ backgroundColor: '#0f766e' }}
+                                  />
+                                  <MonogramColorSwatch
+                                    value='#16a34a'
+                                    title='Green'
+                                    aria-label='Green'
+                                    style={{ backgroundColor: '#16a34a' }}
+                                  />
+                                  <MonogramColorSwatch
+                                    value='#facc15'
+                                    title='Yellow'
+                                    aria-label='Yellow'
+                                    style={{ backgroundColor: '#facc15' }}
+                                  />
+                                  <MonogramColorSwatch
+                                    value='#ff9e48'
+                                    title='Orange'
+                                    aria-label='Orange'
+                                    style={{ backgroundColor: '#ff9e48' }}
+                                  />
+                                  <MonogramColorSwatch
+                                    value='#dc2626'
+                                    title='Red'
+                                    aria-label='Red'
+                                    style={{ backgroundColor: '#dc2626' }}
+                                  />
+                                  <MonogramColorSwatch
+                                    value='#7c3aed'
+                                    title='Purple'
+                                    aria-label='Purple'
+                                    style={{ backgroundColor: '#7c3aed' }}
+                                  />
+                                </RadioGroup>
+                                <Popover>
+                                  <PopoverTrigger asChild>
+                                    <MonogramCustomColorButton
+                                      title='Custom color'
+                                      aria-label='Custom color'
+                                    >
+                                      <Pipette
+                                        aria-hidden='true'
+                                        className='size-4'
+                                      />
+                                    </MonogramCustomColorButton>
+                                  </PopoverTrigger>
+                                  {/*
+  No exit animation: a popover closed during its open animation can
+  stay mounted, and inside the icon picker it would then take the
+  Escape meant to close the picker.
+*/}
+                                  <PopoverContent
+                                    align='start'
+                                    className='w-72 data-[state=closed]:animate-none!'
+                                  >
+                                    <PopoverTitle className='sr-only'>
+                                      Custom color
+                                    </PopoverTitle>
+                                    {/* Icons are opaque, so opacity is dropped. */}
+                                    <ColorPicker01
+                                      value={field.state.value ?? '#ff9e48'}
+                                      onChange={(hex) =>
+                                        field.handleChange(
+                                          hex.slice(0, 7).toLowerCase(),
+                                        )
+                                      }
+                                    />
+                                  </PopoverContent>
+                                </Popover>
+                              </div>
+                            </div>
                           )}
                         </form.Field>
                         <form.Subscribe

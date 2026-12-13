@@ -23,7 +23,6 @@ import {
   Select,
   SelectContent,
   SelectItem,
-  SelectTrigger,
   SelectValue,
 } from '@texivora/ui/components/select';
 import { SidebarContent, SidebarHeader } from '@texivora/ui/components/sidebar';
@@ -43,13 +42,20 @@ import {
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { displayNumber, snappedBox } from '../../-utils/layers';
+import { inputNumber } from '../../-utils/number-input';
 import { shapeLabels } from '../../-utils/shapes';
 import { AlignmentBar } from './alignment';
 import { AppearanceInspector } from './appearance';
 import type { SelectionAction } from './canvas/menu';
-import { InspectorRow } from './inspector-row';
-import { InspectorSection } from './inspector-section';
+import {
+  InspectorRow,
+  InspectorRowControl,
+  InspectorRowLabel,
+} from './inspector-row';
+import { InspectorSection, InspectorSectionTitle } from './inspector-section';
+import { InspectorSelectTrigger } from './inspector-select-trigger';
 import { nodeIcon, shapeIcons } from './node-icons';
+import { NumberInput } from './number-input';
 import { SizeInput, SpacingInput } from './size';
 
 const frameLabels: Record<PageFrame, string> = {
@@ -194,117 +200,124 @@ export function ElementInspector({
               />
             </div>
           )}
-          <InspectorSection title='Layer'>
-            <InspectorRow label='Name'>
-              <Input
-                aria-label='Layer name'
-                key={node.id}
-                defaultValue={node.name ?? ''}
-                placeholder={
-                  operation
-                    ? shapeLabels[operation]
-                    : node.type === 'rectangle' && node.isGroup
-                      ? 'Group'
-                      : node.type
-                }
-                maxLength={100}
-                className='h-8 text-xs'
-                onBlur={(event) => {
-                  const name = event.target.value.trim();
-                  onChange({ ...node, name: name || undefined });
-                }}
-              />
+          <InspectorSection>
+            <InspectorSectionTitle>Layer</InspectorSectionTitle>
+            <InspectorRow>
+              <InspectorRowLabel>Name</InspectorRowLabel>
+              <InspectorRowControl>
+                <Input
+                  aria-label='Layer name'
+                  key={node.id}
+                  defaultValue={node.name ?? ''}
+                  placeholder={
+                    operation
+                      ? shapeLabels[operation]
+                      : node.type === 'rectangle' && node.isGroup
+                        ? 'Group'
+                        : node.type
+                  }
+                  maxLength={100}
+                  className='h-8 text-xs'
+                  onBlur={(event) => {
+                    const name = event.target.value.trim();
+                    onChange({ ...node, name: name || undefined });
+                  }}
+                />
+              </InspectorRowControl>
             </InspectorRow>
             {!isRoot && (
-              <InspectorRow label='Order'>
-                <Button
-                  type='button'
-                  size='icon-sm'
-                  variant='ghost'
-                  aria-label='Move element up'
-                  title='Move element up'
-                  className='cursor-pointer'
-                  onClick={() => onMove(-1)}
-                >
-                  <ArrowUp />
-                </Button>
-                <Button
-                  type='button'
-                  size='icon-sm'
-                  variant='ghost'
-                  aria-label='Move element down'
-                  title='Move element down'
-                  className='cursor-pointer'
-                  onClick={() => onMove(1)}
-                >
-                  <ArrowDown />
-                </Button>
-                <Button
-                  type='button'
-                  size='icon-sm'
-                  variant='ghost'
-                  aria-label='Remove element'
-                  title='Remove element'
-                  className='cursor-pointer text-destructive'
-                  onClick={onRemove}
-                >
-                  <Trash2 />
-                </Button>
+              <InspectorRow>
+                <InspectorRowLabel>Order</InspectorRowLabel>
+                <InspectorRowControl>
+                  <Button
+                    type='button'
+                    size='icon-sm'
+                    variant='ghost'
+                    aria-label='Move element up'
+                    title='Move element up'
+                    className='cursor-pointer'
+                    onClick={() => onMove(-1)}
+                  >
+                    <ArrowUp />
+                  </Button>
+                  <Button
+                    type='button'
+                    size='icon-sm'
+                    variant='ghost'
+                    aria-label='Move element down'
+                    title='Move element down'
+                    className='cursor-pointer'
+                    onClick={() => onMove(1)}
+                  >
+                    <ArrowDown />
+                  </Button>
+                  <Button
+                    type='button'
+                    size='icon-sm'
+                    variant='ghost'
+                    aria-label='Remove element'
+                    title='Remove element'
+                    className='cursor-pointer text-destructive'
+                    onClick={onRemove}
+                  >
+                    <Trash2 />
+                  </Button>
+                </InspectorRowControl>
               </InspectorRow>
             )}
           </InspectorSection>
           {isRoot && node.type === 'rectangle' && (
-            <InspectorSection title='Frame'>
-              <InspectorRow label='Device'>
-                <Select
-                  value={frame ?? ''}
-                  onValueChange={(value) => {
-                    if (value in pageFrames && onPageChange) {
-                      onPageChange(withPageFrame(page, value as PageFrame));
-                    }
-                  }}
-                >
-                  <SelectTrigger
-                    aria-label='Page frame'
-                    size='sm'
-                    className='w-full cursor-pointer text-xs'
-                  >
-                    {/* Only the frame's name fits beside the label. */}
-                    <SelectValue
-                      placeholder={
-                        node.width.mode === 'fixed'
-                          ? `Custom ${node.width.value}`
-                          : 'Custom'
+            <InspectorSection>
+              <InspectorSectionTitle>Frame</InspectorSectionTitle>
+              <InspectorRow>
+                <InspectorRowLabel>Device</InspectorRowLabel>
+                <InspectorRowControl>
+                  <Select
+                    value={frame ?? ''}
+                    onValueChange={(value) => {
+                      if (value in pageFrames && onPageChange) {
+                        onPageChange(withPageFrame(page, value as PageFrame));
                       }
-                    >
-                      {frame && (
-                        <span className='flex items-center gap-2'>
-                          {FrameIcon && <FrameIcon className='size-4' />}
-                          {frameLabels[frame]}
-                        </span>
-                      )}
-                    </SelectValue>
-                  </SelectTrigger>
-                  <SelectContent className='min-w-56'>
-                    {(Object.keys(pageFrames) as PageFrame[]).map((key) => {
-                      const Icon = frameIcons[key];
-
-                      return (
-                        <SelectItem
-                          key={key}
-                          value={key}
-                          className='cursor-pointer whitespace-nowrap'
-                        >
-                          <Icon />
-                          {frameLabels[key]}
-                          <span className='text-muted-foreground'>
-                            {pageFrames[key].width} × {pageFrames[key].height}
+                    }}
+                  >
+                    <InspectorSelectTrigger aria-label='Page frame'>
+                      {/* Only the frame's name fits beside the label. */}
+                      <SelectValue
+                        placeholder={
+                          node.width.mode === 'fixed'
+                            ? `Custom ${node.width.value}`
+                            : 'Custom'
+                        }
+                      >
+                        {frame && (
+                          <span className='flex items-center gap-2'>
+                            {FrameIcon && <FrameIcon className='size-4' />}
+                            {frameLabels[frame]}
                           </span>
-                        </SelectItem>
-                      );
-                    })}
-                  </SelectContent>
-                </Select>
+                        )}
+                      </SelectValue>
+                    </InspectorSelectTrigger>
+                    <SelectContent className='min-w-56'>
+                      {(Object.keys(pageFrames) as PageFrame[]).map((key) => {
+                        const Icon = frameIcons[key];
+
+                        return (
+                          <SelectItem
+                            key={key}
+                            value={key}
+                            className='cursor-pointer whitespace-nowrap'
+                          >
+                            <Icon />
+                            {frameLabels[key]}
+                            <span className='text-muted-foreground'>
+                              {pageFrames[key].width} × {pageFrames[key].height}
+                            </span>
+                          </SelectItem>
+                        );
+                      })}
+                    </SelectContent>
+                  </Select>
+                </InspectorRowControl>
               </InspectorRow>
               <p className='pt-1 text-xs text-muted-foreground'>
                 The frame is where the design starts. Published pages fill the
@@ -314,42 +327,42 @@ export function ElementInspector({
           )}
           {isRoot && pageDetails}
           {node.type === 'rectangle' && operation && (
-            <InspectorSection title='Shape'>
-              <InspectorRow label='Operation'>
-                <Select
-                  value={operation}
-                  onValueChange={(value) => {
-                    const parsed = shapeOperation.safeParse(value);
+            <InspectorSection>
+              <InspectorSectionTitle>Shape</InspectorSectionTitle>
+              <InspectorRow>
+                <InspectorRowLabel>Operation</InspectorRowLabel>
+                <InspectorRowControl>
+                  <Select
+                    value={operation}
+                    onValueChange={(value) => {
+                      const parsed = shapeOperation.safeParse(value);
 
-                    if (parsed.success) {
-                      onChange({ ...node, operation: parsed.data });
-                    }
-                  }}
-                >
-                  <SelectTrigger
-                    aria-label='Shape operation'
-                    size='sm'
-                    className='w-full cursor-pointer text-xs'
+                      if (parsed.success) {
+                        onChange({ ...node, operation: parsed.data });
+                      }
+                    }}
                   >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {shapeOperation.options.map((option) => {
-                      const OptionIcon = shapeIcons[option];
+                    <InspectorSelectTrigger aria-label='Shape operation'>
+                      <SelectValue />
+                    </InspectorSelectTrigger>
+                    <SelectContent>
+                      {shapeOperation.options.map((option) => {
+                        const OptionIcon = shapeIcons[option];
 
-                      return (
-                        <SelectItem
-                          key={option}
-                          value={option}
-                          className='cursor-pointer'
-                        >
-                          <OptionIcon />
-                          {shapeLabels[option]}
-                        </SelectItem>
-                      );
-                    })}
-                  </SelectContent>
-                </Select>
+                        return (
+                          <SelectItem
+                            key={option}
+                            value={option}
+                            className='cursor-pointer'
+                          >
+                            <OptionIcon />
+                            {shapeLabels[option]}
+                          </SelectItem>
+                        );
+                      })}
+                    </SelectContent>
+                  </Select>
+                </InspectorRowControl>
               </InspectorRow>
               <p className='pt-1 text-xs text-muted-foreground'>
                 The bottom shape is the base. Ungroup to edit the shapes on
@@ -358,261 +371,279 @@ export function ElementInspector({
             </InspectorSection>
           )}
           {!isRoot && node.position && (
-            <InspectorSection title='Position'>
+            <InspectorSection>
+              <InspectorSectionTitle>Position</InspectorSectionTitle>
               {(['x', 'y'] as const).map((axis) => (
-                <InspectorRow key={axis} label={axis.toUpperCase()}>
-                  <Input
-                    aria-label={`Position ${axis.toUpperCase()}`}
-                    type='number'
-                    min={-100000}
-                    max={100000}
-                    step='any'
-                    value={displayNumber(node.position?.[axis] ?? 0)}
-                    className='h-8 bg-muted/60 text-xs'
-                    onChange={(event) => {
-                      const value = event.target.valueAsNumber;
+                <InspectorRow key={axis}>
+                  <InspectorRowLabel>{axis.toUpperCase()}</InspectorRowLabel>
+                  <InspectorRowControl>
+                    <NumberInput
+                      aria-label={`Position ${axis.toUpperCase()}`}
+                      min={-100000}
+                      max={100000}
+                      value={displayNumber(node.position?.[axis] ?? 0)}
+                      onChange={(event) => {
+                        const value = inputNumber(event.currentTarget);
 
-                      if (
-                        Number.isFinite(value) &&
-                        value >= -100000 &&
-                        value <= 100000
-                      ) {
-                        onChange({
-                          ...node,
-                          position: { ...node.position!, [axis]: value },
-                        });
+                        if (value !== undefined) {
+                          onChange({
+                            ...node,
+                            position: { ...node.position!, [axis]: value },
+                          });
+                        }
+                      }}
+                    />
+                  </InspectorRowControl>
+                </InspectorRow>
+              ))}
+              <InspectorRow>
+                <InspectorRowLabel>Rotation</InspectorRowLabel>
+                <InspectorRowControl>
+                  <NumberInput
+                    aria-label='Rotation'
+                    min={-360}
+                    max={360}
+                    value={displayNumber(node.rotation ?? 0)}
+                    onChange={(event) => {
+                      const value = inputNumber(event.currentTarget);
+
+                      if (value !== undefined) {
+                        const { rotation: _rotation, ...rest } = node;
+                        onChange(
+                          value === 0 ? rest : { ...rest, rotation: value },
+                        );
                       }
                     }}
                   />
-                </InspectorRow>
-              ))}
-              <InspectorRow label='Rotation'>
-                <Input
-                  aria-label='Rotation'
-                  type='number'
-                  min={-360}
-                  max={360}
-                  step='any'
-                  value={displayNumber(node.rotation ?? 0)}
-                  className='h-8 bg-muted/60 text-xs'
-                  onChange={(event) => {
-                    const value = event.target.valueAsNumber;
-
-                    if (Number.isFinite(value) && Math.abs(value) <= 360) {
-                      const { rotation: _rotation, ...rest } = node;
-                      onChange(
-                        value === 0 ? rest : { ...rest, rotation: value },
-                      );
-                    }
-                  }}
-                />
+                </InspectorRowControl>
               </InspectorRow>
-              <InspectorRow label='Pin horizontally'>
-                <Select
-                  value={node.position.horizontal}
-                  onValueChange={(value) => {
-                    const parsed =
-                      pagePosition.shape.horizontal.safeParse(value);
+              <InspectorRow>
+                <InspectorRowLabel>Pin horizontally</InspectorRowLabel>
+                <InspectorRowControl>
+                  <Select
+                    value={node.position.horizontal}
+                    onValueChange={(value) => {
+                      const parsed =
+                        pagePosition.shape.horizontal.safeParse(value);
 
-                    if (parsed.success) {
-                      pin({
-                        horizontal: parsed.data,
-                        vertical: node.position!.vertical,
-                      });
-                    }
-                  }}
-                >
-                  <SelectTrigger
-                    aria-label='Pin horizontally'
-                    size='sm'
-                    className='w-full cursor-pointer text-xs'
+                      if (parsed.success) {
+                        pin({
+                          horizontal: parsed.data,
+                          vertical: node.position!.vertical,
+                        });
+                      }
+                    }}
                   >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {horizontalPins.map(([value, label]) => (
-                      <SelectItem
-                        key={value}
-                        value={value}
-                        className='cursor-pointer'
-                      >
-                        {label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                    <InspectorSelectTrigger aria-label='Pin horizontally'>
+                      <SelectValue />
+                    </InspectorSelectTrigger>
+                    <SelectContent>
+                      {horizontalPins.map(([value, label]) => (
+                        <SelectItem
+                          key={value}
+                          value={value}
+                          className='cursor-pointer'
+                        >
+                          {label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </InspectorRowControl>
               </InspectorRow>
-              <InspectorRow label='Pin vertically'>
-                <Select
-                  value={node.position.vertical}
-                  onValueChange={(value) => {
-                    const parsed = pagePosition.shape.vertical.safeParse(value);
+              <InspectorRow>
+                <InspectorRowLabel>Pin vertically</InspectorRowLabel>
+                <InspectorRowControl>
+                  <Select
+                    value={node.position.vertical}
+                    onValueChange={(value) => {
+                      const parsed =
+                        pagePosition.shape.vertical.safeParse(value);
 
-                    if (parsed.success) {
-                      pin({
-                        horizontal: node.position!.horizontal,
-                        vertical: parsed.data,
-                      });
-                    }
-                  }}
-                >
-                  <SelectTrigger
-                    aria-label='Pin vertically'
-                    size='sm'
-                    className='w-full cursor-pointer text-xs'
+                      if (parsed.success) {
+                        pin({
+                          horizontal: node.position!.horizontal,
+                          vertical: parsed.data,
+                        });
+                      }
+                    }}
                   >
-                    <SelectValue />
-                  </SelectTrigger>
-                  <SelectContent>
-                    {verticalPins.map(([value, label]) => (
-                      <SelectItem
-                        key={value}
-                        value={value}
-                        className='cursor-pointer'
-                      >
-                        {label}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
+                    <InspectorSelectTrigger aria-label='Pin vertically'>
+                      <SelectValue />
+                    </InspectorSelectTrigger>
+                    <SelectContent>
+                      {verticalPins.map(([value, label]) => (
+                        <SelectItem
+                          key={value}
+                          value={value}
+                          className='cursor-pointer'
+                        >
+                          {label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+                </InspectorRowControl>
               </InspectorRow>
             </InspectorSection>
           )}
           {!isRoot && (
-            <InspectorSection title='Size'>
-              <InspectorRow label='Width'>
-                <SizeInput
-                  label='Width'
-                  value={node.width}
-                  measure={measured(node.id, 'offsetWidth')}
-                  onChange={(width) => onChange({ ...node, width })}
-                />
+            <InspectorSection>
+              <InspectorSectionTitle>Size</InspectorSectionTitle>
+              <InspectorRow>
+                <InspectorRowLabel>Width</InspectorRowLabel>
+                <InspectorRowControl>
+                  <SizeInput
+                    label='Width'
+                    value={node.width}
+                    measure={measured(node.id, 'offsetWidth')}
+                    onChange={(width) => onChange({ ...node, width })}
+                  />
+                </InspectorRowControl>
               </InspectorRow>
-              <InspectorRow label='Height'>
-                <SizeInput
-                  label='Height'
-                  value={node.height}
-                  measure={measured(node.id, 'offsetHeight')}
-                  onChange={(height) => onChange({ ...node, height })}
-                />
+              <InspectorRow>
+                <InspectorRowLabel>Height</InspectorRowLabel>
+                <InspectorRowControl>
+                  <SizeInput
+                    label='Height'
+                    value={node.height}
+                    measure={measured(node.id, 'offsetHeight')}
+                    onChange={(height) => onChange({ ...node, height })}
+                  />
+                </InspectorRowControl>
               </InspectorRow>
             </InspectorSection>
           )}
           {node.type === 'rectangle' && !operation && (
-            <InspectorSection title='Layout'>
-              <InspectorRow label='Direction'>
-                <RadioGroup
-                  aria-label='Layout direction'
-                  value={node.layout.direction}
-                  disabled={disabled}
-                  className='flex w-full flex-nowrap gap-0.5 rounded-md bg-muted p-0.5'
-                  onValueChange={(value) => {
-                    const parsed = pageLayout.shape.direction.safeParse(value);
-
-                    if (!parsed.success) {
-                      return;
-                    }
-
-                    if (onLayoutDirection) {
-                      onLayoutDirection(parsed.data);
-                    } else {
-                      onChange({
-                        ...node,
-                        layout: { ...node.layout, direction: parsed.data },
-                      });
-                    }
-                  }}
-                >
-                  <RadioGroupItem
-                    value='free'
-                    aria-label='Free position'
-                    title='Free position'
-                    className='flex h-7 flex-1 cursor-pointer items-center justify-center rounded data-[state=checked]:bg-background data-[state=checked]:shadow-sm'
-                  >
-                    <MousePointer2 className='size-3.5' />
-                  </RadioGroupItem>
-                  <RadioGroupItem
-                    value='vertical'
-                    aria-label='Vertical'
-                    title='Vertical'
-                    className='flex h-7 flex-1 cursor-pointer items-center justify-center rounded data-[state=checked]:bg-background data-[state=checked]:shadow-sm'
-                  >
-                    <ArrowDown className='size-3.5' />
-                  </RadioGroupItem>
-                  <RadioGroupItem
-                    value='horizontal'
-                    aria-label='Horizontal'
-                    title='Horizontal'
-                    className='flex h-7 flex-1 cursor-pointer items-center justify-center rounded data-[state=checked]:bg-background data-[state=checked]:shadow-sm'
-                  >
-                    <ArrowRight className='size-3.5' />
-                  </RadioGroupItem>
-                </RadioGroup>
-              </InspectorRow>
-              <InspectorRow label='Gap'>
-                <SpacingInput
-                  label='Gap'
-                  value={node.layout.gap}
-                  onChange={(gap) =>
-                    onChange({ ...node, layout: { ...node.layout, gap } })
-                  }
-                />
-              </InspectorRow>
-              <InspectorRow label='Padding'>
-                <SpacingInput
-                  label='Padding'
-                  value={node.layout.padding.top}
-                  onChange={(side) =>
-                    onChange({
-                      ...node,
-                      layout: {
-                        ...node.layout,
-                        padding: {
-                          top: side,
-                          right: side,
-                          bottom: side,
-                          left: side,
-                        },
-                      },
-                    })
-                  }
-                />
-              </InspectorRow>
-            </InspectorSection>
-          )}
-          {node.type !== 'circle' && !operation && (
-            <InspectorSection title='Content'>
-              {node.type === 'text' && (
-                <InspectorRow label='Style'>
+            <InspectorSection>
+              <InspectorSectionTitle>Layout</InspectorSectionTitle>
+              <InspectorRow>
+                <InspectorRowLabel>Direction</InspectorRowLabel>
+                <InspectorRowControl>
                   <RadioGroup
-                    aria-label='Text style'
-                    value={node.variant}
+                    aria-label='Layout direction'
+                    value={node.layout.direction}
                     disabled={disabled}
-                    className='grid w-full grid-cols-2 gap-0.5 rounded-md bg-muted p-0.5'
+                    className='flex w-full flex-nowrap gap-0.5 rounded-md bg-muted p-0.5'
                     onValueChange={(value) => {
                       const parsed =
-                        pageNode.options[2].shape.variant.safeParse(value);
+                        pageLayout.shape.direction.safeParse(value);
 
-                      if (parsed.success) {
-                        onChange({ ...node, variant: parsed.data });
+                      if (!parsed.success) {
+                        return;
+                      }
+
+                      if (onLayoutDirection) {
+                        onLayoutDirection(parsed.data);
+                      } else {
+                        onChange({
+                          ...node,
+                          layout: { ...node.layout, direction: parsed.data },
+                        });
                       }
                     }}
                   >
                     <RadioGroupItem
-                      value='heading'
-                      aria-label='Heading'
-                      className='h-7 cursor-pointer rounded text-xs data-[state=checked]:bg-background data-[state=checked]:shadow-sm'
+                      value='free'
+                      aria-label='Free position'
+                      title='Free position'
+                      className='flex h-7 flex-1 cursor-pointer items-center justify-center rounded data-[state=checked]:bg-background data-[state=checked]:shadow-sm'
                     >
-                      Heading
+                      <MousePointer2 className='size-3.5' />
                     </RadioGroupItem>
                     <RadioGroupItem
-                      value='paragraph'
-                      aria-label='Paragraph'
-                      className='h-7 cursor-pointer rounded text-xs data-[state=checked]:bg-background data-[state=checked]:shadow-sm'
+                      value='vertical'
+                      aria-label='Vertical'
+                      title='Vertical'
+                      className='flex h-7 flex-1 cursor-pointer items-center justify-center rounded data-[state=checked]:bg-background data-[state=checked]:shadow-sm'
                     >
-                      Text
+                      <ArrowDown className='size-3.5' />
+                    </RadioGroupItem>
+                    <RadioGroupItem
+                      value='horizontal'
+                      aria-label='Horizontal'
+                      title='Horizontal'
+                      className='flex h-7 flex-1 cursor-pointer items-center justify-center rounded data-[state=checked]:bg-background data-[state=checked]:shadow-sm'
+                    >
+                      <ArrowRight className='size-3.5' />
                     </RadioGroupItem>
                   </RadioGroup>
+                </InspectorRowControl>
+              </InspectorRow>
+              <InspectorRow>
+                <InspectorRowLabel>Gap</InspectorRowLabel>
+                <InspectorRowControl>
+                  <SpacingInput
+                    label='Gap'
+                    value={node.layout.gap}
+                    onChange={(gap) =>
+                      onChange({ ...node, layout: { ...node.layout, gap } })
+                    }
+                  />
+                </InspectorRowControl>
+              </InspectorRow>
+              <InspectorRow>
+                <InspectorRowLabel>Padding</InspectorRowLabel>
+                <InspectorRowControl>
+                  <SpacingInput
+                    label='Padding'
+                    value={node.layout.padding.top}
+                    onChange={(side) =>
+                      onChange({
+                        ...node,
+                        layout: {
+                          ...node.layout,
+                          padding: {
+                            top: side,
+                            right: side,
+                            bottom: side,
+                            left: side,
+                          },
+                        },
+                      })
+                    }
+                  />
+                </InspectorRowControl>
+              </InspectorRow>
+            </InspectorSection>
+          )}
+          {node.type !== 'circle' && !operation && (
+            <InspectorSection>
+              <InspectorSectionTitle>Content</InspectorSectionTitle>
+              {node.type === 'text' && (
+                <InspectorRow>
+                  <InspectorRowLabel>Style</InspectorRowLabel>
+                  <InspectorRowControl>
+                    <RadioGroup
+                      aria-label='Text style'
+                      value={node.variant}
+                      disabled={disabled}
+                      className='grid w-full grid-cols-2 gap-0.5 rounded-md bg-muted p-0.5'
+                      onValueChange={(value) => {
+                        const parsed =
+                          pageNode.options[2].shape.variant.safeParse(value);
+
+                        if (parsed.success) {
+                          onChange({ ...node, variant: parsed.data });
+                        }
+                      }}
+                    >
+                      <RadioGroupItem
+                        value='heading'
+                        aria-label='Heading'
+                        className='h-7 cursor-pointer rounded text-xs data-[state=checked]:bg-background data-[state=checked]:shadow-sm'
+                      >
+                        Heading
+                      </RadioGroupItem>
+                      <RadioGroupItem
+                        value='paragraph'
+                        aria-label='Paragraph'
+                        className='h-7 cursor-pointer rounded text-xs data-[state=checked]:bg-background data-[state=checked]:shadow-sm'
+                      >
+                        Text
+                      </RadioGroupItem>
+                    </RadioGroup>
+                  </InspectorRowControl>
                 </InspectorRow>
               )}
               <Textarea

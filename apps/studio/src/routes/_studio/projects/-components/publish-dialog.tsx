@@ -26,6 +26,7 @@ import {
   TooltipTrigger,
 } from '@texivora/ui/components/tooltip';
 import { ExternalLink, Globe, Zap } from 'lucide-react';
+import type { ComponentProps } from 'react';
 import { z } from 'zod';
 import {
   publishSite,
@@ -95,33 +96,21 @@ export function PublishButton({
   );
 }
 
+/** The auto publish switch with its label and description. */
 function AutoPublishField({
-  checked,
-  disabled,
-  onCheckedChange,
-}: {
-  checked: boolean;
-  disabled: boolean;
-  onCheckedChange: (checked: boolean) => void;
-}) {
+  id = 'auto-publish',
+  'aria-describedby': describedBy = 'auto-publish-description',
+  ...props
+}: ComponentProps<typeof Switch>) {
   return (
     <div className='flex items-center justify-between gap-4 rounded-md border p-3'>
       <div className='space-y-0.5'>
-        <FieldLabel htmlFor='auto-publish'>Auto publish</FieldLabel>
-        <p
-          id='auto-publish-description'
-          className='text-xs text-muted-foreground'
-        >
+        <FieldLabel htmlFor={id}>Auto publish</FieldLabel>
+        <p id={describedBy} className='text-xs text-muted-foreground'>
           Publish the site again each time a page is saved.
         </p>
       </div>
-      <Switch
-        id='auto-publish'
-        aria-describedby='auto-publish-description'
-        checked={checked}
-        disabled={disabled}
-        onCheckedChange={onCheckedChange}
-      />
+      <Switch id={id} aria-describedby={describedBy} {...props} />
     </div>
   );
 }
@@ -452,7 +441,7 @@ function PublishPanel({
                   · {new Date(release.createdAt).toLocaleString()}
                 </span>
                 {release.id === liveReleaseId && (
-                  <LiveDot label='This release is live' />
+                  <LiveDot>This release is live</LiveDot>
                 )}
                 <ReleaseActions
                   projectId={project.id}

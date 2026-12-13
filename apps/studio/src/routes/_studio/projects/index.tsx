@@ -1,8 +1,18 @@
 import { useQuery } from '@tanstack/react-query';
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
+import { Badge } from '@texivora/ui/components/badge';
 import { Button } from '@texivora/ui/components/button';
-import { ApplicationCard } from '../-components/projects/card';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@texivora/ui/components/card';
+import { ArrowUpRight } from 'lucide-react';
 import { NewProjectLink } from '../-components/projects/creation/link';
+import { ApplicationIcon } from '../-components/projects/icon';
 import { createResourceLayout } from '../-layout';
 import {
   applicationQueryOptions,
@@ -46,13 +56,51 @@ export function Projects() {
       {query.data.length ? (
         <div className='grid gap-5 sm:grid-cols-2 xl:grid-cols-3'>
           {query.data.map((project) => (
-            <ApplicationCard
-              key={project.id}
-              application={project}
-              canManage={workspaces.some(
-                (workspace) => workspace.id === project.workspaceId,
-              )}
-            />
+            <Card key={project.id} role='article' className='gap-4 shadow-none'>
+              <CardHeader>
+                <div className='mb-3 flex items-center justify-between'>
+                  <ApplicationIcon
+                    name={project.name}
+                    url={project.icon.url}
+                    monogramColor={project.icon.monogramColor}
+                    className='size-10'
+                  />
+                  <Badge variant='secondary'>
+                    {workspaces.some(
+                      (workspace) => workspace.id === project.workspaceId,
+                    )
+                      ? 'Managed'
+                      : 'Shared with you'}
+                  </Badge>
+                </div>
+                <CardTitle>
+                  <h2>{project.name}</h2>
+                </CardTitle>
+                <CardDescription className='line-clamp-2'>
+                  {project.description || 'A project in your workspace.'}
+                </CardDescription>
+              </CardHeader>
+              <CardContent className='text-xs text-muted-foreground'>
+                {project.externalUrl
+                  ? new URL(project.externalUrl).hostname
+                  : project.type}
+              </CardContent>
+              <CardFooter className='mt-auto border-t pt-4'>
+                <Button
+                  variant='ghost'
+                  className='w-full justify-between'
+                  asChild
+                >
+                  <Link
+                    to='/projects/$projectId'
+                    params={{ projectId: project.id }}
+                  >
+                    Open project
+                    <ArrowUpRight className='size-4' />
+                  </Link>
+                </Button>
+              </CardFooter>
+            </Card>
           ))}
         </div>
       ) : (

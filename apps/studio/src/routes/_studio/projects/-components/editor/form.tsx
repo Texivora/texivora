@@ -36,7 +36,7 @@ import {
   TooltipTrigger,
 } from '@texivora/ui/components/tooltip';
 import { cn } from '@texivora/ui/lib/utils';
-import { PanelBottomClose, PanelRight, Save } from 'lucide-react';
+import { PanelBottomClose, PanelRight, Redo2, Save, Undo2 } from 'lucide-react';
 import {
   type ComponentProps,
   type CSSProperties,
@@ -97,12 +97,12 @@ import { CanvasBoundary } from './canvas/boundary';
 import type { SelectionAction } from './canvas/menu';
 import { CanvasDragPreview } from './canvas/preview';
 import { PageCanvas } from './canvas/surface';
-import { HistoryButtons } from './history-buttons';
 import { ElementInspector } from './inspector';
 import { EditorLayers } from './layers';
 import { PageSwitcher } from './page-switcher';
 import { SelectionInspector } from './selection';
 import { Shortcut } from './shortcut';
+import { ToolButton } from './tool-button';
 import { EditorToolbar } from './toolbar';
 import { EditorViews } from './views';
 import { InspectorWidget } from './widget';
@@ -893,12 +893,40 @@ export function PageEditorForm({
         <StudioHeaderSlot name='save'>
           <>
             {!preview && (
-              <HistoryButtons
-                canUndo={!disabled && history.past.length > 0}
-                canRedo={!disabled && history.future.length > 0}
-                onUndo={() => travel('undo')}
-                onRedo={() => travel('redo')}
-              />
+              <div className='flex items-center'>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <ToolButton
+                      size='icon-sm'
+                      aria-label='Undo'
+                      disabled={disabled || history.past.length === 0}
+                      onClick={() => travel('undo')}
+                    >
+                      <Undo2 />
+                    </ToolButton>
+                  </TooltipTrigger>
+                  <TooltipContent className='flex items-center gap-2'>
+                    Undo
+                    <Shortcut hotkey={studioKeys.undo} />
+                  </TooltipContent>
+                </Tooltip>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <ToolButton
+                      size='icon-sm'
+                      aria-label='Redo'
+                      disabled={disabled || history.future.length === 0}
+                      onClick={() => travel('redo')}
+                    >
+                      <Redo2 />
+                    </ToolButton>
+                  </TooltipTrigger>
+                  <TooltipContent className='flex items-center gap-2'>
+                    Redo
+                    <Shortcut hotkey={studioKeys.redo} />
+                  </TooltipContent>
+                </Tooltip>
+              </div>
             )}
             {/* Announced to screen readers; the button shows the state. */}
             <span role='status' className='sr-only'>
@@ -1050,7 +1078,6 @@ export function PageEditorForm({
               disabled={disabled}
               full={document.nodes.length >= 100}
               preview={preview}
-              inspector={visibleInspector === 'open'}
               tool={tool}
               onTool={setTool}
               onPreview={onPreview}

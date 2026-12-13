@@ -1,5 +1,4 @@
 import type { PageSize } from '@texivora/kernel';
-import { Input } from '@texivora/ui/components/input';
 import {
   Select,
   SelectContent,
@@ -8,6 +7,8 @@ import {
   SelectValue,
 } from '@texivora/ui/components/select';
 import { displayNumber } from '../../-utils/layers';
+import { inputNumber } from '../../-utils/number-input';
+import { NumberInput } from './number-input';
 
 const modes = [
   { value: 'fixed', label: 'px' },
@@ -38,27 +39,23 @@ export function SizeInput({
 
   return (
     <div className='flex min-w-0 items-center rounded-md bg-muted/60'>
-      <Input
+      <NumberInput
         aria-label={label}
-        type='number'
         min={0.01}
         max={value.mode === 'relative' ? 1000 : 100000}
-        step='any'
         value={number === undefined ? '' : displayNumber(number)}
         placeholder={value.mode === 'fill' ? 'Fill' : 'Hug'}
         disabled={number === undefined}
-        className='h-8 min-w-0 border-0 bg-transparent px-2 text-xs shadow-none'
+        className='min-w-0 border-0 bg-transparent px-2 shadow-none'
         onChange={(event) => {
-          const next = event.target.valueAsNumber;
+          const next = inputNumber(event.currentTarget);
 
-          if (!Number.isFinite(next) || next <= 0) {
-            return;
-          }
-
-          if (value.mode === 'fixed' && next <= 100000) {
-            onChange({ ...value, value: next });
-          } else if (value.mode === 'relative' && next <= 1000) {
-            onChange({ ...value, percent: next });
+          if (next !== undefined) {
+            if (value.mode === 'fixed') {
+              onChange({ ...value, value: next });
+            } else if (value.mode === 'relative') {
+              onChange({ ...value, percent: next });
+            }
           }
         }}
       />
@@ -107,18 +104,14 @@ export function SpacingInput({
   onChange: (value: number) => void;
 }) {
   return (
-    <Input
+    <NumberInput
       aria-label={label}
-      type='number'
-      min={0}
       max={10000}
-      step='any'
       value={value}
-      className='h-8 bg-muted/60 text-xs'
       onChange={(event) => {
-        const next = event.target.valueAsNumber;
+        const next = inputNumber(event.currentTarget);
 
-        if (Number.isFinite(next) && next >= 0 && next <= 10000) {
+        if (next !== undefined) {
           onChange(next);
         }
       }}

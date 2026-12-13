@@ -92,11 +92,11 @@ test('adds and edits text in place, aligns, pins and switches frames', async ({
     .toBeCloseTo(widthBefore, 0);
 
   // Text lines up inside its own box, across and down.
-  await inspector.getByRole('button', { name: 'Center text' }).click();
-  await inspector.getByRole('button', { name: 'Text at bottom' }).click();
+  await inspector.getByRole('radio', { name: 'Center text' }).click();
+  await inspector.getByRole('radio', { name: 'Text at bottom' }).click();
   await expect(
-    inspector.getByRole('button', { name: 'Text at bottom' }),
-  ).toHaveAttribute('aria-pressed', 'true');
+    inspector.getByRole('radio', { name: 'Text at bottom' }),
+  ).toHaveAttribute('aria-checked', 'true');
   await expect(text).toHaveCSS('text-align', 'center');
   // The paragraph sits at the bottom of the text box.
   await expect

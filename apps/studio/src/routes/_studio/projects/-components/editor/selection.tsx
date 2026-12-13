@@ -1,19 +1,23 @@
-import { Button } from '@texivora/ui/components/button';
 import { SidebarContent, SidebarHeader } from '@texivora/ui/components/sidebar';
+import { cn } from '@texivora/ui/lib/utils';
 import { Layers } from 'lucide-react';
-import type { ReactNode } from 'react';
+import type { ComponentProps } from 'react';
 import { AlignmentBar } from './alignment';
 import type { SelectionAction } from './canvas/menu';
 import { ShapeBar } from './shape-bar';
+import { ToolButton } from './tool-button';
 
 export function SelectionInspector({
+  'aria-label': label = 'Element inspector',
+  className,
   count,
   arrangeable,
   combinable = false,
   disabled,
   onAction,
   children,
-}: {
+  ...props
+}: ComponentProps<'aside'> & {
   count: number;
   /** How many selected elements alignment can move. */
   arrangeable: number;
@@ -21,12 +25,12 @@ export function SelectionInspector({
   combinable?: boolean;
   disabled: boolean;
   onAction: (action: SelectionAction) => void;
-  children?: ReactNode;
 }) {
   return (
     <aside
-      aria-label='Element inspector'
-      className='flex h-full min-h-0 flex-col border-l bg-card'
+      aria-label={label}
+      className={cn('flex h-full min-h-0 flex-col border-l bg-card', className)}
+      {...props}
     >
       <SidebarHeader className='h-12 flex-row items-center border-b px-4'>
         <Layers className='size-4' />
@@ -42,68 +46,59 @@ export function SelectionInspector({
           onAction={onAction}
         />
         <ShapeBar disabled={disabled || !combinable} onAction={onAction} />
-        <Button
-          type='button'
+        <ToolButton
           variant='outline'
           size='sm'
           disabled={disabled || count < 2}
           onClick={() => onAction('group')}
         >
           Group selection
-        </Button>
-        <Button
-          type='button'
+        </ToolButton>
+        <ToolButton
           variant='outline'
           size='sm'
           disabled={disabled}
           onClick={() => onAction('ungroup')}
         >
           Ungroup selection
-        </Button>
+        </ToolButton>
         <p className='text-muted-foreground'>
           Shift-click to change the selection; double-click a group to step into
           it. Drag a selected element to move the selection together.
         </p>
-        <Button
-          type='button'
+        <ToolButton
           variant='outline'
           size='sm'
           disabled={disabled}
-          className='cursor-pointer'
           onClick={() => onAction('duplicate')}
         >
           Duplicate selection
-        </Button>
-        <Button
-          type='button'
+        </ToolButton>
+        <ToolButton
           variant='outline'
           size='sm'
           disabled={disabled}
-          className='cursor-pointer'
           onClick={() => onAction('front')}
         >
           Bring to front
-        </Button>
-        <Button
-          type='button'
+        </ToolButton>
+        <ToolButton
           variant='outline'
           size='sm'
           disabled={disabled}
-          className='cursor-pointer'
           onClick={() => onAction('back')}
         >
           Send to back
-        </Button>
-        <Button
-          type='button'
+        </ToolButton>
+        <ToolButton
           variant='outline'
           size='sm'
           disabled={disabled}
-          className='cursor-pointer text-destructive'
+          className='text-destructive'
           onClick={() => onAction('delete')}
         >
           Delete selection
-        </Button>
+        </ToolButton>
       </SidebarContent>
     </aside>
   );
