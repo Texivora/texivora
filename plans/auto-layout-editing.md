@@ -112,6 +112,10 @@ Tests:
   - a new page starting as a stack.
 - A renderer test confirms a page edited this way publishes the same layout Studio shows.
 
+## Status
+
+Implemented on 2026-12-13, in the order above, and recorded in the [decision register](../docs/decisions.md). Dragging padding and gaps on the canvas is still to come; the inspector edits them.
+
 ## Risks
 
 - **Drop target confusion:** nested stacks make "into or beside" ambiguous. The edge band and the outline of the receiving container are the guard, and the browser tests cover nested cards.

@@ -174,12 +174,13 @@ Each slice is one stacked pull request with its own changeset, tests and docs.
 
 ## Status
 
-Slice 1 is implemented. The kernel defines version 4 (`currentPageDocument`) and reads versions 1 to 3 through `convertPositionedPage`, which reports viewport lengths, percentage spacing and dropped section links as notes. `em` lengths convert at the element's inherited font size rather than a flat 16. The web translator renders version 4, and a renderer test checks that a converted version 3 landing page produces byte-identical markup and styles. Studio reads and saves version 4: the inspector edits sizing modes, positions and pixel spacing, switching a container between stack and free removes or measures its children's positions, and conversion notes appear when an older page opens. Releases record their document version (migration `0012`).
+Slices 1 and 2 are implemented. Slice 2 is recorded in the [decision register](../docs/decisions.md) and the [auto-layout editing plan](auto-layout-editing.md); new pages now start as a vertical stack (migration `0016`).
+
+The kernel defines version 4 (`currentPageDocument`) and reads versions 1 to 3 through `convertPositionedPage`, which reports viewport lengths, percentage spacing and dropped section links as notes. `em` lengths convert at the element's inherited font size rather than a flat 16. The web translator renders version 4, and a renderer test checks that a converted version 3 landing page produces byte-identical markup and styles. Studio reads and saves version 4: the inspector edits sizing modes, positions and pixel spacing, switching a container between stack and free removes or measures its children's positions, and conversion notes appear when an older page opens. Releases record their document version (migration `0012`).
 
 Deferred from slice 1:
 - Per-corner radius, elevation shadows and letter spacing are not in version 4 yet. They are optional fields, so they can be added with the theme slice without a new version.
-- A stretch anchor insets both sides by the same offset. Separate insets can come with slice 2 if the editor needs them.
-- New pages still start as a free page. Slice 2 makes a vertical stack the default.
+- A stretch anchor insets both sides by the same offset. Separate insets can come later if the editor needs them.
 
 ## Relation to publishing
 
