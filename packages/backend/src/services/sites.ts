@@ -68,9 +68,12 @@ const makeSites = Effect.gen(function* () {
   const { db } = database;
   const { logger } = execution;
 
-  // A project publishes its Web app's site target. Archived apps publish
+  // A Web app publishes through its site target. Archived apps publish
   // nothing.
-  const scope = Effect.fnUntraced(function* (projectId: string) {
+  const scope = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+  ) {
     const actor = yield* Actor;
     const project = yield* applicationsService.requireApplication(
       projectId,
@@ -96,6 +99,7 @@ const makeSites = Effect.gen(function* () {
         .where(
           and(
             eq(partTargets.applicationId, projectId),
+            eq(partTargets.partId, partId),
             eq(partTargets.platform, 'site'),
             eq(projectParts.kind, 'web'),
             isNull(projectParts.archivedAt),
@@ -131,10 +135,14 @@ const makeSites = Effect.gen(function* () {
 
   const publish = Effect.fnUntraced(function* (
     projectId: string,
+    partId: string,
     input: { siteSlug?: unknown; autoPublish?: boolean | undefined },
     options: { automatic?: boolean } = {},
   ) {
-    const { project, actor, target, authorized } = yield* scope(projectId);
+    const { project, actor, target, authorized } = yield* scope(
+      projectId,
+      partId,
+    );
     // A site keeps the address it already has, even one a later rule
     // refuses, such as a slug ending in -v<n> from before version addresses.
     const slug =
@@ -323,8 +331,14 @@ const makeSites = Effect.gen(function* () {
     return { siteSlug: slug, release: release[0]! };
   });
 
-  const unpublish = Effect.fnUntraced(function* (projectId: string) {
-    const { project, actor, target, authorized } = yield* scope(projectId);
+  const unpublish = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+  ) {
+    const { project, actor, target, authorized } = yield* scope(
+      projectId,
+      partId,
+    );
 
     yield* database.commit(authorized, [
       db
@@ -347,9 +361,13 @@ const makeSites = Effect.gen(function* () {
 
   const setAutoPublish = Effect.fnUntraced(function* (
     projectId: string,
+    partId: string,
     autoPublish: boolean,
   ) {
-    const { project, actor, target, authorized } = yield* scope(projectId);
+    const { project, actor, target, authorized } = yield* scope(
+      projectId,
+      partId,
+    );
 
     yield* database.commit(authorized, [
       db
@@ -376,21 +394,33 @@ const makeSites = Effect.gen(function* () {
    * and its site is live. A failure never fails the save that triggered it:
    * the result says what happened, and null means nothing was attempted.
    */
-  const publishAfterSave = (projectId: string) =>
+  const publishAfterSave = (projectId: string, partId: string) =>
     Effect.gen(function* () {
-      const { target } = yield* scope(projectId);
+      // Apps without a site, such as a Mobile app, have nothing to publish.
+      const target = yield* scope(projectId, partId).pipe(
+        Effect.map((scoped) => scoped.target),
+        Effect.catchIf(
+          (error) => error instanceof AccessDeniedError,
+          () => Effect.succeed(null),
+        ),
+      );
 
-      if (!target.autoPublish || !target.liveReleaseId) {
+      if (!target?.autoPublish || !target.liveReleaseId) {
         return null;
       }
 
-      const outcome = yield* publish(projectId, {}, { automatic: true }).pipe(
+      const outcome = yield* publish(
+        projectId,
+        partId,
+        {},
+        { automatic: true },
+      ).pipe(
         Effect.catchIf(
           (error) => error instanceof AccessDeniedError,
           (error) =>
             // Auto publish was turned off meanwhile, so there is nothing to
             // report; anything else is a real failure.
-            scope(projectId).pipe(
+            scope(projectId, partId).pipe(
               Effect.flatMap(({ target: current }) =>
                 current.autoPublish && current.liveReleaseId
                   ? Effect.fail(error)
@@ -458,9 +488,10 @@ const makeSites = Effect.gen(function* () {
   /** The newest releases, up to `limit`, with the total and the live one. */
   const listReleases = Effect.fnUntraced(function* (
     projectId: string,
+    partId: string,
     limit = 10,
   ) {
-    const { target, authorized } = yield* scope(projectId);
+    const { target, authorized } = yield* scope(projectId, partId);
     const [releases, counts, live] = yield* Effect.all([
       database.query(() =>
         db
@@ -537,9 +568,13 @@ const makeSites = Effect.gen(function* () {
    */
   const restoreRelease = Effect.fnUntraced(function* (
     projectId: string,
+    partId: string,
     releaseId: string,
   ) {
-    const { project, actor, target, authorized } = yield* scope(projectId);
+    const { project, actor, target, authorized } = yield* scope(
+      projectId,
+      partId,
+    );
     const release = yield* requireRelease(target.id, releaseId, authorized);
 
     if (!target.siteSlug) {
@@ -570,9 +605,10 @@ const makeSites = Effect.gen(function* () {
   /** A release's published text files, for a read-only preview in Studio. */
   const readRelease = Effect.fnUntraced(function* (
     projectId: string,
+    partId: string,
     releaseId: string,
   ) {
-    const { target, authorized } = yield* scope(projectId);
+    const { target, authorized } = yield* scope(projectId, partId);
     const release = yield* requireRelease(target.id, releaseId, authorized);
     const prefix = releaseKey(projectId, releaseId, '');
     const keys = yield* storage.list(prefix);
@@ -598,9 +634,10 @@ const makeSites = Effect.gen(function* () {
 
   const exportRelease = Effect.fnUntraced(function* (
     projectId: string,
+    partId: string,
     releaseId: string,
   ) {
-    const { project, target, authorized } = yield* scope(projectId);
+    const { project, target, authorized } = yield* scope(projectId, partId);
     const release = yield* requireRelease(target.id, releaseId, authorized);
     const prefix = releaseKey(projectId, releaseId, '');
     const keys = yield* storage.list(prefix);

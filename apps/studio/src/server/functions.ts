@@ -6,6 +6,7 @@ import {
   getApplicationInput,
   getInvitationInput,
   getPageInput,
+  getPartInput,
   getProjectInput,
   getSiteInput,
   getWorkspaceInput,
@@ -36,9 +37,18 @@ export const deletePage = createServerFn({ method: 'POST' })
 export const createProject = createServerFn({ method: 'POST' })
   .validator(getProjectInput('create'))
   .handler(({ data }) => getOperations().projects.create(data));
-export const changeProjectType = createServerFn({ method: 'POST' })
-  .validator(getProjectInput('changeType'))
-  .handler(({ data }) => getOperations().projects.changeType(data));
+export const addPart = createServerFn({ method: 'POST' })
+  .validator(getPartInput('add'))
+  .handler(({ data }) => getOperations().parts.add(data));
+export const archivePart = createServerFn({ method: 'POST' })
+  .validator(getPartInput('archive'))
+  .handler(({ data }) => getOperations().parts.archive(data));
+export const restorePart = createServerFn({ method: 'POST' })
+  .validator(getPartInput('restore'))
+  .handler(({ data }) => getOperations().parts.restore(data));
+export const renamePart = createServerFn({ method: 'POST' })
+  .validator(getPartInput('rename'))
+  .handler(({ data }) => getOperations().parts.rename(data));
 export const setProjectCanvasView = createServerFn({ method: 'POST' })
   .validator(getProjectInput('canvasView'))
   .handler(({ data }) => getOperations().projects.canvasView(data));

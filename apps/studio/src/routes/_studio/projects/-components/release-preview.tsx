@@ -42,6 +42,7 @@ function pageLabel(path: string) {
  */
 export function ReleasePreview({
   projectId,
+  partId,
   release,
   live,
   published,
@@ -50,6 +51,7 @@ export function ReleasePreview({
   page,
 }: {
   projectId: string;
+  partId: string;
   release: ReleaseSummary;
   live: boolean;
   published: boolean;
@@ -58,7 +60,9 @@ export function ReleasePreview({
   page: string | undefined;
 }) {
   const navigate = useNavigate();
-  const files = useQuery(releaseFilesQueryOptions(projectId, release.id));
+  const files = useQuery(
+    releaseFilesQueryOptions(projectId, partId, release.id),
+  );
   const pages = files.data ? releasePages(files.data.files) : [];
   const current = page && pages.includes(page) ? page : pages[0];
   const html =
@@ -131,6 +135,7 @@ export function ReleasePreview({
           )}
           <ReleaseActions
             projectId={projectId}
+            partId={partId}
             release={release}
             live={live}
             published={published}

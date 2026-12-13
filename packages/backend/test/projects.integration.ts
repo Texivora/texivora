@@ -6,17 +6,29 @@ import {
   auditEvents,
   mutationChecks,
   notes,
+  partTargets,
   pluginInstallations,
   projectPages,
   projectParts,
   user,
 } from '@texivora/database/schema';
+import {
+  BackendExistsError,
+  LastPartError,
+  PartConflictError,
+  pageFrame,
+} from '@texivora/kernel';
 import { note, notePage } from '@texivora/notes-plugin';
-import { eq } from 'drizzle-orm';
+import { and, eq, isNull } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
 import { bundledNotesRelease } from '../src/services/notes';
-import { createManagement, createNotes, createProjects } from './helpers';
+import {
+  createManagement,
+  createNotes,
+  createPages,
+  createProjects,
+} from './helpers';
 
 const runtime = new Miniflare(
   convertV4MiniflareOptions({
@@ -142,164 +154,203 @@ it('migrates existing application identities and grants without rebuilding table
   ).rejects.toThrow();
 });
 
-it('creates validated project types only in owned workspaces', async () => {
-  const owner = createProjects(db, ownerId);
+async function openParts(projectId: string) {
+  return (
+    await db
+      .select({ id: projectParts.id, kind: projectParts.kind })
+      .from(projectParts)
+      .where(
+        and(
+          eq(projectParts.applicationId, projectId),
+          isNull(projectParts.archivedAt),
+        ),
+      )
+  ).sort((first, second) => first.kind.localeCompare(second.kind));
+}
 
-  for (const type of ['application', 'static-site', 'cms', 'api']) {
+it('creates projects from starting points only in owned workspaces', async () => {
+  const owner = createProjects(db, ownerId);
+  const expected = {
+    website: ['web'],
+    'web-app-with-backend': ['backend', 'web'],
+    'mobile-app': ['backend', 'mobile'],
+    backend: ['backend'],
+    blank: ['web'],
+  };
+
+  for (const [start, kinds] of Object.entries(expected)) {
     const project = await owner.createProject(workspaceId, {
-      name: `New ${type}`,
+      name: `New ${start}`,
       description: '',
-      type,
+      start,
     });
-    expect(project).toMatchObject({
-      projectType: type,
-      configurationRevision: 1,
-    });
+    expect((await openParts(project.id)).map((part) => part.kind)).toEqual(
+      kinds,
+    );
   }
+
+  // A Mobile app starts with a Home page in the phone frame.
+  const mobile = await owner.createProject(workspaceId, {
+    name: 'Phone first',
+    description: '',
+    start: 'mobile-app',
+  });
+  const app = (await openParts(mobile.id)).find(
+    (part) => part.kind === 'mobile',
+  )!;
+  const pages = createPages(db, ownerId);
+  const [home] = await pages.listPages(mobile.id, app.id);
+  expect(home).toMatchObject({ name: 'Home' });
+  expect(
+    pageFrame((await pages.getPage(mobile.id, app.id, home!.id)).document),
+  ).toBe('phone');
 
   await expect(
     owner.createProject(workspaceId, {
       name: 'Invalid',
       description: '',
-      type: 'other',
+      start: 'other',
     }),
   ).rejects.toThrow();
   await expect(
     createProjects(db, clientId).createProject(workspaceId, {
       name: 'Denied',
       description: '',
-      type: 'api',
+      start: 'backend',
     }),
   ).rejects.toThrow();
   await expect(
     createProjects(db, strangerId).createProject(workspaceId, {
       name: 'Denied',
       description: '',
-      type: 'cms',
+      start: 'website',
     }),
   ).rejects.toThrow();
   expect(await createProjects(db, strangerId).listProjects()).toEqual([]);
 });
 
-it('preserves notes and installs across type changes and enforces current compatibility and grants', async () => {
-  const management = createManagement(db, ownerId);
-  const application = await management.saveApplication(workspaceId, {
-    name: 'Evolving',
+it('adds, archives and restores parts, keeping one Backend and its notes', async () => {
+  const owner = createProjects(db, ownerId);
+  const project = await owner.createProject(workspaceId, {
+    name: 'Growing',
     description: '',
-    externalUrl: '',
+    start: 'website',
   });
   const service = createNotes(db, ownerId);
-  const install = await service.installNotes(application.id);
+
+  // Notes needs a Backend, which a website does not start with.
+  await expect(service.installNotes(project.id)).rejects.toThrow();
+  const backend = await owner.addPart(project.id, { kind: 'backend' });
+  expect(backend).toMatchObject({ kind: 'backend', name: 'Backend' });
+  await expect(owner.addPart(project.id, { kind: 'backend' })).rejects.toThrow(
+    BackendExistsError,
+  );
+  const install = await service.installNotes(project.id);
   const created = note.parse(
-    await service.executeNotes(application.id, install.id, {
+    await service.executeNotes(project.id, install.id, {
       kind: 'action',
       name: 'create',
       input: { title: 'Keep me', body: 'Retained' },
     }),
   );
-  const owner = createProjects(db, ownerId);
-  await owner.changeProjectType(application.id, 1, 'static-site');
+
+  await owner.archivePart(project.id, backend.id, backend.revision);
   await expect(
-    service.executeNotes(application.id, install.id, {
+    service.executeNotes(project.id, install.id, {
       kind: 'query',
       name: 'list',
       input: { limit: 20 },
     }),
   ).rejects.toThrow();
-  await expect(service.installNotes(application.id)).rejects.toThrow();
+  // Adding a Backend again brings back the archived one with its data.
+  const restored = await owner.addPart(project.id, { kind: 'backend' });
+  expect(restored).toMatchObject({ id: backend.id, revision: 3 });
   expect(
-    await db.select().from(notes).where(eq(notes.id, created.id)),
-  ).toHaveLength(1);
-  await expect(
-    owner.changeProjectType(application.id, 1, 'api'),
-  ).rejects.toThrow();
-  await expect(
-    createProjects(db, clientId).changeProjectType(application.id, 2, 'api'),
-  ).rejects.toThrow();
-  await expect(
-    createProjects(db, strangerId).changeProjectType(application.id, 2, 'api'),
-  ).rejects.toThrow();
-  await owner.changeProjectType(application.id, 2, 'api');
-  const restored = notePage.parse(
-    await service.executeNotes(application.id, install.id, {
-      kind: 'query',
-      name: 'list',
-      input: { limit: 20 },
-    }),
-  );
-  expect(restored.items).toEqual([created]);
-  // Type changes archive and restore parts in place, keeping their IDs.
-  const parts = await db
-    .select({
-      id: projectParts.id,
-      kind: projectParts.kind,
-      archivedAt: projectParts.archivedAt,
-    })
-    .from(projectParts)
-    .where(eq(projectParts.applicationId, application.id));
+    notePage.parse(
+      await service.executeNotes(project.id, install.id, {
+        kind: 'query',
+        name: 'list',
+        input: { limit: 20 },
+      }),
+    ).items,
+  ).toEqual([created]);
+
+  // A second Web app gets its own Home page and site target.
+  const admin = await owner.addPart(project.id, {
+    kind: 'web',
+    name: 'Admin site',
+  });
+  expect(admin).toMatchObject({ kind: 'web', name: 'Admin site' });
   expect(
-    parts.map((part) => ({
-      kind: part.kind,
-      archived: part.archivedAt !== null,
-    })),
-  ).toEqual(
-    expect.arrayContaining([
-      { kind: 'web', archived: true },
-      { kind: 'backend', archived: false },
-    ]),
-  );
-  expect(parts).toHaveLength(2);
-  expect(parts.find((part) => part.kind === 'web')?.id).toBe(application.id);
+    await createPages(db, ownerId).listPages(project.id, admin.id),
+  ).toMatchObject([{ name: 'Home' }]);
+  expect(
+    await db
+      .select({ platform: partTargets.platform })
+      .from(partTargets)
+      .where(eq(partTargets.partId, admin.id)),
+  ).toEqual([{ platform: 'site' }]);
+  expect(
+    await owner.renamePart(project.id, admin.id, 1, 'Admin'),
+  ).toMatchObject({ name: 'Admin', revision: 2 });
+  await expect(
+    owner.renamePart(project.id, admin.id, 1, 'Stale'),
+  ).rejects.toThrow(PartConflictError);
+  await expect(
+    owner.addPart(project.id, { kind: 'content' }),
+  ).rejects.toThrow();
+
+  // Members other than owners change nothing.
+  await expect(
+    createProjects(db, clientId).addPart(project.id, { kind: 'mobile' }),
+  ).rejects.toThrow();
+  await expect(
+    createProjects(db, strangerId).archivePart(project.id, admin.id, 2),
+  ).rejects.toThrow();
+
   const events = await db
-    .select()
+    .select({ operation: auditEvents.operation })
     .from(auditEvents)
-    .where(eq(auditEvents.applicationId, application.id));
-  expect(
-    events.filter((event) => event.operation === 'project.type_changed'),
-  ).toHaveLength(2);
+    .where(eq(auditEvents.applicationId, project.id));
   expect(
     events
       .map((event) => event.operation)
       .filter((operation) => operation.startsWith('part.'))
       .sort(),
-  ).toEqual(['part.archived', 'part.archived', 'part.restored']);
+  ).toEqual([
+    'part.added',
+    'part.added',
+    'part.archived',
+    'part.renamed',
+    'part.restored',
+  ]);
 });
 
-it('commits the type revision and audit atomically and rejects concurrent stale changes', async () => {
+it('keeps one open part and rejects stale or concurrent archives', async () => {
   const owner = createProjects(db, ownerId);
   const project = await owner.createProject(workspaceId, {
-    name: 'Atomic',
+    name: 'Last part',
     description: '',
-    type: 'application',
+    start: 'website',
   });
-  await binding.exec(
-    "CREATE TRIGGER reject_project_audit BEFORE INSERT ON audit_events WHEN NEW.operation = 'project.type_changed' BEGIN SELECT RAISE(ABORT, 'test audit failure'); END;",
+
+  await expect(owner.archivePart(project.id, project.id, 1)).rejects.toThrow(
+    LastPartError,
+  );
+  const mobile = await owner.addPart(project.id, { kind: 'mobile' });
+  await expect(owner.archivePart(project.id, project.id, 2)).rejects.toThrow(
+    PartConflictError,
   );
 
-  try {
-    await expect(
-      owner.changeProjectType(project.id, 1, 'cms'),
-    ).rejects.toThrow();
-    expect(
-      await db
-        .select()
-        .from(applications)
-        .where(eq(applications.id, project.id)),
-    ).toMatchObject([{ projectType: 'application', configurationRevision: 1 }]);
-  } finally {
-    await binding.exec('DROP TRIGGER reject_project_audit');
-  }
-
+  // Only one of two archives can leave the project with an open part.
   const results = await Promise.allSettled([
-    owner.changeProjectType(project.id, 1, 'cms'),
-    owner.changeProjectType(project.id, 1, 'api'),
+    owner.archivePart(project.id, project.id, 1),
+    owner.archivePart(project.id, mobile.id, 1),
   ]);
   expect(
     results.filter((result) => result.status === 'fulfilled'),
   ).toHaveLength(1);
-  expect(
-    await db.select().from(applications).where(eq(applications.id, project.id)),
-  ).toMatchObject([{ configurationRevision: 2 }]);
+  expect(await openParts(project.id)).toHaveLength(1);
 });
 
 it('saves default canvas views for owned workspaces and projects, with an audit record', async () => {
@@ -308,7 +359,7 @@ it('saves default canvas views for owned workspaces and projects, with an audit 
   const project = await owner.createProject(workspaceId, {
     name: 'Canvas views',
     description: '',
-    type: 'application',
+    start: 'web-app-with-backend',
   });
 
   await management.setCanvasView(workspaceId, 'split');

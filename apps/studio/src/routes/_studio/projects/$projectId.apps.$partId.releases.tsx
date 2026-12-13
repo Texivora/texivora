@@ -19,19 +19,25 @@ const releasesSearch = z.object({
     .catch(undefined),
 });
 
-export const Route = createFileRoute('/_studio/projects/$projectId/releases')({
+export const Route = createFileRoute(
+  '/_studio/projects/$projectId/apps/$partId/releases',
+)({
   validateSearch: releasesSearch,
   loader: ({ context, params }) =>
     context.queryClient
-      .ensureQueryData(releasesQueryOptions(params.projectId, allReleases))
+      .ensureQueryData(
+        releasesQueryOptions(params.projectId, params.partId, allReleases),
+      )
       .catch(() => undefined),
   component: Releases,
 });
 
 function Releases() {
-  const { projectId } = Route.useParams();
+  const { projectId, partId } = Route.useParams();
   const { release: releaseId, page } = Route.useSearch();
-  const releases = useQuery(releasesQueryOptions(projectId, allReleases));
+  const releases = useQuery(
+    releasesQueryOptions(projectId, partId, allReleases),
+  );
 
   if (releases.isPending) {
     return (
@@ -44,7 +50,7 @@ function Releases() {
   if (releases.isError) {
     return (
       <div role='alert' className='space-y-2 p-6 text-sm'>
-        <p>Unable to load the releases of this project.</p>
+        <p>Unable to load the releases of this app.</p>
         <Button size='sm' onClick={() => void releases.refetch()}>
           Retry
         </Button>
@@ -64,8 +70,8 @@ function Releases() {
         <div className='max-w-sm space-y-2 text-center'>
           <h2 className='text-lg font-semibold'>No releases yet</h2>
           <p className='text-sm text-muted-foreground'>
-            Each time this project is published, the release is kept here so you
-            can look back at it or make it live again.
+            Each time this app is published, the release is kept here so you can
+            look back at it or make it live again.
           </p>
           <Button size='sm' asChild>
             <Link
@@ -104,6 +110,7 @@ function Releases() {
       <ReleasePreview
         key={selected.id}
         projectId={projectId}
+        partId={partId}
         release={selected}
         live={selected.id === liveReleaseId}
         published={!!liveReleaseId}

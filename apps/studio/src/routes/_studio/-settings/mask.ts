@@ -8,9 +8,7 @@ import type { z } from 'zod';
 import { settingsLocation, settingsViewSearchSchema } from './location';
 
 export function settingsMask(path: string, search: unknown = {}) {
-  const visible = settingsViewSearchSchema
-    .omit({ panel: true, type: true })
-    .parse(search);
+  const visible = settingsViewSearchSchema.parse(search);
 
   return linkOptions({
     to: '/settings/$',
@@ -50,9 +48,7 @@ export function settingsRedirect(pathname: string, search: unknown) {
   }
 
   const path = location.path;
-  const visible = settingsViewSearchSchema
-    .omit({ panel: true, type: true })
-    .parse(search);
+  const visible = settingsViewSearchSchema.parse(search);
 
   return redirect({
     to: '/',

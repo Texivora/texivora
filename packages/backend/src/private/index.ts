@@ -226,12 +226,13 @@ export function createPrivateBackend(
     handleReleaseExport: (
       request: Request,
       projectId: string,
+      partId: string,
       releaseId: string,
     ) =>
       respondByMethod(
         { GET: 'project_release.export' },
         request,
-        handleReleaseExport(projectId, releaseId),
+        handleReleaseExport(projectId, partId, releaseId),
       ),
     handleApplicationIcon: (request: Request, applicationId: string) =>
       respondByMethod(

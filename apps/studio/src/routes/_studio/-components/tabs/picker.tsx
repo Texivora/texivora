@@ -27,12 +27,11 @@ import { setProjectSidebar } from '../../-hooks/project-sidebar';
 import { useWorkspace } from '../../-hooks/workspace';
 import { useSettingsLink } from '../../-settings/link';
 import { hasOpenDialog, studioKeys } from '../../-utils/keybindings';
-import { projectTypes } from '../../-utils/project-types';
 import {
   applicationQueryOptions,
   workspaceQueryOptions,
 } from '../../-utils/queries';
-import { webApp } from '../../projects/-utils/parts';
+import { projectIcon, webApp } from '../../projects/-utils/parts';
 import { useStudioTabs } from './state';
 
 export function StudioCommand() {
@@ -151,7 +150,7 @@ export function StudioCommand() {
             </CommandGroup>
             <CommandGroup heading='Projects'>
               {projects.data?.map((project) => {
-                const Icon = projectTypes[project.type].icon;
+                const Icon = projectIcon(project.parts);
                 const workspace = workspaces.data?.find(
                   (item) => item.id === project.workspaceId,
                 );

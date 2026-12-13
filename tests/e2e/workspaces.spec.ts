@@ -89,7 +89,9 @@ async function openAndCreateApplication(page: Page, name: string) {
   await expect(
     page.getByRole('button', { name: 'Create project', exact: true }),
   ).toHaveCount(0);
-  await page.getByRole('button', { name: /^Application Build/ }).click();
+  await page
+    .getByRole('button', { name: /^Web app with backend Build/ })
+    .click();
   await page.locator('[data-slot=workspace-card]').first().click();
   await page.getByLabel('Project name').fill(name);
   await page.getByLabel('Description').fill('A persisted project.');

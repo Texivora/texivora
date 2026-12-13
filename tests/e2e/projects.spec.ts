@@ -1,13 +1,12 @@
 import { expect, test } from '@playwright/test';
 import {
-  chooseProjectType,
   createAccount,
   createWorkspace,
   showProjectTools,
   waitForHydration,
 } from './helpers';
 
-test('project creation preserves drafts across type selection and changes profiles without changing identity', async ({
+test('project creation preserves drafts across starting points and changes profiles without changing identity', async ({
   page,
 }, testInfo) => {
   test.setTimeout(90000);
@@ -23,7 +22,9 @@ test('project creation preserves drafts across type selection and changes profil
   await expect(
     dialog.getByRole('button', { name: 'Create project', exact: true }),
   ).toHaveCount(0);
-  await dialog.getByRole('button', { name: /^Application Build/ }).click();
+  await dialog
+    .getByRole('button', { name: /^Web app with backend Build/ })
+    .click();
   await expect(
     dialog.getByRole('heading', { name: 'Choose a workspace' }),
   ).toBeVisible();
@@ -47,11 +48,13 @@ test('project creation preserves drafts across type selection and changes profil
   ).toHaveCSS('cursor', 'pointer');
   await dialog.getByLabel('Project name').fill(name);
   await dialog.getByRole('button', { name: 'Back to workspaces' }).click();
-  await dialog.getByRole('button', { name: 'Back to project types' }).click();
+  await dialog.getByRole('button', { name: 'Back to starting points' }).click();
   await expect(
     dialog.getByRole('button', { name: 'Create project', exact: true }),
   ).toHaveCount(0);
-  await dialog.getByRole('button', { name: /^Application Build/ }).click();
+  await dialog
+    .getByRole('button', { name: /^Web app with backend Build/ })
+    .click();
   await expect(
     dialog.getByRole('heading', { name: 'Choose a workspace' }),
   ).toBeVisible();
@@ -65,14 +68,14 @@ test('project creation preserves drafts across type selection and changes profil
   await dialog.screenshot({
     path: testInfo.outputPath('project-creation.png'),
   });
-  await dialog.getByRole('combobox', { name: 'Project type' }).click();
-  await page.getByRole('option', { name: 'Static site', exact: true }).click();
+  await dialog.getByRole('combobox', { name: 'Starting point' }).click();
+  await page.getByRole('option', { name: 'Website', exact: true }).click();
   await expect(dialog.getByLabel('Project name')).toHaveValue(name);
-  await expect(page).toHaveURL(/type=static-site/);
+  await expect(page).toHaveURL(/start=website/);
   await page.goBack();
   await expect(
-    dialog.getByRole('combobox', { name: 'Project type' }),
-  ).toContainText('Application');
+    dialog.getByRole('combobox', { name: 'Starting point' }),
+  ).toContainText('Web app with backend');
   await expect(dialog.getByLabel('Project name')).toHaveValue(name);
   await dialog
     .getByRole('button', { name: 'Create project', exact: true })
@@ -127,53 +130,18 @@ test('project creation preserves drafts across type selection and changes profil
     )
     .toBe(true);
   await page.screenshot({ path: testInfo.outputPath('project-shell.png') });
-  await chooseProjectType(page, 'CMS');
-  const confirmation = page.getByRole('alertdialog');
-  await expect(confirmation.getByRole('figure')).toHaveAccessibleName(
-    'Project type changes from Application to CMS',
-  );
-  await expect(
-    confirmation.getByText('Everything you have stays'),
-  ).toBeVisible();
-  await expect(
-    confirmation.getByRole('button', { name: 'Change to CMS', exact: true }),
-  ).toBeInViewport();
-  await confirmation.screenshot({
-    path: testInfo.outputPath('project-type-confirmation.png'),
-  });
-  await expect(
-    page.getByRole('complementary', {
-      name: 'Project tools',
-      includeHidden: true,
-    }),
-  ).toContainText('Pages');
-  await page.setViewportSize({ width: 390, height: 844 });
-  await expect(
-    page.getByRole('main', { name: 'Builder unavailable on mobile' }),
-  ).toBeVisible();
-  await expect(confirmation).toHaveCount(0);
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await confirmation.getByRole('button', { name: 'Keep Application' }).click();
-  await expect(confirmation).toHaveCount(0);
-  await expect(
-    page.getByRole('button', { name: 'Project actions', exact: true }),
-  ).toBeFocused();
-  await chooseProjectType(page, 'CMS');
-  await confirmation
-    .getByRole('button', { name: 'Change to CMS', exact: true })
-    .click();
+  // The starting point's parts are listed in the project tools.
   await expect(
     page.getByRole('complementary', { name: 'Project tools' }),
-  ).toContainText('Collections');
+  ).toContainText('Web app + Backend');
+  await expect(
+    page.getByRole('complementary', { name: 'Project tools' }),
+  ).toContainText('Endpoints');
   await expect.poll(() => new URL(page.url()).pathname).toBe(projectUrl);
-  await page.reload();
-  await waitForHydration(page);
-  await expect(
-    page.getByRole('complementary', { name: 'Project tools' }),
-  ).toContainText('Collections');
   const projectBase = projectUrl.split('/apps/')[0]!;
+  // Old application links open the project's Web app.
   await page.goto(projectBase.replace('/projects/', '/applications/'));
-  await expect(page).toHaveURL(projectBase);
+  await expect(page).toHaveURL(projectUrl);
   await page.goto(projectUrl);
   await waitForHydration(page);
   const originalTools = await page
@@ -184,7 +152,9 @@ test('project creation preserves drafts across type selection and changes profil
     .getByRole('link', { name: 'New project', exact: true })
     .click();
   await expect.poll(() => new URL(page.url()).pathname).toBe(projectUrl);
-  await page.getByRole('button', { name: /^Application Build/ }).click();
+  await page
+    .getByRole('button', { name: /^Web app with backend Build/ })
+    .click();
   await page
     .getByRole('button', { name: `Builder ${suffix}`, exact: true })
     .click();
@@ -206,7 +176,9 @@ test('project creation preserves drafts across type selection and changes profil
     .getByRole('link', { name: 'New project', exact: true })
     .click();
   await expect.poll(() => new URL(page.url()).pathname).toBe('/projects');
-  await page.getByRole('button', { name: /^Application Build/ }).click();
+  await page
+    .getByRole('button', { name: /^Web app with backend Build/ })
+    .click();
   await page
     .getByRole('button', { name: `Builder ${suffix}`, exact: true })
     .click();
@@ -228,7 +200,9 @@ test('project creation preserves drafts across type selection and changes profil
     .getByRole('link', { name: 'New project', exact: true })
     .first()
     .click();
-  await page.getByRole('button', { name: /^Application Build/ }).click();
+  await page
+    .getByRole('button', { name: /^Web app with backend Build/ })
+    .click();
   await page
     .getByRole('button', { name: `Builder ${suffix}`, exact: true })
     .click();
@@ -255,7 +229,9 @@ test('project creation creates workspaces inline and keeps drafts when changing 
     .first()
     .click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: /^Application Build/ }).click();
+  await dialog
+    .getByRole('button', { name: /^Web app with backend Build/ })
+    .click();
   await expect(
     dialog.getByRole('button', { name: existingName, exact: true }),
   ).toBeVisible();
@@ -381,7 +357,9 @@ test('a first workspace can be created inline and survives cancelling the projec
     .first()
     .click();
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: /^Application Build/ }).click();
+  await dialog
+    .getByRole('button', { name: /^Web app with backend Build/ })
+    .click();
   await expect(
     dialog.getByRole('button', { name: 'Continue', exact: true }),
   ).toHaveCount(0);
@@ -408,7 +386,9 @@ test('a first workspace can be created inline and survives cancelling the projec
     .getByRole('link', { name: 'New project', exact: true })
     .first()
     .click();
-  await dialog.getByRole('button', { name: /^Application Build/ }).click();
+  await dialog
+    .getByRole('button', { name: /^Web app with backend Build/ })
+    .click();
   await dialog
     .getByRole('button', { name: workspaceName, exact: true })
     .click();

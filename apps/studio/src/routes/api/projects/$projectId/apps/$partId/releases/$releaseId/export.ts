@@ -1,8 +1,8 @@
 import { createFileRoute } from '@tanstack/react-router';
-import { getBackend } from '../../../../../../server/backend';
+import { getBackend } from '../../../../../../../../server/backend';
 
 export const Route = createFileRoute(
-  '/api/projects/$projectId/releases/$releaseId/export',
+  '/api/projects/$projectId/apps/$partId/releases/$releaseId/export',
 )({
   server: {
     handlers: {
@@ -10,6 +10,7 @@ export const Route = createFileRoute(
         getBackend().handleReleaseExport(
           request,
           params.projectId,
+          params.partId,
           params.releaseId,
         ),
     },

@@ -163,7 +163,9 @@ test('dedicated application routes enforce invitation scope, direct denial and r
     .getByRole('link', { name: 'New project', exact: true })
     .click();
   const creation = clientPage.getByRole('dialog');
-  await creation.getByRole('button', { name: /^Application Build/ }).click();
+  await creation
+    .getByRole('button', { name: /^Web app with backend Build/ })
+    .click();
   await expect(
     creation.getByRole('button', { name: workspaceName, exact: true }),
   ).toHaveCount(0);

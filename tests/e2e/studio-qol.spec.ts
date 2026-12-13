@@ -1,6 +1,5 @@
 import { expect, type Page, test } from '@playwright/test';
 import {
-  chooseProjectType,
   createAccount,
   createApplication,
   createWorkspace,
@@ -66,7 +65,9 @@ test('empty tabs, middle close and global creation commands share one Studio hea
   ).toBeVisible();
   await command(page, 'New project');
   const dialog = page.getByRole('dialog');
-  await dialog.getByRole('button', { name: /^Application Build/ }).click();
+  await dialog
+    .getByRole('button', { name: /^Web app with backend Build/ })
+    .click();
   await dialog
     .getByRole('button', { name: 'Command workspace', exact: true })
     .click();
@@ -185,17 +186,6 @@ test('project shortcuts, page commands, contextual settings and direct profile s
     settings.getByText('Share project', { exact: true }),
   ).toBeVisible();
   await page.keyboard.press('Escape');
-  await chooseProjectType(page, 'CMS');
-  await page
-    .getByRole('button', { name: 'Change to CMS', exact: true })
-    .click();
-  await expect(
-    page.getByRole('heading', { name: 'Pages are paused' }),
-  ).toBeVisible();
-  await page
-    .getByRole('button', { name: 'Switch to Application', exact: true })
-    .click();
-  await expect(page.getByRole('alertdialog')).toHaveCount(0);
   await expect(
     page
       .getByLabel('Page canvas', { exact: true })

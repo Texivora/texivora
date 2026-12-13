@@ -155,9 +155,10 @@ const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 /** A release's files as a zip download, for the project's owners only. */
 export const handleReleaseExport = Effect.fnUntraced(function* (
   projectId: string,
+  partId: string,
   releaseId: string,
 ) {
-  if (!uuid.test(projectId) || !uuid.test(releaseId)) {
+  if (![projectId, partId, releaseId].every((id) => uuid.test(id))) {
     return new Response(null, {
       status: 404,
       headers: { 'cache-control': 'private, no-store' },
@@ -167,7 +168,7 @@ export const handleReleaseExport = Effect.fnUntraced(function* (
   const auth = yield* Auth;
   const actor = yield* auth.requireUser;
   const { filename, bytes } = yield* Sites.use((sites) =>
-    sites.exportRelease(projectId, releaseId),
+    sites.exportRelease(projectId, partId, releaseId),
   ).pipe(Effect.provideService(Actor, actor));
 
   return new Response(bytes, {

@@ -43,7 +43,6 @@ export function useSettings() {
         settingsQuery: undefined,
         workspace: undefined,
         icon: undefined,
-        confirmType: undefined,
       }),
     });
   }

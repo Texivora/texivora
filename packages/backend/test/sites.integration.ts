@@ -7,7 +7,11 @@ import {
   projectPages,
   user,
 } from '@texivora/database/schema';
-import { createPageDocument, releaseKey } from '@texivora/kernel';
+import {
+  createPageDocument,
+  releaseKey,
+  type StartingPoint,
+} from '@texivora/kernel';
 import { and, eq } from 'drizzle-orm';
 import { strFromU8, unzipSync } from 'fflate';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
@@ -50,7 +54,7 @@ beforeAll(async () => {
 });
 afterAll(() => runtime.dispose());
 
-async function fixture(type: 'application' | 'cms' = 'application') {
+async function fixture(start: StartingPoint = 'web-app-with-backend') {
   const ownerId = crypto.randomUUID();
   const clientId = crypto.randomUUID();
   await db.insert(user).values(
@@ -65,7 +69,7 @@ async function fixture(type: 'application' | 'cms' = 'application') {
   });
   const project = await createProjects(db, ownerId).createProject(
     workspace.id,
-    { name: 'Launch', description: 'A launch page', type },
+    { name: 'Launch', description: 'A launch page', start },
   );
   await db
     .insert(applicationGrants)
@@ -105,7 +109,9 @@ it('publishes saved pages to the bucket and records the release', async () => {
     document: home,
   });
   const site = slug();
-  const published = await owner.publish(project.id, { siteSlug: site });
+  const published = await owner.publish(project.id, project.id, {
+    siteSlug: site,
+  });
 
   expect(published).toMatchObject({
     siteSlug: site,
@@ -151,18 +157,18 @@ it('keeps pinned page slugs and numbers releases in order', async () => {
   const { owner, pages, project } = await fixture();
   const about = await pages.createPage(project.id, project.id, 'About');
   const site = slug();
-  await owner.publish(project.id, { siteSlug: site });
+  await owner.publish(project.id, project.id, { siteSlug: site });
   await pages.savePage(project.id, project.id, about.id, 1, {
     name: 'Our story',
     document: about.document,
   });
-  const second = await owner.publish(project.id, {});
+  const second = await owner.publish(project.id, project.id, {});
 
   expect(second).toMatchObject({ siteSlug: site, release: { number: 2 } });
   expect(
     await body(releaseKey(project.id, second.release.id, 'about/index.html')),
   ).toContain('<title>Our story · Launch</title>');
-  expect(await owner.listReleases(project.id)).toMatchObject({
+  expect(await owner.listReleases(project.id, project.id)).toMatchObject({
     siteSlug: site,
     liveReleaseId: second.release.id,
     releases: [
@@ -171,7 +177,7 @@ it('keeps pinned page slugs and numbers releases in order', async () => {
     ],
   });
   expect(
-    (await owner.listReleases(project.id)).releases[0]!.pages,
+    (await owner.listReleases(project.id, project.id)).releases[0]!.pages,
   ).toContainEqual({ pageId: about.id, revision: 2, slug: 'about' });
 });
 
@@ -179,19 +185,29 @@ it('rejects taken, reserved and missing site addresses', async () => {
   const first = await fixture();
   const second = await fixture();
   const site = slug();
-  await first.owner.publish(first.project.id, { siteSlug: site });
+  await first.owner.publish(first.project.id, first.project.id, {
+    siteSlug: site,
+  });
 
   await expect(
-    second.owner.publish(second.project.id, { siteSlug: site }),
+    second.owner.publish(second.project.id, second.project.id, {
+      siteSlug: site,
+    }),
   ).rejects.toMatchObject({ code: 'site_slug_taken' });
   await expect(
-    second.owner.publish(second.project.id, { siteSlug: 'www' }),
+    second.owner.publish(second.project.id, second.project.id, {
+      siteSlug: 'www',
+    }),
   ).rejects.toThrow();
   // Version addresses use `<slug>-v<number>`.
   await expect(
-    second.owner.publish(second.project.id, { siteSlug: 'launch-v2' }),
+    second.owner.publish(second.project.id, second.project.id, {
+      siteSlug: 'launch-v2',
+    }),
   ).rejects.toThrow();
-  await expect(second.owner.publish(second.project.id, {})).rejects.toThrow();
+  await expect(
+    second.owner.publish(second.project.id, second.project.id, {}),
+  ).rejects.toThrow();
 });
 
 it('republishes a site whose address predates version addresses', async () => {
@@ -202,34 +218,36 @@ it('republishes a site whose address predates version addresses', async () => {
     .set({ siteSlug: legacy })
     .where(eq(partTargets.id, project.id));
 
-  expect(await owner.publish(project.id, {})).toMatchObject({
+  expect(await owner.publish(project.id, project.id, {})).toMatchObject({
     siteSlug: legacy,
   });
   // Choosing such an address again is still refused.
   await expect(
-    owner.publish(project.id, { siteSlug: `${slug()}-v3` }),
+    owner.publish(project.id, project.id, { siteSlug: `${slug()}-v3` }),
   ).rejects.toThrow();
 });
 
 it('limits publishing to owners of page projects', async () => {
   const { client, project } = await fixture();
   await expect(
-    client.publish(project.id, { siteSlug: slug() }),
+    client.publish(project.id, project.id, { siteSlug: slug() }),
   ).rejects.toThrow();
-  await expect(client.listReleases(project.id)).rejects.toThrow();
+  await expect(client.listReleases(project.id, project.id)).rejects.toThrow();
 
-  const notes = await fixture('cms');
+  const notes = await fixture('backend');
   await expect(
-    notes.owner.publish(notes.project.id, { siteSlug: slug() }),
+    notes.owner.publish(notes.project.id, notes.project.id, {
+      siteSlug: slug(),
+    }),
   ).rejects.toThrow();
 });
 
 it('unpublishes without removing releases', async () => {
   const { owner, project } = await fixture();
-  await owner.publish(project.id, { siteSlug: slug() });
-  await owner.unpublish(project.id);
+  await owner.publish(project.id, project.id, { siteSlug: slug() });
+  await owner.unpublish(project.id, project.id);
 
-  expect(await owner.listReleases(project.id)).toMatchObject({
+  expect(await owner.listReleases(project.id, project.id)).toMatchObject({
     liveReleaseId: null,
     releases: [{ number: 1 }],
   });
@@ -238,7 +256,7 @@ it('unpublishes without removing releases', async () => {
 it('reports a configuration error when the sites bucket is missing', async () => {
   const { ownerId, project } = await fixture();
   await expect(
-    createSites(db, ownerId, undefined).publish(project.id, {
+    createSites(db, ownerId, undefined).publish(project.id, project.id, {
       siteSlug: slug(),
     }),
   ).rejects.toMatchObject({ _tag: 'ConfigurationError' });
@@ -296,7 +314,9 @@ it('publishes edited page URLs and search details from saved revisions', async (
     }),
   ).rejects.toThrow();
 
-  const { release } = await owner.publish(project.id, { siteSlug: slug() });
+  const { release } = await owner.publish(project.id, project.id, {
+    siteSlug: slug(),
+  });
   const index = await body(releaseKey(project.id, release.id, 'index.html'));
   expect(index).toContain('<title>Launch &lt;today&gt;</title>');
   expect(index).toContain(
@@ -335,22 +355,25 @@ it('publishes after a save only while auto publish is on and the site is live', 
     });
 
   // Nothing is live yet, so there is nothing to keep up to date.
-  await owner.setAutoPublish(project.id, true);
-  expect(await owner.publishAfterSave(project.id)).toBeNull();
+  await owner.setAutoPublish(project.id, project.id, true);
+  expect(await owner.publishAfterSave(project.id, project.id)).toBeNull();
 
-  await owner.publish(project.id, { siteSlug: slug(), autoPublish: true });
-  expect(await owner.listReleases(project.id)).toMatchObject({
+  await owner.publish(project.id, project.id, {
+    siteSlug: slug(),
+    autoPublish: true,
+  });
+  expect(await owner.listReleases(project.id, project.id)).toMatchObject({
     autoPublish: true,
   });
   await save(1);
-  expect(await owner.publishAfterSave(project.id)).toEqual({
+  expect(await owner.publishAfterSave(project.id, project.id)).toEqual({
     published: true,
     releaseNumber: 2,
   });
 
-  await owner.setAutoPublish(project.id, false);
+  await owner.setAutoPublish(project.id, project.id, false);
   await save(2);
-  expect(await owner.publishAfterSave(project.id)).toBeNull();
+  expect(await owner.publishAfterSave(project.id, project.id)).toBeNull();
   expect(
     await db
       .select({ operation: auditEvents.operation })
@@ -364,21 +387,27 @@ it('publishes after a save only while auto publish is on and the site is live', 
   );
 
   // Unpublishing turns it off, so a later save cannot bring the site back.
-  await owner.setAutoPublish(project.id, true);
-  await owner.unpublish(project.id);
-  expect(await owner.listReleases(project.id)).toMatchObject({
+  await owner.setAutoPublish(project.id, project.id, true);
+  await owner.unpublish(project.id, project.id);
+  expect(await owner.listReleases(project.id, project.id)).toMatchObject({
     autoPublish: false,
     liveReleaseId: null,
   });
-  expect(await owner.publishAfterSave(project.id)).toBeNull();
+  expect(await owner.publishAfterSave(project.id, project.id)).toBeNull();
 });
 
 it('reports a failed automatic publish without failing', async () => {
   const { ownerId, owner, project } = await fixture();
-  await owner.publish(project.id, { siteSlug: slug(), autoPublish: true });
+  await owner.publish(project.id, project.id, {
+    siteSlug: slug(),
+    autoPublish: true,
+  });
 
   expect(
-    await createSites(db, ownerId, undefined).publishAfterSave(project.id),
+    await createSites(db, ownerId, undefined).publishAfterSave(
+      project.id,
+      project.id,
+    ),
   ).toEqual({
     published: false,
     message: 'The site could not be published.',
@@ -387,7 +416,9 @@ it('reports a failed automatic publish without failing', async () => {
 
 it('limits auto publish changes to project owners', async () => {
   const { client, project } = await fixture();
-  await expect(client.setAutoPublish(project.id, true)).rejects.toThrow();
+  await expect(
+    client.setAutoPublish(project.id, project.id, true),
+  ).rejects.toThrow();
 });
 
 it('exports any release of the project as a zip matching its stored files', async () => {
@@ -398,13 +429,16 @@ it('exports any release of the project as a zip matching its stored files', asyn
     document: about.document,
   });
   const siteSlug = slug();
-  const { release: first } = await owner.publish(project.id, { siteSlug });
-  const { release: second } = await owner.publish(project.id, {});
-  await owner.unpublish(project.id);
+  const { release: first } = await owner.publish(project.id, project.id, {
+    siteSlug,
+  });
+  const { release: second } = await owner.publish(project.id, project.id, {});
+  await owner.unpublish(project.id, project.id);
 
   // Older and unpublished releases export too.
   for (const release of [first, second]) {
     const { filename, bytes } = await owner.exportRelease(
+      project.id,
       project.id,
       release.id,
     );
@@ -436,51 +470,61 @@ it('exports any release of the project as a zip matching its stored files', asyn
 
 it('limits release exports to owners and to releases of the project', async () => {
   const { client, owner, project } = await fixture();
-  const { release } = await owner.publish(project.id, { siteSlug: slug() });
-  await expect(client.exportRelease(project.id, release.id)).rejects.toThrow();
+  const { release } = await owner.publish(project.id, project.id, {
+    siteSlug: slug(),
+  });
+  await expect(
+    client.exportRelease(project.id, project.id, release.id),
+  ).rejects.toThrow();
 
   const other = await fixture();
   await expect(
-    other.owner.exportRelease(other.project.id, release.id),
+    other.owner.exportRelease(other.project.id, other.project.id, release.id),
   ).rejects.toMatchObject({ code: 'access_denied' });
   await expect(
-    owner.exportRelease(project.id, crypto.randomUUID()),
+    owner.exportRelease(project.id, project.id, crypto.randomUUID()),
   ).rejects.toMatchObject({ code: 'access_denied' });
 });
 
 it('rolls back to an earlier release, turning auto publish off, with an audit record', async () => {
   const { owner, client, project } = await fixture();
-  const first = await owner.publish(project.id, {
+  const first = await owner.publish(project.id, project.id, {
     siteSlug: slug(),
     autoPublish: true,
   });
-  await owner.publish(project.id, {});
-  await owner.publish(project.id, {});
+  await owner.publish(project.id, project.id, {});
+  await owner.publish(project.id, project.id, {});
 
-  expect(await owner.listReleases(project.id, 2)).toMatchObject({
+  expect(await owner.listReleases(project.id, project.id, 2)).toMatchObject({
     total: 3,
     live: { number: 3 },
     releases: [{ number: 3 }, { number: 2 }],
   });
   expect(
-    await owner.restoreRelease(project.id, first.release.id),
+    await owner.restoreRelease(project.id, project.id, first.release.id),
   ).toMatchObject({ liveReleaseId: first.release.id, releaseNumber: 1 });
   // The live release is reported even when it is older than those listed.
-  expect(await owner.listReleases(project.id, 2)).toMatchObject({
+  expect(await owner.listReleases(project.id, project.id, 2)).toMatchObject({
     liveReleaseId: first.release.id,
     autoPublish: false,
     live: { number: 1 },
     releases: [{ number: 3 }, { number: 2 }],
   });
-  expect(await owner.publishAfterSave(project.id)).toBeNull();
+  expect(await owner.publishAfterSave(project.id, project.id)).toBeNull();
   await expect(
-    client.restoreRelease(project.id, first.release.id),
+    client.restoreRelease(project.id, project.id, first.release.id),
   ).rejects.toThrow();
 
   const other = await fixture();
-  await other.owner.publish(other.project.id, { siteSlug: slug() });
+  await other.owner.publish(other.project.id, other.project.id, {
+    siteSlug: slug(),
+  });
   await expect(
-    other.owner.restoreRelease(other.project.id, first.release.id),
+    other.owner.restoreRelease(
+      other.project.id,
+      other.project.id,
+      first.release.id,
+    ),
   ).rejects.toThrow();
   expect(
     await db
@@ -494,8 +538,10 @@ it('rolls back to an earlier release, turning auto publish off, with an audit re
 
 it("reads a release's published files for preview, only for its owners", async () => {
   const { owner, client, project } = await fixture();
-  const { release } = await owner.publish(project.id, { siteSlug: slug() });
-  const read = await owner.readRelease(project.id, release.id);
+  const { release } = await owner.publish(project.id, project.id, {
+    siteSlug: slug(),
+  });
+  const read = await owner.readRelease(project.id, project.id, release.id);
 
   expect(read.number).toBe(1);
   expect(read.files.map((file) => file.path)).toEqual(
@@ -504,21 +550,23 @@ it("reads a release's published files for preview, only for its owners", async (
   expect(read.files.find((file) => file.path === 'index.html')?.body).toContain(
     '<!doctype html>',
   );
-  await expect(client.readRelease(project.id, release.id)).rejects.toThrow();
+  await expect(
+    client.readRelease(project.id, project.id, release.id),
+  ).rejects.toThrow();
 
   const other = await fixture();
   await expect(
-    other.owner.readRelease(other.project.id, release.id),
+    other.owner.readRelease(other.project.id, other.project.id, release.id),
   ).rejects.toThrow();
 });
 
 it('lets a rollback win over an automatic publish that was already uploading', async () => {
   const { ownerId, owner, project } = await fixture();
-  const { release: first } = await owner.publish(project.id, {
+  const { release: first } = await owner.publish(project.id, project.id, {
     siteSlug: slug(),
     autoPublish: true,
   });
-  await owner.publish(project.id, {});
+  await owner.publish(project.id, project.id, {});
   let rolledBack = false;
   // The rollback lands while the automatic publish uploads its files.
   const racing = {
@@ -527,7 +575,7 @@ it('lets a rollback win over an automatic publish that was already uploading', a
     put: async (...args: Parameters<R2Bucket['put']>) => {
       if (!rolledBack) {
         rolledBack = true;
-        await owner.restoreRelease(project.id, first.id);
+        await owner.restoreRelease(project.id, project.id, first.id);
       }
 
       return bucket.put(...args);
@@ -535,9 +583,12 @@ it('lets a rollback win over an automatic publish that was already uploading', a
   } as unknown as R2Bucket;
 
   expect(
-    await createSites(db, ownerId, racing).publishAfterSave(project.id),
+    await createSites(db, ownerId, racing).publishAfterSave(
+      project.id,
+      project.id,
+    ),
   ).toBeNull();
-  expect(await owner.listReleases(project.id)).toMatchObject({
+  expect(await owner.listReleases(project.id, project.id)).toMatchObject({
     liveReleaseId: first.id,
     autoPublish: false,
   });
@@ -550,13 +601,13 @@ it('gives Home to another page without keeping two addresses for it', async () =
     name: 'About',
     document: about.document,
   });
-  await owner.publish(project.id, { siteSlug: slug() });
+  await owner.publish(project.id, project.id, { siteSlug: slug() });
   await pages.deletePage(project.id, project.id, project.id, 1);
-  const { release } = await owner.publish(project.id, {});
+  const { release } = await owner.publish(project.id, project.id, {});
 
-  expect((await owner.listReleases(project.id)).releases[0]!.pages).toEqual([
-    { pageId: about.id, revision: 2, slug: '' },
-  ]);
+  expect(
+    (await owner.listReleases(project.id, project.id)).releases[0]!.pages,
+  ).toEqual([{ pageId: about.id, revision: 2, slug: '' }]);
   expect(
     await db
       .select({ slug: projectPages.slug })
@@ -571,10 +622,13 @@ it('gives Home to another page without keeping two addresses for it', async () =
   ).toBeUndefined();
 });
 
-it('takes a published site down when its project stops having pages', async () => {
+it('takes a published site down when its Web app is archived', async () => {
   const { ownerId, owner, project } = await fixture();
-  await owner.publish(project.id, { siteSlug: slug(), autoPublish: true });
-  await createProjects(db, ownerId).changeProjectType(project.id, 1, 'cms');
+  await owner.publish(project.id, project.id, {
+    siteSlug: slug(),
+    autoPublish: true,
+  });
+  await createProjects(db, ownerId).archivePart(project.id, project.id, 1);
 
   const [row] = await db
     .select({
@@ -590,4 +644,16 @@ it('takes a published site down when its project stops having pages', async () =
       .from(auditEvents)
       .where(eq(auditEvents.applicationId, project.id)),
   ).toContainEqual({ operation: 'project.unpublished' });
+});
+
+it('records no unpublish when an archived Web app was never published', async () => {
+  const { ownerId, project } = await fixture();
+  await createProjects(db, ownerId).archivePart(project.id, project.id, 1);
+
+  const operations = await db
+    .select({ operation: auditEvents.operation })
+    .from(auditEvents)
+    .where(eq(auditEvents.applicationId, project.id));
+  expect(operations).toContainEqual({ operation: 'part.archived' });
+  expect(operations).not.toContainEqual({ operation: 'project.unpublished' });
 });

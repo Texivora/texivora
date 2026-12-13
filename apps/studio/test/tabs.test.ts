@@ -7,14 +7,14 @@ import {
 describe('Studio tab locations', () => {
   it('excludes settings state while preserving the background editor view', () => {
     const href = tabHref(
-      '/projects/p/pages/q?node=shape&zoom=0.6&settings=applications/p&fromWorkspace=w&workspace=w&settingsQuery=portal&icon=upload&confirmType=cms',
+      '/projects/p/pages/q?node=shape&zoom=0.6&settings=applications/p&fromWorkspace=w&workspace=w&settingsQuery=portal&icon=upload',
     );
     expect(href).toBe('/projects/p/pages/q?node=shape&zoom=0.6');
   });
 
   it('retains page and viewport state while excluding temporary creation flows', () => {
     const href = tabHref(
-      '/projects/p/pages/q?node=shape&canvas=split&zoom=0.6&createProject=true&creationStep=details&panel=new-page&type=application',
+      '/projects/p/pages/q?node=shape&canvas=split&zoom=0.6&createProject=true&creationStep=details&panel=new-page&start=website',
     );
     const url = new URL(href, 'https://example.test');
     expect(url.pathname).toBe('/projects/p/pages/q');
@@ -22,7 +22,7 @@ describe('Studio tab locations', () => {
     expect(url.searchParams.get('zoom')).toBe('0.6');
     expect(url.searchParams.has('createProject')).toBe(false);
     expect(url.searchParams.has('panel')).toBe(false);
-    expect(url.searchParams.has('type')).toBe(false);
+    expect(url.searchParams.has('start')).toBe(false);
   });
 
   it('keeps resource identity across pages and independent workspace routes', () => {

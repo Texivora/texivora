@@ -7,10 +7,10 @@ const detailFields = projectInput.pick({ name: true, description: true });
 export const projectDefinition = defineMultiStepForm({
   steps: {
     step1: {
-      title: 'Choose a project type',
-      fields: { type: { defaultValue: '', isRequired: true } },
+      title: 'Choose a starting point',
+      fields: { start: { defaultValue: '', isRequired: true } },
       isComplete: (value) =>
-        projectInput.pick({ type: true }).safeParse(value).success,
+        projectInput.pick({ start: true }).safeParse(value).success,
     },
     step2: {
       title: 'Choose a workspace',

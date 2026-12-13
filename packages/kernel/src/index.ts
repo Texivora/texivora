@@ -11,8 +11,11 @@ export { authorizeApplication } from './authorization';
 export {
   AccessDeniedError,
   AuthenticationRequiredError,
+  BackendExistsError,
   InvalidPageLinkError,
+  LastPartError,
   PageSlugTakenError,
+  PartConflictError,
   PayloadTooLargeError,
   PlatformError,
   RevisionConflictError,
@@ -55,8 +58,25 @@ export {
   treeOrder,
   withPageFrame,
 } from './pages';
-export type { PartKind, TargetPlatform } from './parts';
-export { appPartKinds, partKind, targetPlatform, typeParts } from './parts';
+export type {
+  AddablePartKind,
+  AppPartKind,
+  PartKind,
+  StartingPoint,
+  TargetPlatform,
+} from './parts';
+export {
+  addablePartKind,
+  appFrames,
+  appPartKinds,
+  isAppPart,
+  partKind,
+  partName,
+  partNames,
+  startingPoint,
+  startingPointTypes,
+  targetPlatform,
+} from './parts';
 export type {
   PageLength,
   PositionedPageDocument,

@@ -1,7 +1,7 @@
 import { QueryClient } from '@tanstack/react-query';
 import { createRouter } from '@tanstack/react-router';
 import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query';
-import { projectType } from '@texivora/kernel';
+import { startingPoint } from '@texivora/kernel';
 import { z } from 'zod';
 import { createProjectCreation } from './routes/_studio/-components/projects/creation/instance';
 import { routeTree } from './routeTree.gen';
@@ -25,7 +25,7 @@ export function getRouter() {
       .object({
         createProject: z.literal(true).optional().catch(undefined),
         panel: z.literal('create-project').optional().catch(undefined),
-        type: projectType.optional().catch(undefined),
+        start: startingPoint.optional().catch(undefined),
       })
       .refine(
         (value) => value.createProject || value.panel === 'create-project',
@@ -43,8 +43,8 @@ export function getRouter() {
 
     if (next.success) {
       projectCreation.form.stepSchema.value.step1.update({
-        fields: ['fields.type.defaultValue'],
-        updater: next.data.type ?? '',
+        fields: ['fields.start.defaultValue'],
+        updater: next.data.start ?? '',
       });
     }
   });

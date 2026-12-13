@@ -14,7 +14,6 @@ export function useSettingsLink() {
         settingsQuery: undefined,
         workspace: undefined,
         icon: undefined,
-        confirmType: undefined,
       }),
       mask: settingsMask(path, { fromWorkspace }),
     } as const;

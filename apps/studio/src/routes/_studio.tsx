@@ -5,7 +5,7 @@ import {
   redirect,
   retainSearchParams,
 } from '@tanstack/react-router';
-import { projectType } from '@texivora/kernel';
+import { startingPoint } from '@texivora/kernel';
 import { useLayoutEffect } from 'react';
 import { z } from 'zod';
 import { claimAccount, isOtherAccount } from '../lib/account';
@@ -20,11 +20,11 @@ import { settingsSearchSchema } from './_studio/-settings/location';
 import { appearanceQueryOptions } from './_studio/-utils/appearance';
 
 const searchSchema = z.object({
-  ...settingsSearchSchema.omit({ panel: true, type: true }).shape,
+  ...settingsSearchSchema.shape,
   createProject: z.literal(true).optional().catch(undefined),
   creationStep: z.enum(['workspace', 'details']).optional().catch(undefined),
   createWorkspace: z.literal(true).optional().catch(undefined),
-  type: projectType.optional().catch(undefined),
+  start: startingPoint.optional().catch(undefined),
   feedback: z.enum(['panel', 'review']).optional().catch(undefined),
 });
 

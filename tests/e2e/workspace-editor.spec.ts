@@ -281,7 +281,9 @@ test('global Studio tabs preserve drafts and confirm closing dirty projects', as
     .getByRole('link', { name: 'New project', exact: true })
     .click();
   const creation = page.getByRole('dialog');
-  await creation.getByRole('button', { name: /^Application Build/ }).click();
+  await creation
+    .getByRole('button', { name: /^Web app with backend Build/ })
+    .click();
   await creation
     .getByRole('button', { name: 'Tabs workspace', exact: true })
     .click();

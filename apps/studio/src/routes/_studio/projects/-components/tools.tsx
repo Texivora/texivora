@@ -4,8 +4,7 @@ import { History } from 'lucide-react';
 import type { listProjects } from '../../../../server/functions';
 import { ApplicationIcon } from '../../-components/projects/icon';
 import { StudioLayersTarget } from '../../-components/shell/header';
-import { projectTypes } from '../../-utils/project-types';
-import { webApp } from '../-utils/parts';
+import { projectSummary, projectTools, selectedWebApp } from '../-utils/parts';
 import { PageNavigation } from './editor/navigation';
 
 export function ProjectTools({
@@ -19,8 +18,9 @@ export function ProjectTools({
 }) {
   // The open app's pages, or the Web app's outside the page editor.
   const { partId } = useParams({ strict: false });
-  const app = partId ?? webApp(project.parts)?.id;
-  const pages = canManage && !!webApp(project.parts);
+  const web = selectedWebApp(project.parts, partId);
+  const app = partId ?? web?.id;
+  const pages = canManage && !!web;
 
   return (
     <>
@@ -36,7 +36,7 @@ export function ProjectTools({
         </h1>
       </div>
       <p className='mb-4 text-xs font-medium text-muted-foreground'>
-        {projectTypes[project.type].label}
+        {projectSummary(project.parts)}
       </p>
       {pages && app && (
         <PageNavigation
@@ -46,7 +46,7 @@ export function ProjectTools({
           preview={preview}
         />
       )}
-      {pages && !preview && (
+      {pages && web && !preview && (
         <Button
           variant='ghost'
           size='sm'
@@ -54,8 +54,8 @@ export function ProjectTools({
           asChild
         >
           <Link
-            to='/projects/$projectId/releases'
-            params={{ projectId: project.id }}
+            to='/projects/$projectId/apps/$partId/releases'
+            params={{ projectId: project.id, partId: web.id }}
             activeProps={{ className: 'bg-accent' }}
           >
             <History className='size-4' />
@@ -65,7 +65,7 @@ export function ProjectTools({
       )}
       {pages && !preview && <StudioLayersTarget />}
       <div className='hidden sm:block'>
-        {projectTypes[project.type].tools
+        {projectTools(project.parts)
           .filter((tool) => tool !== 'Pages')
           .map((tool) => (
             <div
