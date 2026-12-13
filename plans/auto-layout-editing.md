@@ -23,7 +23,7 @@ The gaps:
 
 ## Decisions
 
-Proposed on 2026-12-13, for review before building.
+Confirmed on 2026-12-13.
 
 1. **A drop never changes a container's layout.** Changing direction stays an explicit inspector action. `freePlacementNodes` remains only for that action.
 2. **Dropping into a stack inserts at a position.** An insertion line shows where. The element loses any position and keeps its sizing modes.
@@ -46,7 +46,7 @@ Proposed on 2026-12-13, for review before building.
 - On drop, the selected elements are inserted at that place in document order, in their current relative order, as one change with one undo step.
 - Moving within the same stack only reorders: sizes don't change.
 
-**Leaving a stack.** Dropping a flowing child into a free container measures it and places it there, per decision 4. Dropping it on its own stack's background, rather than on a gap, leaves it where it was.
+**Leaving a stack.** Dropping a flowing child into a free container measures it and places it there, per decision 4. Dropping on a stack's background, away from any gap, adds the element at the end of the stack.
 
 **Snapping.**
 - Insertion replaces snapping for flowing children. Edge and centre guides would mislead, because the stack decides the final place.
@@ -59,15 +59,15 @@ Proposed on 2026-12-13, for review before building.
 
 The Layout section for a rectangle:
 
-| Control          | Shown for         | Values                                                                              |
-| ---------------- | ----------------- | ----------------------------------------------------------------------------------- |
-| Direction        | every rectangle   | Free, Vertical, Horizontal (existing)                                               |
-| Alignment        | stacks            | A 3 by 3 grid setting `justify` along the stack and `align` across it               |
-| Distribute       | stacks            | Packed or Space between (`justify: space-between`); the grid then sets only `align` |
-| Stretch children | stacks            | sets `align: stretch`                                                               |
-| Gap              | stacks            | number (existing)                                                                   |
-| Padding          | every rectangle   | one value, expandable to horizontal and vertical, then to four sides                |
-| Wrap             | horizontal stacks | on or off                                                                           |
+| Control          | Shown for         | Values                                                                                                                                                                                         |
+| ---------------- | ----------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Direction        | every rectangle   | Free, Vertical, Horizontal (existing)                                                                                                                                                          |
+| Alignment        | stacks            | A 3 by 3 grid laid out as Figma does: rows are top, middle and bottom, and columns are left, centre and right, whatever the direction. It sets `justify` along the stack and `align` across it |
+| Distribute       | stacks            | Packed or Space between (`justify: space-between`); the grid then sets only `align`                                                                                                            |
+| Stretch children | stacks            | sets `align: stretch`                                                                                                                                                                          |
+| Gap              | stacks            | number (existing)                                                                                                                                                                              |
+| Padding          | every rectangle   | one value, expandable to horizontal and vertical, then to four sides                                                                                                                           |
+| Wrap             | horizontal stacks | on or off                                                                                                                                                                                      |
 
 Free containers keep only direction and padding. Padding matters to free containers only through pins, so its label there explains that.
 
@@ -111,11 +111,6 @@ Tests:
   - an absolute badge staying pinned when its card resizes;
   - a new page starting as a stack.
 - A renderer test confirms a page edited this way publishes the same layout Studio shows.
-
-## Open questions
-
-- Whether the alignment grid should follow Figma's layout, rows for vertical alignment and columns for horizontal whatever the direction, or turn with the direction. Figma's layout is recommended, so it reads the same as the page.
-- Whether dropping onto a stack's background should append at the end rather than leave the element in place.
 
 ## Risks
 
