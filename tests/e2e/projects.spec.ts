@@ -131,9 +131,12 @@ test('project creation preserves drafts across starting points and changes profi
     .toBe(true);
   await page.screenshot({ path: testInfo.outputPath('project-shell.png') });
   // The starting point's parts are listed in the project tools.
+  const tools = page.getByRole('complementary', { name: 'Project tools' });
   await expect(
-    page.getByRole('complementary', { name: 'Project tools' }),
-  ).toContainText('Web app + Backend');
+    tools.getByRole('navigation', { name: 'Parts', exact: true }),
+  ).toContainText('Backend');
+  // The parts list says what the project holds, so no summary repeats it.
+  await expect(tools).not.toContainText('Web app + Backend');
   await expect(
     page.getByRole('complementary', { name: 'Project tools' }),
   ).toContainText('Endpoints');

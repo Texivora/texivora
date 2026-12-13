@@ -11,12 +11,7 @@ import type { listProjects } from '../../../../server/functions';
 import { ApplicationIcon } from '../../-components/projects/icon';
 import { StudioLayersTarget } from '../../-components/shell/header';
 import { useStudioTabs } from '../../-components/tabs/state';
-import {
-  projectSummary,
-  projectTools,
-  selectedApp,
-  showsParts,
-} from '../-utils/parts';
+import { projectTools, selectedApp, showsParts } from '../-utils/parts';
 import { PageNavigation } from './editor/navigation';
 import { PartTree } from './parts/tree';
 
@@ -91,9 +86,6 @@ export function ProjectTools({
           {project.name}
         </h1>
       </div>
-      <p className='mb-4 text-xs font-medium text-muted-foreground'>
-        {projectSummary(project.parts)}
-      </p>
       {showsParts(project.parts) ? (
         <PartTree
           project={project}
