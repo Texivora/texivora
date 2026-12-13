@@ -6,6 +6,7 @@ import {
   pageDocument,
   placedGeometry,
 } from '@texivora/kernel';
+import { renderPage } from '@texivora/page-renderer';
 import { describe, expect, it } from 'vite-plus/test';
 import {
   gapAreas,
@@ -301,5 +302,32 @@ describe('keyboard reordering', () => {
     expect(moveInFlow(document, 'a', 'vertical', -1)).toBe(document);
     expect(moveInFlow(document, 'b', 'horizontal', 1)).toBe(document);
     expect(moveInFlow(document, 'loose', 'vertical', 1)).toBe(document);
+  });
+});
+
+describe('publishing an edited stack', () => {
+  it('publishes the flow and the absolute child that Studio shows', () => {
+    const moved = insertIntoStack(fixture(), ['loose'], 'stack', 1);
+    const badge = placeInFree(
+      moved.nodes.find((node) => node.id === 'c')!,
+      { x: 340, y: 10, width: 50, height: 20 },
+      { width: 400, height: 400 },
+    );
+    const document = {
+      ...moved,
+      nodes: moved.nodes.map((node) => (node.id === 'c' ? badge : node)),
+    };
+    const rules = renderPage(document).css.split('\n');
+    const rule = (kind: 'c' | 'e', id: string) =>
+      rules.find((line) =>
+        line.startsWith(
+          `.${kind}${document.nodes.findIndex((node) => node.id === id)}{`,
+        ),
+      );
+
+    expect(rule('c', 'stack')).toContain('flex-direction:column');
+    expect(rule('e', 'loose')).toContain('position:relative');
+    expect(rule('e', 'c')).toContain('position:absolute');
+    expect(rule('e', 'c')).toContain('left:340px');
   });
 });
