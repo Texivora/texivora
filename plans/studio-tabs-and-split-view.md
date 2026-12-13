@@ -101,7 +101,7 @@ Each view loads its data with the same query options and server functions as its
 
 ### Mobile apps in panes
 
-A pane draws a page at its app's base width. Until format slices 1 and 4, every page is drawn on the 1200 by 800 board, so a Mobile app page looks like a web page. Phone frames arrive with the base size class.
+A pane draws a page in its own device frame (Desktop, Laptop, Tablet or Phone), as the editor does today, so a page set to the Phone frame already shows at phone width beside a desktop page. New pages start in the Desktop frame whatever their app, so a new Mobile app page looks like a web page until it is switched to Phone. Starting pages in their app's frame comes with the base size class in format slice 4.
 
 ### Linked panes (later)
 
@@ -142,7 +142,7 @@ Each slice is one branch, which may hold several commits, with its own changeset
 1. **Tabs per resource.** Tab IDs, several tabs per project, Open in new tab on every sidebar row and command menu result, labels, closing by decision 8, persistence, the side rail changes and generated release notes. Browser tests cover two tabs on one page sharing a draft, and closing one keeping it.
 2. **Split view in a project.** Templates, the URL parameters, focus moves, pane views for pages, releases and a release, the row layout picker, Open in split view, dragging rows into panes, edges, the template strip and the tab bar, empty-zone choosers, dividers, and conversion of old `canvas=split` links. Browser tests cover a Web app page beside a Mobile app page, replacing the inactive pane, placing by zone, starting a split by dragging, and reload.
 3. **More templates.** Three- and four-pane layouts, once two panes have been used for a while.
-4. **Phone frames**, after format slices 1 and 4.
+4. **Pages start in their app's frame**, so Mobile app pages open at phone width, with the base size class in format slice 4.
 5. **Linked panes**, after composable projects slice 3.
 
 Order against the other plans, confirmed on 2026-12-13:
