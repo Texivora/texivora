@@ -1,5 +1,13 @@
 # @texivora/studio
 
+## 0.12.1
+
+### Patch Changes
+
+- 0b5f6d8: Studio's presentational components are now composed at their call sites from small primitives that take children and native props, instead of templates configured by custom props. `ColorInput` in `@texivora/ui` is now a family of parts (`ColorInput`, `ColorInputTrigger`, `ColorInputSwatch`, `ColorInputValue`, `ColorInputContent` and `ColorInputTitle`), and a `SegmentedControl` (a radio group drawn as joined buttons) is added. Text alignment in the inspector uses it, so the arrow keys select an alignment. Nothing else changes for people using Studio.
+- Updated dependencies [0b5f6d8]
+  - @texivora/ui@0.6.0
+
 ## 0.12.0
 
 ### Minor Changes
