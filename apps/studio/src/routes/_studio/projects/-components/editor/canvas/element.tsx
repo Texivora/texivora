@@ -15,6 +15,7 @@ import { useElementDrag } from './drag';
 import type { CanvasDraft } from './gestures';
 import { ResizeHandles } from './handles';
 import { RotateHandle } from './rotate-handle';
+import { SpacingOverlay } from './spacing-overlay';
 import { TextEditor } from './text-editor';
 
 export function CanvasElement(props: {
@@ -72,6 +73,16 @@ export function CanvasElement(props: {
     !preview &&
     (props.selectedIds.includes(node.id) ||
       (props.selectedIds.length === 0 && selectedId === node.id));
+
+  // A stack chosen on its own shows its padding and gaps on hover.
+  const spacing =
+    !preview &&
+    tool === 'select' &&
+    !dragging &&
+    props.selectedIds.length === 1 &&
+    props.selectedIds[0] === node.id &&
+    node.type === 'rectangle' &&
+    node.layout.direction !== 'free';
 
   // Parts of a closed combined shape are not there to select.
   const hiddenPart = part && !entered && !selected;
@@ -209,6 +220,7 @@ export function CanvasElement(props: {
             .map((child) => (
               <CanvasElement key={child.id} {...props} node={child} />
             ))}
+          {spacing && <SpacingOverlay node={node} model={model} />}
           {line && (
             <div
               data-insertion-line

@@ -73,6 +73,30 @@ export function flowingBoxes(
 }
 
 /**
+ * A stack's children container on screen: its bounds, the canvas zoom, and
+ * the content box inside its padding.
+ */
+export function stackFrame(
+  container: HTMLElement,
+  node: Extract<PageNode, { type: 'rectangle' }>,
+) {
+  const bounds = container.getBoundingClientRect();
+  const scale = bounds.width / container.offsetWidth || 1;
+  const { top, right, bottom, left } = node.layout.padding;
+
+  return {
+    bounds,
+    scale,
+    content: {
+      left: bounds.left + left * scale,
+      top: bounds.top + top * scale,
+      width: Math.max(0, bounds.width - (left + right) * scale),
+      height: Math.max(0, bounds.height - (top + bottom) * scale),
+    },
+  };
+}
+
+/**
  * Where a drop into a stack goes, and the line that shows it, in the
  * container's own pixels.
  */
@@ -87,21 +111,8 @@ export function stackInsertion(
     node.layout.direction === 'horizontal' ? 'horizontal' : 'vertical';
   const boxes = flowingBoxes(container, model, node.id, item.nodes);
   const index = insertionIndex(direction, boxes, pointer);
-  const bounds = container.getBoundingClientRect();
-  const scale = bounds.width / container.offsetWidth || 1;
-  const { top, right, bottom, left } = node.layout.padding;
-  const line = insertionLine(
-    direction,
-    boxes,
-    index,
-    {
-      left: bounds.left + left * scale,
-      top: bounds.top + top * scale,
-      width: Math.max(0, bounds.width - (left + right) * scale),
-      height: Math.max(0, bounds.height - (top + bottom) * scale),
-    },
-    pointer,
-  );
+  const { bounds, scale, content } = stackFrame(container, node);
+  const line = insertionLine(direction, boxes, index, content, pointer);
 
   return {
     index,

@@ -8,6 +8,7 @@ import {
 } from '@texivora/kernel';
 import { describe, expect, it } from 'vite-plus/test';
 import {
+  gapAreas,
   inEdgeBand,
   insertionIndex,
   insertionLine,
@@ -186,6 +187,32 @@ describe('stack insertion geometry', () => {
     expect(inEdgeBand('vertical', box, { x: 50, y: 4 })).toBe(true);
     expect(inEdgeBand('vertical', box, { x: 50, y: 50 })).toBe(false);
     expect(inEdgeBand('horizontal', box, { x: 97, y: 50 })).toBe(true);
+  });
+
+  it('finds the gaps between flowing children for the spacing overlay', () => {
+    const content = { left: 0, top: 0, width: 300, height: 300 };
+
+    expect(gapAreas('vertical', column, content)).toEqual([
+      { left: 0, top: 50, width: 300, height: 10 },
+    ]);
+    expect(
+      gapAreas(
+        'horizontal',
+        [
+          { left: 0, top: 0, width: 100, height: 50 },
+          { left: 110, top: 0, width: 100, height: 40 },
+          { left: 0, top: 60, width: 100, height: 50 },
+        ],
+        content,
+      ),
+    ).toEqual([
+      { left: 100, top: 0, width: 10, height: 50 },
+      { left: 0, top: 50, width: 300, height: 10 },
+    ]);
+    // Children that touch leave nothing to shade.
+    expect(
+      gapAreas('vertical', [column[0]!, { ...column[1]!, top: 50 }], content),
+    ).toEqual([]);
   });
 });
 

@@ -382,3 +382,63 @@ export function inEdgeBand(
 
   return at < start + width || at > start + size - width;
 }
+
+function hasArea(box: ScreenBox) {
+  return box.width > 0 && box.height > 0;
+}
+
+/**
+ * The spaces between a stack's flowing children, which the spacing overlay
+ * shades: between neighbours in a row, and between the rows of a wrapping
+ * stack. A vertical stack's gaps span its content's width, like the rows of
+ * a wrapping one.
+ */
+export function gapAreas(
+  direction: StackDirection,
+  boxes: ScreenBox[],
+  content: ScreenBox,
+) {
+  const areas: ScreenBox[] = [];
+
+  if (direction === 'vertical') {
+    boxes.slice(1).forEach((box, index) => {
+      const previous = boxes[index]!;
+      const top = previous.top + previous.height;
+      areas.push({
+        left: content.left,
+        top,
+        width: content.width,
+        height: box.top - top,
+      });
+    });
+
+    return areas.filter(hasArea);
+  }
+
+  const rows = stackRows(direction, boxes);
+
+  rows.forEach((row, rowIndex) => {
+    const top = Math.min(...row.map(({ box }) => box.top));
+    const bottom = Math.max(...row.map(({ box }) => box.top + box.height));
+
+    row.slice(1).forEach(({ box }, index) => {
+      const previous = row[index]!.box;
+      const left = previous.left + previous.width;
+      areas.push({ left, top, width: box.left - left, height: bottom - top });
+    });
+
+    const next = rows[rowIndex + 1];
+
+    if (next) {
+      const nextTop = Math.min(...next.map(({ box }) => box.top));
+      areas.push({
+        left: content.left,
+        top: bottom,
+        width: content.width,
+        height: nextTop - bottom,
+      });
+    }
+  });
+
+  return areas.filter(hasArea);
+}

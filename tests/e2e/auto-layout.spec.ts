@@ -111,6 +111,7 @@ test('lays out a stack from the inspector and keeps fill while resizing', async 
   );
   const workspace = await createWorkspace(page, 'Stack inspector workspace');
   await createApplication(page, workspace, 'Stack inspector');
+  await freePage(page);
   await page.keyboard.press('Control+b');
   const canvas = page.getByLabel('Page canvas', { exact: true });
   const inspector = page.getByRole('complementary', {
@@ -152,6 +153,11 @@ test('lays out a stack from the inspector and keeps fill while resizing', async 
   await inspector.getByLabel('Padding left', { exact: true }).fill('40');
   await expect(content).toHaveCSS('padding-left', '40px');
   await expect(content).toHaveCSS('padding-right', '12px');
+  // Hovering the selected stack shades its padding on every side.
+  await canvas.locator(`[data-element-id="${cardId}"]`).hover();
+  const padding = content.locator('[data-spacing="padding"]');
+  await expect(padding).toHaveCount(4);
+  await expect(padding.first()).toBeVisible();
 
   // Wrapping is for horizontal stacks.
   await expect(inspector.getByRole('switch', { name: 'Wrap' })).toHaveCount(0);
@@ -284,6 +290,7 @@ test('stacks a free container in page order and draws into the gap', async ({
   );
   const workspace = await createWorkspace(page, 'Stack order workspace');
   await createApplication(page, workspace, 'Stack order');
+  await freePage(page);
   await page.keyboard.press('Control+b');
   const canvas = page.getByLabel('Page canvas', { exact: true });
   const inspector = page.getByRole('complementary', {
@@ -309,6 +316,12 @@ test('stacks a free container in page order and draws into the gap', async ({
     .toEqual([upperId, lowerId]);
   // A gap leaves room to draw between them on the card itself.
   await inspector.getByLabel('Gap', { exact: true }).fill('80');
+  // Hovering the selected stack shades the gap between its children.
+  await card.hover({
+    position: { x: cardBox.width - 10, y: cardBox.height - 10 },
+  });
+  await expect(card.locator('[data-spacing="gap"]')).toBeVisible();
+  await expect(card.locator('[data-spacing="gap"]')).toHaveCount(1);
 
   // Drawing between the two inserts there, filling the stack's width.
   const upper = (await canvas
