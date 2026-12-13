@@ -6,7 +6,7 @@ import {
   ContextMenuItem,
   ContextMenuTrigger,
 } from '@texivora/ui/components/context-menu';
-import { History, Plus, SquareArrowOutUpRight } from 'lucide-react';
+import { Columns2, History, Plus, SquareArrowOutUpRight } from 'lucide-react';
 import type { listProjects } from '../../../../server/functions';
 import { ApplicationIcon } from '../../-components/projects/icon';
 import { StudioLayersTarget } from '../../-components/shell/header';
@@ -14,6 +14,7 @@ import { NewTabLink } from '../../-components/tabs/new-tab-link';
 import { projectTools, selectedApp, showsParts } from '../-utils/parts';
 import { PageNavigation } from './editor/navigation';
 import { PartTree } from './parts/tree';
+import { SplitLink } from './split/split-link';
 
 export function ProjectTools({
   project,
@@ -62,6 +63,15 @@ export function ProjectTools({
                 <SquareArrowOutUpRight />
                 Open in new tab
               </NewTabLink>
+            </ContextMenuItem>
+            <ContextMenuItem asChild className='cursor-pointer'>
+              <SplitLink
+                projectId={project.id}
+                pane={{ kind: 'releases', part: app.id }}
+              >
+                <Columns2 />
+                Open in split view
+              </SplitLink>
             </ContextMenuItem>
           </ContextMenuContent>
         </ContextMenu>

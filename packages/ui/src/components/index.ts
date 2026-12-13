@@ -20,6 +20,7 @@ export * from './label';
 export * from './page';
 export * from './popover';
 export * from './radio-group';
+export * from './resizable';
 export * from './segmented-control';
 export * from './select';
 export * from './separator';

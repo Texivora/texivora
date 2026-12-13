@@ -5,6 +5,7 @@ import {
   Link,
   Outlet,
   redirect,
+  retainSearchParams,
   useLocation,
   useNavigate,
   useParams,
@@ -24,6 +25,8 @@ import {
   Settings2,
   Share2,
 } from 'lucide-react';
+import { DndProvider } from 'react-dnd';
+import { MultiBackend } from 'react-dnd-multi-backend';
 import { z } from 'zod';
 import { StudioHeaderSlot } from '../-components/shell/header';
 import {
@@ -35,10 +38,12 @@ import { SettingsLink } from '../-settings/link';
 import { hasOpenDialog, studioKeys } from '../-utils/keybindings';
 import { applicationQueryOptions, loadStudioData } from '../-utils/queries';
 import { SharingDialog } from '../applications/-components/sharing-dialog';
+import { canvasBackends } from './-components/editor/canvas/backends';
 import { PageCreation } from './-components/editor/page-creation';
 import { AddPart } from './-components/parts/add-part';
 import { PartDialogs } from './-components/parts/part-dialogs';
 import { PublishButton, PublishDialog } from './-components/publish-dialog';
+import { SplitView } from './-components/split/view';
 import { ProjectTools } from './-components/tools';
 import {
   projectIcon,
@@ -46,6 +51,7 @@ import {
   selectedApp,
   selectedWebApp,
 } from './-utils/parts';
+import { decodePane, noSplit, splitKeys, splitSearch } from './-utils/split';
 
 const searchSchema = z.object({
   panel: z
@@ -61,10 +67,34 @@ const searchSchema = z.object({
     .catch(undefined),
   // The part a rename or archive dialog acts on.
   part: z.string().optional().catch(undefined),
+  ...splitSearch.shape,
 });
 
 export const Route = createFileRoute('/_studio/projects/$projectId')({
   validateSearch: searchSchema,
+  // A split stays open while moving around the project.
+  search: { middlewares: [retainSearchParams([...splitKeys])] },
+  beforeLoad: ({ context, params, search }) => {
+    const project = context.queryClient
+      .getQueryData<{ id: string; parts: { id: string }[] }[]>(
+        applicationQueryOptions().queryKey,
+      )
+      ?.find((item) => item.id === params.projectId);
+    const foreign = search.panes?.some((value) => {
+      const pane = decodePane(value);
+
+      return pane && !project?.parts.some((part) => part.id === pane.part);
+    });
+
+    // A split kept from another project names apps this one lacks.
+    if (project && foreign) {
+      throw redirect({
+        to: '.',
+        search: (previous) => ({ ...previous, ...noSplit }),
+        replace: true,
+      });
+    }
+  },
   loader: async ({ context, params, location }) => {
     const data = await loadStudioData(context.queryClient);
     const project = data.applications.find(
@@ -178,7 +208,8 @@ function Project() {
   const Icon = projectIcon(project.parts);
 
   return (
-    <>
+    // Every canvas in the project, in any pane, shares one drag and drop context.
+    <DndProvider backend={MultiBackend} options={canvasBackends}>
       <section className='h-full min-h-0 min-w-0 overflow-hidden'>
         {!sidebarVisible && <h1 className='sr-only'>{project.name}</h1>}
         <aside
@@ -260,9 +291,9 @@ function Project() {
           )}
         </StudioHeaderSlot>
         {contentOpen ? (
-          <div className='h-full min-h-0 min-w-0 overflow-hidden'>
+          <SplitView projectId={project.id}>
             <Outlet />
-          </div>
+          </SplitView>
         ) : (
           <div className='flex h-full min-h-0 min-w-0 items-center justify-center overflow-auto p-8'>
             <div className='max-w-lg space-y-3'>
@@ -324,6 +355,6 @@ function Project() {
         )}
         {!contentOpen && <Outlet />}
       </section>
-    </>
+    </DndProvider>
   );
 }

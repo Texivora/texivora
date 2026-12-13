@@ -153,7 +153,7 @@ Order against the other plans, confirmed on 2026-12-13:
 
 ## Status
 
-Slice 1 was implemented on 2026-12-13 and recorded in the [decision register](../docs/decisions.md). Closing follows decision 8 per project: a project's drafts are kept while any tab shows the project. Slice 2 waits for format slice 2 to merge.
+Slice 1 was implemented on 2026-12-13 and recorded in the [decision register](../docs/decisions.md). Closing follows decision 8 per project: a project's drafts are kept while any tab shows the project. The first part of slice 2, project split view with templates, Open in split view and resizable panes, was implemented on 2026-12-13 on top of format slice 2's branch. The layout picker on resting over a sidebar row and dragging rows into the split remain.
 
 ## Open questions
 

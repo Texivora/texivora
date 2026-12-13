@@ -149,7 +149,11 @@ async function focusSplitPage(page: Page, name: string) {
   await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(name);
 }
 
-test('split panes choose pages, auto-open a sole companion and keep separate zoom and drafts @polish', async ({
+function splitView(page: Page) {
+  return page.getByRole('group', { name: 'Split view', exact: true });
+}
+
+test('split view opens pages beside each other, moves focus between panes and keeps drafts @polish', async ({
   page,
 }, testInfo) => {
   test.setTimeout(90000);
@@ -161,42 +165,55 @@ test('split panes choose pages, auto-open a sole companion and keep separate zoo
   const workspace = await createWorkspace(page, 'Split workspace');
   await createApplication(page, workspace, 'Split project');
   // A single page can be compared with itself in split view.
-  await expect(
-    page.getByRole('radio', { name: 'Split view', exact: true }),
-  ).toBeEnabled();
+  await page.getByRole('radio', { name: 'Split view', exact: true }).click();
+  await expect(splitView(page)).toBeVisible();
+  await expect(page.getByLabel('Preview Home', { exact: true })).toBeVisible();
+  await page
+    .getByRole('button', { name: 'Close Home pane', exact: true })
+    .last()
+    .click();
+  await expect(splitView(page)).toHaveCount(0);
+
+  // A sole other page opens beside this one.
   await addPage(page, 'About');
   await page.getByRole('radio', { name: 'Split view', exact: true }).click();
-  await expect(
-    page.getByRole('region', { name: 'Left canvas', exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('region', { name: 'Right canvas', exact: true }),
-  ).toBeVisible();
-  await expect(
-    page.getByRole('combobox', { name: 'Right pane page', exact: true }),
-  ).toContainText('Home');
-  await expect(
-    page.getByRole('region', { name: 'Choose a split page' }),
-  ).toHaveCount(0);
+  await expect(page.getByLabel('Preview Home', { exact: true })).toBeVisible();
+  await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(
+    'About',
+  );
+  await page
+    .getByRole('button', { name: 'Close Home pane', exact: true })
+    .click();
+
+  // With more pages, the new pane offers a choice.
   await addPage(page, 'Contact');
   await page.getByRole('radio', { name: 'Split view', exact: true }).click();
-  await expect(
-    page.getByRole('region', { name: 'Choose a split page' }),
-  ).toBeVisible();
-  await page
+  const chooser = page.getByRole('region', { name: 'Choose a split pane' });
+  await expect(chooser).toBeVisible();
+  await chooser
     .getByRole('button', { name: 'Open Home in split view', exact: true })
     .click();
   await showProjectTools(page);
   const left = page.getByRole('region', { name: 'Left canvas', exact: true });
   const right = page.getByRole('region', { name: 'Right canvas', exact: true });
-  const a = await left.boundingBox();
-  const b = await right.boundingBox();
-  expect(Math.abs(a!.width - b!.width)).toBeLessThan(2);
-  expect(Math.abs(a!.height - b!.height)).toBeLessThan(2);
+  const leftPane = page.getByRole('region', { name: 'Left pane', exact: true });
+  const rightPane = page.getByRole('region', {
+    name: 'Right pane',
+    exact: true,
+  });
+  const a = await leftPane.boundingBox();
+  const b = await rightPane.boundingBox();
+  expect(Math.abs(a!.width - b!.width)).toBeLessThan(4);
   expect(b!.x).toBeGreaterThanOrEqual(a!.x + a!.width);
+
+  // Each pane keeps its own zoom.
   const oldLeft = await left.getAttribute('data-zoom');
   const oldRight = Number(await right.getAttribute('data-zoom'));
-  await page.mouse.move(b!.x + b!.width / 2, b!.y + 80);
+  const rightCanvas = await right.boundingBox();
+  await page.mouse.move(
+    rightCanvas!.x + rightCanvas!.width / 2,
+    rightCanvas!.y + 80,
+  );
   await page.keyboard.down('Control');
   await page.mouse.wheel(0, -100);
   await page.keyboard.up('Control');
@@ -204,67 +221,139 @@ test('split panes choose pages, auto-open a sole companion and keep separate zoo
     .poll(async () => Number(await right.getAttribute('data-zoom')))
     .toBeGreaterThan(oldRight);
   await expect(left).toHaveAttribute('data-zoom', oldLeft!);
+
+  // One click focuses the other pane, and the panes keep their places.
   await focusSplitPage(page, 'Home');
-  await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(
-    'Home',
-  );
+  await expect(leftPane).toContainText('Contact');
   await expect(
     page.getByLabel('Preview Contact', { exact: true }),
   ).toBeVisible();
   await expect(
     page.getByRole('complementary', { name: 'Project tools' }),
   ).toBeVisible();
-  const companionZoom = await left.getAttribute('data-zoom');
-  await page
-    .getByRole('combobox', { name: 'Canvas zoom', exact: true })
-    .click();
-  await page.getByRole('option', { name: '50%', exact: true }).click();
-  await expect(right).toHaveAttribute('data-zoom', '0.5');
-  await expect(left).toHaveAttribute('data-zoom', companionZoom!);
+
+  // Drafts belong to pages, so they follow focus between panes.
   await placeElement(page, 'Text');
   await page.getByLabel('Text content').fill('Draft in right pane');
-  await page.getByRole('button', { name: 'Save page', exact: true }).click();
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
-  await dismissPublishOffer(page);
   const selectedNode = await selectedNodeId(page);
-  await page.getByLabel('Text content').blur();
-  await page
-    .getByLabel('Page canvas', { exact: true })
-    .locator('[data-element-id="root"]')
-    .click({ position: { x: 5, y: 5 } });
-  await page
-    .getByLabel('Page canvas', { exact: true })
-    .locator(`[data-element-id="${selectedNode}"]`)
-    .click();
   await focusSplitPage(page, 'Contact');
-  await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(
-    'Contact',
-  );
   await focusSplitPage(page, 'Home');
   await expect(page.getByLabel('Text content')).toHaveValue(
     'Draft in right pane',
   );
-  await expect(
-    page.getByRole('complementary', { name: 'Project tools' }),
-  ).toBeVisible();
   expect(await selectedNodeId(page)).toBe(selectedNode);
-  await expect(
-    page.getByRole('combobox', { name: 'Canvas zoom', exact: true }),
-  ).toContainText('50%');
-  await page.getByLabel('Text content').fill('Updated draft in right pane');
-  await focusSplitPage(page, 'Contact');
-  await focusSplitPage(page, 'Home');
-  await expect(page.getByLabel('Text content')).toHaveValue(
-    'Updated draft in right pane',
-  );
   await page.getByRole('button', { name: 'Save page', exact: true }).click();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await dismissPublishOffer(page);
+
+  // Another layout resizes the panes.
+  await page.getByRole('button', { name: 'Split layout', exact: true }).click();
+  await page
+    .getByRole('menuitemradio', { name: 'Two thirds left', exact: true })
+    .click();
+  await expect
+    .poll(async () => {
+      const wide = await leftPane.boundingBox();
+      const narrow = await rightPane.boundingBox();
+
+      return wide!.width / narrow!.width;
+    })
+    .toBeGreaterThan(1.6);
+
+  // The split survives a reload.
   await page.reload();
   await waitForHydration(page);
+  await expect(splitView(page)).toBeVisible();
+  await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(
+    'Home',
+  );
   await expect(
-    page.getByRole('region', { name: 'Right canvas', exact: true }),
+    page.getByLabel('Preview Contact', { exact: true }),
   ).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('split-panes.png') });
+
+  // Links from before split view moved to the project still open a split.
+  const url = new URL(page.url());
+  const contactPath = url.pathname;
+  url.search = '';
+  await page.goto(
+    `${url.pathname}?canvas=split&pages=${encodeURIComponent(
+      JSON.stringify([contactPath.split('/').at(-1)]),
+    )}`,
+  );
+  await waitForHydration(page);
+  await expect(splitView(page)).toBeVisible();
+  await expect(page).not.toHaveURL(/canvas=split/);
+});
+
+test('split view puts a Web app page beside a Mobile app page and its releases', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await createAccount(
+    page,
+    `split-apps-${crypto.randomUUID()}@example.test`,
+    'Split apps owner',
+  );
+  const workspace = await createWorkspace(page, 'Split apps workspace');
+  await createApplication(page, workspace, 'Split apps', 'website');
+  await showProjectTools(page);
+  const tools = page.getByRole('complementary', {
+    name: 'Project tools',
+    exact: true,
+  });
+  await tools.getByRole('link', { name: 'Add to project' }).click();
+  const dialog = page.getByRole('dialog', { name: 'Add to project' });
+  await dialog.getByRole('radio', { name: 'Mobile app', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+
+  // The Web app's row opens its first page beside the Mobile app page.
+  await tools
+    .getByRole('button', { name: 'Web app actions', exact: true })
+    .click();
+  await page
+    .getByRole('menuitem', { name: 'Open in split view', exact: true })
+    .click();
+  const right = page.getByRole('region', { name: 'Right pane', exact: true });
+  await expect(splitView(page)).toBeVisible();
+  await expect(right).toContainText('Page in Web app');
+  await expect(
+    page.getByRole('region', { name: 'Left pane', exact: true }),
+  ).toContainText('Page in Mobile app');
+
+  // Focusing the Web app page shows its Releases in the sidebar.
+  await right.getByRole('button', { name: 'Focus Home', exact: true }).click();
+  await expect(
+    tools
+      .getByRole('navigation', { name: 'Parts' })
+      .getByRole('link', { name: 'Web app', exact: true }),
+  ).toHaveAttribute('aria-current', 'page');
+
+  // Open in split view replaces the pane that is not being edited.
+  await tools
+    .getByRole('link', { name: 'Releases', exact: true })
+    .click({ button: 'right' });
+  const releases = page.getByRole('menuitem', {
+    name: 'Open in split view',
+    exact: true,
+  });
+  await expect(releases).toHaveAttribute('href', /layout=/);
+  await releases.click();
+  const left = page.getByRole('region', { name: 'Left pane', exact: true });
+  await expect(left).toContainText('No releases yet');
+  await expect(right).toContainText('Page in Web app');
+
+  // Focusing the releases pane makes it the route; the page stays beside it.
+  await left
+    .getByRole('button', { name: 'Focus Releases', exact: true })
+    .click();
+  await expect(page).toHaveURL(/\/releases/);
+  await expect(right).toContainText('Page in Web app');
+  await page.reload();
+  await waitForHydration(page);
+  await expect(splitView(page)).toBeVisible();
+  await expect(left).toContainText('No releases yet');
 });
 
 test('global Studio tabs preserve drafts and confirm closing dirty projects', async ({

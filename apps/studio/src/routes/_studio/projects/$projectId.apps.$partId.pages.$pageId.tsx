@@ -2,7 +2,9 @@ import { useQuery } from '@tanstack/react-query';
 import {
   ClientOnly,
   createFileRoute,
+  Navigate,
   Outlet,
+  redirect,
   useLocation,
   useRouter,
 } from '@tanstack/react-router';
@@ -21,12 +23,15 @@ import { updatePageSession, usePageSession } from '../-utils/studio-session';
 import { DesktopOnly } from './-components/editor/desktop-only';
 import { PageEditorForm } from './-components/editor/form';
 import { PausedPages } from './-components/paused-pages';
-import { pageQueryOptions } from './-utils/pages';
+import { pageQueryOptions, pagesQueryOptions } from './-utils/pages';
 import { isOpenApp } from './-utils/parts';
+import { encodePane, noSplit, splitSearch } from './-utils/split';
 
-// Selection, zoom and the focused pane are kept per page in the Studio
-// session instead, so they stay out of shared links.
+// Selection and zoom are kept per page in the Studio session instead, so
+// they stay out of shared links.
 const editorSearch = z.object({
+  // `split` and `pages` are from links made before split view moved to the
+  // project; they open the matching split.
   canvas: z.enum(['page', 'overview', 'split']).optional().catch(undefined),
   pages: z.array(z.string().uuid()).max(8).optional().catch(undefined),
   view: z.enum(['edit', 'preview']).optional().catch(undefined),
@@ -37,6 +42,36 @@ export const Route = createFileRoute(
   '/_studio/projects/$projectId/apps/$partId/pages/$pageId',
 )({
   validateSearch: editorSearch,
+  beforeLoad: ({ params, search }) => {
+    // Links from before split view moved to the project still open a split.
+    if (search.canvas === 'split') {
+      const beside = search.pages?.[0];
+      throw redirect({
+        to: '.',
+        search: (previous) => ({
+          ...previous,
+          canvas: undefined,
+          pages: undefined,
+          layout: 'halves',
+          slot: 0,
+          panes: [
+            beside
+              ? encodePane({ kind: 'page', part: params.partId, page: beside })
+              : null,
+          ],
+        }),
+        replace: true,
+      });
+    }
+
+    if (search.pages) {
+      throw redirect({
+        to: '.',
+        search: (previous) => ({ ...previous, pages: undefined }),
+        replace: true,
+      });
+    }
+  },
   loader: async ({ context, params }) => {
     const data = await loadStudioData(context.queryClient);
     const project = data.applications.find(
@@ -66,13 +101,8 @@ export const Route = createFileRoute(
 function PageEditor() {
   const { projectId, partId, pageId } = Route.useParams();
   const search = useLocation({ select: (location) => location.search });
-  const { view, inspector, canvas, pages } = editorSearch.parse(search);
-  const {
-    selection = [],
-    zoom,
-    sideZoom,
-    pane,
-  } = usePageSession(projectId, pageId);
+  const { view, inspector, canvas } = editorSearch.parse(search);
+  const { selection = [], zoom } = usePageSession(projectId, pageId);
   const node = selection.at(-1);
   const navigate = Route.useNavigate();
   const router = useRouter();
@@ -96,10 +126,47 @@ function PageEditor() {
   });
   const canvasView = canvas ?? defaultView;
   const isMobile = useIsMobile();
+  const split = splitSearch.parse(search);
+  const { layout } = split;
+  // Split view as the chosen default opens a split around the page.
+  const opensSplit = !canvas && !layout && defaultView === 'split';
+  const pages = useQuery({
+    ...pagesQueryOptions(projectId, partId),
+    enabled: opensSplit,
+  });
   const page = useQuery({
     ...pageQueryOptions(projectId, partId, pageId),
     enabled: supported && canEdit === true && !isMobile,
   });
+
+  if (opensSplit && pages.data && !isMobile) {
+    // A sole other page opens beside this one, and a sole page beside
+    // itself; otherwise the new pane offers a choice.
+    const others = pages.data.filter((item) => item.id !== pageId);
+    const beside =
+      others.length === 1
+        ? others[0]?.id
+        : pages.data.length === 1
+          ? pageId
+          : undefined;
+
+    return (
+      <Navigate
+        to='.'
+        replace
+        search={(previous) => ({
+          ...previous,
+          layout: 'halves',
+          slot: 0,
+          panes: [
+            beside
+              ? encodePane({ kind: 'page', part: partId, page: beside })
+              : null,
+          ],
+        })}
+      />
+    );
+  }
 
   return (
     <>
@@ -138,58 +205,39 @@ function PageEditor() {
             preview={view === 'preview'}
             inspector={inspector ?? 'open'}
             canvasMode={canvasView}
-            openPages={pages ?? []}
             zoom={zoom}
-            sideZoom={sideZoom}
-            focusedPane={pane ?? 'left'}
             selectedIds={selection}
-            onFocusPage={(id, pane, targetNode, mode) => {
+            onFocusPage={(id, targetNode) => {
               // The page being opened keeps its own selection unless a node
-              // is named. In Page view it keeps its own zoom too; otherwise
-              // the panes keep theirs while focus moves between them.
+              // is named. The overview keeps its zoom as focus moves.
               updatePageSession(projectId, id, {
-                pane,
-                ...((mode ?? canvasView) !== 'page' && { zoom, sideZoom }),
+                ...(canvasView === 'overview' && { zoom }),
                 ...(targetNode && { selection: [targetNode] }),
               });
 
+              // The page opens in the focused pane, so a split stays.
               void tabs.navigate(
                 router.buildLocation({
                   to: '/projects/$projectId/apps/$partId/pages/$pageId',
                   params: { projectId, partId, pageId: id },
-                  search: {
-                    canvas: mode ?? canvasView,
-                    pages: id === pageId ? pages : [pageId],
-                    inspector,
-                  },
+                  search: { ...split, canvas, inspector },
                 }).href,
               );
             }}
-            onCanvasMode={(canvas, companion) => {
-              updatePageSession(projectId, pageId, {
-                pane: 'left',
-                zoom: undefined,
-                sideZoom: undefined,
-              });
+            onCanvasMode={(next) => {
+              // Each view starts fitted, and choosing one ends a split.
+              updatePageSession(projectId, pageId, { zoom: undefined });
               void navigate({
                 resetScroll: false,
                 search: (previous) => ({
                   ...previous,
-                  canvas,
-                  pages: companion ? [companion] : [],
+                  ...noSplit,
+                  canvas: next,
                 }),
               });
             }}
-            onOpenPages={(pages) =>
-              void navigate({
-                resetScroll: false,
-                search: (previous) => ({ ...previous, pages }),
-              })
-            }
-            onZoom={(zoom, pane = 'left') =>
-              updatePageSession(projectId, pageId, {
-                [pane === 'right' ? 'sideZoom' : 'zoom']: zoom,
-              })
+            onZoom={(next) =>
+              updatePageSession(projectId, pageId, { zoom: next })
             }
             onSelection={(selection) =>
               updatePageSession(projectId, pageId, { selection })

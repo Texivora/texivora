@@ -45,8 +45,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { DndProvider } from 'react-dnd';
-import { MultiBackend } from 'react-dnd-multi-backend';
 import { z } from 'zod';
 import { getPage, savePage } from '../../../../../server/functions';
 import { StudioHeaderSlot } from '../../../-components/shell/header';
@@ -94,7 +92,7 @@ import {
   resizeCombinedShape,
   shapeOperationOf,
 } from '../../-utils/shapes';
-import { canvasBackends } from './canvas/backends';
+import { splitSearch } from '../../-utils/split';
 import { CanvasBoundary } from './canvas/boundary';
 import type { SelectionAction } from './canvas/menu';
 import { CanvasDragPreview } from './canvas/preview';
@@ -143,13 +141,9 @@ export function PageEditorForm({
   onInspector,
   onQuickInspector,
   canvasMode,
-  openPages,
   zoom,
   onCanvasMode,
-  onOpenPages,
   onZoom,
-  sideZoom,
-  focusedPane,
   onFocusPage,
   selectedIds,
   onSelection,
@@ -159,24 +153,12 @@ export function PageEditorForm({
   preview: boolean;
   inspector: 'open' | 'closed' | 'floating';
   canvasMode: 'page' | 'overview' | 'split';
-  openPages: string[];
   zoom?: number | undefined;
-  sideZoom?: number | undefined;
-  focusedPane: 'left' | 'right';
-  onFocusPage: (
-    id: string,
-    pane: 'left' | 'right',
-    node?: string,
-    mode?: 'page' | 'overview' | 'split',
-  ) => void;
+  onFocusPage: (id: string, node?: string) => void;
   selectedIds: string[];
   onSelection: (ids: string[]) => void;
-  onCanvasMode: (
-    mode: 'page' | 'overview' | 'split',
-    companion?: string,
-  ) => void;
-  onOpenPages: (pages: string[]) => void;
-  onZoom: (zoom: number | undefined, pane?: 'left' | 'right') => void;
+  onCanvasMode: (mode: 'page' | 'overview') => void;
+  onZoom: (zoom: number | undefined) => void;
   onSelect: (id: string) => void;
   onPreview: () => void;
   onInspector: (next?: 'open' | 'closed') => Promise<void>;
@@ -882,7 +864,7 @@ export function PageEditorForm({
       projectId={initialPage.applicationId}
       partId={initialPage.partId}
       pageId={initialPage.id}
-      onSelect={(id) => onFocusPage(id, focusedPane)}
+      onSelect={(id) => onFocusPage(id)}
     >
       <form.Field name='name'>
         {(field) => (
@@ -908,7 +890,7 @@ export function PageEditorForm({
   );
 
   return (
-    <DndProvider backend={MultiBackend} options={canvasBackends}>
+    <>
       <CanvasDragPreview />
       <form
         id={formId}
@@ -1084,13 +1066,9 @@ export function PageEditorForm({
               partId={initialPage.partId}
               pageId={initialPage.id}
               mode={canvasMode}
-              openPages={openPages}
               zoom={zoom}
-              sideZoom={sideZoom}
-              focusedPane={focusedPane}
               onFocusPage={onFocusPage}
               onMode={onCanvasMode}
-              onPages={onOpenPages}
               onZoom={onZoom}
               tool={tool}
             >
@@ -1118,7 +1096,11 @@ export function PageEditorForm({
                         partId: initialPage.partId,
                         pageId,
                       },
-                      search: { view: 'preview' },
+                      // The link opens in this pane, so a split stays.
+                      search: (previous) => ({
+                        ...splitSearch.parse(previous),
+                        view: 'preview',
+                      }),
                     }).href,
                   )
                 }
@@ -1216,6 +1198,6 @@ export function PageEditorForm({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </DndProvider>
+    </>
   );
 }

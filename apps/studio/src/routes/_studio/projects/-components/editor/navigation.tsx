@@ -14,10 +14,11 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@texivora/ui/components/select';
-import { Plus, SquareArrowOutUpRight, Trash2 } from 'lucide-react';
+import { Columns2, Plus, SquareArrowOutUpRight, Trash2 } from 'lucide-react';
 import { useState } from 'react';
 import { NewTabLink } from '../../../-components/tabs/new-tab-link';
 import { pagesQueryOptions } from '../../-utils/pages';
+import { SplitLink } from '../split/split-link';
 import { PageDeletion } from './page-deletion';
 
 type DeletingPage = { id: string; name: string; revision: number };
@@ -164,6 +165,15 @@ export function PageNavigation({
                     <SquareArrowOutUpRight />
                     Open in new tab
                   </NewTabLink>
+                </ContextMenuItem>
+                <ContextMenuItem asChild className='cursor-pointer'>
+                  <SplitLink
+                    projectId={projectId}
+                    pane={{ kind: 'page', part: partId, page: page.id }}
+                  >
+                    <Columns2 />
+                    Open in split view
+                  </SplitLink>
                 </ContextMenuItem>
                 {deletable && (
                   <ContextMenuItem

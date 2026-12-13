@@ -1,9 +1,9 @@
-import { useForm, useStore } from '@tanstack/react-form';
 import { useQuery } from '@tanstack/react-query';
 import { type PageNode, pageDocument } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import type { getPage } from '../../../../../server/functions';
 import { useStudioTabs } from '../../../-components/tabs/state';
+import { usePageSession } from '../../../-utils/studio-session';
 import {
   pageHistory,
   recordChange,
@@ -110,15 +110,15 @@ function CompanionEditor({
 }) {
   const tabs = useStudioTabs();
   const key = `${initialPage.applicationId}/${initialPage.id}`;
-  const cached = tabs.getDraft(key);
+  // The page's draft is read as it changes, so this board follows edits
+  // made to the same page in another pane.
+  const { draft } = usePageSession(initialPage.applicationId, initialPage.id);
   const saved = pageFormValues(initialPage);
   // Drafts from before page details existed lack them.
-  const baseline = { ...saved, ...cached?.baseline };
-  const revision = cached?.revision ?? initialPage.revision;
-  const form = useForm({
-    defaultValues: { ...baseline, ...cached?.values },
-  });
-  const document = useStore(form.store, (state) => state.values.document);
+  const baseline = { ...saved, ...draft?.baseline };
+  const revision = draft?.revision ?? initialPage.revision;
+  const values = { ...baseline, ...draft?.values };
+  const document = values.document;
 
   function update(next: typeof document, selected?: string) {
     const parsed = pageDocument.safeParse(fitCombinedShapes(next));
@@ -126,9 +126,8 @@ function CompanionEditor({
     if (parsed.success) {
       // Edits here can be undone once this page is the one being edited.
       setPageHistory(key, recordChange(pageHistory(key), document));
-      form.setFieldValue('document', parsed.data);
       tabs.setDraft(key, {
-        values: { ...form.state.values, document: parsed.data },
+        values: { ...values, document: parsed.data },
         baseline,
         revision,
         selection: selected ? [selected] : [],

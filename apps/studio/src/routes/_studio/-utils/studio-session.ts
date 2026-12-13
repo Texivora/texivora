@@ -24,9 +24,6 @@ const pageSession = z.object({
   /** The selected elements, the last one being the one inspected. */
   selection: z.array(nodeId).max(100).optional(),
   zoom: zoom.optional(),
-  /** The zoom of the page shown beside this one in split view. */
-  sideZoom: zoom.optional(),
-  pane: z.enum(['left', 'right']).optional(),
   /** Unsaved changes, kept while switching tabs and across reloads. */
   draft: pageDraft.optional(),
   /** Where the page's board sits in the overview. */

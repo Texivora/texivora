@@ -340,8 +340,20 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
     switching.current = true;
     traversing.current = false;
 
+    // A tab's href is its whole location. Naming each current search key the
+    // href leaves out as undefined stops search middlewares, such as the
+    // project's split, from carrying them over.
+    const url = new URL(href, window.location.origin);
+    const cleared = Object.fromEntries(
+      Object.keys(router.state.location.search).map((key) => [key, undefined]),
+    );
+
     try {
-      await router.navigate({ href });
+      await router.navigate({
+        to: url.pathname as '/',
+        search: { ...cleared, ...router.options.parseSearch(url.search) },
+        hash: url.hash.slice(1),
+      });
     } finally {
       switching.current = false;
     }

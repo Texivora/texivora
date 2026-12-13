@@ -235,21 +235,30 @@ test('overview preserves drafts while adding, drawing, moving and deleting pages
   await page
     .getByRole('button', { name: 'Open About in split view', exact: true })
     .click();
-  await expect(page.getByLabel('Page canvas', { exact: true })).toHaveCount(2);
+  await expect(
+    page.getByRole('region', { name: 'Left canvas', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('region', { name: 'Right canvas', exact: true }),
+  ).toBeVisible();
+  // Open in split view puts Home in the pane not being edited.
   await page
-    .getByRole('combobox', { name: 'Right pane page', exact: true })
+    .getByRole('navigation', { name: 'Pages' })
+    .getByRole('link', { name: 'Home', exact: true })
+    .click({ button: 'right' });
+  await page
+    .getByRole('menuitem', { name: 'Open in split view', exact: true })
     .click();
-  await page.getByRole('option', { name: 'Home', exact: true }).click();
   await expect(
     page
       .getByRole('region', { name: 'Right canvas', exact: true })
       .getByText('Unsaved Home heading', { exact: true }),
   ).toBeVisible();
   await page
-    .getByRole('button', { name: 'Close right pane', exact: true })
+    .getByRole('button', { name: 'Close Home pane', exact: true })
     .click();
   await expect(
-    page.getByRole('group', { name: 'Split canvas panes', exact: true }),
+    page.getByRole('group', { name: 'Split view', exact: true }),
   ).toHaveCount(0);
   await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(
     'About',

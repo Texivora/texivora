@@ -78,7 +78,6 @@ export function PageCreation({
             search: (previous) => ({
               ...previous,
               panel: undefined,
-              pages: [],
               canvas: canvasMode ?? 'page',
             }),
           }).href,
