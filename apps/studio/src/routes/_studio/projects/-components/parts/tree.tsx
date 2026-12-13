@@ -5,7 +5,12 @@ import { Archive, Pencil } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { useState } from 'react';
 import type { listProjects } from '../../../../../server/functions';
-import { openParts, selectedApp, sortParts } from '../../-utils/parts';
+import {
+  openParts,
+  partDetails,
+  selectedApp,
+  sortParts,
+} from '../../-utils/parts';
 import { ArchivePart } from './archive-part';
 import { PartIcon } from './part-icon';
 import {
@@ -46,54 +51,62 @@ export function PartTree({
   return (
     <nav aria-label='Parts' className='mb-5'>
       <ul>
-        {parts.map((part) => (
-          <PartRow key={part.id}>
-            <PartRowHeader>
-              {isAppPart(part.kind) ? (
-                <PartRowButton active={part.id === selectedId}>
-                  <Link
-                    to='/projects/$projectId/apps/$partId'
-                    params={{ projectId: project.id, partId: part.id }}
-                    search={{}}
-                  >
-                    <PartIcon kind={part.kind} />
+        {parts.map((part) => {
+          const Icon = partDetails[part.kind].icon;
+
+          return (
+            <PartRow key={part.id}>
+              <PartRowHeader>
+                {isAppPart(part.kind) ? (
+                  <PartRowButton active={part.id === selectedId}>
+                    <Link
+                      to='/projects/$projectId/apps/$partId'
+                      params={{ projectId: project.id, partId: part.id }}
+                      search={{}}
+                    >
+                      <PartIcon>
+                        <Icon />
+                      </PartIcon>
+                      <PartRowName>{part.name}</PartRowName>
+                    </Link>
+                  </PartRowButton>
+                ) : (
+                  <PartRowLabel>
+                    <PartIcon>
+                      <Icon />
+                    </PartIcon>
                     <PartRowName>{part.name}</PartRowName>
-                  </Link>
-                </PartRowButton>
-              ) : (
-                <PartRowLabel>
-                  <PartIcon kind={part.kind} />
-                  <PartRowName>{part.name}</PartRowName>
-                  <PartRowBadge>Coming soon</PartRowBadge>
-                </PartRowLabel>
-              )}
-              {manage && (
-                <PartRowActions aria-label={`${part.name} actions`}>
-                  <DropdownMenuItem
-                    className='cursor-pointer'
-                    onSelect={() => setRenaming(part)}
-                  >
-                    <Pencil className='size-4' />
-                    Rename
-                  </DropdownMenuItem>
-                  {/* A project keeps at least one open part. */}
-                  {parts.length > 1 && (
+                    <PartRowBadge>Coming soon</PartRowBadge>
+                  </PartRowLabel>
+                )}
+                {manage && (
+                  <PartRowActions aria-label={`${part.name} actions`}>
                     <DropdownMenuItem
                       className='cursor-pointer'
-                      onSelect={() => setArchiving(part)}
+                      onSelect={() => setRenaming(part)}
                     >
-                      <Archive className='size-4' />
-                      Archive
+                      <Pencil className='size-4' />
+                      Rename
                     </DropdownMenuItem>
-                  )}
-                </PartRowActions>
+                    {/* A project keeps at least one open part. */}
+                    {parts.length > 1 && (
+                      <DropdownMenuItem
+                        className='cursor-pointer'
+                        onSelect={() => setArchiving(part)}
+                      >
+                        <Archive className='size-4' />
+                        Archive
+                      </DropdownMenuItem>
+                    )}
+                  </PartRowActions>
+                )}
+              </PartRowHeader>
+              {part.id === selectedId && children && (
+                <PartRowContent>{children}</PartRowContent>
               )}
-            </PartRowHeader>
-            {part.id === selectedId && children && (
-              <PartRowContent>{children}</PartRowContent>
-            )}
-          </PartRow>
-        ))}
+            </PartRow>
+          );
+        })}
       </ul>
       {renaming && (
         <RenamePart
