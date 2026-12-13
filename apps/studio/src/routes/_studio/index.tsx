@@ -1,4 +1,4 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, Link } from '@tanstack/react-router';
 import { BrandMark } from '@texivora/ui/components/brand-mark';
 import { Button } from '@texivora/ui/components/button';
 import { FolderOpen, Layers, Plus, Search } from 'lucide-react';
@@ -58,17 +58,16 @@ export function StudioHome() {
           </Button>
         </div>
         {recent.length > 0 && (
-          <section className='space-y-3'>
-            <h2 className='text-sm font-medium text-muted-foreground'>
+          <section aria-labelledby='studio-recent' className='space-y-3'>
+            <h2
+              id='studio-recent'
+              className='text-sm font-medium text-muted-foreground'
+            >
               Recent
             </h2>
             <div className='space-y-1'>
               {recent.map((href) => (
-                <RecentItem
-                  key={href}
-                  href={href}
-                  onOpen={() => void tabs.navigate(href)}
-                />
+                <RecentItem key={href} href={href} />
               ))}
             </div>
           </section>
@@ -86,18 +85,20 @@ export function StudioHome() {
   );
 }
 
-function RecentItem({ href, onOpen }: { href: string; onOpen: () => void }) {
+function RecentItem({ href }: { href: string }) {
   const { name, context, icon } = useResourceLabel(href);
 
   return (
     <Button
+      asChild
       variant='ghost'
       className='flex w-full cursor-pointer justify-start gap-3'
-      onClick={onOpen}
     >
-      {icon}
-      <span>{name}</span>
-      <span className='ml-auto text-xs text-muted-foreground'>{context}</span>
+      <Link to={href}>
+        {icon}
+        <span>{name}</span>
+        <span className='ml-auto text-xs text-muted-foreground'>{context}</span>
+      </Link>
     </Button>
   );
 }

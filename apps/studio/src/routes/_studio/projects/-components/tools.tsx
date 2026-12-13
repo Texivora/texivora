@@ -10,7 +10,7 @@ import { History, Plus, SquareArrowOutUpRight } from 'lucide-react';
 import type { listProjects } from '../../../../server/functions';
 import { ApplicationIcon } from '../../-components/projects/icon';
 import { StudioLayersTarget } from '../../-components/shell/header';
-import { useStudioTabs } from '../../-components/tabs/state';
+import { NewTabLink } from '../../-components/tabs/new-tab-link';
 import { projectTools, selectedApp, showsParts } from '../-utils/parts';
 import { PageNavigation } from './editor/navigation';
 import { PartTree } from './parts/tree';
@@ -27,7 +27,6 @@ export function ProjectTools({
   // The open app's pages, or the first app's outside the page editor.
   const { partId } = useParams({ strict: false });
   const app = selectedApp(project.parts, partId);
-  const tabs = useStudioTabs();
   const pages = canManage && app && (
     <>
       <PageNavigation
@@ -56,16 +55,13 @@ export function ProjectTools({
             </Button>
           </ContextMenuTrigger>
           <ContextMenuContent>
-            <ContextMenuItem
-              className='cursor-pointer'
-              onSelect={() =>
-                void tabs.openTab(
-                  `/projects/${project.id}/apps/${app.id}/releases`,
-                )
-              }
-            >
-              <SquareArrowOutUpRight />
-              Open in new tab
+            <ContextMenuItem asChild className='cursor-pointer'>
+              <NewTabLink
+                href={`/projects/${project.id}/apps/${app.id}/releases`}
+              >
+                <SquareArrowOutUpRight />
+                Open in new tab
+              </NewTabLink>
             </ContextMenuItem>
           </ContextMenuContent>
         </ContextMenu>

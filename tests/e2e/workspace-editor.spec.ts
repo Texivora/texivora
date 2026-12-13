@@ -384,14 +384,28 @@ test('tabs per resource share page drafts and survive a reload', async ({
     .getByRole('complementary', { name: 'Project tools', exact: true })
     .getByRole('link', { name: 'Releases', exact: true })
     .click({ button: 'right' });
-  await page
-    .getByRole('menuitem', { name: 'Open in new tab', exact: true })
-    .click();
+  const openReleases = page.getByRole('menuitem', {
+    name: 'Open in new tab',
+    exact: true,
+  });
+  // It stays a real link, so the browser can copy or open it too.
+  await expect(openReleases).toHaveAttribute('href', /\/releases$/);
+  await openReleases.click();
   // Names are unique, so the project is left out of this tab's name.
   const releasesTab = tablist.getByRole('tab', {
     name: 'Releases',
     exact: true,
   });
+  await expect(releasesTab).toHaveAttribute('aria-selected', 'true');
+  await expect(homeTabs).toHaveCount(2);
+
+  // Back returns to the tab the entry belongs to and leaves Releases open.
+  await page.goBack();
+  await expect(homeTabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+  await expect(releasesTab).toHaveCount(1);
+  await expect(homeTabs).toHaveCount(2);
+  // Forward shows Releases in its own tab again.
+  await page.goForward();
   await expect(releasesTab).toHaveAttribute('aria-selected', 'true');
   await expect(homeTabs).toHaveCount(2);
 

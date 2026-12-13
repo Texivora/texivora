@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import {
   isStudioPath,
+  resourceKey,
   tabHref,
   tabProject,
   tabResource,
@@ -60,6 +61,21 @@ describe('Studio tab locations', () => {
     expect(tabResource('/projects')).toEqual({ kind: 'projects' });
     expect(tabProject(`/projects/${id}/apps/web/releases`)).toBe(id);
     expect(tabProject('/projects')).toBeUndefined();
+  });
+
+  it('keeps the Releases list and each release as separate resources', () => {
+    const id = '00000000-0000-4000-8000-000000000001';
+    const releases = `/projects/${id}/apps/web/releases`;
+
+    expect(resourceKey(`${releases}?status=failed`)).toBe(
+      resourceKey(releases),
+    );
+    expect(resourceKey(`${releases}?release=r1`)).not.toBe(
+      resourceKey(releases),
+    );
+    expect(resourceKey(`${releases}?release=r1`)).not.toBe(
+      resourceKey(`${releases}?release=r2`),
+    );
   });
 
   it('opens only Studio paths in Studio tabs', () => {

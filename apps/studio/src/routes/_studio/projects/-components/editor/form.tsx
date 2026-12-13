@@ -320,7 +320,10 @@ export function PageEditorForm({
   const blocker = useBlocker({
     shouldBlockFn: ({ current, next }) =>
       dirty && !tabs.isSwitching() && current.pathname !== next.pathname,
-    enableBeforeUnload: dirty,
+    // Drafts are kept as tab drafts, and the Studio shell warns before the
+    // browser leaves with any, so a refresh Studio confirmed is not asked
+    // about twice.
+    enableBeforeUnload: false,
     withResolver: true,
   });
 

@@ -4,7 +4,7 @@ import { DropdownMenuItem } from '@texivora/ui/components/dropdown-menu';
 import { Archive, Pencil, SquareArrowOutUpRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { listProjects } from '../../../../../server/functions';
-import { useStudioTabs } from '../../../-components/tabs/state';
+import { NewTabLink } from '../../../-components/tabs/new-tab-link';
 import { openParts, partDetails, sortParts } from '../../-utils/parts';
 import { PartIcon } from './part-icon';
 import {
@@ -41,7 +41,6 @@ export function PartTree({
   children?: ReactNode;
 }) {
   const parts = sortParts(openParts(project.parts));
-  const tabs = useStudioTabs();
 
   return (
     <nav aria-label='Parts' className='mb-5'>
@@ -81,16 +80,13 @@ export function PartTree({
                 {(manage || (open && isAppPart(part.kind))) && (
                   <PartRowActions aria-label={`${part.name} actions`}>
                     {open && isAppPart(part.kind) && (
-                      <DropdownMenuItem
-                        className='cursor-pointer'
-                        onSelect={() =>
-                          void tabs.openTab(
-                            `/projects/${project.id}/apps/${part.id}`,
-                          )
-                        }
-                      >
-                        <SquareArrowOutUpRight className='size-4' />
-                        Open in new tab
+                      <DropdownMenuItem asChild className='cursor-pointer'>
+                        <NewTabLink
+                          href={`/projects/${project.id}/apps/${part.id}`}
+                        >
+                          <SquareArrowOutUpRight className='size-4' />
+                          Open in new tab
+                        </NewTabLink>
                       </DropdownMenuItem>
                     )}
                     {manage && (

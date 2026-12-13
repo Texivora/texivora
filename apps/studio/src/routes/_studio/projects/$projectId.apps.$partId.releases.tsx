@@ -10,7 +10,7 @@ import {
 import { Spinner } from '@texivora/ui/components/spinner';
 import { SquareArrowOutUpRight } from 'lucide-react';
 import { z } from 'zod';
-import { useStudioTabs } from '../-components/tabs/state';
+import { NewTabLink } from '../-components/tabs/new-tab-link';
 import { LiveDot } from './-components/live-dot';
 import {
   ReleaseList,
@@ -48,7 +48,6 @@ export const Route = createFileRoute(
 function Releases() {
   const { projectId, partId } = Route.useParams();
   const { release: releaseId, page } = Route.useSearch();
-  const tabs = useStudioTabs();
   const releases = useQuery(
     releasesQueryOptions(projectId, partId, allReleases),
   );
@@ -152,16 +151,13 @@ function Releases() {
                   </ReleaseListLink>
                 </ContextMenuTrigger>
                 <ContextMenuContent>
-                  <ContextMenuItem
-                    className='cursor-pointer'
-                    onSelect={() =>
-                      void tabs.openTab(
-                        `/projects/${projectId}/apps/${partId}/releases?release=${release.id}`,
-                      )
-                    }
-                  >
-                    <SquareArrowOutUpRight />
-                    Open in new tab
+                  <ContextMenuItem asChild className='cursor-pointer'>
+                    <NewTabLink
+                      href={`/projects/${projectId}/apps/${partId}/releases?release=${release.id}`}
+                    >
+                      <SquareArrowOutUpRight />
+                      Open in new tab
+                    </NewTabLink>
                   </ContextMenuItem>
                 </ContextMenuContent>
               </ContextMenu>

@@ -9,6 +9,8 @@ const studioTab = z.object({
 const storedTabs = z.object({
   tabs: z.array(studioTab).max(100),
   current: z.string().optional(),
+  /** The tab that showed each browser history entry, by entry key. */
+  entries: z.record(z.string().max(64), z.string().max(64)).optional(),
 });
 
 export type StudioTab = z.infer<typeof studioTab>;
@@ -34,6 +36,9 @@ export function storeTabs(tabs: StoredTabs) {
     // Storage is blocked or full; tabs last until the page reloads.
   }
 }
+
+/** The most history entries whose tabs are remembered. */
+export const maxEntries = 200;
 
 export function createTabId() {
   return crypto.randomUUID();

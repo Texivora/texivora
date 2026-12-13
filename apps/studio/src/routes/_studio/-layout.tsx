@@ -35,7 +35,7 @@ import {
 } from './-components/pages/skeleton';
 import { StudioFrame } from './-components/shell/frame';
 import { StudioHeaderSlot } from './-components/shell/header';
-import { useStudioTabs } from './-components/tabs/state';
+import { NewTabLink } from './-components/tabs/new-tab-link';
 
 function LoadingStatus({
   label,
@@ -348,11 +348,9 @@ export const studioLayouts = defineResourceLayout.withShell({
 export const { createResourceLayout, createResourceConfig } = studioLayouts;
 
 function OpenInNewTab({ href }: { href: string }) {
-  const tabs = useStudioTabs();
-
   return (
-    <DropdownMenuItem onSelect={() => void tabs.openTab(href)}>
-      Open in new tab
+    <DropdownMenuItem asChild>
+      <NewTabLink href={href}>Open in new tab</NewTabLink>
     </DropdownMenuItem>
   );
 }

@@ -172,4 +172,24 @@ test('refreshing with unsaved changes asks first @polish', async ({ page }) => {
   await dialog.getByRole('button', { name: 'Cancel', exact: true }).click();
   expect(loads).toBe(0);
   await expect(page.getByLabel('Text content')).toHaveValue('Unsaved text');
+
+  // Confirming refreshes at once, without the browser asking again, and the
+  // draft comes back.
+  let browserPrompts = 0;
+  page.on('dialog', (prompt) => {
+    browserPrompts += 1;
+    void prompt.accept();
+  });
+  await page
+    .getByRole('button', {
+      name: 'Refresh to update Studio to version 99.0.0',
+      exact: true,
+    })
+    .click();
+  const reloaded = page.waitForEvent('load');
+  await dialog.getByRole('button', { name: 'Refresh', exact: true }).click();
+  await reloaded;
+  await waitForHydration(page);
+  expect(browserPrompts).toBe(0);
+  await expect(page.getByLabel('Text content')).toHaveValue('Unsaved text');
 });

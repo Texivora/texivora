@@ -52,6 +52,14 @@ export function tabResource(href: string): TabResource {
     : { kind: 'projects' };
 }
 
+/**
+ * Identifies a resource, so two links to it count once. The Releases list
+ * and each release are separate resources; filters are not part of it.
+ */
+export function resourceKey(href: string) {
+  return JSON.stringify(tabResource(href));
+}
+
 /** The project a tab shows a resource of, if any. */
 export function tabProject(href: string) {
   const resource = tabResource(href);

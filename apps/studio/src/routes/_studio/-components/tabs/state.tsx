@@ -17,9 +17,10 @@ import {
   updatePageSession,
 } from '../../-utils/studio-session';
 import { forgetPageHistories } from '../../projects/-utils/history';
-import { isStudioPath, tabHref, tabProject } from './location';
+import { isStudioPath, resourceKey, tabHref, tabProject } from './location';
 import {
   createTabId,
+  maxEntries,
   readStoredTabs,
   type StudioTab,
   storeTabs,
@@ -28,6 +29,8 @@ import {
 export type { PageDraft, StudioTab };
 /** Where the command menu opens what is chosen. */
 export type CommandTarget = 'current' | 'new';
+/** The keys the router stores on a browser history entry. */
+type EntryState = { __TSR_key?: string; key?: string } | null | undefined;
 
 const TabsContext = createContext<{
   tabs: StudioTab[];
@@ -44,6 +47,11 @@ const TabsContext = createContext<{
   /** Opens a new tab after the current one and shows it. */
   openTab: (href: string) => Promise<void>;
   select: (id: string) => Promise<void>;
+  /**
+   * Whether a navigation switches tabs, so it leaves the current tab's
+   * drafts in place. This includes browser Back and Forward to an entry
+   * another tab showed.
+   */
   isSwitching: () => boolean;
   discardProject: (projectId: string) => void;
   /** Whether closing a tab would forget its project's session. */
@@ -68,8 +76,9 @@ function pageSessionOf(key: string) {
   return readPageSession(projectId, pageId);
 }
 
-function pathOf(href: string) {
-  return href.split(/[?#]/)[0] ?? href;
+/** The key the router gives a browser history entry. */
+function entryKey(state: EntryState) {
+  return state?.__TSR_key ?? state?.key;
 }
 
 /** A same-origin Studio link that a click on `target` follows, if any. */
@@ -117,6 +126,11 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
   const switching = useRef(false);
   const reloading = useRef(false);
   const restoring = useRef(false);
+  // The tab that showed each history entry, so Back and Forward return to
+  // that tab instead of replacing the current one.
+  const entries = useRef<Record<string, string>>({});
+  // Whether the browser is moving through history rather than navigating.
+  const traversing = useRef(false);
   // Set at once, so a navigation started right after knows its tab.
   const currentRef = useRef(currentId);
 
@@ -125,14 +139,10 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
     setCurrentId(id);
   }
 
-  const restore = useEffectEvent(() => {
-    if (restoring.current) {
-      return;
-    }
-
-    restoring.current = true;
+  /** Brings back the tabs stored before a reload. */
+  function restoreTabs() {
     const stored = readStoredTabs();
-    setRestored(true);
+    entries.current = { ...stored?.entries, ...entries.current };
 
     if (!stored?.tabs.length) {
       return;
@@ -158,6 +168,18 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
         : [...stored.tabs, { id, href }],
     );
     setCurrent(id);
+  }
+
+  const restore = useEffectEvent(() => {
+    if (restoring.current) {
+      return;
+    }
+
+    restoring.current = true;
+    restoreTabs();
+    // The entry Studio opened on belongs to the tab it restored.
+    remember(window.history.state);
+    setRestored(true);
   });
 
   // Drafts and tabs outlive reloads in session storage. They are read after
@@ -174,9 +196,38 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
 
   useEffect(() => {
     if (restored) {
-      storeTabs({ tabs, current: currentId });
+      storeTabs({ tabs, current: currentId, entries: entries.current });
     }
   }, [restored, tabs, currentId]);
+
+  /** The open tab that showed a history entry, if it is still open. */
+  function entryTab(state: EntryState) {
+    const key = entryKey(state);
+    const id = key ? entries.current[key] : undefined;
+
+    return id && tabs.some((tab) => tab.id === id) ? id : undefined;
+  }
+
+  /** Records that the current tab shows a history entry. */
+  function remember(state: EntryState) {
+    const key = entryKey(state);
+
+    if (!key || !currentRef.current) {
+      return;
+    }
+
+    const next: Record<string, string> = {
+      ...entries.current,
+      [key]: currentRef.current,
+    };
+    const keys = Object.keys(next);
+
+    for (const old of keys.slice(0, Math.max(0, keys.length - maxEntries))) {
+      delete next[old];
+    }
+
+    entries.current = next;
+  }
 
   useEffect(() => {
     if (dirtyKeys.size === 0) {
@@ -205,16 +256,23 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
 
     if (current.pathname === '/' || current.pathname.startsWith('/settings')) {
       switching.current = false;
+      traversing.current = false;
 
       return;
     }
 
     const href = tabHref(current.href);
-    const id = currentRef.current ?? createTabId();
+    // Back and Forward return to the tab that showed the entry. Other
+    // navigation stays in the current tab, even when it keeps the entry.
+    const owner = traversing.current ? entryTab(current.state) : undefined;
+    const id = owner ?? currentRef.current ?? createTabId();
+    traversing.current = false;
 
-    if (!currentRef.current) {
+    if (currentRef.current !== id) {
       setCurrent(id);
     }
+
+    remember(current.state);
 
     setTabs((previous) =>
       previous.some((tab) => tab.id === id)
@@ -226,7 +284,7 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
       setRecent((previous) =>
         [
           href,
-          ...previous.filter((item) => pathOf(item) !== current.pathname),
+          ...previous.filter((item) => resourceKey(item) !== resourceKey(href)),
         ].slice(0, 8),
       );
     }
@@ -235,6 +293,15 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
   });
 
   useEffect(() => router.subscribe('onResolved', () => resolve()), [router]);
+
+  useEffect(
+    () =>
+      router.history.subscribe(({ action }) => {
+        traversing.current =
+          action.type !== 'PUSH' && action.type !== 'REPLACE';
+      }),
+    [router],
+  );
 
   function setDraft(key: string, draft: PageDraft | undefined) {
     const dirty =
@@ -262,6 +329,7 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
 
   async function navigate(href: string) {
     switching.current = true;
+    traversing.current = false;
 
     try {
       await router.navigate({ href });
@@ -398,7 +466,12 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
         navigate,
         openTab,
         select,
-        isSwitching: () => switching.current,
+        isSwitching: () => {
+          // During Back and Forward, the browser is already on the entry.
+          const owner = entryTab(window.history.state);
+
+          return switching.current || (!!owner && owner !== currentRef.current);
+        },
         discardProject,
         isLastOfProject,
         close,
