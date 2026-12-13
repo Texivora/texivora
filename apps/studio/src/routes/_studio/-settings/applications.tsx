@@ -67,7 +67,6 @@ export function ApplicationSettings() {
             id='project-canvas-view'
             value={application.canvasView}
             inheritLabel='Workspace default'
-            description='The view pages in this project open in.'
             onSave={async (canvasView) => {
               await setProjectCanvasView({
                 data: { id: application.id, canvasView },
@@ -76,7 +75,9 @@ export function ApplicationSettings() {
                 queryKey: applicationQueryOptions().queryKey,
               });
             }}
-          />
+          >
+            The view pages in this project open in.
+          </CanvasViewSetting>
         </SettingsSection>
         <SettingsSection aria-labelledby='project-sharing-title'>
           <SettingsTitle

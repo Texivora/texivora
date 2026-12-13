@@ -1,20 +1,38 @@
-import type { ReactNode } from 'react';
+import { cn } from '@texivora/ui/lib/utils';
+import { type ComponentProps, createContext, useContext, useId } from 'react';
 
-/** A titled group of inspector rows. */
+const SectionTitleId = createContext<string | undefined>(undefined);
+
+/** A group of inspector rows, named by its InspectorSectionTitle. */
 export function InspectorSection({
-  title,
-  label = title,
-  children,
-}: {
-  title: string;
-  /** The accessible name, when it differs from the title. */
-  label?: string;
-  children: ReactNode;
-}) {
+  className,
+  ...props
+}: ComponentProps<'section'>) {
+  const titleId = useId();
+
   return (
-    <section aria-label={label} className='space-y-1 px-4 py-3'>
-      <h3 className='pb-1 text-xs font-semibold'>{title}</h3>
-      {children}
-    </section>
+    <SectionTitleId value={titleId}>
+      <section
+        // A given aria-label names the section instead of its title.
+        aria-labelledby={props['aria-label'] ? undefined : titleId}
+        className={cn('space-y-1 px-4 py-3', className)}
+        {...props}
+      />
+    </SectionTitleId>
+  );
+}
+
+export function InspectorSectionTitle({
+  className,
+  ...props
+}: ComponentProps<'h3'>) {
+  const id = useContext(SectionTitleId);
+
+  return (
+    <h3
+      id={id}
+      className={cn('pb-1 text-xs font-semibold', className)}
+      {...props}
+    />
   );
 }

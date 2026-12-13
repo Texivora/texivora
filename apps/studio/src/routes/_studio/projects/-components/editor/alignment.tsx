@@ -1,10 +1,9 @@
-import type { HotkeyChord } from '@tanstack/react-hotkeys';
-import { Button } from '@texivora/ui/components/button';
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@texivora/ui/components/tooltip';
+import { cn } from '@texivora/ui/lib/utils';
 import {
   AlignCenterHorizontal,
   AlignCenterVertical,
@@ -14,82 +13,26 @@ import {
   AlignStartHorizontal,
   AlignStartVertical,
   AlignVerticalDistributeCenter,
-  type LucideIcon,
 } from 'lucide-react';
+import type { ComponentProps } from 'react';
 import { studioKeys } from '../../../-utils/keybindings';
 import type { ArrangeAction } from '../../-utils/alignment';
 import { Shortcut } from './shortcut';
-
-type ArrangeButton = {
-  action: ArrangeAction;
-  label: string;
-  icon: LucideIcon;
-  hotkey: HotkeyChord;
-};
-
-const alignments: ArrangeButton[] = [
-  {
-    action: 'align-left',
-    label: 'Align left',
-    icon: AlignStartVertical,
-    hotkey: studioKeys.alignLeft,
-  },
-  {
-    action: 'align-center',
-    label: 'Align horizontal centers',
-    icon: AlignCenterVertical,
-    hotkey: studioKeys.alignCenter,
-  },
-  {
-    action: 'align-right',
-    label: 'Align right',
-    icon: AlignEndVertical,
-    hotkey: studioKeys.alignRight,
-  },
-  {
-    action: 'align-top',
-    label: 'Align top',
-    icon: AlignStartHorizontal,
-    hotkey: studioKeys.alignTop,
-  },
-  {
-    action: 'align-middle',
-    label: 'Align vertical centers',
-    icon: AlignCenterHorizontal,
-    hotkey: studioKeys.alignMiddle,
-  },
-  {
-    action: 'align-bottom',
-    label: 'Align bottom',
-    icon: AlignEndHorizontal,
-    hotkey: studioKeys.alignBottom,
-  },
-];
-
-const distributions: ArrangeButton[] = [
-  {
-    action: 'distribute-horizontal',
-    label: 'Distribute horizontally',
-    icon: AlignHorizontalDistributeCenter,
-    hotkey: studioKeys.distributeHorizontal,
-  },
-  {
-    action: 'distribute-vertical',
-    label: 'Distribute vertically',
-    icon: AlignVerticalDistributeCenter,
-    hotkey: studioKeys.distributeVertical,
-  },
-];
+import { ToolButton } from './tool-button';
 
 /**
  * Aligns the selection: one element to its parent, several to each other.
  * Distributing needs at least three elements.
  */
 export function AlignmentBar({
+  role = 'toolbar',
+  'aria-label': label = 'Alignment',
+  className,
   count,
   disabled,
   onAction,
-}: {
+  ...props
+}: ComponentProps<'div'> & {
   /** How many selected elements can move. */
   count: number;
   disabled: boolean;
@@ -97,35 +40,131 @@ export function AlignmentBar({
 }) {
   return (
     <div
-      role='toolbar'
-      aria-label='Alignment'
-      className='flex items-center justify-between gap-0.5'
+      role={role}
+      aria-label={label}
+      className={cn('flex items-center justify-between gap-0.5', className)}
+      {...props}
     >
-      {[...alignments, ...distributions].map((item) => (
-        <Tooltip key={item.action}>
-          <TooltipTrigger asChild>
-            <Button
-              type='button'
-              variant='ghost'
-              size='icon-xs'
-              aria-label={item.label}
-              disabled={
-                disabled ||
-                count === 0 ||
-                (item.action.startsWith('distribute') && count < 3)
-              }
-              className='cursor-pointer'
-              onClick={() => onAction(item.action)}
-            >
-              <item.icon />
-            </Button>
-          </TooltipTrigger>
-          <TooltipContent>
-            {item.label}
-            <Shortcut hotkey={item.hotkey} />
-          </TooltipContent>
-        </Tooltip>
-      ))}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <ToolButton
+            aria-label='Align left'
+            disabled={disabled || count === 0}
+            onClick={() => onAction('align-left')}
+          >
+            <AlignStartVertical />
+          </ToolButton>
+        </TooltipTrigger>
+        <TooltipContent>
+          Align left
+          <Shortcut hotkey={studioKeys.alignLeft} />
+        </TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <ToolButton
+            aria-label='Align horizontal centers'
+            disabled={disabled || count === 0}
+            onClick={() => onAction('align-center')}
+          >
+            <AlignCenterVertical />
+          </ToolButton>
+        </TooltipTrigger>
+        <TooltipContent>
+          Align horizontal centers
+          <Shortcut hotkey={studioKeys.alignCenter} />
+        </TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <ToolButton
+            aria-label='Align right'
+            disabled={disabled || count === 0}
+            onClick={() => onAction('align-right')}
+          >
+            <AlignEndVertical />
+          </ToolButton>
+        </TooltipTrigger>
+        <TooltipContent>
+          Align right
+          <Shortcut hotkey={studioKeys.alignRight} />
+        </TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <ToolButton
+            aria-label='Align top'
+            disabled={disabled || count === 0}
+            onClick={() => onAction('align-top')}
+          >
+            <AlignStartHorizontal />
+          </ToolButton>
+        </TooltipTrigger>
+        <TooltipContent>
+          Align top
+          <Shortcut hotkey={studioKeys.alignTop} />
+        </TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <ToolButton
+            aria-label='Align vertical centers'
+            disabled={disabled || count === 0}
+            onClick={() => onAction('align-middle')}
+          >
+            <AlignCenterHorizontal />
+          </ToolButton>
+        </TooltipTrigger>
+        <TooltipContent>
+          Align vertical centers
+          <Shortcut hotkey={studioKeys.alignMiddle} />
+        </TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <ToolButton
+            aria-label='Align bottom'
+            disabled={disabled || count === 0}
+            onClick={() => onAction('align-bottom')}
+          >
+            <AlignEndHorizontal />
+          </ToolButton>
+        </TooltipTrigger>
+        <TooltipContent>
+          Align bottom
+          <Shortcut hotkey={studioKeys.alignBottom} />
+        </TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <ToolButton
+            aria-label='Distribute horizontally'
+            disabled={disabled || count < 3}
+            onClick={() => onAction('distribute-horizontal')}
+          >
+            <AlignHorizontalDistributeCenter />
+          </ToolButton>
+        </TooltipTrigger>
+        <TooltipContent>
+          Distribute horizontally
+          <Shortcut hotkey={studioKeys.distributeHorizontal} />
+        </TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <ToolButton
+            aria-label='Distribute vertically'
+            disabled={disabled || count < 3}
+            onClick={() => onAction('distribute-vertical')}
+          >
+            <AlignVerticalDistributeCenter />
+          </ToolButton>
+        </TooltipTrigger>
+        <TooltipContent>
+          Distribute vertically
+          <Shortcut hotkey={studioKeys.distributeVertical} />
+        </TooltipContent>
+      </Tooltip>
     </div>
   );
 }

@@ -3,7 +3,15 @@ import { createFileRoute, Link } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import { Spinner } from '@texivora/ui/components/spinner';
 import { z } from 'zod';
-import { ReleaseList } from './-components/release-list';
+import { LiveDot } from './-components/live-dot';
+import {
+  ReleaseList,
+  ReleaseListHeading,
+  ReleaseListItem,
+  ReleaseListLink,
+  ReleaseListMeta,
+  ReleaseListTitle,
+} from './-components/release-list';
 import { ReleasePreview } from './-components/release-preview';
 import { releasesQueryOptions } from './-utils/releases';
 
@@ -101,11 +109,38 @@ function Releases() {
             {total}
           </span>
         </h1>
-        <ReleaseList
-          releases={releases.data.releases}
-          liveReleaseId={liveReleaseId}
-          selectedId={selected.id}
-        />
+        <ReleaseList>
+          {releases.data.releases.map((release) => (
+            <ReleaseListItem key={release.id}>
+              <ReleaseListLink
+                to='.'
+                search={(previous) => ({
+                  ...previous,
+                  release: release.id,
+                  page: undefined,
+                })}
+                aria-current={release.id === selected.id ? 'true' : undefined}
+                data-selected={release.id === selected.id ? '' : undefined}
+              >
+                <ReleaseListHeading>
+                  <ReleaseListTitle>Release #{release.number}</ReleaseListTitle>
+                  {release.id === liveReleaseId && (
+                    <LiveDot>This release is live</LiveDot>
+                  )}
+                </ReleaseListHeading>
+                <ReleaseListMeta>
+                  {release.actorName} ·{' '}
+                  {release.pageCount === 1
+                    ? '1 page'
+                    : `${release.pageCount} pages`}
+                </ReleaseListMeta>
+                <ReleaseListMeta>
+                  {new Date(release.createdAt).toLocaleString()}
+                </ReleaseListMeta>
+              </ReleaseListLink>
+            </ReleaseListItem>
+          ))}
+        </ReleaseList>
       </nav>
       <ReleasePreview
         key={selected.id}

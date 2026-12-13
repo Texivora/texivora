@@ -1,5 +1,6 @@
 import { cn } from '@texivora/ui/lib/utils';
 import { Boxes, ChevronRight, Keyboard, Layers, Palette } from 'lucide-react';
+import type { ComponentProps } from 'react';
 import { SettingsLink } from './link';
 import { useSettings } from './use-settings';
 
@@ -19,32 +20,35 @@ function SettingsIdentity() {
   );
 }
 
-const links = [
-  {
-    section: 'keybindings',
-    path: 'keybindings',
-    label: 'Keyboard shortcuts',
-    icon: Keyboard,
-  },
-  {
-    section: 'appearance',
-    path: 'appearance',
-    label: 'Appearance',
-    icon: Palette,
-  },
-  {
-    section: 'workspaces',
-    path: 'workspaces',
-    label: 'Workspaces',
-    icon: Layers,
-  },
-  {
-    section: 'applications',
-    path: 'applications',
-    label: 'Projects',
-    icon: Boxes,
-  },
-] as const;
+function SettingsNavigationLink({
+  className,
+  ...props
+}: ComponentProps<typeof SettingsLink>) {
+  return (
+    <SettingsLink
+      className={cn(
+        'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none aria-[current=page]:bg-accent aria-[current=page]:text-foreground',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+function SettingsHubLink({
+  className,
+  ...props
+}: ComponentProps<typeof SettingsLink>) {
+  return (
+    <SettingsLink
+      className={cn(
+        'flex items-center gap-3 px-4 py-3.5 text-sm font-medium hover:bg-accent focus-visible:bg-accent focus-visible:outline-none',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
 
 export function SettingsNavigation() {
   const { section } = useSettings();
@@ -58,20 +62,34 @@ export function SettingsNavigation() {
         aria-label='Settings sections'
         className='flex flex-col gap-1 px-3 py-4'
       >
-        {links.map((link) => (
-          <SettingsLink
-            key={link.section}
-            path={link.path}
-            aria-current={section === link.section ? 'page' : undefined}
-            className={cn(
-              'flex items-center gap-3 rounded-lg px-3 py-2.5 text-sm font-medium text-muted-foreground transition-colors hover:bg-accent hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring focus-visible:outline-none',
-              { 'bg-accent text-foreground': section === link.section },
-            )}
-          >
-            <link.icon className='size-4' />
-            {link.label}
-          </SettingsLink>
-        ))}
+        <SettingsNavigationLink
+          path='keybindings'
+          aria-current={section === 'keybindings' ? 'page' : undefined}
+        >
+          <Keyboard className='size-4' />
+          Keyboard shortcuts
+        </SettingsNavigationLink>
+        <SettingsNavigationLink
+          path='appearance'
+          aria-current={section === 'appearance' ? 'page' : undefined}
+        >
+          <Palette className='size-4' />
+          Appearance
+        </SettingsNavigationLink>
+        <SettingsNavigationLink
+          path='workspaces'
+          aria-current={section === 'workspaces' ? 'page' : undefined}
+        >
+          <Layers className='size-4' />
+          Workspaces
+        </SettingsNavigationLink>
+        <SettingsNavigationLink
+          path='applications'
+          aria-current={section === 'applications' ? 'page' : undefined}
+        >
+          <Boxes className='size-4' />
+          Projects
+        </SettingsNavigationLink>
       </nav>
     </aside>
   );
@@ -85,20 +103,38 @@ export function SettingsHub() {
         aria-label='Settings sections'
         className='divide-y overflow-hidden rounded-xl border'
       >
-        {links.map((link) => (
-          <SettingsLink
-            key={link.section}
-            path={link.path}
-            className='flex items-center gap-3 px-4 py-3.5 text-sm font-medium hover:bg-accent focus-visible:bg-accent focus-visible:outline-none'
-          >
-            <link.icon className='size-4 text-muted-foreground' />
-            <span className='flex-1'>{link.label}</span>
-            <ChevronRight
-              aria-hidden='true'
-              className='size-4 text-muted-foreground'
-            />
-          </SettingsLink>
-        ))}
+        <SettingsHubLink path='keybindings'>
+          <Keyboard className='size-4 text-muted-foreground' />
+          <span className='flex-1'>Keyboard shortcuts</span>
+          <ChevronRight
+            aria-hidden='true'
+            className='size-4 text-muted-foreground'
+          />
+        </SettingsHubLink>
+        <SettingsHubLink path='appearance'>
+          <Palette className='size-4 text-muted-foreground' />
+          <span className='flex-1'>Appearance</span>
+          <ChevronRight
+            aria-hidden='true'
+            className='size-4 text-muted-foreground'
+          />
+        </SettingsHubLink>
+        <SettingsHubLink path='workspaces'>
+          <Layers className='size-4 text-muted-foreground' />
+          <span className='flex-1'>Workspaces</span>
+          <ChevronRight
+            aria-hidden='true'
+            className='size-4 text-muted-foreground'
+          />
+        </SettingsHubLink>
+        <SettingsHubLink path='applications'>
+          <Boxes className='size-4 text-muted-foreground' />
+          <span className='flex-1'>Projects</span>
+          <ChevronRight
+            aria-hidden='true'
+            className='size-4 text-muted-foreground'
+          />
+        </SettingsHubLink>
       </nav>
     </div>
   );

@@ -1,57 +1,94 @@
-import { type ShapeOperation, shapeOperation } from '@texivora/kernel';
-import { Button } from '@texivora/ui/components/button';
 import {
   Tooltip,
   TooltipContent,
   TooltipTrigger,
 } from '@texivora/ui/components/tooltip';
+import { cn } from '@texivora/ui/lib/utils';
+import {
+  SquaresExclude,
+  SquaresIntersect,
+  SquaresSubtract,
+  SquaresUnite,
+} from 'lucide-react';
+import type { ComponentProps } from 'react';
 import type { ShapeAction } from '../../-utils/shapes';
-import { shapeLabels } from '../../-utils/shapes';
-import { shapeIcons } from './node-icons';
-
-const descriptions: Record<ShapeOperation, string> = {
-  union: 'Join the shapes into one',
-  subtract: 'Cut the shapes above from the bottom one',
-  intersect: 'Keep only where the shapes overlap',
-  exclude: 'Keep only where the shapes do not overlap',
-};
+import { ToolButton } from './tool-button';
 
 /** Combines two or more selected shapes into one outline. */
 export function ShapeBar({
+  role = 'toolbar',
+  'aria-label': label = 'Combine shapes',
+  className,
   disabled,
   onAction,
-}: {
+  ...props
+}: ComponentProps<'div'> & {
   disabled: boolean;
   onAction: (action: ShapeAction) => void;
 }) {
   return (
     <div
-      role='toolbar'
-      aria-label='Combine shapes'
-      className='flex items-center gap-0.5'
+      role={role}
+      aria-label={label}
+      className={cn('flex items-center gap-0.5', className)}
+      {...props}
     >
-      {shapeOperation.options.map((operation) => {
-        const Icon = shapeIcons[operation];
-
-        return (
-          <Tooltip key={operation}>
-            <TooltipTrigger asChild>
-              <Button
-                type='button'
-                variant='ghost'
-                size='icon-sm'
-                aria-label={`${shapeLabels[operation]} selection`}
-                disabled={disabled}
-                className='cursor-pointer'
-                onClick={() => onAction(`shape-${operation}`)}
-              >
-                <Icon />
-              </Button>
-            </TooltipTrigger>
-            <TooltipContent>{descriptions[operation]}</TooltipContent>
-          </Tooltip>
-        );
-      })}
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <ToolButton
+            size='icon-sm'
+            aria-label='Union selection'
+            disabled={disabled}
+            onClick={() => onAction('shape-union')}
+          >
+            <SquaresUnite />
+          </ToolButton>
+        </TooltipTrigger>
+        <TooltipContent>Join the shapes into one</TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <ToolButton
+            size='icon-sm'
+            aria-label='Subtract selection'
+            disabled={disabled}
+            onClick={() => onAction('shape-subtract')}
+          >
+            <SquaresSubtract />
+          </ToolButton>
+        </TooltipTrigger>
+        <TooltipContent>
+          Cut the shapes above from the bottom one
+        </TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <ToolButton
+            size='icon-sm'
+            aria-label='Intersect selection'
+            disabled={disabled}
+            onClick={() => onAction('shape-intersect')}
+          >
+            <SquaresIntersect />
+          </ToolButton>
+        </TooltipTrigger>
+        <TooltipContent>Keep only where the shapes overlap</TooltipContent>
+      </Tooltip>
+      <Tooltip>
+        <TooltipTrigger asChild>
+          <ToolButton
+            size='icon-sm'
+            aria-label='Exclude selection'
+            disabled={disabled}
+            onClick={() => onAction('shape-exclude')}
+          >
+            <SquaresExclude />
+          </ToolButton>
+        </TooltipTrigger>
+        <TooltipContent>
+          Keep only where the shapes do not overlap
+        </TooltipContent>
+      </Tooltip>
     </div>
   );
 }

@@ -13,6 +13,7 @@ import {
   SelectValue,
 } from '@texivora/ui/components/select';
 import { SettingsGroup, SettingsRow } from '@texivora/ui/components/settings';
+import type { ReactNode } from 'react';
 
 const viewLabels: Record<CanvasView, string> = {
   page: 'Page',
@@ -30,14 +31,16 @@ const inherit = 'inherit';
 export function CanvasViewSetting({
   id,
   value,
-  description,
   inheritLabel,
   onSave,
+  children,
 }: {
   id: string;
   value: CanvasView | null;
-  description: string;
+  /** Offers inheriting the default from the level above, under this name. */
   inheritLabel?: string;
+  /** Describes what the setting applies to. */
+  children?: ReactNode;
   onSave: (value: CanvasView | null) => Promise<unknown>;
 }) {
   const save = useMutation({ mutationFn: onSave });
@@ -47,7 +50,7 @@ export function CanvasViewSetting({
       <SettingsRow>
         <FieldContent>
           <FieldLabel htmlFor={id}>Default canvas view</FieldLabel>
-          <FieldDescription>{description}</FieldDescription>
+          <FieldDescription>{children}</FieldDescription>
         </FieldContent>
         <div className='space-y-2'>
           <Select

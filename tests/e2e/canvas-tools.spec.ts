@@ -92,11 +92,11 @@ test('adds and edits text in place, aligns, pins and switches frames', async ({
     .toBeCloseTo(widthBefore, 0);
 
   // Text lines up inside its own box, across and down.
-  await inspector.getByRole('button', { name: 'Center text' }).click();
-  await inspector.getByRole('button', { name: 'Text at bottom' }).click();
+  await inspector.getByRole('radio', { name: 'Center text' }).click();
+  await inspector.getByRole('radio', { name: 'Text at bottom' }).click();
   await expect(
-    inspector.getByRole('button', { name: 'Text at bottom' }),
-  ).toHaveAttribute('aria-pressed', 'true');
+    inspector.getByRole('radio', { name: 'Text at bottom' }),
+  ).toHaveAttribute('aria-checked', 'true');
   await expect(text).toHaveCSS('text-align', 'center');
   // The paragraph sits at the bottom of the text box.
   await expect
@@ -112,6 +112,16 @@ test('adds and edits text in place, aligns, pins and switches frames', async ({
       }),
     )
     .toBeLessThan(1);
+
+  // Arrow keys move between alignments and select them. The key is held as a
+  // person would, since the radio group selects as focus arrives.
+  await inspector.getByRole('radio', { name: 'Center text' }).focus();
+  await page.keyboard.down('ArrowRight');
+  await expect(
+    inspector.getByRole('radio', { name: 'Align text right' }),
+  ).toHaveAttribute('aria-checked', 'true');
+  await page.keyboard.up('ArrowRight');
+  await expect(text).toHaveCSS('text-align', 'right');
 
   // The inspector never scrolls sideways.
   expect(

@@ -76,7 +76,6 @@ export function WorkspaceSettings() {
             id='workspace-canvas-view'
             value={workspace.canvasView}
             inheritLabel="Each person's default"
-            description='The view pages in this workspace open in. A project can choose its own.'
             onSave={async (canvasView) => {
               await setWorkspaceCanvasView({
                 data: { id: workspace.id, canvasView },
@@ -85,7 +84,10 @@ export function WorkspaceSettings() {
                 queryKey: workspaceQueryOptions().queryKey,
               });
             }}
-          />
+          >
+            The view pages in this workspace open in. A project can choose its
+            own.
+          </CanvasViewSetting>
         </SettingsSection>
         <SettingsSection aria-labelledby='workspace-projects'>
           <div className='flex items-center justify-between'>

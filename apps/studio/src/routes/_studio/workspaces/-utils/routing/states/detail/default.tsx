@@ -1,6 +1,15 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, Link, Outlet } from '@tanstack/react-router';
+import { Badge } from '@texivora/ui/components/badge';
 import { Button } from '@texivora/ui/components/button';
+import {
+  Card,
+  CardContent,
+  CardDescription,
+  CardFooter,
+  CardHeader,
+  CardTitle,
+} from '@texivora/ui/components/card';
 import { DropdownMenuItem } from '@texivora/ui/components/dropdown-menu';
 import {
   Empty,
@@ -8,9 +17,9 @@ import {
   EmptyHeader,
   EmptyTitle,
 } from '@texivora/ui/components/empty';
-import { Plus, Settings2, Trash2 } from 'lucide-react';
-import { ApplicationCard } from '../../../../../-components/projects/card';
+import { ArrowUpRight, Plus, Settings2, Trash2 } from 'lucide-react';
 import { NewProjectLink } from '../../../../../-components/projects/creation/link';
+import { ApplicationIcon } from '../../../../../-components/projects/icon';
 import { createRenderState, WorkspacesLayout } from '../../../../../-layout';
 import { SettingsLink } from '../../../../../-settings/link';
 import {
@@ -102,11 +111,49 @@ export const detailState = createRenderState({
         {applications.length ? (
           <div className='grid gap-5 sm:grid-cols-2 xl:grid-cols-3'>
             {applications.map((application) => (
-              <ApplicationCard
+              <Card
                 key={application.id}
-                application={application}
-                canManage
-              />
+                role='article'
+                className='gap-4 shadow-none'
+              >
+                <CardHeader>
+                  <div className='mb-3 flex items-center justify-between'>
+                    <ApplicationIcon
+                      name={application.name}
+                      url={application.icon.url}
+                      monogramColor={application.icon.monogramColor}
+                      className='size-10'
+                    />
+                    <Badge variant='secondary'>Managed</Badge>
+                  </div>
+                  <CardTitle>
+                    <h2>{application.name}</h2>
+                  </CardTitle>
+                  <CardDescription className='line-clamp-2'>
+                    {application.description || 'A project in your workspace.'}
+                  </CardDescription>
+                </CardHeader>
+                <CardContent className='text-xs text-muted-foreground'>
+                  {application.externalUrl
+                    ? new URL(application.externalUrl).hostname
+                    : application.type}
+                </CardContent>
+                <CardFooter className='mt-auto border-t pt-4'>
+                  <Button
+                    variant='ghost'
+                    className='w-full justify-between'
+                    asChild
+                  >
+                    <Link
+                      to='/projects/$projectId'
+                      params={{ projectId: application.id }}
+                    >
+                      Open project
+                      <ArrowUpRight className='size-4' />
+                    </Link>
+                  </Button>
+                </CardFooter>
+              </Card>
             ))}
           </div>
         ) : (

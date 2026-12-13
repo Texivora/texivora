@@ -1,33 +1,46 @@
 import { cn } from '@texivora/ui/lib/utils';
-import type { ReactNode } from 'react';
+import type { ComponentProps } from 'react';
 
 /**
- * One line of the inspector: its label on the left and its control on the
- * right, spaced apart. Controls name themselves for assistive technology, so
- * the label here is visual.
+ * One line of the inspector: a label on the left and its control on the
+ * right. Controls name themselves for assistive technology, so the label is
+ * visual.
  */
-export function InspectorRow({
-  label,
-  children,
-  className,
-}: {
-  label: ReactNode;
-  children: ReactNode;
-  className?: string;
-}) {
+export function InspectorRow({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       className={cn(
         'flex min-h-8 items-center justify-between gap-3 text-xs',
         className,
       )}
-    >
-      <span className='w-24 shrink-0 truncate text-muted-foreground'>
-        {label}
-      </span>
-      <div className='flex min-w-0 flex-1 items-center justify-end gap-1'>
-        {children}
-      </div>
-    </div>
+      {...props}
+    />
+  );
+}
+
+export function InspectorRowLabel({
+  className,
+  ...props
+}: ComponentProps<'span'>) {
+  return (
+    <span
+      className={cn('w-24 shrink-0 truncate text-muted-foreground', className)}
+      {...props}
+    />
+  );
+}
+
+export function InspectorRowControl({
+  className,
+  ...props
+}: ComponentProps<'div'>) {
+  return (
+    <div
+      className={cn(
+        'flex min-w-0 flex-1 items-center justify-end gap-1',
+        className,
+      )}
+      {...props}
+    />
   );
 }

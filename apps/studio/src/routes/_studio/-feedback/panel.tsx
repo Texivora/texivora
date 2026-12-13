@@ -17,8 +17,10 @@ import {
   DropdownMenuShortcut,
   DropdownMenuTrigger,
 } from '@texivora/ui/components/dropdown-menu';
+import { Kbd } from '@texivora/ui/components/kbd';
 import { Label } from '@texivora/ui/components/label';
 import { Textarea } from '@texivora/ui/components/textarea';
+import { Tooltip } from '@texivora/ui/components/tooltip';
 import { cn } from '@texivora/ui/lib/utils';
 import {
   ChevronDown,
@@ -31,7 +33,7 @@ import {
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { useFeedback } from './context';
-import { FeedbackHint } from './hint';
+import { FeedbackHintContent, FeedbackHintTrigger } from './hint';
 import {
   ImageAttachments,
   ImageAttachmentsButton,
@@ -175,17 +177,22 @@ export function FeedbackPanel() {
             {pathname}
           </p>
         </div>
-        <FeedbackHint label='Collapse' keys={[formatForDisplay('Mod+Shift+F')]}>
-          <Button
-            type='button'
-            variant='ghost'
-            size='icon-sm'
-            aria-label='Collapse feedback panel'
-            onClick={() => setPanelOpen(false)}
-          >
-            <ChevronDown />
-          </Button>
-        </FeedbackHint>
+        <Tooltip>
+          <FeedbackHintTrigger>
+            <Button
+              type='button'
+              variant='ghost'
+              size='icon-sm'
+              aria-label='Collapse feedback panel'
+              onClick={() => setPanelOpen(false)}
+            >
+              <ChevronDown />
+            </Button>
+          </FeedbackHintTrigger>
+          <FeedbackHintContent>
+            Collapse<Kbd>{formatForDisplay('Mod+Shift+F')}</Kbd>
+          </FeedbackHintContent>
+        </Tooltip>
       </header>
 
       <div className='flex flex-col gap-1.5'>
@@ -226,21 +233,24 @@ export function FeedbackPanel() {
               size='icon-xs'
               className='absolute bottom-2 left-2'
             />
-            <FeedbackHint
-              label={canSave ? 'Save this page' : 'Nothing to save'}
-              keys={[formatForDisplay('Mod+S'), formatForDisplay('Mod+Enter')]}
-              className='absolute right-2 bottom-2'
-            >
-              <Button
-                type='button'
-                size='xs'
-                disabled={!canSave}
-                onClick={handleSave}
-              >
-                <Save />
-                Save
-              </Button>
-            </FeedbackHint>
+            <Tooltip>
+              <FeedbackHintTrigger className='absolute right-2 bottom-2'>
+                <Button
+                  type='button'
+                  size='xs'
+                  disabled={!canSave}
+                  onClick={handleSave}
+                >
+                  <Save />
+                  Save
+                </Button>
+              </FeedbackHintTrigger>
+              <FeedbackHintContent>
+                {canSave ? 'Save this page' : 'Nothing to save'}
+                <Kbd>{formatForDisplay('Mod+S')}</Kbd>
+                <Kbd>{formatForDisplay('Mod+Enter')}</Kbd>
+              </FeedbackHintContent>
+            </Tooltip>
           </ImageAttachmentsDropzone>
           <ImageAttachmentsList />
         </ImageAttachments>
@@ -251,29 +261,29 @@ export function FeedbackPanel() {
         </p>
       </div>
 
-      <FeedbackHint
-        label={
-          annotating ? 'Stop annotating' : 'Add notes to parts of this page'
-        }
-        keys={[formatForDisplay('Mod+Shift+A')]}
-        className='flex'
-      >
-        <Button
-          type='button'
-          size='lg'
-          variant='outline'
-          aria-pressed={annotating}
-          className={cn(
-            'w-full',
-            annotating &&
-              'border-orange-400 bg-orange-400 text-stone-950 hover:bg-orange-300',
-          )}
-          onClick={() => setAnnotating(!annotating)}
-        >
-          <MousePointer2 />
-          {annotating ? 'Annotating' : 'Annotate'}
-        </Button>
-      </FeedbackHint>
+      <Tooltip>
+        <FeedbackHintTrigger className='flex'>
+          <Button
+            type='button'
+            size='lg'
+            variant='outline'
+            aria-pressed={annotating}
+            className={cn(
+              'w-full',
+              annotating &&
+                'border-orange-400 bg-orange-400 text-stone-950 hover:bg-orange-300',
+            )}
+            onClick={() => setAnnotating(!annotating)}
+          >
+            <MousePointer2 />
+            {annotating ? 'Annotating' : 'Annotate'}
+          </Button>
+        </FeedbackHintTrigger>
+        <FeedbackHintContent>
+          {annotating ? 'Stop annotating' : 'Add notes to parts of this page'}
+          <Kbd>{formatForDisplay('Mod+Shift+A')}</Kbd>
+        </FeedbackHintContent>
+      </Tooltip>
 
       {annotating ? (
         <p className='text-[0.68rem] text-muted-foreground'>
@@ -282,22 +292,24 @@ export function FeedbackPanel() {
         </p>
       ) : null}
 
-      <FeedbackHint
-        label='Choose what goes in each GitHub issue'
-        keys={[formatForDisplay('Mod+Shift+Enter')]}
-        className='flex'
-      >
-        <Button
-          type='button'
-          size='lg'
-          className='w-full'
-          disabled={!canReview}
-          onClick={handleReview}
-        >
-          <Send />
-          Review and send ({total})
-        </Button>
-      </FeedbackHint>
+      <Tooltip>
+        <FeedbackHintTrigger className='flex'>
+          <Button
+            type='button'
+            size='lg'
+            className='w-full'
+            disabled={!canReview}
+            onClick={handleReview}
+          >
+            <Send />
+            Review and send ({total})
+          </Button>
+        </FeedbackHintTrigger>
+        <FeedbackHintContent>
+          Choose what goes in each GitHub issue
+          <Kbd>{formatForDisplay('Mod+Shift+Enter')}</Kbd>
+        </FeedbackHintContent>
+      </Tooltip>
       <FeedbackStatusMessage />
 
       <div className='flex items-center justify-between gap-2 border-t border-border pt-3'>
@@ -305,18 +317,21 @@ export function FeedbackPanel() {
           Saved in this browser only
         </span>
         <DropdownMenu>
-          <FeedbackHint label='More actions'>
-            <DropdownMenuTrigger asChild>
-              <Button
-                type='button'
-                variant='ghost'
-                size='icon-sm'
-                aria-label='More actions'
-              >
-                <MoreHorizontal />
-              </Button>
-            </DropdownMenuTrigger>
-          </FeedbackHint>
+          <Tooltip>
+            <FeedbackHintTrigger>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type='button'
+                  variant='ghost'
+                  size='icon-sm'
+                  aria-label='More actions'
+                >
+                  <MoreHorizontal />
+                </Button>
+              </DropdownMenuTrigger>
+            </FeedbackHintTrigger>
+            <FeedbackHintContent>More actions</FeedbackHintContent>
+          </Tooltip>
           <DropdownMenuContent
             data-feedback-ui
             data-above-dialogs

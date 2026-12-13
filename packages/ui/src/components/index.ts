@@ -19,6 +19,7 @@ export * from './label';
 export * from './page';
 export * from './popover';
 export * from './radio-group';
+export * from './segmented-control';
 export * from './select';
 export * from './separator';
 export * from './sheet';

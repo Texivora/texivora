@@ -133,14 +133,15 @@ export function AppearanceSettings() {
         <CanvasViewSetting
           id='appearance-canvas-view'
           value={data.canvasView}
-          description='The view pages open in. A workspace or project can choose its own.'
           onSave={async (canvasView) => {
             const value = await saveAppearance({
               data: { canvasView: canvasView ?? 'page' },
             });
             queryClient.setQueryData(appearanceQueryOptions.queryKey, value);
           }}
-        />
+        >
+          The view pages open in. A workspace or project can choose its own.
+        </CanvasViewSetting>
       </SettingsSection>
     </AppearanceSettingsLayout>
   );

@@ -1,6 +1,8 @@
 import { formatForDisplay } from '@tanstack/react-hotkeys';
 import { Button } from '@texivora/ui/components/button';
+import { Kbd } from '@texivora/ui/components/kbd';
 import { Separator } from '@texivora/ui/components/separator';
+import { Tooltip } from '@texivora/ui/components/tooltip';
 import { cn } from '@texivora/ui/lib/utils';
 import {
   ArrowDownToLine,
@@ -10,12 +12,15 @@ import {
   MousePointer2,
   X,
 } from 'lucide-react';
-import { useState } from 'react';
+import { type ComponentProps, useState } from 'react';
 import { AnnotationHelp } from './annotation-help';
-import { FeedbackHint } from './hint';
+import { FeedbackHintContent, FeedbackHintTrigger } from './hint';
 
 /** Top bar for choosing what to annotate, like the Windows screenshot toolbar. */
 export function AnnotationToolbar({
+  role = 'toolbar',
+  'aria-label': label = 'Annotation tools',
+  className,
   selectedCount,
   noteOpen,
   pageSelected,
@@ -23,7 +28,8 @@ export function AnnotationToolbar({
   onSelectPage,
   onAddNote,
   onClose,
-}: {
+  ...props
+}: ComponentProps<'div'> & {
   selectedCount: number;
   noteOpen: boolean;
   pageSelected: boolean;
@@ -40,40 +46,52 @@ export function AnnotationToolbar({
     <div
       data-feedback-ui
       data-above-dialogs='active'
-      role='toolbar'
-      aria-label='Annotation tools'
+      role={role}
+      aria-label={label}
       className={cn(
         'pointer-events-auto fixed left-1/2 z-90 flex max-w-[calc(100vw-1rem)] -translate-x-1/2 items-center gap-1 rounded-xl border border-border bg-popover p-1.5 text-popover-foreground shadow-2xl',
         // Clear of the feedback button on phones.
         atTop ? 'top-4' : 'bottom-20',
+        className,
       )}
+      {...props}
     >
-      <FeedbackHint label='Click an element to add a note' side={hintSide}>
-        <Button
-          type='button'
-          size='sm'
-          variant={pageSelected ? 'ghost' : 'default'}
-          aria-label='Element'
-          aria-pressed={!pageSelected}
-          onClick={onSelectElement}
-        >
-          <MousePointer2 />
-          <span className='hidden sm:inline'>Element</span>
-        </Button>
-      </FeedbackHint>
-      <FeedbackHint label='Add a note about the whole page' side={hintSide}>
-        <Button
-          type='button'
-          size='sm'
-          variant={pageSelected ? 'default' : 'ghost'}
-          aria-label='Entire page'
-          aria-pressed={pageSelected}
-          onClick={onSelectPage}
-        >
-          <Monitor />
-          <span className='hidden sm:inline'>Entire page</span>
-        </Button>
-      </FeedbackHint>
+      <Tooltip>
+        <FeedbackHintTrigger>
+          <Button
+            type='button'
+            size='sm'
+            variant={pageSelected ? 'ghost' : 'default'}
+            aria-label='Element'
+            aria-pressed={!pageSelected}
+            onClick={onSelectElement}
+          >
+            <MousePointer2 />
+            <span className='hidden sm:inline'>Element</span>
+          </Button>
+        </FeedbackHintTrigger>
+        <FeedbackHintContent side={hintSide}>
+          Click an element to add a note
+        </FeedbackHintContent>
+      </Tooltip>
+      <Tooltip>
+        <FeedbackHintTrigger>
+          <Button
+            type='button'
+            size='sm'
+            variant={pageSelected ? 'default' : 'ghost'}
+            aria-label='Entire page'
+            aria-pressed={pageSelected}
+            onClick={onSelectPage}
+          >
+            <Monitor />
+            <span className='hidden sm:inline'>Entire page</span>
+          </Button>
+        </FeedbackHintTrigger>
+        <FeedbackHintContent side={hintSide}>
+          Add a note about the whole page
+        </FeedbackHintContent>
+      </Tooltip>
       {selectedCount > 0 && !noteOpen ? (
         <>
           <Separator orientation='vertical' className='h-6!' />
@@ -88,32 +106,37 @@ export function AnnotationToolbar({
         side={hintSide}
         dismissed={selectedCount > 0 || noteOpen}
       />
-      <FeedbackHint label={moveLabel} side={hintSide}>
-        <Button
-          type='button'
-          size='icon-sm'
-          variant='ghost'
-          aria-label={moveLabel}
-          onClick={() => setAtTop(!atTop)}
-        >
-          {atTop ? <ArrowDownToLine /> : <ArrowUpToLine />}
-        </Button>
-      </FeedbackHint>
-      <FeedbackHint
-        label='Stop annotating'
-        keys={[formatForDisplay('Mod+Shift+A'), formatForDisplay('Escape')]}
-        side={hintSide}
-      >
-        <Button
-          type='button'
-          size='icon-sm'
-          variant='ghost'
-          aria-label='Close annotation tools'
-          onClick={onClose}
-        >
-          <X />
-        </Button>
-      </FeedbackHint>
+      <Tooltip>
+        <FeedbackHintTrigger>
+          <Button
+            type='button'
+            size='icon-sm'
+            variant='ghost'
+            aria-label={moveLabel}
+            onClick={() => setAtTop(!atTop)}
+          >
+            {atTop ? <ArrowDownToLine /> : <ArrowUpToLine />}
+          </Button>
+        </FeedbackHintTrigger>
+        <FeedbackHintContent side={hintSide}>{moveLabel}</FeedbackHintContent>
+      </Tooltip>
+      <Tooltip>
+        <FeedbackHintTrigger>
+          <Button
+            type='button'
+            size='icon-sm'
+            variant='ghost'
+            aria-label='Close annotation tools'
+            onClick={onClose}
+          >
+            <X />
+          </Button>
+        </FeedbackHintTrigger>
+        <FeedbackHintContent side={hintSide}>
+          Stop annotating<Kbd>{formatForDisplay('Mod+Shift+A')}</Kbd>
+          <Kbd>{formatForDisplay('Escape')}</Kbd>
+        </FeedbackHintContent>
+      </Tooltip>
     </div>
   );
 }

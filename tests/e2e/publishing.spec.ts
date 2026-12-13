@@ -236,6 +236,15 @@ test('an owner publishes saved pages, auto publishes saves and unpublishes', asy
   await releases.getByRole('link', { name: /Release #2/ }).click();
   const preview = page.frameLocator('iframe[title="Release #2 preview"]');
   await expect(preview.getByText('Hello again')).toBeVisible();
+  // The previewed release stays highlighted once the pointer leaves it.
+  await page.mouse.move(0, 0);
+  const background = (name: RegExp) =>
+    releases
+      .getByRole('link', { name })
+      .evaluate((element) => getComputedStyle(element).backgroundColor);
+  expect(await background(/Release #2/)).not.toBe(
+    await background(/Release #3/),
+  );
   // Links work inside the preview, as on the published site.
   await preview.getByRole('link', { name: 'Hello again' }).click();
   await expect(preview.getByText('Meet the team')).toBeVisible();
