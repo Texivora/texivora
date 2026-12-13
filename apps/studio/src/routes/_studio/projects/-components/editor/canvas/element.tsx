@@ -30,14 +30,16 @@ export function CanvasElement(props: {
   onSelect: (id: string, additive?: boolean) => void;
   selectedIds: string[];
   onSelection?: ((ids: string[]) => void) | undefined;
-  onChangeNodes?: ((nodes: PageNode[]) => void) | undefined;
+  onChangeDocument?:
+    | ((document: PageDocument, focusId: string) => void)
+    | undefined;
   onFollow?: ((pageId: string) => void) | undefined;
   /** The text element being edited in place, if any. */
   editingId?: string | null;
   onEditDone?: ((node: PageNode, text: string) => void) | undefined;
 }) {
   const { node, model, selectedId, preview, tool, draft, onSelect } = props;
-  const { sourceRef, targetRef, dragging, over } = useElementDrag({
+  const { sourceRef, targetRef, dragging, over, line } = useElementDrag({
     ...props,
     enabled:
       !preview &&
@@ -207,6 +209,13 @@ export function CanvasElement(props: {
             .map((child) => (
               <CanvasElement key={child.id} {...props} node={child} />
             ))}
+          {line && (
+            <div
+              data-insertion-line
+              className='pointer-events-none absolute z-10 rounded-full bg-primary'
+              style={line}
+            />
+          )}
           {draft?.creating && draft.parentId === node.id && (
             <div
               data-drawing-preview

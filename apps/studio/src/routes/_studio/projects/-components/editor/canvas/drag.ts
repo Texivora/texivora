@@ -2,13 +2,16 @@ import { isShape, type PageDocument, type PageNode } from '@texivora/kernel';
 import { useCallback, useRef } from 'react';
 import { useDrag, useDrop } from 'react-dnd';
 import { getEmptyImage } from 'react-dnd-html5-backend';
-import {
-  freePlacementNodes,
-  measureLayers,
-  positionAt,
-} from '../../../-utils/layers';
+import { insertIntoStack, isFree, placeInFree } from '../../../-utils/layers';
 import { selectionRoots } from '../../../-utils/selection';
-import { roundCoordinate, snapMovement } from './geometry';
+import {
+  inEdgeBand,
+  insertionIndex,
+  insertionLine,
+  roundCoordinate,
+  type ScreenBox,
+  snapMovement,
+} from './geometry';
 
 export const canvasElementType = 'texivora-canvas-element';
 export type CanvasDragItem = {
@@ -30,6 +33,87 @@ export type CanvasDragItem = {
   }[];
 };
 
+/**
+ * Whether a drop onto a rectangle inserts into its stack. Absolute children
+ * of a stack move freely inside it instead, as in a free container.
+ */
+export function insertsIntoStack(node: PageNode, item: CanvasDragItem) {
+  return (
+    node.type === 'rectangle' &&
+    !isFree(node) &&
+    !item.nodes.every(
+      (selected) =>
+        selected.node.parentId === node.id && selected.node.position,
+    )
+  );
+}
+
+/** The screen boxes of a stack's flowing children, except those moving. */
+export function flowingBoxes(
+  container: HTMLElement,
+  model: PageDocument,
+  parentId: string,
+  moving: CanvasDragItem['nodes'],
+): ScreenBox[] {
+  return [
+    ...container.querySelectorAll<HTMLElement>(':scope > [data-element-id]'),
+  ]
+    .filter((element) => {
+      const child = model.nodes.find(
+        (item) => item.id === element.dataset.elementId,
+      );
+
+      return (
+        child?.parentId === parentId &&
+        !child.position &&
+        !moving.some((selected) => selected.node.id === child.id)
+      );
+    })
+    .map((element) => element.getBoundingClientRect());
+}
+
+/**
+ * Where a drop into a stack goes, and the line that shows it, in the
+ * container's own pixels.
+ */
+export function stackInsertion(
+  container: HTMLElement,
+  model: PageDocument,
+  node: Extract<PageNode, { type: 'rectangle' }>,
+  item: CanvasDragItem,
+  pointer: { x: number; y: number },
+) {
+  const direction =
+    node.layout.direction === 'horizontal' ? 'horizontal' : 'vertical';
+  const boxes = flowingBoxes(container, model, node.id, item.nodes);
+  const index = insertionIndex(direction, boxes, pointer);
+  const bounds = container.getBoundingClientRect();
+  const scale = bounds.width / container.offsetWidth || 1;
+  const { top, right, bottom, left } = node.layout.padding;
+  const line = insertionLine(
+    direction,
+    boxes,
+    index,
+    {
+      left: bounds.left + left * scale,
+      top: bounds.top + top * scale,
+      width: Math.max(0, bounds.width - (left + right) * scale),
+      height: Math.max(0, bounds.height - (top + bottom) * scale),
+    },
+    pointer,
+  );
+
+  return {
+    index,
+    line: {
+      left: (line.left - bounds.left) / scale,
+      top: (line.top - bounds.top) / scale,
+      width: line.width / scale,
+      height: line.height / scale,
+    },
+  };
+}
+
 export function useElementDrag({
   node,
   model,
@@ -39,7 +123,7 @@ export function useElementDrag({
   onSelect,
   selectedIds,
   onSelection,
-  onChangeNodes,
+  onChangeDocument,
 }: {
   node: PageNode;
   model: PageDocument;
@@ -49,7 +133,9 @@ export function useElementDrag({
   onSelect: (id: string) => void;
   selectedIds: string[];
   onSelection?: ((ids: string[]) => void) | undefined;
-  onChangeNodes?: ((nodes: PageNode[]) => void) | undefined;
+  onChangeDocument?:
+    | ((document: PageDocument, focusId: string) => void)
+    | undefined;
 }) {
   const source = useRef<HTMLDivElement | null>(null);
   const target = useRef<HTMLDivElement | null>(null);
@@ -131,12 +217,18 @@ export function useElementDrag({
       },
       collect: (monitor) => ({ dragging: monitor.isDragging() }),
     }),
-    [node, model, scope, enabled, selectedIds, onChangeNodes, onChange],
+    [node, model, scope, enabled, selectedIds, onChangeDocument, onChange],
   );
-  const [{ over }, drop] = useDrop<
+  const [{ over, inserting }, drop] = useDrop<
     CanvasDragItem,
     { nodeId: string },
-    { over: boolean }
+    {
+      over: boolean;
+      inserting: {
+        item: CanvasDragItem;
+        pointer: { x: number; y: number };
+      } | null;
+    }
   >(
     () => ({
       accept: canvasElementType,
@@ -145,15 +237,17 @@ export function useElementDrag({
           return false;
         }
 
-        let parent: PageNode | undefined = node;
+        let ancestor: PageNode | undefined = node;
 
-        while (parent) {
-          if (item.nodes.some((selected) => selected.node.id === parent!.id)) {
+        while (ancestor) {
+          if (
+            item.nodes.some((selected) => selected.node.id === ancestor!.id)
+          ) {
             return false;
           }
 
-          parent = model.nodes.find(
-            (candidate) => candidate.id === parent!.parentId,
+          ancestor = model.nodes.find(
+            (candidate) => candidate.id === ancestor!.parentId,
           );
         }
 
@@ -163,6 +257,31 @@ export function useElementDrag({
           item.nodes.some((selected) => !isShape(selected.node, model.nodes))
         ) {
           return false;
+        }
+
+        const parent = model.nodes.find((item) => item.id === node.parentId);
+        const client = monitor.getClientOffset();
+
+        // Near an edge along its parent stack, a drop goes beside this
+        // rectangle, so the parent takes it.
+        if (
+          parent?.type === 'rectangle' &&
+          !isFree(parent) &&
+          source.current &&
+          client &&
+          inEdgeBand(
+            parent.layout.direction === 'horizontal'
+              ? 'horizontal'
+              : 'vertical',
+            source.current.getBoundingClientRect(),
+            client,
+          )
+        ) {
+          return false;
+        }
+
+        if (insertsIntoStack(node, item)) {
+          return true;
         }
 
         const offset = monitor.getDifferenceFromInitialOffset();
@@ -210,6 +329,28 @@ export function useElementDrag({
           return;
         }
 
+        if (node.type === 'rectangle' && insertsIntoStack(node, item)) {
+          const { index } = stackInsertion(
+            target.current,
+            model,
+            node,
+            item,
+            pointer,
+          );
+          onChangeDocument?.(
+            insertIntoStack(
+              model,
+              item.nodes.map((selected) => selected.node.id),
+              node.id,
+              index,
+            ),
+            item.node.id,
+          );
+          selectMoved(item);
+
+          return { nodeId: item.node.id };
+        }
+
         const bounds = target.current.getBoundingClientRect();
         const scale = bounds.width / target.current.offsetWidth || 1;
         // Combined shapes fit their outline, so their parts can start before
@@ -223,7 +364,7 @@ export function useElementDrag({
           y: pointer.y - initial.y,
         });
         const nodes = item.nodes.map((selected) =>
-          positionAt(
+          placeInFree(
             { ...selected.node, parentId: node.id },
             {
               x: roundCoordinate(
@@ -254,32 +395,40 @@ export function useElementDrag({
           ),
         );
 
-        if (onChangeNodes) {
-          const converted = freePlacementNodes(
-            model,
-            node.id,
-            measureLayers(
-              target.current.closest<HTMLElement>('[data-page-surface]')!,
-            ),
-          ).filter(
-            (child) => !nodes.some((selected) => selected.id === child.id),
+        if (onChangeDocument) {
+          onChangeDocument(
+            {
+              ...model,
+              nodes: model.nodes.map(
+                (item) => nodes.find((moved) => moved.id === item.id) ?? item,
+              ),
+            },
+            item.node.id,
           );
-          onChangeNodes([...converted, ...nodes]);
         } else if (nodes[0]) {
           onChange?.(nodes[0]);
         }
 
-        if (nodes.length > 1 && onSelection) {
-          onSelection(nodes.map((node) => node.id));
-        } else {
-          onSelect(item.node.id);
-        }
+        selectMoved(item);
 
         return { nodeId: item.node.id };
       },
-      collect: (monitor) => ({
-        over: monitor.isOver({ shallow: true }) && monitor.canDrop(),
-      }),
+      collect: (monitor) => {
+        const over = monitor.isOver({ shallow: true }) && monitor.canDrop();
+        const item = monitor.getItem<CanvasDragItem | null>();
+
+        // Only the stack under the pointer follows it, so other elements
+        // don't render on every pointer move.
+        const pointer = monitor.getClientOffset();
+
+        return {
+          over,
+          inserting:
+            over && item && pointer && insertsIntoStack(node, item)
+              ? { item, pointer }
+              : null,
+        };
+      },
     }),
     [
       node,
@@ -288,10 +437,29 @@ export function useElementDrag({
       enabled,
       onChange,
       onSelect,
-      onChangeNodes,
+      onChangeDocument,
       onSelection,
     ],
   );
+
+  function selectMoved(item: CanvasDragItem) {
+    if (item.nodes.length > 1 && onSelection) {
+      onSelection(item.nodes.map((selected) => selected.node.id));
+    } else {
+      onSelect(item.node.id);
+    }
+  }
+
+  const line =
+    inserting && target.current && node.type === 'rectangle'
+      ? stackInsertion(
+          target.current,
+          model,
+          node,
+          inserting.item,
+          inserting.pointer,
+        ).line
+      : null;
   const sourceRef = useCallback(
     (element: HTMLDivElement | null) => {
       source.current = element;
@@ -311,5 +479,5 @@ export function useElementDrag({
     [drop],
   );
 
-  return { sourceRef, targetRef, dragging, over };
+  return { sourceRef, targetRef, dragging, over, line };
 }

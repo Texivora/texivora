@@ -370,3 +370,81 @@ export function changeLayoutDirection(
 export function displayNumber(value: number) {
   return Math.round(value * 100) / 100;
 }
+
+/**
+ * Moves nodes into a stack, before its flowing child at `index` or after the
+ * last. The nodes keep their relative order and sizing modes and lose any
+ * position, so they flow. Absolute children don't count towards the index.
+ */
+export function insertIntoStack(
+  document: PageDocument,
+  ids: string[],
+  parentId: string,
+  index: number,
+): PageDocument {
+  const parent = document.nodes.find((node) => node.id === parentId);
+  const moving = new Set(ids);
+
+  if (parent?.type !== 'rectangle' || isFree(parent)) {
+    return document;
+  }
+
+  // A node can't move into itself or its own descendants.
+  for (
+    let ancestor: PageNode | undefined = parent;
+    ancestor;
+    ancestor = document.nodes.find((node) => node.id === ancestor!.parentId)
+  ) {
+    if (moving.has(ancestor.id)) {
+      return document;
+    }
+  }
+
+  const moved = document.nodes
+    .filter((node) => moving.has(node.id) && node.parentId !== null)
+    .map((node) => withoutPosition({ ...node, parentId }));
+
+  if (!moved.length) {
+    return document;
+  }
+
+  const nodes = document.nodes.filter((node) => !moving.has(node.id));
+  const flowing = nodes.filter(
+    (node) => node.parentId === parentId && !node.position,
+  );
+  const before = flowing[index];
+  const lastChild = nodes.findLastIndex((node) => node.parentId === parentId);
+  const at = before
+    ? nodes.indexOf(before)
+    : lastChild >= 0
+      ? lastChild + 1
+      : nodes.indexOf(parent) + 1;
+  nodes.splice(at, 0, ...moved);
+
+  return { ...document, nodes };
+}
+
+/**
+ * A node placed in a free container: at the box, keeping its pins, with fill
+ * sizes fixed at the box's size, since a free parent has no space to share.
+ */
+export function placeInFree(
+  node: PageNode,
+  box: LayerBox,
+  parent: { width: number; height: number },
+): PageNode {
+  const fixed = (size: PageNode['width'], value: number) =>
+    size.mode === 'fill'
+      ? { mode: 'fixed' as const, value: Math.max(0.01, value) }
+      : size;
+
+  return positionAt(
+    {
+      ...node,
+      width: fixed(node.width, box.width),
+      height: fixed(node.height, box.height),
+    },
+    box,
+    parent,
+  );
+}

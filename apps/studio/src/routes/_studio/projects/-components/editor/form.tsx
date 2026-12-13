@@ -1012,14 +1012,7 @@ export function PageEditorForm({
           <CanvasBoundary
             document={document}
             scope={formId}
-            onChangeNodes={(nodes) =>
-              update({
-                ...document,
-                nodes: document.nodes.map(
-                  (node) => nodes.find((item) => item.id === node.id) ?? node,
-                ),
-              })
-            }
+            onChangeDocument={(next) => update(next)}
           >
             <EditorViews
               projectId={initialPage.applicationId}
@@ -1045,15 +1038,7 @@ export function PageEditorForm({
                 selectedIds={selection}
                 onSelection={onSelection}
                 onAction={action}
-                onChangeNodes={(nodes) =>
-                  update({
-                    ...document,
-                    nodes: document.nodes.map(
-                      (node) =>
-                        nodes.find((item) => item.id === node.id) ?? node,
-                    ),
-                  })
-                }
+                onChangeDocument={(next) => update(next)}
                 preview={preview || disabled}
                 tool={tool}
                 onCreate={add}

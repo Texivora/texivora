@@ -1,22 +1,23 @@
-import type { PageDocument, PageNode } from '@texivora/kernel';
+import type { PageDocument } from '@texivora/kernel';
 import { type ReactNode, useRef } from 'react';
 import { useDrop } from 'react-dnd';
+import { insertIntoStack, placeInFree } from '../../../-utils/layers';
 import {
-  freePlacementNodes,
-  measureLayers,
-  positionAt,
-} from '../../../-utils/layers';
-import { type CanvasDragItem, canvasElementType } from './drag';
+  type CanvasDragItem,
+  canvasElementType,
+  insertsIntoStack,
+  stackInsertion,
+} from './drag';
 import { roundCoordinate, snapMovement } from './geometry';
 
 export function CanvasBoundary({
   scope,
-  onChangeNodes,
+  onChangeDocument,
   children,
   document,
 }: {
   scope: string;
-  onChangeNodes: (nodes: PageNode[]) => void;
+  onChangeDocument: (document: PageDocument) => void;
   children: ReactNode;
   document: PageDocument;
 }) {
@@ -38,6 +39,39 @@ export function CanvasBoundary({
           return;
         }
 
+        const page = document.nodes.find((node) => node.parentId === null)!;
+        const pointer = monitor.getClientOffset();
+        const container = root.querySelector<HTMLElement>(
+          `[data-node-children="${CSS.escape(page.id)}"]`,
+        );
+
+        // Outside every element, a stack page takes the drop at the nearest
+        // place in its flow.
+        if (
+          page.type === 'rectangle' &&
+          insertsIntoStack(page, item) &&
+          pointer &&
+          container
+        ) {
+          const { index } = stackInsertion(
+            container,
+            document,
+            page,
+            item,
+            pointer,
+          );
+          onChangeDocument(
+            insertIntoStack(
+              document,
+              item.nodes.map((selected) => selected.node.id),
+              page.id,
+              index,
+            ),
+          );
+
+          return { bounded: true };
+        }
+
         const bounds = root.getBoundingClientRect();
         const scale = bounds.width / root.offsetWidth || 1;
         const delta = snapMovement(
@@ -46,37 +80,33 @@ export function CanvasBoundary({
           item.targets,
           offset,
         );
-        onChangeNodes([
-          ...freePlacementNodes(
-            document,
-            root.dataset.elementId,
-            measureLayers(root.closest<HTMLElement>('[data-page-surface]')!),
-          ).filter(
-            (node) =>
-              !item.nodes.some((selected) => selected.node.id === node.id),
+        const moved = item.nodes.map((selected) =>
+          placeInFree(
+            { ...selected.node, parentId: root.dataset.elementId! },
+            {
+              x: roundCoordinate(
+                Math.max(0, (selected.left + delta.x - bounds.left) / scale),
+              ),
+              y: roundCoordinate(
+                Math.max(0, (selected.top + delta.y - bounds.top) / scale),
+              ),
+              width: selected.width / scale,
+              height: selected.height / scale,
+            },
+            { width: root.offsetWidth, height: root.offsetHeight },
           ),
-          ...item.nodes.map((selected) =>
-            positionAt(
-              { ...selected.node, parentId: root.dataset.elementId! },
-              {
-                x: roundCoordinate(
-                  Math.max(0, (selected.left + delta.x - bounds.left) / scale),
-                ),
-                y: roundCoordinate(
-                  Math.max(0, (selected.top + delta.y - bounds.top) / scale),
-                ),
-                width: selected.width / scale,
-                height: selected.height / scale,
-              },
-              { width: root.offsetWidth, height: root.offsetHeight },
-            ),
+        );
+        onChangeDocument({
+          ...document,
+          nodes: document.nodes.map(
+            (node) => moved.find((item) => item.id === node.id) ?? node,
           ),
-        ]);
+        });
 
         return { bounded: true };
       },
     }),
-    [scope, onChangeNodes, document],
+    [scope, onChangeDocument, document],
   );
 
   return (

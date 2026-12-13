@@ -158,17 +158,7 @@ function CompanionEditor({
         return result.id;
       }}
       onChange={(node) => update(resizeCombinedShape(document, node), node.id)}
-      onChangeNodes={(nodes) =>
-        update(
-          {
-            ...document,
-            nodes: document.nodes.map(
-              (node) => nodes.find((item) => item.id === node.id) ?? node,
-            ),
-          },
-          nodes[0]?.id,
-        )
-      }
+      onChangeDocument={(next, focusId) => update(next, focusId)}
     />
   );
 }

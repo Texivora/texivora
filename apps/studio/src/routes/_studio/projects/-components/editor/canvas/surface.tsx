@@ -30,7 +30,7 @@ export function PageCanvas({
   scope = 'page',
   selectedIds = [],
   onSelection,
-  onChangeNodes,
+  onChangeDocument,
   onAction,
   onFollow,
   contextMenu = true,
@@ -43,7 +43,9 @@ export function PageCanvas({
   onSelect: (id: string, additive?: boolean) => void;
   selectedIds?: string[];
   onSelection?: ((ids: string[]) => void) | undefined;
-  onChangeNodes?: ((nodes: PageNode[]) => void) | undefined;
+  onChangeDocument?:
+    | ((document: PageDocument, focusId: string) => void)
+    | undefined;
   onAction?: ((action: SelectionAction) => void) | undefined;
   onFollow?: ((pageId: string) => void) | undefined;
   contextMenu?: boolean;
@@ -249,7 +251,7 @@ export function PageCanvas({
             selectedId={selectedId}
             selectedIds={selectedIds}
             onSelection={onSelection}
-            onChangeNodes={onChangeNodes}
+            onChangeDocument={onChangeDocument}
             preview={preview}
             interactive={interactive}
             tool={tool}
