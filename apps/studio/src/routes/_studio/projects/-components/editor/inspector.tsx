@@ -26,6 +26,7 @@ import {
   SelectValue,
 } from '@texivora/ui/components/select';
 import { SidebarContent, SidebarHeader } from '@texivora/ui/components/sidebar';
+import { Switch } from '@texivora/ui/components/switch';
 import { Textarea } from '@texivora/ui/components/textarea';
 import { cn } from '@texivora/ui/lib/utils';
 import {
@@ -39,7 +40,12 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { displayNumber, snappedBox } from '../../-utils/layers';
+import {
+  displayNumber,
+  placeInFree,
+  snappedBox,
+  withoutPosition,
+} from '../../-utils/layers';
 import { inputNumber } from '../../-utils/number-input';
 import { shapeLabels } from '../../-utils/shapes';
 import { AlignmentBar } from './alignment';
@@ -180,6 +186,10 @@ export function ElementInspector({
   const isRoot = node.parentId === null;
   const frame = isRoot ? pageFrame(page) : undefined;
   const FrameIcon = frame ? frameIcons[frame] : undefined;
+  const parent = page.nodes.find((item) => item.id === node.parentId);
+  // Children of a stack flow unless they are taken out of it.
+  const inStack =
+    parent?.type === 'rectangle' && parent.layout.direction !== 'free';
 
   /** Pins the element to other edges without moving it. */
   function pin(anchors: Pick<PagePosition, 'horizontal' | 'vertical'>) {
@@ -389,121 +399,160 @@ export function ElementInspector({
               </p>
             </InspectorSection>
           )}
-          {!isRoot && node.position && (
+          {!isRoot && (node.position || inStack) && (
             <InspectorSection>
               <InspectorSectionTitle>Position</InspectorSectionTitle>
-              {(['x', 'y'] as const).map((axis) => (
-                <InspectorRow key={axis}>
-                  <InspectorRowLabel>{axis.toUpperCase()}</InspectorRowLabel>
+              {inStack && (
+                <InspectorRow>
+                  <InspectorRowLabel>Absolute position</InspectorRowLabel>
                   <InspectorRowControl>
-                    <NumberInput
-                      aria-label={`Position ${axis.toUpperCase()}`}
-                      min={-100000}
-                      max={100000}
-                      value={displayNumber(node.position?.[axis] ?? 0)}
-                      onChange={(event) => {
-                        const value = inputNumber(event.currentTarget);
+                    <Switch
+                      aria-label='Absolute position'
+                      checked={!!node.position}
+                      disabled={disabled}
+                      onCheckedChange={(checked) => {
+                        if (!checked) {
+                          onChange(withoutPosition(node));
 
-                        if (value !== undefined) {
-                          onChange({
-                            ...node,
-                            position: { ...node.position!, [axis]: value },
-                          });
+                          return;
+                        }
+
+                        // It stays where it is, pinned top left, and its
+                        // siblings close the gap it leaves.
+                        const placed = placedBox(node.id);
+
+                        if (placed) {
+                          onChange(
+                            placeInFree(
+                              withoutPosition(node),
+                              placed.box,
+                              placed.parent,
+                            ),
+                          );
                         }
                       }}
                     />
                   </InspectorRowControl>
                 </InspectorRow>
-              ))}
-              <InspectorRow>
-                <InspectorRowLabel>Rotation</InspectorRowLabel>
-                <InspectorRowControl>
-                  <NumberInput
-                    aria-label='Rotation'
-                    min={-360}
-                    max={360}
-                    value={displayNumber(node.rotation ?? 0)}
-                    onChange={(event) => {
-                      const value = inputNumber(event.currentTarget);
+              )}
+              {node.position && (
+                <>
+                  {(['x', 'y'] as const).map((axis) => (
+                    <InspectorRow key={axis}>
+                      <InspectorRowLabel>
+                        {axis.toUpperCase()}
+                      </InspectorRowLabel>
+                      <InspectorRowControl>
+                        <NumberInput
+                          aria-label={`Position ${axis.toUpperCase()}`}
+                          min={-100000}
+                          max={100000}
+                          value={displayNumber(node.position?.[axis] ?? 0)}
+                          onChange={(event) => {
+                            const value = inputNumber(event.currentTarget);
 
-                      if (value !== undefined) {
-                        const { rotation: _rotation, ...rest } = node;
-                        onChange(
-                          value === 0 ? rest : { ...rest, rotation: value },
-                        );
-                      }
-                    }}
-                  />
-                </InspectorRowControl>
-              </InspectorRow>
-              <InspectorRow>
-                <InspectorRowLabel>Pin horizontally</InspectorRowLabel>
-                <InspectorRowControl>
-                  <Select
-                    value={node.position.horizontal}
-                    onValueChange={(value) => {
-                      const parsed =
-                        pagePosition.shape.horizontal.safeParse(value);
+                            if (value !== undefined) {
+                              onChange({
+                                ...node,
+                                position: { ...node.position!, [axis]: value },
+                              });
+                            }
+                          }}
+                        />
+                      </InspectorRowControl>
+                    </InspectorRow>
+                  ))}
+                  <InspectorRow>
+                    <InspectorRowLabel>Rotation</InspectorRowLabel>
+                    <InspectorRowControl>
+                      <NumberInput
+                        aria-label='Rotation'
+                        min={-360}
+                        max={360}
+                        value={displayNumber(node.rotation ?? 0)}
+                        onChange={(event) => {
+                          const value = inputNumber(event.currentTarget);
 
-                      if (parsed.success) {
-                        pin({
-                          horizontal: parsed.data,
-                          vertical: node.position!.vertical,
-                        });
-                      }
-                    }}
-                  >
-                    <InspectorSelectTrigger aria-label='Pin horizontally'>
-                      <SelectValue />
-                    </InspectorSelectTrigger>
-                    <SelectContent>
-                      {horizontalPins.map(([value, label]) => (
-                        <SelectItem
-                          key={value}
-                          value={value}
-                          className='cursor-pointer'
-                        >
-                          {label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </InspectorRowControl>
-              </InspectorRow>
-              <InspectorRow>
-                <InspectorRowLabel>Pin vertically</InspectorRowLabel>
-                <InspectorRowControl>
-                  <Select
-                    value={node.position.vertical}
-                    onValueChange={(value) => {
-                      const parsed =
-                        pagePosition.shape.vertical.safeParse(value);
+                          if (value !== undefined) {
+                            const { rotation: _rotation, ...rest } = node;
+                            onChange(
+                              value === 0 ? rest : { ...rest, rotation: value },
+                            );
+                          }
+                        }}
+                      />
+                    </InspectorRowControl>
+                  </InspectorRow>
+                  <InspectorRow>
+                    <InspectorRowLabel>Pin horizontally</InspectorRowLabel>
+                    <InspectorRowControl>
+                      <Select
+                        value={node.position.horizontal}
+                        onValueChange={(value) => {
+                          const parsed =
+                            pagePosition.shape.horizontal.safeParse(value);
 
-                      if (parsed.success) {
-                        pin({
-                          horizontal: node.position!.horizontal,
-                          vertical: parsed.data,
-                        });
-                      }
-                    }}
-                  >
-                    <InspectorSelectTrigger aria-label='Pin vertically'>
-                      <SelectValue />
-                    </InspectorSelectTrigger>
-                    <SelectContent>
-                      {verticalPins.map(([value, label]) => (
-                        <SelectItem
-                          key={value}
-                          value={value}
-                          className='cursor-pointer'
-                        >
-                          {label}
-                        </SelectItem>
-                      ))}
-                    </SelectContent>
-                  </Select>
-                </InspectorRowControl>
-              </InspectorRow>
+                          if (parsed.success) {
+                            pin({
+                              horizontal: parsed.data,
+                              vertical: node.position!.vertical,
+                            });
+                          }
+                        }}
+                      >
+                        <InspectorSelectTrigger aria-label='Pin horizontally'>
+                          <SelectValue />
+                        </InspectorSelectTrigger>
+                        <SelectContent>
+                          {horizontalPins.map(([value, label]) => (
+                            <SelectItem
+                              key={value}
+                              value={value}
+                              className='cursor-pointer'
+                            >
+                              {label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </InspectorRowControl>
+                  </InspectorRow>
+                  <InspectorRow>
+                    <InspectorRowLabel>Pin vertically</InspectorRowLabel>
+                    <InspectorRowControl>
+                      <Select
+                        value={node.position.vertical}
+                        onValueChange={(value) => {
+                          const parsed =
+                            pagePosition.shape.vertical.safeParse(value);
+
+                          if (parsed.success) {
+                            pin({
+                              horizontal: node.position!.horizontal,
+                              vertical: parsed.data,
+                            });
+                          }
+                        }}
+                      >
+                        <InspectorSelectTrigger aria-label='Pin vertically'>
+                          <SelectValue />
+                        </InspectorSelectTrigger>
+                        <SelectContent>
+                          {verticalPins.map(([value, label]) => (
+                            <SelectItem
+                              key={value}
+                              value={value}
+                              className='cursor-pointer'
+                            >
+                              {label}
+                            </SelectItem>
+                          ))}
+                        </SelectContent>
+                      </Select>
+                    </InspectorRowControl>
+                  </InspectorRow>
+                </>
+              )}
             </InspectorSection>
           )}
           {!isRoot && (

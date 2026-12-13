@@ -189,3 +189,74 @@ test('lays out a stack from the inspector and keeps fill while resizing', async 
   await expect(page.getByRole('option', { name: 'Hug' })).toHaveCount(0);
   await page.keyboard.press('Escape');
 });
+
+test('takes a stack child out of flow and pins it to a corner', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await createAccount(
+    page,
+    `stack-absolute-${crypto.randomUUID()}@example.test`,
+    'Layout owner',
+  );
+  const workspace = await createWorkspace(page, 'Stack absolute workspace');
+  await createApplication(page, workspace, 'Stack absolute');
+  await page.keyboard.press('Control+b');
+  const canvas = page.getByLabel('Page canvas', { exact: true });
+  const inspector = page.getByRole('complementary', {
+    name: 'Element inspector',
+    exact: true,
+  });
+
+  await placeElement(page, 'Rectangle', 60, 70, 400, 300);
+  const cardId = (await selectedNodeId(page))!;
+  await inspector.getByRole('radio', { name: 'Vertical' }).click();
+  await placeElement(page, 'Rectangle', 100, 100, 60, 40);
+  const badgeId = (await selectedNodeId(page))!;
+  await placeElement(page, 'Rectangle', 100, 200, 200, 60);
+  const bodyId = (await selectedNodeId(page))!;
+  const card = canvas.locator(`[data-element-id="${cardId}"]`);
+  const badge = canvas.locator(`[data-element-id="${badgeId}"]`);
+  const body = canvas.locator(`[data-element-id="${bodyId}"]`);
+  const bodyTop = (await body.boundingBox())!.y;
+
+  // Taking the badge out of flow leaves it where it was; the body moves up.
+  await badge.click();
+  await expect(inspector.getByLabel('Position X', { exact: true })).toHaveCount(
+    0,
+  );
+  await inspector.getByRole('switch', { name: 'Absolute position' }).click();
+  await expect(badge).toHaveCSS('position', 'absolute');
+  await expect
+    .poll(async () => (await body.boundingBox())!.y)
+    .toBeLessThan(bodyTop - 20);
+  await expect(inspector.getByLabel('Position X', { exact: true })).toHaveValue(
+    '0',
+  );
+
+  // Pinned right, it follows the card's right edge as the card grows.
+  await inspector.getByRole('combobox', { name: 'Pin horizontally' }).click();
+  await page.getByRole('option', { name: 'Right', exact: true }).click();
+  const gap = async () =>
+    (await card.boundingBox())!.x +
+    (await card.boundingBox())!.width -
+    ((await badge.boundingBox())!.x + (await badge.boundingBox())!.width);
+  const before = await gap();
+  await card.click({ position: { x: 5, y: 290 * 0.5 } });
+  await expect.poll(() => selectedNodeId(page)).toBe(cardId);
+  await inspector
+    .getByRole('spinbutton', { name: 'Width', exact: true })
+    .fill('600');
+  await inspector
+    .getByRole('spinbutton', { name: 'Width', exact: true })
+    .press('Tab');
+  await expect.poll(gap).toBeCloseTo(before, 0);
+
+  // Back in flow, it takes its place in the stack again.
+  await badge.click();
+  await inspector.getByRole('switch', { name: 'Absolute position' }).click();
+  await expect(badge).toHaveCSS('position', 'relative');
+  await expect(inspector.getByLabel('Position X', { exact: true })).toHaveCount(
+    0,
+  );
+});

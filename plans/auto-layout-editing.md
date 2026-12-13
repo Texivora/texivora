@@ -50,7 +50,7 @@ Confirmed on 2026-12-13.
 
 **Snapping.**
 - Insertion replaces snapping for flowing children. Edge and centre guides would mislead, because the stack decides the final place.
-- Absolute children of stacks snap to the stack's padding box, its centre lines and their siblings, as free elements snap today.
+- Absolute children of stacks snap to the stack's edges, its centre lines and their siblings, as free elements snap today.
 - Free elements also snap to the edges of stack children, which are already in the measured targets.
 
 **Spacing overlay.** With a stack selected, its padding and gaps are shaded on hover, as Figma does. Dragging them to change values comes later; the inspector edits them in this slice.
