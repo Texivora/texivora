@@ -151,6 +151,10 @@ Order against the other plans, confirmed on 2026-12-13:
 3. Slice 2 here waits until format slice 2 has merged. It replaces the editor's split and moves the drag provider, which would collide with the auto-layout drag work.
 4. Format slices 3 and 4, then composable projects slice 3, follow as in the [composable projects plan](composable-projects.md).
 
+## Status
+
+Slice 1 was implemented on 2026-12-13 and recorded in the [decision register](../docs/decisions.md). Closing follows decision 8 per project: a project's drafts are kept while any tab shows the project. Slice 2 waits for format slice 2 to merge.
+
 ## Open questions
 
 - Keyboard shortcuts for moving focus between panes and for Open in split view, chosen in slice 2 alongside the existing `studioKeys`.
