@@ -30,7 +30,6 @@ import { StudioNavigation } from '../navigation/projects';
 import { WorkspaceAvatar } from '../navigation/workspace-avatar';
 import { WorkspaceHeading } from '../navigation/workspace-heading';
 import { WorkspaceSwitcher } from '../navigation/workspace-switcher';
-import { tabIdentity } from '../tabs/location';
 import { StudioCommand } from '../tabs/picker';
 import { useStudioTabs } from '../tabs/state';
 import { StudioHeaderProvider } from './header';
@@ -186,9 +185,7 @@ export function StudioChrome({ children }: { children: ReactNode }) {
             id='studio-tab-panel'
             role={tabs.tabs.length ? 'tabpanel' : undefined}
             aria-labelledby={
-              tabs.tabs.length
-                ? `studio-tab-${tabIdentity(pathname).key}`
-                : undefined
+              tabs.currentId ? `studio-tab-${tabs.currentId}` : undefined
             }
             className={cn(
               'min-h-0 flex-1',

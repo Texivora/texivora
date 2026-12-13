@@ -24,6 +24,7 @@ import {
   Settings2,
   SquarePlus,
 } from 'lucide-react';
+import { useRef } from 'react';
 import { setProjectSidebar } from '../../-hooks/project-sidebar';
 import { useWorkspace } from '../../-hooks/workspace';
 import { useSettingsLink } from '../../-settings/link';
@@ -33,6 +34,7 @@ import {
   workspaceQueryOptions,
 } from '../../-utils/queries';
 import { projectIcon, selectedApp } from '../../projects/-utils/parts';
+import { useResourceLabel } from './label';
 import { useStudioTabs } from './state';
 
 export function StudioCommand() {
@@ -79,9 +81,18 @@ export function StudioCommand() {
     { ignoreInputs: false, preventDefault: true },
   );
 
+  // Ctrl or Cmd with Enter or a click opens the choice in a new tab, as the
+  // new tab button does.
+  const newTab = useRef(false);
+
   function openTab(href: string) {
+    const target = newTab.current ? 'new' : tabs.commandTarget;
     tabs.setCommandOpen(false);
-    void tabs.navigate(href);
+    void (target === 'new' ? tabs.openTab(href) : tabs.navigate(href));
+  }
+
+  function noteModifier(event: { ctrlKey: boolean; metaKey: boolean }) {
+    newTab.current = event.ctrlKey || event.metaKey;
   }
 
   return (
@@ -91,13 +102,27 @@ export function StudioCommand() {
         <DialogDescription className='sr-only'>
           Search authorized projects, workspaces and Studio pages.
         </DialogDescription>
-        <Command>
+        <Command
+          onKeyDownCapture={noteModifier}
+          onPointerDownCapture={noteModifier}
+        >
           <CommandInput
             aria-label='Search Studio'
             placeholder='Search projects, workspaces and Studio…'
           />
           <CommandList>
             <CommandEmpty>No matching destinations.</CommandEmpty>
+            {tabs.recent.length > 0 && (
+              <CommandGroup heading='Recent'>
+                {tabs.recent.map((href) => (
+                  <RecentCommand
+                    key={href}
+                    href={href}
+                    onSelect={() => openTab(href)}
+                  />
+                ))}
+              </CommandGroup>
+            )}
             <CommandGroup heading='Create'>
               <CommandItem
                 onSelect={() => {
@@ -231,5 +256,22 @@ export function StudioCommand() {
         </Command>
       </DialogContent>
     </Dialog>
+  );
+}
+
+function RecentCommand({
+  href,
+  onSelect,
+}: {
+  href: string;
+  onSelect: () => void;
+}) {
+  const { label, icon } = useResourceLabel(href);
+
+  return (
+    <CommandItem value={`recent ${href} ${label}`} onSelect={onSelect}>
+      {icon}
+      <span>{label}</span>
+    </CommandItem>
   );
 }

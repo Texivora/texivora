@@ -1,9 +1,16 @@
 import { Link, useParams } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
-import { History, Plus } from 'lucide-react';
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from '@texivora/ui/components/context-menu';
+import { History, Plus, SquareArrowOutUpRight } from 'lucide-react';
 import type { listProjects } from '../../../../server/functions';
 import { ApplicationIcon } from '../../-components/projects/icon';
 import { StudioLayersTarget } from '../../-components/shell/header';
+import { useStudioTabs } from '../../-components/tabs/state';
 import {
   projectSummary,
   projectTools,
@@ -25,6 +32,7 @@ export function ProjectTools({
   // The open app's pages, or the first app's outside the page editor.
   const { partId } = useParams({ strict: false });
   const app = selectedApp(project.parts, partId);
+  const tabs = useStudioTabs();
   const pages = canManage && app && (
     <>
       <PageNavigation
@@ -34,21 +42,38 @@ export function ProjectTools({
         preview={preview}
       />
       {app.kind === 'web' && !preview && (
-        <Button
-          variant='ghost'
-          size='sm'
-          className='mb-3 w-full justify-start'
-          asChild
-        >
-          <Link
-            to='/projects/$projectId/apps/$partId/releases'
-            params={{ projectId: project.id, partId: app.id }}
-            activeProps={{ className: 'bg-accent' }}
-          >
-            <History className='size-4' />
-            Releases
-          </Link>
-        </Button>
+        <ContextMenu>
+          <ContextMenuTrigger asChild>
+            <Button
+              variant='ghost'
+              size='sm'
+              className='mb-3 w-full justify-start'
+              asChild
+            >
+              <Link
+                to='/projects/$projectId/apps/$partId/releases'
+                params={{ projectId: project.id, partId: app.id }}
+                activeProps={{ className: 'bg-accent' }}
+              >
+                <History className='size-4' />
+                Releases
+              </Link>
+            </Button>
+          </ContextMenuTrigger>
+          <ContextMenuContent>
+            <ContextMenuItem
+              className='cursor-pointer'
+              onSelect={() =>
+                void tabs.openTab(
+                  `/projects/${project.id}/apps/${app.id}/releases`,
+                )
+              }
+            >
+              <SquareArrowOutUpRight />
+              Open in new tab
+            </ContextMenuItem>
+          </ContextMenuContent>
+        </ContextMenu>
       )}
     </>
   );

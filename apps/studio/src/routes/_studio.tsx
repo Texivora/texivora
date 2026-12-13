@@ -75,10 +75,11 @@ function Studio() {
     <>
       <StudioShell>
         <Outlet />
+        {/* Inside the shell, so a new project opens in its own tab. */}
+        {!mobileBuilder && <ProjectDialog />}
       </StudioShell>
       {!mobileBuilder && (
         <>
-          <ProjectDialog />
           <Feedback />
           <UpdateNotice />
         </>

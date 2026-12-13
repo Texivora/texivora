@@ -22,12 +22,14 @@ import { type ReactElement, useState } from 'react';
 import { useWorkspace } from '../../-hooks/workspace';
 import { SettingsLink } from '../../-settings/link';
 import { NewProjectLink } from '../projects/creation/link';
+import { useStudioTabs } from '../tabs/state';
 import { WorkspaceAvatar } from './workspace-avatar';
 
 export function WorkspaceSwitcher({ children }: { children: ReactElement }) {
   const { workspaces: query, applications, selected } = useWorkspace();
   const { setOpenMobile } = useSidebar();
   const [open, setOpen] = useState(false);
+  const tabs = useStudioTabs();
 
   function closeMenus() {
     setOpen(false);
@@ -98,16 +100,13 @@ export function WorkspaceSwitcher({ children }: { children: ReactElement }) {
                     Open workspace
                   </Link>
                 </ContextMenuItem>
-                <ContextMenuItem asChild>
-                  <Link
-                    to='/workspaces/$workspaceId'
-                    params={{ workspaceId: workspace.id }}
-                    target='_blank'
-                    rel='noreferrer'
-                    onClick={closeMenus}
-                  >
-                    Open in new tab
-                  </Link>
+                <ContextMenuItem
+                  onSelect={() => {
+                    closeMenus();
+                    void tabs.openTab(`/workspaces/${workspace.id}`);
+                  }}
+                >
+                  Open in new tab
                 </ContextMenuItem>
                 <ContextMenuSeparator />
                 <ContextMenuItem asChild>

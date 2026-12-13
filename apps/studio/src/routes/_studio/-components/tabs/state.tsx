@@ -4,6 +4,7 @@ import {
   type ReactNode,
   useContext,
   useEffect,
+  useEffectEvent,
   useRef,
   useState,
 } from 'react';
@@ -16,31 +17,46 @@ import {
   updatePageSession,
 } from '../../-utils/studio-session';
 import { forgetPageHistories } from '../../projects/-utils/history';
-import { tabHref, tabIdentity } from './location';
+import { isStudioPath, tabHref, tabProject } from './location';
+import {
+  createTabId,
+  readStoredTabs,
+  type StudioTab,
+  storeTabs,
+} from './storage';
 
-export type { PageDraft };
-export type StudioTab = {
-  key: string;
-  href: string;
-  projectId?: string;
-  workspaceId?: string;
-};
+export type { PageDraft, StudioTab };
+/** Where the command menu opens what is chosen. */
+export type CommandTarget = 'current' | 'new';
 
 const TabsContext = createContext<{
   tabs: StudioTab[];
+  currentId: string | undefined;
   dirtyKeys: Set<string>;
+  /** Whether a project has unsaved page drafts. */
+  hasDrafts: (projectId: string) => boolean;
   getDraft: (key: string) => PageDraft | undefined;
   setDraft: (key: string, draft: PageDraft | undefined) => void;
   getSelection: (key: string) => string[] | undefined;
   setSelection: (key: string, selection: string[]) => void;
+  /** Navigates the current tab without the unsaved-changes prompt. */
   navigate: (href: string) => Promise<void>;
+  /** Opens a new tab after the current one and shows it. */
+  openTab: (href: string) => Promise<void>;
+  select: (id: string) => Promise<void>;
   isSwitching: () => boolean;
   discardProject: (projectId: string) => void;
-  close: (key: string) => Promise<void>;
+  /** Whether closing a tab would forget its project's session. */
+  isLastOfProject: (id: string) => boolean;
+  close: (id: string) => Promise<void>;
+  /** Reloads Studio without the browser's unsaved-changes prompt. */
+  reload: () => void;
   closeAll: () => Promise<void>;
-  recent: StudioTab[];
+  /** Recently shown project resources, newest first. */
+  recent: string[];
   commandOpen: boolean;
-  setCommandOpen: (open: boolean) => void;
+  commandTarget: CommandTarget;
+  setCommandOpen: (open: boolean, target?: CommandTarget) => void;
   getBoardPosition: (key: string) => { x: number; y: number } | undefined;
   setBoardPosition: (key: string, position: { x: number; y: number }) => void;
 } | null>(null);
@@ -52,34 +68,115 @@ function pageSessionOf(key: string) {
   return readPageSession(projectId, pageId);
 }
 
+function pathOf(href: string) {
+  return href.split(/[?#]/)[0] ?? href;
+}
+
+/** A same-origin Studio link that a click on `target` follows, if any. */
+function studioLink(target: EventTarget | null) {
+  const link =
+    target instanceof Element
+      ? target.closest<HTMLAnchorElement>('a[href]')
+      : null;
+
+  if (
+    !link ||
+    link.target ||
+    link.hasAttribute('download') ||
+    // Tabs close on middle click rather than opening again.
+    link.getAttribute('role') === 'tab' ||
+    link.origin !== window.location.origin ||
+    !isStudioPath(link.pathname)
+  ) {
+    return undefined;
+  }
+
+  return `${link.pathname}${link.search}${link.hash}`;
+}
+
 export function StudioTabsProvider({ children }: { children: ReactNode }) {
   const router = useRouter();
   const location = useLocation();
   const [tabs, setTabs] = useState<StudioTab[]>(() =>
     location.pathname === '/'
       ? []
-      : [{ ...tabIdentity(location.pathname), href: tabHref(location.href) }],
+      : [{ id: 'initial', href: tabHref(location.href) }],
   );
-  const [recent, setRecent] = useState<StudioTab[]>(() => {
-    const identity = tabIdentity(location.pathname);
-
-    return identity.projectId
-      ? [{ ...identity, href: tabHref(location.href) }]
-      : [];
-  });
-  const [commandOpen, setCommandOpen] = useState(false);
+  const [currentId, setCurrentId] = useState(() =>
+    location.pathname === '/' ? undefined : 'initial',
+  );
+  const [recent, setRecent] = useState<string[]>(() =>
+    tabProject(location.pathname) ? [tabHref(location.href)] : [],
+  );
+  const [command, setCommand] = useState<{
+    open: boolean;
+    target: CommandTarget;
+  }>({ open: false, target: 'current' });
   const [dirtyKeys, setDirtyKeys] = useState(() => new Set<string>());
+  const [restored, setRestored] = useState(false);
   const switching = useRef(false);
+  const reloading = useRef(false);
+  const restoring = useRef(false);
+  // Set at once, so a navigation started right after knows its tab.
+  const currentRef = useRef(currentId);
 
-  // Drafts outlive reloads in session storage, so they start dirty. They are
-  // read after hydration, because the server has no session storage.
+  function setCurrent(id: string | undefined) {
+    currentRef.current = id;
+    setCurrentId(id);
+  }
+
+  const restore = useEffectEvent(() => {
+    if (restoring.current) {
+      return;
+    }
+
+    restoring.current = true;
+    const stored = readStoredTabs();
+    setRestored(true);
+
+    if (!stored?.tabs.length) {
+      return;
+    }
+
+    const current = router.state.location;
+
+    if (current.pathname === '/') {
+      setTabs(stored.tabs);
+      setCurrent(undefined);
+
+      return;
+    }
+
+    // The address bar names the current tab's resource, which may have
+    // changed since the tabs were stored.
+    const href = tabHref(current.href);
+    const id =
+      stored.tabs.find((tab) => tab.id === stored.current)?.id ?? createTabId();
+    setTabs(
+      stored.tabs.some((tab) => tab.id === id)
+        ? stored.tabs.map((tab) => (tab.id === id ? { id, href } : tab))
+        : [...stored.tabs, { id, href }],
+    );
+    setCurrent(id);
+  });
+
+  // Drafts and tabs outlive reloads in session storage. They are read after
+  // hydration, because the server has no session storage.
   useEffect(() => {
     const keys = draftKeys();
 
     if (keys.length) {
       setDirtyKeys(new Set(keys));
     }
+
+    restore();
   }, []);
+
+  useEffect(() => {
+    if (restored) {
+      storeTabs({ tabs, current: currentId });
+    }
+  }, [restored, tabs, currentId]);
 
   useEffect(() => {
     if (dirtyKeys.size === 0) {
@@ -87,6 +184,11 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
     }
 
     function warn(event: BeforeUnloadEvent) {
+      // Drafts survive reloads, and Studio has already asked.
+      if (reloading.current) {
+        return;
+      }
+
       event.preventDefault();
       event.returnValue = '';
     }
@@ -96,43 +198,43 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
     return () => window.removeEventListener('beforeunload', warn);
   }, [dirtyKeys.size]);
 
-  useEffect(
-    () =>
-      router.subscribe('onResolved', () => {
-        const current = router.state.location;
+  // Navigating shows the new location in the current tab, or in a new one
+  // when none is open.
+  const resolve = useEffectEvent(() => {
+    const current = router.state.location;
 
-        if (
-          current.pathname === '/' ||
-          current.pathname.startsWith('/settings')
-        ) {
-          switching.current = false;
+    if (current.pathname === '/' || current.pathname.startsWith('/settings')) {
+      switching.current = false;
 
-          return;
-        }
+      return;
+    }
 
-        const tab = {
-          ...tabIdentity(current.pathname),
-          href: tabHref(current.href),
-        };
-        setTabs((previous) =>
-          previous.some((item) => item.key === tab.key)
-            ? previous.map((item) => (item.key === tab.key ? tab : item))
-            : [...previous, tab],
-        );
+    const href = tabHref(current.href);
+    const id = currentRef.current ?? createTabId();
 
-        if (tab.projectId) {
-          setRecent((previous) =>
-            [tab, ...previous.filter((item) => item.key !== tab.key)].slice(
-              0,
-              8,
-            ),
-          );
-        }
+    if (!currentRef.current) {
+      setCurrent(id);
+    }
 
-        switching.current = false;
-      }),
-    [router],
-  );
+    setTabs((previous) =>
+      previous.some((tab) => tab.id === id)
+        ? previous.map((tab) => (tab.id === id ? { id, href } : tab))
+        : [...previous, { id, href }],
+    );
+
+    if (tabProject(current.pathname)) {
+      setRecent((previous) =>
+        [
+          href,
+          ...previous.filter((item) => pathOf(item) !== current.pathname),
+        ].slice(0, 8),
+      );
+    }
+
+    switching.current = false;
+  });
+
+  useEffect(() => router.subscribe('onResolved', () => resolve()), [router]);
 
   function setDraft(key: string, draft: PageDraft | undefined) {
     const dirty =
@@ -168,6 +270,29 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
     }
   }
 
+  async function openTab(href: string) {
+    const tab = { id: createTabId(), href: tabHref(href) };
+    const index = tabs.findIndex((item) => item.id === currentRef.current);
+    setTabs((previous) =>
+      index === -1
+        ? [...previous, tab]
+        : [...previous.slice(0, index + 1), tab, ...previous.slice(index + 1)],
+    );
+    setCurrent(tab.id);
+    await navigate(href);
+  }
+
+  async function select(id: string) {
+    const tab = tabs.find((item) => item.id === id);
+
+    if (!tab) {
+      return;
+    }
+
+    setCurrent(id);
+    await navigate(tab.href);
+  }
+
   function discardProject(projectId: string) {
     forgetProject(projectId);
     forgetPageHistories(projectId);
@@ -180,31 +305,45 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
     });
   }
 
-  async function close(key: string) {
-    const next = tabs.filter((tab) => tab.key !== key);
-    const projectId = tabs.find((tab) => tab.key === key)?.projectId;
+  function isLastOfProject(id: string) {
+    const projectId = tabProject(tabs.find((tab) => tab.id === id)?.href ?? '');
 
-    // Closing a project's tab forgets its session, drafts or not.
-    if (projectId) {
+    return (
+      !!projectId &&
+      !tabs.some((tab) => tab.id !== id && tabProject(tab.href) === projectId)
+    );
+  }
+
+  async function close(id: string) {
+    const index = tabs.findIndex((tab) => tab.id === id);
+    const next = tabs.filter((tab) => tab.id !== id);
+    const projectId = tabProject(tabs[index]?.href ?? '');
+
+    // A project's session is forgotten with the last tab that shows it,
+    // drafts or not. Other tabs on the project keep its drafts.
+    if (projectId && isLastOfProject(id)) {
       discardProject(projectId);
     }
 
     if (!next.length) {
+      setCurrent(undefined);
       await navigate('/');
       setTabs([]);
 
       return;
     }
 
-    if (tabIdentity(location.pathname).key === key) {
-      const index = tabs.findIndex((tab) => tab.key === key);
-      await navigate(next[Math.max(0, index - 1)]?.href ?? '/projects');
+    if (currentRef.current === id) {
+      const neighbour = next[Math.max(0, index - 1)] ?? next[0];
+      setCurrent(neighbour?.id);
+      await navigate(neighbour?.href ?? '/projects');
     }
 
-    setTabs((previous) => previous.filter((tab) => tab.key !== key));
+    setTabs((previous) => previous.filter((tab) => tab.id !== id));
   }
 
   async function closeAll() {
+    setCurrent(undefined);
     await navigate('/');
     forgetAllProjects();
     forgetPageHistories();
@@ -212,11 +351,43 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
     setTabs([]);
   }
 
+  // Ctrl-click, Cmd-click and middle-click on a Studio link open it in a new
+  // Studio tab, as they would open a browser tab.
+  const openLink = useEffectEvent((event: MouseEvent) => {
+    const modified =
+      event.button === 1 ||
+      (event.button === 0 && (event.ctrlKey || event.metaKey));
+    const href =
+      modified && !event.defaultPrevented && studioLink(event.target);
+
+    if (href) {
+      event.preventDefault();
+      void openTab(href);
+    }
+  });
+
+  useEffect(() => {
+    function open(event: MouseEvent) {
+      openLink(event);
+    }
+
+    document.addEventListener('click', open);
+    document.addEventListener('auxclick', open);
+
+    return () => {
+      document.removeEventListener('click', open);
+      document.removeEventListener('auxclick', open);
+    };
+  }, []);
+
   return (
     <TabsContext
       value={{
         tabs,
+        currentId,
         dirtyKeys,
+        hasDrafts: (projectId) =>
+          [...dirtyKeys].some((key) => key.startsWith(`${projectId}/`)),
         getDraft: (key) => pageSessionOf(key).draft,
         setDraft,
         getSelection: (key) => pageSessionOf(key).selection,
@@ -225,13 +396,25 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
           updatePageSession(projectId, pageId, { selection });
         },
         navigate,
+        openTab,
+        select,
         isSwitching: () => switching.current,
         discardProject,
+        isLastOfProject,
         close,
         closeAll,
+        reload: () => {
+          reloading.current = true;
+          window.location.reload();
+        },
         recent,
-        commandOpen,
-        setCommandOpen,
+        commandOpen: command.open,
+        commandTarget: command.target,
+        setCommandOpen: (open, target = 'current') =>
+          setCommand((previous) => ({
+            open,
+            target: open ? target : previous.target,
+          })),
         getBoardPosition: (key) => pageSessionOf(key).board,
         setBoardPosition: (key, board) => {
           const [projectId = '', pageId = ''] = key.split('/');

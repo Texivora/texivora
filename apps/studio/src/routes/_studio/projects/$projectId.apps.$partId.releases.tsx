@@ -1,8 +1,16 @@
 import { useQuery } from '@tanstack/react-query';
 import { createFileRoute, Link } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from '@texivora/ui/components/context-menu';
 import { Spinner } from '@texivora/ui/components/spinner';
+import { SquareArrowOutUpRight } from 'lucide-react';
 import { z } from 'zod';
+import { useStudioTabs } from '../-components/tabs/state';
 import { LiveDot } from './-components/live-dot';
 import {
   ReleaseList,
@@ -13,10 +21,7 @@ import {
   ReleaseListTitle,
 } from './-components/release-list';
 import { ReleasePreview } from './-components/release-preview';
-import { releasesQueryOptions } from './-utils/releases';
-
-/** As many releases as the server lists at once. */
-const allReleases = 500;
+import { allReleases, releasesQueryOptions } from './-utils/releases';
 
 const releasesSearch = z.object({
   release: z.string().uuid().optional().catch(undefined),
@@ -43,6 +48,7 @@ export const Route = createFileRoute(
 function Releases() {
   const { projectId, partId } = Route.useParams();
   const { release: releaseId, page } = Route.useSearch();
+  const tabs = useStudioTabs();
   const releases = useQuery(
     releasesQueryOptions(projectId, partId, allReleases),
   );
@@ -112,32 +118,53 @@ function Releases() {
         <ReleaseList>
           {releases.data.releases.map((release) => (
             <ReleaseListItem key={release.id}>
-              <ReleaseListLink
-                to='.'
-                search={(previous) => ({
-                  ...previous,
-                  release: release.id,
-                  page: undefined,
-                })}
-                aria-current={release.id === selected.id ? 'true' : undefined}
-                data-selected={release.id === selected.id ? '' : undefined}
-              >
-                <ReleaseListHeading>
-                  <ReleaseListTitle>Release #{release.number}</ReleaseListTitle>
-                  {release.id === liveReleaseId && (
-                    <LiveDot>This release is live</LiveDot>
-                  )}
-                </ReleaseListHeading>
-                <ReleaseListMeta>
-                  {release.actorName} ·{' '}
-                  {release.pageCount === 1
-                    ? '1 page'
-                    : `${release.pageCount} pages`}
-                </ReleaseListMeta>
-                <ReleaseListMeta>
-                  {new Date(release.createdAt).toLocaleString()}
-                </ReleaseListMeta>
-              </ReleaseListLink>
+              <ContextMenu>
+                <ContextMenuTrigger asChild>
+                  <ReleaseListLink
+                    to='.'
+                    search={(previous) => ({
+                      ...previous,
+                      release: release.id,
+                      page: undefined,
+                    })}
+                    aria-current={
+                      release.id === selected.id ? 'true' : undefined
+                    }
+                    data-selected={release.id === selected.id ? '' : undefined}
+                  >
+                    <ReleaseListHeading>
+                      <ReleaseListTitle>
+                        Release #{release.number}
+                      </ReleaseListTitle>
+                      {release.id === liveReleaseId && (
+                        <LiveDot>This release is live</LiveDot>
+                      )}
+                    </ReleaseListHeading>
+                    <ReleaseListMeta>
+                      {release.actorName} ·{' '}
+                      {release.pageCount === 1
+                        ? '1 page'
+                        : `${release.pageCount} pages`}
+                    </ReleaseListMeta>
+                    <ReleaseListMeta>
+                      {new Date(release.createdAt).toLocaleString()}
+                    </ReleaseListMeta>
+                  </ReleaseListLink>
+                </ContextMenuTrigger>
+                <ContextMenuContent>
+                  <ContextMenuItem
+                    className='cursor-pointer'
+                    onSelect={() =>
+                      void tabs.openTab(
+                        `/projects/${projectId}/apps/${partId}/releases?release=${release.id}`,
+                      )
+                    }
+                  >
+                    <SquareArrowOutUpRight />
+                    Open in new tab
+                  </ContextMenuItem>
+                </ContextMenuContent>
+              </ContextMenu>
             </ReleaseListItem>
           ))}
         </ReleaseList>

@@ -13,6 +13,9 @@ export const recentReleaseCount = 5;
  * A Web app's newest releases: a few for the publish dialog, or all of them
  * (up to the server's limit) for the releases page.
  */
+/** As many releases as the server lists at once, as the releases list shows. */
+export const allReleases = 500;
+
 export function releasesQueryOptions(
   projectId: string,
   partId: string,

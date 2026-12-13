@@ -22,6 +22,7 @@ import { useWorkspace } from '../../-hooks/workspace';
 import { SettingsLink } from '../../-settings/link';
 import { NewProjectLink } from '../projects/creation/link';
 import { ApplicationIcon } from '../projects/icon';
+import { useStudioTabs } from '../tabs/state';
 import { useProjectPreview } from './preview';
 
 export function StudioNavigation() {
@@ -33,6 +34,7 @@ export function StudioNavigation() {
     applicationId,
   } = useWorkspace();
   const preview = useProjectPreview();
+  const tabs = useStudioTabs();
   const { setOpenMobile, state, isMobile } = useSidebar();
   const sidebarVisible = useProjectSidebar();
   const compact =
@@ -161,15 +163,12 @@ export function StudioNavigation() {
                           Open project
                         </Link>
                       </ContextMenuItem>
-                      <ContextMenuItem asChild>
-                        <Link
-                          to='/projects/$projectId'
-                          params={{ projectId: application.id }}
-                          target='_blank'
-                          rel='noreferrer'
-                        >
-                          Open in new tab
-                        </Link>
+                      <ContextMenuItem
+                        onSelect={() =>
+                          void tabs.openTab(`/projects/${application.id}`)
+                        }
+                      >
+                        Open in new tab
                       </ContextMenuItem>
                       {workspaces.data?.some(
                         (workspace) => workspace.id === application.workspaceId,

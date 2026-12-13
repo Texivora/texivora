@@ -1,14 +1,67 @@
-export function tabIdentity(pathname: string) {
-  const project = /^\/projects\/([0-9a-f-]{36})(?:\/|$)/.exec(pathname)?.[1];
-  const workspace = /^\/workspaces\/([0-9a-f-]{36})(?:\/|$)/.exec(
-    pathname,
-  )?.[1];
+/** What a tab shows, read from its path. */
+export type TabResource =
+  | { kind: 'page'; projectId: string; partId: string; pageId: string }
+  | {
+      kind: 'releases';
+      projectId: string;
+      partId: string;
+      /** The release open in the list, if one was chosen. */
+      releaseId?: string | undefined;
+    }
+  | { kind: 'app'; projectId: string; partId: string }
+  | { kind: 'project'; projectId: string }
+  | { kind: 'workspace'; workspaceId: string }
+  | { kind: 'workspaces' }
+  | { kind: 'projects' };
 
-  return project
-    ? { key: `project:${project}`, projectId: project }
-    : workspace
-      ? { key: `workspace:${workspace}`, workspaceId: workspace }
-      : { key: pathname.split('/settings')[0] || '/projects' };
+const projectPath =
+  /^\/projects\/([0-9a-f-]{36})(?:\/apps\/([^/?#]+)(?:\/(?:pages\/([^/?#]+)|(releases)))?)?(?:[/?#]|$)/;
+const workspacePath = /^\/workspaces\/([0-9a-f-]{36})(?:[/?#]|$)/;
+
+export function tabResource(href: string): TabResource {
+  const project = projectPath.exec(href);
+
+  if (project) {
+    const [, projectId = '', partId, pageId, releases] = project;
+
+    if (partId && pageId && pageId !== 'settings') {
+      return { kind: 'page', projectId, partId, pageId };
+    }
+
+    if (partId && releases) {
+      const releaseId =
+        new URL(href, 'https://studio.invalid').searchParams.get('release') ??
+        undefined;
+
+      return { kind: 'releases', projectId, partId, releaseId };
+    }
+
+    return partId
+      ? { kind: 'app', projectId, partId }
+      : { kind: 'project', projectId };
+  }
+
+  const workspace = workspacePath.exec(href)?.[1];
+
+  if (workspace) {
+    return { kind: 'workspace', workspaceId: workspace };
+  }
+
+  return href.startsWith('/workspaces')
+    ? { kind: 'workspaces' }
+    : { kind: 'projects' };
+}
+
+/** The project a tab shows a resource of, if any. */
+export function tabProject(href: string) {
+  const resource = tabResource(href);
+
+  return 'projectId' in resource ? resource.projectId : undefined;
+}
+
+/** Studio paths that open in a Studio tab rather than a browser tab. */
+export function isStudioPath(pathname: string) {
+  return /^\/(projects|workspaces)(?:[/?#]|$)/.test(pathname);
 }
 
 export function tabHref(href: string) {

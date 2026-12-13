@@ -1,7 +1,9 @@
 import { describe, expect, it } from 'vite-plus/test';
 import {
+  isStudioPath,
   tabHref,
-  tabIdentity,
+  tabProject,
+  tabResource,
 } from '../src/routes/_studio/-components/tabs/location';
 
 describe('Studio tab locations', () => {
@@ -25,16 +27,45 @@ describe('Studio tab locations', () => {
     expect(url.searchParams.has('start')).toBe(false);
   });
 
-  it('keeps resource identity across pages and independent workspace routes', () => {
+  it('reads which resource a tab shows from its link', () => {
     const id = '12345678-1234-1234-1234-123456789abc';
-    expect(tabIdentity(`/projects/${id}/pages/home`)).toMatchObject({
-      key: `project:${id}`,
+    expect(tabResource(`/projects/${id}/apps/web/pages/home?zoom=1`)).toEqual({
+      kind: 'page',
+      projectId: id,
+      partId: 'web',
+      pageId: 'home',
+    });
+    expect(
+      tabResource(`/projects/${id}/apps/web/pages/home/settings/seo`),
+    ).toMatchObject({ kind: 'page', pageId: 'home' });
+    expect(tabResource(`/projects/${id}/apps/web/releases?release=r1`)).toEqual(
+      { kind: 'releases', projectId: id, partId: 'web', releaseId: 'r1' },
+    );
+    expect(tabResource(`/projects/${id}/apps/web`)).toEqual({
+      kind: 'app',
+      projectId: id,
+      partId: 'web',
+    });
+    expect(tabResource(`/projects/${id}`)).toEqual({
+      kind: 'project',
       projectId: id,
     });
-    expect(tabIdentity(`/workspaces/${id}`)).toMatchObject({
-      key: `workspace:${id}`,
+    expect(tabResource(`/workspaces/${id}`)).toEqual({
+      kind: 'workspace',
       workspaceId: id,
     });
-    expect(tabIdentity('/projects')).toEqual({ key: '/projects' });
+    expect(tabResource('/workspaces?editor=new')).toEqual({
+      kind: 'workspaces',
+    });
+    expect(tabResource('/projects')).toEqual({ kind: 'projects' });
+    expect(tabProject(`/projects/${id}/apps/web/releases`)).toBe(id);
+    expect(tabProject('/projects')).toBeUndefined();
+  });
+
+  it('opens only Studio paths in Studio tabs', () => {
+    expect(isStudioPath('/projects/p/apps/a')).toBe(true);
+    expect(isStudioPath('/workspaces')).toBe(true);
+    expect(isStudioPath('/login')).toBe(false);
+    expect(isStudioPath('/projectsx')).toBe(false);
   });
 });

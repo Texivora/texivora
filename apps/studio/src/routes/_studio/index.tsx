@@ -1,29 +1,16 @@
-import { useQuery } from '@tanstack/react-query';
 import { createFileRoute } from '@tanstack/react-router';
 import { BrandMark } from '@texivora/ui/components/brand-mark';
 import { Button } from '@texivora/ui/components/button';
 import { FolderOpen, Layers, Plus, Search } from 'lucide-react';
 import { NewProjectLink } from './-components/projects/creation/link';
-import { ApplicationIcon } from './-components/projects/icon';
+import { useResourceLabel } from './-components/tabs/label';
 import { useStudioTabs } from './-components/tabs/state';
-import {
-  applicationQueryOptions,
-  workspaceQueryOptions,
-} from './-utils/queries';
 
 export const Route = createFileRoute('/_studio/')({ component: StudioHome });
 
 export function StudioHome() {
   const tabs = useStudioTabs();
-  const projects = useQuery(applicationQueryOptions());
-  const workspaces = useQuery(workspaceQueryOptions());
-  const recent = tabs.recent.flatMap((tab) => {
-    const project = projects.data?.find(
-      (project) => project.id === tab.projectId,
-    );
-
-    return project ? [{ project, href: tab.href }] : [];
-  });
+  const recent = tabs.recent;
 
   return (
     <div className='flex min-h-full items-center justify-center p-6'>
@@ -73,31 +60,15 @@ export function StudioHome() {
         {recent.length > 0 && (
           <section className='space-y-3'>
             <h2 className='text-sm font-medium text-muted-foreground'>
-              Recent projects
+              Recent
             </h2>
             <div className='space-y-1'>
-              {recent.map(({ project, href }) => (
-                <Button
-                  key={project.id}
-                  variant='ghost'
-                  className='flex w-full cursor-pointer justify-start gap-3'
-                  onClick={() => void tabs.navigate(href)}
-                >
-                  <ApplicationIcon
-                    name={project.name}
-                    url={project.icon.url}
-                    monogramColor={project.icon.monogramColor}
-                    className='size-5 text-[9px]'
-                  />
-                  <span>{project.name}</span>
-                  <span className='ml-auto text-xs text-muted-foreground'>
-                    {
-                      workspaces.data?.find(
-                        (workspace) => workspace.id === project.workspaceId,
-                      )?.name
-                    }
-                  </span>
-                </Button>
+              {recent.map((href) => (
+                <RecentItem
+                  key={href}
+                  href={href}
+                  onOpen={() => void tabs.navigate(href)}
+                />
               ))}
             </div>
           </section>
@@ -112,5 +83,21 @@ export function StudioHome() {
         </Button>
       </div>
     </div>
+  );
+}
+
+function RecentItem({ href, onOpen }: { href: string; onOpen: () => void }) {
+  const { name, context, icon } = useResourceLabel(href);
+
+  return (
+    <Button
+      variant='ghost'
+      className='flex w-full cursor-pointer justify-start gap-3'
+      onClick={onOpen}
+    >
+      {icon}
+      <span>{name}</span>
+      <span className='ml-auto text-xs text-muted-foreground'>{context}</span>
+    </Button>
   );
 }

@@ -1,5 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
-import { Link, useLocation } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -18,34 +17,35 @@ import {
   ContextMenuTrigger,
 } from '@texivora/ui/components/context-menu';
 import { cn } from '@texivora/ui/lib/utils';
-import { Folder, Layers, LayoutGrid, Plus, X } from 'lucide-react';
+import { Plus, X } from 'lucide-react';
 import { useState } from 'react';
-import {
-  applicationQueryOptions,
-  workspaceQueryOptions,
-} from '../../-utils/queries';
-import { projectIcon } from '../../projects/-utils/parts';
-import { WorkspaceAvatar } from '../navigation/workspace-avatar';
-import { ApplicationIcon } from '../projects/icon';
-import { tabIdentity } from './location';
+import { useResourceLabel } from './label';
+import { tabProject } from './location';
 import { type StudioTab, useStudioTabs } from './state';
 
 export function StudioTabs() {
   const tabs = useStudioTabs();
-  const pathname = useLocation({ select: (location) => location.pathname });
-  const projects = useQuery(applicationQueryOptions());
-  const workspaces = useQuery(workspaceQueryOptions());
   const [closingAll, setClosingAll] = useState(false);
   const [closing, setClosing] = useState<StudioTab | null>(null);
 
+  function hasDrafts(tab: StudioTab) {
+    const projectId = tabProject(tab.href);
+
+    return !!projectId && tabs.hasDrafts(projectId);
+  }
+
   function close(tab: StudioTab) {
+    const projectId = tabProject(tab.href);
+
+    // Drafts are only lost with the project's last tab.
     if (
-      tab.projectId &&
-      [...tabs.dirtyKeys].some((key) => key.startsWith(`${tab.projectId}/`))
+      projectId &&
+      tabs.isLastOfProject(tab.id) &&
+      tabs.hasDrafts(projectId)
     ) {
       setClosing(tab);
     } else {
-      void tabs.close(tab.key);
+      void tabs.close(tab.id);
     }
   }
 
@@ -69,7 +69,7 @@ export function StudioTabs() {
               }
 
               const current = tabs.tabs.findIndex(
-                (tab) => tab.key === tabIdentity(pathname).key,
+                (tab) => tab.id === tabs.currentId,
               );
               const index =
                 event.key === 'ArrowRight'
@@ -82,129 +82,35 @@ export function StudioTabs() {
                         ? tabs.tabs.length - 1
                         : undefined;
 
-              if (index !== undefined && tabs.tabs[index]) {
+              const tab = index === undefined ? undefined : tabs.tabs[index];
+
+              if (index !== undefined && tab) {
                 event.preventDefault();
                 event.currentTarget
                   .querySelectorAll<HTMLElement>('[role="tab"]')
                   [index]?.focus();
-                void tabs.navigate(tabs.tabs[index]!.href);
+                void tabs.select(tab.id);
               }
             }}
             className='flex h-11 min-w-0 flex-1 items-center gap-1 overflow-x-auto px-1'
           >
-            {tabs.tabs.map((tab) => {
-              const project = projects.data?.find(
-                (item) => item.id === tab.projectId,
-              );
-              const workspace = workspaces.data?.find(
-                (item) => item.id === (project?.workspaceId ?? tab.workspaceId),
-              );
-              const name =
-                project?.name ??
-                workspace?.name ??
-                (tab.key === '/workspaces' ? 'Workspaces' : 'Projects');
-              const Icon = project
-                ? projectIcon(project.parts)
-                : workspace
-                  ? Folder
-                  : tab.key === '/workspaces'
-                    ? Layers
-                    : LayoutGrid;
-              const dirty =
-                tab.projectId &&
-                [...tabs.dirtyKeys].some((key) =>
-                  key.startsWith(`${tab.projectId}/`),
-                );
-
-              return (
-                <div
-                  key={tab.key}
-                  onAuxClick={(event) => {
-                    if (event.button === 1) {
-                      event.preventDefault();
-                      close(tab);
-                    }
-                  }}
-                  onMouseDown={(event) => {
-                    if (event.button === 1) {
-                      event.preventDefault();
-                    }
-                  }}
-                  className={cn(
-                    'group flex h-8 max-w-64 shrink-0 items-center rounded-md border border-transparent',
-                    tab.key === tabIdentity(pathname).key &&
-                      'border-border bg-muted',
-                  )}
-                >
-                  <Link
-                    to={tab.href}
-                    role='tab'
-                    id={`studio-tab-${tab.key}`}
-                    aria-controls='studio-tab-panel'
-                    tabIndex={tab.key === tabIdentity(pathname).key ? 0 : -1}
-                    aria-selected={tab.key === tabIdentity(pathname).key}
-                    className='flex min-w-0 cursor-pointer items-center gap-2 px-2 text-xs'
-                    onClick={(event) => {
-                      if (
-                        !event.metaKey &&
-                        !event.ctrlKey &&
-                        !event.shiftKey &&
-                        event.button === 0
-                      ) {
-                        event.preventDefault();
-                        void tabs.navigate(tab.href);
-                      }
-                    }}
-                  >
-                    {project ? (
-                      <ApplicationIcon
-                        name={project.name}
-                        url={project.icon.url}
-                        monogramColor={project.icon.monogramColor}
-                        className='size-4 shrink-0 text-[8px]'
-                      />
-                    ) : workspace ? (
-                      <WorkspaceAvatar
-                        name={workspace.name}
-                        imageUrl={workspace.imageUrl}
-                        className='size-4 shrink-0 rounded'
-                      />
-                    ) : (
-                      <Icon className='size-3.5 shrink-0' />
-                    )}
-                    <span className='truncate'>{name}</span>
-                    {workspace && project && (
-                      <span className='max-w-24 truncate text-[10px] text-muted-foreground'>
-                        {workspace.name}
-                      </span>
-                    )}
-                    {dirty && (
-                      <span
-                        aria-label='Unsaved changes'
-                        className='size-1.5 shrink-0 rounded-full bg-primary'
-                      />
-                    )}
-                  </Link>
-                  <Button
-                    type='button'
-                    size='icon-xs'
-                    variant='ghost'
-                    aria-label={`Close ${name} tab`}
-                    className='mr-0.5 size-5 cursor-pointer'
-                    onClick={() => close(tab)}
-                  >
-                    <X className='size-3' />
-                  </Button>
-                </div>
-              );
-            })}
+            {tabs.tabs.map((tab) => (
+              <StudioTabItem
+                key={tab.id}
+                tab={tab}
+                selected={tab.id === tabs.currentId}
+                dirty={hasDrafts(tab)}
+                onSelect={() => void tabs.select(tab.id)}
+                onClose={() => close(tab)}
+              />
+            ))}
             <Button
               type='button'
               size='icon-xs'
               variant='ghost'
               aria-label='New Studio tab'
               className='shrink-0 cursor-pointer'
-              onClick={() => tabs.setCommandOpen(true)}
+              onClick={() => tabs.setCommandOpen(true, 'new')}
             >
               <Plus />
             </Button>
@@ -239,8 +145,10 @@ export function StudioTabs() {
               Discard unsaved changes and close tab?
             </AlertDialogTitle>
             <AlertDialogDescription>
-              Unsaved page drafts in this project will be discarded. Saved pages
-              stay unchanged.
+              {closingAll
+                ? 'Unsaved page drafts in every project will be discarded.'
+                : 'This is the last tab open on this project, so its unsaved page drafts will be discarded.'}{' '}
+              Saved pages stay unchanged.
             </AlertDialogDescription>
           </AlertDialogHeader>
           <AlertDialogFooter>
@@ -252,9 +160,8 @@ export function StudioTabs() {
               onClick={() => {
                 if (closingAll) {
                   void tabs.closeAll();
-                } else if (closing?.projectId) {
-                  tabs.discardProject(closing.projectId);
-                  void tabs.close(closing.key);
+                } else if (closing) {
+                  void tabs.close(closing.id);
                 }
 
                 setClosing(null);
@@ -267,5 +174,87 @@ export function StudioTabs() {
         </AlertDialogContent>
       </AlertDialog>
     </>
+  );
+}
+
+function StudioTabItem({
+  tab,
+  selected,
+  dirty,
+  onSelect,
+  onClose,
+}: {
+  tab: StudioTab;
+  selected: boolean;
+  dirty: boolean;
+  onSelect: () => void;
+  onClose: () => void;
+}) {
+  const { name, context, label, icon } = useResourceLabel(tab.href);
+
+  return (
+    <div
+      onAuxClick={(event) => {
+        if (event.button === 1) {
+          event.preventDefault();
+          onClose();
+        }
+      }}
+      onMouseDown={(event) => {
+        if (event.button === 1) {
+          event.preventDefault();
+        }
+      }}
+      className={cn(
+        'group flex h-8 max-w-64 shrink-0 items-center rounded-md border border-transparent',
+        selected && 'border-border bg-muted',
+      )}
+    >
+      <Link
+        to={tab.href}
+        role='tab'
+        id={`studio-tab-${tab.id}`}
+        aria-controls='studio-tab-panel'
+        tabIndex={selected ? 0 : -1}
+        aria-selected={selected}
+        className='flex min-w-0 cursor-pointer items-center gap-2 px-2 text-xs'
+        onClick={(event) => {
+          if (
+            !event.metaKey &&
+            !event.ctrlKey &&
+            !event.shiftKey &&
+            event.button === 0
+          ) {
+            event.preventDefault();
+            onSelect();
+          }
+        }}
+      >
+        {icon}
+        <span className='truncate'>{name}</span>
+        {context && (
+          <span className='max-w-28 truncate text-[10px] text-muted-foreground'>
+            <span className='sr-only'> · </span>
+            {context}
+          </span>
+        )}
+        {dirty && (
+          <span
+            aria-label='Unsaved changes'
+            className='size-1.5 shrink-0 rounded-full bg-primary'
+          />
+        )}
+      </Link>
+      <Button
+        type='button'
+        size='icon-xs'
+        variant='ghost'
+        aria-label={`Close ${label} tab`}
+        className='mr-0.5 size-5 cursor-pointer'
+        onClick={onClose}
+      >
+        <X className='size-3' />
+      </Button>
+    </div>
   );
 }

@@ -328,14 +328,14 @@ test('global Studio tabs preserve drafts and confirm closing dirty projects', as
   await page.getByRole('tab').filter({ hasText: 'Project Beta' }).click();
   await expect(page.getByLabel('Text content')).toHaveValue('Beta draft');
   await page
-    .getByRole('button', { name: 'Close Project Beta tab', exact: true })
+    .getByRole('button', { name: 'Close Home · Project Beta tab', exact: true })
     .click();
   await expect(page.getByRole('alertdialog')).toContainText(
     'Discard unsaved changes',
   );
   await page.getByRole('button', { name: 'Keep tab', exact: true }).click();
   await page
-    .getByRole('button', { name: 'Close Project Beta tab', exact: true })
+    .getByRole('button', { name: 'Close Home · Project Beta tab', exact: true })
     .click();
   await page
     .getByRole('button', { name: 'Discard and close', exact: true })
@@ -346,4 +346,69 @@ test('global Studio tabs preserve drafts and confirm closing dirty projects', as
   await page.getByRole('tab').filter({ hasText: 'Project Alpha' }).click();
   await expect(page.getByLabel('Text content')).toHaveValue('Alpha draft');
   await page.screenshot({ path: testInfo.outputPath('studio-tabs.png') });
+});
+
+test('tabs per resource share page drafts and survive a reload', async ({
+  page,
+}, testInfo) => {
+  test.setTimeout(90000);
+  await createAccount(
+    page,
+    `resource-tabs-${crypto.randomUUID()}@example.test`,
+    'Resource tabs owner',
+  );
+  const workspace = await createWorkspace(page, 'Resource tabs workspace');
+  await createApplication(page, workspace, 'Tabbed site');
+  const tablist = page.getByRole('tablist', { name: 'Studio tabs' });
+  const siteTabs = tablist.getByRole('tab').filter({ hasText: 'Tabbed site' });
+  await expect(siteTabs).toHaveCount(1);
+
+  // Ctrl-click opens the page again in a new tab, beside the first.
+  await showProjectTools(page);
+  await page
+    .getByRole('navigation', { name: 'Pages', exact: true })
+    .getByRole('link', { name: 'Home', exact: true })
+    .click({ modifiers: ['ControlOrMeta'] });
+  await expect(siteTabs).toHaveCount(2);
+  await expect(siteTabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+
+  // The row menu opens Releases in a tab of its own.
+  await page
+    .getByRole('complementary', { name: 'Project tools', exact: true })
+    .getByRole('link', { name: 'Releases', exact: true })
+    .click({ button: 'right' });
+  await page
+    .getByRole('menuitem', { name: 'Open in new tab', exact: true })
+    .click();
+  await expect(
+    tablist.getByRole('tab', { name: 'Releases · Tabbed site', exact: true }),
+  ).toHaveAttribute('aria-selected', 'true');
+  await expect(siteTabs).toHaveCount(3);
+
+  // Both tabs on Home edit the same draft.
+  await siteTabs.nth(1).click();
+  await placeElement(page, 'Text');
+  await page.getByLabel('Text content').fill('Shared draft');
+  await siteTabs.nth(0).click();
+  await expect(page.getByLabel('Text content')).toHaveValue('Shared draft');
+
+  // Another tab still shows the project, so closing this one keeps the draft
+  // without asking.
+  await page
+    .getByRole('button', { name: 'Close Home · Tabbed site tab', exact: true })
+    .first()
+    .click();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(siteTabs).toHaveCount(2);
+  await siteTabs.filter({ hasText: 'Home' }).click();
+  await expect(page.getByLabel('Text content')).toHaveValue('Shared draft');
+
+  // Tabs come back after a reload, in the same order.
+  await page.reload({ waitUntil: 'domcontentloaded' });
+  await waitForHydration(page);
+  await expect(siteTabs).toHaveCount(2);
+  await expect(siteTabs.nth(0)).toContainText('Home');
+  await expect(siteTabs.nth(1)).toContainText('Releases');
+  await expect(siteTabs.nth(0)).toHaveAttribute('aria-selected', 'true');
+  await page.screenshot({ path: testInfo.outputPath('resource-tabs.png') });
 });

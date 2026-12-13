@@ -14,8 +14,9 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@texivora/ui/components/select';
-import { Plus, Trash2 } from 'lucide-react';
+import { Plus, SquareArrowOutUpRight, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { useStudioTabs } from '../../../-components/tabs/state';
 import { pagesQueryOptions } from '../../-utils/pages';
 import { PageDeletion } from './page-deletion';
 
@@ -33,6 +34,7 @@ export function PageNavigation({
   const pages = useQuery(pagesQueryOptions(projectId, partId));
   const { pageId } = useParams({ strict: false });
   const navigate = useNavigate();
+  const tabs = useStudioTabs();
   const [deleting, setDeleting] = useState<DeletingPage>();
   // A project keeps at least one page, and the rail preview closes too
   // readily to hold a confirmation.
@@ -155,6 +157,17 @@ export function PageNavigation({
                   >
                     Preview page
                   </Link>
+                </ContextMenuItem>
+                <ContextMenuItem
+                  className='cursor-pointer'
+                  onSelect={() =>
+                    void tabs.openTab(
+                      `/projects/${projectId}/apps/${partId}/pages/${page.id}`,
+                    )
+                  }
+                >
+                  <SquareArrowOutUpRight />
+                  Open in new tab
                 </ContextMenuItem>
                 {deletable && (
                   <ContextMenuItem

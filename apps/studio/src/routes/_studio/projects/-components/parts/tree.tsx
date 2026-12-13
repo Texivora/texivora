@@ -1,9 +1,10 @@
 import { Link } from '@tanstack/react-router';
 import { isAppPart } from '@texivora/kernel';
 import { DropdownMenuItem } from '@texivora/ui/components/dropdown-menu';
-import { Archive, Pencil } from 'lucide-react';
+import { Archive, Pencil, SquareArrowOutUpRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { listProjects } from '../../../../../server/functions';
+import { useStudioTabs } from '../../../-components/tabs/state';
 import { openParts, partDetails, sortParts } from '../../-utils/parts';
 import { PartIcon } from './part-icon';
 import {
@@ -40,6 +41,7 @@ export function PartTree({
   children?: ReactNode;
 }) {
   const parts = sortParts(openParts(project.parts));
+  const tabs = useStudioTabs();
 
   return (
     <nav aria-label='Parts' className='mb-5'>
@@ -76,23 +78,38 @@ export function PartTree({
                     </PartRowText>
                   </PartRowLabel>
                 )}
-                {manage && (
+                {(manage || (open && isAppPart(part.kind))) && (
                   <PartRowActions aria-label={`${part.name} actions`}>
-                    <DropdownMenuItem className='cursor-pointer' asChild>
-                      <Link
-                        to='.'
-                        search={(previous) => ({
-                          ...previous,
-                          panel: 'rename-part',
-                          part: part.id,
-                        })}
+                    {open && isAppPart(part.kind) && (
+                      <DropdownMenuItem
+                        className='cursor-pointer'
+                        onSelect={() =>
+                          void tabs.openTab(
+                            `/projects/${project.id}/apps/${part.id}`,
+                          )
+                        }
                       >
-                        <Pencil className='size-4' />
-                        Rename
-                      </Link>
-                    </DropdownMenuItem>
+                        <SquareArrowOutUpRight className='size-4' />
+                        Open in new tab
+                      </DropdownMenuItem>
+                    )}
+                    {manage && (
+                      <DropdownMenuItem className='cursor-pointer' asChild>
+                        <Link
+                          to='.'
+                          search={(previous) => ({
+                            ...previous,
+                            panel: 'rename-part',
+                            part: part.id,
+                          })}
+                        >
+                          <Pencil className='size-4' />
+                          Rename
+                        </Link>
+                      </DropdownMenuItem>
+                    )}
                     {/* A project keeps at least one open part. */}
-                    {parts.length > 1 && (
+                    {manage && parts.length > 1 && (
                       <DropdownMenuItem className='cursor-pointer' asChild>
                         <Link
                           to='.'

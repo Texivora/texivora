@@ -111,7 +111,7 @@ test('empty tabs, middle close and global creation commands share one Studio hea
     .click();
   await expect(page.getByRole('tablist')).toHaveCount(0);
   await expect(
-    page.getByRole('heading', { name: 'Recent projects' }),
+    page.getByRole('heading', { name: 'Recent', exact: true }),
   ).toBeVisible();
   await page.screenshot({ path: testInfo.outputPath('studio-start.png') });
   await page.getByRole('button', { name: /Command project/ }).click();
