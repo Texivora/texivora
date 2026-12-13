@@ -83,12 +83,14 @@ export function showsParts(parts: ProjectPart[]) {
   return openParts(parts).length > 1;
 }
 
-/** Part kinds the project can add: a Backend only while it has none open. */
+/**
+ * Part kinds the project can add: a Backend only while it has none, since an
+ * archived Backend is restored rather than added again.
+ */
 export function addableKinds(parts: ProjectPart[]) {
   return addablePartKind.options.filter(
     (kind) =>
-      kind !== 'backend' ||
-      !parts.some((part) => part.kind === 'backend' && !part.archived),
+      kind !== 'backend' || !parts.some((part) => part.kind === 'backend'),
   );
 }
 

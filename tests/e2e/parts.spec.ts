@@ -44,7 +44,7 @@ test('a project gains, renames, archives and restores parts, and the header foll
 
   await sidebar(page).getByRole('link', { name: 'Add to project' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add to project' });
-  await dialog.getByRole('radio', { name: 'Mobile app' }).click();
+  await dialog.getByRole('radio', { name: 'Mobile app', exact: true }).click();
   await dialog.getByRole('button', { name: 'Add', exact: true }).click();
 
   // The new app opens at its Home page, and Publish leaves the header.
@@ -67,6 +67,10 @@ test('a project gains, renames, archives and restores parts, and the header foll
 
   await partAction(page, 'Mobile app', 'Rename');
   const rename = page.getByRole('dialog', { name: 'Rename Mobile app' });
+  // The open dialog is URL state, so it survives a reload.
+  await expect(page).toHaveURL(/panel=rename-part/);
+  await page.reload();
+  await expect(rename).toBeVisible();
   await rename.getByLabel('Name').fill('iPhone app');
   await rename.getByRole('button', { name: 'Rename', exact: true }).click();
   await expect(parts.getByRole('link', { name: 'iPhone app' })).toBeVisible();

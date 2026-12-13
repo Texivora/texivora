@@ -44,12 +44,17 @@ export function PartRowLabel({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       className={cn(
-        'flex h-8 min-w-0 flex-1 items-center gap-2 px-3 text-sm',
+        'flex min-h-8 min-w-0 flex-1 items-center gap-2 px-3 py-1 text-sm',
         className,
       )}
       {...props}
     />
   );
+}
+
+/** Stacks the name above its status, so a status never clips the name. */
+export function PartRowText({ className, ...props }: ComponentProps<'span'>) {
+  return <span className={cn('flex min-w-0 flex-col', className)} {...props} />;
 }
 
 export function PartRowName({ className, ...props }: ComponentProps<'span'>) {
@@ -60,7 +65,7 @@ export function PartRowBadge({ className, ...props }: ComponentProps<'span'>) {
   return (
     <span
       className={cn(
-        'ml-auto shrink-0 text-[10px] text-muted-foreground',
+        'text-[10px] leading-tight text-muted-foreground',
         className,
       )}
       {...props}

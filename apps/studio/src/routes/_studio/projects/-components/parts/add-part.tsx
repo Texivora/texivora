@@ -140,20 +140,28 @@ export function AddPart({
                 className='grid gap-2'
               >
                 {kinds.map((kind) => {
-                  const Icon = partDetails[kind].icon;
+                  const { icon: Icon } = partDetails[kind];
 
                   return (
-                    <PartChoice key={kind} value={kind}>
+                    // A short name, with the description as separate context.
+                    <PartChoice
+                      key={kind}
+                      value={kind}
+                      aria-labelledby={`part-choice-${kind}`}
+                      aria-describedby={`part-choice-${kind}-description`}
+                    >
                       <PartIcon className='mt-0.5 text-muted-foreground'>
                         <Icon />
                       </PartIcon>
                       <PartChoiceContent>
-                        <PartChoiceTitle>
+                        <PartChoiceTitle id={`part-choice-${kind}`}>
                           {kind === 'web' && hasWebApp
                             ? 'Another Web app'
                             : partNames[kind]}
                         </PartChoiceTitle>
-                        <PartChoiceDescription>
+                        <PartChoiceDescription
+                          id={`part-choice-${kind}-description`}
+                        >
                           {descriptions[kind]}
                         </PartChoiceDescription>
                       </PartChoiceContent>

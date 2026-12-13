@@ -5,6 +5,7 @@ import {
   createApplication,
   createWorkspace,
   pageAction,
+  showProjectTools,
 } from './helpers';
 
 // Wrangler keeps the email Studio sends in its Local Explorer instead of delivering it.
@@ -139,6 +140,17 @@ test('dedicated application routes enforce invitation scope, direct denial and r
   await expect(
     clientPage.getByRole('button', { name: 'More actions' }),
   ).toHaveCount(0);
+  // Viewers see the project's parts but cannot open its apps' editors.
+  await showProjectTools(clientPage);
+  const viewerParts = clientPage
+    .getByRole('complementary', { name: 'Project tools', exact: true })
+    .getByRole('navigation', { name: 'Parts' });
+  await expect(viewerParts.getByText('Web app', { exact: true })).toBeVisible();
+  await expect(viewerParts.getByRole('link')).toHaveCount(0);
+  await clientPage.goto(firstUrl.split('/pages/')[0]!);
+  await expect(
+    clientPage.getByRole('heading', { name: 'Editing is for owners' }),
+  ).toBeVisible();
   await clientPage.goto(
     firstProjectUrl.replace('/projects/', '/settings/applications/'),
   );

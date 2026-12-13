@@ -37,7 +37,9 @@ export function ArchivePart({
 }: {
   projectId: string;
   part: ArchivedPart;
+  /** Closes the dialog without archiving. */
   onClose: () => void;
+  /** Runs once the part is archived, instead of onClose. */
   onArchived: () => void;
 }) {
   const mutation = useMutation({
@@ -47,7 +49,6 @@ export function ArchivePart({
       await client.invalidateQueries({
         queryKey: applicationQueryOptions().queryKey,
       });
-      onClose();
       onArchived();
     },
   });

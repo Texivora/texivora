@@ -1,17 +1,10 @@
-import { Link, useNavigate } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import { isAppPart } from '@texivora/kernel';
 import { DropdownMenuItem } from '@texivora/ui/components/dropdown-menu';
 import { Archive, Pencil } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
 import type { listProjects } from '../../../../../server/functions';
-import {
-  openParts,
-  partDetails,
-  selectedApp,
-  sortParts,
-} from '../../-utils/parts';
-import { ArchivePart } from './archive-part';
+import { openParts, partDetails, sortParts } from '../../-utils/parts';
 import { PartIcon } from './part-icon';
 import {
   PartRow,
@@ -22,11 +15,10 @@ import {
   PartRowHeader,
   PartRowLabel,
   PartRowName,
+  PartRowText,
 } from './part-row';
-import { RenamePart } from './rename-part';
 
 type Project = Awaited<ReturnType<typeof listProjects>>[number];
-type TreePart = Project['parts'][number];
 
 /**
  * The project's open parts, shown once it has more than one. The selected
@@ -35,17 +27,18 @@ type TreePart = Project['parts'][number];
 export function PartTree({
   project,
   selectedId,
+  open,
   manage,
   children,
 }: {
   project: Project;
   selectedId: string | undefined;
+  /** Whether apps can be opened; only owners edit pages. */
+  open: boolean;
+  /** Whether parts can be renamed and archived from here. */
   manage: boolean;
   children?: ReactNode;
 }) {
-  const navigate = useNavigate();
-  const [renaming, setRenaming] = useState<TreePart>();
-  const [archiving, setArchiving] = useState<TreePart>();
   const parts = sortParts(openParts(project.parts));
 
   return (
@@ -57,7 +50,7 @@ export function PartTree({
           return (
             <PartRow key={part.id}>
               <PartRowHeader>
-                {isAppPart(part.kind) ? (
+                {open && isAppPart(part.kind) ? (
                   <PartRowButton active={part.id === selectedId}>
                     <Link
                       to='/projects/$projectId/apps/$partId'
@@ -75,27 +68,43 @@ export function PartTree({
                     <PartIcon>
                       <Icon />
                     </PartIcon>
-                    <PartRowName>{part.name}</PartRowName>
-                    <PartRowBadge>Coming soon</PartRowBadge>
+                    <PartRowText>
+                      <PartRowName>{part.name}</PartRowName>
+                      {!isAppPart(part.kind) && (
+                        <PartRowBadge>Coming soon</PartRowBadge>
+                      )}
+                    </PartRowText>
                   </PartRowLabel>
                 )}
                 {manage && (
                   <PartRowActions aria-label={`${part.name} actions`}>
-                    <DropdownMenuItem
-                      className='cursor-pointer'
-                      onSelect={() => setRenaming(part)}
-                    >
-                      <Pencil className='size-4' />
-                      Rename
+                    <DropdownMenuItem className='cursor-pointer' asChild>
+                      <Link
+                        to='.'
+                        search={(previous) => ({
+                          ...previous,
+                          panel: 'rename-part',
+                          part: part.id,
+                        })}
+                      >
+                        <Pencil className='size-4' />
+                        Rename
+                      </Link>
                     </DropdownMenuItem>
                     {/* A project keeps at least one open part. */}
                     {parts.length > 1 && (
-                      <DropdownMenuItem
-                        className='cursor-pointer'
-                        onSelect={() => setArchiving(part)}
-                      >
-                        <Archive className='size-4' />
-                        Archive
+                      <DropdownMenuItem className='cursor-pointer' asChild>
+                        <Link
+                          to='.'
+                          search={(previous) => ({
+                            ...previous,
+                            panel: 'archive-part',
+                            part: part.id,
+                          })}
+                        >
+                          <Archive className='size-4' />
+                          Archive
+                        </Link>
                       </DropdownMenuItem>
                     )}
                   </PartRowActions>
@@ -108,46 +117,6 @@ export function PartTree({
           );
         })}
       </ul>
-      {renaming && (
-        <RenamePart
-          key={renaming.id}
-          projectId={project.id}
-          part={renaming}
-          onClose={() => setRenaming(undefined)}
-        />
-      )}
-      {archiving && (
-        <ArchivePart
-          key={archiving.id}
-          projectId={project.id}
-          part={archiving}
-          onClose={() => setArchiving(undefined)}
-          onArchived={() => {
-            // Leaving an archived app opens the project's next app.
-            const next = selectedApp(
-              parts.filter((part) => part.id !== archiving.id),
-            );
-
-            if (archiving.id !== selectedId) {
-              return;
-            }
-
-            if (next) {
-              void navigate({
-                to: '/projects/$projectId/apps/$partId',
-                params: { projectId: project.id, partId: next.id },
-                search: {},
-              });
-            } else {
-              void navigate({
-                to: '/projects/$projectId',
-                params: { projectId: project.id },
-                search: {},
-              });
-            }
-          }}
-        />
-      )}
     </nav>
   );
 }

@@ -37,6 +37,7 @@ import { applicationQueryOptions, loadStudioData } from '../-utils/queries';
 import { SharingDialog } from '../applications/-components/sharing-dialog';
 import { PageCreation } from './-components/editor/page-creation';
 import { AddPart } from './-components/parts/add-part';
+import { PartDialogs } from './-components/parts/part-dialogs';
 import { PublishButton, PublishDialog } from './-components/publish-dialog';
 import { ProjectTools } from './-components/tools';
 import {
@@ -48,9 +49,18 @@ import {
 
 const searchSchema = z.object({
   panel: z
-    .enum(['sharing', 'new-page', 'publish', 'add-part'])
+    .enum([
+      'sharing',
+      'new-page',
+      'publish',
+      'add-part',
+      'rename-part',
+      'archive-part',
+    ])
     .optional()
     .catch(undefined),
+  // The part a rename or archive dialog acts on.
+  part: z.string().optional().catch(undefined),
 });
 
 export const Route = createFileRoute('/_studio/projects/$projectId')({
@@ -87,7 +97,7 @@ function Project() {
   const { projectId } = Route.useParams();
   // The header acts on the open app, or the first app outside one.
   const { partId } = useParams({ strict: false });
-  const { panel } = Route.useSearch();
+  const { panel, part } = Route.useSearch();
   const navigate = useNavigate();
   const initialData = Route.useLoaderData();
   const settingsOpen = useLocation({
@@ -289,6 +299,14 @@ function Project() {
             projectId={project.id}
             partId={app.id}
             open={!settingsOpen && panel === 'new-page'}
+          />
+        )}
+        {canManage && !settingsOpen && (
+          <PartDialogs
+            project={project}
+            panel={panel}
+            partId={part}
+            selectedId={app?.id}
           />
         )}
         {canManage && (

@@ -73,6 +73,7 @@ export function ProjectTools({
         <PartTree
           project={project}
           selectedId={app?.id}
+          open={canManage}
           manage={canManage && !preview}
         >
           {pages}

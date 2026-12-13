@@ -80,7 +80,7 @@ describe('project parts', () => {
     ).toBe(true);
   });
 
-  it('offers a Backend only while none is open', () => {
+  it('offers a Backend only while the project has none', () => {
     expect(addableKinds([...parts])).toEqual([
       'web',
       'mobile',
@@ -90,9 +90,10 @@ describe('project parts', () => {
     expect(
       addableKinds([{ id: 'service', kind: 'backend', archived: false }]),
     ).toEqual(['web', 'mobile', 'extension']);
+    // An archived Backend is restored instead.
     expect(
       addableKinds([{ id: 'service', kind: 'backend', archived: true }]),
-    ).toContain('backend');
+    ).not.toContain('backend');
   });
 
   it('summarizes open parts apps first', () => {
