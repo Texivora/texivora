@@ -20,6 +20,7 @@ import {
   insertIntoStack,
   moveInFlow,
   placeInFree,
+  stretchChildren,
 } from '../src/routes/_studio/projects/-utils/layers';
 
 function fixed(value: number) {
@@ -244,6 +245,27 @@ describe('stacks from free containers and new elements', () => {
     ).toEqual(['loose', 'upper']);
   });
 
+  it('keeps absolute children pinned when a stack turns', () => {
+    const document = fixture();
+    const pinned = {
+      ...placedGeometry({ x: 10, y: 10, width: 20, height: 20 }).position,
+      horizontal: 'right' as const,
+    };
+    const withBadge: PageDocument = {
+      ...document,
+      nodes: [
+        ...document.nodes,
+        { ...card('badge', 'stack'), position: pinned },
+      ],
+    };
+    const turned = changeLayoutDirection(withBadge, 'stack', 'horizontal', {});
+
+    expect(turned.nodes.find((node) => node.id === 'badge')?.position).toEqual(
+      pinned,
+    );
+    expect(order(turned, 'stack')).toEqual(['a', 'b', 'c', 'badge']);
+  });
+
   it('sizes new elements to fit a vertical stack and inserts them in place', () => {
     const result = addElement(
       fixture(),
@@ -329,5 +351,49 @@ describe('publishing an edited stack', () => {
     expect(rule('e', 'loose')).toContain('position:relative');
     expect(rule('e', 'c')).toContain('position:absolute');
     expect(rule('e', 'c')).toContain('left:340px');
+  });
+});
+
+describe('stretching children', () => {
+  it('fills flowing children across the stack, and fixes them again', () => {
+    const document = fixture();
+    const withShapes: PageDocument = {
+      ...document,
+      nodes: [
+        ...document.nodes,
+        {
+          id: 'dot',
+          parentId: 'stack',
+          type: 'circle',
+          width: fixed(100),
+          height: fixed(100),
+        },
+        {
+          ...card('badge', 'stack'),
+          ...placedGeometry({ x: 0, y: 0, width: 20, height: 20 }),
+        },
+      ],
+    };
+    const find = (result: PageDocument, id: string) =>
+      result.nodes.find((node) => node.id === id)!;
+    const stretched = stretchChildren(withShapes, 'stack', true, {});
+
+    expect(find(stretched, 'stack')).toMatchObject({
+      layout: { align: 'stretch' },
+    });
+    expect(find(stretched, 'a').width).toEqual({ mode: 'fill' });
+    expect(find(stretched, 'a').height).toEqual(fixed(50));
+    expect(find(stretched, 'dot').width).toEqual(fixed(100));
+    expect(find(stretched, 'badge').width).toEqual(fixed(20));
+    expect(pageDocument.safeParse(stretched).success).toBe(true);
+
+    const fixedAgain = stretchChildren(stretched, 'stack', false, {
+      a: { x: 0, y: 0, width: 400, height: 50 },
+    });
+
+    expect(find(fixedAgain, 'stack')).toMatchObject({
+      layout: { align: 'start' },
+    });
+    expect(find(fixedAgain, 'a').width).toEqual(fixed(400));
   });
 });

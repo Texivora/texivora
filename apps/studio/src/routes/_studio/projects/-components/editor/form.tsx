@@ -74,6 +74,7 @@ import {
   measureLayers,
   moveInFlow,
   reorderLayer,
+  stretchChildren,
   ungroupLayers,
 } from '../../-utils/layers';
 import {
@@ -837,6 +838,15 @@ export function PageEditorForm({
           document,
           selected.id,
           direction,
+          surfaceRef.current ? measureLayers(surfaceRef.current) : {},
+        ),
+      ),
+    onStretch: (stretch) =>
+      update(
+        stretchChildren(
+          document,
+          selected.id,
+          stretch,
           surfaceRef.current ? measureLayers(surfaceRef.current) : {},
         ),
       ),

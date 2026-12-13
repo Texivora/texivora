@@ -156,6 +156,7 @@ export function ElementInspector({
   onChange,
   onPageChange,
   onLayoutDirection,
+  onStretch,
   onMove,
   onRemove,
   pageDetails,
@@ -174,6 +175,7 @@ export function ElementInspector({
   onPageChange?: (document: PageDocument) => void;
   /** Changes a rectangle's layout direction, placing or freeing its children. */
   onLayoutDirection?: (direction: PageLayout['direction']) => void;
+  onStretch?: (stretch: boolean) => void;
   onMove: (direction: -1 | 1) => void;
   onRemove: () => void;
   /** Page-level fields, shown when the page itself is selected. */
@@ -590,6 +592,7 @@ export function ElementInspector({
               disabled={disabled}
               onChange={onChange}
               onLayoutDirection={onLayoutDirection}
+              onStretch={onStretch}
             />
           )}
           {node.type !== 'circle' && !operation && (

@@ -354,9 +354,11 @@ export function flowOrder(
 }
 
 /**
- * Changes a rectangle's layout direction. Children of a stack flow, so they
- * lose their positions; children of a free container keep where they were
- * drawn, measured from the canvas.
+ * Changes a rectangle's layout direction. Children of a free container that
+ * becomes a stack flow, so they lose their positions; children of a stack
+ * that becomes free keep where they were drawn, measured from the canvas.
+ * Turning a stack the other way keeps its absolute children where they are
+ * pinned.
  */
 export function changeLayoutDirection(
   document: PageDocument,
@@ -391,9 +393,61 @@ export function changeLayoutDirection(
         return item;
       }
 
-      return direction === 'free'
-        ? (replacements.get(item.id) ?? item)
-        : withoutPosition(item);
+      if (direction === 'free') {
+        return replacements.get(item.id) ?? item;
+      }
+
+      return node.layout.direction === 'free' ? withoutPosition(item) : item;
+    }),
+  };
+}
+
+/**
+ * Stretches a stack's flowing children across it, or stops. Stretching gives
+ * every flowing child except circles Fill on the stack's cross axis, so its
+ * size says what is drawn; circles keep their proportions. Stopping gives the
+ * children that fill across the stack the size they have on the canvas.
+ * Absolute children are left alone.
+ */
+export function stretchChildren(
+  document: PageDocument,
+  id: string,
+  stretch: boolean,
+  bounds: LayerBounds,
+): PageDocument {
+  const node = document.nodes.find((item) => item.id === id);
+
+  if (node?.type !== 'rectangle' || node.layout.direction === 'free') {
+    return document;
+  }
+
+  const cross = node.layout.direction === 'vertical' ? 'width' : 'height';
+
+  return {
+    ...document,
+    nodes: document.nodes.map((item) => {
+      if (item.id === id) {
+        return {
+          ...node,
+          layout: { ...node.layout, align: stretch ? 'stretch' : 'start' },
+        };
+      }
+
+      if (item.parentId !== id || item.position || item.type === 'circle') {
+        return item;
+      }
+
+      const { min, max } = item[cross];
+
+      if (stretch) {
+        return { ...item, [cross]: { mode: 'fill', min, max } };
+      }
+
+      const measured = bounds[item.id]?.[cross];
+
+      return item[cross].mode === 'fill' && measured
+        ? { ...item, [cross]: { mode: 'fixed', value: measured, min, max } }
+        : item;
     }),
   };
 }

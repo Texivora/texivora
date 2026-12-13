@@ -58,6 +58,7 @@ export function LayoutInspector({
   disabled,
   onChange,
   onLayoutDirection,
+  onStretch,
 }: {
   node: Rectangle;
   disabled: boolean;
@@ -66,6 +67,8 @@ export function LayoutInspector({
   onLayoutDirection?:
     | ((direction: PageLayout['direction']) => void)
     | undefined;
+  /** Stretches the flowing children across the stack, or stops. */
+  onStretch?: ((stretch: boolean) => void) | undefined;
 }) {
   const { layout } = node;
   const stack = layout.direction !== 'free';
@@ -199,7 +202,9 @@ export function LayoutInspector({
                 checked={stretched}
                 disabled={disabled}
                 onCheckedChange={(checked) =>
-                  change({ align: checked ? 'stretch' : 'start' })
+                  onStretch
+                    ? onStretch(checked)
+                    : change({ align: checked ? 'stretch' : 'start' })
                 }
               />
             </InspectorRowControl>
