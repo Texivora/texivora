@@ -1,0 +1,108 @@
+import { describe, expect, it, vi } from 'vite-plus/test';
+import {
+  fallbackChange,
+  openRouterSummary,
+  pendingVersions,
+  readChangelog,
+  updateReleaseNotes,
+} from '../scripts/release-notes';
+
+const changelog = `# @texivora/studio
+
+## 0.13.0
+
+### Minor Changes
+
+- abc1234: Add tabs per resource. The \`part.add\` operation
+  now runs from the sidebar.
+
+### Patch Changes
+
+- Updated dependencies [abc1234]
+  - @texivora/ui@0.7.0
+
+## 0.12.1
+
+### Patch Changes
+
+- Updated dependencies [0b5f6d8]
+  - @texivora/ui@0.6.0
+
+## 0.12.0
+
+- 9dace7c: Add parts to a project.
+`;
+
+function reply(content: string) {
+  return vi.fn(async (_url: RequestInfo | URL, _init?: RequestInit) =>
+    Response.json({ choices: [{ message: { content } }] }),
+  );
+}
+
+describe('Studio release notes generation', () => {
+  it('reads changelog entries without hashes or dependency updates', () => {
+    expect(readChangelog(changelog)).toEqual([
+      {
+        version: '0.13.0',
+        entries: [
+          'Add tabs per resource. The `part.add` operation now runs from the sidebar.',
+        ],
+      },
+      { version: '0.12.1', entries: [] },
+      { version: '0.12.0', entries: ['Add parts to a project.'] },
+    ]);
+  });
+
+  it('writes notes only for versions newer than the newest note', () => {
+    const versions = readChangelog(changelog);
+
+    expect(
+      pendingVersions(versions, [
+        { version: '0.12.0', changes: ['Parts.'] },
+      ]).map((item) => item.version),
+    ).toEqual(['0.13.0']);
+    expect(pendingVersions(versions, []).map((item) => item.version)).toEqual([
+      '0.13.0',
+    ]);
+  });
+
+  it('keeps validated model output and falls back otherwise', async () => {
+    const request = reply('```json\n{"changes":["Open pages in tabs."]}\n```');
+    const warn = vi.fn();
+    const notes = await updateReleaseNotes({
+      changelog,
+      notes: [{ version: '0.12.0', changes: ['Parts.'] }],
+      summarize: openRouterSummary({ apiKey: 'key', request }),
+      warn,
+    });
+
+    expect(notes).toEqual([
+      { version: '0.13.0', changes: ['Open pages in tabs.'] },
+      { version: '0.12.0', changes: ['Parts.'] },
+    ]);
+    expect(warn).not.toHaveBeenCalled();
+    expect(JSON.parse(String(request.mock.calls[0]?.[1]?.body)).model).toBe(
+      'openrouter/free',
+    );
+
+    for (const summarize of [
+      openRouterSummary({ apiKey: undefined }),
+      openRouterSummary({ apiKey: 'key', request: reply('{"changes":[]}') }),
+      openRouterSummary({ apiKey: 'key', request: reply('not json') }),
+    ]) {
+      const fallback = await updateReleaseNotes({
+        changelog,
+        notes: [{ version: '0.12.0', changes: ['Parts.'] }],
+        summarize,
+        warn,
+      });
+
+      expect(fallback[0]).toEqual({
+        version: '0.13.0',
+        changes: [fallbackChange],
+      });
+    }
+
+    expect(warn).toHaveBeenCalledTimes(3);
+  });
+});
