@@ -26,7 +26,17 @@ export function CanvasDragPreview() {
     return null;
   }
 
-  const delta = snapMovement(item.pageBounds, item.nodes, item.targets, offset);
+  const snapped = snapMovement(
+    item.pageBounds,
+    item.nodes,
+    item.targets,
+    offset,
+  );
+  // Going into a stack, the insertion line shows where it lands, so the
+  // elements follow the pointer without free-position snapping.
+  const delta = item.insertingInto
+    ? { ...snapped, x: offset.x, y: offset.y, guides: {} }
+    : snapped;
 
   return (
     <div aria-hidden className='pointer-events-none fixed inset-0 z-50'>

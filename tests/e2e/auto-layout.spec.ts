@@ -67,9 +67,29 @@ test('drags elements into and within a stack without freeing it', async ({
     canvas.locator(`[data-element-id="${id}"]`),
   );
 
-  // Dragging the last box above the first reorders the stack.
+  // Dragging the last box to the first one's top edge shows where it lands
+  // in the stack, follows the pointer, and reorders the stack.
   const top = (await first!.boundingBox())!;
-  await drag(page, third!, top.x + top.width / 2, top.y + 5);
+  const lowest = (await third!.boundingBox())!;
+  const insertion = canvas.locator(
+    `[data-node-children="${cardId}"] > [data-insertion-line]`,
+  );
+  await page.mouse.move(
+    lowest.x + lowest.width / 2,
+    lowest.y + lowest.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(top.x + top.width / 2, top.y + top.height + 30, {
+    steps: 10,
+  });
+  await expect(insertion).toBeVisible();
+  const between = (await insertion.boundingBox())!.y;
+  await page.mouse.move(top.x + top.width / 2, top.y + 5, { steps: 5 });
+  await expect
+    .poll(async () => (await insertion.boundingBox())?.y)
+    .toBeLessThan(between - 10);
+  await expect(page.locator('[data-alignment-guide]')).toHaveCount(0);
+  await page.mouse.up();
   await expect
     .poll(() => childOrder(canvas, cardId))
     .toEqual([children[2], children[0], children[1]]);
@@ -369,4 +389,21 @@ test('stacks a free container in page order and draws into the gap', async ({
   await expect
     .poll(() => childOrder(canvas, cardId))
     .toEqual([drawnId, upperId, lowerId]);
+
+  // Stretching the stack makes a fixed-width child fill across it.
+  await card.click({
+    position: { x: cardBox.width - 10, y: cardBox.height - 10 },
+  });
+  await expect.poll(() => selectedNodeId(page)).toBe(cardId);
+  await inspector.getByRole('switch', { name: 'Stretch children' }).click();
+  const across = (await canvas
+    .locator(`[data-node-children="${cardId}"]`)
+    .boundingBox())!.width;
+  await expect
+    .poll(
+      async () =>
+        (await canvas.locator(`[data-element-id="${upperId}"]`).boundingBox())!
+          .width,
+    )
+    .toBeCloseTo(across, 0);
 });

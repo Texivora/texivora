@@ -1,6 +1,6 @@
 import { isShape, type PageDocument, type PageNode } from '@texivora/kernel';
-import { useCallback, useRef } from 'react';
-import { useDrag, useDrop } from 'react-dnd';
+import { useCallback, useEffect, useRef, useState } from 'react';
+import { useDrag, useDragDropManager, useDrop } from 'react-dnd';
 import { getEmptyImage } from 'react-dnd-html5-backend';
 import { insertIntoStack, isFree, placeInFree } from '../../../-utils/layers';
 import { selectionRoots } from '../../../-utils/selection';
@@ -16,6 +16,8 @@ import {
 export const canvasElementType = 'texivora-canvas-element';
 export type CanvasDragItem = {
   cancelled?: boolean;
+  /** The stack that will take the drop, if any, so the preview stops snapping. */
+  insertingInto?: string | undefined;
   node: PageNode;
   page: HTMLElement;
   scope: string;
@@ -46,6 +48,55 @@ export function insertsIntoStack(node: PageNode, item: CanvasDragItem) {
         selected.node.parentId === node.id && selected.node.position,
     )
   );
+}
+
+/**
+ * The rectangle a drop at the pointer goes to, as the drop targets decide
+ * near edges: the deepest rectangle under the pointer, unless the pointer is
+ * in its edge band along a parent stack, in which case the parent takes it.
+ * Read from the page itself, so it follows the pointer between drag events.
+ */
+export function dropReceiver(
+  model: PageDocument,
+  item: CanvasDragItem,
+  pointer: { x: number; y: number },
+) {
+  let element = window.document
+    .elementsFromPoint(pointer.x, pointer.y)
+    .find(
+      (candidate): candidate is HTMLElement =>
+        candidate instanceof HTMLElement &&
+        candidate.dataset.elementId !== undefined &&
+        !item.nodes.some((selected) =>
+          candidate.closest(`[data-element-id="${selected.node.id}"]`),
+        ),
+    );
+
+  while (element) {
+    const id = element.dataset.elementId;
+    const node = model.nodes.find((candidate) => candidate.id === id);
+    const parent = model.nodes.find(
+      (candidate) => candidate.id === node?.parentId,
+    );
+    const nearEdge =
+      parent?.type === 'rectangle' &&
+      !isFree(parent) &&
+      inEdgeBand(
+        parent.layout.direction === 'horizontal' ? 'horizontal' : 'vertical',
+        element.getBoundingClientRect(),
+        pointer,
+      );
+
+    if (node?.type === 'rectangle' && !nearEdge) {
+      return node.id;
+    }
+
+    element =
+      element.parentElement?.closest<HTMLElement>('[data-element-id]') ??
+      undefined;
+  }
+
+  return null;
 }
 
 /** The screen boxes of a stack's flowing children, except those moving. */
@@ -230,43 +281,43 @@ export function useElementDrag({
     }),
     [node, model, scope, enabled, selectedIds, onChangeDocument, onChange],
   );
-  const [{ over, inserting }, drop] = useDrop<
+  const manager = useDragDropManager();
+  const [line, setLine] = useState<ScreenBox | null>(null);
+
+  /** Whether this rectangle can hold the moving elements at all. */
+  function accepts(item: CanvasDragItem) {
+    if (!enabled || node.type !== 'rectangle' || item.scope !== scope) {
+      return false;
+    }
+
+    let ancestor: PageNode | undefined = node;
+
+    while (ancestor) {
+      if (item.nodes.some((selected) => selected.node.id === ancestor!.id)) {
+        return false;
+      }
+
+      ancestor = model.nodes.find(
+        (candidate) => candidate.id === ancestor!.parentId,
+      );
+    }
+
+    // Combined shapes hold only shapes.
+    return !(
+      node.operation &&
+      item.nodes.some((selected) => !isShape(selected.node, model.nodes))
+    );
+  }
+
+  const [{ over, hovering }, drop] = useDrop<
     CanvasDragItem,
     { nodeId: string },
-    {
-      over: boolean;
-      inserting: {
-        item: CanvasDragItem;
-        pointer: { x: number; y: number };
-      } | null;
-    }
+    { over: boolean; hovering: CanvasDragItem | null }
   >(
     () => ({
       accept: canvasElementType,
       canDrop: (item, monitor) => {
-        if (!enabled || node.type !== 'rectangle' || item.scope !== scope) {
-          return false;
-        }
-
-        let ancestor: PageNode | undefined = node;
-
-        while (ancestor) {
-          if (
-            item.nodes.some((selected) => selected.node.id === ancestor!.id)
-          ) {
-            return false;
-          }
-
-          ancestor = model.nodes.find(
-            (candidate) => candidate.id === ancestor!.parentId,
-          );
-        }
-
-        // Combined shapes hold only shapes.
-        if (
-          node.operation &&
-          item.nodes.some((selected) => !isShape(selected.node, model.nodes))
-        ) {
+        if (!accepts(item)) {
           return false;
         }
 
@@ -425,18 +476,18 @@ export function useElementDrag({
         return { nodeId: item.node.id };
       },
       collect: (monitor) => {
-        const over = monitor.isOver({ shallow: true }) && monitor.canDrop();
         const item = monitor.getItem<CanvasDragItem | null>();
 
-        // Only the stack under the pointer follows it, so other elements
-        // don't render on every pointer move.
-        const pointer = monitor.getClientOffset();
-
+        // Every stack under the pointer watches it, since a child's edge can
+        // hand the drop to its parent without the hovered targets changing.
         return {
-          over,
-          inserting:
-            over && item && pointer && insertsIntoStack(node, item)
-              ? { item, pointer }
+          over: monitor.isOver({ shallow: true }) && monitor.canDrop(),
+          hovering:
+            item &&
+            monitor.isOver() &&
+            insertsIntoStack(node, item) &&
+            accepts(item)
+              ? item
               : null,
         };
       },
@@ -461,16 +512,67 @@ export function useElementDrag({
     }
   }
 
-  const line =
-    inserting && target.current && node.type === 'rectangle'
-      ? stackInsertion(
-          target.current,
-          model,
-          node,
-          inserting.item,
-          inserting.pointer,
-        ).line
-      : null;
+  // The drop targets only hear about the pointer when it crosses into
+  // another element, so the line follows the pointer itself.
+  useEffect(() => {
+    if (!hovering || node.type !== 'rectangle') {
+      setLine(null);
+
+      return;
+    }
+
+    const monitor = manager.getMonitor();
+
+    function follow() {
+      const pointer = monitor.getClientOffset();
+      const container = target.current;
+
+      if (
+        !hovering ||
+        !pointer ||
+        !container ||
+        node.type !== 'rectangle' ||
+        dropReceiver(model, hovering, pointer) !== node.id
+      ) {
+        if (hovering?.insertingInto === node.id) {
+          hovering.insertingInto = undefined;
+        }
+
+        setLine(null);
+
+        return;
+      }
+
+      const next = stackInsertion(
+        container,
+        model,
+        node,
+        hovering,
+        pointer,
+      ).line;
+      hovering.insertingInto = node.id;
+      setLine((current) =>
+        current &&
+        current.left === next.left &&
+        current.top === next.top &&
+        current.width === next.width &&
+        current.height === next.height
+          ? current
+          : next,
+      );
+    }
+
+    follow();
+    const unsubscribe = monitor.subscribeToOffsetChange(follow);
+
+    return () => {
+      unsubscribe();
+
+      if (hovering.insertingInto === node.id) {
+        hovering.insertingInto = undefined;
+      }
+    };
+  }, [hovering, manager, model, node]);
   const sourceRef = useCallback(
     (element: HTMLDivElement | null) => {
       source.current = element;
