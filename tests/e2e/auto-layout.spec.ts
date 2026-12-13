@@ -3,6 +3,7 @@ import {
   createAccount,
   createApplication,
   createWorkspace,
+  freePage,
   placeElement,
   selectedNodeId,
 } from './helpers';
@@ -36,6 +37,7 @@ test('drags elements into and within a stack without freeing it', async ({
   );
   const workspace = await createWorkspace(page, 'Auto layout workspace');
   await createApplication(page, workspace, 'Auto layout');
+  await freePage(page);
   await page.keyboard.press('Control+b');
   const canvas = page.getByLabel('Page canvas', { exact: true });
   const inspector = page.getByRole('complementary', {
@@ -201,6 +203,7 @@ test('takes a stack child out of flow and pins it to a corner', async ({
   );
   const workspace = await createWorkspace(page, 'Stack absolute workspace');
   await createApplication(page, workspace, 'Stack absolute');
+  await freePage(page);
   await page.keyboard.press('Control+b');
   const canvas = page.getByLabel('Page canvas', { exact: true });
   const inspector = page.getByRole('complementary', {

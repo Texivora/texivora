@@ -181,13 +181,16 @@ describe('version 4 page documents', () => {
     expect(readPageDocument({ version: 9, nodes: [] }).success).toBe(false);
   });
 
-  it('starts new pages as a free page that grows with its content', () => {
+  it('starts new pages as a stretching vertical stack that grows with its content', () => {
     expect(createPageDocument().nodes).toEqual([
       expect.objectContaining({
         id: 'root',
         width: { mode: 'fixed', value: 1440 },
         height: { mode: 'hug', min: 1024 },
-        layout: expect.objectContaining({ direction: 'free' }),
+        layout: expect.objectContaining({
+          direction: 'vertical',
+          align: 'stretch',
+        }),
       }),
     ]);
   });

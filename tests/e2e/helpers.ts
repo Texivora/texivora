@@ -181,3 +181,14 @@ export async function dismissPublishOffer(page: Page) {
 }
 
 /** Picks a project type from the project header's actions menu. */
+
+/**
+ * New pages stack their children vertically. Tests that place elements by
+ * position switch the page to free placement first.
+ */
+export async function freePage(page: Page) {
+  await page
+    .getByRole('complementary', { name: 'Element inspector', exact: true })
+    .getByRole('radio', { name: 'Free position', exact: true })
+    .click();
+}

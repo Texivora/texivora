@@ -4,6 +4,7 @@ import {
   createApplication,
   createWorkspace,
   dismissPublishOffer,
+  freePage,
   pageWidth,
   placeElement,
   showProjectTools,
@@ -20,6 +21,7 @@ test('combines shapes into one outline and splits them again', async ({
   );
   const workspace = await createWorkspace(page, 'Shapes workspace');
   await createApplication(page, workspace, 'Shapes');
+  await freePage(page);
   await page.keyboard.press('Control+b');
   const canvas = page.getByLabel('Page canvas', { exact: true });
   const root = canvas.locator('[data-element-id="root"]');
@@ -204,6 +206,7 @@ test('combines combined shapes into one outline', async ({ page }) => {
   );
   const workspace = await createWorkspace(page, 'Nested shapes workspace');
   await createApplication(page, workspace, 'Nested shapes');
+  await freePage(page);
   await page.keyboard.press('Control+b');
   const canvas = page.getByLabel('Page canvas', { exact: true });
 

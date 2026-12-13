@@ -1,8 +1,4 @@
-import {
-  createPageDocument,
-  pageDocument,
-  placedGeometry,
-} from '@texivora/kernel';
+import { pageDocument, placedGeometry } from '@texivora/kernel';
 import { describe, expect, it } from 'vite-plus/test';
 import {
   changeLayoutDirection,
@@ -10,9 +6,10 @@ import {
   reorderLayer,
   ungroupLayers,
 } from '../src/routes/_studio/projects/-utils/layers';
+import { createFreePage } from './free-page';
 
 function fixture() {
-  const document = createPageDocument();
+  const document = createFreePage();
   const root = document.nodes[0]!;
   document.nodes.push(
     {

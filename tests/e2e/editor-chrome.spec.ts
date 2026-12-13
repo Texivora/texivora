@@ -4,6 +4,7 @@ import {
   createApplication,
   createWorkspace,
   dismissPublishOffer,
+  freePage,
   pageAction,
   placeElement,
   selectedNodeId,
@@ -22,6 +23,7 @@ test('draw, drag and resize positioned shapes with units, hotkeys and quick prop
   );
   const workspace = await createWorkspace(page, 'Canvas workspace');
   await createApplication(page, workspace, 'Canvas project');
+  await freePage(page);
   // Measured with the full canvas width, as the project sidebar is not tested here.
   await page.keyboard.press('Control+b');
   await page

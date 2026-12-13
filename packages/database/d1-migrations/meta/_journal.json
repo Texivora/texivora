@@ -113,6 +113,13 @@
       "when": 1797008348202,
       "tag": "0015_project_parts",
       "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "6",
+      "when": 1797143112555,
+      "tag": "0016_stacked_starter_page",
+      "breakpoints": true
     }
   ]
 }

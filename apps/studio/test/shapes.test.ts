@@ -1,5 +1,4 @@
 import {
-  createPageDocument,
   currentPageDocument,
   emptyLayout,
   type PageNode,
@@ -14,9 +13,10 @@ import {
   isShapeAction,
   resizeCombinedShape,
 } from '../src/routes/_studio/projects/-utils/shapes';
+import { createFreePage } from './free-page';
 
 function page() {
-  const document = createPageDocument();
+  const document = createFreePage();
   const nodes: PageNode[] = [
     {
       id: 'square',
@@ -94,7 +94,7 @@ describe('combineLayers', () => {
 
 describe('combining across parents', () => {
   it('takes the bottom shape by paint order, not by document order', () => {
-    const document = createPageDocument();
+    const document = createFreePage();
     document.nodes.push(
       {
         id: 'lower',

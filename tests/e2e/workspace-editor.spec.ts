@@ -4,6 +4,7 @@ import {
   createApplication,
   createWorkspace,
   dismissPublishOffer,
+  freePage,
   placeElement,
   selectedNodeId,
   showProjectTools,
@@ -31,6 +32,7 @@ test('fit and wheel zoom, hover navigation, native keycaps and multi-selection a
   );
   const workspace = await createWorkspace(page, 'Canvas workspace');
   await createApplication(page, workspace, 'Canvas tools');
+  await freePage(page);
   // The project sidebar shows until it is toggled, on the canvas too.
   await expect(
     page.getByRole('complementary', { name: 'Project tools', exact: true }),

@@ -4,6 +4,7 @@ import {
   createApplication,
   createWorkspace,
   dismissPublishOffer,
+  freePage,
   pageWidth,
   placeElement,
   selectedNodeId,
@@ -45,6 +46,7 @@ test('builds and saves a scrollable landing page with layers, groups, typography
 }) => {
   test.setTimeout(120000);
   const home = await setup(page);
+  await freePage(page);
   await addPage(page, 'About');
   const about = new URL(page.url()).pathname;
   const aboutId = about.split('/').at(-1)!;
@@ -278,6 +280,7 @@ test('preview follows the deepest action and Overview groups the edited page @po
 }) => {
   test.setTimeout(120000);
   await setup(page);
+  await freePage(page);
   await addPage(page, 'About');
   const aboutId = new URL(page.url()).pathname.split('/').at(-1)!;
   await page.getByRole('button', { name: 'Switch page', exact: true }).click();
@@ -316,6 +319,7 @@ test('preview follows the deepest action and Overview groups the edited page @po
     .toBe(aboutId);
 
   await page.getByRole('button', { name: 'Edit page', exact: true }).click();
+  await freePage(page);
   await placeElement(page, 'Rectangle', 80, 80, 160, 100);
   const first = (await selectedNodeId(page))!;
   await placeElement(page, 'Rectangle', 320, 80, 160, 100);
@@ -415,6 +419,7 @@ test('clicks select groups, double-clicks step in and dragging moves the group',
   page,
 }) => {
   await setup(page);
+  await freePage(page);
   const canvas = page.getByLabel('Page canvas', { exact: true });
   const selected = () => selectedNodeId(page);
   await placeElement(page, 'Rectangle', 80, 80, 160, 100);

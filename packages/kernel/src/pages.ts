@@ -721,6 +721,17 @@ export function withPageFrame(
   };
 }
 
+/** How a new page lays out its content: a vertical stack, full width. */
+const newPageLayout: PageLayout = {
+  ...emptyLayout,
+  direction: 'vertical',
+  align: 'stretch',
+};
+
+/**
+ * A new, empty page in the Desktop frame. Its content stacks vertically and
+ * stretches across the page; converted older pages keep free placement.
+ */
 export function createPageDocument(): PageDocument {
   return currentPageDocument.parse({
     version: 4,
@@ -731,7 +742,7 @@ export function createPageDocument(): PageDocument {
         type: 'rectangle',
         width: { mode: 'fixed', value: pageFrames.desktop.width },
         height: { mode: 'hug', min: pageFrames.desktop.height },
-        layout: emptyLayout,
+        layout: newPageLayout,
         text: '',
       },
     ],
