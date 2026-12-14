@@ -87,6 +87,14 @@ export function useSplit(projectId: string) {
    * default of split view does not open it again.
    */
   function href(resource: PaneResource, split: SplitSearch) {
+    if (resource.kind === 'theme') {
+      return router.buildLocation({
+        to: '/projects/$projectId/theme',
+        params: { projectId },
+        search: split,
+      }).href;
+    }
+
     if (resource.kind === 'page') {
       return router.buildLocation({
         to: '/projects/$projectId/apps/$partId/pages/$pageId',

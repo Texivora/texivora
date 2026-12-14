@@ -108,6 +108,7 @@ export {
 export type {
   ColorScheme,
   ProjectTheme,
+  ThemeScheme,
   ThemeTokenKind,
 } from './theme';
 export {

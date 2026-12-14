@@ -135,6 +135,8 @@ export const projectTheme = z
 
 export type ProjectTheme = z.infer<typeof projectTheme>;
 export type ColorScheme = ProjectTheme['colorScheme'];
+/** Which of a color token's two values to use. */
+export type ThemeScheme = 'light' | 'dark';
 export type ThemeTokenKind = (typeof tokenKinds)[number];
 
 /** The theme every project starts with. */
@@ -231,7 +233,7 @@ export function colorStyle(value: string | TokenRef | undefined) {
 export function colorValue(
   value: string | TokenRef | undefined,
   theme?: ProjectTheme,
-  scheme: 'light' | 'dark' = 'light',
+  scheme: ThemeScheme = 'light',
 ) {
   if (!isTokenRef(value)) {
     return value;
@@ -409,7 +411,7 @@ function between(low: number, high: number, random: () => number) {
 
 /** One scheme's palette, from a hue and how strongly neutrals take it. */
 function palette(
-  scheme: 'light' | 'dark',
+  scheme: ThemeScheme,
   hue: number,
   tint: number,
   accent: Oklch,

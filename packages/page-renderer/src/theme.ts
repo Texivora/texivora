@@ -1,6 +1,10 @@
-import { colorVariable, type ProjectTheme } from '@texivora/kernel';
+import {
+  colorVariable,
+  type ProjectTheme,
+  type ThemeScheme,
+} from '@texivora/kernel';
 
-function colors(theme: ProjectTheme, scheme: 'light' | 'dark') {
+function colors(theme: ProjectTheme, scheme: ThemeScheme) {
   return theme.colors
     .map((token) => `${colorVariable(token.id)}:${token[scheme]}`)
     .join(';');

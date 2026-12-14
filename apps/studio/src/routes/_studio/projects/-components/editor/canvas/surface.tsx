@@ -19,6 +19,7 @@ import { type drawBox, insertionIndex } from './geometry';
 import { useCanvasGestures } from './gestures';
 import { useMarquee } from './marquee';
 import { CanvasMenu, type SelectionAction } from './menu';
+import { themeVariables, useCanvasTheme } from './theme';
 
 export function PageCanvas({
   document: model,
@@ -94,6 +95,7 @@ export function PageCanvas({
       : model;
   const root = displayed.nodes.find((node) => node.parentId === null)!;
   const instance = useId();
+  const { theme, scheme } = useCanvasTheme();
   const [editingId, setEditingId] = useState<string | null>(null);
   const marquee = useMarquee({
     enabled: !preview && tool === 'select',
@@ -127,6 +129,8 @@ export function PageCanvas({
           aria-label={label}
           tabIndex={preview ? undefined : 0}
           data-page-surface
+          data-scheme={scheme}
+          style={themeVariables(theme, scheme)}
           className={cn(
             'relative w-max touch-none select-none',
             tool !== 'select' && !preview && 'cursor-crosshair',

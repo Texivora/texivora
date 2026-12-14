@@ -26,10 +26,12 @@ import { cn } from '@texivora/ui/lib/utils';
 import {
   ExternalLink,
   FilePlus,
+  Moon,
   MoreHorizontal,
   PanelLeft,
   Settings2,
   Share2,
+  Sun,
 } from 'lucide-react';
 import { DndProvider } from 'react-dnd';
 import { MultiBackend } from 'react-dnd-multi-backend';
@@ -45,6 +47,10 @@ import { hasOpenDialog, studioKeys } from '../-utils/keybindings';
 import { applicationQueryOptions, loadStudioData } from '../-utils/queries';
 import { SharingDialog } from '../applications/-components/sharing-dialog';
 import { canvasBackends } from './-components/editor/canvas/backends';
+import {
+  ProjectCanvasTheme,
+  useCanvasTheme,
+} from './-components/editor/canvas/theme';
 import { PageCreation } from './-components/editor/page-creation';
 import { AddPart } from './-components/parts/add-part';
 import { PartDialogs } from './-components/parts/part-dialogs';
@@ -73,13 +79,15 @@ const searchSchema = z.object({
     .catch(undefined),
   // The part a rename or archive dialog acts on.
   part: z.string().optional().catch(undefined),
+  // The color scheme canvases show; the site's own when unset.
+  scheme: z.enum(['light', 'dark']).optional().catch(undefined),
   ...splitSearch.shape,
 });
 
 export const Route = createFileRoute('/_studio/projects/$projectId')({
   validateSearch: searchSchema,
   // A split stays open while moving around the project.
-  search: { middlewares: [retainSearchParams([...splitKeys])] },
+  search: { middlewares: [retainSearchParams([...splitKeys, 'scheme'])] },
   beforeLoad: ({ context, params, search }) => {
     const project = context.queryClient
       .getQueryData<{ id: string; parts: { id: string }[] }[]>(
@@ -89,7 +97,11 @@ export const Route = createFileRoute('/_studio/projects/$projectId')({
     const foreign = search.panes?.some((value) => {
       const pane = decodePane(value);
 
-      return pane && !project?.parts.some((part) => part.id === pane.part);
+      return (
+        pane?.kind !== undefined &&
+        pane.kind !== 'theme' &&
+        !project?.parts.some((part) => part.id === pane.part)
+      );
     });
 
     // A split kept from another project names apps this one lacks.
@@ -129,19 +141,48 @@ export const Route = createFileRoute('/_studio/projects/$projectId')({
   component: Project,
 });
 
+/** Shows every canvas in the project in the other color scheme. */
+function CanvasSchemeToggle() {
+  const { scheme } = useCanvasTheme();
+  const next = scheme === 'dark' ? 'light' : 'dark';
+
+  return (
+    <Tooltip>
+      <TooltipTrigger asChild>
+        <Button variant='ghost' size='icon-sm' asChild>
+          <Link
+            to='.'
+            search={(previous) => ({ ...previous, scheme: next })}
+            aria-label={`Show ${next} colors`}
+            className='cursor-pointer'
+          >
+            {scheme === 'dark' ? <Moon /> : <Sun />}
+          </Link>
+        </Button>
+      </TooltipTrigger>
+      <TooltipContent>
+        Canvases show {scheme} colors. Click for {next}.
+      </TooltipContent>
+    </Tooltip>
+  );
+}
+
 function Project() {
   const { projectId } = Route.useParams();
   // The header acts on the open app, or the first app outside one.
   const { partId } = useParams({ strict: false });
-  const { panel, part } = Route.useSearch();
+  const { panel, part, scheme } = Route.useSearch();
   const navigate = useNavigate();
   const initialData = Route.useLoaderData();
   const settingsOpen = useLocation({
     select: (location) => location.search.settings !== undefined,
   });
-  // An app's pages and releases fill the project's content area themselves.
+  // An app's pages and releases, and the theme, fill the project's content
+  // area themselves.
   const contentOpen = useLocation({
-    select: (location) => location.pathname.includes('/apps/'),
+    select: (location) =>
+      location.pathname.includes('/apps/') ||
+      /\/theme\/?$/.test(location.pathname),
   });
   const query = useQuery({
     ...applicationQueryOptions(),
@@ -216,168 +257,174 @@ function Project() {
   return (
     // Every canvas in the project, in any pane, shares one drag and drop context.
     <DndProvider backend={MultiBackend} options={canvasBackends}>
-      <section className='h-full min-h-0 min-w-0 overflow-hidden'>
-        {!sidebarVisible && <h1 className='sr-only'>{project.name}</h1>}
-        <aside
-          aria-hidden={!sidebarVisible}
-          inert={!sidebarVisible}
-          className={cn(
-            'fixed inset-y-0 left-16 z-10 w-(--project-sidebar-width) overflow-y-auto border-r bg-card p-4 pt-6',
-            sidebarMotion &&
-              'transition-[translate,opacity] duration-150 ease-out motion-reduce:transition-none',
-            !sidebarVisible &&
-              'pointer-events-none -translate-x-full opacity-0',
-          )}
-          aria-label='Project tools'
-        >
-          <ProjectTools project={project} canManage={canManage} />
-        </aside>
-        <StudioHeaderSlot name='sidebar'>
-          <Button
-            type='button'
-            variant='ghost'
-            size='icon-sm'
-            aria-label='Toggle project sidebar'
-            aria-pressed={sidebarVisible}
-            className='cursor-pointer'
-            onClick={toggleSidebar}
+      <ProjectCanvasTheme projectId={project.id} scheme={scheme}>
+        <section className='h-full min-h-0 min-w-0 overflow-hidden'>
+          {!sidebarVisible && <h1 className='sr-only'>{project.name}</h1>}
+          <aside
+            aria-hidden={!sidebarVisible}
+            inert={!sidebarVisible}
+            className={cn(
+              'fixed inset-y-0 left-16 z-10 w-(--project-sidebar-width) overflow-y-auto border-r bg-card p-4 pt-6',
+              sidebarMotion &&
+                'transition-[translate,opacity] duration-150 ease-out motion-reduce:transition-none',
+              !sidebarVisible &&
+                'pointer-events-none -translate-x-full opacity-0',
+            )}
+            aria-label='Project tools'
           >
-            <PanelLeft />
-          </Button>
-        </StudioHeaderSlot>
-        <StudioHeaderSlot name='actions'>
-          {canManage && app && (
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button variant='ghost' size='icon-sm' asChild>
-                  <Link
-                    to='.'
-                    search={(previous) => ({ ...previous, panel: 'new-page' })}
-                    aria-label='New page'
-                    className='cursor-pointer'
-                  >
-                    <FilePlus className='size-4' />
-                  </Link>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>New page in {app.name}</TooltipContent>
-            </Tooltip>
-          )}
-          {canManage && web && (
-            <PublishButton projectId={project.id} partId={web.id} />
-          )}
-          {project.externalUrl && (
-            <Button variant='ghost' size='icon-sm' asChild>
-              <a
-                href={project.externalUrl}
-                target='_blank'
-                rel='noreferrer'
-                aria-label='Open connected site'
-                title='Open connected site'
-                className='cursor-pointer'
-              >
-                <ExternalLink className='size-4' />
-              </a>
+            <ProjectTools project={project} canManage={canManage} />
+          </aside>
+          <StudioHeaderSlot name='sidebar'>
+            <Button
+              type='button'
+              variant='ghost'
+              size='icon-sm'
+              aria-label='Toggle project sidebar'
+              aria-pressed={sidebarVisible}
+              className='cursor-pointer'
+              onClick={toggleSidebar}
+            >
+              <PanelLeft />
             </Button>
-          )}
-          {canManage && (
-            <DropdownMenu>
-              <DropdownMenuTrigger asChild>
-                <Button
-                  id='project-actions'
-                  variant='ghost'
-                  size='icon-sm'
-                  aria-label='Project actions'
+          </StudioHeaderSlot>
+          <StudioHeaderSlot name='actions'>
+            {contentOpen && <CanvasSchemeToggle />}
+            {canManage && app && (
+              <Tooltip>
+                <TooltipTrigger asChild>
+                  <Button variant='ghost' size='icon-sm' asChild>
+                    <Link
+                      to='.'
+                      search={(previous) => ({
+                        ...previous,
+                        panel: 'new-page',
+                      })}
+                      aria-label='New page'
+                      className='cursor-pointer'
+                    >
+                      <FilePlus className='size-4' />
+                    </Link>
+                  </Button>
+                </TooltipTrigger>
+                <TooltipContent>New page in {app.name}</TooltipContent>
+              </Tooltip>
+            )}
+            {canManage && web && (
+              <PublishButton projectId={project.id} partId={web.id} />
+            )}
+            {project.externalUrl && (
+              <Button variant='ghost' size='icon-sm' asChild>
+                <a
+                  href={project.externalUrl}
+                  target='_blank'
+                  rel='noreferrer'
+                  aria-label='Open connected site'
+                  title='Open connected site'
                   className='cursor-pointer'
                 >
-                  <MoreHorizontal />
-                </Button>
-              </DropdownMenuTrigger>
-              <DropdownMenuContent align='end'>
-                <DropdownMenuItem asChild className='cursor-pointer'>
-                  <SettingsLink path={`applications/${project.id}`}>
-                    <Settings2 className='size-4' />
-                    Manage project
-                  </SettingsLink>
-                </DropdownMenuItem>
-                <DropdownMenuItem asChild className='cursor-pointer'>
-                  <Link
-                    to='.'
-                    search={(previous) => ({ ...previous, panel: 'sharing' })}
+                  <ExternalLink className='size-4' />
+                </a>
+              </Button>
+            )}
+            {canManage && (
+              <DropdownMenu>
+                <DropdownMenuTrigger asChild>
+                  <Button
+                    id='project-actions'
+                    variant='ghost'
+                    size='icon-sm'
+                    aria-label='Project actions'
+                    className='cursor-pointer'
                   >
-                    <Share2 className='size-4' />
-                    Share project
-                  </Link>
-                </DropdownMenuItem>
-              </DropdownMenuContent>
-            </DropdownMenu>
-          )}
-        </StudioHeaderSlot>
-        {contentOpen ? (
-          <SplitView projectId={project.id}>
-            <Outlet />
-          </SplitView>
-        ) : (
-          <div className='flex h-full min-h-0 min-w-0 items-center justify-center overflow-auto p-8'>
-            <div className='max-w-lg space-y-3'>
-              <Icon className='size-8 text-muted-foreground' />
-              <h2 className='text-xl font-semibold'>
-                {projectSummary(project.parts)}
-              </h2>
-              {project.description && (
+                    <MoreHorizontal />
+                  </Button>
+                </DropdownMenuTrigger>
+                <DropdownMenuContent align='end'>
+                  <DropdownMenuItem asChild className='cursor-pointer'>
+                    <SettingsLink path={`applications/${project.id}`}>
+                      <Settings2 className='size-4' />
+                      Manage project
+                    </SettingsLink>
+                  </DropdownMenuItem>
+                  <DropdownMenuItem asChild className='cursor-pointer'>
+                    <Link
+                      to='.'
+                      search={(previous) => ({ ...previous, panel: 'sharing' })}
+                    >
+                      <Share2 className='size-4' />
+                      Share project
+                    </Link>
+                  </DropdownMenuItem>
+                </DropdownMenuContent>
+              </DropdownMenu>
+            )}
+          </StudioHeaderSlot>
+          {contentOpen ? (
+            <SplitView projectId={project.id}>
+              <Outlet />
+            </SplitView>
+          ) : (
+            <div className='flex h-full min-h-0 min-w-0 items-center justify-center overflow-auto p-8'>
+              <div className='max-w-lg space-y-3'>
+                <Icon className='size-8 text-muted-foreground' />
+                <h2 className='text-xl font-semibold'>
+                  {projectSummary(project.parts)}
+                </h2>
+                {project.description && (
+                  <p className='text-sm text-muted-foreground'>
+                    {project.description}
+                  </p>
+                )}
                 <p className='text-sm text-muted-foreground'>
-                  {project.description}
+                  Project setup is ready. The visual builder and project tools
+                  are the next implementation phase.
                 </p>
-              )}
-              <p className='text-sm text-muted-foreground'>
-                Project setup is ready. The visual builder and project tools are
-                the next implementation phase.
-              </p>
-              {project.externalUrl && (
-                <Button variant='outline' asChild>
-                  <a
-                    href={project.externalUrl}
-                    target='_blank'
-                    rel='noreferrer'
-                  >
-                    Open connected site
-                  </a>
-                </Button>
-              )}
+                {project.externalUrl && (
+                  <Button variant='outline' asChild>
+                    <a
+                      href={project.externalUrl}
+                      target='_blank'
+                      rel='noreferrer'
+                    >
+                      Open connected site
+                    </a>
+                  </Button>
+                )}
+              </div>
             </div>
-          </div>
-        )}
-        {!settingsOpen && <SharingDialog />}
-        {canManage && app && (
-          <PageCreation
-            projectId={project.id}
-            app={app}
-            open={!settingsOpen && panel === 'new-page'}
-          />
-        )}
-        {canManage && !settingsOpen && (
-          <PartDialogs
-            project={project}
-            panel={panel}
-            partId={part}
-            selectedId={app?.id}
-          />
-        )}
-        {canManage && (
-          <AddPart
-            project={project}
-            open={!settingsOpen && panel === 'add-part'}
-          />
-        )}
-        {canManage && web && (
-          <PublishDialog
-            project={project}
-            partId={web.id}
-            open={!settingsOpen && panel === 'publish'}
-          />
-        )}
-        {!contentOpen && <Outlet />}
-      </section>
+          )}
+          {!settingsOpen && <SharingDialog />}
+          {canManage && app && (
+            <PageCreation
+              projectId={project.id}
+              app={app}
+              open={!settingsOpen && panel === 'new-page'}
+            />
+          )}
+          {canManage && !settingsOpen && (
+            <PartDialogs
+              project={project}
+              panel={panel}
+              partId={part}
+              selectedId={app?.id}
+            />
+          )}
+          {canManage && (
+            <AddPart
+              project={project}
+              open={!settingsOpen && panel === 'add-part'}
+            />
+          )}
+          {canManage && web && (
+            <PublishDialog
+              project={project}
+              partId={web.id}
+              open={!settingsOpen && panel === 'publish'}
+            />
+          )}
+          {!contentOpen && <Outlet />}
+        </section>
+      </ProjectCanvasTheme>
     </DndProvider>
   );
 }

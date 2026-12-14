@@ -6,7 +6,13 @@ import {
   ContextMenuItem,
   ContextMenuTrigger,
 } from '@texivora/ui/components/context-menu';
-import { Columns2, History, Plus, SquareArrowOutUpRight } from 'lucide-react';
+import {
+  Columns2,
+  History,
+  Palette,
+  Plus,
+  SquareArrowOutUpRight,
+} from 'lucide-react';
 import type { listProjects } from '../../../../server/functions';
 import { ApplicationIcon } from '../../-components/projects/icon';
 import { StudioLayersTarget } from '../../-components/shell/header';
@@ -103,6 +109,41 @@ export function ProjectTools({
         </PartTree>
       ) : (
         pages
+      )}
+      {!preview && (
+        <ContextMenu>
+          <ContextMenuTrigger asChild>
+            <Button
+              variant='ghost'
+              size='sm'
+              className='mb-3 w-full justify-start'
+              asChild
+            >
+              <Link
+                to='/projects/$projectId/theme'
+                params={{ projectId: project.id }}
+                activeProps={{ className: 'bg-accent' }}
+              >
+                <Palette className='size-4' />
+                Theme
+              </Link>
+            </Button>
+          </ContextMenuTrigger>
+          <ContextMenuContent>
+            <ContextMenuItem asChild className='cursor-pointer'>
+              <NewTabLink href={`/projects/${project.id}/theme`}>
+                <SquareArrowOutUpRight />
+                Open in new tab
+              </NewTabLink>
+            </ContextMenuItem>
+            <ContextMenuItem asChild className='cursor-pointer'>
+              <SplitLink projectId={project.id} pane={{ kind: 'theme' }}>
+                <Columns2 />
+                Open in split view
+              </SplitLink>
+            </ContextMenuItem>
+          </ContextMenuContent>
+        </ContextMenu>
       )}
       {canManage && !preview && (
         <Button

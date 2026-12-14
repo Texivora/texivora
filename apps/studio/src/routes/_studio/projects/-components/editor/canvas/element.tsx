@@ -17,6 +17,7 @@ import { ResizeHandles } from './handles';
 import { RotateHandle } from './rotate-handle';
 import { SpacingOverlay } from './spacing-overlay';
 import { TextEditor } from './text-editor';
+import { useCanvasTheme } from './theme';
 
 export function CanvasElement(props: {
   node: PageNode;
@@ -40,6 +41,7 @@ export function CanvasElement(props: {
   onEditDone?: ((node: PageNode, text: string) => void) | undefined;
 }) {
   const { node, model, selectedId, preview, tool, draft, onSelect } = props;
+  const { theme } = useCanvasTheme();
   const { sourceRef, targetRef, dragging, over, line } = useElementDrag({
     ...props,
     enabled:
@@ -61,12 +63,12 @@ export function CanvasElement(props: {
   const entered =
     part && clickTarget(model, node.id, props.selectedIds) === node.id;
   const style: CSSProperties = {
-    ...nodeStyle(model, node, { box }),
+    ...nodeStyle(model, node, { box, theme }),
     ...(part && { background: 'transparent', border: 'none', opacity: 1 }),
   };
   const outline = useMemo(
-    () => (combined && !part ? shapePath(model, node.id) : ''),
-    [combined, part, model, node.id],
+    () => (combined && !part ? shapePath(model, node.id, theme) : ''),
+    [combined, part, model, node.id, theme],
   );
   const paint = shapePaint(node);
   const selected =
@@ -208,7 +210,7 @@ export function CanvasElement(props: {
           ref={targetRef}
           data-node-children={node.id}
           className={cn(following && 'pointer-events-none')}
-          style={childrenStyle(node)}
+          style={childrenStyle(node, theme)}
         >
           {node.text && (
             <span className='pointer-events-none whitespace-pre-wrap'>
