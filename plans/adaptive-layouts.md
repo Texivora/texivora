@@ -65,7 +65,9 @@ Step 1 is implemented for horizontal pins: `positionAt` and `addElement` in `app
 
 Steps 2 to 4 are implemented together. `adaptDocument` applies decisions 3 to 6 to element values, and `resolveDocument` adapts before applying overrides. Page documents are version 7, with an optional `adapt`. Renderer version 9 gives every adapting page per-class rules and `width=device-width`; a version 3 page with `adapt: false` still renders its recorded snapshot. In Studio, `editInSizeClass` compares against the adapted values, so keeping a row horizontal on phones is an override and Reset goes back to the automatic value. Inspector sections show a hollow "adapted for" marker with **Keep Desktop values** next to the filled override marker. The page inspector has **Adapt automatically**, and drafts from older tabs are read as version 7.
 
-Still open: spacing tokens and theme text styles keep their values in narrower classes; only numeric gaps, padding and font sizes scale. Phone-first apps don't adapt as they get wider (decision 9).
+Spacing tokens and theme text styles shrink too: `adaptTheme` applies the same scales and minimums to the theme's values, renderer version 10 draws each class of an adapting page with its adapted theme, and Studio draws Tablet and Phone with it. Elements keep their token references, so a token's value per class comes from the theme rather than from overrides.
+
+Still open: phone-first apps don't adapt as they get wider (decision 9).
 
 ## Risks
 

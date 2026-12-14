@@ -1,4 +1,4 @@
-export { adaptDocument, adapts } from './adapt';
+export { adaptDocument, adapts, adaptTheme } from './adapt';
 export {
   appearanceInput,
   applicationIconShape,

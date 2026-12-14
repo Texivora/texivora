@@ -1,5 +1,6 @@
 import {
   adapts,
+  adaptTheme,
   type BaseSizeClass,
   type PageAction,
   type PageDocument,
@@ -17,8 +18,12 @@ import { shapePath } from './shapes';
 import { childrenStyle, nodeStyle, shapePaint } from './style';
 
 type Style = Record<string, string | number | undefined>;
-/** A page as it is in one size class. */
-type SizeView = { size: SizeClass; document: PageDocument };
+/** A page as it is in one size class, with the theme it is drawn with there. */
+type SizeView = {
+  size: SizeClass;
+  document: PageDocument;
+  theme: ProjectTheme | undefined;
+};
 
 // React treats these as unitless; every other number is a pixel length.
 const unitless = new Set([
@@ -221,7 +226,12 @@ export function renderPage(
   // Every size class when the page has overrides, so each rule can differ.
   const views: SizeView[] = (
     adaptsToSize(document, base) ? sizeClassOrder(base) : [base]
-  ).map((size) => ({ size, document: resolveDocument(document, size, base) }));
+  ).map((size) => ({
+    size,
+    document: resolveDocument(document, size, base),
+    theme:
+      theme && adapts(document, size, base) ? adaptTheme(theme, size) : theme,
+  }));
   const scoped = new Map<SizeClass, string[]>(
     views.map((view) => [view.size, []]),
   );
@@ -234,10 +244,10 @@ export function renderPage(
   function rule(
     selector: string,
     index: number,
-    styleOf: (document: PageDocument, node: PageNode) => Style,
+    styleOf: (view: SizeView, node: PageNode) => Style,
   ) {
     const texts = views.map((view) =>
-      declarations(styleOf(view.document, view.document.nodes[index]!)),
+      declarations(styleOf(view, view.document.nodes[index]!)),
     );
 
     if (texts.every((text) => text === texts[0])) {
@@ -268,7 +278,9 @@ export function renderPage(
     const parts: string[] = [];
 
     rule(`.e${index}`, index, (view, resolved) => {
-      const style: Style = nodeStyle(view, resolved, { theme });
+      const style: Style = nodeStyle(view.document, resolved, {
+        theme: view.theme,
+      });
 
       if (isRoot && options.fillWindow) {
         Object.assign(style, {
@@ -277,7 +289,7 @@ export function renderPage(
           maxWidth: undefined,
           height: undefined,
           maxHeight: undefined,
-          minHeight: `max(${contentHeight(view, node.id, theme)}px, 100vh)`,
+          minHeight: `max(${contentHeight(view.document, node.id, view.theme)}px, 100vh)`,
           // The children's box grows to the page's height, so elements
           // pinned to the bottom or center follow the window.
           display: 'flex',
@@ -311,8 +323,8 @@ export function renderPage(
         `<svg class="path" viewBox="0 0 ${size(node.width)} ${size(node.height)}" preserveAspectRatio="none"${link ? '' : ' aria-hidden="true"'}>${link ? `<a href="${escapeHtml(link)}" aria-label="${escapeHtml(label)}">${path}</a>` : path}</svg>`,
       );
     } else if (node.type === 'rectangle') {
-      rule(`.c${index}`, index, (_, resolved) => ({
-        ...childrenStyle(resolved as typeof node, theme),
+      rule(`.c${index}`, index, (view, resolved) => ({
+        ...childrenStyle(resolved as typeof node, view.theme),
         ...(isRoot &&
           options.fillWindow && { height: undefined, flex: '1 0 auto' }),
       }));

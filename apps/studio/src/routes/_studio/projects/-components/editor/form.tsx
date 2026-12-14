@@ -8,6 +8,7 @@ import {
   useRouter,
 } from '@tanstack/react-router';
 import {
+  adapts,
   cascadesFrom,
   currentPageDocument,
   type PageConversionNote,
@@ -115,6 +116,7 @@ import type { SelectionAction } from './canvas/menu';
 import { CanvasDragPreview } from './canvas/preview';
 import { useSizePreview } from './canvas/size';
 import { PageCanvas } from './canvas/surface';
+import { SizeClassCanvasTheme } from './canvas/theme';
 import { ElementInspector, type ElementVisibility } from './inspector';
 import { EditorLayers } from './layers';
 import {
@@ -1195,129 +1197,134 @@ export function PageEditorForm({
             </AlertDescription>
           </Alert>
         )}
-        <InspectorSizeClassProvider value={inspectorSizeClass}>
-          <SidebarProvider
-            keyboardShortcut={false}
-            open={visibleInspector === 'open'}
-            // Phones and tablets stack the inspector under the canvas; wide
-            // screens animate it in as a side column.
-            className={cn(
-              'grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden pane-wide:grid-cols-[minmax(0,1fr)_var(--inspector-width)] pane-wide:transition-[grid-template-columns] pane-wide:duration-150 pane-wide:ease-out motion-reduce:transition-none',
-              visibleInspector === 'open' &&
-                !preview &&
-                'pane-narrow:grid-rows-[minmax(0,1fr)_minmax(0,1fr)]',
-            )}
-            style={
-              {
-                '--inspector-width':
-                  visibleInspector === 'open' && !preview ? '17rem' : '0rem',
-              } as CSSProperties
-            }
-          >
-            <CanvasBoundary
-              document={document}
-              scope={formId}
-              onChangeDocument={(next) => update(next)}
-            >
-              <EditorViews
-                projectId={initialPage.applicationId}
-                partId={initialPage.partId}
-                pageId={initialPage.id}
-                mode={canvasMode}
-                zoom={zoom}
-                onFocusPage={onFocusPage}
-                onMode={onCanvasMode}
-                onZoom={onZoom}
-                tool={tool}
-              >
-                <PageCanvas
-                  document={document}
-                  contextMenu={canvasMode !== 'overview'}
-                  scope={formId}
-                  surfaceRef={surfaceRef}
-                  selectedId={selected.id}
-                  selectedIds={selection}
-                  onSelection={onSelection}
-                  onAction={action}
-                  onChangeDocument={(next) => update(next)}
-                  preview={preview || disabled}
-                  tool={tool}
-                  onCreate={add}
-                  onChange={(node) => controls.onChange(node)}
-                  onSelect={disabled ? () => undefined : select}
-                  onFollow={(pageId) =>
-                    void tabs.navigate(
-                      router.buildLocation({
-                        to: '/projects/$projectId/apps/$partId/pages/$pageId',
-                        params: {
-                          projectId: initialPage.applicationId,
-                          partId: initialPage.partId,
-                          pageId,
-                        },
-                        // The link opens in this pane, so a split stays.
-                        search: (previous) => ({
-                          ...splitSearch.parse(previous),
-                          view: 'preview',
-                        }),
-                      }).href,
-                    )
-                  }
-                />
-              </EditorViews>
-              <EditorToolbar
-                disabled={disabled}
-                full={document.nodes.length >= 100}
-                preview={previewView}
-                tool={tool}
-                onTool={setTool}
-                onPreview={onPreview}
-                onInspector={toggleInspector}
-              />
-              {!preview && visibleInspector !== 'open' && (
-                <InspectorWidget
-                  {...controls}
-                  selectionCount={selection.length}
-                  combinable={canCombine(document, selection)}
-                  onAction={action}
-                  open={visibleInspector === 'floating'}
-                  onOpenChange={onQuickInspector}
-                  onExpand={toggleInspector}
-                />
-              )}
-            </CanvasBoundary>
-            <div
-              aria-hidden={visibleInspector !== 'open' || preview}
-              inert={visibleInspector !== 'open' || preview}
+        <SizeClassCanvasTheme
+          size={sizes.size}
+          adapting={adapts(source, sizes.size, sizes.base)}
+        >
+          <InspectorSizeClassProvider value={inspectorSizeClass}>
+            <SidebarProvider
+              keyboardShortcut={false}
+              open={visibleInspector === 'open'}
+              // Phones and tablets stack the inspector under the canvas; wide
+              // screens animate it in as a side column.
               className={cn(
-                'relative min-h-0 overflow-hidden transition-opacity duration-150 motion-reduce:transition-none',
-                (visibleInspector !== 'open' || preview) &&
-                  'opacity-0 pane-narrow:hidden',
+                'grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden pane-wide:grid-cols-[minmax(0,1fr)_var(--inspector-width)] pane-wide:transition-[grid-template-columns] pane-wide:duration-150 pane-wide:ease-out motion-reduce:transition-none',
+                visibleInspector === 'open' &&
+                  !preview &&
+                  'pane-narrow:grid-rows-[minmax(0,1fr)_minmax(0,1fr)]',
               )}
+              style={
+                {
+                  '--inspector-width':
+                    visibleInspector === 'open' && !preview ? '17rem' : '0rem',
+                } as CSSProperties
+              }
             >
-              <Sidebar
-                side='right'
-                collapsible='none'
-                className='min-h-0 w-full bg-card pane-wide:absolute pane-wide:inset-y-0 pane-wide:right-0 pane-wide:h-full pane-wide:w-68'
+              <CanvasBoundary
+                document={document}
+                scope={formId}
+                onChangeDocument={(next) => update(next)}
               >
-                {selection.length > 1 ? (
-                  <SelectionInspector
-                    count={selection.length}
-                    arrangeable={arrangeable}
-                    combinable={canCombine(document, selection)}
-                    disabled={disabled}
+                <EditorViews
+                  projectId={initialPage.applicationId}
+                  partId={initialPage.partId}
+                  pageId={initialPage.id}
+                  mode={canvasMode}
+                  zoom={zoom}
+                  onFocusPage={onFocusPage}
+                  onMode={onCanvasMode}
+                  onZoom={onZoom}
+                  tool={tool}
+                >
+                  <PageCanvas
+                    document={document}
+                    contextMenu={canvasMode !== 'overview'}
+                    scope={formId}
+                    surfaceRef={surfaceRef}
+                    selectedId={selected.id}
+                    selectedIds={selection}
+                    onSelection={onSelection}
                     onAction={action}
-                  >
-                    {collapse}
-                  </SelectionInspector>
-                ) : (
-                  <ElementInspector {...controls} className='h-full'>
-                    {collapse}
-                  </ElementInspector>
+                    onChangeDocument={(next) => update(next)}
+                    preview={preview || disabled}
+                    tool={tool}
+                    onCreate={add}
+                    onChange={(node) => controls.onChange(node)}
+                    onSelect={disabled ? () => undefined : select}
+                    onFollow={(pageId) =>
+                      void tabs.navigate(
+                        router.buildLocation({
+                          to: '/projects/$projectId/apps/$partId/pages/$pageId',
+                          params: {
+                            projectId: initialPage.applicationId,
+                            partId: initialPage.partId,
+                            pageId,
+                          },
+                          // The link opens in this pane, so a split stays.
+                          search: (previous) => ({
+                            ...splitSearch.parse(previous),
+                            view: 'preview',
+                          }),
+                        }).href,
+                      )
+                    }
+                  />
+                </EditorViews>
+                <EditorToolbar
+                  disabled={disabled}
+                  full={document.nodes.length >= 100}
+                  preview={previewView}
+                  tool={tool}
+                  onTool={setTool}
+                  onPreview={onPreview}
+                  onInspector={toggleInspector}
+                />
+                {!preview && visibleInspector !== 'open' && (
+                  <InspectorWidget
+                    {...controls}
+                    selectionCount={selection.length}
+                    combinable={canCombine(document, selection)}
+                    onAction={action}
+                    open={visibleInspector === 'floating'}
+                    onOpenChange={onQuickInspector}
+                    onExpand={toggleInspector}
+                  />
                 )}
-              </Sidebar>
-            </div>
-          </SidebarProvider>
-        </InspectorSizeClassProvider>
+              </CanvasBoundary>
+              <div
+                aria-hidden={visibleInspector !== 'open' || preview}
+                inert={visibleInspector !== 'open' || preview}
+                className={cn(
+                  'relative min-h-0 overflow-hidden transition-opacity duration-150 motion-reduce:transition-none',
+                  (visibleInspector !== 'open' || preview) &&
+                    'opacity-0 pane-narrow:hidden',
+                )}
+              >
+                <Sidebar
+                  side='right'
+                  collapsible='none'
+                  className='min-h-0 w-full bg-card pane-wide:absolute pane-wide:inset-y-0 pane-wide:right-0 pane-wide:h-full pane-wide:w-68'
+                >
+                  {selection.length > 1 ? (
+                    <SelectionInspector
+                      count={selection.length}
+                      arrangeable={arrangeable}
+                      combinable={canCombine(document, selection)}
+                      disabled={disabled}
+                      onAction={action}
+                    >
+                      {collapse}
+                    </SelectionInspector>
+                  ) : (
+                    <ElementInspector {...controls} className='h-full'>
+                      {collapse}
+                    </ElementInspector>
+                  )}
+                </Sidebar>
+              </div>
+            </SidebarProvider>
+          </InspectorSizeClassProvider>
+        </SizeClassCanvasTheme>
       </form>
       <AlertDialog
         open={pendingDelete !== null}

@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { adaptDocument } from './adapt';
+import { adaptDocument, adaptTheme } from './adapt';
 import {
   createPageDocument,
   emptyLayout,
@@ -7,6 +7,7 @@ import {
   type PageNode,
 } from './pages';
 import { resolveDocument } from './size-classes';
+import { starterTheme } from './theme';
 
 /**
  * The page from the size-class screenshots: a free desktop page holding a
@@ -187,5 +188,28 @@ describe('adapting to narrower size classes', () => {
     expect(
       adaptDocument({ ...document, adapt: false }, 'compact', 'expanded'),
     ).toEqual({ ...document, adapt: false });
+  });
+
+  it('shrinks spacing tokens and text styles with the page', () => {
+    const theme = starterTheme();
+    const phone = adaptTheme(theme, 'compact');
+    const tablet = adaptTheme(theme, 'medium');
+    const value = (adapted: typeof theme, id: string) =>
+      adapted.spacing.find((token) => token.id === id)?.value;
+    const fontSize = (adapted: typeof theme, id: string) =>
+      adapted.textStyles.find((token) => token.id === id)?.fontSize;
+
+    expect(value(phone, 'tok_space_3xl')).toBe(32);
+    expect(value(tablet, 'tok_space_3xl')).toBe(48);
+    expect(value(phone, 'tok_space_md')).toBe(16);
+    expect(fontSize(phone, 'tok_text_heading1')).toBe(34);
+    expect(fontSize(tablet, 'tok_text_heading1')).toBe(41);
+    expect(fontSize(phone, 'tok_text_body')).toBe(16);
+  });
+
+  it('keeps the theme on desktops', () => {
+    const theme = starterTheme();
+
+    expect(adaptTheme(theme, 'expanded')).toBe(theme);
   });
 });

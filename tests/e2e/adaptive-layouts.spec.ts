@@ -122,3 +122,62 @@ test('a spread out row adapts to phones on its own and on the published site', a
 
   await phone.close();
 });
+
+test('theme text styles shrink on phones in Studio and on the published site', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120000);
+  await createAccount(
+    page,
+    `adaptive-type-${crypto.randomUUID()}@example.test`,
+    'Adaptive type owner',
+  );
+  const workspace = await createWorkspace(page, 'Adaptive type workspace');
+  await createApplication(page, workspace, 'Adaptive type test');
+  const canvas = page.getByLabel('Page canvas', { exact: true });
+  const sizes = page.getByRole('radiogroup', { name: 'Size class' });
+  await freePage(page);
+
+  await placeElement(page, 'Text', 60, 60, 320, 80);
+  const headingId = (await selectedNodeId(page))!;
+  const heading = canvas.locator(`[data-element-id="${headingId}"]`);
+  await page.getByRole('combobox', { name: 'Text style' }).click();
+  await page.getByRole('option', { name: 'Heading 1', exact: true }).click();
+  await expect(heading).toHaveCSS('font-size', '48px');
+
+  // The style is the theme's, and still shrinks with the page on phones.
+  await sizes.getByRole('radio', { name: 'Phone' }).click();
+  await expect(heading).toHaveCSS('font-size', '34px');
+  await expect(page.getByRole('combobox', { name: 'Text style' })).toHaveText(
+    'Heading 1',
+  );
+  await sizes.getByRole('radio', { name: 'Desktop (designed for)' }).click();
+  await expect(heading).toHaveCSS('font-size', '48px');
+  const text = (await heading.textContent())!.trim();
+
+  await page.getByRole('button', { name: 'Save page', exact: true }).click();
+  await dismissPublishOffer(page);
+  const slug = `adaptive-type-${crypto.randomUUID().slice(0, 8)}`;
+  await page.keyboard.press('Control+Alt+p');
+  const dialog = page.getByRole('dialog', { name: 'Publish' });
+  await dialog.getByLabel('Site address').fill(slug);
+  await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByText('Site published', { exact: true })).toBeVisible();
+
+  const site = `http://${slug}.localhost:${new URL(sitesOrigin).port}`;
+  const phone = await browser.newPage({
+    viewport: { width: 393, height: 852 },
+  });
+  await phone.goto(site);
+  await expect(phone.getByText(text, { exact: true })).toHaveCSS(
+    'font-size',
+    '34px',
+  );
+  await phone.setViewportSize({ width: 1440, height: 900 });
+  await expect(phone.getByText(text, { exact: true })).toHaveCSS(
+    'font-size',
+    '48px',
+  );
+  await phone.close();
+});

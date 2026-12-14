@@ -1,10 +1,17 @@
 import {
+  adaptTheme,
   colorVariable,
   type ProjectTheme,
   type SizeClass,
   type ThemeScheme,
 } from '@texivora/kernel';
-import { type CSSProperties, createContext, type ReactNode, use } from 'react';
+import {
+  type CSSProperties,
+  createContext,
+  type ReactNode,
+  use,
+  useMemo,
+} from 'react';
 import { defaultScheme, useProjectTheme } from '../../../-utils/theme';
 
 type CanvasTheme = {
@@ -57,6 +64,31 @@ export function ProjectCanvasTheme({
 
 export function useCanvasTheme() {
   return use(CanvasThemeContext);
+}
+
+/**
+ * Draws one page with the theme as a size class shows it: while `adapting`,
+ * its spacing tokens and text styles shrink as they do on the published page.
+ */
+export function SizeClassCanvasTheme({
+  size,
+  adapting,
+  children,
+}: {
+  size: SizeClass;
+  adapting: boolean;
+  children: ReactNode;
+}) {
+  const canvas = useCanvasTheme();
+  const value = useMemo(
+    () =>
+      adapting && canvas.theme
+        ? { ...canvas, theme: adaptTheme(canvas.theme, size) }
+        : canvas,
+    [canvas, adapting, size],
+  );
+
+  return <CanvasThemeContext value={value}>{children}</CanvasThemeContext>;
 }
 
 /**

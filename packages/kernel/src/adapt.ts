@@ -1,5 +1,6 @@
 import type { PageDocument, PageNode } from './pages';
 import type { BaseSizeClass, SizeClass } from './size-classes';
+import type { ProjectTheme } from './theme';
 
 type Rectangle = Extract<PageNode, { type: 'rectangle' }>;
 type Spacing = Rectangle['layout']['gap'];
@@ -44,15 +45,34 @@ export function adapts(
   return document.adapt !== false && base === 'expanded' && size !== base;
 }
 
-/** A spacing value shrunk for a class. Theme tokens keep their reference. */
-function scaledSpacing(value: Spacing, size: SizeClass): Spacing {
+/** A spacing length in pixels, shrunk for a class. */
+function scaledLength(value: number, size: SizeClass) {
   const scale = spacingScale[size];
 
-  if (typeof value !== 'number' || !scale || value <= minimumSpacing) {
+  if (!scale || value <= minimumSpacing) {
     return value;
   }
 
   return Math.max(minimumSpacing, Math.round(value * scale));
+}
+
+/**
+ * A spacing value shrunk for a class. Theme tokens keep their reference; the
+ * theme's own values shrink instead, through `adaptTheme`.
+ */
+function scaledSpacing(value: Spacing, size: SizeClass): Spacing {
+  return typeof value === 'number' ? scaledLength(value, size) : value;
+}
+
+/** A font size in pixels, shrunk for a class. */
+function scaledFontSize(value: number, size: SizeClass) {
+  const scale = fontScale[size];
+
+  if (!scale || value <= minimumFontSize) {
+    return value;
+  }
+
+  return Math.max(minimumFontSize, Math.round(value * scale));
 }
 
 /** A row's layout as a class shows it: wrapping on tablets, a column on phones. */
@@ -166,14 +186,13 @@ function adaptNode(
   }
 
   const fontSize = next.appearance?.fontSize;
-  const scale = fontScale[size];
 
-  if (fontSize !== undefined && scale && fontSize > minimumFontSize) {
+  if (fontSize !== undefined && scaledFontSize(fontSize, size) !== fontSize) {
     next = {
       ...next,
       appearance: {
         ...next.appearance,
-        fontSize: Math.max(minimumFontSize, Math.round(fontSize * scale)),
+        fontSize: scaledFontSize(fontSize, size),
       },
     };
   }
@@ -223,5 +242,30 @@ export function adaptDocument(
         size,
       ),
     ),
+  };
+}
+
+/**
+ * The theme an adapting page is drawn with in a narrower class: spacing
+ * tokens and text styles shrink by the same rules as an element's own gaps,
+ * padding and font sizes, so a page built from the theme adapts like one
+ * built from numbers. Use it only where `adapts` holds for the page; classes
+ * that don't shrink anything get the theme back unchanged.
+ */
+export function adaptTheme(theme: ProjectTheme, size: SizeClass): ProjectTheme {
+  if (!spacingScale[size] && !fontScale[size]) {
+    return theme;
+  }
+
+  return {
+    ...theme,
+    spacing: theme.spacing.map((token) => ({
+      ...token,
+      value: scaledLength(token.value, size),
+    })),
+    textStyles: theme.textStyles.map((token) => ({
+      ...token,
+      fontSize: scaledFontSize(token.fontSize, size),
+    })),
   };
 }
