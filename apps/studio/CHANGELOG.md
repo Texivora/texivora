@@ -1,5 +1,20 @@
 # @texivora/studio
 
+## 0.16.0
+
+### Minor Changes
+
+- 8cfbe64: Pages adapt to tablets and phones on their own. Rows wrap on tablets and become columns on phones with the same alignment, elements wider than the screen fit it, and large text and spacing shrink. Changes made on Tablet or Phone still win, inspector sections mark what was adapted with an option to keep the desktop values, and a page can turn **Adapt automatically** off. Page documents are version 7 and the renderer is version 9.
+- 7210eca: Edit a page's Tablet and Phone layouts. With another size class selected, changes to sizes, positions, layout and appearance apply to that class only, inspector sections mark what the class changes with a reset, elements can be hidden in one class, and deleting asks whether to hide the element there instead.
+- 0a971c8: Elements placed in the center of a free page or container are pinned to the center, so they stay centered on wider and narrower screens and on the published site. Elements near the right edge are pinned to the right, and elements spanning the width to both sides.
+
+### Patch Changes
+
+- Updated dependencies [8cfbe64]
+  - @texivora/kernel@0.13.0
+  - @texivora/page-renderer@0.4.0
+  - @texivora/backend@0.12.2
+
 ## 0.15.0
 
 ### Minor Changes
