@@ -1,5 +1,9 @@
 # Decision register
 
+## 2026-12-14 — Browser tests run on Blacksmith
+
+December's Actions usage passed the Team plan's 3,000 included minutes in two weeks, and the $5 Actions budget was nearly spent. Browser tests are about half of CI's minutes, so the `Browser tests` job runs on a Blacksmith runner (`blacksmith-2vcpu-ubuntu-2604`, matching the hosted Ubuntu 26.04 image) and uses Blacksmith's 3,000 free minutes a month per organization. Checks, deploys and Pullfrog stay on GitHub-hosted runners within the included minutes. Blacksmith's GitHub App must be installed on the repository first, or the job waits for a runner that never comes. Blacksmith runs the job on its machines, so it sees the checked-out code and the job's environment, as GitHub's runners do; the job uses no deploy credentials. Reverting is changing `runs-on` back to `ubuntu-latest`.
+
 ## 2026-12-14 — Project theme and design tokens
 
 The ten decisions in the [theme and tokens plan](../plans/theme-and-tokens.md) are confirmed. Each project has one theme of colors (light and dark values), spacing, radii and text styles. Elements refer to tokens by stable ID, so renaming a token never rewrites pages, and token references make page documents version 5 so a code rollback can still read them. A text element uses a text style or its own typography, and editing a field detaches the style. Deleting a token that pages use is refused rather than detaching it on other people's pages. The theme has a draft and an explicit Save, and a saved theme counts as a change to publish. Published sites default to the light scheme, with dark and the visitor's setting as options. Every project starts with a starter theme while existing pages keep their raw values, and a Randomize action rerolls the starter tokens' values, keeping their IDs so bound elements follow. The curated, bundleable font list is a separate step. No storage or runtime change is made by this entry.
