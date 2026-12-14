@@ -19,7 +19,7 @@ The gaps:
 
 ## Decisions
 
-Proposed, to be confirmed before slice 1 starts.
+Confirmed on 2026-12-14, with decision 10 added at confirmation.
 
 1. **Elements refer to tokens by stable ID.** A reference is `{ token: 'tok_…' }`. The token's name is only a label, so renaming a token never rewrites pages. The W3C Design Tokens export uses names, as the format plan asks.
 2. **Token references are document version 5.** Version 4 runtimes would reject a token where they expect a number or a color, and a code rollback must still read what was saved. Version 4 converts to version 5 unchanged. Releases already record the document version.
@@ -30,6 +30,7 @@ Proposed, to be confirmed before slice 1 starts.
 7. **Published sites choose a color scheme:** light, dark, or the visitor's setting. Light is the default, so existing sites don't change. Raw colors stay the same in both schemes, and the theme editor says so.
 8. **Every project starts with a theme.** Existing projects get the starter theme in the migration, and new projects get it from the same database trigger that creates the Home page. Existing pages keep their raw values: nothing turns into a token automatically, as the format plan states.
 9. **The curated font list is its own step.** It changes the font enum, needs font files served with each site and needs licence checks, so it doesn't belong in the same pull requests as tokens. Until then, text styles use today's font list.
+10. **The starter theme can be randomized.** The theme editor has a **Randomize** action that rerolls the starter tokens' values into the draft: a new palette, a roundness and a font pairing with a type scale. Tokens keep their IDs and names, so every element bound to them follows. Tokens the owner added are left alone. The draft is only a draft, so an unwanted roll is discarded by not saving it.
 
 ## Design
 
@@ -56,13 +57,25 @@ type ProjectTheme = {
 };
 ```
 
-Lists keep the order the owner gives them. Names are unique within a kind, and each kind holds at most 100 tokens. Values use the same bounds as raw appearance values.
+Starter tokens also carry a `role`, such as `background`, `primary` or `heading1`, which the randomizer uses to know what each token is for. Tokens the owner adds have no role. Lists keep the order the owner gives them. Names are unique within a kind, and each kind holds at most 100 tokens. Values use the same bounds as raw appearance values.
 
 The starter theme:
 - **Colors:** Background, Surface, Text, Muted text, Primary, On primary and Border, with dark values.
 - **Spacing:** 4, 8, 12, 16, 24, 32, 48 and 64.
 - **Radii:** None, Small (4), Medium (8), Large (16) and Full.
 - **Text styles:** Heading 1 to 3, Body, Small and Button.
+
+### Randomizer
+
+`randomizeTheme(theme, random)` in the kernel is a pure function. It takes the random source as an argument, so tests are repeatable.
+
+- **Colors** are generated in OKLCH, where equal steps in lightness look equal. A primary hue is picked, and the neutrals take a faint tint of it. Light and dark values are generated together.
+- **Contrast:** Text and Muted text against Background and Surface, and On primary against Primary, must reach WCAG AA (4.5:1) in both schemes. Lightness is adjusted until they do.
+- **Roundness** is one of sharp, soft or round, and scales the radius tokens.
+- **Typography** picks a heading and a body family from the font list and a type scale ratio (1.2, 1.25 or 1.333), and recalculates the text styles' sizes and line heights.
+- **Spacing** is left alone, because it is structure rather than style.
+
+Color math uses [culori](https://culorijs.org), an open-source color library, rather than custom conversion code.
 
 ### Token references in pages
 
@@ -111,16 +124,16 @@ Nothing about the theme is trusted from the browser. The draft lives in the Stud
 
 Each step is one stacked pull request with its changeset, tests and docs.
 
-1. **Kernel and renderer.** The theme schema and starter theme, document version 5 with token references and letter spacing, conversion from version 4, and the web translator's theme stylesheet and variables. Tests: every token kind resolves in light, dark and system schemes, missing tokens fall back, and version 4 pages render unchanged.
+1. **Kernel and renderer.** The theme schema, starter theme and randomizer, document version 5 with token references and letter spacing, conversion from version 4, and the web translator's theme stylesheet and variables. Tests: every token kind resolves in light, dark and system schemes, missing tokens fall back, version 4 pages render unchanged, and randomized themes keep their IDs and meet the contrast rules over many seeds.
 2. **Storage and operations.** Migration `0017`, the read and save operations with revision checks, audit and the in-use check, and releases pinning the theme. Integration tests cover authorization, stale saves, deleting a token in use and publishing with a missing token.
-3. **Theme editor.** The theme route, sidebar row, tab label, split view support and the canvas light and dark switch. Browser tests edit a color and see it on the canvas, save, reload and publish.
+3. **Theme editor.** The theme route, sidebar row, tab label, split view support, the Randomize action and the canvas light and dark switch. Browser tests edit a color and see it on the canvas, save, reload and publish.
 4. **Inspector tokens.** Token pickers, text styles, detaching and missing-token warnings. Browser tests bind a fill and a padding to tokens, change the tokens and see every bound element follow, then detach.
 
 The curated font list (decision 9) follows as its own plan step.
 
 ## Status
 
-Not started. The decisions above need confirming first.
+The decisions were confirmed on 2026-12-14 and recorded in the [decision register](../docs/decisions.md). Step 1 is in progress.
 
 ## Risks
 
