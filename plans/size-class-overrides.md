@@ -18,7 +18,7 @@ The gaps:
 
 ## Decisions
 
-Proposed, awaiting confirmation.
+Confirmed on 2026-12-14.
 
 1. **The base size class comes from the app's kind.** Web apps are desktop-first, so base values are `expanded` and overrides apply to `medium` and `compact`. Mobile apps and extensions are phone-first, so base values are `compact` and overrides apply to `medium` and `expanded`. This is decision 1 of the format plan. Storing it in `project_parts.settings` waits for the composable projects plan's "copy as a mobile app", which is the first feature that changes it.
 2. **Overrides cascade away from the base.** In a web app, `compact` starts from `medium`'s values, which start from the base. A change made for tablets therefore also applies to phones unless phones override it again. This is how desktop-first CSS media queries work, and it avoids repeating the same override in two classes. Phone-first apps cascade the other way.
@@ -85,7 +85,7 @@ Each step is one stacked pull request with its own changeset, tests and docs.
 
 ## Status
 
-Not started. Awaiting confirmation of the decisions.
+Decisions confirmed on 2026-12-14. Step 1 is next.
 
 ## Risks
 
