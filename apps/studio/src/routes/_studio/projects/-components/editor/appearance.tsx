@@ -8,7 +8,9 @@ import {
   type PageNode,
   pageAppearance,
   radiusValue,
+  typography,
 } from '@texivora/kernel';
+import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { Button } from '@texivora/ui/components/button';
 import {
   ColorInput,
@@ -50,6 +52,12 @@ import { useState } from 'react';
 import { inputNumber } from '../../-utils/number-input';
 import { pagesQueryOptions } from '../../-utils/pages';
 import {
+  changeTypography,
+  detachMissingTokens,
+  missingNodeTokens,
+} from '../../-utils/tokens';
+import { useCanvasTheme } from './canvas/theme';
+import {
   InspectorRow,
   InspectorRowControl,
   InspectorRowLabel,
@@ -57,6 +65,8 @@ import {
 import { InspectorSection, InspectorSectionTitle } from './inspector-section';
 import { InspectorSelectTrigger } from './inspector-select-trigger';
 import { NumberInput } from './number-input';
+import { TokenField } from './token-field';
+import { TokenMenuValue, TokenSwatch } from './token-menu';
 
 /** The inspector a color input sits in, so its picker opens beside it. */
 function inspectorPanel(trigger: HTMLElement) {
@@ -82,16 +92,34 @@ export function AppearanceInspector({
   );
   const [error, setError] = useState('');
 
+  const { theme, scheme } = useCanvasTheme();
   const combined = node.type === 'rectangle' && node.operation !== undefined;
-  // Until the inspector picks tokens, a token shows its light value.
+  // A bound color shows the value of the scheme the canvases show.
   const fill =
-    colorValue(node.appearance?.fill) ??
+    colorValue(node.appearance?.fill, theme, scheme) ??
     (node.parentId === null || node.type === 'text' ? '#ffffff' : '#e2e8f0');
-  const color = colorValue(node.appearance?.color) ?? '#0f172a';
-  const borderColor = colorValue(node.appearance?.borderColor) ?? '#0f172a';
+  const color = colorValue(node.appearance?.color, theme, scheme) ?? '#0f172a';
+  const borderColor =
+    colorValue(node.appearance?.borderColor, theme, scheme) ?? '#0f172a';
+  const radius = radiusValue(node.appearance?.radius, theme) ?? 0;
+  const type = typography(node.appearance, theme);
+  // Only once the theme has loaded, so nothing reads as missing before.
+  const missing = theme ? missingNodeTokens(document, node, theme) : [];
+  const colorTokens = theme?.colors ?? [];
 
   function appearance(value: NonNullable<PageNode['appearance']>) {
     onChange({ ...node, appearance: { ...node.appearance, ...value } });
+  }
+
+  function typeChange(change: Parameters<typeof changeTypography>[2]) {
+    onChange({
+      ...node,
+      appearance: changeTypography(node.appearance, theme, change),
+    });
+  }
+
+  function colorSwatch(token: (typeof colorTokens)[number]) {
+    return <TokenSwatch style={{ background: token[scheme] }} />;
   }
 
   /** Takes the border off entirely: its width and its color. */
@@ -106,26 +134,54 @@ export function AppearanceInspector({
 
   return (
     <>
+      {missing.length > 0 && (
+        <Alert variant='destructive' className='text-xs'>
+          <AlertDescription className='space-y-2'>
+            <p>
+              This element uses a theme token that no longer exists, so the site
+              cannot be published.
+            </p>
+            <Button
+              type='button'
+              size='sm'
+              variant='outline'
+              className='cursor-pointer'
+              onClick={() => onChange(detachMissingTokens(node, theme))}
+            >
+              Detach missing tokens
+            </Button>
+          </AlertDescription>
+        </Alert>
+      )}
       <InspectorSection>
         <InspectorSectionTitle>Appearance</InspectorSectionTitle>
         <InspectorRow>
           <InspectorRowLabel>Fill</InspectorRowLabel>
           <InspectorRowControl>
-            <ColorInput beside={inspectorPanel}>
-              <ColorInputTrigger aria-label='Fill color'>
-                <ColorInputSwatch style={{ background: fill }} />
-                <ColorInputValue>
-                  {fill === 'transparent' ? 'None' : fill}
-                </ColorInputValue>
-              </ColorInputTrigger>
-              <ColorInputContent>
-                <ColorInputTitle>Fill color</ColorInputTitle>
-                <ColorPicker01
-                  value={fill === 'transparent' ? '#ffffff' : fill}
-                  onChange={(fill) => appearance({ fill })}
-                />
-              </ColorInputContent>
-            </ColorInput>
+            <TokenField
+              label='Fill'
+              value={node.appearance?.fill}
+              tokens={colorTokens}
+              preview={colorSwatch}
+              onBind={(fill) => appearance({ fill })}
+              onDetach={() => appearance({ fill })}
+            >
+              <ColorInput beside={inspectorPanel}>
+                <ColorInputTrigger aria-label='Fill color'>
+                  <ColorInputSwatch style={{ background: fill }} />
+                  <ColorInputValue>
+                    {fill === 'transparent' ? 'None' : fill}
+                  </ColorInputValue>
+                </ColorInputTrigger>
+                <ColorInputContent>
+                  <ColorInputTitle>Fill color</ColorInputTitle>
+                  <ColorPicker01
+                    value={fill === 'transparent' ? '#ffffff' : fill}
+                    onChange={(fill) => appearance({ fill })}
+                  />
+                </ColorInputContent>
+              </ColorInput>
+            </TokenField>
             <Button
               variant='ghost'
               size='icon-sm'
@@ -143,21 +199,30 @@ export function AppearanceInspector({
           <InspectorRow>
             <InspectorRowLabel>Text color</InspectorRowLabel>
             <InspectorRowControl>
-              <ColorInput beside={inspectorPanel}>
-                <ColorInputTrigger aria-label='Text color'>
-                  <ColorInputSwatch style={{ background: color }} />
-                  <ColorInputValue>
-                    {color === 'transparent' ? 'None' : color}
-                  </ColorInputValue>
-                </ColorInputTrigger>
-                <ColorInputContent>
-                  <ColorInputTitle>Text color</ColorInputTitle>
-                  <ColorPicker01
-                    value={color === 'transparent' ? '#ffffff' : color}
-                    onChange={(color) => appearance({ color })}
-                  />
-                </ColorInputContent>
-              </ColorInput>
+              <TokenField
+                label='Text color'
+                value={node.appearance?.color}
+                tokens={colorTokens}
+                preview={colorSwatch}
+                onBind={(color) => appearance({ color })}
+                onDetach={() => appearance({ color })}
+              >
+                <ColorInput beside={inspectorPanel}>
+                  <ColorInputTrigger aria-label='Text color'>
+                    <ColorInputSwatch style={{ background: color }} />
+                    <ColorInputValue>
+                      {color === 'transparent' ? 'None' : color}
+                    </ColorInputValue>
+                  </ColorInputTrigger>
+                  <ColorInputContent>
+                    <ColorInputTitle>Text color</ColorInputTitle>
+                    <ColorPicker01
+                      value={color === 'transparent' ? '#ffffff' : color}
+                      onChange={(color) => appearance({ color })}
+                    />
+                  </ColorInputContent>
+                </ColorInput>
+              </TokenField>
             </InspectorRowControl>
           </InspectorRow>
         )}
@@ -165,18 +230,31 @@ export function AppearanceInspector({
           <InspectorRow>
             <InspectorRowLabel>Corner radius</InspectorRowLabel>
             <InspectorRowControl>
-              <NumberInput
-                max={10000}
-                value={radiusValue(node.appearance?.radius) ?? 0}
-                aria-label='Corner radius'
-                onChange={(event) => {
-                  const radius = inputNumber(event.currentTarget);
+              <TokenField
+                label='Corner radius'
+                value={node.appearance?.radius}
+                tokens={theme?.radii ?? []}
+                preview={(token) => (
+                  <TokenMenuValue className='order-last'>
+                    {token.value}
+                  </TokenMenuValue>
+                )}
+                onBind={(radius) => appearance({ radius })}
+                onDetach={() => appearance({ radius })}
+              >
+                <NumberInput
+                  max={10000}
+                  value={radius}
+                  aria-label='Corner radius'
+                  onChange={(event) => {
+                    const radius = inputNumber(event.currentTarget);
 
-                  if (radius !== undefined) {
-                    appearance({ radius });
-                  }
-                }}
-              />
+                    if (radius !== undefined) {
+                      appearance({ radius });
+                    }
+                  }}
+                />
+              </TokenField>
             </InspectorRowControl>
           </InspectorRow>
         )}
@@ -217,23 +295,32 @@ export function AppearanceInspector({
         <InspectorRow>
           <InspectorRowLabel>Border color</InspectorRowLabel>
           <InspectorRowControl>
-            <ColorInput beside={inspectorPanel}>
-              <ColorInputTrigger aria-label='Border color'>
-                <ColorInputSwatch style={{ background: borderColor }} />
-                <ColorInputValue>
-                  {borderColor === 'transparent' ? 'None' : borderColor}
-                </ColorInputValue>
-              </ColorInputTrigger>
-              <ColorInputContent>
-                <ColorInputTitle>Border color</ColorInputTitle>
-                <ColorPicker01
-                  value={
-                    borderColor === 'transparent' ? '#ffffff' : borderColor
-                  }
-                  onChange={(borderColor) => appearance({ borderColor })}
-                />
-              </ColorInputContent>
-            </ColorInput>
+            <TokenField
+              label='Border color'
+              value={node.appearance?.borderColor}
+              tokens={colorTokens}
+              preview={colorSwatch}
+              onBind={(borderColor) => appearance({ borderColor })}
+              onDetach={() => appearance({ borderColor })}
+            >
+              <ColorInput beside={inspectorPanel}>
+                <ColorInputTrigger aria-label='Border color'>
+                  <ColorInputSwatch style={{ background: borderColor }} />
+                  <ColorInputValue>
+                    {borderColor === 'transparent' ? 'None' : borderColor}
+                  </ColorInputValue>
+                </ColorInputTrigger>
+                <ColorInputContent>
+                  <ColorInputTitle>Border color</ColorInputTitle>
+                  <ColorPicker01
+                    value={
+                      borderColor === 'transparent' ? '#ffffff' : borderColor
+                    }
+                    onChange={(borderColor) => appearance({ borderColor })}
+                  />
+                </ColorInputContent>
+              </ColorInput>
+            </TokenField>
             <Button
               variant='ghost'
               size='icon-sm'
@@ -252,16 +339,43 @@ export function AppearanceInspector({
         <InspectorSection>
           <InspectorSectionTitle>Typography</InspectorSectionTitle>
           <InspectorRow>
+            <InspectorRowLabel>Style</InspectorRowLabel>
+            <InspectorRowControl>
+              <Select
+                value={node.appearance?.textStyle?.token ?? 'none'}
+                onValueChange={(value) => {
+                  if (value === 'none') {
+                    typeChange({});
+                  } else {
+                    appearance({ textStyle: { token: value } });
+                  }
+                }}
+              >
+                <InspectorSelectTrigger aria-label='Text style'>
+                  <SelectValue placeholder='Missing style' />
+                </InspectorSelectTrigger>
+                <SelectContent className='z-100'>
+                  <SelectItem value='none'>None</SelectItem>
+                  {theme?.textStyles.map((style) => (
+                    <SelectItem key={style.id} value={style.id}>
+                      {style.name}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
+            </InspectorRowControl>
+          </InspectorRow>
+          <InspectorRow>
             <InspectorRowLabel>Font</InspectorRowLabel>
             <InspectorRowControl>
               <Select
-                value={node.appearance?.fontFamily ?? 'sans-serif'}
+                value={type.fontFamily ?? 'sans-serif'}
                 onValueChange={(value) => {
                   const parsed =
                     pageAppearance.shape.fontFamily.safeParse(value);
 
                   if (parsed.success) {
-                    appearance({ fontFamily: parsed.data });
+                    typeChange({ fontFamily: parsed.data });
                   }
                 }}
               >
@@ -292,14 +406,14 @@ export function AppearanceInspector({
                 min={1}
                 max={1000}
                 value={
-                  node.appearance?.fontSize ??
+                  type.fontSize ??
                   (node.type === 'text' && node.variant === 'heading' ? 32 : 16)
                 }
                 onChange={(event) => {
                   const fontSize = inputNumber(event.currentTarget);
 
                   if (fontSize !== undefined) {
-                    appearance({ fontSize });
+                    typeChange({ fontSize });
                   }
                 }}
               />
@@ -309,13 +423,13 @@ export function AppearanceInspector({
             <InspectorRowLabel>Weight</InspectorRowLabel>
             <InspectorRowControl>
               <Select
-                value={node.appearance?.fontWeight ?? '400'}
+                value={type.fontWeight ?? '400'}
                 onValueChange={(value) => {
                   const parsed =
                     pageAppearance.shape.fontWeight.safeParse(value);
 
                   if (parsed.success) {
-                    appearance({ fontWeight: parsed.data });
+                    typeChange({ fontWeight: parsed.data });
                   }
                 }}
               >
@@ -342,12 +456,12 @@ export function AppearanceInspector({
                 step={0.1}
                 min={0.5}
                 max={5}
-                value={node.appearance?.lineHeight ?? 1.5}
+                value={type.lineHeight ?? 1.5}
                 onChange={(event) => {
                   const lineHeight = inputNumber(event.currentTarget);
 
                   if (lineHeight !== undefined) {
-                    appearance({ lineHeight });
+                    typeChange({ lineHeight });
                   }
                 }}
               />
