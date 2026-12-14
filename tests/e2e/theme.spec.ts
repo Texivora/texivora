@@ -38,6 +38,15 @@ test('an owner edits, keeps, saves and publishes the project theme', async ({
   const button = preview.locator('[data-preview="button"]');
   await expect(button).toHaveCSS('background-color', 'rgb(79, 70, 229)');
 
+  // Number fields are wide enough to show their whole value.
+  const spacing = page.getByLabel('Text style 1 letter spacing');
+  await expect(spacing).toHaveValue('-0.5');
+  expect(
+    await spacing.evaluate(
+      (input: HTMLInputElement) => input.scrollWidth <= input.clientWidth,
+    ),
+  ).toBe(true);
+
   // Only the tokens scroll; the toolbar and the previews stay in view.
   const save = page.getByRole('button', { name: 'Save theme' });
   const toolbarTop = (await save.boundingBox())?.y;

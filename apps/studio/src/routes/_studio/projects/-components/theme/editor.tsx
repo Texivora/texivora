@@ -697,7 +697,7 @@ function TextStyleTokens({ form }: { form: ThemeFormApi }) {
                             field.handleChange(value);
                           }
                         }}
-                        className='w-16'
+                        className='w-20'
                       />
                     )}
                   </form.Field>
@@ -716,7 +716,7 @@ function TextStyleTokens({ form }: { form: ThemeFormApi }) {
                             field.handleChange(value);
                           }
                         }}
-                        className='w-16'
+                        className='w-20'
                       />
                     )}
                   </form.Field>
@@ -735,7 +735,7 @@ function TextStyleTokens({ form }: { form: ThemeFormApi }) {
                             field.handleChange(value);
                           }
                         }}
-                        className='w-16'
+                        className='w-24'
                       />
                     )}
                   </form.Field>
