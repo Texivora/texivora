@@ -1,7 +1,12 @@
 import { useForm, useStore } from '@tanstack/react-form';
 import { useHotkey } from '@tanstack/react-hotkeys';
 import { useQueryClient } from '@tanstack/react-query';
-import { useBlocker, useNavigate, useRouter } from '@tanstack/react-router';
+import {
+  Link,
+  useBlocker,
+  useNavigate,
+  useRouter,
+} from '@tanstack/react-router';
 import {
   currentPageDocument,
   type PageConversionNote,
@@ -92,10 +97,12 @@ import {
   resizeCombinedShape,
   shapeOperationOf,
 } from '../../-utils/shapes';
+import { sizeClassLabels } from '../../-utils/size-preview';
 import { splitSearch } from '../../-utils/split';
 import { CanvasBoundary } from './canvas/boundary';
 import type { SelectionAction } from './canvas/menu';
 import { CanvasDragPreview } from './canvas/preview';
+import { useSizePreview } from './canvas/size';
 import { PageCanvas } from './canvas/surface';
 import { ElementInspector } from './inspector';
 import { EditorLayers } from './layers';
@@ -134,7 +141,7 @@ const formSchema = z.object({
 export function PageEditorForm({
   initialPage,
   selectedId,
-  preview,
+  preview: previewView,
   inspector,
   onSelect,
   onPreview,
@@ -168,6 +175,9 @@ export function PageEditorForm({
   const router = useRouter();
   const navigate = useNavigate();
   const [visibleInspector, setVisibleInspector] = useOptimistic(inspector);
+  const sizes = useSizePreview(initialPage.applicationId, initialPage.partId);
+  // Other size classes are shown, not edited, until overrides can be written.
+  const preview = previewView || sizes.previewing;
 
   function toggleInspector() {
     const next = visibleInspector === 'open' ? 'closed' : 'open';
@@ -1021,6 +1031,24 @@ export function PageEditorForm({
             </AlertDescription>
           </Alert>
         )}
+        {sizes.previewing && (
+          <Alert aria-label='Size class' className='shrink-0 rounded-none'>
+            <AlertDescription className='flex flex-wrap items-center gap-2'>
+              <span>
+                Showing the {sizeClassLabels[sizes.size]} layout. This page is
+                edited in its {sizeClassLabels[sizes.base]} layout.
+              </span>
+              <Button variant='outline' size='sm' asChild>
+                <Link
+                  to='.'
+                  search={(previous) => ({ ...previous, size: undefined })}
+                >
+                  Edit in {sizeClassLabels[sizes.base]}
+                </Link>
+              </Button>
+            </AlertDescription>
+          </Alert>
+        )}
         {error && (
           <Alert variant='destructive' className='shrink-0 rounded-none'>
             <AlertDescription>
@@ -1073,7 +1101,7 @@ export function PageEditorForm({
               tool={tool}
             >
               <PageCanvas
-                document={document}
+                document={sizes.preview(document)}
                 contextMenu={canvasMode !== 'overview'}
                 scope={formId}
                 surfaceRef={surfaceRef}
@@ -1107,9 +1135,9 @@ export function PageEditorForm({
               />
             </EditorViews>
             <EditorToolbar
-              disabled={disabled}
+              disabled={disabled || sizes.previewing}
               full={document.nodes.length >= 100}
-              preview={preview}
+              preview={previewView}
               tool={tool}
               onTool={setTool}
               onPreview={onPreview}

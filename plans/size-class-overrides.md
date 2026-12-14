@@ -91,6 +91,8 @@ Step 1 is implemented. The kernel reads version 4 and 5 pages as version 6, whic
 
 Step 2 is implemented, as renderer version 8. Rules that differ by size class go into one media query per class, each covering only that class's widths, rather than overriding the base in cascading queries: a class then never has to reset a declaration another set. Pages without overrides render byte-identical. A combined shape's outline is drawn from its own geometry and stretches to its size in each class, because SVG paths cannot change by media query.
 
+Step 3 is implemented. The project header has a size class switcher (Desktop, Tablet and Phone, with the app's base marked) whenever an app is open. The choice is the `size` search parameter, kept while moving around the project, and leaving it unset shows each app's base. Every page canvas, companion boards included, draws `resolveDocument` for the chosen class at the class's preview width: 393 for `compact`, 834 for `medium` and 1280 for `expanded`, or the page's own frame when it already falls in that class. Other classes are read only until step 4: tools, the inspector and shortcuts are off, and a banner links back to the base.
+
 ## Risks
 
 - **Editing in the wrong class.** Changes made while a non-base class is selected land in an override. The banner, the markers and reset are the mitigation; browser tests should cover switching classes mid-edit.

@@ -1,6 +1,7 @@
 import {
   colorVariable,
   type ProjectTheme,
+  type SizeClass,
   type ThemeScheme,
 } from '@texivora/kernel';
 import { type CSSProperties, createContext, type ReactNode, use } from 'react';
@@ -12,25 +13,30 @@ type CanvasTheme = {
   /** The saved theme, which publishing uses. */
   saved: ProjectTheme | undefined;
   scheme: ThemeScheme;
+  /** The size class canvases show, or undefined for each app's base. */
+  size: SizeClass | undefined;
 };
 
 const CanvasThemeContext = createContext<CanvasTheme>({
   theme: undefined,
   saved: undefined,
   scheme: 'light',
+  size: undefined,
 });
 
 /**
  * Gives every canvas in a project its theme, with the draft while there is
- * one, in the chosen scheme or the site's own.
+ * one, in the chosen scheme or the site's own, and the size class to show.
  */
 export function ProjectCanvasTheme({
   projectId,
   scheme,
+  size,
   children,
 }: {
   projectId: string;
   scheme: ThemeScheme | undefined;
+  size: SizeClass | undefined;
   children: ReactNode;
 }) {
   const { theme, saved } = useProjectTheme(projectId);
@@ -41,6 +47,7 @@ export function ProjectCanvasTheme({
         theme,
         saved: saved.data?.theme,
         scheme: scheme ?? defaultScheme(theme?.colorScheme),
+        size,
       }}
     >
       {children}
