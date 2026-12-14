@@ -18,6 +18,7 @@ import {
   SiteSlugTakenError,
   siteSlug,
   slugFromName,
+  ThemeConflictError,
   ThemeTokenMissingError,
 } from '@texivora/kernel';
 import { rendererVersion, renderSite } from '@texivora/page-renderer';
@@ -220,12 +221,16 @@ const makeSites = Effect.gen(function* () {
     // missing one comes from a page saved while the theme changed.
     const theme = yield* themes.currentTheme(projectId);
 
-    if (
-      documents.some(
-        (document) => missingTokens(document, theme.theme).length > 0,
-      )
-    ) {
-      return yield* Effect.fail(new ThemeTokenMissingError(undefined));
+    const unresolved = pages.filter(
+      (_, index) => missingTokens(documents[index]!, theme.theme).length > 0,
+    );
+
+    if (unresolved.length > 0) {
+      return yield* Effect.fail(
+        new ThemeTokenMissingError({
+          pages: unresolved.map((page) => page.name),
+        }),
+      );
     }
 
     const files = renderSite({
@@ -269,6 +274,10 @@ const makeSites = Effect.gen(function* () {
           options.automatic
             ? sql` AND EXISTS (SELECT 1 FROM part_targets WHERE id = ${target.id} AND auto_publish = 1 AND live_release_id IS NOT NULL)`
             : sql``
+        }${
+          // A theme saved while this was uploading would otherwise be
+          // replaced by the older one this rendered.
+          sql` AND EXISTS (SELECT 1 FROM project_themes WHERE application_id = ${projectId} AND revision = ${theme.revision})`
         }`,
         [
           db
@@ -339,11 +348,19 @@ const makeSites = Effect.gen(function* () {
         Effect.catchIf(
           (error) => error instanceof AccessDeniedError,
           (error) =>
-            slugTaken(slug, target.id).pipe(
-              Effect.flatMap((taken) =>
-                Effect.fail(taken ? new SiteSlugTakenError(undefined) : error),
-              ),
-            ),
+            Effect.gen(function* () {
+              if (yield* slugTaken(slug, target.id)) {
+                return yield* Effect.fail(new SiteSlugTakenError(undefined));
+              }
+
+              const now = yield* themes.currentTheme(projectId);
+
+              return yield* Effect.fail(
+                now.revision === theme.revision
+                  ? error
+                  : new ThemeConflictError(undefined),
+              );
+            }),
         ),
       );
 
@@ -446,6 +463,11 @@ const makeSites = Effect.gen(function* () {
                   : Effect.succeed(null),
               ),
             ),
+        ),
+        // The theme was saved again meanwhile, and that save publishes it.
+        Effect.catchIf(
+          (error) => error instanceof ThemeConflictError,
+          () => Effect.succeed(null),
         ),
       );
 

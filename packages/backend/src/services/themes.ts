@@ -2,11 +2,13 @@ import {
   auditEvents,
   pageRevisions,
   projectPages,
+  projectParts,
   projectThemes,
   themeRevisions,
 } from '@texivora/database/schema';
 import {
   AccessDeniedError,
+  type ProjectTheme,
   pageDocument,
   projectTheme,
   ThemeConflictError,
@@ -21,6 +23,12 @@ import { Database } from './database';
 import { Execution } from './execution';
 import { parseInput } from './input';
 import { ownsWorkspace } from './ownership';
+
+function tokenIds(theme: ProjectTheme) {
+  return [theme.colors, theme.spacing, theme.radii, theme.textStyles].flatMap(
+    (tokens) => tokens.map((token) => token.id),
+  );
+}
 
 const makeThemes = Effect.gen(function* () {
   const database = yield* Database;
@@ -64,12 +72,18 @@ const makeThemes = Effect.gen(function* () {
     return yield* currentTheme(projectId);
   });
 
-  // The tokens the saved pages of the project use, in any of its apps.
+  // The tokens each saved page of the project uses, in any of its apps.
   const usedTokens = Effect.fnUntraced(function* (projectId: string) {
     const rows = yield* database.query(() =>
       db
-        .select({ document: pageRevisions.document })
+        .select({
+          name: projectPages.name,
+          app: projectParts.name,
+          partId: projectPages.partId,
+          document: pageRevisions.document,
+        })
         .from(projectPages)
+        .leftJoin(projectParts, eq(projectParts.id, projectPages.partId))
         .innerJoin(
           pageRevisions,
           and(
@@ -88,8 +102,14 @@ const makeThemes = Effect.gen(function* () {
     const documents = yield* Effect.forEach(rows, (row) =>
       parseInput(pageDocument, JSON.parse(row.document)),
     );
+    // Pages of different apps can share a name, so name the app when there
+    // is more than one.
+    const apps = new Set(rows.map((row) => row.partId));
 
-    return new Set(documents.flatMap((document) => [...tokenUses(document)]));
+    return rows.map((row, index) => ({
+      name: apps.size > 1 && row.app ? `${row.app} / ${row.name}` : row.name,
+      tokens: tokenUses(documents[index]!),
+    }));
   });
 
   /**
@@ -113,15 +133,20 @@ const makeThemes = Effect.gen(function* () {
       return yield* Effect.fail(new ThemeConflictError(undefined));
     }
 
-    const kept = new Set(
-      [theme.colors, theme.spacing, theme.radii, theme.textStyles].flatMap(
-        (tokens) => tokens.map((token) => token.id),
-      ),
+    // Only tokens this save deletes count. A page that already refers to a
+    // missing token doesn't block unrelated changes; publishing reports it.
+    const kept = new Set(tokenIds(theme));
+    const deleted = new Set(
+      tokenIds(current.theme).filter((id) => !kept.has(id)),
     );
-    const used = yield* usedTokens(projectId);
+    const pages = (yield* usedTokens(projectId)).filter((page) =>
+      [...page.tokens].some((id) => deleted.has(id)),
+    );
 
-    if ([...used].some((id) => !kept.has(id))) {
-      return yield* Effect.fail(new ThemeTokenInUseError(undefined));
+    if (pages.length > 0) {
+      return yield* Effect.fail(
+        new ThemeTokenInUseError({ pages: pages.map((page) => page.name) }),
+      );
     }
 
     const revision = expectedRevision + 1;

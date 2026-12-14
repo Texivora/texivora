@@ -79,6 +79,7 @@ async function fixture() {
 
   return {
     project,
+    ownerId,
     executionId,
     owner: createThemes(db, ownerId, executionId),
     client: createThemes(db, clientId),
@@ -165,7 +166,11 @@ it('refuses to delete a token a saved page uses, and deletes unused ones', async
 
   await expect(
     owner.saveTheme(project.id, 1, withoutColor('tok_color_primary')),
-  ).rejects.toMatchObject({ code: 'theme_token_in_use' });
+  ).rejects.toMatchObject({
+    code: 'theme_token_in_use',
+    details: { pages: ['Home'] },
+    message: expect.stringContaining(': Home.'),
+  });
   expect(
     await owner.saveTheme(project.id, 1, withoutColor('tok_color_border')),
   ).toMatchObject({ revision: 2 });
@@ -188,11 +193,11 @@ it('publishes with the saved theme and records its revision', async () => {
       .where(eq(projectReleases.id, release.id)),
   ).toEqual([{ themeRevision: 1 }]);
   expect(
-    await body(releaseKey(project.id, release.id, '_site/theme.css')),
+    await body(releaseKey(project.id, release.id, '_site/_theme.css')),
   ).toContain('--tx-color-tok_color_primary:#4f46e5');
   expect(
     await body(releaseKey(project.id, release.id, 'index.html')),
-  ).toContain('href="/_site/theme.css"');
+  ).toContain('href="/_site/_theme.css"');
   expect(await sites.listReleases(project.id, project.id)).toMatchObject({
     live: { themeRevision: 1 },
   });
@@ -211,7 +216,70 @@ it('refuses to publish a page that uses a token the theme no longer has', async 
     sites.publish(project.id, project.id, {
       siteSlug: `theme-${crypto.randomUUID().slice(0, 8)}`,
     }),
+  ).rejects.toMatchObject({
+    code: 'theme_token_missing',
+    details: { pages: ['Home'] },
+  });
+});
+
+it('refuses to publish a token of the wrong kind for its field', async () => {
+  const { pages, sites, project } = await fixture();
+  await pages.savePage(project.id, project.id, project.id, 1, {
+    name: 'Home',
+    document: tokenPage('tok_space_md'),
+  });
+
+  await expect(
+    sites.publish(project.id, project.id, {
+      siteSlug: `theme-${crypto.randomUUID().slice(0, 8)}`,
+    }),
   ).rejects.toMatchObject({ code: 'theme_token_missing' });
+});
+
+it('saves unrelated theme changes while a page refers to a missing token', async () => {
+  const { owner, pages, project } = await fixture();
+  await pages.savePage(project.id, project.id, project.id, 1, {
+    name: 'Home',
+    document: tokenPage('tok_color_gone'),
+  });
+
+  expect(
+    await owner.saveTheme(project.id, 1, {
+      ...starterTheme(),
+      colorScheme: 'dark',
+    }),
+  ).toMatchObject({ revision: 2 });
+});
+
+it('does not put an older theme live when the theme is saved during a publish', async () => {
+  const { owner, ownerId, project } = await fixture();
+  let saved = false;
+  // Saves the theme once the publish has rendered and starts uploading.
+  const racing = new Proxy(bucket, {
+    get(target, property) {
+      if (property === 'put') {
+        return async (...args: Parameters<R2Bucket['put']>) => {
+          if (!saved) {
+            saved = true;
+            await owner.saveTheme(project.id, 1, starterTheme());
+          }
+
+          return target.put(...args);
+        };
+      }
+
+      const value = Reflect.get(target, property);
+
+      return typeof value === 'function' ? value.bind(target) : value;
+    },
+  });
+  const sites = createSites(db, ownerId, racing);
+
+  await expect(
+    sites.publish(project.id, project.id, {
+      siteSlug: `theme-${crypto.randomUUID().slice(0, 8)}`,
+    }),
+  ).rejects.toMatchObject({ code: 'theme_conflict' });
 });
 
 it('republishes live sites that publish automatically after a theme save', async () => {
