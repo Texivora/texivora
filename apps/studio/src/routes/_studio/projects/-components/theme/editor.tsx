@@ -96,8 +96,9 @@ export function ThemeEditor({
 
   return (
     <ThemeForm
-      // A newly saved revision starts the form again from it.
-      key={saved.data.revision}
+      // Another project's theme, or a newly saved revision, starts the form
+      // again. Projects can share a revision number, so both make the key.
+      key={`${projectId}/${saved.data.revision}`}
       projectId={projectId}
       saved={saved.data}
       draft={draft}

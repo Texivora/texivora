@@ -1,4 +1,4 @@
-import { pageDocument, projectTheme } from '@texivora/kernel';
+import { type ProjectTheme, pageDocument } from '@texivora/kernel';
 import { useSyncExternalStore } from 'react';
 import { z } from 'zod';
 import { onAccountCleared } from '../../../lib/account';
@@ -29,8 +29,48 @@ const pageSession = z.object({
   /** Where the page's board sits in the overview. */
   board: z.object({ x: z.number(), y: z.number() }).optional(),
 });
+const draftToken = { id: z.string(), name: z.string() };
+/**
+ * A theme as the editor holds it, which can be mid-edit: a color being typed
+ * or a name left empty. Saving validates it; a reload must not drop it.
+ */
+const themeDraftValues = z
+  .object({
+    version: z.literal(1),
+    colorScheme: z.enum(['light', 'dark', 'system']),
+    colors: z.array(
+      z.object({
+        ...draftToken,
+        role: z.string().optional(),
+        light: z.string(),
+        dark: z.string(),
+      }),
+    ),
+    spacing: z.array(z.object({ ...draftToken, value: z.number() })),
+    radii: z.array(
+      z.object({
+        ...draftToken,
+        role: z.string().optional(),
+        value: z.number(),
+      }),
+    ),
+    textStyles: z.array(
+      z.object({
+        ...draftToken,
+        role: z.string().optional(),
+        fontFamily: z.string(),
+        fontSize: z.number(),
+        fontWeight: z.string(),
+        lineHeight: z.number(),
+        letterSpacing: z.number(),
+      }),
+    ),
+  })
+  // The editor's values have the theme's shape; their contents are checked
+  // when the theme is saved.
+  .transform((values) => values as ProjectTheme);
 const themeDraft = z.object({
-  values: projectTheme,
+  values: themeDraftValues,
   /** The saved revision the draft started from. */
   revision: z.number(),
 });

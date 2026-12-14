@@ -110,3 +110,61 @@ test('an owner edits, keeps, saves and publishes the project theme', async ({
     '#ff0000',
   );
 });
+
+test('each project keeps its own theme draft, even mid-edit across a reload', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await createAccount(
+    page,
+    `theme-tabs-${crypto.randomUUID()}@example.test`,
+    'Theme tabs owner',
+  );
+  const workspace = await createWorkspace(page, 'Theme tabs workspace');
+  await createApplication(page, workspace, 'Project Alpha');
+  await showProjectTools(page);
+  await page.getByRole('link', { name: 'Theme', exact: true }).click();
+  await expect(page).toHaveURL(/\/theme$/);
+
+  await page
+    .getByRole('navigation', { name: 'Project navigation' })
+    .getByRole('link', { name: 'New project', exact: true })
+    .click();
+  const creation = page.getByRole('dialog');
+  await creation
+    .getByRole('button', { name: /^Web app with backend Build/ })
+    .click();
+  await creation
+    .getByRole('button', { name: 'Theme tabs workspace', exact: true })
+    .click();
+  await creation.getByLabel('Project name').fill('Project Beta');
+  await creation
+    .getByRole('button', { name: 'Create project', exact: true })
+    .click();
+  await expect(page.getByText('Project Beta').first()).toBeVisible();
+  await showProjectTools(page);
+  await page.getByRole('link', { name: 'Theme', exact: true }).click();
+  await expect(page).toHaveURL(/\/theme$/);
+  const alpha = page.getByRole('tab', { name: 'Theme · Project Alpha' });
+  const beta = page.getByRole('tab', { name: 'Theme · Project Beta' });
+
+  // Both themes are at their first revision. A change to Alpha's stays
+  // in Alpha.
+  const primary = page.getByLabel('Color 5 light', { exact: true });
+  const save = page.getByRole('button', { name: 'Save theme' });
+  await alpha.click();
+  await primary.fill('#ff0000');
+  await expect(save).toBeEnabled();
+  await beta.click();
+  await expect(primary).toHaveValue('#4f46e5');
+  await expect(save).toBeDisabled();
+
+  // A draft with a half-typed color survives a reload.
+  await page.getByLabel('Color 1 name').fill('Ink');
+  await page.getByLabel('Color 2 light', { exact: true }).fill('#');
+  await page.reload();
+  await expect(page.getByLabel('Color 1 name')).toHaveValue('Ink');
+  await expect(page.getByLabel('Color 2 light', { exact: true })).toHaveValue(
+    '#',
+  );
+});
