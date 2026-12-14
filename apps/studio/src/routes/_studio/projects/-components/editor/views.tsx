@@ -18,30 +18,24 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@texivora/ui/components/tooltip';
-import { Columns2, File, Grid2X2, Maximize, X } from 'lucide-react';
+import { Columns2, File, Grid2X2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { StudioHeaderSlot } from '../../../-components/shell/header';
 import { hasOpenDialog, studioKeys } from '../../../-utils/keybindings';
 import { pagesQueryOptions } from '../../-utils/pages';
+import { zoneName } from '../../-utils/split';
+import { useSplit } from '../split/state';
 import { CanvasViewport } from './canvas/viewport';
-import { CompanionBoard } from './companion';
 import { OverviewCanvas } from './overview';
-import { PageChooser } from './page-chooser';
-import { PaneHeader, PaneSelectTrigger } from './pane-header';
 import { Shortcut } from './shortcut';
-import { ToolButton } from './tool-button';
 
 export function EditorViews({
   projectId,
   partId,
   pageId,
   mode,
-  openPages,
   zoom,
-  sideZoom,
-  focusedPane,
   onMode,
-  onPages,
   onZoom,
   onFocusPage,
   children,
@@ -51,32 +45,24 @@ export function EditorViews({
   partId: string;
   pageId: string;
   mode: 'page' | 'overview' | 'split';
-  openPages: string[];
   zoom?: number | undefined;
-  sideZoom?: number | undefined;
-  focusedPane: 'left' | 'right';
-  onMode: (mode: 'page' | 'overview' | 'split', companion?: string) => void;
-  onPages: (pages: string[]) => void;
-  onZoom: (zoom: number | undefined, pane?: 'left' | 'right') => void;
-  onFocusPage: (
-    id: string,
-    pane: 'left' | 'right',
-    node?: string,
-    mode?: 'page' | 'overview' | 'split',
-  ) => void;
+  /** Shows the page alone, or in the overview. */
+  onMode: (mode: 'page' | 'overview') => void;
+  onZoom: (zoom: number | undefined) => void;
+  onFocusPage: (id: string, node?: string) => void;
   tool: 'select' | PageNode['type'];
   children: ReactNode;
 }) {
   const pages = useQuery(pagesQueryOptions(projectId, partId));
   const others = (pages.data ?? []).filter((page) => page.id !== pageId);
-  const split = mode === 'split';
-  const companion =
-    pages.data?.find((page) => page.id === openPages[0]) ??
-    (others.length === 1
-      ? others[0]
-      : pages.data?.length === 1
-        ? pages.data[0]
-        : undefined);
+  // Split view belongs to the project tab, around this editor.
+  const projectSplit = useSplit(projectId);
+  const split = !!projectSplit.zones;
+  // A default of split view opens a split around the page instead.
+  const canvas = mode === 'split' ? 'page' : mode;
+  const canvasLabel = projectSplit.zones
+    ? `${zoneName(projectSplit.slot, projectSplit.zones.length)} canvas`
+    : 'Left canvas';
   const options = [
     {
       value: 'page' as const,
@@ -97,8 +83,7 @@ export function EditorViews({
       hotkey: studioKeys.splitView,
     },
   ];
-  const zoomPane = split ? focusedPane : 'left';
-  const activeZoom = zoomPane === 'right' ? sideZoom : zoom;
+  const activeZoom = zoom;
   const levels = [
     ...new Set([
       0.1,
@@ -116,7 +101,7 @@ export function EditorViews({
     if (!hasOpenDialog()) {
       const viewport =
         window.document.querySelector<HTMLElement>(
-          `[aria-label="${zoomPane === 'right' ? 'Right' : 'Left'} canvas"]`,
+          `[aria-label="${canvasLabel}"]`,
         ) ??
         window.document.querySelector<HTMLElement>('[data-canvas-viewport]');
       const current = activeZoom ?? Number(viewport?.dataset.zoom ?? 1);
@@ -125,28 +110,38 @@ export function EditorViews({
           0.05,
           Math.min(4, Math.round(current * factor * 10000) / 10000),
         ),
-        zoomPane,
       );
     }
   }
 
   function choose(next: 'page' | 'overview' | 'split') {
-    if (next === 'split' && !pages.data?.length) {
+    if (next !== 'split') {
+      onMode(next);
+
       return;
     }
 
-    onMode(
-      next,
+    if (!pages.data?.length) {
+      return;
+    }
+
+    // A sole other page opens beside this one, and a sole page beside
+    // itself; otherwise the new pane offers a choice.
+    const companion =
       others.length === 1
         ? others[0]?.id
-        : pages.data?.length === 1
+        : pages.data.length === 1
           ? pageId
-          : undefined,
+          : undefined;
+    void projectSplit.start(
+      companion ? { kind: 'page', part: partId, page: companion } : null,
     );
   }
 
+  const value = split ? 'split' : canvas;
+
   function chooseByKey(next: 'page' | 'overview' | 'split') {
-    if (!hasOpenDialog() && next !== mode) {
+    if (!hasOpenDialog() && next !== value) {
       choose(next);
     }
   }
@@ -173,146 +168,13 @@ export function EditorViews({
     preventDefault: true,
   });
 
-  function active(pane: 'left' | 'right') {
-    return (
-      <div className='flex min-h-0 min-w-0 flex-1 flex-col'>
-        {split && (
-          <PaneHeader>
-            <Select
-              value={pageId}
-              onValueChange={(id) => onFocusPage(id, pane)}
-            >
-              <PaneSelectTrigger
-                aria-label={`${pane === 'left' ? 'Left' : 'Right'} pane page`}
-              >
-                <SelectValue />
-              </PaneSelectTrigger>
-              <SelectContent>
-                {pages.data?.map((page) => (
-                  <SelectItem key={page.id} value={page.id}>
-                    {page.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
-            <ToolButton
-              aria-label={`Fit ${pane} page`}
-              onClick={() => onZoom(undefined, pane)}
-            >
-              <Maximize />
-            </ToolButton>
-            <ToolButton
-              aria-label={`Close ${pane} pane`}
-              onClick={() =>
-                companion && companion.id !== pageId
-                  ? onFocusPage(companion.id, 'left', undefined, 'page')
-                  : onMode('page')
-              }
-            >
-              <X />
-            </ToolButton>
-          </PaneHeader>
-        )}
-        <CanvasViewport
-          label={`${pane === 'left' ? 'Left' : 'Right'} canvas`}
-          zoom={pane === 'left' ? zoom : sideZoom}
-          onZoom={(value) => onZoom(value, pane)}
-        >
-          <div
-            onPointerDownCapture={() => {
-              if (split && focusedPane !== pane && companion?.id === pageId) {
-                onFocusPage(pageId, pane);
-              }
-            }}
-          >
-            {children}
-          </div>
-        </CanvasViewport>
-      </div>
-    );
-  }
-
-  function secondary(pane: 'left' | 'right') {
-    if (!companion) {
-      return (
-        <PageChooser
-          projectId={projectId}
-          partId={partId}
-          pages={pages.data ?? []}
-          onChoose={(id) => onPages([id])}
-        />
-      );
-    }
-
-    return (
-      <div className='flex min-h-0 min-w-0 flex-1 flex-col'>
-        <PaneHeader>
-          <Select value={companion.id} onValueChange={(id) => onPages([id])}>
-            <PaneSelectTrigger
-              aria-label={`${pane === 'left' ? 'Left' : 'Right'} pane page`}
-            >
-              <SelectValue />
-            </PaneSelectTrigger>
-            <SelectContent>
-              {pages.data?.map((page) => (
-                <SelectItem key={page.id} value={page.id}>
-                  {page.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-          <ToolButton
-            aria-label={`Fit ${pane} page`}
-            onClick={() => onZoom(undefined, pane)}
-          >
-            <Maximize />
-          </ToolButton>
-          <ToolButton
-            aria-label={`Close ${pane} pane`}
-            onClick={() => onMode('page')}
-          >
-            <X />
-          </ToolButton>
-        </PaneHeader>
-        <CanvasViewport
-          label={`${pane === 'left' ? 'Left' : 'Right'} canvas`}
-          zoom={pane === 'left' ? zoom : sideZoom}
-          onZoom={(value) => onZoom(value, pane)}
-        >
-          {companion.id === pageId ? (
-            <div
-              onPointerDownCapture={() => {
-                if (focusedPane !== pane) {
-                  onFocusPage(pageId, pane);
-                }
-              }}
-            >
-              {children}
-            </div>
-          ) : (
-            <CompanionBoard
-              projectId={projectId}
-              partId={partId}
-              pageId={companion.id}
-              name={companion.name}
-              showTitle={false}
-              onFocus={(node) => onFocusPage(companion.id, pane, node)}
-              tool={tool}
-              editable
-            />
-          )}
-        </CanvasViewport>
-      </div>
-    );
-  }
-
   return (
     <div className='flex h-full min-h-0 flex-col'>
       <StudioHeaderSlot name='views'>
         <div className='flex items-center gap-1'>
           <RadioGroup
             aria-label='Canvas view'
-            value={split ? 'split' : mode === 'overview' ? 'overview' : 'page'}
+            value={value}
             className='flex-nowrap gap-0.5 rounded-lg bg-muted p-0.5'
             onValueChange={(value) => {
               const option = options.find((option) => option.value === value);
@@ -346,7 +208,7 @@ export function EditorViews({
           <Select
             value={activeZoom === undefined ? 'fit' : String(activeZoom)}
             onValueChange={(value) =>
-              onZoom(value === 'fit' ? undefined : Number(value), zoomPane)
+              onZoom(value === 'fit' ? undefined : Number(value))
             }
           >
             <SelectTrigger
@@ -366,20 +228,7 @@ export function EditorViews({
           </Select>
         </div>
       </StudioHeaderSlot>
-      {split ? (
-        <div
-          role='group'
-          aria-label='Split canvas panes'
-          className='grid min-h-0 flex-1 grid-cols-2 divide-x'
-        >
-          <div className='flex min-h-0 min-w-0 flex-col'>
-            {focusedPane === 'left' ? active('left') : secondary('left')}
-          </div>
-          <div className='flex min-h-0 min-w-0 flex-col'>
-            {focusedPane === 'right' ? active('right') : secondary('right')}
-          </div>
-        </div>
-      ) : mode === 'overview' ? (
+      {canvas === 'overview' ? (
         <CanvasViewport
           label='Overview canvas'
           zoom={zoom}
@@ -392,7 +241,7 @@ export function EditorViews({
               partId={partId}
               pageId={pageId}
               pages={pages.data}
-              onFocus={(id, node) => onFocusPage(id, 'left', node)}
+              onFocus={(id, node) => onFocusPage(id, node)}
               tool={tool}
             >
               {children}
@@ -400,7 +249,9 @@ export function EditorViews({
           )}
         </CanvasViewport>
       ) : (
-        active('left')
+        <CanvasViewport label={canvasLabel} zoom={zoom} onZoom={onZoom}>
+          {children}
+        </CanvasViewport>
       )}
     </div>
   );

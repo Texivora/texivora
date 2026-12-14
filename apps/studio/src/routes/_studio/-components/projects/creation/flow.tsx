@@ -27,6 +27,7 @@ import { createProject, saveWorkspace } from '../../../../../server/functions';
 import { useWorkspace } from '../../../-hooks/workspace';
 import { startingPoints } from '../../../-utils/starting-points';
 import { WorkspaceAvatar } from '../../navigation/workspace-avatar';
+import { useStudioTabs } from '../../tabs/state';
 import { CreationWorkspaceForm } from './workspace-form';
 import { CreationWorkspaceInput } from './workspace-input';
 import { CreationWorkspaces } from './workspaces';
@@ -46,16 +47,14 @@ export default function ProjectCreation() {
   const workspaceId = workspaceChoice || currentWorkspaceId;
   const isDetails = !!start && creationStep === 'details' && !!workspaceId;
   const navigate = useNavigate();
+  const tabs = useStudioTabs();
   const queryClient = useQueryClient();
   const mutation = useMutation({
     mutationFn: createProject,
     onSuccess: async (project) => {
       await queryClient.invalidateQueries({ queryKey: ['applications'] });
-      await navigate({
-        to: '/projects/$projectId',
-        params: { projectId: project.id },
-        search: {},
-      });
+      // A new project opens in its own tab, beside whatever was open.
+      await tabs.openTab(`/projects/${project.id}`);
     },
   });
 

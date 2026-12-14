@@ -1,2 +1,24 @@
 @import "@texivora/ui/styles/globals.css";
 @source "../";
+
+/*
+ * Room for the page editor's side inspector: a wide window, and a wide pane
+ * in it. Split view can give a pane far less room than the window has.
+ */
+@custom-variant pane-wide {
+  @media (width >= 64rem) {
+    @container pane (width >= 42rem) {
+      @slot;
+    }
+  }
+}
+
+@custom-variant pane-narrow {
+  @media (width < 64rem) {
+    @slot;
+  }
+
+  @container pane (width < 42rem) {
+    @slot;
+  }
+}

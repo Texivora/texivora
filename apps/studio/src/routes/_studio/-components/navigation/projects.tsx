@@ -22,6 +22,7 @@ import { useWorkspace } from '../../-hooks/workspace';
 import { SettingsLink } from '../../-settings/link';
 import { NewProjectLink } from '../projects/creation/link';
 import { ApplicationIcon } from '../projects/icon';
+import { NewTabLink } from '../tabs/new-tab-link';
 import { useProjectPreview } from './preview';
 
 export function StudioNavigation() {
@@ -162,14 +163,9 @@ export function StudioNavigation() {
                         </Link>
                       </ContextMenuItem>
                       <ContextMenuItem asChild>
-                        <Link
-                          to='/projects/$projectId'
-                          params={{ projectId: application.id }}
-                          target='_blank'
-                          rel='noreferrer'
-                        >
+                        <NewTabLink href={`/projects/${application.id}`}>
                           Open in new tab
-                        </Link>
+                        </NewTabLink>
                       </ContextMenuItem>
                       {workspaces.data?.some(
                         (workspace) => workspace.id === application.workspaceId,

@@ -4,6 +4,7 @@ import {
   createApplication,
   createWorkspace,
   dismissPublishOffer,
+  freePage,
   pageWidth,
   placeElement,
 } from './helpers';
@@ -25,6 +26,7 @@ test('adds and edits text in place, aligns, pins and switches frames', async ({
   );
   const workspace = await createWorkspace(page, 'Canvas tools workspace');
   await createApplication(page, workspace, 'Canvas tools');
+  await freePage(page);
   await page.keyboard.press('Control+b');
   const canvas = page.getByLabel('Page canvas', { exact: true });
   const root = canvas.locator('[data-element-id="root"]');
@@ -222,6 +224,7 @@ test('rotates, colors and removes borders, and selects all with a shortcut', asy
   );
   const workspace = await createWorkspace(page, 'Canvas style workspace');
   await createApplication(page, workspace, 'Canvas style');
+  await freePage(page);
   await page.keyboard.press('Control+b');
   const canvas = page.getByLabel('Page canvas', { exact: true });
   const inspector = page.getByRole('complementary', {

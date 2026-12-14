@@ -45,8 +45,6 @@ import {
   useRef,
   useState,
 } from 'react';
-import { DndProvider } from 'react-dnd';
-import { MultiBackend } from 'react-dnd-multi-backend';
 import { z } from 'zod';
 import { getPage, savePage } from '../../../../../server/functions';
 import { StudioHeaderSlot } from '../../../-components/shell/header';
@@ -68,14 +66,16 @@ import {
   undoChange,
 } from '../../-utils/history';
 import {
+  addElement,
   changeLayoutDirection,
   groupLayers,
   measureLayers,
+  moveInFlow,
   reorderLayer,
+  stretchChildren,
   ungroupLayers,
 } from '../../-utils/layers';
 import {
-  addElement,
   moveElement,
   pageFormValues,
   pageQueryOptions,
@@ -92,7 +92,7 @@ import {
   resizeCombinedShape,
   shapeOperationOf,
 } from '../../-utils/shapes';
-import { canvasBackends } from './canvas/backends';
+import { splitSearch } from '../../-utils/split';
 import { CanvasBoundary } from './canvas/boundary';
 import type { SelectionAction } from './canvas/menu';
 import { CanvasDragPreview } from './canvas/preview';
@@ -141,13 +141,9 @@ export function PageEditorForm({
   onInspector,
   onQuickInspector,
   canvasMode,
-  openPages,
   zoom,
   onCanvasMode,
-  onOpenPages,
   onZoom,
-  sideZoom,
-  focusedPane,
   onFocusPage,
   selectedIds,
   onSelection,
@@ -157,24 +153,12 @@ export function PageEditorForm({
   preview: boolean;
   inspector: 'open' | 'closed' | 'floating';
   canvasMode: 'page' | 'overview' | 'split';
-  openPages: string[];
   zoom?: number | undefined;
-  sideZoom?: number | undefined;
-  focusedPane: 'left' | 'right';
-  onFocusPage: (
-    id: string,
-    pane: 'left' | 'right',
-    node?: string,
-    mode?: 'page' | 'overview' | 'split',
-  ) => void;
+  onFocusPage: (id: string, node?: string) => void;
   selectedIds: string[];
   onSelection: (ids: string[]) => void;
-  onCanvasMode: (
-    mode: 'page' | 'overview' | 'split',
-    companion?: string,
-  ) => void;
-  onOpenPages: (pages: string[]) => void;
-  onZoom: (zoom: number | undefined, pane?: 'left' | 'right') => void;
+  onCanvasMode: (mode: 'page' | 'overview') => void;
+  onZoom: (zoom: number | undefined) => void;
   onSelect: (id: string) => void;
   onPreview: () => void;
   onInspector: (next?: 'open' | 'closed') => Promise<void>;
@@ -318,7 +302,10 @@ export function PageEditorForm({
   const blocker = useBlocker({
     shouldBlockFn: ({ current, next }) =>
       dirty && !tabs.isSwitching() && current.pathname !== next.pathname,
-    enableBeforeUnload: dirty,
+    // Drafts are kept as tab drafts, and the Studio shell warns before the
+    // browser leaves with any, so a refresh Studio confirmed is not asked
+    // about twice.
+    enableBeforeUnload: false,
     withResolver: true,
   });
 
@@ -396,8 +383,9 @@ export function PageEditorForm({
     parentId: string,
     type: PageNode['type'],
     box: { x: number; y: number; width: number; height: number },
+    index?: number,
   ) {
-    const result = addElement(document, parentId, type, box);
+    const result = addElement(document, parentId, type, box, index);
 
     if (!update(result.document)) {
       return undefined;
@@ -657,6 +645,56 @@ export function PageEditorForm({
     preventDefault: true,
   };
 
+  /**
+   * Moves the selected element one place along its stack. Only keys pressed
+   * on the canvas count, so arrow keys keep working in inspector controls.
+   */
+  function reorderByKey(
+    event: KeyboardEvent,
+    axis: 'vertical' | 'horizontal',
+    step: -1 | 1,
+  ) {
+    const target = event.target;
+    const onCanvas =
+      target === window.document.body ||
+      (target instanceof HTMLElement &&
+        target.closest('[data-page-surface]') !== null);
+
+    if (!onCanvas || hasOpenDialog() || selection.length > 1) {
+      return;
+    }
+
+    const next = moveInFlow(document, selected.id, axis, step);
+
+    if (next !== document) {
+      event.preventDefault();
+      update(next);
+    }
+  }
+
+  const reorderOptions = { enabled: !preview && !disabled, ignoreInputs: true };
+
+  useHotkey(
+    'ArrowUp',
+    (event) => reorderByKey(event, 'vertical', -1),
+    reorderOptions,
+  );
+  useHotkey(
+    'ArrowDown',
+    (event) => reorderByKey(event, 'vertical', 1),
+    reorderOptions,
+  );
+  useHotkey(
+    'ArrowLeft',
+    (event) => reorderByKey(event, 'horizontal', -1),
+    reorderOptions,
+  );
+  useHotkey(
+    'ArrowRight',
+    (event) => reorderByKey(event, 'horizontal', 1),
+    reorderOptions,
+  );
+
   useHotkey(studioKeys.alignLeft, () => shortcut('align-left'), arrangeOptions);
   useHotkey(
     studioKeys.alignCenter,
@@ -788,6 +826,15 @@ export function PageEditorForm({
           surfaceRef.current ? measureLayers(surfaceRef.current) : {},
         ),
       ),
+    onStretch: (stretch) =>
+      update(
+        stretchChildren(
+          document,
+          selected.id,
+          stretch,
+          surfaceRef.current ? measureLayers(surfaceRef.current) : {},
+        ),
+      ),
     onMove: (direction) => update(moveElement(document, selected, direction)),
     onRemove: () => {
       if (update(removeElement(document, selected.id))) {
@@ -807,8 +854,8 @@ export function PageEditorForm({
       onClick={toggleInspector}
     >
       {/* Under the canvas on tablets, it drops down out of view. */}
-      <PanelBottomClose className='lg:hidden' />
-      <PanelRight className='max-lg:hidden' />
+      <PanelBottomClose className='pane-wide:hidden' />
+      <PanelRight className='pane-narrow:hidden' />
     </Button>
   );
 
@@ -817,7 +864,7 @@ export function PageEditorForm({
       projectId={initialPage.applicationId}
       partId={initialPage.partId}
       pageId={initialPage.id}
-      onSelect={(id) => onFocusPage(id, focusedPane)}
+      onSelect={(id) => onFocusPage(id)}
     >
       <form.Field name='name'>
         {(field) => (
@@ -843,7 +890,7 @@ export function PageEditorForm({
   );
 
   return (
-    <DndProvider backend={MultiBackend} options={canvasBackends}>
+    <>
       <CanvasDragPreview />
       <form
         id={formId}
@@ -997,10 +1044,10 @@ export function PageEditorForm({
           // Phones and tablets stack the inspector under the canvas; wide
           // screens animate it in as a side column.
           className={cn(
-            'grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden lg:grid-cols-[minmax(0,1fr)_var(--inspector-width)] lg:transition-[grid-template-columns] lg:duration-150 lg:ease-out motion-reduce:transition-none',
+            'grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden pane-wide:grid-cols-[minmax(0,1fr)_var(--inspector-width)] pane-wide:transition-[grid-template-columns] pane-wide:duration-150 pane-wide:ease-out motion-reduce:transition-none',
             visibleInspector === 'open' &&
               !preview &&
-              'max-lg:grid-rows-[minmax(0,1fr)_minmax(0,1fr)]',
+              'pane-narrow:grid-rows-[minmax(0,1fr)_minmax(0,1fr)]',
           )}
           style={
             {
@@ -1012,27 +1059,16 @@ export function PageEditorForm({
           <CanvasBoundary
             document={document}
             scope={formId}
-            onChangeNodes={(nodes) =>
-              update({
-                ...document,
-                nodes: document.nodes.map(
-                  (node) => nodes.find((item) => item.id === node.id) ?? node,
-                ),
-              })
-            }
+            onChangeDocument={(next) => update(next)}
           >
             <EditorViews
               projectId={initialPage.applicationId}
               partId={initialPage.partId}
               pageId={initialPage.id}
               mode={canvasMode}
-              openPages={openPages}
               zoom={zoom}
-              sideZoom={sideZoom}
-              focusedPane={focusedPane}
               onFocusPage={onFocusPage}
               onMode={onCanvasMode}
-              onPages={onOpenPages}
               onZoom={onZoom}
               tool={tool}
             >
@@ -1045,15 +1081,7 @@ export function PageEditorForm({
                 selectedIds={selection}
                 onSelection={onSelection}
                 onAction={action}
-                onChangeNodes={(nodes) =>
-                  update({
-                    ...document,
-                    nodes: document.nodes.map(
-                      (node) =>
-                        nodes.find((item) => item.id === node.id) ?? node,
-                    ),
-                  })
-                }
+                onChangeDocument={(next) => update(next)}
                 preview={preview || disabled}
                 tool={tool}
                 onCreate={add}
@@ -1068,7 +1096,11 @@ export function PageEditorForm({
                         partId: initialPage.partId,
                         pageId,
                       },
-                      search: { view: 'preview' },
+                      // The link opens in this pane, so a split stays.
+                      search: (previous) => ({
+                        ...splitSearch.parse(previous),
+                        view: 'preview',
+                      }),
                     }).href,
                   )
                 }
@@ -1101,13 +1133,13 @@ export function PageEditorForm({
             className={cn(
               'relative min-h-0 overflow-hidden transition-opacity duration-150 motion-reduce:transition-none',
               (visibleInspector !== 'open' || preview) &&
-                'opacity-0 max-lg:hidden',
+                'opacity-0 pane-narrow:hidden',
             )}
           >
             <Sidebar
               side='right'
               collapsible='none'
-              className='min-h-0 w-full bg-card lg:absolute lg:inset-y-0 lg:right-0 lg:h-full lg:w-68'
+              className='min-h-0 w-full bg-card pane-wide:absolute pane-wide:inset-y-0 pane-wide:right-0 pane-wide:h-full pane-wide:w-68'
             >
               {selection.length > 1 ? (
                 <SelectionInspector
@@ -1166,6 +1198,6 @@ export function PageEditorForm({
           </AlertDialogFooter>
         </AlertDialogContent>
       </AlertDialog>
-    </DndProvider>
+    </>
   );
 }

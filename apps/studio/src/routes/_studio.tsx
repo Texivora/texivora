@@ -11,7 +11,6 @@ import { z } from 'zod';
 import { claimAccount, isOtherAccount } from '../lib/account';
 import { getSession } from '../server/functions';
 import { ProjectDialog } from './_studio/-components/projects/creation/dialog';
-import { UpdateNotice } from './_studio/-components/shell/update-notice';
 import { Feedback } from './_studio/-feedback/feedback';
 import { feedbackQueryOptions } from './_studio/-feedback/query';
 import { useMobileBuilder } from './_studio/-hooks/mobile-builder';
@@ -75,12 +74,12 @@ function Studio() {
     <>
       <StudioShell>
         <Outlet />
+        {/* Inside the shell, so a new project opens in its own tab. */}
+        {!mobileBuilder && <ProjectDialog />}
       </StudioShell>
       {!mobileBuilder && (
         <>
-          <ProjectDialog />
           <Feedback />
-          <UpdateNotice />
         </>
       )}
     </>

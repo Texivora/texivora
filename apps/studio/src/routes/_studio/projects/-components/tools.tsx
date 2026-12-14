@@ -1,17 +1,20 @@
 import { Link, useParams } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
-import { History, Plus } from 'lucide-react';
+import {
+  ContextMenu,
+  ContextMenuContent,
+  ContextMenuItem,
+  ContextMenuTrigger,
+} from '@texivora/ui/components/context-menu';
+import { Columns2, History, Plus, SquareArrowOutUpRight } from 'lucide-react';
 import type { listProjects } from '../../../../server/functions';
 import { ApplicationIcon } from '../../-components/projects/icon';
 import { StudioLayersTarget } from '../../-components/shell/header';
-import {
-  projectSummary,
-  projectTools,
-  selectedApp,
-  showsParts,
-} from '../-utils/parts';
+import { NewTabLink } from '../../-components/tabs/new-tab-link';
+import { projectTools, selectedApp, showsParts } from '../-utils/parts';
 import { PageNavigation } from './editor/navigation';
 import { PartTree } from './parts/tree';
+import { SplitLink } from './split/split-link';
 
 export function ProjectTools({
   project,
@@ -34,21 +37,44 @@ export function ProjectTools({
         preview={preview}
       />
       {app.kind === 'web' && !preview && (
-        <Button
-          variant='ghost'
-          size='sm'
-          className='mb-3 w-full justify-start'
-          asChild
-        >
-          <Link
-            to='/projects/$projectId/apps/$partId/releases'
-            params={{ projectId: project.id, partId: app.id }}
-            activeProps={{ className: 'bg-accent' }}
-          >
-            <History className='size-4' />
-            Releases
-          </Link>
-        </Button>
+        <ContextMenu>
+          <ContextMenuTrigger asChild>
+            <Button
+              variant='ghost'
+              size='sm'
+              className='mb-3 w-full justify-start'
+              asChild
+            >
+              <Link
+                to='/projects/$projectId/apps/$partId/releases'
+                params={{ projectId: project.id, partId: app.id }}
+                activeProps={{ className: 'bg-accent' }}
+              >
+                <History className='size-4' />
+                Releases
+              </Link>
+            </Button>
+          </ContextMenuTrigger>
+          <ContextMenuContent>
+            <ContextMenuItem asChild className='cursor-pointer'>
+              <NewTabLink
+                href={`/projects/${project.id}/apps/${app.id}/releases`}
+              >
+                <SquareArrowOutUpRight />
+                Open in new tab
+              </NewTabLink>
+            </ContextMenuItem>
+            <ContextMenuItem asChild className='cursor-pointer'>
+              <SplitLink
+                projectId={project.id}
+                pane={{ kind: 'releases', part: app.id }}
+              >
+                <Columns2 />
+                Open in split view
+              </SplitLink>
+            </ContextMenuItem>
+          </ContextMenuContent>
+        </ContextMenu>
       )}
     </>
   );
@@ -66,9 +92,6 @@ export function ProjectTools({
           {project.name}
         </h1>
       </div>
-      <p className='mb-4 text-xs font-medium text-muted-foreground'>
-        {projectSummary(project.parts)}
-      </p>
       {showsParts(project.parts) ? (
         <PartTree
           project={project}

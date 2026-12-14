@@ -80,10 +80,10 @@ function LayerRow({
     }),
     [node.id],
   );
-  const [{ over }, drop] = useDrop<{ id: string }, unknown, { over: boolean }>(
+  const [{ over }, drop] = useDrop(
     () => ({
       accept: layerType,
-      canDrop: (item) => item.id !== node.id,
+      canDrop: (item: { id: string }) => item.id !== node.id,
       drop: (item, monitor) => {
         if (monitor.didDrop()) {
           return;

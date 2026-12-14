@@ -17,10 +17,11 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from '@texivora/ui/components/dropdown-menu';
-import { LogOut, Settings2 } from 'lucide-react';
+import { ArrowLeft, LogOut, Settings2 } from 'lucide-react';
 import { useState } from 'react';
 import { clearAccount } from '../../../../lib/account';
 import { authClient } from '../../../../lib/auth-client';
+import { websiteUrl } from '../../../../lib/website';
 import { SettingsLink } from '../../-settings/link';
 
 export function UserMenu() {
@@ -84,6 +85,13 @@ export function UserMenu() {
             Settings
           </SettingsLink>
         </DropdownMenuItem>
+        <DropdownMenuItem asChild>
+          <a href={websiteUrl}>
+            <ArrowLeft />
+            Back to website
+          </a>
+        </DropdownMenuItem>
+        <DropdownMenuSeparator />
         <DropdownMenuItem
           disabled={pending}
           onSelect={(event) => {

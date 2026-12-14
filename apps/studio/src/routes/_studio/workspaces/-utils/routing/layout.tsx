@@ -2,6 +2,7 @@ import { Link } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import { DropdownMenuItem } from '@texivora/ui/components/dropdown-menu';
 import { Plus } from 'lucide-react';
+import { NewTabLink } from '../../../-components/tabs/new-tab-link';
 import { defineResourceLayout } from '../../../-layout';
 import { defaultState } from './states/default';
 import { detailState } from './states/detail/default';
@@ -40,9 +41,7 @@ export const WorkspacesPage = createResourceLayout({
   ),
   menu: (
     <DropdownMenuItem asChild>
-      <Link to='/workspaces' target='_blank' rel='noreferrer'>
-        Open in new tab
-      </Link>
+      <NewTabLink href='/workspaces'>Open in new tab</NewTabLink>
     </DropdownMenuItem>
   ),
 });

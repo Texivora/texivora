@@ -327,6 +327,11 @@ jobs:
       - name: Create or update release PR
         id: changesets
         uses: changesets/action@v2.1.2
+        env:
+          # Rewrites Studio's changelog as release notes for users. Without a
+          # key, new versions get "Fixes and improvements" and a warning.
+          OPENROUTER_API_KEY: ${{ secrets.OPENROUTER_API_KEY }}
+          OPENROUTER_MODEL: ${{ vars.OPENROUTER_MODEL }}
         with:
           version-script: pnpm version:packages
           commit-message: "chore(release): version projects"

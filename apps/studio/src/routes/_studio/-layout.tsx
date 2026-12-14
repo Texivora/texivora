@@ -35,6 +35,7 @@ import {
 } from './-components/pages/skeleton';
 import { StudioFrame } from './-components/shell/frame';
 import { StudioHeaderSlot } from './-components/shell/header';
+import { NewTabLink } from './-components/tabs/new-tab-link';
 
 function LoadingStatus({
   label,
@@ -346,6 +347,14 @@ export const studioLayouts = defineResourceLayout.withShell({
 
 export const { createResourceLayout, createResourceConfig } = studioLayouts;
 
+function OpenInNewTab({ href }: { href: string }) {
+  return (
+    <DropdownMenuItem asChild>
+      <NewTabLink href={href}>Open in new tab</NewTabLink>
+    </DropdownMenuItem>
+  );
+}
+
 export function StudioShell({ children }: { children: ReactNode }) {
   return <StudioFrame>{children}</StudioFrame>;
 }
@@ -363,11 +372,5 @@ export const WorkspacesLayout = createResourceLayout({
       </Link>
     </Button>
   ),
-  menu: (
-    <DropdownMenuItem asChild>
-      <Link to='/workspaces' target='_blank' rel='noreferrer'>
-        Open in new tab
-      </Link>
-    </DropdownMenuItem>
-  ),
+  menu: <OpenInNewTab href='/workspaces' />,
 });

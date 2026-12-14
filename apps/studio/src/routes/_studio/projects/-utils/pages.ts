@@ -1,10 +1,6 @@
-import {
-  emptyLayout,
-  type PageDocument,
-  type PageNode,
-} from '@texivora/kernel';
-import { getPage, listPages } from '../../../../server/functions';
-import { type LayerBox, placeNode } from './layers';
+import { mutationOptions } from '@tanstack/react-query';
+import type { PageDocument, PageNode } from '@texivora/kernel';
+import { createPage, getPage, listPages } from '../../../../server/functions';
 
 /** A saved page as editor form values; an unset slug is empty. */
 export function pageFormValues(page: {
@@ -31,6 +27,17 @@ export function pagesQueryOptions(projectId: string, partId: string) {
   };
 }
 
+/** Creates a page and refreshes its app's page list. */
+export function createPageMutationOptions() {
+  return mutationOptions({
+    mutationFn: createPage,
+    onSettled: (_data, _error, { data }, _result, { client }) =>
+      client.invalidateQueries({
+        queryKey: pagesQueryOptions(data.projectId, data.partId).queryKey,
+      }),
+  });
+}
+
 export function pageQueryOptions(
   projectId: string,
   partId: string,
@@ -43,30 +50,6 @@ export function pageQueryOptions(
     refetchOnWindowFocus: false,
     refetchOnMount: false,
   };
-}
-
-export function addElement(
-  document: PageDocument,
-  parentId: string,
-  type: PageNode['type'],
-  box: LayerBox,
-) {
-  const id = crypto.randomUUID();
-  const size = { mode: 'fixed' as const, value: 1 };
-  const geometry = { id, parentId, width: size, height: size };
-  const created: PageNode =
-    type === 'rectangle'
-      ? { ...geometry, type, layout: emptyLayout, text: '' }
-      : type === 'circle'
-        ? { ...geometry, type }
-        : { ...geometry, type, text: 'New text', variant: 'paragraph' };
-  const node = placeNode(
-    created,
-    document.nodes.find((item) => item.id === parentId),
-    box,
-  );
-
-  return { document: { ...document, nodes: [...document.nodes, node] }, id };
 }
 
 export function removeElement(document: PageDocument, id: string) {

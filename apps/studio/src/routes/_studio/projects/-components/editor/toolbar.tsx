@@ -75,7 +75,7 @@ export function EditorToolbar({
         role='toolbar'
         aria-label='Canvas tools'
         // Tablets keep it upright, centered on the right edge of the canvas.
-        className='absolute bottom-20 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-2xl border bg-card/95 p-1.5 shadow-xl backdrop-blur-sm max-lg:top-1/2 max-lg:right-4 max-lg:bottom-auto max-lg:left-auto max-lg:translate-x-0 max-lg:-translate-y-1/2 max-lg:flex-col xl:bottom-6'
+        className='absolute bottom-20 left-1/2 z-20 flex -translate-x-1/2 items-center gap-1 rounded-2xl border bg-card/95 p-1.5 shadow-xl backdrop-blur-sm pane-narrow:top-1/2 pane-narrow:right-4 pane-narrow:bottom-auto pane-narrow:left-auto pane-narrow:translate-x-0 pane-narrow:-translate-y-1/2 pane-narrow:flex-col xl:bottom-6'
       >
         {!preview && (
           <>
@@ -154,7 +154,7 @@ export function EditorToolbar({
                 Text <Shortcut hotkey={{ key: 'T' }} />
               </TooltipContent>
             </Tooltip>
-            <hr className='mx-1 h-5 w-px bg-border max-lg:mx-0 max-lg:my-1 max-lg:h-px max-lg:w-5' />
+            <hr className='mx-1 h-5 w-px bg-border pane-narrow:mx-0 pane-narrow:my-1 pane-narrow:h-px pane-narrow:w-5' />
           </>
         )}
         <Tooltip>

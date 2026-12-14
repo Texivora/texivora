@@ -14,9 +14,8 @@ import {
   TooltipTrigger,
 } from '@texivora/ui/components/tooltip';
 import { cn } from '@texivora/ui/lib/utils';
-import { ArrowLeft, Layers, LayoutGrid } from 'lucide-react';
+import { Layers, LayoutGrid } from 'lucide-react';
 import type { ReactNode } from 'react';
-import { websiteUrl } from '../../../../lib/website';
 import { useMobileBuilder } from '../../-hooks/mobile-builder';
 import {
   useProjectSidebar,
@@ -30,10 +29,10 @@ import { StudioNavigation } from '../navigation/projects';
 import { WorkspaceAvatar } from '../navigation/workspace-avatar';
 import { WorkspaceHeading } from '../navigation/workspace-heading';
 import { WorkspaceSwitcher } from '../navigation/workspace-switcher';
-import { tabIdentity } from '../tabs/location';
 import { StudioCommand } from '../tabs/picker';
 import { useStudioTabs } from '../tabs/state';
 import { StudioHeaderProvider } from './header';
+import { UpdateNotice } from './update-notice';
 import { UserMenu } from './user-menu';
 
 export function StudioChrome({ children }: { children: ReactNode }) {
@@ -136,21 +135,7 @@ export function StudioChrome({ children }: { children: ReactNode }) {
               ) : null}
             </div>
             <div className='mt-auto flex flex-col items-center gap-5 pt-5'>
-              <Tooltip>
-                <TooltipTrigger asChild>
-                  <Button
-                    asChild
-                    variant='ghost'
-                    size='icon'
-                    className='rounded-xl'
-                  >
-                    <a href={websiteUrl} aria-label='Back to website'>
-                      <ArrowLeft className='size-4' />
-                    </a>
-                  </Button>
-                </TooltipTrigger>
-                <TooltipContent side='right'>Back to website</TooltipContent>
-              </Tooltip>
+              <UpdateNotice />
               <UserMenu />
             </div>
           </aside>
@@ -186,9 +171,7 @@ export function StudioChrome({ children }: { children: ReactNode }) {
             id='studio-tab-panel'
             role={tabs.tabs.length ? 'tabpanel' : undefined}
             aria-labelledby={
-              tabs.tabs.length
-                ? `studio-tab-${tabIdentity(pathname).key}`
-                : undefined
+              tabs.currentId ? `studio-tab-${tabs.currentId}` : undefined
             }
             className={cn(
               'min-h-0 flex-1',

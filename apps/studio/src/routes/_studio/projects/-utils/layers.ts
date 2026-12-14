@@ -325,9 +325,40 @@ export function reorderLayer(
 }
 
 /**
- * Changes a rectangle's layout direction. Children of a stack flow, so they
- * lose their positions; children of a free container keep where they were
- * drawn, measured from the canvas.
+ * The document with a container's children reordered by where they sit:
+ * top to bottom for a vertical stack and left to right for a horizontal one,
+ * the other axis breaking ties. Other nodes keep their places.
+ */
+export function flowOrder(
+  document: PageDocument,
+  parentId: string,
+  direction: 'vertical' | 'horizontal',
+  bounds: LayerBounds,
+): PageNode[] {
+  const children = document.nodes.filter((node) => node.parentId === parentId);
+  const [main, cross] =
+    direction === 'vertical' ? (['y', 'x'] as const) : (['x', 'y'] as const);
+  const sorted = children
+    .map((node, index) => ({ node, index, box: bounds[node.id] }))
+    .sort((a, b) =>
+      a.box && b.box
+        ? a.box[main] - b.box[main] || a.box[cross] - b.box[cross]
+        : a.index - b.index,
+    )
+    .map((item) => item.node);
+  let next = 0;
+
+  return document.nodes.map((node) =>
+    node.parentId === parentId ? sorted[next++]! : node,
+  );
+}
+
+/**
+ * Changes a rectangle's layout direction. Children of a free container that
+ * becomes a stack flow, so they lose their positions; children of a stack
+ * that becomes free keep where they were drawn, measured from the canvas.
+ * Turning a stack the other way keeps its absolute children where they are
+ * pinned.
  */
 export function changeLayoutDirection(
   document: PageDocument,
@@ -344,10 +375,16 @@ export function changeLayoutDirection(
   const placed =
     direction === 'free' ? freePlacementNodes(document, id, bounds) : [];
   const replacements = new Map(placed.map((item) => [item.id, item]));
+  // Children of a free container stack in the order they sit on the page,
+  // not the order they were drawn.
+  const ordered =
+    node.layout.direction === 'free' && direction !== 'free'
+      ? flowOrder(document, id, direction, bounds)
+      : document.nodes;
 
   return {
     ...document,
-    nodes: document.nodes.map((item) => {
+    nodes: ordered.map((item) => {
       if (item.id === id) {
         return { ...node, layout: { ...node.layout, direction } };
       }
@@ -356,9 +393,61 @@ export function changeLayoutDirection(
         return item;
       }
 
-      return direction === 'free'
-        ? (replacements.get(item.id) ?? item)
-        : withoutPosition(item);
+      if (direction === 'free') {
+        return replacements.get(item.id) ?? item;
+      }
+
+      return node.layout.direction === 'free' ? withoutPosition(item) : item;
+    }),
+  };
+}
+
+/**
+ * Stretches a stack's flowing children across it, or stops. Stretching gives
+ * every flowing child except circles Fill on the stack's cross axis, so its
+ * size says what is drawn; circles keep their proportions. Stopping gives the
+ * children that fill across the stack the size they have on the canvas.
+ * Absolute children are left alone.
+ */
+export function stretchChildren(
+  document: PageDocument,
+  id: string,
+  stretch: boolean,
+  bounds: LayerBounds,
+): PageDocument {
+  const node = document.nodes.find((item) => item.id === id);
+
+  if (node?.type !== 'rectangle' || node.layout.direction === 'free') {
+    return document;
+  }
+
+  const cross = node.layout.direction === 'vertical' ? 'width' : 'height';
+
+  return {
+    ...document,
+    nodes: document.nodes.map((item) => {
+      if (item.id === id) {
+        return {
+          ...node,
+          layout: { ...node.layout, align: stretch ? 'stretch' : 'start' },
+        };
+      }
+
+      if (item.parentId !== id || item.position || item.type === 'circle') {
+        return item;
+      }
+
+      const { min, max } = item[cross];
+
+      if (stretch) {
+        return { ...item, [cross]: { mode: 'fill', min, max } };
+      }
+
+      const measured = bounds[item.id]?.[cross];
+
+      return item[cross].mode === 'fill' && measured
+        ? { ...item, [cross]: { mode: 'fixed', value: measured, min, max } }
+        : item;
     }),
   };
 }
@@ -369,4 +458,194 @@ export function changeLayoutDirection(
  */
 export function displayNumber(value: number) {
   return Math.round(value * 100) / 100;
+}
+
+/**
+ * Moves nodes into a stack, before its flowing child at `index` or after the
+ * last. The nodes keep their relative order and sizing modes and lose any
+ * position, so they flow. Absolute children don't count towards the index.
+ */
+export function insertIntoStack(
+  document: PageDocument,
+  ids: string[],
+  parentId: string,
+  index: number,
+): PageDocument {
+  const parent = document.nodes.find((node) => node.id === parentId);
+  const moving = new Set(ids);
+
+  if (parent?.type !== 'rectangle' || isFree(parent)) {
+    return document;
+  }
+
+  // A node can't move into itself or its own descendants.
+  for (
+    let ancestor: PageNode | undefined = parent;
+    ancestor;
+    ancestor = document.nodes.find((node) => node.id === ancestor!.parentId)
+  ) {
+    if (moving.has(ancestor.id)) {
+      return document;
+    }
+  }
+
+  const moved = document.nodes
+    .filter((node) => moving.has(node.id) && node.parentId !== null)
+    .map((node) => withoutPosition({ ...node, parentId }));
+
+  if (!moved.length) {
+    return document;
+  }
+
+  const nodes = document.nodes.filter((node) => !moving.has(node.id));
+  const flowing = nodes.filter(
+    (node) => node.parentId === parentId && !node.position,
+  );
+  const before = flowing[index];
+  const lastChild = nodes.findLastIndex((node) => node.parentId === parentId);
+  const at = before
+    ? nodes.indexOf(before)
+    : lastChild >= 0
+      ? lastChild + 1
+      : nodes.indexOf(parent) + 1;
+  nodes.splice(at, 0, ...moved);
+
+  return { ...document, nodes };
+}
+
+/**
+ * A node placed in a free container: at the box, keeping its pins, with fill
+ * sizes fixed at the box's size, since a free parent has no space to share.
+ */
+export function placeInFree(
+  node: PageNode,
+  box: LayerBox,
+  parent: { width: number; height: number },
+): PageNode {
+  const fixed = (size: PageNode['width'], value: number) =>
+    size.mode === 'fill'
+      ? { mode: 'fixed' as const, value: Math.max(0.01, value) }
+      : size;
+
+  return positionAt(
+    {
+      ...node,
+      width: fixed(node.width, box.width),
+      height: fixed(node.height, box.height),
+    },
+    box,
+    parent,
+  );
+}
+
+/**
+ * The sizes a new element takes in a stack: it fits across the stack, takes
+ * its drawn length along it, and text hugs its content. Circles keep their
+ * drawn size.
+ */
+function stackSizes(
+  type: PageNode['type'],
+  direction: 'vertical' | 'horizontal',
+  box: LayerBox,
+): Pick<PageNode, 'width' | 'height'> {
+  const fixed = (value: number) => ({
+    mode: 'fixed' as const,
+    value: Math.max(0.01, value),
+  });
+
+  if (type === 'circle') {
+    return { width: fixed(box.width), height: fixed(box.height) };
+  }
+
+  if (type === 'text') {
+    return direction === 'vertical'
+      ? { width: { mode: 'fill' }, height: { mode: 'hug' } }
+      : { width: { mode: 'hug' }, height: { mode: 'hug' } };
+  }
+
+  return direction === 'vertical'
+    ? { width: { mode: 'fill' }, height: fixed(box.height) }
+    : { width: fixed(box.width), height: { mode: 'fill' } };
+}
+
+/**
+ * Adds an element drawn at a box of its parent. In a stack it flows, sized
+ * for the stack, before the flowing child at `index` or at the end.
+ */
+export function addElement(
+  document: PageDocument,
+  parentId: string,
+  type: PageNode['type'],
+  box: LayerBox,
+  index?: number,
+) {
+  const id = crypto.randomUUID();
+  const size = { mode: 'fixed' as const, value: 1 };
+  const geometry = { id, parentId, width: size, height: size };
+  const created: PageNode =
+    type === 'rectangle'
+      ? { ...geometry, type, layout: emptyLayout, text: '' }
+      : type === 'circle'
+        ? { ...geometry, type }
+        : { ...geometry, type, text: 'New text', variant: 'paragraph' };
+  const parent = document.nodes.find((item) => item.id === parentId);
+
+  if (parent?.type === 'rectangle' && !isFree(parent)) {
+    const node: PageNode = {
+      ...created,
+      ...stackSizes(
+        type,
+        parent.layout.direction === 'horizontal' ? 'horizontal' : 'vertical',
+        box,
+      ),
+    };
+    const added = { ...document, nodes: [...document.nodes, node] };
+
+    return {
+      document:
+        index === undefined
+          ? added
+          : insertIntoStack(added, [id], parentId, index),
+      id,
+    };
+  }
+
+  const node = placeNode(created, parent, box);
+
+  return { document: { ...document, nodes: [...document.nodes, node] }, id };
+}
+
+/**
+ * Moves a flowing child of a stack one place along the stack, when the stack
+ * runs along `axis`. Anything else is left as it is, so the arrow keys across
+ * a stack do nothing.
+ */
+export function moveInFlow(
+  document: PageDocument,
+  id: string,
+  axis: 'vertical' | 'horizontal',
+  step: -1 | 1,
+): PageDocument {
+  const node = document.nodes.find((item) => item.id === id);
+  const parent = document.nodes.find((item) => item.id === node?.parentId);
+
+  if (
+    !node ||
+    node.position ||
+    parent?.type !== 'rectangle' ||
+    parent.layout.direction !== axis
+  ) {
+    return document;
+  }
+
+  const flowing = document.nodes.filter(
+    (item) => item.parentId === parent.id && !item.position,
+  );
+  const index = flowing.indexOf(node) + step;
+
+  if (index < 0 || index >= flowing.length) {
+    return document;
+  }
+
+  return insertIntoStack(document, [id], parent.id, index);
 }

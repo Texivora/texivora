@@ -22,6 +22,7 @@ import { type ReactElement, useState } from 'react';
 import { useWorkspace } from '../../-hooks/workspace';
 import { SettingsLink } from '../../-settings/link';
 import { NewProjectLink } from '../projects/creation/link';
+import { NewTabLink } from '../tabs/new-tab-link';
 import { WorkspaceAvatar } from './workspace-avatar';
 
 export function WorkspaceSwitcher({ children }: { children: ReactElement }) {
@@ -99,15 +100,12 @@ export function WorkspaceSwitcher({ children }: { children: ReactElement }) {
                   </Link>
                 </ContextMenuItem>
                 <ContextMenuItem asChild>
-                  <Link
-                    to='/workspaces/$workspaceId'
-                    params={{ workspaceId: workspace.id }}
-                    target='_blank'
-                    rel='noreferrer'
+                  <NewTabLink
+                    href={`/workspaces/${workspace.id}`}
                     onClick={closeMenus}
                   >
                     Open in new tab
-                  </Link>
+                  </NewTabLink>
                 </ContextMenuItem>
                 <ContextMenuSeparator />
                 <ContextMenuItem asChild>

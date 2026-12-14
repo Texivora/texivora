@@ -9,12 +9,16 @@ function site() {
       ...home.nodes[0]!,
       id: 'about-link',
       parentId: 'root',
+      width: { mode: 'fixed', value: 200 },
+      height: { mode: 'fixed', value: 40 },
       action: { type: 'navigate', pageId: 'about' },
     },
     {
       ...home.nodes[0]!,
       id: 'missing-link',
       parentId: 'root',
+      width: { mode: 'fixed', value: 200 },
+      height: { mode: 'fixed', value: 40 },
       action: { type: 'navigate', pageId: 'deleted' },
     },
   );

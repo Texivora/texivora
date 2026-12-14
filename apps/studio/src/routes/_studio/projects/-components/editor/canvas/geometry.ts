@@ -217,3 +217,228 @@ export function snapMovement(
     guides,
   };
 }
+
+export type ScreenBox = {
+  left: number;
+  top: number;
+  width: number;
+  height: number;
+};
+export type StackDirection = 'vertical' | 'horizontal';
+
+/**
+ * The rows of a stack's flowing children, in order. A vertical stack and a
+ * horizontal stack that doesn't wrap have one; a wrapping horizontal stack
+ * starts a row wherever a child no longer overlaps the row's height.
+ */
+function stackRows(direction: StackDirection, boxes: ScreenBox[]) {
+  if (direction === 'vertical') {
+    return [boxes.map((box, index) => ({ box, index }))];
+  }
+
+  const rows: { box: ScreenBox; index: number }[][] = [];
+
+  boxes.forEach((box, index) => {
+    const row = rows.at(-1);
+    const last = row?.at(-1)?.box;
+
+    if (
+      row &&
+      last &&
+      box.left >= last.left &&
+      box.top < last.top + last.height &&
+      box.top + box.height > last.top
+    ) {
+      row.push({ box, index });
+    } else {
+      rows.push([{ box, index }]);
+    }
+  });
+
+  return rows;
+}
+
+/**
+ * Where a drop at the pointer goes among a stack's flowing children: the
+ * number of children before it. In a wrapping stack, the nearest row is
+ * chosen first.
+ */
+export function insertionIndex(
+  direction: StackDirection,
+  boxes: ScreenBox[],
+  pointer: { x: number; y: number },
+) {
+  if (direction === 'vertical') {
+    return boxes.filter((box) => box.top + box.height / 2 < pointer.y).length;
+  }
+
+  const rows = stackRows(direction, boxes);
+  const row = rows.reduce<(typeof rows)[number] | undefined>(
+    (nearest, candidate) => {
+      if (!nearest) {
+        return candidate;
+      }
+
+      function distance(items: typeof candidate) {
+        const top = Math.min(...items.map((item) => item.box.top));
+        const bottom = Math.max(
+          ...items.map((item) => item.box.top + item.box.height),
+        );
+
+        return pointer.y < top
+          ? top - pointer.y
+          : pointer.y > bottom
+            ? pointer.y - bottom
+            : 0;
+      }
+
+      return distance(candidate) < distance(nearest) ? candidate : nearest;
+    },
+    undefined,
+  );
+
+  if (!row) {
+    return 0;
+  }
+
+  return (
+    row[0]!.index +
+    row.filter((item) => item.box.left + item.box.width / 2 < pointer.x).length
+  );
+}
+
+/**
+ * The line that shows where a drop goes, in screen pixels: across the stack
+ * before the child at `index`, or after the last child. An empty stack shows
+ * it at the start of its content box.
+ */
+export function insertionLine(
+  direction: StackDirection,
+  boxes: ScreenBox[],
+  index: number,
+  content: ScreenBox,
+  pointer: { x: number; y: number },
+): ScreenBox {
+  const thickness = 2;
+  const before = boxes[index];
+  const after = boxes[index - 1];
+
+  if (direction === 'vertical') {
+    const y = before
+      ? before.top
+      : after
+        ? after.top + after.height
+        : content.top;
+
+    return {
+      left: content.left,
+      top: y - thickness / 2,
+      width: content.width,
+      height: thickness,
+    };
+  }
+
+  // Between two rows of a wrapping stack, the line goes on the row nearer
+  // the pointer: after the last child of one, or before the first of the next.
+  function distance(box: ScreenBox) {
+    return Math.abs(pointer.y - (box.top + box.height / 2));
+  }
+
+  const ending =
+    after &&
+    (!before ||
+      (before.left < after.left && distance(after) < distance(before)));
+  const beside = ending ? after : before;
+  const x = ending
+    ? after.left + after.width
+    : before
+      ? before.left
+      : content.left;
+
+  return {
+    left: x - thickness / 2,
+    top: beside ? beside.top : content.top,
+    width: thickness,
+    height: beside ? beside.height : content.height,
+  };
+}
+
+/**
+ * Whether the pointer is in the band along an element's edges, in its parent
+ * stack's direction, where a drop goes beside the element rather than into it.
+ */
+export function inEdgeBand(
+  direction: StackDirection,
+  box: ScreenBox,
+  pointer: { x: number; y: number },
+  band = 8,
+) {
+  const [start, size, at] =
+    direction === 'vertical'
+      ? [box.top, box.height, pointer.y]
+      : [box.left, box.width, pointer.x];
+  // Small elements keep a middle part that still takes drops.
+  const width = Math.min(band, size / 4);
+
+  return at < start + width || at > start + size - width;
+}
+
+function hasArea(box: ScreenBox) {
+  return box.width > 0 && box.height > 0;
+}
+
+/**
+ * The spaces between a stack's flowing children, which the spacing overlay
+ * shades: between neighbours in a row, and between the rows of a wrapping
+ * stack. A vertical stack's gaps span its content's width, like the rows of
+ * a wrapping one.
+ */
+export function gapAreas(
+  direction: StackDirection,
+  boxes: ScreenBox[],
+  content: ScreenBox,
+) {
+  const areas: ScreenBox[] = [];
+
+  if (direction === 'vertical') {
+    boxes.slice(1).forEach((box, index) => {
+      const previous = boxes[index]!;
+      const top = previous.top + previous.height;
+      areas.push({
+        left: content.left,
+        top,
+        width: content.width,
+        height: box.top - top,
+      });
+    });
+
+    return areas.filter(hasArea);
+  }
+
+  const rows = stackRows(direction, boxes);
+
+  rows.forEach((row, rowIndex) => {
+    const top = Math.min(...row.map(({ box }) => box.top));
+    const bottom = Math.max(...row.map(({ box }) => box.top + box.height));
+
+    row.slice(1).forEach(({ box }, index) => {
+      const previous = row[index]!.box;
+      const left = previous.left + previous.width;
+      areas.push({ left, top, width: box.left - left, height: bottom - top });
+    });
+
+    const next = rows[rowIndex + 1];
+
+    if (next) {
+      const nextTop = Math.min(...next.map(({ box }) => box.top));
+      areas.push({
+        left: content.left,
+        top: bottom,
+        width: content.width,
+        height: nextTop - bottom,
+      });
+    }
+  });
+
+  return areas.filter(hasArea);
+}

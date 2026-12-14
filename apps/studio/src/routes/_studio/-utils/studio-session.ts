@@ -24,9 +24,6 @@ const pageSession = z.object({
   /** The selected elements, the last one being the one inspected. */
   selection: z.array(nodeId).max(100).optional(),
   zoom: zoom.optional(),
-  /** The zoom of the page shown beside this one in split view. */
-  sideZoom: zoom.optional(),
-  pane: z.enum(['left', 'right']).optional(),
   /** Unsaved changes, kept while switching tabs and across reloads. */
   draft: pageDraft.optional(),
   /** Where the page's board sits in the overview. */
@@ -35,6 +32,8 @@ const pageSession = z.object({
 const projectSession = z.object({
   sidebar: z.boolean().optional(),
   pages: z.record(z.string(), pageSession).default({}),
+  /** The zoom of each split pane, by Studio tab and pane position. */
+  paneZoom: z.record(z.string(), zoom).optional(),
 });
 const studioSession = z.object({
   projects: z.record(z.string(), projectSession).default({}),
@@ -153,6 +152,25 @@ export function updatePageSession(
     return {
       ...project,
       pages: { ...project.pages, [pageId]: next as PageSession },
+    };
+  });
+}
+
+/**
+ * Keeps the zoom of one split pane, so a page shown twice zooms apart.
+ * Undefined forgets it, fitting the page again.
+ */
+export function updatePaneZoom(
+  projectId: string,
+  paneId: string,
+  next: number | undefined,
+) {
+  updateProjectSession(projectId, (project) => {
+    const { [paneId]: _previous, ...paneZoom } = project.paneZoom ?? {};
+
+    return {
+      ...project,
+      paneZoom: next === undefined ? paneZoom : { ...paneZoom, [paneId]: next },
     };
   });
 }

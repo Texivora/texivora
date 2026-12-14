@@ -15,6 +15,7 @@ import { useElementDrag } from './drag';
 import type { CanvasDraft } from './gestures';
 import { ResizeHandles } from './handles';
 import { RotateHandle } from './rotate-handle';
+import { SpacingOverlay } from './spacing-overlay';
 import { TextEditor } from './text-editor';
 
 export function CanvasElement(props: {
@@ -30,14 +31,16 @@ export function CanvasElement(props: {
   onSelect: (id: string, additive?: boolean) => void;
   selectedIds: string[];
   onSelection?: ((ids: string[]) => void) | undefined;
-  onChangeNodes?: ((nodes: PageNode[]) => void) | undefined;
+  onChangeDocument?:
+    | ((document: PageDocument, focusId: string) => void)
+    | undefined;
   onFollow?: ((pageId: string) => void) | undefined;
   /** The text element being edited in place, if any. */
   editingId?: string | null;
   onEditDone?: ((node: PageNode, text: string) => void) | undefined;
 }) {
   const { node, model, selectedId, preview, tool, draft, onSelect } = props;
-  const { sourceRef, targetRef, dragging, over } = useElementDrag({
+  const { sourceRef, targetRef, dragging, over, line } = useElementDrag({
     ...props,
     enabled:
       !preview &&
@@ -70,6 +73,16 @@ export function CanvasElement(props: {
     !preview &&
     (props.selectedIds.includes(node.id) ||
       (props.selectedIds.length === 0 && selectedId === node.id));
+
+  // A stack chosen on its own shows its padding and gaps on hover.
+  const spacing =
+    !preview &&
+    tool === 'select' &&
+    !dragging &&
+    props.selectedIds.length === 1 &&
+    props.selectedIds[0] === node.id &&
+    node.type === 'rectangle' &&
+    node.layout.direction !== 'free';
 
   // Parts of a closed combined shape are not there to select.
   const hiddenPart = part && !entered && !selected;
@@ -207,6 +220,14 @@ export function CanvasElement(props: {
             .map((child) => (
               <CanvasElement key={child.id} {...props} node={child} />
             ))}
+          {spacing && <SpacingOverlay node={node} model={model} />}
+          {line && (
+            <div
+              data-insertion-line
+              className='pointer-events-none absolute z-10 rounded-full bg-primary'
+              style={line}
+            />
+          )}
           {draft?.creating && draft.parentId === node.id && (
             <div
               data-drawing-preview

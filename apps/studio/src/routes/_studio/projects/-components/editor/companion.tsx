@@ -1,19 +1,16 @@
-import { useForm, useStore } from '@tanstack/react-form';
 import { useQuery } from '@tanstack/react-query';
 import { type PageNode, pageDocument } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import type { getPage } from '../../../../../server/functions';
 import { useStudioTabs } from '../../../-components/tabs/state';
+import { usePageSession } from '../../../-utils/studio-session';
 import {
   pageHistory,
   recordChange,
   setPageHistory,
 } from '../../-utils/history';
-import {
-  addElement,
-  pageFormValues,
-  pageQueryOptions,
-} from '../../-utils/pages';
+import { addElement } from '../../-utils/layers';
+import { pageFormValues, pageQueryOptions } from '../../-utils/pages';
 import { fitCombinedShapes, resizeCombinedShape } from '../../-utils/shapes';
 import { PageCanvas } from './canvas/surface';
 
@@ -27,6 +24,7 @@ export function CompanionBoard({
   tool = 'select',
   editable = false,
   contextMenu = true,
+  focusOnClick = false,
 }: {
   projectId: string;
   partId: string;
@@ -37,8 +35,18 @@ export function CompanionBoard({
   tool?: 'select' | PageNode['type'];
   editable?: boolean;
   contextMenu?: boolean;
+  /** Whether one click focuses the page, as two clicks always do. */
+  focusOnClick?: boolean;
 }) {
   const query = useQuery(pageQueryOptions(projectId, partId, pageId));
+
+  function focusElement(target: EventTarget) {
+    onFocus(
+      target instanceof HTMLElement
+        ? target.closest<HTMLElement>('[data-element-id]')?.dataset.elementId
+        : undefined,
+    );
+  }
 
   return (
     <section aria-label={`Page board ${name}`} className='w-max'>
@@ -54,15 +62,14 @@ export function CompanionBoard({
         </Button>
       )}
       {query.data ? (
+        // Pointer shortcuts to focus the page; keyboards use the pane's
+        // Focus button or the page's Edit link.
+        // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: see above.
         <div
-          onDoubleClick={(event) =>
-            onFocus(
-              event.target instanceof HTMLElement
-                ? event.target.closest<HTMLElement>('[data-element-id]')
-                    ?.dataset.elementId
-                : undefined,
-            )
+          onClick={
+            focusOnClick ? (event) => focusElement(event.target) : undefined
           }
+          onDoubleClick={(event) => focusElement(event.target)}
         >
           <CompanionEditor
             key={pageId}
@@ -113,15 +120,15 @@ function CompanionEditor({
 }) {
   const tabs = useStudioTabs();
   const key = `${initialPage.applicationId}/${initialPage.id}`;
-  const cached = tabs.getDraft(key);
+  // The page's draft is read as it changes, so this board follows edits
+  // made to the same page in another pane.
+  const { draft } = usePageSession(initialPage.applicationId, initialPage.id);
   const saved = pageFormValues(initialPage);
   // Drafts from before page details existed lack them.
-  const baseline = { ...saved, ...cached?.baseline };
-  const revision = cached?.revision ?? initialPage.revision;
-  const form = useForm({
-    defaultValues: { ...baseline, ...cached?.values },
-  });
-  const document = useStore(form.store, (state) => state.values.document);
+  const baseline = { ...saved, ...draft?.baseline };
+  const revision = draft?.revision ?? initialPage.revision;
+  const values = { ...baseline, ...draft?.values };
+  const document = values.document;
 
   function update(next: typeof document, selected?: string) {
     const parsed = pageDocument.safeParse(fitCombinedShapes(next));
@@ -129,9 +136,8 @@ function CompanionEditor({
     if (parsed.success) {
       // Edits here can be undone once this page is the one being edited.
       setPageHistory(key, recordChange(pageHistory(key), document));
-      form.setFieldValue('document', parsed.data);
       tabs.setDraft(key, {
-        values: { ...form.state.values, document: parsed.data },
+        values: { ...values, document: parsed.data },
         baseline,
         revision,
         selection: selected ? [selected] : [],
@@ -151,24 +157,14 @@ function CompanionEditor({
       onSelect={(id) => onFocus(id)}
       label={label}
       scope={`page-editor-${initialPage.id}`}
-      onCreate={(parentId, type, box) => {
-        const result = addElement(document, parentId, type, box);
+      onCreate={(parentId, type, box, index) => {
+        const result = addElement(document, parentId, type, box, index);
         update(result.document, result.id);
 
         return result.id;
       }}
       onChange={(node) => update(resizeCombinedShape(document, node), node.id)}
-      onChangeNodes={(nodes) =>
-        update(
-          {
-            ...document,
-            nodes: document.nodes.map(
-              (node) => nodes.find((item) => item.id === node.id) ?? node,
-            ),
-          },
-          nodes[0]?.id,
-        )
-      }
+      onChangeDocument={(next, focusId) => update(next, focusId)}
     />
   );
 }

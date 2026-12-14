@@ -1,10 +1,14 @@
+import { useQuery } from '@tanstack/react-query';
 import { Link } from '@tanstack/react-router';
 import { isAppPart } from '@texivora/kernel';
 import { DropdownMenuItem } from '@texivora/ui/components/dropdown-menu';
-import { Archive, Pencil } from 'lucide-react';
+import { Archive, Columns2, Pencil, SquareArrowOutUpRight } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { listProjects } from '../../../../../server/functions';
+import { NewTabLink } from '../../../-components/tabs/new-tab-link';
+import { pagesQueryOptions } from '../../-utils/pages';
 import { openParts, partDetails, sortParts } from '../../-utils/parts';
+import { SplitLink } from '../split/split-link';
 import { PartIcon } from './part-icon';
 import {
   PartRow,
@@ -76,23 +80,38 @@ export function PartTree({
                     </PartRowText>
                   </PartRowLabel>
                 )}
-                {manage && (
+                {(manage || (open && isAppPart(part.kind))) && (
                   <PartRowActions aria-label={`${part.name} actions`}>
-                    <DropdownMenuItem className='cursor-pointer' asChild>
-                      <Link
-                        to='.'
-                        search={(previous) => ({
-                          ...previous,
-                          panel: 'rename-part',
-                          part: part.id,
-                        })}
-                      >
-                        <Pencil className='size-4' />
-                        Rename
-                      </Link>
-                    </DropdownMenuItem>
+                    {open && isAppPart(part.kind) && (
+                      <DropdownMenuItem asChild className='cursor-pointer'>
+                        <NewTabLink
+                          href={`/projects/${project.id}/apps/${part.id}`}
+                        >
+                          <SquareArrowOutUpRight className='size-4' />
+                          Open in new tab
+                        </NewTabLink>
+                      </DropdownMenuItem>
+                    )}
+                    {open && isAppPart(part.kind) && (
+                      <AppSplitItem projectId={project.id} partId={part.id} />
+                    )}
+                    {manage && (
+                      <DropdownMenuItem className='cursor-pointer' asChild>
+                        <Link
+                          to='.'
+                          search={(previous) => ({
+                            ...previous,
+                            panel: 'rename-part',
+                            part: part.id,
+                          })}
+                        >
+                          <Pencil className='size-4' />
+                          Rename
+                        </Link>
+                      </DropdownMenuItem>
+                    )}
                     {/* A project keeps at least one open part. */}
-                    {parts.length > 1 && (
+                    {manage && parts.length > 1 && (
                       <DropdownMenuItem className='cursor-pointer' asChild>
                         <Link
                           to='.'
@@ -118,5 +137,35 @@ export function PartTree({
         })}
       </ul>
     </nav>
+  );
+}
+
+/** Opens an app's first page in split view. */
+function AppSplitItem({
+  projectId,
+  partId,
+}: {
+  projectId: string;
+  partId: string;
+}) {
+  // Menu items mount when the menu opens, so pages load only then.
+  const pages = useQuery(pagesQueryOptions(projectId, partId));
+  const first = pages.data?.[0];
+
+  return first ? (
+    <DropdownMenuItem asChild className='cursor-pointer'>
+      <SplitLink
+        projectId={projectId}
+        pane={{ kind: 'page', part: partId, page: first.id }}
+      >
+        <Columns2 className='size-4' />
+        Open in split view
+      </SplitLink>
+    </DropdownMenuItem>
+  ) : (
+    <DropdownMenuItem disabled>
+      <Columns2 className='size-4' />
+      Open in split view
+    </DropdownMenuItem>
   );
 }

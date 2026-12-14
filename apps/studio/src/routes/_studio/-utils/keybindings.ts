@@ -117,6 +117,10 @@ export const {
       { label: 'Distribute vertically', key: 'distributeVertical' },
       { label: 'Delete selection', key: 'Delete' },
       { label: 'Delete selection', key: 'Backspace' },
+      { label: 'Move earlier in a vertical stack', key: 'ArrowUp' },
+      { label: 'Move later in a vertical stack', key: 'ArrowDown' },
+      { label: 'Move earlier in a horizontal stack', key: 'ArrowLeft' },
+      { label: 'Move later in a horizontal stack', key: 'ArrowRight' },
     ],
   },
 });

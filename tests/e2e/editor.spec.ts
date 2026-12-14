@@ -120,9 +120,24 @@ test('page drafts survive settings and reject stale saves from another tab', asy
     await otherContext.close();
   }
 
+  // The header opens the same dialog, and Cancel clears what was typed.
+  const newPageLink = page.getByRole('link', { name: 'New page', exact: true });
+  await newPageLink.hover();
+  await expect(page.getByRole('tooltip')).toContainText('New page in');
+  await newPageLink.click();
+  const newPage = page.getByRole('dialog', { name: 'New page', exact: true });
+  await expect(newPage).toBeVisible();
+  await page.getByLabel('New page name', { exact: true }).fill('Draft');
+  await newPage.getByRole('button', { name: 'Cancel', exact: true }).click();
+  await expect(newPage).toBeHidden();
+  await expect(page).not.toHaveURL(/panel=new-page/);
+
   await showProjectTools(page);
   await page.getByRole('button', { name: 'Add page', exact: true }).click();
   await expect(page).toHaveURL(/panel=new-page/);
+  await expect(page.getByLabel('New page name', { exact: true })).toHaveValue(
+    '',
+  );
   await page.getByLabel('New page name', { exact: true }).fill('About');
   await page.getByRole('button', { name: 'Create page', exact: true }).click();
   await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(
