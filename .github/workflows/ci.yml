@@ -23,6 +23,8 @@ jobs:
       contents: read
       # Reads whether a merged PR head already passed browser tests.
       checks: read
+      # Reads a PR's current base, which can change after the run was triggered.
+      pull-requests: read
     outputs:
       packages: ${{ steps.affected.outputs.packages }}
       e2e: ${{ steps.affected.outputs.e2e }}
@@ -37,13 +39,21 @@ jobs:
           node-version: "24"
           cache: true
       - run: node --test scripts/affected.test.mjs scripts/ci.test.mjs scripts/browser.test.mjs
+      # gh stack opens each PR against main and moves it onto the branch below
+      # a moment later. The event still names main, so the base is read now.
+      - id: base
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.pull_request.number }}
+        run: gh api "repos/$GITHUB_REPOSITORY/pulls/$PR" --jq '"ref=\(.base.ref)\nsha=\(.base.sha)"' | tee -a "$GITHUB_OUTPUT"
       - id: affected
         env:
           # Main and dispatch runs compare validation with validated/main.
           # Deployments retain their separate deployed/<app> retry baselines.
-          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          BASE_SHA: ${{ steps.base.outputs.sha }}
           # A PR stacked on another branch runs browser tests once it targets main.
-          PR_BASE_REF: ${{ github.base_ref }}
+          PR_BASE_REF: ${{ steps.base.outputs.ref }}
           GH_TOKEN: ${{ github.token }}
         run: node scripts/affected.mjs | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
 
@@ -52,7 +62,7 @@ jobs:
       - run: pnpm changeset:check
         if: github.event_name == 'pull_request' && github.head_ref != 'changeset-release/main'
         env:
-          BASE_BRANCH: ${{ github.base_ref }}
+          BASE_BRANCH: ${{ steps.base.outputs.ref }}
 
       - name: Check affected packages
         env:
