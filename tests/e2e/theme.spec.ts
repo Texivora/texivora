@@ -38,12 +38,21 @@ test('an owner edits, keeps, saves and publishes the project theme', async ({
   const button = preview.locator('[data-preview="button"]');
   await expect(button).toHaveCSS('background-color', 'rgb(79, 70, 229)');
 
+  // Only the tokens scroll; the toolbar and the previews stay in view.
+  const save = page.getByRole('button', { name: 'Save theme' });
+  const toolbarTop = (await save.boundingBox())?.y;
+  const previewTop = (await preview.boundingBox())?.y;
+  await page.getByLabel('Color 1 name').hover();
+  await page.mouse.wheel(0, 2000);
+  await expect(page.getByLabel('Color 1 name')).not.toBeInViewport();
+  expect((await save.boundingBox())?.y).toBe(toolbarTop);
+  expect((await preview.boundingBox())?.y).toBe(previewTop);
+
   // Primary is the fifth color. The preview follows as it is typed.
   const primary = page.getByLabel('Color 5 light', { exact: true });
   await expect(page.getByLabel('Color 5 name')).toHaveValue('Primary');
   await primary.fill('#ff0000');
   await expect(button).toHaveCSS('background-color', 'rgb(255, 0, 0)');
-  const save = page.getByRole('button', { name: 'Save theme' });
   await expect(save).toBeEnabled();
 
   // The draft lasts across a reload until it is saved.

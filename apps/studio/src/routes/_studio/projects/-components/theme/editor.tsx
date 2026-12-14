@@ -267,8 +267,12 @@ function ThemeForm({
           </>
         )}
       </div>
-      <div className='grid min-h-0 flex-1 gap-6 overflow-auto p-4 @3xl/pane:grid-cols-[minmax(0,1fr)_20rem]'>
-        <fieldset disabled={!canManage} className='min-w-0 space-y-6'>
+      {/* Side by side, the tokens and the previews scroll on their own, so the previews stay in view. Stacked, they scroll together. */}
+      <div className='grid min-h-0 flex-1 overflow-auto @3xl/pane:grid-cols-[minmax(0,1fr)_21rem] @3xl/pane:grid-rows-[minmax(0,1fr)] @3xl/pane:overflow-hidden'>
+        <fieldset
+          disabled={!canManage}
+          className='min-w-0 space-y-6 p-4 @3xl/pane:overflow-auto'
+        >
           <SiteScheme form={form} />
           <ColorTokens form={form} />
           <NumberTokens form={form} kind='spacing' />
@@ -277,7 +281,10 @@ function ThemeForm({
         </fieldset>
         <form.Subscribe selector={(state) => state.values}>
           {(theme) => (
-            <aside aria-label='Theme preview' className='space-y-3'>
+            <aside
+              aria-label='Theme preview'
+              className='space-y-3 p-4 pt-0 @3xl/pane:overflow-auto @3xl/pane:pt-4 @3xl/pane:pl-0'
+            >
               <ThemePreview theme={theme} scheme='light' />
               <ThemePreview theme={theme} scheme='dark' />
             </aside>
