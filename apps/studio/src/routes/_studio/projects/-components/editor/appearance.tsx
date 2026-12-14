@@ -64,6 +64,7 @@ import {
 import { InspectorSection, InspectorSectionTitle } from './inspector-section';
 import { InspectorSelectTrigger } from './inspector-select-trigger';
 import { NumberInput } from './number-input';
+import { OverrideMarker } from './override-marker';
 import { TokenField } from './token-field';
 import { TokenMenuItem, TokenMenuValue, TokenSwatch } from './token-menu';
 
@@ -170,7 +171,10 @@ export function AppearanceInspector({
         </Alert>
       )}
       <InspectorSection>
-        <InspectorSectionTitle>Appearance</InspectorSectionTitle>
+        <div className='flex items-center'>
+          <InspectorSectionTitle>Appearance</InspectorSectionTitle>
+          <OverrideMarker group='appearance' />
+        </div>
         <InspectorRow>
           <InspectorRowLabel>Fill</InspectorRowLabel>
           <InspectorRowControl>

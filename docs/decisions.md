@@ -1,5 +1,17 @@
 # Decision register
 
+## 2026-12-14 — Responsiveness comes from layouts
+
+Adaptive layouts lead with stacks rather than guessing from free placement. A row that spreads its children apart, or centers them, says how they relate, so on phones it becomes a column with the same alignment and a gap, and on tablets it wraps. Free containers are not turned into stacks in reading order, as the plan first proposed: their children follow their inferred pins and fit the screen. Every page adapts unless its **Adapt automatically** switch is off, which makes page documents version 7. Renderer version 9 gives adapting pages per-class rules and the device's width. Existing releases keep what they published.
+
+## 2026-12-14 — Adaptive layouts
+
+The ten decisions in the [adaptive layouts plan](../plans/adaptive-layouts.md) are confirmed. When a page gets narrower than its base class, it adapts on its own, and the owner's size-class overrides apply on top. Free containers stack in reading order on phones, with overlays kept in place. Horizontal stacks wrap on tablets and stack on phones. Fixed widths that don't fit become fill widths with the old width as a maximum. Large type, gaps and padding scale down. Studio infers pins from where an element is placed, so centered elements stay centered. Adaptation is computed from the base values and never stored. Every page adapts, including existing ones on their next publish, unless the page turns **Adapt automatically** off; that switch makes page documents version 7. No storage or runtime change is made by this entry.
+
+## 2026-12-14 — Editing size classes writes overrides from the resolved page
+
+Studio edits another size class by giving every editor, the canvas, inspector, layers and companion boards, the page as that class resolves, and writing each change back with `editInSizeClass`. The existing editing code therefore needed no per-feature override logic. A changed field goes into the class's override, or leaves it once it matches the class the override cascades from, and fields left alone keep their overrides. An override cannot remove a value, so a cleared fill or border is written as `transparent` or 0. Clearing a field that has no such value, such as a font size, is refused with a message rather than changing the base. Moving an element to a new parent places it anew in every class, because its parent is shared. Deleting in another class asks first and offers to hide the element there. No storage or runtime change is made by this entry: overrides are part of the version 6 page document.
+
 ## 2026-12-14 â€” Browser tests run on two workers
 
 Browser tests ran on one Playwright worker, about 6.5 minutes for the CI set. Two workers sharing one set of local servers collided: test accounts are written to the database by a separate process, and a write from the other worker's server could fail on the lock. Each worker now gets its own Studio, website and sites servers and database (ports `3100 + 10n` to `3102 + 10n`), prepared by `scripts/browser.mjs`, which migrates one database and copies it for the others. A worker's tests still run one at a time against its own servers, so rate-limit and auth tests behave as they did. The CI set takes about 3.7 minutes. `BROWSER_WORKERS` sets the count (default 2, at most 8); more gain little because the servers share the CPU. The apps are built with the first worker's addresses, so tests of links between Studio and the website use the first worker's servers.

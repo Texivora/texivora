@@ -51,6 +51,7 @@
     "@texivora/page-renderer": "workspace:*",
     "@texivora/ui": "workspace:*",
     "better-auth": "^1.7.29",
+    "dequal": "^2.0.3",
     "lucide-react": "^1.84.0",
     "modern-screenshot": "^4.7.0",
     "motion": "^14.14.0",

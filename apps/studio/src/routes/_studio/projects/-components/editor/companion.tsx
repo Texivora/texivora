@@ -12,6 +12,7 @@ import {
 import { addElement } from '../../-utils/layers';
 import { pageFormValues, pageQueryOptions } from '../../-utils/pages';
 import { fitCombinedShapes, resizeCombinedShape } from '../../-utils/shapes';
+import { editInSizeClass } from '../../-utils/size-overrides';
 import { useSizePreview } from './canvas/size';
 import { PageCanvas } from './canvas/surface';
 
@@ -129,15 +130,26 @@ function CompanionEditor({
   const baseline = { ...saved, ...draft?.baseline };
   const revision = draft?.revision ?? initialPage.revision;
   const values = { ...baseline, ...draft?.values };
-  const document = values.document;
+  const source = values.document;
   const sizes = useSizePreview(initialPage.applicationId, initialPage.partId);
+  // The page as the chosen size class shows it; edits write back to source.
+  const document = sizes.preview(source);
 
   function update(next: typeof document, selected?: string) {
-    const parsed = pageDocument.safeParse(fitCombinedShapes(next));
+    const written = editInSizeClass(
+      source,
+      document,
+      fitCombinedShapes(next),
+      sizes.size,
+      sizes.base,
+    );
+    const parsed = written.document
+      ? pageDocument.safeParse(written.document)
+      : undefined;
 
-    if (parsed.success) {
+    if (parsed?.success) {
       // Edits here can be undone once this page is the one being edited.
-      setPageHistory(key, recordChange(pageHistory(key), document));
+      setPageHistory(key, recordChange(pageHistory(key), source));
       tabs.setDraft(key, {
         values: { ...values, document: parsed.data },
         baseline,
@@ -150,10 +162,9 @@ function CompanionEditor({
 
   return (
     <PageCanvas
-      document={sizes.preview(document)}
+      document={document}
       selectedId=''
-      // Other size classes are shown, not edited, until overrides can be written.
-      preview={!editable || sizes.previewing}
+      preview={!editable}
       interactive={false}
       tool={tool}
       contextMenu={contextMenu}

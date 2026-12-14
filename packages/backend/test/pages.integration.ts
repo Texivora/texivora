@@ -434,7 +434,7 @@ it('reads legacy shapes without rewriting revisions and persists current geometr
     document: JSON.stringify(legacy),
   });
   const page = await owner.getPage(project.id, project.id, pageId);
-  expect(page.document.version).toBe(6);
+  expect(page.document.version).toBe(7);
   expect(page.conversionNotes).toEqual([]);
   expect(page.document.nodes[1]).toMatchObject({
     type: 'rectangle',
@@ -532,7 +532,7 @@ it('converts a stored version 3 page on read and reports what it could not keep'
 
   const page = await owner.getPage(project.id, project.id, pageId);
 
-  expect(page.document.version).toBe(6);
+  expect(page.document.version).toBe(7);
   expect(page.document.nodes[1]).toMatchObject({
     position: { x: 40, y: 60 },
     width: { mode: 'fixed', value: 600 },

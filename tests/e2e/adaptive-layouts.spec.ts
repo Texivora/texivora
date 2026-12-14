@@ -1,0 +1,124 @@
+import { expect, test } from '@playwright/test';
+import { sitesOrigin } from '../../scripts/browser-config.mjs';
+import {
+  createAccount,
+  createApplication,
+  createWorkspace,
+  dismissPublishOffer,
+  freePage,
+  pageWidth,
+  placeElement,
+  selectedNodeId,
+} from './helpers';
+
+test('a spread out row adapts to phones on its own and on the published site', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120000);
+  await createAccount(
+    page,
+    `adaptive-${crypto.randomUUID()}@example.test`,
+    'Adaptive owner',
+  );
+  const workspace = await createWorkspace(page, 'Adaptive workspace');
+  await createApplication(page, workspace, 'Adaptive test');
+  const canvas = page.getByLabel('Page canvas', { exact: true });
+  const root = canvas.locator('[data-element-id="root"]');
+  const inspector = page.getByRole('complementary', {
+    name: 'Element inspector',
+    exact: true,
+  });
+  const sizes = page.getByRole('radiogroup', { name: 'Size class' });
+  await freePage(page);
+
+  // A 924 pixel row in the middle of the desktop page, its two squares
+  // spread apart.
+  await placeElement(page, 'Rectangle', 258, 100, 924, 600);
+  const rowId = (await selectedNodeId(page))!;
+  const row = canvas.locator(`[data-node-children="${rowId}"]`);
+  await inspector.getByRole('radio', { name: 'Horizontal' }).click();
+  await inspector.getByRole('switch', { name: 'Space between' }).click();
+  await placeElement(page, 'Rectangle', 300, 200, 272, 272);
+  await placeElement(page, 'Rectangle', 800, 200, 272, 272);
+  await expect(row.locator(':scope > [data-element-id]')).toHaveCount(2);
+  await expect(row).toHaveCSS('flex-direction', 'row');
+
+  // Phones get a column that fits the screen, with nothing set by hand.
+  await sizes.getByRole('radio', { name: 'Phone' }).click();
+  await expect.poll(() => pageWidth(root)).toBe(393);
+  await expect(row).toHaveCSS('flex-direction', 'column');
+  await expect
+    .poll(() =>
+      canvas
+        .locator(`[data-element-id="${rowId}"]`)
+        .evaluate((element) => (element as HTMLElement).offsetWidth),
+    )
+    .toBeLessThanOrEqual(393);
+
+  // The inspector says so, and can keep the desktop layout instead.
+  // The column's empty right side, beside its squares.
+  const rowElement = canvas.locator(`[data-element-id="${rowId}"]`);
+  const rowBox = (await rowElement.boundingBox())!;
+  await page.mouse.click(rowBox.x + rowBox.width - 4, rowBox.y + 4);
+  await expect.poll(() => selectedNodeId(page)).toBe(rowId);
+  await inspector
+    .getByRole('button', { name: 'Layout adapted for Phone' })
+    .click();
+  await page.getByRole('menuitem', { name: 'Keep Desktop values' }).click();
+  await expect(row).toHaveCSS('flex-direction', 'row');
+  await inspector
+    .getByRole('button', { name: 'Layout changed on Phone' })
+    .click();
+  await page.getByRole('menuitem', { name: 'Reset to automatic' }).click();
+  await expect(row).toHaveCSS('flex-direction', 'column');
+
+  await sizes.getByRole('radio', { name: 'Desktop (designed for)' }).click();
+  await expect(row).toHaveCSS('flex-direction', 'row');
+  await page.getByRole('button', { name: 'Save page', exact: true }).click();
+  await dismissPublishOffer(page);
+  const slug = `adaptive-${crypto.randomUUID().slice(0, 8)}`;
+  await page.keyboard.press('Control+Alt+p');
+  const dialog = page.getByRole('dialog', { name: 'Publish' });
+  await dialog.getByLabel('Site address').fill(slug);
+  await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
+  await expect(page.getByText('Site published', { exact: true })).toBeVisible();
+
+  // On a phone, the squares sit one above the other inside the screen,
+  // keeping the height they filled in the row.
+  const phone = await browser.newPage({
+    viewport: { width: 393, height: 852 },
+  });
+  await phone.goto(`http://${slug}.localhost:${new URL(sitesOrigin).port}`);
+  await expect(phone.locator('body')).toBeVisible();
+  const squares = await phone.locator('div').evaluateAll((elements) =>
+    elements
+      .map((element) => element.getBoundingClientRect())
+      .filter(
+        (box) =>
+          Math.round(box.width) === 272 && Math.round(box.height) === 600,
+      )
+      .map((box) => ({
+        x: box.x,
+        y: box.y,
+        right: box.right,
+        height: box.height,
+      })),
+  );
+  // Each element is an outer box and its content box; count each square once.
+  const distinct = squares.filter(
+    (square, index) =>
+      squares.findIndex((other) => other.y === square.y) === index,
+  );
+  expect(distinct).toHaveLength(2);
+  expect(distinct[1]!.y).toBeGreaterThanOrEqual(
+    distinct[0]!.y + distinct[0]!.height,
+  );
+
+  for (const square of distinct) {
+    expect(square.x).toBeGreaterThanOrEqual(0);
+    expect(square.right).toBeLessThanOrEqual(393);
+  }
+
+  await phone.close();
+});

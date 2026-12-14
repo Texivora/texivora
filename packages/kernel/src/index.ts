@@ -1,3 +1,4 @@
+export { adaptDocument, adapts } from './adapt';
 export {
   appearanceInput,
   applicationIconShape,

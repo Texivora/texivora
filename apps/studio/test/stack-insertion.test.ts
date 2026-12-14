@@ -350,7 +350,8 @@ describe('publishing an edited stack', () => {
     expect(rule('c', 'stack')).toContain('flex-direction:column');
     expect(rule('e', 'loose')).toContain('position:relative');
     expect(rule('e', 'c')).toContain('position:absolute');
-    expect(rule('e', 'c')).toContain('left:340px');
+    // Placed near the right edge, it is pinned there.
+    expect(rule('e', 'c')).toContain('right:10px');
   });
 });
 

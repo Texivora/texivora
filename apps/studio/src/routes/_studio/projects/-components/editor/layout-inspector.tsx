@@ -21,6 +21,7 @@ import {
   InspectorRowLabel,
 } from './inspector-row';
 import { InspectorSection, InspectorSectionTitle } from './inspector-section';
+import { OverrideMarker } from './override-marker';
 import { SpacingInput } from './size';
 import { TokenField } from './token-field';
 import { TokenMenuValue } from './token-menu';
@@ -126,7 +127,10 @@ export function LayoutInspector({
 
   return (
     <InspectorSection>
-      <InspectorSectionTitle>Layout</InspectorSectionTitle>
+      <div className='flex items-center'>
+        <InspectorSectionTitle>Layout</InspectorSectionTitle>
+        <OverrideMarker group='layout' />
+      </div>
       <InspectorRow>
         <InspectorRowLabel>Direction</InspectorRowLabel>
         <InspectorRowControl>

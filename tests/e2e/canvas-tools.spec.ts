@@ -132,23 +132,20 @@ test('adds and edits text in place, aligns, pins and switches frames', async ({
     ),
   ).toBeLessThanOrEqual(0);
 
-  // Alignment from the inspector and from the keyboard.
+  // Alignment from the inspector and from the keyboard. Centering pins the
+  // element to the center, so it stays centered at every width.
   await inspector
     .getByRole('button', { name: 'Align horizontal centers', exact: true })
     .click();
   await expect(inspector.getByLabel('Position X', { exact: true })).toHaveValue(
-    '600',
+    '0',
   );
+  await expect(
+    inspector.getByRole('combobox', { name: 'Pin horizontally' }),
+  ).toHaveText('Center');
   await canvas.focus();
   await page.keyboard.press('Alt+w');
   await expect(inspector.getByLabel('Position Y', { exact: true })).toHaveValue(
-    '0',
-  );
-
-  // Pinning to the center keeps the element where it is.
-  await inspector.getByRole('combobox', { name: 'Pin horizontally' }).click();
-  await page.getByRole('option', { name: 'Center', exact: true }).click();
-  await expect(inspector.getByLabel('Position X', { exact: true })).toHaveValue(
     '0',
   );
   expect(Math.abs((await center(text)) - (await center(root)))).toBeLessThan(1);

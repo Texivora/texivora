@@ -76,13 +76,26 @@ function viewport(document: PageDocument, base?: 'compact' | 'expanded') {
 }
 
 describe('size-class overrides', () => {
-  it('adds no media queries and keeps scaling a page without overrides', () => {
-    const { css } = renderPage(page({}), { fillWindow: true });
+  it('adds no media queries and keeps scaling a page that does not adapt', () => {
+    const fixed = { ...page({}), adapt: false };
+    const { css } = renderPage(fixed, { fillWindow: true });
 
     expect(css).not.toContain('@media');
-    expect(viewport(page({}))).toBe('width=1440');
+    expect(viewport(fixed)).toBe('width=1440');
     // Phone-first apps lay out for the phone's width.
-    expect(viewport(page({}), 'compact')).toBe('width=device-width');
+    expect(viewport(fixed, 'compact')).toBe('width=device-width');
+  });
+
+  it('adapts a page without overrides to tablets and phones', () => {
+    const document = page({});
+    const { css } = renderPage(document, { fillWindow: true });
+    const row = document.nodes.findIndex((node) => node.id === 'row');
+
+    expect(queryRules(css, expanded)).toContain('flex-direction:row');
+    expect(queryRules(css, medium)).toContain('flex-wrap:wrap');
+    expect(queryRules(css, compact)).toContain(`.c${row}{`);
+    expect(queryRules(css, compact)).toContain('flex-direction:column');
+    expect(viewport(document)).toBe('width=device-width');
   });
 
   it('gives an overridden element one rule per size class', () => {

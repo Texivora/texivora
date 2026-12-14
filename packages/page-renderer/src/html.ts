@@ -1,4 +1,5 @@
 import {
+  adapts,
   type BaseSizeClass,
   type PageAction,
   type PageDocument,
@@ -87,11 +88,15 @@ function sizeQuery(size: SizeClass) {
 
 /**
  * Whether a page changes anything for a size class other than its base, so
- * it lays out for the window's width instead of scaling its frame.
+ * it lays out for the window's width instead of scaling its frame: it adapts
+ * to narrower classes on its own, or has overrides for another class.
  */
 export function adaptsToSize(document: PageDocument, base: BaseSizeClass) {
-  return document.nodes.some((node) =>
-    Object.keys(node.overrides ?? {}).some((size) => size !== base),
+  return (
+    adapts(document, 'compact', base) ||
+    document.nodes.some((node) =>
+      Object.keys(node.overrides ?? {}).some((size) => size !== base),
+    )
   );
 }
 
