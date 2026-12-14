@@ -76,7 +76,8 @@ export function PublishButton({
         className='cursor-pointer'
       >
         <Globe className='size-4' />
-        <span className='hidden md:inline'>Publish</span>
+        {/* Smaller headers keep only the icon. */}
+        <span className='hidden lg:inline'>Publish</span>
         {auto && (
           <Tooltip>
             <TooltipTrigger asChild>

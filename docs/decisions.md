@@ -1,5 +1,9 @@
 # Decision register
 
+## 2026-12-14 — Size-class overrides
+
+The nine decisions in the [size-class overrides plan](../plans/size-class-overrides.md) are confirmed. An element keeps base values and can override them for the other size classes. The base class follows the app's kind: web apps are desktop-first and mobile apps and extensions phone-first, and overrides cascade away from the base, as desktop-first CSS does. Overrides change sizing, position, layout, appearance, rotation and visibility, never an element's type, parent, order, text or action, so every class shows the same content in the same order. They merge field by field, can refer to theme tokens, and make page documents version 6 so a code rollback rejects them. Elements gain `hidden`. Published pages keep scaling on phones until they adapt, so live sites don't change. Adding or deleting an element affects every class, and deleting offers to hide the element in the current class instead. No storage or runtime change is made by this entry.
+
 ## 2026-12-14 — Browser tests run on Blacksmith
 
 December's Actions usage passed the Team plan's 3,000 included minutes in two weeks, and the $5 Actions budget was nearly spent. Browser tests are about half of CI's minutes, so the `Browser tests` job runs on a Blacksmith runner (`blacksmith-2vcpu-ubuntu-2604`, matching the hosted Ubuntu 26.04 image) and uses Blacksmith's 3,000 free minutes a month per organization. Checks, deploys and Pullfrog stay on GitHub-hosted runners within the included minutes. Blacksmith's GitHub App must be installed on the repository first, or the job waits for a runner that never comes. Blacksmith runs the job on its machines, so it sees the checked-out code and the job's environment, as GitHub's runners do; the job uses no deploy credentials. Reverting is changing `runs-on` back to `ubuntu-latest`.

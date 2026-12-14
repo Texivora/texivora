@@ -177,7 +177,7 @@ describe('page documents', () => {
 
     expect(converted.success && converted.notes).toHaveLength(3);
     expect(current).toMatchObject({ success: true, notes: [] });
-    expect(pageDocument.parse(positioned).version).toBe(5);
+    expect(pageDocument.parse(positioned).version).toBe(6);
     expect(readPageDocument({ version: 9, nodes: [] }).success).toBe(false);
   });
 
@@ -205,7 +205,7 @@ describe('page documents', () => {
       ...placedGeometry({ x: 10, y: 20, width: 100, height: 50 }),
     };
     const valid = (nodes: unknown[]) =>
-      currentPageDocument.safeParse({ version: 5, nodes }).success;
+      currentPageDocument.safeParse({ version: 6, nodes }).success;
 
     expect(valid([root, child])).toBe(true);
 
@@ -245,16 +245,19 @@ describe('page documents', () => {
     expect(valid([root, root])).toBe(false);
   });
 
-  it('reads version 4 pages unchanged and takes theme tokens from version 5', () => {
+  it('reads version 4 and 5 pages unchanged and takes theme tokens from version 5', () => {
     const document = createPageDocument();
-    const stored = { ...document, version: 4 };
 
-    expect(pageDocument.parse(stored)).toEqual(document);
-    expect(readPageDocument(stored)).toEqual({
-      success: true,
-      document,
-      notes: [],
-    });
+    for (const version of [4, 5]) {
+      const stored = { ...document, version };
+
+      expect(pageDocument.parse(stored)).toEqual(document);
+      expect(readPageDocument(stored)).toEqual({
+        success: true,
+        document,
+        notes: [],
+      });
+    }
 
     const root = document.nodes[0]!;
     const themed = {
@@ -272,7 +275,7 @@ describe('page documents', () => {
       },
     };
     const valid = (node: unknown) =>
-      currentPageDocument.safeParse({ version: 5, nodes: [node] }).success;
+      currentPageDocument.safeParse({ version: 6, nodes: [node] }).success;
 
     expect(valid(themed)).toBe(true);
     expect(

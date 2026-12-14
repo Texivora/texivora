@@ -169,7 +169,7 @@ Each slice is one stacked pull request with its own changeset, tests and docs.
 1. **Format version 4.** The kernel schema, conversion from version 3 with a report, the web translator and Studio reading and saving version 4. Converted pages must look the same in Studio preview and in published output. Snapshot and conversion tests cover every version 3 feature.
 2. **Auto-layout editing.** Stack and free containers in the canvas: dragging to reorder within stacks, fill, hug and fixed controls, alignment and padding controls, absolute positioning with anchors, and snapping that understands stacks. New pages default to a vertical stack. This slice changes the editor the most. The [auto-layout editing plan](auto-layout-editing.md) details it.
 3. **Theme and tokens.** The project theme document, a theme editor and token pickers in the inspector, with light and dark previews. The [theme and tokens plan](theme-and-tokens.md) details it.
-4. **Size-class overrides.** Size-class switching in the canvas, override editing in the inspector, and override output in the web translator.
+4. **Size-class overrides.** Size-class switching in the canvas, override editing in the inspector, and override output in the web translator. The [size-class overrides plan](size-class-overrides.md) details it.
 5. **Target capabilities.** The capability table, build validation in publishing, and the translator contract written down for later targets.
 
 ## Status

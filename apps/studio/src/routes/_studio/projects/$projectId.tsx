@@ -10,13 +10,27 @@ import {
   useNavigate,
   useParams,
 } from '@tanstack/react-router';
+import {
+  type BaseSizeClass,
+  baseSizeClass,
+  isAppPart,
+  type SizeClass,
+  sizeClass,
+  sizeClassOrder,
+} from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@texivora/ui/components/dropdown-menu';
+import {
+  SegmentedControl,
+  SegmentedControlItem,
+} from '@texivora/ui/components/segmented-control';
 import {
   Tooltip,
   TooltipContent,
@@ -26,12 +40,15 @@ import { cn } from '@texivora/ui/lib/utils';
 import {
   ExternalLink,
   FilePlus,
+  Monitor,
   Moon,
   MoreHorizontal,
   PanelLeft,
   Settings2,
   Share2,
+  Smartphone,
   Sun,
+  Tablet,
 } from 'lucide-react';
 import { DndProvider } from 'react-dnd';
 import { MultiBackend } from 'react-dnd-multi-backend';
@@ -63,7 +80,14 @@ import {
   selectedApp,
   selectedWebApp,
 } from './-utils/parts';
+import { sizeClassLabels } from './-utils/size-preview';
 import { decodePane, noSplit, splitKeys, splitSearch } from './-utils/split';
+
+const sizeClassIcons = {
+  compact: Smartphone,
+  medium: Tablet,
+  expanded: Monitor,
+} as const satisfies Record<SizeClass, unknown>;
 
 const searchSchema = z.object({
   panel: z
@@ -81,13 +105,17 @@ const searchSchema = z.object({
   part: z.string().optional().catch(undefined),
   // The color scheme canvases show; the site's own when unset.
   scheme: z.enum(['light', 'dark']).optional().catch(undefined),
+  // The size class canvases show; each app's base when unset.
+  size: sizeClass.optional().catch(undefined),
   ...splitSearch.shape,
 });
 
 export const Route = createFileRoute('/_studio/projects/$projectId')({
   validateSearch: searchSchema,
   // A split stays open while moving around the project.
-  search: { middlewares: [retainSearchParams([...splitKeys, 'scheme'])] },
+  search: {
+    middlewares: [retainSearchParams([...splitKeys, 'scheme', 'size'])],
+  },
   beforeLoad: ({ context, params, search }) => {
     const project = context.queryClient
       .getQueryData<{ id: string; parts: { id: string }[] }[]>(
@@ -167,11 +195,91 @@ function CanvasSchemeToggle() {
   );
 }
 
+/**
+ * Shows an app's canvases in another size class. The class the app is
+ * designed in is marked, and choosing it clears the choice.
+ */
+function CanvasSizeSwitcher({ base }: { base: BaseSizeClass }) {
+  const { size } = Route.useSearch();
+  const navigate = useNavigate();
+  const shown = size ?? base;
+  const ShownIcon = sizeClassIcons[shown];
+
+  function choose(next: string) {
+    void navigate({
+      to: '.',
+      resetScroll: false,
+      search: (previous) => ({
+        ...previous,
+        size: next === base ? undefined : sizeClass.parse(next),
+      }),
+    });
+  }
+
+  function label(item: SizeClass) {
+    return `${sizeClassLabels[item]}${item === base ? ' (designed for)' : ''}`;
+  }
+
+  return (
+    <>
+      <SegmentedControl
+        aria-label='Size class'
+        value={shown}
+        onValueChange={choose}
+        className='hidden lg:flex'
+      >
+        {sizeClassOrder(base).map((item) => {
+          const Icon = sizeClassIcons[item];
+
+          return (
+            <Tooltip key={item}>
+              <TooltipTrigger asChild>
+                <SegmentedControlItem value={item} aria-label={label(item)}>
+                  <Icon />
+                </SegmentedControlItem>
+              </TooltipTrigger>
+              <TooltipContent>{label(item)}</TooltipContent>
+            </Tooltip>
+          );
+        })}
+      </SegmentedControl>
+      {/* Smaller headers keep only the shown class's icon. */}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon-sm'
+            aria-label={`Size class: ${sizeClassLabels[shown]}`}
+            className='cursor-pointer lg:hidden'
+          >
+            <ShownIcon />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align='end'>
+          <DropdownMenuRadioGroup value={shown} onValueChange={choose}>
+            {sizeClassOrder(base).map((item) => {
+              const Icon = sizeClassIcons[item];
+
+              return (
+                <DropdownMenuRadioItem key={item} value={item}>
+                  <Icon />
+                  {label(item)}
+                </DropdownMenuRadioItem>
+              );
+            })}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
+  );
+}
+
 function Project() {
   const { projectId } = Route.useParams();
   // The header acts on the open app, or the first app outside one.
   const { partId } = useParams({ strict: false });
-  const { panel, part, scheme } = Route.useSearch();
+  const { panel, part, scheme, size } = Route.useSearch();
   const navigate = useNavigate();
   const initialData = Route.useLoaderData();
   const settingsOpen = useLocation({
@@ -257,7 +365,7 @@ function Project() {
   return (
     // Every canvas in the project, in any pane, shares one drag and drop context.
     <DndProvider backend={MultiBackend} options={canvasBackends}>
-      <ProjectCanvasTheme projectId={project.id} scheme={scheme}>
+      <ProjectCanvasTheme projectId={project.id} scheme={scheme} size={size}>
         <section className='h-full min-h-0 min-w-0 overflow-hidden'>
           {!sidebarVisible && <h1 className='sr-only'>{project.name}</h1>}
           <aside
@@ -288,6 +396,9 @@ function Project() {
             </Button>
           </StudioHeaderSlot>
           <StudioHeaderSlot name='actions'>
+            {partId && app && isAppPart(app.kind) && (
+              <CanvasSizeSwitcher base={baseSizeClass(app.kind)} />
+            )}
             {contentOpen && <CanvasSchemeToggle />}
             {canManage && app && (
               <Tooltip>

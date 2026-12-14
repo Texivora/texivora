@@ -12,6 +12,7 @@ import {
 import { addElement } from '../../-utils/layers';
 import { pageFormValues, pageQueryOptions } from '../../-utils/pages';
 import { fitCombinedShapes, resizeCombinedShape } from '../../-utils/shapes';
+import { useSizePreview } from './canvas/size';
 import { PageCanvas } from './canvas/surface';
 
 export function CompanionBoard({
@@ -129,6 +130,7 @@ function CompanionEditor({
   const revision = draft?.revision ?? initialPage.revision;
   const values = { ...baseline, ...draft?.values };
   const document = values.document;
+  const sizes = useSizePreview(initialPage.applicationId, initialPage.partId);
 
   function update(next: typeof document, selected?: string) {
     const parsed = pageDocument.safeParse(fitCombinedShapes(next));
@@ -148,9 +150,10 @@ function CompanionEditor({
 
   return (
     <PageCanvas
-      document={document}
+      document={sizes.preview(document)}
       selectedId=''
-      preview={!editable}
+      // Other size classes are shown, not edited, until overrides can be written.
+      preview={!editable || sizes.previewing}
       interactive={false}
       tool={tool}
       contextMenu={contextMenu}

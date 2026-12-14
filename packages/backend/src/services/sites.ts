@@ -9,6 +9,7 @@ import {
 } from '@texivora/database/schema';
 import {
   AccessDeniedError,
+  baseSizeClass,
   InvalidPageLinkError,
   missingTokens,
   PlatformError,
@@ -245,6 +246,8 @@ const makeSites = Effect.gen(function* () {
         description: page.description,
       })),
       theme: theme.theme,
+      // Sites publish web apps, which are designed desktop-first.
+      base: baseSizeClass('web'),
     });
     const releaseId = crypto.randomUUID();
     const size = files.reduce(
