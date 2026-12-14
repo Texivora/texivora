@@ -34,10 +34,14 @@ function position(document: ReturnType<typeof page>, id: string) {
 }
 
 describe('arrangeLayers', () => {
-  it('aligns one element to its parent', () => {
+  it('aligns one element to its parent, pinning it to the center', () => {
     const result = arrangeLayers(page(), ['a'], 'align-center', bounds);
 
-    expect(position(result, 'a')).toMatchObject({ x: 670, y: 40 });
+    expect(position(result, 'a')).toMatchObject({
+      x: 0,
+      y: 40,
+      horizontal: 'center',
+    });
   });
 
   it('aligns several elements to the box around them', () => {

@@ -5,6 +5,7 @@ import {
   type PageDocument,
   type PageLayout,
   type PageNode,
+  type PagePosition,
   placedGeometry,
 } from '@texivora/kernel';
 import { selectionRoots } from './selection';
@@ -65,22 +66,77 @@ export function placeNode(
       };
 }
 
+/** How close, in logical pixels, an element's center counts as centered. */
+const centerTolerance = 8;
+
+/** The insets an element spanning its parent may keep on each side. */
+const stretchInset = 48;
+
 /**
- * A node placed with its box at a point of its free parent, keeping its size
- * and anchors. The box and parent size are in logical pixels.
+ * The horizontal pin an element gets from where it sits in its parent, so it
+ * stays there as the page's width changes: centered elements to the center,
+ * ones near the right edge to the right, and ones spanning the width to both
+ * sides. Only the default left pin is inferred; a pin the owner chose stays.
+ */
+export function inferredHorizontalPin(
+  current: PagePosition['horizontal'] | undefined,
+  box: LayerBox,
+  parentWidth: number,
+): PagePosition['horizontal'] {
+  if ((current ?? 'left') !== 'left' || parentWidth <= 0) {
+    return current ?? 'left';
+  }
+
+  const right = parentWidth - box.x - box.width;
+
+  // Spanning the width wins over being centered, which such elements are too.
+  if (
+    box.width >= parentWidth * 0.6 &&
+    box.x <= stretchInset &&
+    right <= stretchInset
+  ) {
+    return 'stretch';
+  }
+
+  if (Math.abs(box.x + box.width / 2 - parentWidth / 2) <= centerTolerance) {
+    return 'center';
+  }
+
+  if (right < box.x && box.x + box.width / 2 > (parentWidth * 2) / 3) {
+    return 'right';
+  }
+
+  return 'left';
+}
+
+/**
+ * A node placed with its box at a point of its free parent, keeping its size.
+ * Its horizontal pin follows where it lands unless the owner chose one, and
+ * an element pinned to the center sits exactly on it. The box and parent size
+ * are in logical pixels.
  */
 export function positionAt(
   node: PageNode,
   box: LayerBox,
   parent: { width: number; height: number },
 ): PageNode {
+  const horizontal = inferredHorizontalPin(
+    node.position?.horizontal,
+    box,
+    parent.width,
+  );
+  const position = anchoredPosition(
+    { horizontal, vertical: node.position?.vertical ?? 'top' },
+    box,
+    parent,
+  );
+
   return {
     ...node,
-    position: anchoredPosition(
-      node.position ?? { horizontal: 'left', vertical: 'top' },
-      box,
-      parent,
-    ),
+    position:
+      horizontal === 'center' && node.position?.horizontal !== 'center'
+        ? { ...position, x: 0 }
+        : position,
   };
 }
 
@@ -610,7 +666,17 @@ export function addElement(
     };
   }
 
-  const node = placeNode(created, parent, box);
+  const placed = placeNode(created, parent, box);
+  // A parent of known width, such as the page's frame, pins the new element
+  // where it lands, as moving it would.
+  const node =
+    parent?.width.mode === 'fixed' && placed.position
+      ? positionAt(
+          placed,
+          { ...box, x: placed.position.x, y: placed.position.y },
+          { width: parent.width.value, height: 0 },
+        )
+      : placed;
 
   return { document: { ...document, nodes: [...document.nodes, node] }, id };
 }

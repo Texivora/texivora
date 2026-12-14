@@ -60,6 +60,10 @@ Each step is one stacked pull request with its own changeset, tests and docs.
 3. **Web translator.** Renderer version 9, token and text-style scaling, and the viewport rule. Snapshot tests per class, and a byte-identical test for pages with the switch off.
 4. **Studio.** Adapted markers, the page switch, and browser tests: a desktop page with a centered hero, a three-column row and a free section, checked on Tablet and Phone in Studio and on the published site.
 
+## Status
+
+Step 1 is implemented for horizontal pins: `positionAt` and `addElement` in `apps/studio/src/routes/_studio/projects/-utils/layers.ts` infer them through `inferredHorizontalPin`, and aligning an element to its parent's center pins it there. A new element is pinned when its parent has a known width, such as the page's frame; otherwise its first move pins it. Vertical pins stay as placed for now: a page's height follows its content, so pinning to the bottom or center would move elements as content is added.
+
 ## Risks
 
 - **Existing pages change on their next publish.** Most should improve. An owner who wants the old behavior turns the page's switch off. The release history keeps what was live.
