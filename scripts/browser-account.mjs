@@ -24,7 +24,12 @@ export async function browserAccount(email, name) {
     );
   }
 
-  const configPath = path.join(directory, 'studio', 'wrangler.json');
+  // Each Playwright worker has its own servers and database; see browser.mjs.
+  const workerDirectory = path.join(
+    directory,
+    String(Number(process.env.TEST_PARALLEL_INDEX ?? 0)),
+  );
+  const configPath = path.join(workerDirectory, 'studio', 'wrangler.json');
   const config = JSON.parse(readFileSync(configPath, 'utf8'));
 
   if (
@@ -44,7 +49,7 @@ export async function browserAccount(email, name) {
   );
   const proxy = await getPlatformProxy({
     configPath,
-    persist: { path: path.join(directory, 'state', 'studio', 'v3') },
+    persist: { path: path.join(workerDirectory, 'state', 'studio', 'v3') },
     remoteBindings: false,
   });
   const id = randomUUID();
@@ -69,7 +74,7 @@ export async function browserAccount(email, name) {
   }
 
   const variables = readFileSync(
-    path.join(directory, 'studio', '.dev.vars'),
+    path.join(workerDirectory, 'studio', '.dev.vars'),
     'utf8',
   );
   const secret = JSON.parse(

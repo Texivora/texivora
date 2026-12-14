@@ -1,5 +1,9 @@
 # Decision register
 
+## 2026-12-14 — Browser tests run on two workers
+
+Browser tests ran on one Playwright worker, about 6.5 minutes for the CI set. Two workers sharing one set of local servers collided: test accounts are written to the database by a separate process, and a write from the other worker's server could fail on the lock. Each worker now gets its own Studio, website and sites servers and database (ports `3100 + 10n` to `3102 + 10n`), prepared by `scripts/browser.mjs`, which migrates one database and copies it for the others. A worker's tests still run one at a time against its own servers, so rate-limit and auth tests behave as they did. The CI set takes about 3.7 minutes. `BROWSER_WORKERS` sets the count (default 2, at most 8); more gain little because the servers share the CPU. The apps are built with the first worker's addresses, so tests of links between Studio and the website use the first worker's servers.
+
 ## 2026-12-14 — Size-class overrides
 
 The nine decisions in the [size-class overrides plan](../plans/size-class-overrides.md) are confirmed. An element keeps base values and can override them for the other size classes. The base class follows the app's kind: web apps are desktop-first and mobile apps and extensions phone-first, and overrides cascade away from the base, as desktop-first CSS does. Overrides change sizing, position, layout, appearance, rotation and visibility, never an element's type, parent, order, text or action, so every class shows the same content in the same order. They merge field by field, can refer to theme tokens, and make page documents version 6 so a code rollback rejects them. Elements gain `hidden`. Published pages keep scaling on phones until they adapt, so live sites don't change. Adding or deleting an element affects every class, and deleting offers to hide the element in the current class instead. No storage or runtime change is made by this entry.

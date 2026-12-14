@@ -3,7 +3,9 @@ import path from 'node:path';
 import { test } from 'node:test';
 import { browserAccount } from './browser-account.mjs';
 import {
+  browserOrigins,
   browserWorkerConfig,
+  browserWorkers,
   sitesOrigin,
   sitesWorkerConfig,
   studioOrigin,
@@ -75,6 +77,50 @@ test('the sites Worker shares only Studio test storage', () => {
     studio.vars.SITES_URL,
     `http://{slug}.localhost:${new URL(sitesOrigin).port}`,
   );
+});
+
+test('each worker gets its own servers and Studio settings', () => {
+  const first = browserOrigins(0);
+  const second = browserOrigins(1);
+  const ports = [first, second].flatMap((origins) =>
+    Object.values(origins).map((origin) => new URL(origin).port),
+  );
+  assert.equal(new Set(ports).size, 6);
+  assert.equal(first.studio, studioOrigin);
+
+  const studio = browserWorkerConfig(
+    'studio',
+    built,
+    path.resolve('repository'),
+    second,
+  );
+  assert.equal(studio.vars.BETTER_AUTH_URL, second.studio);
+  assert.equal(
+    studio.vars.SITES_URL,
+    `http://{slug}.localhost:${new URL(second.sites).port}`,
+  );
+});
+
+test('the worker count is a small whole number', () => {
+  const previous = process.env.BROWSER_WORKERS;
+
+  try {
+    delete process.env.BROWSER_WORKERS;
+    assert.equal(browserWorkers(), 2);
+    process.env.BROWSER_WORKERS = '3';
+    assert.equal(browserWorkers(), 3);
+
+    for (const invalid of ['0', '1.5', '9', 'many']) {
+      process.env.BROWSER_WORKERS = invalid;
+      assert.throws(() => browserWorkers());
+    }
+  } finally {
+    if (previous === undefined) {
+      delete process.env.BROWSER_WORKERS;
+    } else {
+      process.env.BROWSER_WORKERS = previous;
+    }
+  }
 });
 
 test('browser account fixtures reject a runtime outside the disposable test directory', async () => {
