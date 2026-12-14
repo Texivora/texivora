@@ -1,4 +1,4 @@
-import { expect, type Page, test } from '@playwright/test';
+import { expect, type Locator, type Page, test } from '@playwright/test';
 import {
   createAccount,
   createApplication,
@@ -153,6 +153,15 @@ function splitView(page: Page) {
   return page.getByRole('group', { name: 'Split view', exact: true });
 }
 
+/** Zooms a split pane's canvas in with Ctrl and the wheel. */
+async function zoomIn(page: Page, canvas: Locator) {
+  const box = await canvas.boundingBox();
+  await page.mouse.move(box!.x + box!.width / 2, box!.y + 80);
+  await page.keyboard.down('Control');
+  await page.mouse.wheel(0, -100);
+  await page.keyboard.up('Control');
+}
+
 test('split view opens pages beside each other, moves focus between panes and keeps drafts @polish', async ({
   page,
 }, testInfo) => {
@@ -168,6 +177,31 @@ test('split view opens pages beside each other, moves focus between panes and ke
   await page.getByRole('radio', { name: 'Split view', exact: true }).click();
   await expect(splitView(page)).toBeVisible();
   await expect(page.getByLabel('Preview Home', { exact: true })).toBeVisible();
+  // The two copies zoom apart, and one click focuses the other copy.
+  const leftCopy = page.getByRole('region', {
+    name: 'Left canvas',
+    exact: true,
+  });
+  const rightCopy = page.getByRole('region', {
+    name: 'Right canvas',
+    exact: true,
+  });
+  const leftZoom = await leftCopy.getAttribute('data-zoom');
+  const rightZoom = Number(await rightCopy.getAttribute('data-zoom'));
+  await zoomIn(page, rightCopy);
+  await expect
+    .poll(async () => Number(await rightCopy.getAttribute('data-zoom')))
+    .toBeGreaterThan(rightZoom);
+  await expect(leftCopy).toHaveAttribute('data-zoom', leftZoom!);
+  const zoomed = await rightCopy.getAttribute('data-zoom');
+  await page
+    .getByLabel('Preview Home', { exact: true })
+    .locator('[data-element-id="root"]')
+    .click({ position: { x: 5, y: 5 } });
+  await expect(
+    page.getByRole('region', { name: 'Right pane', exact: true }),
+  ).toHaveAttribute('data-focused', '');
+  await expect(rightCopy).toHaveAttribute('data-zoom', zoomed!);
   await page
     .getByRole('button', { name: 'Close Home pane', exact: true })
     .last()
@@ -189,6 +223,16 @@ test('split view opens pages beside each other, moves focus between panes and ke
   await addPage(page, 'Contact');
   await page.getByRole('radio', { name: 'Split view', exact: true }).click();
   const chooser = page.getByRole('region', { name: 'Choose a split pane' });
+  await expect(chooser).toBeVisible();
+  // Closing the page beside an empty pane ends the split on the page.
+  await page
+    .getByRole('button', { name: 'Close Contact pane', exact: true })
+    .click();
+  await expect(splitView(page)).toHaveCount(0);
+  await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(
+    'Contact',
+  );
+  await page.getByRole('radio', { name: 'Split view', exact: true }).click();
   await expect(chooser).toBeVisible();
   await chooser
     .getByRole('button', { name: 'Open Home in split view', exact: true })

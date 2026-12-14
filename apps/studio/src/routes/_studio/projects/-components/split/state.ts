@@ -23,6 +23,11 @@ export function splitSizesId(tabId: string | undefined, layout: string) {
   return `${tabId ?? 'none'}-${layout}`;
 }
 
+/** The ID a split pane's zoom is kept under, per Studio tab and pane. */
+export function paneZoomId(tabId: string | undefined, index: number) {
+  return `${tabId ?? 'none'}-${index}`;
+}
+
 /** Session storage for divider sizes, which servers and blocked storage lack. */
 export const splitSizesStorage = {
   getItem(key: string) {
@@ -89,9 +94,13 @@ export function useSplit(projectId: string) {
         search: {
           ...split,
           ...(!split.layout && { canvas: 'page' as const }),
-          // The editor keeps its inspector as it was.
+          // The editor keeps its inspector as it was, and the page on show
+          // stays in preview when only the split changes.
           inspector: (location.search as { inspector?: 'open' | 'closed' })
             .inspector,
+          view: samePane(resource, focused)
+            ? (location.search as { view?: 'preview' }).view
+            : undefined,
         },
       }).href;
     }
@@ -158,7 +167,11 @@ export function useSplit(projectId: string) {
     }
 
     const remaining = zones.filter((_, at) => at !== index);
-    const kept = index === slot ? remaining.find((zone) => zone) : zones[slot];
+    // Closing the focused pane beside empty ones ends the split on it.
+    const kept =
+      index === slot
+        ? (remaining.find((zone) => zone) ?? zones[slot])
+        : zones[slot];
 
     return kept ? tabs.navigate(href(kept, noSplit)) : Promise.resolve();
   }

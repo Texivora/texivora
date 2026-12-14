@@ -854,8 +854,8 @@ export function PageEditorForm({
       onClick={toggleInspector}
     >
       {/* Under the canvas on tablets, it drops down out of view. */}
-      <PanelBottomClose className='lg:hidden' />
-      <PanelRight className='max-lg:hidden' />
+      <PanelBottomClose className='pane-wide:hidden' />
+      <PanelRight className='pane-narrow:hidden' />
     </Button>
   );
 
@@ -1044,10 +1044,10 @@ export function PageEditorForm({
           // Phones and tablets stack the inspector under the canvas; wide
           // screens animate it in as a side column.
           className={cn(
-            'grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden lg:grid-cols-[minmax(0,1fr)_var(--inspector-width)] lg:transition-[grid-template-columns] lg:duration-150 lg:ease-out motion-reduce:transition-none',
+            'grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden pane-wide:grid-cols-[minmax(0,1fr)_var(--inspector-width)] pane-wide:transition-[grid-template-columns] pane-wide:duration-150 pane-wide:ease-out motion-reduce:transition-none',
             visibleInspector === 'open' &&
               !preview &&
-              'max-lg:grid-rows-[minmax(0,1fr)_minmax(0,1fr)]',
+              'pane-narrow:grid-rows-[minmax(0,1fr)_minmax(0,1fr)]',
           )}
           style={
             {
@@ -1133,13 +1133,13 @@ export function PageEditorForm({
             className={cn(
               'relative min-h-0 overflow-hidden transition-opacity duration-150 motion-reduce:transition-none',
               (visibleInspector !== 'open' || preview) &&
-                'opacity-0 max-lg:hidden',
+                'opacity-0 pane-narrow:hidden',
             )}
           >
             <Sidebar
               side='right'
               collapsible='none'
-              className='min-h-0 w-full bg-card lg:absolute lg:inset-y-0 lg:right-0 lg:h-full lg:w-68'
+              className='min-h-0 w-full bg-card pane-wide:absolute pane-wide:inset-y-0 pane-wide:right-0 pane-wide:h-full pane-wide:w-68'
             >
               {selection.length > 1 ? (
                 <SelectionInspector

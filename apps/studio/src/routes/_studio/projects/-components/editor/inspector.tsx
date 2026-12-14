@@ -209,7 +209,7 @@ export function ElementInspector({
     <aside
       aria-label='Element inspector'
       className={cn(
-        'flex min-h-0 min-w-0 flex-col overflow-x-hidden overflow-y-auto border-t bg-card text-sm lg:border-t-0 lg:border-l',
+        'flex min-h-0 min-w-0 flex-col overflow-x-hidden overflow-y-auto border-t bg-card text-sm pane-wide:border-t-0 pane-wide:border-l',
         className,
       )}
     >

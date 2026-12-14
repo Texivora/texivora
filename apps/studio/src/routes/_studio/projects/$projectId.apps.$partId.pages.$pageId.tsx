@@ -19,10 +19,16 @@ import {
   loadStudioData,
   workspaceQueryOptions,
 } from '../-utils/queries';
-import { updatePageSession, usePageSession } from '../-utils/studio-session';
+import {
+  updatePageSession,
+  updatePaneZoom,
+  usePageSession,
+  useProjectSession,
+} from '../-utils/studio-session';
 import { DesktopOnly } from './-components/editor/desktop-only';
 import { PageEditorForm } from './-components/editor/form';
 import { PausedPages } from './-components/paused-pages';
+import { paneZoomId } from './-components/split/state';
 import { pageQueryOptions, pagesQueryOptions } from './-utils/pages';
 import { isOpenApp } from './-utils/parts';
 import { encodePane, noSplit, splitSearch } from './-utils/split';
@@ -128,6 +134,13 @@ function PageEditor() {
   const isMobile = useIsMobile();
   const split = splitSearch.parse(search);
   const { layout } = split;
+  // In a split, each pane keeps its own zoom, starting fitted, so a page
+  // shown twice zooms apart.
+  const zoomId = layout
+    ? paneZoomId(tabs.currentId, split.slot ?? 0)
+    : undefined;
+  const paneZoom = useProjectSession(projectId).paneZoom;
+  const shownZoom = zoomId ? paneZoom?.[zoomId] : zoom;
   // Split view as the chosen default opens a split around the page.
   const opensSplit = !canvas && !layout && defaultView === 'split';
   const pages = useQuery({
@@ -205,7 +218,7 @@ function PageEditor() {
             preview={view === 'preview'}
             inspector={inspector ?? 'open'}
             canvasMode={canvasView}
-            zoom={zoom}
+            zoom={shownZoom}
             selectedIds={selection}
             onFocusPage={(id, targetNode) => {
               // The page being opened keeps its own selection unless a node
@@ -237,7 +250,9 @@ function PageEditor() {
               });
             }}
             onZoom={(next) =>
-              updatePageSession(projectId, pageId, { zoom: next })
+              zoomId
+                ? updatePaneZoom(projectId, zoomId, next)
+                : updatePageSession(projectId, pageId, { zoom: next })
             }
             onSelection={(selection) =>
               updatePageSession(projectId, pageId, { selection })

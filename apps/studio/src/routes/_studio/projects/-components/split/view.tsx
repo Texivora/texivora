@@ -22,8 +22,8 @@ import { useResourceLabel } from '../../../-components/tabs/label';
 import { useStudioTabs } from '../../../-components/tabs/state';
 import { applicationQueryOptions } from '../../../-utils/queries';
 import {
-  updatePageSession,
-  usePageSession,
+  updatePaneZoom,
+  useProjectSession,
 } from '../../../-utils/studio-session';
 import { pagesQueryOptions } from '../../-utils/pages';
 import { isOpenApp, partDetails } from '../../-utils/parts';
@@ -40,7 +40,7 @@ import {
 import { CanvasViewport } from '../editor/canvas/viewport';
 import { CompanionBoard } from '../editor/companion';
 import { ReleasesView } from '../releases-view';
-import { splitSizesId, splitSizesStorage, useSplit } from './state';
+import { paneZoomId, splitSizesId, splitSizesStorage, useSplit } from './state';
 
 /**
  * A project tab's content, split into panes when the URL names a layout.
@@ -69,7 +69,9 @@ export function SplitView({
   // Phones show the focused pane alone.
   if (!split.zones || isMobile) {
     return (
-      <div className='h-full min-h-0 min-w-0 overflow-hidden'>{children}</div>
+      <div className='@container/pane h-full min-h-0 min-w-0 overflow-hidden'>
+        {children}
+      </div>
     );
   }
 
@@ -139,7 +141,8 @@ export function SplitView({
                     </Button>
                   </SplitPaneHeader>
                 )}
-                <div className='min-h-0 flex-1'>
+                {/* Resources lay out by the pane's width, not the window's. */}
+                <div className='@container/pane min-h-0 flex-1'>
                   {focused ? (
                     children
                   ) : zone ? (
@@ -147,6 +150,7 @@ export function SplitView({
                       projectId={projectId}
                       resource={zone}
                       zone={name}
+                      zoomId={paneZoomId(tabs.currentId, index)}
                       editable={!samePane(zone, split.focused)}
                       onFocus={(options) => void split.focus(index, options)}
                     />
@@ -342,12 +346,14 @@ function ResourcePane({
   projectId,
   resource,
   zone,
+  zoomId,
   editable,
   onFocus,
 }: {
   projectId: string;
   resource: PaneResource;
   zone: string;
+  zoomId: string;
   /** Whether drawing here edits the page; not when it is also focused. */
   editable: boolean;
   onFocus: (options?: { node?: string; resource?: PaneResource }) => void;
@@ -358,6 +364,7 @@ function ResourcePane({
       partId={resource.part}
       pageId={resource.page}
       zone={zone}
+      zoomId={zoomId}
       editable={editable}
       onFocus={(node) => onFocus(node ? { node } : undefined)}
     />
@@ -367,6 +374,14 @@ function ResourcePane({
     <div
       className='h-full min-h-0 [&_iframe]:pointer-events-none'
       onClickCapture={(event) => {
+        // Menus opened here are portaled elsewhere; their items act alone.
+        if (
+          !(event.target instanceof Node) ||
+          !event.currentTarget.contains(event.target)
+        ) {
+          return;
+        }
+
         event.preventDefault();
         event.stopPropagation();
         const link =
@@ -395,6 +410,7 @@ function PagePane({
   partId,
   pageId,
   zone,
+  zoomId,
   editable,
   onFocus,
 }: {
@@ -402,18 +418,20 @@ function PagePane({
   partId: string;
   pageId: string;
   zone: string;
+  zoomId: string;
   editable: boolean;
   onFocus: (node?: string) => void;
 }) {
   const pages = useQuery(pagesQueryOptions(projectId, partId));
   const name = pages.data?.find((page) => page.id === pageId)?.name ?? 'Page';
-  const { zoom } = usePageSession(projectId, pageId);
+  const paneZoom = useProjectSession(projectId).paneZoom?.[zoomId];
 
   return (
     <CanvasViewport
       label={`${zone} canvas`}
-      zoom={zoom}
-      onZoom={(next) => updatePageSession(projectId, pageId, { zoom: next })}
+      // Each pane zooms on its own, even when both show this page.
+      zoom={paneZoom}
+      onZoom={(next) => updatePaneZoom(projectId, zoomId, next)}
     >
       <CompanionBoard
         projectId={projectId}
@@ -422,6 +440,9 @@ function PagePane({
         name={name}
         showTitle={false}
         editable={editable}
+        // The same page focused beside it is read-only here, so one click
+        // focuses this copy.
+        focusOnClick={!editable}
         onFocus={onFocus}
       />
     </CanvasViewport>

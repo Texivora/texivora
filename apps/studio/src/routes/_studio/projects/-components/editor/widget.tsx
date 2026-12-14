@@ -50,7 +50,7 @@ export function InspectorWidget({
     <aside
       aria-label='Quick inspector'
       // On tablets it sits right under the canvas tools on the right edge.
-      className='absolute top-3 right-4 z-30 flex flex-col gap-1 rounded-2xl border bg-card/95 p-1.5 shadow-lg backdrop-blur-sm max-lg:top-[calc(50%+7.5rem)]'
+      className='absolute top-3 right-4 z-30 flex flex-col gap-1 rounded-2xl border bg-card/95 p-1.5 shadow-lg backdrop-blur-sm pane-narrow:top-[calc(50%+7.5rem)]'
     >
       <Popover open={open} onOpenChange={onOpenChange}>
         <PopoverTrigger asChild>

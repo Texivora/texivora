@@ -89,10 +89,10 @@ export function ReleasesView({
   }
 
   return (
-    <div className='grid h-full min-h-0 grid-rows-[auto_1fr] md:grid-cols-[16rem_1fr] md:grid-rows-1'>
+    <div className='grid h-full min-h-0 grid-rows-[auto_1fr] @xl/pane:grid-cols-[16rem_1fr] @xl/pane:grid-rows-1'>
       <nav
         aria-labelledby='releases-heading'
-        className='min-h-0 overflow-y-auto border-b p-2 max-md:max-h-48 md:border-r md:border-b-0'
+        className='min-h-0 overflow-y-auto border-b p-2 @max-xl/pane:max-h-48 @xl/pane:border-r @xl/pane:border-b-0'
       >
         <h1
           id='releases-heading'

@@ -24,6 +24,7 @@ export function CompanionBoard({
   tool = 'select',
   editable = false,
   contextMenu = true,
+  focusOnClick = false,
 }: {
   projectId: string;
   partId: string;
@@ -34,8 +35,18 @@ export function CompanionBoard({
   tool?: 'select' | PageNode['type'];
   editable?: boolean;
   contextMenu?: boolean;
+  /** Whether one click focuses the page, as two clicks always do. */
+  focusOnClick?: boolean;
 }) {
   const query = useQuery(pageQueryOptions(projectId, partId, pageId));
+
+  function focusElement(target: EventTarget) {
+    onFocus(
+      target instanceof HTMLElement
+        ? target.closest<HTMLElement>('[data-element-id]')?.dataset.elementId
+        : undefined,
+    );
+  }
 
   return (
     <section aria-label={`Page board ${name}`} className='w-max'>
@@ -51,15 +62,14 @@ export function CompanionBoard({
         </Button>
       )}
       {query.data ? (
+        // Pointer shortcuts to focus the page; keyboards use the pane's
+        // Focus button or the page's Edit link.
+        // biome-ignore lint/a11y/noStaticElementInteractions lint/a11y/useKeyWithClickEvents: see above.
         <div
-          onDoubleClick={(event) =>
-            onFocus(
-              event.target instanceof HTMLElement
-                ? event.target.closest<HTMLElement>('[data-element-id]')
-                    ?.dataset.elementId
-                : undefined,
-            )
+          onClick={
+            focusOnClick ? (event) => focusElement(event.target) : undefined
           }
+          onDoubleClick={(event) => focusElement(event.target)}
         >
           <CompanionEditor
             key={pageId}

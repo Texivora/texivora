@@ -21,6 +21,7 @@ export function SplitLink({
   return (
     <a
       href={split.openHref(pane)}
+      data-split-link=''
       onClick={(event) => {
         onClick?.(event);
 

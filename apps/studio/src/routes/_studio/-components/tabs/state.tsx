@@ -19,6 +19,7 @@ import {
   updatePageSession,
 } from '../../-utils/studio-session';
 import { forgetPageHistories } from '../../projects/-utils/history';
+import { noSplit } from '../../projects/-utils/split';
 import { isStudioPath, resourceKey, tabHref, tabProject } from './location';
 import {
   createTabId,
@@ -107,7 +108,17 @@ function studioLink(target: EventTarget | null) {
     return undefined;
   }
 
-  return `${link.pathname}${link.search}${link.hash}`;
+  const url = new URL(link.href);
+
+  // Project links carry the open split along. A new tab opens the resource
+  // alone, unless the link is the one that opens it in split view.
+  if (!link.hasAttribute('data-split-link')) {
+    for (const key of Object.keys(noSplit)) {
+      url.searchParams.delete(key);
+    }
+  }
+
+  return `${url.pathname}${url.search}${url.hash}`;
 }
 
 export function StudioTabsProvider({ children }: { children: ReactNode }) {
