@@ -1,9 +1,11 @@
-import type {
-  PageDocument,
-  PageNode,
-  PagePosition,
-  PageSize,
-  ShapeOperation,
+import {
+  type PageDocument,
+  type PageNode,
+  type PagePosition,
+  type PageSize,
+  type ProjectTheme,
+  radiusValue,
+  type ShapeOperation,
 } from '@texivora/kernel';
 import paper from 'paper/dist/paper-core';
 
@@ -89,9 +91,10 @@ function outline(
   document: PageDocument,
   node: PageNode,
   size: Size,
+  theme: ProjectTheme | undefined,
 ): PathItem | undefined {
   const box = shapeBox(node, size);
-  const path = upright(document, node, box);
+  const path = upright(document, node, box, theme);
 
   if (path && node.rotation) {
     const { Point } = shapes();
@@ -108,6 +111,7 @@ function upright(
   document: PageDocument,
   node: PageNode,
   box: Box,
+  theme: ProjectTheme | undefined,
 ): PathItem | undefined {
   const { Path, Point, Rectangle, Size: PaperSize } = shapes();
 
@@ -119,14 +123,14 @@ function upright(
   }
 
   if (node.type === 'rectangle' && node.operation) {
-    const nested = combine(document, node);
+    const nested = combine(document, node, theme);
     nested?.translate(new Point(box.x, box.y));
 
     return nested;
   }
 
   const radius = Math.min(
-    node.appearance?.radius ?? 0,
+    radiusValue(node.appearance?.radius, theme) ?? 0,
     box.width / 2,
     box.height / 2,
   );
@@ -138,7 +142,11 @@ function upright(
   });
 }
 
-function combine(document: PageDocument, node: PageNode): PathItem | undefined {
+function combine(
+  document: PageDocument,
+  node: PageNode,
+  theme: ProjectTheme | undefined,
+): PathItem | undefined {
   if (node.type !== 'rectangle' || !node.operation) {
     return undefined;
   }
@@ -149,7 +157,7 @@ function combine(document: PageDocument, node: PageNode): PathItem | undefined {
   };
   const [first, ...rest] = document.nodes
     .filter((child) => child.parentId === node.id)
-    .map((child) => outline(document, child, size))
+    .map((child) => outline(document, child, size, theme))
     .filter((path) => path !== undefined);
 
   if (!first || rest.length === 0) {
@@ -176,9 +184,13 @@ function combine(document: PageDocument, node: PageNode): PathItem | undefined {
  * others are subtracted from. Paper.js does the geometry on exact curves.
  * A node that is not a combined shape has no outline.
  */
-export function shapePath(document: PageDocument, nodeId: string) {
+export function shapePath(
+  document: PageDocument,
+  nodeId: string,
+  theme?: ProjectTheme,
+) {
   const node = document.nodes.find((item) => item.id === nodeId);
-  const path = node && combine(document, node);
+  const path = node && combine(document, node, theme);
 
   return path ? (path as unknown as PathData).getPathData(null, 2) : '';
 }
@@ -188,9 +200,13 @@ export function shapePath(document: PageDocument, nodeId: string) {
  * or undefined when it covers nothing. Subtracting or intersecting usually
  * leaves less than the shapes covered before.
  */
-export function shapeBounds(document: PageDocument, nodeId: string) {
+export function shapeBounds(
+  document: PageDocument,
+  nodeId: string,
+  theme?: ProjectTheme,
+) {
   const node = document.nodes.find((item) => item.id === nodeId);
-  const path = node && combine(document, node);
+  const path = node && combine(document, node, theme);
 
   if (!path || path.isEmpty() || path.bounds.width <= 0) {
     return undefined;

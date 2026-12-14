@@ -1,4 +1,10 @@
-import { type PageLayout, type PageNode, pageLayout } from '@texivora/kernel';
+import {
+  type PageLayout,
+  type PageNode,
+  paddingValue,
+  pageLayout,
+  spacingValue,
+} from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
   RadioGroup,
@@ -75,7 +81,7 @@ export function LayoutInspector({
   const vertical = layout.direction === 'vertical';
   const spaced = layout.justify === 'space-between';
   const stretched = layout.align === 'stretch';
-  const { top, right, bottom, left } = layout.padding;
+  const { top, right, bottom, left } = paddingValue(layout.padding);
   const [perSide, setPerSide] = useState(
     !(top === right && right === bottom && bottom === left),
   );
@@ -214,7 +220,7 @@ export function LayoutInspector({
             <InspectorRowControl>
               <SpacingInput
                 label='Gap'
-                value={layout.gap}
+                value={spacingValue(layout.gap)}
                 onChange={(gap) => change({ gap })}
               />
             </InspectorRowControl>
@@ -280,7 +286,7 @@ export function LayoutInspector({
                 <InspectorRowControl>
                   <SpacingInput
                     label={`Padding ${label.toLowerCase()}`}
-                    value={layout.padding[side]}
+                    value={spacingValue(layout.padding[side])}
                     onChange={(value) =>
                       change({ padding: { ...layout.padding, [side]: value } })
                     }

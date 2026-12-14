@@ -1,9 +1,15 @@
-import type {
-  PageDocument,
-  PageLayout,
-  PageNode,
-  PagePosition,
-  PageSize,
+import {
+  colorStyle,
+  type PageDocument,
+  type PageLayout,
+  type PageNode,
+  type PagePosition,
+  type PageSize,
+  type ProjectTheme,
+  paddingValue,
+  radiusValue,
+  spacingValue,
+  typography,
 } from '@texivora/kernel';
 import { contentHeight } from './length';
 
@@ -111,14 +117,16 @@ const verticalAlign = {
  * The CSS for one element, shared by Studio and published pages so both lay
  * out and style a document identically. Property names follow the DOM style
  * object, so React can use the result directly. A `box` overrides the
- * element's placement and size while Studio drags or resizes it.
+ * element's placement and size while Studio drags or resizes it. Theme
+ * colors stay custom properties so the color scheme can change them; other
+ * tokens resolve to their values in `theme`.
  */
 export function nodeStyle(
   document: PageDocument,
   node: PageNode,
-  options: { box?: Box | null } = {},
+  options: { box?: Box | null; theme?: ProjectTheme | undefined } = {},
 ) {
-  const { box } = options;
+  const { box, theme } = options;
   const isRoot = node.parentId === null;
   const parent = document.nodes.find((item) => item.id === node.parentId);
   const direction =
@@ -127,6 +135,7 @@ export function nodeStyle(
     !isRoot && (direction === 'free' || node.position !== undefined);
   const offsets = placed ? placement(node, box) : undefined;
   const isHeading = node.type === 'text' && node.variant === 'heading';
+  const type = typography(node.appearance, theme);
   // A combined shape paints its outline instead of its box.
   const combined = node.type === 'rectangle' && node.operation !== undefined;
   const width = sizeStyle(node.width, 'width', direction, placed);
@@ -158,7 +167,7 @@ export function nodeStyle(
         ? undefined
         : width.value,
     height: hugsPlaced
-      ? `${contentHeight(document, node.id)}px`
+      ? `${contentHeight(document, node.id, theme)}px`
       : box
         ? `${box.height}px`
         : offsets?.stretchHeight
@@ -168,19 +177,24 @@ export function nodeStyle(
     maxWidth: width.max,
     minHeight: hugsPlaced ? undefined : height.min,
     maxHeight: hugsPlaced ? undefined : height.max,
-    backgroundColor: combined ? undefined : node.appearance?.fill,
-    color: node.appearance?.color,
-    borderColor: combined ? undefined : node.appearance?.borderColor,
+    backgroundColor: combined ? undefined : colorStyle(node.appearance?.fill),
+    color: colorStyle(node.appearance?.color),
+    borderColor: combined
+      ? undefined
+      : colorStyle(node.appearance?.borderColor),
     borderWidth: combined ? undefined : node.appearance?.borderWidth,
     borderStyle:
       !combined && node.appearance?.borderWidth ? 'solid' : undefined,
     borderRadius:
-      node.type === 'circle' || combined ? undefined : node.appearance?.radius,
+      node.type === 'circle' || combined
+        ? undefined
+        : radiusValue(node.appearance?.radius, theme),
     opacity: node.appearance?.opacity,
-    fontFamily: node.appearance?.fontFamily,
-    fontSize: node.appearance?.fontSize ?? (isHeading ? 32 : undefined),
-    fontWeight: node.appearance?.fontWeight ?? (isHeading ? 600 : undefined),
-    lineHeight: node.appearance?.lineHeight,
+    fontFamily: type.fontFamily,
+    fontSize: type.fontSize ?? (isHeading ? 32 : undefined),
+    fontWeight: type.fontWeight ?? (isHeading ? 600 : undefined),
+    lineHeight: type.lineHeight,
+    letterSpacing: type.letterSpacing,
     textAlign: node.appearance?.textAlign,
     ...(node.type === 'text' &&
       node.appearance?.verticalAlign && {
@@ -192,10 +206,13 @@ export function nodeStyle(
 }
 
 /** The CSS for a rectangle's children container, which applies its layout. */
-export function childrenStyle(node: Extract<PageNode, { type: 'rectangle' }>) {
+export function childrenStyle(
+  node: Extract<PageNode, { type: 'rectangle' }>,
+  theme?: ProjectTheme,
+) {
   const { layout } = node;
   const stack = layout.direction !== 'free';
-  const { top, right, bottom, left } = layout.padding;
+  const { top, right, bottom, left } = paddingValue(layout.padding, theme);
 
   return {
     position: 'relative' as const,
@@ -210,7 +227,7 @@ export function childrenStyle(node: Extract<PageNode, { type: 'rectangle' }>) {
     flexWrap: stack && layout.wrap ? ('wrap' as const) : undefined,
     alignItems: stack ? flexAlign[layout.align] : undefined,
     justifyContent: stack ? flexAlign[layout.justify] : undefined,
-    gap: `${layout.gap}px`,
+    gap: `${spacingValue(layout.gap, theme)}px`,
     padding:
       top === right && right === bottom && bottom === left
         ? `${top}px`
@@ -224,9 +241,9 @@ export function childrenStyle(node: Extract<PageNode, { type: 'rectangle' }>) {
  */
 export function shapePaint(node: PageNode) {
   return {
-    fill: node.appearance?.fill ?? '#e2e8f0',
+    fill: colorStyle(node.appearance?.fill) ?? '#e2e8f0',
     stroke: node.appearance?.borderWidth
-      ? (node.appearance.borderColor ?? '#0f172a')
+      ? (colorStyle(node.appearance.borderColor) ?? '#0f172a')
       : undefined,
     strokeWidth: node.appearance?.borderWidth || undefined,
   };

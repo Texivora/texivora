@@ -1,6 +1,6 @@
 import { z } from 'zod';
 import { legacyPageDocument } from './legacy-pages';
-import { pageAppearance } from './page-appearance';
+import { positionedPageAppearance } from './page-appearance';
 
 const pageLength = z
   .object({
@@ -207,7 +207,7 @@ const positionedPageAction = z.discriminatedUnion('type', [
 ]);
 const presentation = {
   name: z.string().trim().min(1).max(100).optional(),
-  appearance: pageAppearance.optional(),
+  appearance: positionedPageAppearance.optional(),
   action: positionedPageAction.optional(),
 };
 const positionedPageNode = z.discriminatedUnion('type', [

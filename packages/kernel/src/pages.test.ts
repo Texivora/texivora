@@ -107,7 +107,7 @@ const positioned = {
   ],
 };
 
-describe('version 4 page documents', () => {
+describe('page documents', () => {
   it('converts every version 3 feature so the page renders the same', () => {
     const before = JSON.stringify(positioned);
     const { document, notes } = convertPositionedPage(
@@ -177,7 +177,7 @@ describe('version 4 page documents', () => {
 
     expect(converted.success && converted.notes).toHaveLength(3);
     expect(current).toMatchObject({ success: true, notes: [] });
-    expect(pageDocument.parse(positioned).version).toBe(4);
+    expect(pageDocument.parse(positioned).version).toBe(5);
     expect(readPageDocument({ version: 9, nodes: [] }).success).toBe(false);
   });
 
@@ -205,7 +205,7 @@ describe('version 4 page documents', () => {
       ...placedGeometry({ x: 10, y: 20, width: 100, height: 50 }),
     };
     const valid = (nodes: unknown[]) =>
-      currentPageDocument.safeParse({ version: 4, nodes }).success;
+      currentPageDocument.safeParse({ version: 5, nodes }).success;
 
     expect(valid([root, child])).toBe(true);
 
@@ -243,6 +243,47 @@ describe('version 4 page documents', () => {
     expect(valid([{ ...root, position: child.position }])).toBe(false);
     expect(valid([root, { ...child, parentId: 'missing' }])).toBe(false);
     expect(valid([root, root])).toBe(false);
+  });
+
+  it('reads version 4 pages unchanged and takes theme tokens from version 5', () => {
+    const document = createPageDocument();
+    const stored = { ...document, version: 4 };
+
+    expect(pageDocument.parse(stored)).toEqual(document);
+    expect(readPageDocument(stored)).toEqual({
+      success: true,
+      document,
+      notes: [],
+    });
+
+    const root = document.nodes[0]!;
+    const themed = {
+      ...root,
+      layout: {
+        ...emptyLayout,
+        gap: { token: 'tok_space_md' },
+        padding: { ...emptyLayout.padding, top: { token: 'tok_space_lg' } },
+      },
+      appearance: {
+        fill: { token: 'tok_color_surface' },
+        radius: { token: 'tok_radius_large' },
+        textStyle: { token: 'tok_text_body' },
+        letterSpacing: -0.5,
+      },
+    };
+    const valid = (node: unknown) =>
+      currentPageDocument.safeParse({ version: 5, nodes: [node] }).success;
+
+    expect(valid(themed)).toBe(true);
+    expect(
+      valid({ ...themed, appearance: { fill: { token: 'surface' } } }),
+    ).toBe(false);
+    expect(
+      valid({ ...themed, appearance: { fill: { token: 'tok_x', alpha: 1 } } }),
+    ).toBe(false);
+    expect(
+      valid({ ...themed, appearance: { fontFamily: { token: 'tok_x' } } }),
+    ).toBe(false);
   });
 
   it('turns typed links into intents and back', () => {

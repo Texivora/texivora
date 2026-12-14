@@ -1,4 +1,9 @@
-import { isShape, type PageDocument, type PageNode } from '@texivora/kernel';
+import {
+  isShape,
+  type PageDocument,
+  type PageNode,
+  paddingValue,
+} from '@texivora/kernel';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDrag, useDragDropManager, useDrop } from 'react-dnd';
 import { getEmptyImage } from 'react-dnd-html5-backend';
@@ -133,7 +138,7 @@ export function stackFrame(
 ) {
   const bounds = container.getBoundingClientRect();
   const scale = bounds.width / container.offsetWidth || 1;
-  const { top, right, bottom, left } = node.layout.padding;
+  const { top, right, bottom, left } = paddingValue(node.layout.padding);
 
   return {
     bounds,

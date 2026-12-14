@@ -1,0 +1,199 @@
+import { wcagContrast } from 'culori';
+import { describe, expect, it } from 'vite-plus/test';
+import { createPageDocument } from './pages';
+import {
+  colorStyle,
+  colorValue,
+  minimumContrast,
+  missingTokens,
+  type ProjectTheme,
+  projectTheme,
+  radiusValue,
+  randomizeTheme,
+  spacingValue,
+  starterTheme,
+  tokenUses,
+  typography,
+} from './theme';
+
+/** A repeatable random source, so a failing seed can be replayed. */
+function seeded(seed: number) {
+  let state = seed;
+
+  return () => {
+    state = (state * 1664525 + 1013904223) % 4294967296;
+
+    return state / 4294967296;
+  };
+}
+
+function contrastRules(theme: ProjectTheme) {
+  const byRole = Object.fromEntries(
+    theme.colors.flatMap((token) => (token.role ? [[token.role, token]] : [])),
+  );
+
+  return (['light', 'dark'] as const).flatMap((scheme) => {
+    const value = (role: string) => byRole[role]![scheme];
+
+    return [
+      ['text', 'background'],
+      ['text', 'surface'],
+      ['mutedText', 'background'],
+      ['mutedText', 'surface'],
+      ['onPrimary', 'primary'],
+    ].map(([foreground, background]) => ({
+      rule: `${scheme} ${foreground} on ${background}`,
+      contrast: wcagContrast(value(foreground!), value(background!)),
+    }));
+  });
+}
+
+describe('project theme', () => {
+  it('starts every project with a valid starter theme', () => {
+    const theme = starterTheme();
+
+    expect(projectTheme.parse(theme)).toEqual(theme);
+    expect(theme.colorScheme).toBe('light');
+
+    for (const { rule, contrast } of contrastRules(theme)) {
+      expect(contrast, rule).toBeGreaterThanOrEqual(minimumContrast);
+    }
+  });
+
+  it('rejects repeated IDs, names and roles', () => {
+    const theme = starterTheme();
+    const [first, second] = theme.colors;
+
+    expect(
+      projectTheme.safeParse({
+        ...theme,
+        spacing: [...theme.spacing, { ...theme.spacing[0]!, id: first!.id }],
+      }).success,
+    ).toBe(false);
+    expect(
+      projectTheme.safeParse({
+        ...theme,
+        colors: [first, { ...second!, name: first!.name.toUpperCase() }],
+      }).success,
+    ).toBe(false);
+    expect(
+      projectTheme.safeParse({
+        ...theme,
+        colors: [first, { ...second!, role: first!.role }],
+      }).success,
+    ).toBe(false);
+    expect(
+      projectTheme.safeParse({
+        ...theme,
+        colors: [{ ...first!, light: 'red' }],
+      }).success,
+    ).toBe(false);
+  });
+
+  it('resolves token references and falls back when a token is missing', () => {
+    const theme = starterTheme();
+    const surface = { token: 'tok_color_surface' };
+    const missing = { token: 'tok_gone' };
+
+    expect(colorValue(surface, theme)).toBe('#f8fafc');
+    expect(colorValue(surface, theme, 'dark')).toBe('#111827');
+    expect(colorValue('#123456', theme)).toBe('#123456');
+    expect(colorValue(missing, theme)).toBeUndefined();
+    expect(colorStyle(surface)).toBe('var(--tx-color-tok_color_surface)');
+    expect(colorStyle('#123456')).toBe('#123456');
+
+    expect(spacingValue({ token: 'tok_space_md' }, theme)).toBe(16);
+    expect(spacingValue(12, theme)).toBe(12);
+    expect(spacingValue(missing, theme)).toBe(0);
+    expect(spacingValue({ token: 'tok_space_md' }, undefined)).toBe(0);
+
+    expect(radiusValue({ token: 'tok_radius_large' }, theme)).toBe(16);
+    expect(radiusValue(missing, theme)).toBeUndefined();
+
+    expect(
+      typography({ textStyle: { token: 'tok_text_heading1' } }, theme),
+    ).toEqual({
+      fontFamily: 'sans-serif',
+      fontSize: 48,
+      fontWeight: '700',
+      lineHeight: 1.1,
+      letterSpacing: -0.5,
+    });
+    // Without the style, the element's own fields apply.
+    expect(
+      typography(
+        { textStyle: missing, fontSize: 20, fontWeight: '500' },
+        theme,
+      ),
+    ).toMatchObject({ fontSize: 20, fontWeight: '500' });
+  });
+
+  it('finds the tokens a page uses and the ones the theme lacks', () => {
+    const document = createPageDocument();
+    const root = document.nodes[0]!;
+
+    if (root.type !== 'rectangle') {
+      throw new Error('The page root is a rectangle.');
+    }
+
+    root.appearance = {
+      fill: { token: 'tok_color_background' },
+      textStyle: { token: 'tok_text_body' },
+    };
+    root.layout.gap = { token: 'tok_space_md' };
+    root.layout.padding.left = { token: 'tok_gone' };
+
+    expect([...tokenUses(document)].sort()).toEqual([
+      'tok_color_background',
+      'tok_gone',
+      'tok_space_md',
+      'tok_text_body',
+    ]);
+    expect(missingTokens(document, starterTheme())).toEqual(['tok_gone']);
+  });
+});
+
+describe('theme randomizer', () => {
+  it('rerolls starter tokens, keeping their IDs and names, and leaves the rest', () => {
+    const starter = starterTheme();
+    const owned = {
+      ...starter,
+      colors: [
+        ...starter.colors,
+        { id: 'tok_brand', name: 'Brand', light: '#ff9e48', dark: '#ff9e48' },
+      ],
+    };
+    const theme = randomizeTheme(owned, seeded(1));
+
+    expect(projectTheme.parse(theme)).toEqual(theme);
+    expect(theme.colors.map(({ id, name }) => ({ id, name }))).toEqual(
+      owned.colors.map(({ id, name }) => ({ id, name })),
+    );
+    expect(theme.colors.at(-1)).toEqual(owned.colors.at(-1));
+    expect(theme.spacing).toEqual(starter.spacing);
+    expect(theme.radii.find((token) => token.name === 'Full')?.value).toBe(
+      9999,
+    );
+    expect(theme).not.toEqual(owned);
+  });
+
+  it('keeps text legible in both schemes for any roll', () => {
+    for (let seed = 0; seed < 200; seed += 1) {
+      const theme = randomizeTheme(starterTheme(), seeded(seed));
+
+      expect(projectTheme.safeParse(theme).success, `seed ${seed}`).toBe(true);
+
+      for (const { rule, contrast } of contrastRules(theme)) {
+        expect(contrast, `seed ${seed}: ${rule}`).toBeGreaterThanOrEqual(
+          minimumContrast,
+        );
+      }
+    }
+  });
+
+  it('rolls the same theme from the same random source', () => {
+    expect(randomizeTheme(starterTheme(), seeded(7))).toEqual(
+      randomizeTheme(starterTheme(), seeded(7)),
+    );
+  });
+});

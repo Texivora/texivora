@@ -86,15 +86,13 @@ In version 5, these fields accept a value or a reference to a token of the match
 
 Text elements gain an optional `textStyle` reference. When it is set, the element's own typography fields are ignored and the inspector hides them. Version 5 also adds `letterSpacing` to appearance.
 
-A reference to a token the theme doesn't have still reads, so a page never fails to open. Studio draws it with a fallback (transparent, zero, or Body) and shows a warning in the inspector. Publishing refuses with `theme_token_missing` and names the pages.
+A reference to a token the theme doesn't have still reads, so a page never fails to open. Studio draws it with a fallback (no color, zero, no radius, or the element's own type) and shows a warning in the inspector. Publishing refuses with `theme_token_missing` and names the pages.
 
 ### Rendering
 
-The web translator writes the theme as CSS custom properties once per site, in `_site/theme.css`:
-- colors under `:root`, with the dark values in a `prefers-color-scheme: dark` media query for `system`, or as the only values for `dark`;
-- spacing, radii and text style fields as variables too, so the theme and the page stylesheets stay separate.
+The web translator writes the theme's colors as CSS custom properties once per site, in `_site/theme.css`, under `:root`. For `system` the dark values go in a `prefers-color-scheme: dark` media query; for `dark` they are the only values. Element styles refer to colors with `var(--…)`, so the scheme changes them without new page styles.
 
-Element styles refer to `var(--…)` for tokens and keep literal values otherwise. A page without references renders byte for byte as before; snapshot tests check this. The renderer version goes up.
+Spacing, radii and text styles resolve to their values when a page renders. The height of a content-sized page is computed from its gaps and padding, so those values have to be known then. A saved theme counts as a change to publish anyway (decision 6), so republishing picks up new values. A page without references renders byte for byte as before; snapshot tests check this. The renderer version goes up.
 
 Studio's canvas sets the same variables on the canvas root, from the draft theme when there is one. A Light and Dark switch in the canvas toolbar previews either scheme (`scheme` in the URL search, like other view state).
 
@@ -133,7 +131,7 @@ The curated font list (decision 9) follows as its own plan step.
 
 ## Status
 
-The decisions were confirmed on 2026-12-14 and recorded in the [decision register](../docs/decisions.md). Step 1 is in progress.
+The decisions were confirmed on 2026-12-14 and recorded in the [decision register](../docs/decisions.md). Step 1 is implemented: the kernel's theme schema, starter theme and randomizer, document version 5 with token references and letter spacing, and the web translator's theme stylesheet (renderer version 7). Colors are published as custom properties; spacing, radii and text styles resolve to values when rendering, because content heights are computed from them. Studio reads token references as their values until its theme arrives in step 3.
 
 ## Risks
 

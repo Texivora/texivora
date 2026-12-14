@@ -1,4 +1,8 @@
-import type { PageDocument, PageNode } from '@texivora/kernel';
+import {
+  type PageDocument,
+  type PageNode,
+  paddingValue,
+} from '@texivora/kernel';
 import { type CSSProperties, useLayoutEffect, useRef, useState } from 'react';
 import { flowingBoxes, stackFrame } from './drag';
 import { gapAreas } from './geometry';
@@ -10,7 +14,7 @@ const shade = 'pointer-events-none absolute bg-pink-500/20';
 
 /** The padding bands along a stack's edges, in its own pixels. */
 function paddingBands(stack: Stack) {
-  const { top, right, bottom, left } = stack.layout.padding;
+  const { top, right, bottom, left } = paddingValue(stack.layout.padding);
   const bands: PaddingBand[] = [
     {
       side: 'top',

@@ -2,10 +2,12 @@ import { useQuery } from '@tanstack/react-query';
 import { useParams } from '@tanstack/react-router';
 import {
   actionLink,
+  colorValue,
   linkAction,
   type PageDocument,
   type PageNode,
   pageAppearance,
+  radiusValue,
 } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -81,11 +83,12 @@ export function AppearanceInspector({
   const [error, setError] = useState('');
 
   const combined = node.type === 'rectangle' && node.operation !== undefined;
+  // Until the inspector picks tokens, a token shows its light value.
   const fill =
-    node.appearance?.fill ??
+    colorValue(node.appearance?.fill) ??
     (node.parentId === null || node.type === 'text' ? '#ffffff' : '#e2e8f0');
-  const color = node.appearance?.color ?? '#0f172a';
-  const borderColor = node.appearance?.borderColor ?? '#0f172a';
+  const color = colorValue(node.appearance?.color) ?? '#0f172a';
+  const borderColor = colorValue(node.appearance?.borderColor) ?? '#0f172a';
 
   function appearance(value: NonNullable<PageNode['appearance']>) {
     onChange({ ...node, appearance: { ...node.appearance, ...value } });
@@ -164,7 +167,7 @@ export function AppearanceInspector({
             <InspectorRowControl>
               <NumberInput
                 max={10000}
-                value={node.appearance?.radius ?? 0}
+                value={radiusValue(node.appearance?.radius) ?? 0}
                 aria-label='Corner radius'
                 onChange={(event) => {
                   const radius = inputNumber(event.currentTarget);

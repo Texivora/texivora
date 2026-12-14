@@ -2,6 +2,7 @@ import {
   type PageAction,
   type PageDocument,
   type PageNode,
+  type ProjectTheme,
   sectionId,
   treeOrder,
 } from '@texivora/kernel';
@@ -174,8 +175,11 @@ export function renderPage(
      * right-anchored ones stay at the right edge.
      */
     fillWindow?: boolean;
+    /** The project theme its token references resolve against. */
+    theme?: ProjectTheme | undefined;
   } = {},
 ) {
+  const { theme } = options;
   const rules = [...baseCss];
   const anchors = sectionAnchors(document);
 
@@ -195,7 +199,7 @@ export function renderPage(
     ].filter(Boolean);
     const parts: string[] = [];
 
-    const style: Style = nodeStyle(document, node);
+    const style: Style = nodeStyle(document, node, { theme });
 
     if (isRoot && options.fillWindow) {
       Object.assign(style, {
@@ -204,7 +208,7 @@ export function renderPage(
         maxWidth: undefined,
         height: undefined,
         maxHeight: undefined,
-        minHeight: `max(${contentHeight(document, node.id)}px, 100vh)`,
+        minHeight: `max(${contentHeight(document, node.id, theme)}px, 100vh)`,
         // The children's box grows to the page's height, so elements pinned
         // to the bottom or center follow the window.
         display: 'flex',
@@ -229,14 +233,14 @@ export function renderPage(
       const size = (value: PageNode['width']) =>
         value.mode === 'fixed' ? value.value : 0;
       rules.push(`.p${index}{${declarations(shapePaint(node))}}`);
-      const path = `<path class="p${index}" fill-rule="evenodd" d="${shapePath(document, node.id)}"/>`;
+      const path = `<path class="p${index}" fill-rule="evenodd" d="${shapePath(document, node.id, theme)}"/>`;
       parts.push(
         `<svg class="path" viewBox="0 0 ${size(node.width)} ${size(node.height)}" preserveAspectRatio="none"${link ? '' : ' aria-hidden="true"'}>${link ? `<a href="${escapeHtml(link)}" aria-label="${escapeHtml(label)}">${path}</a>` : path}</svg>`,
       );
     } else if (node.type === 'rectangle') {
       rules.push(
         `.c${index}{${declarations({
-          ...childrenStyle(node),
+          ...childrenStyle(node, theme),
           ...(isRoot &&
             options.fillWindow && { height: undefined, flex: '1 0 auto' }),
         })}}`,

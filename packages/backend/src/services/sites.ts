@@ -12,6 +12,7 @@ import {
   InvalidPageLinkError,
   PlatformError,
   pageDocument,
+  pageDocumentVersion,
   releaseKey,
   SiteSlugTakenError,
   siteSlug,
@@ -262,7 +263,7 @@ const makeSites = Effect.gen(function* () {
               number: sql`(SELECT COALESCE(MAX(number), 0) + 1 FROM project_releases WHERE target_id = ${target.id})`,
               actorId: actor.id,
               rendererVersion,
-              documentVersion: 4,
+              documentVersion: pageDocumentVersion,
               pages: JSON.stringify(
                 pages.map((page) => ({
                   pageId: page.id,
