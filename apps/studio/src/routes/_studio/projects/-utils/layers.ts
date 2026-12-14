@@ -185,7 +185,15 @@ export function measureLayers(surface: HTMLElement): LayerBounds {
   return Object.fromEntries(
     [...surface.querySelectorAll<HTMLElement>('[data-element-id]')].map(
       (element) => {
-        const box = element.getBoundingClientRect();
+        // The page's content can sit in a narrower column, which is where
+        // its children are placed.
+        const box = (
+          element === root
+            ? (element.querySelector<HTMLElement>(
+                `[data-node-children="${element.dataset.elementId}"]`,
+              ) ?? element)
+            : element
+        ).getBoundingClientRect();
 
         return [
           element.dataset.elementId!,
@@ -668,13 +676,20 @@ export function addElement(
 
   const placed = placeNode(created, parent, box);
   // A parent of known width, such as the page's frame, pins the new element
-  // where it lands, as moving it would.
+  // where it lands, as moving it would. Its content may be a narrower column.
   const node =
     parent?.width.mode === 'fixed' && placed.position
       ? positionAt(
           placed,
           { ...box, x: placed.position.x, y: placed.position.y },
-          { width: parent.width.value, height: 0 },
+          {
+            width: Math.min(
+              parent.width.value,
+              (parent.type === 'rectangle' && parent.layout.contentWidth) ||
+                Infinity,
+            ),
+            height: 0,
+          },
         )
       : placed;
 

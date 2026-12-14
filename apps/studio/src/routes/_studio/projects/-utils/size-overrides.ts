@@ -565,6 +565,19 @@ export function keepOwnValues(
           field === 'appearance' || field === 'layout'
             ? { ...(override[field] as object), ...(value as object) }
             : value;
+
+        // An override can't remove a value, so a page without a content
+        // width keeps its content full width explicitly.
+        if (
+          field === 'layout' &&
+          node.type === 'rectangle' &&
+          node.parentId === null
+        ) {
+          override.layout = {
+            ...(override.layout as object),
+            contentWidth: node.layout.contentWidth ?? 0,
+          };
+        }
       }
 
       return withOverride(node, size, compact(override as NodeOverride));

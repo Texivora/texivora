@@ -1,5 +1,9 @@
 # Decision register
 
+## 2026-12-14 — Phone designs keep a content column on wider screens
+
+Mobile and extension pages adapt as they get wider by keeping their content in a centered 640 pixel column, with the page's fill spanning the screen, rather than by scaling or reflowing the phone design. The column is a page setting, **Content width**, stored in the page's layout so it can differ per size class and desktop pages can use it too. Because an override cannot remove a value, 0 means full width. This makes page documents version 8 and the renderer version 11.
+
 ## 2026-12-14 — Theme tokens adapt with the page
 
 On tablets and phones, an adapting page's spacing tokens and text styles shrink by the same scales and minimums as typed gaps, padding and font sizes, so the starter theme's Heading 1 is 34 pixels on phones. The scaling applies to the theme's values, not to elements: elements keep their token references and stay bound to the style. The theme has no per-class values to edit yet. Renderer version 10 publishes the scaled values; existing releases keep what they published. A spread row that becomes a column on phones keeps at least a 24 pixel gap when its gap is a token too: where the phone would draw the token narrower, that row uses 24 pixels, so adapting a page now takes the project's theme. In Studio each page adapts the project's theme once, by its own setting, so a companion board drawn inside another page's editor shows its own sizes.

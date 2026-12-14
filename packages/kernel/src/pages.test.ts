@@ -177,7 +177,7 @@ describe('page documents', () => {
 
     expect(converted.success && converted.notes).toHaveLength(3);
     expect(current).toMatchObject({ success: true, notes: [] });
-    expect(pageDocument.parse(positioned).version).toBe(7);
+    expect(pageDocument.parse(positioned).version).toBe(8);
     expect(readPageDocument({ version: 9, nodes: [] }).success).toBe(false);
   });
 
@@ -205,7 +205,7 @@ describe('page documents', () => {
       ...placedGeometry({ x: 10, y: 20, width: 100, height: 50 }),
     };
     const valid = (nodes: unknown[]) =>
-      currentPageDocument.safeParse({ version: 7, nodes }).success;
+      currentPageDocument.safeParse({ version: 8, nodes }).success;
 
     expect(valid([root, child])).toBe(true);
 
@@ -275,7 +275,7 @@ describe('page documents', () => {
       },
     };
     const valid = (node: unknown) =>
-      currentPageDocument.safeParse({ version: 7, nodes: [node] }).success;
+      currentPageDocument.safeParse({ version: 8, nodes: [node] }).success;
 
     expect(valid(themed)).toBe(true);
     expect(

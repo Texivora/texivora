@@ -94,4 +94,24 @@ describe('smart pins', () => {
       added.document.nodes.find((item) => item.id === added.id)!.position,
     ).toMatchObject({ horizontal: 'center', x: 0, y: 300 });
   });
+
+  it('pins to the center of the page content column', () => {
+    const document = createFreePage();
+    const root = document.nodes[0]!;
+
+    if (root.type === 'rectangle') {
+      root.layout = { ...root.layout, contentWidth: 1200 };
+    }
+
+    // Centered in the 1200 pixel column, not the 1440 pixel frame.
+    const added = addElement(document, 'root', 'rectangle', {
+      x: 500,
+      y: 100,
+      width: 200,
+      height: 100,
+    });
+    const node = added.document.nodes.find((item) => item.id === added.id)!;
+
+    expect(node.position).toMatchObject({ horizontal: 'center', x: 0 });
+  });
 });

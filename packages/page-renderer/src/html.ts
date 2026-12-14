@@ -12,6 +12,7 @@ import {
   sizeClasses,
   sizeClassOrder,
   treeOrder,
+  widens,
 } from '@texivora/kernel';
 import { contentHeight } from './length';
 import { shapePath } from './shapes';
@@ -94,11 +95,12 @@ function sizeQuery(size: SizeClass) {
 /**
  * Whether a page changes anything for a size class other than its base, so
  * it lays out for the window's width instead of scaling its frame: it adapts
- * to narrower classes on its own, or has overrides for another class.
+ * to other classes on its own, or has overrides for another class.
  */
 export function adaptsToSize(document: PageDocument, base: BaseSizeClass) {
   return (
     adapts(document, 'compact', base) ||
+    widens(document, 'expanded', base) ||
     document.nodes.some((node) =>
       Object.keys(node.overrides ?? {}).some((size) => size !== base),
     )

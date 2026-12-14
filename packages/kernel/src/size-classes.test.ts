@@ -37,7 +37,7 @@ function row(overrides: PageNode['overrides']): PageNode {
 }
 
 function valid(nodes: unknown[]) {
-  return currentPageDocument.safeParse({ version: 7, nodes }).success;
+  return currentPageDocument.safeParse({ version: 8, nodes }).success;
 }
 
 describe('size classes', () => {

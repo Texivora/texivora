@@ -32,6 +32,9 @@ const minimumFontSize = 24;
 /** The gap a row spread out with space between keeps once it is a column. */
 const stackedGap = 24;
 
+/** The column a phone-first page's content keeps on wider screens. */
+const phoneContentWidth = 640;
+
 /**
  * Whether a page adapts to narrower size classes on its own. Pages are
  * desktop-first in web apps, so only classes narrower than an `expanded`
@@ -43,6 +46,38 @@ export function adapts(
   base: BaseSizeClass,
 ) {
   return document.adapt !== false && base === 'expanded' && size !== base;
+}
+
+/**
+ * Whether a phone-first page adapts to a wider class on its own: its content
+ * keeps a centered column instead of stretching across the screen.
+ */
+export function widens(
+  document: PageDocument,
+  size: SizeClass,
+  base: BaseSizeClass,
+) {
+  return document.adapt !== false && base === 'compact' && size !== base;
+}
+
+/**
+ * A phone-first page in a wider class: the page's content sits in a
+ * centered column unless the page sets its own content width.
+ */
+function widenedDocument(document: PageDocument): PageDocument {
+  return {
+    ...document,
+    nodes: document.nodes.map((node) =>
+      node.parentId === null &&
+      node.type === 'rectangle' &&
+      node.layout.contentWidth === undefined
+        ? {
+            ...node,
+            layout: { ...node.layout, contentWidth: phoneContentWidth },
+          }
+        : node,
+    ),
+  };
 }
 
 /** A spacing length in pixels, shrunk for a class. */
@@ -224,12 +259,14 @@ function adaptNode(
 }
 
 /**
- * A page's own values as a narrower class starts from them: rows wrap on
- * tablets and become columns on phones, elements wider than the class fill
- * it instead, and large type and spacing shrink. Overrides apply on top, so
- * the owner can undo any of it. Pages that don't adapt come back unchanged.
- * With the project's `theme`, a spread row's token gap that would be drawn
- * narrower than a stacked row needs is widened like a numeric one.
+ * A page's own values as another class starts from them. A desktop page in
+ * a narrower class: rows wrap on tablets and become columns on phones,
+ * elements wider than the class fill it instead, and large type and spacing
+ * shrink. A phone page in a wider class keeps its content in a centered
+ * column. Overrides apply on top, so the owner can undo any of it. Pages
+ * that don't adapt come back unchanged. With the project's `theme`, a spread
+ * row's token gap that would be drawn narrower than a stacked row needs is
+ * widened like a numeric one.
  */
 export function adaptDocument(
   document: PageDocument,
@@ -237,6 +274,10 @@ export function adaptDocument(
   base: BaseSizeClass,
   theme?: ProjectTheme,
 ): PageDocument {
+  if (widens(document, size, base)) {
+    return widenedDocument(document);
+  }
+
   if (!adapts(document, size, base)) {
     return document;
   }

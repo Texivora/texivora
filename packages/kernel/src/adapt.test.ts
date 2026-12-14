@@ -74,11 +74,10 @@ function node(document: PageDocument, id: string) {
 }
 
 describe('adapting to narrower size classes', () => {
-  it('leaves the base class and phone-first apps alone', () => {
+  it('leaves the base class alone', () => {
     const document = page();
 
     expect(adaptDocument(document, 'expanded', 'expanded')).toBe(document);
-    expect(adaptDocument(document, 'expanded', 'compact')).toBe(document);
   });
 
   it('turns a spread out row into a column on phones', () => {
@@ -238,5 +237,39 @@ describe('adapting to narrower size classes', () => {
     const theme = starterTheme();
 
     expect(adaptTheme(theme, 'expanded')).toBe(theme);
+  });
+
+  it('keeps a phone-first page in a centered column on wider screens', () => {
+    const phone = page();
+    const root = (document: PageDocument) =>
+      document.nodes[0] as Extract<PageNode, { type: 'rectangle' }>;
+
+    expect(
+      root(adaptDocument(phone, 'medium', 'compact')).layout.contentWidth,
+    ).toBe(640);
+    expect(
+      root(adaptDocument(phone, 'expanded', 'compact')).layout.contentWidth,
+    ).toBe(640);
+    // Nothing else changes: phone designs aren't shrunk or reflowed.
+    expect(adaptDocument(phone, 'medium', 'compact').nodes.slice(1)).toEqual(
+      phone.nodes.slice(1),
+    );
+    expect(adaptDocument(phone, 'compact', 'compact')).toBe(phone);
+    expect(
+      adaptDocument({ ...phone, adapt: false }, 'medium', 'compact'),
+    ).toEqual({ ...phone, adapt: false });
+
+    // The page's own width wins, and 0 keeps the content full width.
+    const own = {
+      ...phone,
+      nodes: [
+        { ...root(phone), layout: { ...root(phone).layout, contentWidth: 0 } },
+        ...phone.nodes.slice(1),
+      ],
+    };
+
+    expect(
+      root(adaptDocument(own, 'medium', 'compact')).layout.contentWidth,
+    ).toBe(0);
   });
 });

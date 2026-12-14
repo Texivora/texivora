@@ -213,10 +213,14 @@ export function childrenStyle(
   const { layout } = node;
   const stack = layout.direction !== 'free';
   const { top, right, bottom, left } = paddingValue(layout.padding, theme);
+  // A content width keeps the children in a centered column.
+  const column = layout.contentWidth ? layout.contentWidth : undefined;
 
   return {
     position: 'relative' as const,
     width: '100%',
+    maxWidth: column === undefined ? undefined : `${column}px`,
+    marginInline: column === undefined ? undefined : 'auto',
     height: '100%',
     display: stack ? 'flex' : undefined,
     flexDirection: stack

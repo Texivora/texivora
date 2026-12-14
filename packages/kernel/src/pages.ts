@@ -73,6 +73,12 @@ export const pageLayout = z
     align: z.enum(['start', 'center', 'end', 'stretch']),
     justify: z.enum(['start', 'center', 'end', 'space-between']),
     wrap: z.boolean(),
+    /**
+     * The widest the content may be, in pixels: wider containers center it
+     * in a column of this width, while their own fill and border span the
+     * whole width. 0 or left out, the content spans the whole width.
+     */
+    contentWidth: z.number().int().min(0).max(10000).optional(),
   })
   .strict();
 
@@ -206,21 +212,21 @@ export const pageNode = z.discriminatedUnion('type', [
 ]);
 
 /** The page document version Studio saves and releases record. */
-export const pageDocumentVersion = 7;
+export const pageDocumentVersion = 8;
 
 /**
- * A version 7 page document, as Studio saves it. Version 5 added theme token
- * references, version 6 size-class overrides and hidden elements, and
- * version 7 the switch that turns off adapting to narrower classes, so
- * version 4 to 6 pages read unchanged.
+ * A version 8 page document, as Studio saves it. Version 5 added theme token
+ * references, version 6 size-class overrides and hidden elements, version 7
+ * the switch that turns off adapting to other classes, and version 8 a
+ * container's content width, so version 4 to 7 pages read unchanged.
  */
 export const currentPageDocument = z
   .object({
     version: z.literal(pageDocumentVersion),
     nodes: z.array(pageNode).min(1).max(100),
     /**
-     * Whether the page adapts to narrower size classes on its own. Left
-     * out, it does; false shows its own values and overrides only.
+     * Whether the page adapts to other size classes on its own. Left out,
+     * it does; false shows its own values and overrides only.
      */
     adapt: z.boolean().optional(),
   })
@@ -651,16 +657,16 @@ export function convertPositionedPage(document: PositionedPageDocument) {
   };
 }
 
-// Versions 4 to 6 lack only newer optional fields, so they need only their
+// Versions 4 to 7 lack only newer optional fields, so they need only their
 // version raised.
 const earlierPageDocument = z
   .looseObject({
-    version: z.union([z.literal(4), z.literal(5), z.literal(6)]),
+    version: z.union([z.literal(4), z.literal(5), z.literal(6), z.literal(7)]),
   })
   .transform((document) => ({ ...document, version: pageDocumentVersion }))
   .pipe(currentPageDocument);
 
-/** Reads any stored page version as version 7. */
+/** Reads any stored page version as version 8. */
 export const pageDocument = z.union([
   currentPageDocument,
   earlierPageDocument,

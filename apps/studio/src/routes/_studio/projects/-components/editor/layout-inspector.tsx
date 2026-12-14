@@ -62,6 +62,7 @@ function positionName(row: Place, column: Place) {
  * How a rectangle lays out its children: direction, then for stacks the
  * alignment grid, distribution, stretching, gap, wrapping and padding.
  * Absolutely placed children ignore padding, so free containers don't show it.
+ * The page also sets the width of its content column.
  */
 export function LayoutInspector({
   node,
@@ -347,6 +348,26 @@ export function LayoutInspector({
                 </InspectorRowControl>
               </InspectorRow>
             ))}
+        </>
+      )}
+      {node.parentId === null && (
+        <>
+          <InspectorRow>
+            <InspectorRowLabel>Content width</InspectorRowLabel>
+            <InspectorRowControl>
+              <SpacingInput
+                label='Content width'
+                value={layout.contentWidth ?? 0}
+                onChange={(value) =>
+                  change({ contentWidth: Math.round(value) })
+                }
+              />
+            </InspectorRowControl>
+          </InspectorRow>
+          <p className='text-xs text-muted-foreground'>
+            The widest the page's content gets, centered on wider screens. 0
+            uses the full width.
+          </p>
         </>
       )}
     </InspectorSection>

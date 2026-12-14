@@ -9,6 +9,7 @@ import {
   pageWidth,
   placeElement,
   selectedNodeId,
+  showProjectTools,
 } from './helpers';
 
 test('a spread out row adapts to phones on its own and on the published site', async ({
@@ -180,4 +181,54 @@ test('theme text styles shrink on phones in Studio and on the published site', a
     '48px',
   );
   await phone.close();
+});
+
+test('a phone page keeps its content in a centered column on tablets', async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await createAccount(
+    page,
+    `adaptive-phone-${crypto.randomUUID()}@example.test`,
+    'Adaptive phone owner',
+  );
+  const workspace = await createWorkspace(page, 'Adaptive phone workspace');
+  await createApplication(page, workspace, 'Adaptive phone', 'website');
+  await showProjectTools(page);
+  await page
+    .getByRole('complementary', { name: 'Project tools', exact: true })
+    .getByRole('link', { name: 'Add to project' })
+    .click();
+  const dialog = page.getByRole('dialog', { name: 'Add to project' });
+  await dialog.getByRole('radio', { name: 'Mobile app', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Add', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  const canvas = page.getByLabel('Page canvas', { exact: true });
+  const content = canvas.locator('[data-node-children="root"]');
+  const inspector = page.getByRole('complementary', {
+    name: 'Element inspector',
+    exact: true,
+  });
+  const sizes = page.getByRole('radiogroup', { name: 'Size class' });
+
+  // A phone page spans the phone's width.
+  await expect(
+    sizes.getByRole('radio', { name: 'Phone (designed for)' }),
+  ).toBeChecked();
+  await expect(content).toHaveCSS('max-width', 'none');
+
+  // On a tablet, its content keeps a centered 640 pixel column.
+  await sizes.getByRole('radio', { name: 'Tablet' }).click();
+  await expect(content).toHaveCSS('max-width', '640px');
+  await expect(
+    inspector.getByLabel('Content width', { exact: true }),
+  ).toHaveValue('640');
+  await inspector
+    .getByRole('button', { name: 'Layout adapted for Tablet' })
+    .click();
+  await page.getByRole('menuitem', { name: 'Keep Phone values' }).click();
+  await expect(content).toHaveCSS('max-width', 'none');
+  await expect(
+    inspector.getByLabel('Content width', { exact: true }),
+  ).toHaveValue('0');
 });

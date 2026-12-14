@@ -160,4 +160,31 @@ describe('size-class overrides', () => {
     expect(queryRules(css, medium)).toContain('gap:24px');
     expect(queryRules(css, expanded)).toContain('gap:48px');
   });
+
+  it('keeps a phone-first page in a centered column on wider screens', () => {
+    const { css } = renderPage(page({}), { fillWindow: true, base: 'compact' });
+    const column = (rules: string) => rules.match(/\.c0\{[^}]*\}/)?.[0] ?? '';
+
+    expect(column(queryRules(css, compact))).not.toContain('max-width');
+    expect(column(queryRules(css, medium))).toContain('max-width:640px');
+    expect(column(queryRules(css, medium))).toContain('margin-inline:auto');
+    expect(column(queryRules(css, expanded))).toContain('max-width:640px');
+    expect(viewport(page({}), 'compact')).toBe('width=device-width');
+  });
+
+  it('lets a page set its own content width or turn the column off', () => {
+    const own = page({});
+    const root = own.nodes[0] as Extract<PageNode, { type: 'rectangle' }>;
+    root.layout = { ...root.layout, contentWidth: 1200 };
+    const { css } = renderPage(own, { fillWindow: true });
+
+    expect(css).toContain('max-width:1200px');
+
+    const fixed = renderPage(
+      { ...page({}), adapt: false },
+      { fillWindow: true, base: 'compact' },
+    );
+
+    expect(fixed.css).not.toContain('max-width:640px');
+  });
 });
