@@ -1,9 +1,40 @@
 import path from 'node:path';
 
-export const studioOrigin = 'http://localhost:3100';
-export const websiteOrigin = 'http://localhost:3101';
-// Published test sites are served from <slug>.localhost on this port.
-export const sitesOrigin = 'http://localhost:3102';
+/**
+ * How many Playwright workers run at once. Each gets its own servers and
+ * database, so its tests run one at a time against them as a single worker's
+ * did. More than about two gain little, because the servers share the CPU.
+ */
+export function browserWorkers() {
+  const workers = Number(process.env.BROWSER_WORKERS ?? 2);
+
+  if (!Number.isInteger(workers) || workers < 1 || workers > 8) {
+    throw new Error('BROWSER_WORKERS must be a whole number from 1 to 8.');
+  }
+
+  return workers;
+}
+
+/**
+ * The servers for one worker, ten ports apart. Published test sites are
+ * served from <slug>.localhost on the sites port. The apps are built with the
+ * first worker's addresses, so links between Studio and the website point there.
+ */
+export function browserOrigins(index = 0) {
+  const port = 3100 + index * 10;
+
+  return {
+    studio: `http://localhost:${port}`,
+    website: `http://localhost:${port + 1}`,
+    sites: `http://localhost:${port + 2}`,
+  };
+}
+
+// The current Playwright worker's servers; the first worker's outside one.
+const current = browserOrigins(Number(process.env.TEST_PARALLEL_INDEX ?? 0));
+export const studioOrigin = current.studio;
+export const websiteOrigin = current.website;
+export const sitesOrigin = current.sites;
 
 // Studio and the sites Worker share these, as they do in production.
 const database = {
@@ -18,7 +49,12 @@ const sitesBucket = {
   remote: false,
 };
 
-export function browserWorkerConfig(app, built, root) {
+export function browserWorkerConfig(
+  app,
+  built,
+  root,
+  origins = browserOrigins(),
+) {
   if (!['studio', 'website'].includes(app)) {
     throw new Error('Unknown browser-test app.');
   }
@@ -37,12 +73,12 @@ export function browserWorkerConfig(app, built, root) {
     ...(app === 'studio'
       ? {
           vars: {
-            BETTER_AUTH_URL: studioOrigin,
+            BETTER_AUTH_URL: origins.studio,
             // Wrangler keeps sent email in its Local Explorer for the tests.
             EMAIL_DELIVERY: 'cloudflare',
             EMAIL_FROM: 'studio@example.test',
             LOG_LEVEL: 'warn',
-            SITES_URL: `http://{slug}.localhost:${new URL(sitesOrigin).port}`,
+            SITES_URL: `http://{slug}.localhost:${new URL(origins.sites).port}`,
           },
           send_email: [{ name: 'EMAIL' }],
           d1_databases: [

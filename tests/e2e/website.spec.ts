@@ -1,8 +1,10 @@
 import { expect, test } from '@playwright/test';
-import {
-  studioOrigin as studio,
-  websiteOrigin as website,
-} from '../../scripts/browser-config.mjs';
+import { browserOrigins } from '../../scripts/browser-config.mjs';
+
+// Studio and the website are built with the first worker's addresses, so their
+// links to each other point there. These tests only read pages, so they use
+// the first worker's servers whichever worker runs them.
+const { studio, website } = browserOrigins();
 
 test('the website serves its browser favicon as an icon asset @polish', async ({
   request,

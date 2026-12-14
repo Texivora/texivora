@@ -13,7 +13,9 @@ import os from 'node:os';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
+  browserOrigins,
   browserWorkerConfig,
+  browserWorkers,
   sitesWorkerConfig,
   studioOrigin,
   websiteOrigin,
@@ -53,6 +55,17 @@ const directory = mkdtempSync(path.join(temporaryRoot, 'texivora-browser-'));
 environment.BROWSER_TEST_RUN_DIR = directory;
 
 try {
+  const wrangler = path.join(
+    root,
+    'apps',
+    'studio',
+    'node_modules',
+    'wrangler',
+    'bin',
+    'wrangler.js',
+  );
+  const built = {};
+
   for (const app of ['studio', 'website']) {
     const builtPath = path.join(
       root,
@@ -71,53 +84,57 @@ try {
       run(process.execPath, [pnpm, '--filter', `@texivora/${app}`, 'build']);
     }
 
-    const target = path.join(directory, app);
-    mkdirSync(target, { recursive: true });
+    built[app] = JSON.parse(readFileSync(builtPath, 'utf8'));
+  }
+
+  // Each worker gets its own servers and database under <run>/<index>, so its
+  // tests never wait on another worker's writes or rate limits.
+  for (let index = 0; index < browserWorkers(); index += 1) {
+    const workerDirectory = path.join(directory, String(index));
+    const origins = browserOrigins(index);
+
+    for (const app of ['studio', 'website']) {
+      const target = path.join(workerDirectory, app);
+      mkdirSync(target, { recursive: true });
+      writeFileSync(
+        path.join(target, 'wrangler.json'),
+        JSON.stringify(browserWorkerConfig(app, built[app], root, origins)),
+      );
+    }
+
     writeFileSync(
-      path.join(target, 'wrangler.json'),
-      JSON.stringify(
-        browserWorkerConfig(
-          app,
-          JSON.parse(readFileSync(builtPath, 'utf8')),
-          root,
-        ),
-      ),
+      path.join(workerDirectory, 'studio', '.dev.vars'),
+      `BETTER_AUTH_SECRET="${randomBytes(32).toString('hex')}"\n`,
+    );
+    mkdirSync(path.join(workerDirectory, 'sites'), { recursive: true });
+    writeFileSync(
+      path.join(workerDirectory, 'sites', 'wrangler.json'),
+      JSON.stringify(sitesWorkerConfig(root)),
     );
 
-    if (app === 'studio') {
-      writeFileSync(
-        path.join(target, '.dev.vars'),
-        `BETTER_AUTH_SECRET="${randomBytes(32).toString('hex')}"\n`,
-      );
+    const state = path.join(workerDirectory, 'state', 'studio');
+
+    // Migrations run once; the other workers start from a copy.
+    if (index === 0) {
       run(process.execPath, [
-        path.join(
-          root,
-          'apps',
-          app,
-          'node_modules',
-          'wrangler',
-          'bin',
-          'wrangler.js',
-        ),
+        wrangler,
         'd1',
         'migrations',
         'apply',
         'DB',
         '--config',
-        path.join(target, 'wrangler.json'),
+        path.join(workerDirectory, 'studio', 'wrangler.json'),
         '--local',
         '--persist-to',
-        path.join(directory, 'state', app),
+        state,
         '--force',
       ]);
+    } else {
+      cpSync(path.join(directory, '0', 'state', 'studio'), state, {
+        recursive: true,
+      });
     }
   }
-
-  mkdirSync(path.join(directory, 'sites'), { recursive: true });
-  writeFileSync(
-    path.join(directory, 'sites', 'wrangler.json'),
-    JSON.stringify(sitesWorkerConfig(root)),
-  );
 
   const result = spawnSync(
     process.execPath,
