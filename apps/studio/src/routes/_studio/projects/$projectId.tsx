@@ -23,6 +23,8 @@ import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@texivora/ui/components/dropdown-menu';
 import {
@@ -200,38 +202,76 @@ function CanvasSchemeToggle() {
 function CanvasSizeSwitcher({ base }: { base: BaseSizeClass }) {
   const { size } = Route.useSearch();
   const navigate = useNavigate();
+  const shown = size ?? base;
+  const ShownIcon = sizeClassIcons[shown];
+
+  function choose(next: string) {
+    void navigate({
+      to: '.',
+      resetScroll: false,
+      search: (previous) => ({
+        ...previous,
+        size: next === base ? undefined : sizeClass.parse(next),
+      }),
+    });
+  }
+
+  function label(item: SizeClass) {
+    return `${sizeClassLabels[item]}${item === base ? ' (designed for)' : ''}`;
+  }
 
   return (
-    <SegmentedControl
-      aria-label='Size class'
-      value={size ?? base}
-      onValueChange={(next) =>
-        void navigate({
-          to: '.',
-          resetScroll: false,
-          search: (previous) => ({
-            ...previous,
-            size: next === base ? undefined : sizeClass.parse(next),
-          }),
-        })
-      }
-    >
-      {sizeClassOrder(base).map((item) => {
-        const Icon = sizeClassIcons[item];
-        const label = `${sizeClassLabels[item]}${item === base ? ' (designed for)' : ''}`;
+    <>
+      <SegmentedControl
+        aria-label='Size class'
+        value={shown}
+        onValueChange={choose}
+        className='hidden lg:flex'
+      >
+        {sizeClassOrder(base).map((item) => {
+          const Icon = sizeClassIcons[item];
 
-        return (
-          <Tooltip key={item}>
-            <TooltipTrigger asChild>
-              <SegmentedControlItem value={item} aria-label={label}>
-                <Icon />
-              </SegmentedControlItem>
-            </TooltipTrigger>
-            <TooltipContent>{label}</TooltipContent>
-          </Tooltip>
-        );
-      })}
-    </SegmentedControl>
+          return (
+            <Tooltip key={item}>
+              <TooltipTrigger asChild>
+                <SegmentedControlItem value={item} aria-label={label(item)}>
+                  <Icon />
+                </SegmentedControlItem>
+              </TooltipTrigger>
+              <TooltipContent>{label(item)}</TooltipContent>
+            </Tooltip>
+          );
+        })}
+      </SegmentedControl>
+      {/* Smaller headers keep only the shown class's icon. */}
+      <DropdownMenu>
+        <DropdownMenuTrigger asChild>
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon-sm'
+            aria-label={`Size class: ${sizeClassLabels[shown]}`}
+            className='cursor-pointer lg:hidden'
+          >
+            <ShownIcon />
+          </Button>
+        </DropdownMenuTrigger>
+        <DropdownMenuContent align='end'>
+          <DropdownMenuRadioGroup value={shown} onValueChange={choose}>
+            {sizeClassOrder(base).map((item) => {
+              const Icon = sizeClassIcons[item];
+
+              return (
+                <DropdownMenuRadioItem key={item} value={item}>
+                  <Icon />
+                  {label(item)}
+                </DropdownMenuRadioItem>
+              );
+            })}
+          </DropdownMenuRadioGroup>
+        </DropdownMenuContent>
+      </DropdownMenu>
+    </>
   );
 }
 

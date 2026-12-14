@@ -46,4 +46,15 @@ test('the size class switcher previews the page at each class width', async ({
   await expect(
     page.getByRole('button', { name: 'Text', exact: true }),
   ).toBeEnabled();
+
+  // Narrow windows keep one button with a menu, so the header still fits.
+  await page.setViewportSize({ width: 834, height: 1194 });
+  await expect(sizes).toBeHidden();
+  await page.getByRole('button', { name: 'Size class: Desktop' }).click();
+  await page.getByRole('menuitemradio', { name: 'Phone' }).click();
+  await expect(page).toHaveURL(/size=compact/);
+  await expect.poll(() => pageWidth(root)).toBe(393);
+  await expect(
+    page.getByRole('button', { name: 'Size class: Phone' }),
+  ).toBeVisible();
 });
