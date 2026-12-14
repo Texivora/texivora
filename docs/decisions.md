@@ -1,5 +1,9 @@
 # Decision register
 
+## 2026-12-14 — Adaptive layouts
+
+The ten decisions in the [adaptive layouts plan](../plans/adaptive-layouts.md) are confirmed. When a page gets narrower than its base class, it adapts on its own, and the owner's size-class overrides apply on top. Free containers stack in reading order on phones, with overlays kept in place. Horizontal stacks wrap on tablets and stack on phones. Fixed widths that don't fit become fill widths with the old width as a maximum. Large type, gaps and padding scale down. Studio infers pins from where an element is placed, so centered elements stay centered. Adaptation is computed from the base values and never stored. Every page adapts, including existing ones on their next publish, unless the page turns **Adapt automatically** off; that switch makes page documents version 7. No storage or runtime change is made by this entry.
+
 ## 2026-12-14 — Editing size classes writes overrides from the resolved page
 
 Studio edits another size class by giving every editor, the canvas, inspector, layers and companion boards, the page as that class resolves, and writing each change back with `editInSizeClass`. The existing editing code therefore needed no per-feature override logic. A changed field goes into the class's override, or leaves it once it matches the class the override cascades from, and fields left alone keep their overrides. An override cannot remove a value, so a cleared fill or border is written as `transparent` or 0. Clearing a field that has no such value, such as a font size, is refused with a message rather than changing the base. Moving an element to a new parent places it anew in every class, because its parent is shared. Deleting in another class asks first and offers to hide the element there. No storage or runtime change is made by this entry: overrides are part of the version 6 page document.
