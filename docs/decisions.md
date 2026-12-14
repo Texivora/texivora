@@ -1,5 +1,9 @@
 # Decision register
 
+## 2026-12-14 — Responsiveness comes from layouts
+
+Adaptive layouts lead with stacks rather than guessing from free placement. A row that spreads its children apart, or centers them, says how they relate, so on phones it becomes a column with the same alignment and a gap, and on tablets it wraps. Free containers are not turned into stacks in reading order, as the plan first proposed: their children follow their inferred pins and fit the screen. Every page adapts unless its **Adapt automatically** switch is off, which makes page documents version 7. Renderer version 9 gives adapting pages per-class rules and the device's width. Existing releases keep what they published.
+
 ## 2026-12-14 — Adaptive layouts
 
 The ten decisions in the [adaptive layouts plan](../plans/adaptive-layouts.md) are confirmed. When a page gets narrower than its base class, it adapts on its own, and the owner's size-class overrides apply on top. Free containers stack in reading order on phones, with overlays kept in place. Horizontal stacks wrap on tablets and stack on phones. Fixed widths that don't fit become fill widths with the old width as a maximum. Large type, gaps and padding scale down. Studio infers pins from where an element is placed, so centered elements stay centered. Adaptation is computed from the base values and never stored. Every page adapts, including existing ones on their next publish, unless the page turns **Adapt automatically** off; that switch makes page documents version 7. No storage or runtime change is made by this entry.

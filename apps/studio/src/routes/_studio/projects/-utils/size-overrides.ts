@@ -1,4 +1,5 @@
 import {
+  adaptDocument,
   type BaseSizeClass,
   cascadesFrom,
   type NodeOverride,
@@ -210,19 +211,36 @@ function appearanceChange(
 }
 
 /**
+ * Each element as a size class shows it without the class's own override:
+ * adapted to the class, with the overrides of the classes before it. An
+ * override is only needed where a value differs from this.
+ */
+function startingPoints(
+  document: PageDocument,
+  size: SizeClass,
+  base: BaseSizeClass,
+) {
+  return new Map(
+    adaptDocument(document, size, base).nodes.map((node) => [
+      node.id,
+      resolveNode(withOverride(node, size, undefined), size, base),
+    ]),
+  );
+}
+
+/**
  * Writes an element's change in a size class. What an override can change
- * goes into the class's override, or leaves it once it matches the class it
- * cascades from. What it cannot, such as text, its parent or its action,
- * changes in every class.
+ * goes into the class's override, or leaves it once it matches what the
+ * class shows without it (`from`). What it cannot, such as text, its parent
+ * or its action, changes in every class.
  */
 function writeNode(
   original: PageNode,
   shown: PageNode,
   next: PageNode,
+  from: PageNode,
   size: SizeClass,
-  base: BaseSizeClass,
 ): PageNode | string {
-  const from = resolveNode(original, cascadesFrom(size, base) ?? base, base);
   const own = Object.fromEntries(
     Object.entries(next).filter(
       ([key]) =>
@@ -359,6 +377,7 @@ export function editInSizeClass(
 
   const originals = new Map(document.nodes.map((node) => [node.id, node]));
   const before = new Map(shown.nodes.map((node) => [node.id, node]));
+  const starts = startingPoints(document, size, base);
   const nodes: PageNode[] = [];
 
   for (const node of next.nodes) {
@@ -370,7 +389,13 @@ export function editInSizeClass(
       continue;
     }
 
-    const written = writeNode(original, previous, node, size, base);
+    const written = writeNode(
+      original,
+      previous,
+      node,
+      starts.get(node.id) ?? original,
+      size,
+    );
 
     if (typeof written === 'string') {
       return { error: written };
@@ -473,4 +498,71 @@ export function shownElsewhere(
   return sizeClassOrder(base).filter(
     (other) => other !== size && isShown(node, other, base),
   );
+}
+
+/**
+ * The groups of fields a size class adapts on its own for an element, so
+ * the inspector can say so. Overridden groups are left to their own marker.
+ */
+export function adaptedGroups(
+  document: PageDocument,
+  id: string,
+  size: SizeClass,
+  base: BaseSizeClass,
+) {
+  const own = document.nodes.find((node) => node.id === id);
+  const adapted = adaptDocument(document, size, base).nodes.find(
+    (node) => node.id === id,
+  );
+
+  if (!own || !adapted || own === adapted) {
+    return [];
+  }
+
+  return (Object.keys(overrideGroups) as OverrideGroup[]).filter((group) =>
+    overrideGroups[group].some(
+      (field) =>
+        !dequal(
+          (own as Record<string, unknown>)[field],
+          (adapted as Record<string, unknown>)[field],
+        ),
+    ),
+  );
+}
+
+/**
+ * Keeps an element's own values for a group of fields in one size class,
+ * instead of what the class adapts them to, as an override.
+ */
+export function keepOwnValues(
+  document: PageDocument,
+  id: string,
+  size: SizeClass,
+  group: OverrideGroup,
+): PageDocument {
+  return {
+    ...document,
+    nodes: document.nodes.map((node) => {
+      if (node.id !== id) {
+        return node;
+      }
+
+      const override: Record<string, unknown> = { ...node.overrides?.[size] };
+
+      for (const field of overrideGroups[group]) {
+        const value = (node as Record<string, unknown>)[field];
+
+        if (value === undefined) {
+          continue;
+        }
+
+        override[field] =
+          field === 'appearance' || field === 'layout'
+            ? { ...(override[field] as object), ...(value as object) }
+            : value;
+      }
+
+      return withOverride(node, size, compact(override as NodeOverride));
+    }),
+  };
 }

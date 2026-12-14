@@ -1,0 +1,191 @@
+import { describe, expect, it } from 'vite-plus/test';
+import { adaptDocument } from './adapt';
+import {
+  createPageDocument,
+  emptyLayout,
+  type PageDocument,
+  type PageNode,
+} from './pages';
+import { resolveDocument } from './size-classes';
+
+/**
+ * The page from the size-class screenshots: a free desktop page holding a
+ * 924 pixel row, centered, that spreads two squares apart.
+ */
+function page(): PageDocument {
+  const document = createPageDocument();
+  const root = document.nodes[0] as Extract<PageNode, { type: 'rectangle' }>;
+
+  return {
+    ...document,
+    nodes: [
+      { ...root, layout: emptyLayout },
+      {
+        id: 'row',
+        parentId: root.id,
+        type: 'rectangle',
+        text: '',
+        width: { mode: 'fixed', value: 924 },
+        height: { mode: 'fixed', value: 734 },
+        position: {
+          mode: 'absolute',
+          x: 0,
+          y: 145,
+          horizontal: 'center',
+          vertical: 'top',
+        },
+        layout: {
+          direction: 'horizontal',
+          gap: 0,
+          padding: { top: 0, right: 0, bottom: 0, left: 0 },
+          align: 'center',
+          justify: 'space-between',
+          wrap: false,
+        },
+      },
+      ...['a', 'b'].map(
+        (id): PageNode => ({
+          id,
+          parentId: 'row',
+          type: 'rectangle',
+          text: '',
+          width: { mode: 'fixed', value: 272 },
+          height: { mode: 'fill' },
+          layout: emptyLayout,
+        }),
+      ),
+      {
+        id: 'title',
+        parentId: root.id,
+        type: 'text',
+        text: 'Hello',
+        variant: 'heading',
+        width: { mode: 'fixed', value: 300 },
+        height: { mode: 'hug' },
+        appearance: { fontSize: 64 },
+      },
+    ],
+  };
+}
+
+function node(document: PageDocument, id: string) {
+  return document.nodes.find((item) => item.id === id)!;
+}
+
+describe('adapting to narrower size classes', () => {
+  it('leaves the base class and phone-first apps alone', () => {
+    const document = page();
+
+    expect(adaptDocument(document, 'expanded', 'expanded')).toBe(document);
+    expect(adaptDocument(document, 'expanded', 'compact')).toBe(document);
+  });
+
+  it('turns a spread out row into a column on phones', () => {
+    const row = node(adaptDocument(page(), 'compact', 'expanded'), 'row');
+
+    expect(row).toMatchObject({
+      width: { mode: 'fill', max: 924 },
+      height: { mode: 'hug' },
+      position: { horizontal: 'center', x: 0 },
+      layout: {
+        direction: 'vertical',
+        justify: 'start',
+        align: 'center',
+        gap: 24,
+      },
+    });
+  });
+
+  it('keeps the height children filled in the row once it is a column', () => {
+    const document = adaptDocument(page(), 'compact', 'expanded');
+
+    expect(node(document, 'a').height).toEqual({ mode: 'fixed', value: 734 });
+    expect(node(document, 'a').width).toEqual({ mode: 'fixed', value: 272 });
+  });
+
+  it('wraps rows on tablets and fits them to the width', () => {
+    const row = node(adaptDocument(page(), 'medium', 'expanded'), 'row');
+
+    expect(row).toMatchObject({
+      width: { mode: 'fill', max: 924 },
+      height: { mode: 'fixed', value: 734 },
+      layout: { direction: 'horizontal', wrap: true },
+    });
+  });
+
+  it('shrinks large type and spacing with minimums', () => {
+    const document = page();
+    const spaced: PageDocument = {
+      ...document,
+      nodes: document.nodes.map((item) =>
+        item.id === 'row' && item.type === 'rectangle'
+          ? {
+              ...item,
+              layout: {
+                ...item.layout,
+                justify: 'start',
+                gap: 64,
+                padding: { top: 96, right: 12, bottom: 20, left: 12 },
+              },
+            }
+          : item,
+      ),
+    };
+    const phone = adaptDocument(spaced, 'compact', 'expanded');
+    const tablet = adaptDocument(spaced, 'medium', 'expanded');
+
+    expect(node(phone, 'title').appearance?.fontSize).toBe(45);
+    expect(node(tablet, 'title').appearance?.fontSize).toBe(54);
+    expect(node(phone, 'row')).toMatchObject({
+      layout: { gap: 32, padding: { top: 48, right: 12, bottom: 16 } },
+    });
+    expect(node(tablet, 'row')).toMatchObject({ layout: { gap: 48 } });
+  });
+
+  it('keeps elements that fit and combined shapes as they are', () => {
+    const document = page();
+    const shaped: PageDocument = {
+      ...document,
+      nodes: [
+        ...document.nodes,
+        {
+          id: 'shape',
+          parentId: document.nodes[0]!.id,
+          type: 'rectangle',
+          text: '',
+          isGroup: true,
+          operation: 'union',
+          width: { mode: 'fixed', value: 800 },
+          height: { mode: 'fixed', value: 200 },
+          layout: emptyLayout,
+        },
+      ],
+    };
+    const phone = adaptDocument(shaped, 'compact', 'expanded');
+
+    expect(node(phone, 'title').width).toEqual({ mode: 'fixed', value: 300 });
+    expect(node(phone, 'shape').width).toEqual({ mode: 'fixed', value: 800 });
+  });
+
+  it('lets overrides win and the page turn adapting off', () => {
+    const document = page();
+    const kept: PageDocument = {
+      ...document,
+      nodes: document.nodes.map((item) =>
+        item.id === 'row'
+          ? {
+              ...item,
+              overrides: { compact: { layout: { direction: 'horizontal' } } },
+            }
+          : item,
+      ),
+    };
+
+    expect(
+      node(resolveDocument(kept, 'compact', 'expanded'), 'row'),
+    ).toMatchObject({ layout: { direction: 'horizontal', gap: 24 } });
+    expect(
+      adaptDocument({ ...document, adapt: false }, 'compact', 'expanded'),
+    ).toEqual({ ...document, adapt: false });
+  });
+});

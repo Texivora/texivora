@@ -100,7 +100,9 @@ import {
   shapeOperationOf,
 } from '../../-utils/shapes';
 import {
+  adaptedGroups,
   editInSizeClass,
+  keepOwnValues,
   overriddenGroups,
   resetOverride,
   setHidden,
@@ -141,6 +143,16 @@ function conversionSummary(notes: PageConversionNote[]) {
   return [...new Set(notes.map((note) => note.kind))].map(
     (kind) => conversionMessages[kind],
   );
+}
+
+/**
+ * Form values with their page read as the current version, since a tab's
+ * draft can hold a page from before the format last changed.
+ */
+function currentValues<T extends { document: unknown }>(values: T): T {
+  const parsed = pageDocument.safeParse(values.document);
+
+  return parsed.success ? { ...values, document: parsed.data } : values;
 }
 
 const formSchema = z.object({
@@ -204,10 +216,12 @@ export function PageEditorForm({
   const draftKey = `${initialPage.applicationId}/${initialPage.id}`;
   const cachedDraft = tabs.getDraft(draftKey);
   // Drafts from before page details existed lack them.
-  const [baseline, setBaseline] = useState(() => ({
-    ...pageFormValues(initialPage),
-    ...cachedDraft?.baseline,
-  }));
+  const [baseline, setBaseline] = useState(() =>
+    currentValues({
+      ...pageFormValues(initialPage),
+      ...cachedDraft?.baseline,
+    }),
+  );
   const formId = `page-editor-${initialPage.id}`;
   // Companion boards render their own surfaces, so measure this canvas directly.
   const surfaceRef = useRef<HTMLDivElement>(null);
@@ -226,10 +240,12 @@ export function PageEditorForm({
     conversionSummary(initialPage.conversionNotes),
   );
   const [reloading, setReloading] = useState(false);
-  const [initialValues, setInitialValues] = useState(() => ({
-    ...pageFormValues(initialPage),
-    ...cachedDraft?.values,
-  }));
+  const [initialValues, setInitialValues] = useState(() =>
+    currentValues({
+      ...pageFormValues(initialPage),
+      ...cachedDraft?.values,
+    }),
+  );
   const form = useForm({
     defaultValues: initialValues,
     listeners: {
@@ -916,9 +932,13 @@ export function PageEditorForm({
       ? {
           label: sizeLabel,
           from: sizeClassLabels[from],
+          base: sizeClassLabels[sizes.base],
           overridden: overriddenGroups(sourceSelected, sizes.size),
+          adapted: adaptedGroups(source, selected.id, sizes.size, sizes.base),
           onReset: (group) =>
             commit(resetOverride(source, selected.id, sizes.size, group)),
+          onKeep: (group) =>
+            commit(keepOwnValues(source, selected.id, sizes.size, group)),
         }
       : undefined;
 
@@ -952,6 +972,13 @@ export function PageEditorForm({
     onMove: (direction) => update(moveElement(document, selected, direction)),
     onRemove: () => remove([selected.id]),
     visibility,
+    adapt: {
+      on: source.adapt !== false,
+      onChange: (on: boolean) => {
+        const { adapt: _adapt, ...rest } = source;
+        commit(on ? rest : { ...rest, adapt: false });
+      },
+    },
   } satisfies ComponentProps<typeof ElementInspector>;
 
   const collapse = (

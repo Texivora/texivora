@@ -102,12 +102,13 @@ test('an owner adapts a page for phones and publishes it', async ({
   await freePage(page);
   await placeElement(page, 'Text', 60, 60, 320, 60);
   await inspector.getByLabel('Text content').fill('Welcome');
-  await setWidth(page, 600);
+  await setWidth(page, 340);
   await placeElement(page, 'Text', 60, 160, 320, 60);
   await inspector.getByLabel('Text content').fill('Desktop menu');
   const welcome = canvas.getByText('Welcome', { exact: true });
   const menu = canvas.getByText('Desktop menu', { exact: true });
 
+  // A width that fits phones, so only the owner changes it there.
   // On phones the heading is narrower and the menu is hidden.
   await sizes.getByRole('radio', { name: 'Phone' }).click();
   await expect(page.getByText('Editing the Phone layout.')).toBeVisible();
@@ -126,7 +127,7 @@ test('an owner adapts a page for phones and publishes it', async ({
   // Desktop keeps its own values.
   await sizes.getByRole('radio', { name: 'Desktop (designed for)' }).click();
   await expect(menu).toBeVisible();
-  await expect.poll(() => canvasWidth(welcome)).toBe(600);
+  await expect.poll(() => canvasWidth(welcome)).toBe(340);
   await expect(
     inspector.getByRole('button', { name: 'Size changed on Phone' }),
   ).toHaveCount(0);
@@ -136,8 +137,9 @@ test('an owner adapts a page for phones and publishes it', async ({
   await inspector
     .getByRole('button', { name: 'Size changed on Phone' })
     .click();
-  await page.getByRole('menuitem', { name: 'Reset to Tablet' }).click();
-  await expect.poll(() => canvasWidth(welcome)).toBe(600);
+  // The feedback button can cover the menu's lower edge; keys still reach it.
+  await page.getByRole('menuitem', { name: 'Reset to Tablet' }).press('Enter');
+  await expect.poll(() => canvasWidth(welcome)).toBe(340);
   await setWidth(page, 300);
 
   // Deleting in a size class asks first, and can hide instead.
@@ -185,7 +187,7 @@ test('an owner adapts a page for phones and publishes it', async ({
         desktop.getByText('Welcome', { exact: true }).locator('xpath=..'),
       ),
     )
-    .toBe(600);
+    .toBe(340);
   await phone.close();
   await desktop.close();
 });

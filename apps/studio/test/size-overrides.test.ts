@@ -6,7 +6,9 @@ import {
 } from '@texivora/kernel';
 import { describe, expect, it } from 'vite-plus/test';
 import {
+  adaptedGroups,
   editInSizeClass,
+  keepOwnValues,
   overriddenGroups,
   resetOverride,
   setHidden,
@@ -245,5 +247,33 @@ describe('editing in a size class', () => {
     expect(
       shownElsewhere(node(hidden, 'note'), 'expanded', 'expanded'),
     ).toEqual([]);
+  });
+
+  it('marks what a class adapts and keeps own values on request', () => {
+    // The 800 pixel row is wider than phones allow and becomes a column.
+    expect(adaptedGroups(page(), 'row', 'compact', 'expanded')).toEqual([
+      'size',
+      'layout',
+    ]);
+
+    const kept = keepOwnValues(page(), 'row', 'compact', 'layout');
+    const phone = resolveDocument(kept, 'compact', 'expanded');
+
+    expect(node(phone, 'row')).toMatchObject({
+      layout: { direction: 'horizontal', gap: 24 },
+    });
+  });
+
+  it('writes an override that keeps a row a row on phones', () => {
+    const result = edit(page(), 'compact', (item) =>
+      item.type === 'rectangle'
+        ? { ...item, layout: { ...item.layout, direction: 'horizontal' } }
+        : item,
+    );
+
+    // The base is already horizontal, but phones adapt it to a column.
+    expect(node(result, 'row').overrides?.compact?.layout).toEqual({
+      direction: 'horizontal',
+    });
   });
 });

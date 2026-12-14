@@ -90,9 +90,10 @@ function landingPage(): PageDocument {
 
 describe('page renderer', () => {
   // The snapshot was recorded by the version 3 renderer, so a converted page
-  // must produce exactly the markup and styles it produced before.
+  // that doesn't adapt must produce exactly the markup and styles it
+  // produced before.
   it('renders deterministic, escaped markup and styles', () => {
-    const document = landingPage();
+    const document = { ...landingPage(), adapt: false };
     const first = renderPage(document, { pageHref: () => '/about' });
 
     expect(renderPage(document, { pageHref: () => '/about' })).toEqual(first);

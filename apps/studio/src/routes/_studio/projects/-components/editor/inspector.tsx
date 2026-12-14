@@ -150,6 +150,9 @@ function placedBox(id: string) {
   };
 }
 
+/** A page's Adapt automatically switch. */
+export type PageAdapting = { on: boolean; onChange: (on: boolean) => void };
+
 /** Hiding an element in the size class being edited. */
 export type ElementVisibility = {
   hidden: boolean;
@@ -173,6 +176,7 @@ export function ElementInspector({
   onMove,
   onRemove,
   visibility,
+  adapt,
   pageDetails,
   children,
   className,
@@ -197,6 +201,8 @@ export function ElementInspector({
    * frame is the base design's, so it is only offered in the base.
    */
   visibility?: ElementVisibility | undefined;
+  /** Whether the page adapts to narrower screens on its own, and its switch. */
+  adapt?: PageAdapting | undefined;
   /** Page-level fields, shown when the page itself is selected. */
   pageDetails?: ReactNode;
   children?: ReactNode;
@@ -330,6 +336,26 @@ export function ElementInspector({
               </InspectorRow>
             )}
           </InspectorSection>
+          {isRoot && adapt && (
+            <InspectorSection>
+              <InspectorSectionTitle>Responsive</InspectorSectionTitle>
+              <InspectorRow>
+                <InspectorRowLabel>Adapt automatically</InspectorRowLabel>
+                <InspectorRowControl>
+                  <Switch
+                    aria-label='Adapt automatically'
+                    checked={adapt.on}
+                    onCheckedChange={adapt.onChange}
+                  />
+                </InspectorRowControl>
+              </InspectorRow>
+              <p className='text-xs text-muted-foreground'>
+                {adapt.on
+                  ? 'Rows stack on phones, wide elements fit the screen, and large text and spacing shrink. Changes you make on Tablet or Phone win.'
+                  : 'Tablets and phones show this page as designed, scaled to fit, plus any changes you make there.'}
+              </p>
+            </InspectorSection>
+          )}
           {isRoot && node.type === 'rectangle' && !visibility?.sizeClass && (
             <InspectorSection>
               <InspectorSectionTitle>Frame</InspectorSectionTitle>

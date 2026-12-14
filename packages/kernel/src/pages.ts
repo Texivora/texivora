@@ -206,17 +206,23 @@ export const pageNode = z.discriminatedUnion('type', [
 ]);
 
 /** The page document version Studio saves and releases record. */
-export const pageDocumentVersion = 6;
+export const pageDocumentVersion = 7;
 
 /**
- * A version 6 page document, as Studio saves it. Version 5 added theme token
- * references and version 6 size-class overrides and hidden elements, so
- * version 4 and 5 pages read unchanged.
+ * A version 7 page document, as Studio saves it. Version 5 added theme token
+ * references, version 6 size-class overrides and hidden elements, and
+ * version 7 the switch that turns off adapting to narrower classes, so
+ * version 4 to 6 pages read unchanged.
  */
 export const currentPageDocument = z
   .object({
     version: z.literal(pageDocumentVersion),
     nodes: z.array(pageNode).min(1).max(100),
+    /**
+     * Whether the page adapts to narrower size classes on its own. Left
+     * out, it does; false shows its own values and overrides only.
+     */
+    adapt: z.boolean().optional(),
   })
   .strict()
   .superRefine((document, context) => {
@@ -645,14 +651,16 @@ export function convertPositionedPage(document: PositionedPageDocument) {
   };
 }
 
-// Versions 4 and 5 lack only newer optional fields, so they need only their
+// Versions 4 to 6 lack only newer optional fields, so they need only their
 // version raised.
 const earlierPageDocument = z
-  .looseObject({ version: z.union([z.literal(4), z.literal(5)]) })
+  .looseObject({
+    version: z.union([z.literal(4), z.literal(5), z.literal(6)]),
+  })
   .transform((document) => ({ ...document, version: pageDocumentVersion }))
   .pipe(currentPageDocument);
 
-/** Reads any stored page version as version 6. */
+/** Reads any stored page version as version 7. */
 export const pageDocument = z.union([
   currentPageDocument,
   earlierPageDocument,

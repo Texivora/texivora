@@ -1,0 +1,227 @@
+import type { PageDocument, PageNode } from './pages';
+import type { BaseSizeClass, SizeClass } from './size-classes';
+
+type Rectangle = Extract<PageNode, { type: 'rectangle' }>;
+type Spacing = Rectangle['layout']['gap'];
+
+/** Widths an element keeps in each narrower class; wider ones fill instead. */
+const widthLimits: Partial<Record<SizeClass, number>> = {
+  medium: 760,
+  compact: 360,
+};
+
+/** How much gaps and padding above the minimum shrink in each class. */
+const spacingScale: Partial<Record<SizeClass, number>> = {
+  medium: 0.75,
+  compact: 0.5,
+};
+
+/** How much font sizes above the minimum shrink in each class. */
+const fontScale: Partial<Record<SizeClass, number>> = {
+  medium: 0.85,
+  compact: 0.7,
+};
+
+/** Spacing at or below this many pixels is left alone. */
+const minimumSpacing = 16;
+
+/** Font sizes at or below this many pixels are left alone. */
+const minimumFontSize = 24;
+
+/** The gap a row spread out with space between keeps once it is a column. */
+const stackedGap = 24;
+
+/**
+ * Whether a page adapts to narrower size classes on its own. Pages are
+ * desktop-first in web apps, so only classes narrower than an `expanded`
+ * base adapt, and a page can turn adaptation off.
+ */
+export function adapts(
+  document: PageDocument,
+  size: SizeClass,
+  base: BaseSizeClass,
+) {
+  return document.adapt !== false && base === 'expanded' && size !== base;
+}
+
+/** A spacing value shrunk for a class. Theme tokens keep their reference. */
+function scaledSpacing(value: Spacing, size: SizeClass): Spacing {
+  const scale = spacingScale[size];
+
+  if (typeof value !== 'number' || !scale || value <= minimumSpacing) {
+    return value;
+  }
+
+  return Math.max(minimumSpacing, Math.round(value * scale));
+}
+
+/** A row's layout as a class shows it: wrapping on tablets, a column on phones. */
+function adaptedLayout(
+  layout: Rectangle['layout'],
+  size: SizeClass,
+): Rectangle['layout'] {
+  const padding = {
+    top: scaledSpacing(layout.padding.top, size),
+    right: scaledSpacing(layout.padding.right, size),
+    bottom: scaledSpacing(layout.padding.bottom, size),
+    left: scaledSpacing(layout.padding.left, size),
+  };
+
+  if (layout.direction !== 'horizontal') {
+    return { ...layout, gap: scaledSpacing(layout.gap, size), padding };
+  }
+
+  if (size !== 'compact') {
+    return {
+      ...layout,
+      gap: scaledSpacing(layout.gap, size),
+      padding,
+      wrap: true,
+    };
+  }
+
+  // A row spread out with space between keeps its children apart as a
+  // column, rather than pushing them to the column's ends.
+  const spread = layout.justify === 'space-between';
+  const scaled = scaledSpacing(layout.gap, size);
+  const gap =
+    spread && typeof scaled === 'number'
+      ? Math.max(scaled, stackedGap)
+      : scaled;
+
+  return {
+    ...layout,
+    direction: 'vertical',
+    justify: spread ? 'start' : layout.justify,
+    gap,
+    padding,
+    wrap: false,
+  };
+}
+
+/** The height a row's children fill, when the row's height is fixed. */
+function rowHeight(row: PageNode | undefined): PageNode['height'] | undefined {
+  if (row?.type !== 'rectangle' || row.height.mode !== 'fixed') {
+    return undefined;
+  }
+
+  const { top, bottom } = row.layout.padding;
+  const inner =
+    row.height.value -
+    (typeof top === 'number' ? top : 0) -
+    (typeof bottom === 'number' ? bottom : 0);
+
+  return inner > 0 ? { mode: 'fixed', value: inner } : undefined;
+}
+
+/** Whether a node is or belongs to a combined shape, whose outline needs its size. */
+function isShapePart(node: PageNode, parent: PageNode | undefined) {
+  return (
+    (node.type === 'rectangle' && node.operation !== undefined) ||
+    (parent?.type === 'rectangle' && parent.operation !== undefined)
+  );
+}
+
+/**
+ * One element as a narrower class shows it, before the owner's overrides.
+ * `parent` is its parent's own values.
+ */
+function adaptNode(
+  node: PageNode,
+  parent: PageNode | undefined,
+  size: SizeClass,
+): PageNode {
+  const limit = widthLimits[size];
+  // A row that becomes a column here.
+  const stacked =
+    size === 'compact' &&
+    parent?.type === 'rectangle' &&
+    parent.layout.direction === 'horizontal';
+  let next: PageNode = node;
+
+  // Nothing is wider than the class allows: it fills its parent instead,
+  // never growing past the width it was designed at.
+  if (
+    node.parentId !== null &&
+    limit !== undefined &&
+    !isShapePart(node, parent) &&
+    node.width.mode === 'fixed' &&
+    node.width.value > limit
+  ) {
+    next = {
+      ...next,
+      width: { mode: 'fill', max: node.width.value },
+      ...(next.position &&
+        next.position.horizontal !== 'stretch' && {
+          position: { ...next.position, horizontal: 'center', x: 0 },
+        }),
+    };
+  }
+
+  // In a row turned column, a child that filled the row's height keeps the
+  // height it had there, or hugs its content when the row's height wasn't
+  // fixed.
+  if (stacked && next.height.mode === 'fill') {
+    next = { ...next, height: rowHeight(parent) ?? { mode: 'hug' } };
+  }
+
+  const fontSize = next.appearance?.fontSize;
+  const scale = fontScale[size];
+
+  if (fontSize !== undefined && scale && fontSize > minimumFontSize) {
+    next = {
+      ...next,
+      appearance: {
+        ...next.appearance,
+        fontSize: Math.max(minimumFontSize, Math.round(fontSize * scale)),
+      },
+    };
+  }
+
+  if (next.type !== 'rectangle' || isShapePart(next, parent)) {
+    return next;
+  }
+
+  const layout = adaptedLayout(next.layout, size);
+  // A column holds what the row held side by side, so a fixed height that
+  // fitted the row gives way to the column's content.
+  const flipped =
+    next.layout.direction === 'horizontal' && layout.direction === 'vertical';
+
+  return {
+    ...next,
+    layout,
+    ...(flipped &&
+      next.height.mode === 'fixed' &&
+      next.parentId !== null && { height: { mode: 'hug' } }),
+  };
+}
+
+/**
+ * A page's own values as a narrower class starts from them: rows wrap on
+ * tablets and become columns on phones, elements wider than the class fill
+ * it instead, and large type and spacing shrink. Overrides apply on top, so
+ * the owner can undo any of it. Pages that don't adapt come back unchanged.
+ */
+export function adaptDocument(
+  document: PageDocument,
+  size: SizeClass,
+  base: BaseSizeClass,
+): PageDocument {
+  if (!adapts(document, size, base)) {
+    return document;
+  }
+
+  const nodes = new Map(document.nodes.map((node) => [node.id, node]));
+
+  return {
+    ...document,
+    nodes: document.nodes.map((node) =>
+      adaptNode(
+        node,
+        node.parentId === null ? undefined : nodes.get(node.parentId),
+        size,
+      ),
+    ),
+  };
+}

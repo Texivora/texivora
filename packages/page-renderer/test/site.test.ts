@@ -58,7 +58,8 @@ it('escapes metadata and links pages by slug', () => {
     '<meta name="description" content="Ship &quot;faster&quot;">',
   );
   expect(home).toContain('<link rel="stylesheet" href="/_site/index.css">');
-  expect(home).toContain('<meta name="viewport" content="width=1440">');
+  // Pages adapt to phones, so they lay out at the phone's width.
+  expect(home).toContain('<meta name="viewport" content="width=device-width">');
   expect(home).toContain('href="/about/"');
   expect(home.match(/<a /g)).toHaveLength(1);
   expect(about).toContain('<title>About · Launch &amp; co</title>');

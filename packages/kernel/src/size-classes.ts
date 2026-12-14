@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { adaptDocument } from './adapt';
 import type { PageDocument, PageNode } from './pages';
 import type { AppPartKind } from './parts';
 
@@ -126,14 +127,19 @@ export function resolveNode(
   return resolved;
 }
 
-/** A page as it is in one size class. */
+/**
+ * A page as it is in one size class: adapted to the class when it is
+ * narrower than the base, then with the owner's overrides applied.
+ */
 export function resolveDocument(
   document: PageDocument,
   size: SizeClass,
   base: BaseSizeClass,
 ): PageDocument {
+  const adapted = adaptDocument(document, size, base);
+
   return {
-    ...document,
-    nodes: document.nodes.map((node) => resolveNode(node, size, base)),
+    ...adapted,
+    nodes: adapted.nodes.map((node) => resolveNode(node, size, base)),
   };
 }
