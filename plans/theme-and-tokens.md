@@ -90,7 +90,7 @@ A reference to a token the theme doesn't have still reads, so a page never fails
 
 ### Rendering
 
-The web translator writes the theme's colors as CSS custom properties once per site, in `_site/theme.css`, under `:root`. For `system` the dark values go in a `prefers-color-scheme: dark` media query; for `dark` they are the only values. Element styles refer to colors with `var(--…)`, so the scheme changes them without new page styles.
+The web translator writes the theme's colors as CSS custom properties once per site, in `_site/_theme.css`, under `:root`. For `system` the dark values go in a `prefers-color-scheme: dark` media query; for `dark` they are the only values. Element styles refer to colors with `var(--…)`, so the scheme changes them without new page styles.
 
 Spacing, radii and text styles resolve to their values when a page renders. The height of a content-sized page is computed from its gaps and padding, so those values have to be known then. A saved theme counts as a change to publish anyway (decision 6), so republishing picks up new values. A page without references renders byte for byte as before; snapshot tests check this. The renderer version goes up.
 

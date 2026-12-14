@@ -37,13 +37,18 @@ export const textStyleRole = z.enum([
   'button',
 ]);
 
+/** A token color: a CSS hex color of 3, 4, 6 or 8 digits, or transparent. */
+const tokenColor = pageColor.regex(
+  /^(?:#(?:[0-9a-fA-F]{3,4}|[0-9a-fA-F]{6}|[0-9a-fA-F]{8})|transparent)$/,
+);
+
 const colorToken = z
   .object({
     id: tokenId,
     name: tokenName,
     role: colorRole.optional(),
-    light: pageColor,
-    dark: pageColor,
+    light: tokenColor,
+    dark: tokenColor,
   })
   .strict();
 
@@ -78,6 +83,8 @@ const textStyleToken = z
   .strict();
 
 const tokenKinds = ['colors', 'spacing', 'radii', 'textStyles'] as const;
+
+type TokenKind = (typeof tokenKinds)[number];
 
 /**
  * A project's theme: the design tokens its pages can refer to. Colors have a
@@ -300,45 +307,63 @@ export function typography(
   };
 }
 
-/** Every token a page refers to. */
-export function tokenUses(document: PageDocument) {
-  const uses = new Set<string>();
+/** The kind of token each appearance field refers to. */
+const appearanceTokenKinds: Partial<Record<keyof PageAppearance, TokenKind>> = {
+  fill: 'colors',
+  color: 'colors',
+  borderColor: 'colors',
+  radius: 'radii',
+  textStyle: 'textStyles',
+};
 
-  function add(value: unknown) {
-    if (isTokenRef(value)) {
-      uses.add(value.token);
+/** Every token reference in a page, with the kind of token its field takes. */
+function tokenRefs(document: PageDocument) {
+  const refs: { kind: TokenKind; token: string }[] = [];
+
+  function add(kind: TokenKind | undefined, value: unknown) {
+    if (kind && isTokenRef(value)) {
+      refs.push({ kind, token: value.token });
     }
   }
 
   for (const node of document.nodes) {
-    for (const value of Object.values(node.appearance ?? {})) {
-      add(value);
+    for (const [field, value] of Object.entries(node.appearance ?? {})) {
+      add(appearanceTokenKinds[field as keyof PageAppearance], value);
     }
 
     if (node.type === 'rectangle') {
-      add(node.layout.gap);
+      add('spacing', node.layout.gap);
 
       for (const value of Object.values(node.layout.padding)) {
-        add(value);
+        add('spacing', value);
       }
     }
   }
 
-  return uses;
+  return refs;
 }
 
-/** The tokens a page refers to that the theme doesn't have. */
+/** Every token a page refers to. */
+export function tokenUses(document: PageDocument) {
+  return new Set(tokenRefs(document).map((ref) => ref.token));
+}
+
+/**
+ * The tokens a page refers to that the theme doesn't have, or has as a
+ * different kind of token than the field takes.
+ */
 export function missingTokens(
   document: PageDocument,
   theme: ProjectTheme | undefined,
 ) {
-  const ids = new Set(
-    theme
-      ? tokenKinds.flatMap((kind) => theme[kind].map((token) => token.id))
-      : [],
-  );
+  const missing = tokenRefs(document)
+    .filter(
+      ({ kind, token }) =>
+        !theme?.[kind].some((item: { id: string }) => item.id === token),
+    )
+    .map((ref) => ref.token);
 
-  return [...tokenUses(document)].filter((id) => !ids.has(id));
+  return [...new Set(missing)];
 }
 
 /** The contrast text needs against its background: WCAG AA. */

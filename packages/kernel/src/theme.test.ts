@@ -151,6 +151,38 @@ describe('project theme', () => {
     ]);
     expect(missingTokens(document, starterTheme())).toEqual(['tok_gone']);
   });
+
+  it('counts a token of the wrong kind for its field as missing', () => {
+    const document = createPageDocument();
+    const root = document.nodes[0]!;
+
+    if (root.type !== 'rectangle') {
+      throw new Error('The page root is a rectangle.');
+    }
+
+    root.appearance = { fill: { token: 'tok_space_md' } };
+    root.layout.gap = { token: 'tok_color_primary' };
+
+    expect(missingTokens(document, starterTheme()).sort()).toEqual([
+      'tok_color_primary',
+      'tok_space_md',
+    ]);
+  });
+
+  it('accepts only CSS hex color lengths in color tokens', () => {
+    const theme = starterTheme();
+    const color = theme.colors[0]!;
+    const withDark = (dark: string) =>
+      projectTheme.safeParse({
+        ...theme,
+        colors: [{ ...color, dark }],
+      }).success;
+
+    expect(withDark('#abcde')).toBe(false);
+    expect(withDark('#abcdeff')).toBe(false);
+    expect(withDark('#abcd')).toBe(true);
+    expect(withDark('#aabbccdd')).toBe(true);
+  });
 });
 
 describe('theme randomizer', () => {

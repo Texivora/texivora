@@ -26,7 +26,9 @@ function pagePath(slug: string) {
   return slug ? `/${slug}/` : '/';
 }
 
-const themePath = '_site/theme.css';
+// Page slugs never start with an underscore, so no page's stylesheet can
+// take the theme's path.
+const themePath = '_site/_theme.css';
 
 function stylesheetPath(slug: string) {
   return `_site/${slug || 'index'}.css`;
@@ -75,7 +77,7 @@ function shell(options: {
  * Renders every page of a release to the static files a site serves.
  * Page actions link between these pages by slug; links to pages outside the
  * release are dropped. With a theme, its colors are written once to
- * `_site/theme.css`, which every page loads before its own stylesheet.
+ * `_site/_theme.css`, which every page loads before its own stylesheet.
  */
 export function renderSite(site: {
   name: string;

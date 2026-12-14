@@ -156,13 +156,35 @@ describe('themed pages', () => {
     const html = (files: typeof plain) =>
       files.find((file) => file.path === 'index.html')!.body;
 
-    expect(themed.find((file) => file.path === '_site/theme.css')?.body).toBe(
+    expect(themed.find((file) => file.path === '_site/_theme.css')?.body).toBe(
       themeStylesheet(starterTheme()),
     );
     expect(html(themed)).toContain(
-      '<link rel="stylesheet" href="/_site/theme.css">\n<link rel="stylesheet" href="/_site/index.css">',
+      '<link rel="stylesheet" href="/_site/_theme.css">\n<link rel="stylesheet" href="/_site/index.css">',
     );
-    expect(plain.some((file) => file.path === '_site/theme.css')).toBe(false);
+    expect(plain.some((file) => file.path === '_site/_theme.css')).toBe(false);
     expect(html(plain)).not.toContain('theme.css');
+  });
+
+  it('keeps the theme apart from a page whose slug is theme', () => {
+    const files = renderSite({
+      name: 'Site',
+      description: '',
+      pages: [
+        {
+          id: '6f9619ff-8b86-4011-b42d-00c04fc964ff',
+          name: 'Theme',
+          slug: 'theme',
+          document: themedPage(),
+        },
+      ],
+      theme: starterTheme(),
+    });
+    const paths = files.map((file) => file.path);
+
+    expect(new Set(paths).size).toBe(paths.length);
+    expect(paths).toEqual(
+      expect.arrayContaining(['_site/_theme.css', '_site/theme.css']),
+    );
   });
 });
