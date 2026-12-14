@@ -6,15 +6,10 @@ import {
   partNames,
 } from '@texivora/kernel';
 import { AppWindow, Database, Puzzle, Server, Smartphone } from 'lucide-react';
+import { defineQuery } from 'typed-natural-query';
 
 type ProjectPart = { id: string; kind: PartKind; archived: boolean };
 type PartDetails = { icon: typeof AppWindow; tools: string[] };
-type PartTest = (part: ProjectPart) => boolean;
-
-type PartPredicate = PartTest & {
-  /** A predicate the part meets only when it meets this one and the other. */
-  and: (other: PartTest) => PartPredicate;
-};
 
 const appKinds: readonly PartKind[] = appPartKinds;
 
@@ -26,32 +21,16 @@ export const partDetails = {
   content: { icon: Database, tools: ['Collections', 'Content', 'Assets'] },
 } satisfies Record<PartKind, PartDetails>;
 
-/** Wraps a part test so it can be chained with `and`. */
-function createPartPredicate(test: PartTest): PartPredicate {
-  return Object.assign((part: ProjectPart) => test(part), {
-    and: (other: PartTest) =>
-      createPartPredicate((part) => test(part) && other(part)),
-  });
-}
-
-const isOpen = createPartPredicate((part) => !part.archived);
-
-const isApp = createPartPredicate((part) => appKinds.includes(part.kind));
-
-function isKind(kind: PartKind) {
-  return createPartPredicate((part) => part.kind === kind);
-}
-
-/** Matches the part with this id, or any part when there is no id. */
-function withId(partId?: string) {
-  return createPartPredicate(
-    (part) => partId === undefined || part.id === partId,
-  );
-}
+const partQueries = defineQuery<ProjectPart>()({
+  extras: {
+    open: (part) => !part.archived,
+    app: (part) => appKinds.includes(part.kind),
+  },
+});
 
 /** The project's open Web app, which holds the pages its site publishes. */
 export function webApp(parts: ProjectPart[]) {
-  return parts.find(isOpen.and(isKind('web')));
+  return partQueries.on(parts)('first where open and kind is web');
 }
 
 /**
@@ -59,7 +38,10 @@ export function webApp(parts: ProjectPart[]) {
  * when the app is not an open Web app; outside one it is the first Web app.
  */
 export function selectedWebApp(parts: ProjectPart[], partId?: string) {
-  return parts.find(isOpen.and(isKind('web')).and(withId(partId)));
+  return partQueries.on(parts)(
+    'first where open and kind is web and id is $id?',
+    { id: partId },
+  );
 }
 
 /**
@@ -70,16 +52,21 @@ export function selectedApp<TPart extends ProjectPart>(
   parts: TPart[],
   partId?: string,
 ) {
-  return sortParts(parts).find(isOpen.and(isApp).and(withId(partId)));
+  return partQueries.on(sortParts(parts))(
+    'first where open and app and id is $id?',
+    { id: partId },
+  );
 }
 
 /** Whether a part is one of the project's open apps, whose pages can be edited. */
 export function isOpenApp(parts: ProjectPart[], partId: string) {
-  return parts.some(isOpen.and(isApp).and(withId(partId)));
+  return partQueries.on(parts)('any where open and app and id is $id', {
+    id: partId,
+  });
 }
 
 export function openParts<TPart extends ProjectPart>(parts: TPart[]) {
-  return parts.filter(isOpen);
+  return partQueries.on(parts)('where open');
 }
 
 /** Parts in a fixed order, apps first, whatever order they were added in. */
@@ -101,8 +88,10 @@ export function showsParts(parts: ProjectPart[]) {
  * archived Backend is restored rather than added again.
  */
 export function addableKinds(parts: ProjectPart[]) {
+  const hasBackend = partQueries.on(parts)('any where kind is backend');
+
   return addablePartKind.options.filter(
-    (kind) => kind !== 'backend' || !parts.some(isKind('backend')),
+    (kind) => kind !== 'backend' || !hasBackend,
   );
 }
 
