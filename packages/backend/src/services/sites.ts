@@ -10,6 +10,7 @@ import {
 import {
   AccessDeniedError,
   InvalidPageLinkError,
+  missingTokens,
   PlatformError,
   pageDocument,
   pageDocumentVersion,
@@ -17,9 +18,10 @@ import {
   SiteSlugTakenError,
   siteSlug,
   slugFromName,
+  ThemeTokenMissingError,
 } from '@texivora/kernel';
 import { rendererVersion, renderSite } from '@texivora/page-renderer';
-import { and, asc, desc, eq, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { strToU8, zipSync } from 'fflate';
 import { StorageError } from '../errors';
@@ -30,6 +32,7 @@ import { Execution } from './execution';
 import { parseInput } from './input';
 import { ownsWorkspace } from './ownership';
 import { SiteStorage } from './site-storage';
+import { Themes } from './themes';
 
 // Gives each page without a pinned slug a unique one derived from its name.
 function assignSlugs<
@@ -66,6 +69,7 @@ const makeSites = Effect.gen(function* () {
   const applicationsService = yield* Applications;
   const execution = yield* Execution;
   const storage = yield* SiteStorage;
+  const themes = yield* Themes;
   const { db } = database;
   const { logger } = execution;
 
@@ -212,6 +216,18 @@ const makeSites = Effect.gen(function* () {
       return yield* Effect.fail(new InvalidPageLinkError(undefined));
     }
 
+    // The saved theme, never a draft. Deleting a used token is refused, so a
+    // missing one comes from a page saved while the theme changed.
+    const theme = yield* themes.currentTheme(projectId);
+
+    if (
+      documents.some(
+        (document) => missingTokens(document, theme.theme).length > 0,
+      )
+    ) {
+      return yield* Effect.fail(new ThemeTokenMissingError(undefined));
+    }
+
     const files = renderSite({
       name: project.name,
       description: project.description,
@@ -223,6 +239,7 @@ const makeSites = Effect.gen(function* () {
         title: page.title,
         description: page.description,
       })),
+      theme: theme.theme,
     });
     const releaseId = crypto.randomUUID();
     const size = files.reduce(
@@ -271,6 +288,7 @@ const makeSites = Effect.gen(function* () {
                   slug: page.assigned,
                 })),
               ),
+              themeRevision: theme.revision,
               size,
             })
             .returning(),
@@ -453,6 +471,36 @@ const makeSites = Effect.gen(function* () {
       }),
     );
 
+  /**
+   * Publishes every live site of the project that publishes automatically,
+   * after a change all of them use, such as a saved theme. Lists what
+   * happened for each one that was attempted.
+   */
+  const publishProjectAfterSave = Effect.fnUntraced(function* (
+    projectId: string,
+  ) {
+    const targets = yield* database.query(() =>
+      db
+        .select({ partId: partTargets.partId })
+        .from(partTargets)
+        .where(
+          and(
+            eq(partTargets.applicationId, projectId),
+            eq(partTargets.platform, 'site'),
+            eq(partTargets.autoPublish, true),
+            isNotNull(partTargets.liveReleaseId),
+          ),
+        ),
+    );
+    const outcomes = yield* Effect.forEach(targets, ({ partId }) =>
+      publishAfterSave(projectId, partId).pipe(
+        Effect.map((outcome) => (outcome ? { partId, ...outcome } : null)),
+      ),
+    );
+
+    return outcomes.filter((outcome) => outcome !== null);
+  });
+
   const releaseColumns = {
     id: projectReleases.id,
     number: projectReleases.number,
@@ -460,6 +508,7 @@ const makeSites = Effect.gen(function* () {
     actorName: user.name,
     size: projectReleases.size,
     pages: projectReleases.pages,
+    themeRevision: projectReleases.themeRevision,
     createdAt: projectReleases.createdAt,
   };
 
@@ -475,6 +524,7 @@ const makeSites = Effect.gen(function* () {
     actorId: string;
     actorName: string;
     size: number;
+    themeRevision: number | null;
     createdAt: Date;
   }) {
     const contents = JSON.parse(pages) as {
@@ -667,6 +717,7 @@ const makeSites = Effect.gen(function* () {
     unpublish,
     setAutoPublish,
     publishAfterSave,
+    publishProjectAfterSave,
     listReleases,
     restoreRelease,
     readRelease,

@@ -9,6 +9,7 @@ import { parts } from './parts';
 import { projects } from './projects';
 import { session } from './session';
 import { sites } from './sites';
+import { themes } from './themes';
 import { workspaces } from './workspaces';
 
 export const operations = {
@@ -24,4 +25,5 @@ export const operations = {
   pages,
   parts,
   sites,
+  themes,
 };

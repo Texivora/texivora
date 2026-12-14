@@ -133,6 +133,8 @@ The curated font list (decision 9) follows as its own plan step.
 
 The decisions were confirmed on 2026-12-14 and recorded in the [decision register](../docs/decisions.md). Step 1 is implemented: the kernel's theme schema, starter theme and randomizer, document version 5 with token references and letter spacing, and the web translator's theme stylesheet (renderer version 7). Colors are published as custom properties; spacing, radii and text styles resolve to values when rendering, because content heights are computed from them. Studio reads token references as their values until its theme arrives in step 3.
 
+Step 2 is implemented. Migration `0017` adds `project_themes`, `theme_revisions` and `project_releases.theme_revision`, gives every existing project the starter theme and adds the `project_starter_theme` trigger for new ones. `project_theme.read` and `project_theme.save` are the operations; a save refuses a stale revision (`theme_conflict`) and a deleted token that a saved page in any of the project's apps uses (`theme_token_in_use`). Saving a page does not check its tokens, so publishing refuses a page with a token the theme lacks (`theme_token_missing`). Each release records the theme revision it was rendered with, the publish dialog counts a newer saved theme as a change, and a theme save republishes every live site of the project that publishes automatically.
+
 ## Risks
 
 - **Finding a token's uses:** the in-use check reads the current revision of every page in the project. Projects are small today. If that changes, a table of references written on save can replace the scan.

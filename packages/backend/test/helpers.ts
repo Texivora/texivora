@@ -12,6 +12,7 @@ import { Projects } from '../src/services/projects';
 import { Sharing } from '../src/services/sharing';
 import { SiteStorage } from '../src/services/site-storage';
 import { Sites } from '../src/services/sites';
+import { Themes } from '../src/services/themes';
 import { Workspaces } from '../src/services/workspaces';
 
 export {
@@ -49,7 +50,11 @@ function servicesFor(
     Projects.layer,
     Pages.layer,
     Sites.layer,
-  ).pipe(Layer.provideMerge(Applications.layer), Layer.provideMerge(platform));
+  ).pipe(
+    Layer.provideMerge(Themes.layer),
+    Layer.provideMerge(Applications.layer),
+    Layer.provideMerge(platform),
+  );
 }
 
 // Lets the tests call services as one user and await plain promises.
@@ -155,4 +160,12 @@ export function commitMutation<
       Effect.provide(Database.layer(db.$client)),
     ),
   );
+}
+
+export function createThemes(
+  db: DatabaseClient,
+  actorId: string,
+  executionId = crypto.randomUUID(),
+) {
+  return promised(Themes.use(Effect.succeed), db, { id: actorId }, executionId);
 }

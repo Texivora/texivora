@@ -96,3 +96,33 @@ export class AuthenticationRequiredError extends createPlatformError({
 })
   .defineContext(z.undefined())
   .implement(() => 'Sign in to continue.') {}
+
+/** The theme was saved by someone else since it was loaded. */
+export class ThemeConflictError extends createPlatformError({
+  code: 'theme_conflict',
+  status: 409,
+})
+  .defineContext(z.undefined())
+  .implement(() => 'The theme changed. Reload it before saving again.') {}
+
+/** A token the save would delete is still used by a page. */
+export class ThemeTokenInUseError extends createPlatformError({
+  code: 'theme_token_in_use',
+  status: 409,
+})
+  .defineContext(z.undefined())
+  .implement(
+    () =>
+      'A page still uses a token you deleted. Change those pages first, then save the theme.',
+  ) {}
+
+/** A page refers to a token the theme no longer has. */
+export class ThemeTokenMissingError extends createPlatformError({
+  code: 'theme_token_missing',
+  status: 422,
+})
+  .defineContext(z.undefined())
+  .implement(
+    () =>
+      'A page uses a theme token that no longer exists. Pick another token, then publish.',
+  ) {}

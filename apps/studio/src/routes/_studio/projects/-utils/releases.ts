@@ -92,17 +92,24 @@ export function siteUrl(pattern: string, siteSlug: string) {
 }
 
 /**
- * Whether the saved pages differ from the live release: a page was added,
- * removed or saved again since it was published.
+ * Whether the saved pages and theme differ from the live release: a page was
+ * added, removed or saved again, or the theme was saved, since it was
+ * published. Releases from before themes have no theme revision.
  */
 export function hasUnpublishedChanges(
-  pages: { id: string; revision: number }[],
-  live: { pageId: string; revision: number }[],
+  saved: { pages: { id: string; revision: number }[]; themeRevision: number },
+  live: {
+    pages: { pageId: string; revision: number }[];
+    themeRevision: number | null;
+  },
 ) {
-  const published = new Map(live.map((page) => [page.pageId, page.revision]));
+  const published = new Map(
+    live.pages.map((page) => [page.pageId, page.revision]),
+  );
 
   return (
-    pages.length !== published.size ||
-    pages.some((page) => published.get(page.id) !== page.revision)
+    saved.themeRevision !== live.themeRevision ||
+    saved.pages.length !== published.size ||
+    saved.pages.some((page) => published.get(page.id) !== page.revision)
   );
 }

@@ -1,3 +1,4 @@
+import { starterTheme } from '@texivora/kernel';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, describe, expect, it } from 'vite-plus/test';
 import { createPrivateBackend, type OperationCalls } from '../src/private';
@@ -176,6 +177,15 @@ const memberCalls = {
     read: () =>
       operations.sites.read({ projectId: id, partId: id, releaseId: id }),
   },
+  themes: {
+    get: () => operations.themes.get({ projectId: id }),
+    save: () =>
+      operations.themes.save({
+        projectId: id,
+        expectedRevision: 1,
+        theme: starterTheme(),
+      }),
+  },
   workspaces: {
     list: () => operations.workspaces.list(),
     search: () => operations.workspaces.search({}),
@@ -185,7 +195,10 @@ const memberCalls = {
       operations.workspaces.canvasView({ id, canvasView: null }),
   },
 } satisfies {
-  [Category in keyof OperationCalls]: Category extends 'appearance' | 'pages'
+  [Category in keyof OperationCalls]: Category extends
+    | 'appearance'
+    | 'pages'
+    | 'themes'
     ? Calls<Category>
     : Omit<Calls<Category>, 'get'>;
 };

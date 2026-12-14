@@ -5,6 +5,9 @@ import type {
   InvalidPageLinkError,
   PayloadTooLargeError,
   RevisionConflictError,
+  ThemeConflictError,
+  ThemeTokenInUseError,
+  ThemeTokenMissingError,
 } from '@texivora/kernel';
 import { z } from 'zod';
 
@@ -80,4 +83,7 @@ export type BackendError =
   | InvalidPageLinkError
   | PayloadTooLargeError
   | RevisionConflictError
+  | ThemeConflictError
+  | ThemeTokenInUseError
+  | ThemeTokenMissingError
   | StorageError;

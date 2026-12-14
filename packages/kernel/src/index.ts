@@ -20,6 +20,9 @@ export {
   PlatformError,
   RevisionConflictError,
   SiteSlugTakenError,
+  ThemeConflictError,
+  ThemeTokenInUseError,
+  ThemeTokenMissingError,
 } from './errors';
 export type { PageAppearance } from './page-appearance';
 export {

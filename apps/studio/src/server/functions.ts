@@ -9,6 +9,7 @@ import {
   getPartInput,
   getProjectInput,
   getSiteInput,
+  getThemeInput,
   getWorkspaceInput,
 } from './input';
 
@@ -74,6 +75,12 @@ export const restoreRelease = createServerFn({ method: 'POST' })
 export const readRelease = createServerFn({ method: 'GET' })
   .validator(getSiteInput('read'))
   .handler(({ data }) => getOperations().sites.read(data));
+export const getTheme = createServerFn({ method: 'GET' })
+  .validator(getThemeInput('get'))
+  .handler(({ data }) => getOperations().themes.get(data));
+export const saveTheme = createServerFn({ method: 'POST' })
+  .validator(getThemeInput('save'))
+  .handler(({ data }) => getOperations().themes.save(data));
 export const saveAppearance = createServerFn({ method: 'POST' })
   .validator(getAppearanceInput('save'))
   .handler(({ data }) => getOperations().appearance.save(data));

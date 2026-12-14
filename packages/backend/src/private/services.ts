@@ -14,6 +14,7 @@ import { SiteStorage } from '../services/site-storage';
 import { Sites } from '../services/sites';
 import { Storage } from '../services/storage';
 import { StoredImages } from '../services/stored-images';
+import { Themes } from '../services/themes';
 import { Workspaces } from '../services/workspaces';
 
 export type BackendEnvironment = {
@@ -46,6 +47,8 @@ export function createServices(
     Pages.layer,
     Sites.layer,
   ).pipe(
+    // Publishing renders with the project's theme.
+    Layer.provideMerge(Themes.layer),
     Layer.provideMerge(
       Layer.mergeAll(
         Applications.layer,
