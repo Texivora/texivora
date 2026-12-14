@@ -1,45 +1,51 @@
-import { useForm, useStore } from '@tanstack/react-form';
-import { useQueryClient } from '@tanstack/react-query';
+import { useForm } from '@tanstack/react-form';
+import { useMutation } from '@tanstack/react-query';
 import { useLocation, useNavigate, useRouter } from '@tanstack/react-router';
 import { pageName } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
+  DialogFooter,
   DialogHeader,
   DialogTitle,
 } from '@texivora/ui/components/dialog';
 import { Field, FieldError, FieldLabel } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
-import { X } from 'lucide-react';
-import { useState } from 'react';
 import { z } from 'zod';
-import { createPage } from '../../../../../server/functions';
 import { useStudioTabs } from '../../../-components/tabs/state';
-import { pagesQueryOptions } from '../../-utils/pages';
+import { createPageMutationOptions } from '../../-utils/pages';
+
+type PageApp = { id: string; name: string };
 
 const schema = z.object({ name: pageName });
 
+/** Adds a page to one of the project's apps and opens it. */
 export function PageCreation({
   projectId,
-  partId,
+  app,
   open,
 }: {
   projectId: string;
-  partId: string;
+  app: PageApp;
   open: boolean;
 }) {
   const navigate = useNavigate();
-  const queryClient = useQueryClient();
   const router = useRouter();
   const tabs = useStudioTabs();
   const canvasMode = useLocation({
     select: (location) => location.search.canvas,
   });
-  const [error, setError] = useState('');
+  const mutation = useMutation(createPageMutationOptions());
 
   function setCreating(open: boolean) {
+    if (!open) {
+      form.reset();
+      mutation.reset();
+    }
+
     void navigate({
       to: '.',
       resetScroll: false,
@@ -54,71 +60,57 @@ export function PageCreation({
     defaultValues: { name: '' },
     validators: { onSubmit: schema },
     onSubmit: async ({ value }) => {
-      setError('');
+      const page = await mutation.mutateAsync({
+        data: { projectId, partId: app.id, name: value.name },
+      });
+      form.reset();
 
-      try {
-        const page = await createPage({
-          data: { projectId, partId, name: value.name },
-        });
-        await queryClient.invalidateQueries({
-          queryKey: pagesQueryOptions(projectId, partId).queryKey,
-        });
-        form.reset();
+      if (canvasMode === 'overview') {
+        setCreating(false);
 
-        if (canvasMode === 'overview') {
-          setCreating(false);
-
-          return;
-        }
-
-        await tabs.navigate(
-          router.buildLocation({
-            to: '/projects/$projectId/apps/$partId/pages/$pageId',
-            params: { projectId, partId, pageId: page.id },
-            search: (previous) => ({
-              ...previous,
-              panel: undefined,
-              canvas: canvasMode ?? 'page',
-            }),
-          }).href,
-        );
-      } catch (cause) {
-        setError(
-          cause instanceof Error
-            ? cause.message
-            : 'Unable to create this page.',
-        );
+        return;
       }
+
+      await tabs.navigate(
+        router.buildLocation({
+          to: '/projects/$projectId/apps/$partId/pages/$pageId',
+          params: { projectId, partId: app.id, pageId: page.id },
+          search: (previous) => ({
+            ...previous,
+            panel: undefined,
+            canvas: canvasMode ?? 'page',
+          }),
+        }).href,
+      );
     },
   });
-  const pending = useStore(form.store, (state) => state.isSubmitting);
 
   return (
     <Dialog open={open} onOpenChange={setCreating}>
       <DialogContent>
         <DialogHeader>
           <DialogTitle>New page</DialogTitle>
-          <DialogDescription>Add a page to this project.</DialogDescription>
+          <DialogDescription>
+            Add a page to {app.name}. It opens in the editor when it is created.
+          </DialogDescription>
         </DialogHeader>
-
         <form
-          className='mb-3 space-y-2'
+          className='space-y-4'
           onSubmit={(event) => {
             event.preventDefault();
-            void form.handleSubmit();
+            void form.handleSubmit().catch(() => undefined);
           }}
         >
           <form.Field name='name'>
             {(field) => (
               <Field className='gap-1'>
-                <FieldLabel htmlFor='new-page-name' className='sr-only'>
-                  New page name
-                </FieldLabel>
+                <FieldLabel htmlFor='new-page-name'>Name</FieldLabel>
                 <Input
                   id='new-page-name'
-                  disabled={pending}
+                  // The editor's own "Page name" field can sit behind the dialog.
+                  aria-label='New page name'
                   autoFocus
-                  placeholder='Page name'
+                  placeholder='About'
                   value={field.state.value}
                   maxLength={100}
                   onChange={(event) => field.handleChange(event.target.value)}
@@ -127,39 +119,38 @@ export function PageCreation({
               </Field>
             )}
           </form.Field>
-          <form.Subscribe selector={(state) => state.isSubmitting}>
-            {(pending) => (
-              <div className='flex gap-1'>
-                <Button
-                  size='xs'
-                  type='submit'
-                  disabled={pending}
-                  className='cursor-pointer'
-                >
-                  Create page
-                </Button>
-                <Button
-                  variant='ghost'
-                  type='button'
-                  size='icon-xs'
-                  disabled={pending}
-                  aria-label='Cancel new page'
-                  className='cursor-pointer'
-                  onClick={() => {
-                    form.reset();
-                    setError('');
-                  }}
-                >
-                  <X />
-                </Button>
-              </div>
-            )}
-          </form.Subscribe>
-          {error && (
-            <p role='alert' className='text-xs text-destructive'>
-              {error}
+          {mutation.isError && (
+            <p role='alert' className='text-sm text-destructive'>
+              {mutation.error instanceof Error
+                ? mutation.error.message
+                : 'Unable to create this page.'}
             </p>
           )}
+          <DialogFooter>
+            <form.Subscribe selector={(state) => state.isSubmitting}>
+              {(pending) => (
+                <>
+                  <DialogClose asChild>
+                    <Button
+                      type='button'
+                      variant='outline'
+                      disabled={pending}
+                      className='cursor-pointer'
+                    >
+                      Cancel
+                    </Button>
+                  </DialogClose>
+                  <Button
+                    type='submit'
+                    disabled={pending}
+                    className='cursor-pointer'
+                  >
+                    Create page
+                  </Button>
+                </>
+              )}
+            </form.Subscribe>
+          </DialogFooter>
         </form>
       </DialogContent>
     </Dialog>

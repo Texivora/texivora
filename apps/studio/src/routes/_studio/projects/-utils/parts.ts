@@ -44,7 +44,10 @@ export function selectedWebApp(parts: ProjectPart[], partId?: string) {
  * The app whose pages the project shows: the open app inside one, else the
  * project's first open app, Web apps first.
  */
-export function selectedApp(parts: ProjectPart[], partId?: string) {
+export function selectedApp<TPart extends ProjectPart>(
+  parts: TPart[],
+  partId?: string,
+) {
   if (partId !== undefined) {
     return parts.find(
       (part) =>

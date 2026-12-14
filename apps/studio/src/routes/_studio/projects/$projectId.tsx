@@ -17,9 +17,15 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from '@texivora/ui/components/dropdown-menu';
+import {
+  Tooltip,
+  TooltipContent,
+  TooltipTrigger,
+} from '@texivora/ui/components/tooltip';
 import { cn } from '@texivora/ui/lib/utils';
 import {
   ExternalLink,
+  FilePlus,
   MoreHorizontal,
   PanelLeft,
   Settings2,
@@ -240,6 +246,23 @@ function Project() {
           </Button>
         </StudioHeaderSlot>
         <StudioHeaderSlot name='actions'>
+          {canManage && app && (
+            <Tooltip>
+              <TooltipTrigger asChild>
+                <Button variant='ghost' size='icon-sm' asChild>
+                  <Link
+                    to='.'
+                    search={(previous) => ({ ...previous, panel: 'new-page' })}
+                    aria-label='New page'
+                    className='cursor-pointer'
+                  >
+                    <FilePlus className='size-4' />
+                  </Link>
+                </Button>
+              </TooltipTrigger>
+              <TooltipContent>New page in {app.name}</TooltipContent>
+            </Tooltip>
+          )}
           {canManage && web && (
             <PublishButton projectId={project.id} partId={web.id} />
           )}
@@ -328,7 +351,7 @@ function Project() {
         {canManage && app && (
           <PageCreation
             projectId={project.id}
-            partId={app.id}
+            app={app}
             open={!settingsOpen && panel === 'new-page'}
           />
         )}

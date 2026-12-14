@@ -1,5 +1,6 @@
+import { mutationOptions } from '@tanstack/react-query';
 import type { PageDocument, PageNode } from '@texivora/kernel';
-import { getPage, listPages } from '../../../../server/functions';
+import { createPage, getPage, listPages } from '../../../../server/functions';
 
 /** A saved page as editor form values; an unset slug is empty. */
 export function pageFormValues(page: {
@@ -24,6 +25,17 @@ export function pagesQueryOptions(projectId: string, partId: string) {
     queryFn: () => listPages({ data: { projectId, partId } }),
     staleTime: 30_000,
   };
+}
+
+/** Creates a page and refreshes its app's page list. */
+export function createPageMutationOptions() {
+  return mutationOptions({
+    mutationFn: createPage,
+    onSettled: (_data, _error, { data }, _result, { client }) =>
+      client.invalidateQueries({
+        queryKey: pagesQueryOptions(data.projectId, data.partId).queryKey,
+      }),
+  });
 }
 
 export function pageQueryOptions(
