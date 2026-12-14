@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.15.0",
+    "changes": [
+      "Studio adds a header switcher that shows an app’s pages as Desktop, Tablet, or Phone, marking the class the app is designed for.",
+      "Canvases now render each listed class’s overrides at the specified width, while the other classes remain read‑only until you begin editing those overrides."
+    ]
+  },
+  {
     "version": "0.14.0",
     "changes": [
       "A theme editor in the project sidebar lets you add, rename, reorder and delete colors, spacing, radii and text styles, with a live light and dark preview.",
