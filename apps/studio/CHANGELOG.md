@@ -1,5 +1,30 @@
 # @texivora/studio
 
+## 0.13.0
+
+### Minor Changes
+
+- c87bbbe: Dragging an element onto a stack on the canvas now places it in the stack's flow, at the line that shows where it goes, instead of turning the stack into a free container. Dragging within a stack reorders it, and elements moved into a free container keep their place on the page. The Layout section sets a stack's alignment from a grid, spaces its children out or stretches them, wraps horizontal stacks and sets padding per side. Hovering a selected stack shades its padding and the gaps between its children. Absolute position takes a stack's child out of its flow, so it can be pinned, such as a badge in a card's corner. Switching a free container to a stack lines its children up in the order they sit on the page, and elements drawn in a stack go where they are drawn and fit across it. The arrow keys along a stack move the selected element one place. Fill is offered only inside stacks and Hug only for elements with content, and resizing one side of an element no longer turns the other side's Fill or Hug into a fixed size.
+- 340ec3b: Split view now belongs to the project instead of one app's pages. Put a Web app page beside a Mobile app page, or a page beside its releases, with **Open in split view** in the menus of pages, apps, Releases and releases. Choose halves or a two-thirds layout from the pane header, and drag the divider to resize the panes. One click on a pane makes it the one you edit. Links to the old split view still open it.
+- 0436203: New pages, including the starter Home page of a new project, now stack their content vertically and stretch it across the page, so elements line up without being placed by hand. Choose Free position in the page's Layout section to place elements anywhere. Existing pages keep their layout.
+- 2a6e4bd: Studio tabs now show one resource each, such as a page, Releases or a release, so several tabs can be open on one project. Ctrl-click, Cmd-click or middle-click on a link, or **Open in new tab** in the menu of a page, app, Releases or release row, opens it in a new tab, and the new tab button opens what the command menu finds in one. A new project opens in its own tab. Each tab shows an icon of what it is, such as the app's icon for a page of a Web or Mobile app, and its name, adding the project only when two open tabs share a name. Resting on a tab for 1.5 seconds previews what it shows. Tabs come back after a reload, and the command menu and Studio home list recent resources. A project's unsaved drafts are kept until its last tab closes.
+- e471f96: When a newer Studio is deployed, a download icon appears in the side rail instead of a toast that never closes. Hovering or focusing it shows the new version and what changed since the running one, and clicking it refreshes, asking first when pages have unsaved changes. `/api/version` lists those changes when given the running version as `since`. **Back to website** moves from the foot of the side rail into the account menu. `@texivora/ui` adds a `HoverCard` component.
+
+### Patch Changes
+
+- 9992030: The **New page** dialog now names the app the page joins and has a labelled name field with **Cancel** and **Create page** buttons. Cancelling clears what you typed. The project header has a **New page** button, with a tooltip naming the app.
+- 4a3b38f: The project sidebar no longer repeats the project's parts as a summary line, such as "Web app + Mobile app + Backend", above the parts list.
+- 04f1b3d: Split view fixes: the editor and Releases now lay out by the width of their pane, so a narrow pane stacks the inspector or release list instead of pushing the canvas or preview out of view. Each pane keeps its own zoom, even when both show the same page, and one click focuses the copy of a page shown twice. Closing the page beside an empty pane ends the split, **Open in split view** works from a release's menu inside a pane, Ctrl-clicking a link opens it alone in a new tab, and opening a split keeps a previewed page in preview.
+- 9ab33d1: Each Studio release now records user-facing release notes in `apps/studio/release-notes.json`, written by a low-cost OpenRouter model from the developer changelog when the release pull request is prepared. The side rail's update card shows them.
+- 15cd258: Browser Back and Forward return to the Studio tab that showed each page instead of replacing the current tab. Refreshing Studio after confirming in its dialog no longer asks again. Recent keeps the Releases list and each release as separate entries. **Open in new tab** items and Recent rows are links again, so the browser can copy them or open them in a browser tab.
+- Updated dependencies [340ec3b]
+- Updated dependencies [0436203]
+- Updated dependencies [e471f96]
+  - @texivora/ui@0.7.0
+  - @texivora/kernel@0.10.0
+  - @texivora/backend@0.11.1
+  - @texivora/page-renderer@0.1.3
+
 ## 0.12.1
 
 ### Patch Changes
