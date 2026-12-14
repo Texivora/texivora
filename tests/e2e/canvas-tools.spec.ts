@@ -269,9 +269,8 @@ test('rotates, colors and removes borders, and selects all with a shortcut', asy
   await inspector.getByLabel('Border width', { exact: true }).fill('4');
   // Computed widths follow the canvas zoom, so check the style itself.
   await expect(shape).toHaveAttribute('style', /border-width: 4px/);
-  await inspector
-    .getByRole('button', { name: 'Remove border', exact: true })
-    .click();
+  await inspector.getByRole('button', { name: 'Border color token' }).click();
+  await page.getByRole('menuitem', { name: 'Remove border' }).click();
   await expect(shape).not.toHaveAttribute('style', /border-width/);
 
   // Select all takes every element on the page.

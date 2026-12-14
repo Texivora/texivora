@@ -20,8 +20,18 @@ export {
   PlatformError,
   RevisionConflictError,
   SiteSlugTakenError,
+  ThemeConflictError,
+  ThemeTokenInUseError,
+  ThemeTokenMissingError,
 } from './errors';
-export { pageAppearance } from './page-appearance';
+export type { PageAppearance } from './page-appearance';
+export {
+  pageAppearance,
+  pageColor,
+  pageFontFamily,
+  pageFontWeight,
+  positionedPageAppearance,
+} from './page-appearance';
 export type {
   PageAction,
   PageConversionNote,
@@ -44,6 +54,7 @@ export {
   linkAction,
   pageAction,
   pageDocument,
+  pageDocumentVersion,
   pageFrame,
   pageFrames,
   pageLayout,
@@ -94,6 +105,32 @@ export {
   siteSlug,
   slugFromName,
 } from './sites';
+export type {
+  ColorScheme,
+  ProjectTheme,
+  ThemeScheme,
+  ThemeTokenKind,
+} from './theme';
+export {
+  colorRole,
+  colorStyle,
+  colorValue,
+  colorVariable,
+  minimumContrast,
+  missingTokens,
+  paddingValue,
+  projectTheme,
+  radiusRole,
+  radiusValue,
+  randomizeTheme,
+  spacingValue,
+  starterTheme,
+  textStyleRole,
+  tokenUses,
+  typography,
+} from './theme';
+export type { TokenRef } from './tokens';
+export { isTokenRef, tokenId, tokenRef } from './tokens';
 export {
   applicationIconSource,
   applicationInput,

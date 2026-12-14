@@ -51,7 +51,8 @@ export function resizeCombinedShape(document: PageDocument, next: PageNode) {
               y: node.position.y * y,
             },
           }),
-          ...(node.appearance?.radius !== undefined && {
+          // A radius from the theme stays the token it is.
+          ...(typeof node.appearance?.radius === 'number' && {
             appearance: {
               ...node.appearance,
               radius: node.appearance.radius * Math.min(x, y),

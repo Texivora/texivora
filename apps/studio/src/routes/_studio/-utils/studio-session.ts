@@ -1,4 +1,4 @@
-import { pageDocument } from '@texivora/kernel';
+import { type ProjectTheme, pageDocument } from '@texivora/kernel';
 import { useSyncExternalStore } from 'react';
 import { z } from 'zod';
 import { onAccountCleared } from '../../../lib/account';
@@ -29,8 +29,58 @@ const pageSession = z.object({
   /** Where the page's board sits in the overview. */
   board: z.object({ x: z.number(), y: z.number() }).optional(),
 });
+const draftToken = { id: z.string(), name: z.string() };
+/**
+ * A theme as the editor holds it, which can be mid-edit: a color being typed
+ * or a name left empty. Saving validates it; a reload must not drop it.
+ */
+const themeDraftValues = z
+  .object({
+    version: z.literal(1),
+    colorScheme: z.enum(['light', 'dark', 'system']),
+    colors: z.array(
+      z.object({
+        ...draftToken,
+        role: z.string().optional(),
+        light: z.string(),
+        dark: z.string(),
+      }),
+    ),
+    spacing: z.array(z.object({ ...draftToken, value: z.number() })),
+    radii: z.array(
+      z.object({
+        ...draftToken,
+        role: z.string().optional(),
+        value: z.number(),
+      }),
+    ),
+    textStyles: z.array(
+      z.object({
+        ...draftToken,
+        role: z.string().optional(),
+        fontFamily: z.string(),
+        fontSize: z.number(),
+        fontWeight: z.string(),
+        lineHeight: z.number(),
+        letterSpacing: z.number(),
+      }),
+    ),
+  })
+  // The editor's values have the theme's shape; their contents are checked
+  // when the theme is saved.
+  .transform((values) => values as ProjectTheme);
+const themeDraft = z.object({
+  values: themeDraftValues,
+  /** The saved revision the draft started from. */
+  revision: z.number(),
+});
 const projectSession = z.object({
   sidebar: z.boolean().optional(),
+  /**
+   * Unsaved theme changes. Canvases in every pane show them. A draft that
+   * no longer validates is dropped instead of the whole session.
+   */
+  theme: themeDraft.optional().catch(undefined),
   pages: z.record(z.string(), pageSession).default({}),
   /** The zoom of each split pane, by Studio tab and pane position. */
   paneZoom: z.record(z.string(), zoom).optional(),
@@ -40,6 +90,7 @@ const studioSession = z.object({
 });
 
 export type PageDraft = z.infer<typeof pageDraft>;
+export type ThemeDraft = z.infer<typeof themeDraft>;
 export type PageSession = z.infer<typeof pageSession>;
 export type ProjectSession = z.infer<typeof projectSession>;
 type StudioSession = z.infer<typeof studioSession>;
@@ -175,6 +226,16 @@ export function updatePaneZoom(
   });
 }
 
+/** Keeps or, with undefined, forgets the project's unsaved theme. */
+export function updateThemeDraft(
+  projectId: string,
+  draft: ThemeDraft | undefined,
+) {
+  updateProjectSession(projectId, ({ theme: _previous, ...project }) =>
+    draft ? { ...project, theme: draft } : project,
+  );
+}
+
 /** Forgets a project's unsaved drafts and selections, as closing it does. */
 export function forgetProject(projectId: string) {
   const session = read();
@@ -188,13 +249,22 @@ export function forgetAllProjects() {
   write({ projects: {} });
 }
 
-/** Every page of every project with unsaved changes, as `project/page`. */
+/**
+ * Every page of every project with unsaved changes, as `project/page`, and
+ * every unsaved theme, as `project/theme`.
+ */
 export function draftKeys() {
-  return Object.entries(read().projects).flatMap(([projectId, project]) =>
-    Object.entries(project.pages)
+  return Object.entries(read().projects).flatMap(([projectId, project]) => [
+    ...Object.entries(project.pages)
       .filter(([, page]) => page.draft)
       .map(([pageId]) => `${projectId}/${pageId}`),
-  );
+    ...(project.theme ? [themeDraftKey(projectId)] : []),
+  ]);
+}
+
+/** The draft key of a project's unsaved theme. */
+export function themeDraftKey(projectId: string) {
+  return `${projectId}/theme`;
 }
 
 export function useProjectSession(projectId: string | undefined) {

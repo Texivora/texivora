@@ -10,15 +10,19 @@ import {
 import {
   AccessDeniedError,
   InvalidPageLinkError,
+  missingTokens,
   PlatformError,
   pageDocument,
+  pageDocumentVersion,
   releaseKey,
   SiteSlugTakenError,
   siteSlug,
   slugFromName,
+  ThemeConflictError,
+  ThemeTokenMissingError,
 } from '@texivora/kernel';
 import { rendererVersion, renderSite } from '@texivora/page-renderer';
-import { and, asc, desc, eq, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { strToU8, zipSync } from 'fflate';
 import { StorageError } from '../errors';
@@ -29,6 +33,7 @@ import { Execution } from './execution';
 import { parseInput } from './input';
 import { ownsWorkspace } from './ownership';
 import { SiteStorage } from './site-storage';
+import { Themes } from './themes';
 
 // Gives each page without a pinned slug a unique one derived from its name.
 function assignSlugs<
@@ -65,6 +70,7 @@ const makeSites = Effect.gen(function* () {
   const applicationsService = yield* Applications;
   const execution = yield* Execution;
   const storage = yield* SiteStorage;
+  const themes = yield* Themes;
   const { db } = database;
   const { logger } = execution;
 
@@ -211,6 +217,22 @@ const makeSites = Effect.gen(function* () {
       return yield* Effect.fail(new InvalidPageLinkError(undefined));
     }
 
+    // The saved theme, never a draft. Deleting a used token is refused, so a
+    // missing one comes from a page saved while the theme changed.
+    const theme = yield* themes.currentTheme(projectId);
+
+    const unresolved = pages.filter(
+      (_, index) => missingTokens(documents[index]!, theme.theme).length > 0,
+    );
+
+    if (unresolved.length > 0) {
+      return yield* Effect.fail(
+        new ThemeTokenMissingError({
+          pages: unresolved.map((page) => page.name),
+        }),
+      );
+    }
+
     const files = renderSite({
       name: project.name,
       description: project.description,
@@ -222,6 +244,7 @@ const makeSites = Effect.gen(function* () {
         title: page.title,
         description: page.description,
       })),
+      theme: theme.theme,
     });
     const releaseId = crypto.randomUUID();
     const size = files.reduce(
@@ -251,6 +274,10 @@ const makeSites = Effect.gen(function* () {
           options.automatic
             ? sql` AND EXISTS (SELECT 1 FROM part_targets WHERE id = ${target.id} AND auto_publish = 1 AND live_release_id IS NOT NULL)`
             : sql``
+        }${
+          // A theme saved while this was uploading would otherwise be
+          // replaced by the older one this rendered.
+          sql` AND EXISTS (SELECT 1 FROM project_themes WHERE application_id = ${projectId} AND revision = ${theme.revision})`
         }`,
         [
           db
@@ -262,7 +289,7 @@ const makeSites = Effect.gen(function* () {
               number: sql`(SELECT COALESCE(MAX(number), 0) + 1 FROM project_releases WHERE target_id = ${target.id})`,
               actorId: actor.id,
               rendererVersion,
-              documentVersion: 4,
+              documentVersion: pageDocumentVersion,
               pages: JSON.stringify(
                 pages.map((page) => ({
                   pageId: page.id,
@@ -270,6 +297,7 @@ const makeSites = Effect.gen(function* () {
                   slug: page.assigned,
                 })),
               ),
+              themeRevision: theme.revision,
               size,
             })
             .returning(),
@@ -320,11 +348,19 @@ const makeSites = Effect.gen(function* () {
         Effect.catchIf(
           (error) => error instanceof AccessDeniedError,
           (error) =>
-            slugTaken(slug, target.id).pipe(
-              Effect.flatMap((taken) =>
-                Effect.fail(taken ? new SiteSlugTakenError(undefined) : error),
-              ),
-            ),
+            Effect.gen(function* () {
+              if (yield* slugTaken(slug, target.id)) {
+                return yield* Effect.fail(new SiteSlugTakenError(undefined));
+              }
+
+              const now = yield* themes.currentTheme(projectId);
+
+              return yield* Effect.fail(
+                now.revision === theme.revision
+                  ? error
+                  : new ThemeConflictError(undefined),
+              );
+            }),
         ),
       );
 
@@ -428,6 +464,11 @@ const makeSites = Effect.gen(function* () {
               ),
             ),
         ),
+        // The theme was saved again meanwhile, and that save publishes it.
+        Effect.catchIf(
+          (error) => error instanceof ThemeConflictError,
+          () => Effect.succeed(null),
+        ),
       );
 
       if (!outcome) {
@@ -452,6 +493,36 @@ const makeSites = Effect.gen(function* () {
       }),
     );
 
+  /**
+   * Publishes every live site of the project that publishes automatically,
+   * after a change all of them use, such as a saved theme. Lists what
+   * happened for each one that was attempted.
+   */
+  const publishProjectAfterSave = Effect.fnUntraced(function* (
+    projectId: string,
+  ) {
+    const targets = yield* database.query(() =>
+      db
+        .select({ partId: partTargets.partId })
+        .from(partTargets)
+        .where(
+          and(
+            eq(partTargets.applicationId, projectId),
+            eq(partTargets.platform, 'site'),
+            eq(partTargets.autoPublish, true),
+            isNotNull(partTargets.liveReleaseId),
+          ),
+        ),
+    );
+    const outcomes = yield* Effect.forEach(targets, ({ partId }) =>
+      publishAfterSave(projectId, partId).pipe(
+        Effect.map((outcome) => (outcome ? { partId, ...outcome } : null)),
+      ),
+    );
+
+    return outcomes.filter((outcome) => outcome !== null);
+  });
+
   const releaseColumns = {
     id: projectReleases.id,
     number: projectReleases.number,
@@ -459,6 +530,7 @@ const makeSites = Effect.gen(function* () {
     actorName: user.name,
     size: projectReleases.size,
     pages: projectReleases.pages,
+    themeRevision: projectReleases.themeRevision,
     createdAt: projectReleases.createdAt,
   };
 
@@ -474,6 +546,7 @@ const makeSites = Effect.gen(function* () {
     actorId: string;
     actorName: string;
     size: number;
+    themeRevision: number | null;
     createdAt: Date;
   }) {
     const contents = JSON.parse(pages) as {
@@ -666,6 +739,7 @@ const makeSites = Effect.gen(function* () {
     unpublish,
     setAutoPublish,
     publishAfterSave,
+    publishProjectAfterSave,
     listReleases,
     restoreRelease,
     readRelease,

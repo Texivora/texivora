@@ -16,7 +16,10 @@ import {
   forgetProject,
   type PageDraft,
   readPageSession,
+  type ThemeDraft,
+  themeDraftKey,
   updatePageSession,
+  updateThemeDraft,
 } from '../../-utils/studio-session';
 import { forgetPageHistories } from '../../projects/-utils/history';
 import { noSplit } from '../../projects/-utils/split';
@@ -39,10 +42,12 @@ const TabsContext = createContext<{
   tabs: StudioTab[];
   currentId: string | undefined;
   dirtyKeys: Set<string>;
-  /** Whether a project has unsaved page drafts. */
+  /** Whether a project has unsaved page or theme drafts. */
   hasDrafts: (projectId: string) => boolean;
   getDraft: (key: string) => PageDraft | undefined;
   setDraft: (key: string, draft: PageDraft | undefined) => void;
+  /** Keeps a project's unsaved theme; undefined forgets it. */
+  setThemeDraft: (projectId: string, draft: ThemeDraft | undefined) => void;
   getSelection: (key: string) => string[] | undefined;
   setSelection: (key: string, selection: string[]) => void;
   /** Navigates the current tab without the unsaved-changes prompt. */
@@ -329,9 +334,17 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
 
     const [projectId = '', pageId = ''] = key.split('/');
     updatePageSession(projectId, pageId, { draft: dirty ? draft : undefined });
+    markDirty(key, !!dirty);
+  }
 
+  function setThemeDraft(projectId: string, draft: ThemeDraft | undefined) {
+    updateThemeDraft(projectId, draft);
+    markDirty(themeDraftKey(projectId), !!draft);
+  }
+
+  function markDirty(key: string, dirty: boolean) {
     setDirtyKeys((previous) => {
-      if (previous.has(key) === !!dirty) {
+      if (previous.has(key) === dirty) {
         return previous;
       }
 
@@ -480,6 +493,7 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
           [...dirtyKeys].some((key) => key.startsWith(`${projectId}/`)),
         getDraft: (key) => pageSessionOf(key).draft,
         setDraft,
+        setThemeDraft,
         getSelection: (key) => pageSessionOf(key).selection,
         setSelection: (key, selection) => {
           const [projectId = '', pageId = ''] = key.split('/');

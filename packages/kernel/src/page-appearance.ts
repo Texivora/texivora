@@ -1,32 +1,69 @@
 import { z } from 'zod';
+import { tokenRef } from './tokens';
 
-const color = z.string().regex(/^(?:#[0-9a-fA-F]{3,8}|transparent)$/);
-export const pageAppearance = z
+export const pageColor = z
+  .string()
+  .regex(/^(?:#[0-9a-fA-F]{3,8}|transparent)$/);
+
+export const pageFontFamily = z.enum([
+  'sans-serif',
+  'serif',
+  'monospace',
+  'Arial',
+  'Georgia',
+  'Verdana',
+  'Trebuchet MS',
+]);
+
+export const pageFontWeight = z.enum([
+  '300',
+  '400',
+  '500',
+  '600',
+  '700',
+  '800',
+  '900',
+]);
+
+export const pageRadius = z.number().min(0).max(10000);
+
+export const pageLetterSpacing = z.number().min(-100).max(100);
+
+/** Appearance as versions 1 to 4 store it: raw values only. */
+export const positionedPageAppearance = z
   .object({
-    fill: color.optional(),
-    color: color.optional(),
-    borderColor: color.optional(),
+    fill: pageColor.optional(),
+    color: pageColor.optional(),
+    borderColor: pageColor.optional(),
     borderWidth: z.number().min(0).max(100).optional(),
-    radius: z.number().min(0).max(10000).optional(),
+    radius: pageRadius.optional(),
     opacity: z.number().min(0).max(1).optional(),
-    fontFamily: z
-      .enum([
-        'sans-serif',
-        'serif',
-        'monospace',
-        'Arial',
-        'Georgia',
-        'Verdana',
-        'Trebuchet MS',
-      ])
-      .optional(),
+    fontFamily: pageFontFamily.optional(),
     fontSize: z.number().min(1).max(1000).optional(),
-    fontWeight: z
-      .enum(['300', '400', '500', '600', '700', '800', '900'])
-      .optional(),
+    fontWeight: pageFontWeight.optional(),
     lineHeight: z.number().min(0.5).max(5).optional(),
     textAlign: z.enum(['left', 'center', 'right', 'justify']).optional(),
     /** Where text sits in its box when the box is taller than the text. */
     verticalAlign: z.enum(['top', 'middle', 'bottom']).optional(),
   })
   .strict();
+
+const themeColor = z.union([pageColor, tokenRef]);
+
+/**
+ * Appearance from version 5: colors and the radius can refer to theme
+ * tokens, and text can use a theme text style. A text style replaces the
+ * element's own font fields while it is set.
+ */
+export const pageAppearance = positionedPageAppearance
+  .extend({
+    fill: themeColor.optional(),
+    color: themeColor.optional(),
+    borderColor: themeColor.optional(),
+    radius: z.union([pageRadius, tokenRef]).optional(),
+    letterSpacing: pageLetterSpacing.optional(),
+    textStyle: tokenRef.optional(),
+  })
+  .strict();
+
+export type PageAppearance = z.infer<typeof pageAppearance>;

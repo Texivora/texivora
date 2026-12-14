@@ -16,7 +16,7 @@ import {
 } from '@texivora/ui/components/resizable';
 import { useIsMobile } from '@texivora/ui/hooks/use-mobile';
 import { cn } from '@texivora/ui/lib/utils';
-import { History, LayoutPanelLeft, X } from 'lucide-react';
+import { History, LayoutPanelLeft, Palette, X } from 'lucide-react';
 import { type ComponentProps, Fragment, type ReactNode } from 'react';
 import { useResourceLabel } from '../../../-components/tabs/label';
 import { useStudioTabs } from '../../../-components/tabs/state';
@@ -37,9 +37,11 @@ import {
   splitLayouts,
   zoneName,
 } from '../../-utils/split';
+import { useCanvasTheme } from '../editor/canvas/theme';
 import { CanvasViewport } from '../editor/canvas/viewport';
 import { CompanionBoard } from '../editor/companion';
 import { ReleasesView } from '../releases-view';
+import { ThemePreview } from '../theme/preview';
 import { paneZoomId, splitSizesId, splitSizesStorage, useSplit } from './state';
 
 /**
@@ -358,6 +360,10 @@ function ResourcePane({
   editable: boolean;
   onFocus: (options?: { node?: string; resource?: PaneResource }) => void;
 }) {
+  if (resource.kind === 'theme') {
+    return <ThemePane onFocus={() => onFocus()} />;
+  }
+
   return resource.kind === 'page' ? (
     <PagePane
       projectId={projectId}
@@ -449,7 +455,24 @@ function PagePane({
   );
 }
 
-/** Lets an empty zone open any of the project's pages or releases. */
+/** The theme beside a page: its preview, until one click opens the editor. */
+function ThemePane({ onFocus }: { onFocus: () => void }) {
+  const { theme, scheme } = useCanvasTheme();
+
+  return (
+    <Button
+      type='button'
+      variant='ghost'
+      aria-label='Edit the theme'
+      className='block h-full w-full cursor-pointer overflow-auto rounded-none p-4 text-left font-normal whitespace-normal'
+      onClick={onFocus}
+    >
+      {theme && <ThemePreview theme={theme} scheme={scheme} />}
+    </Button>
+  );
+}
+
+/** Lets an empty zone open the theme or any of the project's pages or releases. */
 function PaneChooser({
   projectId,
   onChoose,
@@ -473,9 +496,20 @@ function PaneChooser({
       <div>
         <h2 className='text-sm font-semibold'>Open in this pane</h2>
         <p className='text-xs text-muted-foreground'>
-          Choose a page or an app's releases.
+          Choose the theme, a page or an app's releases.
         </p>
       </div>
+      <Button
+        type='button'
+        variant='outline'
+        size='sm'
+        aria-label='Open Theme in split view'
+        className='cursor-pointer justify-start'
+        onClick={() => onChoose({ kind: 'theme' })}
+      >
+        <Palette />
+        Theme
+      </Button>
       {apps.map((app, index) => {
         const Icon = partDetails[app.kind].icon;
         // Page names repeat across apps, so the app names them apart.

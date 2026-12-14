@@ -1,11 +1,12 @@
-import type { PageDocument } from '@texivora/kernel';
+import type { PageDocument, ProjectTheme } from '@texivora/kernel';
 import { escapeHtml, renderPage } from './html';
+import { themeStylesheet } from './theme';
 
 /**
  * Bumped whenever output for the same document changes, so a release
  * records which renderer built it.
  */
-export const rendererVersion = 6;
+export const rendererVersion = 7;
 
 export type SitePage = {
   id: string;
@@ -25,6 +26,10 @@ function pagePath(slug: string) {
   return slug ? `/${slug}/` : '/';
 }
 
+// Page slugs never start with an underscore, so no page's stylesheet can
+// take the theme's path.
+const themePath = '_site/_theme.css';
+
 function stylesheetPath(slug: string) {
   return `_site/${slug || 'index'}.css`;
 }
@@ -42,6 +47,7 @@ function shell(options: {
   title: string;
   description: string;
   stylesheet: string | undefined;
+  theme: boolean;
   width: number;
   body: string;
 }) {
@@ -55,6 +61,7 @@ function shell(options: {
     options.description
       ? `<meta name="description" content="${escapeHtml(options.description)}">`
       : '',
+    options.theme ? `<link rel="stylesheet" href="/${themePath}">` : '',
     options.stylesheet
       ? `<link rel="stylesheet" href="/${options.stylesheet}">`
       : '',
@@ -69,18 +76,22 @@ function shell(options: {
 /**
  * Renders every page of a release to the static files a site serves.
  * Page actions link between these pages by slug; links to pages outside the
- * release are dropped.
+ * release are dropped. With a theme, its colors are written once to
+ * `_site/_theme.css`, which every page loads before its own stylesheet.
  */
 export function renderSite(site: {
   name: string;
   description: string;
   pages: SitePage[];
+  theme?: ProjectTheme | undefined;
 }): SiteFile[] {
+  const { theme } = site;
   const paths = new Map(site.pages.map((page) => [page.id, page.slug]));
   const files = site.pages.flatMap((page) => {
     const stylesheet = stylesheetPath(page.slug);
     const { html, css } = renderPage(page.document, {
       fillWindow: true,
+      theme,
       pageHref: (pageId) => {
         const slug = paths.get(pageId);
 
@@ -98,6 +109,7 @@ export function renderSite(site: {
             (page.slug ? `${page.name} · ${site.name}` : site.name),
           description: page.description || site.description,
           stylesheet,
+          theme: theme !== undefined,
           width: viewportWidth(page.document),
           body: html,
         }),
@@ -108,6 +120,15 @@ export function renderSite(site: {
 
   return [
     ...files,
+    ...(theme
+      ? [
+          {
+            path: themePath,
+            contentType: 'text/css; charset=utf-8',
+            body: themeStylesheet(theme),
+          },
+        ]
+      : []),
     {
       path: '404.html',
       contentType: 'text/html; charset=utf-8',
@@ -115,6 +136,7 @@ export function renderSite(site: {
         title: `Page not found · ${site.name}`,
         description: '',
         stylesheet: undefined,
+        theme: false,
         width: 1200,
         body: `<main><h1>Page not found</h1><p><a href="/">Go to ${escapeHtml(site.name)}</a></p></main>`,
       }),

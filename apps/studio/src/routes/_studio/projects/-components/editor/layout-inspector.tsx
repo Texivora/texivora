@@ -1,4 +1,10 @@
-import { type PageLayout, type PageNode, pageLayout } from '@texivora/kernel';
+import {
+  type PageLayout,
+  type PageNode,
+  paddingValue,
+  pageLayout,
+  spacingValue,
+} from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
   RadioGroup,
@@ -8,6 +14,7 @@ import { Switch } from '@texivora/ui/components/switch';
 import { ArrowDown, ArrowRight, MousePointer2, Scan } from 'lucide-react';
 import { useState } from 'react';
 import { AlignmentGrid, AlignmentGridCell } from './alignment-grid';
+import { useCanvasTheme } from './canvas/theme';
 import {
   InspectorRow,
   InspectorRowControl,
@@ -15,6 +22,8 @@ import {
 } from './inspector-row';
 import { InspectorSection, InspectorSectionTitle } from './inspector-section';
 import { SpacingInput } from './size';
+import { TokenField } from './token-field';
+import { TokenMenuValue } from './token-menu';
 
 type Rectangle = Extract<PageNode, { type: 'rectangle' }>;
 type Place = 'start' | 'center' | 'end';
@@ -75,10 +84,27 @@ export function LayoutInspector({
   const vertical = layout.direction === 'vertical';
   const spaced = layout.justify === 'space-between';
   const stretched = layout.align === 'stretch';
-  const { top, right, bottom, left } = layout.padding;
-  const [perSide, setPerSide] = useState(
-    !(top === right && right === bottom && bottom === left),
+  const { theme } = useCanvasTheme();
+  const { top } = paddingValue(layout.padding, theme);
+  const spacingTokens = theme?.spacing ?? [];
+  // Sides match when they hold the same value or the same token.
+  const sideValues = Object.values(layout.padding).map((value) =>
+    JSON.stringify(value),
   );
+  // Sides that differ always show one by one, so an edit to all of them is
+  // never applied by accident; sides that match split on request.
+  const [split, setSplit] = useState(false);
+  const perSide = split || new Set(sideValues).size > 1;
+
+  function spacingPreview(token: (typeof spacingTokens)[number]) {
+    return (
+      <TokenMenuValue className='order-last'>{token.value}</TokenMenuValue>
+    );
+  }
+
+  function allSides(value: PageLayout['padding']['top']) {
+    return { top: value, right: value, bottom: value, left: value };
+  }
 
   function change(next: Partial<PageLayout>) {
     onChange({ ...node, layout: { ...layout, ...next } });
@@ -212,11 +238,22 @@ export function LayoutInspector({
           <InspectorRow>
             <InspectorRowLabel>Gap</InspectorRowLabel>
             <InspectorRowControl>
-              <SpacingInput
+              <TokenField
                 label='Gap'
                 value={layout.gap}
-                onChange={(gap) => change({ gap })}
-              />
+                tokens={spacingTokens}
+                preview={spacingPreview}
+                onBind={(gap) => change({ gap })}
+                onDetach={() =>
+                  change({ gap: spacingValue(layout.gap, theme) })
+                }
+              >
+                <SpacingInput
+                  label='Gap'
+                  value={spacingValue(layout.gap, theme)}
+                  onChange={(gap) => change({ gap })}
+                />
+              </TokenField>
             </InspectorRowControl>
           </InspectorRow>
           {layout.direction === 'horizontal' && (
@@ -236,20 +273,20 @@ export function LayoutInspector({
             <InspectorRowLabel>Padding</InspectorRowLabel>
             <InspectorRowControl>
               {!perSide && (
-                <SpacingInput
+                <TokenField
                   label='Padding'
-                  value={top}
-                  onChange={(side) =>
-                    change({
-                      padding: {
-                        top: side,
-                        right: side,
-                        bottom: side,
-                        left: side,
-                      },
-                    })
-                  }
-                />
+                  value={layout.padding.top}
+                  tokens={spacingTokens}
+                  preview={spacingPreview}
+                  onBind={(token) => change({ padding: allSides(token) })}
+                  onDetach={() => change({ padding: allSides(top) })}
+                >
+                  <SpacingInput
+                    label='Padding'
+                    value={top}
+                    onChange={(side) => change({ padding: allSides(side) })}
+                  />
+                </TokenField>
               )}
               <Button
                 type='button'
@@ -261,12 +298,10 @@ export function LayoutInspector({
                 className='size-8 shrink-0 cursor-pointer'
                 onClick={() => {
                   if (perSide) {
-                    change({
-                      padding: { top, right: top, bottom: top, left: top },
-                    });
+                    change({ padding: allSides(layout.padding.top) });
                   }
 
-                  setPerSide(!perSide);
+                  setSplit(!perSide);
                 }}
               >
                 <Scan className='size-3.5' />
@@ -278,13 +313,33 @@ export function LayoutInspector({
               <InspectorRow key={side}>
                 <InspectorRowLabel className='pl-3'>{label}</InspectorRowLabel>
                 <InspectorRowControl>
-                  <SpacingInput
+                  <TokenField
                     label={`Padding ${label.toLowerCase()}`}
                     value={layout.padding[side]}
-                    onChange={(value) =>
-                      change({ padding: { ...layout.padding, [side]: value } })
+                    tokens={spacingTokens}
+                    preview={spacingPreview}
+                    onBind={(token) =>
+                      change({ padding: { ...layout.padding, [side]: token } })
                     }
-                  />
+                    onDetach={() =>
+                      change({
+                        padding: {
+                          ...layout.padding,
+                          [side]: spacingValue(layout.padding[side], theme),
+                        },
+                      })
+                    }
+                  >
+                    <SpacingInput
+                      label={`Padding ${label.toLowerCase()}`}
+                      value={spacingValue(layout.padding[side], theme)}
+                      onChange={(value) =>
+                        change({
+                          padding: { ...layout.padding, [side]: value },
+                        })
+                      }
+                    />
+                  </TokenField>
                 </InspectorRowControl>
               </InspectorRow>
             ))}

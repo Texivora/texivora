@@ -9,3 +9,4 @@ export {
   type SitePage,
 } from './site';
 export { type Box, childrenStyle, nodeStyle, shapePaint } from './style';
+export { themeStylesheet } from './theme';

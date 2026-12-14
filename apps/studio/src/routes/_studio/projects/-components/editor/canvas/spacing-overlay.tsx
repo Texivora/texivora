@@ -1,7 +1,13 @@
-import type { PageDocument, PageNode } from '@texivora/kernel';
+import {
+  type PageDocument,
+  type PageNode,
+  type ProjectTheme,
+  paddingValue,
+} from '@texivora/kernel';
 import { type CSSProperties, useLayoutEffect, useRef, useState } from 'react';
 import { flowingBoxes, stackFrame } from './drag';
 import { gapAreas } from './geometry';
+import { useCanvasTheme } from './theme';
 
 type Stack = Extract<PageNode, { type: 'rectangle' }>;
 type PaddingBand = { side: string; size: number; style: CSSProperties };
@@ -9,8 +15,11 @@ type PaddingBand = { side: string; size: number; style: CSSProperties };
 const shade = 'pointer-events-none absolute bg-pink-500/20';
 
 /** The padding bands along a stack's edges, in its own pixels. */
-function paddingBands(stack: Stack) {
-  const { top, right, bottom, left } = stack.layout.padding;
+function paddingBands(stack: Stack, theme: ProjectTheme | undefined) {
+  const { top, right, bottom, left } = paddingValue(
+    stack.layout.padding,
+    theme,
+  );
   const bands: PaddingBand[] = [
     {
       side: 'top',
@@ -45,6 +54,7 @@ export function SpacingOverlay({
   node: Stack;
   model: PageDocument;
 }) {
+  const { theme } = useCanvasTheme();
   const ref = useRef<HTMLDivElement>(null);
   const [hovered, setHovered] = useState(false);
   const [gaps, setGaps] = useState<CSSProperties[]>([]);
@@ -103,7 +113,7 @@ export function SpacingOverlay({
       // Out of the stack's flow, so it takes no place and no gap.
       className='pointer-events-none absolute inset-0'
     >
-      {paddingBands(node).map((band) => (
+      {paddingBands(node, theme).map((band) => (
         <div
           key={band.side}
           data-spacing='padding'

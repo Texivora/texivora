@@ -7,6 +7,7 @@ import {
   positionedPageDocument,
 } from './positioned-pages';
 import { sectionId } from './sections';
+import { tokenRef } from './tokens';
 
 const nodeId = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/);
 const sizeLimit = z.number().finite().min(0).max(100000);
@@ -53,14 +54,21 @@ export const pagePosition = z
   .strict();
 
 const spacing = z.number().finite().min(0).max(10000);
+// A gap or padding side: pixels, or a spacing token from the theme.
+const themeSpacing = z.union([spacing, tokenRef]);
 
 /** How a rectangle arranges its children: a flexbox subset, or free placement. */
 export const pageLayout = z
   .object({
     direction: z.enum(['vertical', 'horizontal', 'free']),
-    gap: spacing,
+    gap: themeSpacing,
     padding: z
-      .object({ top: spacing, right: spacing, bottom: spacing, left: spacing })
+      .object({
+        top: themeSpacing,
+        right: themeSpacing,
+        bottom: themeSpacing,
+        left: themeSpacing,
+      })
       .strict(),
     align: z.enum(['start', 'center', 'end', 'stretch']),
     justify: z.enum(['start', 'center', 'end', 'space-between']),
@@ -158,10 +166,16 @@ export const pageNode = z.discriminatedUnion('type', [
     .strict(),
 ]);
 
-/** A version 4 page document, as Studio saves it. */
+/** The page document version Studio saves and releases record. */
+export const pageDocumentVersion = 5;
+
+/**
+ * A version 5 page document, as Studio saves it. Version 5 is version 4 with
+ * theme token references, so version 4 pages read unchanged.
+ */
 export const currentPageDocument = z
   .object({
-    version: z.literal(4),
+    version: z.literal(pageDocumentVersion),
     nodes: z.array(pageNode).min(1).max(100),
   })
   .strict()
@@ -381,7 +395,7 @@ export function treeOrder<
 }
 
 /**
- * Converts a version 1 to 3 document to version 4 so it renders as before:
+ * Converts a version 1 to 3 document to version 5 so it renders as before:
  * free rectangles become free containers with absolutely placed children,
  * stacks keep their direction and spacing, and lengths become logical pixels.
  */
@@ -543,7 +557,7 @@ export function convertPositionedPage(document: PositionedPageDocument) {
   });
 
   return {
-    document: { version: 4 as const, nodes },
+    document: { version: 5 as const, nodes },
     notes: notes.filter(
       (note, index) =>
         notes.findIndex(
@@ -553,9 +567,16 @@ export function convertPositionedPage(document: PositionedPageDocument) {
   };
 }
 
-/** Reads any stored page version as version 4. */
+// Version 4 has no theme references, so it only needs its version raised.
+const unthemedPageDocument = z
+  .looseObject({ version: z.literal(4) })
+  .transform((document) => ({ ...document, version: 5 as const }))
+  .pipe(currentPageDocument);
+
+/** Reads any stored page version as version 5. */
 export const pageDocument = z.union([
   currentPageDocument,
+  unthemedPageDocument,
   positionedPageDocument
     .transform((document) => convertPositionedPage(document).document)
     .pipe(currentPageDocument),
@@ -563,13 +584,19 @@ export const pageDocument = z.union([
 
 /**
  * Reads a stored page with the notes from converting it, so Studio can tell
- * the owner what an older page lost. Version 4 pages have no notes.
+ * the owner what an older page lost. Version 4 and 5 pages have no notes.
  */
 export function readPageDocument(value: unknown) {
   const current = currentPageDocument.safeParse(value);
 
   if (current.success) {
     return { success: true as const, document: current.data, notes: [] };
+  }
+
+  const unthemed = unthemedPageDocument.safeParse(value);
+
+  if (unthemed.success) {
+    return { success: true as const, document: unthemed.data, notes: [] };
   }
 
   const positioned = positionedPageDocument.safeParse(value);
@@ -734,7 +761,7 @@ const newPageLayout: PageLayout = {
  */
 export function createPageDocument(): PageDocument {
   return currentPageDocument.parse({
-    version: 4,
+    version: 5,
     nodes: [
       {
         id: 'root',

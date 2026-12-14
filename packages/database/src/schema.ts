@@ -336,6 +336,45 @@ export const pageRevisions = sqliteTable(
   ],
 );
 
+/** A project's theme: which saved revision is current. */
+export const projectThemes = sqliteTable(
+  'project_themes',
+  {
+    applicationId: text('application_id')
+      .primaryKey()
+      .references(() => applications.id),
+    revision: integer().notNull().default(1),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [
+    check('project_theme_revision_positive', sql`${table.revision} > 0`),
+  ],
+);
+
+/** Every saved theme document. Revisions are never changed after saving. */
+export const themeRevisions = sqliteTable(
+  'theme_revisions',
+  {
+    applicationId: text('application_id')
+      .notNull()
+      .references(() => projectThemes.applicationId),
+    revision: integer().notNull(),
+    document: text().notNull(),
+    // Null for the starter theme, which no one saved.
+    actorId: text('actor_id').references(() => user.id),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [
+    primaryKey({ columns: [table.applicationId, table.revision] }),
+    check('theme_revision_positive', sql`${table.revision} > 0`),
+    check('theme_document_json', sql`json_valid(${table.document})`),
+  ],
+);
+
 /** An immutable published snapshot of an app's pages for one target. */
 export const projectReleases = sqliteTable(
   'project_releases',
@@ -356,6 +395,8 @@ export const projectReleases = sqliteTable(
     documentVersion: integer('document_version').notNull().default(3),
     // JSON list of { pageId, revision, slug } the release was built from.
     pages: text().notNull(),
+    // The theme revision the release was rendered with; null before themes.
+    themeRevision: integer('theme_revision'),
     size: integer().notNull(),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()

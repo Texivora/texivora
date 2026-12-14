@@ -1,6 +1,6 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { partNames } from '@texivora/kernel';
-import { Folder, History, Layers, LayoutGrid } from 'lucide-react';
+import { Folder, History, Layers, LayoutGrid, Palette } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type { listProjects } from '../../../../server/functions';
 import {
@@ -114,11 +114,13 @@ export function useResourceLabels(hrefs: string[]): ResourceLabel[] {
             )
           : resource.kind === 'app'
             ? part?.name
-            : resource.kind === 'workspaces'
-              ? 'Workspaces'
-              : resource.kind === 'projects'
-                ? 'Projects'
-                : undefined;
+            : resource.kind === 'theme'
+              ? 'Theme'
+              : resource.kind === 'workspaces'
+                ? 'Workspaces'
+                : resource.kind === 'projects'
+                  ? 'Projects'
+                  : undefined;
     // A project's own route has no resource of its own to name.
     const name = title ?? project?.name ?? workspace?.name ?? 'Loading';
     const description =
@@ -128,11 +130,13 @@ export function useResourceLabels(hrefs: string[]): ResourceLabel[] {
           ? `${resource.releaseId ? 'Release' : 'Releases'} of ${part?.name ?? app ?? 'an app'}`
           : resource.kind === 'app'
             ? app
-            : resource.kind === 'project'
-              ? 'Project'
-              : resource.kind === 'workspace'
-                ? 'Workspace'
-                : undefined;
+            : resource.kind === 'theme'
+              ? 'Project theme'
+              : resource.kind === 'project'
+                ? 'Project'
+                : resource.kind === 'workspace'
+                  ? 'Workspace'
+                  : undefined;
 
     return {
       name,
@@ -151,6 +155,8 @@ export function useResourceLabels(hrefs: string[]): ResourceLabel[] {
       icon:
         resource.kind === 'releases' ? (
           <History className='size-3.5 shrink-0' />
+        ) : resource.kind === 'theme' ? (
+          <Palette className='size-3.5 shrink-0' />
         ) : PartIcon ? (
           <PartIcon className='size-3.5 shrink-0' />
         ) : project ? (

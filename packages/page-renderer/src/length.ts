@@ -1,4 +1,11 @@
-import type { PageDocument, PageNode, PageSize } from '@texivora/kernel';
+import {
+  type PageDocument,
+  type PageNode,
+  type PageSize,
+  type ProjectTheme,
+  paddingValue,
+  spacingValue,
+} from '@texivora/kernel';
 
 /** The design board size pages are drawn on. */
 export const designBoard = { width: 1200, height: 800 };
@@ -19,7 +26,11 @@ function baseHeight(size: PageSize, parentHeight: number) {
  * container that hugs its content. Absolutely placed children never stretch
  * their parent in CSS, so the renderer sets this height explicitly.
  */
-export function contentHeight(document: PageDocument, nodeId: string) {
+export function contentHeight(
+  document: PageDocument,
+  nodeId: string,
+  theme?: ProjectTheme,
+) {
   const node = document.nodes.find((item) => item.id === nodeId)!;
   const base = baseHeight(node.height, designBoard.height);
 
@@ -44,17 +55,22 @@ export function contentHeight(document: PageDocument, nodeId: string) {
     const placed = children
       .filter((child) => !flowing.includes(child))
       .map((child) => (child.position?.y ?? 0) + extent(child));
-    const padding = layout.padding.top + layout.padding.bottom;
+    const { top: paddingTop, bottom: paddingBottom } = paddingValue(
+      layout.padding,
+      theme,
+    );
+    const padding = paddingTop + paddingBottom;
+    const gap = spacingValue(layout.gap, theme);
     const flow =
       layout.direction === 'vertical'
         ? flowing.reduce((sum, child) => sum + extent(child), 0) +
-          Math.max(0, flowing.length - 1) * layout.gap
+          Math.max(0, flowing.length - 1) * gap
         : Math.max(0, ...flowing.map(extent));
 
     return Math.max(
       height,
       layout.direction === 'free' ? 0 : padding + flow,
-      ...placed.map((end) => end + layout.padding.bottom),
+      ...placed.map((end) => end + paddingBottom),
     );
   }
 

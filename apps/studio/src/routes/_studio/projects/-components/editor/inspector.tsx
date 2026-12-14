@@ -588,6 +588,9 @@ export function ElementInspector({
           )}
           {node.type === 'rectangle' && !operation && (
             <LayoutInspector
+              // Each element starts with its own padding mode. Siblings use
+              // the bare ID as their key.
+              key={`layout-${node.id}`}
               node={node}
               disabled={disabled}
               onChange={onChange}

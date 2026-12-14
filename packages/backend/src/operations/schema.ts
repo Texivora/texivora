@@ -15,6 +15,7 @@ export const operations = [
     'canvas_view',
   ),
   ...registerOperations('part', 'add', 'archive', 'restore', 'rename'),
+  ...registerOperations('project_theme', 'read', 'save'),
   ...registerOperations('project_releases', 'list'),
   ...registerOperations('project_release', 'export', 'restore', 'read'),
   ...registerOperations('appearance', 'read', 'save'),

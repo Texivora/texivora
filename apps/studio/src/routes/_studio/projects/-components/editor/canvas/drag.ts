@@ -1,4 +1,9 @@
-import { isShape, type PageDocument, type PageNode } from '@texivora/kernel';
+import {
+  isShape,
+  type PageDocument,
+  type PageNode,
+  paddingValue,
+} from '@texivora/kernel';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { useDrag, useDragDropManager, useDrop } from 'react-dnd';
 import { getEmptyImage } from 'react-dnd-html5-backend';
@@ -133,7 +138,19 @@ export function stackFrame(
 ) {
   const bounds = container.getBoundingClientRect();
   const scale = bounds.width / container.offsetWidth || 1;
-  const { top, right, bottom, left } = node.layout.padding;
+  // As drawn, so padding bound to a theme token counts at its value.
+  const style = getComputedStyle(container);
+  const [top, right, bottom, left] = [
+    style.paddingTop,
+    style.paddingRight,
+    style.paddingBottom,
+    style.paddingLeft,
+  ].map((value) => Number.parseFloat(value) || 0) as [
+    number,
+    number,
+    number,
+    number,
+  ];
 
   return {
     bounds,

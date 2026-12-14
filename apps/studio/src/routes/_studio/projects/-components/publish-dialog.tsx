@@ -41,6 +41,7 @@ import {
   releasesQueryOptions,
   siteUrl,
 } from '../-utils/releases';
+import { themeQueryOptions } from '../-utils/theme';
 import { LiveDot } from './live-dot';
 import { ReleaseActions } from './release-actions';
 
@@ -250,6 +251,8 @@ function PublishPanel({
     ...pagesQueryOptions(project.id, partId),
     staleTime: 0,
   });
+  // A saved theme is a change to publish too.
+  const theme = useQuery({ ...themeQueryOptions(project.id), staleTime: 0 });
 
   async function refresh() {
     await queryClient.invalidateQueries({
@@ -288,7 +291,7 @@ function PublishPanel({
       notify.error('Auto publish could not be changed', cause.message),
   });
 
-  if (releases.isPending || pages.isPending) {
+  if (releases.isPending || pages.isPending || theme.isPending) {
     return (
       <p className='flex items-center gap-2 text-sm text-muted-foreground'>
         <Spinner /> Loading
@@ -296,7 +299,7 @@ function PublishPanel({
     );
   }
 
-  if (releases.isError || pages.isError) {
+  if (releases.isError || pages.isError || theme.isError) {
     return (
       <div role='alert' className='space-y-2 text-sm'>
         <p>Unable to load publishing for this project.</p>
@@ -307,6 +310,7 @@ function PublishPanel({
           onClick={() => {
             void releases.refetch();
             void pages.refetch();
+            void theme.refetch();
           }}
         >
           Retry
@@ -329,7 +333,12 @@ function PublishPanel({
   const address = releases.data.siteSlug;
   const pending =
     publish.isPending || unpublish.isPending || autoPublish.isPending;
-  const changed = !live || hasUnpublishedChanges(pages.data, live.pages);
+  const changed =
+    !live ||
+    hasUnpublishedChanges(
+      { pages: pages.data, themeRevision: theme.data.revision },
+      live,
+    );
 
   return (
     <div className='min-w-0 space-y-4'>
@@ -409,7 +418,8 @@ function PublishPanel({
         />
       )}
       <p className='text-xs text-muted-foreground'>
-        Only saved pages are published. Unsaved edits stay in Studio.
+        Only saved pages and the saved theme are published. Unsaved edits stay
+        in Studio.
       </p>
       {releases.data.releases.length > 0 && (
         <section aria-labelledby='releases-heading' className='space-y-2'>

@@ -6,6 +6,12 @@ import {
   tabProject,
   tabResource,
 } from '../src/routes/_studio/-components/tabs/location';
+import {
+  decodePane,
+  encodePane,
+  paneHref,
+  paneResource,
+} from '../src/routes/_studio/projects/-utils/split';
 
 describe('Studio tab locations', () => {
   it('excludes settings state while preserving the background editor view', () => {
@@ -51,6 +57,10 @@ describe('Studio tab locations', () => {
       kind: 'project',
       projectId: id,
     });
+    expect(tabResource(`/projects/${id}/theme?scheme=dark`)).toEqual({
+      kind: 'theme',
+      projectId: id,
+    });
     expect(tabResource(`/workspaces/${id}`)).toEqual({
       kind: 'workspace',
       workspaceId: id,
@@ -83,5 +93,17 @@ describe('Studio tab locations', () => {
     expect(isStudioPath('/workspaces')).toBe(true);
     expect(isStudioPath('/login')).toBe(false);
     expect(isStudioPath('/projectsx')).toBe(false);
+  });
+});
+
+describe('split panes', () => {
+  it('opens the theme beside any of the project resources', () => {
+    const id = '00000000-0000-4000-8000-000000000000';
+
+    expect(encodePane({ kind: 'theme' })).toBe('theme');
+    expect(decodePane('theme')).toEqual({ kind: 'theme' });
+    expect(paneResource(`/projects/${id}/theme`)).toEqual({ kind: 'theme' });
+    expect(paneHref(id, { kind: 'theme' })).toBe(`/projects/${id}/theme`);
+    expect(decodePane('theme:extra')).toBeNull();
   });
 });

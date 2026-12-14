@@ -22,7 +22,8 @@ export const splitLayoutIds = Object.keys(splitLayouts) as [
 export type PaneResource =
   | { kind: 'page'; part: string; page: string }
   | { kind: 'releases'; part: string }
-  | { kind: 'release'; part: string; release: string };
+  | { kind: 'release'; part: string; release: string }
+  | { kind: 'theme' };
 
 /** The zones of a split, in order. An empty zone shows a chooser. */
 export type SplitZones = (PaneResource | null)[];
@@ -30,7 +31,7 @@ export type SplitZones = (PaneResource | null)[];
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const part = '[A-Za-z0-9_-]{1,64}';
 const paneValue = new RegExp(
-  `^(?:page:${part}:${uuid}|releases:${part}|release:${part}:${uuid})$`,
+  `^(?:page:${part}:${uuid}|releases:${part}|release:${part}:${uuid}|theme)$`,
 );
 const maxZones = Math.max(
   ...Object.values(splitLayouts).map((layout) => layout.sizes.length),
@@ -81,6 +82,10 @@ export function encodePane(resource: PaneResource) {
     case 'release': {
       return `release:${resource.part}:${resource.release}`;
     }
+
+    case 'theme': {
+      return 'theme';
+    }
   }
 }
 
@@ -90,6 +95,10 @@ export function decodePane(value: string | null): PaneResource | null {
   }
 
   const [kind, part = '', id = ''] = value.split(':');
+
+  if (kind === 'theme') {
+    return { kind };
+  }
 
   if (kind === 'page') {
     return { kind, part, page: id };
@@ -113,6 +122,10 @@ export function paneResource(href: string): PaneResource | undefined {
 
   if (resource.kind === 'page') {
     return { kind: 'page', part: resource.partId, page: resource.pageId };
+  }
+
+  if (resource.kind === 'theme') {
+    return { kind: 'theme' };
   }
 
   if (resource.kind === 'releases') {
@@ -159,6 +172,10 @@ export function splitSearchFor(
 
 /** A link to a pane's resource, without split parameters. */
 export function paneHref(projectId: string, resource: PaneResource) {
+  if (resource.kind === 'theme') {
+    return `/projects/${projectId}/theme`;
+  }
+
   const app = `/projects/${projectId}/apps/${resource.part}`;
 
   switch (resource.kind) {
