@@ -1,5 +1,19 @@
 # @texivora/studio
 
+## 0.15.0
+
+### Minor Changes
+
+- ff1b189: Studio previews pages in each size class. A switcher in the project header shows an app's pages as Desktop, Tablet or Phone, with the class the app is designed in marked. Canvases draw each class's overrides at its width, and other classes are read only until editing overrides arrives.
+
+### Patch Changes
+
+- Updated dependencies [7a13951]
+- Updated dependencies [6af226d]
+  - @texivora/kernel@0.12.0
+  - @texivora/page-renderer@0.3.0
+  - @texivora/backend@0.12.1
+
 ## 0.14.0
 
 ### Minor Changes
