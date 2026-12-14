@@ -9,7 +9,12 @@ import { AppWindow, Database, Puzzle, Server, Smartphone } from 'lucide-react';
 
 type ProjectPart = { id: string; kind: PartKind; archived: boolean };
 type PartDetails = { icon: typeof AppWindow; tools: string[] };
-type PartPredicate = (part: ProjectPart) => boolean;
+type PartTest = (part: ProjectPart) => boolean;
+
+type PartPredicate = PartTest & {
+  /** A predicate the part meets only when it meets this one and the other. */
+  and: (other: PartTest) => PartPredicate;
+};
 
 const appKinds: readonly PartKind[] = appPartKinds;
 
@@ -21,16 +26,12 @@ export const partDetails = {
   content: { icon: Database, tools: ['Collections', 'Content', 'Assets'] },
 } satisfies Record<PartKind, PartDetails>;
 
-/** Types a part test as a predicate, so callers need no annotation. */
-function createPartPredicate(test: PartPredicate) {
-  return test;
-}
-
-/** A part that meets every one of the predicates. */
-function every(...predicates: PartPredicate[]) {
-  return createPartPredicate((part) =>
-    predicates.every((predicate) => predicate(part)),
-  );
+/** Wraps a part test so it can be chained with `and`. */
+function createPartPredicate(test: PartTest): PartPredicate {
+  return Object.assign((part: ProjectPart) => test(part), {
+    and: (other: PartTest) =>
+      createPartPredicate((part) => test(part) && other(part)),
+  });
 }
 
 const isOpen = createPartPredicate((part) => !part.archived);
@@ -50,7 +51,7 @@ function withId(partId?: string) {
 
 /** The project's open Web app, which holds the pages its site publishes. */
 export function webApp(parts: ProjectPart[]) {
-  return parts.find(every(isOpen, isKind('web')));
+  return parts.find(isOpen.and(isKind('web')));
 }
 
 /**
@@ -58,7 +59,7 @@ export function webApp(parts: ProjectPart[]) {
  * when the app is not an open Web app; outside one it is the first Web app.
  */
 export function selectedWebApp(parts: ProjectPart[], partId?: string) {
-  return parts.find(every(isOpen, isKind('web'), withId(partId)));
+  return parts.find(isOpen.and(isKind('web')).and(withId(partId)));
 }
 
 /**
@@ -69,12 +70,12 @@ export function selectedApp<TPart extends ProjectPart>(
   parts: TPart[],
   partId?: string,
 ) {
-  return sortParts(parts).find(every(isOpen, isApp, withId(partId)));
+  return sortParts(parts).find(isOpen.and(isApp).and(withId(partId)));
 }
 
 /** Whether a part is one of the project's open apps, whose pages can be edited. */
 export function isOpenApp(parts: ProjectPart[], partId: string) {
-  return parts.some(every(isOpen, isApp, withId(partId)));
+  return parts.some(isOpen.and(isApp).and(withId(partId)));
 }
 
 export function openParts<TPart extends ProjectPart>(parts: TPart[]) {
