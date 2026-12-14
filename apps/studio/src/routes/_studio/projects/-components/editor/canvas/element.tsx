@@ -65,6 +65,8 @@ export function CanvasElement(props: {
   const style: CSSProperties = {
     ...nodeStyle(model, node, { box, theme }),
     ...(part && { background: 'transparent', border: 'none', opacity: 1 }),
+    // Hidden in this size class: it takes no space, as on the published page.
+    ...(node.hidden && { display: 'none' }),
   };
   const outline = useMemo(
     () => (combined && !part ? shapePath(model, node.id, theme) : ''),

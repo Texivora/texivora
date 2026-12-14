@@ -8,6 +8,7 @@ import {
   useRouter,
 } from '@tanstack/react-router';
 import {
+  cascadesFrom,
   currentPageDocument,
   type PageConversionNote,
   type PageDocument,
@@ -46,6 +47,7 @@ import {
   type ComponentProps,
   type CSSProperties,
   startTransition,
+  useMemo,
   useOptimistic,
   useRef,
   useState,
@@ -97,15 +99,26 @@ import {
   resizeCombinedShape,
   shapeOperationOf,
 } from '../../-utils/shapes';
-import { sizeClassLabels } from '../../-utils/size-preview';
+import {
+  editInSizeClass,
+  overriddenGroups,
+  resetOverride,
+  setHidden,
+  shownElsewhere,
+} from '../../-utils/size-overrides';
+import { previewDocument, sizeClassLabels } from '../../-utils/size-preview';
 import { splitSearch } from '../../-utils/split';
 import { CanvasBoundary } from './canvas/boundary';
 import type { SelectionAction } from './canvas/menu';
 import { CanvasDragPreview } from './canvas/preview';
 import { useSizePreview } from './canvas/size';
 import { PageCanvas } from './canvas/surface';
-import { ElementInspector } from './inspector';
+import { ElementInspector, type ElementVisibility } from './inspector';
 import { EditorLayers } from './layers';
+import {
+  type InspectorSizeClass,
+  InspectorSizeClassProvider,
+} from './override-marker';
 import { PageSwitcher } from './page-switcher';
 import { SelectionInspector } from './selection';
 import { Shortcut } from './shortcut';
@@ -176,8 +189,8 @@ export function PageEditorForm({
   const navigate = useNavigate();
   const [visibleInspector, setVisibleInspector] = useOptimistic(inspector);
   const sizes = useSizePreview(initialPage.applicationId, initialPage.partId);
-  // Other size classes are shown, not edited, until overrides can be written.
-  const preview = previewView || sizes.previewing;
+  const preview = previewView;
+  const sizeLabel = sizeClassLabels[sizes.size];
 
   function toggleInspector() {
     const next = visibleInspector === 'open' ? 'closed' : 'open';
@@ -301,7 +314,15 @@ export function PageEditorForm({
     }
   }
 
-  const document = useStore(form.store, (state) => state.values.document);
+  // The page as saved in the form, with every size class's overrides.
+  const source = useStore(form.store, (state) => state.values.document);
+  // The page as it looks in the size class being edited. Everything edits
+  // this, and update writes the changes back to the source.
+  const document = useMemo(
+    () => previewDocument(source, sizes.size, sizes.base),
+    [source, sizes.size, sizes.base],
+  );
+  const [pendingDelete, setPendingDelete] = useState<string[] | null>(null);
   const values = useStore(form.store, (state) => state.values);
   const dirty = JSON.stringify(values) !== JSON.stringify(baseline);
   const submitting = useStore(form.store, (state) => state.isSubmitting);
@@ -324,8 +345,28 @@ export function PageEditorForm({
     setPageHistory(draftKey, next);
   }
 
+  /** Applies a change made to the page as this size class shows it. */
   function update(value: PageDocument) {
-    const parsed = pageDocument.safeParse(fitCombinedShapes(value));
+    const written = editInSizeClass(
+      source,
+      document,
+      fitCombinedShapes(value),
+      sizes.size,
+      sizes.base,
+    );
+
+    if (!written.document) {
+      setError(written.error);
+
+      return false;
+    }
+
+    return commit(written.document);
+  }
+
+  /** Keeps a new version of the page, with every size class. */
+  function commit(value: PageDocument) {
+    const parsed = pageDocument.safeParse(value);
 
     if (!parsed.success) {
       setError(parsed.error.issues[0]?.message ?? 'This page is invalid.');
@@ -335,14 +376,14 @@ export function PageEditorForm({
 
     // Changes that change nothing, such as choosing the current alignment,
     // leave the history and what can be redone alone.
-    if (JSON.stringify(parsed.data) === JSON.stringify(document)) {
+    if (JSON.stringify(parsed.data) === JSON.stringify(source)) {
       return true;
     }
 
     const now = Date.now();
 
     if (now - lastChange.current > 500) {
-      setHistory(recordChange(history, document));
+      setHistory(recordChange(history, source));
     }
 
     lastChange.current = now;
@@ -372,8 +413,8 @@ export function PageEditorForm({
 
     const result =
       direction === 'undo'
-        ? undoChange(history, document)
-        : redoChange(history, document);
+        ? undoChange(history, source)
+        : redoChange(history, source);
 
     if (!result) {
       return;
@@ -561,15 +602,7 @@ export function PageEditorForm({
     }
 
     if (action === 'delete') {
-      let next = document;
-
-      for (const node of roots) {
-        next = removeElement(next, node.id);
-      }
-
-      if (update(next)) {
-        onSelection([]);
-      }
+      remove(roots.map((node) => node.id));
 
       return;
     }
@@ -587,6 +620,47 @@ export function PageEditorForm({
               ...others.filter((node) => node.parentId !== null),
             ],
     });
+  }
+
+  /**
+   * Deletes elements from every size class. Editing another class asks first
+   * when they still show elsewhere, and offers to hide them here instead.
+   */
+  function remove(ids: string[], confirmed = false) {
+    if (
+      !confirmed &&
+      sizes.previewing &&
+      source.nodes.some(
+        (node) =>
+          ids.includes(node.id) &&
+          shownElsewhere(node, sizes.size, sizes.base).length > 0,
+      )
+    ) {
+      setPendingDelete(ids);
+
+      return;
+    }
+
+    let next = source;
+
+    for (const id of ids) {
+      next = removeElement(next, id);
+    }
+
+    if (commit(next)) {
+      onSelection([]);
+    }
+  }
+
+  /** Hides elements in this size class only, instead of deleting them. */
+  function hideHere(ids: string[]) {
+    let next = source;
+
+    for (const id of ids) {
+      next = setHidden(next, id, true, sizes.size, sizes.base);
+    }
+
+    commit(next);
   }
 
   function shortcut(actionName: SelectionAction) {
@@ -818,6 +892,36 @@ export function PageEditorForm({
     </section>
   );
 
+  const visibility: ElementVisibility = {
+    hidden: !!selected.hidden,
+    label: `${selected.hidden ? 'Show' : 'Hide'} ${
+      sizes.previewing ? `on ${sizeLabel}` : 'element'
+    }`,
+    sizeClass: sizes.previewing,
+    onToggle: () =>
+      commit(
+        setHidden(
+          source,
+          selected.id,
+          !selected.hidden,
+          sizes.size,
+          sizes.base,
+        ),
+      ),
+  };
+  const sourceSelected = source.nodes.find((node) => node.id === selected.id);
+  const from = cascadesFrom(sizes.size, sizes.base);
+  const inspectorSizeClass: InspectorSizeClass | undefined =
+    sizes.previewing && from && sourceSelected
+      ? {
+          label: sizeLabel,
+          from: sizeClassLabels[from],
+          overridden: overriddenGroups(sourceSelected, sizes.size),
+          onReset: (group) =>
+            commit(resetOverride(source, selected.id, sizes.size, group)),
+        }
+      : undefined;
+
   const controls = {
     node: selected,
     document,
@@ -846,11 +950,8 @@ export function PageEditorForm({
         ),
       ),
     onMove: (direction) => update(moveElement(document, selected, direction)),
-    onRemove: () => {
-      if (update(removeElement(document, selected.id))) {
-        onSelect(selected.parentId ?? 'root');
-      }
-    },
+    onRemove: () => remove([selected.id]),
+    visibility,
   } satisfies ComponentProps<typeof ElementInspector>;
 
   const collapse = (
@@ -1035,15 +1136,16 @@ export function PageEditorForm({
           <Alert aria-label='Size class' className='shrink-0 rounded-none'>
             <AlertDescription className='flex flex-wrap items-center gap-2'>
               <span>
-                Showing the {sizeClassLabels[sizes.size]} layout. This page is
-                edited in its {sizeClassLabels[sizes.base]} layout.
+                Editing the {sizeLabel} layout. Changes here apply to{' '}
+                {sizeLabel.toLowerCase()} sizes only; adding or deleting
+                elements changes every size.
               </span>
               <Button variant='outline' size='sm' asChild>
                 <Link
                   to='.'
                   search={(previous) => ({ ...previous, size: undefined })}
                 >
-                  Edit in {sizeClassLabels[sizes.base]}
+                  Back to {sizeClassLabels[sizes.base]}
                 </Link>
               </Button>
             </AlertDescription>
@@ -1066,128 +1168,174 @@ export function PageEditorForm({
             </AlertDescription>
           </Alert>
         )}
-        <SidebarProvider
-          keyboardShortcut={false}
-          open={visibleInspector === 'open'}
-          // Phones and tablets stack the inspector under the canvas; wide
-          // screens animate it in as a side column.
-          className={cn(
-            'grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden pane-wide:grid-cols-[minmax(0,1fr)_var(--inspector-width)] pane-wide:transition-[grid-template-columns] pane-wide:duration-150 pane-wide:ease-out motion-reduce:transition-none',
-            visibleInspector === 'open' &&
-              !preview &&
-              'pane-narrow:grid-rows-[minmax(0,1fr)_minmax(0,1fr)]',
-          )}
-          style={
-            {
-              '--inspector-width':
-                visibleInspector === 'open' && !preview ? '17rem' : '0rem',
-            } as CSSProperties
-          }
-        >
-          <CanvasBoundary
-            document={document}
-            scope={formId}
-            onChangeDocument={(next) => update(next)}
-          >
-            <EditorViews
-              projectId={initialPage.applicationId}
-              partId={initialPage.partId}
-              pageId={initialPage.id}
-              mode={canvasMode}
-              zoom={zoom}
-              onFocusPage={onFocusPage}
-              onMode={onCanvasMode}
-              onZoom={onZoom}
-              tool={tool}
-            >
-              <PageCanvas
-                document={sizes.preview(document)}
-                contextMenu={canvasMode !== 'overview'}
-                scope={formId}
-                surfaceRef={surfaceRef}
-                selectedId={selected.id}
-                selectedIds={selection}
-                onSelection={onSelection}
-                onAction={action}
-                onChangeDocument={(next) => update(next)}
-                preview={preview || disabled}
-                tool={tool}
-                onCreate={add}
-                onChange={(node) => controls.onChange(node)}
-                onSelect={disabled ? () => undefined : select}
-                onFollow={(pageId) =>
-                  void tabs.navigate(
-                    router.buildLocation({
-                      to: '/projects/$projectId/apps/$partId/pages/$pageId',
-                      params: {
-                        projectId: initialPage.applicationId,
-                        partId: initialPage.partId,
-                        pageId,
-                      },
-                      // The link opens in this pane, so a split stays.
-                      search: (previous) => ({
-                        ...splitSearch.parse(previous),
-                        view: 'preview',
-                      }),
-                    }).href,
-                  )
-                }
-              />
-            </EditorViews>
-            <EditorToolbar
-              disabled={disabled || sizes.previewing}
-              full={document.nodes.length >= 100}
-              preview={previewView}
-              tool={tool}
-              onTool={setTool}
-              onPreview={onPreview}
-              onInspector={toggleInspector}
-            />
-            {!preview && visibleInspector !== 'open' && (
-              <InspectorWidget
-                {...controls}
-                selectionCount={selection.length}
-                combinable={canCombine(document, selection)}
-                onAction={action}
-                open={visibleInspector === 'floating'}
-                onOpenChange={onQuickInspector}
-                onExpand={toggleInspector}
-              />
-            )}
-          </CanvasBoundary>
-          <div
-            aria-hidden={visibleInspector !== 'open' || preview}
-            inert={visibleInspector !== 'open' || preview}
+        <InspectorSizeClassProvider value={inspectorSizeClass}>
+          <SidebarProvider
+            keyboardShortcut={false}
+            open={visibleInspector === 'open'}
+            // Phones and tablets stack the inspector under the canvas; wide
+            // screens animate it in as a side column.
             className={cn(
-              'relative min-h-0 overflow-hidden transition-opacity duration-150 motion-reduce:transition-none',
-              (visibleInspector !== 'open' || preview) &&
-                'opacity-0 pane-narrow:hidden',
+              'grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden pane-wide:grid-cols-[minmax(0,1fr)_var(--inspector-width)] pane-wide:transition-[grid-template-columns] pane-wide:duration-150 pane-wide:ease-out motion-reduce:transition-none',
+              visibleInspector === 'open' &&
+                !preview &&
+                'pane-narrow:grid-rows-[minmax(0,1fr)_minmax(0,1fr)]',
             )}
+            style={
+              {
+                '--inspector-width':
+                  visibleInspector === 'open' && !preview ? '17rem' : '0rem',
+              } as CSSProperties
+            }
           >
-            <Sidebar
-              side='right'
-              collapsible='none'
-              className='min-h-0 w-full bg-card pane-wide:absolute pane-wide:inset-y-0 pane-wide:right-0 pane-wide:h-full pane-wide:w-68'
+            <CanvasBoundary
+              document={document}
+              scope={formId}
+              onChangeDocument={(next) => update(next)}
             >
-              {selection.length > 1 ? (
-                <SelectionInspector
-                  count={selection.length}
-                  arrangeable={arrangeable}
-                  combinable={canCombine(document, selection)}
-                  disabled={disabled}
+              <EditorViews
+                projectId={initialPage.applicationId}
+                partId={initialPage.partId}
+                pageId={initialPage.id}
+                mode={canvasMode}
+                zoom={zoom}
+                onFocusPage={onFocusPage}
+                onMode={onCanvasMode}
+                onZoom={onZoom}
+                tool={tool}
+              >
+                <PageCanvas
+                  document={document}
+                  contextMenu={canvasMode !== 'overview'}
+                  scope={formId}
+                  surfaceRef={surfaceRef}
+                  selectedId={selected.id}
+                  selectedIds={selection}
+                  onSelection={onSelection}
                   onAction={action}
-                >
-                  {collapse}
-                </SelectionInspector>
-              ) : (
-                <ElementInspector {...controls} className='h-full'>
-                  {collapse}
-                </ElementInspector>
+                  onChangeDocument={(next) => update(next)}
+                  preview={preview || disabled}
+                  tool={tool}
+                  onCreate={add}
+                  onChange={(node) => controls.onChange(node)}
+                  onSelect={disabled ? () => undefined : select}
+                  onFollow={(pageId) =>
+                    void tabs.navigate(
+                      router.buildLocation({
+                        to: '/projects/$projectId/apps/$partId/pages/$pageId',
+                        params: {
+                          projectId: initialPage.applicationId,
+                          partId: initialPage.partId,
+                          pageId,
+                        },
+                        // The link opens in this pane, so a split stays.
+                        search: (previous) => ({
+                          ...splitSearch.parse(previous),
+                          view: 'preview',
+                        }),
+                      }).href,
+                    )
+                  }
+                />
+              </EditorViews>
+              <EditorToolbar
+                disabled={disabled}
+                full={document.nodes.length >= 100}
+                preview={previewView}
+                tool={tool}
+                onTool={setTool}
+                onPreview={onPreview}
+                onInspector={toggleInspector}
+              />
+              {!preview && visibleInspector !== 'open' && (
+                <InspectorWidget
+                  {...controls}
+                  selectionCount={selection.length}
+                  combinable={canCombine(document, selection)}
+                  onAction={action}
+                  open={visibleInspector === 'floating'}
+                  onOpenChange={onQuickInspector}
+                  onExpand={toggleInspector}
+                />
               )}
-            </Sidebar>
-          </div>
-        </SidebarProvider>
+            </CanvasBoundary>
+            <div
+              aria-hidden={visibleInspector !== 'open' || preview}
+              inert={visibleInspector !== 'open' || preview}
+              className={cn(
+                'relative min-h-0 overflow-hidden transition-opacity duration-150 motion-reduce:transition-none',
+                (visibleInspector !== 'open' || preview) &&
+                  'opacity-0 pane-narrow:hidden',
+              )}
+            >
+              <Sidebar
+                side='right'
+                collapsible='none'
+                className='min-h-0 w-full bg-card pane-wide:absolute pane-wide:inset-y-0 pane-wide:right-0 pane-wide:h-full pane-wide:w-68'
+              >
+                {selection.length > 1 ? (
+                  <SelectionInspector
+                    count={selection.length}
+                    arrangeable={arrangeable}
+                    combinable={canCombine(document, selection)}
+                    disabled={disabled}
+                    onAction={action}
+                  >
+                    {collapse}
+                  </SelectionInspector>
+                ) : (
+                  <ElementInspector {...controls} className='h-full'>
+                    {collapse}
+                  </ElementInspector>
+                )}
+              </Sidebar>
+            </div>
+          </SidebarProvider>
+        </InspectorSizeClassProvider>
       </form>
+      <AlertDialog
+        open={pendingDelete !== null}
+        onOpenChange={(open) => {
+          if (!open) {
+            setPendingDelete(null);
+          }
+        }}
+      >
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Delete from every size?</AlertDialogTitle>
+            <AlertDialogDescription>
+              Every size shares the same elements, so deleting removes this from
+              the other layouts too. Hide it on {sizeLabel} to keep it there.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <AlertDialogFooter>
+            <AlertDialogCancel className='cursor-pointer'>
+              Cancel
+            </AlertDialogCancel>
+            <Button
+              type='button'
+              variant='outline'
+              className='cursor-pointer'
+              onClick={() => {
+                hideHere(pendingDelete ?? []);
+                setPendingDelete(null);
+              }}
+            >
+              Hide on {sizeLabel}
+            </Button>
+            <AlertDialogAction
+              variant='destructive'
+              className='cursor-pointer'
+              onClick={() => {
+                remove(pendingDelete ?? [], true);
+                setPendingDelete(null);
+              }}
+            >
+              Delete everywhere
+            </AlertDialogAction>
+          </AlertDialogFooter>
+        </AlertDialogContent>
+      </AlertDialog>
       <AlertDialog
         open={blocker.status === 'blocked'}
         onOpenChange={(open) => {

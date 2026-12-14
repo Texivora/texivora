@@ -6,7 +6,7 @@ import {
 } from '@texivora/ui/components/context-menu';
 import { Input } from '@texivora/ui/components/input';
 import { cn } from '@texivora/ui/lib/utils';
-import { ChevronDown, ChevronRight, Layers } from 'lucide-react';
+import { ChevronDown, ChevronRight, EyeOff, Layers } from 'lucide-react';
 import { useState } from 'react';
 import { useDrag, useDrop } from 'react-dnd';
 import { canCombine, shapeLabels } from '../../-utils/shapes';
@@ -140,6 +140,8 @@ function LayerRow({
               props.selectedIds.includes(node.id) &&
                 'bg-primary/10 text-primary',
               dragging && 'opacity-40',
+              // Hidden in the size class the canvas shows.
+              node.hidden && !dragging && 'text-muted-foreground opacity-60',
               over && 'ring-2 ring-primary',
             )}
             style={{ paddingLeft: depth * 12 }}
@@ -206,6 +208,9 @@ function LayerRow({
               >
                 {label}
               </Button>
+            )}
+            {node.hidden && (
+              <EyeOff aria-label='Hidden' className='mr-1 size-3.5 shrink-0' />
             )}
           </div>
         </ContextMenuTrigger>

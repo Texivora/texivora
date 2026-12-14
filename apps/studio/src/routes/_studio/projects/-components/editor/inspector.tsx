@@ -32,6 +32,8 @@ import { cn } from '@texivora/ui/lib/utils';
 import {
   ArrowDown,
   ArrowUp,
+  Eye,
+  EyeOff,
   Laptop,
   type LucideIcon,
   Monitor,
@@ -61,6 +63,7 @@ import { InspectorSelectTrigger } from './inspector-select-trigger';
 import { LayoutInspector } from './layout-inspector';
 import { nodeIcon, shapeIcons } from './node-icons';
 import { NumberInput } from './number-input';
+import { OverrideMarker } from './override-marker';
 import { SizeInput } from './size';
 
 const frameLabels: Record<PageFrame, string> = {
@@ -147,6 +150,16 @@ function placedBox(id: string) {
   };
 }
 
+/** Hiding an element in the size class being edited. */
+export type ElementVisibility = {
+  hidden: boolean;
+  /** What the button does, such as Hide on Phone. */
+  label: string;
+  /** Whether a class other than the base is being edited. */
+  sizeClass: boolean;
+  onToggle: () => void;
+};
+
 export function ElementInspector({
   node,
   document: page,
@@ -159,6 +172,7 @@ export function ElementInspector({
   onStretch,
   onMove,
   onRemove,
+  visibility,
   pageDetails,
   children,
   className,
@@ -178,6 +192,11 @@ export function ElementInspector({
   onStretch?: (stretch: boolean) => void;
   onMove: (direction: -1 | 1) => void;
   onRemove: () => void;
+  /**
+   * Hides or shows the element in the size class being edited. The page
+   * frame is the base design's, so it is only offered in the base.
+   */
+  visibility?: ElementVisibility | undefined;
   /** Page-level fields, shown when the page itself is selected. */
   pageDetails?: ReactNode;
   children?: ReactNode;
@@ -282,6 +301,20 @@ export function ElementInspector({
                   >
                     <ArrowDown />
                   </Button>
+                  {visibility && (
+                    <Button
+                      type='button'
+                      size='icon-sm'
+                      variant='ghost'
+                      aria-label={visibility.label}
+                      title={visibility.label}
+                      aria-pressed={visibility.hidden}
+                      className='cursor-pointer'
+                      onClick={visibility.onToggle}
+                    >
+                      {visibility.hidden ? <EyeOff /> : <Eye />}
+                    </Button>
+                  )}
                   <Button
                     type='button'
                     size='icon-sm'
@@ -297,7 +330,7 @@ export function ElementInspector({
               </InspectorRow>
             )}
           </InspectorSection>
-          {isRoot && node.type === 'rectangle' && (
+          {isRoot && node.type === 'rectangle' && !visibility?.sizeClass && (
             <InspectorSection>
               <InspectorSectionTitle>Frame</InspectorSectionTitle>
               <InspectorRow>
@@ -403,7 +436,10 @@ export function ElementInspector({
           )}
           {!isRoot && (node.position || inStack) && (
             <InspectorSection>
-              <InspectorSectionTitle>Position</InspectorSectionTitle>
+              <div className='flex items-center'>
+                <InspectorSectionTitle>Position</InspectorSectionTitle>
+                <OverrideMarker group='position' />
+              </div>
               {inStack && (
                 <InspectorRow>
                   <InspectorRowLabel>Absolute position</InspectorRowLabel>
@@ -559,7 +595,10 @@ export function ElementInspector({
           )}
           {!isRoot && (
             <InspectorSection>
-              <InspectorSectionTitle>Size</InspectorSectionTitle>
+              <div className='flex items-center'>
+                <InspectorSectionTitle>Size</InspectorSectionTitle>
+                <OverrideMarker group='size' />
+              </div>
               <InspectorRow>
                 <InspectorRowLabel>Width</InspectorRowLabel>
                 <InspectorRowControl>
