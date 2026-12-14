@@ -1,5 +1,15 @@
 [
   {
+    "version": "0.16.0",
+    "changes": [
+      "Pages automatically adjust their layout for tablets and phones, wrapping rows into columns and scaling text and spacing.",
+      "You can override automatic adaptation per page, with the inspector marking what was adapted and an option to keep desktop values.",
+      "Tablet and Phone layouts can be edited independently, with changes applying only to the selected size class and reset options available.",
+      "Elements can be pinned to the center or right edge, so they stay in place across different screen widths.",
+      "Full-width elements span both sides of the screen, and deleting in a size class asks whether to hide the element there."
+    ]
+  },
+  {
     "version": "0.15.0",
     "changes": [
       "Studio adds a header switcher that shows an app’s pages as Desktop, Tablet, or Phone, marking the class the app is designed for.",
