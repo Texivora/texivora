@@ -52,8 +52,8 @@ import { inputNumber } from '../../-utils/number-input';
 import { pagesQueryOptions } from '../../-utils/pages';
 import {
   changeTypography,
-  detachMissingTokens,
-  missingNodeTokens,
+  detachTokens,
+  tokenStatus,
 } from '../../-utils/tokens';
 import { useCanvasTheme } from './canvas/theme';
 import {
@@ -91,7 +91,7 @@ export function AppearanceInspector({
   );
   const [error, setError] = useState('');
 
-  const { theme, scheme } = useCanvasTheme();
+  const { theme, saved, scheme } = useCanvasTheme();
   const combined = node.type === 'rectangle' && node.operation !== undefined;
   // A bound color shows the value of the scheme the canvases show.
   const fill =
@@ -103,7 +103,8 @@ export function AppearanceInspector({
   const radius = radiusValue(node.appearance?.radius, theme) ?? 0;
   const type = typography(node.appearance, theme);
   // Only once the theme has loaded, so nothing reads as missing before.
-  const missing = theme ? missingNodeTokens(document, node, theme) : [];
+  const tokens =
+    saved && theme ? tokenStatus(document, node, saved, theme) : undefined;
   const colorTokens = theme?.colors ?? [];
 
   function appearance(value: NonNullable<PageNode['appearance']>) {
@@ -133,7 +134,7 @@ export function AppearanceInspector({
 
   return (
     <>
-      {missing.length > 0 && (
+      {tokens && tokens.gone.length > 0 && (
         <Alert variant='destructive' className='text-xs'>
           <AlertDescription className='space-y-2'>
             <p>
@@ -145,10 +146,26 @@ export function AppearanceInspector({
               size='sm'
               variant='outline'
               className='cursor-pointer'
-              onClick={() => onChange(detachMissingTokens(node, theme))}
+              onClick={() => onChange(detachTokens(node, tokens.gone))}
             >
               Detach missing tokens
             </Button>
+          </AlertDescription>
+        </Alert>
+      )}
+      {tokens && tokens.unsaved.length > 0 && (
+        <Alert className='text-xs'>
+          <AlertDescription>
+            This element uses a token from the unsaved theme. Save the theme
+            before publishing.
+          </AlertDescription>
+        </Alert>
+      )}
+      {tokens && tokens.deleted.length > 0 && (
+        <Alert className='text-xs'>
+          <AlertDescription>
+            This element uses a token deleted in the unsaved theme. The theme
+            cannot be saved while a saved page uses it.
           </AlertDescription>
         </Alert>
       )}
@@ -451,6 +468,24 @@ export function AppearanceInspector({
 
                   if (lineHeight !== undefined) {
                     typeChange({ lineHeight });
+                  }
+                }}
+              />
+            </InspectorRowControl>
+          </InspectorRow>
+          <InspectorRow>
+            <InspectorRowLabel>Letter spacing</InspectorRowLabel>
+            <InspectorRowControl>
+              <NumberInput
+                aria-label='Letter spacing'
+                min={-100}
+                max={100}
+                value={type.letterSpacing ?? 0}
+                onChange={(event) => {
+                  const letterSpacing = inputNumber(event.currentTarget);
+
+                  if (letterSpacing !== undefined) {
+                    typeChange({ letterSpacing });
                   }
                 }}
               />

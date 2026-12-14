@@ -91,7 +91,10 @@ export function LayoutInspector({
   const sideValues = Object.values(layout.padding).map((value) =>
     JSON.stringify(value),
   );
-  const [perSide, setPerSide] = useState(new Set(sideValues).size > 1);
+  // Sides that differ always show one by one, so an edit to all of them is
+  // never applied by accident; sides that match split on request.
+  const [split, setSplit] = useState(false);
+  const perSide = split || new Set(sideValues).size > 1;
 
   function spacingPreview(token: (typeof spacingTokens)[number]) {
     return (
@@ -298,7 +301,7 @@ export function LayoutInspector({
                     change({ padding: allSides(layout.padding.top) });
                   }
 
-                  setPerSide(!perSide);
+                  setSplit(!perSide);
                 }}
               >
                 <Scan className='size-3.5' />

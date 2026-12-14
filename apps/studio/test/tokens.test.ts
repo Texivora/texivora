@@ -2,8 +2,9 @@ import { createPageDocument, starterTheme } from '@texivora/kernel';
 import { describe, expect, it } from 'vite-plus/test';
 import {
   changeTypography,
-  detachMissingTokens,
+  detachTokens,
   missingNodeTokens,
+  tokenStatus,
 } from '../src/routes/_studio/projects/-utils/tokens';
 
 const theme = starterTheme();
@@ -53,12 +54,40 @@ describe('inspector tokens', () => {
       'tok_color_gone',
       'tok_space_gone',
     ]);
-    expect(detachMissingTokens(node, theme)).toMatchObject({
+    expect(
+      detachTokens(node, missingNodeTokens(document, node, theme)),
+    ).toMatchObject({
       appearance: { fill: { token: 'tok_color_primary' } },
       layout: { gap: 0, padding: { top: { token: 'tok_space_md' } } },
     });
-    expect(detachMissingTokens(node, theme).appearance).not.toHaveProperty(
-      'color',
-    );
+    expect(
+      detachTokens(node, missingNodeTokens(document, node, theme)).appearance,
+    ).not.toHaveProperty('color');
+  });
+
+  it('tells tokens gone from both themes from ones only the draft changes', () => {
+    const node = {
+      ...root,
+      appearance: {
+        fill: { token: 'tok_color_new' },
+        color: { token: 'tok_color_primary' },
+        borderColor: { token: 'tok_color_gone' },
+      },
+    };
+    const document = { ...createPageDocument(), nodes: [node] };
+    const draft = {
+      ...theme,
+      colors: [
+        ...theme.colors.filter((token) => token.id !== 'tok_color_primary'),
+        { id: 'tok_color_new', name: 'New', light: '#000000', dark: '#ffffff' },
+      ],
+    };
+
+    expect(tokenStatus(document, node, theme, draft)).toEqual({
+      gone: ['tok_color_gone'],
+      unsaved: ['tok_color_new'],
+      deleted: ['tok_color_primary'],
+    });
+    expect(tokenStatus(document, node, theme, theme).unsaved).toEqual([]);
   });
 });

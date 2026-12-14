@@ -9,11 +9,14 @@ import { defaultScheme, useProjectTheme } from '../../../-utils/theme';
 type CanvasTheme = {
   /** The theme canvases draw with: the draft while there is one. */
   theme: ProjectTheme | undefined;
+  /** The saved theme, which publishing uses. */
+  saved: ProjectTheme | undefined;
   scheme: ThemeScheme;
 };
 
 const CanvasThemeContext = createContext<CanvasTheme>({
   theme: undefined,
+  saved: undefined,
   scheme: 'light',
 });
 
@@ -30,11 +33,15 @@ export function ProjectCanvasTheme({
   scheme: ThemeScheme | undefined;
   children: ReactNode;
 }) {
-  const { theme } = useProjectTheme(projectId);
+  const { theme, saved } = useProjectTheme(projectId);
 
   return (
     <CanvasThemeContext
-      value={{ theme, scheme: scheme ?? defaultScheme(theme?.colorScheme) }}
+      value={{
+        theme,
+        saved: saved.data?.theme,
+        scheme: scheme ?? defaultScheme(theme?.colorScheme),
+      }}
     >
       {children}
     </CanvasThemeContext>

@@ -24,8 +24,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@texivora/ui/components/select';
-import { Spinner } from '@texivora/ui/components/spinner';
-import { ArrowDown, ArrowUp, Plus, Save, Shuffle, Trash2 } from 'lucide-react';
+import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { type getTheme, saveTheme } from '../../../../../server/functions';
 import { useStudioTabs } from '../../../-components/tabs/state';
 import { notify } from '../../../-utils/notify';
@@ -36,10 +35,8 @@ import {
   newTokenId,
   themeQueryOptions,
   uniqueTokenName,
-  useProjectTheme,
 } from '../../-utils/theme';
 import { NumberInput } from '../editor/number-input';
-import { ThemePreview } from './preview';
 import {
   TokenAction,
   TokenActions,
@@ -50,8 +47,8 @@ import {
   TokenSectionTitle,
 } from './token-section';
 
-type SavedTheme = Awaited<ReturnType<typeof getTheme>>;
-type ThemeFormApi = ReturnType<typeof useThemeForm>['form'];
+export type SavedTheme = Awaited<ReturnType<typeof getTheme>>;
+export type ThemeFormApi = ReturnType<typeof useThemeForm>['form'];
 type ColorField = 'light' | 'dark';
 
 const colorSchemes = {
@@ -60,54 +57,7 @@ const colorSchemes = {
   system: "Match the visitor's device",
 } as const satisfies Record<ProjectTheme['colorScheme'], string>;
 
-/** The project's theme, editable by its owners and read-only for others. */
-export function ThemeEditor({
-  projectId,
-  canManage,
-}: {
-  projectId: string;
-  canManage: boolean;
-}) {
-  const { saved, draft } = useProjectTheme(projectId);
-
-  if (saved.isPending) {
-    return (
-      <p className='flex items-center gap-2 p-6 text-sm text-muted-foreground'>
-        <Spinner /> Loading the theme
-      </p>
-    );
-  }
-
-  if (saved.isError) {
-    return (
-      <div role='alert' className='space-y-2 p-6 text-sm'>
-        <p>Unable to load the theme.</p>
-        <Button
-          size='sm'
-          variant='outline'
-          className='cursor-pointer'
-          onClick={() => void saved.refetch()}
-        >
-          Retry
-        </Button>
-      </div>
-    );
-  }
-
-  return (
-    <ThemeForm
-      // Another project's theme, or a newly saved revision, starts the form
-      // again. Projects can share a revision number, so both make the key.
-      key={`${projectId}/${saved.data.revision}`}
-      projectId={projectId}
-      saved={saved.data}
-      draft={draft}
-      canManage={canManage}
-    />
-  );
-}
-
-function useThemeForm({
+export function useThemeForm({
   projectId,
   saved,
   draft,
@@ -194,108 +144,7 @@ function useThemeForm({
   return { form, discard, randomize, saving: save.isPending };
 }
 
-function ThemeForm({
-  projectId,
-  saved,
-  draft,
-  canManage,
-}: {
-  projectId: string;
-  saved: SavedTheme;
-  draft: ThemeDraft | undefined;
-  canManage: boolean;
-}) {
-  const { form, discard, randomize, saving } = useThemeForm({
-    projectId,
-    saved,
-    draft,
-  });
-
-  return (
-    <form
-      aria-label='Theme'
-      className='flex h-full min-h-0 flex-col'
-      onSubmit={(event) => {
-        event.preventDefault();
-        void form.handleSubmit();
-      }}
-    >
-      <div className='flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2'>
-        <h1 className='mr-auto text-sm font-semibold'>Theme</h1>
-        {canManage && (
-          <>
-            <Button
-              type='button'
-              variant='outline'
-              size='sm'
-              className='cursor-pointer'
-              onClick={randomize}
-            >
-              <Shuffle />
-              Randomize
-            </Button>
-            <form.Subscribe
-              selector={(state) =>
-                JSON.stringify(state.values) !== JSON.stringify(saved.theme)
-              }
-            >
-              {(changed) => (
-                <>
-                  <Button
-                    type='button'
-                    variant='ghost'
-                    size='sm'
-                    disabled={!changed || saving}
-                    className='cursor-pointer'
-                    onClick={discard}
-                  >
-                    Discard
-                  </Button>
-                  <Button
-                    type='submit'
-                    size='sm'
-                    disabled={!changed || saving}
-                    aria-label='Save theme'
-                    className='cursor-pointer'
-                  >
-                    {saving ? <Spinner /> : <Save />}
-                    Save
-                  </Button>
-                </>
-              )}
-            </form.Subscribe>
-          </>
-        )}
-      </div>
-      {/* Side by side, the tokens and the previews scroll on their own, so the previews stay in view. Stacked, they scroll together. */}
-      <div className='grid min-h-0 flex-1 overflow-auto @3xl/pane:grid-cols-[minmax(0,1fr)_21rem] @3xl/pane:grid-rows-[minmax(0,1fr)] @3xl/pane:overflow-hidden'>
-        <fieldset
-          disabled={!canManage}
-          className='min-w-0 space-y-6 p-4 @3xl/pane:overflow-auto'
-        >
-          <SiteScheme form={form} />
-          <ColorTokens form={form} />
-          <NumberTokens form={form} kind='spacing' />
-          <NumberTokens form={form} kind='radii' />
-          <TextStyleTokens form={form} />
-        </fieldset>
-        <form.Subscribe selector={(state) => state.values}>
-          {(theme) => (
-            <aside
-              aria-label='Theme preview'
-              className='space-y-3 p-4 pt-0 @3xl/pane:overflow-auto @3xl/pane:pt-4 @3xl/pane:pl-0'
-            >
-              <ThemePreview theme={theme} scheme='light' />
-              <ThemePreview theme={theme} scheme='dark' />
-            </aside>
-          )}
-        </form.Subscribe>
-      </div>
-    </form>
-  );
-}
-
-function SiteScheme({ form }: { form: ThemeFormApi }) {
+export function SiteScheme({ form }: { form: ThemeFormApi }) {
   return (
     <form.Field name='colorScheme'>
       {(field) => (
@@ -373,7 +222,7 @@ function RowActions({
   );
 }
 
-function ColorTokens({ form }: { form: ThemeFormApi }) {
+export function ColorTokens({ form }: { form: ThemeFormApi }) {
   return (
     <form.Field name='colors' mode='array'>
       {(list) => (
@@ -491,7 +340,7 @@ const numberKinds = {
   radii: { title: 'Radii', item: 'Radius', prefix: 'radius', value: 8 },
 } as const;
 
-function NumberTokens({
+export function NumberTokens({
   form,
   kind,
 }: {
@@ -577,7 +426,7 @@ function NumberTokens({
   );
 }
 
-function TextStyleTokens({ form }: { form: ThemeFormApi }) {
+export function TextStyleTokens({ form }: { form: ThemeFormApi }) {
   return (
     <form.Field name='textStyles' mode='array'>
       {(list) => (
@@ -707,7 +556,6 @@ function TextStyleTokens({ form }: { form: ThemeFormApi }) {
                         aria-label={`${label} line height`}
                         min={0.5}
                         max={5}
-                        step={0.05}
                         value={field.state.value}
                         onChange={(event) => {
                           const value = inputNumber(event.currentTarget);
@@ -726,7 +574,6 @@ function TextStyleTokens({ form }: { form: ThemeFormApi }) {
                         aria-label={`${label} letter spacing`}
                         min={-100}
                         max={100}
-                        step={0.05}
                         value={field.state.value}
                         onChange={(event) => {
                           const value = inputNumber(event.currentTarget);

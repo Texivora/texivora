@@ -40,6 +40,9 @@ test('elements bound to theme tokens follow the theme until detached', async ({
   await page.getByRole('combobox', { name: 'Text style' }).click();
   await page.getByRole('option', { name: 'Heading 1', exact: true }).click();
   await expect(page.getByLabel('Font size', { exact: true })).toHaveValue('48');
+  await expect(page.getByLabel('Letter spacing', { exact: true })).toHaveValue(
+    '-0.5',
+  );
   await page.getByLabel('Font size', { exact: true }).fill('40');
   await expect(page.getByRole('combobox', { name: 'Text style' })).toHaveText(
     'None',
@@ -92,6 +95,25 @@ test('elements bound to theme tokens follow the theme until detached', async ({
     page.getByText('Theme not saved', { exact: true }),
   ).toBeVisible();
   await expect(
-    page.getByText(/A page still uses a token you deleted/),
+    page.getByText('A page still uses a token you deleted: Home.', {
+      exact: false,
+    }),
   ).toBeVisible();
+
+  // On the page, the binding is still valid for publishing; the warning is
+  // about the unsaved theme.
+  await showProjectTools(page);
+  await page
+    .getByRole('complementary', { name: 'Project tools', exact: true })
+    .getByRole('link', { name: 'Home', exact: true })
+    .click();
+  await page.mouse.click(pageBox.x + 5, pageBox.y + 5);
+  await expect(
+    page.getByText('This element uses a token deleted in the unsaved theme.', {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Detach missing tokens' }),
+  ).toHaveCount(0);
 });
