@@ -1,5 +1,16 @@
 # @texivora/kernel
 
+## 0.11.0
+
+### Minor Changes
+
+- e81ef0c: Projects now store their theme. Migration `0017` gives every project the starter theme and keeps each saved theme as a revision. Owners save the theme against the revision they loaded; a save cannot delete a token a saved page still uses. Publishing renders the site with the saved theme, refuses pages that use a token the theme no longer has, and records the theme revision in the release, so the publish dialog shows a newer saved theme as a change. Saving the theme republishes sites that publish automatically.
+- 635a565: Pages can now refer to project theme tokens. The kernel defines the project theme (colors with light and dark values, spacing, radii and text styles), the starter theme every project will start with, and a randomizer that rerolls the starter tokens into a new palette, roundness and font pairing while keeping text readable. Page documents move to version 5, which adds token references and letter spacing; version 4 pages read unchanged. The page renderer publishes theme colors as CSS custom properties in `_site/theme.css`, with light, dark or the visitor's color scheme, and resolves the other tokens when rendering. Releases record document version 5.
+
+### Patch Changes
+
+- 5500653: Studio has a theme editor. Open Theme from the project sidebar, as a tab or beside a page in split view, to add, rename, reorder and delete colors, spacing, radii and text styles, choose the colors the published site uses, or randomize the starter tokens, with a live light and dark preview. Unsaved theme changes survive reloads until they are saved or discarded, and every canvas in the project draws with them. A header button shows canvases in light or dark colors.
+
 ## 0.10.0
 
 ### Minor Changes

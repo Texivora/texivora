@@ -1,5 +1,21 @@
 # @texivora/backend
 
+## 0.12.0
+
+### Minor Changes
+
+- e81ef0c: Projects now store their theme. Migration `0017` gives every project the starter theme and keeps each saved theme as a revision. Owners save the theme against the revision they loaded; a save cannot delete a token a saved page still uses. Publishing renders the site with the saved theme, refuses pages that use a token the theme no longer has, and records the theme revision in the release, so the publish dialog shows a newer saved theme as a change. Saving the theme republishes sites that publish automatically.
+
+### Patch Changes
+
+- 635a565: Pages can now refer to project theme tokens. The kernel defines the project theme (colors with light and dark values, spacing, radii and text styles), the starter theme every project will start with, and a randomizer that rerolls the starter tokens into a new palette, roundness and font pairing while keeping text readable. Page documents move to version 5, which adds token references and letter spacing; version 4 pages read unchanged. The page renderer publishes theme colors as CSS custom properties in `_site/theme.css`, with light, dark or the visitor's color scheme, and resolves the other tokens when rendering. Releases record document version 5.
+- Updated dependencies [5500653]
+- Updated dependencies [e81ef0c]
+- Updated dependencies [635a565]
+  - @texivora/kernel@0.11.0
+  - @texivora/page-renderer@0.2.0
+  - @texivora/database@0.11.0
+
 ## 0.11.1
 
 ### Patch Changes
