@@ -87,7 +87,9 @@ Each step is one stacked pull request with its own changeset, tests and docs.
 
 Decisions confirmed on 2026-12-14.
 
-Step 1 is implemented. The kernel reads version 4 and 5 pages as version 6, which adds `hidden` and `overrides` (`nodeOverride`). `packages/kernel/src/size-classes.ts` has the classes and their widths, `baseSizeClass`, `sizeClassOrder`, `cascadesFrom`, `resolveNode` and `resolveDocument`. The schema refuses overrides that would change what an element is, a layout on anything but a rectangle, a placed or hidden page, and a combined shape losing its fixed size or free layout. `tokenUses` and `missingTokens` read overrides, so deleting a token used only on phones is refused and publishing checks it. Nothing writes overrides yet, and the web translator ignores them until step 2.
+Step 1 is implemented. The kernel reads version 4 and 5 pages as version 6, which adds `hidden` and `overrides` (`nodeOverride`). `packages/kernel/src/size-classes.ts` has the classes and their widths, `baseSizeClass`, `sizeClassOrder`, `cascadesFrom`, `resolveNode` and `resolveDocument`. The schema refuses overrides that would change what an element is, a layout on anything but a rectangle, a placed or hidden page, and a combined shape losing its fixed size or free layout. `tokenUses` and `missingTokens` read overrides, so deleting a token used only on phones is refused and publishing checks it. Nothing writes overrides yet.
+
+Step 2 is implemented, as renderer version 8. Rules that differ by size class go into one media query per class, each covering only that class's widths, rather than overriding the base in cascading queries: a class then never has to reset a declaration another set. Pages without overrides render byte-identical. A combined shape's outline is drawn from its own geometry and stretches to its size in each class, because SVG paths cannot change by media query.
 
 ## Risks
 

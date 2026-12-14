@@ -1,9 +1,14 @@
 import {
+  type BaseSizeClass,
   type PageAction,
   type PageDocument,
   type PageNode,
   type ProjectTheme,
+  resolveDocument,
+  type SizeClass,
   sectionId,
+  sizeClasses,
+  sizeClassOrder,
   treeOrder,
 } from '@texivora/kernel';
 import { contentHeight } from './length';
@@ -11,6 +16,8 @@ import { shapePath } from './shapes';
 import { childrenStyle, nodeStyle, shapePaint } from './style';
 
 type Style = Record<string, string | number | undefined>;
+/** A page as it is in one size class. */
+type SizeView = { size: SizeClass; document: PageDocument };
 
 // React treats these as unitless; every other number is a pixel length.
 const unitless = new Set([
@@ -65,6 +72,27 @@ function declarations(style: Style) {
       return `${name}:${text}`;
     })
     .join(';');
+}
+
+/** The window widths of one size class, as a media query. */
+function sizeQuery(size: SizeClass) {
+  const { min, max } = sizeClasses[size];
+  const bounds = [
+    min > 0 ? `(min-width:${min}px)` : undefined,
+    max === undefined ? undefined : `(max-width:${max - 0.02}px)`,
+  ].filter(Boolean);
+
+  return `@media ${bounds.join(' and ')}`;
+}
+
+/**
+ * Whether a page changes anything for a size class other than its base, so
+ * it lays out for the window's width instead of scaling its frame.
+ */
+export function adaptsToSize(document: PageDocument, base: BaseSizeClass) {
+  return document.nodes.some((node) =>
+    Object.keys(node.overrides ?? {}).some((size) => size !== base),
+  );
 }
 
 /**
@@ -177,11 +205,46 @@ export function renderPage(
     fillWindow?: boolean;
     /** The project theme its token references resolve against. */
     theme?: ProjectTheme | undefined;
+    /** The size class the page's own values are for. Desktop by default. */
+    base?: BaseSizeClass | undefined;
   } = {},
 ) {
   const { theme } = options;
+  const base = options.base ?? 'expanded';
   const rules = [...baseCss];
   const anchors = sectionAnchors(document);
+  // Every size class when the page has overrides, so each rule can differ.
+  const views: SizeView[] = (
+    adaptsToSize(document, base) ? sizeClassOrder(base) : [base]
+  ).map((size) => ({ size, document: resolveDocument(document, size, base) }));
+  const scoped = new Map<SizeClass, string[]>(
+    views.map((view) => [view.size, []]),
+  );
+
+  /**
+   * Adds one element's rule. When every size class gives the same style,
+   * it applies at every width; otherwise each class gets its own rule for
+   * its widths only, so no class has to undo another's declarations.
+   */
+  function rule(
+    selector: string,
+    index: number,
+    styleOf: (document: PageDocument, node: PageNode) => Style,
+  ) {
+    const texts = views.map((view) =>
+      declarations(styleOf(view.document, view.document.nodes[index]!)),
+    );
+
+    if (texts.every((text) => text === texts[0])) {
+      rules.push(`${selector}{${texts[0]}}`);
+
+      return;
+    }
+
+    views.forEach((view, at) => {
+      scoped.get(view.size)!.push(`${selector}{${texts[at]}}`);
+    });
+  }
 
   function render(node: PageNode, insideAction: boolean): string {
     const index = document.nodes.indexOf(node);
@@ -199,24 +262,27 @@ export function renderPage(
     ].filter(Boolean);
     const parts: string[] = [];
 
-    const style: Style = nodeStyle(document, node, { theme });
+    rule(`.e${index}`, index, (view, resolved) => {
+      const style: Style = nodeStyle(view, resolved, { theme });
 
-    if (isRoot && options.fillWindow) {
-      Object.assign(style, {
-        width: '100%',
-        minWidth: undefined,
-        maxWidth: undefined,
-        height: undefined,
-        maxHeight: undefined,
-        minHeight: `max(${contentHeight(document, node.id, theme)}px, 100vh)`,
-        // The children's box grows to the page's height, so elements pinned
-        // to the bottom or center follow the window.
-        display: 'flex',
-        flexDirection: 'column',
-      });
-    }
+      if (isRoot && options.fillWindow) {
+        Object.assign(style, {
+          width: '100%',
+          minWidth: undefined,
+          maxWidth: undefined,
+          height: undefined,
+          maxHeight: undefined,
+          minHeight: `max(${contentHeight(view, node.id, theme)}px, 100vh)`,
+          // The children's box grows to the page's height, so elements
+          // pinned to the bottom or center follow the window.
+          display: 'flex',
+          flexDirection: 'column',
+        });
+      }
 
-    rules.push(`.e${index}{${declarations(style)}}`);
+      // Hidden elements take no space.
+      return resolved.hidden ? { ...style, display: 'none' } : style;
+    });
 
     const label =
       node.name ?? ((node.type !== 'circle' ? node.text : '') || 'Open link');
@@ -232,19 +298,19 @@ export function renderPage(
       // Only the outline is published; the shapes it is made from are not.
       const size = (value: PageNode['width']) =>
         value.mode === 'fixed' ? value.value : 0;
-      rules.push(`.p${index}{${declarations(shapePaint(node))}}`);
+      // The outline is drawn from the page's own geometry and stretches to
+      // the shape's size in each size class.
+      rule(`.p${index}`, index, (_, resolved) => shapePaint(resolved));
       const path = `<path class="p${index}" fill-rule="evenodd" d="${shapePath(document, node.id, theme)}"/>`;
       parts.push(
         `<svg class="path" viewBox="0 0 ${size(node.width)} ${size(node.height)}" preserveAspectRatio="none"${link ? '' : ' aria-hidden="true"'}>${link ? `<a href="${escapeHtml(link)}" aria-label="${escapeHtml(label)}">${path}</a>` : path}</svg>`,
       );
     } else if (node.type === 'rectangle') {
-      rules.push(
-        `.c${index}{${declarations({
-          ...childrenStyle(node, theme),
-          ...(isRoot &&
-            options.fillWindow && { height: undefined, flex: '1 0 auto' }),
-        })}}`,
-      );
+      rule(`.c${index}`, index, (_, resolved) => ({
+        ...childrenStyle(resolved as typeof node, theme),
+        ...(isRoot &&
+          options.fillWindow && { height: undefined, flex: '1 0 auto' }),
+      }));
 
       const children = document.nodes
         .filter((child) => child.parentId === node.id)
@@ -265,6 +331,13 @@ export function renderPage(
 
   const root = document.nodes.find((node) => node.parentId === null)!;
   const html = render(root, false);
+  const queries = views.flatMap((view) => {
+    const scopedRules = scoped.get(view.size)!;
 
-  return { html, css: rules.join('\n') };
+    return scopedRules.length > 0
+      ? [`${sizeQuery(view.size)}{${scopedRules.join('\n')}}`]
+      : [];
+  });
+
+  return { html, css: [...rules, ...queries].join('\n') };
 }

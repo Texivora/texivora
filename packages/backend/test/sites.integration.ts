@@ -115,7 +115,7 @@ it('publishes saved pages to the bucket and records the release', async () => {
 
   expect(published).toMatchObject({
     siteSlug: site,
-    release: { number: 1, rendererVersion: 7, documentVersion: 6 },
+    release: { number: 1, rendererVersion: 8, documentVersion: 6 },
   });
   const { id } = published.release;
   const index = await body(releaseKey(project.id, id, 'index.html'));

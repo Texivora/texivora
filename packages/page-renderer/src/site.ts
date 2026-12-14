@@ -1,12 +1,16 @@
-import type { PageDocument, ProjectTheme } from '@texivora/kernel';
-import { escapeHtml, renderPage } from './html';
+import type {
+  BaseSizeClass,
+  PageDocument,
+  ProjectTheme,
+} from '@texivora/kernel';
+import { adaptsToSize, escapeHtml, renderPage } from './html';
 import { themeStylesheet } from './theme';
 
 /**
  * Bumped whenever output for the same document changes, so a release
  * records which renderer built it.
  */
-export const rendererVersion = 7;
+export const rendererVersion = 8;
 
 export type SitePage = {
   id: string;
@@ -34,9 +38,10 @@ function stylesheetPath(slug: string) {
   return `_site/${slug || 'index'}.css`;
 }
 
-// Pages fill the window, but phones lay a page out at the width of the frame
-// it was designed in and scale it to fit, until pages can adapt by size class.
-// Desktop browsers ignore this and use the window's width.
+// Pages fill the window. Phones lay out a page that doesn't adapt to size
+// classes at the width of the frame it was designed in and scale it to fit,
+// so a desktop page keeps its look. Desktop browsers ignore this and use the
+// window's width.
 function viewportWidth(document: PageDocument) {
   const root = document.nodes.find((node) => node.parentId === null)!;
 
@@ -48,7 +53,8 @@ function shell(options: {
   description: string;
   stylesheet: string | undefined;
   theme: boolean;
-  width: number;
+  /** The layout width phones use: a frame's width, or `device-width`. */
+  width: number | 'device-width';
   body: string;
 }) {
   return [
@@ -84,14 +90,18 @@ export function renderSite(site: {
   description: string;
   pages: SitePage[];
   theme?: ProjectTheme | undefined;
+  /** The size class the pages' own values are for. Desktop by default. */
+  base?: BaseSizeClass | undefined;
 }): SiteFile[] {
   const { theme } = site;
+  const base = site.base ?? 'expanded';
   const paths = new Map(site.pages.map((page) => [page.id, page.slug]));
   const files = site.pages.flatMap((page) => {
     const stylesheet = stylesheetPath(page.slug);
     const { html, css } = renderPage(page.document, {
       fillWindow: true,
       theme,
+      base,
       pageHref: (pageId) => {
         const slug = paths.get(pageId);
 
@@ -110,7 +120,11 @@ export function renderSite(site: {
           description: page.description || site.description,
           stylesheet,
           theme: theme !== undefined,
-          width: viewportWidth(page.document),
+          // Pages laid out for phones use the phone's own width.
+          width:
+            base === 'compact' || adaptsToSize(page.document, base)
+              ? 'device-width'
+              : viewportWidth(page.document),
           body: html,
         }),
       },

@@ -44,8 +44,9 @@ export function contentHeight(
     }
 
     const { layout } = parent;
+    // Hidden children take no space.
     const children = document.nodes.filter(
-      (child) => child.parentId === parent.id,
+      (child) => child.parentId === parent.id && !child.hidden,
     );
     const extent = (child: PageNode) =>
       bottom(child, baseHeight(child.height, height));

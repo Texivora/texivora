@@ -1,0 +1,150 @@
+import {
+  createPageDocument,
+  emptyLayout,
+  type PageDocument,
+  type PageNode,
+} from '@texivora/kernel';
+import { describe, expect, it } from 'vite-plus/test';
+import { contentHeight, renderPage, renderSite } from '../src/index';
+
+const compact = '@media (max-width:599.98px)';
+const medium = '@media (min-width:600px) and (max-width:1023.98px)';
+const expanded = '@media (min-width:1024px)';
+
+/** A page with a row of two cards and a note, as the tests override them. */
+function page(overrides: {
+  row?: PageNode['overrides'];
+  note?: Pick<Partial<PageNode>, 'hidden' | 'overrides' | 'height'>;
+}): PageDocument {
+  const document = createPageDocument();
+  const card = (id: string): PageNode => ({
+    id,
+    parentId: 'row',
+    type: 'rectangle',
+    text: '',
+    width: { mode: 'fixed', value: 300 },
+    height: { mode: 'fixed', value: 200 },
+    layout: emptyLayout,
+  });
+
+  return {
+    ...document,
+    nodes: [
+      ...document.nodes,
+      {
+        id: 'row',
+        parentId: 'root',
+        type: 'rectangle',
+        text: '',
+        width: { mode: 'fill' },
+        height: { mode: 'hug' },
+        layout: { ...emptyLayout, direction: 'horizontal', gap: 24 },
+        overrides: overrides.row,
+      },
+      card('first'),
+      card('second'),
+      {
+        id: 'note',
+        parentId: 'root',
+        type: 'text',
+        text: 'Phone only',
+        variant: 'paragraph',
+        width: { mode: 'hug' },
+        height: { mode: 'fixed', value: 100 },
+        ...overrides.note,
+      },
+    ],
+  };
+}
+
+/** The rules inside one media query of a stylesheet. */
+function queryRules(css: string, query: string) {
+  const start = css.indexOf(`${query}{`);
+
+  return start < 0 ? '' : css.slice(start + query.length + 1).split('}\n@')[0]!;
+}
+
+function viewport(document: PageDocument, base?: 'compact' | 'expanded') {
+  const [index] = renderSite({
+    name: 'Site',
+    description: '',
+    pages: [{ id: crypto.randomUUID(), name: 'Home', slug: '', document }],
+    base,
+  });
+
+  return index!.body.match(/name="viewport" content="([^"]+)"/)?.[1];
+}
+
+describe('size-class overrides', () => {
+  it('adds no media queries and keeps scaling a page without overrides', () => {
+    const { css } = renderPage(page({}), { fillWindow: true });
+
+    expect(css).not.toContain('@media');
+    expect(viewport(page({}))).toBe('width=1440');
+    // Phone-first apps lay out for the phone's width.
+    expect(viewport(page({}), 'compact')).toBe('width=device-width');
+  });
+
+  it('gives an overridden element one rule per size class', () => {
+    const document = page({
+      row: { compact: { layout: { direction: 'vertical', gap: 8 } } },
+    });
+    const { css } = renderPage(document, { fillWindow: true });
+    const row = document.nodes.findIndex((node) => node.id === 'row');
+
+    // The row's children box differs by class; the cards don't.
+    expect(css).not.toMatch(new RegExp(`^\\.c${row}\\{`, 'm'));
+    expect(queryRules(css, expanded)).toContain(`.c${row}{`);
+    expect(queryRules(css, expanded)).toContain('flex-direction:row');
+    expect(queryRules(css, medium)).toContain('flex-direction:row');
+    expect(queryRules(css, compact)).toContain('flex-direction:column');
+    expect(queryRules(css, compact)).toContain('gap:8px');
+    expect(css).toMatch(/^\.e2\{/m);
+    expect(viewport(document)).toBe('width=device-width');
+  });
+
+  it('cascades medium overrides into compact', () => {
+    const { css } = renderPage(
+      page({ row: { medium: { layout: { gap: 12 } } } }),
+      { fillWindow: true },
+    );
+
+    expect(queryRules(css, medium)).toContain('gap:12px');
+    expect(queryRules(css, compact)).toContain('gap:12px');
+    expect(queryRules(css, expanded)).toContain('gap:24px');
+  });
+
+  it('hides an element where it is hidden and leaves it out of heights', () => {
+    const document = page({
+      note: { hidden: true, overrides: { compact: { hidden: false } } },
+    });
+    const { css } = renderPage(document, { fillWindow: true });
+    const note = document.nodes.findIndex((node) => node.id === 'note');
+
+    expect(queryRules(css, expanded)).toContain(`.e${note}{`);
+    expect(queryRules(css, expanded)).toMatch(
+      new RegExp(`\\.e${note}\\{[^}]*display:none`),
+    );
+    expect(queryRules(css, compact)).not.toMatch(
+      new RegExp(`\\.e${note}\\{[^}]*display:none`),
+    );
+    // A tall hidden note doesn't make the page taller.
+    const tall = { height: { mode: 'fixed', value: 2000 } } as const;
+
+    expect(
+      contentHeight(page({ note: { ...tall, hidden: true } }), 'root'),
+    ).toBe(1024);
+    expect(contentHeight(page({ note: tall }), 'root')).toBeGreaterThan(2000);
+  });
+
+  it('follows a phone-first page outwards from compact', () => {
+    const { css } = renderPage(
+      page({ row: { expanded: { layout: { gap: 48 } } } }),
+      { fillWindow: true, base: 'compact' },
+    );
+
+    expect(queryRules(css, compact)).toContain('gap:24px');
+    expect(queryRules(css, medium)).toContain('gap:24px');
+    expect(queryRules(css, expanded)).toContain('gap:48px');
+  });
+});
