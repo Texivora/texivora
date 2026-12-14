@@ -1,21 +1,22 @@
 import { isTokenRef, type TokenRef } from '@texivora/kernel';
-import { Button } from '@texivora/ui/components/button';
-import { Unlink } from 'lucide-react';
 import type { ReactNode } from 'react';
 import {
   BoundToken,
   BoundTokenName,
+  TokenInput,
   TokenMenu,
   TokenMenuContent,
   TokenMenuItem,
   TokenMenuLabel,
+  TokenMenuSeparator,
   TokenMenuTrigger,
 } from './token-menu';
 
 /**
  * A field that holds its own value or a theme token. Unbound, it shows the
  * field's editor (`children`); bound, the token's name and a way to detach.
- * `preview` draws a token, such as its swatch or its value.
+ * `preview` draws a token, such as its swatch or its value. `actions` are more
+ * menu items for the field, such as removing it.
  */
 export function TokenField<Token extends { id: string; name: string }>({
   label,
@@ -24,6 +25,7 @@ export function TokenField<Token extends { id: string; name: string }>({
   preview,
   onBind,
   onDetach,
+  actions,
   children,
 }: {
   label: string;
@@ -33,13 +35,14 @@ export function TokenField<Token extends { id: string; name: string }>({
   onBind: (token: TokenRef) => void;
   /** Turns the field back into the token's current value. */
   onDetach: () => void;
+  actions?: ReactNode;
   children: ReactNode;
 }) {
   const bound = isTokenRef(value) ? value : undefined;
   const token = bound && tokens.find((item) => item.id === bound.token);
 
   return (
-    <>
+    <TokenInput>
       {bound ? (
         <BoundToken
           role='status'
@@ -56,7 +59,7 @@ export function TokenField<Token extends { id: string; name: string }>({
         <TokenMenuTrigger
           aria-label={`${label} token`}
           title={`${label} token`}
-          variant={bound ? 'secondary' : 'ghost'}
+          className={bound ? 'text-foreground' : undefined}
         />
         <TokenMenuContent>
           <TokenMenuLabel className='text-xs'>{label}</TokenMenuLabel>
@@ -73,21 +76,15 @@ export function TokenField<Token extends { id: string; name: string }>({
           {tokens.length === 0 && (
             <TokenMenuItem disabled>The theme has none yet.</TokenMenuItem>
           )}
+          {(bound || actions) && <TokenMenuSeparator />}
+          {bound && (
+            <TokenMenuItem onSelect={onDetach}>
+              Detach {label.toLowerCase()}
+            </TokenMenuItem>
+          )}
+          {actions}
         </TokenMenuContent>
       </TokenMenu>
-      {bound && (
-        <Button
-          type='button'
-          variant='ghost'
-          size='icon-sm'
-          aria-label={`Detach ${label.toLowerCase()}`}
-          title='Detach'
-          className='shrink-0 cursor-pointer'
-          onClick={onDetach}
-        >
-          <Unlink className='size-3.5' />
-        </Button>
-      )}
-    </>
+    </TokenInput>
   );
 }

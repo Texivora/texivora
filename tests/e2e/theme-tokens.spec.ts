@@ -71,7 +71,8 @@ test('elements bound to theme tokens follow the theme until detached', async ({
   // The page's empty corner, inside its padding, selects the page.
   const pageBox = (await root.boundingBox())!;
   await page.mouse.click(pageBox.x + 5, pageBox.y + 5);
-  await page.getByRole('button', { name: 'Detach fill' }).click();
+  await page.getByRole('button', { name: 'Fill token' }).click();
+  await page.getByRole('menuitem', { name: 'Detach fill' }).click();
   await expect(page.getByRole('button', { name: 'Fill color' })).toContainText(
     '#818cf8',
   );

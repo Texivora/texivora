@@ -14,11 +14,27 @@ import type { ComponentProps } from 'react';
 /** Binds a field to one of the theme's tokens. */
 export const TokenMenu = DropdownMenu;
 
-/** The token button beside a field; the field's own value stays editable. */
+/**
+ * A field with its token button inside, at its end. The field's first child
+ * leaves room for the button.
+ */
+export function TokenInput({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      className={cn(
+        'relative flex min-w-0 flex-1 [&>:first-child]:pr-8',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+/** The token button inside a field; the field's own value stays editable. */
 export function TokenMenuTrigger({
   type = 'button',
   variant = 'ghost',
-  size = 'icon-sm',
+  size = 'icon-xs',
   className,
   children = <Diamond className='size-3.5' />,
   ...props
@@ -29,7 +45,10 @@ export function TokenMenuTrigger({
         type={type}
         variant={variant}
         size={size}
-        className={cn('shrink-0 cursor-pointer', className)}
+        className={cn(
+          'absolute top-1 right-1 cursor-pointer text-muted-foreground hover:text-foreground aria-expanded:text-foreground',
+          className,
+        )}
         {...props}
       >
         {children}

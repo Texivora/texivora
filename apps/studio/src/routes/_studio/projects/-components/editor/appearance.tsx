@@ -46,7 +46,6 @@ import {
   AlignVerticalJustifyCenter,
   AlignVerticalJustifyEnd,
   AlignVerticalJustifyStart,
-  Ban,
 } from 'lucide-react';
 import { useState } from 'react';
 import { inputNumber } from '../../-utils/number-input';
@@ -66,7 +65,7 @@ import { InspectorSection, InspectorSectionTitle } from './inspector-section';
 import { InspectorSelectTrigger } from './inspector-select-trigger';
 import { NumberInput } from './number-input';
 import { TokenField } from './token-field';
-import { TokenMenuValue, TokenSwatch } from './token-menu';
+import { TokenMenuItem, TokenMenuValue, TokenSwatch } from './token-menu';
 
 /** The inspector a color input sits in, so its picker opens beside it. */
 function inspectorPanel(trigger: HTMLElement) {
@@ -165,6 +164,13 @@ export function AppearanceInspector({
               preview={colorSwatch}
               onBind={(fill) => appearance({ fill })}
               onDetach={() => appearance({ fill })}
+              actions={
+                <TokenMenuItem
+                  onSelect={() => appearance({ fill: 'transparent' })}
+                >
+                  Remove fill
+                </TokenMenuItem>
+              }
             >
               <ColorInput beside={inspectorPanel}>
                 <ColorInputTrigger aria-label='Fill color'>
@@ -182,17 +188,6 @@ export function AppearanceInspector({
                 </ColorInputContent>
               </ColorInput>
             </TokenField>
-            <Button
-              variant='ghost'
-              size='icon-sm'
-              type='button'
-              aria-label='Remove fill'
-              title='Remove fill'
-              className='shrink-0 cursor-pointer'
-              onClick={() => appearance({ fill: 'transparent' })}
-            >
-              <Ban />
-            </Button>
           </InspectorRowControl>
         </InspectorRow>
         {!combined && (
@@ -302,6 +297,11 @@ export function AppearanceInspector({
               preview={colorSwatch}
               onBind={(borderColor) => appearance({ borderColor })}
               onDetach={() => appearance({ borderColor })}
+              actions={
+                <TokenMenuItem onSelect={removeBorder}>
+                  Remove border
+                </TokenMenuItem>
+              }
             >
               <ColorInput beside={inspectorPanel}>
                 <ColorInputTrigger aria-label='Border color'>
@@ -321,17 +321,6 @@ export function AppearanceInspector({
                 </ColorInputContent>
               </ColorInput>
             </TokenField>
-            <Button
-              variant='ghost'
-              size='icon-sm'
-              type='button'
-              aria-label='Remove border'
-              title='Remove border'
-              className='shrink-0 cursor-pointer'
-              onClick={removeBorder}
-            >
-              <Ban />
-            </Button>
           </InspectorRowControl>
         </InspectorRow>
       </InspectorSection>
