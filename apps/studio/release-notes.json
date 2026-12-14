@@ -1,5 +1,11 @@
 [
   {
+    "version": "0.16.1",
+    "changes": [
+      "Studio now finds open parts, apps, and Web apps using typed natural queries instead of hand-written part predicates."
+    ]
+  },
+  {
     "version": "0.16.0",
     "changes": [
       "Pages automatically adjust their layout for tablets and phones, wrapping rows into columns and scaling text and spacing.",
