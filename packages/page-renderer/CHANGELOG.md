@@ -1,5 +1,19 @@
 # @texivora/page-renderer
 
+## 0.2.0
+
+### Minor Changes
+
+- 635a565: Pages can now refer to project theme tokens. The kernel defines the project theme (colors with light and dark values, spacing, radii and text styles), the starter theme every project will start with, and a randomizer that rerolls the starter tokens into a new palette, roundness and font pairing while keeping text readable. Page documents move to version 5, which adds token references and letter spacing; version 4 pages read unchanged. The page renderer publishes theme colors as CSS custom properties in `_site/theme.css`, with light, dark or the visitor's color scheme, and resolves the other tokens when rendering. Releases record document version 5.
+
+### Patch Changes
+
+- 5500653: Studio has a theme editor. Open Theme from the project sidebar, as a tab or beside a page in split view, to add, rename, reorder and delete colors, spacing, radii and text styles, choose the colors the published site uses, or randomize the starter tokens, with a live light and dark preview. Unsaved theme changes survive reloads until they are saved or discarded, and every canvas in the project draws with them. A header button shows canvases in light or dark colors.
+- Updated dependencies [5500653]
+- Updated dependencies [e81ef0c]
+- Updated dependencies [635a565]
+  - @texivora/kernel@0.11.0
+
 ## 0.1.3
 
 ### Patch Changes

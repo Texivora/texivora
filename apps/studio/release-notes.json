@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.14.0",
+    "changes": [
+      "A theme editor in the project sidebar lets you add, rename, reorder and delete colors, spacing, radii and text styles, with a live light and dark preview.",
+      "Design fields such as fill, text color, border, corner radius, gap and padding can bind to theme tokens that update automatically and can be detached to a static value.",
+      "Every project now saves and versions its theme, starting with a starter theme that persists across revisions.",
+      "Publishing renders the site with the saved theme and refuses pages that use a token the theme no longer contains.",
+      "Page documents moved to version 5, which adds token references and letter spacing, while version 4 pages remain compatible.",
+      "The page renderer outputs theme colors as CSS custom properties in the stylesheet, supporting light, dark or the visitor’s color scheme preference.",
+      "A randomizer tool generates new color palettes, roundness and font pairings while keeping text readable for the project.",
+      "Saving a theme triggers auto-republish for sites set to publish automatically, and the release records the theme revision as a change."
+    ]
+  },
+  {
     "version": "0.13.0",
     "changes": ["Fixes and improvements"]
   }
