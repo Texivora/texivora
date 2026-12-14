@@ -130,6 +130,32 @@ export const shapeOperation = z.enum([
   'exclude',
 ]);
 
+/** Clockwise turn in degrees around the element's center. */
+const rotation = z.number().min(-360).max(360);
+
+/** A layout change for one size class: any field, and any padding side. */
+const layoutOverride = pageLayout
+  .omit({ padding: true })
+  .partial()
+  .extend({ padding: pageLayout.shape.padding.partial().optional() })
+  .strict();
+
+/**
+ * What one size class changes about an element. It never changes what the
+ * element is: its type, parent, order, text and action stay the same.
+ */
+export const nodeOverride = z
+  .object({
+    width: pageSize.optional(),
+    height: pageSize.optional(),
+    position: pagePosition.optional(),
+    rotation: rotation.optional(),
+    hidden: z.boolean().optional(),
+    layout: layoutOverride.optional(),
+    appearance: pageAppearance.optional(),
+  })
+  .strict();
+
 const base = {
   id: nodeId,
   parentId: nodeId.nullable(),
@@ -139,8 +165,21 @@ const base = {
   width: pageSize,
   height: pageSize,
   position: pagePosition.optional(),
-  /** Clockwise turn in degrees around the element's center. */
-  rotation: z.number().min(-360).max(360).optional(),
+  rotation: rotation.optional(),
+  /** Hidden elements take no space. */
+  hidden: z.boolean().optional(),
+  /**
+   * Changes for the size classes other than the app's base. Each class
+   * starts from the one nearer the base.
+   */
+  overrides: z
+    .object({
+      compact: nodeOverride.optional(),
+      medium: nodeOverride.optional(),
+      expanded: nodeOverride.optional(),
+    })
+    .strict()
+    .optional(),
 };
 
 export const pageNode = z.discriminatedUnion('type', [
@@ -167,11 +206,12 @@ export const pageNode = z.discriminatedUnion('type', [
 ]);
 
 /** The page document version Studio saves and releases record. */
-export const pageDocumentVersion = 5;
+export const pageDocumentVersion = 6;
 
 /**
- * A version 5 page document, as Studio saves it. Version 5 is version 4 with
- * theme token references, so version 4 pages read unchanged.
+ * A version 6 page document, as Studio saves it. Version 5 added theme token
+ * references and version 6 size-class overrides and hidden elements, so
+ * version 4 and 5 pages read unchanged.
  */
 export const currentPageDocument = z
   .object({
@@ -187,12 +227,23 @@ export const currentPageDocument = z
       nodes.size !== document.nodes.length ||
       roots.length !== 1 ||
       roots[0]?.type !== 'rectangle' ||
-      roots[0].position
+      roots[0].position ||
+      roots[0].hidden
     ) {
       context.addIssue({
         code: 'custom',
         message: 'Use unique elements and one page rectangle.',
       });
+    }
+
+    for (const node of document.nodes) {
+      for (const override of Object.values(node.overrides ?? {})) {
+        const issue = override && overrideIssue(node, override);
+
+        if (issue) {
+          context.addIssue({ code: 'custom', message: issue });
+        }
+      }
     }
 
     for (const node of document.nodes) {
@@ -251,6 +302,33 @@ export const currentPageDocument = z
       });
     }
   });
+
+/**
+ * What is wrong with a size class's override of a node, if anything. The page
+ * stays one visible rectangle in every class, and combined shapes keep the
+ * fixed size and free layout their outline needs.
+ */
+function overrideIssue(node: PageNode, override: z.infer<typeof nodeOverride>) {
+  if (override.layout && node.type !== 'rectangle') {
+    return 'Only rectangles have a layout.';
+  }
+
+  if (node.parentId === null && (override.position || override.hidden)) {
+    return 'The page cannot be placed or hidden.';
+  }
+
+  if (
+    node.type === 'rectangle' &&
+    node.operation &&
+    ((override.width && override.width.mode !== 'fixed') ||
+      (override.height && override.height.mode !== 'fixed') ||
+      (override.layout?.direction && override.layout.direction !== 'free'))
+  ) {
+    return 'Combined shapes keep a fixed size and free placement.';
+  }
+
+  return undefined;
+}
 
 /**
  * Whether a node can be part of a combined shape: a circle, a rectangle
@@ -557,7 +635,7 @@ export function convertPositionedPage(document: PositionedPageDocument) {
   });
 
   return {
-    document: { version: 5 as const, nodes },
+    document: { version: pageDocumentVersion, nodes },
     notes: notes.filter(
       (note, index) =>
         notes.findIndex(
@@ -567,16 +645,17 @@ export function convertPositionedPage(document: PositionedPageDocument) {
   };
 }
 
-// Version 4 has no theme references, so it only needs its version raised.
-const unthemedPageDocument = z
-  .looseObject({ version: z.literal(4) })
-  .transform((document) => ({ ...document, version: 5 as const }))
+// Versions 4 and 5 lack only newer optional fields, so they need only their
+// version raised.
+const earlierPageDocument = z
+  .looseObject({ version: z.union([z.literal(4), z.literal(5)]) })
+  .transform((document) => ({ ...document, version: pageDocumentVersion }))
   .pipe(currentPageDocument);
 
-/** Reads any stored page version as version 5. */
+/** Reads any stored page version as version 6. */
 export const pageDocument = z.union([
   currentPageDocument,
-  unthemedPageDocument,
+  earlierPageDocument,
   positionedPageDocument
     .transform((document) => convertPositionedPage(document).document)
     .pipe(currentPageDocument),
@@ -593,10 +672,10 @@ export function readPageDocument(value: unknown) {
     return { success: true as const, document: current.data, notes: [] };
   }
 
-  const unthemed = unthemedPageDocument.safeParse(value);
+  const earlier = earlierPageDocument.safeParse(value);
 
-  if (unthemed.success) {
-    return { success: true as const, document: unthemed.data, notes: [] };
+  if (earlier.success) {
+    return { success: true as const, document: earlier.data, notes: [] };
   }
 
   const positioned = positionedPageDocument.safeParse(value);
@@ -761,7 +840,7 @@ const newPageLayout: PageLayout = {
  */
 export function createPageDocument(): PageDocument {
   return currentPageDocument.parse({
-    version: 5,
+    version: pageDocumentVersion,
     nodes: [
       {
         id: 'root',

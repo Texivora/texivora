@@ -328,16 +328,29 @@ function tokenRefs(document: PageDocument) {
     }
   }
 
+  // An element's own values and every size class's changes to them.
   for (const node of document.nodes) {
-    for (const [field, value] of Object.entries(node.appearance ?? {})) {
-      add(appearanceTokenKinds[field as keyof PageAppearance], value);
+    const overrides = Object.values(node.overrides ?? {});
+
+    for (const appearance of [
+      node.appearance,
+      ...overrides.map((override) => override?.appearance),
+    ]) {
+      for (const [field, value] of Object.entries(appearance ?? {})) {
+        add(appearanceTokenKinds[field as keyof PageAppearance], value);
+      }
     }
 
     if (node.type === 'rectangle') {
-      add('spacing', node.layout.gap);
+      for (const layout of [
+        node.layout,
+        ...overrides.map((override) => override?.layout),
+      ]) {
+        add('spacing', layout?.gap);
 
-      for (const value of Object.values(node.layout.padding)) {
-        add('spacing', value);
+        for (const value of Object.values(layout?.padding ?? {})) {
+          add('spacing', value);
+        }
       }
     }
   }

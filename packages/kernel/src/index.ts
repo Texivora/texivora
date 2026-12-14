@@ -52,6 +52,7 @@ export {
   emptyLayout,
   isShape,
   linkAction,
+  nodeOverride,
   pageAction,
   pageDocument,
   pageDocumentVersion,
@@ -105,6 +106,21 @@ export {
   siteSlug,
   slugFromName,
 } from './sites';
+export type {
+  BaseSizeClass,
+  NodeOverride,
+  SizeClass,
+} from './size-classes';
+export {
+  baseSizeClass,
+  cascadesFrom,
+  resolveDocument,
+  resolveNode,
+  sizeClass,
+  sizeClasses,
+  sizeClassForWidth,
+  sizeClassOrder,
+} from './size-classes';
 export type {
   ColorScheme,
   ProjectTheme,

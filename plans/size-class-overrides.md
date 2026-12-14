@@ -50,7 +50,7 @@ Confirmed on 2026-12-14.
 
 The kernel adds:
 - `hidden?: boolean` on every element;
-- `overrides?: Partial<Record<SizeClass, NodeOverride>>`, where `NodeOverride` holds optional `width`, `height`, `position`, `rotation`, `hidden`, and partial `layout` (including per-side `padding`) and `appearance`. The schema rejects the base class as a key and any other field;
+- `overrides?: Partial<Record<SizeClass, NodeOverride>>`, where `NodeOverride` holds optional `width`, `height`, `position`, `rotation`, `hidden`, and partial `layout` (including per-side `padding`) and `appearance`. The schema rejects any other field. A document does not know its app's base, so the schema accepts an override for every class; resolution ignores the base class's, and Studio never writes one;
 - `sizeClasses`, the three classes with their lower bounds, and `baseSizeClass(kind)`;
 - `resolveNode(node, sizeClass, base)`, which applies the cascade (decision 2) and returns a plain node with no `overrides`. Studio's canvas, the inspector and the web translator all draw from resolved nodes, so they agree;
 - token checks (`tokenUses`, `missingTokens`) that read overrides too, so deleting a token used only on phones is still refused and publishing still checks it.
@@ -85,7 +85,9 @@ Each step is one stacked pull request with its own changeset, tests and docs.
 
 ## Status
 
-Decisions confirmed on 2026-12-14. Step 1 is next.
+Decisions confirmed on 2026-12-14.
+
+Step 1 is implemented. The kernel reads version 4 and 5 pages as version 6, which adds `hidden` and `overrides` (`nodeOverride`). `packages/kernel/src/size-classes.ts` has the classes and their widths, `baseSizeClass`, `sizeClassOrder`, `cascadesFrom`, `resolveNode` and `resolveDocument`. The schema refuses overrides that would change what an element is, a layout on anything but a rectangle, a placed or hidden page, and a combined shape losing its fixed size or free layout. `tokenUses` and `missingTokens` read overrides, so deleting a token used only on phones is refused and publishing checks it. Nothing writes overrides yet, and the web translator ignores them until step 2.
 
 ## Risks
 
