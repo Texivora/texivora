@@ -1,6 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import {
   addableKinds,
+  isOpenApp,
   projectSummary,
   selectedApp,
   selectedWebApp,
@@ -61,6 +62,19 @@ describe('selected app', () => {
     expect(
       selectedApp([{ id: 'service', kind: 'backend', archived: false }]),
     ).toBeUndefined();
+  });
+});
+
+describe('open app', () => {
+  it('is an open app of any kind, not an archived one or a service', () => {
+    expect(isOpenApp([...parts], 'phone')).toBe(true);
+    expect(isOpenApp([...parts], 'closed')).toBe(false);
+    expect(
+      isOpenApp(
+        [{ id: 'service', kind: 'backend', archived: false }],
+        'service',
+      ),
+    ).toBe(false);
   });
 });
 
