@@ -125,6 +125,17 @@ test('an owner uploads images to the project library and deletes one', async ({
   await page.keyboard.press('Escape');
   await expect(preview).toHaveCount(0);
   await expect(page).not.toHaveURL(/preview=/);
+  // Focus returns to the card that opened it, also after browser Back.
+  const logoCard = images.getByRole('link', {
+    name: 'Preview Logo',
+    exact: true,
+  });
+  await expect(logoCard).toBeFocused();
+  await logoCard.press('Enter');
+  await expect(preview).toBeVisible();
+  await page.goBack();
+  await expect(preview).toHaveCount(0);
+  await expect(logoCard).toBeFocused();
 
   // The buttons and the arrow keys step through the images, in grid order.
   const cards = images.getByRole('link', { name: /^Preview / });

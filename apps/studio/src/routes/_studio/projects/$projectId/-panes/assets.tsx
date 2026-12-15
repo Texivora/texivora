@@ -25,6 +25,7 @@ import {
 } from '@texivora/ui/components/responsive-dialog';
 import { Skeleton } from '@texivora/ui/components/skeleton';
 import { Spinner } from '@texivora/ui/components/spinner';
+import { useIsMobile } from '@texivora/ui/hooks/use-mobile';
 import { cn } from '@texivora/ui/lib/utils';
 import {
   Check,
@@ -90,6 +91,11 @@ function usageLabel(count: number) {
 /** The saved pages that show an image, each opening that page. */
 function AssetUsage({ asset }: { asset: ProjectAsset }) {
   const { projectId } = projectRoute.useParams();
+  // The editor is for owners on wider screens, and closed for archived apps;
+  // anyone else sees where the image is used without a link there.
+  const canManage = useCanManageProject();
+  const isMobile = useIsMobile();
+  const canEdit = canManage && !isMobile;
   // Pages of different apps can share a name, so name the app when the
   // image is used in more than one.
   const apps = new Set(asset.usedOn.map((usage) => usage.partId));
@@ -106,20 +112,42 @@ function AssetUsage({ asset }: { asset: ProjectAsset }) {
     <ul aria-label='Pages using this image' className='space-y-1'>
       {asset.usedOn.map((usage) => (
         <li key={usage.pageId}>
-          <Link
-            to='/projects/$projectId/apps/$partId/pages/$pageId'
-            params={{ projectId, partId: usage.partId, pageId: usage.pageId }}
-            className='flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none'
-          >
-            <FileText className='size-4 shrink-0 text-muted-foreground' />
-            <span className='truncate'>
-              {apps.size > 1 && usage.app ? `${usage.app} / ` : ''}
-              {usage.page}
+          {canEdit && !usage.archived ? (
+            <Link
+              to='/projects/$projectId/apps/$partId/pages/$pageId'
+              params={{ projectId, partId: usage.partId, pageId: usage.pageId }}
+              className='flex items-center gap-2 rounded-md px-2 py-1.5 text-sm hover:bg-accent focus-visible:bg-accent focus-visible:outline-none'
+            >
+              <AssetUsageName usage={usage} withApp={apps.size > 1} />
+            </Link>
+          ) : (
+            <span className='flex items-center gap-2 px-2 py-1.5 text-sm'>
+              <AssetUsageName usage={usage} withApp={apps.size > 1} />
             </span>
-          </Link>
+          )}
         </li>
       ))}
     </ul>
+  );
+}
+
+/** A page that shows an image, with its app when that tells pages apart. */
+function AssetUsageName({
+  usage,
+  withApp,
+}: {
+  usage: ProjectAsset['usedOn'][number];
+  withApp: boolean;
+}) {
+  return (
+    <>
+      <FileText className='size-4 shrink-0 text-muted-foreground' />
+      <span className='truncate'>
+        {withApp && usage.app ? `${usage.app} / ` : ''}
+        {usage.page}
+        {usage.archived ? ' (archived)' : ''}
+      </span>
+    </>
   );
 }
 
@@ -306,6 +334,7 @@ function AssetCard({ asset }: { asset: ProjectAsset }) {
                 to='.'
                 search={(previous) => ({ ...previous, preview: asset.id })}
                 aria-label={`Preview ${asset.name}`}
+                data-asset-card={asset.id}
               >
                 <img
                   src={src}
@@ -433,6 +462,43 @@ function usePreviewKeys(
   }, [previous, next, show]);
 }
 
+/** The dialog leaves focus to `useReturnFocus`, which knows the image. */
+function keepFocus(event: Event) {
+  event.preventDefault();
+}
+
+/**
+ * Returns focus to the card of the image last previewed once the preview
+ * closes, whether by its buttons, Escape or browser Back. When that card is
+ * gone, such as after deleting the image or opening a link to a missing
+ * one, the grid takes focus instead.
+ */
+function useReturnFocus(preview: string | undefined) {
+  const shown = useRef<string | undefined>(undefined);
+
+  useEffect(() => {
+    if (preview !== undefined) {
+      shown.current = preview;
+
+      return;
+    }
+
+    const id = shown.current;
+    shown.current = undefined;
+
+    if (id === undefined) {
+      return;
+    }
+
+    const card = window.document.querySelector<HTMLElement>(
+      `[data-asset-card="${CSS.escape(id)}"]`,
+    );
+    const target =
+      card ?? window.document.querySelector<HTMLElement>('[data-asset-grid]');
+    target?.focus();
+  }, [preview]);
+}
+
 /** The preview's Download and Delete for an image. */
 function AssetPreviewActions({
   asset,
@@ -486,6 +552,7 @@ function AssetPreview() {
   const next = index >= 0 ? assets[index + 1] : undefined;
 
   usePreviewKeys(previous?.id, next?.id);
+  useReturnFocus(preview);
 
   function close(open: boolean) {
     if (!open) {
@@ -500,7 +567,7 @@ function AssetPreview() {
   if (!asset) {
     return (
       <ResponsiveDialog open onOpenChange={close}>
-        <ResponsiveDialogContent>
+        <ResponsiveDialogContent onCloseAutoFocus={keepFocus}>
           <ResponsiveDialogHeader>
             <ResponsiveDialogTitle>Image not found</ResponsiveDialogTitle>
             <ResponsiveDialogDescription>
@@ -522,6 +589,7 @@ function AssetPreview() {
     <ResponsiveDialog open onOpenChange={close}>
       <ResponsiveDialogContent
         className={{ dialog: 'sm:max-w-4xl', drawer: 'max-h-[95dvh]' }}
+        onCloseAutoFocus={keepFocus}
       >
         <ResponsiveDialogHeader>
           <ResponsiveDialogTitle className='truncate'>
@@ -601,7 +669,7 @@ function AssetLibrary() {
   }
 
   return (
-    <AssetGrid aria-label='Images'>
+    <AssetGrid aria-label='Images' data-asset-grid tabIndex={-1}>
       {pending.map((upload) => (
         <PendingAssetTile key={upload.id} file={upload.file} />
       ))}

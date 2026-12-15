@@ -104,6 +104,11 @@ const makeAssets = Effect.gen(function* () {
           page: projectPages.name,
           app: projectParts.name,
           partId: projectPages.partId,
+          // An archived app's pages still count, but their editor is closed.
+          archived:
+            sql<boolean>`${projectParts.archivedAt} IS NOT NULL`.mapWith(
+              Boolean,
+            ),
           document: pageRevisions.document,
         })
         .from(projectPages)
