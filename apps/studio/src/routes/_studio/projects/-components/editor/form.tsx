@@ -362,7 +362,9 @@ export function PageEditorForm({
     document.nodes.find((node) => node.parentId === null)!;
   const blocker = useBlocker({
     shouldBlockFn: ({ current, next }) =>
-      dirty && !tabs.isSwitching() && current.pathname !== next.pathname,
+      dirty &&
+      !tabs.isSwitching(next.pathname) &&
+      current.pathname !== next.pathname,
     // Drafts are kept as tab drafts, and the Studio shell warns before the
     // browser leaves with any, so a refresh Studio confirmed is not asked
     // about twice.

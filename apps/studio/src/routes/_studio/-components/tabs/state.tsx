@@ -56,11 +56,11 @@ const TabsContext = createContext<{
   openTab: (href: string) => Promise<void>;
   select: (id: string) => Promise<void>;
   /**
-   * Whether a navigation switches tabs, so it leaves the current tab's
-   * drafts in place. This includes browser Back and Forward to an entry
-   * another tab showed.
+   * Whether a navigation to `href` switches tabs, so it leaves the current
+   * tab's drafts in place. This includes browser Back and Forward to an
+   * entry another tab showed, and a resource another tab shows.
    */
-  isSwitching: () => boolean;
+  isSwitching: (href: string) => boolean;
   discardProject: (projectId: string) => void;
   /** Whether closing a tab would forget its project's session. */
   isLastOfProject: (id: string) => boolean;
@@ -245,6 +245,40 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
     return id && tabsRef.current.some((tab) => tab.id === id) ? id : undefined;
   }
 
+  /** Another open tab that shows the resource at `href`, if any. */
+  function showingTab(href: string) {
+    const key = resourceKey(href);
+    const current = tabsRef.current.find(
+      (tab) => tab.id === currentRef.current,
+    );
+
+    // A change within the current tab's resource stays in it.
+    if (current && resourceKey(current.href) === key) {
+      return undefined;
+    }
+
+    return tabsRef.current.find((tab) => resourceKey(tab.href) === key)?.id;
+  }
+
+  /**
+   * The tab other than the current one that a finished navigation belongs
+   * to. Back and Forward return to the tab that showed the entry. Other
+   * navigation stays in the current tab unless it leads to a resource
+   * another tab shows: that tab shows it, and the current tab keeps what it
+   * showed. Switching tabs has already chosen the tab.
+   */
+  function navigationTab(href: string, state: EntryState) {
+    if (traversing.current) {
+      return entryTab(state);
+    }
+
+    if (switching.current) {
+      return undefined;
+    }
+
+    return showingTab(href);
+  }
+
   /** Records that the current tab shows a history entry. */
   function remember(state: EntryState) {
     const key = entryKey(state);
@@ -288,10 +322,8 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
     }
 
     const href = tabHref(current.href);
-    // Back and Forward return to the tab that showed the entry. Other
-    // navigation stays in the current tab, even when it keeps the entry.
-    const owner = traversing.current ? entryTab(current.state) : undefined;
-    const id = owner ?? currentRef.current ?? createTabId();
+    const id =
+      navigationTab(href, current.state) ?? currentRef.current ?? createTabId();
     traversing.current = false;
 
     if (currentRef.current !== id) {
@@ -523,11 +555,15 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
         navigate,
         openTab,
         select,
-        isSwitching: () => {
+        isSwitching: (href) => {
           // During Back and Forward, the browser is already on the entry.
           const owner = entryTab(window.history.state);
 
-          return switching.current || (!!owner && owner !== currentRef.current);
+          return (
+            switching.current ||
+            (!!owner && owner !== currentRef.current) ||
+            (!traversing.current && !!showingTab(href))
+          );
         },
         discardProject,
         isLastOfProject,

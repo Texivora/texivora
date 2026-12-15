@@ -563,11 +563,20 @@ test('tabs per resource share page drafts and survive a reload', async ({
   await page.mouse.move(0, 400);
   await expect(preview).toHaveCount(0);
 
-  // A draft on Home stays while another tab is shown.
+  // A draft on Home stays while another tab is shown. Following a link to
+  // Releases from Home shows the Releases tab without asking, and Home
+  // keeps its page.
   await homeTabs.click();
   await placeElement(page, 'Text');
   await page.getByLabel('Text content').fill('Shared draft');
-  await releasesTab.click();
+  await page
+    .getByRole('complementary', { name: 'Project tools', exact: true })
+    .getByRole('link', { name: 'Releases', exact: true })
+    .click();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
+  await expect(releasesTab).toHaveAttribute('aria-selected', 'true');
+  await expect(releasesTab).toHaveCount(1);
+  await expect(homeTabs).toHaveCount(1);
   await homeTabs.click();
   await expect(page.getByLabel('Text content')).toHaveValue('Shared draft');
 
