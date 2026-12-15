@@ -70,3 +70,17 @@ export function useSettings() {
     close,
   };
 }
+
+/**
+ * The application the settings show, for sections rendered only once it has
+ * loaded and you can manage it.
+ */
+export function useSettingsApplication() {
+  const { application } = useSettings();
+
+  if (!application) {
+    throw new Error('useSettingsApplication needs an open application.');
+  }
+
+  return application;
+}

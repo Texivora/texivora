@@ -99,10 +99,7 @@ export function ApplicationSettings() {
           >
             Icon
           </SettingsTitle>
-          <ApplicationIconPicker
-            key={application.id}
-            application={application}
-          />
+          <ApplicationIconPicker key={application.id} />
         </SettingsSection>
       </ApplicationsSettingsLayout>
     );
