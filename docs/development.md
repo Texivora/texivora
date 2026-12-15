@@ -4,7 +4,7 @@
 
 Studio uses TanStack Start, React Layout, TanStack Query/DB/Form, shared shadcn UI and Better Auth. Server data lives in Cloudflare D1 through Drizzle's SQLite adapter. Private workspace images use R2. Production email uses Cloudflare's email binding when explicitly configured. Stage 1 has no plugin runtime, AI provider, Store or general workflow engine.
 
-Keep primary page components inline in their route files. Colocate genuine supporting components and utilities under the nearest route family using the router's excluded `-components`/`-utils` convention. Shared presentation lives in packages/ui, domain policy in packages/kernel and database schema in packages/database. Follow AGENTS.md and the repository skills before edits.
+Keep primary page components inline in their route files, except pages rendered through a React Layout resource config, which live in a lazily loaded module beside the route's layout (such as `$projectId/-panes/`). Colocate genuine supporting components and utilities under the nearest route family using the router's excluded `-components`/`-utils` convention. Shared presentation lives in packages/ui, domain policy in packages/kernel and database schema in packages/database. Follow AGENTS.md and the repository skills before edits.
 
 ## Local setup
 
