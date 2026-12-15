@@ -98,6 +98,7 @@ const memberCalls = {
     list: () => operations.projects.list(),
     canvasView: () =>
       operations.projects.canvasView({ id, canvasView: 'overview' }),
+    linkTarget: () => operations.projects.linkTarget({ id, linkTarget: 'new' }),
     create: () =>
       operations.projects.create({
         workspaceId: id,
@@ -203,6 +204,8 @@ const memberCalls = {
     delete: () => operations.workspaces.delete({ id }),
     canvasView: () =>
       operations.workspaces.canvasView({ id, canvasView: null }),
+    linkTarget: () =>
+      operations.workspaces.linkTarget({ id, linkTarget: null }),
   },
 } satisfies {
   [Category in keyof OperationCalls]: Category extends

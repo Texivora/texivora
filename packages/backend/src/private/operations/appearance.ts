@@ -18,6 +18,7 @@ const readAppearance = Effect.gen(function* () {
       .select({
         iconShape: userAppearance.iconShape,
         canvasView: userAppearance.canvasView,
+        linkTarget: userAppearance.linkTarget,
       })
       .from(userAppearance)
       .where(eq(userAppearance.userId, actor.id)),
@@ -41,6 +42,7 @@ export const appearance = {
         const value = {
           iconShape: changes.iconShape ?? current.iconShape,
           canvasView: changes.canvasView ?? current.canvasView,
+          linkTarget: changes.linkTarget ?? current.linkTarget,
         };
         yield* commit(sql`1`, [
           db

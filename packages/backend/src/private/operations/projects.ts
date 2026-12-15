@@ -1,4 +1,4 @@
-import { canvasView, projectInput } from '@texivora/kernel';
+import { canvasView, linkTarget, projectInput } from '@texivora/kernel';
 import { z } from 'zod';
 import { Projects } from '../../services/projects';
 import { define } from './define';
@@ -8,6 +8,9 @@ const createInput = z
   .strict();
 const canvasViewInput = z
   .object({ id: z.uuid(), canvasView: canvasView.nullable() })
+  .strict();
+const linkTargetInput = z
+  .object({ id: z.uuid(), linkTarget: linkTarget.nullable() })
   .strict();
 
 export const projects = {
@@ -25,5 +28,11 @@ export const projects = {
     .input(canvasViewInput)
     .run(({ id, canvasView }) =>
       Projects.use((service) => service.setCanvasView(id, canvasView)),
+    ),
+  linkTarget: define
+    .member('project.link_target')
+    .input(linkTargetInput)
+    .run(({ id, linkTarget }) =>
+      Projects.use((service) => service.setLinkTarget(id, linkTarget)),
     ),
 };

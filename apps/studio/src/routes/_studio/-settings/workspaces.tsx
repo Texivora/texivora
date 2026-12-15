@@ -17,7 +17,10 @@ import {
   TooltipTrigger,
 } from '@texivora/ui/components/tooltip';
 import { ChevronRight, Plus, Trash2 } from 'lucide-react';
-import { setWorkspaceCanvasView } from '../../../server/functions';
+import {
+  setWorkspaceCanvasView,
+  setWorkspaceLinkTarget,
+} from '../../../server/functions';
 import { WorkspaceAvatar } from '../-components/navigation/workspace-avatar';
 import { NewProjectLink } from '../-components/projects/creation/link';
 import { ApplicationIcon } from '../-components/projects/icon';
@@ -28,6 +31,7 @@ import { CanvasViewSetting } from './canvas-view';
 import { SettingsFilter } from './filter';
 import { WorkspacesSettingsLayout } from './layout';
 import { SettingsLink } from './link';
+import { LinkTargetSetting } from './link-target';
 import { settingsWorkspaceQueryOptions } from './queries';
 import { useSettings, useSettingsWorkspace } from './use-settings';
 
@@ -68,6 +72,24 @@ export function WorkspaceDetailSettings() {
           The view pages in this workspace open in. A project can choose its
           own.
         </CanvasViewSetting>
+      </SettingsSection>
+      <SettingsSection aria-labelledby='workspace-tabs'>
+        <SettingsTitle id='workspace-tabs'>Tabs</SettingsTitle>
+        <LinkTargetSetting
+          id='workspace-link-target'
+          value={workspace.linkTarget}
+          inheritLabel="Each person's default"
+          onSave={async (linkTarget) => {
+            await setWorkspaceLinkTarget({
+              data: { id: workspace.id, linkTarget },
+            });
+            await queryClient.invalidateQueries({
+              queryKey: workspaceQueryOptions().queryKey,
+            });
+          }}
+        >
+          The tab links in this workspace open in. A project can choose its own.
+        </LinkTargetSetting>
       </SettingsSection>
       <SettingsSection aria-labelledby='workspace-projects'>
         <div className='flex items-center justify-between'>

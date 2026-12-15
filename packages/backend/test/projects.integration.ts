@@ -399,6 +399,56 @@ it('saves default canvas views for owned workspaces and projects, with an audit 
   ).toHaveLength(1);
 });
 
+it('saves where links open for owned workspaces and projects, with an audit record', async () => {
+  const owner = createProjects(db, ownerId);
+  const management = createManagement(db, ownerId);
+  const project = await owner.createProject(workspaceId, {
+    name: 'Link targets',
+    description: '',
+    start: 'website',
+  });
+  expect(
+    (await owner.listProjects()).find((item) => item.id === project.id),
+  ).toMatchObject({ linkTarget: null });
+
+  await management.setLinkTarget(workspaceId, 'new');
+  await owner.setLinkTarget(project.id, 'current');
+  expect(
+    (await management.listWorkspaces()).find(
+      (workspace) => workspace.id === workspaceId,
+    ),
+  ).toMatchObject({ linkTarget: 'new' });
+  expect(
+    (await owner.listProjects()).find((item) => item.id === project.id),
+  ).toMatchObject({ linkTarget: 'current' });
+
+  await owner.setLinkTarget(project.id, null);
+  await management.setLinkTarget(workspaceId, null);
+  expect(
+    (await owner.listProjects()).find((item) => item.id === project.id),
+  ).toMatchObject({ linkTarget: null });
+  await expect(
+    createProjects(db, clientId).setLinkTarget(legacyId, 'new'),
+  ).rejects.toThrow();
+  await expect(
+    createManagement(db, strangerId).setLinkTarget(workspaceId, 'new'),
+  ).rejects.toThrow();
+  expect(
+    await db
+      .select({ operation: auditEvents.operation })
+      .from(auditEvents)
+      .where(eq(auditEvents.applicationId, project.id)),
+  ).toEqual(
+    expect.arrayContaining([{ operation: 'project.link_target_changed' }]),
+  );
+  expect(
+    await db
+      .select({ operation: auditEvents.operation })
+      .from(auditEvents)
+      .where(eq(auditEvents.operation, 'workspace.link_target_changed')),
+  ).toHaveLength(2);
+});
+
 it('copies a web app into a mobile app with its pages linked to each other', async () => {
   const owner = createProjects(db, ownerId);
   const pages = createPages(db, ownerId);

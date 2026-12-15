@@ -9,7 +9,10 @@ import {
   SettingsTitle,
 } from '@texivora/ui/components/settings';
 import { ChevronRight, Plus } from 'lucide-react';
-import { setProjectCanvasView } from '../../../server/functions';
+import {
+  setProjectCanvasView,
+  setProjectLinkTarget,
+} from '../../../server/functions';
 import { WorkspaceAvatar } from '../-components/navigation/workspace-avatar';
 import { ApplicationForm } from '../-components/projects/form';
 import { ApplicationIcon } from '../-components/projects/icon';
@@ -20,6 +23,7 @@ import { CanvasViewSetting } from './canvas-view';
 import { SettingsFilter } from './filter';
 import { ApplicationsSettingsLayout } from './layout';
 import { SettingsLink } from './link';
+import { LinkTargetSetting } from './link-target';
 import { settingsApplicationQueryOptions } from './queries';
 import { useSettings, useSettingsApplication } from './use-settings';
 import { SettingsWorkspaceFilter } from './workspace-filter';
@@ -55,6 +59,24 @@ export function ApplicationDetailSettings() {
         >
           The view pages in this project open in.
         </CanvasViewSetting>
+      </SettingsSection>
+      <SettingsSection aria-labelledby='project-tabs-title'>
+        <SettingsTitle id='project-tabs-title'>Tabs</SettingsTitle>
+        <LinkTargetSetting
+          id='project-link-target'
+          value={application.linkTarget}
+          inheritLabel='Workspace default'
+          onSave={async (linkTarget) => {
+            await setProjectLinkTarget({
+              data: { id: application.id, linkTarget },
+            });
+            await queryClient.invalidateQueries({
+              queryKey: applicationQueryOptions().queryKey,
+            });
+          }}
+        >
+          The tab links to this project's pages and tools open in.
+        </LinkTargetSetting>
       </SettingsSection>
       <SettingsSection aria-labelledby='project-sharing-title'>
         <SettingsTitle

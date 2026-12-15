@@ -17,6 +17,7 @@ import {
   copyAppPages,
   createPageDocument,
   LastPartError,
+  type LinkTarget,
   PartConflictError,
   pageDocument,
   partName,
@@ -585,9 +586,27 @@ const makeProjects = Effect.gen(function* () {
     return { canvasView };
   });
 
+  const setLinkTarget = Effect.fnUntraced(function* (
+    id: string,
+    linkTarget: LinkTarget | null,
+  ) {
+    const actor = yield* Actor;
+    const project = yield* legacy.requireApplication(id, 'manage');
+    yield* database.commit(ownsWorkspace(actor.id, project.workspaceId), [
+      db
+        .update(applications)
+        .set({ linkTarget })
+        .where(eq(applications.id, id)),
+      audit(actor.id, project.workspaceId, id, 'project.link_target_changed'),
+    ]);
+
+    return { linkTarget };
+  });
+
   return {
     listProjects: legacy.listApplications,
     setCanvasView,
+    setLinkTarget,
     createProject,
     addPart,
     copyPart,

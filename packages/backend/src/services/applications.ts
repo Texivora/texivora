@@ -44,6 +44,7 @@ function presentApplication(application: Application, parts: string) {
     configurationRevision: application.configurationRevision,
     externalUrl: application.externalUrl,
     canvasView: application.canvasView,
+    linkTarget: application.linkTarget,
     icon: applicationIcon(application).present(),
     parts: JSON.parse(parts) as PresentedPart[],
   };

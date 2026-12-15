@@ -39,6 +39,9 @@ export const userAppearance = sqliteTable(
     canvasView: text('canvas_view', { enum: ['page', 'overview', 'split'] })
       .notNull()
       .default('page'),
+    linkTarget: text('link_target', { enum: ['current', 'new'] })
+      .notNull()
+      .default('current'),
   },
   (table) => [
     check(
@@ -134,6 +137,8 @@ export const workspaces = sqliteTable(
     imageKey: text('image_key'),
     // The canvas view pages open in; null uses each person's own default.
     canvasView: text('canvas_view', { enum: ['page', 'overview', 'split'] }),
+    // The tab its links open in; null uses each person's own default.
+    linkTarget: text('link_target', { enum: ['current', 'new'] }),
     deletedAt: integer('deleted_at', { mode: 'timestamp_ms' }),
     ownerId: text('owner_id')
       .notNull()
@@ -172,6 +177,8 @@ export const applications = sqliteTable(
     monogramColor: text('monogram_color'),
     // The canvas view pages open in; null uses the workspace's default.
     canvasView: text('canvas_view', { enum: ['page', 'overview', 'split'] }),
+    // The tab its links open in; null uses the workspace's default.
+    linkTarget: text('link_target', { enum: ['current', 'new'] }),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .default(sql`(unixepoch() * 1000)`),

@@ -603,3 +603,70 @@ test('tabs per resource share page drafts and survive a reload', async ({
   await expect(allTabs.nth(2)).toHaveAttribute('aria-selected', 'true');
   await page.screenshot({ path: testInfo.outputPath('resource-tabs.png') });
 });
+
+test('links open in a new tab when the account, workspace or project says so', async ({
+  page,
+}) => {
+  test.setTimeout(90000);
+  await createAccount(
+    page,
+    `link-target-${crypto.randomUUID()}@example.test`,
+    'Link target owner',
+  );
+  const workspace = await createWorkspace(page, 'Link target workspace');
+  await createApplication(page, workspace, 'Linked site');
+  const home = page.url();
+  const projectId = new URL(home).pathname.split('/')[2];
+  const tablist = page.getByRole('tablist', { name: 'Studio tabs' });
+  const tools = page.getByRole('complementary', {
+    name: 'Project tools',
+    exact: true,
+  });
+
+  async function chooseLinkTarget(settings: string, option: string) {
+    await page.goto(settings);
+    await waitForHydration(page);
+    const dialog = page.getByRole('dialog', { name: 'Settings', exact: true });
+    await dialog.getByRole('combobox', { name: 'Open links in' }).click();
+    await page.getByRole('option', { name: option, exact: true }).click();
+    await expect(
+      dialog.getByRole('combobox', { name: 'Open links in' }),
+    ).toContainText(option);
+    await page.goto(home);
+    await waitForHydration(page);
+    await showProjectTools(page);
+  }
+
+  // By default a link opens in the current tab.
+  await showProjectTools(page);
+  const tabs = await tablist.getByRole('tab').count();
+  await tools.getByRole('link', { name: 'Theme', exact: true }).click();
+  await expect(page).toHaveURL(/\/theme$/);
+  await expect(tablist.getByRole('tab')).toHaveCount(tabs);
+  await page.goto(home);
+  await waitForHydration(page);
+
+  // With the account's default set to New tab, a link opens a tab after
+  // the current one, which keeps its page.
+  await chooseLinkTarget('/settings/appearance', 'New tab');
+  const before = await tablist.getByRole('tab').count();
+  await tools.getByRole('link', { name: 'Releases', exact: true }).click();
+  const releasesTab = tablist.getByRole('tab', { name: /^Releases/ });
+  await expect(releasesTab).toHaveAttribute('aria-selected', 'true');
+  await expect(tablist.getByRole('tab')).toHaveCount(before + 1);
+  await expect(
+    tablist.getByRole('tab').filter({ hasText: 'Home' }),
+  ).toHaveCount(1);
+  // Something already open still goes to its tab.
+  await tablist.getByRole('tab').filter({ hasText: 'Home' }).click();
+  await tools.getByRole('link', { name: 'Releases', exact: true }).click();
+  await expect(releasesTab).toHaveAttribute('aria-selected', 'true');
+  await expect(tablist.getByRole('tab')).toHaveCount(before + 1);
+
+  // The project can choose the current tab over the account's default.
+  await chooseLinkTarget(`/settings/applications/${projectId}`, 'Current tab');
+  const count = await tablist.getByRole('tab').count();
+  await tools.getByRole('link', { name: 'Theme', exact: true }).click();
+  await expect(page).toHaveURL(/\/theme$/);
+  await expect(tablist.getByRole('tab')).toHaveCount(count);
+});

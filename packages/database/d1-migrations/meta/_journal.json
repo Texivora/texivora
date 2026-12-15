@@ -134,6 +134,13 @@
       "when": 1797295739803,
       "tag": "0018_project_assets",
       "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "6",
+      "when": 1797370594435,
+      "tag": "0019_link_target",
+      "breakpoints": true
     }
   ]
 }

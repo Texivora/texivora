@@ -6,6 +6,9 @@ export {
   canvasView,
   defaultAppearance,
   defaultCanvasView,
+  defaultLinkTarget,
+  type LinkTarget,
+  linkTarget,
 } from './appearance';
 export type { ApplicationAccess, ApplicationPermission } from './authorization';
 export { authorizeApplication } from './authorization';

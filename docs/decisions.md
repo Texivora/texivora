@@ -1,5 +1,9 @@
 # Decision register
 
+## 2026-12-15 — Where links open is a setting with three levels
+
+A plain click on a Studio link opens in the current tab or a new one, as the **Open links in** setting says. It follows the canvas view's levels: each person chooses a default in Appearance, and a workspace or project owner can choose for everyone, with null meaning the level above, because a team that works across many pages may want tabs while another wants one. Ctrl, Cmd and middle clicks always open a new tab, as browsers do, whatever the setting says, and a resource another tab shows always goes to that tab. The tab is chosen where navigation lands rather than on click, so every link, menu item and navigation from code follows it without changing how clicks reach links and menus; only a navigation that adds a history entry opens a tab, so a redirect after it stays in that tab and Back and Forward keep returning to the tab that showed each entry. The destination decides which levels apply, since that is the project the link leads into.
+
 ## 2026-12-15 — A resource opens in one tab
 
 Opening a resource in a new tab selects the tab that already shows it instead of adding a second one, whether by Ctrl-click, Cmd-click, middle-click, an **Open in new tab** menu item, the command picker or a newly created project. Tabs on one resource shared its drafts anyway, so a second tab only doubled the tab bar and made its names carry the project to tell them apart. The existing tab keeps what it showed, such as an open preview, unless the link asks for more than the resource, such as a panel, which it then shows. Plain navigation follows the same rule: a link to a resource another tab shows selects that tab and shows the link there, while the tab it was followed from keeps its own page and drafts, so it does not ask about them. Tabs are matched by the same resource key that names and labels them.

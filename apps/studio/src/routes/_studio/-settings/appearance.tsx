@@ -19,6 +19,7 @@ import { saveAppearance } from '../../../server/functions';
 import { appearanceQueryOptions, iconShapeClasses } from '../-utils/appearance';
 import { CanvasViewSetting } from './canvas-view';
 import { AppearanceSettingsLayout } from './layout';
+import { LinkTargetSetting } from './link-target';
 
 const choices = [
   { value: 'circle', label: 'Circular', description: 'Default' },
@@ -137,6 +138,23 @@ export function AppearanceSettings() {
         >
           The view pages open in. A workspace or project can choose its own.
         </CanvasViewSetting>
+      </SettingsSection>
+      <SettingsSection aria-labelledby='tabs-title'>
+        <SettingsTitle id='tabs-title'>Tabs</SettingsTitle>
+        <LinkTargetSetting
+          id='appearance-link-target'
+          value={data.linkTarget}
+          onSave={async (linkTarget) => {
+            const value = await saveAppearance({
+              data: { linkTarget: linkTarget ?? 'current' },
+            });
+            queryClient.setQueryData(appearanceQueryOptions.queryKey, value);
+          }}
+        >
+          The tab a click on a link opens in. Ctrl, Cmd or middle click always
+          opens a new tab, and something open in a tab already goes to that tab.
+          A workspace or project can choose its own.
+        </LinkTargetSetting>
       </SettingsSection>
     </AppearanceSettingsLayout>
   );

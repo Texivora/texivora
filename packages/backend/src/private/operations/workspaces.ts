@@ -1,4 +1,4 @@
-import { canvasView, workspaceInput } from '@texivora/kernel';
+import { canvasView, linkTarget, workspaceInput } from '@texivora/kernel';
 import { z } from 'zod';
 import { Workspaces } from '../../services/workspaces';
 import { define } from './define';
@@ -12,6 +12,9 @@ const saveInput = z.object({
 const deleteInput = z.object({ id: z.string().min(1) });
 const canvasViewInput = z
   .object({ id: z.string().min(1), canvasView: canvasView.nullable() })
+  .strict();
+const linkTargetInput = z
+  .object({ id: z.string().min(1), linkTarget: linkTarget.nullable() })
   .strict();
 
 export const workspaces = {
@@ -35,6 +38,12 @@ export const workspaces = {
     .input(canvasViewInput)
     .run(({ id, canvasView }) =>
       Workspaces.use((service) => service.setCanvasView(id, canvasView)),
+    ),
+  linkTarget: define
+    .member('workspace.link_target')
+    .input(linkTargetInput)
+    .run(({ id, linkTarget }) =>
+      Workspaces.use((service) => service.setLinkTarget(id, linkTarget)),
     ),
   delete: define
     .member('workspace.delete')
