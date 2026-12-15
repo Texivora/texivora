@@ -418,6 +418,18 @@ it('saves where links open for owned workspaces and projects, with an audit reco
       (workspace) => workspace.id === workspaceId,
     ),
   ).toMatchObject({ linkTarget: 'new' });
+  // A client the project is shared with cannot list the workspace, so its
+  // choice comes with each project.
+  expect(
+    (await createProjects(db, clientId).listProjects()).find(
+      (item) => item.id === legacyId,
+    ),
+  ).toMatchObject({ linkTarget: null, workspaceLinkTarget: 'new' });
+  expect(
+    (await createManagement(db, clientId).listWorkspaces()).map(
+      (workspace) => workspace.id,
+    ),
+  ).not.toContain(workspaceId);
   expect(
     (await owner.listProjects()).find((item) => item.id === project.id),
   ).toMatchObject({ linkTarget: 'current' });

@@ -65,6 +65,11 @@ const TabsContext = createContext<{
   setSelection: (key: string, selection: string[]) => void;
   /** Navigates the current tab without the unsaved-changes prompt. */
   navigate: (href: string) => Promise<void>;
+  /**
+   * Goes to `href` as a link would: to the tab that shows it, else where
+   * links to it open, else in the current tab.
+   */
+  follow: (href: string) => Promise<void>;
   /** Opens a new tab after the current one and shows it. */
   openTab: (href: string) => Promise<void>;
   select: (id: string) => Promise<void>;
@@ -222,10 +227,14 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
     }
 
     // The address bar names the current tab's resource, which may have
-    // changed since the tabs were stored.
+    // changed since the tabs were stored. A stored tab that shows it is the
+    // current one, so the address never takes a second tab.
     const href = tabHref(current.href);
     const id =
-      stored.tabs.find((tab) => tab.id === stored.current)?.id ?? createTabId();
+      stored.tabs.find((tab) => resourceKey(tab.href) === resourceKey(href))
+        ?.id ??
+      stored.tabs.find((tab) => tab.id === stored.current)?.id ??
+      createTabId();
     updateTabs(() =>
       stored.tabs.some((tab) => tab.id === id)
         ? stored.tabs.map((tab) => (tab.id === id ? { id, href } : tab))
@@ -290,14 +299,18 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
       'projectId' in resource
         ? projects.data?.find((item) => item.id === resource.projectId)
         : undefined;
-    const workspaceId =
-      project?.workspaceId ??
-      (resource.kind === 'workspace' ? resource.workspaceId : undefined);
-    const workspace = workspaces.data?.find((item) => item.id === workspaceId);
+    // A project carries its workspace's choice, since people it is shared
+    // with cannot list that workspace.
+    const workspace =
+      resource.kind === 'workspace'
+        ? workspaces.data?.find((item) => item.id === resource.workspaceId)
+        : undefined;
 
     return defaultLinkTarget({
       project: project?.linkTarget ?? null,
-      workspace: workspace?.linkTarget ?? null,
+      workspace: project
+        ? project.workspaceLinkTarget
+        : (workspace?.linkTarget ?? null),
       user: appearance.data?.linkTarget ?? defaultAppearance.linkTarget,
     });
   }
@@ -485,7 +498,19 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
   }
 
   async function navigate(href: string) {
-    switching.current = true;
+    await go(href, true);
+  }
+
+  async function follow(href: string) {
+    await go(href, false);
+  }
+
+  /**
+   * Shows `href`, as a switch between tabs that has chosen its tab, or as a
+   * navigation that lets `resolve` choose one.
+   */
+  async function go(href: string, switchingTabs: boolean) {
+    switching.current = switchingTabs;
     traversing.current = false;
 
     // A tab's href is its whole location. Naming each current search key the
@@ -647,6 +672,7 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
           updatePageSession(projectId, pageId, { selection });
         },
         navigate,
+        follow,
         openTab,
         select,
         isSwitching: (href) => {

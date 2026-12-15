@@ -88,7 +88,8 @@ export function StudioCommand() {
   function openTab(href: string) {
     const target = newTab.current ? 'new' : tabs.commandTarget;
     tabs.setCommandOpen(false);
-    void (target === 'new' ? tabs.openTab(href) : tabs.navigate(href));
+    // A plain choice goes where a link to it would.
+    void (target === 'new' ? tabs.openTab(href) : tabs.follow(href));
   }
 
   function noteModifier(event: { ctrlKey: boolean; metaKey: boolean }) {
