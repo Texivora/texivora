@@ -152,6 +152,29 @@ const conversionMessages: Record<PageConversionNote['kind'], string> = {
 };
 
 /** What converting this page from an older format changed, in one sentence each. */
+/**
+ * The width the canvas gives a parent's children, inside its padding and
+ * content column, or undefined when the parent is not on screen. Layout
+ * sizes ignore the canvas zoom.
+ */
+function measuredContentWidth(parentId: string) {
+  const container = window.document.querySelector<HTMLElement>(
+    `[data-node-children="${CSS.escape(parentId)}"]`,
+  );
+
+  if (!container) {
+    return undefined;
+  }
+
+  const style = getComputedStyle(container);
+
+  return (
+    container.clientWidth -
+    Number.parseFloat(style.paddingLeft) -
+    Number.parseFloat(style.paddingRight)
+  );
+}
+
 function conversionSummary(notes: PageConversionNote[]) {
   return [...new Set(notes.map((note) => note.kind))].map(
     (kind) => conversionMessages[kind],
@@ -488,6 +511,7 @@ export function PageEditorForm({
   function addImages(drop: ImageDrop, images: DraggedAsset[]) {
     let next = document;
     let last: string | undefined;
+    const available = measuredContentWidth(drop.parentId);
 
     images.forEach((image, at) => {
       const result = addImage(
@@ -496,6 +520,7 @@ export function PageEditorForm({
         image,
         { x: drop.point.x + at * 24, y: drop.point.y + at * 24 },
         drop.index === undefined ? undefined : drop.index + at,
+        available,
       );
       next = result.document;
       last = result.id;

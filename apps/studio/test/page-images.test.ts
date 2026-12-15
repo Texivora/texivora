@@ -93,6 +93,49 @@ describe('placing library images', () => {
     });
     expect(children[0]!.position).toBeUndefined();
   });
+
+  it("fits a new image inside a stack's padding and content column", () => {
+    const document = page();
+    const padded: PageDocument = {
+      ...document,
+      nodes: document.nodes.map((node) =>
+        node.id === 'column' && node.type === 'rectangle'
+          ? {
+              ...node,
+              layout: {
+                ...node.layout,
+                padding: { top: 0, right: 24, bottom: 0, left: 24 },
+              },
+            }
+          : node,
+      ),
+    };
+    const { document: next, id } = addImage(padded, 'column', photo, {
+      x: 0,
+      y: 0,
+    });
+
+    expect(next.nodes.find((node) => node.id === id)).toMatchObject({
+      width: { mode: 'fixed', value: 252 },
+      height: { mode: 'fixed', value: 142 },
+    });
+  });
+
+  it('fits a new image to the width the canvas measured', () => {
+    const { document: next, id } = addImage(
+      page(),
+      'root',
+      photo,
+      { x: 0, y: 0 },
+      undefined,
+      200,
+    );
+
+    expect(next.nodes.find((node) => node.id === id)).toMatchObject({
+      width: { mode: 'fixed', value: 200 },
+      height: { mode: 'fixed', value: 113 },
+    });
+  });
 });
 
 describe('dragging library images', () => {

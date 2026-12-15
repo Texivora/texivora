@@ -750,8 +750,36 @@ export function imageSize(
 }
 
 /**
- * Adds a library image at a point of its parent, at its own proportions.
- * Its name describes it until the owner writes alt text.
+ * The width a parent's children have by its document alone: a fixed width,
+ * within its content column, less its padding in pixels. Unknown for other
+ * widths.
+ */
+function declaredContentWidth(parent: PageNode | undefined) {
+  if (parent?.width.mode !== 'fixed') {
+    return Infinity;
+  }
+
+  if (parent.type !== 'rectangle') {
+    return parent.width.value;
+  }
+
+  const { padding, contentWidth } = parent.layout;
+  const side = (value: (typeof padding)['left']) =>
+    typeof value === 'number' ? value : 0;
+
+  // The column caps the children's box, padding included.
+  return (
+    Math.min(parent.width.value, contentWidth || Infinity) -
+    side(padding.left) -
+    side(padding.right)
+  );
+}
+
+/**
+ * Adds a library image at a point of its parent, at its own proportions,
+ * no wider than the parent's children can be: `available` when the canvas
+ * measured it, else what the document says. Its name describes it until
+ * the owner writes alt text.
  */
 export function addImage(
   document: PageDocument,
@@ -759,18 +787,11 @@ export function addImage(
   image: PlacedImage,
   point: { x: number; y: number },
   index?: number,
+  available?: number,
 ) {
   const id = crypto.randomUUID();
   const parent = document.nodes.find((item) => item.id === parentId);
-  const available =
-    parent?.width.mode === 'fixed'
-      ? Math.min(
-          parent.width.value,
-          (parent.type === 'rectangle' && parent.layout.contentWidth) ||
-            Infinity,
-        )
-      : Infinity;
-  const size = imageSize(image, available);
+  const size = imageSize(image, available ?? declaredContentWidth(parent));
   const created: PageNode = {
     id,
     parentId,
