@@ -1,6 +1,7 @@
 ---
 "@texivora/kernel": minor
 "@texivora/backend": minor
+"@texivora/page-renderer": patch
 "@texivora/studio": minor
 ---
 
