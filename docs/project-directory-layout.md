@@ -108,6 +108,7 @@ This is a proposed starting tree, not an assertion that files or commands alread
 | `apps/studio`       | TanStack Start management UI and initial server entrypoints. Workspace switcher, application management, invitations and settings.                                                   |
 | `apps/website`      | Public website. No database, image storage, secrets or session access.                                                                                                               |
 | `src/routes`        | Routing, loaders and route-level composition; delegate business logic.                                                                                                               |
+| Route files         | Nested folders, one per path segment, never flat dot-separated names; a route with children is `route.tsx` inside its folder.                                                        |
 | Route modules       | Primary page components inline beside route configuration and page-specific hooks; no thin wrappers importing separate page files.                                                   |
 | Route `-components` | Supporting UI only; shared route-shell components live at the nearest common route ancestor.                                                                                         |
 | Route `-layout.tsx` | App-specific React Layout definitions for the owning auth or Studio route family.                                                                                                    |

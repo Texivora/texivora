@@ -8,15 +8,15 @@ import {
 import { startingPoint } from '@texivora/kernel';
 import { useLayoutEffect } from 'react';
 import { z } from 'zod';
-import { claimAccount, isOtherAccount } from '../lib/account';
-import { getSession } from '../server/functions';
-import { ProjectDialog } from './_studio/-components/projects/creation/dialog';
-import { Feedback } from './_studio/-feedback/feedback';
-import { feedbackQueryOptions } from './_studio/-feedback/query';
-import { useMobileBuilder } from './_studio/-hooks/mobile-builder';
-import { StudioShell } from './_studio/-layout';
-import { settingsSearchSchema } from './_studio/-settings/location';
-import { appearanceQueryOptions } from './_studio/-utils/appearance';
+import { claimAccount, isOtherAccount } from '../../lib/account';
+import { getSession } from '../../server/functions';
+import { ProjectDialog } from './-components/projects/creation/dialog';
+import { Feedback } from './-feedback/feedback';
+import { feedbackQueryOptions } from './-feedback/query';
+import { useMobileBuilder } from './-hooks/mobile-builder';
+import { StudioShell } from './-layout';
+import { settingsSearchSchema } from './-settings/location';
+import { appearanceQueryOptions } from './-utils/appearance';
 
 const searchSchema = z.object({
   ...settingsSearchSchema.shape,

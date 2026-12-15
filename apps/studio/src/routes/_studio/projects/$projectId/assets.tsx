@@ -11,7 +11,7 @@ import {
 import { Spinner } from '@texivora/ui/components/spinner';
 import { ImageIcon, Trash2 } from 'lucide-react';
 import { useState } from 'react';
-import { applicationQueryOptions } from '../-utils/queries';
+import { applicationQueryOptions } from '../../-utils/queries';
 import {
   AssetDeletion,
   AssetDropZone,
@@ -19,9 +19,9 @@ import {
   AssetTile,
   AssetUploadButton,
   useAssetUpload,
-} from './-components/assets/library';
-import { assetRule, assetUrl, formatBytes } from './-utils/asset-files';
-import { assetsQueryOptions, type ProjectAsset } from './-utils/assets';
+} from '../-components/assets/library';
+import { assetRule, assetUrl, formatBytes } from '../-utils/asset-files';
+import { assetsQueryOptions, type ProjectAsset } from '../-utils/assets';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 

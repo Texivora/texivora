@@ -4,10 +4,10 @@ import {
   applicationQueryOptions,
   loadStudioData,
   workspaceQueryOptions,
-} from '../-utils/queries';
-import { PausedPages } from './-components/paused-pages';
-import { pagesQueryOptions } from './-utils/pages';
-import { isOpenApp } from './-utils/parts';
+} from '../../../../-utils/queries';
+import { PausedPages } from '../../../-components/paused-pages';
+import { pagesQueryOptions } from '../../../-utils/pages';
+import { isOpenApp } from '../../../-utils/parts';
 
 /** Opens an app at its first page, the page it was created with. */
 export const Route = createFileRoute(

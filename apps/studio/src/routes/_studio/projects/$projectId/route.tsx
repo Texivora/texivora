@@ -53,35 +53,35 @@ import {
 import { DndProvider } from 'react-dnd';
 import { MultiBackend } from 'react-dnd-multi-backend';
 import { z } from 'zod';
-import { StudioHeaderSlot } from '../-components/shell/header';
+import { StudioHeaderSlot } from '../../-components/shell/header';
 import {
   setProjectSidebar,
   useProjectSidebar,
   useProjectSidebarMotion,
-} from '../-hooks/project-sidebar';
-import { SettingsLink } from '../-settings/link';
-import { hasOpenDialog, studioKeys } from '../-utils/keybindings';
-import { applicationQueryOptions, loadStudioData } from '../-utils/queries';
-import { SharingDialog } from '../applications/-components/sharing-dialog';
-import { canvasBackends } from './-components/editor/canvas/backends';
+} from '../../-hooks/project-sidebar';
+import { SettingsLink } from '../../-settings/link';
+import { hasOpenDialog, studioKeys } from '../../-utils/keybindings';
+import { applicationQueryOptions, loadStudioData } from '../../-utils/queries';
+import { SharingDialog } from '../../applications/-components/sharing-dialog';
+import { canvasBackends } from '../-components/editor/canvas/backends';
 import {
   ProjectCanvasTheme,
   useCanvasTheme,
-} from './-components/editor/canvas/theme';
-import { PageCreation } from './-components/editor/page-creation';
-import { AddPart } from './-components/parts/add-part';
-import { PartDialogs } from './-components/parts/part-dialogs';
-import { PublishButton, PublishDialog } from './-components/publish-dialog';
-import { SplitView } from './-components/split/view';
-import { ProjectTools } from './-components/tools';
+} from '../-components/editor/canvas/theme';
+import { PageCreation } from '../-components/editor/page-creation';
+import { AddPart } from '../-components/parts/add-part';
+import { PartDialogs } from '../-components/parts/part-dialogs';
+import { PublishButton, PublishDialog } from '../-components/publish-dialog';
+import { SplitView } from '../-components/split/view';
+import { ProjectTools } from '../-components/tools';
 import {
   projectIcon,
   projectSummary,
   selectedApp,
   selectedWebApp,
-} from './-utils/parts';
-import { sizeClassLabels } from './-utils/size-preview';
-import { decodePane, noSplit, splitKeys, splitSearch } from './-utils/split';
+} from '../-utils/parts';
+import { sizeClassLabels } from '../-utils/size-preview';
+import { decodePane, noSplit, splitKeys, splitSearch } from '../-utils/split';
 
 const sizeClassIcons = {
   compact: Smartphone,

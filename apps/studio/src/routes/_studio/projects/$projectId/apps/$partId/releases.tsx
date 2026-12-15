@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { z } from 'zod';
-import { ReleasesView } from './-components/releases-view';
-import { allReleases, releasesQueryOptions } from './-utils/releases';
+import { ReleasesView } from '../../../-components/releases-view';
+import { allReleases, releasesQueryOptions } from '../../../-utils/releases';
 
 const releasesSearch = z.object({
   release: z.string().uuid().optional().catch(undefined),

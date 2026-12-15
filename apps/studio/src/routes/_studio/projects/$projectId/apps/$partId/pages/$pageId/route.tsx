@@ -12,26 +12,29 @@ import { defaultAppearance, defaultCanvasView } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import { useIsMobile } from '@texivora/ui/hooks/use-mobile';
 import { z } from 'zod';
-import { useStudioTabs } from '../-components/tabs/state';
-import { appearanceQueryOptions } from '../-utils/appearance';
+import { useStudioTabs } from '../../../../../../-components/tabs/state';
+import { appearanceQueryOptions } from '../../../../../../-utils/appearance';
 import {
   applicationQueryOptions,
   loadStudioData,
   workspaceQueryOptions,
-} from '../-utils/queries';
+} from '../../../../../../-utils/queries';
 import {
   updatePageSession,
   updatePaneZoom,
   usePageSession,
   useProjectSession,
-} from '../-utils/studio-session';
-import { DesktopOnly } from './-components/editor/desktop-only';
-import { PageEditorForm } from './-components/editor/form';
-import { PausedPages } from './-components/paused-pages';
-import { paneZoomId } from './-components/split/state';
-import { pageQueryOptions, pagesQueryOptions } from './-utils/pages';
-import { isOpenApp } from './-utils/parts';
-import { encodePane, noSplit, splitSearch } from './-utils/split';
+} from '../../../../../../-utils/studio-session';
+import { DesktopOnly } from '../../../../../-components/editor/desktop-only';
+import { PageEditorForm } from '../../../../../-components/editor/form';
+import { PausedPages } from '../../../../../-components/paused-pages';
+import { paneZoomId } from '../../../../../-components/split/state';
+import {
+  pageQueryOptions,
+  pagesQueryOptions,
+} from '../../../../../-utils/pages';
+import { isOpenApp } from '../../../../../-utils/parts';
+import { encodePane, noSplit, splitSearch } from '../../../../../-utils/split';
 
 // Selection and zoom are kept per page in the Studio session instead, so
 // they stay out of shared links.

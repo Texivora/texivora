@@ -3,8 +3,8 @@ import { createFileRoute, getRouteApi } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import { Spinner } from '@texivora/ui/components/spinner';
 import { Save, Shuffle } from 'lucide-react';
-import { applicationQueryOptions } from '../-utils/queries';
-import type { ThemeDraft } from '../-utils/studio-session';
+import { applicationQueryOptions } from '../../-utils/queries';
+import type { ThemeDraft } from '../../-utils/studio-session';
 import {
   ColorTokens,
   NumberTokens,
@@ -12,9 +12,9 @@ import {
   SiteScheme,
   TextStyleTokens,
   useThemeForm,
-} from './-components/theme/editor';
-import { ThemePreview } from './-components/theme/preview';
-import { themeQueryOptions, useProjectTheme } from './-utils/theme';
+} from '../-components/theme/editor';
+import { ThemePreview } from '../-components/theme/preview';
+import { themeQueryOptions, useProjectTheme } from '../-utils/theme';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
