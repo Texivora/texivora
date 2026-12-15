@@ -38,6 +38,7 @@ import {
   splitLayouts,
   zoneName,
 } from '../../-utils/split';
+import { PaneBoundary } from '../../$projectId/-layout';
 import { useCanvasTheme } from '../editor/canvas/theme';
 import { CanvasViewport } from '../editor/canvas/viewport';
 import { CompanionBoard } from '../editor/companion';
@@ -367,7 +368,7 @@ function ResourcePane({
     // One click focuses the pane, opening the release that was clicked.
     // The preview frame lets clicks through to the pane.
     <div
-      className='h-full min-h-0 [&_iframe]:pointer-events-none'
+      className='flex h-full min-h-0 flex-col [&_iframe]:pointer-events-none'
       onClickCapture={(event) => {
         // Menus opened here are portaled elsewhere; their items act alone.
         if (
@@ -391,10 +392,12 @@ function ResourcePane({
         );
       }}
     >
-      <ReleasesView
-        partId={resource.part}
-        releaseId={resource.kind === 'release' ? resource.release : undefined}
-      />
+      <PaneBoundary subject='releases'>
+        <ReleasesView
+          partId={resource.part}
+          releaseId={resource.kind === 'release' ? resource.release : undefined}
+        />
+      </PaneBoundary>
     </div>
   );
 }

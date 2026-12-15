@@ -1,4 +1,4 @@
-import { useQuery } from '@tanstack/react-query';
+import { useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi, Link } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -7,10 +7,10 @@ import {
   ContextMenuItem,
   ContextMenuTrigger,
 } from '@texivora/ui/components/context-menu';
-import { Spinner } from '@texivora/ui/components/spinner';
-import { Columns2, SquareArrowOutUpRight } from 'lucide-react';
+import { Columns2, History, SquareArrowOutUpRight } from 'lucide-react';
 import { NewTabLink } from '../../-components/tabs/new-tab-link';
 import { allReleases, releasesQueryOptions } from '../-utils/releases';
+import { PaneEmpty } from '../$projectId/-layout';
 import { LiveDot } from './live-dot';
 import {
   ReleaseList,
@@ -38,29 +38,9 @@ export function ReleasesView({
   page?: string | undefined;
 }) {
   const { projectId } = projectRoute.useParams();
-  const releases = useQuery(
+  const releases = useSuspenseQuery(
     releasesQueryOptions(projectId, partId, allReleases),
   );
-
-  if (releases.isPending) {
-    return (
-      <div className='flex h-full items-center justify-center'>
-        <Spinner />
-      </div>
-    );
-  }
-
-  if (releases.isError) {
-    return (
-      <div role='alert' className='space-y-2 p-6 text-sm'>
-        <p>Unable to load the releases of this app.</p>
-        <Button size='sm' onClick={() => void releases.refetch()}>
-          Retry
-        </Button>
-      </div>
-    );
-  }
-
   const { liveReleaseId, siteSlug, sitesUrl, total } = releases.data;
   const selected =
     releases.data.releases.find((release) => release.id === releaseId) ??
@@ -69,41 +49,38 @@ export function ReleasesView({
 
   if (!selected) {
     return (
-      <div className='flex h-full items-center justify-center p-8'>
-        <div className='max-w-sm space-y-2 text-center'>
-          <h2 className='text-lg font-semibold'>No releases yet</h2>
-          <p className='text-sm text-muted-foreground'>
-            Each time this app is published, the release is kept here so you can
-            look back at it or make it live again.
-          </p>
-          <Button size='sm' asChild>
-            <Link
-              to='.'
-              search={(previous) => ({ ...previous, panel: 'publish' })}
-            >
-              Publish
-            </Link>
-          </Button>
-        </div>
-      </div>
+      <PaneEmpty
+        icon={<History />}
+        title='No releases yet'
+        description='Each time this app is published, the release is kept here so you can look back at it or make it live again.'
+      >
+        <Button size='sm' asChild>
+          <Link
+            to='.'
+            search={(previous) => ({ ...previous, panel: 'publish' })}
+          >
+            Publish
+          </Link>
+        </Button>
+      </PaneEmpty>
     );
   }
 
   return (
-    <div className='grid h-full min-h-0 grid-rows-[auto_1fr] @xl/pane:grid-cols-[16rem_1fr] @xl/pane:grid-rows-1'>
+    <div className='grid h-full min-h-0 flex-1 grid-rows-[auto_1fr] @xl/pane:grid-cols-[16rem_1fr] @xl/pane:grid-rows-1'>
       <nav
-        aria-labelledby='releases-heading'
+        aria-labelledby='release-history-heading'
         className='min-h-0 overflow-y-auto border-b p-2 @max-xl/pane:max-h-48 @xl/pane:border-r @xl/pane:border-b-0'
       >
-        <h1
-          id='releases-heading'
+        <h2
+          id='release-history-heading'
           className='flex items-baseline justify-between px-3 py-2 text-sm font-semibold'
         >
-          Releases
+          History
           <span className='text-xs font-normal text-muted-foreground'>
             {total}
           </span>
-        </h1>
+        </h2>
         <ReleaseList>
           {releases.data.releases.map((release) => (
             <ReleaseListItem key={release.id}>

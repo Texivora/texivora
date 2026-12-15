@@ -1,6 +1,9 @@
 import { reactNode } from '@jfdevelops/react-layout-adapter-zod';
-import { useQueryErrorResetBoundary } from '@tanstack/react-query';
-import { useRouter } from '@tanstack/react-router';
+import {
+  QueryErrorResetBoundary,
+  useQueryErrorResetBoundary,
+} from '@tanstack/react-query';
+import { CatchBoundary, useRouter } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import {
   Empty,
@@ -10,6 +13,7 @@ import {
   EmptyTitle,
 } from '@texivora/ui/components/empty';
 import { Spinner } from '@texivora/ui/components/spinner';
+import { type ReactNode, Suspense } from 'react';
 import { z } from 'zod';
 import { defineResourceSurface } from '../../-layout';
 import {
@@ -118,19 +122,29 @@ export const loadingState = paneState.createRenderState({
   ) {
     return (
       <composables.Ref {...props}>
-        <p
-          role='status'
-          className='flex items-center gap-2 p-4 text-sm text-muted-foreground'
-        >
-          <Spinner /> Loading {props.subject}
-        </p>
+        <PaneLoading subject={props.subject} />
       </composables.Ref>
     );
   },
 });
 
-/** Loads the screen again, refetching the queries that failed. */
-function PaneRetry() {
+/** What a screen, or a pane beside it, shows while its data loads. */
+function PaneLoading({ subject }: { subject: string | undefined }) {
+  return (
+    <p
+      role='status'
+      className='flex items-center gap-2 p-4 text-sm text-muted-foreground'
+    >
+      <Spinner /> Loading {subject}
+    </p>
+  );
+}
+
+/**
+ * Loads the data again, refetching the queries that failed. A screen reloads
+ * its route; a pane beside it passes `onRetry` to reset its own boundary.
+ */
+function PaneRetry({ onRetry }: { onRetry?: () => void }) {
   const router = useRouter();
   const queries = useQueryErrorResetBoundary();
 
@@ -141,11 +155,61 @@ function PaneRetry() {
       className='cursor-pointer'
       onClick={() => {
         queries.reset();
+
+        if (onRetry) {
+          onRetry();
+
+          return;
+        }
+
         void router.invalidate();
       }}
     >
       Retry
     </Button>
+  );
+}
+
+/** What a screen, or a pane beside it, shows when its data fails to load. */
+function PaneError({
+  subject,
+  onRetry,
+}: {
+  subject: string | undefined;
+  onRetry?: () => void;
+}) {
+  return (
+    <div role='alert' className='space-y-2 p-4 text-sm'>
+      <p>Unable to load {subject}.</p>
+      <PaneRetry {...(onRetry && { onRetry })} />
+    </div>
+  );
+}
+
+/**
+ * Loading and error states for a screen shown beside the focused one, which
+ * the route's own states do not cover.
+ */
+export function PaneBoundary({
+  subject,
+  children,
+}: {
+  subject: string;
+  children: ReactNode;
+}) {
+  return (
+    <QueryErrorResetBoundary>
+      <CatchBoundary
+        getResetKey={() => subject}
+        errorComponent={({ reset }) => (
+          <PaneError subject={subject} onRetry={reset} />
+        )}
+      >
+        <Suspense fallback={<PaneLoading subject={subject} />}>
+          {children}
+        </Suspense>
+      </CatchBoundary>
+    </QueryErrorResetBoundary>
   );
 }
 
@@ -157,10 +221,7 @@ export const errorState = paneState.createRenderState({
   ) {
     return (
       <composables.Ref {...props}>
-        <div role='alert' className='space-y-2 p-4 text-sm'>
-          <p>Unable to load {props.subject}.</p>
-          <PaneRetry />
-        </div>
+        <PaneError subject={props.subject} />
       </composables.Ref>
     );
   },
@@ -202,6 +263,11 @@ const ThemePane = defineResourceLayout.lazy({
   load: () => import('./-panes/theme'),
 });
 
+const ReleasesPane = defineResourceLayout.lazy({
+  resource: 'releases',
+  load: () => import('./-panes/releases'),
+});
+
 export const projectPaneConfig = createResourceConfig({
   assets: {
     component: <AssetsPane />,
@@ -212,6 +278,11 @@ export const projectPaneConfig = createResourceConfig({
     component: <ThemePane />,
     pendingComponent: <ThemePane.Loading />,
     errorComponent: <ThemePane.Error />,
+  },
+  releases: {
+    component: <ReleasesPane />,
+    pendingComponent: <ReleasesPane.Loading />,
+    errorComponent: <ReleasesPane.Error />,
   },
 });
 

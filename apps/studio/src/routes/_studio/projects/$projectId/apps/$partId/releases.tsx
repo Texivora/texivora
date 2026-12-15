@@ -1,7 +1,7 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { z } from 'zod';
-import { ReleasesView } from '../../../-components/releases-view';
 import { allReleases, releasesQueryOptions } from '../../../-utils/releases';
+import { renderProjectPane } from '../../-layout';
 
 const releasesSearch = z.object({
   release: z.string().uuid().optional().catch(undefined),
@@ -12,22 +12,15 @@ const releasesSearch = z.object({
     .catch(undefined),
 });
 
+const renderReleases = renderProjectPane.forResource('releases');
+
 export const Route = createFileRoute(
   '/_studio/projects/$projectId/apps/$partId/releases',
 )({
   validateSearch: releasesSearch,
   loader: ({ context, params }) =>
-    context.queryClient
-      .ensureQueryData(
-        releasesQueryOptions(params.projectId, params.partId, allReleases),
-      )
-      .catch(() => undefined),
-  component: Releases,
+    context.queryClient.ensureQueryData(
+      releasesQueryOptions(params.projectId, params.partId, allReleases),
+    ),
+  ...renderReleases({ component: '*' }),
 });
-
-function Releases() {
-  const { partId } = Route.useParams();
-  const { release, page } = Route.useSearch();
-
-  return <ReleasesView partId={partId} releaseId={release} page={page} />;
-}
