@@ -4,6 +4,7 @@ import { setupRouterSsrQueryIntegration } from '@tanstack/react-router-ssr-query
 import { startingPoint } from '@texivora/kernel';
 import { z } from 'zod';
 import { createProjectCreation } from './routes/_studio/-components/projects/creation/instance';
+import { rewriteSettingsUrl } from './routes/_studio/-settings/location';
 import { routeTree } from './routeTree.gen';
 
 export function getRouter() {
@@ -16,6 +17,7 @@ export function getRouter() {
     routeTree,
     context: { queryClient, projectCreation },
     scrollRestoration: true,
+    rewrite: { input: rewriteSettingsUrl },
     defaultPreloadStaleTime: 0,
     defaultPendingMs: 150,
     defaultPendingMinMs: 150,

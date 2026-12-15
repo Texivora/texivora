@@ -1,5 +1,6 @@
 import { describe, expect, it } from 'vite-plus/test';
 import {
+  rewriteSettingsUrl,
   settingsLocation,
   settingsSearchSchema,
 } from '../src/routes/_studio/-settings/location';
@@ -70,5 +71,31 @@ describe('workspace project settings locations', () => {
     expect(
       settingsLocation(`/settings/workspaces/${workspaceId}`).scope,
     ).toMatchObject({ section: 'workspaces', workspaceId });
+  });
+});
+
+describe('settings appended to other pages', () => {
+  const workspaceId = '12345678-1234-4234-8234-123456789abc';
+  const projectId = 'abcdefab-1234-4234-8234-123456789abc';
+  const rewrite = (path: string) =>
+    rewriteSettingsUrl({ url: new URL(path, 'https://studio.test') });
+
+  it('reads them as the settings route, keeping the search', () => {
+    expect(
+      rewrite(
+        `/projects/${projectId}/settings/workspaces/${workspaceId}?icon=upload`,
+      )?.href,
+    ).toBe(
+      `https://studio.test/settings/workspaces/${workspaceId}?icon=upload`,
+    );
+    expect(rewrite(`/workspaces/${workspaceId}/settings`)?.pathname).toBe(
+      '/settings',
+    );
+  });
+
+  it('leaves settings URLs and other pages alone', () => {
+    expect(rewrite('/settings/appearance')).toBeUndefined();
+    expect(rewrite(`/projects/${projectId}/settingsish`)).toBeUndefined();
+    expect(rewrite(`/projects/${projectId}`)).toBeUndefined();
   });
 });
