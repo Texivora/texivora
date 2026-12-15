@@ -1,19 +1,21 @@
-import { useParams } from '@tanstack/react-router';
+import { getRouteApi } from '@tanstack/react-router';
 import type { ImageNode } from '@texivora/kernel';
 import { imageStyle } from '@texivora/page-renderer';
 import { ImageOff } from 'lucide-react';
 import { useState } from 'react';
 import { assetUrl } from '../../../-utils/asset-files';
 
+const projectRoute = getRouteApi('/_studio/projects/$projectId');
+
 /**
  * A library image as the canvas shows it. An image the library no longer
  * has shows a placeholder, since publishing will refuse it.
  */
 export function CanvasImage({ node }: { node: ImageNode }) {
-  const { projectId } = useParams({ strict: false });
+  const { projectId } = projectRoute.useParams();
   const [failed, setFailed] = useState<string>();
 
-  if (!projectId || failed === node.assetId) {
+  if (failed === node.assetId) {
     return (
       <div
         data-missing-image

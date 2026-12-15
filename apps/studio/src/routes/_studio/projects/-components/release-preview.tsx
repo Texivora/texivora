@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import {
   Select,
@@ -22,6 +22,8 @@ import {
 import { LiveDot } from './live-dot';
 import { ReleaseActions } from './release-actions';
 
+const projectRoute = getRouteApi('/_studio/projects/$projectId');
+
 /** The page a release serves at a path, named for the page picker. */
 function pageLabel(path: string) {
   if (path === 'index.html') {
@@ -42,7 +44,6 @@ function pageLabel(path: string) {
  * so Studio can follow its links; with scripts off, the markup cannot use it.
  */
 export function ReleasePreview({
-  projectId,
   partId,
   release,
   live,
@@ -51,7 +52,6 @@ export function ReleasePreview({
   sitesUrl,
   page,
 }: {
-  projectId: string;
   partId: string;
   release: ReleaseSummary;
   live: boolean;
@@ -60,6 +60,7 @@ export function ReleasePreview({
   sitesUrl: string;
   page: string | undefined;
 }) {
+  const { projectId } = projectRoute.useParams();
   const navigate = useNavigate();
   const files = useQuery(
     releaseFilesQueryOptions(projectId, partId, release.id),
@@ -139,7 +140,6 @@ export function ReleasePreview({
             </Select>
           )}
           <ReleaseActions
-            projectId={projectId}
             partId={partId}
             release={release}
             live={live}

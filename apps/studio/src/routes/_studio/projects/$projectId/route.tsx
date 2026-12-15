@@ -279,7 +279,7 @@ function Project() {
   const { projectId } = Route.useParams();
   // The header acts on the open app, or the first app outside one.
   const { partId } = useParams({ strict: false });
-  const { panel, part, scheme, size } = Route.useSearch();
+  const { panel } = Route.useSearch();
   const navigate = useNavigate();
   const initialData = Route.useLoaderData();
   const settingsOpen = useLocation({
@@ -365,7 +365,7 @@ function Project() {
   return (
     // Every canvas in the project, in any pane, shares one drag and drop context.
     <DndProvider backend={MultiBackend} options={canvasBackends}>
-      <ProjectCanvasTheme projectId={project.id} scheme={scheme} size={size}>
+      <ProjectCanvasTheme>
         <section className='h-full min-h-0 min-w-0 overflow-hidden'>
           {!sidebarVisible && <h1 className='sr-only'>{project.name}</h1>}
           <aside
@@ -420,9 +420,7 @@ function Project() {
                 <TooltipContent>New page in {app.name}</TooltipContent>
               </Tooltip>
             )}
-            {canManage && web && (
-              <PublishButton projectId={project.id} partId={web.id} />
-            )}
+            {canManage && web && <PublishButton partId={web.id} />}
             {project.externalUrl && (
               <Button variant='ghost' size='icon-sm' asChild>
                 <a
@@ -471,7 +469,7 @@ function Project() {
             )}
           </StudioHeaderSlot>
           {contentOpen ? (
-            <SplitView projectId={project.id}>
+            <SplitView>
               <Outlet />
             </SplitView>
           ) : (
@@ -507,18 +505,12 @@ function Project() {
           {!settingsOpen && <SharingDialog />}
           {canManage && app && (
             <PageCreation
-              projectId={project.id}
               app={app}
               open={!settingsOpen && panel === 'new-page'}
             />
           )}
           {canManage && !settingsOpen && (
-            <PartDialogs
-              project={project}
-              panel={panel}
-              partId={part}
-              selectedId={app?.id}
-            />
+            <PartDialogs project={project} selectedId={app?.id} />
           )}
           {canManage && (
             <AddPart

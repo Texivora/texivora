@@ -26,15 +26,8 @@ export const Route = createFileRoute(
 });
 
 function Releases() {
-  const { projectId, partId } = Route.useParams();
+  const { partId } = Route.useParams();
   const { release, page } = Route.useSearch();
 
-  return (
-    <ReleasesView
-      projectId={projectId}
-      partId={partId}
-      releaseId={release}
-      page={page}
-    />
-  );
+  return <ReleasesView partId={partId} releaseId={release} page={page} />;
 }

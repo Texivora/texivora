@@ -45,7 +45,7 @@ function Assets() {
   );
   const assets = useQuery(assetsQueryOptions(projectId));
   const [deleting, setDeleting] = useState<ProjectAsset>();
-  const { uploadFiles, pending } = useAssetUpload(projectId);
+  const { uploadFiles, pending } = useAssetUpload();
 
   return (
     <div className='flex h-full min-h-0 flex-col'>
@@ -125,7 +125,6 @@ function Assets() {
         )}
       </AssetDropZone>
       <AssetDeletion
-        projectId={projectId}
         asset={deleting}
         onOpenChange={(open) => {
           if (!open) {

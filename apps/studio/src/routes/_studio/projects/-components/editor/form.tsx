@@ -59,6 +59,7 @@ import { StudioHeaderSlot } from '../../../-components/shell/header';
 import { useStudioTabs } from '../../../-components/tabs/state';
 import { hasOpenDialog, studioKeys } from '../../../-utils/keybindings';
 import { notify } from '../../../-utils/notify';
+import { usePageSession } from '../../../-utils/studio-session';
 import {
   arrangeableCount,
   arrangeLayers,
@@ -177,7 +178,6 @@ const formSchema = z.object({
 
 export function PageEditorForm({
   initialPage,
-  selectedId,
   preview: previewView,
   inspector,
   onSelect,
@@ -189,17 +189,14 @@ export function PageEditorForm({
   onCanvasMode,
   onZoom,
   onFocusPage,
-  selectedIds,
   onSelection,
 }: {
   initialPage: Awaited<ReturnType<typeof getPage>>;
-  selectedId?: string | undefined;
   preview: boolean;
   inspector: 'open' | 'closed' | 'floating';
   canvasMode: 'page' | 'overview' | 'split';
   zoom?: number | undefined;
   onFocusPage: (id: string, node?: string) => void;
-  selectedIds: string[];
   onSelection: (ids: string[]) => void;
   onCanvasMode: (mode: 'page' | 'overview') => void;
   onZoom: (zoom: number | undefined) => void;
@@ -208,6 +205,11 @@ export function PageEditorForm({
   onInspector: (next?: 'open' | 'closed') => Promise<void>;
   onQuickInspector: (open: boolean) => void;
 }) {
+  const { selection: selectedIds = [] } = usePageSession(
+    initialPage.applicationId,
+    initialPage.id,
+  );
+  const selectedId = selectedIds.at(-1);
   const queryClient = useQueryClient();
   const router = useRouter();
   const navigate = useNavigate();
@@ -513,7 +515,7 @@ export function PageEditorForm({
     placeImages.current = addImages;
   });
 
-  const { uploadFiles } = useAssetUpload(initialPage.applicationId);
+  const { uploadFiles } = useAssetUpload();
 
   /** Places a dropped library image, or uploads dropped files first. */
   async function dropImages(drop: ImageDrop, dropped: DroppedImages) {
@@ -1089,7 +1091,6 @@ export function PageEditorForm({
 
   const pageNameControl = (
     <PageSwitcher
-      projectId={initialPage.applicationId}
       partId={initialPage.partId}
       pageId={initialPage.id}
       onSelect={(id) => onFocusPage(id)}
@@ -1314,7 +1315,6 @@ export function PageEditorForm({
                 onChangeDocument={(next) => update(next)}
               >
                 <EditorViews
-                  projectId={initialPage.applicationId}
                   partId={initialPage.partId}
                   pageId={initialPage.id}
                   mode={canvasMode}
@@ -1364,7 +1364,6 @@ export function PageEditorForm({
                   />
                 </EditorViews>
                 <EditorToolbar
-                  projectId={initialPage.applicationId}
                   onImage={placeImage}
                   disabled={disabled}
                   full={document.nodes.length >= 100}

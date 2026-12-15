@@ -1,5 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import { useRouter } from '@tanstack/react-router';
+import { useParams, useRouter } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import { ArchiveRestore } from 'lucide-react';
 import type { listProjects } from '../../../../server/functions';
@@ -8,11 +8,11 @@ import { restorePartMutationOptions } from '../-utils/part-mutations';
 
 export function PausedPages({
   project,
-  partId,
 }: {
   project: Awaited<ReturnType<typeof listProjects>>[number];
-  partId: string;
 }) {
+  // Both the app and its page editor show this, so either route's app.
+  const { partId } = useParams({ strict: false });
   const part = project.parts.find((item) => item.id === partId);
   const router = useRouter();
   const mutation = useMutation({

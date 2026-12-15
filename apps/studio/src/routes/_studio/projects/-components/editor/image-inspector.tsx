@@ -1,4 +1,4 @@
-import { useParams } from '@tanstack/react-router';
+import { getRouteApi } from '@tanstack/react-router';
 import { type ImageNode, imageFit } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -16,6 +16,8 @@ import {
 } from './inspector-row';
 import { InspectorSection, InspectorSectionTitle } from './inspector-section';
 
+const projectRoute = getRouteApi('/_studio/projects/$projectId');
+
 const fits = [
   { value: 'cover', label: 'Fill' },
   { value: 'contain', label: 'Fit' },
@@ -32,41 +34,33 @@ export function ImageInspector({
   disabled: boolean;
   onChange: (node: ImageNode) => void;
 }) {
-  const { projectId } = useParams({ strict: false });
+  const { projectId } = projectRoute.useParams();
   const [picking, setPicking] = useState(false);
 
   return (
     <InspectorSection>
       <InspectorSectionTitle>Image</InspectorSectionTitle>
-      {projectId && (
-        <div className='flex items-center gap-2'>
-          <div className='flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-[repeating-conic-gradient(var(--color-muted)_0_25%,transparent_0_50%)] bg-size-[8px_8px]'>
-            <img
-              src={assetUrl(projectId, node.assetId)}
-              alt=''
-              className='max-h-full max-w-full object-contain'
-            />
-          </div>
-          <AssetPicker
-            projectId={projectId}
-            open={picking}
-            onOpenChange={setPicking}
-            onPick={(image) => {
-              setPicking(false);
-              onChange({ ...node, assetId: image.assetId });
-            }}
-          >
-            <Button
-              type='button'
-              size='sm'
-              variant='outline'
-              disabled={disabled}
-            >
-              Replace image
-            </Button>
-          </AssetPicker>
+      <div className='flex items-center gap-2'>
+        <div className='flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-[repeating-conic-gradient(var(--color-muted)_0_25%,transparent_0_50%)] bg-size-[8px_8px]'>
+          <img
+            src={assetUrl(projectId, node.assetId)}
+            alt=''
+            className='max-h-full max-w-full object-contain'
+          />
         </div>
-      )}
+        <AssetPicker
+          open={picking}
+          onOpenChange={setPicking}
+          onPick={(image) => {
+            setPicking(false);
+            onChange({ ...node, assetId: image.assetId });
+          }}
+        >
+          <Button type='button' size='sm' variant='outline' disabled={disabled}>
+            Replace image
+          </Button>
+        </AssetPicker>
+      </div>
       <InspectorRow>
         <InspectorRowLabel>Fit</InspectorRowLabel>
         <InspectorRowControl>

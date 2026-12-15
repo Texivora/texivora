@@ -1,5 +1,6 @@
 import { useForm } from '@tanstack/react-form';
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { getRouteApi } from '@tanstack/react-router';
 import {
   type ProjectTheme,
   pageFontFamily,
@@ -28,13 +29,13 @@ import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
 import { type getTheme, saveTheme } from '../../../../../server/functions';
 import { useStudioTabs } from '../../../-components/tabs/state';
 import { notify } from '../../../-utils/notify';
-import type { ThemeDraft } from '../../../-utils/studio-session';
 import { inputNumber } from '../../-utils/number-input';
 import { releasesKey } from '../../-utils/releases';
 import {
   newTokenId,
   themeQueryOptions,
   uniqueTokenName,
+  useProjectTheme,
 } from '../../-utils/theme';
 import { NumberInput } from '../editor/number-input';
 import {
@@ -47,6 +48,8 @@ import {
   TokenSectionTitle,
 } from './token-section';
 
+const projectRoute = getRouteApi('/_studio/projects/$projectId');
+
 export type SavedTheme = Awaited<ReturnType<typeof getTheme>>;
 export type ThemeFormApi = ReturnType<typeof useThemeForm>['form'];
 type ColorField = 'light' | 'dark';
@@ -57,15 +60,9 @@ const colorSchemes = {
   system: "Match the visitor's device",
 } as const satisfies Record<ProjectTheme['colorScheme'], string>;
 
-export function useThemeForm({
-  projectId,
-  saved,
-  draft,
-}: {
-  projectId: string;
-  saved: SavedTheme;
-  draft: ThemeDraft | undefined;
-}) {
+export function useThemeForm({ saved }: { saved: SavedTheme }) {
+  const { projectId } = projectRoute.useParams();
+  const { draft } = useProjectTheme(projectId);
   const tabs = useStudioTabs();
   const queryClient = useQueryClient();
   // A draft keeps the revision it started from, so a save made elsewhere

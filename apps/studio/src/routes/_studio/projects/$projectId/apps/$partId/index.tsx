@@ -46,7 +46,7 @@ export const Route = createFileRoute(
 });
 
 function App() {
-  const { projectId, partId } = Route.useParams();
+  const { projectId } = Route.useParams();
   const projects = useQuery(applicationQueryOptions());
   const workspaces = useQuery(workspaceQueryOptions());
   const project = projects.data?.find((item) => item.id === projectId);
@@ -69,5 +69,5 @@ function App() {
     );
   }
 
-  return <PausedPages project={project} partId={partId} />;
+  return <PausedPages project={project} />;
 }

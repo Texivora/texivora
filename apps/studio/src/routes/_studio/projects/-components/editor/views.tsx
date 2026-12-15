@@ -1,5 +1,6 @@
 import { useHotkey } from '@tanstack/react-hotkeys';
 import { useQuery } from '@tanstack/react-query';
+import { getRouteApi } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import {
   RadioGroup,
@@ -29,8 +30,9 @@ import { CanvasViewport } from './canvas/viewport';
 import { OverviewCanvas } from './overview';
 import { Shortcut } from './shortcut';
 
+const projectRoute = getRouteApi('/_studio/projects/$projectId');
+
 export function EditorViews({
-  projectId,
   partId,
   pageId,
   mode,
@@ -41,7 +43,6 @@ export function EditorViews({
   children,
   tool,
 }: {
-  projectId: string;
   partId: string;
   pageId: string;
   mode: 'page' | 'overview' | 'split';
@@ -53,6 +54,7 @@ export function EditorViews({
   tool: CanvasTool;
   children: ReactNode;
 }) {
+  const { projectId } = projectRoute.useParams();
   const pages = useQuery(pagesQueryOptions(projectId, partId));
   const others = (pages.data ?? []).filter((page) => page.id !== pageId);
   // Split view belongs to the project tab, around this editor.
@@ -237,7 +239,6 @@ export function EditorViews({
         >
           {pages.data && (
             <OverviewCanvas
-              projectId={projectId}
               partId={partId}
               pageId={pageId}
               pages={pages.data}

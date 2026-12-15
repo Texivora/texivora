@@ -1,6 +1,11 @@
 import { useForm } from '@tanstack/react-form';
 import { useMutation } from '@tanstack/react-query';
-import { useLocation, useNavigate, useRouter } from '@tanstack/react-router';
+import {
+  getRouteApi,
+  useLocation,
+  useNavigate,
+  useRouter,
+} from '@tanstack/react-router';
 import { pageName } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -18,20 +23,15 @@ import { z } from 'zod';
 import { useStudioTabs } from '../../../-components/tabs/state';
 import { createPageMutationOptions } from '../../-utils/pages';
 
+const projectRoute = getRouteApi('/_studio/projects/$projectId');
+
 type PageApp = { id: string; name: string };
 
 const schema = z.object({ name: pageName });
 
 /** Adds a page to one of the project's apps and opens it. */
-export function PageCreation({
-  projectId,
-  app,
-  open,
-}: {
-  projectId: string;
-  app: PageApp;
-  open: boolean;
-}) {
+export function PageCreation({ app, open }: { app: PageApp; open: boolean }) {
+  const { projectId } = projectRoute.useParams();
   const navigate = useNavigate();
   const router = useRouter();
   const tabs = useStudioTabs();

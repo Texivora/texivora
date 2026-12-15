@@ -111,8 +111,7 @@ function PageEditor() {
   const { projectId, partId, pageId } = Route.useParams();
   const search = useLocation({ select: (location) => location.search });
   const { view, inspector, canvas } = editorSearch.parse(search);
-  const { selection = [], zoom } = usePageSession(projectId, pageId);
-  const node = selection.at(-1);
+  const { zoom } = usePageSession(projectId, pageId);
   const navigate = Route.useNavigate();
   const router = useRouter();
   const tabs = useStudioTabs();
@@ -194,7 +193,7 @@ function PageEditor() {
           <p>You do not have permission to edit pages in this project.</p>
         </div>
       ) : !supported ? (
-        project && <PausedPages project={project} partId={partId} />
+        project && <PausedPages project={project} />
       ) : page.isPending ? (
         <p className='p-8' role='status'>
           Loading page…
@@ -217,12 +216,10 @@ function PageEditor() {
           <PageEditorForm
             key={pageId}
             initialPage={page.data}
-            selectedId={node}
             preview={view === 'preview'}
             inspector={inspector ?? 'open'}
             canvasMode={canvasView}
             zoom={shownZoom}
-            selectedIds={selection}
             onFocusPage={(id, targetNode) => {
               // The page being opened keeps its own selection unless a node
               // is named. The overview keeps its zoom as focus moves.

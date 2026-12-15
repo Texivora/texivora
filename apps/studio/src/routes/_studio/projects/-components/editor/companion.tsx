@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { getRouteApi } from '@tanstack/react-router';
 import { adapts, pageDocument } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import type { getPage } from '../../../../../server/functions';
@@ -17,8 +18,9 @@ import { useSizePreview } from './canvas/size';
 import { PageCanvas } from './canvas/surface';
 import { SizeClassCanvasTheme } from './canvas/theme';
 
+const projectRoute = getRouteApi('/_studio/projects/$projectId');
+
 export function CompanionBoard({
-  projectId,
   partId,
   pageId,
   name,
@@ -29,7 +31,6 @@ export function CompanionBoard({
   contextMenu = true,
   focusOnClick = false,
 }: {
-  projectId: string;
   partId: string;
   pageId: string;
   name: string;
@@ -41,6 +42,7 @@ export function CompanionBoard({
   /** Whether one click focuses the page, as two clicks always do. */
   focusOnClick?: boolean;
 }) {
+  const { projectId } = projectRoute.useParams();
   const query = useQuery(pageQueryOptions(projectId, partId, pageId));
 
   function focusElement(target: EventTarget) {

@@ -1,3 +1,4 @@
+import { getRouteApi } from '@tanstack/react-router';
 import {
   colorVariable,
   type ProjectTheme,
@@ -14,6 +15,8 @@ import {
 import { type CanvasTheme, sizeClassTheme } from '../../../-utils/canvas-theme';
 import { defaultScheme, useProjectTheme } from '../../../-utils/theme';
 
+const projectRoute = getRouteApi('/_studio/projects/$projectId');
+
 const CanvasThemeContext = createContext<CanvasTheme>({
   theme: undefined,
   projectTheme: undefined,
@@ -26,17 +29,9 @@ const CanvasThemeContext = createContext<CanvasTheme>({
  * Gives every canvas in a project its theme, with the draft while there is
  * one, in the chosen scheme or the site's own, and the size class to show.
  */
-export function ProjectCanvasTheme({
-  projectId,
-  scheme,
-  size,
-  children,
-}: {
-  projectId: string;
-  scheme: ThemeScheme | undefined;
-  size: SizeClass | undefined;
-  children: ReactNode;
-}) {
+export function ProjectCanvasTheme({ children }: { children: ReactNode }) {
+  const { projectId } = projectRoute.useParams();
+  const { scheme, size } = projectRoute.useSearch();
   const { theme, saved } = useProjectTheme(projectId);
 
   return (

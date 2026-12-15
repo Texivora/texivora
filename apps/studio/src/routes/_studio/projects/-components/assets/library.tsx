@@ -1,4 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
+import { getRouteApi } from '@tanstack/react-router';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -22,6 +23,8 @@ import {
   type ProjectAsset,
   uploadAssetMutationOptions,
 } from '../../-utils/assets';
+
+const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
 /** Images laid out in even tiles that fill the width. */
 export function AssetGrid({ className, ...props }: ComponentProps<'ul'>) {
@@ -66,7 +69,8 @@ export function AssetTile({
  * Uploads image files one after another, then reports how many were added and
  * why any were not. Resolves with the images that were added.
  */
-export function useAssetUpload(projectId: string) {
+export function useAssetUpload() {
+  const { projectId } = projectRoute.useParams();
   const upload = useMutation(uploadAssetMutationOptions(projectId));
 
   async function uploadFiles(files: File[]) {
@@ -186,14 +190,13 @@ export function AssetDropZone({
 
 /** Confirms removing an image from the library. */
 export function AssetDeletion({
-  projectId,
   asset,
   onOpenChange,
 }: {
-  projectId: string;
   asset: ProjectAsset | undefined;
   onOpenChange: (open: boolean) => void;
 }) {
+  const { projectId } = projectRoute.useParams();
   const mutation = useMutation({
     ...deleteAssetMutationOptions(projectId),
     onSuccess: () => {

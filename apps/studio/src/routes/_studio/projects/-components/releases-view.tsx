@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { getRouteApi, Link } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import {
   ContextMenu,
@@ -23,20 +23,21 @@ import {
 import { ReleasePreview } from './release-preview';
 import { SplitLink } from './split/split-link';
 
+const projectRoute = getRouteApi('/_studio/projects/$projectId');
+
 /** An app's releases, with one shown in a preview. */
 export function ReleasesView({
-  projectId,
   partId,
   releaseId,
   page,
 }: {
-  projectId: string;
   partId: string;
   /** The release to show; the live or latest one when absent. */
   releaseId?: string | undefined;
   /** The release page to preview. */
   page?: string | undefined;
 }) {
+  const { projectId } = projectRoute.useParams();
   const releases = useQuery(
     releasesQueryOptions(projectId, partId, allReleases),
   );
@@ -166,7 +167,6 @@ export function ReleasesView({
       </nav>
       <ReleasePreview
         key={selected.id}
-        projectId={projectId}
         partId={partId}
         release={selected}
         live={selected.id === liveReleaseId}

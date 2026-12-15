@@ -1,4 +1,5 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
+import { getRouteApi } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import {
   DropdownMenu,
@@ -44,18 +45,15 @@ import { ReleasesView } from '../releases-view';
 import { ThemePreview } from '../theme/preview';
 import { paneZoomId, splitSizesId, splitSizesStorage, useSplit } from './state';
 
+const projectRoute = getRouteApi('/_studio/projects/$projectId');
+
 /**
  * A project tab's content, split into panes when the URL names a layout.
  * The focused pane is the route (`children`); the others show their
  * resources until one click focuses them.
  */
-export function SplitView({
-  projectId,
-  children,
-}: {
-  projectId: string;
-  children: ReactNode;
-}) {
+export function SplitView({ children }: { children: ReactNode }) {
+  const { projectId } = projectRoute.useParams();
   const split = useSplit(projectId);
   const tabs = useStudioTabs();
   const isMobile = useIsMobile();
@@ -109,7 +107,6 @@ export function SplitView({
               >
                 {zone ? (
                   <ResourcePaneHeader
-                    projectId={projectId}
                     resource={zone}
                     focused={focused}
                     onFocus={() => void split.focus(index)}
@@ -121,7 +118,6 @@ export function SplitView({
                       />
                     )}
                     <ClosePane
-                      projectId={projectId}
                       resource={zone}
                       onClose={() => void split.close(index)}
                     />
@@ -149,7 +145,6 @@ export function SplitView({
                     children
                   ) : zone ? (
                     <ResourcePane
-                      projectId={projectId}
                       resource={zone}
                       zone={name}
                       zoomId={paneZoomId(tabs.currentId, index)}
@@ -158,7 +153,6 @@ export function SplitView({
                     />
                   ) : (
                     <PaneChooser
-                      projectId={projectId}
                       onChoose={(resource) =>
                         void split.replace(index, resource)
                       }
@@ -202,18 +196,17 @@ export function SplitPaneHeader({
 }
 
 function ResourcePaneHeader({
-  projectId,
   resource,
   focused,
   onFocus,
   children,
 }: {
-  projectId: string;
   resource: PaneResource;
   focused: boolean;
   onFocus: () => void;
   children: ReactNode;
 }) {
+  const { projectId } = projectRoute.useParams();
   const label = useResourceLabel(paneHref(projectId, resource));
   const title = (
     <>
@@ -254,14 +247,13 @@ function ResourcePaneHeader({
 }
 
 function ClosePane({
-  projectId,
   resource,
   onClose,
 }: {
-  projectId: string;
   resource: PaneResource;
   onClose: () => void;
 }) {
+  const { projectId } = projectRoute.useParams();
   const label = useResourceLabel(paneHref(projectId, resource));
 
   return (
@@ -345,14 +337,12 @@ function LayoutMenu({
 
 /** What an unfocused pane shows, by the kind of its resource. */
 function ResourcePane({
-  projectId,
   resource,
   zone,
   zoomId,
   editable,
   onFocus,
 }: {
-  projectId: string;
   resource: PaneResource;
   zone: string;
   zoomId: string;
@@ -366,7 +356,6 @@ function ResourcePane({
 
   return resource.kind === 'page' ? (
     <PagePane
-      projectId={projectId}
       partId={resource.part}
       pageId={resource.page}
       zone={zone}
@@ -403,7 +392,6 @@ function ResourcePane({
       }}
     >
       <ReleasesView
-        projectId={projectId}
         partId={resource.part}
         releaseId={resource.kind === 'release' ? resource.release : undefined}
       />
@@ -412,7 +400,6 @@ function ResourcePane({
 }
 
 function PagePane({
-  projectId,
   partId,
   pageId,
   zone,
@@ -420,7 +407,6 @@ function PagePane({
   editable,
   onFocus,
 }: {
-  projectId: string;
   partId: string;
   pageId: string;
   zone: string;
@@ -428,6 +414,7 @@ function PagePane({
   editable: boolean;
   onFocus: (node?: string) => void;
 }) {
+  const { projectId } = projectRoute.useParams();
   const pages = useQuery(pagesQueryOptions(projectId, partId));
   const name = pages.data?.find((page) => page.id === pageId)?.name ?? 'Page';
   const paneZoom = useProjectSession(projectId).paneZoom?.[zoomId];
@@ -440,7 +427,6 @@ function PagePane({
       onZoom={(next) => updatePaneZoom(projectId, zoomId, next)}
     >
       <CompanionBoard
-        projectId={projectId}
         partId={partId}
         pageId={pageId}
         name={name}
@@ -474,12 +460,11 @@ function ThemePane({ onFocus }: { onFocus: () => void }) {
 
 /** Lets an empty zone open the theme or any of the project's pages or releases. */
 function PaneChooser({
-  projectId,
   onChoose,
 }: {
-  projectId: string;
   onChoose: (resource: PaneResource) => void;
 }) {
+  const { projectId } = projectRoute.useParams();
   const projects = useQuery(applicationQueryOptions());
   const project = projects.data?.find((item) => item.id === projectId);
   const apps =

@@ -4,7 +4,6 @@ import { Button } from '@texivora/ui/components/button';
 import { Spinner } from '@texivora/ui/components/spinner';
 import { Save, Shuffle } from 'lucide-react';
 import { applicationQueryOptions } from '../../-utils/queries';
-import type { ThemeDraft } from '../../-utils/studio-session';
 import {
   ColorTokens,
   NumberTokens,
@@ -36,7 +35,7 @@ function Theme() {
   const canManage = workspaces.some(
     (workspace) => workspace.id === project?.workspaceId,
   );
-  const { saved, draft } = useProjectTheme(projectId);
+  const { saved } = useProjectTheme(projectId);
 
   if (saved.isPending) {
     return (
@@ -67,29 +66,21 @@ function Theme() {
       // Another project's theme, or a newly saved revision, starts the form
       // again. Projects can share a revision number, so both make the key.
       key={`${projectId}/${saved.data.revision}`}
-      projectId={projectId}
       saved={saved.data}
-      draft={draft}
       canManage={canManage}
     />
   );
 }
 
 function ThemeForm({
-  projectId,
   saved,
-  draft,
   canManage,
 }: {
-  projectId: string;
   saved: SavedTheme;
-  draft: ThemeDraft | undefined;
   canManage: boolean;
 }) {
   const { form, discard, randomize, saving } = useThemeForm({
-    projectId,
     saved,
-    draft,
   });
 
   return (

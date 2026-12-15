@@ -22,7 +22,6 @@ import { Shortcut } from './shortcut';
 import { ToolButton } from './tool-button';
 
 export function EditorToolbar({
-  projectId,
   disabled,
   full,
   preview,
@@ -32,7 +31,6 @@ export function EditorToolbar({
   onPreview,
   onInspector,
 }: {
-  projectId: string;
   disabled: boolean;
   full: boolean;
   preview: boolean;
@@ -173,7 +171,6 @@ export function EditorToolbar({
             </Tooltip>
             <Tooltip>
               <AssetPicker
-                projectId={projectId}
                 open={picking}
                 onOpenChange={setPicking}
                 onPick={(image) => {

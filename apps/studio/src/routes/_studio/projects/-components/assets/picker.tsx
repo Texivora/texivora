@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { getRouteApi } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import {
   Popover,
@@ -16,6 +17,8 @@ import {
 import { assetsQueryOptions, type ProjectAsset } from '../../-utils/assets';
 import { AssetGrid, AssetUploadButton, useAssetUpload } from './library';
 
+const projectRoute = getRouteApi('/_studio/projects/$projectId');
+
 function placed(asset: ProjectAsset): DraggedAsset {
   return {
     assetId: asset.id,
@@ -30,21 +33,20 @@ function placed(asset: ProjectAsset): DraggedAsset {
  * chooses the first. Images can also be dragged from it onto a page.
  */
 export function AssetPicker({
-  projectId,
   open,
   onOpenChange,
   onPick,
   children,
 }: {
-  projectId: string;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onPick: (asset: DraggedAsset) => void;
   /** The button that opens it. */
   children: ReactNode;
 }) {
+  const { projectId } = projectRoute.useParams();
   const assets = useQuery({ ...assetsQueryOptions(projectId), enabled: open });
-  const { uploadFiles, pending } = useAssetUpload(projectId);
+  const { uploadFiles, pending } = useAssetUpload();
 
   return (
     <Popover open={open} onOpenChange={onOpenChange}>
