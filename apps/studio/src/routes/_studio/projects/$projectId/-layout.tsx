@@ -197,11 +197,21 @@ const AssetsPane = defineResourceLayout.lazy({
   load: () => import('./-panes/assets'),
 });
 
+const ThemePane = defineResourceLayout.lazy({
+  resource: 'theme',
+  load: () => import('./-panes/theme'),
+});
+
 export const projectPaneConfig = createResourceConfig({
   assets: {
     component: <AssetsPane />,
     pendingComponent: <AssetsPane.Loading />,
     errorComponent: <AssetsPane.Error />,
+  },
+  theme: {
+    component: <ThemePane />,
+    pendingComponent: <ThemePane.Loading />,
+    errorComponent: <ThemePane.Error />,
   },
 });
 

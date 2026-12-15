@@ -1,5 +1,9 @@
 import { useForm } from '@tanstack/react-form';
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import {
+  useMutation,
+  useQueryClient,
+  useSuspenseQuery,
+} from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import {
   type ProjectTheme,
@@ -26,7 +30,8 @@ import {
   SelectValue,
 } from '@texivora/ui/components/select';
 import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
-import { type getTheme, saveTheme } from '../../../../../server/functions';
+import { createContext, type ReactNode, useContext } from 'react';
+import { saveTheme } from '../../../../../server/functions';
 import { useStudioTabs } from '../../../-components/tabs/state';
 import { notify } from '../../../-utils/notify';
 import { inputNumber } from '../../-utils/number-input';
@@ -50,8 +55,8 @@ import {
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
-export type SavedTheme = Awaited<ReturnType<typeof getTheme>>;
 export type ThemeFormApi = ReturnType<typeof useThemeForm>['form'];
+type ThemeFormState = ReturnType<typeof useThemeForm>;
 type ColorField = 'light' | 'dark';
 
 const colorSchemes = {
@@ -60,8 +65,10 @@ const colorSchemes = {
   system: "Match the visitor's device",
 } as const satisfies Record<ProjectTheme['colorScheme'], string>;
 
-export function useThemeForm({ saved }: { saved: SavedTheme }) {
+/** The project's theme form, starting from its draft or its saved theme. */
+export function useThemeForm() {
   const { projectId } = projectRoute.useParams();
+  const { data: saved } = useSuspenseQuery(themeQueryOptions(projectId));
   const { draft } = useProjectTheme(projectId);
   const tabs = useStudioTabs();
   const queryClient = useQueryClient();
@@ -138,7 +145,34 @@ export function useThemeForm({ saved }: { saved: SavedTheme }) {
     keep(next);
   }
 
-  return { form, discard, randomize, saving: save.isPending };
+  return { form, discard, randomize, saved, saving: save.isPending };
+}
+
+const ThemeFormContext = createContext<ThemeFormState | undefined>(undefined);
+
+/**
+ * Shares one theme form between the screen's toolbar and its tokens. Key it
+ * by the saved revision so a new save starts the form again.
+ */
+export function ThemeFormProvider({ children }: { children: ReactNode }) {
+  const state = useThemeForm();
+
+  return (
+    <ThemeFormContext.Provider value={state}>
+      {children}
+    </ThemeFormContext.Provider>
+  );
+}
+
+/** The theme form of the nearest `ThemeFormProvider`. */
+export function useThemeFormContext() {
+  const state = useContext(ThemeFormContext);
+
+  if (!state) {
+    throw new Error('useThemeFormContext needs a ThemeFormProvider.');
+  }
+
+  return state;
 }
 
 export function SiteScheme({ form }: { form: ThemeFormApi }) {
