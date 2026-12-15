@@ -192,3 +192,41 @@ export async function freePage(page: Page) {
     .getByRole('radio', { name: 'Free position', exact: true })
     .click();
 }
+
+/** A file a test drops from the computer. */
+export type DroppedFile = { name: string; mimeType: string; buffer: Buffer };
+
+/**
+ * Drags files from the computer over a target and drops them there, the way
+ * the browser does. `whileOver` runs while they are still over the target.
+ */
+export async function dropFiles(
+  target: Locator,
+  files: DroppedFile[],
+  whileOver?: () => Promise<void>,
+) {
+  const dataTransfer = await target.page().evaluateHandle(
+    (items) => {
+      const transfer = new DataTransfer();
+
+      for (const item of items) {
+        const bytes = Uint8Array.from(atob(item.base64), (character) =>
+          character.charCodeAt(0),
+        );
+        transfer.items.add(new File([bytes], item.name, { type: item.type }));
+      }
+
+      return transfer;
+    },
+    files.map((file) => ({
+      name: file.name,
+      type: file.mimeType,
+      base64: file.buffer.toString('base64'),
+    })),
+  );
+
+  await target.dispatchEvent('dragenter', { dataTransfer });
+  await target.dispatchEvent('dragover', { dataTransfer });
+  await whileOver?.();
+  await target.dispatchEvent('drop', { dataTransfer });
+}

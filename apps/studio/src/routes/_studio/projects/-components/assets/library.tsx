@@ -14,6 +14,7 @@ import { Input } from '@texivora/ui/components/input';
 import { cn } from '@texivora/ui/lib/utils';
 import { Upload } from 'lucide-react';
 import { type ComponentProps, useRef } from 'react';
+import { useDropzone } from 'react-dropzone';
 import { notify } from '../../../-utils/notify';
 import { assetTypes } from '../../-utils/asset-files';
 import {
@@ -62,22 +63,19 @@ export function AssetTile({
 }
 
 /**
- * Picks image files and uploads them one after another, reporting how many
- * were added and why any were not.
+ * Uploads image files one after another, then reports how many were added and
+ * why any were not. Resolves with the images that were added.
  */
-export function AssetUploadButton({
-  projectId,
-  ...props
-}: ComponentProps<typeof Button> & { projectId: string }) {
-  const input = useRef<HTMLInputElement>(null);
+export function useAssetUpload(projectId: string) {
   const upload = useMutation(uploadAssetMutationOptions(projectId));
 
   async function uploadFiles(files: File[]) {
     const failures: string[] = [];
+    const added: ProjectAsset[] = [];
 
     for (const file of files) {
       try {
-        await upload.mutateAsync({ projectId, file });
+        added.push(await upload.mutateAsync({ projectId, file }));
       } catch (error) {
         failures.push(
           `${file.name}: ${error instanceof Error ? error.message : 'Unable to upload the image.'}`,
@@ -85,19 +83,35 @@ export function AssetUploadButton({
       }
     }
 
-    const added = files.length - failures.length;
-
     if (failures.length === 0) {
-      notify.success(added === 1 ? 'Image added' : `${added} images added`);
+      notify.success(
+        added.length === 1 ? 'Image added' : `${added.length} images added`,
+      );
     } else {
       notify.error(
-        added > 0
-          ? `${added} of ${files.length} images added`
+        added.length > 0
+          ? `${added.length} of ${files.length} images added`
           : 'Unable to add the image',
         failures.join(' '),
       );
     }
+
+    return added;
   }
+
+  return { uploadFiles, pending: upload.isPending };
+}
+
+/** Opens the file picker for image files and hands over the chosen ones. */
+export function AssetUploadButton({
+  onFiles,
+  pending,
+  ...props
+}: ComponentProps<typeof Button> & {
+  onFiles: (files: File[]) => void;
+  pending: boolean;
+}) {
+  const input = useRef<HTMLInputElement>(null);
 
   return (
     <>
@@ -113,21 +127,60 @@ export function AssetUploadButton({
           event.target.value = '';
 
           if (files.length > 0) {
-            void uploadFiles(files);
+            onFiles(files);
           }
         }}
       />
       <Button
         type='button'
         size='sm'
-        disabled={upload.isPending}
+        disabled={pending}
         onClick={() => input.current?.click()}
         {...props}
       >
         <Upload />
-        {upload.isPending ? 'Uploading…' : 'Upload images'}
+        {pending ? 'Uploading…' : 'Upload images'}
       </Button>
     </>
+  );
+}
+
+/**
+ * An area that takes image files dropped from the computer, outlined while
+ * files are dragged over it.
+ */
+export function AssetDropZone({
+  onFiles,
+  disabled,
+  className,
+  children,
+}: ComponentProps<'div'> & {
+  onFiles: (files: File[]) => void;
+  disabled?: boolean;
+}) {
+  const { getRootProps, isDragActive } = useDropzone({
+    onDrop: (files) => {
+      if (files.length > 0) {
+        onFiles(files);
+      }
+    },
+    disabled: disabled ?? false,
+    noClick: true,
+    noKeyboard: true,
+  });
+
+  return (
+    <div {...getRootProps({ className: cn('relative', className) })}>
+      {children}
+      {isDragActive && (
+        <div
+          data-testid='asset-drop-target'
+          className='pointer-events-none absolute inset-2 flex items-center justify-center rounded-lg border-2 border-dashed border-primary bg-primary/5 text-sm font-medium text-primary'
+        >
+          Drop images to add them to the library
+        </div>
+      )}
+    </div>
   );
 }
 

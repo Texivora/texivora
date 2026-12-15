@@ -4,6 +4,15 @@ import { deleteAsset, listAssets } from '../../../../server/functions';
 import { fileProblem } from './asset-files';
 
 const uploadError = z.object({ message: z.string() });
+const uploaded = z.object({
+  id: z.string(),
+  name: z.string(),
+  contentType: z.string(),
+  size: z.number(),
+  width: z.number(),
+  height: z.number(),
+  createdAt: z.coerce.date(),
+});
 
 export type ProjectAsset = Awaited<ReturnType<typeof listAssets>>[number];
 
@@ -44,6 +53,8 @@ async function uploadAsset({
       body.success ? body.data.message : 'Unable to upload the image.',
     );
   }
+
+  return uploaded.parse(await response.json());
 }
 
 export function uploadAssetMutationOptions(projectId: string) {

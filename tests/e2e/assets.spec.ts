@@ -3,6 +3,7 @@ import {
   createAccount,
   createApplication,
   createWorkspace,
+  dropFiles,
   showProjectTools,
 } from './helpers';
 
@@ -34,13 +35,33 @@ test('an owner uploads images to the project library and deletes one', async ({
     .getByRole('complementary', { name: 'Project tools', exact: true })
     .getByRole('link', { name: 'Assets', exact: true })
     .click();
-  await expect(page.getByText('No images yet', { exact: true })).toBeVisible();
+  const empty = page.getByText('No images yet', { exact: true });
+  await expect(empty).toBeVisible();
 
-  await page.getByLabel('Image files').setInputFiles([
-    { name: 'Logo.png', mimeType: 'image/png', buffer: png },
-    { name: 'Spinner.gif', mimeType: 'image/gif', buffer: gif },
-  ]);
+  // The empty library sits in the middle of the page, both ways.
+  const zone = page.getByRole('presentation').filter({ has: empty });
+  const zoneBox = (await zone.boundingBox())!;
+  const emptyBox = (await empty.boundingBox())!;
+  expect(
+    Math.abs(emptyBox.x + emptyBox.width / 2 - (zoneBox.x + zoneBox.width / 2)),
+  ).toBeLessThan(2);
+  expect(
+    Math.abs(
+      emptyBox.y + emptyBox.height / 2 - (zoneBox.y + zoneBox.height / 2),
+    ),
+  ).toBeLessThan(80);
+
+  // Image files dropped from the computer join the library.
+  await dropFiles(
+    empty,
+    [
+      { name: 'Logo.png', mimeType: 'image/png', buffer: png },
+      { name: 'Spinner.gif', mimeType: 'image/gif', buffer: gif },
+    ],
+    () => expect(page.getByTestId('asset-drop-target')).toBeVisible(),
+  );
   await expect(page.getByText('2 images added', { exact: true })).toBeVisible();
+  await expect(page.getByTestId('asset-drop-target')).toHaveCount(0);
 
   const images = page.getByRole('list', { name: 'Images' });
   await expect(images.getByRole('listitem')).toHaveCount(2);

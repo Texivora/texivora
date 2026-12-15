@@ -14,9 +14,11 @@ import { useState } from 'react';
 import { applicationQueryOptions } from '../-utils/queries';
 import {
   AssetDeletion,
+  AssetDropZone,
   AssetGrid,
   AssetTile,
   AssetUploadButton,
+  useAssetUpload,
 } from './-components/assets/library';
 import { assetRule, assetUrl, formatBytes } from './-utils/asset-files';
 import { assetsQueryOptions, type ProjectAsset } from './-utils/assets';
@@ -43,14 +45,24 @@ function Assets() {
   );
   const assets = useQuery(assetsQueryOptions(projectId));
   const [deleting, setDeleting] = useState<ProjectAsset>();
+  const { uploadFiles, pending } = useAssetUpload(projectId);
 
   return (
     <div className='flex h-full min-h-0 flex-col'>
       <div className='flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2'>
         <h1 className='mr-auto text-sm font-semibold'>Assets</h1>
-        {canManage && <AssetUploadButton projectId={projectId} />}
+        {canManage && (
+          <AssetUploadButton
+            pending={pending}
+            onFiles={(files) => void uploadFiles(files)}
+          />
+        )}
       </div>
-      <div className='min-h-0 flex-1 overflow-auto p-4'>
+      <AssetDropZone
+        className='flex min-h-0 flex-1 flex-col overflow-auto p-4'
+        disabled={!canManage || pending}
+        onFiles={(files) => void uploadFiles(files)}
+      >
         {assets.isPending ? (
           <p className='flex items-center gap-2 text-sm text-muted-foreground'>
             <Spinner /> Loading images
@@ -75,7 +87,7 @@ function Assets() {
               <EmptyTitle>No images yet</EmptyTitle>
               <EmptyDescription>
                 {canManage
-                  ? `Upload a ${assetRule}. Every app in this project can use it.`
+                  ? `Upload or drop a ${assetRule}. Every app in this project can use it.`
                   : 'The project’s owners have not uploaded any images.'}
               </EmptyDescription>
             </EmptyHeader>
@@ -111,7 +123,7 @@ function Assets() {
             ))}
           </AssetGrid>
         )}
-      </div>
+      </AssetDropZone>
       <AssetDeletion
         projectId={projectId}
         asset={deleting}
