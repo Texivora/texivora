@@ -40,7 +40,6 @@ test('an owner drops, picks and drags images onto a page and publishes them', as
     [{ name: 'Logo.png', mimeType: 'image/png', buffer: png }],
     () => expect(canvas).toHaveAttribute('data-image-drop', ''),
   );
-  await expect(page.getByText('Image added', { exact: true })).toBeVisible();
   await expect(images).toHaveCount(1);
   await expect(canvas).not.toHaveAttribute('data-image-drop');
   await expect.poll(() => naturalWidth(images.locator('img'))).toBe(2);
@@ -93,12 +92,40 @@ test('an owner drops, picks and drags images onto a page and publishes them', as
     .getByRole('complementary', { name: 'Project tools', exact: true })
     .getByRole('link', { name: 'Assets', exact: true })
     .click();
-  await page.getByRole('button', { name: 'Delete Logo' }).click();
-  const deletion = page.getByRole('alertdialog', { name: 'Delete Logo?' });
-  await deletion.getByRole('button', { name: 'Delete image' }).click();
+  // A used image wears a link badge that names its pages on hover.
+  const usage = page.getByRole('button', { name: 'Used on 1 page' });
+  await usage.hover();
+  const usedOn = page.getByRole('list', { name: 'Pages using this image' });
+  await expect(usedOn.getByRole('link', { name: 'Home' })).toHaveAttribute(
+    'href',
+    /\/apps\/[^/]+\/pages\/[^/]+$/,
+  );
+  await page.mouse.move(0, 0);
+  await expect(usedOn).toHaveCount(0);
+
+  // The preview names them too.
+  await page.getByRole('link', { name: 'Preview Logo' }).click();
+  const preview = page.getByRole('dialog', { name: 'Logo' });
   await expect(
-    deletion.getByText('A page still shows this image: Home.', {
-      exact: false,
-    }),
+    preview.getByText('Used on 1 page', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    preview
+      .getByRole('list', { name: 'Pages using this image' })
+      .getByRole('link', { name: 'Home' }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+
+  await page.getByRole('button', { name: 'Delete Logo' }).click();
+  await page.getByRole('button', { name: 'Confirm deleting Logo' }).click();
+  // The refusal is the one thing worth a toast; the image stays.
+  await expect(
+    page.getByText('Unable to delete Logo', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByText('A page still shows this image: Home.', { exact: false }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Delete Logo', exact: true }),
   ).toBeVisible();
 });

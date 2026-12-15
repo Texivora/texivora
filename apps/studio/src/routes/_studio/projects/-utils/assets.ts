@@ -20,7 +20,9 @@ export function assetsQueryOptions(projectId: string) {
   return {
     queryKey: ['assets', projectId],
     queryFn: () => listAssets({ data: { projectId } }),
-    staleTime: 30_000,
+    // Each image names the pages that show it, which any page edit can
+    // change, so the library reads it again each time it opens.
+    staleTime: 0,
   };
 }
 
@@ -57,8 +59,14 @@ async function uploadAsset({
   return uploaded.parse(await response.json());
 }
 
+/** Identifies a project's uploads, so the library can show them as they run. */
+export function uploadAssetKey(projectId: string) {
+  return ['assets', projectId, 'upload'];
+}
+
 export function uploadAssetMutationOptions(projectId: string) {
   return mutationOptions({
+    mutationKey: uploadAssetKey(projectId),
     mutationFn: uploadAsset,
     onSettled: (_data, _error, _variables, _result, { client }) =>
       client.invalidateQueries({

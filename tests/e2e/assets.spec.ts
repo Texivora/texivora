@@ -51,6 +51,20 @@ test('an owner uploads images to the project library and deletes one', async ({
     ),
   ).toBeLessThan(80);
 
+  // Uploads are slow here, so their tiles show while they run.
+  let releaseUploads = () => {};
+
+  const uploadsHeld = new Promise<void>((resolve) => {
+    releaseUploads = resolve;
+  });
+  await page.route(/\/api\/projects\/[^/]+\/assets/, async (route) => {
+    if (route.request().method() === 'POST') {
+      await uploadsHeld;
+    }
+
+    await route.continue();
+  });
+
   // Image files dropped from the computer join the library.
   await dropFiles(
     empty,
@@ -60,10 +74,20 @@ test('an owner uploads images to the project library and deletes one', async ({
     ],
     () => expect(page.getByTestId('asset-drop-target')).toBeVisible(),
   );
-  await expect(page.getByText('2 images added', { exact: true })).toBeVisible();
   await expect(page.getByTestId('asset-drop-target')).toHaveCount(0);
-
   const images = page.getByRole('list', { name: 'Images' });
+  await expect(
+    images.getByRole('listitem', { name: 'Uploading Logo.png', exact: true }),
+  ).toBeVisible();
+  await expect(
+    images.getByRole('listitem', { name: 'Uploading Spinner.gif' }),
+  ).toBeVisible();
+  releaseUploads();
+
+  // Added images need no toast: they are in the library.
+  await expect(
+    images.getByRole('listitem', { name: /^Uploading/ }),
+  ).toHaveCount(0);
   await expect(images.getByRole('listitem')).toHaveCount(2);
   await expect(images.getByText('2 × 1 · 74 bytes')).toBeVisible();
   // The preview loads through the authorized asset route.
@@ -86,10 +110,90 @@ test('an owner uploads images to the project library and deletes one', async ({
   ).toBeVisible();
   await expect(images.getByRole('listitem')).toHaveCount(2);
 
+  // Clicking an image previews it, and the address names the image.
+  await images.getByRole('link', { name: 'Preview Logo', exact: true }).click();
+  const preview = page.getByRole('dialog', { name: 'Logo', exact: true });
+  await expect(preview.getByRole('img', { name: 'Logo' })).toBeVisible();
+  await expect(preview).toContainText('2 × 1 · 74 bytes');
+  await expect(page).toHaveURL(/[?&]preview=/);
+  await expect(
+    preview.getByRole('link', { name: 'Download', exact: true }),
+  ).toHaveAttribute('download', 'Logo');
+  await expect(
+    preview.getByRole('button', { name: 'Delete Logo', exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(preview).toHaveCount(0);
+  await expect(page).not.toHaveURL(/preview=/);
+
+  // The buttons and the arrow keys step through the images, in grid order.
+  const cards = images.getByRole('link', { name: /^Preview / });
+  const first = (await cards.nth(0).getAttribute('aria-label'))!.slice(8);
+  const second = (await cards.nth(1).getAttribute('aria-label'))!.slice(8);
+  await cards.nth(0).click();
+  const stepper = page.getByRole('dialog');
+  await expect(stepper).toHaveAccessibleName(first);
+  await expect(stepper).toContainText('1 of 2');
+  await expect(
+    stepper.getByRole('button', { name: 'Previous image' }),
+  ).toBeDisabled();
+  await stepper.getByRole('button', { name: 'Next image' }).click();
+  await expect(stepper).toHaveAccessibleName(second);
+  await expect(
+    stepper.getByRole('button', { name: 'Next image' }),
+  ).toBeDisabled();
+  await page.keyboard.press('ArrowRight');
+  await expect(stepper).toHaveAccessibleName(second);
+  await page.keyboard.press('ArrowLeft');
+  await expect(stepper).toHaveAccessibleName(first);
+  await page.keyboard.press('Escape');
+  await expect(stepper).toHaveCount(0);
+
+  // An address naming an image the library lacks says so.
+  const library = page.url();
+  await page.goto(`${library}?preview=missing`);
+  const missing = page.getByRole('dialog', { name: 'Image not found' });
+  await expect(missing).toBeVisible();
+  await missing
+    .getByRole('button', { name: 'Back to the library', exact: true })
+    .click();
+  await expect(missing).toHaveCount(0);
+  await expect(images.getByRole('listitem')).toHaveCount(2);
+
+  // The library opens in a tab of its own, named after it.
+  await showProjectTools(page);
+  await page
+    .getByRole('complementary', { name: 'Project tools', exact: true })
+    .getByRole('link', { name: 'Assets', exact: true })
+    .click({ button: 'right' });
+  await page
+    .getByRole('menuitem', { name: 'Open in new tab', exact: true })
+    .click();
+  const assetsTabs = page.getByRole('tab', { name: /^Assets/ });
+  await expect(assetsTabs).toHaveCount(2);
+  await expect(assetsTabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+
+  // Right-clicking an image offers its actions.
+  await images
+    .getByRole('link', { name: 'Preview Spinner', exact: true })
+    .click({ button: 'right' });
+  const menu = page.getByRole('menu');
+  await expect(menu.getByRole('menuitem', { name: 'Preview' })).toBeVisible();
+  await expect(
+    menu.getByRole('menuitem', { name: 'Download' }),
+  ).toHaveAttribute('download', 'Spinner');
+  await menu.getByRole('menuitem', { name: 'Delete' }).click();
+
+  // Deleting asks again on the card itself, not in a dialog.
+  const confirm = images.getByRole('button', {
+    name: 'Confirm deleting Spinner',
+  });
+  await expect(confirm).toBeFocused();
+  await images.getByRole('button', { name: 'Keep the image' }).click();
+  await expect(confirm).toHaveCount(0);
   await images.getByRole('button', { name: 'Delete Spinner' }).click();
-  const dialog = page.getByRole('alertdialog', { name: 'Delete Spinner?' });
-  await dialog.getByRole('button', { name: 'Delete image' }).click();
-  await expect(dialog).toHaveCount(0);
+  await confirm.click();
+  await expect(page.getByRole('alertdialog')).toHaveCount(0);
   await expect(images.getByRole('listitem')).toHaveCount(1);
   await expect(images.getByText('Logo', { exact: true })).toBeVisible();
 });

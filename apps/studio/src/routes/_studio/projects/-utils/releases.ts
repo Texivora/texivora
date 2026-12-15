@@ -1,3 +1,4 @@
+import { queryOptions } from '@tanstack/react-query';
 import { releaseSiteLabel } from '@texivora/kernel';
 import { listReleases, readRelease } from '../../../../server/functions';
 
@@ -21,11 +22,11 @@ export function releasesQueryOptions(
   partId: string,
   limit = recentReleaseCount,
 ) {
-  return {
+  return queryOptions({
     queryKey: ['releases', projectId, partId, limit],
     queryFn: () => listReleases({ data: { projectId, partId, limit } }),
     staleTime: 0,
-  };
+  });
 }
 
 /** Every release list of a project's apps, to refresh after publishing changes. */
@@ -39,11 +40,11 @@ export function releaseFilesQueryOptions(
   partId: string,
   releaseId: string,
 ) {
-  return {
+  return queryOptions({
     queryKey: ['release-files', projectId, partId, releaseId],
     queryFn: () => readRelease({ data: { projectId, partId, releaseId } }),
     staleTime: Number.POSITIVE_INFINITY,
-  };
+  });
 }
 
 /** The address that serves one release, or undefined when it has none. */

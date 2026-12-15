@@ -732,12 +732,34 @@ it('publishes a copy of each image the pages show, which outlives the library', 
     code: 'asset_in_use',
     details: { pages: ['Home'] },
   });
+  // The library names the pages that show each image.
+  const usedOn = Object.fromEntries(
+    (await assets.listAssets(project.id)).map((asset) => [
+      asset.name,
+      asset.usedOn,
+    ]),
+  );
+  expect(usedOn).toEqual({
+    Team: [
+      expect.objectContaining({
+        page: 'Home',
+        partId: project.id,
+        pageId: expect.any(String),
+      }),
+    ],
+    Unused: [],
+  });
 
   // Once no page shows it, it can go, and the release keeps its copy.
   await pages.savePage(project.id, project.id, project.id, 2, {
     name: 'Home',
     document: createPageDocument(),
   });
+  expect(
+    (await assets.listAssets(project.id)).every(
+      (asset) => asset.usedOn.length === 0,
+    ),
+  ).toBe(true);
   await assets.deleteAsset(project.id, image.id);
   expect(
     await bucket.head(releaseKey(project.id, release.id, path)),

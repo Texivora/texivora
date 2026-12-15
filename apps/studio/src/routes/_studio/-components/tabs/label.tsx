@@ -1,8 +1,19 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { partNames } from '@texivora/kernel';
-import { Folder, History, Layers, LayoutGrid, Palette } from 'lucide-react';
+import {
+  Folder,
+  History,
+  ImageIcon,
+  Layers,
+  LayoutGrid,
+  Palette,
+} from 'lucide-react';
 import type { ReactNode } from 'react';
-import type { listProjects } from '../../../../server/functions';
+import type {
+  listPages,
+  listProjects,
+  listReleases,
+} from '../../../../server/functions';
 import {
   applicationQueryOptions,
   workspaceQueryOptions,
@@ -43,6 +54,67 @@ function partKey(resource: TabResource) {
 
 function releaseTitle(number: number | undefined) {
   return number === undefined ? 'Releases' : `Release #${number}`;
+}
+
+function getMetaData(options: {
+  resource: TabResource;
+  pages: Awaited<ReturnType<typeof listPages>> | undefined;
+  releases: Awaited<ReturnType<typeof listReleases>>['releases'] | undefined;
+  part: Project['parts'][number] | undefined;
+}) {
+  const { resource, pages, releases, part } = options;
+  const { kind } = resource;
+  const app = part ? partNames[part.kind] : undefined;
+  const appDescription = part?.name ?? app ?? 'an app';
+
+  switch (kind) {
+    case 'page': {
+      const page = pages?.find(({ id }) => id === resource.pageId);
+
+      return {
+        title: page?.name,
+        description: `Page in ${appDescription}`,
+      };
+    }
+
+    case 'releases': {
+      const release = releases?.find(({ id }) => id === resource.releaseId);
+
+      return {
+        title: releaseTitle(release?.number),
+        description: `${resource.releaseId ? 'Release' : 'Releases'} of ${appDescription}`,
+      };
+    }
+
+    case 'app': {
+      return { title: part?.name, description: app };
+    }
+
+    case 'assets': {
+      return { title: 'Assets', description: 'Project images' };
+    }
+
+    case 'theme': {
+      return { title: 'Theme', description: 'Project theme' };
+    }
+
+    // A project or a workspace is named after itself, by the caller.
+    case 'project': {
+      return { title: undefined, description: 'Project' };
+    }
+
+    case 'workspace': {
+      return { title: undefined, description: 'Workspace' };
+    }
+
+    case 'workspaces': {
+      return { title: 'Workspaces', description: undefined };
+    }
+
+    case 'projects': {
+      return { title: 'Projects', description: undefined };
+    }
+  }
 }
 
 /**
@@ -99,44 +171,16 @@ export function useResourceLabels(hrefs: string[]): ResourceLabel[] {
     const part = project?.parts.find(
       (item) => 'partId' in resource && item.id === resource.partId,
     );
-    const app = part ? partNames[part.kind] : undefined;
     const PartIcon = part ? partDetails[part.kind].icon : undefined;
-    const title =
-      resource.kind === 'page'
-        ? pages[pageParts.indexOf(key ?? '')]?.data?.find(
-            (page) => page.id === resource.pageId,
-          )?.name
-        : resource.kind === 'releases'
-          ? releaseTitle(
-              releases[releaseParts.indexOf(key ?? '')]?.data?.releases.find(
-                (release) => release.id === resource.releaseId,
-              )?.number,
-            )
-          : resource.kind === 'app'
-            ? part?.name
-            : resource.kind === 'theme'
-              ? 'Theme'
-              : resource.kind === 'workspaces'
-                ? 'Workspaces'
-                : resource.kind === 'projects'
-                  ? 'Projects'
-                  : undefined;
+    const { title, description } = getMetaData({
+      resource,
+      pages: pages[pageParts.indexOf(key ?? '')]?.data,
+      releases: releases[releaseParts.indexOf(key ?? '')]?.data?.releases,
+      part,
+    });
+
     // A project's own route has no resource of its own to name.
     const name = title ?? project?.name ?? workspace?.name ?? 'Loading';
-    const description =
-      resource.kind === 'page'
-        ? `Page in ${part?.name ?? app ?? 'an app'}`
-        : resource.kind === 'releases'
-          ? `${resource.releaseId ? 'Release' : 'Releases'} of ${part?.name ?? app ?? 'an app'}`
-          : resource.kind === 'app'
-            ? app
-            : resource.kind === 'theme'
-              ? 'Project theme'
-              : resource.kind === 'project'
-                ? 'Project'
-                : resource.kind === 'workspace'
-                  ? 'Workspace'
-                  : undefined;
 
     return {
       name,
@@ -157,6 +201,8 @@ export function useResourceLabels(hrefs: string[]): ResourceLabel[] {
           <History className='size-3.5 shrink-0' />
         ) : resource.kind === 'theme' ? (
           <Palette className='size-3.5 shrink-0' />
+        ) : resource.kind === 'assets' ? (
+          <ImageIcon className='size-3.5 shrink-0' />
         ) : PartIcon ? (
           <PartIcon className='size-3.5 shrink-0' />
         ) : project ? (

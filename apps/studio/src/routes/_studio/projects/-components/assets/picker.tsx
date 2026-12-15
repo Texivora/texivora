@@ -19,7 +19,9 @@ import { AssetGrid, AssetUploadButton, useAssetUpload } from './library';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
-function placed(asset: ProjectAsset): DraggedAsset {
+function placed(
+  asset: Pick<ProjectAsset, 'id' | 'name' | 'width' | 'height'>,
+): DraggedAsset {
   return {
     assetId: asset.id,
     name: asset.name,

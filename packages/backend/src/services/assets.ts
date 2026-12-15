@@ -88,15 +88,20 @@ const makeAssets = Effect.gen(function* () {
       );
   }
 
-  // The saved pages of the project, in any of its apps, that show an image.
-  const pagesShowing = Effect.fnUntraced(function* (
+  /**
+   * The saved pages of the project, in any of its apps, with the images each
+   * shows. Only pages that mention an image, or `assetId` when given, are
+   * read.
+   */
+  const pageImages = Effect.fnUntraced(function* (
     projectId: string,
-    assetId: string,
+    assetId?: string,
   ) {
     const rows = yield* database.query(() =>
       db
         .select({
-          name: projectPages.name,
+          pageId: projectPages.id,
+          page: projectPages.name,
           app: projectParts.name,
           partId: projectPages.partId,
           document: pageRevisions.document,
@@ -115,41 +120,71 @@ const makeAssets = Effect.gen(function* () {
           and(
             eq(projectPages.applicationId, projectId),
             isNull(projectPages.deletedAt),
-            // Only pages that mention the image are read.
-            sql`instr(${pageRevisions.document}, ${assetId}) > 0`,
+            sql`instr(${pageRevisions.document}, ${assetId ?? '"assetId"'}) > 0`,
           ),
-        ),
+        )
+        .orderBy(projectParts.name, projectPages.name),
     );
-    const documents = yield* Effect.forEach(rows, (row) =>
-      parseInput(pageDocument, JSON.parse(row.document)),
+
+    return yield* Effect.forEach(rows, ({ document, partId, ...row }) =>
+      parseInput(pageDocument, JSON.parse(document)).pipe(
+        Effect.map((parsed) => ({
+          ...row,
+          // Pages from before projects had apps belong to its first Web
+          // app, which shares the project's ID.
+          partId: partId ?? projectId,
+          assetIds: pageAssetIds(parsed),
+        })),
+      ),
+    );
+  });
+
+  // The names of the saved pages that show an image, for refusing its delete.
+  const pagesShowing = Effect.fnUntraced(function* (
+    projectId: string,
+    assetId: string,
+  ) {
+    const pages = (yield* pageImages(projectId, assetId)).filter((page) =>
+      page.assetIds.includes(assetId),
     );
     // Pages of different apps can share a name, so name the app when the
     // project has more than one.
-    const apps = new Set(rows.map((row) => row.partId));
+    const apps = new Set(pages.map((page) => page.partId));
 
-    return rows
-      .filter((_, index) => pageAssetIds(documents[index]!).includes(assetId))
-      .map((row) =>
-        apps.size > 1 && row.app ? `${row.app} / ${row.name}` : row.name,
-      );
+    return pages.map((page) =>
+      apps.size > 1 && page.app ? `${page.app} / ${page.page}` : page.page,
+    );
   });
 
-  /** The project's images, newest first, for anyone who can read it. */
+  /**
+   * The project's images, newest first, each with the saved pages that show
+   * it, for anyone who can read the project.
+   */
   const listAssets = Effect.fnUntraced(function* (projectId: string) {
     yield* applications.requireApplication(projectId, 'read');
+    const [assets, pages] = yield* Effect.all([
+      database.query(() =>
+        db
+          .select(assetColumns)
+          .from(projectAssets)
+          .where(
+            and(
+              eq(projectAssets.applicationId, projectId),
+              isNull(projectAssets.deletedAt),
+            ),
+          )
+          .orderBy(desc(projectAssets.createdAt), desc(projectAssets.id)),
+      ),
+      pageImages(projectId),
+    ]);
 
-    return yield* database.query(() =>
-      db
-        .select(assetColumns)
-        .from(projectAssets)
-        .where(
-          and(
-            eq(projectAssets.applicationId, projectId),
-            isNull(projectAssets.deletedAt),
-          ),
-        )
-        .orderBy(desc(projectAssets.createdAt), desc(projectAssets.id)),
-    );
+    // Each image with the saved pages that show it.
+    return assets.map((asset) => ({
+      ...asset,
+      usedOn: pages.flatMap(({ assetIds, ...page }) =>
+        assetIds.includes(asset.id) ? [page] : [],
+      ),
+    }));
   });
 
   /** An image's stored bytes, for anyone who can read the project. */

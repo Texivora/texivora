@@ -1,15 +1,9 @@
-import { useMutation } from '@tanstack/react-query';
-import { getRouteApi } from '@tanstack/react-router';
 import {
-  AlertDialog,
-  AlertDialogAction,
-  AlertDialogCancel,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogFooter,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from '@texivora/ui/components/alert-dialog';
+  useIsMutating,
+  useMutation,
+  useMutationState,
+} from '@tanstack/react-query';
+import { getRouteApi } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import { Input } from '@texivora/ui/components/input';
 import { cn } from '@texivora/ui/lib/utils';
@@ -19,8 +13,7 @@ import { useDropzone } from 'react-dropzone';
 import { notify } from '../../../-utils/notify';
 import { assetTypes } from '../../-utils/asset-files';
 import {
-  deleteAssetMutationOptions,
-  type ProjectAsset,
+  uploadAssetKey,
   uploadAssetMutationOptions,
 } from '../../-utils/assets';
 
@@ -39,59 +32,60 @@ export function AssetGrid({ className, ...props }: ComponentProps<'ul'>) {
   );
 }
 
-/** One image: its preview, then whatever the caller puts below it. */
-export function AssetTile({
-  src,
-  name,
-  className,
-  children,
-  ...props
-}: ComponentProps<'li'> & { src: string; name: string }) {
+/** One image's card: its preview, then whatever the caller puts below it. */
+export function AssetTile({ className, ...props }: ComponentProps<'li'>) {
   return (
     <li
       className={cn('overflow-hidden rounded-lg border bg-card', className)}
       {...props}
-    >
-      <div className='flex aspect-square items-center justify-center bg-[repeating-conic-gradient(var(--color-muted)_0_25%,transparent_0_50%)] bg-size-[16px_16px]'>
-        <img
-          src={src}
-          alt={name}
-          loading='lazy'
-          className='max-h-full max-w-full object-contain'
-        />
-      </div>
-      {children}
-    </li>
+    />
+  );
+}
+
+/** The square, checkered area an image's preview sits on. */
+export function AssetTileMedia({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      className={cn(
+        'relative flex aspect-square items-center justify-center bg-[repeating-conic-gradient(var(--color-muted)_0_25%,transparent_0_50%)] bg-size-[16px_16px]',
+        className,
+      )}
+      {...props}
+    />
   );
 }
 
 /**
- * Uploads image files one after another, then reports how many were added and
- * why any were not. Resolves with the images that were added.
+ * Uploads image files side by side. Only failures are reported, because the
+ * added images appear in the library. Resolves with the images that were
+ * added.
  */
 export function useAssetUpload() {
   const { projectId } = projectRoute.useParams();
   const upload = useMutation(uploadAssetMutationOptions(projectId));
+  const uploading = useIsMutating({ mutationKey: uploadAssetKey(projectId) });
 
   async function uploadFiles(files: File[]) {
-    const failures: string[] = [];
-    const added: ProjectAsset[] = [];
-
-    for (const file of files) {
-      try {
-        added.push(await upload.mutateAsync({ projectId, file }));
-      } catch (error) {
-        failures.push(
-          `${file.name}: ${error instanceof Error ? error.message : 'Unable to upload the image.'}`,
-        );
+    const results = await Promise.allSettled(
+      files.map((file) => upload.mutateAsync({ projectId, file })),
+    );
+    const added = results.flatMap((result) =>
+      result.status === 'fulfilled' ? [result.value] : [],
+    );
+    const failures = results.flatMap((result, index) => {
+      if (result.status === 'fulfilled') {
+        return [];
       }
-    }
 
-    if (failures.length === 0) {
-      notify.success(
-        added.length === 1 ? 'Image added' : `${added.length} images added`,
-      );
-    } else {
+      const reason =
+        result.reason instanceof Error
+          ? result.reason.message
+          : 'Unable to upload the image.';
+
+      return [`${files[index]?.name}: ${reason}`];
+    });
+
+    if (failures.length > 0) {
       notify.error(
         added.length > 0
           ? `${added.length} of ${files.length} images added`
@@ -103,7 +97,22 @@ export function useAssetUpload() {
     return added;
   }
 
-  return { uploadFiles, pending: upload.isPending };
+  return { uploadFiles, pending: uploading > 0 };
+}
+
+/** The files this project is uploading right now, newest first. */
+export function usePendingUploads() {
+  const { projectId } = projectRoute.useParams();
+
+  return useMutationState({
+    filters: { mutationKey: uploadAssetKey(projectId), status: 'pending' },
+    select: (mutation) => ({
+      id: mutation.mutationId,
+      file: (mutation.state.variables as { file: File } | undefined)?.file,
+    }),
+  })
+    .slice()
+    .reverse();
 }
 
 /** Opens the file picker for image files and hands over the chosen ones. */
@@ -185,67 +194,5 @@ export function AssetDropZone({
         </div>
       )}
     </div>
-  );
-}
-
-/** Confirms removing an image from the library. */
-export function AssetDeletion({
-  asset,
-  onOpenChange,
-}: {
-  asset: ProjectAsset | undefined;
-  onOpenChange: (open: boolean) => void;
-}) {
-  const { projectId } = projectRoute.useParams();
-  const mutation = useMutation({
-    ...deleteAssetMutationOptions(projectId),
-    onSuccess: () => {
-      onOpenChange(false);
-      notify.success('Image deleted');
-    },
-  });
-
-  return (
-    <AlertDialog
-      open={Boolean(asset)}
-      onOpenChange={(next) => {
-        if (!mutation.isPending) {
-          mutation.reset();
-          onOpenChange(next);
-        }
-      }}
-    >
-      <AlertDialogContent>
-        <AlertDialogHeader>
-          <AlertDialogTitle>Delete {asset?.name}?</AlertDialogTitle>
-          <AlertDialogDescription>
-            This removes the image from the project&apos;s library. Sites
-            already published with it keep showing it.
-          </AlertDialogDescription>
-        </AlertDialogHeader>
-        {mutation.isError && (
-          <p role='alert' className='text-sm text-destructive'>
-            {mutation.error.message}
-          </p>
-        )}
-        <AlertDialogFooter>
-          <AlertDialogCancel disabled={mutation.isPending}>
-            Cancel
-          </AlertDialogCancel>
-          <AlertDialogAction
-            disabled={mutation.isPending || !asset}
-            onClick={(event) => {
-              event.preventDefault();
-
-              if (asset) {
-                mutation.mutate({ data: { projectId, assetId: asset.id } });
-              }
-            }}
-          >
-            Delete image
-          </AlertDialogAction>
-        </AlertDialogFooter>
-      </AlertDialogContent>
-    </AlertDialog>
   );
 }

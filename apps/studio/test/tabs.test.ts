@@ -61,6 +61,11 @@ describe('Studio tab locations', () => {
       kind: 'theme',
       projectId: id,
     });
+    // The asset library is its own resource, so it gets its own tab.
+    expect(tabResource(`/projects/${id}/assets?preview=${id}`)).toEqual({
+      kind: 'assets',
+      projectId: id,
+    });
     expect(tabResource(`/workspaces/${id}`)).toEqual({
       kind: 'workspace',
       workspaceId: id,
