@@ -1,3 +1,4 @@
+import { adapts, adaptTheme } from './adapt';
 import type { PageAppearance } from './page-appearance';
 import { type PageDocument, type PageNode, withPageFrame } from './pages';
 import { type AppPartKind, appFrames } from './parts';
@@ -6,8 +7,15 @@ import {
   baseSizeClass,
   type NodeOverride,
   resolveDocument,
+  type SizeClass,
   sizeClassOrder,
 } from './size-classes';
+import {
+  type ProjectTheme,
+  paddingValue,
+  spacingValue,
+  typography,
+} from './theme';
 
 type AppearanceKey = keyof PageAppearance;
 type Layout = Extract<PageNode, { type: 'rectangle' }>['layout'];
@@ -18,12 +26,13 @@ export type AppPage = { id: string; document: PageDocument };
 
 /**
  * Something a copied page could not keep exactly: an element whose look in
- * some size class an override cannot express, or a link to a page that was
- * not copied with it, which is dropped.
+ * some size class an override cannot express, an element whose theme tokens
+ * the new app draws at other sizes, or a link to a page that was not copied
+ * with it, which is dropped.
  */
 export type CopyNote = {
   nodeId: string;
-  kind: 'sizeDifference' | 'droppedLink';
+  kind: 'sizeDifference' | 'themeSize' | 'droppedLink';
 };
 
 /** The fields an override replaces whole. */
@@ -53,6 +62,28 @@ export const clearedAppearance: Partial<Record<AppearanceKey, unknown>> = {
   opacity: 1,
   letterSpacing: 0,
 };
+
+/** What a combined shape is painted with while its colors are unset. */
+export const shapePaintDefaults = {
+  fill: '#e2e8f0',
+  borderColor: '#0f172a',
+} as const satisfies Partial<Record<AppearanceKey, string>>;
+
+/**
+ * What an element shows with an appearance field cleared, or undefined when
+ * the field has no such value. Combined shapes paint their own defaults.
+ */
+export function clearedValue(node: PageNode, field: AppearanceKey) {
+  if (
+    node.type === 'rectangle' &&
+    node.operation !== undefined &&
+    field in shapePaintDefaults
+  ) {
+    return shapePaintDefaults[field as keyof typeof shapePaintDefaults];
+  }
+
+  return clearedAppearance[field];
+}
 
 /** Font fields a text style replaces while it is set. */
 const textStyleFields = new Set<AppearanceKey>([
@@ -183,8 +214,8 @@ function overrideBetween(shown: PageNode, target: PageNode) {
       appearance[key] = wanted[key];
     } else if (wanted.textStyle !== undefined && textStyleFields.has(field)) {
       // The text style sets these where it applies.
-    } else if (clearedAppearance[field] !== undefined) {
-      appearance[key] = clearedAppearance[field];
+    } else if (clearedValue(target, field) !== undefined) {
+      appearance[key] = clearedValue(target, field);
     } else {
       lost = true;
     }
@@ -201,17 +232,78 @@ function overrideBetween(shown: PageNode, target: PageNode) {
   };
 }
 
+/** The theme a page is drawn with in a class: shrunk while it adapts. */
+function drawnTheme(
+  document: PageDocument,
+  size: SizeClass,
+  base: BaseSizeClass,
+  theme: ProjectTheme,
+) {
+  return adapts(document, size, base) ? adaptTheme(theme, size) : theme;
+}
+
+/** The sizes an element's theme tokens are drawn at, to compare two pages. */
+function tokenSizes(node: PageNode, theme: ProjectTheme) {
+  return {
+    fontSize: node.appearance?.textStyle
+      ? typography(node.appearance, theme).fontSize
+      : undefined,
+    ...(node.type === 'rectangle' && {
+      gap: spacingValue(node.layout.gap, theme),
+      padding: paddingValue(node.layout.padding, theme),
+    }),
+  };
+}
+
+/**
+ * The elements whose theme tokens the copy draws at other sizes than the
+ * original did in some class. Tokens keep their references, and the theme
+ * has one value per token, so such a change cannot be carried over.
+ */
+function themeSizeChanges(
+  original: PageDocument,
+  from: BaseSizeClass,
+  copy: PageDocument,
+  to: BaseSizeClass,
+  theme: ProjectTheme,
+) {
+  const changed = new Set<string>();
+
+  for (const size of sizeClassOrder(to)) {
+    const before = resolveDocument(original, size, from, theme).nodes;
+    const after = resolveDocument(copy, size, to, theme).nodes;
+    const beforeTheme = drawnTheme(original, size, from, theme);
+    const afterTheme = drawnTheme(copy, size, to, theme);
+
+    after.forEach((node, index) => {
+      const previous = before[index];
+
+      if (
+        previous &&
+        !same(tokenSizes(previous, beforeTheme), tokenSizes(node, afterTheme))
+      ) {
+        changed.add(node.id);
+      }
+    });
+  }
+
+  return changed;
+}
+
 /**
  * A page made for another base class. Its new base is how it looked in that
  * class, adaptation and overrides included, and each class further out gets
  * the overrides that keep how it looked there. A desktop page copied to a
  * phone app therefore looks the same in every class, but is edited from its
- * phone layout.
+ * phone layout. With the project's `theme`, the page is resolved as it is
+ * drawn, and elements whose theme tokens the new base draws at other sizes
+ * are noted.
  */
 export function rebasePage(
   document: PageDocument,
   from: BaseSizeClass,
   to: BaseSizeClass,
+  theme?: ProjectTheme,
 ): { document: PageDocument; notes: CopyNote[] } {
   if (from === to) {
     return { document, notes: [] };
@@ -221,14 +313,14 @@ export function rebasePage(
   const notes: CopyNote[] = [];
   let next: PageDocument = {
     ...document,
-    nodes: resolveDocument(document, to, from).nodes.map(
+    nodes: resolveDocument(document, to, from, theme).nodes.map(
       ({ overrides: _overrides, ...own }) => own as PageNode,
     ),
   };
 
   for (const size of order.slice(1)) {
-    const target = resolveDocument(document, size, from).nodes;
-    const shown = resolveDocument(next, size, to).nodes;
+    const target = resolveDocument(document, size, from, theme).nodes;
+    const shown = resolveDocument(next, size, to, theme).nodes;
 
     next = {
       ...next,
@@ -238,7 +330,12 @@ export function rebasePage(
           target[index]!,
         );
 
-        if (lost && !notes.some((note) => note.nodeId === node.id)) {
+        if (
+          lost &&
+          !notes.some(
+            (note) => note.nodeId === node.id && note.kind === 'sizeDifference',
+          )
+        ) {
           notes.push({ nodeId: node.id, kind: 'sizeDifference' });
         }
 
@@ -252,6 +349,12 @@ export function rebasePage(
     };
   }
 
+  if (theme) {
+    for (const nodeId of themeSizeChanges(document, from, next, to, theme)) {
+      notes.push({ nodeId, kind: 'themeSize' });
+    }
+  }
+
   return { document: next, notes };
 }
 
@@ -261,19 +364,22 @@ export function rebasePage(
  * copied pages pointing at their copies. `pageIds` maps each original page
  * to its copy; links to pages outside it are dropped and noted. Elements
  * keep their IDs, which are unique within a page, so section links, overrides
- * and theme token references carry over as they are.
+ * and theme token references carry over as they are. Pass the project's
+ * `theme` to note elements whose tokens the new app draws at other sizes.
  */
 export function copyAppPages(
   pages: AppPage[],
   from: AppPartKind,
   to: AppPartKind,
   pageIds: ReadonlyMap<string, string>,
+  theme?: ProjectTheme,
 ) {
   return pages.map((page) => {
     const rebased = rebasePage(
       page.document,
       baseSizeClass(from),
       baseSizeClass(to),
+      theme,
     );
     const notes = [...rebased.notes];
     const framed =

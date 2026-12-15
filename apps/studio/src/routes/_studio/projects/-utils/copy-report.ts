@@ -24,12 +24,18 @@ export function copyReport(pages: PageCopyNotes[]) {
       const sizes = page.notes.filter(
         (note) => note.kind === 'sizeDifference',
       ).length;
+      const themed = page.notes.filter(
+        (note) => note.kind === 'themeSize',
+      ).length;
       const parts = [
         links > 0
           ? `${plural(links, 'link', 'links')} to a page outside the app ${links === 1 ? 'was' : 'were'} removed`
           : undefined,
         sizes > 0
           ? `${plural(sizes, 'element looks', 'elements look')} slightly different on some sizes`
+          : undefined,
+        themed > 0
+          ? `${plural(themed, 'element uses', 'elements use')} theme text styles or spacing that this app draws at another size on some screens`
           : undefined,
       ].filter(Boolean);
 

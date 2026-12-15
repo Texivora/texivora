@@ -21,11 +21,14 @@ describe('copy report', () => {
         {
           pageId: 'about',
           pageName: 'About',
-          notes: [{ nodeId: 'd', kind: 'droppedLink' }],
+          notes: [
+            { nodeId: 'd', kind: 'droppedLink' },
+            { nodeId: 'e', kind: 'themeSize' },
+          ],
         },
       ]),
     ).toBe(
-      'Home: 1 link to a page outside the app was removed; 2 elements look slightly different on some sizes. About: 1 link to a page outside the app was removed.',
+      'Home: 1 link to a page outside the app was removed; 2 elements look slightly different on some sizes. About: 1 link to a page outside the app was removed; 1 element uses theme text styles or spacing that this app draws at another size on some screens.',
     );
   });
 });

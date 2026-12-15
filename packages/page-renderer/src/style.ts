@@ -8,6 +8,7 @@ import {
   type ProjectTheme,
   paddingValue,
   radiusValue,
+  shapePaintDefaults,
   spacingValue,
   typography,
 } from '@texivora/kernel';
@@ -245,9 +246,10 @@ export function childrenStyle(
  */
 export function shapePaint(node: PageNode) {
   return {
-    fill: colorStyle(node.appearance?.fill) ?? '#e2e8f0',
+    fill: colorStyle(node.appearance?.fill) ?? shapePaintDefaults.fill,
     stroke: node.appearance?.borderWidth
-      ? (colorStyle(node.appearance.borderColor) ?? '#0f172a')
+      ? (colorStyle(node.appearance.borderColor) ??
+        shapePaintDefaults.borderColor)
       : undefined,
     strokeWidth: node.appearance?.borderWidth || undefined,
   };

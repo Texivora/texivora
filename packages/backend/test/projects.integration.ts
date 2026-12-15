@@ -482,3 +482,90 @@ it('copies a web app into a mobile app with its pages linked to each other', asy
       ),
   ).toHaveLength(1);
 });
+
+it('refuses to copy an app from a project the owner does not own', async () => {
+  const owner = createProjects(db, ownerId);
+  const ownProject = await owner.createProject(workspaceId, {
+    name: 'Copy target',
+    description: '',
+    start: 'website',
+  });
+  const strangerWorkspace = await createManagement(
+    db,
+    strangerId,
+  ).saveWorkspace({ name: 'Another owner' });
+  const strangerProject = await createProjects(db, strangerId).createProject(
+    strangerWorkspace.id,
+    { name: 'Not yours', description: '', start: 'website' },
+  );
+  const parts = async () =>
+    db
+      .select()
+      .from(projectParts)
+      .where(eq(projectParts.applicationId, ownProject.id));
+  const before = await parts();
+
+  // The source app belongs to another owner's workspace.
+  await expect(
+    owner.copyPart(ownProject.id, {
+      sourcePartId: strangerProject.id,
+      kind: 'mobile',
+    }),
+  ).rejects.toMatchObject({ code: 'access_denied' });
+  // Nor can that owner copy into a project they do not own.
+  await expect(
+    createProjects(db, strangerId).copyPart(ownProject.id, {
+      sourcePartId: ownProject.id,
+      kind: 'mobile',
+    }),
+  ).rejects.toMatchObject({ code: 'access_denied' });
+  expect(await parts()).toEqual(before);
+});
+
+it('creates nothing when a copied page would outgrow the page size limit', async () => {
+  const owner = createProjects(db, ownerId);
+  const pages = createPages(db, ownerId);
+  const project = await owner.createProject(workspaceId, {
+    name: 'Large page',
+    description: '',
+    start: 'website',
+  });
+  const home = await pages.getPage(project.id, project.id, project.id);
+  const root = home.document.nodes[0]!;
+  // Wide text phones draw filling the screen, so the copy needs an override
+  // for each to stay wide on desktops.
+  const withText = (length: number) => ({
+    ...home.document,
+    nodes: [
+      root,
+      ...Array.from({ length: 99 }, (_, index) => ({
+        id: `text-${index}`,
+        parentId: root.id,
+        type: 'text' as const,
+        text: 'x'.repeat(length),
+        variant: 'paragraph' as const,
+        width: { mode: 'fixed' as const, value: 900 },
+        height: { mode: 'hug' as const },
+      })),
+    ],
+  });
+  let length = 1000;
+
+  while (JSON.stringify(withText(length + 10)).length < 129000) {
+    length += 10;
+  }
+
+  await pages.savePage(project.id, project.id, project.id, 1, {
+    name: 'Home',
+    document: withText(length),
+  });
+  await expect(
+    owner.copyPart(project.id, { sourcePartId: project.id, kind: 'mobile' }),
+  ).rejects.toMatchObject({ _tag: 'InvalidInputError' });
+  expect(
+    await db
+      .select()
+      .from(projectParts)
+      .where(eq(projectParts.applicationId, project.id)),
+  ).toHaveLength(1);
+});

@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
+import { adapts, adaptTheme } from './adapt';
 import { copyAppPages, rebasePage } from './copy-app';
 import {
   createPageDocument,
@@ -8,6 +9,7 @@ import {
   withPageFrame,
 } from './pages';
 import { resolveDocument, type SizeClass } from './size-classes';
+import { spacingValue, starterTheme, typography } from './theme';
 
 const homeId = '00000000-0000-4000-8000-000000000001';
 const aboutId = '00000000-0000-4000-8000-000000000002';
@@ -191,6 +193,118 @@ describe('copying an app', () => {
     const { notes } = rebasePage(original, 'expanded', 'compact');
 
     expect(notes).toEqual([{ nodeId: 'title', kind: 'sizeDifference' }]);
+  });
+
+  it('reports elements whose theme tokens the new app draws at other sizes', () => {
+    const theme = starterTheme();
+    const document = withPageFrame(createPageDocument(), 'desktop');
+    const root = document.nodes[0] as Extract<PageNode, { type: 'rectangle' }>;
+    const themed: PageDocument = {
+      ...document,
+      nodes: [
+        {
+          ...root,
+          layout: { ...root.layout, gap: { token: 'tok_space_3xl' } },
+        },
+        {
+          id: 'title',
+          parentId: root.id,
+          type: 'text',
+          variant: 'heading',
+          text: 'Hello',
+          width: { mode: 'fill' },
+          height: { mode: 'hug' },
+          appearance: { textStyle: { token: 'tok_text_heading1' } },
+        },
+        {
+          id: 'plain',
+          parentId: root.id,
+          type: 'text',
+          variant: 'paragraph',
+          text: 'Small print',
+          width: { mode: 'fill' },
+          height: { mode: 'hug' },
+          appearance: { textStyle: { token: 'tok_text_small' } },
+        },
+      ],
+    };
+    const [copy] = copyAppPages(
+      [{ id: homeId, document: themed }],
+      'web',
+      'mobile',
+      new Map([[homeId, aboutId]]),
+      theme,
+    );
+
+    // How each page draws on a phone, with the theme as it draws it there.
+    const drawn = (page: PageDocument, base: 'expanded' | 'compact') => {
+      const shown = adapts(page, 'compact', base)
+        ? adaptTheme(theme, 'compact')
+        : theme;
+      const nodes = resolveDocument(page, 'compact', base, theme).nodes;
+
+      return {
+        heading: typography(nodes[1]!.appearance, shown).fontSize,
+        gap:
+          nodes[0]!.type === 'rectangle'
+            ? spacingValue(nodes[0]!.layout.gap, shown)
+            : undefined,
+      };
+    };
+
+    expect(drawn(themed, 'expanded')).toEqual({ heading: 34, gap: 32 });
+    expect(drawn(copy!.document, 'compact')).toEqual({ heading: 48, gap: 64 });
+    // The references stay, so the copy follows later theme changes, and
+    // the owner is told which elements changed size. Small text is too
+    // small to shrink, so it is the same.
+    expect(copy!.document.nodes[1]!.appearance?.textStyle).toEqual({
+      token: 'tok_text_heading1',
+    });
+    expect(copy!.notes.filter((note) => note.kind === 'themeSize')).toEqual([
+      { nodeId: root.id, kind: 'themeSize' },
+      { nodeId: 'title', kind: 'themeSize' },
+    ]);
+  });
+
+  it("keeps a combined shape's default paint where phones color it", () => {
+    const document = withPageFrame(createPageDocument(), 'desktop');
+    const root = document.nodes[0]!;
+    const shaped: PageDocument = {
+      ...document,
+      nodes: [
+        root,
+        {
+          id: 'shape',
+          parentId: root.id,
+          type: 'rectangle',
+          text: '',
+          isGroup: true,
+          operation: 'union',
+          width: { mode: 'fixed', value: 200 },
+          height: { mode: 'fixed', value: 200 },
+          layout: emptyLayout,
+          appearance: { borderWidth: 2 },
+          overrides: {
+            compact: {
+              appearance: { fill: '#ff0000', borderColor: '#00ff00' },
+            },
+          },
+        },
+      ],
+    };
+    const { document: copy, notes } = rebasePage(shaped, 'expanded', 'compact');
+    const shape = copy.nodes[1]!;
+
+    expect(shape.appearance).toMatchObject({
+      fill: '#ff0000',
+      borderColor: '#00ff00',
+    });
+    // Desktops keep the shape's own paint rather than a transparent one.
+    expect(shape.overrides?.expanded?.appearance).toEqual({
+      fill: '#e2e8f0',
+      borderColor: '#0f172a',
+    });
+    expect(notes).toEqual([]);
   });
 
   it('keeps pages of the same kind of app as they are', () => {

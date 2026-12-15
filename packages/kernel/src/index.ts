@@ -13,8 +13,10 @@ export {
   type AppPage,
   type CopyNote,
   clearedAppearance,
+  clearedValue,
   copyAppPages,
   rebasePage,
+  shapePaintDefaults,
 } from './copy-app';
 export {
   AccessDeniedError,

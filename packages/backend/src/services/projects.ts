@@ -35,6 +35,7 @@ import { Execution } from './execution';
 import { parseInput } from './input';
 import { ownsWorkspace } from './ownership';
 import { activeAppPart } from './parts';
+import { Themes } from './themes';
 
 type PartInput = { kind?: unknown; name?: unknown };
 type CopyInput = PartInput & { sourcePartId: string };
@@ -55,6 +56,7 @@ const makeProjects = Effect.gen(function* () {
   const database = yield* Database;
   const legacy = yield* Applications;
   const execution = yield* Execution;
+  const themes = yield* Themes;
   const { db } = database;
 
   const audit = (
@@ -485,6 +487,8 @@ const makeProjects = Effect.gen(function* () {
     const pageIds = new Map(
       pages.map((record) => [record.page.id, crypto.randomUUID()]),
     );
+    // The theme tells which elements the copy draws at other sizes.
+    const { theme } = yield* themes.currentTheme(projectId);
     const copies = copyAppPages(
       pages.map((record, index) => ({
         id: record.page.id,
@@ -493,6 +497,13 @@ const makeProjects = Effect.gen(function* () {
       source.kind as AppPartKind,
       kind,
       pageIds,
+      theme,
+    );
+
+    // A copy carries overrides the original did not need, so it can outgrow
+    // the size a page may have. Nothing is created then.
+    yield* Effect.forEach(copies, (copy) =>
+      parseInput(pageDocument, copy.document),
     );
     const partId = crypto.randomUUID();
     // Copies keep their order, which follows when pages were created.

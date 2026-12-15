@@ -2,7 +2,7 @@ import {
   adaptDocument,
   type BaseSizeClass,
   cascadesFrom,
-  clearedAppearance,
+  clearedValue,
   type NodeOverride,
   type PageAppearance,
   type PageDocument,
@@ -157,6 +157,7 @@ function layoutChange(
  * only one class, unless a text style now replaces it.
  */
 function appearanceChange(
+  node: PageNode,
   override: PageAppearance | undefined,
   shown: PageAppearance | undefined,
   next: PageAppearance | undefined,
@@ -181,11 +182,11 @@ function appearanceChange(
         continue;
       }
 
-      if (!(key in clearedAppearance)) {
+      value = clearedValue(node, key);
+
+      if (value === undefined) {
         return `This can't be cleared on ${sizeClassLabels[size]} only. Choose a value instead.`;
       }
-
-      value = clearedAppearance[key];
     }
 
     if (dequal(value, from?.[key])) {
@@ -316,6 +317,7 @@ function writeNode(
 
   if (!dequal(shown.appearance, next.appearance)) {
     const appearance = appearanceChange(
+      next,
       override.appearance as PageAppearance | undefined,
       shown.appearance,
       next.appearance,
