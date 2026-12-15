@@ -93,3 +93,50 @@ test('an owner uploads images to the project library and deletes one', async ({
   await expect(images.getByRole('listitem')).toHaveCount(1);
   await expect(images.getByText('Logo', { exact: true })).toBeVisible();
 });
+
+test('the library keeps its toolbar while it loads or fails, and retries', async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await createAccount(
+    page,
+    `assets-states-${crypto.randomUUID()}@example.test`,
+    'Assets states owner',
+  );
+  const workspace = await createWorkspace(page, 'Assets states workspace');
+  await createApplication(page, workspace, 'Assets states app', 'website');
+
+  // Every read is slow and then fails, as when the connection drops. This
+  // starts before the tools show, so hovering cannot preload the library.
+  await page.route(/_serverFn/, async (route) => {
+    if (route.request().method() !== 'GET') {
+      await route.continue();
+
+      return;
+    }
+
+    await new Promise((resolve) => setTimeout(resolve, 2000));
+    await route.abort();
+  });
+  await showProjectTools(page);
+  await page
+    .getByRole('complementary', { name: 'Project tools', exact: true })
+    .getByRole('link', { name: 'Assets', exact: true })
+    .click();
+  const title = page.getByRole('heading', {
+    name: 'Assets',
+    level: 1,
+    exact: true,
+  });
+  await expect(page.getByRole('status')).toContainText('Loading images');
+  await expect(title).toBeVisible();
+  const alert = page.getByRole('alert').filter({
+    hasText: 'Unable to load images.',
+  });
+  await expect(alert).toBeVisible();
+  await expect(title).toBeVisible();
+
+  await page.unroute(/_serverFn/);
+  await alert.getByRole('button', { name: 'Retry', exact: true }).click();
+  await expect(page.getByText('No images yet', { exact: true })).toBeVisible();
+});
