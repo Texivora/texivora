@@ -13,6 +13,7 @@ import type {
   listPages,
   listProjects,
   listReleases,
+  listWorkspaces,
 } from '../../../../server/functions';
 import {
   applicationQueryOptions,
@@ -29,6 +30,7 @@ import { ApplicationIcon } from '../projects/icon';
 import { type TabResource, tabResource } from './location';
 
 type Project = Awaited<ReturnType<typeof listProjects>>[number];
+type Workspace = Awaited<ReturnType<typeof listWorkspaces>>[number];
 
 /** How a tab, recent item or tab preview names what it shows. */
 export type ResourceLabel = {
@@ -56,16 +58,57 @@ function releaseTitle(number: number | undefined) {
   return number === undefined ? 'Releases' : `Release #${number}`;
 }
 
+function projectIcon(project: Project | undefined) {
+  if (!project) {
+    return undefined;
+  }
+
+  return (
+    <ApplicationIcon
+      name={project.name}
+      url={project.icon.url}
+      monogramColor={project.icon.monogramColor}
+      className='size-4 shrink-0 text-[8px]'
+    />
+  );
+}
+
+function workspaceIcon(workspace: Workspace | undefined) {
+  if (!workspace) {
+    return undefined;
+  }
+
+  return (
+    <WorkspaceAvatar
+      name={workspace.name}
+      imageUrl={workspace.imageUrl}
+      className='size-4 shrink-0 rounded'
+    />
+  );
+}
+
+/**
+ * The title, description and icon of a resource. An app's pages take the
+ * app's icon, and anything still loading falls back to a generic one.
+ */
 function getMetaData(options: {
   resource: TabResource;
   pages: Awaited<ReturnType<typeof listPages>> | undefined;
   releases: Awaited<ReturnType<typeof listReleases>>['releases'] | undefined;
   part: Project['parts'][number] | undefined;
+  project: Project | undefined;
+  workspace: Workspace | undefined;
 }) {
-  const { resource, pages, releases, part } = options;
+  const { resource, pages, releases, part, project, workspace } = options;
   const { kind } = resource;
   const app = part ? partNames[part.kind] : undefined;
   const appDescription = part?.name ?? app ?? 'an app';
+  const PartIcon = part ? partDetails[part.kind].icon : undefined;
+  const appIcon = PartIcon ? (
+    <PartIcon className='size-3.5 shrink-0' />
+  ) : (
+    (projectIcon(project) ?? <LayoutGrid className='size-3.5 shrink-0' />)
+  );
 
   switch (kind) {
     case 'page': {
@@ -74,6 +117,7 @@ function getMetaData(options: {
       return {
         title: page?.name,
         description: `Page in ${appDescription}`,
+        icon: appIcon,
       };
     }
 
@@ -83,44 +127,70 @@ function getMetaData(options: {
       return {
         title: releaseTitle(release?.number),
         description: `${resource.releaseId ? 'Release' : 'Releases'} of ${appDescription}`,
+        icon: <History className='size-3.5 shrink-0' />,
       };
     }
 
     case 'app': {
-      return { title: part?.name, description: app };
+      return { title: part?.name, description: app, icon: appIcon };
     }
 
     case 'assets': {
-      return { title: 'Assets', description: 'Project images' };
+      return {
+        title: 'Assets',
+        description: 'Project images',
+        icon: <ImageIcon className='size-3.5 shrink-0' />,
+      };
     }
 
     case 'theme': {
-      return { title: 'Theme', description: 'Project theme' };
+      return {
+        title: 'Theme',
+        description: 'Project theme',
+        icon: <Palette className='size-3.5 shrink-0' />,
+      };
     }
 
     // A project or a workspace is named after itself, by the caller.
     case 'project': {
-      return { title: undefined, description: 'Project' };
+      return {
+        title: undefined,
+        description: 'Project',
+        icon: projectIcon(project) ?? (
+          <LayoutGrid className='size-3.5 shrink-0' />
+        ),
+      };
     }
 
     case 'workspace': {
-      return { title: undefined, description: 'Workspace' };
+      return {
+        title: undefined,
+        description: 'Workspace',
+        icon: workspaceIcon(workspace) ?? (
+          <Folder className='size-3.5 shrink-0' />
+        ),
+      };
     }
 
     case 'workspaces': {
-      return { title: 'Workspaces', description: undefined };
+      return {
+        title: 'Workspaces',
+        description: undefined,
+        icon: <Layers className='size-3.5 shrink-0' />,
+      };
     }
 
     case 'projects': {
-      return { title: 'Projects', description: undefined };
+      return {
+        title: 'Projects',
+        description: undefined,
+        icon: <LayoutGrid className='size-3.5 shrink-0' />,
+      };
     }
   }
 }
 
-/**
- * Labels for resources by link. Each resource shows an icon of what it is:
- * an app's pages take the app's icon, such as a phone for a Mobile app.
- */
+/** Labels for resources by link, each with an icon of what it is. */
 export function useResourceLabels(hrefs: string[]): ResourceLabel[] {
   const resources = hrefs.map(tabResource);
   const projects = useQuery(applicationQueryOptions());
@@ -171,12 +241,13 @@ export function useResourceLabels(hrefs: string[]): ResourceLabel[] {
     const part = project?.parts.find(
       (item) => 'partId' in resource && item.id === resource.partId,
     );
-    const PartIcon = part ? partDetails[part.kind].icon : undefined;
-    const { title, description } = getMetaData({
+    const { title, description, icon } = getMetaData({
       resource,
       pages: pages[pageParts.indexOf(key ?? '')]?.data,
       releases: releases[releaseParts.indexOf(key ?? '')]?.data?.releases,
       part,
+      project,
+      workspace,
     });
 
     // A project's own route has no resource of its own to name.
@@ -188,43 +259,8 @@ export function useResourceLabels(hrefs: string[]): ResourceLabel[] {
       label: title && project ? `${title} · ${project.name}` : name,
       description,
       workspace: workspace?.name,
-      projectIcon: project && (
-        <ApplicationIcon
-          name={project.name}
-          url={project.icon.url}
-          monogramColor={project.icon.monogramColor}
-          className='size-4 shrink-0 text-[8px]'
-        />
-      ),
-      icon:
-        resource.kind === 'releases' ? (
-          <History className='size-3.5 shrink-0' />
-        ) : resource.kind === 'theme' ? (
-          <Palette className='size-3.5 shrink-0' />
-        ) : resource.kind === 'assets' ? (
-          <ImageIcon className='size-3.5 shrink-0' />
-        ) : PartIcon ? (
-          <PartIcon className='size-3.5 shrink-0' />
-        ) : project ? (
-          <ApplicationIcon
-            name={project.name}
-            url={project.icon.url}
-            monogramColor={project.icon.monogramColor}
-            className='size-4 shrink-0 text-[8px]'
-          />
-        ) : workspace ? (
-          <WorkspaceAvatar
-            name={workspace.name}
-            imageUrl={workspace.imageUrl}
-            className='size-4 shrink-0 rounded'
-          />
-        ) : resource.kind === 'workspaces' ? (
-          <Layers className='size-3.5 shrink-0' />
-        ) : resource.kind === 'workspace' ? (
-          <Folder className='size-3.5 shrink-0' />
-        ) : (
-          <LayoutGrid className='size-3.5 shrink-0' />
-        ),
+      projectIcon: projectIcon(project),
+      icon,
     };
   });
 }
