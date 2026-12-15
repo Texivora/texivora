@@ -11,6 +11,7 @@ import {
   handleAssetUpload,
   handleAuth,
   handleReleaseExport,
+  handleReleaseImage,
   handleWorkspaceImage,
 } from './http';
 import {
@@ -235,6 +236,19 @@ export function createPrivateBackend(
         { GET: 'project_release.export' },
         request,
         handleReleaseExport(projectId, partId, releaseId),
+      ),
+    // Only GET: anything else gets 405.
+    handleReleaseImage: (
+      request: Request,
+      projectId: string,
+      partId: string,
+      releaseId: string,
+      file: string,
+    ) =>
+      respondByMethod(
+        { GET: 'project_release.image' },
+        request,
+        handleReleaseImage(projectId, partId, releaseId, file),
       ),
     handleAssetUpload: (request: Request, projectId: string) =>
       respondByMethod(

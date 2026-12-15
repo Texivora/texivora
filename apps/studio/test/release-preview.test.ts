@@ -33,7 +33,7 @@ describe('releasePreview', () => {
     { path: '_site/index.css', body: 'p{color:red}</style><script>' },
   ];
 
-  it('loads published images from the library', () => {
+  it('loads published images from the release', () => {
     const assetId = '0b6a4c1e-2f3d-4e5f-8a9b-0c1d2e3f4a5b';
     const html = releasePreview(
       [
@@ -43,10 +43,12 @@ describe('releasePreview', () => {
         },
       ],
       'index.html',
-      (id) => `/api/projects/p/assets/${id}`,
+      (file) => `/api/projects/p/apps/a/releases/r/images/${file}`,
     );
 
-    expect(html).toContain(`src="/api/projects/p/assets/${assetId}"`);
+    expect(html).toContain(
+      `src="/api/projects/p/apps/a/releases/r/images/${assetId}.png"`,
+    );
   });
 
   it('inlines the stylesheet without letting it close the style element', () => {

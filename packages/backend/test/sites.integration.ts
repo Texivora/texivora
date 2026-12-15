@@ -557,10 +557,22 @@ it("reads a release's published files for preview, only for its owners", async (
   await expect(
     client.readRelease(project.id, project.id, release.id),
   ).rejects.toThrow();
+  const image = `${crypto.randomUUID()}.png`;
+  await expect(
+    client.readReleaseImage(project.id, project.id, release.id, image),
+  ).rejects.toThrow();
 
   const other = await fixture();
   await expect(
     other.owner.readRelease(other.project.id, other.project.id, release.id),
+  ).rejects.toThrow();
+  await expect(
+    other.owner.readReleaseImage(
+      other.project.id,
+      other.project.id,
+      release.id,
+      image,
+    ),
   ).rejects.toThrow();
 });
 
@@ -764,6 +776,22 @@ it('publishes a copy of each image the pages show, which outlives the library', 
   expect(
     await bucket.head(releaseKey(project.id, release.id, path)),
   ).not.toBeNull();
+  // Its preview reads the release's copy, for the project's owners only.
+  const read = await owner.readReleaseImage(
+    project.id,
+    project.id,
+    release.id,
+    `${image.id}.png`,
+  );
+  expect(new Uint8Array(await read!.arrayBuffer())).toEqual(png);
+  expect(
+    await owner.readReleaseImage(
+      project.id,
+      project.id,
+      release.id,
+      `${crypto.randomUUID()}.png`,
+    ),
+  ).toBeNull();
 });
 
 it('names the pages showing an image the library no longer has', async () => {

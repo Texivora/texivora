@@ -39,6 +39,7 @@ import { Route as StudioProjectsProjectIdAppsPartIdIndexRouteImport } from './ro
 import { Route as StudioProjectsProjectIdAppsPartIdReleasesRouteImport } from './routes/_studio/projects/$projectId/apps/$partId/releases'
 import { Route as StudioProjectsProjectIdAppsPartIdPagesPageIdRouteRouteImport } from './routes/_studio/projects/$projectId/apps/$partId/pages/$pageId/route'
 import { Route as ApiProjectsProjectIdAppsPartIdReleasesReleaseIdExportRouteImport } from './routes/api/projects/$projectId/apps/$partId/releases/$releaseId/export'
+import { Route as ApiProjectsProjectIdAppsPartIdReleasesReleaseIdImagesFileRouteImport } from './routes/api/projects/$projectId/apps/$partId/releases/$releaseId/images/$file'
 
 const AuthRouteRoute = AuthRouteRouteImport.update({
   id: '/_auth',
@@ -202,6 +203,12 @@ const ApiProjectsProjectIdAppsPartIdReleasesReleaseIdExportRoute =
     path: '/api/projects/$projectId/apps/$partId/releases/$releaseId/export',
     getParentRoute: () => rootRouteImport,
   } as any)
+const ApiProjectsProjectIdAppsPartIdReleasesReleaseIdImagesFileRoute =
+  ApiProjectsProjectIdAppsPartIdReleasesReleaseIdImagesFileRouteImport.update({
+    id: '/api/projects/$projectId/apps/$partId/releases/$releaseId/images/$file',
+    path: '/api/projects/$projectId/apps/$partId/releases/$releaseId/images/$file',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 
 export interface FileRoutesByFullPath {
   '/': typeof StudioIndexRoute
@@ -232,6 +239,7 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId/apps/$partId/': typeof StudioProjectsProjectIdAppsPartIdIndexRoute
   '/projects/$projectId/apps/$partId/pages/$pageId': typeof StudioProjectsProjectIdAppsPartIdPagesPageIdRouteRoute
   '/api/projects/$projectId/apps/$partId/releases/$releaseId/export': typeof ApiProjectsProjectIdAppsPartIdReleasesReleaseIdExportRoute
+  '/api/projects/$projectId/apps/$partId/releases/$releaseId/images/$file': typeof ApiProjectsProjectIdAppsPartIdReleasesReleaseIdImagesFileRoute
 }
 export interface FileRoutesByTo {
   '/': typeof StudioIndexRoute
@@ -262,6 +270,7 @@ export interface FileRoutesByTo {
   '/projects/$projectId/apps/$partId': typeof StudioProjectsProjectIdAppsPartIdIndexRoute
   '/projects/$projectId/apps/$partId/pages/$pageId': typeof StudioProjectsProjectIdAppsPartIdPagesPageIdRouteRoute
   '/api/projects/$projectId/apps/$partId/releases/$releaseId/export': typeof ApiProjectsProjectIdAppsPartIdReleasesReleaseIdExportRoute
+  '/api/projects/$projectId/apps/$partId/releases/$releaseId/images/$file': typeof ApiProjectsProjectIdAppsPartIdReleasesReleaseIdImagesFileRoute
 }
 export interface FileRoutesById {
   __root__: typeof rootRouteImport
@@ -295,6 +304,7 @@ export interface FileRoutesById {
   '/_studio/projects/$projectId/apps/$partId/': typeof StudioProjectsProjectIdAppsPartIdIndexRoute
   '/_studio/projects/$projectId/apps/$partId/pages/$pageId': typeof StudioProjectsProjectIdAppsPartIdPagesPageIdRouteRoute
   '/api/projects/$projectId/apps/$partId/releases/$releaseId/export': typeof ApiProjectsProjectIdAppsPartIdReleasesReleaseIdExportRoute
+  '/api/projects/$projectId/apps/$partId/releases/$releaseId/images/$file': typeof ApiProjectsProjectIdAppsPartIdReleasesReleaseIdImagesFileRoute
 }
 export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
@@ -327,6 +337,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/apps/$partId/'
     | '/projects/$projectId/apps/$partId/pages/$pageId'
     | '/api/projects/$projectId/apps/$partId/releases/$releaseId/export'
+    | '/api/projects/$projectId/apps/$partId/releases/$releaseId/images/$file'
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
@@ -357,6 +368,7 @@ export interface FileRouteTypes {
     | '/projects/$projectId/apps/$partId'
     | '/projects/$projectId/apps/$partId/pages/$pageId'
     | '/api/projects/$projectId/apps/$partId/releases/$releaseId/export'
+    | '/api/projects/$projectId/apps/$partId/releases/$releaseId/images/$file'
   id:
     | '__root__'
     | '/_auth'
@@ -389,6 +401,7 @@ export interface FileRouteTypes {
     | '/_studio/projects/$projectId/apps/$partId/'
     | '/_studio/projects/$projectId/apps/$partId/pages/$pageId'
     | '/api/projects/$projectId/apps/$partId/releases/$releaseId/export'
+    | '/api/projects/$projectId/apps/$partId/releases/$releaseId/images/$file'
   fileRoutesById: FileRoutesById
 }
 export interface RootRouteChildren {
@@ -406,6 +419,7 @@ export interface RootRouteChildren {
   ApiProjectsProjectIdAssetsAssetIdRoute: typeof ApiProjectsProjectIdAssetsAssetIdRoute
   ApiProjectsProjectIdAssetsIndexRoute: typeof ApiProjectsProjectIdAssetsIndexRoute
   ApiProjectsProjectIdAppsPartIdReleasesReleaseIdExportRoute: typeof ApiProjectsProjectIdAppsPartIdReleasesReleaseIdExportRoute
+  ApiProjectsProjectIdAppsPartIdReleasesReleaseIdImagesFileRoute: typeof ApiProjectsProjectIdAppsPartIdReleasesReleaseIdImagesFileRoute
 }
 
 declare module '@tanstack/react-router' {
@@ -620,6 +634,13 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof ApiProjectsProjectIdAppsPartIdReleasesReleaseIdExportRouteImport
       parentRoute: typeof rootRouteImport
     }
+    '/api/projects/$projectId/apps/$partId/releases/$releaseId/images/$file': {
+      id: '/api/projects/$projectId/apps/$partId/releases/$releaseId/images/$file'
+      path: '/api/projects/$projectId/apps/$partId/releases/$releaseId/images/$file'
+      fullPath: '/api/projects/$projectId/apps/$partId/releases/$releaseId/images/$file'
+      preLoaderRoute: typeof ApiProjectsProjectIdAppsPartIdReleasesReleaseIdImagesFileRouteImport
+      parentRoute: typeof rootRouteImport
+    }
   }
 }
 
@@ -709,6 +730,8 @@ const rootRouteChildren: RootRouteChildren = {
   ApiProjectsProjectIdAssetsIndexRoute: ApiProjectsProjectIdAssetsIndexRoute,
   ApiProjectsProjectIdAppsPartIdReleasesReleaseIdExportRoute:
     ApiProjectsProjectIdAppsPartIdReleasesReleaseIdExportRoute,
+  ApiProjectsProjectIdAppsPartIdReleasesReleaseIdImagesFileRoute:
+    ApiProjectsProjectIdAppsPartIdReleasesReleaseIdImagesFileRoute,
 }
 export const routeTree = rootRouteImport
   ._addFileChildren(rootRouteChildren)

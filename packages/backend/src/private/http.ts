@@ -255,6 +255,43 @@ export const handleAssetRead = Effect.fnUntraced(function* (
   });
 });
 
+// Release images are named by their library ID and an image extension.
+const releaseImage = /^[0-9a-f-]{36}\.(png|jpg|webp|gif)$/;
+
+/** An image a release published, for the project's owners only. */
+export const handleReleaseImage = Effect.fnUntraced(function* (
+  projectId: string,
+  partId: string,
+  releaseId: string,
+  file: string,
+) {
+  if (
+    ![projectId, partId, releaseId].every((id) => uuid.test(id)) ||
+    !releaseImage.test(file)
+  ) {
+    return notFound();
+  }
+
+  const auth = yield* Auth;
+  const actor = yield* auth.requireUser;
+  const object = yield* Sites.use((sites) =>
+    sites.readReleaseImage(projectId, partId, releaseId, file),
+  ).pipe(Effect.provideService(Actor, actor));
+
+  if (!object) {
+    return notFound();
+  }
+
+  return new Response(object.body as BodyInit, {
+    headers: {
+      'content-type':
+        object.httpMetadata?.contentType ?? 'application/octet-stream',
+      'cache-control': 'private, no-store',
+      'x-content-type-options': 'nosniff',
+    },
+  });
+});
+
 /** A release's files as a zip download, for the project's owners only. */
 export const handleReleaseExport = Effect.fnUntraced(function* (
   projectId: string,

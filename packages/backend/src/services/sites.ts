@@ -778,6 +778,25 @@ const makeSites = Effect.gen(function* () {
     return { number: release.number, files };
   });
 
+  /**
+   * One image a release published, from the release's own files, so its
+   * preview keeps working after the library image is deleted. Null when the
+   * release has no such image.
+   */
+  const readReleaseImage = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+    releaseId: string,
+    file: string,
+  ) {
+    const { target, authorized } = yield* scope(projectId, partId);
+    yield* requireRelease(target.id, releaseId, authorized);
+
+    return yield* storage.get(
+      releaseKey(projectId, releaseId, `_site/images/${file}`),
+    );
+  });
+
   const exportRelease = Effect.fnUntraced(function* (
     projectId: string,
     partId: string,
@@ -816,6 +835,7 @@ const makeSites = Effect.gen(function* () {
     listReleases,
     restoreRelease,
     readRelease,
+    readReleaseImage,
     exportRelease,
   };
 });
