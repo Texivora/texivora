@@ -2,7 +2,7 @@
 
 ## 2026-12-14 — Theme tokens adapt with the page
 
-On tablets and phones, an adapting page's spacing tokens and text styles shrink by the same scales and minimums as typed gaps, padding and font sizes, so the starter theme's Heading 1 is 34 pixels on phones. The scaling applies to the theme's values, not to elements: elements keep their token references and stay bound to the style. The theme has no per-class values to edit yet. Renderer version 10 publishes the scaled values; existing releases keep what they published.
+On tablets and phones, an adapting page's spacing tokens and text styles shrink by the same scales and minimums as typed gaps, padding and font sizes, so the starter theme's Heading 1 is 34 pixels on phones. The scaling applies to the theme's values, not to elements: elements keep their token references and stay bound to the style. The theme has no per-class values to edit yet. Renderer version 10 publishes the scaled values; existing releases keep what they published. A spread row that becomes a column on phones keeps at least a 24 pixel gap when its gap is a token too: where the phone would draw the token narrower, that row uses 24 pixels, so adapting a page now takes the project's theme. In Studio each page adapts the project's theme once, by its own setting, so a companion board drawn inside another page's editor shows its own sizes.
 
 ## 2026-12-14 — Responsiveness comes from layouts
 

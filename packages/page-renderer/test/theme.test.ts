@@ -112,6 +112,33 @@ describe('themed pages', () => {
     expect(tablet).toContain('padding:24px 0px');
   });
 
+  it('keeps a spread row its stacked gap on phones when the gap is a token', () => {
+    const document = themedPage();
+    const root = document.nodes[0]!;
+    document.nodes.push({
+      id: 'row',
+      parentId: root.id,
+      type: 'rectangle',
+      text: '',
+      width: { mode: 'fill' },
+      height: { mode: 'hug' },
+      layout: {
+        ...emptyLayout,
+        direction: 'horizontal',
+        justify: 'space-between',
+        gap: { token: 'tok_space_lg' },
+      },
+    });
+    const { css } = renderPage(document, { theme: starterTheme() });
+    const phone = css.slice(css.indexOf('@media (max-width:599.98px)'));
+    // The row is the fourth element, so its children's rule is .c3.
+    const row = phone.slice(phone.indexOf('.c3{'));
+
+    // Large is 24 pixels, and a phone draws the page's own Large gap at 16.
+    expect(phone).toContain('gap:16px');
+    expect(row.slice(0, row.indexOf('}'))).toContain('gap:24px');
+  });
+
   it('counts spacing tokens in the height a page needs', () => {
     const document = themedPage();
     document.nodes[0]!.height = { mode: 'hug' };

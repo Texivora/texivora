@@ -97,6 +97,33 @@ describe('adapting to narrower size classes', () => {
     });
   });
 
+  it("keeps a stacked row's token gap at the minimum on phones", () => {
+    const theme = starterTheme();
+    const withGap = (token: string): PageDocument => ({
+      ...page(),
+      nodes: page().nodes.map((item) =>
+        item.id === 'row' && item.type === 'rectangle'
+          ? { ...item, layout: { ...item.layout, gap: { token } } }
+          : item,
+      ),
+    });
+    // Large is 24 pixels, which phones would draw at 16.
+    const large = withGap('tok_space_lg');
+    // 3XL is 64 pixels, still 32 on phones, so it stays bound.
+    const wide = withGap('tok_space_3xl');
+
+    expect(
+      node(adaptDocument(large, 'compact', 'expanded', theme), 'row'),
+    ).toMatchObject({ layout: { gap: 24 } });
+    expect(
+      node(resolveDocument(wide, 'compact', 'expanded', theme), 'row'),
+    ).toMatchObject({ layout: { gap: { token: 'tok_space_3xl' } } });
+    // Without the theme, nothing tells how wide the token is.
+    expect(
+      node(adaptDocument(large, 'compact', 'expanded'), 'row'),
+    ).toMatchObject({ layout: { gap: { token: 'tok_space_lg' } } });
+  });
+
   it('keeps the height children filled in the row once it is a column', () => {
     const document = adaptDocument(page(), 'compact', 'expanded');
 

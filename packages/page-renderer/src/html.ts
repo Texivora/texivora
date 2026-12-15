@@ -228,7 +228,7 @@ export function renderPage(
     adaptsToSize(document, base) ? sizeClassOrder(base) : [base]
   ).map((size) => ({
     size,
-    document: resolveDocument(document, size, base),
+    document: resolveDocument(document, size, base, theme),
     theme:
       theme && adapts(document, size, base) ? adaptTheme(theme, size) : theme,
   }));

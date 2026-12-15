@@ -143,6 +143,7 @@ function CompanionEditor({
       fitCombinedShapes(next),
       sizes.size,
       sizes.base,
+      sizes.theme,
     );
     const parsed = written.document
       ? pageDocument.safeParse(written.document)

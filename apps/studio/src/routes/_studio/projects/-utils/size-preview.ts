@@ -1,6 +1,7 @@
 import {
   type BaseSizeClass,
   type PageDocument,
+  type ProjectTheme,
   resolveDocument,
   type SizeClass,
   sizeClassForWidth,
@@ -29,12 +30,13 @@ export function previewDocument(
   document: PageDocument,
   size: SizeClass,
   base: BaseSizeClass,
+  theme?: ProjectTheme,
 ): PageDocument {
   if (size === base) {
     return document;
   }
 
-  const resolved = resolveDocument(document, size, base);
+  const resolved = resolveDocument(document, size, base, theme);
 
   return {
     ...resolved,

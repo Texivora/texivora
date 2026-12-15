@@ -337,8 +337,8 @@ export function PageEditorForm({
   // The page as it looks in the size class being edited. Everything edits
   // this, and update writes the changes back to the source.
   const document = useMemo(
-    () => previewDocument(source, sizes.size, sizes.base),
-    [source, sizes.size, sizes.base],
+    () => previewDocument(source, sizes.size, sizes.base, sizes.theme),
+    [source, sizes.size, sizes.base, sizes.theme],
   );
   const [pendingDelete, setPendingDelete] = useState<string[] | null>(null);
   const values = useStore(form.store, (state) => state.values);
@@ -371,6 +371,7 @@ export function PageEditorForm({
       fitCombinedShapes(value),
       sizes.size,
       sizes.base,
+      sizes.theme,
     );
 
     if (!written.document) {
@@ -936,7 +937,13 @@ export function PageEditorForm({
           from: sizeClassLabels[from],
           base: sizeClassLabels[sizes.base],
           overridden: overriddenGroups(sourceSelected, sizes.size),
-          adapted: adaptedGroups(source, selected.id, sizes.size, sizes.base),
+          adapted: adaptedGroups(
+            source,
+            selected.id,
+            sizes.size,
+            sizes.base,
+            sizes.theme,
+          ),
           onReset: (group) =>
             commit(resetOverride(source, selected.id, sizes.size, group)),
           onKeep: (group) =>

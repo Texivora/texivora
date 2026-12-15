@@ -1,5 +1,4 @@
 import {
-  adaptTheme,
   colorVariable,
   type ProjectTheme,
   type SizeClass,
@@ -12,20 +11,12 @@ import {
   use,
   useMemo,
 } from 'react';
+import { type CanvasTheme, sizeClassTheme } from '../../../-utils/canvas-theme';
 import { defaultScheme, useProjectTheme } from '../../../-utils/theme';
-
-type CanvasTheme = {
-  /** The theme canvases draw with: the draft while there is one. */
-  theme: ProjectTheme | undefined;
-  /** The saved theme, which publishing uses. */
-  saved: ProjectTheme | undefined;
-  scheme: ThemeScheme;
-  /** The size class canvases show, or undefined for each app's base. */
-  size: SizeClass | undefined;
-};
 
 const CanvasThemeContext = createContext<CanvasTheme>({
   theme: undefined,
+  projectTheme: undefined,
   saved: undefined,
   scheme: 'light',
   size: undefined,
@@ -52,6 +43,7 @@ export function ProjectCanvasTheme({
     <CanvasThemeContext
       value={{
         theme,
+        projectTheme: theme,
         saved: saved.data?.theme,
         scheme: scheme ?? defaultScheme(theme?.colorScheme),
         size,
@@ -69,6 +61,9 @@ export function useCanvasTheme() {
 /**
  * Draws one page with the theme as a size class shows it: while `adapting`,
  * its spacing tokens and text styles shrink as they do on the published page.
+ * It starts from the project's theme, not the one around it, because a page
+ * drawn inside another page's editor must not adapt twice or inherit an
+ * adaptation it turned off.
  */
 export function SizeClassCanvasTheme({
   size,
@@ -81,10 +76,7 @@ export function SizeClassCanvasTheme({
 }) {
   const canvas = useCanvasTheme();
   const value = useMemo(
-    () =>
-      adapting && canvas.theme
-        ? { ...canvas, theme: adaptTheme(canvas.theme, size) }
-        : canvas,
+    () => sizeClassTheme(canvas, size, adapting),
     [canvas, adapting, size],
   );
 

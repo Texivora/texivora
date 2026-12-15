@@ -9,7 +9,7 @@ import { useCanvasTheme } from './theme';
  * shown class is the project's choice, or the base when none is chosen.
  */
 export function useSizePreview(projectId: string, partId: string) {
-  const { size } = useCanvasTheme();
+  const { size, projectTheme } = useCanvasTheme();
   const kind = useQuery({
     ...applicationQueryOptions(),
     select: (projects) =>
@@ -25,6 +25,9 @@ export function useSizePreview(projectId: string, partId: string) {
     base,
     /** Whether the canvas shows a class other than the one it edits. */
     previewing: shown !== base,
-    preview: (document: PageDocument) => previewDocument(document, shown, base),
+    /** The project's theme, which adapting a page needs. */
+    theme: projectTheme,
+    preview: (document: PageDocument) =>
+      previewDocument(document, shown, base, projectTheme),
   };
 }

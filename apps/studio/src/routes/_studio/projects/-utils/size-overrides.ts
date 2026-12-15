@@ -6,6 +6,7 @@ import {
   type PageAppearance,
   type PageDocument,
   type PageNode,
+  type ProjectTheme,
   resolveNode,
   type SizeClass,
   sizeClassOrder,
@@ -219,9 +220,10 @@ function startingPoints(
   document: PageDocument,
   size: SizeClass,
   base: BaseSizeClass,
+  theme: ProjectTheme | undefined,
 ) {
   return new Map(
-    adaptDocument(document, size, base).nodes.map((node) => [
+    adaptDocument(document, size, base, theme).nodes.map((node) => [
       node.id,
       resolveNode(withOverride(node, size, undefined), size, base),
     ]),
@@ -362,7 +364,8 @@ function writeNode(
  * page. `shown` is the page the change was made to and `next` the result.
  * In the base class the change is the page. In another, elements that are
  * new or gone are new or gone in every class, and changes to existing
- * elements become overrides for the class.
+ * elements become overrides for the class. `theme` is the project's theme,
+ * as `shown` was drawn with it.
  */
 export function editInSizeClass(
   document: PageDocument,
@@ -370,6 +373,7 @@ export function editInSizeClass(
   next: PageDocument,
   size: SizeClass,
   base: BaseSizeClass,
+  theme?: ProjectTheme,
 ): SizeClassEdit {
   if (size === base) {
     return { document: next };
@@ -377,7 +381,7 @@ export function editInSizeClass(
 
   const originals = new Map(document.nodes.map((node) => [node.id, node]));
   const before = new Map(shown.nodes.map((node) => [node.id, node]));
-  const starts = startingPoints(document, size, base);
+  const starts = startingPoints(document, size, base, theme);
   const nodes: PageNode[] = [];
 
   for (const node of next.nodes) {
@@ -509,9 +513,10 @@ export function adaptedGroups(
   id: string,
   size: SizeClass,
   base: BaseSizeClass,
+  theme?: ProjectTheme,
 ) {
   const own = document.nodes.find((node) => node.id === id);
-  const adapted = adaptDocument(document, size, base).nodes.find(
+  const adapted = adaptDocument(document, size, base, theme).nodes.find(
     (node) => node.id === id,
   );
 
