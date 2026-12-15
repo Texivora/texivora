@@ -72,8 +72,11 @@ export function CanvasBoundary({
           return { bounded: true };
         }
 
-        const bounds = root.getBoundingClientRect();
-        const scale = bounds.width / root.offsetWidth || 1;
+        // Free children are placed in the page's content column, which is
+        // narrower than the page when it sets a content width.
+        const column = container ?? root;
+        const bounds = column.getBoundingClientRect();
+        const scale = bounds.width / column.offsetWidth || 1;
         const delta = snapMovement(
           item.pageBounds,
           item.nodes,
@@ -93,7 +96,7 @@ export function CanvasBoundary({
               width: selected.width / scale,
               height: selected.height / scale,
             },
-            { width: root.offsetWidth, height: root.offsetHeight },
+            { width: column.offsetWidth, height: column.offsetHeight },
           ),
         );
         onChangeDocument({

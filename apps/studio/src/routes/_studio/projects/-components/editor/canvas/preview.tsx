@@ -73,6 +73,7 @@ export function CanvasDragPreview() {
       {item.nodes.map((selected) => (
         <div
           key={selected.node.id}
+          data-drag-preview={selected.node.id}
           className={cn(
             'absolute border-2 border-primary bg-primary/15',
             selected.node.type === 'circle' && 'rounded-full',

@@ -232,3 +232,58 @@ test('a phone page keeps its content in a centered column on tablets', async ({
     inspector.getByLabel('Content width', { exact: true }),
   ).toHaveValue('0');
 });
+
+test('an element dragged past the content column stays where it was shown', async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await createAccount(
+    page,
+    `content-drag-${crypto.randomUUID()}@example.test`,
+    'Content drag owner',
+  );
+  const workspace = await createWorkspace(page, 'Content drag workspace');
+  await createApplication(page, workspace, 'Content drag');
+  await freePage(page);
+  const canvas = page.getByLabel('Page canvas', { exact: true });
+  const content = canvas.locator('[data-node-children="root"]');
+  const inspector = page.getByRole('complementary', {
+    name: 'Element inspector',
+    exact: true,
+  });
+  const contentWidth = inspector.getByLabel('Content width', { exact: true });
+
+  await contentWidth.fill('640');
+  await contentWidth.press('Tab');
+  await expect(content).toHaveCSS('max-width', '640px');
+  await placeElement(page, 'Rectangle', 400, 70, 120, 80);
+  const id = await selectedNodeId(page);
+  const element = canvas.locator(`[data-element-id="${id}"]`);
+  const preview = page.locator(`[data-drag-preview="${id}"]`);
+  const start = (await element.boundingBox())!;
+
+  // Dragged far into the page's right margin, it stops at the column's edge
+  // while dragging and stays there once dropped.
+  await page.mouse.move(start.x + start.width / 2, start.y + start.height / 2);
+  await page.mouse.down();
+  const pageBox = (await canvas
+    .locator('[data-element-id="root"]')
+    .boundingBox())!;
+  await page.mouse.move(pageBox.x + pageBox.width - 20, start.y + 40, {
+    steps: 10,
+  });
+  const dragged = (await preview.boundingBox())!;
+  await page.mouse.up();
+
+  const column = (await content.boundingBox())!;
+  await expect
+    .poll(async () => {
+      const box = (await element.boundingBox())!;
+
+      return Math.round(box.x + box.width - (column.x + column.width));
+    })
+    .toBe(0);
+  expect(
+    Math.abs((await element.boundingBox())!.x - dragged.x),
+  ).toBeLessThanOrEqual(1);
+});
