@@ -1,11 +1,24 @@
-import { auditEvents, projectAssets } from '@texivora/database/schema';
-import { AccessDeniedError, AssetLimitError } from '@texivora/kernel';
+import {
+  auditEvents,
+  pageRevisions,
+  projectAssets,
+  projectPages,
+  projectParts,
+} from '@texivora/database/schema';
+import {
+  AccessDeniedError,
+  AssetInUseError,
+  AssetLimitError,
+  pageAssetIds,
+  pageDocument,
+} from '@texivora/kernel';
 import { and, count, desc, eq, isNull, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { Actor } from './actor';
 import { Applications } from './applications';
 import { Database } from './database';
 import { Execution } from './execution';
+import { parseInput } from './input';
 import { ownsWorkspace } from './ownership';
 import { Storage } from './storage';
 
@@ -74,6 +87,52 @@ const makeAssets = Effect.gen(function* () {
         ),
       );
   }
+
+  // The saved pages of the project, in any of its apps, that show an image.
+  const pagesShowing = Effect.fnUntraced(function* (
+    projectId: string,
+    assetId: string,
+  ) {
+    const rows = yield* database.query(() =>
+      db
+        .select({
+          name: projectPages.name,
+          app: projectParts.name,
+          partId: projectPages.partId,
+          document: pageRevisions.document,
+        })
+        .from(projectPages)
+        .leftJoin(projectParts, eq(projectParts.id, projectPages.partId))
+        .innerJoin(
+          pageRevisions,
+          and(
+            eq(pageRevisions.pageId, projectPages.id),
+            eq(pageRevisions.applicationId, projectPages.applicationId),
+            eq(pageRevisions.revision, projectPages.revision),
+          ),
+        )
+        .where(
+          and(
+            eq(projectPages.applicationId, projectId),
+            isNull(projectPages.deletedAt),
+            // Only pages that mention the image are read.
+            sql`instr(${pageRevisions.document}, ${assetId}) > 0`,
+          ),
+        ),
+    );
+    const documents = yield* Effect.forEach(rows, (row) =>
+      parseInput(pageDocument, JSON.parse(row.document)),
+    );
+    // Pages of different apps can share a name, so name the app when the
+    // project has more than one.
+    const apps = new Set(rows.map((row) => row.partId));
+
+    return rows
+      .filter((_, index) => pageAssetIds(documents[index]!).includes(assetId))
+      .map((row) =>
+        apps.size > 1 && row.app ? `${row.app} / ${row.name}` : row.name,
+      );
+  });
 
   /** The project's images, newest first, for anyone who can read it. */
   const listAssets = Effect.fnUntraced(function* (projectId: string) {
@@ -184,9 +243,9 @@ const makeAssets = Effect.gen(function* () {
   });
 
   /**
-   * Removes an image from the library. The record stays for audit; the bytes
-   * are removed after the change commits, because published sites carry
-   * their own copies.
+   * Removes an image from the library. An image a saved page shows cannot
+   * be removed. The record stays for audit; the bytes are removed after the
+   * change commits, because published sites carry their own copies.
    */
   const deleteAsset = Effect.fnUntraced(function* (
     projectId: string,
@@ -203,6 +262,12 @@ const makeAssets = Effect.gen(function* () {
 
     if (!asset) {
       return yield* Effect.fail(new AccessDeniedError(undefined));
+    }
+
+    const pages = yield* pagesShowing(projectId, assetId);
+
+    if (pages.length > 0) {
+      return yield* Effect.fail(new AssetInUseError({ pages }));
     }
 
     yield* database.commit(

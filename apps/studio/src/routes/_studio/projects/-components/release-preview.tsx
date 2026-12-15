@@ -9,6 +9,7 @@ import {
   SelectValue,
 } from '@texivora/ui/components/select';
 import { Spinner } from '@texivora/ui/components/spinner';
+import { assetUrl } from '../-utils/asset-files';
 import {
   releaseLink,
   releasePages,
@@ -66,7 +67,11 @@ export function ReleasePreview({
   const pages = files.data ? releasePages(files.data.files) : [];
   const current = page && pages.includes(page) ? page : pages[0];
   const html =
-    files.data && current ? releasePreview(files.data.files, current) : '';
+    files.data && current
+      ? releasePreview(files.data.files, current, (assetId) =>
+          assetUrl(projectId, assetId),
+        )
+      : '';
 
   function openPage(path: string) {
     void navigate({

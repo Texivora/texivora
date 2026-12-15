@@ -13,7 +13,6 @@ import {
   currentPageDocument,
   type PageConversionNote,
   type PageDocument,
-  type PageNode,
   pageDescription,
   pageDocument,
   pageName,
@@ -48,6 +47,7 @@ import {
   type ComponentProps,
   type CSSProperties,
   startTransition,
+  useEffect,
   useMemo,
   useOptimistic,
   useRef,
@@ -64,6 +64,7 @@ import {
   arrangeLayers,
   isArrangeAction,
 } from '../../-utils/alignment';
+import type { DraggedAsset } from '../../-utils/asset-files';
 import {
   emptyHistory,
   type PageHistory,
@@ -75,7 +76,10 @@ import {
 } from '../../-utils/history';
 import {
   addElement,
+  addImage,
+  type CanvasTool,
   changeLayoutDirection,
+  type DrawnType,
   groupLayers,
   measureLayers,
   moveInFlow,
@@ -111,7 +115,13 @@ import {
 } from '../../-utils/size-overrides';
 import { previewDocument, sizeClassLabels } from '../../-utils/size-preview';
 import { splitSearch } from '../../-utils/split';
+import { useAssetUpload } from '../assets/library';
 import { CanvasBoundary } from './canvas/boundary';
+import {
+  type DroppedImages,
+  dropContainer,
+  type ImageDrop,
+} from './canvas/image-drop';
 import type { SelectionAction } from './canvas/menu';
 import { CanvasDragPreview } from './canvas/preview';
 import { useSizePreview } from './canvas/size';
@@ -227,7 +237,7 @@ export function PageEditorForm({
   const formId = `page-editor-${initialPage.id}`;
   // Companion boards render their own surfaces, so measure this canvas directly.
   const surfaceRef = useRef<HTMLDivElement>(null);
-  const [tool, setTool] = useState<'select' | PageNode['type']>('select');
+  const [tool, setTool] = useState<CanvasTool>('select');
   const [revision, setRevision] = useState(
     cachedDraft?.revision ?? initialPage.revision,
   );
@@ -451,7 +461,7 @@ export function PageEditorForm({
 
   function add(
     parentId: string,
-    type: PageNode['type'],
+    type: DrawnType,
     box: { x: number; y: number; width: number; height: number },
     index?: number,
   ) {
@@ -465,6 +475,77 @@ export function PageEditorForm({
     onSelect(result.id);
 
     return result.id;
+  }
+
+  /**
+   * Adds library images where they were dropped, each a little below and to
+   * the right of the one before, and selects the last.
+   */
+  function addImages(drop: ImageDrop, images: DraggedAsset[]) {
+    let next = document;
+    let last: string | undefined;
+
+    images.forEach((image, at) => {
+      const result = addImage(
+        next,
+        drop.parentId,
+        image,
+        { x: drop.point.x + at * 24, y: drop.point.y + at * 24 },
+        drop.index === undefined ? undefined : drop.index + at,
+      );
+      next = result.document;
+      last = result.id;
+    });
+
+    if (!last || !update(next)) {
+      return;
+    }
+
+    setTool('select');
+    onSelect(last);
+  }
+
+  // Uploads finish after later edits, so they place images on the page as
+  // it is then.
+  const placeImages = useRef(addImages);
+
+  useEffect(() => {
+    placeImages.current = addImages;
+  });
+
+  const { uploadFiles } = useAssetUpload(initialPage.applicationId);
+
+  /** Places a dropped library image, or uploads dropped files first. */
+  async function dropImages(drop: ImageDrop, dropped: DroppedImages) {
+    if ('asset' in dropped) {
+      addImages(drop, [dropped.asset]);
+
+      return;
+    }
+
+    const added = await uploadFiles(dropped.files);
+
+    placeImages.current(
+      drop,
+      added.map((asset) => ({
+        assetId: asset.id,
+        name: asset.name,
+        width: asset.width,
+        height: asset.height,
+      })),
+    );
+  }
+
+  /** Places an image from the toolbar in the selected container, or the page. */
+  function placeImage(image: DraggedAsset) {
+    const container =
+      dropContainer(document, selected.id) ??
+      document.nodes.find((node) => node.parentId === null)!;
+
+    addImages(
+      { parentId: container.id, point: { x: 40, y: 40 }, index: undefined },
+      [image],
+    );
   }
 
   async function reload() {
@@ -1256,6 +1337,11 @@ export function PageEditorForm({
                     preview={preview || disabled}
                     tool={tool}
                     onCreate={add}
+                    onDropImages={
+                      document.nodes.length < 100
+                        ? (drop, images) => void dropImages(drop, images)
+                        : undefined
+                    }
                     onChange={(node) => controls.onChange(node)}
                     onSelect={disabled ? () => undefined : select}
                     onFollow={(pageId) =>
@@ -1278,6 +1364,8 @@ export function PageEditorForm({
                   />
                 </EditorViews>
                 <EditorToolbar
+                  projectId={initialPage.applicationId}
+                  onImage={placeImage}
                   disabled={disabled}
                   full={document.nodes.length >= 100}
                   preview={previewView}

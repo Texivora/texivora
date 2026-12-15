@@ -1,5 +1,6 @@
 import {
   colorStyle,
+  type ImageFit,
   type PageDocument,
   type PageLayout,
   type PageNode,
@@ -203,6 +204,19 @@ export function nodeStyle(
         flexDirection: 'column' as const,
         justifyContent: verticalAlign[node.appearance.verticalAlign],
       }),
+  };
+}
+
+/**
+ * The CSS for an image inside its element's box. It fills the box, or keeps
+ * its own proportions when the box hugs it.
+ */
+export function imageStyle(fit: ImageFit) {
+  return {
+    display: 'block',
+    width: '100%',
+    height: '100%',
+    objectFit: fit,
   };
 }
 

@@ -1,4 +1,3 @@
-import type { PageNode } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import { cn } from '@texivora/ui/lib/utils';
 import { GripHorizontal } from 'lucide-react';
@@ -11,6 +10,7 @@ import {
 } from 'react';
 import { useStudioTabs } from '../../../-components/tabs/state';
 import { updateProjectSession } from '../../../-utils/studio-session';
+import type { CanvasTool } from '../../-utils/layers';
 import { clickedElement } from '../../-utils/selection';
 import { CompanionBoard } from './companion';
 import { PageMenu } from './page-menu';
@@ -28,7 +28,7 @@ export function OverviewCanvas({
   partId: string;
   pageId: string;
   pages: { id: string; name: string; revision: number }[];
-  tool: 'select' | PageNode['type'];
+  tool: CanvasTool;
   onFocus: (id: string, node?: string) => void;
   children: ReactNode;
 }) {
@@ -204,7 +204,7 @@ function OverviewBoard({
   onFocus: () => void;
   onMove: (position: { x: number; y: number }) => void;
   children: ReactNode;
-  tool: 'select' | PageNode['type'];
+  tool: CanvasTool;
 }) {
   const armed = useRef(false);
   const suppressClick = useRef(false);
@@ -345,7 +345,7 @@ function movable(
     metaKey: boolean;
     target: EventTarget;
   },
-  tool: 'select' | PageNode['type'],
+  tool: CanvasTool,
 ) {
   if (
     event.button !== 0 ||

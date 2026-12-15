@@ -1,6 +1,11 @@
 import type { PageDocument, PageNode, PageSize } from '@texivora/kernel';
 import { type MouseEvent, type PointerEvent, useRef, useState } from 'react';
-import { isFree, positionAt } from '../../../-utils/layers';
+import {
+  type CanvasTool,
+  type DrawnType,
+  isFree,
+  positionAt,
+} from '../../../-utils/layers';
 import { shapeOwner } from '../../../-utils/shapes';
 import { flowingBoxes } from './drag';
 import { drawBox, insertionIndex, resizeBox } from './geometry';
@@ -55,14 +60,9 @@ export function useCanvasGestures({
 }: {
   model: PageDocument;
   preview: boolean;
-  tool: 'select' | PageNode['type'];
+  tool: CanvasTool;
   onCreate?:
-    | ((
-        parentId: string,
-        type: PageNode['type'],
-        box: Box,
-        index?: number,
-      ) => void)
+    | ((parentId: string, type: DrawnType, box: Box, index?: number) => void)
     | undefined;
   onChange?: ((node: PageNode) => void) | undefined;
   onSelect: (id: string) => void;

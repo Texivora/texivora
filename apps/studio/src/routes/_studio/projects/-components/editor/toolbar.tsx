@@ -1,33 +1,50 @@
 import { useHotkey } from '@tanstack/react-hotkeys';
-import type { PageNode } from '@texivora/kernel';
 import {
   Tooltip,
   TooltipContent,
   TooltipProvider,
   TooltipTrigger,
 } from '@texivora/ui/components/tooltip';
-import { Circle, Eye, MousePointer2, Pencil, Square, Type } from 'lucide-react';
+import {
+  Circle,
+  Eye,
+  ImageIcon,
+  MousePointer2,
+  Pencil,
+  Square,
+  Type,
+} from 'lucide-react';
+import { useState } from 'react';
+import type { DraggedAsset } from '../../-utils/asset-files';
+import type { CanvasTool } from '../../-utils/layers';
+import { AssetPicker } from '../assets/picker';
 import { Shortcut } from './shortcut';
 import { ToolButton } from './tool-button';
 
 export function EditorToolbar({
+  projectId,
   disabled,
   full,
   preview,
   tool,
   onTool,
+  onImage,
   onPreview,
   onInspector,
 }: {
+  projectId: string;
   disabled: boolean;
   full: boolean;
   preview: boolean;
-  tool: 'select' | PageNode['type'];
-  onTool: (tool: 'select' | PageNode['type']) => void;
+  tool: CanvasTool;
+  onTool: (tool: CanvasTool) => void;
+  /** Places a library image on the page. */
+  onImage: (image: DraggedAsset) => void;
   onPreview: () => void;
   onInspector: () => void;
 }) {
   const drawable = !disabled && !full;
+  const [picking, setPicking] = useState(false);
 
   function shortcut(run: () => void) {
     if (
@@ -153,6 +170,32 @@ export function EditorToolbar({
               <TooltipContent>
                 Text <Shortcut hotkey={{ key: 'T' }} />
               </TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <AssetPicker
+                projectId={projectId}
+                open={picking}
+                onOpenChange={setPicking}
+                onPick={(image) => {
+                  setPicking(false);
+                  onTool('select');
+                  onImage(image);
+                }}
+              >
+                <TooltipTrigger asChild>
+                  <ToolButton
+                    size='icon'
+                    variant={picking ? 'secondary' : 'ghost'}
+                    aria-label='Image'
+                    aria-expanded={picking}
+                    disabled={!drawable}
+                    className='rounded-xl'
+                  >
+                    <ImageIcon className='size-4' />
+                  </ToolButton>
+                </TooltipTrigger>
+              </AssetPicker>
+              <TooltipContent>Image</TooltipContent>
             </Tooltip>
             <hr className='mx-1 h-5 w-px bg-border pane-narrow:mx-0 pane-narrow:my-1 pane-narrow:h-px pane-narrow:w-5' />
           </>

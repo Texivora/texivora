@@ -1,6 +1,5 @@
 import { useHotkey } from '@tanstack/react-hotkeys';
 import { useQuery } from '@tanstack/react-query';
-import type { PageNode } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
   RadioGroup,
@@ -22,6 +21,7 @@ import { Columns2, File, Grid2X2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { StudioHeaderSlot } from '../../../-components/shell/header';
 import { hasOpenDialog, studioKeys } from '../../../-utils/keybindings';
+import type { CanvasTool } from '../../-utils/layers';
 import { pagesQueryOptions } from '../../-utils/pages';
 import { zoneName } from '../../-utils/split';
 import { useSplit } from '../split/state';
@@ -50,7 +50,7 @@ export function EditorViews({
   onMode: (mode: 'page' | 'overview') => void;
   onZoom: (zoom: number | undefined) => void;
   onFocusPage: (id: string, node?: string) => void;
-  tool: 'select' | PageNode['type'];
+  tool: CanvasTool;
   children: ReactNode;
 }) {
   const pages = useQuery(pagesQueryOptions(projectId, partId));

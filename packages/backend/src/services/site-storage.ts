@@ -16,7 +16,7 @@ function makeSiteStorage(bucket: R2Bucket | undefined) {
   }
 
   return {
-    put: (key: string, body: string, contentType: string) =>
+    put: (key: string, body: string | Uint8Array, contentType: string) =>
       attempt((sites) =>
         sites.put(key, body, { httpMetadata: { contentType } }),
       ),

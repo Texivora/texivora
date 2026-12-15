@@ -140,6 +140,37 @@ describe('adapting to narrower size classes', () => {
     });
   });
 
+  it('keeps the proportions of an image too wide for the class', () => {
+    const document = page();
+    const image = (id: string, width: number): PageNode => ({
+      id,
+      parentId: document.nodes[0]!.id,
+      type: 'image',
+      assetId: crypto.randomUUID(),
+      alt: '',
+      fit: 'cover',
+      width: { mode: 'fixed', value: width },
+      height: { mode: 'fixed', value: 400 },
+    });
+    const adapted = adaptDocument(
+      {
+        ...document,
+        nodes: [...document.nodes, image('wide', 800), image('small', 300)],
+      },
+      'compact',
+      'expanded',
+    );
+
+    expect(node(adapted, 'wide')).toMatchObject({
+      width: { mode: 'fill', max: 800 },
+      height: { mode: 'hug' },
+    });
+    expect(node(adapted, 'small')).toMatchObject({
+      width: { mode: 'fixed', value: 300 },
+      height: { mode: 'fixed', value: 400 },
+    });
+  });
+
   it('shrinks large type and spacing with minimums', () => {
     const document = page();
     const spaced: PageDocument = {

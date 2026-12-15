@@ -16,7 +16,7 @@ import {
 } from '@texivora/kernel';
 import { contentHeight } from './length';
 import { shapePath } from './shapes';
-import { childrenStyle, nodeStyle, shapePaint } from './style';
+import { childrenStyle, imageStyle, nodeStyle, shapePaint } from './style';
 
 type Style = Record<string, string | number | undefined>;
 /** A page as it is in one size class, with the theme it is drawn with there. */
@@ -40,6 +40,8 @@ const baseCss = [
   '.page{margin:0 auto;background-color:#ffffff}',
   '.shape{background-color:#e2e8f0}',
   '.circle{border-radius:9999px}',
+  // Images keep inside the element's rounded corners.
+  '.image{overflow:hidden}',
   '.path{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}',
   // A linked combined shape takes clicks on its outline only.
   '.path a{pointer-events:visiblePainted;cursor:pointer}',
@@ -219,6 +221,11 @@ export function renderPage(
     theme?: ProjectTheme | undefined;
     /** The size class the page's own values are for. Desktop by default. */
     base?: BaseSizeClass | undefined;
+    /**
+     * Where a library image is served from. An image without one keeps its
+     * box and shows nothing.
+     */
+    imageSrc?: (assetId: string) => string | undefined;
   } = {},
 ) {
   const { theme } = options;
@@ -273,8 +280,13 @@ export function renderPage(
     const combined = node.type === 'rectangle' && node.operation;
     const classes = [
       `e${index}`,
-      isRoot ? 'page' : node.type === 'text' || combined ? undefined : 'shape',
+      isRoot
+        ? 'page'
+        : node.type === 'text' || node.type === 'image' || combined
+          ? undefined
+          : 'shape',
       node.type === 'circle' ? 'circle' : undefined,
+      node.type === 'image' ? 'image' : undefined,
       insideAction ? (link ? 'target' : 'through') : undefined,
     ].filter(Boolean);
     const parts: string[] = [];
@@ -304,7 +316,13 @@ export function renderPage(
     });
 
     const label =
-      node.name ?? ((node.type !== 'circle' ? node.text : '') || 'Open link');
+      node.name ??
+      ((node.type === 'image'
+        ? node.alt
+        : node.type !== 'circle'
+          ? node.text
+          : '') ||
+        'Open link');
 
     // A combined shape links from its outline instead, inside its SVG.
     if (link && !combined) {
@@ -343,6 +361,17 @@ export function renderPage(
       const tag = node.variant === 'heading' ? 'h2' : 'p';
 
       parts.push(`<${tag} class="text">${escapeHtml(node.text)}</${tag}>`);
+    } else if (node.type === 'image') {
+      const src = options.imageSrc?.(node.assetId);
+
+      if (src) {
+        rule(`.i${index}`, index, (_, resolved) =>
+          resolved.type === 'image' ? imageStyle(resolved.fit) : {},
+        );
+        parts.push(
+          `<img class="i${index}" src="${escapeHtml(src)}" alt="${escapeHtml(node.alt)}" loading="lazy" decoding="async">`,
+        );
+      }
     }
 
     return `<div class="${classes.join(' ')}"${id ? ` id="${escapeHtml(id)}"` : ''}>${parts.join('')}</div>`;

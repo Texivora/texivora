@@ -213,6 +213,8 @@ function adaptNode(
     next = {
       ...next,
       width: { mode: 'fill', max: node.width.value },
+      // An image that fills the width keeps its own proportions.
+      ...(next.type === 'image' && { height: { mode: 'hug' } }),
       ...(next.position &&
         next.position.horizontal !== 'stretch' && {
           position: { ...next.position, horizontal: 'center', x: 0 },

@@ -8,6 +8,7 @@ import {
   emptyLayout,
   linkAction,
   type PageDocument,
+  pageAssetIds,
   pageDocument,
   pageFrame,
   placedGeometry,
@@ -177,7 +178,7 @@ describe('page documents', () => {
 
     expect(converted.success && converted.notes).toHaveLength(3);
     expect(current).toMatchObject({ success: true, notes: [] });
-    expect(pageDocument.parse(positioned).version).toBe(8);
+    expect(pageDocument.parse(positioned).version).toBe(9);
     expect(readPageDocument({ version: 9, nodes: [] }).success).toBe(false);
   });
 
@@ -205,7 +206,7 @@ describe('page documents', () => {
       ...placedGeometry({ x: 10, y: 20, width: 100, height: 50 }),
     };
     const valid = (nodes: unknown[]) =>
-      currentPageDocument.safeParse({ version: 8, nodes }).success;
+      currentPageDocument.safeParse({ version: 9, nodes }).success;
 
     expect(valid([root, child])).toBe(true);
 
@@ -275,7 +276,7 @@ describe('page documents', () => {
       },
     };
     const valid = (node: unknown) =>
-      currentPageDocument.safeParse({ version: 8, nodes: [node] }).success;
+      currentPageDocument.safeParse({ version: 9, nodes: [node] }).success;
 
     expect(valid(themed)).toBe(true);
     expect(
@@ -287,6 +288,54 @@ describe('page documents', () => {
     expect(
       valid({ ...themed, appearance: { fontFamily: { token: 'tok_x' } } }),
     ).toBe(false);
+  });
+
+  it('shows library images from version 9 and reads version 8 pages unchanged', () => {
+    const document = createPageDocument();
+    const root = document.nodes[0]!;
+    const assetId = crypto.randomUUID();
+    const image = {
+      id: 'photo',
+      parentId: 'root',
+      type: 'image',
+      assetId,
+      alt: 'A lake at dawn',
+      fit: 'cover',
+      ...placedGeometry({ x: 0, y: 0, width: 300, height: 200 }),
+    };
+    const valid = (nodes: unknown[]) =>
+      currentPageDocument.safeParse({ version: 9, nodes }).success;
+
+    expect(valid([root, image])).toBe(true);
+    expect(valid([root, { ...image, alt: '' }])).toBe(true);
+    expect(valid([root, { ...image, assetId: 'photo.png' }])).toBe(false);
+    expect(valid([root, { ...image, alt: 'x'.repeat(501) }])).toBe(false);
+    expect(valid([root, { ...image, fit: 'scale-down' }])).toBe(false);
+    expect(valid([root, { ...image, src: 'https://example.com/a.png' }])).toBe(
+      false,
+    );
+    // Images hold no other elements.
+    expect(
+      valid([root, image, { ...image, id: 'inside', parentId: 'photo' }]),
+    ).toBe(false);
+    // Size classes change where an image sits, never which image it is.
+    expect(
+      valid([
+        root,
+        { ...image, overrides: { compact: { assetId: crypto.randomUUID() } } },
+      ]),
+    ).toBe(false);
+
+    expect(
+      pageAssetIds({
+        nodes: [
+          root,
+          image,
+          { ...image, id: 'again' },
+        ] as PageDocument['nodes'],
+      }),
+    ).toEqual([assetId]);
+    expect(pageDocument.parse({ ...document, version: 8 })).toEqual(document);
   });
 
   it('turns typed links into intents and back', () => {

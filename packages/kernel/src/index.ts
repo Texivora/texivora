@@ -20,9 +20,11 @@ export {
 } from './copy-app';
 export {
   AccessDeniedError,
+  AssetInUseError,
   AssetLimitError,
   AuthenticationRequiredError,
   BackendExistsError,
+  ImageMissingError,
   InvalidPageLinkError,
   LastPartError,
   PageSlugTakenError,
@@ -44,6 +46,8 @@ export {
   positionedPageAppearance,
 } from './page-appearance';
 export type {
+  ImageFit,
+  ImageNode,
   PageAction,
   PageConversionNote,
   PageDocument,
@@ -61,10 +65,12 @@ export {
   createPageDocument,
   currentPageDocument,
   emptyLayout,
+  imageFit,
   isShape,
   linkAction,
   nodeOverride,
   pageAction,
+  pageAssetIds,
   pageDocument,
   pageDocumentVersion,
   pageFrame,

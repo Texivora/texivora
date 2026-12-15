@@ -5,7 +5,11 @@ import {
 } from '@texivora/ui/components/context-menu';
 import { cn } from '@texivora/ui/lib/utils';
 import { type Ref, useId, useState } from 'react';
-import { isFree } from '../../../-utils/layers';
+import {
+  type CanvasTool,
+  type DrawnType,
+  isFree,
+} from '../../../-utils/layers';
 import {
   canCombine,
   clickTarget,
@@ -17,6 +21,7 @@ import { flowingBoxes } from './drag';
 import { CanvasElement } from './element';
 import { type drawBox, insertionIndex } from './geometry';
 import { useCanvasGestures } from './gestures';
+import { type DroppedImages, type ImageDrop, useImageDrop } from './image-drop';
 import { useMarquee } from './marquee';
 import { CanvasMenu, type SelectionAction } from './menu';
 import { themeVariables, useCanvasTheme } from './theme';
@@ -29,6 +34,7 @@ export function PageCanvas({
   tool = 'select',
   onCreate,
   onChange,
+  onDropImages,
   label = 'Page canvas',
   scope = 'page',
   selectedIds = [],
@@ -55,17 +61,19 @@ export function PageCanvas({
   interactive?: boolean;
   /** The surface element, for measuring this canvas's layers. */
   surfaceRef?: Ref<HTMLDivElement>;
-  tool?: 'select' | PageNode['type'];
+  tool?: CanvasTool;
   scope?: string;
   /** Adds an element and returns its ID, or undefined if it was refused. */
   onCreate?: (
     parentId: string,
-    type: PageNode['type'],
+    type: DrawnType,
     box: ReturnType<typeof drawBox>,
     /** Where it goes among a stack's flowing children. */
     index?: number,
   ) => string | undefined;
   onChange?: (node: PageNode) => void;
+  /** Places image files or a library image dropped on the page. */
+  onDropImages?: ((drop: ImageDrop, images: DroppedImages) => void) | undefined;
   label?: string;
 }) {
   const { draft, begin, moving, finish, cancel, consumeClick } =
@@ -97,6 +105,11 @@ export function PageCanvas({
   const instance = useId();
   const { theme, scheme } = useCanvasTheme();
   const [editingId, setEditingId] = useState<string | null>(null);
+  const imageDrop = useImageDrop({
+    model,
+    enabled: !preview,
+    onDrop: onDropImages,
+  });
   const marquee = useMarquee({
     enabled: !preview && tool === 'select',
     selectedIds,
@@ -129,11 +142,15 @@ export function PageCanvas({
           aria-label={label}
           tabIndex={preview ? undefined : 0}
           data-page-surface
+          data-image-drop={imageDrop.over ? '' : undefined}
           data-scheme={scheme}
+          {...imageDrop.handlers}
           style={themeVariables(theme, scheme)}
           className={cn(
             'relative w-max touch-none select-none',
             tool !== 'select' && !preview && 'cursor-crosshair',
+            imageDrop.over &&
+              'outline-2 outline-offset-8 outline-primary outline-dashed',
           )}
           onClickCapture={(event) => {
             marquee.consumeClick(event);

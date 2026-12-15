@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { adapts, type PageNode, pageDocument } from '@texivora/kernel';
+import { adapts, pageDocument } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import type { getPage } from '../../../../../server/functions';
 import { useStudioTabs } from '../../../-components/tabs/state';
@@ -9,7 +9,7 @@ import {
   recordChange,
   setPageHistory,
 } from '../../-utils/history';
-import { addElement } from '../../-utils/layers';
+import { addElement, type CanvasTool } from '../../-utils/layers';
 import { pageFormValues, pageQueryOptions } from '../../-utils/pages';
 import { fitCombinedShapes, resizeCombinedShape } from '../../-utils/shapes';
 import { editInSizeClass } from '../../-utils/size-overrides';
@@ -35,7 +35,7 @@ export function CompanionBoard({
   name: string;
   showTitle?: boolean;
   onFocus: (node?: string) => void;
-  tool?: 'select' | PageNode['type'];
+  tool?: CanvasTool;
   editable?: boolean;
   contextMenu?: boolean;
   /** Whether one click focuses the page, as two clicks always do. */
@@ -115,7 +115,7 @@ function CompanionEditor({
   label,
 }: {
   initialPage: Awaited<ReturnType<typeof getPage>>;
-  tool: 'select' | PageNode['type'];
+  tool: CanvasTool;
   editable: boolean;
   contextMenu: boolean;
   onFocus: (node?: string) => void;

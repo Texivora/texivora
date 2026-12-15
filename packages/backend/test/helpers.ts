@@ -150,6 +150,7 @@ export function createSites(
   actorId: string,
   sites: R2Bucket | undefined,
   executionId = crypto.randomUUID(),
+  images?: R2Bucket,
 ) {
   return promised(
     Sites.use(Effect.succeed),
@@ -157,6 +158,7 @@ export function createSites(
     { id: actorId },
     executionId,
     sites,
+    images,
   );
 }
 

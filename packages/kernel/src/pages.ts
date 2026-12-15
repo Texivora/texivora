@@ -136,6 +136,12 @@ export const shapeOperation = z.enum([
   'exclude',
 ]);
 
+/**
+ * How an image fills its box: cover crops it to fill the box, contain shows
+ * all of it inside the box and fill stretches it to the box.
+ */
+export const imageFit = z.enum(['cover', 'contain', 'fill']);
+
 /** Clockwise turn in degrees around the element's center. */
 const rotation = z.number().min(-360).max(360);
 
@@ -209,16 +215,28 @@ export const pageNode = z.discriminatedUnion('type', [
       variant: z.enum(['heading', 'paragraph']),
     })
     .strict(),
+  z
+    .object({
+      ...base,
+      type: z.literal('image'),
+      /** An image in the project's asset library. */
+      assetId: z.uuid(),
+      /** Describes the image for people who cannot see it; empty if decorative. */
+      alt: z.string().trim().max(500),
+      fit: imageFit,
+    })
+    .strict(),
 ]);
 
 /** The page document version Studio saves and releases record. */
-export const pageDocumentVersion = 8;
+export const pageDocumentVersion = 9;
 
 /**
- * A version 8 page document, as Studio saves it. Version 5 added theme token
+ * A version 9 page document, as Studio saves it. Version 5 added theme token
  * references, version 6 size-class overrides and hidden elements, version 7
- * the switch that turns off adapting to other classes, and version 8 a
- * container's content width, so version 4 to 7 pages read unchanged.
+ * the switch that turns off adapting to other classes, version 8 a
+ * container's content width and version 9 images, so version 4 to 8 pages
+ * read unchanged.
  */
 export const currentPageDocument = z
   .object({
@@ -368,6 +386,19 @@ export type PagePosition = z.infer<typeof pagePosition>;
 export type PageLayout = z.infer<typeof pageLayout>;
 export type PageAction = z.infer<typeof pageAction>;
 export type ShapeOperation = z.infer<typeof shapeOperation>;
+export type ImageFit = z.infer<typeof imageFit>;
+export type ImageNode = Extract<PageNode, { type: 'image' }>;
+
+/** The library images a page shows, each once. */
+export function pageAssetIds(document: Pick<PageDocument, 'nodes'>) {
+  return [
+    ...new Set(
+      document.nodes.flatMap((node) =>
+        node.type === 'image' ? [node.assetId] : [],
+      ),
+    ),
+  ];
+}
 
 /**
  * Something a conversion could not keep exactly. Viewport lengths become
@@ -657,16 +688,22 @@ export function convertPositionedPage(document: PositionedPageDocument) {
   };
 }
 
-// Versions 4 to 7 lack only newer optional fields, so they need only their
-// version raised.
+// Versions 4 to 8 lack only newer optional fields and element types, so they
+// need only their version raised.
 const earlierPageDocument = z
   .looseObject({
-    version: z.union([z.literal(4), z.literal(5), z.literal(6), z.literal(7)]),
+    version: z.union([
+      z.literal(4),
+      z.literal(5),
+      z.literal(6),
+      z.literal(7),
+      z.literal(8),
+    ]),
   })
   .transform((document) => ({ ...document, version: pageDocumentVersion }))
   .pipe(currentPageDocument);
 
-/** Reads any stored page version as version 8. */
+/** Reads any stored page version as version 9. */
 export const pageDocument = z.union([
   currentPageDocument,
   earlierPageDocument,

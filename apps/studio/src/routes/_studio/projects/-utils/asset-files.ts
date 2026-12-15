@@ -1,3 +1,5 @@
+import { z } from 'zod';
+
 /** What the asset library accepts; the server checks the bytes again. */
 export const assetTypes = [
   'image/png',
@@ -33,4 +35,27 @@ export function formatBytes(bytes: number) {
   }
 
   return `${bytes} bytes`;
+}
+
+/** The drag data an image from the picker carries onto the canvas. */
+export const assetDragType = 'application/x-texivora-asset';
+
+const draggedAsset = z.object({
+  assetId: z.string(),
+  name: z.string(),
+  width: z.number().positive(),
+  height: z.number().positive(),
+});
+
+export type DraggedAsset = z.infer<typeof draggedAsset>;
+
+/** The library image a drag carries, if it carries one. */
+export function readDraggedAsset(data: string) {
+  try {
+    const parsed = draggedAsset.safeParse(JSON.parse(data));
+
+    return parsed.success ? parsed.data : undefined;
+  } catch {
+    return undefined;
+  }
 }
