@@ -90,18 +90,48 @@ export function ImageInspector({
           </RadioGroup>
         </InspectorRowControl>
       </InspectorRow>
-      <Textarea
-        aria-label='Alt text'
-        placeholder='Describe the image for people who can’t see it'
-        value={node.alt}
-        maxLength={500}
+      <AltText
+        key={node.id}
+        node={node}
         disabled={disabled}
-        className='mt-1 min-h-16 text-sm'
-        onChange={(event) => onChange({ ...node, alt: event.target.value })}
+        onChange={onChange}
       />
       <p className='text-xs text-muted-foreground'>
         Leave it empty if the image is only decoration.
       </p>
     </InspectorSection>
+  );
+}
+
+/**
+ * The alt text as typed. The document trims it, so a space typed between
+ * words would vanish before the next word; the field keeps its own text
+ * while that trims to the document's, and shows the document's once it
+ * changes elsewhere, such as by undo.
+ */
+function AltText({
+  node,
+  disabled,
+  onChange,
+}: {
+  node: ImageNode;
+  disabled: boolean;
+  onChange: (node: ImageNode) => void;
+}) {
+  const [text, setText] = useState(node.alt);
+
+  return (
+    <Textarea
+      aria-label='Alt text'
+      placeholder='Describe the image for people who can’t see it'
+      value={text.trim() === node.alt ? text : node.alt}
+      maxLength={500}
+      disabled={disabled}
+      className='mt-1 min-h-16 text-sm'
+      onChange={(event) => {
+        setText(event.target.value);
+        onChange({ ...node, alt: event.target.value });
+      }}
+    />
   );
 }
