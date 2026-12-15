@@ -512,10 +512,12 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
     const open = tabsRef.current.find((tab) => resourceKey(tab.href) === key);
 
     // A resource is shown by one tab, so opening it again shows that tab.
-    // A link that asks for more than the resource, such as a panel, shows
-    // it there; a bare link leaves the tab as it was.
+    // A link that asks for more than the resource, such as a panel or the
+    // workspace editor, shows it there; a bare link leaves the tab as it
+    // was. The link itself says so: a tab's saved address leaves out
+    // passing state like panels.
     if (open) {
-      const url = new URL(tabHref(href), window.location.origin);
+      const url = new URL(href, window.location.origin);
 
       if (!url.search && !url.hash) {
         await select(open.id);
