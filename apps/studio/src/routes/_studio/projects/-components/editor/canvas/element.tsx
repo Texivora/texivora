@@ -140,8 +140,6 @@ export function CanvasElement(props: {
             ? 'bg-transparent'
             : 'bg-slate-200',
         node.type === 'circle' && 'rounded-full',
-        // Images keep inside the element's rounded corners.
-        node.type === 'image' && 'overflow-hidden',
         !preview && (tool === 'select' ? 'cursor-move' : 'cursor-crosshair'),
         !preview && 'outline outline-1 outline-border',
         !preview && entered && 'outline-dashed',
