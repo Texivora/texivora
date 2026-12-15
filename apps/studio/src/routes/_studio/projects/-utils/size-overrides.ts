@@ -2,6 +2,7 @@ import {
   adaptDocument,
   type BaseSizeClass,
   cascadesFrom,
+  clearedAppearance,
   type NodeOverride,
   type PageAppearance,
   type PageDocument,
@@ -41,20 +42,6 @@ export const overrideGroups = {
   layout: ['layout'],
   appearance: ['appearance'],
 } as const satisfies Record<OverrideGroup, OverridableField[]>;
-
-/**
- * What a cleared appearance field shows, for the fields that have such a
- * value. An override cannot remove a value, only replace it, so taking the
- * fill off on phones writes `transparent`.
- */
-const clearedAppearance: Partial<Record<AppearanceKey, unknown>> = {
-  fill: 'transparent',
-  borderColor: 'transparent',
-  borderWidth: 0,
-  radius: 0,
-  opacity: 1,
-  letterSpacing: 0,
-};
 
 /** Font fields a text style replaces while it is set. */
 const textStyleFields = new Set<AppearanceKey>([

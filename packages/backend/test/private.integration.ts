@@ -102,6 +102,12 @@ const memberCalls = {
   },
   parts: {
     add: () => operations.parts.add({ projectId: id, kind: 'mobile' }),
+    copy: () =>
+      operations.parts.copy({
+        projectId: id,
+        sourcePartId: id,
+        kind: 'mobile',
+      }),
     archive: () =>
       operations.parts.archive({
         projectId: id,

@@ -14,7 +14,7 @@ export const operations = [
     'auto_publish',
     'canvas_view',
   ),
-  ...registerOperations('part', 'add', 'archive', 'restore', 'rename'),
+  ...registerOperations('part', 'add', 'copy', 'archive', 'restore', 'rename'),
   ...registerOperations('project_theme', 'read', 'save'),
   ...registerOperations('project_releases', 'list'),
   ...registerOperations('project_release', 'export', 'restore', 'read'),

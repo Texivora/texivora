@@ -10,6 +10,13 @@ export {
 export type { ApplicationAccess, ApplicationPermission } from './authorization';
 export { authorizeApplication } from './authorization';
 export {
+  type AppPage,
+  type CopyNote,
+  clearedAppearance,
+  copyAppPages,
+  rebasePage,
+} from './copy-app';
+export {
   AccessDeniedError,
   AuthenticationRequiredError,
   BackendExistsError,

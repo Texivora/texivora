@@ -2,6 +2,7 @@ import { mutationOptions } from '@tanstack/react-query';
 import {
   addPart,
   archivePart,
+  copyPart,
   renamePart,
   restorePart,
 } from '../../../../server/functions';
@@ -13,6 +14,14 @@ const applicationsKey = applicationQueryOptions().queryKey;
 export function addPartMutationOptions() {
   return mutationOptions({
     mutationFn: addPart,
+    onSettled: (_data, _error, _variables, _result, { client }) =>
+      client.invalidateQueries({ queryKey: applicationsKey }),
+  });
+}
+
+export function copyPartMutationOptions() {
+  return mutationOptions({
+    mutationFn: copyPart,
     onSettled: (_data, _error, _variables, _result, { client }) =>
       client.invalidateQueries({ queryKey: applicationsKey }),
   });

@@ -41,6 +41,9 @@ export const createProject = createServerFn({ method: 'POST' })
 export const addPart = createServerFn({ method: 'POST' })
   .validator(getPartInput('add'))
   .handler(({ data }) => getOperations().parts.add(data));
+export const copyPart = createServerFn({ method: 'POST' })
+  .validator(getPartInput('copy'))
+  .handler(({ data }) => getOperations().parts.copy(data));
 export const archivePart = createServerFn({ method: 'POST' })
   .validator(getPartInput('archive'))
   .handler(({ data }) => getOperations().parts.archive(data));

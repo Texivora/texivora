@@ -1,5 +1,9 @@
 # Decision register
 
+## 2026-12-14 — Copied apps look the same and start from their own size
+
+A new app can start as a copy of an existing app. Each copied page takes how it looked in the new app's base class as its own values, adaptation included, and keeps how it looked in every other class as overrides, so a web app copied into a mobile app is edited from its phone layout without looking different anywhere. Elements keep their IDs, because they only need to be unique within a page; links between copied pages point at the copies, and links to pages outside the app are removed. Anything an override cannot express is reported after the copy rather than blocking it.
+
 ## 2026-12-14 — Phone designs keep a content column on wider screens
 
 Mobile and extension pages adapt as they get wider by keeping their content in a centered 640 pixel column, with the page's fill spanning the screen, rather than by scaling or reflowing the phone design. The column is a page setting, **Content width**, stored in the page's layout so it can differ per size class and desktop pages can use it too. Because an override cannot remove a value, 0 means full width. This makes page documents version 8 and the renderer version 11.

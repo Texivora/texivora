@@ -398,3 +398,87 @@ it('saves default canvas views for owned workspaces and projects, with an audit 
       .where(eq(auditEvents.operation, 'workspace.canvas_view_changed')),
   ).toHaveLength(1);
 });
+
+it('copies a web app into a mobile app with its pages linked to each other', async () => {
+  const owner = createProjects(db, ownerId);
+  const pages = createPages(db, ownerId);
+  const project = await owner.createProject(workspaceId, {
+    name: 'Copied app',
+    description: '',
+    start: 'website',
+  });
+  const about = await pages.createPage(project.id, project.id, 'About');
+  const home = await pages.getPage(project.id, project.id, project.id);
+  await pages.savePage(project.id, project.id, project.id, 1, {
+    name: 'Home',
+    slug: 'home',
+    document: {
+      ...home.document,
+      nodes: [
+        ...home.document.nodes,
+        {
+          id: 'link',
+          parentId: home.document.nodes[0]!.id,
+          type: 'text',
+          text: 'About us',
+          variant: 'paragraph',
+          width: { mode: 'fill' },
+          height: { mode: 'hug' },
+          action: { type: 'navigate', pageId: about.id },
+        },
+      ],
+    },
+  });
+
+  await expect(
+    createProjects(db, clientId).copyPart(project.id, {
+      sourcePartId: project.id,
+      kind: 'mobile',
+    }),
+  ).rejects.toThrow();
+  await expect(
+    owner.copyPart(project.id, { sourcePartId: legacyId, kind: 'mobile' }),
+  ).rejects.toThrow();
+
+  const { part, notes } = await owner.copyPart(project.id, {
+    sourcePartId: project.id,
+    kind: 'mobile',
+  });
+
+  expect(part).toMatchObject({ kind: 'mobile', name: 'Mobile app' });
+  expect(notes).toEqual([]);
+  // The copies keep the source app's order, names and slugs.
+  const copies = await pages.listPages(project.id, part.id);
+  const sources = await pages.listPages(project.id, project.id);
+  expect(copies.map((page) => [page.name, page.slug])).toEqual(
+    sources.map((page) => [page.name, page.slug]),
+  );
+  expect(copies.map((page) => page.slug).sort()).toEqual(['home', null]);
+  const copiedHomeId = copies.find((page) => page.name === 'Home')!.id;
+  const copiedAboutId = copies.find((page) => page.name === 'About')!.id;
+  const copiedHome = await pages.getPage(project.id, part.id, copiedHomeId);
+  expect(pageFrame(copiedHome.document)).toBe('phone');
+  expect(
+    copiedHome.document.nodes.find((node) => node.id === 'link')!.action,
+  ).toEqual({ type: 'navigate', pageId: copiedAboutId });
+  // The original keeps its own pages, and the copy gets no site target.
+  expect(
+    (
+      await pages.getPage(project.id, project.id, project.id)
+    ).document.nodes.find((node) => node.id === 'link')!.action,
+  ).toEqual({ type: 'navigate', pageId: about.id });
+  expect(
+    await db.select().from(partTargets).where(eq(partTargets.partId, part.id)),
+  ).toEqual([]);
+  expect(
+    await db
+      .select({ operation: auditEvents.operation })
+      .from(auditEvents)
+      .where(
+        and(
+          eq(auditEvents.applicationId, project.id),
+          eq(auditEvents.operation, 'part.copied'),
+        ),
+      ),
+  ).toHaveLength(1);
+});
