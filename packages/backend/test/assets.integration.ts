@@ -151,9 +151,14 @@ it('keeps an asset of one project out of another', async () => {
   });
 });
 
-it('deletes for owners only, keeping the record and bytes', async () => {
+it('deletes for owners only, keeping the record and freeing the bytes', async () => {
   const { owner, client, project } = await fixture();
   const asset = await owner.uploadAsset(project.id, upload());
+  const [stored] = await db
+    .select()
+    .from(projectAssets)
+    .where(eq(projectAssets.id, asset.id));
+  expect(await bucket.get(stored?.key ?? '')).not.toBeNull();
 
   await expect(client.deleteAsset(project.id, asset.id)).rejects.toMatchObject({
     code: 'access_denied',
@@ -174,7 +179,45 @@ it('deletes for owners only, keeping the record and bytes', async () => {
     .from(projectAssets)
     .where(eq(projectAssets.id, asset.id));
   expect(record?.deletedAt).toBeInstanceOf(Date);
-  expect(await bucket.get(record?.key ?? '')).not.toBeNull();
+  expect(await bucket.get(record?.key ?? '')).toBeNull();
+});
+
+async function fillLibrary(projectId: string, actorId: string, count: number) {
+  const rows = Array.from({ length: count }, (_, index) => ({
+    id: crypto.randomUUID(),
+    applicationId: projectId,
+    key: `projects/${projectId}/assets/${index}`,
+    name: `Image ${index}`,
+    contentType: 'image/png',
+    size: 1,
+    width: 1,
+    height: 1,
+    actorId,
+  }));
+
+  // D1 limits bound parameters per statement, so insert in small batches.
+  for (let start = 0; start < rows.length; start += 8) {
+    await db.insert(projectAssets).values(rows.slice(start, start + 8));
+  }
+}
+
+it('gives the last free place to one of two uploads and says why to the other', async () => {
+  const { owner, ownerId, project } = await fixture();
+  await fillLibrary(project.id, ownerId, maximumAssets - 1);
+
+  const results = await Promise.allSettled([
+    owner.uploadAsset(project.id, upload('First')),
+    owner.uploadAsset(project.id, upload('Second')),
+  ]);
+
+  expect(results.map((result) => result.status).sort()).toEqual([
+    'fulfilled',
+    'rejected',
+  ]);
+  expect(
+    results.find((result) => result.status === 'rejected')?.reason,
+  ).toMatchObject({ code: 'asset_limit' });
+  expect(await auditCount(project.id, 'project_asset.uploaded')).toBe(1);
 });
 
 it('refuses uploads once a project holds the most images it can', async () => {

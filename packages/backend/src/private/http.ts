@@ -244,12 +244,12 @@ export const handleAssetRead = Effect.fnUntraced(function* (
     return notFound();
   }
 
-  // An asset's bytes never change, so the browser keeps them.
+  // Not cached, so every read rechecks access, as for other private images.
   return new Response(object.body as BodyInit, {
     headers: {
       'content-type':
         object.httpMetadata?.contentType ?? 'application/octet-stream',
-      'cache-control': 'private, max-age=31536000, immutable',
+      'cache-control': 'private, no-store',
       'x-content-type-options': 'nosniff',
     },
   });

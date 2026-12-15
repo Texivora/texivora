@@ -1,5 +1,5 @@
 import { auditEvents, projectAssets } from '@texivora/database/schema';
-import { AssetLimitError } from '@texivora/kernel';
+import { AccessDeniedError, AssetLimitError } from '@texivora/kernel';
 import { and, count, desc, eq, isNull, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { Actor } from './actor';
@@ -45,6 +45,36 @@ const makeAssets = Effect.gen(function* () {
   const execution = yield* Execution;
   const { db } = database;
 
+  // How many images the project's library holds now.
+  const activeCount = Effect.fnUntraced(function* (projectId: string) {
+    const [row] = yield* database.query(() =>
+      db
+        .select({ total: count() })
+        .from(projectAssets)
+        .where(
+          and(
+            eq(projectAssets.applicationId, projectId),
+            isNull(projectAssets.deletedAt),
+          ),
+        ),
+    );
+
+    return row?.total ?? 0;
+  });
+
+  // Removes stored bytes nothing refers to; a failure only leaves them.
+  function removeBytes(key: string) {
+    return storage
+      .remove(key)
+      .pipe(
+        Effect.catchCause(() =>
+          Effect.sync(() =>
+            execution.logger.diagnostic('project_asset.cleanup_failed'),
+          ),
+        ),
+      );
+  }
+
   /** The project's images, newest first, for anyone who can read it. */
   const listAssets = Effect.fnUntraced(function* (projectId: string) {
     yield* applications.requireApplication(projectId, 'read');
@@ -89,19 +119,8 @@ const makeAssets = Effect.gen(function* () {
   ) {
     const actor = yield* Actor;
     const project = yield* applications.requireApplication(projectId, 'manage');
-    const [existing] = yield* database.query(() =>
-      db
-        .select({ total: count() })
-        .from(projectAssets)
-        .where(
-          and(
-            eq(projectAssets.applicationId, projectId),
-            isNull(projectAssets.deletedAt),
-          ),
-        ),
-    );
 
-    if ((existing?.total ?? 0) >= maximumAssets) {
+    if ((yield* activeCount(projectId)) >= maximumAssets) {
       return yield* Effect.fail(new AssetLimitError({ limit: maximumAssets }));
     }
 
@@ -137,14 +156,17 @@ const makeAssets = Effect.gen(function* () {
         ],
       )
       .pipe(
-        Effect.onError(() =>
-          storage
-            .remove(key)
-            .pipe(
-              Effect.catchCause(() =>
-                Effect.sync(() =>
-                  execution.logger.diagnostic('project_asset.cleanup_failed'),
-                ),
+        Effect.onError(() => removeBytes(key)),
+        // Ownership was checked above, so the guard failed on an upload
+        // that took the last free place first.
+        Effect.catchIf(
+          (error) => error instanceof AccessDeniedError,
+          (error) =>
+            Effect.flatMap(activeCount(projectId), (total) =>
+              Effect.fail(
+                total >= maximumAssets
+                  ? new AssetLimitError({ limit: maximumAssets })
+                  : error,
               ),
             ),
         ),
@@ -162,8 +184,9 @@ const makeAssets = Effect.gen(function* () {
   });
 
   /**
-   * Removes an image from the library. The record and bytes stay for audit
-   * and for pages that were published with it.
+   * Removes an image from the library. The record stays for audit; the bytes
+   * are removed after the change commits, because published sites carry
+   * their own copies.
    */
   const deleteAsset = Effect.fnUntraced(function* (
     projectId: string,
@@ -171,6 +194,16 @@ const makeAssets = Effect.gen(function* () {
   ) {
     const actor = yield* Actor;
     const project = yield* applications.requireApplication(projectId, 'manage');
+    const [asset] = yield* database.query(() =>
+      db
+        .select({ key: projectAssets.key })
+        .from(projectAssets)
+        .where(activeAsset(projectId, assetId)),
+    );
+
+    if (!asset) {
+      return yield* Effect.fail(new AccessDeniedError(undefined));
+    }
 
     yield* database.commit(
       sql`${ownsWorkspace(actor.id, project.workspaceId)} AND EXISTS (SELECT 1 FROM project_assets WHERE id = ${assetId} AND application_id = ${projectId} AND deleted_at IS NULL)`,
@@ -189,6 +222,7 @@ const makeAssets = Effect.gen(function* () {
         }),
       ],
     );
+    yield* removeBytes(asset.key);
 
     return { deleted: true };
   });
