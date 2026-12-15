@@ -1,13 +1,8 @@
-import { createFileRoute } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
-import { ApplicationForm } from '../../-components/projects/form';
-import { ApplicationsSettingsLayout } from '../../-settings/layout';
-import { SettingsLink } from '../../-settings/link';
-import { useSettings } from '../../-settings/use-settings';
-
-export const Route = createFileRoute('/_studio/settings/applications/new')({
-  component: NewApplication,
-});
+import { ApplicationForm } from '../-components/projects/form';
+import { ApplicationsSettingsLayout } from './layout';
+import { SettingsLink } from './link';
+import { useSettings } from './use-settings';
 
 export function NewApplication() {
   const { workspaces } = useSettings();

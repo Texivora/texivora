@@ -24,20 +24,13 @@ import { Route as StudioApplicationsIndexRouteImport } from './routes/_studio/ap
 import { Route as StudioApplicationsApplicationIdRouteImport } from './routes/_studio/applications/$applicationId'
 import { Route as StudioProjectsIndexRouteImport } from './routes/_studio/projects/index'
 import { Route as StudioProjectsProjectIdRouteRouteImport } from './routes/_studio/projects/$projectId/route'
-import { Route as StudioSettingsIndexRouteImport } from './routes/_studio/settings/index'
 import { Route as StudioSettingsSplatRouteImport } from './routes/_studio/settings/$'
-import { Route as StudioSettingsAppearanceRouteImport } from './routes/_studio/settings/appearance'
 import { Route as StudioWorkspacesIndexRouteImport } from './routes/_studio/workspaces/index'
 import { Route as StudioWorkspacesWorkspaceIdRouteRouteImport } from './routes/_studio/workspaces/$workspaceId/route'
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as StudioProjectsProjectIdAssetsRouteImport } from './routes/_studio/projects/$projectId/assets'
 import { Route as StudioProjectsProjectIdThemeRouteImport } from './routes/_studio/projects/$projectId/theme'
 import { Route as StudioProjectsSettingsSplatRouteImport } from './routes/_studio/projects/settings/$'
-import { Route as StudioSettingsApplicationsIndexRouteImport } from './routes/_studio/settings/applications/index'
-import { Route as StudioSettingsApplicationsApplicationIdRouteImport } from './routes/_studio/settings/applications/$applicationId'
-import { Route as StudioSettingsApplicationsNewRouteImport } from './routes/_studio/settings/applications/new'
-import { Route as StudioSettingsWorkspacesIndexRouteImport } from './routes/_studio/settings/workspaces/index'
-import { Route as StudioSettingsWorkspacesWorkspaceIdRouteImport } from './routes/_studio/settings/workspaces/$workspaceId'
 import { Route as StudioWorkspacesSettingsSplatRouteImport } from './routes/_studio/workspaces/settings/$'
 import { Route as ApiApplicationsApplicationIdIconRouteImport } from './routes/api/applications/$applicationId/icon'
 import { Route as ApiFeedbackFilesIdNameRouteImport } from './routes/api/feedback-files/$id/$name'
@@ -128,22 +121,11 @@ const StudioProjectsProjectIdRouteRoute =
     path: '/projects/$projectId',
     getParentRoute: () => StudioRouteRoute,
   } as any)
-const StudioSettingsIndexRoute = StudioSettingsIndexRouteImport.update({
-  id: '/',
-  path: '/',
-  getParentRoute: () => StudioSettingsRouteRoute,
-} as any)
 const StudioSettingsSplatRoute = StudioSettingsSplatRouteImport.update({
   id: '/$',
   path: '/$',
   getParentRoute: () => StudioSettingsRouteRoute,
 } as any)
-const StudioSettingsAppearanceRoute =
-  StudioSettingsAppearanceRouteImport.update({
-    id: '/appearance',
-    path: '/appearance',
-    getParentRoute: () => StudioSettingsRouteRoute,
-  } as any)
 const StudioWorkspacesIndexRoute = StudioWorkspacesIndexRouteImport.update({
   id: '/workspaces/',
   path: '/workspaces/',
@@ -177,36 +159,6 @@ const StudioProjectsSettingsSplatRoute =
     id: '/projects/settings/$',
     path: '/projects/settings/$',
     getParentRoute: () => StudioRouteRoute,
-  } as any)
-const StudioSettingsApplicationsIndexRoute =
-  StudioSettingsApplicationsIndexRouteImport.update({
-    id: '/applications/',
-    path: '/applications/',
-    getParentRoute: () => StudioSettingsRouteRoute,
-  } as any)
-const StudioSettingsApplicationsApplicationIdRoute =
-  StudioSettingsApplicationsApplicationIdRouteImport.update({
-    id: '/applications/$applicationId',
-    path: '/applications/$applicationId',
-    getParentRoute: () => StudioSettingsRouteRoute,
-  } as any)
-const StudioSettingsApplicationsNewRoute =
-  StudioSettingsApplicationsNewRouteImport.update({
-    id: '/applications/new',
-    path: '/applications/new',
-    getParentRoute: () => StudioSettingsRouteRoute,
-  } as any)
-const StudioSettingsWorkspacesIndexRoute =
-  StudioSettingsWorkspacesIndexRouteImport.update({
-    id: '/workspaces/',
-    path: '/workspaces/',
-    getParentRoute: () => StudioSettingsRouteRoute,
-  } as any)
-const StudioSettingsWorkspacesWorkspaceIdRoute =
-  StudioSettingsWorkspacesWorkspaceIdRouteImport.update({
-    id: '/workspaces/$workspaceId',
-    path: '/workspaces/$workspaceId',
-    getParentRoute: () => StudioSettingsRouteRoute,
   } as any)
 const StudioWorkspacesSettingsSplatRoute =
   StudioWorkspacesSettingsSplatRouteImport.update({
@@ -307,24 +259,17 @@ export interface FileRoutesByFullPath {
   '/workspaces/$workspaceId': typeof StudioWorkspacesWorkspaceIdRouteRouteWithChildren
   '/applications/$applicationId': typeof StudioApplicationsApplicationIdRoute
   '/settings/$': typeof StudioSettingsSplatRoute
-  '/settings/appearance': typeof StudioSettingsAppearanceRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/applications/': typeof StudioApplicationsIndexRoute
   '/projects/': typeof StudioProjectsIndexRoute
-  '/settings/': typeof StudioSettingsIndexRoute
   '/workspaces/': typeof StudioWorkspacesIndexRoute
   '/projects/$projectId/assets': typeof StudioProjectsProjectIdAssetsRoute
   '/projects/$projectId/theme': typeof StudioProjectsProjectIdThemeRoute
   '/projects/settings/$': typeof StudioProjectsSettingsSplatRoute
-  '/settings/applications/$applicationId': typeof StudioSettingsApplicationsApplicationIdRoute
-  '/settings/applications/new': typeof StudioSettingsApplicationsNewRoute
-  '/settings/workspaces/$workspaceId': typeof StudioSettingsWorkspacesWorkspaceIdRoute
   '/workspaces/settings/$': typeof StudioWorkspacesSettingsSplatRoute
   '/api/applications/$applicationId/icon': typeof ApiApplicationsApplicationIdIconRoute
   '/api/feedback-files/$id/$name': typeof ApiFeedbackFilesIdNameRoute
   '/api/workspaces/$workspaceId/image': typeof ApiWorkspacesWorkspaceIdImageRoute
-  '/settings/applications/': typeof StudioSettingsApplicationsIndexRoute
-  '/settings/workspaces/': typeof StudioSettingsWorkspacesIndexRoute
   '/projects/$projectId/pages/$pageId': typeof StudioProjectsProjectIdPagesPageIdRoute
   '/projects/$projectId/settings/$': typeof StudioProjectsProjectIdSettingsSplatRoute
   '/workspaces/$workspaceId/settings/$': typeof StudioWorkspacesWorkspaceIdSettingsSplatRoute
@@ -338,6 +283,7 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof StudioIndexRoute
+  '/settings': typeof StudioSettingsRouteRouteWithChildren
   '/login': typeof AuthLoginRoute
   '/signup': typeof AuthSignupRoute
   '/api/feedback': typeof ApiFeedbackRoute
@@ -349,24 +295,17 @@ export interface FileRoutesByTo {
   '/workspaces/$workspaceId': typeof StudioWorkspacesWorkspaceIdRouteRouteWithChildren
   '/applications/$applicationId': typeof StudioApplicationsApplicationIdRoute
   '/settings/$': typeof StudioSettingsSplatRoute
-  '/settings/appearance': typeof StudioSettingsAppearanceRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/applications': typeof StudioApplicationsIndexRoute
   '/projects': typeof StudioProjectsIndexRoute
-  '/settings': typeof StudioSettingsIndexRoute
   '/workspaces': typeof StudioWorkspacesIndexRoute
   '/projects/$projectId/assets': typeof StudioProjectsProjectIdAssetsRoute
   '/projects/$projectId/theme': typeof StudioProjectsProjectIdThemeRoute
   '/projects/settings/$': typeof StudioProjectsSettingsSplatRoute
-  '/settings/applications/$applicationId': typeof StudioSettingsApplicationsApplicationIdRoute
-  '/settings/applications/new': typeof StudioSettingsApplicationsNewRoute
-  '/settings/workspaces/$workspaceId': typeof StudioSettingsWorkspacesWorkspaceIdRoute
   '/workspaces/settings/$': typeof StudioWorkspacesSettingsSplatRoute
   '/api/applications/$applicationId/icon': typeof ApiApplicationsApplicationIdIconRoute
   '/api/feedback-files/$id/$name': typeof ApiFeedbackFilesIdNameRoute
   '/api/workspaces/$workspaceId/image': typeof ApiWorkspacesWorkspaceIdImageRoute
-  '/settings/applications': typeof StudioSettingsApplicationsIndexRoute
-  '/settings/workspaces': typeof StudioSettingsWorkspacesIndexRoute
   '/projects/$projectId/pages/$pageId': typeof StudioProjectsProjectIdPagesPageIdRoute
   '/projects/$projectId/settings/$': typeof StudioProjectsProjectIdSettingsSplatRoute
   '/workspaces/$workspaceId/settings/$': typeof StudioWorkspacesWorkspaceIdSettingsSplatRoute
@@ -395,24 +334,17 @@ export interface FileRoutesById {
   '/_studio/workspaces/$workspaceId': typeof StudioWorkspacesWorkspaceIdRouteRouteWithChildren
   '/_studio/applications/$applicationId': typeof StudioApplicationsApplicationIdRoute
   '/_studio/settings/$': typeof StudioSettingsSplatRoute
-  '/_studio/settings/appearance': typeof StudioSettingsAppearanceRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
   '/_studio/applications/': typeof StudioApplicationsIndexRoute
   '/_studio/projects/': typeof StudioProjectsIndexRoute
-  '/_studio/settings/': typeof StudioSettingsIndexRoute
   '/_studio/workspaces/': typeof StudioWorkspacesIndexRoute
   '/_studio/projects/$projectId/assets': typeof StudioProjectsProjectIdAssetsRoute
   '/_studio/projects/$projectId/theme': typeof StudioProjectsProjectIdThemeRoute
   '/_studio/projects/settings/$': typeof StudioProjectsSettingsSplatRoute
-  '/_studio/settings/applications/$applicationId': typeof StudioSettingsApplicationsApplicationIdRoute
-  '/_studio/settings/applications/new': typeof StudioSettingsApplicationsNewRoute
-  '/_studio/settings/workspaces/$workspaceId': typeof StudioSettingsWorkspacesWorkspaceIdRoute
   '/_studio/workspaces/settings/$': typeof StudioWorkspacesSettingsSplatRoute
   '/api/applications/$applicationId/icon': typeof ApiApplicationsApplicationIdIconRoute
   '/api/feedback-files/$id/$name': typeof ApiFeedbackFilesIdNameRoute
   '/api/workspaces/$workspaceId/image': typeof ApiWorkspacesWorkspaceIdImageRoute
-  '/_studio/settings/applications/': typeof StudioSettingsApplicationsIndexRoute
-  '/_studio/settings/workspaces/': typeof StudioSettingsWorkspacesIndexRoute
   '/_studio/projects/$projectId/pages/$pageId': typeof StudioProjectsProjectIdPagesPageIdRoute
   '/_studio/projects/$projectId/settings/$': typeof StudioProjectsProjectIdSettingsSplatRoute
   '/_studio/workspaces/$workspaceId/settings/$': typeof StudioWorkspacesWorkspaceIdSettingsSplatRoute
@@ -440,24 +372,17 @@ export interface FileRouteTypes {
     | '/workspaces/$workspaceId'
     | '/applications/$applicationId'
     | '/settings/$'
-    | '/settings/appearance'
     | '/api/auth/$'
     | '/applications/'
     | '/projects/'
-    | '/settings/'
     | '/workspaces/'
     | '/projects/$projectId/assets'
     | '/projects/$projectId/theme'
     | '/projects/settings/$'
-    | '/settings/applications/$applicationId'
-    | '/settings/applications/new'
-    | '/settings/workspaces/$workspaceId'
     | '/workspaces/settings/$'
     | '/api/applications/$applicationId/icon'
     | '/api/feedback-files/$id/$name'
     | '/api/workspaces/$workspaceId/image'
-    | '/settings/applications/'
-    | '/settings/workspaces/'
     | '/projects/$projectId/pages/$pageId'
     | '/projects/$projectId/settings/$'
     | '/workspaces/$workspaceId/settings/$'
@@ -471,6 +396,7 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/settings'
     | '/login'
     | '/signup'
     | '/api/feedback'
@@ -482,24 +408,17 @@ export interface FileRouteTypes {
     | '/workspaces/$workspaceId'
     | '/applications/$applicationId'
     | '/settings/$'
-    | '/settings/appearance'
     | '/api/auth/$'
     | '/applications'
     | '/projects'
-    | '/settings'
     | '/workspaces'
     | '/projects/$projectId/assets'
     | '/projects/$projectId/theme'
     | '/projects/settings/$'
-    | '/settings/applications/$applicationId'
-    | '/settings/applications/new'
-    | '/settings/workspaces/$workspaceId'
     | '/workspaces/settings/$'
     | '/api/applications/$applicationId/icon'
     | '/api/feedback-files/$id/$name'
     | '/api/workspaces/$workspaceId/image'
-    | '/settings/applications'
-    | '/settings/workspaces'
     | '/projects/$projectId/pages/$pageId'
     | '/projects/$projectId/settings/$'
     | '/workspaces/$workspaceId/settings/$'
@@ -527,24 +446,17 @@ export interface FileRouteTypes {
     | '/_studio/workspaces/$workspaceId'
     | '/_studio/applications/$applicationId'
     | '/_studio/settings/$'
-    | '/_studio/settings/appearance'
     | '/api/auth/$'
     | '/_studio/applications/'
     | '/_studio/projects/'
-    | '/_studio/settings/'
     | '/_studio/workspaces/'
     | '/_studio/projects/$projectId/assets'
     | '/_studio/projects/$projectId/theme'
     | '/_studio/projects/settings/$'
-    | '/_studio/settings/applications/$applicationId'
-    | '/_studio/settings/applications/new'
-    | '/_studio/settings/workspaces/$workspaceId'
     | '/_studio/workspaces/settings/$'
     | '/api/applications/$applicationId/icon'
     | '/api/feedback-files/$id/$name'
     | '/api/workspaces/$workspaceId/image'
-    | '/_studio/settings/applications/'
-    | '/_studio/settings/workspaces/'
     | '/_studio/projects/$projectId/pages/$pageId'
     | '/_studio/projects/$projectId/settings/$'
     | '/_studio/workspaces/$workspaceId/settings/$'
@@ -681,25 +593,11 @@ declare module '@tanstack/react-router' {
       preLoaderRoute: typeof StudioProjectsProjectIdRouteRouteImport
       parentRoute: typeof StudioRouteRoute
     }
-    '/_studio/settings/': {
-      id: '/_studio/settings/'
-      path: '/'
-      fullPath: '/settings/'
-      preLoaderRoute: typeof StudioSettingsIndexRouteImport
-      parentRoute: typeof StudioSettingsRouteRoute
-    }
     '/_studio/settings/$': {
       id: '/_studio/settings/$'
       path: '/$'
       fullPath: '/settings/$'
       preLoaderRoute: typeof StudioSettingsSplatRouteImport
-      parentRoute: typeof StudioSettingsRouteRoute
-    }
-    '/_studio/settings/appearance': {
-      id: '/_studio/settings/appearance'
-      path: '/appearance'
-      fullPath: '/settings/appearance'
-      preLoaderRoute: typeof StudioSettingsAppearanceRouteImport
       parentRoute: typeof StudioSettingsRouteRoute
     }
     '/_studio/workspaces/': {
@@ -743,41 +641,6 @@ declare module '@tanstack/react-router' {
       fullPath: '/projects/settings/$'
       preLoaderRoute: typeof StudioProjectsSettingsSplatRouteImport
       parentRoute: typeof StudioRouteRoute
-    }
-    '/_studio/settings/applications/': {
-      id: '/_studio/settings/applications/'
-      path: '/applications'
-      fullPath: '/settings/applications/'
-      preLoaderRoute: typeof StudioSettingsApplicationsIndexRouteImport
-      parentRoute: typeof StudioSettingsRouteRoute
-    }
-    '/_studio/settings/applications/$applicationId': {
-      id: '/_studio/settings/applications/$applicationId'
-      path: '/applications/$applicationId'
-      fullPath: '/settings/applications/$applicationId'
-      preLoaderRoute: typeof StudioSettingsApplicationsApplicationIdRouteImport
-      parentRoute: typeof StudioSettingsRouteRoute
-    }
-    '/_studio/settings/applications/new': {
-      id: '/_studio/settings/applications/new'
-      path: '/applications/new'
-      fullPath: '/settings/applications/new'
-      preLoaderRoute: typeof StudioSettingsApplicationsNewRouteImport
-      parentRoute: typeof StudioSettingsRouteRoute
-    }
-    '/_studio/settings/workspaces/': {
-      id: '/_studio/settings/workspaces/'
-      path: '/workspaces'
-      fullPath: '/settings/workspaces/'
-      preLoaderRoute: typeof StudioSettingsWorkspacesIndexRouteImport
-      parentRoute: typeof StudioSettingsRouteRoute
-    }
-    '/_studio/settings/workspaces/$workspaceId': {
-      id: '/_studio/settings/workspaces/$workspaceId'
-      path: '/workspaces/$workspaceId'
-      fullPath: '/settings/workspaces/$workspaceId'
-      preLoaderRoute: typeof StudioSettingsWorkspacesWorkspaceIdRouteImport
-      parentRoute: typeof StudioSettingsRouteRoute
     }
     '/_studio/workspaces/settings/$': {
       id: '/_studio/workspaces/settings/$'
@@ -896,26 +759,10 @@ const AuthRouteRouteWithChildren = AuthRouteRoute._addFileChildren(
 
 interface StudioSettingsRouteRouteChildren {
   StudioSettingsSplatRoute: typeof StudioSettingsSplatRoute
-  StudioSettingsAppearanceRoute: typeof StudioSettingsAppearanceRoute
-  StudioSettingsIndexRoute: typeof StudioSettingsIndexRoute
-  StudioSettingsApplicationsApplicationIdRoute: typeof StudioSettingsApplicationsApplicationIdRoute
-  StudioSettingsApplicationsNewRoute: typeof StudioSettingsApplicationsNewRoute
-  StudioSettingsWorkspacesWorkspaceIdRoute: typeof StudioSettingsWorkspacesWorkspaceIdRoute
-  StudioSettingsApplicationsIndexRoute: typeof StudioSettingsApplicationsIndexRoute
-  StudioSettingsWorkspacesIndexRoute: typeof StudioSettingsWorkspacesIndexRoute
 }
 
 const StudioSettingsRouteRouteChildren: StudioSettingsRouteRouteChildren = {
   StudioSettingsSplatRoute: StudioSettingsSplatRoute,
-  StudioSettingsAppearanceRoute: StudioSettingsAppearanceRoute,
-  StudioSettingsIndexRoute: StudioSettingsIndexRoute,
-  StudioSettingsApplicationsApplicationIdRoute:
-    StudioSettingsApplicationsApplicationIdRoute,
-  StudioSettingsApplicationsNewRoute: StudioSettingsApplicationsNewRoute,
-  StudioSettingsWorkspacesWorkspaceIdRoute:
-    StudioSettingsWorkspacesWorkspaceIdRoute,
-  StudioSettingsApplicationsIndexRoute: StudioSettingsApplicationsIndexRoute,
-  StudioSettingsWorkspacesIndexRoute: StudioSettingsWorkspacesIndexRoute,
 }
 
 const StudioSettingsRouteRouteWithChildren =

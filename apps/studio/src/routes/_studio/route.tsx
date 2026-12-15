@@ -15,6 +15,7 @@ import { Feedback } from './-feedback/feedback';
 import { feedbackQueryOptions } from './-feedback/query';
 import { useMobileBuilder } from './-hooks/mobile-builder';
 import { StudioShell } from './-layout';
+import { loadSettings } from './-settings/load';
 import { settingsSearchSchema } from './-settings/location';
 import { appearanceQueryOptions } from './-utils/appearance';
 
@@ -57,6 +58,12 @@ export const Route = createFileRoute('/_studio')({
 
     return { user };
   },
+  // The settings overlay sits over any page, so this layout loads what it
+  // shows whenever the `settings` search param changes.
+  loaderDeps: ({ search }) => ({ settings: search.settings }),
+  loader: async ({ context, deps }) => ({
+    settings: await loadSettings(context.queryClient, deps.settings),
+  }),
   component: Studio,
 });
 

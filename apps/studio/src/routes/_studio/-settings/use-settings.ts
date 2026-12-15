@@ -1,5 +1,15 @@
-import { useLocation, useNavigate } from '@tanstack/react-router';
+import { useSuspenseQuery } from '@tanstack/react-query';
+import {
+  getRouteApi,
+  notFound,
+  useLocation,
+  useNavigate,
+} from '@tanstack/react-router';
 import { useWorkspace } from '../-hooks/workspace';
+import {
+  applicationQueryOptions,
+  workspaceQueryOptions,
+} from '../-utils/queries';
 import { settingsLocation } from './location';
 
 export function useSettings() {
@@ -71,16 +81,43 @@ export function useSettings() {
   };
 }
 
+const studioRoute = getRouteApi('/_studio');
+
+/** What the settings overlay shows, as the studio route loaded it. */
+export function useLoadedSettings() {
+  return studioRoute.useLoaderData({ select: (data) => data.settings });
+}
+
 /**
- * The application the settings show, for sections rendered only once it has
- * loaded and you can manage it.
+ * The application the settings show, with its workspace. The route checked
+ * both are yours; if one goes away while the settings are open, the overlay
+ * shows it as unavailable.
  */
 export function useSettingsApplication() {
-  const { application } = useSettings();
+  const applicationId = useLoadedSettings()?.scope?.applicationId;
+  const { data: applications } = useSuspenseQuery(applicationQueryOptions());
+  const { data: workspaces } = useSuspenseQuery(workspaceQueryOptions());
+  const application = applications.find((item) => item.id === applicationId);
+  const workspace = workspaces.find(
+    (item) => item.id === application?.workspaceId,
+  );
 
-  if (!application) {
-    throw new Error('useSettingsApplication needs an open application.');
+  if (!application || !workspace) {
+    throw notFound();
   }
 
-  return application;
+  return { application, workspace };
+}
+
+/** The workspace the settings show; see `useSettingsApplication`. */
+export function useSettingsWorkspace() {
+  const workspaceId = useLoadedSettings()?.scope?.workspaceId;
+  const { data: workspaces } = useSuspenseQuery(workspaceQueryOptions());
+  const workspace = workspaces.find((item) => item.id === workspaceId);
+
+  if (!workspace) {
+    throw notFound();
+  }
+
+  return workspace;
 }

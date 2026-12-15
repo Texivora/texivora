@@ -21,90 +21,75 @@ import { SettingsFilter } from './filter';
 import { ApplicationsSettingsLayout } from './layout';
 import { SettingsLink } from './link';
 import { settingsApplicationQueryOptions } from './queries';
-import { useSettings } from './use-settings';
+import { useSettings, useSettingsApplication } from './use-settings';
 import { SettingsWorkspaceFilter } from './workspace-filter';
 
-export function ApplicationSettings() {
-  const {
-    workspaceFilter,
-    isDetail,
-    application,
-    selected,
-    applications,
-    workspaces,
-    settingsQuery,
-  } = useSettings();
-
+/** One of your projects: its details, canvas, sharing and icon. */
+export function ApplicationDetailSettings() {
+  const { application, workspace } = useSettingsApplication();
   const queryClient = useQueryClient();
+
+  return (
+    <ApplicationsSettingsLayout
+      title={application.name}
+      description={`Manage project details in ${workspace.name}.`}
+    >
+      <SettingsSection aria-labelledby='application-general'>
+        <SettingsTitle id='application-general'>General</SettingsTitle>
+        <ApplicationForm key={application.id} />
+      </SettingsSection>
+      <SettingsSection aria-labelledby='project-canvas-title'>
+        <SettingsTitle id='project-canvas-title'>Canvas</SettingsTitle>
+        <CanvasViewSetting
+          id='project-canvas-view'
+          value={application.canvasView}
+          inheritLabel='Workspace default'
+          onSave={async (canvasView) => {
+            await setProjectCanvasView({
+              data: { id: application.id, canvasView },
+            });
+            await queryClient.invalidateQueries({
+              queryKey: applicationQueryOptions().queryKey,
+            });
+          }}
+        >
+          The view pages in this project open in.
+        </CanvasViewSetting>
+      </SettingsSection>
+      <SettingsSection aria-labelledby='project-sharing-title'>
+        <SettingsTitle
+          id='project-sharing-title'
+          className='px-4 text-base font-semibold'
+        >
+          Sharing and access
+        </SettingsTitle>
+        <SharingPanel
+          key={application.id}
+          applicationId={application.id}
+          embedded
+        />
+      </SettingsSection>
+      <SettingsSection aria-labelledby='application-icon-title'>
+        <SettingsTitle
+          id='application-icon-title'
+          className='px-4 text-base font-semibold'
+        >
+          Icon
+        </SettingsTitle>
+        <ApplicationIconPicker key={application.id} />
+      </SettingsSection>
+    </ApplicationsSettingsLayout>
+  );
+}
+
+/** Your projects, filtered by name and workspace. */
+export function ApplicationListSettings() {
+  const { workspaceFilter, applications, workspaces, settingsQuery } =
+    useSettings();
   const results = useQuery({
     ...settingsApplicationQueryOptions(settingsQuery, workspaceFilter),
-    enabled: !isDetail,
     placeholderData: keepPreviousData,
   });
-
-  if (isDetail) {
-    if (!application || !selected) {
-      return (
-        <ApplicationsSettingsLayout
-          title='Project unavailable'
-          description='You need workspace owner access to manage this project.'
-        />
-      );
-    }
-
-    return (
-      <ApplicationsSettingsLayout
-        title={application.name}
-        description={`Manage project details in ${selected.name}.`}
-      >
-        <SettingsSection aria-labelledby='application-general'>
-          <SettingsTitle id='application-general'>General</SettingsTitle>
-          <ApplicationForm key={application.id} />
-        </SettingsSection>
-        <SettingsSection aria-labelledby='project-canvas-title'>
-          <SettingsTitle id='project-canvas-title'>Canvas</SettingsTitle>
-          <CanvasViewSetting
-            id='project-canvas-view'
-            value={application.canvasView}
-            inheritLabel='Workspace default'
-            onSave={async (canvasView) => {
-              await setProjectCanvasView({
-                data: { id: application.id, canvasView },
-              });
-              await queryClient.invalidateQueries({
-                queryKey: applicationQueryOptions().queryKey,
-              });
-            }}
-          >
-            The view pages in this project open in.
-          </CanvasViewSetting>
-        </SettingsSection>
-        <SettingsSection aria-labelledby='project-sharing-title'>
-          <SettingsTitle
-            id='project-sharing-title'
-            className='px-4 text-base font-semibold'
-          >
-            Sharing and access
-          </SettingsTitle>
-          <SharingPanel
-            key={application.id}
-            applicationId={application.id}
-            embedded
-          />
-        </SettingsSection>
-        <SettingsSection aria-labelledby='application-icon-title'>
-          <SettingsTitle
-            id='application-icon-title'
-            className='px-4 text-base font-semibold'
-          >
-            Icon
-          </SettingsTitle>
-          <ApplicationIconPicker key={application.id} />
-        </SettingsSection>
-      </ApplicationsSettingsLayout>
-    );
-  }
-
   const ownedIds = new Set(workspaces.data?.map((item) => item.id));
   const managed =
     applications.data?.filter((item) => ownedIds.has(item.workspaceId)) ?? [];

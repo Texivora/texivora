@@ -1,5 +1,4 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { createFileRoute } from '@tanstack/react-router';
 import { applicationIconShape, defaultAppearance } from '@texivora/kernel';
 import { FieldContent, FieldDescription } from '@texivora/ui/components/field';
 import {
@@ -17,13 +16,9 @@ import {
 } from '@texivora/ui/components/settings';
 import { cn } from '@texivora/ui/lib/utils';
 import { saveAppearance } from '../../../server/functions';
-import { CanvasViewSetting } from '../-settings/canvas-view';
-import { AppearanceSettingsLayout } from '../-settings/layout';
 import { appearanceQueryOptions, iconShapeClasses } from '../-utils/appearance';
-
-export const Route = createFileRoute('/_studio/settings/appearance')({
-  component: AppearanceSettings,
-});
+import { CanvasViewSetting } from './canvas-view';
+import { AppearanceSettingsLayout } from './layout';
 
 const choices = [
   { value: 'circle', label: 'Circular', description: 'Default' },

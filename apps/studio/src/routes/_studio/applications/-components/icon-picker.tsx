@@ -41,7 +41,7 @@ import {
 } from './monogram-color-field';
 
 export function ApplicationIconPicker() {
-  const application = useSettingsApplication();
+  const { application } = useSettingsApplication();
   const { icon } = application;
   const navigateSettings = useSettingsNavigate();
   const tab = useSearch({ strict: false, select: (search) => search.icon });
