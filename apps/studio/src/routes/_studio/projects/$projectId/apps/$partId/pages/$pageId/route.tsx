@@ -108,6 +108,16 @@ export const Route = createFileRoute(
 });
 
 function PageEditor() {
+  return (
+    <>
+      <PageEditorContent />
+      <Outlet />
+    </>
+  );
+}
+
+/** The editor, or why this page cannot be edited here. */
+function PageEditorContent() {
   const { projectId, partId, pageId } = Route.useParams();
   const search = useLocation({ select: (location) => location.search });
   const { view, inspector, canvas } = editorSearch.parse(search);
@@ -183,118 +193,126 @@ function PageEditor() {
     );
   }
 
-  return (
-    <>
-      {isMobile ? (
-        <DesktopOnly />
-      ) : canEdit === false ? (
-        <div className='p-8'>
-          <h2>Page unavailable</h2>
-          <p>You do not have permission to edit pages in this project.</p>
-        </div>
-      ) : !supported ? (
-        project && <PausedPages project={project} />
-      ) : page.isPending ? (
-        <p className='p-8' role='status'>
-          Loading page…
-        </p>
-      ) : page.isError ? (
-        <div role='alert' className='space-y-3 p-8'>
-          <h2>This page could not be loaded</h2>
-          <p>{page.error.message}</p>
-          <Button
-            className='cursor-pointer'
-            onClick={() => void page.refetch()}
-          >
-            Retry page
-          </Button>
-        </div>
-      ) : (
-        // Unsaved drafts live in session storage, which the server cannot
-        // read, so the editor renders after hydration.
-        <ClientOnly fallback={<div aria-busy='true' className='flex-1' />}>
-          <PageEditorForm
-            key={pageId}
-            initialPage={page.data}
-            preview={view === 'preview'}
-            inspector={inspector ?? 'open'}
-            canvasMode={canvasView}
-            zoom={shownZoom}
-            onFocusPage={(id, targetNode) => {
-              // The page being opened keeps its own selection unless a node
-              // is named. The overview keeps its zoom as focus moves.
-              updatePageSession(projectId, id, {
-                ...(canvasView === 'overview' && { zoom }),
-                ...(targetNode && { selection: [targetNode] }),
-              });
+  if (isMobile) {
+    return <DesktopOnly />;
+  }
 
-              // The page opens in the focused pane, so a split stays.
-              void tabs.navigate(
-                router.buildLocation({
-                  to: '/projects/$projectId/apps/$partId/pages/$pageId',
-                  params: { projectId, partId, pageId: id },
-                  search: { ...split, canvas, inspector },
-                }).href,
-              );
-            }}
-            onCanvasMode={(next) => {
-              // Each view starts fitted, and choosing one ends a split.
-              updatePageSession(projectId, pageId, { zoom: undefined });
-              void navigate({
-                resetScroll: false,
-                search: (previous) => ({
-                  ...previous,
-                  ...noSplit,
-                  canvas: next,
-                }),
-              });
-            }}
-            onZoom={(next) =>
-              zoomId
-                ? updatePaneZoom(projectId, zoomId, next)
-                : updatePageSession(projectId, pageId, { zoom: next })
-            }
-            onSelection={(selection) =>
-              updatePageSession(projectId, pageId, { selection })
-            }
-            onSelect={(id) =>
-              updatePageSession(projectId, pageId, { selection: [id] })
-            }
-            onPreview={() =>
-              void navigate({
-                resetScroll: false,
-                search: (previous) => ({
-                  ...previous,
-                  view: view === 'preview' ? 'edit' : 'preview',
-                }),
-              })
-            }
-            onQuickInspector={(open) =>
-              void navigate({
-                resetScroll: false,
-                search: (previous) => ({
-                  ...previous,
-                  inspector: open ? 'floating' : 'closed',
-                }),
-              })
-            }
-            onInspector={(next) =>
-              navigate({
-                resetScroll: false,
-                search: (previous) => ({
-                  ...previous,
-                  inspector:
-                    next ??
-                    (inspector === undefined || inspector === 'open'
-                      ? 'closed'
-                      : 'open'),
-                }),
-              })
-            }
-          />
-        </ClientOnly>
-      )}
-      <Outlet />
-    </>
+  if (canEdit === false) {
+    return (
+      <div className='p-8'>
+        <h2>Page unavailable</h2>
+        <p>You do not have permission to edit pages in this project.</p>
+      </div>
+    );
+  }
+
+  if (!supported) {
+    return project && <PausedPages project={project} />;
+  }
+
+  if (page.isPending) {
+    return (
+      <p className='p-8' role='status'>
+        Loading page…
+      </p>
+    );
+  }
+
+  if (page.isError) {
+    return (
+      <div role='alert' className='space-y-3 p-8'>
+        <h2>This page could not be loaded</h2>
+        <p>{page.error.message}</p>
+        <Button className='cursor-pointer' onClick={() => void page.refetch()}>
+          Retry page
+        </Button>
+      </div>
+    );
+  }
+
+  return (
+    // Unsaved drafts live in session storage, which the server cannot read,
+    // so the editor renders after hydration.
+    <ClientOnly fallback={<div aria-busy='true' className='flex-1' />}>
+      <PageEditorForm
+        key={pageId}
+        initialPage={page.data}
+        preview={view === 'preview'}
+        inspector={inspector ?? 'open'}
+        canvasMode={canvasView}
+        zoom={shownZoom}
+        onFocusPage={(id, targetNode) => {
+          // The page being opened keeps its own selection unless a node
+          // is named. The overview keeps its zoom as focus moves.
+          updatePageSession(projectId, id, {
+            ...(canvasView === 'overview' && { zoom }),
+            ...(targetNode && { selection: [targetNode] }),
+          });
+
+          // The page opens in the focused pane, so a split stays.
+          void tabs.navigate(
+            router.buildLocation({
+              to: '/projects/$projectId/apps/$partId/pages/$pageId',
+              params: { projectId, partId, pageId: id },
+              search: { ...split, canvas, inspector },
+            }).href,
+          );
+        }}
+        onCanvasMode={(next) => {
+          // Each view starts fitted, and choosing one ends a split.
+          updatePageSession(projectId, pageId, { zoom: undefined });
+          void navigate({
+            resetScroll: false,
+            search: (previous) => ({
+              ...previous,
+              ...noSplit,
+              canvas: next,
+            }),
+          });
+        }}
+        onZoom={(next) =>
+          zoomId
+            ? updatePaneZoom(projectId, zoomId, next)
+            : updatePageSession(projectId, pageId, { zoom: next })
+        }
+        onSelection={(selection) =>
+          updatePageSession(projectId, pageId, { selection })
+        }
+        onSelect={(id) =>
+          updatePageSession(projectId, pageId, { selection: [id] })
+        }
+        onPreview={() =>
+          void navigate({
+            resetScroll: false,
+            search: (previous) => ({
+              ...previous,
+              view: view === 'preview' ? 'edit' : 'preview',
+            }),
+          })
+        }
+        onQuickInspector={(open) =>
+          void navigate({
+            resetScroll: false,
+            search: (previous) => ({
+              ...previous,
+              inspector: open ? 'floating' : 'closed',
+            }),
+          })
+        }
+        onInspector={(next) =>
+          navigate({
+            resetScroll: false,
+            search: (previous) => ({
+              ...previous,
+              inspector:
+                next ??
+                (inspector === undefined || inspector === 'open'
+                  ? 'closed'
+                  : 'open'),
+            }),
+          })
+        }
+      />
+    </ClientOnly>
   );
 }
