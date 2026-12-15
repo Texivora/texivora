@@ -133,3 +133,14 @@ export class ThemeTokenMissingError extends createPlatformError({
     ({ pages }) =>
       `A page uses a theme token that no longer exists: ${pageList(pages)}. Pick another token, then publish.`,
   ) {}
+
+/** A project holds a bounded number of images. */
+export class AssetLimitError extends createPlatformError({
+  code: 'asset_limit',
+  status: 409,
+})
+  .defineContext(z.object({ limit: z.number() }))
+  .implement(
+    ({ limit }) =>
+      `This project already has ${limit} images. Delete some before uploading more.`,
+  ) {}

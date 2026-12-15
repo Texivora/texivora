@@ -4,6 +4,7 @@ import {
   getAppearanceInput,
   getApplicationAccessInput,
   getApplicationInput,
+  getAssetInput,
   getInvitationInput,
   getPageInput,
   getPartInput,
@@ -84,6 +85,12 @@ export const getTheme = createServerFn({ method: 'GET' })
 export const saveTheme = createServerFn({ method: 'POST' })
   .validator(getThemeInput('save'))
   .handler(({ data }) => getOperations().themes.save(data));
+export const listAssets = createServerFn({ method: 'GET' })
+  .validator(getAssetInput('list'))
+  .handler(({ data }) => getOperations().assets.list(data));
+export const deleteAsset = createServerFn({ method: 'POST' })
+  .validator(getAssetInput('delete'))
+  .handler(({ data }) => getOperations().assets.delete(data));
 export const saveAppearance = createServerFn({ method: 'POST' })
   .validator(getAppearanceInput('save'))
   .handler(({ data }) => getOperations().appearance.save(data));

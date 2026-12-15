@@ -285,12 +285,12 @@ function Project() {
   const settingsOpen = useLocation({
     select: (location) => location.search.settings !== undefined,
   });
-  // An app's pages and releases, and the theme, fill the project's content
-  // area themselves.
+  // An app's pages and releases, the theme and the assets fill the
+  // project's content area themselves.
   const contentOpen = useLocation({
     select: (location) =>
       location.pathname.includes('/apps/') ||
-      /\/theme\/?$/.test(location.pathname),
+      /\/(theme|assets)\/?$/.test(location.pathname),
   });
   const query = useQuery({
     ...applicationQueryOptions(),

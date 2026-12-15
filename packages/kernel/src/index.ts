@@ -20,6 +20,7 @@ export {
 } from './copy-app';
 export {
   AccessDeniedError,
+  AssetLimitError,
   AuthenticationRequiredError,
   BackendExistsError,
   InvalidPageLinkError,

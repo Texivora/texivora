@@ -7,6 +7,8 @@ import { handleFeedback, handleFeedbackFile } from './feedback';
 import { handleFeedbackWebhook } from './feedback-webhook';
 import {
   handleApplicationIcon,
+  handleAssetRead,
+  handleAssetUpload,
   handleAuth,
   handleReleaseExport,
   handleWorkspaceImage,
@@ -233,6 +235,19 @@ export function createPrivateBackend(
         { GET: 'project_release.export' },
         request,
         handleReleaseExport(projectId, partId, releaseId),
+      ),
+    handleAssetUpload: (request: Request, projectId: string) =>
+      respondByMethod(
+        { POST: 'project_asset.upload' },
+        request,
+        handleAssetUpload(request, projectId),
+      ),
+    // Only GET: anything else gets 405.
+    handleAssetRead: (request: Request, projectId: string, assetId: string) =>
+      respondByMethod(
+        { GET: 'project_asset.read' },
+        request,
+        handleAssetRead(projectId, assetId),
       ),
     handleApplicationIcon: (request: Request, applicationId: string) =>
       respondByMethod(

@@ -6,6 +6,7 @@ type Diagnostic =
   | 'email.delivery_failed'
   | 'workspace_image.cleanup_failed'
   | 'application_icon.cleanup_failed'
+  | 'project_asset.cleanup_failed'
   | 'auth.provider_diagnostic'
   | 'database.cleanup_failed'
   | 'site.auto_publish_failed';

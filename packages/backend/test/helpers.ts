@@ -4,6 +4,7 @@ import type { BatchItem } from 'drizzle-orm/batch';
 import { Effect, Layer } from 'effect';
 import { Actor } from '../src/services/actor';
 import { Applications } from '../src/services/applications';
+import { Assets } from '../src/services/assets';
 import { Database } from '../src/services/database';
 import { Execution } from '../src/services/execution';
 import { Notes } from '../src/services/notes';
@@ -12,6 +13,7 @@ import { Projects } from '../src/services/projects';
 import { Sharing } from '../src/services/sharing';
 import { SiteStorage } from '../src/services/site-storage';
 import { Sites } from '../src/services/sites';
+import { Storage } from '../src/services/storage';
 import { Themes } from '../src/services/themes';
 import { Workspaces } from '../src/services/workspaces';
 
@@ -28,13 +30,17 @@ type Promised<T> = {
     : never;
 };
 
+// Only the asset tests store private images; other tests never reach the
+// bucket, so a missing one is never used.
 function servicesFor(
   db: DatabaseClient,
   executionId: string,
   sites?: R2Bucket,
+  images?: R2Bucket,
 ) {
   const platform = Layer.mergeAll(
     Database.layer(db.$client),
+    Storage.layer(images as R2Bucket),
     SiteStorage.layer(sites),
     Layer.succeed(Execution, {
       id: executionId,
@@ -50,6 +56,7 @@ function servicesFor(
     Projects.layer,
     Pages.layer,
     Sites.layer,
+    Assets.layer,
   ).pipe(
     Layer.provideMerge(Themes.layer),
     Layer.provideMerge(Applications.layer),
@@ -68,6 +75,7 @@ function promised<T extends object>(
   actor: { id: string; email?: string },
   executionId: string,
   sites?: R2Bucket,
+  images?: R2Bucket,
 ) {
   return new Proxy({} as Promised<T>, {
     get:
@@ -83,7 +91,7 @@ function promised<T extends object>(
               return method(...args);
             }),
             Effect.provideService(Actor, { email: '', name: '', ...actor }),
-            Effect.provide(servicesFor(db, executionId, sites)),
+            Effect.provide(servicesFor(db, executionId, sites, images)),
           ),
         ),
   });
@@ -168,4 +176,20 @@ export function createThemes(
   executionId = crypto.randomUUID(),
 ) {
   return promised(Themes.use(Effect.succeed), db, { id: actorId }, executionId);
+}
+
+export function createAssets(
+  db: DatabaseClient,
+  actorId: string,
+  images: R2Bucket,
+  executionId = crypto.randomUUID(),
+) {
+  return promised(
+    Assets.use(Effect.succeed),
+    db,
+    { id: actorId },
+    executionId,
+    undefined,
+    images,
+  );
 }

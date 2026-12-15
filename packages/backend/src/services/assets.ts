@@ -1,0 +1,204 @@
+import { auditEvents, projectAssets } from '@texivora/database/schema';
+import { AssetLimitError } from '@texivora/kernel';
+import { and, count, desc, eq, isNull, sql } from 'drizzle-orm';
+import { Context, Effect, Layer } from 'effect';
+import { Actor } from './actor';
+import { Applications } from './applications';
+import { Database } from './database';
+import { Execution } from './execution';
+import { ownsWorkspace } from './ownership';
+import { Storage } from './storage';
+
+/** The most images one project keeps in its library. */
+export const maximumAssets = 500;
+
+export type AssetUpload = {
+  name: string;
+  bytes: Uint8Array;
+  contentType: string;
+  width: number;
+  height: number;
+};
+
+const assetColumns = {
+  id: projectAssets.id,
+  name: projectAssets.name,
+  contentType: projectAssets.contentType,
+  size: projectAssets.size,
+  width: projectAssets.width,
+  height: projectAssets.height,
+  createdAt: projectAssets.createdAt,
+};
+
+function activeAsset(projectId: string, assetId: string) {
+  return and(
+    eq(projectAssets.id, assetId),
+    eq(projectAssets.applicationId, projectId),
+    isNull(projectAssets.deletedAt),
+  );
+}
+
+const makeAssets = Effect.gen(function* () {
+  const database = yield* Database;
+  const applications = yield* Applications;
+  const storage = yield* Storage;
+  const execution = yield* Execution;
+  const { db } = database;
+
+  /** The project's images, newest first, for anyone who can read it. */
+  const listAssets = Effect.fnUntraced(function* (projectId: string) {
+    yield* applications.requireApplication(projectId, 'read');
+
+    return yield* database.query(() =>
+      db
+        .select(assetColumns)
+        .from(projectAssets)
+        .where(
+          and(
+            eq(projectAssets.applicationId, projectId),
+            isNull(projectAssets.deletedAt),
+          ),
+        )
+        .orderBy(desc(projectAssets.createdAt), desc(projectAssets.id)),
+    );
+  });
+
+  /** An image's stored bytes, for anyone who can read the project. */
+  const readAsset = Effect.fnUntraced(function* (
+    projectId: string,
+    assetId: string,
+  ) {
+    yield* applications.requireApplication(projectId, 'read');
+    const [asset] = yield* database.query(() =>
+      db
+        .select({ key: projectAssets.key })
+        .from(projectAssets)
+        .where(activeAsset(projectId, assetId)),
+    );
+
+    return asset ? yield* storage.get(asset.key) : null;
+  });
+
+  /**
+   * Stores an image in the project's library. Only the project's owner can.
+   * The bytes are saved first and removed again if the record is not.
+   */
+  const uploadAsset = Effect.fnUntraced(function* (
+    projectId: string,
+    upload: AssetUpload,
+  ) {
+    const actor = yield* Actor;
+    const project = yield* applications.requireApplication(projectId, 'manage');
+    const [existing] = yield* database.query(() =>
+      db
+        .select({ total: count() })
+        .from(projectAssets)
+        .where(
+          and(
+            eq(projectAssets.applicationId, projectId),
+            isNull(projectAssets.deletedAt),
+          ),
+        ),
+    );
+
+    if ((existing?.total ?? 0) >= maximumAssets) {
+      return yield* Effect.fail(new AssetLimitError({ limit: maximumAssets }));
+    }
+
+    const id = crypto.randomUUID();
+    const key = `projects/${projectId}/assets/${id}`;
+    const record = {
+      id,
+      applicationId: projectId,
+      key,
+      name: upload.name,
+      contentType: upload.contentType,
+      size: upload.bytes.byteLength,
+      width: upload.width,
+      height: upload.height,
+      actorId: actor.id,
+      createdAt: new Date(),
+    };
+
+    yield* storage.put(key, upload.bytes, upload.contentType);
+    yield* database
+      .commit(
+        sql`${ownsWorkspace(actor.id, project.workspaceId)} AND (SELECT count(*) FROM project_assets WHERE application_id = ${projectId} AND deleted_at IS NULL) < ${maximumAssets}`,
+        [
+          db.insert(projectAssets).values(record),
+          db.insert(auditEvents).values({
+            id: crypto.randomUUID(),
+            actorId: actor.id,
+            workspaceId: project.workspaceId,
+            applicationId: projectId,
+            operation: 'project_asset.uploaded',
+            executionId: execution.id,
+          }),
+        ],
+      )
+      .pipe(
+        Effect.onError(() =>
+          storage
+            .remove(key)
+            .pipe(
+              Effect.catchCause(() =>
+                Effect.sync(() =>
+                  execution.logger.diagnostic('project_asset.cleanup_failed'),
+                ),
+              ),
+            ),
+        ),
+      );
+
+    return {
+      id,
+      name: record.name,
+      contentType: record.contentType,
+      size: record.size,
+      width: record.width,
+      height: record.height,
+      createdAt: record.createdAt,
+    };
+  });
+
+  /**
+   * Removes an image from the library. The record and bytes stay for audit
+   * and for pages that were published with it.
+   */
+  const deleteAsset = Effect.fnUntraced(function* (
+    projectId: string,
+    assetId: string,
+  ) {
+    const actor = yield* Actor;
+    const project = yield* applications.requireApplication(projectId, 'manage');
+
+    yield* database.commit(
+      sql`${ownsWorkspace(actor.id, project.workspaceId)} AND EXISTS (SELECT 1 FROM project_assets WHERE id = ${assetId} AND application_id = ${projectId} AND deleted_at IS NULL)`,
+      [
+        db
+          .update(projectAssets)
+          .set({ deletedAt: new Date() })
+          .where(activeAsset(projectId, assetId)),
+        db.insert(auditEvents).values({
+          id: crypto.randomUUID(),
+          actorId: actor.id,
+          workspaceId: project.workspaceId,
+          applicationId: projectId,
+          operation: 'project_asset.deleted',
+          executionId: execution.id,
+        }),
+      ],
+    );
+
+    return { deleted: true };
+  });
+
+  return { listAssets, readAsset, uploadAsset, deleteAsset };
+});
+
+export class Assets extends Context.Service<Assets>()(
+  '@texivora/backend/Assets',
+  { make: makeAssets },
+) {
+  static layer = Layer.effect(Assets, Assets.make);
+}

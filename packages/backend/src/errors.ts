@@ -1,6 +1,7 @@
 import { createError } from '@jfdevelops/create-error';
 import type {
   AccessDeniedError,
+  AssetLimitError,
   AuthenticationRequiredError,
   InvalidPageLinkError,
   PayloadTooLargeError,
@@ -73,6 +74,7 @@ export class InvalidOperatorError extends createBackendError({
 
 export type BackendError =
   | AccessDeniedError
+  | AssetLimitError
   | AuthenticationRequiredError
   | AuthProviderError
   | ConfigurationError

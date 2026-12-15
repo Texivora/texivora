@@ -1,0 +1,67 @@
+import { mutationOptions } from '@tanstack/react-query';
+import { z } from 'zod';
+import { deleteAsset, listAssets } from '../../../../server/functions';
+import { fileProblem } from './asset-files';
+
+const uploadError = z.object({ message: z.string() });
+
+export type ProjectAsset = Awaited<ReturnType<typeof listAssets>>[number];
+
+export function assetsQueryOptions(projectId: string) {
+  return {
+    queryKey: ['assets', projectId],
+    queryFn: () => listAssets({ data: { projectId } }),
+    staleTime: 30_000,
+  };
+}
+
+async function uploadAsset({
+  projectId,
+  file,
+}: {
+  projectId: string;
+  file: File;
+}) {
+  const problem = fileProblem(file);
+
+  if (problem) {
+    throw new Error(problem);
+  }
+
+  const response = await fetch(
+    `/api/projects/${encodeURIComponent(projectId)}/assets?name=${encodeURIComponent(file.name)}`,
+    {
+      method: 'POST',
+      headers: { 'content-type': file.type },
+      body: file,
+    },
+  );
+
+  if (!response.ok) {
+    const body = uploadError.safeParse(await response.json().catch(() => null));
+
+    throw new Error(
+      body.success ? body.data.message : 'Unable to upload the image.',
+    );
+  }
+}
+
+export function uploadAssetMutationOptions(projectId: string) {
+  return mutationOptions({
+    mutationFn: uploadAsset,
+    onSettled: (_data, _error, _variables, _result, { client }) =>
+      client.invalidateQueries({
+        queryKey: assetsQueryOptions(projectId).queryKey,
+      }),
+  });
+}
+
+export function deleteAssetMutationOptions(projectId: string) {
+  return mutationOptions({
+    mutationFn: deleteAsset,
+    onSettled: (_data, _error, _variables, _result, { client }) =>
+      client.invalidateQueries({
+        queryKey: assetsQueryOptions(projectId).queryKey,
+      }),
+  });
+}
