@@ -160,18 +160,31 @@ test('an owner uploads images to the project library and deletes one', async ({
   await expect(missing).toHaveCount(0);
   await expect(images.getByRole('listitem')).toHaveCount(2);
 
-  // The library opens in a tab of its own, named after it.
+  // The library opens in a tab of its own, named after it, and opening it
+  // again selects that tab rather than adding another.
   await showProjectTools(page);
-  await page
-    .getByRole('complementary', { name: 'Project tools', exact: true })
-    .getByRole('link', { name: 'Assets', exact: true })
-    .click({ button: 'right' });
-  await page
-    .getByRole('menuitem', { name: 'Open in new tab', exact: true })
-    .click();
-  const assetsTabs = page.getByRole('tab', { name: /^Assets/ });
-  await expect(assetsTabs).toHaveCount(2);
-  await expect(assetsTabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+  const tools = page.getByRole('complementary', {
+    name: 'Project tools',
+    exact: true,
+  });
+  await tools.getByRole('link', { name: 'Theme', exact: true }).click();
+  const assetsTab = page.getByRole('tab', { name: 'Assets', exact: true });
+  await expect(assetsTab).toHaveCount(0);
+
+  for (const _ of [1, 2]) {
+    await tools
+      .getByRole('link', { name: 'Assets', exact: true })
+      .click({ button: 'right' });
+    await page
+      .getByRole('menuitem', { name: 'Open in new tab', exact: true })
+      .click();
+    await expect(assetsTab).toHaveCount(1);
+    await expect(assetsTab).toHaveAttribute('aria-selected', 'true');
+  }
+
+  await expect(
+    page.getByRole('tab', { name: 'Theme', exact: true }),
+  ).toHaveCount(1);
 
   // Right-clicking an image offers its actions.
   await images

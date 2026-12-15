@@ -384,6 +384,27 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
   }
 
   async function openTab(href: string) {
+    const key = resourceKey(href);
+    const open = tabsRef.current.find((tab) => resourceKey(tab.href) === key);
+
+    // A resource is shown by one tab, so opening it again shows that tab.
+    // A link that asks for more than the resource, such as a panel, shows
+    // it there; a bare link leaves the tab as it was.
+    if (open) {
+      const url = new URL(tabHref(href), window.location.origin);
+
+      if (!url.search && !url.hash) {
+        await select(open.id);
+
+        return;
+      }
+
+      setCurrent(open.id);
+      await navigate(href);
+
+      return;
+    }
+
     const tab = { id: createTabId(), href: tabHref(href) };
     const index = tabsRef.current.findIndex(
       (item) => item.id === currentRef.current,

@@ -500,17 +500,15 @@ test('tabs per resource share page drafts and survive a reload', async ({
     tablist.getByRole('tab', { name: 'Home', exact: true }),
   ).toHaveCount(1);
 
-  // Ctrl-click opens the page again in a new tab, beside the first.
+  // Ctrl-click on a page that a tab already shows selects that tab rather
+  // than opening another.
   await showProjectTools(page);
-  await page
+  const homeLink = page
     .getByRole('navigation', { name: 'Pages', exact: true })
-    .getByRole('link', { name: 'Home', exact: true })
-    .click({ modifiers: ['ControlOrMeta'] });
-  // Two tabs named Home, so both name their project.
-  await expect(
-    tablist.getByRole('tab', { name: 'Home · Tabbed site', exact: true }),
-  ).toHaveCount(2);
-  await expect(homeTabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+    .getByRole('link', { name: 'Home', exact: true });
+  await homeLink.click({ modifiers: ['ControlOrMeta'] });
+  await expect(homeTabs).toHaveCount(1);
+  await expect(homeTabs).toHaveAttribute('aria-selected', 'true');
 
   // The row menu opens Releases in a tab of its own.
   await page
@@ -525,22 +523,29 @@ test('tabs per resource share page drafts and survive a reload', async ({
   await expect(openReleases).toHaveAttribute('href', /\/releases$/);
   await openReleases.click();
   // Names are unique, so the project is left out of this tab's name.
-  const releasesTab = tablist.getByRole('tab', {
-    name: 'Releases',
-    exact: true,
-  });
+  const releasesTab = tablist.getByRole('tab', { name: /^Releases/ });
   await expect(releasesTab).toHaveAttribute('aria-selected', 'true');
-  await expect(homeTabs).toHaveCount(2);
+  await expect(homeTabs).toHaveCount(1);
+
+  // Opening Releases again from Home selects its tab.
+  await homeTabs.click();
+  await page
+    .getByRole('complementary', { name: 'Project tools', exact: true })
+    .getByRole('link', { name: 'Releases', exact: true })
+    .click({ button: 'right' });
+  await openReleases.click();
+  await expect(releasesTab).toHaveAttribute('aria-selected', 'true');
+  await expect(releasesTab).toHaveCount(1);
 
   // Back returns to the tab the entry belongs to and leaves Releases open.
   await page.goBack();
-  await expect(homeTabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+  await expect(homeTabs).toHaveAttribute('aria-selected', 'true');
   await expect(releasesTab).toHaveCount(1);
-  await expect(homeTabs).toHaveCount(2);
+  await expect(homeTabs).toHaveCount(1);
   // Forward shows Releases in its own tab again.
   await page.goForward();
   await expect(releasesTab).toHaveAttribute('aria-selected', 'true');
-  await expect(homeTabs).toHaveCount(2);
+  await expect(homeTabs).toHaveCount(1);
 
   // Resting on a tab previews what it shows, like Chrome.
   await releasesTab.hover();
@@ -558,22 +563,25 @@ test('tabs per resource share page drafts and survive a reload', async ({
   await page.mouse.move(0, 400);
   await expect(preview).toHaveCount(0);
 
-  // Both tabs on Home edit the same draft.
-  await homeTabs.nth(1).click();
+  // A draft on Home stays while another tab is shown.
+  await homeTabs.click();
   await placeElement(page, 'Text');
   await page.getByLabel('Text content').fill('Shared draft');
-  await homeTabs.nth(0).click();
+  await releasesTab.click();
+  await homeTabs.click();
   await expect(page.getByLabel('Text content')).toHaveValue('Shared draft');
 
-  // Another tab still shows the project, so closing this one keeps the draft
+  // Releases still shows the project, so closing Home keeps the draft
   // without asking.
   await page
-    .getByRole('button', { name: 'Close Home · Tabbed site tab', exact: true })
-    .first()
+    .getByRole('button', { name: 'Close Home tab', exact: true })
     .click();
   await expect(page.getByRole('alertdialog')).toHaveCount(0);
-  await expect(homeTabs).toHaveCount(1);
-  await homeTabs.click();
+  await expect(homeTabs).toHaveCount(0);
+  await releasesTab.click();
+  await showProjectTools(page);
+  await homeLink.click({ modifiers: ['ControlOrMeta'] });
+  await expect(homeTabs).toHaveAttribute('aria-selected', 'true');
   await expect(page.getByLabel('Text content')).toHaveValue('Shared draft');
 
   // Tabs come back after a reload, in the same order.
@@ -581,8 +589,8 @@ test('tabs per resource share page drafts and survive a reload', async ({
   await waitForHydration(page);
   const allTabs = tablist.getByRole('tab');
   await expect(allTabs).toHaveCount(3);
-  await expect(allTabs.nth(1)).toContainText('Home');
-  await expect(allTabs.nth(2)).toContainText('Releases');
-  await expect(allTabs.nth(1)).toHaveAttribute('aria-selected', 'true');
+  await expect(allTabs.nth(1)).toContainText('Releases');
+  await expect(allTabs.nth(2)).toContainText('Home');
+  await expect(allTabs.nth(2)).toHaveAttribute('aria-selected', 'true');
   await page.screenshot({ path: testInfo.outputPath('resource-tabs.png') });
 });
