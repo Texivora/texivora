@@ -1,5 +1,9 @@
 # Decision register
 
+## 2026-12-15 — Release previews read the release's own image copies
+
+Studio's release preview loads images from the copies a release made when it was published, through a private, uncached route that checks the viewer can read the project, instead of from the asset library. A release never depends on the library, so its preview should not either: an image deleted from the library after publishing still shows in the release and in its preview. The route accepts only an asset file name and reads only the release's `_site/images` folder.
+
 ## 2026-12-15 — Where links open is a setting with three levels
 
 A plain click on a Studio link opens in the current tab or a new one, as the **Open links in** setting says. It follows the canvas view's levels: each person chooses a default in Appearance, and a workspace or project owner can choose for everyone, with null meaning the level above, because a team that works across many pages may want tabs while another wants one. Ctrl, Cmd and middle clicks always open a new tab, as browsers do, whatever the setting says, and a resource another tab shows always goes to that tab. The tab is chosen where navigation lands rather than on click, so every link, menu item and navigation from code follows it without changing how clicks reach links and menus; only a navigation that adds a history entry opens a tab, so a redirect after it stays in that tab and Back and Forward keep returning to the tab that showed each entry. The destination decides which levels apply, since that is the project the link leads into.
