@@ -159,7 +159,8 @@ defineLazyDefaults({
   },
 });
 
-const layoutRenderState = createRenderState({
+/** A studio page's header and content; each state fills only the content. */
+export const layoutRenderState = createRenderState({
   state: 'Layout',
   props: {
     include: {
@@ -201,7 +202,7 @@ const defaultRenderState = layoutRenderState.createRenderState({
   },
 });
 
-const loadingRenderState = layoutRenderState.createRenderState({
+export const loadingRenderState = layoutRenderState.createRenderState({
   state: 'Loading',
   render: function LoadingRender(props, { composables, resources }) {
     return (
@@ -212,7 +213,7 @@ const loadingRenderState = layoutRenderState.createRenderState({
   },
 });
 
-const errorRenderState = layoutRenderState.createRenderState({
+export const errorRenderState = layoutRenderState.createRenderState({
   state: 'Error',
   props: {
     custom: {
