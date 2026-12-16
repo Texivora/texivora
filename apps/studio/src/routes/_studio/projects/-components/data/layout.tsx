@@ -93,12 +93,15 @@ export function CollectionActions({
   );
 }
 
-/** The search and actions above a collection's items. */
+/**
+ * The search and actions above a collection's items. It is as tall as the
+ * open item's header beside it, so their borders meet in one line.
+ */
 export function ItemsToolbar({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       className={cn(
-        'flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2',
+        'flex min-h-14 shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2',
         className,
       )}
       {...props}
@@ -118,6 +121,25 @@ export function ItemsArea({ className, ...props }: ComponentProps<'div'>) {
   );
 }
 
+/**
+ * The page controls below a collection's items. Its text stays on one line,
+ * so it is as tall as the open item's footer beside it; children hide labels
+ * with `@lg/items-footer:` when it is narrow.
+ */
+export function ItemsFooter({ className, ...props }: ComponentProps<'footer'>) {
+  return (
+    <footer
+      // The feedback button keeps clear of it.
+      data-slot='items-pagination'
+      className={cn(
+        '@container/items-footer flex min-h-14 shrink-0 items-center gap-4 border-t px-4 py-2 text-sm whitespace-nowrap text-muted-foreground',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
 /** The open item, docked beside the table. */
 export function ItemPanelFrame({
   className,
@@ -134,13 +156,20 @@ export function ItemPanelFrame({
   );
 }
 
+/**
+ * The open item's name, status and actions. Its two lines fit the toolbar's
+ * height, so their borders meet in one line.
+ */
 export function ItemPanelHeader({
   className,
   ...props
 }: ComponentProps<'header'>) {
   return (
     <header
-      className={cn('flex items-start gap-2 border-b px-4 py-3', className)}
+      className={cn(
+        'flex min-h-14 shrink-0 items-center gap-2 border-b px-4 py-1.5',
+        className,
+      )}
       {...props}
     />
   );
@@ -162,7 +191,7 @@ export function ItemPanelDescription({
   return (
     <div
       className={cn(
-        'mt-1 flex min-w-0 items-center gap-2 text-muted-foreground',
+        'flex min-w-0 items-center gap-2 text-xs text-muted-foreground',
         className,
       )}
       {...props}
@@ -179,6 +208,7 @@ export function ItemPanelBody({ className, ...props }: ComponentProps<'div'>) {
   );
 }
 
+/** The open item's save actions, as tall as the page controls beside it. */
 export function ItemPanelFooter({
   className,
   ...props
@@ -186,7 +216,7 @@ export function ItemPanelFooter({
   return (
     <footer
       className={cn(
-        'flex shrink-0 flex-wrap items-center gap-2 border-t px-4 py-2',
+        'flex min-h-14 shrink-0 flex-wrap items-center justify-end gap-2 border-t px-4 py-2',
         className,
       )}
       {...props}

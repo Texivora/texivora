@@ -10,6 +10,13 @@ import { collectionSlug, type ItemValues, itemTitle } from '@texivora/kernel';
 import { Badge } from '@texivora/ui/components/badge';
 import { Button } from '@texivora/ui/components/button';
 import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+  DropdownMenuTrigger,
+} from '@texivora/ui/components/dropdown-menu';
+import {
   Field,
   FieldDescription,
   FieldError,
@@ -18,7 +25,7 @@ import {
 import { Input } from '@texivora/ui/components/input';
 import { Spinner } from '@texivora/ui/components/spinner';
 import { dequal } from 'dequal';
-import { Check, Trash2, X } from 'lucide-react';
+import { Check, EyeOff, MoreHorizontal, Trash2, X } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useState } from 'react';
 import { z } from 'zod';
 import { useBackendPart } from '../../-hooks/backend-part';
@@ -195,7 +202,7 @@ function ClosePanel({ onClose }: { onClose: () => void }) {
       size='icon'
       variant='ghost'
       aria-label='Close item'
-      className='-mt-1 -mr-2 ml-auto size-8 shrink-0'
+      className='-mr-2 ml-auto size-8 shrink-0 cursor-pointer'
       onClick={onClose}
     >
       <X className='size-4' />
@@ -256,10 +263,6 @@ function ItemForm({
   });
   const publish = useMutation({
     ...publishItemMutationOptions(projectId),
-    mutationKey,
-  });
-  const unpublish = useMutation({
-    ...unpublishItemMutationOptions(projectId),
     mutationKey,
   });
   const writes = useMutationState({
@@ -359,7 +362,7 @@ function ItemForm({
         }}
       >
         <ItemPanelHeader>
-          <div className='min-w-0'>
+          <div className='min-w-0 flex-1'>
             <ItemPanelTitle id={titleId}>
               {item
                 ? itemName(collection, item)
@@ -370,10 +373,13 @@ function ItemForm({
                 {itemStatusLabels[status]}
               </Badge>
               {item && (
-                <span className='truncate font-mono text-xs'>/{item.slug}</span>
+                <span className='min-w-0 truncate font-mono'>/{item.slug}</span>
               )}
             </ItemPanelDescription>
           </div>
+          {canEdit && item && (
+            <ItemActions collection={collection} item={item} />
+          )}
           <ClosePanel onClose={onClose} />
         </ItemPanelHeader>
         <ItemPanelBody>
@@ -434,54 +440,34 @@ function ItemForm({
         </ItemPanelBody>
         {canEdit && (
           <ItemPanelFooter>
-            {item && <ItemDeletion collection={collection} item={item} />}
-            <div className='ml-auto flex gap-2'>
-              {item?.published && (
-                <Button
-                  type='button'
-                  variant='ghost'
-                  className='cursor-pointer'
-                  disabled={unpublish.isPending}
-                  onClick={() =>
-                    unpublish.mutate({ data: { ...scope, itemId: item.id } })
-                  }
-                >
-                  Unpublish
-                </Button>
+            <form.Subscribe
+              selector={(state) => [state.isSubmitting, state.isDirty] as const}
+            >
+              {([submitting, dirty]) => (
+                <>
+                  <Button
+                    type='submit'
+                    variant='outline'
+                    className='cursor-pointer'
+                    disabled={submitting || (item !== undefined && !dirty)}
+                  >
+                    Save
+                  </Button>
+                  <Button
+                    type='button'
+                    className='cursor-pointer'
+                    disabled={
+                      submitting ||
+                      publish.isPending ||
+                      (status === 'published' && !dirty)
+                    }
+                    onClick={() => void saveAndPublish().catch(() => undefined)}
+                  >
+                    {dirty || !item ? 'Save and publish' : 'Publish'}
+                  </Button>
+                </>
               )}
-              <form.Subscribe
-                selector={(state) =>
-                  [state.isSubmitting, state.isDirty] as const
-                }
-              >
-                {([submitting, dirty]) => (
-                  <>
-                    <Button
-                      type='submit'
-                      variant='outline'
-                      className='cursor-pointer'
-                      disabled={submitting || (item !== undefined && !dirty)}
-                    >
-                      Save
-                    </Button>
-                    <Button
-                      type='button'
-                      className='cursor-pointer'
-                      disabled={
-                        submitting ||
-                        publish.isPending ||
-                        (status === 'published' && !dirty)
-                      }
-                      onClick={() =>
-                        void saveAndPublish().catch(() => undefined)
-                      }
-                    >
-                      {dirty || !item ? 'Save and publish' : 'Publish'}
-                    </Button>
-                  </>
-                )}
-              </form.Subscribe>
-            </div>
+            </form.Subscribe>
           </ItemPanelFooter>
         )}
       </form>
@@ -489,8 +475,11 @@ function ItemForm({
   );
 }
 
-/** Deletes an item on a second click, then closes its form. */
-function ItemDeletion({
+/**
+ * The open item's other actions, beside its close button: unpublishing it,
+ * and deleting it, which asks again in the menu itself before it does.
+ */
+function ItemActions({
   collection,
   item,
 }: {
@@ -501,8 +490,21 @@ function ItemDeletion({
   const backend = useBackendPart();
   const navigate = useNavigate();
   const [confirming, setConfirming] = useState(false);
-  const mutation = useMutation({
+  // Their errors show in the form, as its own writes' do.
+  const mutationKey = itemWriteKey(collection.id);
+  const scope = {
+    projectId,
+    partId: backend?.id ?? '',
+    collectionId: collection.id,
+    itemId: item.id,
+  };
+  const unpublish = useMutation({
+    ...unpublishItemMutationOptions(projectId),
+    mutationKey,
+  });
+  const deletion = useMutation({
     ...deleteItemMutationOptions(projectId),
+    mutationKey,
     onSuccess: () =>
       navigate({
         to: '.',
@@ -512,31 +514,54 @@ function ItemDeletion({
   });
 
   return (
-    <Button
-      type='button'
-      variant={confirming ? 'destructive' : 'ghost'}
-      className='cursor-pointer'
-      disabled={mutation.isPending}
-      onClick={() => {
-        if (!confirming) {
-          setConfirming(true);
+    <DropdownMenu onOpenChange={() => setConfirming(false)}>
+      <DropdownMenuTrigger asChild>
+        <Button
+          type='button'
+          size='icon'
+          variant='ghost'
+          aria-label='Item actions'
+          className='size-8 shrink-0 cursor-pointer'
+        >
+          <MoreHorizontal className='size-4' />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align='end'>
+        {item.published && (
+          <>
+            <DropdownMenuItem
+              className='cursor-pointer'
+              disabled={unpublish.isPending}
+              onSelect={() => unpublish.mutate({ data: scope })}
+            >
+              <EyeOff />
+              Unpublish
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        )}
+        <DropdownMenuItem
+          variant='destructive'
+          className='cursor-pointer'
+          disabled={deletion.isPending}
+          onSelect={(event) => {
+            if (!confirming) {
+              // The menu stays open for the second, confirming choice.
+              event.preventDefault();
+              setConfirming(true);
 
-          return;
-        }
+              return;
+            }
 
-        mutation.mutate({
-          data: {
-            projectId,
-            partId: backend?.id ?? '',
-            collectionId: collection.id,
-            itemId: item.id,
-            expectedRevision: item.revision,
-          },
-        });
-      }}
-    >
-      {confirming ? <Check /> : <Trash2 />}
-      {confirming ? 'Delete item' : 'Delete'}
-    </Button>
+            deletion.mutate({
+              data: { ...scope, expectedRevision: item.revision },
+            });
+          }}
+        >
+          {confirming ? <Check /> : <Trash2 />}
+          {confirming ? 'Delete item' : 'Delete'}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
   );
 }

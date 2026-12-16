@@ -1,10 +1,20 @@
-import { expect, test } from '@playwright/test';
+import { expect, type Locator, test } from '@playwright/test';
 import {
   createAccount,
   createApplication,
   createWorkspace,
   showProjectTools,
 } from './helpers';
+
+async function edges(locator: Locator) {
+  const box = await locator.boundingBox();
+
+  if (!box) {
+    throw new Error('The element is not visible.');
+  }
+
+  return { top: box.y, bottom: box.y + box.height };
+}
 
 test('an owner creates a collection, writes items and publishes one', async ({
   page,
@@ -165,6 +175,36 @@ test('an owner creates a collection, writes items and publishes one', async ({
   await expect(
     rows.nth(2).getByText('Hello again', { exact: true }),
   ).toBeVisible();
+
+  // The open item's header and footer borders line up with the table's.
+  expect((await edges(sheet.locator('header'))).bottom).toBeCloseTo(
+    (await edges(table)).top,
+    0,
+  );
+  const pagination = posts
+    .locator('footer')
+    .filter({ has: page.getByRole('combobox', { name: 'Rows per page' }) });
+  expect((await edges(sheet.locator('footer'))).top).toBeCloseTo(
+    (await edges(pagination)).top,
+    0,
+  );
+
+  // Its other actions are in a menu in its header, which Escape closes alone.
+  const itemActions = sheet.getByRole('button', { name: 'Item actions' });
+  await itemActions.click();
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+  await expect(
+    page.getByRole('menuitem', { name: 'Delete item', exact: true }),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('menu')).toHaveCount(0);
+  await expect(sheet).toBeVisible();
+  await itemActions.click();
+  await expect(
+    page.getByRole('menuitem', { name: 'Delete', exact: true }),
+  ).toBeVisible();
+  await page.getByRole('menuitem', { name: 'Unpublish' }).click();
+  await expect(sheet.getByText('Draft', { exact: true })).toBeVisible();
   await sheet.getByRole('button', { name: 'Close item' }).click();
 
   // A collection is renamed from its place in the list.
@@ -218,4 +258,16 @@ test('an owner creates a collection, writes items and publishes one', async ({
   await expect(articleRows).toHaveCount(2);
   await page.goForward();
   await expect(page.getByText('Collection not found')).toBeVisible();
+
+  // An item is deleted from its menu, after a second choice there.
+  await page.goBack();
+  await articleRows.nth(1).getByRole('link', { name: 'Open item' }).click();
+  sheet = page.getByRole('complementary', { name: 'Hello again' });
+  await sheet.getByRole('button', { name: 'Item actions' }).click();
+  await page.getByRole('menuitem', { name: 'Delete', exact: true }).click();
+  await page
+    .getByRole('menuitem', { name: 'Delete item', exact: true })
+    .click();
+  await expect(sheet).toHaveCount(0);
+  await expect(articles.getByText(/^No items yet/)).toBeVisible();
 });

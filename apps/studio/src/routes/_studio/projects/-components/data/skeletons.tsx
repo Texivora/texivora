@@ -27,6 +27,7 @@ import {
   CollectionView,
   DataLayout,
   ItemsArea,
+  ItemsFooter,
   ItemsToolbar,
 } from './layout';
 
@@ -87,13 +88,10 @@ export function TableSkeleton({ className, ...props }: ComponentProps<'div'>) {
           </div>
         ))}
       </div>
-      <footer
-        data-slot='items-pagination'
-        className='flex shrink-0 items-center gap-4 border-t px-4 py-2 text-sm text-muted-foreground'
-      >
+      <ItemsFooter>
         <Skeleton className='h-4 w-16' />
         <div className='ml-auto flex items-center gap-2'>
-          <span>Rows per page</span>
+          <span className='hidden @lg/items-footer:inline'>Rows per page</span>
           <Button
             disabled
             size='sm'
@@ -125,7 +123,7 @@ export function TableSkeleton({ className, ...props }: ComponentProps<'div'>) {
             <ChevronRight className='size-4' />
           </Button>
         </div>
-      </footer>
+      </ItemsFooter>
     </div>
   );
 }

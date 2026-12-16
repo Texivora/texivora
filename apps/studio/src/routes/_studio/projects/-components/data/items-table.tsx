@@ -97,7 +97,7 @@ import {
   type ProjectCollection,
 } from '../../-utils/collections';
 import { CellContent, FieldCell, shownValues } from './item-cells';
-import { ItemsToolbar } from './layout';
+import { ItemsFooter, ItemsToolbar } from './layout';
 import { TableSkeleton } from './skeletons';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
@@ -675,15 +675,12 @@ function ItemsPagination({
   const last = Math.min(total, (pageIndex + 1) * pageSize);
 
   return (
-    <footer
-      data-slot='items-pagination'
-      className='flex shrink-0 items-center gap-4 border-t px-4 py-2 text-sm text-muted-foreground'
-    >
+    <ItemsFooter>
       <span aria-live='polite'>
         {first}–{last} of {total}
       </span>
       <div className='ml-auto flex items-center gap-2'>
-        <span>Rows per page</span>
+        <span className='hidden @lg/items-footer:inline'>Rows per page</span>
         <Select
           value={String(pageSize)}
           onValueChange={(value) =>
@@ -735,7 +732,7 @@ function ItemsPagination({
           <ChevronRight className='size-4' />
         </Button>
       </div>
-    </footer>
+    </ItemsFooter>
   );
 }
 
