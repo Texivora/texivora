@@ -29,7 +29,6 @@ import {
   type ItemValues,
   itemReferences,
   itemSlugBase,
-  itemTitle,
   itemValues,
   maximumCollectionItems,
   maximumCollections,
@@ -56,7 +55,6 @@ import {
   type Column,
   desc,
   eq,
-  isNotNull,
   isNull,
   ne,
   or,
@@ -1194,27 +1192,30 @@ const makeCollections = Effect.gen(function* () {
         environment,
         collection.fields,
         items,
-        withDrafts,
+        values,
+        visible,
       ),
     };
   });
 
   /**
    * The titles of the items that reference fields of `items` point at, by
-   * ID, as the reader reads them: drafts for those who edit, and published
-   * values otherwise. An item that is gone, or unpublished for a viewer, has
-   * none. An item with no title reads as its address.
+   * ID, read from `values`, drafts or published values, for whoever
+   * `visible` lets read them, as the listed items were. An item that is gone,
+   * or not visible, has none. An item with no title reads as its address.
+   * Only each title is read, never the rest of an item's values.
    */
   const referencedTitles = Effect.fnUntraced(function* (
     projectId: string,
     environment: ItemEnvironment,
     fields: CollectionFields,
     items: { draft: ItemValues | null; published: ItemValues | null }[],
-    withDrafts: boolean,
+    values: Column,
+    visible: SQL,
   ) {
     const targets = items.flatMap((item) =>
-      [item.draft, item.published].flatMap((values) =>
-        values === null ? [] : itemReferences(fields, values).items,
+      [item.draft, item.published].flatMap((stored) =>
+        stored === null ? [] : itemReferences(fields, stored).items,
       ),
     );
 
@@ -1223,15 +1224,14 @@ const makeCollections = Effect.gen(function* () {
     }
 
     const listed = JSON.stringify(targets);
+    // The target collection's first text field, as `itemTitle` reads it.
+    const path = sql`('$."' || (field.value ->> '$.id') || '"')`;
+    const title = sql<
+      string | null
+    >`(SELECT CASE WHEN json_type(${values}, ${path}) = 'text' AND length(${values} ->> ${path}) <= 500 THEN ${values} ->> ${path} END FROM json_each(${projectCollections.fields}) AS field WHERE field.value ->> '$.type' = 'text' ORDER BY field.key LIMIT 1)`;
     const rows = yield* database.query(() =>
       db
-        .select({
-          id: collectionItems.id,
-          slug: collectionItems.slug,
-          draft: collectionItems.draft,
-          published: collectionItems.published,
-          fields: projectCollections.fields,
-        })
+        .select({ id: collectionItems.id, slug: collectionItems.slug, title })
         .from(collectionItems)
         .innerJoin(
           projectCollections,
@@ -1245,18 +1245,14 @@ const makeCollections = Effect.gen(function* () {
             isNull(collectionItems.deletedAt),
             eq(projectCollections.applicationId, projectId),
             isNull(projectCollections.deletedAt),
-            withDrafts ? undefined : isNotNull(collectionItems.published),
+            visible,
           ),
         ),
     );
-
     const titles: Record<string, string> = {};
 
     for (const row of rows) {
-      const targetFields = parseFields(row.fields);
-      const stored = withDrafts ? row.draft : row.published;
-      const values = readItemValues(targetFields, JSON.parse(stored ?? '{}'));
-      titles[row.id] = itemTitle(targetFields, values) || row.slug;
+      titles[row.id] = row.title || row.slug;
     }
 
     return titles;

@@ -1372,6 +1372,21 @@ describe('reference fields', () => {
       (await as('viewer').listItems(project.id, partId, posts.id, 'live'))
         .referenced,
     ).toEqual({ [ada.id]: 'Ada' });
+
+    // An item with no title reads as its address.
+    const untitled = await editor.createItem(
+      project.id,
+      partId,
+      people.id,
+      'live',
+      { values: {}, slug: 'someone' },
+    );
+    await editor.saveItem(project.id, partId, posts.id, 'live', post.id, 1, {
+      values: { [titleField]: 'Hello', [authorField]: untitled.id },
+    });
+    expect(
+      (await editor.listItems(project.id, partId, posts.id, 'live')).referenced,
+    ).toEqual({ [untitled.id]: 'someone', [ada.id]: 'Ada' });
   });
 
   it('points only at collections of the project, which cannot be deleted while it does', async () => {
