@@ -115,6 +115,27 @@ export class ThemeConflictError extends createPlatformError({
   .defineContext(z.undefined())
   .implement(() => 'The theme changed. Reload it before saving again.') {}
 
+/** The project's variables were saved by someone else since they were loaded. */
+export class VariablesConflictError extends createPlatformError({
+  code: 'variables_conflict',
+  status: 409,
+})
+  .defineContext(z.undefined())
+  .implement(
+    () => 'The project’s variables changed. Reload them before saving again.',
+  ) {}
+
+/** A variable's query does not pass the check against the project's collections. */
+export class VariableQueryError extends createPlatformError({
+  code: 'variable_query',
+  status: 422,
+})
+  .defineContext(z.object({ variable: z.string(), problem: z.string() }))
+  .implement(
+    ({ variable, problem }) =>
+      `The query of ${variable} cannot be saved: ${problem}`,
+  ) {}
+
 /** The pages an error is about, by name, to open and change. */
 const affectedPages = z.object({ pages: z.array(z.string()).min(1) });
 
