@@ -1,5 +1,4 @@
 import {
-  keepPreviousData,
   mutationOptions,
   type QueryClient,
   queryOptions,
@@ -82,8 +81,14 @@ export function itemsQueryOptions(
       listItems({
         data: { projectId, partId, collectionId, environment, ...query },
       }),
-    // The last page stays in view while the next one loads.
-    placeholderData: keepPreviousData,
+    // The last page stays in view while the next one loads, but only of the
+    // same collection and data: rows of live data must never stand in for
+    // development data, where their actions would still write live items.
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[3] === collectionId &&
+      previousQuery.queryKey[4] === environment
+        ? previous
+        : undefined,
   });
 }
 

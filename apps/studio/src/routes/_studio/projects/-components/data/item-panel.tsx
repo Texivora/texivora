@@ -6,7 +6,13 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { collectionSlug, type ItemValues, itemTitle } from '@texivora/kernel';
+import {
+  type CollectionFields,
+  collectionSlug,
+  fieldValueSchema,
+  type ItemValues,
+  itemTitle,
+} from '@texivora/kernel';
 import { Badge } from '@texivora/ui/components/badge';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -63,12 +69,20 @@ const itemAddress = collectionSlug.or(z.literal(''));
 
 type ItemFormValues = { values: ItemValues; slug: string };
 
-/** What an item's form started from, and the revision it belongs to. */
-type ItemFormBase = { revision: number | undefined; values: ItemFormValues };
+/**
+ * What an item's form started from: the item as loaded, its revision and
+ * its values.
+ */
+type ItemFormBase = {
+  item: CollectionItem | undefined;
+  revision: number | undefined;
+  values: ItemFormValues;
+};
 
 /** The values an item's form starts from, or a new item's. */
 function formBase(item: CollectionItem | undefined): ItemFormBase {
   return {
+    item,
     revision: item?.revision,
     values: {
       values: item?.draft ?? item?.published ?? {},
@@ -77,12 +91,27 @@ function formBase(item: CollectionItem | undefined): ItemFormBase {
   };
 }
 
+/** Whether a value typed in the form, or cleared, still fits its field. */
+function fitsField(fields: CollectionFields, id: string, value: unknown) {
+  const field = fields.find((candidate) => candidate.id === id);
+
+  if (!field) {
+    return false;
+  }
+
+  return (
+    value === undefined || fieldValueSchema(field).safeParse(value).success
+  );
+}
+
 /**
  * Moves what was typed in a form from the values it started from onto newer
  * ones: a field changed here keeps what was typed, unless the newer values
- * already hold it, and every other field takes the newer value.
+ * already hold it or it no longer fits the field, whose type may have
+ * changed, and every other field takes the newer value.
  */
 function rebaseTyped(
+  fields: CollectionFields,
   typed: ItemFormValues,
   from: ItemFormValues,
   to: ItemFormValues,
@@ -94,7 +123,8 @@ function rebaseTyped(
   const edited = [...ids].filter(
     (id) =>
       !dequal(typed.values[id], from.values[id]) &&
-      !dequal(typed.values[id], to.values[id]),
+      !dequal(typed.values[id], to.values[id]) &&
+      fitsField(fields, id, typed.values[id]),
   );
   const values: ItemValues = Object.fromEntries([
     ...Object.entries(to.values).filter(([id]) => !edited.includes(id)),
@@ -287,16 +317,23 @@ function ItemForm({
     },
   });
 
-  // A newer revision, from this form's save or an edit in the table, moves
-  // the form onto it and keeps what was typed here, so saving neither drops
-  // that nor writes over the other change.
+  // A newer revision, from this form's save or an edit in the table, or
+  // values converted by a change to the collection's fields, moves the form
+  // onto them and keeps what was typed here, so saving neither drops that nor
+  // writes over the other change. Query results keep their object while
+  // their data is the same, so only a change moves the form.
   useEffect(() => {
-    if (!item || item.revision === base.revision) {
+    if (!item || item === base.item) {
       return;
     }
 
     const next = formBase(item);
-    const typed = rebaseTyped(form.state.values, base.values, next.values);
+    const typed = rebaseTyped(
+      collection.fields,
+      form.state.values,
+      base.values,
+      next.values,
+    );
     setBase(next);
     form.reset(next.values);
 
@@ -304,7 +341,7 @@ function ItemForm({
       form.setFieldValue('values', typed.values.values);
       form.setFieldValue('slug', typed.values.slug);
     }
-  }, [item, base, form]);
+  }, [item, base, form, collection.fields]);
 
   // Saves the form, returning the saved item; a new item opens once saved.
   async function saveValues(value: ItemFormValues) {
