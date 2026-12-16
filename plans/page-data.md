@@ -17,7 +17,7 @@ A builder creates a variable from a data source, shapes it with a query written 
 
 ## Scope
 
-- **Development and live data.** Each project's collections hold development data and live data separately. Collections, fields, variables and queries belong to the app and go live when it is published.
+- **Development and live data.** Each project's collections hold development data and live data separately, over one shared set of fields. Variables and queries belong to the app and go live when it is published; each release pins the fields it was published with.
 - **Reference fields**, which point at an item of another collection, so queries can join collections.
 - **Variables**, made from a query, a fixed value or a URL parameter, each with a scope of pages, apps or the whole project.
 - **Queries.**
@@ -50,10 +50,10 @@ A builder creates a variable from a data source, shapes it with a query written 
 
    The query is stored as the checked tree, with collections and fields named by ID and shown by name, so renaming either never breaks a query. The server compiles the tree to SQL that reads only the project's rows in one environment. Another project's data cannot be named, so it cannot be read.
 4. **Development and live data are separate.**
-   - Development data is for designing: samples made from the fields, free to wipe, and an owner's **Copy live data to development**.
+   - Development data is for designing: samples made from the fields, free to wipe, and **Copy live data**, which replaces it with copies of the live items' drafts. Owners and designers use both; they already read live drafts.
    - Live data is the real content. Items keep their draft and published values for the content workflow.
    - The builder, meaning the canvas and the query editor, always shows development data. Live data is read and edited only on the Data screen, where Editors work.
-   - Collections and fields are edited for development and go live on publish, as pages do. A change that does not fit the live data, such as a new required field or a changed type, shows what it affects before publishing.
+   - Development and live data share one set of fields, so a field change applies to both at once. That is safe because fields only move forward (decision 8) and each release pins the fields it was published with. A change that does not fit the live data, such as a changed type, shows what it affects before it is saved. A separate copy of the fields for live data would double every check, make copying live data convert between two sets of fields, and compile queries against different fields in each environment.
 5. **Apply live edits is a switch in the query editor.**
    - **On** (the default): the results and the canvas follow the query as it is edited, after a short pause. While the query has an error, they keep the last result that worked.
    - **Off:** they change only when the query is applied, for slow queries or ones edited in several steps.
@@ -111,8 +111,8 @@ A builder creates a variable from a data source, shapes it with a query written 
 
 ### Data
 
-- `collection_items` gains `environment` (`development` or `live`). Existing items become live data, and empty development data shows samples.
-- Collections keep their development fields and add `live_fields`, set when a publish takes them live. Live items are checked against the live fields.
+- `collection_items` gains `environment` (`development` or `live`). Existing items become live data. A new collection's development data starts with three samples, stored like any item so they can be edited and queried, and **Add sample items** adds more. Each environment has its own addresses, order and item limit, and reading or writing development data needs `design`.
+- Development and live items share the collection's fields; there is no separate live copy.
 - A field records when it was retired and whether its values were erased. Saving an item keeps the values of retired fields, unlike today, where the next save drops a removed field's values.
 - A `reference` field type stores an item ID of a chosen collection in the same project. The item form picks the item, and the table shows its title.
 - A project variables document, revisioned like the theme, holds every variable. A release copies the variables its pages can see, so it pins its queries. A variable stores:
@@ -247,9 +247,8 @@ The Visual tab draws the query as a flow chart, top to bottom, laid out automati
 
 1. **Plan.** This plan, its decisions, and the data binding plan pointing here for steps 4 to 6.
 2. **Development and live data.**
-   - Environments for items and live fields for collections, with a migration.
-   - Samples, Copy live data to development, and the Data screen's environment switch.
-   - Publishing takes fields live.
+   - Environments for items, with a migration.
+   - Samples, Copy live data, and the Data screen's environment switch.
    - Removing a field retires it and keeps its values; erasing them is separate.
    - Changing a field's type converts its values after a preview.
 3. **Reference fields**, with joins in mind: the field type, the item picker and the table cell.
@@ -325,7 +324,7 @@ Each step is one pull request in a stack, and each leaves main deployable.
 - **The query check guards every tenant's data.** It is an allowlist over a parsed tree, compiled from the tree and never from text, with fuzz tests and the cross-project tests above.
 - **Editing live data by mistake.** The builder never shows live data. The Data screen marks live data clearly, and live edits are audited.
 - **Rendering on request costs Worker time.** Automatic prefers rendering at publish, and request renders are cached by data version.
-- **Development and live fields drift apart.** Publishing shows what a field change does to live items before taking it live.
+- **A field change reaches live data at once.** Fields are shared, so a change shows what it does to live items before it is saved: how many lose a value in a type change, and how many lack a new required field.
 - **Retired fields keep data people meant to remove.** Removing a field says that its values are kept for older releases and offers to erase them, and erasing is audited.
 - **States multiply design work.** Built-in states have defaults, and custom states exist only once designed, so no state has to be designed.
 - **Conditions put logic in designs.** They are expressions over variables, checked like queries. The state switcher's Automatic view shows the state each element is in with the current data, so it is visible why something shows.
@@ -338,4 +337,4 @@ Each step is one pull request in a stack, and each leaves main deployable.
 
 ## Status
 
-Not started. The first attempt at step 4 of the data binding plan is parked on the local branch `feat/page-bindings-attempt`. Its canvas copies, sample items, the read of all a collection's items and the check that a page names only its own project's collections carry over to steps 5 to 7.
+Step 1 is done. Step 2 is in progress on the branch `feat/data-environments`: environments for items, samples, Copy live data and the Data screen's switch are done; retiring fields and type conversion follow. The first attempt at step 4 of the data binding plan is parked on the local branch `feat/page-bindings-attempt`. Its canvas copies, sample items, the read of all a collection's items and the check that a page names only its own project's collections carry over to steps 5 to 7.
