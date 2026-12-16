@@ -3,7 +3,11 @@ import {
   type QueryClient,
   queryOptions,
 } from '@tanstack/react-query';
-import type { ItemEnvironment } from '@texivora/kernel';
+import {
+  type CollectionFields,
+  type ItemEnvironment,
+  itemTitle,
+} from '@texivora/kernel';
 import {
   addSampleItems,
   copyLiveItems,
@@ -219,6 +223,14 @@ export function copyLiveItemsMutationOptions(projectId: string) {
     onSettled: (_data, _error, _variables, _result, { client }) =>
       reloadCollections(client, projectId),
   });
+}
+
+/**
+ * How an item reads where another item points at it: its title, or its
+ * address when it has none, as the server names it in a list.
+ */
+export function itemLabel(fields: CollectionFields, item: CollectionItem) {
+  return itemTitle(fields, item.draft ?? item.published ?? {}) || item.slug;
 }
 
 /** Whether an item is a draft, live, or live with changes not yet published. */

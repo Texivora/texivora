@@ -57,6 +57,7 @@ import {
   saveCollectionMutationOptions,
 } from '../../-utils/collections';
 import { FieldChangesReview, RemovedFields } from './field-changes';
+import { ReferenceTarget } from './reference-target';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 const dataRoute = getRouteApi('/_studio/projects/$projectId/data');
@@ -455,6 +456,28 @@ function CollectionForm({
                             >
                               <Trash2 />
                             </Button>
+                            {row.state.value.type === 'reference' && (
+                              <form.Field
+                                name={`fields[${index}].collectionId`}
+                              >
+                                {(target) => (
+                                  <Field className='col-span-4 gap-1'>
+                                    <ReferenceTarget
+                                      label={`Field ${index + 1} collection`}
+                                      collectionId={target.state.value}
+                                      ownId={collection?.id}
+                                      invalid={
+                                        target.state.meta.errors.length > 0
+                                      }
+                                      onChange={target.handleChange}
+                                    />
+                                    <FieldError
+                                      errors={target.state.meta.errors}
+                                    />
+                                  </Field>
+                                )}
+                              </form.Field>
+                            )}
                             {row.state.value.type === 'choice' && (
                               <Input
                                 aria-label={`Field ${index + 1} options`}
