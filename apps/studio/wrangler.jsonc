@@ -56,9 +56,10 @@
         "AUTH_IP_SOURCE": "cloudflare",
         "SIGNUP_MODE": "invited",
         "EMAIL_DELIVERY": "cloudflare",
-        "EMAIL_FROM": "invitations@texivora.com"
-        // Publishing stays off until the operator adds the SITES bucket binding and
-        // "SITES_URL": "https://{slug}.texivora.app" (see docs/operations.md).
+        "EMAIL_FROM": "invitations@texivora.com",
+        // Published sites are served by the texivora-sites Worker, which must be
+        // deployed before this binding (see docs/operations.md).
+        "SITES_URL": "https://{slug}.texivora.app"
       },
       "secrets": { "required": ["BETTER_AUTH_SECRET", "SIGNUP_OWNER_EMAIL"] },
       "send_email": [
@@ -80,6 +81,11 @@
         {
           "binding": "WORKSPACE_IMAGES",
           "bucket_name": "texivora-workspace-images",
+          "remote": false
+        },
+        {
+          "binding": "SITES",
+          "bucket_name": "texivora-sites",
           "remote": false
         }
       ]

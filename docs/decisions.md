@@ -1,5 +1,9 @@
 # Decision register
 
+## 2026-12-16 — Production publishing is on
+
+Studio's production configuration has the `SITES` bucket binding and `SITES_URL` again, so owners can publish sites to `*.texivora.app`. The operator steps were done in their documented order, with authorization: the wildcard DNS record and Always Use HTTPS on the `texivora.app` zone, the private `texivora-sites` bucket, the production migrations, and the sites Worker, which was checked to return the platform 404 for an unused address before Studio was connected. The sites Worker is still deployed by hand rather than by CI, so a change to it needs an authorized deploy. Alpha stays without publishing.
+
 ## 2026-12-15 — Release previews read the release's own image copies
 
 Studio's release preview loads images from the copies a release made when it was published, through a private, uncached route that checks the viewer can read the project, instead of from the asset library. A release never depends on the library, so its preview should not either: an image deleted from the library after publishing still shows in the release and in its preview. The route accepts only an asset file name and reads only the release's `_site/images` folder.
