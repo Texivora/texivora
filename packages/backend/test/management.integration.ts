@@ -122,7 +122,7 @@ describe('D1 tenant authorization and atomic writes', () => {
   it('limits clients to granted applications and denies sibling reads, writes, workspace and sharing access', async () => {
     const { client, stranger, workspace, first, sibling, sharing } =
       await fixture();
-    const invitation = await sharing.invite(first.id, client.email);
+    const invitation = await sharing.invite(first.id, client.email, 'viewer');
     await createSharing(db, client).accept(invitation.token);
     const clientManagement = createManagement(db, client.id);
     expect(await clientManagement.listWorkspaces()).toEqual([]);
@@ -224,9 +224,9 @@ describe('D1 tenant authorization and atomic writes', () => {
 
   it('soft-deletes workspaces, revokes invitations and grants, denies stale access and preserves audit', async () => {
     const { client, workspace, first, management, sharing } = await fixture();
-    const accepted = await sharing.invite(first.id, client.email);
+    const accepted = await sharing.invite(first.id, client.email, 'viewer');
     await createSharing(db, client).accept(accepted.token);
-    const pending = await sharing.invite(first.id, client.email);
+    const pending = await sharing.invite(first.id, client.email, 'viewer');
     await management.deleteWorkspace(workspace.id);
     expect(await management.listApplications()).toEqual([]);
     expect(await createManagement(db, client.id).listApplications()).toEqual(
@@ -261,7 +261,7 @@ describe('D1 tenant authorization and atomic writes', () => {
 
   it('rolls deletion and grant revocation back on audit failure', async () => {
     const { client, workspace, first, management, sharing } = await fixture();
-    const invitation = await sharing.invite(first.id, client.email);
+    const invitation = await sharing.invite(first.id, client.email, 'viewer');
     await createSharing(db, client).accept(invitation.token);
     await failAudit('workspace.deleted', async () => {
       await expect(management.deleteWorkspace(workspace.id)).rejects.toThrow();
@@ -276,7 +276,7 @@ describe('D1 tenant authorization and atomic writes', () => {
 
   it('serializes concurrent redemption and workspace deletion without leaving grants', async () => {
     const { client, first, workspace, management, sharing } = await fixture();
-    const invitation = await sharing.invite(first.id, client.email);
+    const invitation = await sharing.invite(first.id, client.email, 'viewer');
     await Promise.allSettled([
       createSharing(db, client).accept(invitation.token),
       management.deleteWorkspace(workspace.id),
@@ -302,7 +302,7 @@ describe('D1 tenant authorization and atomic writes', () => {
 
   it('binds invitations to stored recipients, stores only token hashes and accepts once concurrently', async () => {
     const { client, stranger, first, sharing } = await fixture();
-    const invitation = await sharing.invite(first.id, client.email);
+    const invitation = await sharing.invite(first.id, client.email, 'viewer');
     const [stored] = await db
       .select()
       .from(invitations)
@@ -344,7 +344,7 @@ describe('D1 tenant authorization and atomic writes', () => {
     await expect(createSharing(db, client).accept(token)).rejects.toThrow(
       AccessDeniedError,
     );
-    const revoked = await sharing.invite(first.id, client.email);
+    const revoked = await sharing.invite(first.id, client.email, 'viewer');
     expect(await findOpenInvitation(db, revoked.token)).toEqual({
       email: client.email,
     });
@@ -353,7 +353,7 @@ describe('D1 tenant authorization and atomic writes', () => {
       createSharing(db, client).accept(revoked.token),
     ).rejects.toThrow(AccessDeniedError);
     expect(await findOpenInvitation(db, revoked.token)).toBeNull();
-    const accepted = await sharing.invite(first.id, client.email);
+    const accepted = await sharing.invite(first.id, client.email, 'viewer');
     await createSharing(db, client).accept(accepted.token);
     await sharing.revoke(first.id, { userId: client.id });
     expect(await createManagement(db, client.id).listApplications()).toEqual(
@@ -363,7 +363,7 @@ describe('D1 tenant authorization and atomic writes', () => {
 
   it('rolls invitation acceptance back if audit fails, allowing a later retry', async () => {
     const { client, first, sharing } = await fixture();
-    const invitation = await sharing.invite(first.id, client.email);
+    const invitation = await sharing.invite(first.id, client.email, 'viewer');
     await failAudit('invitation.accepted', async () => {
       await expect(
         createSharing(db, client).accept(invitation.token),
@@ -414,7 +414,7 @@ describe('D1 tenant authorization and atomic writes', () => {
 
   it('lets owners choose icons while clients can only see them', async () => {
     const { client, first, sibling, management, sharing } = await fixture();
-    const invitation = await sharing.invite(first.id, client.email);
+    const invitation = await sharing.invite(first.id, client.email, 'viewer');
     await createSharing(db, client).accept(invitation.token);
     const clientManagement = createManagement(db, client.id);
 
@@ -653,14 +653,14 @@ describe('invitation-only sign-up', () => {
     }
 
     const invited = `${crypto.randomUUID()}@example.test`;
-    const invitation = await sharing.invite(first.id, invited);
+    const invitation = await sharing.invite(first.id, invited, 'viewer');
     expect(await signUp(invited)).toBe(403);
     expect(await signUp(invited, 'wrong-token')).toBe(403);
     expect(await signUp('other@example.test', invitation.token)).toBe(403);
     expect(await signUp(invited.toUpperCase(), invitation.token)).toBe(200);
     expect(await signUp(ownerEmail)).toBe(200);
     const revokedEmail = `${crypto.randomUUID()}@example.test`;
-    const revoked = await sharing.invite(first.id, revokedEmail);
+    const revoked = await sharing.invite(first.id, revokedEmail, 'viewer');
     await sharing.revoke(first.id, { invitationId: revoked.invitationId });
     expect(await signUp(revokedEmail, revoked.token)).toBe(403);
     expect(

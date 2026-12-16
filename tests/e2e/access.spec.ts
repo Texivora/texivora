@@ -110,7 +110,7 @@ test('dedicated application routes enforce invitation scope, direct denial and r
       .getByRole('dialog', { name: 'Share project', exact: true })
       .locator('[data-slot="card"]'),
   ).toHaveCount(0);
-  await page.getByLabel('Client email').fill(clientEmail);
+  await page.getByLabel('Invite by email').fill(clientEmail);
   await page.getByRole('button', { name: 'Send invitation' }).click();
   await expect(page.getByRole('status')).toHaveText(
     'Invitation sent. It expires in 48 hours.',
@@ -149,7 +149,7 @@ test('dedicated application routes enforce invitation scope, direct denial and r
   await expect(viewerParts.getByRole('link')).toHaveCount(0);
   await clientPage.goto(firstUrl.split('/pages/')[0]!);
   await expect(
-    clientPage.getByRole('heading', { name: 'Editing is for owners' }),
+    clientPage.getByRole('heading', { name: 'Editing is for designers' }),
   ).toBeVisible();
   await clientPage.goto(
     firstProjectUrl.replace('/projects/', '/settings/applications/'),
@@ -243,7 +243,7 @@ test('an invited person opens the link, creates an account and accepts', async (
   const name = `Shared ${suffix}`;
   const applicationUrl = await createApplication(page, workspaceUrl, name);
   await page.goto(`${applicationUrl}?panel=sharing`);
-  await page.getByLabel('Client email').fill(email);
+  await page.getByLabel('Invite by email').fill(email);
   await page.getByRole('button', { name: 'Send invitation' }).click();
   await expect(page.getByRole('status')).toHaveText(
     'Invitation sent. It expires in 48 hours.',
@@ -272,6 +272,69 @@ test('an invited person opens the link, creates an account and accepts', async (
   await invited.getByRole('button', { name: 'Accept invitation' }).click();
   await expect(
     invited.getByRole('heading', { name, exact: true, level: 1 }),
+  ).toBeVisible();
+  await context.close();
+});
+
+test('a designer edits pages but not sharing, until the owner makes them a viewer', async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120000);
+  const suffix = crypto.randomUUID().slice(0, 8);
+  const email = `designer-${suffix}@example.test`;
+  await createAccount(page, `roles-owner-${suffix}@example.test`, 'Owner');
+  const workspaceUrl = await createWorkspace(page, `Roles ${suffix}`);
+  const name = `Designed ${suffix}`;
+  const pageUrl = await createApplication(page, workspaceUrl, name);
+  const projectUrl = pageUrl.split('/apps/')[0]!;
+  await page.goto(`${projectUrl}?panel=sharing`);
+  await page.getByLabel('Invite by email').fill(email);
+  await page.getByRole('combobox', { name: 'Invitation role' }).click();
+  await page.getByRole('option', { name: /^Designer/ }).click();
+  await page.getByRole('button', { name: 'Send invitation' }).click();
+  await expect(page.getByRole('status')).toHaveText(
+    'Invitation sent. It expires in 48 hours.',
+  );
+  await expect(page.getByText('Invitation pending · Designer')).toBeVisible();
+  const link = await emailLink(
+    page,
+    email,
+    'An application has been shared with you',
+  );
+
+  const context = await browser.newContext();
+  const designer = await context.newPage();
+  await createAccount(designer, email, 'Designer');
+  await designer.goto(link);
+  await designer.getByRole('button', { name: 'Accept invitation' }).click();
+  await expect(
+    designer.getByRole('heading', { name, exact: true, level: 1 }),
+  ).toBeVisible();
+
+  // A designer edits the page and can publish, but the project's actions,
+  // sharing and parts stay with the owner.
+  await designer.goto(pageUrl);
+  await expect(
+    designer.getByRole('form', { name: 'Page editor', exact: true }),
+  ).toBeVisible({ timeout: 20000 });
+  await expect(designer.getByRole('link', { name: /^Publish/ })).toBeVisible();
+  await expect(
+    designer.getByRole('button', { name: 'Project actions', exact: true }),
+  ).toHaveCount(0);
+  await showProjectTools(designer);
+  await expect(
+    designer.getByRole('link', { name: 'Add to project' }),
+  ).toHaveCount(0);
+
+  // The owner lowers the role, and the designer loses the editor.
+  await page.reload();
+  await page.getByRole('combobox', { name: `Role of ${email}` }).click();
+  await page.getByRole('option', { name: /^Viewer/ }).click();
+  await expect(page.getByRole('status')).toHaveText('Role changed.');
+  await designer.goto(pageUrl.split('/pages/')[0]!);
+  await expect(
+    designer.getByRole('heading', { name: 'Editing is for designers' }),
   ).toBeVisible();
   await context.close();
 });

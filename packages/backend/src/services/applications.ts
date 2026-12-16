@@ -6,11 +6,13 @@ import {
 } from '@texivora/database/schema';
 import {
   AccessDeniedError,
+  type ApplicationPermission,
   applicationIconSource,
   applicationInput,
   authorizeApplication,
   monogramColor,
   type PartKind,
+  type ProjectAccessRole,
 } from '@texivora/kernel';
 import { and, asc, eq, exists, isNull, or, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
@@ -34,10 +36,17 @@ type PresentedPart = {
 // A project's parts as JSON, oldest first, read alongside the project.
 const projectParts = sql<string>`(SELECT json_group_array(json_object('id', id, 'kind', kind, 'name', name, 'revision', revision, 'archived', json(CASE WHEN archived_at IS NULL THEN 'false' ELSE 'true' END))) FROM (SELECT * FROM project_parts WHERE application_id = ${applications.id} ORDER BY created_at, id))`;
 
+// The actor's role in each listed project: its workspace owner, else their
+// grant's role.
+function actorRole(actorId: string) {
+  return sql<ProjectAccessRole>`CASE WHEN ${workspaces.ownerId} = ${actorId} THEN 'owner' ELSE (SELECT role FROM application_grants WHERE application_id = ${applications.id} AND user_id = ${actorId}) END`;
+}
+
 function presentApplication(
   application: Application,
   parts: string,
   workspaceLinkTarget: Application['linkTarget'],
+  role: ProjectAccessRole,
 ) {
   return {
     id: application.id,
@@ -54,6 +63,9 @@ function presentApplication(
     workspaceLinkTarget,
     icon: applicationIcon(application).present(),
     parts: JSON.parse(parts) as PresentedPart[],
+    // What the viewer may do in the project. The server checks every
+    // operation again; this only decides what Studio offers.
+    role,
   };
 }
 
@@ -64,7 +76,7 @@ const makeApplications = Effect.gen(function* () {
 
   const requireApplication = Effect.fnUntraced(function* (
     applicationId: string,
-    permission: 'read' | 'manage' | 'share',
+    permission: ApplicationPermission,
   ) {
     const { id: actorId } = yield* Actor;
     const [record] = yield* database.query(() =>
@@ -115,6 +127,7 @@ const makeApplications = Effect.gen(function* () {
           application: applications,
           parts: projectParts,
           workspaceLinkTarget: workspaces.linkTarget,
+          role: actorRole(actorId),
         })
         .from(applications)
         .innerJoin(workspaces, eq(applications.workspaceId, workspaces.id))
@@ -139,8 +152,8 @@ const makeApplications = Effect.gen(function* () {
         ),
     );
 
-    return records.map(({ application, parts, workspaceLinkTarget }) =>
-      presentApplication(application, parts, workspaceLinkTarget),
+    return records.map(({ application, parts, workspaceLinkTarget, role }) =>
+      presentApplication(application, parts, workspaceLinkTarget, role),
     );
   });
 
@@ -155,6 +168,7 @@ const makeApplications = Effect.gen(function* () {
           application: applications,
           parts: projectParts,
           workspaceLinkTarget: workspaces.linkTarget,
+          role: actorRole(actorId),
         })
         .from(applications)
         .innerJoin(workspaces, eq(applications.workspaceId, workspaces.id))
@@ -171,8 +185,8 @@ const makeApplications = Effect.gen(function* () {
         .orderBy(asc(applications.name), asc(applications.id)),
     );
 
-    return records.map(({ application, parts, workspaceLinkTarget }) =>
-      presentApplication(application, parts, workspaceLinkTarget),
+    return records.map(({ application, parts, workspaceLinkTarget, role }) =>
+      presentApplication(application, parts, workspaceLinkTarget, role),
     );
   });
 

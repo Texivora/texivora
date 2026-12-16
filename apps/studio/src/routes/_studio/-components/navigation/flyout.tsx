@@ -4,7 +4,7 @@ import { useProjectPreview } from './preview';
 
 export function ProjectFlyout() {
   const preview = useProjectPreview();
-  const { applications, workspaces } = useWorkspace();
+  const { applications } = useWorkspace();
   const project = applications.data?.find(
     (project) => project.id === preview.projectId,
   );
@@ -31,15 +31,7 @@ export function ProjectFlyout() {
         }
       }}
     >
-      <ProjectTools
-        project={project}
-        canManage={
-          workspaces.data?.some(
-            (workspace) => workspace.id === project.workspaceId,
-          ) ?? false
-        }
-        preview
-      />
+      <ProjectTools project={project} preview />
     </aside>
   );
 }

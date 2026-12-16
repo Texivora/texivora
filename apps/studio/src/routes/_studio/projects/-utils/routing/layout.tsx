@@ -19,15 +19,11 @@ import {
   layoutRenderState,
   loadingRenderState,
 } from '../../../-layout';
-import {
-  applicationQueryOptions,
-  workspaceQueryOptions,
-} from '../../../-utils/queries';
+import { applicationQueryOptions } from '../../../-utils/queries';
 
 /** Your projects as cards, or where to start while there are none. */
 function ProjectGrid() {
   const { data: projects } = useSuspenseQuery(applicationQueryOptions());
-  const { data: workspaces } = useSuspenseQuery(workspaceQueryOptions());
 
   if (projects.length === 0) {
     return (
@@ -53,11 +49,7 @@ function ProjectGrid() {
                 className='size-10'
               />
               <Badge variant='secondary'>
-                {workspaces.some(
-                  (workspace) => workspace.id === project.workspaceId,
-                )
-                  ? 'Managed'
-                  : 'Shared with you'}
+                {project.role === 'owner' ? 'Managed' : 'Shared with you'}
               </Badge>
             </div>
             <CardTitle>

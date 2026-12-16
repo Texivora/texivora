@@ -1,6 +1,7 @@
 import { useHotkey } from '@tanstack/react-hotkeys';
 import { useQuery } from '@tanstack/react-query';
 import { useNavigate, useRouteContext } from '@tanstack/react-router';
+import { roleAllows } from '@texivora/kernel';
 import {
   Command,
   CommandEmpty,
@@ -47,16 +48,16 @@ export function StudioCommand() {
   const { projectCreation } = useRouteContext({ from: '/_studio' });
   // Projects the account manages, which parts are added to.
   const ownedProjects =
-    projects.data?.filter((project) =>
-      workspaces.data?.some(
-        (workspace) => workspace.id === project.workspaceId,
-      ),
-    ) ?? [];
-  // Owned projects with an open app, whose first app new pages are added to.
-  const appProjects = ownedProjects.flatMap((project) => {
+    projects.data?.filter((project) => roleAllows(project.role, 'manage')) ??
+    [];
+  // Projects you design with an open app, whose first app new pages are
+  // added to.
+  const appProjects = (projects.data ?? []).flatMap((project) => {
     const app = selectedApp(project.parts);
 
-    return app ? [{ ...project, app }] : [];
+    return app && roleAllows(project.role, 'design')
+      ? [{ ...project, app }]
+      : [];
   });
 
   useHotkey(studioKeys.search, () => tabs.setCommandOpen(!tabs.commandOpen), {

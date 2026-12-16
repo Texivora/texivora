@@ -40,6 +40,20 @@ Audit has matching scope foreign keys and update/delete rejection triggers. Owne
 
 The active SQLite schema lives in packages/database/src/schema.ts and its migrations in packages/database/d1-migrations. Millisecond integer timestamps map to Date in Drizzle. Local setup and Miniflare integration tests apply these migrations to D1; PostgreSQL RLS tests are replaced by scoped service and atomic-batch tests rather than claims of equivalent raw-SQL isolation. Production D1 is provisioned and live. See [closeout evidence](stage-one.md#stage-1-closeout-evidence) for recovery, delivery and transport checks and their limits.
 
+## Project roles
+
+A project grant has a role (migration `0020`), and the workspace owner has every permission. Roles map to permissions in `packages/kernel/src/authorization.ts`:
+
+| Permission | Allows                                    | Owner | Designer | Editor | Viewer |
+| ---------- | ----------------------------------------- | ----- | -------- | ------ | ------ |
+| `read`     | The project, its theme and assets         | Yes   | Yes      | Yes    | Yes    |
+| `content`  | Content, such as collection items (later) | Yes   | Yes      | Yes    | No     |
+| `design`   | Pages, the theme, assets and publishing   | Yes   | Yes      | No     | No     |
+| `share`    | Invitations, roles and revoking access    | Yes   | No       | No     | No     |
+| `manage`   | Project settings and parts                | Yes   | No       | No     | No     |
+
+Each service checks the permission when an operation starts and again inside its write batch (`hasProjectPermission` in `packages/backend/src/services/ownership.ts`), so a role lowered or revoked while an operation runs still stops its write. Studio receives the viewer's role with each project only to decide what it offers. Grants from before roles became Viewer grants, which keeps what they allowed. An invitation records the role its grant gets; its role, like its recipient and token, cannot change once it is sent. Only the owner invites, changes roles (`access.role_changed`) and revokes access, so a designer cannot widen their own access.
+
 ## Published sites
 
 Published sites are public, so they are kept apart from Studio:

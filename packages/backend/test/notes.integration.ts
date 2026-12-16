@@ -81,7 +81,7 @@ async function fixture() {
   await db.insert(applicationGrants).values({
     applicationId: application.id,
     userId: clientId,
-    role: 'client',
+    role: 'viewer',
   });
   const executionId = crypto.randomUUID();
   const owner = createNotes(db, ownerId, executionId);

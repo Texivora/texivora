@@ -39,7 +39,7 @@ import { Applications } from './applications';
 import { Database } from './database';
 import { Execution } from './execution';
 import { parseInput } from './input';
-import { ownsWorkspace } from './ownership';
+import { hasProjectPermission } from './ownership';
 import { SiteStorage } from './site-storage';
 import { Storage } from './storage';
 import { Themes } from './themes';
@@ -93,7 +93,7 @@ const makeSites = Effect.gen(function* () {
     const actor = yield* Actor;
     const project = yield* applicationsService.requireApplication(
       projectId,
-      'manage',
+      'design',
     );
     const [target] = yield* database.query(() =>
       db
@@ -133,7 +133,7 @@ const makeSites = Effect.gen(function* () {
       project,
       actor,
       target,
-      authorized: sql`${ownsWorkspace(actor.id, project.workspaceId)} AND EXISTS (SELECT 1 FROM part_targets t JOIN project_parts p ON p.id = t.part_id AND p.application_id = t.application_id WHERE t.id = ${target.id} AND t.application_id = ${projectId} AND t.platform = 'site' AND p.archived_at IS NULL)`,
+      authorized: sql`${hasProjectPermission(actor.id, projectId, 'design')} AND EXISTS (SELECT 1 FROM part_targets t JOIN project_parts p ON p.id = t.part_id AND p.application_id = t.application_id WHERE t.id = ${target.id} AND t.application_id = ${projectId} AND t.platform = 'site' AND p.archived_at IS NULL)`,
     };
   });
 

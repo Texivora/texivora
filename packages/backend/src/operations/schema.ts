@@ -43,7 +43,7 @@ export const operations = [
   ...registerOperations('plugin', 'install'),
   ...registerOperations('notes', 'list', 'create', 'update'),
   ...registerOperations('invitation', 'read', 'create', 'accept'),
-  ...registerOperations('application_access', 'list', 'revoke'),
+  ...registerOperations('application_access', 'list', 'revoke', 'role'),
   ...registerOperations('workspace_image', 'read', 'upload', 'remove'),
   ...registerOperations(
     'application_icon',

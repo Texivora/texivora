@@ -107,4 +107,4 @@ Each step is one pull request in a stack, and each leaves main deployable.
 
 ## Status
 
-Proposed. Nothing is implemented yet.
+Step 1, project roles, is implemented: migration `0020`, kernel permissions, server checks for existing project operations, and roles in sharing. Steps 2 to 6 are not started.

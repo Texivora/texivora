@@ -76,7 +76,7 @@ async function fixture(start: StartingPoint = 'web-app-with-backend') {
   );
   await db
     .insert(applicationGrants)
-    .values({ applicationId: project.id, userId: clientId, role: 'client' });
+    .values({ applicationId: project.id, userId: clientId, role: 'viewer' });
   const executionId = crypto.randomUUID();
 
   return {

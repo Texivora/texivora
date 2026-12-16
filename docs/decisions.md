@@ -1,5 +1,9 @@
 # Decision register
 
+## 2026-12-16 — Project grants have roles
+
+A project grant is now a Designer, Editor or Viewer instead of always a client, as the first step of the [data binding plan](../plans/data-binding.md). Designers edit pages, the theme and assets and publish; Editors will edit collection items once they exist; Viewers read, as clients did, and every existing grant became a Viewer so nobody gained access. Sharing, roles and project settings stay with the workspace owner, so a grant can never be used to widen itself. Roles map to permissions in the kernel, and the services check the permission inside each write batch as they checked ownership before, so the security model is unchanged apart from who passes the check. See [project roles](security.md#project-roles).
+
 ## 2026-12-16 — Data binding reads collections at publish time
 
 The first data binding slice resolves bindings when a site is published, not while it is viewed, following the [data binding plan](../plans/data-binding.md). Published sites stay static and script-free under their content security policy, with no public data API and no end-user identity to protect. A site shows its items as of its latest release, and auto publish keeps that current. Collections and items are rows scoped by project in the shared D1 database, with each item's values in one JSON document validated against its collection's typed fields, because a table or database per customer collection would need runtime schema changes. Writes from published sites, such as forms, need a runtime and a change to that security model, so they get their own plan. Who edits what is set by project roles that the plan adds first: Owner, Designer (pages, fields and publishing, but not sharing), Editor (items only) and Viewer (published items, as today's client grants), checked on the server.
