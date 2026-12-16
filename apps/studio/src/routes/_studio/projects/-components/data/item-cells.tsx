@@ -21,7 +21,7 @@ import { Check, ExternalLink, Minus } from 'lucide-react';
 import { type ComponentProps, type KeyboardEvent, useState } from 'react';
 import { notify } from '../../../-utils/notify';
 import { useBackendPart } from '../../-hooks/backend-part';
-import { useProjectPermission } from '../../-hooks/project-access';
+import { useCanEditItems } from '../../-hooks/item-environment';
 import { assetUrl } from '../../-utils/asset-files';
 import {
   type CollectionItem,
@@ -108,6 +108,7 @@ function useSaveValue({ field, item }: CellProps) {
         projectId,
         partId: backend?.id ?? '',
         collectionId: item.collectionId,
+        environment: item.environment,
         itemId: item.id,
         expectedRevision: item.revision,
         values: next === undefined ? others : { ...others, [field.id]: next },
@@ -342,7 +343,7 @@ function ReadOnlyCell({
 /** One field of an item; text and dates can be changed in place. */
 export function FieldCell(props: CellProps) {
   const { field, item } = props;
-  const canEdit = useProjectPermission('content');
+  const canEdit = useCanEditItems(item.environment);
   const value = shownValues(item)[field.id];
 
   if (field.type === 'image') {

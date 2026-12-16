@@ -4,7 +4,10 @@ import {
   type QueryClient,
   queryOptions,
 } from '@tanstack/react-query';
+import type { ItemEnvironment } from '@texivora/kernel';
 import {
+  addSampleItems,
+  copyLiveItems,
   createCollection,
   createItem,
   deleteCollection,
@@ -58,12 +61,23 @@ export function itemsQueryOptions(
   projectId: string,
   partId: string,
   collectionId: string,
+  environment: ItemEnvironment,
   query: ItemsQuery,
 ) {
   return queryOptions({
-    queryKey: ['collections', projectId, partId, collectionId, 'items', query],
+    queryKey: [
+      'collections',
+      projectId,
+      partId,
+      collectionId,
+      environment,
+      'items',
+      query,
+    ],
     queryFn: () =>
-      listItems({ data: { projectId, partId, collectionId, ...query } }),
+      listItems({
+        data: { projectId, partId, collectionId, environment, ...query },
+      }),
     // The last page stays in view while the next one loads.
     placeholderData: keepPreviousData,
   });
@@ -73,12 +87,23 @@ export function itemQueryOptions(
   projectId: string,
   partId: string,
   collectionId: string,
+  environment: ItemEnvironment,
   itemId: string,
 ) {
   return queryOptions({
-    queryKey: ['collections', projectId, partId, collectionId, 'item', itemId],
+    queryKey: [
+      'collections',
+      projectId,
+      partId,
+      collectionId,
+      environment,
+      'item',
+      itemId,
+    ],
     queryFn: () =>
-      getItem({ data: { projectId, partId, collectionId, itemId } }),
+      getItem({
+        data: { projectId, partId, collectionId, environment, itemId },
+      }),
   });
 }
 
@@ -154,6 +179,22 @@ export function deleteItemMutationOptions(projectId: string) {
 export function deleteItemsMutationOptions(projectId: string) {
   return mutationOptions({
     mutationFn: deleteItems,
+    onSettled: (_data, _error, _variables, _result, { client }) =>
+      reloadCollections(client, projectId),
+  });
+}
+
+export function addSampleItemsMutationOptions(projectId: string) {
+  return mutationOptions({
+    mutationFn: addSampleItems,
+    onSettled: (_data, _error, _variables, _result, { client }) =>
+      reloadCollections(client, projectId),
+  });
+}
+
+export function copyLiveItemsMutationOptions(projectId: string) {
+  return mutationOptions({
+    mutationFn: copyLiveItems,
     onSettled: (_data, _error, _variables, _result, { client }) =>
       reloadCollections(client, projectId),
   });

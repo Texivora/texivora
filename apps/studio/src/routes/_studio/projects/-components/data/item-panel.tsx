@@ -29,7 +29,10 @@ import { Check, EyeOff, MoreHorizontal, Trash2, X } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useState } from 'react';
 import { z } from 'zod';
 import { useBackendPart } from '../../-hooks/backend-part';
-import { useProjectPermission } from '../../-hooks/project-access';
+import {
+  useCanEditItems,
+  useItemEnvironment,
+} from '../../-hooks/item-environment';
 import {
   type CollectionItem,
   createItemMutationOptions,
@@ -137,6 +140,7 @@ export function itemName(collection: ProjectCollection, item: CollectionItem) {
 export function ItemPanel({ collection }: { collection: ProjectCollection }) {
   const { projectId } = projectRoute.useParams();
   const { item: itemId } = dataRoute.useSearch();
+  const environment = useItemEnvironment();
   const backend = useBackendPart();
   const navigate = useNavigate();
   const client = useQueryClient();
@@ -146,6 +150,7 @@ export function ItemPanel({ collection }: { collection: ProjectCollection }) {
       projectId,
       backend?.id ?? '',
       collection.id,
+      environment,
       itemId ?? '',
     ),
     enabled: existing,
@@ -251,7 +256,10 @@ function ItemForm({
   const partId = backend?.id ?? '';
   const navigate = useNavigate();
   const client = useQueryClient();
-  const canEdit = useProjectPermission('content');
+  const environment = useItemEnvironment();
+  const canEdit = useCanEditItems(environment);
+  // Development items are never published.
+  const live = environment === 'live';
   const mutationKey = itemWriteKey(collection.id);
   const create = useMutation({
     ...createItemMutationOptions(projectId),
@@ -306,11 +314,17 @@ function ItemForm({
 
     if (!item) {
       const created = await create.mutateAsync({
-        data: { ...scope, values: value.values, ...slug },
+        data: { ...scope, environment, values: value.values, ...slug },
       });
       // The panel opens the new item without loading it again.
       client.setQueryData(
-        itemQueryOptions(projectId, partId, collection.id, created.id).queryKey,
+        itemQueryOptions(
+          projectId,
+          partId,
+          collection.id,
+          environment,
+          created.id,
+        ).queryKey,
         created,
       );
       await navigate({
@@ -325,6 +339,7 @@ function ItemForm({
     return save.mutateAsync({
       data: {
         ...scope,
+        environment,
         itemId: item.id,
         // The revision the form's values were moved onto, not a newer one.
         expectedRevision: base.revision ?? item.revision,
@@ -369,9 +384,13 @@ function ItemForm({
                 : `New ${collection.name} item`}
             </ItemPanelTitle>
             <ItemPanelDescription>
-              <Badge variant={status === 'published' ? 'default' : 'secondary'}>
-                {itemStatusLabels[status]}
-              </Badge>
+              {live && (
+                <Badge
+                  variant={status === 'published' ? 'default' : 'secondary'}
+                >
+                  {itemStatusLabels[status]}
+                </Badge>
+              )}
               {item && (
                 <span className='min-w-0 truncate font-mono'>/{item.slug}</span>
               )}
@@ -425,7 +444,9 @@ function ItemForm({
                     onChange={(event) => field.handleChange(event.target.value)}
                   />
                   <FieldDescription>
-                    Follows the title until the item is published.
+                    {live
+                      ? 'Follows the title until the item is published.'
+                      : 'Follows the title unless you choose one.'}
                   </FieldDescription>
                   <FieldError errors={field.state.meta.errors} />
                 </Field>
@@ -453,18 +474,22 @@ function ItemForm({
                   >
                     Save
                   </Button>
-                  <Button
-                    type='button'
-                    className='cursor-pointer'
-                    disabled={
-                      submitting ||
-                      publish.isPending ||
-                      (status === 'published' && !dirty)
-                    }
-                    onClick={() => void saveAndPublish().catch(() => undefined)}
-                  >
-                    {dirty || !item ? 'Save and publish' : 'Publish'}
-                  </Button>
+                  {live && (
+                    <Button
+                      type='button'
+                      className='cursor-pointer'
+                      disabled={
+                        submitting ||
+                        publish.isPending ||
+                        (status === 'published' && !dirty)
+                      }
+                      onClick={() =>
+                        void saveAndPublish().catch(() => undefined)
+                      }
+                    >
+                      {dirty || !item ? 'Save and publish' : 'Publish'}
+                    </Button>
+                  )}
                 </>
               )}
             </form.Subscribe>
@@ -554,7 +579,11 @@ function ItemActions({
             }
 
             deletion.mutate({
-              data: { ...scope, expectedRevision: item.revision },
+              data: {
+                ...scope,
+                environment: item.environment,
+                expectedRevision: item.revision,
+              },
             });
           }}
         >

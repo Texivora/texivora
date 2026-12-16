@@ -385,13 +385,19 @@ test("an editor writes items and links them to the project's pages", async ({
     editor.getByRole('heading', { name: `Content ${suffix}`, level: 1 }),
   ).toBeVisible();
 
+  // An editor sees live data only, even when the URL asks for development
+  // data.
+  await editor.goto(`${projectUrl}/data?env=development`);
+  const members = editor.getByRole('region', { name: 'Team members' });
+  await expect(members.getByText(/^No items yet/)).toBeVisible();
+  await expect(members.getByRole('radiogroup', { name: 'Data' })).toHaveCount(
+    0,
+  );
+
   // An editor cannot open the page editor, but lists the project's pages to
   // link an item to one.
   await editor.goto(`${projectUrl}/data`);
-  await editor
-    .getByRole('region', { name: 'Team members' })
-    .getByRole('link', { name: 'New item' })
-    .click();
+  await members.getByRole('link', { name: 'New item' }).click();
   let item = editor.getByRole('complementary', {
     name: 'New Team members item',
   });

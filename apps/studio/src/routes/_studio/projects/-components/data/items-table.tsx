@@ -23,7 +23,11 @@ import {
   type Updater,
   useTable,
 } from '@tanstack/react-table';
-import type { CollectionFields, CollectionFieldType } from '@texivora/kernel';
+import type {
+  CollectionFields,
+  CollectionFieldType,
+  ItemEnvironment,
+} from '@texivora/kernel';
 import { Badge } from '@texivora/ui/components/badge';
 import { Button } from '@texivora/ui/components/button';
 import { Checkbox } from '@texivora/ui/components/checkbox';
@@ -86,7 +90,10 @@ import { type ReactNode, useMemo, useState } from 'react';
 import { useDrag, useDrop } from 'react-dnd';
 import { notify } from '../../../-utils/notify';
 import { useBackendPart } from '../../-hooks/backend-part';
-import { useProjectPermission } from '../../-hooks/project-access';
+import {
+  useCanEditItems,
+  useItemEnvironment,
+} from '../../-hooks/item-environment';
 import {
   type CollectionItem,
   deleteItemsMutationOptions,
@@ -96,6 +103,7 @@ import {
   itemsQueryOptions,
   type ProjectCollection,
 } from '../../-utils/collections';
+import { DevelopmentDataEmpty } from './development-data';
 import { CellContent, FieldCell, shownValues } from './item-cells';
 import { ItemsFooter, ItemsToolbar } from './layout';
 import { TableSkeleton } from './skeletons';
@@ -211,7 +219,28 @@ function OpenItem({ itemId }: { itemId: string }) {
   );
 }
 
-function buildColumns(fields: CollectionFields, canEdit: boolean) {
+const statusColumn = helper.display({
+  id: 'status',
+  header: 'Status',
+  enableSorting: false,
+  cell: ({ row }) => {
+    const status = itemStatus(row.original);
+
+    return (
+      <CellContent>
+        <Badge variant={status === 'published' ? 'default' : 'secondary'}>
+          {itemStatusLabels[status]}
+        </Badge>
+      </CellContent>
+    );
+  },
+});
+
+function buildColumns(
+  fields: CollectionFields,
+  environment: ItemEnvironment,
+  canEdit: boolean,
+) {
   const selection = canEdit
     ? [
         helper.display({
@@ -257,22 +286,8 @@ function buildColumns(fields: CollectionFields, canEdit: boolean) {
         </CellContent>
       ),
     }),
-    helper.display({
-      id: 'status',
-      header: 'Status',
-      enableSorting: false,
-      cell: ({ row }) => {
-        const status = itemStatus(row.original);
-
-        return (
-          <CellContent>
-            <Badge variant={status === 'published' ? 'default' : 'secondary'}>
-              {itemStatusLabels[status]}
-            </Badge>
-          </CellContent>
-        );
-      },
-    }),
+    // Development items are never published.
+    ...(environment === 'live' ? [statusColumn] : []),
     helper.accessor('updatedAt', {
       id: 'updatedAt',
       header: 'Updated',
@@ -377,6 +392,7 @@ function DeleteSelected({
 }) {
   const { projectId } = projectRoute.useParams();
   const { page } = dataRoute.useSearch();
+  const environment = useItemEnvironment();
   const backend = useBackendPart();
   const navigate = useNavigate();
   const [confirming, setConfirming] = useState(false);
@@ -399,6 +415,7 @@ function DeleteSelected({
           projectId,
           partId: backend?.id ?? '',
           collectionId: collection.id,
+          environment,
           itemIds: selected,
         },
       },
@@ -567,7 +584,7 @@ function ItemRowMenu({
   const { projectId } = projectRoute.useParams();
   const backend = useBackendPart();
   const navigate = useNavigate();
-  const canEdit = useProjectPermission('content');
+  const canEdit = useCanEditItems(row.original.environment);
   const [confirming, setConfirming] = useState(false);
   const deletion = useMutation({
     ...deleteItemsMutationOptions(projectId),
@@ -626,6 +643,7 @@ function ItemRowMenu({
                     projectId,
                     partId: backend?.id ?? '',
                     collectionId: collection.id,
+                    environment: row.original.environment,
                     itemIds: [itemId],
                   },
                 });
@@ -745,16 +763,23 @@ export function ItemsTable({ collection }: { collection: ProjectCollection }) {
   const { projectId } = projectRoute.useParams();
   const backend = useBackendPart();
   const navigate = useNavigate();
-  const canEdit = useProjectPermission('content');
+  const environment = useItemEnvironment();
+  const canEdit = useCanEditItems(environment);
   const query = useItemsQuery(collection);
   const result = useQuery(
-    itemsQueryOptions(projectId, backend?.id ?? '', collection.id, query),
+    itemsQueryOptions(
+      projectId,
+      backend?.id ?? '',
+      collection.id,
+      environment,
+      query,
+    ),
   );
   // Built from the fields alone: a refetch gives the collection a new
   // object, and new columns would remount every cell, closing any editor.
   const columns = useMemo(
-    () => buildColumns(collection.fields, canEdit),
-    [collection.fields, canEdit],
+    () => buildColumns(collection.fields, environment, canEdit),
+    [collection.fields, environment, canEdit],
   );
   const view = JSON.stringify(query);
   const [selection, setSelection] = useState<PageSelection>({
@@ -843,6 +868,14 @@ export function ItemsTable({ collection }: { collection: ProjectCollection }) {
               Go to the first page
             </Button>
           </div>
+        </StateRow>
+      );
+    }
+
+    if (rows.length === 0 && environment === 'development') {
+      return (
+        <StateRow columns={visibleColumns}>
+          <DevelopmentDataEmpty collection={collection} />
         </StateRow>
       );
     }

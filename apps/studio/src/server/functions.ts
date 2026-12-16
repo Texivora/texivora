@@ -135,6 +135,12 @@ export const deleteItem = createServerFn({ method: 'POST' })
 export const deleteItems = createServerFn({ method: 'POST' })
   .validator(getItemInput('deleteMany'))
   .handler(({ data }) => getOperations().items.deleteMany(data));
+export const addSampleItems = createServerFn({ method: 'POST' })
+  .validator(getItemInput('sample'))
+  .handler(({ data }) => getOperations().items.sample(data));
+export const copyLiveItems = createServerFn({ method: 'POST' })
+  .validator(getItemInput('copy'))
+  .handler(({ data }) => getOperations().items.copy(data));
 export const saveAppearance = createServerFn({ method: 'POST' })
   .validator(getAppearanceInput('save'))
   .handler(({ data }) => getOperations().appearance.save(data));
