@@ -88,8 +88,15 @@ export function ValueInput({
   onChange: (value: FlowValue | null) => void;
   label: string;
 }) {
-  const [text, setText] = useState(() => valueText(value));
+  // The text as typed, which `value` is read from. A value changed from
+  // outside, such as when the condition before this one is removed and
+  // this row shows the next, replaces it.
+  const [draft, setDraft] = useState(() => ({ text: valueText(value), value }));
   const options = optionsFor(type, field);
+
+  if (draft.value !== value) {
+    setDraft({ text: valueText(value), value });
+  }
 
   if (options) {
     return (
@@ -114,12 +121,15 @@ export function ValueInput({
   return (
     <Input
       aria-label={label}
-      value={text}
+      value={draft.text}
       placeholder={type === 'date' ? 'YYYY-MM-DD or :name' : 'Value or :name'}
       className='h-8 min-w-0 flex-1'
       onChange={(event) => {
-        setText(event.currentTarget.value);
-        onChange(readValue(event.currentTarget.value, type));
+        const text = event.currentTarget.value;
+        const next = readValue(text, type);
+
+        setDraft({ text, value: next });
+        onChange(next);
       }}
     />
   );
