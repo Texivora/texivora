@@ -694,5 +694,31 @@ test('links open in a new tab when the account, workspace or project says so', a
   await chooseLinkTarget(`/settings/applications/${projectId}`, 'Current tab');
   await tools.getByRole('link', { name: 'Theme', exact: true }).click();
   await expect(page).toHaveURL(/\/theme$/);
+  // Home's tab now shows Theme, rather than a new tab beside it.
+  await expect(homeTab).toHaveCount(0);
   await expect(allTabs).toHaveCount(start + 2);
+
+  // A workspace's choice reaches links to its projects as soon as it is
+  // saved, without a reload.
+  await chooseLinkTarget(
+    `/settings/applications/${projectId}`,
+    'Workspace default',
+  );
+  await page.goto(`${home}?settings=workspaces/${workspace.split('/').at(-1)}`);
+  await waitForHydration(page);
+  const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
+  await settings.getByRole('combobox', { name: 'Open links in' }).click();
+  await page.getByRole('option', { name: 'Current tab', exact: true }).click();
+  await expect(
+    settings.getByRole('combobox', { name: 'Open links in' }),
+  ).toContainText('Current tab');
+  await page.keyboard.press('Escape');
+  await expect(settings).toBeHidden();
+  await showProjectTools(page);
+  const before = await allTabs.count();
+  await tools.getByRole('link', { name: 'Theme', exact: true }).click();
+  await expect(
+    tablist.getByRole('tab', { name: 'Theme', exact: true, selected: true }),
+  ).toBeVisible();
+  await expect(allTabs).toHaveCount(before);
 });

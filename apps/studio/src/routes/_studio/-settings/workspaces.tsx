@@ -24,7 +24,10 @@ import {
 import { WorkspaceAvatar } from '../-components/navigation/workspace-avatar';
 import { NewProjectLink } from '../-components/projects/creation/link';
 import { ApplicationIcon } from '../-components/projects/icon';
-import { workspaceQueryOptions } from '../-utils/queries';
+import {
+  applicationQueryOptions,
+  workspaceQueryOptions,
+} from '../-utils/queries';
 import { WorkspaceForm } from '../workspaces/-components/form';
 import { WorkspaceImageEditor } from '../workspaces/-components/image-editor';
 import { CanvasViewSetting } from './canvas-view';
@@ -83,9 +86,16 @@ export function WorkspaceDetailSettings() {
             await setWorkspaceLinkTarget({
               data: { id: workspace.id, linkTarget },
             });
-            await queryClient.invalidateQueries({
-              queryKey: workspaceQueryOptions().queryKey,
-            });
+            // Projects carry their workspace's choice, so links to them
+            // read it from the project list.
+            await Promise.all([
+              queryClient.invalidateQueries({
+                queryKey: workspaceQueryOptions().queryKey,
+              }),
+              queryClient.invalidateQueries({
+                queryKey: applicationQueryOptions().queryKey,
+              }),
+            ]);
           }}
         >
           The tab links in this workspace open in. A project can choose its own.
