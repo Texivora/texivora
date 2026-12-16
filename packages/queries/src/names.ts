@@ -1,4 +1,5 @@
-// SQLite's keywords, which a name must be quoted to use.
+// SQLite's keywords, and words the parser reserves besides, which a name
+// must be quoted to use.
 const keywords = new Set(
   `abort action add after all alter always analyze and as asc attach
   autoincrement before begin between by cascade case cast check collate column
@@ -13,7 +14,9 @@ const keywords = new Set(
   references regexp reindex release rename replace restrict returning right
   rollback row rows savepoint select set table temp temporary then ties to
   transaction trigger unbounded union unique update using vacuum values view
-  virtual when where window with without true false`.split(/\s+/),
+  virtual when where window with without true false
+  count current_user low_priority read session_user show sql_calc_found_rows
+  system_user write`.split(/\s+/),
 );
 const plainName = /^[A-Za-z_][A-Za-z0-9_]*$/;
 

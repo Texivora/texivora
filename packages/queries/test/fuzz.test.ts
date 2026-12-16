@@ -102,6 +102,7 @@ function query(random: ReturnType<typeof generator>) {
     : random.pick([
         '*',
         'title, price * 2 AS doubled',
+        'DISTINCT status AS "count"',
         "lower(title) || ' ' || coalesce(status, 'none') AS label",
         'title, (SELECT count(*) FROM "blog-comments" AS c WHERE c.post = posts.id) AS comments',
       ]);

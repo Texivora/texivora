@@ -317,6 +317,8 @@ describe('printQuery', () => {
     "SELECT title FROM posts WHERE NOT (price > 1 OR price < 0) AND title GLOB 'A*'",
     "SELECT CURRENT_DATE, iif(published, 'yes', 'no') FROM posts",
     'SELECT 1',
+    'SELECT count(*) AS "count", max(price) AS "read" FROM posts',
+    'SELECT p.title, a.name FROM posts AS p, authors AS a',
   ];
 
   it.each(queries)('reads back what it writes: %s', (text) => {
@@ -325,6 +327,22 @@ describe('printQuery', () => {
 
     expect(parsed(printed)).toEqual(query);
     expect(printQuery(parsed(printed), collections)).toBe(printed);
+  });
+
+  it('keeps DISTINCT, and writes names the parser reserves quoted', () => {
+    expect(parsed('SELECT DISTINCT status FROM posts').distinct).toBe(true);
+    expect(
+      printQuery(
+        parsed('SELECT DISTINCT status AS "count" FROM posts'),
+        collections,
+      ),
+    ).toBe('SELECT DISTINCT Status AS "count" FROM posts');
+    expect(
+      printQuery(
+        parsed('SELECT p.title FROM posts AS p, authors AS a'),
+        collections,
+      ),
+    ).toBe('SELECT p.Title FROM posts AS p, authors AS a');
   });
 
   it('writes fields by their names now', () => {

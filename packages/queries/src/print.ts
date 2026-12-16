@@ -221,18 +221,24 @@ export function createPrinter(naming: Naming) {
     ];
 
     if (select.from) {
-      parts.push(`FROM ${naming.source(select.from.source, frame)}`);
+      // The parser reads CROSS JOIN as a name, so a cross join is a comma.
+      const from = select.from.joins.reduce(
+        (written, join) => {
+          const source = naming.source(join.source, frame);
 
-      for (const join of select.from.joins) {
-        const keyword = {
-          inner: 'JOIN',
-          left: 'LEFT JOIN',
-          cross: 'CROSS JOIN',
-        }[join.type];
-        const on = join.on ? ` ON ${printExpression(join.on, frame)}` : '';
+          if (join.type === 'cross') {
+            return `${written}, ${source}`;
+          }
 
-        parts.push(`${keyword} ${naming.source(join.source, frame)}${on}`);
-      }
+          const keyword = join.type === 'left' ? 'LEFT JOIN' : 'JOIN';
+          const on = join.on ? ` ON ${printExpression(join.on, frame)}` : '';
+
+          return `${written} ${keyword} ${source}${on}`;
+        },
+        `FROM ${naming.source(select.from.source, frame)}`,
+      );
+
+      parts.push(from);
     }
 
     if (select.where) {

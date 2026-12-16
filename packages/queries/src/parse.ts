@@ -1205,7 +1205,9 @@ function readSelect(node: Node, reader: Reader, parent: Scope | null): Select {
   });
 
   return {
-    distinct: isNode(node.distinct) && node.distinct.type === 'DISTINCT',
+    distinct:
+      node.distinct === 'DISTINCT' ||
+      (isNode(node.distinct) && node.distinct.type === 'DISTINCT'),
     columns,
     from,
     where: isNode(node.where)
