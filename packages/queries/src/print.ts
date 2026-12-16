@@ -7,6 +7,7 @@ import type {
   QueryValue,
   Select,
   Source,
+  UnaryOperator,
 } from './tree';
 
 /** A select being written, inside the selects around it. */
@@ -144,6 +145,21 @@ export function createPrinter(naming: Naming) {
     return `${side(operator, left, 'left', frame)} ${operator.toUpperCase()} ${side(operator, right, 'right', frame)}`;
   }
 
+  function printUnary(
+    operator: UnaryOperator,
+    value: Expression,
+    frame: Frame,
+  ) {
+    const text = operand(value, frame);
+
+    if (operator === 'not') {
+      return `NOT ${text}`;
+    }
+
+    // `--` would start a comment, so a negative operand is wrapped.
+    return text.startsWith('-') ? `${operator}(${text})` : `${operator}${text}`;
+  }
+
   function printExpression(expression: Expression, frame: Frame): string {
     switch (expression.type) {
       case 'column':
@@ -151,15 +167,15 @@ export function createPrinter(naming: Naming) {
       case 'output':
         return naming.output(expression.index, 'having', frame);
       case 'value':
-        return printValue(expression.value);
+        return expression.real
+          ? `${printValue(expression.value)}.0`
+          : printValue(expression.value);
       case 'parameter':
         return naming.parameter(expression.name);
       case 'current':
         return `CURRENT_${expression.value.toUpperCase()}`;
       case 'unary':
-        return expression.operator === 'not'
-          ? `NOT ${operand(expression.operand, frame)}`
-          : `${expression.operator}${operand(expression.operand, frame)}`;
+        return printUnary(expression.operator, expression.operand, frame);
       case 'binary':
         return printBinary(
           expression.operator,

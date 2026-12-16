@@ -327,7 +327,7 @@ function resolveName(
   );
 }
 
-function readNumber(node: Node) {
+function readNumber(node: Node): Expression {
   const value = Number(node.value);
 
   if (
@@ -337,7 +337,15 @@ function readNumber(node: Node) {
     return refuse('Numbers in a query must be smaller.', String(node.value));
   }
 
-  return value;
+  // The parser gives integers as numbers and keeps a real's spelling, such
+  // as `2.0` or `1e3`, which SQLite reads as real even when it is whole.
+  const real =
+    typeof node.value === 'string' &&
+    (node.type === 'number' || /[.e]/i.test(node.value));
+
+  return real && Number.isInteger(value)
+    ? { type: 'value', value, real: true }
+    : { type: 'value', value };
 }
 
 // The parser keeps text as written, so a quote doubled to escape it is
@@ -813,7 +821,7 @@ function readExpression(node: Node, context: Context): Expression {
       return { type: 'value', value: readText(node) };
     case 'number':
     case 'bigint':
-      return { type: 'value', value: readNumber(node) };
+      return readNumber(node);
     case 'bool':
       return { type: 'value', value: node.value === true };
     case 'null':

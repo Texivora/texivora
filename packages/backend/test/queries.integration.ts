@@ -302,6 +302,21 @@ describe('query previews', () => {
     ).toMatchObject({ status: 'ready', rows: [] });
   });
 
+  it('computes as SQLite does, and caps a negative limit', async () => {
+    const { preview } = await fixture();
+
+    expect(
+      await preview(
+        'owner',
+        'SELECT 5 / 2 AS i, 5 / 2.0 AS r, -(-2) AS n FROM posts LIMIT 1',
+      ),
+    ).toMatchObject({ status: 'ready', rows: [[2, 2.5, 2]] });
+    // SQLite reads a negative limit as none.
+    expect(
+      await preview('owner', 'SELECT title FROM posts LIMIT -1 OFFSET 1'),
+    ).toMatchObject({ status: 'ready', rows: [expect.any(Array)] });
+  });
+
   it('counts the rows each step leaves', async () => {
     const { preview } = await fixture();
 

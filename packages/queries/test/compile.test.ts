@@ -173,9 +173,22 @@ describe('compileQuery', () => {
     expect(titles('SELECT title FROM posts')).toBe(2);
     expect(titles('SELECT title FROM posts LIMIT 10')).toBe(2);
     expect(titles('SELECT title FROM posts LIMIT 1')).toBe(1);
-    expect(titles('SELECT title FROM posts LIMIT -1')).toBe(0);
+    // A negative limit sets none in SQLite, so the cap still holds.
+    expect(titles('SELECT title FROM posts LIMIT -1')).toBe(2);
+    expect(titles('SELECT title FROM posts LIMIT -1 OFFSET 2')).toBe(1);
+    expect(titles('SELECT title FROM posts LIMIT :n', { n: '-1' })).toBe(2);
     expect(titles('SELECT title FROM posts LIMIT :n', { n: '1' })).toBe(1);
     expect(titles('SELECT title FROM posts LIMIT 2 OFFSET -5')).toBe(2);
+  });
+
+  it('computes numbers as SQLite does', () => {
+    const numbers =
+      '5 / 2 AS i, 5 / 2.0 AS r, 7 / 2. AS t, 1e1 / 4 AS e, -(-2) AS n';
+    const direct = database.prepare(`SELECT ${numbers}`).get() as Row;
+    const [compiled] = run(`SELECT ${numbers} FROM posts LIMIT 1`);
+
+    expect(Object.values(compiled ?? {})).toEqual(Object.values(direct));
+    expect(Object.values(direct)).toEqual([2, 2.5, 3.5, 2.5, 2]);
   });
 
   it('reads values only as the types their fields hold', () => {

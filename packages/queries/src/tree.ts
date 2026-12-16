@@ -47,7 +47,11 @@ export type CastType = 'text' | 'integer' | 'real' | 'numeric';
 export type Expression =
   | ColumnReference
   | OutputReference
-  | { type: 'value'; value: QueryValue }
+  /**
+   * A value written out. `real` marks a whole number written as a real,
+   * such as `2.0`, which SQLite keeps real: `5 / 2.0` is 2.5, not 2.
+   */
+  | { type: 'value'; value: QueryValue; real?: true }
   | { type: 'parameter'; name: string }
   | { type: 'current'; value: 'date' | 'time' | 'timestamp' }
   | { type: 'unary'; operator: UnaryOperator; operand: Expression }

@@ -349,8 +349,11 @@ export function compileQuery(
         return limit ? `LIMIT ${bound(limit, frame, -1)}${skip}` : '';
       }
 
-      const count = limit
-        ? `min(max(${bound(limit, frame, maximumRows)}, 0), ${maximumRows})`
+      // A negative limit, as SQLite reads it, sets no limit, so it gets
+      // the cap as no limit does.
+      const asked = limit ? bound(limit, frame, maximumRows) : null;
+      const count = asked
+        ? `CASE WHEN ${asked} < 0 THEN ${maximumRows} ELSE min(${asked}, ${maximumRows}) END`
         : String(maximumRows);
 
       return `LIMIT ${count}${skip}`;

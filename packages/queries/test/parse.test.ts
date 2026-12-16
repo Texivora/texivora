@@ -319,6 +319,7 @@ describe('printQuery', () => {
     'SELECT 1',
     'SELECT count(*) AS "count", max(price) AS "read" FROM posts',
     'SELECT p.title, a.name FROM posts AS p, authors AS a',
+    'SELECT 5 / 2.0 AS half, 1e3, 2.5, -(-2), price / 4.0 FROM posts',
   ];
 
   it.each(queries)('reads back what it writes: %s', (text) => {
@@ -327,6 +328,15 @@ describe('printQuery', () => {
 
     expect(parsed(printed)).toEqual(query);
     expect(printQuery(parsed(printed), collections)).toBe(printed);
+  });
+
+  it('keeps whole reals real, and never writes -- for a double minus', () => {
+    expect(
+      printQuery(
+        parsed('SELECT 5 / 2.0, 7 / 2., 1e3, 2, -(-2) FROM posts'),
+        collections,
+      ),
+    ).toBe('SELECT 5 / 2.0, 7 / 2.0, 1000.0, 2, -(-2) FROM posts');
   });
 
   it('keeps DISTINCT, and writes names the parser reserves quoted', () => {
