@@ -194,11 +194,15 @@ const makeQueries = Effect.gen(function* () {
       );
     }
 
+    /**
+     * The rows a step leaves: `null` when it cannot be counted, and none
+     * when counting it ran out of time.
+     */
     function count(text: string) {
       const step = parseQuery(text, schema);
 
       if (!step.query) {
-        return Effect.succeed(null);
+        return Effect.succeed(Option.some<number | null>(null));
       }
 
       const stepCompiled = compileQuery(step.query, schema);
@@ -220,27 +224,20 @@ const makeQueries = Effect.gen(function* () {
           (body) => sql`SELECT count(*) AS "n" FROM (${body})`,
         ),
       ).pipe(
-        Effect.map((rows) =>
-          Option.match(rows, {
-            onNone: () => null,
-            onSome: ([row]) => Number(row?.n ?? 0),
-          }),
+        Effect.map(Option.map(([row]): number | null => Number(row?.n ?? 0))),
+        Effect.catchTag('DatabaseError', () =>
+          Effect.succeed(Option.some<number | null>(null)),
         ),
-        Effect.catchTag('DatabaseError', () => Effect.succeed(null)),
       );
     }
 
-    const [result, counts] = yield* Effect.all(
-      [
-        rowsOf(statement(compiled, items, valuesOf(compiled.parameters))).pipe(
-          Effect.map((rows) => ({ rows, error: null })),
-          Effect.catchTag('DatabaseError', (error) =>
-            Effect.succeed({ rows: Option.none<Row[]>(), error }),
-          ),
-        ),
-        Effect.all(input.steps.map(count), { concurrency: 'unbounded' }),
-      ],
-      { concurrency: 'unbounded' },
+    const result = yield* rowsOf(
+      statement(compiled, items, valuesOf(compiled.parameters)),
+    ).pipe(
+      Effect.map((rows) => ({ rows, error: null })),
+      Effect.catchTag('DatabaseError', (error) =>
+        Effect.succeed({ rows: Option.none<Row[]>(), error }),
+      ),
     );
 
     if (result.error) {
@@ -255,6 +252,22 @@ const makeQueries = Effect.gen(function* () {
         status: 'failed',
         message: 'The query took longer than 5 seconds.',
       } satisfies QueryPreview;
+    }
+
+    // The deadline only stops waiting: D1 cannot stop a statement it has
+    // started. So steps are counted once the query has run, one at a time,
+    // and counting stops at the first that runs out of time, leaving at
+    // most one statement running on after a preview.
+    const counts: (number | null)[] = input.steps.map(() => null);
+
+    for (const [index, text] of input.steps.entries()) {
+      const counted = yield* count(text);
+
+      if (Option.isNone(counted)) {
+        break;
+      }
+
+      counts[index] = counted.value;
     }
 
     const { columns } = compiled.description;
