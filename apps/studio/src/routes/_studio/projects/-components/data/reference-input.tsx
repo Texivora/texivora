@@ -26,6 +26,7 @@ import {
   itemQueryOptions,
   itemsQueryOptions,
 } from '../../-utils/collections';
+import { offeredItems } from '../../-utils/reference-search';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
@@ -104,7 +105,9 @@ export function ReferenceInput({
     ),
     enabled: open && target !== undefined,
   });
-  const items = results.data?.items ?? [];
+  const items = offeredItems(typed, search, results);
+  const searching =
+    items.length === 0 && (results.isFetching || typed.trim() !== search);
 
   return (
     <div className='flex items-center gap-2'>
@@ -137,7 +140,7 @@ export function ReferenceInput({
             />
             <CommandList>
               <CommandEmpty>
-                {results.isPending ? 'Loading…' : 'No matching items.'}
+                {searching ? 'Searching…' : 'No matching items.'}
               </CommandEmpty>
               {target &&
                 items.map((item) => (
