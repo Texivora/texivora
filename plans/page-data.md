@@ -217,7 +217,7 @@ The Visual tab draws the query as a flow chart, top to bottom, laid out automati
 - **Query editor**, opened from a variable. It has Visual and SQL tabs over one query, with a results table from development data. The Visual tab is the flow chart described above.
   - The SQL tab uses CodeMirror 6 and `@codemirror/lang-sql`. It completes collections, fields, parameters and allowed functions from the project's schema, and shows the server's check results as inline errors.
   - **Apply live edits** sits in its toolbar. While it is off, an **Apply** button applies the query.
-- **Linking.** Every property that can show data gets a link button. A linked property shows a chip, such as `posts › title`. Clicking it opens display options: date and number formats, text case, truncation, and what to show when empty. Text can insert values among its own words.
+- **Linking.** Each text, image and image-description property has a link button that focuses its controls in the inspector's Data links section. Linked properties show a chip with their variable and column names. The section offers display options for each text value: date and number formats, text case, truncation, and what to show when empty. Text mixes its own words with named placeholders while the document keeps stable IDs.
 - **Lists.**
   - Linking a list variable to a container makes its contents the item template, repeated in the container's layout.
   - Inside it, elements link to the row's fields.
@@ -231,7 +231,7 @@ The Visual tab draws the query as a flow chart, top to bottom, laid out automati
   - Choosing a state shows it on the canvas, and edits go into that state's overrides.
   - The inspector shows override markers and resets for states, as it does for size classes.
 - **Not found and Error pages** are listed under each app's pages.
-- **The Data screen** has an environment switch for development and live data. Editors see live data only; designers and owners see both.
+- **The Data screen** keeps queries in a height-resizable bottom dock, with editor and results beside each other and a content-area maximize option. Visual step controls stay in the graph. The redundant Data heading is omitted from the layout. The first live-item mutation asks for confirmation per project and browser-tab session; cancelling sends no write. Its environment switch separates development and live data. Editors see live data only; designers and owners see both.
 - **Placeholders**, a canvas view option, shows each element's own values instead of data.
 
 ### Published sites
@@ -338,3 +338,5 @@ Each step is one pull request in a stack, and each leaves main deployable.
 ## Status
 
 Steps 1 to 4 are done, step 2 on the branch `feat/data-environments`, step 3 on `feat/reference-fields` and step 4 on `feat/queries`. Step 4 chose `node-sql-parser` and dagre; see the [decision register](../docs/decisions.md). Queries are kept in the browser until step 5 saves them in variables. Erasing a field's values does not list the releases that read it yet, since no release reads collections until step 7; step 7 adds that warning. The first attempt at step 4 of the data binding plan is parked on the local branch `feat/page-bindings-attempt`. Its canvas copies, sample items, the read of all a collection's items and the check that a page names only its own project's collections carry over to steps 5 to 7.
+
+Step 5 is implemented on `feat/variables`: revisioned variables, scoped inspector links, display formatting, inert list copies, drag-in list cards and variable-query drafts shown beside a page. The query workbench and first-live-edit confirmation are included in this slice. States remain step 6 and published variable resolution remains step 7. Existing static releases continue to use placeholder content; no production migration is run as part of validation.
