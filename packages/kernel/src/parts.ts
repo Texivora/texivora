@@ -28,6 +28,11 @@ export const addablePartKind = z.enum([
   'extension',
   'backend',
 ]);
+/**
+ * A part's ID. Parts made when a project starts, and those migration 0015
+ * made, have 32 hex digits instead of a UUID.
+ */
+export const partId = z.union([z.uuid(), z.string().regex(/^[0-9a-f]{32}$/)]);
 export const partName = z
   .string()
   .trim()

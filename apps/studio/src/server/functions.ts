@@ -5,7 +5,9 @@ import {
   getApplicationAccessInput,
   getApplicationInput,
   getAssetInput,
+  getCollectionInput,
   getInvitationInput,
+  getItemInput,
   getPageInput,
   getPartInput,
   getProjectInput,
@@ -94,6 +96,39 @@ export const listAssets = createServerFn({ method: 'GET' })
 export const deleteAsset = createServerFn({ method: 'POST' })
   .validator(getAssetInput('delete'))
   .handler(({ data }) => getOperations().assets.delete(data));
+export const listCollections = createServerFn({ method: 'GET' })
+  .validator(getCollectionInput('list'))
+  .handler(({ data }) => getOperations().collections.list(data));
+export const createCollection = createServerFn({ method: 'POST' })
+  .validator(getCollectionInput('create'))
+  .handler(({ data }) => getOperations().collections.create(data));
+export const saveCollection = createServerFn({ method: 'POST' })
+  .validator(getCollectionInput('save'))
+  .handler(({ data }) => getOperations().collections.save(data));
+export const deleteCollection = createServerFn({ method: 'POST' })
+  .validator(getCollectionInput('delete'))
+  .handler(({ data }) => getOperations().collections.delete(data));
+export const listItems = createServerFn({ method: 'GET' })
+  .validator(getItemInput('list'))
+  .handler(({ data }) => getOperations().items.list(data));
+export const reorderItems = createServerFn({ method: 'POST' })
+  .validator(getItemInput('reorder'))
+  .handler(({ data }) => getOperations().items.reorder(data));
+export const createItem = createServerFn({ method: 'POST' })
+  .validator(getItemInput('create'))
+  .handler(({ data }) => getOperations().items.create(data));
+export const saveItem = createServerFn({ method: 'POST' })
+  .validator(getItemInput('save'))
+  .handler(({ data }) => getOperations().items.save(data));
+export const publishItem = createServerFn({ method: 'POST' })
+  .validator(getItemInput('publish'))
+  .handler(({ data }) => getOperations().items.publish(data));
+export const unpublishItem = createServerFn({ method: 'POST' })
+  .validator(getItemInput('unpublish'))
+  .handler(({ data }) => getOperations().items.unpublish(data));
+export const deleteItem = createServerFn({ method: 'POST' })
+  .validator(getItemInput('delete'))
+  .handler(({ data }) => getOperations().items.delete(data));
 export const saveAppearance = createServerFn({ method: 'POST' })
   .validator(getAppearanceInput('save'))
   .handler(({ data }) => getOperations().appearance.save(data));

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import { pageAction } from './pages';
+import { type PageAction, pageAction } from './pages';
 import { slugFromName } from './sites';
 
 /** The most fields one collection has. */
@@ -119,8 +119,10 @@ export const collectionFields = z
 export type CollectionFieldType = z.infer<typeof collectionFieldType>;
 export type CollectionField = z.infer<typeof collectionField>;
 export type CollectionFields = z.infer<typeof collectionFields>;
+/** One field's value: text, a date or a choice, a number, yes or no, or a link. */
+export type ItemValue = string | number | boolean | PageAction;
 /** An item's values by field ID. Fields with no value are left out. */
-export type ItemValues = Record<string, unknown>;
+export type ItemValues = Record<string, ItemValue>;
 
 const valueSchemas = {
   text: z.string().trim().max(500),
@@ -157,21 +159,37 @@ export function itemValues(
     fields.map((field) => [field.id, valueSchema(field).optional()]),
   );
 
-  return z.object(shape).superRefine((values, context) => {
-    if (!complete) {
-      return;
-    }
-
-    for (const field of fields) {
-      if (field.required && isEmpty(values[field.id])) {
-        context.addIssue({
-          code: 'custom',
-          path: [field.id],
-          message: `Fill in ${field.name}.`,
-        });
+  return z
+    .object(shape)
+    .superRefine((values, context) => {
+      if (!complete) {
+        return;
       }
+
+      for (const field of fields) {
+        if (field.required && isEmpty(values[field.id])) {
+          context.addIssue({
+            code: 'custom',
+            path: [field.id],
+            message: `Fill in ${field.name}.`,
+          });
+        }
+      }
+    })
+    .transform(withoutEmpty);
+}
+
+// Fields with no value are left out rather than stored as undefined.
+function withoutEmpty(values: Record<string, ItemValue | undefined>) {
+  const kept: ItemValues = {};
+
+  for (const [id, value] of Object.entries(values)) {
+    if (value !== undefined) {
+      kept[id] = value;
     }
-  });
+  }
+
+  return kept;
 }
 
 /**
@@ -193,7 +211,7 @@ export function readItemValues(
       const parsed = valueSchema(field).safeParse(values[field.id]);
 
       return parsed.success && parsed.data !== undefined
-        ? [[field.id, parsed.data]]
+        ? [[field.id, parsed.data as ItemValue]]
         : [];
     }),
   );

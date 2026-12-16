@@ -67,6 +67,18 @@ export function PartTree({
                       <PartRowName>{part.name}</PartRowName>
                     </Link>
                   </PartRowButton>
+                ) : part.kind === 'backend' ? (
+                  <PartRowButton>
+                    <Link
+                      to='/projects/$projectId/data'
+                      params={{ projectId: project.id }}
+                    >
+                      <PartIcon>
+                        <Icon />
+                      </PartIcon>
+                      <PartRowName>{part.name}</PartRowName>
+                    </Link>
+                  </PartRowButton>
                 ) : (
                   <PartRowLabel>
                     <PartIcon>
@@ -74,7 +86,7 @@ export function PartTree({
                     </PartIcon>
                     <PartRowText>
                       <PartRowName>{part.name}</PartRowName>
-                      {!isAppPart(part.kind) && (
+                      {part.kind === 'content' && (
                         <PartRowBadge>Coming soon</PartRowBadge>
                       )}
                     </PartRowText>

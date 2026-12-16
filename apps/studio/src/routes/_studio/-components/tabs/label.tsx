@@ -7,6 +7,7 @@ import {
   Layers,
   LayoutGrid,
   Palette,
+  Table2,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type {
@@ -140,6 +141,14 @@ function getMetaData(options: {
         title: 'Assets',
         description: 'Project images',
         icon: <ImageIcon className='size-3.5 shrink-0' />,
+      };
+    }
+
+    case 'data': {
+      return {
+        title: 'Data',
+        description: 'Project collections',
+        icon: <Table2 className='size-3.5 shrink-0' />,
       };
     }
 

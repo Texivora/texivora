@@ -105,7 +105,7 @@ describe('item values', () => {
     const values = {
       [ids.title]: 'Hello',
       [ids.cover]: asset,
-      [ids.more]: { type: 'navigate', pageId: page },
+      [ids.more]: { type: 'navigate' as const, pageId: page },
     };
 
     expect(itemTitle(fields, values)).toBe('Hello');

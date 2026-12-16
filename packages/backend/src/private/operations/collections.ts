@@ -2,13 +2,15 @@ import {
   collectionFields,
   collectionName,
   collectionSlug,
+  partId,
 } from '@texivora/kernel';
 import { z } from 'zod';
 import { Collections } from '../../services/collections';
 import { define } from './define';
 
-// Collections belong to the project's Backend part.
-const partInput = z.object({ projectId: z.uuid(), partId: z.uuid() }).strict();
+// Collections belong to the project's Backend part, whose ID is a UUID or,
+// for one made when the project started, 32 hex digits.
+const partInput = z.object({ projectId: z.uuid(), partId }).strict();
 const collectionInput = partInput.extend({ collectionId: z.uuid() });
 const itemInput = collectionInput.extend({ itemId: z.uuid() });
 const expectedRevision = z
