@@ -61,3 +61,21 @@ export function settingsLocation(pathname: string) {
         : undefined,
   };
 }
+
+/**
+ * Settings appended to a page's URL, such as `/projects/<id>/settings/...`
+ * from older links, read as `/settings/...`, so one route opens the overlay
+ * for all of them.
+ */
+export function rewriteSettingsUrl({ url }: { url: URL }) {
+  const location = settingsLocation(url.pathname);
+
+  if (!location.isOpen || location.base === '') {
+    return undefined;
+  }
+
+  const next = new URL(url);
+  next.pathname = location.path ? `/settings/${location.path}` : '/settings';
+
+  return next;
+}

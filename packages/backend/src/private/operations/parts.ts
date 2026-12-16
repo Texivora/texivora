@@ -14,6 +14,7 @@ const addInput = z
     name: z.string().optional(),
   })
   .strict();
+const copyInput = addInput.extend({ sourcePartId: partId });
 const partInput = z
   .object({
     projectId: z.uuid(),
@@ -29,6 +30,12 @@ export const parts = {
     .input(addInput)
     .run(({ projectId, ...input }) =>
       Projects.use((service) => service.addPart(projectId, input)),
+    ),
+  copy: define
+    .member('part.copy')
+    .input(copyInput)
+    .run(({ projectId, ...input }) =>
+      Projects.use((service) => service.copyPart(projectId, input)),
     ),
   archive: define
     .member('part.archive')

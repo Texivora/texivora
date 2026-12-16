@@ -73,3 +73,43 @@ it('fills the browser window with the page', () => {
   expect(root).toContain('min-height:max(1024px, 100vh)');
   expect(root).not.toMatch(/(^|[;{])height:/);
 });
+
+it('shows library images from their published paths, with their alt text', () => {
+  const page = createPageDocument();
+  const shown = crypto.randomUUID();
+  const missing = crypto.randomUUID();
+  const image = (id: string, assetId: string) => ({
+    id,
+    parentId: 'root',
+    type: 'image' as const,
+    assetId,
+    alt: 'Our "team" <3',
+    fit: 'contain' as const,
+    width: { mode: 'fixed' as const, value: 300 },
+    height: { mode: 'fixed' as const, value: 200 },
+    appearance: { radius: 12 },
+  });
+  page.nodes.push(image('photo', shown), image('gone', missing));
+
+  const files = renderSite({
+    name: 'Gallery',
+    description: '',
+    pages: [{ id: 'home', name: 'Home', slug: '', document: page }],
+    images: [{ assetId: shown, contentType: 'image/webp' }],
+  });
+  const html = files.find((file) => file.path === 'index.html')!.body;
+  const css = files.find((file) => file.path === '_site/index.css')!.body;
+
+  expect(html).toContain(
+    `<img class="i1" src="/_site/images/${shown}.webp" alt="Our &quot;team&quot; &lt;3" loading="lazy" decoding="async">`,
+  );
+  // An image the release does not publish keeps its box and shows nothing.
+  expect(html.match(/<img /g)).toHaveLength(1);
+  expect(html).toContain('<div class="e2 image">');
+  expect(css).toContain(
+    '.i1{display:block;width:100%;height:100%;object-fit:contain}',
+  );
+  expect(css).toContain('.image{overflow:hidden}');
+  expect(css).toMatch(/\.e1\{[^}]*border-radius:12px/);
+  expect(css).not.toMatch(/\.e1\{[^}]*background-color/);
+});

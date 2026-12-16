@@ -5,9 +5,15 @@ import { Config } from '../config/config';
 import { StorageError } from '../errors';
 import { applicationIcon } from '../media/application-icon';
 import { fetchFavicon } from '../media/favicon';
-import { imageContentType, readImage } from '../media/image-validation';
+import {
+  imageContentType,
+  imageDimensions,
+  maximumAssetBytes,
+  readImage,
+} from '../media/image-validation';
 import { Actor } from '../services/actor';
 import { Applications } from '../services/applications';
+import { Assets } from '../services/assets';
 import { Sites } from '../services/sites';
 import { StoredImages } from '../services/stored-images';
 import { Workspaces } from '../services/workspaces';
@@ -152,6 +158,140 @@ const workspaceImage = Effect.fnUntraced(function* (
 
 const uuid = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/i;
 
+function notFound() {
+  return new Response(null, {
+    status: 404,
+    headers: { 'cache-control': 'private, no-store' },
+  });
+}
+
+/** The file name without its extension, trimmed to fit, or a default. */
+export function assetName(fileName: string | null) {
+  const name = (fileName ?? '')
+    .replace(/\.[^.]*$/, '')
+    .replace(/\p{Cc}/gu, '')
+    .trim()
+    .slice(0, 120);
+
+  return name || 'Image';
+}
+
+/**
+ * Adds an image to a project's library: the request body is the file and
+ * `?name=` its file name. Only the project's owners can upload.
+ */
+export const handleAssetUpload = Effect.fnUntraced(function* (
+  request: Request,
+  projectId: string,
+) {
+  if (!uuid.test(projectId)) {
+    return notFound();
+  }
+
+  const rejected = yield* rejectForeignOrigin(request);
+
+  if (rejected) {
+    return rejected;
+  }
+
+  const auth = yield* Auth;
+  const actor = yield* auth.requireUser;
+  const bytes = yield* Effect.tryPromise({
+    try: () => readImage(request, maximumAssetBytes),
+    catch: (cause) =>
+      cause instanceof PayloadTooLargeError
+        ? cause
+        : new StorageError(undefined, { cause }),
+  });
+  const contentType = imageContentType(bytes, 'asset');
+  const dimensions = contentType ? imageDimensions(bytes) : null;
+
+  if (!contentType || !dimensions) {
+    return Response.json(
+      { message: 'Choose a PNG, JPEG, WebP or GIF image up to 10 MB.' },
+      { status: 400 },
+    );
+  }
+
+  const asset = yield* Assets.use((assets) =>
+    assets.uploadAsset(projectId, {
+      name: assetName(new URL(request.url).searchParams.get('name')),
+      bytes,
+      contentType,
+      ...dimensions,
+    }),
+  ).pipe(Effect.provideService(Actor, actor));
+
+  return Response.json(asset, { status: 201 });
+});
+
+/** An image from a project's library, for anyone who can read the project. */
+export const handleAssetRead = Effect.fnUntraced(function* (
+  projectId: string,
+  assetId: string,
+) {
+  if (![projectId, assetId].every((id) => uuid.test(id))) {
+    return notFound();
+  }
+
+  const auth = yield* Auth;
+  const actor = yield* auth.requireUser;
+  const object = yield* Assets.use((assets) =>
+    assets.readAsset(projectId, assetId),
+  ).pipe(Effect.provideService(Actor, actor));
+
+  if (!object) {
+    return notFound();
+  }
+
+  // Not cached, so every read rechecks access, as for other private images.
+  return new Response(object.body as BodyInit, {
+    headers: {
+      'content-type':
+        object.httpMetadata?.contentType ?? 'application/octet-stream',
+      'cache-control': 'private, no-store',
+      'x-content-type-options': 'nosniff',
+    },
+  });
+});
+
+// Release images are named by their library ID and an image extension.
+const releaseImage = /^[0-9a-f-]{36}\.(png|jpg|webp|gif)$/;
+
+/** An image a release published, for the project's owners only. */
+export const handleReleaseImage = Effect.fnUntraced(function* (
+  projectId: string,
+  partId: string,
+  releaseId: string,
+  file: string,
+) {
+  if (
+    ![projectId, partId, releaseId].every((id) => uuid.test(id)) ||
+    !releaseImage.test(file)
+  ) {
+    return notFound();
+  }
+
+  const auth = yield* Auth;
+  const actor = yield* auth.requireUser;
+  const object = yield* Sites.use((sites) =>
+    sites.readReleaseImage(projectId, partId, releaseId, file),
+  ).pipe(Effect.provideService(Actor, actor));
+
+  if (!object) {
+    return notFound();
+  }
+
+  return new Response(object.body as BodyInit, {
+    headers: {
+      'content-type':
+        object.httpMetadata?.contentType ?? 'application/octet-stream',
+      'cache-control': 'private, no-store',
+      'x-content-type-options': 'nosniff',
+    },
+  });
+});
+
 /** A release's files as a zip download, for the project's owners only. */
 export const handleReleaseExport = Effect.fnUntraced(function* (
   projectId: string,
@@ -159,10 +299,7 @@ export const handleReleaseExport = Effect.fnUntraced(function* (
   releaseId: string,
 ) {
   if (![projectId, partId, releaseId].every((id) => uuid.test(id))) {
-    return new Response(null, {
-      status: 404,
-      headers: { 'cache-control': 'private, no-store' },
-    });
+    return notFound();
   }
 
   const auth = yield* Auth;

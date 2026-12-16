@@ -133,3 +133,36 @@ export class ThemeTokenMissingError extends createPlatformError({
     ({ pages }) =>
       `A page uses a theme token that no longer exists: ${pageList(pages)}. Pick another token, then publish.`,
   ) {}
+
+/** An image the owner is deleting is still shown on a saved page. */
+export class AssetInUseError extends createPlatformError({
+  code: 'asset_in_use',
+  status: 409,
+})
+  .defineContext(affectedPages)
+  .implement(
+    ({ pages }) =>
+      `A page still shows this image: ${pageList(pages)}. Remove it from those pages first, then delete the image.`,
+  ) {}
+
+/** A page shows an image the project's library no longer has. */
+export class ImageMissingError extends createPlatformError({
+  code: 'image_missing',
+  status: 422,
+})
+  .defineContext(affectedPages)
+  .implement(
+    ({ pages }) =>
+      `A page shows an image that is no longer in the library: ${pageList(pages)}. Pick another image, then publish.`,
+  ) {}
+
+/** A project holds a bounded number of images. */
+export class AssetLimitError extends createPlatformError({
+  code: 'asset_limit',
+  status: 409,
+})
+  .defineContext(z.object({ limit: z.number() }))
+  .implement(
+    ({ limit }) =>
+      `This project already has ${limit} images. Delete some before uploading more.`,
+  ) {}

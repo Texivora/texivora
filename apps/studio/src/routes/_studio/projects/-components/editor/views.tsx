@@ -1,6 +1,6 @@
 import { useHotkey } from '@tanstack/react-hotkeys';
 import { useQuery } from '@tanstack/react-query';
-import type { PageNode } from '@texivora/kernel';
+import { getRouteApi } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import {
   RadioGroup,
@@ -22,6 +22,7 @@ import { Columns2, File, Grid2X2 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { StudioHeaderSlot } from '../../../-components/shell/header';
 import { hasOpenDialog, studioKeys } from '../../../-utils/keybindings';
+import type { CanvasTool } from '../../-utils/layers';
 import { pagesQueryOptions } from '../../-utils/pages';
 import { zoneName } from '../../-utils/split';
 import { useSplit } from '../split/state';
@@ -29,8 +30,9 @@ import { CanvasViewport } from './canvas/viewport';
 import { OverviewCanvas } from './overview';
 import { Shortcut } from './shortcut';
 
+const projectRoute = getRouteApi('/_studio/projects/$projectId');
+
 export function EditorViews({
-  projectId,
   partId,
   pageId,
   mode,
@@ -41,7 +43,6 @@ export function EditorViews({
   children,
   tool,
 }: {
-  projectId: string;
   partId: string;
   pageId: string;
   mode: 'page' | 'overview' | 'split';
@@ -50,9 +51,10 @@ export function EditorViews({
   onMode: (mode: 'page' | 'overview') => void;
   onZoom: (zoom: number | undefined) => void;
   onFocusPage: (id: string, node?: string) => void;
-  tool: 'select' | PageNode['type'];
+  tool: CanvasTool;
   children: ReactNode;
 }) {
+  const { projectId } = projectRoute.useParams();
   const pages = useQuery(pagesQueryOptions(projectId, partId));
   const others = (pages.data ?? []).filter((page) => page.id !== pageId);
   // Split view belongs to the project tab, around this editor.
@@ -237,7 +239,6 @@ export function EditorViews({
         >
           {pages.data && (
             <OverviewCanvas
-              projectId={projectId}
               partId={partId}
               pageId={pageId}
               pages={pages.data}

@@ -34,7 +34,11 @@ type PresentedPart = {
 // A project's parts as JSON, oldest first, read alongside the project.
 const projectParts = sql<string>`(SELECT json_group_array(json_object('id', id, 'kind', kind, 'name', name, 'revision', revision, 'archived', json(CASE WHEN archived_at IS NULL THEN 'false' ELSE 'true' END))) FROM (SELECT * FROM project_parts WHERE application_id = ${applications.id} ORDER BY created_at, id))`;
 
-function presentApplication(application: Application, parts: string) {
+function presentApplication(
+  application: Application,
+  parts: string,
+  workspaceLinkTarget: Application['linkTarget'],
+) {
   return {
     id: application.id,
     workspaceId: application.workspaceId,
@@ -44,6 +48,10 @@ function presentApplication(application: Application, parts: string) {
     configurationRevision: application.configurationRevision,
     externalUrl: application.externalUrl,
     canvasView: application.canvasView,
+    linkTarget: application.linkTarget,
+    // Its workspace's choice, which people the project is shared with can
+    // inherit without seeing the workspace itself.
+    workspaceLinkTarget,
     icon: applicationIcon(application).present(),
     parts: JSON.parse(parts) as PresentedPart[],
   };
@@ -103,7 +111,11 @@ const makeApplications = Effect.gen(function* () {
     const { id: actorId } = yield* Actor;
     const records = yield* database.query(() =>
       db
-        .select({ application: applications, parts: projectParts })
+        .select({
+          application: applications,
+          parts: projectParts,
+          workspaceLinkTarget: workspaces.linkTarget,
+        })
         .from(applications)
         .innerJoin(workspaces, eq(applications.workspaceId, workspaces.id))
         .where(
@@ -127,8 +139,8 @@ const makeApplications = Effect.gen(function* () {
         ),
     );
 
-    return records.map(({ application, parts }) =>
-      presentApplication(application, parts),
+    return records.map(({ application, parts, workspaceLinkTarget }) =>
+      presentApplication(application, parts, workspaceLinkTarget),
     );
   });
 
@@ -139,7 +151,11 @@ const makeApplications = Effect.gen(function* () {
     const { id: actorId } = yield* Actor;
     const records = yield* database.query(() =>
       db
-        .select({ application: applications, parts: projectParts })
+        .select({
+          application: applications,
+          parts: projectParts,
+          workspaceLinkTarget: workspaces.linkTarget,
+        })
         .from(applications)
         .innerJoin(workspaces, eq(applications.workspaceId, workspaces.id))
         .where(
@@ -155,8 +171,8 @@ const makeApplications = Effect.gen(function* () {
         .orderBy(asc(applications.name), asc(applications.id)),
     );
 
-    return records.map(({ application, parts }) =>
-      presentApplication(application, parts),
+    return records.map(({ application, parts, workspaceLinkTarget }) =>
+      presentApplication(application, parts, workspaceLinkTarget),
     );
   });
 

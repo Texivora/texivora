@@ -20,11 +20,23 @@ import {
 import { Field, FieldError, FieldLabel } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
 import { RadioGroup } from '@texivora/ui/components/radio-group';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@texivora/ui/components/select';
 import { z } from 'zod';
 import type { listProjects } from '../../../../../server/functions';
 import { useStudioTabs } from '../../../-components/tabs/state';
-import { addPartMutationOptions } from '../../-utils/part-mutations';
-import { addableKinds, partDetails } from '../../-utils/parts';
+import { notify } from '../../../-utils/notify';
+import { copyReport } from '../../-utils/copy-report';
+import {
+  addPartMutationOptions,
+  copyPartMutationOptions,
+} from '../../-utils/part-mutations';
+import { addableKinds, isOpenApp, partDetails } from '../../-utils/parts';
 import { ArchivedParts } from './archived-parts';
 import {
   PartChoice,
@@ -36,10 +48,15 @@ import { PartIcon } from './part-icon';
 
 type Project = Awaited<ReturnType<typeof listProjects>>[number];
 
+/** A new app starts blank unless it starts as a copy of another app. */
+const blank = 'blank';
+
 const schema = z.object({
   kind: addablePartKind,
   // Left empty, the part takes its kind's name.
   name: z.union([z.literal(''), partName]),
+  // Blank, or the app the new one starts as a copy of.
+  source: z.string(),
 });
 
 const descriptions = {
@@ -62,15 +79,43 @@ export function AddPart({
   const router = useRouter();
   const tabs = useStudioTabs();
   const mutation = useMutation(addPartMutationOptions());
+  const copy = useMutation(copyPartMutationOptions());
   const kinds = addableKinds(project.parts);
+  const apps = project.parts.filter((part) =>
+    isOpenApp(project.parts, part.id),
+  );
   const hasWebApp = project.parts.some(
     (part) => part.kind === 'web' && !part.archived,
   );
 
   const form = useForm({
-    defaultValues: { kind: kinds[0] ?? 'web', name: '' },
+    defaultValues: { kind: kinds[0] ?? 'web', name: '', source: blank },
     validators: { onSubmit: schema },
     onSubmit: async ({ value }) => {
+      const source = apps.find((app) => app.id === value.source);
+
+      if (source && isAppPart(value.kind)) {
+        const copied = await copy.mutateAsync({
+          data: {
+            projectId: project.id,
+            sourcePartId: source.id,
+            kind: value.kind,
+            name: value.name.trim() || undefined,
+          },
+        });
+        form.reset();
+        await openApp(copied.part.id);
+        const report = copyReport(copied.notes);
+
+        if (report) {
+          notify.warning(`Copied ${source.name}`, report);
+        } else {
+          notify.success(`Copied ${source.name}`);
+        }
+
+        return;
+      }
+
       const part = await mutation.mutateAsync({
         data: {
           projectId: project.id,
@@ -86,21 +131,26 @@ export function AddPart({
         return;
       }
 
-      // A new app opens at its Home page.
-      await tabs.navigate(
-        router.buildLocation({
-          to: '/projects/$projectId/apps/$partId',
-          params: { projectId: project.id, partId: part.id },
-          search: {},
-        }).href,
-      );
+      await openApp(part.id);
     },
   });
+
+  /** A new app opens at its Home page. */
+  async function openApp(partId: string) {
+    await tabs.navigate(
+      router.buildLocation({
+        to: '/projects/$projectId/apps/$partId',
+        params: { projectId: project.id, partId },
+        search: {},
+      }).href,
+    );
+  }
 
   function setOpen(next: boolean) {
     if (!next) {
       form.reset();
       mutation.reset();
+      copy.reset();
     }
 
     void navigate({
@@ -192,10 +242,47 @@ export function AddPart({
               </Field>
             )}
           </form.Field>
-          {mutation.isError && (
+          {apps.length > 0 && (
+            <form.Subscribe selector={(state) => state.values.kind}>
+              {(kind) =>
+                isAppPart(kind) && (
+                  <form.Field name='source'>
+                    {(field) => (
+                      <Field className='gap-1'>
+                        <FieldLabel htmlFor='new-part-source'>
+                          Start from
+                        </FieldLabel>
+                        <Select
+                          value={field.state.value}
+                          onValueChange={field.handleChange}
+                        >
+                          <SelectTrigger
+                            id='new-part-source'
+                            aria-label='Start from'
+                            className='w-full'
+                          >
+                            <SelectValue />
+                          </SelectTrigger>
+                          <SelectContent>
+                            <SelectItem value={blank}>Blank</SelectItem>
+                            {apps.map((app) => (
+                              <SelectItem key={app.id} value={app.id}>
+                                A copy of {app.name}
+                              </SelectItem>
+                            ))}
+                          </SelectContent>
+                        </Select>
+                      </Field>
+                    )}
+                  </form.Field>
+                )
+              }
+            </form.Subscribe>
+          )}
+          {(mutation.isError || copy.isError) && (
             <p role='alert' className='text-sm text-destructive'>
-              {mutation.error instanceof Error
-                ? mutation.error.message
+              {(mutation.error ?? copy.error) instanceof Error
+                ? (mutation.error ?? copy.error)!.message
                 : 'Unable to add this part.'}
             </p>
           )}

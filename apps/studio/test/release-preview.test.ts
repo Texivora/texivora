@@ -33,6 +33,24 @@ describe('releasePreview', () => {
     { path: '_site/index.css', body: 'p{color:red}</style><script>' },
   ];
 
+  it('loads published images from the release', () => {
+    const assetId = '0b6a4c1e-2f3d-4e5f-8a9b-0c1d2e3f4a5b';
+    const html = releasePreview(
+      [
+        {
+          path: 'index.html',
+          body: `<body><img class="i1" src="/_site/images/${assetId}.png" alt=""></body>`,
+        },
+      ],
+      'index.html',
+      (file) => `/api/projects/p/apps/a/releases/r/images/${file}`,
+    );
+
+    expect(html).toContain(
+      `src="/api/projects/p/apps/a/releases/r/images/${assetId}.png"`,
+    );
+  });
+
   it('inlines the stylesheet without letting it close the style element', () => {
     const html = releasePreview(files, 'index.html');
 

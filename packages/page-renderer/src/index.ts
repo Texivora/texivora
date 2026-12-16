@@ -12,7 +12,15 @@ export {
   rendererVersion,
   renderSite,
   type SiteFile,
+  type SiteImage,
   type SitePage,
+  siteImagePath,
 } from './site';
-export { type Box, childrenStyle, nodeStyle, shapePaint } from './style';
+export {
+  type Box,
+  childrenStyle,
+  imageStyle,
+  nodeStyle,
+  shapePaint,
+} from './style';
 export { themeStylesheet } from './theme';

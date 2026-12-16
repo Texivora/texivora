@@ -10,7 +10,7 @@ import { themeStylesheet } from './theme';
  * Bumped whenever output for the same document changes, so a release
  * records which renderer built it.
  */
-export const rendererVersion = 9;
+export const rendererVersion = 12;
 
 export type SitePage = {
   id: string;
@@ -25,6 +25,24 @@ export type SitePage = {
 };
 
 export type SiteFile = { path: string; contentType: string; body: string };
+
+/** A library image a release publishes, as its pages refer to it. */
+export type SiteImage = { assetId: string; contentType: string };
+
+const imageExtensions: Record<string, string> = {
+  'image/png': 'png',
+  'image/jpeg': 'jpg',
+  'image/webp': 'webp',
+  'image/gif': 'gif',
+};
+
+/**
+ * Where a release serves a library image, from the site's root. Page slugs
+ * never start with an underscore, so no page can take it.
+ */
+export function siteImagePath(image: SiteImage) {
+  return `_site/images/${image.assetId}.${imageExtensions[image.contentType] ?? 'bin'}`;
+}
 
 function pagePath(slug: string) {
   return slug ? `/${slug}/` : '/';
@@ -92,16 +110,28 @@ export function renderSite(site: {
   theme?: ProjectTheme | undefined;
   /** The size class the pages' own values are for. Desktop by default. */
   base?: BaseSizeClass | undefined;
+  /**
+   * The library images the pages show. The caller publishes their bytes at
+   * `siteImagePath`; images missing here are left out of the pages.
+   */
+  images?: SiteImage[] | undefined;
 }): SiteFile[] {
   const { theme } = site;
   const base = site.base ?? 'expanded';
   const paths = new Map(site.pages.map((page) => [page.id, page.slug]));
+  const images = new Map(
+    (site.images ?? []).map((image) => [
+      image.assetId,
+      `/${siteImagePath(image)}`,
+    ]),
+  );
   const files = site.pages.flatMap((page) => {
     const stylesheet = stylesheetPath(page.slug);
     const { html, css } = renderPage(page.document, {
       fillWindow: true,
       theme,
       base,
+      imageSrc: (assetId) => images.get(assetId),
       pageHref: (pageId) => {
         const slug = paths.get(pageId);
 

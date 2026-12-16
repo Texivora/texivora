@@ -1,6 +1,6 @@
 import { useForm } from '@tanstack/react-form';
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
-import { Link, useNavigate } from '@tanstack/react-router';
+import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 import { siteSlug, slugFromName } from '@texivora/kernel';
 import { Badge } from '@texivora/ui/components/badge';
 import { Button } from '@texivora/ui/components/button';
@@ -45,6 +45,8 @@ import { themeQueryOptions } from '../-utils/theme';
 import { LiveDot } from './live-dot';
 import { ReleaseActions } from './release-actions';
 
+const projectRoute = getRouteApi('/_studio/projects/$projectId');
+
 const schema = z.object({ siteSlug, autoPublish: z.boolean() });
 // Publishing again keeps the saved address, which may predate today's rules.
 const republishSchema = z.object({
@@ -55,13 +57,8 @@ const republishSchema = z.object({
 type PublishInput = { siteSlug?: string; autoPublish?: boolean };
 
 /** Opens publishing, and shows when each save publishes the live site. */
-export function PublishButton({
-  projectId,
-  partId,
-}: {
-  projectId: string;
-  partId: string;
-}) {
+export function PublishButton({ partId }: { partId: string }) {
+  const { projectId } = projectRoute.useParams();
   const releases = useQuery(releasesQueryOptions(projectId, partId));
   const auto = !!releases.data?.liveReleaseId && releases.data.autoPublish;
 
@@ -455,7 +452,6 @@ function PublishPanel({
                   <LiveDot>This release is live</LiveDot>
                 )}
                 <ReleaseActions
-                  projectId={project.id}
                   partId={partId}
                   release={release}
                   live={release.id === liveReleaseId}

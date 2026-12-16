@@ -1,0 +1,131 @@
+import { useQuery } from '@tanstack/react-query';
+import { getRouteApi } from '@tanstack/react-router';
+import { Button } from '@texivora/ui/components/button';
+import {
+  Popover,
+  PopoverContent,
+  PopoverTrigger,
+} from '@texivora/ui/components/popover';
+import { Spinner } from '@texivora/ui/components/spinner';
+import type { ReactNode } from 'react';
+import {
+  assetDragType,
+  assetRule,
+  assetUrl,
+  type DraggedAsset,
+} from '../../-utils/asset-files';
+import { assetsQueryOptions, type ProjectAsset } from '../../-utils/assets';
+import { AssetGrid, AssetUploadButton, useAssetUpload } from './library';
+
+const projectRoute = getRouteApi('/_studio/projects/$projectId');
+
+function placed(
+  asset: Pick<ProjectAsset, 'id' | 'name' | 'width' | 'height'>,
+): DraggedAsset {
+  return {
+    assetId: asset.id,
+    name: asset.name,
+    width: asset.width,
+    height: asset.height,
+  };
+}
+
+/**
+ * Chooses an image from the project's library, or uploads new ones and
+ * chooses the first. Images can also be dragged from it onto a page.
+ */
+export function AssetPicker({
+  open,
+  onOpenChange,
+  onPick,
+  children,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  onPick: (asset: DraggedAsset) => void;
+  /** The button that opens it. */
+  children: ReactNode;
+}) {
+  const { projectId } = projectRoute.useParams();
+  const assets = useQuery({ ...assetsQueryOptions(projectId), enabled: open });
+  const { uploadFiles, pending } = useAssetUpload();
+
+  return (
+    <Popover open={open} onOpenChange={onOpenChange}>
+      <PopoverTrigger asChild>{children}</PopoverTrigger>
+      <PopoverContent
+        aria-label='Image library'
+        className='flex max-h-[28rem] w-80 flex-col gap-3 p-3'
+        side='top'
+      >
+        <div className='flex items-center gap-2'>
+          <p className='mr-auto text-sm font-semibold'>Images</p>
+          <AssetUploadButton
+            pending={pending}
+            onFiles={(files) =>
+              void uploadFiles(files).then((added) => {
+                const [first] = added;
+
+                if (first) {
+                  onPick(placed(first));
+                }
+              })
+            }
+          />
+        </div>
+        <div className='min-h-0 flex-1 overflow-auto'>
+          {assets.isPending ? (
+            <p className='flex items-center gap-2 text-sm text-muted-foreground'>
+              <Spinner /> Loading images
+            </p>
+          ) : assets.isError ? (
+            <p role='alert' className='text-sm'>
+              Unable to load the images.
+            </p>
+          ) : assets.data.length === 0 ? (
+            <p className='py-6 text-center text-sm text-balance text-muted-foreground'>
+              No images yet. Upload a {assetRule}, or drop one on the page.
+            </p>
+          ) : (
+            <AssetGrid
+              aria-label='Library images'
+              className='grid-cols-[repeat(auto-fill,minmax(5rem,1fr))] gap-2'
+            >
+              {assets.data.map((asset) => (
+                <li key={asset.id}>
+                  <Button
+                    type='button'
+                    variant='outline'
+                    title={asset.name}
+                    aria-label={asset.name}
+                    className='aspect-square size-full cursor-grab overflow-hidden bg-[repeating-conic-gradient(var(--color-muted)_0_25%,transparent_0_50%)] bg-size-[12px_12px] p-1'
+                    draggable
+                    onDragStart={(event) => {
+                      // The layer drag and drop on the window would cancel a
+                      // drag it doesn't know; the canvas takes this one.
+                      event.stopPropagation();
+                      event.dataTransfer.effectAllowed = 'copy';
+                      event.dataTransfer.setData(
+                        assetDragType,
+                        JSON.stringify(placed(asset)),
+                      );
+                    }}
+                    onClick={() => onPick(placed(asset))}
+                  >
+                    <img
+                      src={assetUrl(projectId, asset.id)}
+                      alt=''
+                      loading='lazy'
+                      draggable={false}
+                      className='max-h-full max-w-full object-contain'
+                    />
+                  </Button>
+                </li>
+              ))}
+            </AssetGrid>
+          )}
+        </div>
+      </PopoverContent>
+    </Popover>
+  );
+}

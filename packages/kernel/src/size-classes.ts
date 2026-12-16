@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { adaptDocument } from './adapt';
 import type { PageDocument, PageNode } from './pages';
 import type { AppPartKind } from './parts';
+import type { ProjectTheme } from './theme';
 
 /**
  * The widths a page adapts to, by name rather than by pixel breakpoint, so
@@ -129,14 +130,16 @@ export function resolveNode(
 
 /**
  * A page as it is in one size class: adapted to the class when it is
- * narrower than the base, then with the owner's overrides applied.
+ * narrower than the base, then with the owner's overrides applied. Pass the
+ * project's `theme` wherever the page is drawn; see `adaptDocument`.
  */
 export function resolveDocument(
   document: PageDocument,
   size: SizeClass,
   base: BaseSizeClass,
+  theme?: ProjectTheme,
 ): PageDocument {
-  const adapted = adaptDocument(document, size, base);
+  const adapted = adaptDocument(document, size, base, theme);
 
   return {
     ...adapted,

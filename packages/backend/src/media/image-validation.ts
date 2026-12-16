@@ -1,10 +1,13 @@
 import { PayloadTooLargeError } from '@texivora/kernel';
+import { imageSize } from 'image-size';
 
 export const maximumImageBytes = 1024 * 1024;
+/** Images in a project's asset library are larger than icons. */
+export const maximumAssetBytes = 10 * 1024 * 1024;
 
 export function imageContentType(
   bytes: Uint8Array,
-  usage: 'upload' | 'favicon' = 'upload',
+  usage: 'upload' | 'asset' | 'favicon' = 'upload',
 ) {
   if (
     bytes.length >= 8 &&
@@ -32,7 +35,35 @@ export function imageContentType(
     return 'image/webp';
   }
 
+  if (usage === 'asset') {
+    return isGif(bytes) ? 'image/gif' : null;
+  }
+
   return usage === 'favicon' ? faviconContentType(bytes) : null;
+}
+
+function isGif(bytes: Uint8Array) {
+  return /^GIF8[79]a/.test(String.fromCharCode(...bytes.slice(0, 6)));
+}
+
+/**
+ * The size an image shows at, read from its header, or null when the header
+ * is unreadable. JPEG orientation turns the image as browsers do.
+ */
+export function imageDimensions(bytes: Uint8Array) {
+  try {
+    const { width, height, orientation } = imageSize(bytes);
+
+    if (!width || !height) {
+      return null;
+    }
+
+    return orientation && orientation >= 5
+      ? { width: height, height: width }
+      : { width, height };
+  } catch {
+    return null;
+  }
 }
 
 // Sites also publish icon formats that uploads do not accept.
@@ -105,19 +136,17 @@ export async function readLimited(
   return { bytes, isTruncated };
 }
 
-export async function readImage(request: Request) {
-  if (Number(request.headers.get('content-length')) > maximumImageBytes) {
+export async function readImage(request: Request, limit = maximumImageBytes) {
+  if (Number(request.headers.get('content-length')) > limit) {
     // Reject before reading without aborting the HTTP transport underneath
     // the response. Cancelling this stream can turn the intended 413 into a
     // connection reset in the local Worker proxy.
     throw new PayloadTooLargeError(undefined);
   }
 
-  const { bytes, isTruncated } = await readLimited(
-    request.body,
-    maximumImageBytes,
-    { cancelOnTruncate: false },
-  );
+  const { bytes, isTruncated } = await readLimited(request.body, limit, {
+    cancelOnTruncate: false,
+  });
 
   if (isTruncated) {
     throw new PayloadTooLargeError(undefined);

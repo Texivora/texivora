@@ -71,7 +71,9 @@ function LayerRow({
         ? 'Group'
         : node.type === 'text'
           ? node.text.slice(0, 30) || 'Text'
-          : node.type);
+          : node.type === 'image'
+            ? node.alt.slice(0, 30) || 'Image'
+            : node.type);
   const [{ dragging }, drag] = useDrag(
     () => ({
       type: layerType,

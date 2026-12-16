@@ -1,5 +1,6 @@
 import {
   adapts,
+  adaptTheme,
   type BaseSizeClass,
   type PageAction,
   type PageDocument,
@@ -11,14 +12,19 @@ import {
   sizeClasses,
   sizeClassOrder,
   treeOrder,
+  widens,
 } from '@texivora/kernel';
 import { contentHeight } from './length';
 import { shapePath } from './shapes';
-import { childrenStyle, nodeStyle, shapePaint } from './style';
+import { childrenStyle, imageStyle, nodeStyle, shapePaint } from './style';
 
 type Style = Record<string, string | number | undefined>;
-/** A page as it is in one size class. */
-type SizeView = { size: SizeClass; document: PageDocument };
+/** A page as it is in one size class, with the theme it is drawn with there. */
+type SizeView = {
+  size: SizeClass;
+  document: PageDocument;
+  theme: ProjectTheme | undefined;
+};
 
 // React treats these as unitless; every other number is a pixel length.
 const unitless = new Set([
@@ -34,6 +40,8 @@ const baseCss = [
   '.page{margin:0 auto;background-color:#ffffff}',
   '.shape{background-color:#e2e8f0}',
   '.circle{border-radius:9999px}',
+  // Images keep inside the element's rounded corners.
+  '.image{overflow:hidden}',
   '.path{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}',
   // A linked combined shape takes clicks on its outline only.
   '.path a{pointer-events:visiblePainted;cursor:pointer}',
@@ -89,11 +97,12 @@ function sizeQuery(size: SizeClass) {
 /**
  * Whether a page changes anything for a size class other than its base, so
  * it lays out for the window's width instead of scaling its frame: it adapts
- * to narrower classes on its own, or has overrides for another class.
+ * to other classes on its own, or has overrides for another class.
  */
 export function adaptsToSize(document: PageDocument, base: BaseSizeClass) {
   return (
     adapts(document, 'compact', base) ||
+    widens(document, 'expanded', base) ||
     document.nodes.some((node) =>
       Object.keys(node.overrides ?? {}).some((size) => size !== base),
     )
@@ -212,6 +221,11 @@ export function renderPage(
     theme?: ProjectTheme | undefined;
     /** The size class the page's own values are for. Desktop by default. */
     base?: BaseSizeClass | undefined;
+    /**
+     * Where a library image is served from. An image without one keeps its
+     * box and shows nothing.
+     */
+    imageSrc?: (assetId: string) => string | undefined;
   } = {},
 ) {
   const { theme } = options;
@@ -221,7 +235,12 @@ export function renderPage(
   // Every size class when the page has overrides, so each rule can differ.
   const views: SizeView[] = (
     adaptsToSize(document, base) ? sizeClassOrder(base) : [base]
-  ).map((size) => ({ size, document: resolveDocument(document, size, base) }));
+  ).map((size) => ({
+    size,
+    document: resolveDocument(document, size, base, theme),
+    theme:
+      theme && adapts(document, size, base) ? adaptTheme(theme, size) : theme,
+  }));
   const scoped = new Map<SizeClass, string[]>(
     views.map((view) => [view.size, []]),
   );
@@ -234,10 +253,10 @@ export function renderPage(
   function rule(
     selector: string,
     index: number,
-    styleOf: (document: PageDocument, node: PageNode) => Style,
+    styleOf: (view: SizeView, node: PageNode) => Style,
   ) {
     const texts = views.map((view) =>
-      declarations(styleOf(view.document, view.document.nodes[index]!)),
+      declarations(styleOf(view, view.document.nodes[index]!)),
     );
 
     if (texts.every((text) => text === texts[0])) {
@@ -261,14 +280,21 @@ export function renderPage(
     const combined = node.type === 'rectangle' && node.operation;
     const classes = [
       `e${index}`,
-      isRoot ? 'page' : node.type === 'text' || combined ? undefined : 'shape',
+      isRoot
+        ? 'page'
+        : node.type === 'text' || node.type === 'image' || combined
+          ? undefined
+          : 'shape',
       node.type === 'circle' ? 'circle' : undefined,
+      node.type === 'image' ? 'image' : undefined,
       insideAction ? (link ? 'target' : 'through') : undefined,
     ].filter(Boolean);
     const parts: string[] = [];
 
     rule(`.e${index}`, index, (view, resolved) => {
-      const style: Style = nodeStyle(view, resolved, { theme });
+      const style: Style = nodeStyle(view.document, resolved, {
+        theme: view.theme,
+      });
 
       if (isRoot && options.fillWindow) {
         Object.assign(style, {
@@ -277,7 +303,7 @@ export function renderPage(
           maxWidth: undefined,
           height: undefined,
           maxHeight: undefined,
-          minHeight: `max(${contentHeight(view, node.id, theme)}px, 100vh)`,
+          minHeight: `max(${contentHeight(view.document, node.id, view.theme)}px, 100vh)`,
           // The children's box grows to the page's height, so elements
           // pinned to the bottom or center follow the window.
           display: 'flex',
@@ -290,7 +316,13 @@ export function renderPage(
     });
 
     const label =
-      node.name ?? ((node.type !== 'circle' ? node.text : '') || 'Open link');
+      node.name ??
+      ((node.type === 'image'
+        ? node.alt
+        : node.type !== 'circle'
+          ? node.text
+          : '') ||
+        'Open link');
 
     // A combined shape links from its outline instead, inside its SVG.
     if (link && !combined) {
@@ -311,8 +343,8 @@ export function renderPage(
         `<svg class="path" viewBox="0 0 ${size(node.width)} ${size(node.height)}" preserveAspectRatio="none"${link ? '' : ' aria-hidden="true"'}>${link ? `<a href="${escapeHtml(link)}" aria-label="${escapeHtml(label)}">${path}</a>` : path}</svg>`,
       );
     } else if (node.type === 'rectangle') {
-      rule(`.c${index}`, index, (_, resolved) => ({
-        ...childrenStyle(resolved as typeof node, theme),
+      rule(`.c${index}`, index, (view, resolved) => ({
+        ...childrenStyle(resolved as typeof node, view.theme),
         ...(isRoot &&
           options.fillWindow && { height: undefined, flex: '1 0 auto' }),
       }));
@@ -329,6 +361,17 @@ export function renderPage(
       const tag = node.variant === 'heading' ? 'h2' : 'p';
 
       parts.push(`<${tag} class="text">${escapeHtml(node.text)}</${tag}>`);
+    } else if (node.type === 'image') {
+      const src = options.imageSrc?.(node.assetId);
+
+      if (src) {
+        rule(`.i${index}`, index, (_, resolved) =>
+          resolved.type === 'image' ? imageStyle(resolved.fit) : {},
+        );
+        parts.push(
+          `<img class="i${index}" src="${escapeHtml(src)}" alt="${escapeHtml(node.alt)}" loading="lazy" decoding="async">`,
+        );
+      }
     }
 
     return `<div class="${classes.join(' ')}"${id ? ` id="${escapeHtml(id)}"` : ''}>${parts.join('')}</div>`;

@@ -1,8 +1,10 @@
-import { useNavigate } from '@tanstack/react-router';
+import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import type { listProjects } from '../../../../../server/functions';
 import { openParts, selectedApp } from '../../-utils/parts';
 import { ArchivePart } from './archive-part';
 import { RenamePart } from './rename-part';
+
+const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
 type Project = Awaited<ReturnType<typeof listProjects>>[number];
 
@@ -12,15 +14,12 @@ type Project = Awaited<ReturnType<typeof listProjects>>[number];
  */
 export function PartDialogs({
   project,
-  panel,
-  partId,
   selectedId,
 }: {
   project: Project;
-  panel: string | undefined;
-  partId: string | undefined;
   selectedId: string | undefined;
 }) {
+  const { panel, part: partId } = projectRoute.useSearch();
   const navigate = useNavigate();
   const parts = openParts(project.parts);
   const part = parts.find((item) => item.id === partId);

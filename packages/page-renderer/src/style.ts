@@ -1,5 +1,6 @@
 import {
   colorStyle,
+  type ImageFit,
   type PageDocument,
   type PageLayout,
   type PageNode,
@@ -8,6 +9,7 @@ import {
   type ProjectTheme,
   paddingValue,
   radiusValue,
+  shapePaintDefaults,
   spacingValue,
   typography,
 } from '@texivora/kernel';
@@ -205,6 +207,19 @@ export function nodeStyle(
   };
 }
 
+/**
+ * The CSS for an image inside its element's box. It fills the box, or keeps
+ * its own proportions when the box hugs it.
+ */
+export function imageStyle(fit: ImageFit) {
+  return {
+    display: 'block',
+    width: '100%',
+    height: '100%',
+    objectFit: fit,
+  };
+}
+
 /** The CSS for a rectangle's children container, which applies its layout. */
 export function childrenStyle(
   node: Extract<PageNode, { type: 'rectangle' }>,
@@ -213,10 +228,14 @@ export function childrenStyle(
   const { layout } = node;
   const stack = layout.direction !== 'free';
   const { top, right, bottom, left } = paddingValue(layout.padding, theme);
+  // A content width keeps the children in a centered column.
+  const column = layout.contentWidth ? layout.contentWidth : undefined;
 
   return {
     position: 'relative' as const,
     width: '100%',
+    maxWidth: column === undefined ? undefined : `${column}px`,
+    marginInline: column === undefined ? undefined : 'auto',
     height: '100%',
     display: stack ? 'flex' : undefined,
     flexDirection: stack
@@ -241,9 +260,10 @@ export function childrenStyle(
  */
 export function shapePaint(node: PageNode) {
   return {
-    fill: colorStyle(node.appearance?.fill) ?? '#e2e8f0',
+    fill: colorStyle(node.appearance?.fill) ?? shapePaintDefaults.fill,
     stroke: node.appearance?.borderWidth
-      ? (colorStyle(node.appearance.borderColor) ?? '#0f172a')
+      ? (colorStyle(node.appearance.borderColor) ??
+        shapePaintDefaults.borderColor)
       : undefined,
     strokeWidth: node.appearance?.borderWidth || undefined,
   };

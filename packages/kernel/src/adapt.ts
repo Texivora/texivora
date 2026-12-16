@@ -1,5 +1,6 @@
 import type { PageDocument, PageNode } from './pages';
 import type { BaseSizeClass, SizeClass } from './size-classes';
+import { type ProjectTheme, spacingValue } from './theme';
 
 type Rectangle = Extract<PageNode, { type: 'rectangle' }>;
 type Spacing = Rectangle['layout']['gap'];
@@ -31,6 +32,9 @@ const minimumFontSize = 24;
 /** The gap a row spread out with space between keeps once it is a column. */
 const stackedGap = 24;
 
+/** The column a phone-first page's content keeps on wider screens. */
+const phoneContentWidth = 640;
+
 /**
  * Whether a page adapts to narrower size classes on its own. Pages are
  * desktop-first in web apps, so only classes narrower than an `expanded`
@@ -44,21 +48,76 @@ export function adapts(
   return document.adapt !== false && base === 'expanded' && size !== base;
 }
 
-/** A spacing value shrunk for a class. Theme tokens keep their reference. */
-function scaledSpacing(value: Spacing, size: SizeClass): Spacing {
+/**
+ * Whether a phone-first page adapts to a wider class on its own: its content
+ * keeps a centered column instead of stretching across the screen.
+ */
+export function widens(
+  document: PageDocument,
+  size: SizeClass,
+  base: BaseSizeClass,
+) {
+  return document.adapt !== false && base === 'compact' && size !== base;
+}
+
+/**
+ * A phone-first page in a wider class: the page's content sits in a
+ * centered column unless the page sets its own content width.
+ */
+function widenedDocument(document: PageDocument): PageDocument {
+  return {
+    ...document,
+    nodes: document.nodes.map((node) =>
+      node.parentId === null &&
+      node.type === 'rectangle' &&
+      node.layout.contentWidth === undefined
+        ? {
+            ...node,
+            layout: { ...node.layout, contentWidth: phoneContentWidth },
+          }
+        : node,
+    ),
+  };
+}
+
+/** A spacing length in pixels, shrunk for a class. */
+function scaledLength(value: number, size: SizeClass) {
   const scale = spacingScale[size];
 
-  if (typeof value !== 'number' || !scale || value <= minimumSpacing) {
+  if (!scale || value <= minimumSpacing) {
     return value;
   }
 
   return Math.max(minimumSpacing, Math.round(value * scale));
 }
 
-/** A row's layout as a class shows it: wrapping on tablets, a column on phones. */
+/**
+ * A spacing value shrunk for a class. Theme tokens keep their reference; the
+ * theme's own values shrink instead, through `adaptTheme`.
+ */
+function scaledSpacing(value: Spacing, size: SizeClass): Spacing {
+  return typeof value === 'number' ? scaledLength(value, size) : value;
+}
+
+/** A font size in pixels, shrunk for a class. */
+function scaledFontSize(value: number, size: SizeClass) {
+  const scale = fontScale[size];
+
+  if (!scale || value <= minimumFontSize) {
+    return value;
+  }
+
+  return Math.max(minimumFontSize, Math.round(value * scale));
+}
+
+/**
+ * A row's layout as a class shows it: wrapping on tablets, a column on phones.
+ * `theme` is the theme as the class draws it, to tell how wide a token gap is.
+ */
 function adaptedLayout(
   layout: Rectangle['layout'],
   size: SizeClass,
+  theme: ProjectTheme | undefined,
 ): Rectangle['layout'] {
   const padding = {
     top: scaledSpacing(layout.padding.top, size),
@@ -81,13 +140,15 @@ function adaptedLayout(
   }
 
   // A row spread out with space between keeps its children apart as a
-  // column, rather than pushing them to the column's ends.
+  // column, rather than pushing them to the column's ends. A token gap stays
+  // bound unless the class would draw it narrower than that.
   const spread = layout.justify === 'space-between';
   const scaled = scaledSpacing(layout.gap, size);
-  const gap =
-    spread && typeof scaled === 'number'
-      ? Math.max(scaled, stackedGap)
-      : scaled;
+  const narrow =
+    spread &&
+    (typeof scaled === 'number' || theme) &&
+    spacingValue(scaled, theme) < stackedGap;
+  const gap = narrow ? stackedGap : scaled;
 
   return {
     ...layout,
@@ -130,6 +191,7 @@ function adaptNode(
   node: PageNode,
   parent: PageNode | undefined,
   size: SizeClass,
+  theme: ProjectTheme | undefined,
 ): PageNode {
   const limit = widthLimits[size];
   // A row that becomes a column here.
@@ -151,6 +213,8 @@ function adaptNode(
     next = {
       ...next,
       width: { mode: 'fill', max: node.width.value },
+      // An image that fills the width keeps its own proportions.
+      ...(next.type === 'image' && { height: { mode: 'hug' } }),
       ...(next.position &&
         next.position.horizontal !== 'stretch' && {
           position: { ...next.position, horizontal: 'center', x: 0 },
@@ -166,14 +230,13 @@ function adaptNode(
   }
 
   const fontSize = next.appearance?.fontSize;
-  const scale = fontScale[size];
 
-  if (fontSize !== undefined && scale && fontSize > minimumFontSize) {
+  if (fontSize !== undefined && scaledFontSize(fontSize, size) !== fontSize) {
     next = {
       ...next,
       appearance: {
         ...next.appearance,
-        fontSize: Math.max(minimumFontSize, Math.round(fontSize * scale)),
+        fontSize: scaledFontSize(fontSize, size),
       },
     };
   }
@@ -182,7 +245,7 @@ function adaptNode(
     return next;
   }
 
-  const layout = adaptedLayout(next.layout, size);
+  const layout = adaptedLayout(next.layout, size, theme);
   // A column holds what the row held side by side, so a fixed height that
   // fitted the row gives way to the column's content.
   const flipped =
@@ -198,21 +261,31 @@ function adaptNode(
 }
 
 /**
- * A page's own values as a narrower class starts from them: rows wrap on
- * tablets and become columns on phones, elements wider than the class fill
- * it instead, and large type and spacing shrink. Overrides apply on top, so
- * the owner can undo any of it. Pages that don't adapt come back unchanged.
+ * A page's own values as another class starts from them. A desktop page in
+ * a narrower class: rows wrap on tablets and become columns on phones,
+ * elements wider than the class fill it instead, and large type and spacing
+ * shrink. A phone page in a wider class keeps its content in a centered
+ * column. Overrides apply on top, so the owner can undo any of it. Pages
+ * that don't adapt come back unchanged. With the project's `theme`, a spread
+ * row's token gap that would be drawn narrower than a stacked row needs is
+ * widened like a numeric one.
  */
 export function adaptDocument(
   document: PageDocument,
   size: SizeClass,
   base: BaseSizeClass,
+  theme?: ProjectTheme,
 ): PageDocument {
+  if (widens(document, size, base)) {
+    return widenedDocument(document);
+  }
+
   if (!adapts(document, size, base)) {
     return document;
   }
 
   const nodes = new Map(document.nodes.map((node) => [node.id, node]));
+  const drawn = theme && adaptTheme(theme, size);
 
   return {
     ...document,
@@ -221,7 +294,33 @@ export function adaptDocument(
         node,
         node.parentId === null ? undefined : nodes.get(node.parentId),
         size,
+        drawn,
       ),
     ),
+  };
+}
+
+/**
+ * The theme an adapting page is drawn with in a narrower class: spacing
+ * tokens and text styles shrink by the same rules as an element's own gaps,
+ * padding and font sizes, so a page built from the theme adapts like one
+ * built from numbers. Use it only where `adapts` holds for the page; classes
+ * that don't shrink anything get the theme back unchanged.
+ */
+export function adaptTheme(theme: ProjectTheme, size: SizeClass): ProjectTheme {
+  if (!spacingScale[size] && !fontScale[size]) {
+    return theme;
+  }
+
+  return {
+    ...theme,
+    spacing: theme.spacing.map((token) => ({
+      ...token,
+      value: scaledLength(token.value, size),
+    })),
+    textStyles: theme.textStyles.map((token) => ({
+      ...token,
+      fontSize: scaledFontSize(token.fontSize, size),
+    })),
   };
 }

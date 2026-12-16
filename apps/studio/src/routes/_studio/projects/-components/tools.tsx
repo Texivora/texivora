@@ -9,6 +9,7 @@ import {
 import {
   Columns2,
   History,
+  ImageIcon,
   Palette,
   Plus,
   SquareArrowOutUpRight,
@@ -145,6 +146,35 @@ export function ProjectTools({
           </ContextMenuContent>
         </ContextMenu>
       )}
+      {!preview && (
+        <ContextMenu>
+          <ContextMenuTrigger asChild>
+            <Button
+              variant='ghost'
+              size='sm'
+              className='mb-3 w-full justify-start'
+              asChild
+            >
+              <Link
+                to='/projects/$projectId/assets'
+                params={{ projectId: project.id }}
+                activeProps={{ className: 'bg-accent' }}
+              >
+                <ImageIcon className='size-4' />
+                Assets
+              </Link>
+            </Button>
+          </ContextMenuTrigger>
+          <ContextMenuContent>
+            <ContextMenuItem asChild className='cursor-pointer'>
+              <NewTabLink href={`/projects/${project.id}/assets`}>
+                <SquareArrowOutUpRight />
+                Open in new tab
+              </NewTabLink>
+            </ContextMenuItem>
+          </ContextMenuContent>
+        </ContextMenu>
+      )}
       {canManage && !preview && (
         <Button
           variant='ghost'
@@ -164,7 +194,8 @@ export function ProjectTools({
       {canManage && app && !preview && <StudioLayersTarget />}
       <div className='hidden sm:block'>
         {projectTools(project.parts)
-          .filter((tool) => tool !== 'Pages')
+          // Pages and assets have their own links above.
+          .filter((tool) => tool !== 'Pages' && tool !== 'Assets')
           .map((tool) => (
             <div
               key={tool}

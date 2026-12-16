@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { getRouteApi } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import { Spinner } from '@texivora/ui/components/spinner';
 import {
@@ -11,12 +12,13 @@ import { restoreRelease } from '../../../../server/functions';
 import { notify } from '../../-utils/notify';
 import { releasesKey, releaseUrl, siteUrl } from '../-utils/releases';
 
+const projectRoute = getRouteApi('/_studio/projects/$projectId');
+
 /**
  * What can be done with one release: make it live (which publishes the site
  * again if it was unpublished), open its own address and download it.
  */
 export function ReleaseActions({
-  projectId,
   partId,
   release,
   live,
@@ -24,7 +26,6 @@ export function ReleaseActions({
   siteSlug,
   sitesUrl,
 }: {
-  projectId: string;
   partId: string;
   release: { id: string; number: number };
   live: boolean;
@@ -33,6 +34,7 @@ export function ReleaseActions({
   siteSlug: string | null;
   sitesUrl: string;
 }) {
+  const { projectId } = projectRoute.useParams();
   const queryClient = useQueryClient();
   const restore = useMutation({
     mutationFn: () =>

@@ -185,7 +185,15 @@ export function measureLayers(surface: HTMLElement): LayerBounds {
   return Object.fromEntries(
     [...surface.querySelectorAll<HTMLElement>('[data-element-id]')].map(
       (element) => {
-        const box = element.getBoundingClientRect();
+        // The page's content can sit in a narrower column, which is where
+        // its children are placed.
+        const box = (
+          element === root
+            ? (element.querySelector<HTMLElement>(
+                `[data-node-children="${element.dataset.elementId}"]`,
+              ) ?? element)
+            : element
+        ).getBoundingClientRect();
 
         return [
           element.dataset.elementId!,
@@ -594,10 +602,27 @@ export function placeInFree(
   );
 }
 
+/** The elements the canvas tools draw. Images come from the library instead. */
+export type DrawnType = Exclude<PageNode['type'], 'image'>;
+
+/** What the canvas does with the pointer: select, or draw an element. */
+export type CanvasTool = 'select' | DrawnType;
+
+/** A library image to place on a page, at its own size in pixels. */
+export type PlacedImage = {
+  assetId: string;
+  name: string;
+  width: number;
+  height: number;
+};
+
+/** The widest and tallest a new image starts, keeping its proportions. */
+const imageLimit = 480;
+
 /**
  * The sizes a new element takes in a stack: it fits across the stack, takes
- * its drawn length along it, and text hugs its content. Circles keep their
- * drawn size.
+ * its drawn length along it, and text hugs its content. Circles and images
+ * keep their drawn size.
  */
 function stackSizes(
   type: PageNode['type'],
@@ -609,7 +634,7 @@ function stackSizes(
     value: Math.max(0.01, value),
   });
 
-  if (type === 'circle') {
+  if (type === 'circle' || type === 'image') {
     return { width: fixed(box.width), height: fixed(box.height) };
   }
 
@@ -625,13 +650,68 @@ function stackSizes(
 }
 
 /**
+ * Puts a new element in its parent at a box. In a stack it flows, sized for
+ * the stack, before the flowing child at `index` or at the end.
+ */
+function insertElement(
+  document: PageDocument,
+  created: PageNode,
+  box: LayerBox,
+  index?: number,
+) {
+  const { id, parentId } = created;
+  const parent = document.nodes.find((item) => item.id === parentId);
+
+  if (parent?.type === 'rectangle' && !isFree(parent)) {
+    const node: PageNode = {
+      ...created,
+      ...stackSizes(
+        created.type,
+        parent.layout.direction === 'horizontal' ? 'horizontal' : 'vertical',
+        box,
+      ),
+    };
+    const added = { ...document, nodes: [...document.nodes, node] };
+
+    return {
+      document:
+        index === undefined || !parentId
+          ? added
+          : insertIntoStack(added, [id], parentId, index),
+      id,
+    };
+  }
+
+  const placed = placeNode(created, parent, box);
+  // A parent of known width, such as the page's frame, pins the new element
+  // where it lands, as moving it would. Its content may be a narrower column.
+  const node =
+    parent?.width.mode === 'fixed' && placed.position
+      ? positionAt(
+          placed,
+          { ...box, x: placed.position.x, y: placed.position.y },
+          {
+            width: Math.min(
+              parent.width.value,
+              (parent.type === 'rectangle' && parent.layout.contentWidth) ||
+                Infinity,
+            ),
+            height: 0,
+          },
+        )
+      : placed;
+
+  return { document: { ...document, nodes: [...document.nodes, node] }, id };
+}
+
+/**
  * Adds an element drawn at a box of its parent. In a stack it flows, sized
  * for the stack, before the flowing child at `index` or at the end.
  */
 export function addElement(
   document: PageDocument,
   parentId: string,
-  type: PageNode['type'],
+  type: DrawnType,
   box: LayerBox,
   index?: number,
 ) {
@@ -644,41 +724,86 @@ export function addElement(
       : type === 'circle'
         ? { ...geometry, type }
         : { ...geometry, type, text: 'New text', variant: 'paragraph' };
-  const parent = document.nodes.find((item) => item.id === parentId);
 
-  if (parent?.type === 'rectangle' && !isFree(parent)) {
-    const node: PageNode = {
-      ...created,
-      ...stackSizes(
-        type,
-        parent.layout.direction === 'horizontal' ? 'horizontal' : 'vertical',
-        box,
-      ),
-    };
-    const added = { ...document, nodes: [...document.nodes, node] };
+  return insertElement(document, created, box, index);
+}
 
-    return {
-      document:
-        index === undefined
-          ? added
-          : insertIntoStack(added, [id], parentId, index),
-      id,
-    };
+/**
+ * The size a new image starts at: its own size, scaled down to fit the
+ * starting limit and the width available, keeping its proportions.
+ */
+export function imageSize(
+  image: Pick<PlacedImage, 'width' | 'height'>,
+  available = Infinity,
+) {
+  const scale = Math.min(
+    1,
+    imageLimit / image.width,
+    imageLimit / image.height,
+    available / image.width,
+  );
+
+  return {
+    width: Math.max(1, Math.round(image.width * scale)),
+    height: Math.max(1, Math.round(image.height * scale)),
+  };
+}
+
+/**
+ * The width a parent's children have by its document alone: a fixed width,
+ * within its content column, less its padding in pixels. Unknown for other
+ * widths.
+ */
+function declaredContentWidth(parent: PageNode | undefined) {
+  if (parent?.width.mode !== 'fixed') {
+    return Infinity;
   }
 
-  const placed = placeNode(created, parent, box);
-  // A parent of known width, such as the page's frame, pins the new element
-  // where it lands, as moving it would.
-  const node =
-    parent?.width.mode === 'fixed' && placed.position
-      ? positionAt(
-          placed,
-          { ...box, x: placed.position.x, y: placed.position.y },
-          { width: parent.width.value, height: 0 },
-        )
-      : placed;
+  if (parent.type !== 'rectangle') {
+    return parent.width.value;
+  }
 
-  return { document: { ...document, nodes: [...document.nodes, node] }, id };
+  const { padding, contentWidth } = parent.layout;
+  const side = (value: (typeof padding)['left']) =>
+    typeof value === 'number' ? value : 0;
+
+  // The column caps the children's box, padding included.
+  return (
+    Math.min(parent.width.value, contentWidth || Infinity) -
+    side(padding.left) -
+    side(padding.right)
+  );
+}
+
+/**
+ * Adds a library image at a point of its parent, at its own proportions,
+ * no wider than the parent's children can be: `available` when the canvas
+ * measured it, else what the document says. Its name describes it until
+ * the owner writes alt text.
+ */
+export function addImage(
+  document: PageDocument,
+  parentId: string,
+  image: PlacedImage,
+  point: { x: number; y: number },
+  index?: number,
+  available?: number,
+) {
+  const id = crypto.randomUUID();
+  const parent = document.nodes.find((item) => item.id === parentId);
+  const size = imageSize(image, available ?? declaredContentWidth(parent));
+  const created: PageNode = {
+    id,
+    parentId,
+    type: 'image',
+    assetId: image.assetId,
+    alt: image.name.slice(0, 500),
+    fit: 'cover',
+    width: { mode: 'fixed', value: size.width },
+    height: { mode: 'fixed', value: size.height },
+  };
+
+  return insertElement(document, created, { ...point, ...size }, index);
 }
 
 /**

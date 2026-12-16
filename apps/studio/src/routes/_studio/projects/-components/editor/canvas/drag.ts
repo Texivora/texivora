@@ -229,10 +229,16 @@ export function useElementDrag({
       item: () => {
         const element = source.current!;
         const bounds = element.getBoundingClientRect();
-        const pageBounds = element
+        const root = model.nodes.find((item) => item.parentId === null)!;
+        const page = element
           .closest('[data-page-surface]')!
-          .querySelector('[aria-label="Page bounds"]')!
-          .getBoundingClientRect();
+          .querySelector<HTMLElement>('[aria-label="Page bounds"]')!;
+        // Elements sit in the page's content column, which is narrower than
+        // the page when it sets a content width.
+        const pageBounds = (
+          page.querySelector(`[data-node-children="${CSS.escape(root.id)}"]`) ??
+          page
+        ).getBoundingClientRect();
         const movingNodes = selectedIds.includes(node.id)
           ? selectionRoots(model, selectedIds)
           : [node];
@@ -253,13 +259,10 @@ export function useElementDrag({
             width: box.width,
             height: box.height,
           }));
-        const root = model.nodes.find((item) => item.parentId === null)!;
 
         return {
           node,
-          page: surface.querySelector<HTMLElement>(
-            '[aria-label="Page bounds"]',
-          )!,
+          page,
           targets,
           pageBounds: {
             left: pageBounds.left,

@@ -130,6 +130,9 @@ test('loader data is rendered on the server, hydrates once, and is cleared betwe
   expect(await htmlResponse.text()).toContain(`>${name}<`);
   expect(htmlResponse.headers()['cache-control']).toContain('private');
   expect(htmlResponse.headers()['cache-control']).toContain('no-store');
+  // The new project opened its own tab, whose label loads its data. Start
+  // from the workspace alone so only its own loader data is checked.
+  await page.evaluate(() => sessionStorage.removeItem('texivora-studio-tabs'));
   const hydrationRequests: string[] = [];
   page.on('request', (request) => {
     if (

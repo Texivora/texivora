@@ -1,4 +1,6 @@
+import { useQuery } from '@tanstack/react-query';
 import { useBlocker, useLocation, useRouter } from '@tanstack/react-router';
+import { defaultAppearance, defaultLinkTarget } from '@texivora/kernel';
 import {
   createContext,
   type MouseEvent,
@@ -10,6 +12,11 @@ import {
   useRef,
   useState,
 } from 'react';
+import { appearanceQueryOptions } from '../../-utils/appearance';
+import {
+  applicationQueryOptions,
+  workspaceQueryOptions,
+} from '../../-utils/queries';
 import {
   draftKeys,
   forgetAllProjects,
@@ -23,7 +30,13 @@ import {
 } from '../../-utils/studio-session';
 import { forgetPageHistories } from '../../projects/-utils/history';
 import { noSplit } from '../../projects/-utils/split';
-import { isStudioPath, resourceKey, tabHref, tabProject } from './location';
+import {
+  isStudioPath,
+  resourceKey,
+  tabHref,
+  tabProject,
+  tabResource,
+} from './location';
 import {
   createTabId,
   maxEntries,
@@ -52,15 +65,21 @@ const TabsContext = createContext<{
   setSelection: (key: string, selection: string[]) => void;
   /** Navigates the current tab without the unsaved-changes prompt. */
   navigate: (href: string) => Promise<void>;
+  /**
+   * Goes to `href` as a link would: to the tab that shows it, else where
+   * links to it open, else in the current tab.
+   */
+  follow: (href: string) => Promise<void>;
   /** Opens a new tab after the current one and shows it. */
   openTab: (href: string) => Promise<void>;
   select: (id: string) => Promise<void>;
   /**
-   * Whether a navigation switches tabs, so it leaves the current tab's
-   * drafts in place. This includes browser Back and Forward to an entry
-   * another tab showed.
+   * Whether a navigation to `href` switches tabs, so it leaves the current
+   * tab's drafts in place. This includes browser Back and Forward to an
+   * entry another tab showed, a resource another tab shows, and one that
+   * opens links in a new tab.
    */
-  isSwitching: () => boolean;
+  isSwitching: (href: string) => boolean;
   discardProject: (projectId: string) => void;
   /** Whether closing a tab would forget its project's session. */
   isLastOfProject: (id: string) => boolean;
@@ -145,6 +164,9 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
     target: CommandTarget;
   }>({ open: false, target: 'current' });
   const [dirtyKeys, setDirtyKeys] = useState(() => new Set<string>());
+  const appearance = useQuery(appearanceQueryOptions);
+  const projects = useQuery(applicationQueryOptions());
+  const workspaces = useQuery(workspaceQueryOptions());
   const switching = useRef(false);
   const reloading = useRef(false);
   const restoring = useRef(false);
@@ -153,6 +175,9 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
   const entries = useRef<Record<string, string>>({});
   // Whether the browser is moving through history rather than navigating.
   const traversing = useRef(false);
+  // Whether the navigation being resolved added a history entry. Redirects
+  // replace the entry after, so they keep it.
+  const pushing = useRef(false);
   // Set at once, so a navigation started right after knows its tab, and
   // so each change can be stored with the latest of both.
   const currentRef = useRef(currentId);
@@ -202,10 +227,14 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
     }
 
     // The address bar names the current tab's resource, which may have
-    // changed since the tabs were stored.
+    // changed since the tabs were stored. A stored tab that shows it is the
+    // current one, so the address never takes a second tab.
     const href = tabHref(current.href);
     const id =
-      stored.tabs.find((tab) => tab.id === stored.current)?.id ?? createTabId();
+      stored.tabs.find((tab) => resourceKey(tab.href) === resourceKey(href))
+        ?.id ??
+      stored.tabs.find((tab) => tab.id === stored.current)?.id ??
+      createTabId();
     updateTabs(() =>
       stored.tabs.some((tab) => tab.id === id)
         ? stored.tabs.map((tab) => (tab.id === id ? { id, href } : tab))
@@ -243,6 +272,93 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
     const id = key ? entries.current[key] : undefined;
 
     return id && tabsRef.current.some((tab) => tab.id === id) ? id : undefined;
+  }
+
+  /** Another open tab that shows the resource at `href`, if any. */
+  function showingTab(href: string) {
+    const key = resourceKey(href);
+    const current = tabsRef.current.find(
+      (tab) => tab.id === currentRef.current,
+    );
+
+    // A change within the current tab's resource stays in it.
+    if (current && resourceKey(current.href) === key) {
+      return undefined;
+    }
+
+    return tabsRef.current.find((tab) => resourceKey(tab.href) === key)?.id;
+  }
+
+  /**
+   * Where links to `href` open: the project's choice, else its workspace's,
+   * else the person's own.
+   */
+  function linkTargetOf(href: string) {
+    const resource = tabResource(href);
+    const project =
+      'projectId' in resource
+        ? projects.data?.find((item) => item.id === resource.projectId)
+        : undefined;
+    // A project carries its workspace's choice, since people it is shared
+    // with cannot list that workspace.
+    const workspace =
+      resource.kind === 'workspace'
+        ? workspaces.data?.find((item) => item.id === resource.workspaceId)
+        : undefined;
+
+    return defaultLinkTarget({
+      project: project?.linkTarget ?? null,
+      workspace: project
+        ? project.workspaceLinkTarget
+        : (workspace?.linkTarget ?? null),
+      user: appearance.data?.linkTarget ?? defaultAppearance.linkTarget,
+    });
+  }
+
+  /**
+   * Whether navigating to `href` leaves the current tab for a new one: it
+   * leads to another resource, which opens links in a new tab.
+   */
+  function opensNewTab(href: string) {
+    const current = tabsRef.current.find(
+      (tab) => tab.id === currentRef.current,
+    );
+
+    if (!current || resourceKey(current.href) === resourceKey(href)) {
+      return false;
+    }
+
+    return linkTargetOf(href) === 'new';
+  }
+
+  /**
+   * The tab other than the current one that a finished navigation belongs
+   * to. Back and Forward return to the tab that showed the entry. Other
+   * navigation goes to the tab that shows its resource, else to a new tab
+   * when the resource opens links in one, else stays in the current tab;
+   * the current tab keeps what it showed when it does not. Switching tabs
+   * has already chosen the tab.
+   */
+  function navigationTab(href: string, state: EntryState) {
+    if (traversing.current) {
+      return entryTab(state);
+    }
+
+    if (switching.current) {
+      return undefined;
+    }
+
+    const showing = showingTab(href);
+
+    if (showing) {
+      return showing;
+    }
+
+    if (pushing.current && opensNewTab(href)) {
+      return createTabId();
+    }
+
+    return undefined;
   }
 
   /** Records that the current tab shows a history entry. */
@@ -288,22 +404,35 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
     }
 
     const href = tabHref(current.href);
-    // Back and Forward return to the tab that showed the entry. Other
-    // navigation stays in the current tab, even when it keeps the entry.
-    const owner = traversing.current ? entryTab(current.state) : undefined;
-    const id = owner ?? currentRef.current ?? createTabId();
+    const previousId = currentRef.current;
+    const id =
+      navigationTab(href, current.state) ?? currentRef.current ?? createTabId();
     traversing.current = false;
+    pushing.current = false;
 
     if (currentRef.current !== id) {
       setCurrent(id);
     }
 
     remember(current.state);
-    updateTabs((previous) =>
-      previous.some((tab) => tab.id === id)
-        ? previous.map((tab) => (tab.id === id ? { id, href } : tab))
-        : [...previous, { id, href }],
-    );
+    updateTabs((previous) => {
+      if (previous.some((tab) => tab.id === id)) {
+        return previous.map((tab) => (tab.id === id ? { id, href } : tab));
+      }
+
+      // A new tab opens after the one the navigation started in.
+      const index = previous.findIndex((tab) => tab.id === previousId);
+
+      if (index === -1) {
+        return [...previous, { id, href }];
+      }
+
+      return [
+        ...previous.slice(0, index + 1),
+        { id, href },
+        ...previous.slice(index + 1),
+      ];
+    });
 
     if (tabProject(current.pathname)) {
       setRecent((previous) =>
@@ -324,6 +453,14 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
       router.history.subscribe(({ action }) => {
         traversing.current =
           action.type !== 'PUSH' && action.type !== 'REPLACE';
+
+        if (action.type === 'PUSH') {
+          pushing.current = true;
+        }
+
+        if (traversing.current) {
+          pushing.current = false;
+        }
       }),
     [router],
   );
@@ -361,7 +498,19 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
   }
 
   async function navigate(href: string) {
-    switching.current = true;
+    await go(href, true);
+  }
+
+  async function follow(href: string) {
+    await go(href, false);
+  }
+
+  /**
+   * Shows `href`, as a switch between tabs that has chosen its tab, or as a
+   * navigation that lets `resolve` choose one.
+   */
+  async function go(href: string, switchingTabs: boolean) {
+    switching.current = switchingTabs;
     traversing.current = false;
 
     // A tab's href is its whole location. Naming each current search key the
@@ -384,6 +533,29 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
   }
 
   async function openTab(href: string) {
+    const key = resourceKey(href);
+    const open = tabsRef.current.find((tab) => resourceKey(tab.href) === key);
+
+    // A resource is shown by one tab, so opening it again shows that tab.
+    // A link that asks for more than the resource, such as a panel or the
+    // workspace editor, shows it there; a bare link leaves the tab as it
+    // was. The link itself says so: a tab's saved address leaves out
+    // passing state like panels.
+    if (open) {
+      const url = new URL(href, window.location.origin);
+
+      if (!url.search && !url.hash) {
+        await select(open.id);
+
+        return;
+      }
+
+      setCurrent(open.id);
+      await navigate(href);
+
+      return;
+    }
+
     const tab = { id: createTabId(), href: tabHref(href) };
     const index = tabsRef.current.findIndex(
       (item) => item.id === currentRef.current,
@@ -500,13 +672,18 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
           updatePageSession(projectId, pageId, { selection });
         },
         navigate,
+        follow,
         openTab,
         select,
-        isSwitching: () => {
+        isSwitching: (href) => {
           // During Back and Forward, the browser is already on the entry.
           const owner = entryTab(window.history.state);
 
-          return switching.current || (!!owner && owner !== currentRef.current);
+          return (
+            switching.current ||
+            (!!owner && owner !== currentRef.current) ||
+            (!traversing.current && (!!showingTab(href) || opensNewTab(href)))
+          );
         },
         discardProject,
         isLastOfProject,

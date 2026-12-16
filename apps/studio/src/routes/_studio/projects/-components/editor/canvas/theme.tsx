@@ -1,24 +1,25 @@
+import { getRouteApi } from '@tanstack/react-router';
 import {
   colorVariable,
   type ProjectTheme,
   type SizeClass,
   type ThemeScheme,
 } from '@texivora/kernel';
-import { type CSSProperties, createContext, type ReactNode, use } from 'react';
+import {
+  type CSSProperties,
+  createContext,
+  type ReactNode,
+  use,
+  useMemo,
+} from 'react';
+import { type CanvasTheme, sizeClassTheme } from '../../../-utils/canvas-theme';
 import { defaultScheme, useProjectTheme } from '../../../-utils/theme';
 
-type CanvasTheme = {
-  /** The theme canvases draw with: the draft while there is one. */
-  theme: ProjectTheme | undefined;
-  /** The saved theme, which publishing uses. */
-  saved: ProjectTheme | undefined;
-  scheme: ThemeScheme;
-  /** The size class canvases show, or undefined for each app's base. */
-  size: SizeClass | undefined;
-};
+const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
 const CanvasThemeContext = createContext<CanvasTheme>({
   theme: undefined,
+  projectTheme: undefined,
   saved: undefined,
   scheme: 'light',
   size: undefined,
@@ -28,23 +29,16 @@ const CanvasThemeContext = createContext<CanvasTheme>({
  * Gives every canvas in a project its theme, with the draft while there is
  * one, in the chosen scheme or the site's own, and the size class to show.
  */
-export function ProjectCanvasTheme({
-  projectId,
-  scheme,
-  size,
-  children,
-}: {
-  projectId: string;
-  scheme: ThemeScheme | undefined;
-  size: SizeClass | undefined;
-  children: ReactNode;
-}) {
+export function ProjectCanvasTheme({ children }: { children: ReactNode }) {
+  const { projectId } = projectRoute.useParams();
+  const { scheme, size } = projectRoute.useSearch();
   const { theme, saved } = useProjectTheme(projectId);
 
   return (
     <CanvasThemeContext
       value={{
         theme,
+        projectTheme: theme,
         saved: saved.data?.theme,
         scheme: scheme ?? defaultScheme(theme?.colorScheme),
         size,
@@ -57,6 +51,31 @@ export function ProjectCanvasTheme({
 
 export function useCanvasTheme() {
   return use(CanvasThemeContext);
+}
+
+/**
+ * Draws one page with the theme as a size class shows it: while `adapting`,
+ * its spacing tokens and text styles shrink as they do on the published page.
+ * It starts from the project's theme, not the one around it, because a page
+ * drawn inside another page's editor must not adapt twice or inherit an
+ * adaptation it turned off.
+ */
+export function SizeClassCanvasTheme({
+  size,
+  adapting,
+  children,
+}: {
+  size: SizeClass;
+  adapting: boolean;
+  children: ReactNode;
+}) {
+  const canvas = useCanvasTheme();
+  const value = useMemo(
+    () => sizeClassTheme(canvas, size, adapting),
+    [canvas, adapting, size],
+  );
+
+  return <CanvasThemeContext value={value}>{children}</CanvasThemeContext>;
 }
 
 /**

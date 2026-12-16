@@ -398,3 +398,236 @@ it('saves default canvas views for owned workspaces and projects, with an audit 
       .where(eq(auditEvents.operation, 'workspace.canvas_view_changed')),
   ).toHaveLength(1);
 });
+
+it('saves where links open for owned workspaces and projects, with an audit record', async () => {
+  const owner = createProjects(db, ownerId);
+  const management = createManagement(db, ownerId);
+  const project = await owner.createProject(workspaceId, {
+    name: 'Link targets',
+    description: '',
+    start: 'website',
+  });
+  expect(
+    (await owner.listProjects()).find((item) => item.id === project.id),
+  ).toMatchObject({ linkTarget: null });
+
+  await management.setLinkTarget(workspaceId, 'new');
+  await owner.setLinkTarget(project.id, 'current');
+  expect(
+    (await management.listWorkspaces()).find(
+      (workspace) => workspace.id === workspaceId,
+    ),
+  ).toMatchObject({ linkTarget: 'new' });
+  // A client the project is shared with cannot list the workspace, so its
+  // choice comes with each project.
+  expect(
+    (await createProjects(db, clientId).listProjects()).find(
+      (item) => item.id === legacyId,
+    ),
+  ).toMatchObject({ linkTarget: null, workspaceLinkTarget: 'new' });
+  expect(
+    (await createManagement(db, clientId).listWorkspaces()).map(
+      (workspace) => workspace.id,
+    ),
+  ).not.toContain(workspaceId);
+  expect(
+    (await owner.listProjects()).find((item) => item.id === project.id),
+  ).toMatchObject({ linkTarget: 'current' });
+
+  await owner.setLinkTarget(project.id, null);
+  await management.setLinkTarget(workspaceId, null);
+  expect(
+    (await owner.listProjects()).find((item) => item.id === project.id),
+  ).toMatchObject({ linkTarget: null });
+  await expect(
+    createProjects(db, clientId).setLinkTarget(legacyId, 'new'),
+  ).rejects.toThrow();
+  await expect(
+    createManagement(db, strangerId).setLinkTarget(workspaceId, 'new'),
+  ).rejects.toThrow();
+  expect(
+    await db
+      .select({ operation: auditEvents.operation })
+      .from(auditEvents)
+      .where(eq(auditEvents.applicationId, project.id)),
+  ).toEqual(
+    expect.arrayContaining([{ operation: 'project.link_target_changed' }]),
+  );
+  expect(
+    await db
+      .select({ operation: auditEvents.operation })
+      .from(auditEvents)
+      .where(eq(auditEvents.operation, 'workspace.link_target_changed')),
+  ).toHaveLength(2);
+});
+
+it('copies a web app into a mobile app with its pages linked to each other', async () => {
+  const owner = createProjects(db, ownerId);
+  const pages = createPages(db, ownerId);
+  const project = await owner.createProject(workspaceId, {
+    name: 'Copied app',
+    description: '',
+    start: 'website',
+  });
+  const about = await pages.createPage(project.id, project.id, 'About');
+  const home = await pages.getPage(project.id, project.id, project.id);
+  await pages.savePage(project.id, project.id, project.id, 1, {
+    name: 'Home',
+    slug: 'home',
+    document: {
+      ...home.document,
+      nodes: [
+        ...home.document.nodes,
+        {
+          id: 'link',
+          parentId: home.document.nodes[0]!.id,
+          type: 'text',
+          text: 'About us',
+          variant: 'paragraph',
+          width: { mode: 'fill' },
+          height: { mode: 'hug' },
+          action: { type: 'navigate', pageId: about.id },
+        },
+      ],
+    },
+  });
+
+  await expect(
+    createProjects(db, clientId).copyPart(project.id, {
+      sourcePartId: project.id,
+      kind: 'mobile',
+    }),
+  ).rejects.toThrow();
+  await expect(
+    owner.copyPart(project.id, { sourcePartId: legacyId, kind: 'mobile' }),
+  ).rejects.toThrow();
+
+  const { part, notes } = await owner.copyPart(project.id, {
+    sourcePartId: project.id,
+    kind: 'mobile',
+  });
+
+  expect(part).toMatchObject({ kind: 'mobile', name: 'Mobile app' });
+  expect(notes).toEqual([]);
+  // The copies keep the source app's order, names and slugs.
+  const copies = await pages.listPages(project.id, part.id);
+  const sources = await pages.listPages(project.id, project.id);
+  expect(copies.map((page) => [page.name, page.slug])).toEqual(
+    sources.map((page) => [page.name, page.slug]),
+  );
+  expect(copies.map((page) => page.slug).sort()).toEqual(['home', null]);
+  const copiedHomeId = copies.find((page) => page.name === 'Home')!.id;
+  const copiedAboutId = copies.find((page) => page.name === 'About')!.id;
+  const copiedHome = await pages.getPage(project.id, part.id, copiedHomeId);
+  expect(pageFrame(copiedHome.document)).toBe('phone');
+  expect(
+    copiedHome.document.nodes.find((node) => node.id === 'link')!.action,
+  ).toEqual({ type: 'navigate', pageId: copiedAboutId });
+  // The original keeps its own pages, and the copy gets no site target.
+  expect(
+    (
+      await pages.getPage(project.id, project.id, project.id)
+    ).document.nodes.find((node) => node.id === 'link')!.action,
+  ).toEqual({ type: 'navigate', pageId: about.id });
+  expect(
+    await db.select().from(partTargets).where(eq(partTargets.partId, part.id)),
+  ).toEqual([]);
+  expect(
+    await db
+      .select({ operation: auditEvents.operation })
+      .from(auditEvents)
+      .where(
+        and(
+          eq(auditEvents.applicationId, project.id),
+          eq(auditEvents.operation, 'part.copied'),
+        ),
+      ),
+  ).toHaveLength(1);
+});
+
+it('refuses to copy an app from a project the owner does not own', async () => {
+  const owner = createProjects(db, ownerId);
+  const ownProject = await owner.createProject(workspaceId, {
+    name: 'Copy target',
+    description: '',
+    start: 'website',
+  });
+  const strangerWorkspace = await createManagement(
+    db,
+    strangerId,
+  ).saveWorkspace({ name: 'Another owner' });
+  const strangerProject = await createProjects(db, strangerId).createProject(
+    strangerWorkspace.id,
+    { name: 'Not yours', description: '', start: 'website' },
+  );
+  const parts = async () =>
+    db
+      .select()
+      .from(projectParts)
+      .where(eq(projectParts.applicationId, ownProject.id));
+  const before = await parts();
+
+  // The source app belongs to another owner's workspace.
+  await expect(
+    owner.copyPart(ownProject.id, {
+      sourcePartId: strangerProject.id,
+      kind: 'mobile',
+    }),
+  ).rejects.toMatchObject({ code: 'access_denied' });
+  // Nor can that owner copy into a project they do not own.
+  await expect(
+    createProjects(db, strangerId).copyPart(ownProject.id, {
+      sourcePartId: ownProject.id,
+      kind: 'mobile',
+    }),
+  ).rejects.toMatchObject({ code: 'access_denied' });
+  expect(await parts()).toEqual(before);
+});
+
+it('creates nothing when a copied page would outgrow the page size limit', async () => {
+  const owner = createProjects(db, ownerId);
+  const pages = createPages(db, ownerId);
+  const project = await owner.createProject(workspaceId, {
+    name: 'Large page',
+    description: '',
+    start: 'website',
+  });
+  const home = await pages.getPage(project.id, project.id, project.id);
+  const root = home.document.nodes[0]!;
+  // Wide text phones draw filling the screen, so the copy needs an override
+  // for each to stay wide on desktops.
+  const withText = (length: number) => ({
+    ...home.document,
+    nodes: [
+      root,
+      ...Array.from({ length: 99 }, (_, index) => ({
+        id: `text-${index}`,
+        parentId: root.id,
+        type: 'text' as const,
+        text: 'x'.repeat(length),
+        variant: 'paragraph' as const,
+        width: { mode: 'fixed' as const, value: 900 },
+        height: { mode: 'hug' as const },
+      })),
+    ],
+  });
+  let length = 1000;
+
+  while (JSON.stringify(withText(length + 10)).length < 129000) {
+    length += 10;
+  }
+
+  await pages.savePage(project.id, project.id, project.id, 1, {
+    name: 'Home',
+    document: withText(length),
+  });
+  await expect(
+    owner.copyPart(project.id, { sourcePartId: project.id, kind: 'mobile' }),
+  ).rejects.toMatchObject({ _tag: 'InvalidInputError' });
+  expect(
+    await db
+      .select()
+      .from(projectParts)
+      .where(eq(projectParts.applicationId, project.id)),
+  ).toHaveLength(1);
+});

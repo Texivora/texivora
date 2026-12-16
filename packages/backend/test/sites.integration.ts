@@ -9,6 +9,7 @@ import {
 } from '@texivora/database/schema';
 import {
   createPageDocument,
+  type PageDocument,
   releaseKey,
   type StartingPoint,
 } from '@texivora/kernel';
@@ -17,6 +18,7 @@ import { strFromU8, unzipSync } from 'fflate';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
 import {
+  createAssets,
   createManagement,
   createPages,
   createProjects,
@@ -29,11 +31,12 @@ const runtime = new Miniflare(
     script: 'export default { fetch() { return new Response("test"); } }',
     compatibilityDate: '2026-11-30',
     d1Databases: ['DB'],
-    r2Buckets: ['SITES'],
+    r2Buckets: ['SITES', 'IMAGES'],
   }),
 );
 const binding = await runtime.getD1Database('DB');
 const bucket = (await runtime.getR2Bucket('SITES')) as unknown as R2Bucket;
+const images = (await runtime.getR2Bucket('IMAGES')) as unknown as R2Bucket;
 const { db } = createDatabase(binding);
 
 beforeAll(async () => {
@@ -81,7 +84,8 @@ async function fixture(start: StartingPoint = 'web-app-with-backend') {
     ownerId,
     executionId,
     pages: createPages(db, ownerId),
-    owner: createSites(db, ownerId, bucket, executionId),
+    owner: createSites(db, ownerId, bucket, executionId, images),
+    assets: createAssets(db, ownerId, images),
     client: createSites(db, clientId, bucket),
   };
 }
@@ -115,7 +119,7 @@ it('publishes saved pages to the bucket and records the release', async () => {
 
   expect(published).toMatchObject({
     siteSlug: site,
-    release: { number: 1, rendererVersion: 9, documentVersion: 7 },
+    release: { number: 1, rendererVersion: 12, documentVersion: 9 },
   });
   const { id } = published.release;
   const index = await body(releaseKey(project.id, id, 'index.html'));
@@ -553,10 +557,22 @@ it("reads a release's published files for preview, only for its owners", async (
   await expect(
     client.readRelease(project.id, project.id, release.id),
   ).rejects.toThrow();
+  const image = `${crypto.randomUUID()}.png`;
+  await expect(
+    client.readReleaseImage(project.id, project.id, release.id, image),
+  ).rejects.toThrow();
 
   const other = await fixture();
   await expect(
     other.owner.readRelease(other.project.id, other.project.id, release.id),
+  ).rejects.toThrow();
+  await expect(
+    other.owner.readReleaseImage(
+      other.project.id,
+      other.project.id,
+      release.id,
+      image,
+    ),
   ).rejects.toThrow();
 });
 
@@ -656,4 +672,165 @@ it('records no unpublish when an archived Web app was never published', async ()
     .where(eq(auditEvents.applicationId, project.id));
   expect(operations).toContainEqual({ operation: 'part.archived' });
   expect(operations).not.toContainEqual({ operation: 'project.unpublished' });
+});
+
+// A 2×1 PNG.
+const png = Uint8Array.from(
+  atob(
+    'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP4z8DAwMDAwAAADQEB/pVY9iEAAAAASUVORK5CYII=',
+  ),
+  (character) => character.charCodeAt(0),
+);
+
+function withImage(assetId: string): PageDocument {
+  const document = createPageDocument();
+  document.nodes.push({
+    id: 'photo',
+    parentId: 'root',
+    type: 'image',
+    assetId,
+    alt: 'The team',
+    fit: 'cover',
+    width: { mode: 'fixed', value: 300 },
+    height: { mode: 'fixed', value: 150 },
+  });
+
+  return document;
+}
+
+it('publishes a copy of each image the pages show, which outlives the library', async () => {
+  const { owner, assets, pages, project } = await fixture();
+  const image = await assets.uploadAsset(project.id, {
+    name: 'Team',
+    bytes: png,
+    contentType: 'image/png',
+    width: 2,
+    height: 1,
+  });
+  // An image no page shows stays out of the release.
+  await assets.uploadAsset(project.id, {
+    name: 'Unused',
+    bytes: png,
+    contentType: 'image/png',
+    width: 2,
+    height: 1,
+  });
+  await pages.savePage(project.id, project.id, project.id, 1, {
+    name: 'Home',
+    document: withImage(image.id),
+  });
+  const { release } = await owner.publish(project.id, project.id, {
+    siteSlug: slug(),
+  });
+  const path = `_site/images/${image.id}.png`;
+  const copy = await bucket.get(releaseKey(project.id, release.id, path));
+
+  expect(copy?.httpMetadata?.contentType).toBe('image/png');
+  expect(new Uint8Array(await copy!.arrayBuffer())).toEqual(png);
+  expect(
+    await body(releaseKey(project.id, release.id, 'index.html')),
+  ).toContain(`<img class="i1" src="/${path}" alt="The team"`);
+  expect(
+    (
+      await bucket.list({
+        prefix: releaseKey(project.id, release.id, '_site/images/'),
+      })
+    ).objects,
+  ).toHaveLength(1);
+  expect(release.size).toBeGreaterThan(png.byteLength);
+
+  // The library keeps an image a saved page shows.
+  await expect(assets.deleteAsset(project.id, image.id)).rejects.toMatchObject({
+    code: 'asset_in_use',
+    details: { pages: ['Home'] },
+  });
+  // The library names the pages that show each image.
+  const usedOn = Object.fromEntries(
+    (await assets.listAssets(project.id)).map((asset) => [
+      asset.name,
+      asset.usedOn,
+    ]),
+  );
+  expect(usedOn).toEqual({
+    Team: [
+      expect.objectContaining({
+        page: 'Home',
+        partId: project.id,
+        pageId: expect.any(String),
+        archived: false,
+      }),
+    ],
+    Unused: [],
+  });
+
+  // Once no page shows it, it can go, and the release keeps its copy.
+  await pages.savePage(project.id, project.id, project.id, 2, {
+    name: 'Home',
+    document: createPageDocument(),
+  });
+  expect(
+    (await assets.listAssets(project.id)).every(
+      (asset) => asset.usedOn.length === 0,
+    ),
+  ).toBe(true);
+  await assets.deleteAsset(project.id, image.id);
+  expect(
+    await bucket.head(releaseKey(project.id, release.id, path)),
+  ).not.toBeNull();
+  // Its preview reads the release's copy, for the project's owners only.
+  const read = await owner.readReleaseImage(
+    project.id,
+    project.id,
+    release.id,
+    `${image.id}.png`,
+  );
+  expect(new Uint8Array(await read!.arrayBuffer())).toEqual(png);
+  expect(
+    await owner.readReleaseImage(
+      project.id,
+      project.id,
+      release.id,
+      `${crypto.randomUUID()}.png`,
+    ),
+  ).toBeNull();
+});
+
+it('names the pages showing an image the library no longer has', async () => {
+  const { owner, pages, project } = await fixture();
+  await pages.savePage(project.id, project.id, project.id, 1, {
+    name: 'Home',
+    document: withImage(crypto.randomUUID()),
+  });
+
+  await expect(
+    owner.publish(project.id, project.id, { siteSlug: slug() }),
+  ).rejects.toMatchObject({
+    code: 'image_missing',
+    details: { pages: ['Home'] },
+  });
+});
+
+it("never publishes another project's image", async () => {
+  const first = await fixture();
+  const second = await fixture();
+  const image = await first.assets.uploadAsset(first.project.id, {
+    name: 'Private',
+    bytes: png,
+    contentType: 'image/png',
+    width: 2,
+    height: 1,
+  });
+  await second.pages.savePage(
+    second.project.id,
+    second.project.id,
+    second.project.id,
+    1,
+    { name: 'Home', document: withImage(image.id) },
+  );
+
+  await expect(
+    second.owner.publish(second.project.id, second.project.id, {
+      siteSlug: slug(),
+    }),
+  ).rejects.toMatchObject({ code: 'image_missing' });
 });

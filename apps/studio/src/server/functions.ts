@@ -4,6 +4,7 @@ import {
   getAppearanceInput,
   getApplicationAccessInput,
   getApplicationInput,
+  getAssetInput,
   getInvitationInput,
   getPageInput,
   getPartInput,
@@ -41,6 +42,9 @@ export const createProject = createServerFn({ method: 'POST' })
 export const addPart = createServerFn({ method: 'POST' })
   .validator(getPartInput('add'))
   .handler(({ data }) => getOperations().parts.add(data));
+export const copyPart = createServerFn({ method: 'POST' })
+  .validator(getPartInput('copy'))
+  .handler(({ data }) => getOperations().parts.copy(data));
 export const archivePart = createServerFn({ method: 'POST' })
   .validator(getPartInput('archive'))
   .handler(({ data }) => getOperations().parts.archive(data));
@@ -53,6 +57,9 @@ export const renamePart = createServerFn({ method: 'POST' })
 export const setProjectCanvasView = createServerFn({ method: 'POST' })
   .validator(getProjectInput('canvasView'))
   .handler(({ data }) => getOperations().projects.canvasView(data));
+export const setProjectLinkTarget = createServerFn({ method: 'POST' })
+  .validator(getProjectInput('linkTarget'))
+  .handler(({ data }) => getOperations().projects.linkTarget(data));
 export const publishSite = createServerFn({ method: 'POST' })
   .validator(getSiteInput('publish'))
   .handler(({ data }) => getOperations().sites.publish(data));
@@ -81,6 +88,12 @@ export const getTheme = createServerFn({ method: 'GET' })
 export const saveTheme = createServerFn({ method: 'POST' })
   .validator(getThemeInput('save'))
   .handler(({ data }) => getOperations().themes.save(data));
+export const listAssets = createServerFn({ method: 'GET' })
+  .validator(getAssetInput('list'))
+  .handler(({ data }) => getOperations().assets.list(data));
+export const deleteAsset = createServerFn({ method: 'POST' })
+  .validator(getAssetInput('delete'))
+  .handler(({ data }) => getOperations().assets.delete(data));
 export const saveAppearance = createServerFn({ method: 'POST' })
   .validator(getAppearanceInput('save'))
   .handler(({ data }) => getOperations().appearance.save(data));
@@ -112,6 +125,9 @@ export const searchApplicationSettings = createServerFn({ method: 'GET' })
 export const setWorkspaceCanvasView = createServerFn({ method: 'POST' })
   .validator(getWorkspaceInput('canvasView'))
   .handler(({ data }) => getOperations().workspaces.canvasView(data));
+export const setWorkspaceLinkTarget = createServerFn({ method: 'POST' })
+  .validator(getWorkspaceInput('linkTarget'))
+  .handler(({ data }) => getOperations().workspaces.linkTarget(data));
 export const saveWorkspace = createServerFn({ method: 'POST' })
   .validator(getWorkspaceInput('save'))
   .handler(({ data }) => getOperations().workspaces.save(data));

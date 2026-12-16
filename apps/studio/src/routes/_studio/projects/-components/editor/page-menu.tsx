@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router';
+import { getRouteApi, Link } from '@tanstack/react-router';
 import {
   ContextMenu,
   ContextMenuContent,
@@ -9,21 +9,22 @@ import { Plus, Trash2 } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { PageDeletion } from './page-deletion';
 
+const projectRoute = getRouteApi('/_studio/projects/$projectId');
+
 export function PageMenu({
-  projectId,
   partId,
   page,
   count,
   onDeleted,
   children,
 }: {
-  projectId: string;
   partId: string;
   page?: { id: string; name: string; revision: number };
   count: number;
   onDeleted: (id: string, remaining: string) => void;
   children: ReactNode;
 }) {
+  const { projectId } = projectRoute.useParams();
   const [confirm, setConfirm] = useState(false);
 
   return (

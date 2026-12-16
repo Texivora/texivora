@@ -1,5 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
-import { useNavigate } from '@tanstack/react-router';
+import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import {
   DropdownMenu,
@@ -11,19 +11,20 @@ import { ChevronDown, File, Plus } from 'lucide-react';
 import type { ReactNode } from 'react';
 import { pagesQueryOptions } from '../../-utils/pages';
 
+const projectRoute = getRouteApi('/_studio/projects/$projectId');
+
 export function PageSwitcher({
-  projectId,
   partId,
   pageId,
   onSelect,
   children,
 }: {
-  projectId: string;
   partId: string;
   pageId: string;
   onSelect: (id: string) => void;
   children: ReactNode;
 }) {
+  const { projectId } = projectRoute.useParams();
   const pages = useQuery(pagesQueryOptions(projectId, partId));
   const navigate = useNavigate();
 

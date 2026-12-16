@@ -17,182 +17,199 @@ import {
   TooltipTrigger,
 } from '@texivora/ui/components/tooltip';
 import { ChevronRight, Plus, Trash2 } from 'lucide-react';
-import { setWorkspaceCanvasView } from '../../../server/functions';
+import {
+  setWorkspaceCanvasView,
+  setWorkspaceLinkTarget,
+} from '../../../server/functions';
 import { WorkspaceAvatar } from '../-components/navigation/workspace-avatar';
 import { NewProjectLink } from '../-components/projects/creation/link';
 import { ApplicationIcon } from '../-components/projects/icon';
-import { workspaceQueryOptions } from '../-utils/queries';
+import {
+  applicationQueryOptions,
+  workspaceQueryOptions,
+} from '../-utils/queries';
 import { WorkspaceForm } from '../workspaces/-components/form';
 import { WorkspaceImageEditor } from '../workspaces/-components/image-editor';
 import { CanvasViewSetting } from './canvas-view';
 import { SettingsFilter } from './filter';
 import { WorkspacesSettingsLayout } from './layout';
 import { SettingsLink } from './link';
+import { LinkTargetSetting } from './link-target';
 import { settingsWorkspaceQueryOptions } from './queries';
-import { useSettings } from './use-settings';
+import { useSettings, useSettingsWorkspace } from './use-settings';
 
-export function WorkspaceSettings() {
-  const {
-    isDetail,
-    selected: workspace,
-    workspaces,
-    applications,
-    settingsQuery,
-  } = useSettings();
-
+/** One of your workspaces: its details, look, canvas and projects. */
+export function WorkspaceDetailSettings() {
+  const workspace = useSettingsWorkspace();
+  const { applications } = useSettings();
   const queryClient = useQueryClient();
+
+  return (
+    <WorkspacesSettingsLayout
+      title={workspace.name}
+      description='Make this workspace your own. Changes apply to everyone with access.'
+    >
+      <SettingsSection aria-labelledby='workspace-general'>
+        <SettingsTitle id='workspace-general'>General</SettingsTitle>
+        <WorkspaceForm key={workspace.id} />
+      </SettingsSection>
+      <SettingsSection aria-labelledby='workspace-brand'>
+        <SettingsTitle id='workspace-brand'>Appearance</SettingsTitle>
+        <WorkspaceImageEditor />
+      </SettingsSection>
+      <SettingsSection aria-labelledby='workspace-canvas'>
+        <SettingsTitle id='workspace-canvas'>Canvas</SettingsTitle>
+        <CanvasViewSetting
+          id='workspace-canvas-view'
+          value={workspace.canvasView}
+          inheritLabel="Each person's default"
+          onSave={async (canvasView) => {
+            await setWorkspaceCanvasView({
+              data: { id: workspace.id, canvasView },
+            });
+            await queryClient.invalidateQueries({
+              queryKey: workspaceQueryOptions().queryKey,
+            });
+          }}
+        >
+          The view pages in this workspace open in. A project can choose its
+          own.
+        </CanvasViewSetting>
+      </SettingsSection>
+      <SettingsSection aria-labelledby='workspace-tabs'>
+        <SettingsTitle id='workspace-tabs'>Tabs</SettingsTitle>
+        <LinkTargetSetting
+          id='workspace-link-target'
+          value={workspace.linkTarget}
+          inheritLabel="Each person's default"
+          onSave={async (linkTarget) => {
+            await setWorkspaceLinkTarget({
+              data: { id: workspace.id, linkTarget },
+            });
+            // Projects carry their workspace's choice, so links to them
+            // read it from the project list.
+            await Promise.all([
+              queryClient.invalidateQueries({
+                queryKey: workspaceQueryOptions().queryKey,
+              }),
+              queryClient.invalidateQueries({
+                queryKey: applicationQueryOptions().queryKey,
+              }),
+            ]);
+          }}
+        >
+          The tab links in this workspace open in. A project can choose its own.
+        </LinkTargetSetting>
+      </SettingsSection>
+      <SettingsSection aria-labelledby='workspace-projects'>
+        <div className='flex items-center justify-between'>
+          <SettingsTitle id='workspace-projects'>Projects</SettingsTitle>
+          <Tooltip>
+            <TooltipTrigger asChild>
+              <Button variant='ghost' size='icon-sm' asChild>
+                <NewProjectLink
+                  workspaceId={workspace.id}
+                  className='cursor-pointer'
+                >
+                  <Plus className='size-4' />
+                  <span className='sr-only'>New project</span>
+                </NewProjectLink>
+              </Button>
+            </TooltipTrigger>
+            <TooltipContent>
+              <p>New project</p>
+            </TooltipContent>
+          </Tooltip>
+        </div>
+        <SettingsGroup>
+          {applications.isError ? (
+            <div role='alert' className='p-4 text-sm'>
+              Unable to load projects.{' '}
+              <Button
+                variant='link'
+                className='cursor-pointer'
+                onClick={() => void applications.refetch()}
+              >
+                Retry
+              </Button>
+            </div>
+          ) : applications.isPending ? (
+            <p role='status' className='p-4 text-sm text-muted-foreground'>
+              Loading projects…
+            </p>
+          ) : (
+            <>
+              {applications.data
+                .filter((project) => project.workspaceId === workspace.id)
+                .map((project) => (
+                  <SettingsLink
+                    key={project.id}
+                    path={`applications/${project.id}`}
+                    fromWorkspace={workspace.id}
+                    className='group flex cursor-pointer items-center gap-3 p-4 transition-colors hover:bg-accent/60 focus-visible:bg-accent focus-visible:outline-none'
+                  >
+                    <ApplicationIcon
+                      name={project.name}
+                      url={project.icon.url}
+                      monogramColor={project.icon.monogramColor}
+                      className='size-8 shrink-0 text-xs'
+                    />
+                    <span className='min-w-0 flex-1 truncate text-sm font-medium'>
+                      {project.name}
+                    </span>
+                    <ChevronRight
+                      aria-hidden='true'
+                      className='size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5'
+                    />
+                  </SettingsLink>
+                ))}
+              {!applications.data.some(
+                (project) => project.workspaceId === workspace.id,
+              ) && (
+                <p className='p-4 text-sm text-muted-foreground'>
+                  No projects in this workspace yet.
+                </p>
+              )}
+            </>
+          )}
+        </SettingsGroup>
+      </SettingsSection>
+      <SettingsSection aria-labelledby='workspace-danger'>
+        <SettingsTitle id='workspace-danger'>Access and deletion</SettingsTitle>
+        <SettingsGroup>
+          <SettingsRow>
+            <div className='space-y-1'>
+              <h4 className='text-sm font-medium'>Delete workspace</h4>
+              <p className='text-sm text-muted-foreground'>
+                Revoke access to this workspace and all its projects.
+              </p>
+            </div>
+            <div className='flex sm:justify-end'>
+              <Button variant='destructive' asChild>
+                <Link
+                  to='/workspaces/$workspaceId'
+                  params={{ workspaceId: workspace.id }}
+                  search={{ panel: 'delete' }}
+                >
+                  <Trash2 />
+                  Delete workspace
+                </Link>
+              </Button>
+            </div>
+          </SettingsRow>
+        </SettingsGroup>
+      </SettingsSection>
+    </WorkspacesSettingsLayout>
+  );
+}
+
+/** Your workspaces, filtered by name. */
+export function WorkspaceListSettings() {
+  const { workspaces, applications, settingsQuery } = useSettings();
   const results = useQuery({
     ...settingsWorkspaceQueryOptions(settingsQuery),
-    enabled: !isDetail,
     placeholderData: keepPreviousData,
   });
-
-  if (isDetail) {
-    if (!workspace) {
-      return (
-        <WorkspacesSettingsLayout
-          title='Workspace unavailable'
-          description='This workspace is unavailable or you do not have access.'
-        />
-      );
-    }
-
-    return (
-      <WorkspacesSettingsLayout
-        title={workspace.name}
-        description='Make this workspace your own. Changes apply to everyone with access.'
-      >
-        <SettingsSection aria-labelledby='workspace-general'>
-          <SettingsTitle id='workspace-general'>General</SettingsTitle>
-          <WorkspaceForm key={workspace.id} />
-        </SettingsSection>
-        <SettingsSection aria-labelledby='workspace-brand'>
-          <SettingsTitle id='workspace-brand'>Appearance</SettingsTitle>
-          <WorkspaceImageEditor />
-        </SettingsSection>
-        <SettingsSection aria-labelledby='workspace-canvas'>
-          <SettingsTitle id='workspace-canvas'>Canvas</SettingsTitle>
-          <CanvasViewSetting
-            id='workspace-canvas-view'
-            value={workspace.canvasView}
-            inheritLabel="Each person's default"
-            onSave={async (canvasView) => {
-              await setWorkspaceCanvasView({
-                data: { id: workspace.id, canvasView },
-              });
-              await queryClient.invalidateQueries({
-                queryKey: workspaceQueryOptions().queryKey,
-              });
-            }}
-          >
-            The view pages in this workspace open in. A project can choose its
-            own.
-          </CanvasViewSetting>
-        </SettingsSection>
-        <SettingsSection aria-labelledby='workspace-projects'>
-          <div className='flex items-center justify-between'>
-            <SettingsTitle id='workspace-projects'>Projects</SettingsTitle>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button variant='ghost' size='icon-sm' asChild>
-                  <NewProjectLink
-                    workspaceId={workspace.id}
-                    className='cursor-pointer'
-                  >
-                    <Plus className='size-4' />
-                    <span className='sr-only'>New project</span>
-                  </NewProjectLink>
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent>
-                <p>New project</p>
-              </TooltipContent>
-            </Tooltip>
-          </div>
-          <SettingsGroup>
-            {applications.isError ? (
-              <div role='alert' className='p-4 text-sm'>
-                Unable to load projects.{' '}
-                <Button
-                  variant='link'
-                  className='cursor-pointer'
-                  onClick={() => void applications.refetch()}
-                >
-                  Retry
-                </Button>
-              </div>
-            ) : applications.isPending ? (
-              <p role='status' className='p-4 text-sm text-muted-foreground'>
-                Loading projects…
-              </p>
-            ) : (
-              <>
-                {applications.data
-                  .filter((project) => project.workspaceId === workspace.id)
-                  .map((project) => (
-                    <SettingsLink
-                      key={project.id}
-                      path={`applications/${project.id}`}
-                      fromWorkspace={workspace.id}
-                      className='group flex cursor-pointer items-center gap-3 p-4 transition-colors hover:bg-accent/60 focus-visible:bg-accent focus-visible:outline-none'
-                    >
-                      <ApplicationIcon
-                        name={project.name}
-                        url={project.icon.url}
-                        monogramColor={project.icon.monogramColor}
-                        className='size-8 shrink-0 text-xs'
-                      />
-                      <span className='min-w-0 flex-1 truncate text-sm font-medium'>
-                        {project.name}
-                      </span>
-                      <ChevronRight
-                        aria-hidden='true'
-                        className='size-4 shrink-0 text-muted-foreground transition-transform group-hover:translate-x-0.5'
-                      />
-                    </SettingsLink>
-                  ))}
-                {!applications.data.some(
-                  (project) => project.workspaceId === workspace.id,
-                ) && (
-                  <p className='p-4 text-sm text-muted-foreground'>
-                    No projects in this workspace yet.
-                  </p>
-                )}
-              </>
-            )}
-          </SettingsGroup>
-        </SettingsSection>
-        <SettingsSection aria-labelledby='workspace-danger'>
-          <SettingsTitle id='workspace-danger'>
-            Access and deletion
-          </SettingsTitle>
-          <SettingsGroup>
-            <SettingsRow>
-              <div className='space-y-1'>
-                <h4 className='text-sm font-medium'>Delete workspace</h4>
-                <p className='text-sm text-muted-foreground'>
-                  Revoke access to this workspace and all its projects.
-                </p>
-              </div>
-              <div className='flex sm:justify-end'>
-                <Button variant='destructive' asChild>
-                  <Link
-                    to='/workspaces/$workspaceId'
-                    params={{ workspaceId: workspace.id }}
-                    search={{ panel: 'delete' }}
-                  >
-                    <Trash2 />
-                    Delete workspace
-                  </Link>
-                </Button>
-              </div>
-            </SettingsRow>
-          </SettingsGroup>
-        </SettingsSection>
-      </WorkspacesSettingsLayout>
-    );
-  }
-
   const matches = results.data ?? [];
 
   return (

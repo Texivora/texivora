@@ -8,6 +8,7 @@ import {
 import {
   AccessDeniedError,
   type CanvasView,
+  type LinkTarget,
   workspaceInput,
 } from '@texivora/kernel';
 import { and, asc, eq, inArray, isNull, sql } from 'drizzle-orm';
@@ -56,6 +57,7 @@ const makeWorkspaces = Effect.gen(function* () {
           name: workspaces.name,
           imageKey: workspaces.imageKey,
           canvasView: workspaces.canvasView,
+          linkTarget: workspaces.linkTarget,
         })
         .from(workspaces)
         .where(
@@ -70,10 +72,11 @@ const makeWorkspaces = Effect.gen(function* () {
         .orderBy(asc(workspaces.name), asc(workspaces.id)),
     );
 
-    return records.map(({ id, name, imageKey, canvasView }) => ({
+    return records.map(({ id, name, imageKey, canvasView, linkTarget }) => ({
       id,
       name,
       canvasView,
+      linkTarget,
       imageUrl: imageKey
         ? `/api/workspaces/${encodeURIComponent(id)}/image?v=${encodeURIComponent(imageKey.split('/').at(-1) ?? '')}`
         : null,
@@ -128,6 +131,28 @@ const makeWorkspaces = Effect.gen(function* () {
     ]);
 
     return { canvasView };
+  });
+
+  const setLinkTarget = Effect.fnUntraced(function* (
+    workspaceId: string,
+    linkTarget: LinkTarget | null,
+  ) {
+    const { id: actorId } = yield* Actor;
+    yield* database.commit(ownsWorkspace(actorId, workspaceId), [
+      db
+        .update(workspaces)
+        .set({ linkTarget })
+        .where(eq(workspaces.id, workspaceId)),
+      db.insert(auditEvents).values({
+        id: crypto.randomUUID(),
+        actorId,
+        workspaceId,
+        operation: 'workspace.link_target_changed',
+        executionId: execution.id,
+      }),
+    ]);
+
+    return { linkTarget };
   });
 
   const saveWorkspace = Effect.fnUntraced(function* (
@@ -207,6 +232,7 @@ const makeWorkspaces = Effect.gen(function* () {
     listWorkspaces,
     setWorkspaceImage,
     setCanvasView,
+    setLinkTarget,
     saveWorkspace,
     deleteWorkspace,
   };

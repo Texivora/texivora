@@ -10,10 +10,12 @@ import {
 import { Button } from '@texivora/ui/components/button';
 import { cn } from '@texivora/ui/lib/utils';
 import { type CSSProperties, useMemo } from 'react';
+import type { CanvasTool } from '../../../-utils/layers';
 import { clickTarget } from '../../../-utils/shapes';
 import { useElementDrag } from './drag';
 import type { CanvasDraft } from './gestures';
 import { ResizeHandles } from './handles';
+import { CanvasImage } from './image';
 import { RotateHandle } from './rotate-handle';
 import { SpacingOverlay } from './spacing-overlay';
 import { TextEditor } from './text-editor';
@@ -25,7 +27,7 @@ export function CanvasElement(props: {
   selectedId: string;
   preview: boolean;
   interactive?: boolean;
-  tool: 'select' | PageNode['type'];
+  tool: CanvasTool;
   draft: CanvasDraft | null;
   scope: string;
   onChange?: ((node: PageNode) => void) | undefined;
@@ -134,7 +136,7 @@ export function CanvasElement(props: {
         'box-border',
         isRoot
           ? 'bg-background shadow-sm'
-          : node.type === 'text' || combined || part
+          : node.type === 'text' || node.type === 'image' || combined || part
             ? 'bg-transparent'
             : 'bg-slate-200',
         node.type === 'circle' && 'rounded-full',
@@ -172,7 +174,12 @@ export function CanvasElement(props: {
             }}
             aria-label={
               node.name ??
-              ((node.type !== 'circle' ? node.text : '') || 'Open link')
+              ((node.type === 'image'
+                ? node.alt
+                : node.type !== 'circle'
+                  ? node.text
+                  : '') ||
+                'Open link')
             }
           />
         ) : (
@@ -248,6 +255,8 @@ export function CanvasElement(props: {
             />
           )}
         </div>
+      ) : node.type === 'image' ? (
+        <CanvasImage node={node} />
       ) : node.type === 'text' && props.editingId === node.id ? (
         <TextEditor
           node={node}

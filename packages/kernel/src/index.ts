@@ -1,4 +1,4 @@
-export { adaptDocument, adapts } from './adapt';
+export { adaptDocument, adapts, adaptTheme, widens } from './adapt';
 export {
   appearanceInput,
   applicationIconShape,
@@ -6,13 +6,28 @@ export {
   canvasView,
   defaultAppearance,
   defaultCanvasView,
+  defaultLinkTarget,
+  type LinkTarget,
+  linkTarget,
 } from './appearance';
 export type { ApplicationAccess, ApplicationPermission } from './authorization';
 export { authorizeApplication } from './authorization';
 export {
+  type AppPage,
+  type CopyNote,
+  clearedAppearance,
+  clearedValue,
+  copyAppPages,
+  rebasePage,
+  shapePaintDefaults,
+} from './copy-app';
+export {
   AccessDeniedError,
+  AssetInUseError,
+  AssetLimitError,
   AuthenticationRequiredError,
   BackendExistsError,
+  ImageMissingError,
   InvalidPageLinkError,
   LastPartError,
   PageSlugTakenError,
@@ -34,6 +49,8 @@ export {
   positionedPageAppearance,
 } from './page-appearance';
 export type {
+  ImageFit,
+  ImageNode,
   PageAction,
   PageConversionNote,
   PageDocument,
@@ -51,10 +68,12 @@ export {
   createPageDocument,
   currentPageDocument,
   emptyLayout,
+  imageFit,
   isShape,
   linkAction,
   nodeOverride,
   pageAction,
+  pageAssetIds,
   pageDocument,
   pageDocumentVersion,
   pageFrame,

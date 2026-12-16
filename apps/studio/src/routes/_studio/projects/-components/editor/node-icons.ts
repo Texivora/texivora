@@ -2,6 +2,7 @@ import type { PageNode, ShapeOperation } from '@texivora/kernel';
 import {
   Circle,
   Group,
+  ImageIcon,
   type LucideIcon,
   Square,
   SquaresExclude,
@@ -27,6 +28,10 @@ export function nodeIcon(node: PageNode) {
 
   if (node.type === 'text') {
     return Type;
+  }
+
+  if (node.type === 'image') {
+    return ImageIcon;
   }
 
   if (node.operation) {

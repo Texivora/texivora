@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { adaptDocument } from './adapt';
+import { adaptDocument, adaptTheme } from './adapt';
 import {
   createPageDocument,
   emptyLayout,
@@ -7,6 +7,7 @@ import {
   type PageNode,
 } from './pages';
 import { resolveDocument } from './size-classes';
+import { starterTheme } from './theme';
 
 /**
  * The page from the size-class screenshots: a free desktop page holding a
@@ -73,11 +74,10 @@ function node(document: PageDocument, id: string) {
 }
 
 describe('adapting to narrower size classes', () => {
-  it('leaves the base class and phone-first apps alone', () => {
+  it('leaves the base class alone', () => {
     const document = page();
 
     expect(adaptDocument(document, 'expanded', 'expanded')).toBe(document);
-    expect(adaptDocument(document, 'expanded', 'compact')).toBe(document);
   });
 
   it('turns a spread out row into a column on phones', () => {
@@ -96,6 +96,33 @@ describe('adapting to narrower size classes', () => {
     });
   });
 
+  it("keeps a stacked row's token gap at the minimum on phones", () => {
+    const theme = starterTheme();
+    const withGap = (token: string): PageDocument => ({
+      ...page(),
+      nodes: page().nodes.map((item) =>
+        item.id === 'row' && item.type === 'rectangle'
+          ? { ...item, layout: { ...item.layout, gap: { token } } }
+          : item,
+      ),
+    });
+    // Large is 24 pixels, which phones would draw at 16.
+    const large = withGap('tok_space_lg');
+    // 3XL is 64 pixels, still 32 on phones, so it stays bound.
+    const wide = withGap('tok_space_3xl');
+
+    expect(
+      node(adaptDocument(large, 'compact', 'expanded', theme), 'row'),
+    ).toMatchObject({ layout: { gap: 24 } });
+    expect(
+      node(resolveDocument(wide, 'compact', 'expanded', theme), 'row'),
+    ).toMatchObject({ layout: { gap: { token: 'tok_space_3xl' } } });
+    // Without the theme, nothing tells how wide the token is.
+    expect(
+      node(adaptDocument(large, 'compact', 'expanded'), 'row'),
+    ).toMatchObject({ layout: { gap: { token: 'tok_space_lg' } } });
+  });
+
   it('keeps the height children filled in the row once it is a column', () => {
     const document = adaptDocument(page(), 'compact', 'expanded');
 
@@ -110,6 +137,37 @@ describe('adapting to narrower size classes', () => {
       width: { mode: 'fill', max: 924 },
       height: { mode: 'fixed', value: 734 },
       layout: { direction: 'horizontal', wrap: true },
+    });
+  });
+
+  it('keeps the proportions of an image too wide for the class', () => {
+    const document = page();
+    const image = (id: string, width: number): PageNode => ({
+      id,
+      parentId: document.nodes[0]!.id,
+      type: 'image',
+      assetId: crypto.randomUUID(),
+      alt: '',
+      fit: 'cover',
+      width: { mode: 'fixed', value: width },
+      height: { mode: 'fixed', value: 400 },
+    });
+    const adapted = adaptDocument(
+      {
+        ...document,
+        nodes: [...document.nodes, image('wide', 800), image('small', 300)],
+      },
+      'compact',
+      'expanded',
+    );
+
+    expect(node(adapted, 'wide')).toMatchObject({
+      width: { mode: 'fill', max: 800 },
+      height: { mode: 'hug' },
+    });
+    expect(node(adapted, 'small')).toMatchObject({
+      width: { mode: 'fixed', value: 300 },
+      height: { mode: 'fixed', value: 400 },
     });
   });
 
@@ -187,5 +245,62 @@ describe('adapting to narrower size classes', () => {
     expect(
       adaptDocument({ ...document, adapt: false }, 'compact', 'expanded'),
     ).toEqual({ ...document, adapt: false });
+  });
+
+  it('shrinks spacing tokens and text styles with the page', () => {
+    const theme = starterTheme();
+    const phone = adaptTheme(theme, 'compact');
+    const tablet = adaptTheme(theme, 'medium');
+    const value = (adapted: typeof theme, id: string) =>
+      adapted.spacing.find((token) => token.id === id)?.value;
+    const fontSize = (adapted: typeof theme, id: string) =>
+      adapted.textStyles.find((token) => token.id === id)?.fontSize;
+
+    expect(value(phone, 'tok_space_3xl')).toBe(32);
+    expect(value(tablet, 'tok_space_3xl')).toBe(48);
+    expect(value(phone, 'tok_space_md')).toBe(16);
+    expect(fontSize(phone, 'tok_text_heading1')).toBe(34);
+    expect(fontSize(tablet, 'tok_text_heading1')).toBe(41);
+    expect(fontSize(phone, 'tok_text_body')).toBe(16);
+  });
+
+  it('keeps the theme on desktops', () => {
+    const theme = starterTheme();
+
+    expect(adaptTheme(theme, 'expanded')).toBe(theme);
+  });
+
+  it('keeps a phone-first page in a centered column on wider screens', () => {
+    const phone = page();
+    const root = (document: PageDocument) =>
+      document.nodes[0] as Extract<PageNode, { type: 'rectangle' }>;
+
+    expect(
+      root(adaptDocument(phone, 'medium', 'compact')).layout.contentWidth,
+    ).toBe(640);
+    expect(
+      root(adaptDocument(phone, 'expanded', 'compact')).layout.contentWidth,
+    ).toBe(640);
+    // Nothing else changes: phone designs aren't shrunk or reflowed.
+    expect(adaptDocument(phone, 'medium', 'compact').nodes.slice(1)).toEqual(
+      phone.nodes.slice(1),
+    );
+    expect(adaptDocument(phone, 'compact', 'compact')).toBe(phone);
+    expect(
+      adaptDocument({ ...phone, adapt: false }, 'medium', 'compact'),
+    ).toEqual({ ...phone, adapt: false });
+
+    // The page's own width wins, and 0 keeps the content full width.
+    const own = {
+      ...phone,
+      nodes: [
+        { ...root(phone), layout: { ...root(phone).layout, contentWidth: 0 } },
+        ...phone.nodes.slice(1),
+      ],
+    };
+
+    expect(
+      root(adaptDocument(own, 'medium', 'compact')).layout.contentWidth,
+    ).toBe(0);
   });
 });

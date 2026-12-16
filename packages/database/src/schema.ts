@@ -39,6 +39,9 @@ export const userAppearance = sqliteTable(
     canvasView: text('canvas_view', { enum: ['page', 'overview', 'split'] })
       .notNull()
       .default('page'),
+    linkTarget: text('link_target', { enum: ['current', 'new'] })
+      .notNull()
+      .default('current'),
   },
   (table) => [
     check(
@@ -134,6 +137,8 @@ export const workspaces = sqliteTable(
     imageKey: text('image_key'),
     // The canvas view pages open in; null uses each person's own default.
     canvasView: text('canvas_view', { enum: ['page', 'overview', 'split'] }),
+    // The tab its links open in; null uses each person's own default.
+    linkTarget: text('link_target', { enum: ['current', 'new'] }),
     deletedAt: integer('deleted_at', { mode: 'timestamp_ms' }),
     ownerId: text('owner_id')
       .notNull()
@@ -172,6 +177,8 @@ export const applications = sqliteTable(
     monogramColor: text('monogram_color'),
     // The canvas view pages open in; null uses the workspace's default.
     canvasView: text('canvas_view', { enum: ['page', 'overview', 'split'] }),
+    // The tab its links open in; null uses the workspace's default.
+    linkTarget: text('link_target', { enum: ['current', 'new'] }),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .default(sql`(unixepoch() * 1000)`),
@@ -376,6 +383,44 @@ export const themeRevisions = sqliteTable(
 );
 
 /** An immutable published snapshot of an app's pages for one target. */
+/**
+ * An image in a project's asset library. The bytes live in private storage
+ * under `key`; deleting an asset keeps the row for audit.
+ */
+export const projectAssets = sqliteTable(
+  'project_assets',
+  {
+    id: text().primaryKey(),
+    applicationId: text('application_id')
+      .notNull()
+      .references(() => applications.id),
+    key: text().notNull(),
+    name: text().notNull(),
+    contentType: text('content_type').notNull(),
+    size: integer().notNull(),
+    width: integer().notNull(),
+    height: integer().notNull(),
+    actorId: text('actor_id')
+      .notNull()
+      .references(() => user.id),
+    deletedAt: integer('deleted_at', { mode: 'timestamp_ms' }),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [
+    index('project_assets_application_idx').on(
+      table.applicationId,
+      table.createdAt,
+    ),
+    check('project_asset_size_positive', sql`${table.size} > 0`),
+    check(
+      'project_asset_dimensions_positive',
+      sql`${table.width} > 0 AND ${table.height} > 0`,
+    ),
+  ],
+);
+
 export const projectReleases = sqliteTable(
   'project_releases',
   {

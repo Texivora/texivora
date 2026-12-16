@@ -276,4 +276,17 @@ describe('editing in a size class', () => {
       direction: 'horizontal',
     });
   });
+
+  it('keeps a phone page full width on tablets on request', () => {
+    const phone = createPageDocument();
+
+    expect(adaptedGroups(phone, 'root', 'medium', 'compact')).toEqual([
+      'layout',
+    ]);
+
+    const kept = keepOwnValues(phone, 'root', 'medium', 'layout');
+    const root = node(resolveDocument(kept, 'medium', 'compact'), 'root');
+
+    expect(root.type === 'rectangle' && root.layout.contentWidth).toBe(0);
+  });
 });

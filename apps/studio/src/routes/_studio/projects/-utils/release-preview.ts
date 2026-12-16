@@ -19,11 +19,13 @@ export function releasePages(files: { path: string }[]) {
 /**
  * One page of a release as a self-contained document for a sandboxed frame.
  * Its stylesheet is inlined, because the frame has no address to load files
- * from. Studio follows its links itself, through `releaseLink`.
+ * from, and its images load from the release through `imageSrc`. Studio
+ * follows its links itself, through `releaseLink`.
  */
 export function releasePreview(
   files: { path: string; body: string }[],
   path: string,
+  imageSrc?: (file: string) => string,
 ) {
   const page = files.find((file) => file.path === path);
 
@@ -33,11 +35,16 @@ export function releasePreview(
 
   const styles = new Map(files.map((file) => [`/${file.path}`, file.body]));
 
-  return page.body.replace(
-    /<link rel="stylesheet" href="([^"]+)">/g,
-    (_, href: string) =>
-      `<style>${(styles.get(href) ?? '').replaceAll('</', '<\\/')}</style>`,
-  );
+  return page.body
+    .replace(
+      /<link rel="stylesheet" href="([^"]+)">/g,
+      (_, href: string) =>
+        `<style>${(styles.get(href) ?? '').replaceAll('</', '<\\/')}</style>`,
+    )
+    .replace(
+      /src="\/_site\/images\/([0-9a-f-]{36}\.[a-z]+)"/g,
+      (match, file: string) => (imageSrc ? `src="${imageSrc(file)}"` : match),
+    );
 }
 
 /** Where a link in a release preview leads. */

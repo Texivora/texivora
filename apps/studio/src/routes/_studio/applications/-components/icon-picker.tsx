@@ -25,9 +25,9 @@ import { Spinner } from '@texivora/ui/components/spinner';
 import { Tabs, TabsList, TabsTrigger } from '@texivora/ui/components/tabs';
 import { Check, Pipette, RefreshCw, Trash2, Upload } from 'lucide-react';
 import { useId, useRef } from 'react';
-import type { listApplications } from '../../../../server/functions';
 import { ApplicationIcon } from '../../-components/projects/icon';
 import { useSettingsNavigate } from '../../-settings/mask';
+import { useSettingsApplication } from '../../-settings/use-settings';
 import {
   iconFailures,
   iconLabels,
@@ -40,13 +40,8 @@ import {
   MonogramCustomColorButton,
 } from './monogram-color-field';
 
-type Application = Awaited<ReturnType<typeof listApplications>>[number];
-
-export function ApplicationIconPicker({
-  application,
-}: {
-  application: Application;
-}) {
+export function ApplicationIconPicker() {
+  const { application } = useSettingsApplication();
   const { icon } = application;
   const navigateSettings = useSettingsNavigate();
   const tab = useSearch({ strict: false, select: (search) => search.icon });

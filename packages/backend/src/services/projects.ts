@@ -11,27 +11,38 @@ import {
   type AppPartKind,
   addablePartKind,
   appFrames,
+  appPartKinds,
   BackendExistsError,
   type CanvasView,
+  copyAppPages,
   createPageDocument,
   LastPartError,
+  type LinkTarget,
   PartConflictError,
+  pageDocument,
   partName,
   partNames,
   projectInput,
   startingPointTypes,
   withPageFrame,
 } from '@texivora/kernel';
-import { and, eq, isNotNull, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
+import { z } from 'zod';
 import { Actor } from './actor';
 import { Applications } from './applications';
 import { Database } from './database';
 import { Execution } from './execution';
 import { parseInput } from './input';
 import { ownsWorkspace } from './ownership';
+import { activeAppPart } from './parts';
+import { Themes } from './themes';
 
 type PartInput = { kind?: unknown; name?: unknown };
+type CopyInput = PartInput & { sourcePartId: string };
+
+/** The kinds of app a copy can be. */
+const appPartKind = z.enum(appPartKinds);
 
 // A commit guard that fails means the part changed under the request.
 function isAccessDenied(error: unknown): error is AccessDeniedError {
@@ -46,6 +57,7 @@ const makeProjects = Effect.gen(function* () {
   const database = yield* Database;
   const legacy = yield* Applications;
   const execution = yield* Execution;
+  const themes = yield* Themes;
   const { db } = database;
 
   const audit = (
@@ -407,6 +419,156 @@ const makeProjects = Effect.gen(function* () {
     return records[0]!;
   });
 
+  /**
+   * Adds an app that starts as a copy of another: every page of the source
+   * app, rebased for the new app's size class and drawn in its frame, with
+   * links between them pointing at the copies. Copied pages keep their
+   * slugs, which are unique per app; only a Web app gets a site target, and
+   * it has no address until the owner publishes it. Returns the new part and
+   * what each page could not keep exactly.
+   */
+  const copyPart = Effect.fnUntraced(function* (
+    projectId: string,
+    input: CopyInput,
+  ) {
+    const actor = yield* Actor;
+    const kind = yield* parseInput(appPartKind, input.kind);
+    const name =
+      input.name === undefined
+        ? partNames[kind]
+        : yield* parseInput(partName, input.name);
+    const project = yield* legacy.requireApplication(projectId, 'manage');
+    const [source] = yield* database.query(() =>
+      db
+        .select()
+        .from(projectParts)
+        .where(
+          and(
+            eq(projectParts.id, input.sourcePartId),
+            eq(projectParts.applicationId, projectId),
+            inArray(projectParts.kind, [...appPartKinds]),
+            isNull(projectParts.archivedAt),
+          ),
+        ),
+    );
+
+    if (!source) {
+      return yield* Effect.fail(new AccessDeniedError(undefined));
+    }
+
+    const pages = yield* database.query(() =>
+      db
+        .select({
+          page: projectPages,
+          document: pageRevisions.document,
+          title: pageRevisions.title,
+          description: pageRevisions.description,
+        })
+        .from(projectPages)
+        .innerJoin(
+          pageRevisions,
+          and(
+            eq(pageRevisions.pageId, projectPages.id),
+            eq(pageRevisions.applicationId, projectPages.applicationId),
+            eq(pageRevisions.revision, projectPages.revision),
+          ),
+        )
+        .where(
+          and(
+            eq(projectPages.applicationId, projectId),
+            eq(projectPages.partId, source.id),
+            isNull(projectPages.deletedAt),
+          ),
+        )
+        .orderBy(asc(projectPages.createdAt), asc(projectPages.id)),
+    );
+    const documents = yield* Effect.forEach(pages, (record) =>
+      parseInput(pageDocument, JSON.parse(record.document)),
+    );
+    const pageIds = new Map(
+      pages.map((record) => [record.page.id, crypto.randomUUID()]),
+    );
+    // The theme tells which elements the copy draws at other sizes.
+    const { theme } = yield* themes.currentTheme(projectId);
+    const copies = copyAppPages(
+      pages.map((record, index) => ({
+        id: record.page.id,
+        document: documents[index]!,
+      })),
+      source.kind as AppPartKind,
+      kind,
+      pageIds,
+      theme,
+    );
+
+    // A copy carries overrides the original did not need, so it can outgrow
+    // the size a page may have. Nothing is created then.
+    yield* Effect.forEach(copies, (copy) =>
+      parseInput(pageDocument, copy.document),
+    );
+    const partId = crypto.randomUUID();
+    // Copies keep their order, which follows when pages were created.
+    const createdAt = Date.now();
+    const [, records] = yield* database.commit(
+      sql`${ownsWorkspace(actor.id, project.workspaceId)} AND ${activeAppPart(projectId, source.id)}`,
+      [
+        db
+          .insert(projectParts)
+          .values({ id: partId, applicationId: projectId, kind, name })
+          .returning(),
+        ...(kind === 'web'
+          ? [
+              db.insert(partTargets).values({
+                id: crypto.randomUUID(),
+                partId,
+                applicationId: projectId,
+                platform: 'site',
+              }),
+            ]
+          : []),
+        ...pages.flatMap((record, index) => {
+          const copy = copies[index]!;
+
+          return [
+            db.insert(projectPages).values({
+              id: copy.id,
+              applicationId: projectId,
+              partId,
+              name: record.page.name,
+              slug: record.page.slug,
+              createdAt: new Date(createdAt + index),
+            }),
+            db.insert(pageRevisions).values({
+              pageId: copy.id,
+              applicationId: projectId,
+              revision: 1,
+              name: record.page.name,
+              document: JSON.stringify(copy.document),
+              title: record.title,
+              description: record.description,
+            }),
+          ];
+        }),
+        audit(actor.id, project.workspaceId, projectId, 'part.copied'),
+      ],
+    );
+
+    return {
+      part: records[0]!,
+      notes: copies.flatMap((copy, index) =>
+        copy.notes.length > 0
+          ? [
+              {
+                pageId: copy.id,
+                pageName: pages[index]!.page.name,
+                notes: copy.notes,
+              },
+            ]
+          : [],
+      ),
+    };
+  });
+
   const setCanvasView = Effect.fnUntraced(function* (
     id: string,
     canvasView: CanvasView | null,
@@ -424,11 +586,30 @@ const makeProjects = Effect.gen(function* () {
     return { canvasView };
   });
 
+  const setLinkTarget = Effect.fnUntraced(function* (
+    id: string,
+    linkTarget: LinkTarget | null,
+  ) {
+    const actor = yield* Actor;
+    const project = yield* legacy.requireApplication(id, 'manage');
+    yield* database.commit(ownsWorkspace(actor.id, project.workspaceId), [
+      db
+        .update(applications)
+        .set({ linkTarget })
+        .where(eq(applications.id, id)),
+      audit(actor.id, project.workspaceId, id, 'project.link_target_changed'),
+    ]);
+
+    return { linkTarget };
+  });
+
   return {
     listProjects: legacy.listApplications,
     setCanvasView,
+    setLinkTarget,
     createProject,
     addPart,
+    copyPart,
     archivePart,
     restorePart,
     renamePart,

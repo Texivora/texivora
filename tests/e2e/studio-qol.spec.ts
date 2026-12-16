@@ -63,6 +63,26 @@ test('empty tabs, middle close and global creation commands share one Studio hea
   await expect(
     page.getByRole('heading', { name: 'Command workspace', exact: true }),
   ).toBeVisible();
+  // With Workspaces open in a tab, New workspace from the new tab button
+  // opens the editor in that tab rather than only selecting it.
+  await page
+    .getByRole('link', { name: 'Manage workspaces', exact: true })
+    .click();
+  const workspacesTab = page.getByRole('tab', {
+    name: 'Workspaces',
+    exact: true,
+  });
+  await expect(workspacesTab).toHaveCount(1);
+  await page.getByRole('button', { name: 'New Studio tab' }).click();
+  await page
+    .getByRole('dialog', { name: 'Search Studio', exact: true })
+    .getByRole('option', { name: 'New workspace', exact: true })
+    .click();
+  await expect(page.getByLabel('Workspace name')).toHaveValue('');
+  // The editor is modal, so the tabs are checked once it closes.
+  await page.keyboard.press('Escape');
+  await expect(workspacesTab).toHaveCount(1);
+  await expect(workspacesTab).toHaveAttribute('aria-selected', 'true');
   await command(page, 'New project');
   const dialog = page.getByRole('dialog');
   await dialog

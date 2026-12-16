@@ -97,7 +97,9 @@ export function AppearanceInspector({
   // A bound color shows the value of the scheme the canvases show.
   const fill =
     colorValue(node.appearance?.fill, theme, scheme) ??
-    (node.parentId === null || node.type === 'text' ? '#ffffff' : '#e2e8f0');
+    (node.parentId === null || node.type === 'text' || node.type === 'image'
+      ? '#ffffff'
+      : '#e2e8f0');
   const color = colorValue(node.appearance?.color, theme, scheme) ?? '#0f172a';
   const borderColor =
     colorValue(node.appearance?.borderColor, theme, scheme) ?? '#0f172a';
@@ -345,7 +347,7 @@ export function AppearanceInspector({
           </InspectorRowControl>
         </InspectorRow>
       </InspectorSection>
-      {node.type !== 'circle' && !combined && (
+      {node.type !== 'circle' && node.type !== 'image' && !combined && (
         <InspectorSection>
           <InspectorSectionTitle>Typography</InspectorSectionTitle>
           <InspectorRow>

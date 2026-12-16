@@ -60,6 +60,10 @@ const memberCalls = {
     setMonogram: () =>
       operations.applications.setMonogram({ id, color: '#2563eb' }),
   },
+  assets: {
+    list: () => operations.assets.list({ projectId: id }),
+    delete: () => operations.assets.delete({ projectId: id, assetId: id }),
+  },
   feedback: { getAccess: () => operations.feedback.getAccess() },
   invitations: {
     create: () =>
@@ -94,6 +98,7 @@ const memberCalls = {
     list: () => operations.projects.list(),
     canvasView: () =>
       operations.projects.canvasView({ id, canvasView: 'overview' }),
+    linkTarget: () => operations.projects.linkTarget({ id, linkTarget: 'new' }),
     create: () =>
       operations.projects.create({
         workspaceId: id,
@@ -102,6 +107,12 @@ const memberCalls = {
   },
   parts: {
     add: () => operations.parts.add({ projectId: id, kind: 'mobile' }),
+    copy: () =>
+      operations.parts.copy({
+        projectId: id,
+        sourcePartId: id,
+        kind: 'mobile',
+      }),
     archive: () =>
       operations.parts.archive({
         projectId: id,
@@ -193,6 +204,8 @@ const memberCalls = {
     delete: () => operations.workspaces.delete({ id }),
     canvasView: () =>
       operations.workspaces.canvasView({ id, canvasView: null }),
+    linkTarget: () =>
+      operations.workspaces.linkTarget({ id, linkTarget: null }),
   },
 } satisfies {
   [Category in keyof OperationCalls]: Category extends
@@ -341,5 +354,40 @@ describe('private backend', () => {
     );
 
     expect([image.status, icon.status]).toEqual([401, 401]);
+  });
+
+  it('guards the asset library like other images', async () => {
+    const foreign = await backend.handleAssetUpload(
+      new Request(`http://localhost:3000/api/projects/${id}/assets`, {
+        method: 'POST',
+        headers: { origin: 'https://evil.example' },
+        body: new Uint8Array([1]),
+      }),
+      id,
+    );
+    const head = await backend.handleAssetRead(
+      new Request(`http://localhost:3000/api/projects/${id}/assets/${id}`, {
+        method: 'HEAD',
+      }),
+      id,
+      id,
+    );
+    const signedOut = await backend.handleAssetRead(
+      new Request(`http://localhost:3000/api/projects/${id}/assets/${id}`),
+      id,
+      id,
+    );
+    const malformed = await backend.handleAssetRead(
+      new Request('http://localhost:3000/api/projects/x/assets/y'),
+      'x',
+      'y',
+    );
+
+    expect([
+      foreign.status,
+      head.status,
+      signedOut.status,
+      malformed.status,
+    ]).toEqual([403, 405, 401, 404]);
   });
 });

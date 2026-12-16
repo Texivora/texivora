@@ -2,6 +2,7 @@ import {
   auditEvents,
   pageRevisions,
   partTargets,
+  projectAssets,
   projectPages,
   projectParts,
   projectReleases,
@@ -10,9 +11,11 @@ import {
 import {
   AccessDeniedError,
   baseSizeClass,
+  ImageMissingError,
   InvalidPageLinkError,
   missingTokens,
   PlatformError,
+  pageAssetIds,
   pageDocument,
   pageDocumentVersion,
   releaseKey,
@@ -22,7 +25,11 @@ import {
   ThemeConflictError,
   ThemeTokenMissingError,
 } from '@texivora/kernel';
-import { rendererVersion, renderSite } from '@texivora/page-renderer';
+import {
+  rendererVersion,
+  renderSite,
+  siteImagePath,
+} from '@texivora/page-renderer';
 import { and, asc, desc, eq, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { strToU8, zipSync } from 'fflate';
@@ -34,6 +41,7 @@ import { Execution } from './execution';
 import { parseInput } from './input';
 import { ownsWorkspace } from './ownership';
 import { SiteStorage } from './site-storage';
+import { Storage } from './storage';
 import { Themes } from './themes';
 
 // Gives each page without a pinned slug a unique one derived from its name.
@@ -71,6 +79,7 @@ const makeSites = Effect.gen(function* () {
   const applicationsService = yield* Applications;
   const execution = yield* Execution;
   const storage = yield* SiteStorage;
+  const images = yield* Storage;
   const themes = yield* Themes;
   const { db } = database;
   const { logger } = execution;
@@ -234,6 +243,52 @@ const makeSites = Effect.gen(function* () {
       );
     }
 
+    // The library images the pages show. A page can still show one deleted
+    // while it was open, and publishing names it instead of dropping it.
+    const library = yield* database.query(() =>
+      db
+        .select({
+          id: projectAssets.id,
+          key: projectAssets.key,
+          contentType: projectAssets.contentType,
+        })
+        .from(projectAssets)
+        .where(
+          and(
+            eq(projectAssets.applicationId, projectId),
+            isNull(projectAssets.deletedAt),
+          ),
+        ),
+    );
+    const used = new Set(documents.flatMap(pageAssetIds));
+    const shown = library.filter((asset) => used.has(asset.id));
+    const imageBytes = yield* Effect.forEach(
+      shown,
+      (asset) =>
+        images.get(asset.key).pipe(
+          Effect.flatMap((object) =>
+            Effect.tryPromise({
+              try: async () =>
+                object ? new Uint8Array(await object.arrayBuffer()) : null,
+              catch: (cause) => new StorageError(undefined, { cause }),
+            }),
+          ),
+        ),
+      { concurrency: 4 },
+    );
+    const published = new Set(
+      shown.flatMap((asset, index) => (imageBytes[index] ? [asset.id] : [])),
+    );
+    const imageless = pages.filter((_, index) =>
+      pageAssetIds(documents[index]!).some((id) => !published.has(id)),
+    );
+
+    if (imageless.length > 0) {
+      return yield* Effect.fail(
+        new ImageMissingError({ pages: imageless.map((page) => page.name) }),
+      );
+    }
+
     const files = renderSite({
       name: project.name,
       description: project.description,
@@ -248,16 +303,31 @@ const makeSites = Effect.gen(function* () {
       theme: theme.theme,
       // Sites publish web apps, which are designed desktop-first.
       base: baseSizeClass('web'),
+      images: shown.map((asset) => ({
+        assetId: asset.id,
+        contentType: asset.contentType,
+      })),
     });
     const releaseId = crypto.randomUUID();
-    const size = files.reduce(
-      (total, file) => total + new TextEncoder().encode(file.body).byteLength,
-      0,
-    );
+    // Each release carries its own copy of every image it shows, so deleting
+    // an image from the library never breaks a published site.
+    const imageFiles = shown.map((asset, index) => ({
+      path: siteImagePath({
+        assetId: asset.id,
+        contentType: asset.contentType,
+      }),
+      contentType: asset.contentType,
+      body: imageBytes[index]!,
+    }));
+    const size =
+      files.reduce(
+        (total, file) => total + new TextEncoder().encode(file.body).byteLength,
+        0,
+      ) + imageFiles.reduce((total, file) => total + file.body.byteLength, 0);
 
     // Unreferenced files from a failed commit are never served.
     yield* Effect.forEach(
-      files,
+      [...files, ...imageFiles],
       (file) =>
         storage.put(
           releaseKey(projectId, releaseId, file.path),
@@ -708,6 +778,25 @@ const makeSites = Effect.gen(function* () {
     return { number: release.number, files };
   });
 
+  /**
+   * One image a release published, from the release's own files, so its
+   * preview keeps working after the library image is deleted. Null when the
+   * release has no such image.
+   */
+  const readReleaseImage = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+    releaseId: string,
+    file: string,
+  ) {
+    const { target, authorized } = yield* scope(projectId, partId);
+    yield* requireRelease(target.id, releaseId, authorized);
+
+    return yield* storage.get(
+      releaseKey(projectId, releaseId, `_site/images/${file}`),
+    );
+  });
+
   const exportRelease = Effect.fnUntraced(function* (
     projectId: string,
     partId: string,
@@ -746,6 +835,7 @@ const makeSites = Effect.gen(function* () {
     listReleases,
     restoreRelease,
     readRelease,
+    readReleaseImage,
     exportRelease,
   };
 });

@@ -53,6 +53,7 @@ import { shapeLabels } from '../../-utils/shapes';
 import { AlignmentBar } from './alignment';
 import { AppearanceInspector } from './appearance';
 import type { SelectionAction } from './canvas/menu';
+import { ImageInspector } from './image-inspector';
 import {
   InspectorRow,
   InspectorRowControl,
@@ -663,7 +664,14 @@ export function ElementInspector({
               onStretch={onStretch}
             />
           )}
-          {node.type !== 'circle' && !operation && (
+          {node.type === 'image' && (
+            <ImageInspector
+              node={node}
+              disabled={disabled}
+              onChange={onChange}
+            />
+          )}
+          {node.type !== 'circle' && node.type !== 'image' && !operation && (
             <InspectorSection>
               <InspectorSectionTitle>Content</InspectorSectionTitle>
               {node.type === 'text' && (

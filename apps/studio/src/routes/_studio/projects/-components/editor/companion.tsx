@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
-import { type PageNode, pageDocument } from '@texivora/kernel';
+import { getRouteApi } from '@tanstack/react-router';
+import { adapts, pageDocument } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import type { getPage } from '../../../../../server/functions';
 import { useStudioTabs } from '../../../-components/tabs/state';
@@ -9,15 +10,17 @@ import {
   recordChange,
   setPageHistory,
 } from '../../-utils/history';
-import { addElement } from '../../-utils/layers';
+import { addElement, type CanvasTool } from '../../-utils/layers';
 import { pageFormValues, pageQueryOptions } from '../../-utils/pages';
 import { fitCombinedShapes, resizeCombinedShape } from '../../-utils/shapes';
 import { editInSizeClass } from '../../-utils/size-overrides';
 import { useSizePreview } from './canvas/size';
 import { PageCanvas } from './canvas/surface';
+import { SizeClassCanvasTheme } from './canvas/theme';
+
+const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
 export function CompanionBoard({
-  projectId,
   partId,
   pageId,
   name,
@@ -28,18 +31,18 @@ export function CompanionBoard({
   contextMenu = true,
   focusOnClick = false,
 }: {
-  projectId: string;
   partId: string;
   pageId: string;
   name: string;
   showTitle?: boolean;
   onFocus: (node?: string) => void;
-  tool?: 'select' | PageNode['type'];
+  tool?: CanvasTool;
   editable?: boolean;
   contextMenu?: boolean;
   /** Whether one click focuses the page, as two clicks always do. */
   focusOnClick?: boolean;
 }) {
+  const { projectId } = projectRoute.useParams();
   const query = useQuery(pageQueryOptions(projectId, partId, pageId));
 
   function focusElement(target: EventTarget) {
@@ -114,7 +117,7 @@ function CompanionEditor({
   label,
 }: {
   initialPage: Awaited<ReturnType<typeof getPage>>;
-  tool: 'select' | PageNode['type'];
+  tool: CanvasTool;
   editable: boolean;
   contextMenu: boolean;
   onFocus: (node?: string) => void;
@@ -142,6 +145,7 @@ function CompanionEditor({
       fitCombinedShapes(next),
       sizes.size,
       sizes.base,
+      sizes.theme,
     );
     const parsed = written.document
       ? pageDocument.safeParse(written.document)
@@ -161,24 +165,31 @@ function CompanionEditor({
   }
 
   return (
-    <PageCanvas
-      document={document}
-      selectedId=''
-      preview={!editable}
-      interactive={false}
-      tool={tool}
-      contextMenu={contextMenu}
-      onSelect={(id) => onFocus(id)}
-      label={label}
-      scope={`page-editor-${initialPage.id}`}
-      onCreate={(parentId, type, box, index) => {
-        const result = addElement(document, parentId, type, box, index);
-        update(result.document, result.id);
+    <SizeClassCanvasTheme
+      size={sizes.size}
+      adapting={adapts(source, sizes.size, sizes.base)}
+    >
+      <PageCanvas
+        document={document}
+        selectedId=''
+        preview={!editable}
+        interactive={false}
+        tool={tool}
+        contextMenu={contextMenu}
+        onSelect={(id) => onFocus(id)}
+        label={label}
+        scope={`page-editor-${initialPage.id}`}
+        onCreate={(parentId, type, box, index) => {
+          const result = addElement(document, parentId, type, box, index);
+          update(result.document, result.id);
 
-        return result.id;
-      }}
-      onChange={(node) => update(resizeCombinedShape(document, node), node.id)}
-      onChangeDocument={(next, focusId) => update(next, focusId)}
-    />
+          return result.id;
+        }}
+        onChange={(node) =>
+          update(resizeCombinedShape(document, node), node.id)
+        }
+        onChangeDocument={(next, focusId) => update(next, focusId)}
+      />
+    </SizeClassCanvasTheme>
   );
 }

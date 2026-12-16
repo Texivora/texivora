@@ -1,6 +1,7 @@
 import { appearance } from './appearance';
 import { applicationAccess } from './application-access';
 import { applications } from './applications';
+import { assets } from './assets';
 import { feedback } from './feedback';
 import { invitations } from './invitations';
 import { notes } from './notes';
@@ -16,6 +17,7 @@ export const operations = {
   appearance,
   applicationAccess,
   applications,
+  assets,
   feedback,
   invitations,
   notes,
