@@ -31,7 +31,16 @@ An owner adds a Backend part, creates a collection such as Posts with a few fiel
 4. **Bindings live in the page document.** A rectangle, including a group, gains an optional `repeat` (collection ID, filter, sort, limit). The `text` of a text or rectangle, an image's `assetId` and `alt`, and a `navigate` or `openUrl` action's target can be a binding to a field ID instead of a literal. This is page document version 10, with a migration that changes nothing in existing pages. Size classes can't change a binding, as they can't change content today.
 5. **Drafts stay private.** An item has a draft and a published value. Studio's canvas shows drafts to the people who can edit; a release only ever contains published values. Unpublishing an item removes it from the next release.
 6. **Items are part of a release.** A release records which item revisions it rendered, so a release's export and preview stay exactly what was published, as image copies do today.
-7. **Authorization follows pages.** Owners edit collections and items. Clients with an application grant can read published items but not drafts, as with draft page documents. Every mutation is revision-checked and audited.
+7. **Project roles decide who edits what.** A project grant gets a role instead of always being `client`. Every mutation is revision-checked and audited.
+
+   | Role         | Items                     | Collection fields, pages and theme | Publish the site                                       | Sharing and project settings |
+   | ------------ | ------------------------- | ---------------------------------- | ------------------------------------------------------ | ---------------------------- |
+   | **Owner**    | Edit and publish          | Edit                               | Yes                                                    | Yes                          |
+   | **Designer** | Edit and publish          | Edit                               | Yes                                                    | No                           |
+   | **Editor**   | Edit and publish          | No                                 | No, but publishing an item still triggers auto publish | No                           |
+   | **Viewer**   | Read published items only | No                                 | No                                                     | No                           |
+
+   Owner is the workspace owner, as today. Today's `client` grants become Viewer, which keeps what they can do. Roles map to permissions checked on the server, following the grant shape in [security](../docs/security.md), so later roles and plugin permissions add to the same check.
 
 ## Design
 
@@ -69,17 +78,18 @@ An owner adds a Backend part, creates a collection such as Posts with a few fiel
 
 ## Delivery sequence
 
-1. **Collections and items.** Migration, kernel field schemas, the `Collections` service with authorization and audit, and integration tests. No UI.
-2. **Studio data screens.** The Backend part screen, collections, items table and item form, with e2e tests.
-3. **Bindings in pages.** Page document version 10, `resolveBindings`, the inspector's Data section and canvas rendering with real and sample items.
-4. **Publishing data.** Renderer support, item pages, `release_items`, image copies, auto publish on item saves and release previews that use the release's items.
-5. **Docs and hardening.** Architecture, security and operations docs, limits, and a browser journey from creating a collection to its published item page.
+1. **Project roles.** Migration from the `client`-only grant role to Designer, Editor and Viewer, server permission checks for existing project operations, and choosing a role when sharing. Existing grants become Viewer.
+2. **Collections and items.** Migration, kernel field schemas, the `Collections` service with authorization and audit, and integration tests. No UI.
+3. **Studio data screens.** The Backend part screen, collections, items table and item form, with e2e tests.
+4. **Bindings in pages.** Page document version 10, `resolveBindings`, the inspector's Data section and canvas rendering with real and sample items.
+5. **Publishing data.** Renderer support, item pages, `release_items`, image copies, auto publish on item saves and release previews that use the release's items.
+6. **Docs and hardening.** Architecture, security and operations docs, limits, and a browser journey from creating a collection to its published item page.
 
 Each step is one pull request in a stack, and each leaves main deployable.
 
 ## Completion evidence
 
-- Integration tests: a client reads published items but not drafts, another owner reads neither, and stale revisions are rejected.
+- Integration tests for each role: an Editor edits and publishes items but cannot change fields, pages or sharing; a Designer cannot change sharing; a Viewer reads published items but not drafts; another workspace's owner reads nothing; stale revisions are rejected.
 - Unit tests: `resolveBindings` with filters, sorts, limits, removed fields and empty collections; renderer output for lists and item pages.
 - Browser journey: create Posts, add two items, publish one, bind a list and an item page, publish the site, and check that only the published item appears at its address.
 - A release keeps showing the items it rendered after they are edited or deleted.
@@ -93,7 +103,6 @@ Each step is one pull request in a stack, and each leaves main deployable.
 
 ## Open questions
 
-- Should a client with a grant edit items, as a CMS editor would, while only owners change fields and pages? This plan starts owner-only.
 - Do item pages need their own SEO fields (title and description) in this slice, or do they use the page's?
 
 ## Status
