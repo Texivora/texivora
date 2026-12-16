@@ -14,6 +14,10 @@ const ids = {
   title: '00000000-0000-4000-8000-000000000001',
   price: '00000000-0000-4000-8000-000000000002',
   kind: '00000000-0000-4000-8000-000000000003',
+  author: '00000000-0000-4000-8000-000000000004',
+  authors: '00000000-0000-4000-8000-000000000005',
+  people: '00000000-0000-4000-8000-000000000006',
+  item: '00000000-0000-4000-8000-000000000007',
 };
 const title = {
   id: ids.title,
@@ -34,10 +38,17 @@ const kind = {
   required: false,
   options: ['Guide', 'News'],
 } satisfies CollectionField;
+const author = {
+  id: ids.author,
+  name: 'Author',
+  type: 'reference',
+  required: false,
+  collectionId: ids.authors,
+} satisfies CollectionField;
 
-function field<Type extends Exclude<CollectionField['type'], 'choice'>>(
-  type: Type,
-) {
+function field<
+  Type extends Exclude<CollectionField['type'], 'choice' | 'reference'>,
+>(type: Type) {
   return { id: ids.price, name: 'Value', type, required: false };
 }
 
@@ -98,6 +109,12 @@ describe('changing fields', () => {
       ),
     ).toEqual([ids.price, ids.kind]);
     expect(changedFields([kind], [more])).toEqual([]);
+    expect(
+      changedFields([author], [{ ...author, collectionId: ids.people }]),
+    ).toHaveLength(1);
+    expect(changedFields([author], [{ ...author, name: 'Writer' }])).toEqual(
+      [],
+    );
     // A new field has nothing to convert.
     expect(changedFields([], [title])).toEqual([]);
   });
@@ -151,7 +168,17 @@ describe('changing fields', () => {
     ];
 
     for (const [target, value, expected] of cases) {
-      expect(convertItemValue(value, target)).toEqual(expected);
+      expect(convertItemValue(value, target, title)).toEqual(expected);
     }
+  });
+
+  it('keeps item IDs only in references to the same collection', () => {
+    const toPeople = { ...author, collectionId: ids.people };
+
+    expect(convertItemValue(ids.item, author, author)).toBe(ids.item);
+    expect(convertItemValue(ids.item, toPeople, author)).toBeUndefined();
+    expect(convertItemValue(ids.item, author, title)).toBeUndefined();
+    expect(convertItemValue(ids.item, author, field('image'))).toBeUndefined();
+    expect(convertItemValue(ids.item, title, author)).toBeUndefined();
   });
 });

@@ -29,6 +29,7 @@ export const collectionFieldType = z.enum([
   'image',
   'link',
   'choice',
+  'reference',
 ]);
 
 export const collectionName = z
@@ -87,6 +88,15 @@ export const collectionField = z.discriminatedUnion('type', [
         ),
     })
     .strict(),
+  // Points at an item of a collection in the same project, which can be
+  // this one, so queries can join the two.
+  z
+    .object({
+      ...fieldBase,
+      type: z.literal('reference'),
+      collectionId: z.uuid('Choose a collection.'),
+    })
+    .strict(),
 ]);
 
 /**
@@ -137,7 +147,10 @@ export type CollectionFieldType = z.infer<typeof collectionFieldType>;
 export type ItemEnvironment = z.infer<typeof itemEnvironment>;
 export type CollectionField = z.infer<typeof collectionField>;
 export type CollectionFields = z.infer<typeof collectionFields>;
-/** One field's value: text, a date or a choice, a number, yes or no, or a link. */
+/**
+ * One field's value: text, a date or a choice, a number, yes or no, a link,
+ * or the ID of an image or an item.
+ */
 export type ItemValue = string | number | boolean | PageAction;
 /** An item's values by field ID. Fields with no value are left out. */
 export type ItemValues = Record<string, ItemValue>;
@@ -152,6 +165,8 @@ const valueSchemas = {
   image: z.uuid(),
   // The same intent a clickable element has, so a bound action takes it as is.
   link: pageAction,
+  // An item of the field's collection, in the same data as the item itself.
+  reference: z.uuid(),
 } as const satisfies Record<Exclude<CollectionFieldType, 'choice'>, z.ZodType>;
 
 /** The values a field takes, as its type and options say. */
@@ -236,7 +251,10 @@ export function readItemValues(
   );
 }
 
-/** A made-up value for the `number`th sample item; images and links have none. */
+/**
+ * A made-up value for the `number`th sample item; images, links and
+ * references have none.
+ */
 function sampleValue(
   field: CollectionField,
   number: number,
@@ -316,16 +334,27 @@ export function itemTitle(fields: CollectionFields, values: ItemValues) {
   return typeof value === 'string' ? value : '';
 }
 
-/** Asset and page IDs an item's values point at, which must stay in the project. */
+/** An item another item points at, by its collection. */
+export type ReferencedItem = { collectionId: string; itemId: string };
+
+/**
+ * The assets, pages and items an item's values point at, which must stay in
+ * the project. Items are in the same data as the item pointing at them.
+ */
 export function itemReferences(fields: CollectionFields, values: ItemValues) {
   const assetIds: string[] = [];
   const pageIds: string[] = [];
+  const items: ReferencedItem[] = [];
 
   for (const field of fields) {
     const value = values[field.id];
 
     if (field.type === 'image' && typeof value === 'string') {
       assetIds.push(value);
+    }
+
+    if (field.type === 'reference' && typeof value === 'string') {
+      items.push({ collectionId: field.collectionId, itemId: value });
     }
 
     if (
@@ -341,5 +370,21 @@ export function itemReferences(fields: CollectionFields, values: ItemValues) {
     }
   }
 
-  return { assetIds, pageIds };
+  return { assetIds, pageIds, items };
+}
+
+/** The collections a collection's reference fields point at, besides itself. */
+export function referencedCollections(
+  collectionId: string,
+  fields: readonly CollectionField[],
+) {
+  return [
+    ...new Set(
+      fields.flatMap((field) =>
+        field.type === 'reference' && field.collectionId !== collectionId
+          ? [field.collectionId]
+          : [],
+      ),
+    ),
+  ];
 }
