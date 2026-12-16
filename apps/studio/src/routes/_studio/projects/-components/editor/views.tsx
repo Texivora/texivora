@@ -28,6 +28,7 @@ import { zoneName } from '../../-utils/split';
 import { useSplit } from '../split/state';
 import { CanvasViewport } from './canvas/viewport';
 import { OverviewCanvas } from './overview';
+import { PlaceholdersToggle } from './placeholders-toggle';
 import { Shortcut } from './shortcut';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
@@ -207,6 +208,7 @@ export function EditorViews({
               </Tooltip>
             ))}
           </RadioGroup>
+          <PlaceholdersToggle />
           <Select
             value={activeZoom === undefined ? 'fit' : String(activeZoom)}
             onValueChange={(value) =>

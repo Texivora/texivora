@@ -12,6 +12,7 @@ import { cn } from '@texivora/ui/lib/utils';
 import { type CSSProperties, useMemo } from 'react';
 import type { CanvasTool } from '../../../-utils/layers';
 import { clickTarget } from '../../../-utils/shapes';
+import { CanvasRow, useListRows, useShownNode } from './data';
 import { useElementDrag } from './drag';
 import type { CanvasDraft } from './gestures';
 import { ResizeHandles } from './handles';
@@ -41,9 +42,20 @@ export function CanvasElement(props: {
   /** The text element being edited in place, if any. */
   editingId?: string | null;
   onEditDone?: ((node: PageNode, text: string) => void) | undefined;
+  /**
+   * Draws one of a list's later rows: inert, outside selection, and left
+   * out of the elements the canvas measures and drops onto.
+   */
+  copy?: boolean;
 }) {
   const { node, model, selectedId, preview, tool, draft, onSelect } = props;
   const { theme } = useCanvasTheme();
+  const shown = useShownNode(node);
+  const text =
+    shown.type === 'rectangle' || shown.type === 'text' ? shown.text : '';
+  const list = node.type === 'rectangle' ? node.links?.list : undefined;
+  const rows = useListRows(list);
+  const copy = props.copy === true;
   const { sourceRef, targetRef, dragging, over, line } = useElementDrag({
     ...props,
     enabled:
@@ -54,6 +66,7 @@ export function CanvasElement(props: {
       clickTarget(model, node.id, props.selectedIds) === node.id,
   });
   const isRoot = node.parentId === null;
+  const children = model.nodes.filter((item) => item.parentId === node.id);
   const following = preview && props.interactive !== false;
   const box = draft?.id === node.id && !draft.creating ? draft.box : null;
   const combined = node.type === 'rectangle' && node.operation !== undefined;
@@ -95,19 +108,21 @@ export function CanvasElement(props: {
 
   return (
     <div
-      ref={sourceRef}
-      data-element-id={node.id}
+      ref={copy ? undefined : sourceRef}
+      data-element-id={copy ? undefined : node.id}
+      data-row-copy={copy ? '' : undefined}
+      inert={copy}
       data-hidden-part={hiddenPart ? '' : undefined}
       data-element-type={node.type}
       data-element-group={
         node.type === 'rectangle' && node.isGroup ? true : undefined
       }
       data-element-shape={combined ? node.operation : undefined}
-      id={`element-${node.id}`}
+      id={copy ? undefined : `element-${node.id}`}
       data-selected={selected ? true : undefined}
       style={style}
-      tabIndex={preview ? undefined : 0}
-      role={preview ? undefined : 'group'}
+      tabIndex={preview || copy ? undefined : 0}
+      role={preview || copy ? undefined : 'group'}
       aria-label={isRoot ? 'Page bounds' : `${node.type} element`}
       onClick={(event) => {
         if (!preview) {
@@ -174,12 +189,7 @@ export function CanvasElement(props: {
             }}
             aria-label={
               node.name ??
-              ((node.type === 'image'
-                ? node.alt
-                : node.type !== 'circle'
-                  ? node.text
-                  : '') ||
-                'Open link')
+              ((node.type === 'image' ? node.alt : text) || 'Open link')
             }
           />
         ) : (
@@ -216,20 +226,41 @@ export function CanvasElement(props: {
       )}
       {node.type === 'rectangle' ? (
         <div
-          ref={targetRef}
-          data-node-children={node.id}
+          ref={copy ? undefined : targetRef}
+          data-node-children={copy ? undefined : node.id}
           className={cn(following && 'pointer-events-none')}
           style={childrenStyle(node, theme)}
         >
-          {node.text && (
+          {text && (
             <span className='pointer-events-none whitespace-pre-wrap'>
-              {node.text}
+              {text}
             </span>
           )}
-          {model.nodes
-            .filter((item) => item.parentId === node.id)
-            .map((child) => (
-              <CanvasElement key={child.id} {...props} node={child} />
+          {children.map((child) => (
+            <CanvasElement key={child.id} {...props} node={child} />
+          ))}
+          {/* A list's contents are its first row; each later row is a copy. */}
+          {list &&
+            Array.from({ length: rows - 1 }, (_, offset) => (
+              <CanvasRow
+                // biome-ignore lint/suspicious/noArrayIndexKey: rows are drawn in order.
+                key={offset}
+                variable={list.variable}
+                index={offset + 1}
+              >
+                {children.map((child) => (
+                  <CanvasElement
+                    key={child.id}
+                    {...props}
+                    node={child}
+                    copy
+                    preview
+                    interactive={false}
+                    draft={null}
+                    editingId={null}
+                  />
+                ))}
+              </CanvasRow>
             ))}
           {spacing && <SpacingOverlay node={node} model={model} />}
           {line && (
@@ -256,7 +287,7 @@ export function CanvasElement(props: {
           )}
         </div>
       ) : node.type === 'image' ? (
-        <CanvasImage node={node} />
+        <CanvasImage node={shown.type === 'image' ? shown : node} />
       ) : node.type === 'text' && props.editingId === node.id ? (
         <TextEditor
           node={node}
@@ -273,11 +304,11 @@ export function CanvasElement(props: {
             }}
             className='pointer-events-none whitespace-pre-wrap break-words'
           >
-            {node.text}
+            {text}
           </h2>
         ) : (
           <p className='pointer-events-none whitespace-pre-wrap break-words'>
-            {node.text}
+            {text}
           </p>
         ))
       )}
