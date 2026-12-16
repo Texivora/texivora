@@ -1,4 +1,5 @@
 import {
+  keepPreviousData,
   mutationOptions,
   type QueryClient,
   queryOptions,
@@ -8,10 +9,11 @@ import {
   createItem,
   deleteCollection,
   deleteItem,
+  deleteItems,
+  getItem,
   listCollections,
   listItems,
   publishItem,
-  reorderItems,
   saveCollection,
   saveItem,
   unpublishItem,
@@ -20,7 +22,17 @@ import {
 export type ProjectCollection = Awaited<
   ReturnType<typeof listCollections>
 >[number];
-export type CollectionItem = Awaited<ReturnType<typeof listItems>>[number];
+export type CollectionItem = Awaited<
+  ReturnType<typeof listItems>
+>['items'][number];
+/** A page of items: a search, a sort and a page number. */
+export type ItemsQuery = {
+  search?: string | undefined;
+  sort?: string | undefined;
+  direction?: 'asc' | 'desc' | undefined;
+  page: number;
+  pageSize: number;
+};
 
 export function collectionsQueryOptions(projectId: string, partId: string) {
   return queryOptions({
@@ -33,10 +45,27 @@ export function itemsQueryOptions(
   projectId: string,
   partId: string,
   collectionId: string,
+  query: ItemsQuery,
 ) {
   return queryOptions({
-    queryKey: ['collections', projectId, partId, collectionId, 'items'],
-    queryFn: () => listItems({ data: { projectId, partId, collectionId } }),
+    queryKey: ['collections', projectId, partId, collectionId, 'items', query],
+    queryFn: () =>
+      listItems({ data: { projectId, partId, collectionId, ...query } }),
+    // The last page stays in view while the next one loads.
+    placeholderData: keepPreviousData,
+  });
+}
+
+export function itemQueryOptions(
+  projectId: string,
+  partId: string,
+  collectionId: string,
+  itemId: string,
+) {
+  return queryOptions({
+    queryKey: ['collections', projectId, partId, collectionId, 'item', itemId],
+    queryFn: () =>
+      getItem({ data: { projectId, partId, collectionId, itemId } }),
   });
 }
 
@@ -109,9 +138,9 @@ export function deleteItemMutationOptions(projectId: string) {
   });
 }
 
-export function reorderItemsMutationOptions(projectId: string) {
+export function deleteItemsMutationOptions(projectId: string) {
   return mutationOptions({
-    mutationFn: reorderItems,
+    mutationFn: deleteItems,
     onSettled: (_data, _error, _variables, _result, { client }) =>
       reloadCollections(client, projectId),
   });

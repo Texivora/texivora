@@ -55,6 +55,8 @@ export function FeedbackFab() {
       data-above-dialogs
       className={cn(
         'pointer-events-auto fixed right-4 bottom-4 z-90 flex flex-col items-end sm:right-6 sm:bottom-6',
+        // Above a table's pagination, which fills the bottom edge.
+        'in-[body:has([data-slot=items-pagination])]:bottom-16 sm:in-[body:has([data-slot=items-pagination])]:bottom-16',
         // Clear of a drawer's or sheet's actions, which fill its top and bottom edges.
         !panelOpen &&
           'in-[body:has(:is([data-vaul-drawer],[data-slot=sheet-content])[data-state=open])]:right-2 in-[body:has(:is([data-vaul-drawer],[data-slot=sheet-content])[data-state=open])]:bottom-1/2',

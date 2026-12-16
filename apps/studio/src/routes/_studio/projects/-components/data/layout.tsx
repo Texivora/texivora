@@ -93,20 +93,12 @@ export function CollectionActions({
   );
 }
 
-export function ItemList({ className, ...props }: ComponentProps<'ul'>) {
+/** The search and actions above a collection's items. */
+export function ItemsToolbar({ className, ...props }: ComponentProps<'div'>) {
   return (
-    <ul
-      className={cn('min-h-0 flex-1 divide-y overflow-auto', className)}
-      {...props}
-    />
-  );
-}
-
-export function ItemRow({ className, ...props }: ComponentProps<'li'>) {
-  return (
-    <li
+    <div
       className={cn(
-        'flex items-center gap-3 px-4 py-2 text-sm hover:bg-accent/50',
+        'flex shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2',
         className,
       )}
       {...props}
@@ -114,19 +106,89 @@ export function ItemRow({ className, ...props }: ComponentProps<'li'>) {
   );
 }
 
-export function ItemRowTitle({ className, ...props }: ComponentProps<'span'>) {
+/** The items and, beside them, the open item. */
+export function CollectionBody({ className, ...props }: ComponentProps<'div'>) {
+  return <div className={cn('flex min-h-0 flex-1', className)} {...props} />;
+}
+
+/** The toolbar, table and pagination, taking the room the panel leaves. */
+export function ItemsArea({ className, ...props }: ComponentProps<'div'>) {
   return (
-    <span
-      className={cn('min-w-0 flex-1 truncate font-medium', className)}
+    <div className={cn('flex min-w-0 flex-1 flex-col', className)} {...props} />
+  );
+}
+
+/** The open item, docked beside the table. */
+export function ItemPanelFrame({
+  className,
+  ...props
+}: ComponentProps<'aside'>) {
+  return (
+    <aside
+      className={cn(
+        'flex w-[26rem] max-w-[45%] shrink-0 flex-col border-l bg-background',
+        className,
+      )}
       {...props}
     />
   );
 }
 
-export function ItemRowMeta({ className, ...props }: ComponentProps<'span'>) {
+export function ItemPanelHeader({
+  className,
+  ...props
+}: ComponentProps<'header'>) {
   return (
-    <span
-      className={cn('shrink-0 text-xs text-muted-foreground', className)}
+    <header
+      className={cn('flex items-start gap-2 border-b px-4 py-3', className)}
+      {...props}
+    />
+  );
+}
+
+export function ItemPanelTitle({ className, ...props }: ComponentProps<'h3'>) {
+  return (
+    <h3
+      className={cn('truncate text-sm font-semibold', className)}
+      {...props}
+    />
+  );
+}
+
+export function ItemPanelDescription({
+  className,
+  ...props
+}: ComponentProps<'div'>) {
+  return (
+    <div
+      className={cn(
+        'mt-1 flex min-w-0 items-center gap-2 text-muted-foreground',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
+export function ItemPanelBody({ className, ...props }: ComponentProps<'div'>) {
+  return (
+    <div
+      className={cn('min-h-0 flex-1 space-y-4 overflow-y-auto p-4', className)}
+      {...props}
+    />
+  );
+}
+
+export function ItemPanelFooter({
+  className,
+  ...props
+}: ComponentProps<'footer'>) {
+  return (
+    <footer
+      className={cn(
+        'flex shrink-0 flex-wrap items-center gap-2 border-t px-4 py-2',
+        className,
+      )}
       {...props}
     />
   );

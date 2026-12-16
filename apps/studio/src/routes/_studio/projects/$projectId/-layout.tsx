@@ -16,6 +16,7 @@ import { Spinner } from '@texivora/ui/components/spinner';
 import { type ReactNode, Suspense } from 'react';
 import { z } from 'zod';
 import { defineResourceSurface } from '../../-layout';
+import { DataPaneSkeleton } from '../-components/data/skeletons';
 import {
   ProjectPane,
   ProjectPaneActions,
@@ -144,7 +145,7 @@ function PaneLoading({ subject }: { subject: string | undefined }) {
  * Loads the data again, refetching the queries that failed. A screen reloads
  * its route; a pane beside it passes `onRetry` to reset its own boundary.
  */
-function PaneRetry({ onRetry }: { onRetry?: () => void }) {
+export function PaneRetry({ onRetry }: { onRetry?: () => void }) {
   const router = useRouter();
   const queries = useQueryErrorResetBoundary();
 
@@ -261,6 +262,8 @@ const AssetsPane = defineResourceLayout.lazy({
 const DataPane = defineResourceLayout.lazy({
   resource: 'data',
   load: () => import('./-panes/data'),
+  // The screen's own shape, not a line of text, while its code loads.
+  states: { Loading: DataPaneSkeleton },
 });
 
 const ThemePane = defineResourceLayout.lazy({

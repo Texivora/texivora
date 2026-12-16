@@ -36,52 +36,90 @@ test('an owner creates a collection, writes items and publishes one', async ({
   await expect(dialog).toHaveCount(0);
   const posts = page.getByRole('region', { name: 'Posts' });
   await expect(posts.getByText('/posts', { exact: true })).toBeVisible();
-  await expect(posts.getByText('No items yet', { exact: true })).toBeVisible();
+  await expect(posts.getByText(/^No items yet/)).toBeVisible();
 
   // An item without its required title saves as a draft but does not publish.
   await posts.getByRole('link', { name: 'New item' }).click();
-  let sheet = page.getByRole('dialog', { name: 'New Posts item' });
+  let sheet = page.getByRole('complementary', { name: 'New Posts item' });
   await sheet.getByLabel('Summary').fill('No title yet');
   await sheet.getByRole('button', { name: 'Save and publish' }).click();
-  sheet = page.getByRole('dialog', { name: 'Untitled' });
+  sheet = page.getByRole('complementary', { name: 'Untitled' });
   await expect(sheet.getByRole('alert')).toHaveText(
     'Fill in Title before publishing this item.',
   );
   await sheet.getByLabel('Title (required)').fill('Hello world');
   await sheet.getByRole('button', { name: 'Save and publish' }).click();
-  sheet = page.getByRole('dialog', { name: 'Hello world' });
+  sheet = page.getByRole('complementary', { name: 'Hello world' });
   await expect(sheet.getByText('Published', { exact: true })).toBeVisible();
   await expect(sheet.getByText('/hello-world', { exact: true })).toBeVisible();
-  await page.keyboard.press('Escape');
+  await sheet.getByRole('button', { name: 'Close item' }).click();
 
   await posts.getByRole('link', { name: 'New item' }).click();
-  sheet = page.getByRole('dialog', { name: 'New Posts item' });
+  sheet = page.getByRole('complementary', { name: 'New Posts item' });
   await sheet.getByLabel('Title (required)').fill('Second post');
   await sheet.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(
     page
-      .getByRole('dialog', { name: 'Second post' })
+      .getByRole('complementary', { name: 'Second post' })
       .getByText('Draft', { exact: true }),
   ).toBeVisible();
-  await page.keyboard.press('Escape');
-
-  const items = posts.getByRole('list', { name: 'Posts items' });
-  await expect(items.getByRole('listitem')).toHaveText([
-    /Hello world\s*Published/,
-    /Second post\s*Draft/,
-  ]);
-
-  // Items move with the order sent to the server.
-  await items
-    .getByRole('listitem')
-    .nth(1)
-    .getByRole('button', { name: 'Item actions' })
+  await page
+    .getByRole('complementary', { name: 'Second post' })
+    .getByRole('button', { name: 'Close item' })
     .click();
-  await page.getByRole('menuitem', { name: 'Move up' }).click();
-  await expect(items.getByRole('listitem')).toHaveText([
-    /Second post/,
-    /Hello world/,
-  ]);
+
+  const table = posts.getByRole('table', { name: 'Posts items' });
+  const rows = table.getByRole('row');
+  // The header row, then one row for each item.
+  await expect(rows).toHaveCount(3);
+  await expect(rows.nth(1)).toContainText('Hello world');
+  await expect(rows.nth(1)).toContainText('Published');
+  await expect(rows.nth(2)).toContainText('Second post');
+  await expect(rows.nth(2)).toContainText('Draft');
+
+  // A column heading sorts on the server, and the URL keeps the order.
+  await table.getByRole('button', { name: 'Title' }).click();
+  await expect(page).toHaveURL(/sort=/);
+  await expect(rows.nth(1)).toContainText('Hello world');
+  await table.getByRole('button', { name: 'Title' }).click();
+  await expect(page).toHaveURL(/order=desc/);
+  await expect(rows.nth(1)).toContainText('Second post');
+
+  // The search waits for typing to pause, then asks the server.
+  await posts.getByRole('searchbox', { name: 'Search Posts' }).fill('hello');
+  await expect(page).toHaveURL(/q=hello/);
+  await expect(rows).toHaveCount(2);
+  await posts.getByRole('searchbox', { name: 'Search Posts' }).fill('nothing');
+  await expect(table.getByText('No items match “nothing”.')).toBeVisible();
+  await posts.getByRole('searchbox', { name: 'Search Posts' }).fill('');
+  await expect(rows).toHaveCount(3);
+
+  // A double-click edits text in place; Enter saves it.
+  await rows.nth(1).getByText('Second post', { exact: true }).dblclick();
+  await table
+    .getByRole('textbox', { name: 'Title' })
+    .fill('Second post, edited');
+  await page.keyboard.press('Enter');
+  await expect(
+    rows.nth(1).getByText('Second post, edited', { exact: true }),
+  ).toBeVisible();
+
+  // Dates come from a calendar.
+  await rows.nth(1).getByTitle('Double-click to pick a date').dblclick();
+  const calendar = page.getByRole('dialog', { name: 'Published on' });
+  await calendar.getByRole('button', { name: /15/ }).first().click();
+  await expect(calendar).toHaveCount(0);
+  await expect(
+    rows.nth(1).getByTitle('Double-click to pick a date'),
+  ).toHaveText(/15/);
+
+  // Columns can be hidden.
+  await posts.getByRole('button', { name: 'Columns' }).click();
+  await page.getByRole('menuitemcheckbox', { name: 'Summary' }).click();
+  await page.keyboard.press('Escape');
+  await expect(
+    table.getByRole('columnheader', { name: 'Summary' }),
+  ).toHaveCount(0);
 
   // A field added later shows in every item's form.
   await posts.getByRole('link', { name: 'Fields' }).click();
@@ -93,13 +131,57 @@ test('an owner creates a collection, writes items and publishes one', async ({
   await edit.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(edit).toHaveCount(0);
 
-  await items.getByRole('link', { name: 'Hello world' }).click();
-  sheet = page.getByRole('dialog', { name: 'Hello world' });
+  await rows.nth(2).getByRole('link', { name: 'Open item' }).click();
+  sheet = page.getByRole('complementary', { name: 'Hello world' });
   await expect(sheet.getByLabel('Featured')).toBeVisible();
 
   // The data screen survives a reload with its collection and item open.
   await page.reload();
   await expect(
-    page.getByRole('dialog', { name: 'Hello world' }).getByLabel('Featured'),
+    page
+      .getByRole('complementary', { name: 'Hello world' })
+      .getByLabel('Featured'),
   ).toBeVisible();
+  // The table stays in use beside the open item.
+  await expect(rows).toHaveCount(3);
+  await page
+    .getByRole('complementary', { name: 'Hello world' })
+    .getByRole('button', { name: 'Close item' })
+    .click();
+
+  // A collection is renamed from its place in the list.
+  const list = page.getByRole('navigation', { name: 'Collections' });
+  await list.getByRole('link', { name: 'Posts' }).click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Rename' }).click();
+  await list.getByRole('textbox', { name: 'Rename Posts' }).fill('Articles');
+  await page.keyboard.press('Enter');
+  await expect(list.getByRole('link', { name: 'Articles' })).toBeVisible();
+  const articles = page.getByRole('region', { name: 'Articles' });
+  const articleRows = articles
+    .getByRole('table', { name: 'Articles items' })
+    .getByRole('row');
+
+  // Selected items are deleted together, after a second click.
+  await articleRows
+    .nth(1)
+    .getByRole('checkbox', { name: 'Select item' })
+    .click();
+  await articles.getByRole('button', { name: 'Delete', exact: true }).click();
+  await articles.getByRole('button', { name: 'Delete 1 item' }).click();
+  await expect(articleRows).toHaveCount(2);
+  await expect(articleRows.nth(1)).toContainText('Hello world');
+
+  // A collection opens in a tab of its own, named after it, once.
+  const articlesTab = page.getByRole('tab', { name: /^Articles/ });
+
+  for (const _ of [1, 2]) {
+    await list
+      .getByRole('link', { name: 'Articles' })
+      .click({ button: 'right' });
+    await page
+      .getByRole('menuitem', { name: 'Open in new tab', exact: true })
+      .click();
+    await expect(articlesTab).toHaveCount(1);
+    await expect(articlesTab).toHaveAttribute('aria-selected', 'true');
+  }
 });

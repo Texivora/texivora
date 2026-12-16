@@ -1,64 +1,44 @@
-import { useMutation, useSuspenseQuery } from '@tanstack/react-query';
+import { useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi, Link } from '@tanstack/react-router';
-import { Badge } from '@texivora/ui/components/badge';
 import { Button } from '@texivora/ui/components/button';
 import {
-  DropdownMenu,
-  DropdownMenuContent,
-  DropdownMenuItem,
-  DropdownMenuTrigger,
-} from '@texivora/ui/components/dropdown-menu';
-import { Input } from '@texivora/ui/components/input';
-import { cn } from '@texivora/ui/lib/utils';
-import {
-  ArrowDown,
-  ArrowUp,
-  Database,
-  MoreHorizontal,
-  Plus,
-  Server,
-  Settings2,
-  Table2,
-} from 'lucide-react';
-import { useState } from 'react';
+  Empty,
+  EmptyDescription,
+  EmptyHeader,
+  EmptyMedia,
+  EmptyTitle,
+} from '@texivora/ui/components/empty';
+import { Plus, Server, Settings2, Table2, TriangleAlert } from 'lucide-react';
 import { CollectionDialog } from '../../-components/data/collection-dialog';
-import { ItemSheet, itemName } from '../../-components/data/item-sheet';
+import { CollectionMenu } from '../../-components/data/collection-menu';
+import { ItemPanel } from '../../-components/data/item-panel';
+import { ItemsTable } from '../../-components/data/items-table';
 import {
   CollectionActions,
   CollectionAddress,
+  CollectionBody,
   CollectionHeader,
-  CollectionNav,
-  CollectionNavList,
   CollectionTitle,
   CollectionView,
   DataLayout,
-  ItemList,
-  ItemRow,
-  ItemRowMeta,
-  ItemRowTitle,
+  ItemsArea,
 } from '../../-components/data/layout';
+import { DataSkeleton } from '../../-components/data/skeletons';
 import { useBackendPart } from '../../-hooks/backend-part';
 import { useProjectPermission } from '../../-hooks/project-access';
 import {
   collectionsQueryOptions,
-  itemStatus,
-  itemStatusLabels,
-  itemsQueryOptions,
   type ProjectCollection,
-  reorderItemsMutationOptions,
 } from '../../-utils/collections';
 import {
   defineResourceLayout,
-  errorState,
-  loadingState,
   PaneEmpty,
+  PaneRetry,
   paneState,
 } from '../-layout';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 const dataRoute = getRouteApi('/_studio/projects/$projectId/data');
-
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
 /** The collection the URL names, or the first one. */
 function useShownCollection(collections: ProjectCollection[]) {
@@ -70,142 +50,10 @@ function useShownCollection(collections: ProjectCollection[]) {
   );
 }
 
-/** The project's collections, with a way to add one for those who can. */
-function CollectionMenu({
-  collections,
-  shown,
-}: {
-  collections: ProjectCollection[];
-  shown: ProjectCollection | undefined;
-}) {
-  const canDesign = useProjectPermission('design');
-
-  return (
-    <CollectionNav aria-label='Collections'>
-      <CollectionNavList>
-        {collections.map((collection) => (
-          <li key={collection.id}>
-            <Button
-              asChild
-              size='sm'
-              variant='ghost'
-              className={cn(
-                'w-full justify-start',
-                collection.id === shown?.id && 'bg-accent',
-              )}
-            >
-              <Link
-                to='.'
-                search={(previous) => ({
-                  ...previous,
-                  collection: collection.id,
-                  item: undefined,
-                })}
-                aria-current={collection.id === shown?.id ? 'page' : undefined}
-              >
-                <Table2 className='size-4' />
-                <span className='truncate'>{collection.name}</span>
-              </Link>
-            </Button>
-          </li>
-        ))}
-      </CollectionNavList>
-      {canDesign && (
-        <Button
-          asChild
-          size='sm'
-          variant='ghost'
-          className='justify-start text-muted-foreground'
-        >
-          <Link to='.' search={(previous) => ({ ...previous, fields: 'new' })}>
-            <Plus className='size-4' />
-            New collection
-          </Link>
-        </Button>
-      )}
-    </CollectionNav>
-  );
-}
-
-/** Moves an item up or down by sending the collection's whole new order. */
-function ItemOrderMenu({
-  collection,
-  itemIds,
-  index,
-}: {
-  collection: ProjectCollection;
-  itemIds: string[];
-  index: number;
-}) {
-  const { projectId } = projectRoute.useParams();
-  const backend = useBackendPart();
-  const mutation = useMutation(reorderItemsMutationOptions(projectId));
-
-  function move(offset: number) {
-    const order = [...itemIds];
-    const [moved] = order.splice(index, 1);
-
-    if (moved) {
-      order.splice(index + offset, 0, moved);
-      mutation.mutate({
-        data: {
-          projectId,
-          partId: backend?.id ?? '',
-          collectionId: collection.id,
-          itemIds: order,
-        },
-      });
-    }
-  }
-
-  return (
-    <DropdownMenu>
-      <DropdownMenuTrigger asChild>
-        <Button
-          size='icon'
-          variant='ghost'
-          aria-label='Item actions'
-          className='size-7 cursor-pointer'
-        >
-          <MoreHorizontal />
-        </Button>
-      </DropdownMenuTrigger>
-      <DropdownMenuContent align='end'>
-        <DropdownMenuItem
-          className='cursor-pointer'
-          disabled={index === 0 || mutation.isPending}
-          onSelect={() => move(-1)}
-        >
-          <ArrowUp className='size-4' />
-          Move up
-        </DropdownMenuItem>
-        <DropdownMenuItem
-          className='cursor-pointer'
-          disabled={index === itemIds.length - 1 || mutation.isPending}
-          onSelect={() => move(1)}
-        >
-          <ArrowDown className='size-4' />
-          Move down
-        </DropdownMenuItem>
-      </DropdownMenuContent>
-    </DropdownMenu>
-  );
-}
-
-/** One collection's items, searchable, each opening its form. */
+/** One collection's items in a table, each opening its form. */
 function CollectionItems({ collection }: { collection: ProjectCollection }) {
-  const { projectId } = projectRoute.useParams();
-  const backend = useBackendPart();
   const canDesign = useProjectPermission('design');
   const canEdit = useProjectPermission('content');
-  const [query, setQuery] = useState('');
-  const { data: items } = useSuspenseQuery(
-    itemsQueryOptions(projectId, backend?.id ?? '', collection.id),
-  );
-  const shown = items.filter((item) =>
-    itemName(collection, item).toLowerCase().includes(query.toLowerCase()),
-  );
-  const itemIds = items.map((item) => item.id);
 
   return (
     <CollectionView aria-label={collection.name}>
@@ -213,14 +61,6 @@ function CollectionItems({ collection }: { collection: ProjectCollection }) {
         <CollectionTitle>{collection.name}</CollectionTitle>
         <CollectionAddress>/{collection.slug}</CollectionAddress>
         <CollectionActions>
-          <Input
-            type='search'
-            aria-label={`Search ${collection.name}`}
-            placeholder='Search'
-            className='h-8 w-44'
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-          />
           {canDesign && (
             <Button asChild size='sm' variant='outline'>
               <Link
@@ -245,51 +85,12 @@ function CollectionItems({ collection }: { collection: ProjectCollection }) {
           )}
         </CollectionActions>
       </CollectionHeader>
-      {items.length === 0 ? (
-        <PaneEmpty
-          icon={<Database />}
-          title='No items yet'
-          description={
-            canEdit
-              ? `Add the first item to ${collection.name}.`
-              : 'Nothing is published here yet.'
-          }
-        />
-      ) : (
-        <ItemList aria-label={`${collection.name} items`}>
-          {shown.map((item) => {
-            const status = itemStatus(item);
-
-            return (
-              <ItemRow key={item.id}>
-                <ItemRowTitle>
-                  <Link
-                    to='.'
-                    search={(previous) => ({ ...previous, item: item.id })}
-                    className='hover:underline'
-                  >
-                    {itemName(collection, item)}
-                  </Link>
-                </ItemRowTitle>
-                <Badge
-                  variant={status === 'published' ? 'default' : 'secondary'}
-                >
-                  {itemStatusLabels[status]}
-                </Badge>
-                <ItemRowMeta>{dateFormat.format(item.updatedAt)}</ItemRowMeta>
-                {canEdit && query === '' && (
-                  <ItemOrderMenu
-                    collection={collection}
-                    itemIds={itemIds}
-                    index={itemIds.indexOf(item.id)}
-                  />
-                )}
-              </ItemRow>
-            );
-          })}
-        </ItemList>
-      )}
-      <ItemSheet collection={collection} />
+      <CollectionBody>
+        <ItemsArea>
+          <ItemsTable collection={collection} />
+        </ItemsArea>
+        <ItemPanel collection={collection} />
+      </CollectionBody>
     </CollectionView>
   );
 }
@@ -374,11 +175,49 @@ const dataState = paneState.createRenderState({
   },
 });
 
+/** The screen's own shape while its collections load. */
+const dataLoadingState = paneState.createRenderState({
+  state: 'Loading',
+  render: function DataLoading(
+    { actions: _actions, ...props },
+    { composables },
+  ) {
+    return (
+      <composables.Ref {...props}>
+        <DataSkeleton />
+      </composables.Ref>
+    );
+  },
+});
+
+/** Why the collections could not load, in the middle of the screen. */
+const dataErrorState = paneState.createRenderState({
+  state: 'Error',
+  render: function DataError({ actions: _actions, ...props }, { composables }) {
+    return (
+      <composables.Ref {...props}>
+        <Empty role='alert'>
+          <EmptyHeader>
+            <EmptyMedia variant='icon'>
+              <TriangleAlert />
+            </EmptyMedia>
+            <EmptyTitle>The collections could not be loaded</EmptyTitle>
+            <EmptyDescription>
+              Check your connection and try again.
+            </EmptyDescription>
+          </EmptyHeader>
+          <PaneRetry />
+        </Empty>
+      </composables.Ref>
+    );
+  },
+});
+
 const { createResourceLayout } = defineResourceLayout({
   render: {
     ...dataState,
-    ...loadingState,
-    ...errorState,
+    ...dataLoadingState,
+    ...dataErrorState,
   },
 });
 

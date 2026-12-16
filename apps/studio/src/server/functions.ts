@@ -111,9 +111,9 @@ export const deleteCollection = createServerFn({ method: 'POST' })
 export const listItems = createServerFn({ method: 'GET' })
   .validator(getItemInput('list'))
   .handler(({ data }) => getOperations().items.list(data));
-export const reorderItems = createServerFn({ method: 'POST' })
-  .validator(getItemInput('reorder'))
-  .handler(({ data }) => getOperations().items.reorder(data));
+export const getItem = createServerFn({ method: 'GET' })
+  .validator(getItemInput('get'))
+  .handler(({ data }) => getOperations().items.get(data));
 export const createItem = createServerFn({ method: 'POST' })
   .validator(getItemInput('create'))
   .handler(({ data }) => getOperations().items.create(data));
@@ -129,6 +129,9 @@ export const unpublishItem = createServerFn({ method: 'POST' })
 export const deleteItem = createServerFn({ method: 'POST' })
   .validator(getItemInput('delete'))
   .handler(({ data }) => getOperations().items.delete(data));
+export const deleteItems = createServerFn({ method: 'POST' })
+  .validator(getItemInput('deleteMany'))
+  .handler(({ data }) => getOperations().items.deleteMany(data));
 export const saveAppearance = createServerFn({ method: 'POST' })
   .validator(getAppearanceInput('save'))
   .handler(({ data }) => getOperations().appearance.save(data));
