@@ -511,6 +511,32 @@ describe('items', () => {
     });
   });
 
+  it('keeps the published values of removed fields when an item is published again', async () => {
+    const { project, partId, posts, as } = await fixture();
+    const editor = as('editor');
+    const item = await editor.createItem(project.id, partId, posts.id, 'live', {
+      values: { [titleField]: 'First', [bodyField]: 'Published body' },
+    });
+    await editor.publishItem(project.id, partId, posts.id, item.id, 1);
+    await as('owner').saveCollection(project.id, partId, posts.id, 1, {
+      name: 'Posts',
+      fields: [postFields[0]],
+    });
+    await editor.saveItem(project.id, partId, posts.id, 'live', item.id, 1, {
+      values: { [titleField]: 'Second' },
+    });
+    await editor.publishItem(project.id, partId, posts.id, item.id, 2);
+    const [row] = await db
+      .select({ published: collectionItems.published })
+      .from(collectionItems)
+      .where(eq(collectionItems.id, item.id));
+
+    expect(JSON.parse(row!.published!)).toEqual({
+      [titleField]: 'Second',
+      [bodyField]: 'Published body',
+    });
+  });
+
   it('reorders items only with every item listed once', async () => {
     const { project, partId, posts, as } = await fixture();
     const editor = as('editor');
@@ -943,6 +969,42 @@ describe('changing fields', () => {
   const asNumber = postFields.map((field) =>
     field.id === bodyField ? { ...field, type: 'number' } : field,
   );
+
+  it('converts more values than one statement takes, in several', async () => {
+    const { project, posts, partId, as } = await fixture();
+    // About 600,000 characters of addresses, past one parameter's share.
+    const items = Array.from({ length: 300 }, (_, index) => ({
+      id: crypto.randomUUID(),
+      collectionId: posts.id,
+      applicationId: project.id,
+      environment: 'live' as const,
+      slug: `item-${index}`,
+      position: index,
+      draft: JSON.stringify({
+        [linkField]: {
+          type: 'openUrl',
+          url: `https://example.com/${index}/${'a'.repeat(1900)}`,
+        },
+      }),
+    }));
+
+    for (let start = 0; start < items.length; start += 10) {
+      await db.insert(collectionItems).values(items.slice(start, start + 10));
+    }
+
+    await as('designer').saveCollection(project.id, partId, posts.id, 1, {
+      name: 'Posts',
+      fields: postFields.map((field) =>
+        field.id === linkField ? { ...field, type: 'long-text' } : field,
+      ),
+    });
+
+    for (const item of [items[0]!, items[299]!]) {
+      expect(await storedDraft(item.id)).toEqual({
+        [linkField]: `https://example.com/${item.position}/${'a'.repeat(1900)}`,
+      });
+    }
+  });
 
   it('previews and converts values when a field changes type, in both environments', async () => {
     const { project, partId, posts, as } = await fixture();

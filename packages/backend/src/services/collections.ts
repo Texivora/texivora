@@ -180,6 +180,39 @@ function fieldConversions(field: CollectionField, rows: StoredFieldValues[]) {
   return conversions;
 }
 
+/**
+ * The most characters of conversions one statement takes as a parameter,
+ * well inside D1's 2 MB limit on a value even when every character takes
+ * three bytes.
+ */
+const conversionParameterSize = 500_000;
+
+/**
+ * Splits `entries` into groups whose JSON stays within one parameter, so a
+ * field with many large values converts in several statements of the same
+ * batch.
+ */
+function parameterChunks<Entry>(entries: Entry[]) {
+  const chunks: Entry[][] = [];
+  let chunk: Entry[] = [];
+  let size = 0;
+
+  for (const entry of entries) {
+    const entrySize = JSON.stringify(entry).length + 1;
+
+    if (chunk.length > 0 && size + entrySize > conversionParameterSize) {
+      chunks.push(chunk);
+      chunk = [];
+      size = 0;
+    }
+
+    chunk.push(entry);
+    size += entrySize;
+  }
+
+  return chunk.length > 0 ? [...chunks, chunk] : chunks;
+}
+
 /** How many examples of values that cannot be converted a preview shows. */
 const lostExamples = 3;
 
@@ -561,26 +594,23 @@ const makeCollections = Effect.gen(function* () {
     );
     const unchanged = sql`(SELECT COUNT(*) FROM collection_items WHERE collection_id = ${collectionId} AND deleted_at IS NULL) = ${rows.length} AND NOT EXISTS (SELECT 1 FROM json_each(${seen}) AS seen WHERE NOT EXISTS (SELECT 1 FROM collection_items AS item WHERE item.id = seen.key AND item.deleted_at IS NULL AND item.revision = json_extract(seen.value, '$[0]') AND item.published_revision IS json_extract(seen.value, '$[1]')))`;
     const updates = changed.flatMap((field) => {
-      const conversions = fieldConversions(field, rows);
-
-      if (Object.keys(conversions).length === 0) {
-        return [];
-      }
-
       const path = valuePath(field.id);
 
-      return [
-        db
-          .update(collectionItems)
-          .set({
-            draft: sql`CASE WHEN json_type(conversion.value, '$.d') IS NULL THEN collection_items.draft WHEN json_type(conversion.value, '$.d') = 'null' THEN json_remove(collection_items.draft, ${path}) ELSE json_set(collection_items.draft, ${path}, conversion.value -> '$.d') END`,
-            published: sql`CASE WHEN collection_items.published IS NULL OR json_type(conversion.value, '$.p') IS NULL THEN collection_items.published WHEN json_type(conversion.value, '$.p') = 'null' THEN json_remove(collection_items.published, ${path}) ELSE json_set(collection_items.published, ${path}, conversion.value -> '$.p') END`,
-          })
-          .from(sql`json_each(${JSON.stringify(conversions)}) AS conversion`)
-          .where(
-            sql`collection_items.id = conversion.key AND collection_items.collection_id = ${collectionId}`,
-          ),
-      ];
+      return parameterChunks(Object.entries(fieldConversions(field, rows))).map(
+        (chunk) =>
+          db
+            .update(collectionItems)
+            .set({
+              draft: sql`CASE WHEN json_type(conversion.value, '$.d') IS NULL THEN collection_items.draft WHEN json_type(conversion.value, '$.d') = 'null' THEN json_remove(collection_items.draft, ${path}) ELSE json_set(collection_items.draft, ${path}, conversion.value -> '$.d') END`,
+              published: sql`CASE WHEN collection_items.published IS NULL OR json_type(conversion.value, '$.p') IS NULL THEN collection_items.published WHEN json_type(conversion.value, '$.p') = 'null' THEN json_remove(collection_items.published, ${path}) ELSE json_set(collection_items.published, ${path}, conversion.value -> '$.p') END`,
+            })
+            .from(
+              sql`json_each(${JSON.stringify(Object.fromEntries(chunk))}) AS conversion`,
+            )
+            .where(
+              sql`collection_items.id = conversion.key AND collection_items.collection_id = ${collectionId}`,
+            ),
+      );
     });
 
     return { unchanged, updates };
@@ -1383,6 +1413,20 @@ const makeCollections = Effect.gen(function* () {
       return yield* Effect.fail(new ItemIncompleteError({ fields: missing }));
     }
 
+    // Removed fields keep the values last published, so older releases
+    // still read them.
+    const published = JSON.stringify({
+      ...retiredValues(
+        collection.retiredFields,
+        JSON.parse(current.published ?? 'null'),
+      ),
+      ...values,
+    });
+
+    if (published.length > maximumItemValuesSize) {
+      return yield* Effect.fail(new PayloadTooLargeError(undefined));
+    }
+
     const referencesValid = referencesExist(
       projectId,
       itemReferences(collection.fields, values),
@@ -1394,7 +1438,7 @@ const makeCollections = Effect.gen(function* () {
           db
             .update(collectionItems)
             .set({
-              published: JSON.stringify(values),
+              published,
               publishedRevision: expectedRevision,
               updatedAt: new Date(),
             })
