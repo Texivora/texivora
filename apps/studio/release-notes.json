@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.17.0",
+    "changes": [
+      "Theme spacing tokens and text styles shrink on phones and tablets, making adaptive pages look consistent in Studio and on published sites.",
+      "A new app can start as a copy of an existing app, keeping how every page looks on each screen size.",
+      "Pages can display project images via the new Image tool—drag, drop, or import them—and published sites carry their own copies.",
+      "Phone‑first pages keep content in a centered column on tablets and desktops, and any page can set a Content width for its content.",
+      "Each project gains an image library where owners upload PNG, JPEG, WebP or GIF files up to 10 MB from the Assets page; everyone viewing the project sees them, with preview and delete actions.",
+      "The asset library stays active during load failures, shows a ‘?preview=’ URL for missing images, opens as a drawer on small screens, and lets you download or delete with toast notifications.",
+      "The icon picker reads the open application from settings, and the “Open links in” setting (Current/New tab) lets workspaces or projects choose their own default; Ctrl/Cmd/middle clicks open a new tab.",
+      "UI improvements include early returns for page editor states, persistent toolbars for assets, releases, and themes, split‑view releases panes, and components that read project/view settings directly from the address."
+    ]
+  },
+  {
     "version": "0.16.1",
     "changes": [
       "Studio now finds open parts, apps, and Web apps using typed natural queries instead of hand-written part predicates."

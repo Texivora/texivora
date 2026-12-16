@@ -1,5 +1,19 @@
 # @texivora/kernel
 
+## 0.14.0
+
+### Minor Changes
+
+- e387e51: Theme spacing tokens and text styles shrink on tablets and phones with the rest of an adapting page, in Studio and on published sites.
+- 35a9fbc: A new app can start as a copy of an existing app, keeping how every page looks on each screen size.
+- e643640: Pages can show images from the project's library. Place them with the new Image tool, drop image files on the canvas, or drag them from the library onto a page. Published sites carry their own copies.
+- dc30696: Phone-first pages keep their content in a centered column on tablets and desktops, and any page can set a Content width for its content.
+- f376552: Each project has an image library: owners upload PNG, JPEG, WebP and GIF images up to 10 MB from the new Assets page, and everyone who can open the project sees them.
+
+### Patch Changes
+
+- 1bc3297: Studio has an **Open links in** setting: Current tab or New tab. You choose a default in Appearance, and a workspace or project can choose its own for everyone. Ctrl, Cmd and middle clicks always open a new tab.
+
 ## 0.13.0
 
 ### Minor Changes
