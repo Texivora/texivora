@@ -5,6 +5,7 @@ import {
   auditEvents,
   collectionItems,
   projectAssets,
+  projectCollections,
   projectParts,
   user,
 } from '@texivora/database/schema';
@@ -528,6 +529,53 @@ describe('items', () => {
         pageSize: 3,
       }),
     ).toMatchObject({ total: 4, items: [{ draft: {} }] });
+    // Longer than the 50 bytes D1 allows a LIKE pattern.
+    expect(await titles({ search: 'y'.repeat(200) })).toEqual([]);
+  });
+
+  it('searches and sorts by values as their fields read them', async () => {
+    const { project, partId, posts, as } = await fixture();
+    const editor = as('editor');
+
+    for (const title of ['First', 'Second']) {
+      await editor.createItem(project.id, partId, posts.id, {
+        values: { [titleField]: title, [bodyField]: '12 apples' },
+      });
+    }
+
+    // Body becomes a number: its old text reads, searches and sorts as empty.
+    await as('designer').saveCollection(project.id, partId, posts.id, 1, {
+      name: 'Posts',
+      fields: postFields.map((field) =>
+        field.id === bodyField ? { ...field, type: 'number' } : field,
+      ),
+    });
+    await editor.createItem(project.id, partId, posts.id, {
+      values: { [titleField]: 'Third', [bodyField]: 7 },
+    });
+    const titles = async (query: Parameters<typeof editor.listItems>[3]) =>
+      (await editor.listItems(project.id, partId, posts.id, query)).items.map(
+        (item) => item.draft?.[titleField],
+      );
+
+    expect(await titles({ search: 'apples' })).toEqual([]);
+    expect(await titles({ search: '7' })).toEqual(['Third']);
+    expect((await titles({ sort: bodyField }))[0]).toBe('Third');
+    expect((await titles({ sort: bodyField, direction: 'desc' }))[0]).toBe(
+      'Third',
+    );
+  });
+
+  it('reads a collection saved without fields', async () => {
+    const { project, partId, posts, as } = await fixture();
+    await db
+      .update(projectCollections)
+      .set({ fields: '[]' })
+      .where(eq(projectCollections.id, posts.id));
+
+    expect(await as('viewer').listCollections(project.id, partId)).toEqual([
+      expect.objectContaining({ id: posts.id, fields: [] }),
+    ]);
   });
 
   it('deletes several items at once, or none when one is gone', async () => {

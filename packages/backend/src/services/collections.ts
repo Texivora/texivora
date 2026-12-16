@@ -31,6 +31,7 @@ import {
   RevisionConflictError,
   readItemValues,
   slugFromName,
+  storedCollectionFields,
 } from '@texivora/kernel';
 import {
   and,
@@ -85,8 +86,9 @@ function slugsLike(column: SQL, base: string) {
   return or(sql`${column} = ${base}`, sql`${column} LIKE ${`${base}-%`}`);
 }
 
+// Read leniently: a collection saved before fields were required has none.
 function parseFields(stored: string) {
-  return collectionFields.parse(JSON.parse(stored));
+  return storedCollectionFields.parse(JSON.parse(stored));
 }
 
 const defaultPageSize = 25;
@@ -99,20 +101,27 @@ const searchableTypes = new Set([
   'choice',
 ]);
 
-function escapeLike(text: string) {
-  return text.replace(/[\\%_]/g, (character) => `\\${character}`);
+/**
+ * Whether `entry`, a row of `json_each` over an item's values, holds a value
+ * of the field `field` describes as JSON. A value left from a removed field,
+ * or one that no longer fits a field whose type changed, reads as empty, as
+ * `readItemValues` reads it.
+ */
+function readsAs(field: SQL) {
+  return sql`CASE json_extract(${field}, '$.type') WHEN 'text' THEN entry.type = 'text' AND length(entry.value) <= 500 WHEN 'long-text' THEN entry.type = 'text' AND length(entry.value) <= 10000 WHEN 'number' THEN entry.type IN ('integer', 'real') WHEN 'boolean' THEN entry.type IN ('true', 'false') WHEN 'date' THEN entry.type = 'text' AND entry.value GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' WHEN 'choice' THEN entry.type = 'text' AND entry.value IN (SELECT value FROM json_each(${field}, '$.options')) ELSE 0 END`;
 }
 
-/** Whether an item's address or a readable value contains `search`. */
+/**
+ * Whether an item's address or a readable value contains `search`, ignoring
+ * case. `instr` reads wildcards as written and has no pattern length limit,
+ * which D1 sets on `LIKE`.
+ */
 function matches(values: Column, fields: CollectionFields, search: string) {
-  const pattern = `%${escapeLike(search)}%`;
-  const fieldIds = JSON.stringify(
-    fields
-      .filter((field) => searchableTypes.has(field.type))
-      .map((field) => field.id),
+  const searched = JSON.stringify(
+    fields.filter((field) => searchableTypes.has(field.type)),
   );
 
-  return sql`(${collectionItems.slug} LIKE ${pattern} ESCAPE '\\' OR EXISTS (SELECT 1 FROM json_each(${values}) AS entry WHERE entry.key IN (SELECT searched.value FROM json_each(${fieldIds}) AS searched) AND CAST(entry.value AS TEXT) LIKE ${pattern} ESCAPE '\\'))`;
+  return sql`(instr(lower(${collectionItems.slug}), lower(${search})) > 0 OR EXISTS (SELECT 1 FROM json_each(${values}) AS entry JOIN json_each(${searched}) AS field ON entry.key = json_extract(field.value, '$.id') WHERE ${readsAs(sql`field.value`)} AND instr(lower(CAST(entry.value AS TEXT)), lower(${search})) > 0))`;
 }
 
 /**
@@ -145,7 +154,8 @@ function itemOrder(
     return [order(collectionItems.position)];
   }
 
-  const value = sql`json_extract(${values}, ${`$."${field.id}"`})`;
+  // Empty when the stored value no longer fits the field, as it reads.
+  const value = sql`(SELECT entry.value FROM json_each(${values}) AS entry WHERE entry.key = ${field.id} AND ${readsAs(sql`${JSON.stringify(field)}`)})`;
 
   return [sql`(${value} IS NULL)`, order(sql`${value} COLLATE NOCASE`)];
 }

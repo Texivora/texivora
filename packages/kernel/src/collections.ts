@@ -81,10 +81,12 @@ export const collectionField = z.discriminatedUnion('type', [
     .strict(),
 ]);
 
-/** A collection's fields, in the order Studio shows them. */
-export const collectionFields = z
+/**
+ * A collection's fields as stored, in the order Studio shows them. Ones
+ * saved before a collection needed a field may have none.
+ */
+export const storedCollectionFields = z
   .array(collectionField)
-  .min(1, 'Add at least one field.')
   .max(
     maximumCollectionFields,
     `Use ${maximumCollectionFields} fields or fewer.`,
@@ -116,6 +118,12 @@ export const collectionFields = z
       names.add(name);
     }
   });
+
+/** A collection's fields as it is saved: at least one. */
+export const collectionFields = storedCollectionFields.min(
+  1,
+  'Add at least one field.',
+);
 
 export type CollectionFieldType = z.infer<typeof collectionFieldType>;
 export type CollectionField = z.infer<typeof collectionField>;
