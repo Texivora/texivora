@@ -108,6 +108,12 @@ export const createCollection = createServerFn({ method: 'POST' })
 export const saveCollection = createServerFn({ method: 'POST' })
   .validator(getCollectionInput('save'))
   .handler(({ data }) => getOperations().collections.save(data));
+export const previewCollectionFields = createServerFn({ method: 'POST' })
+  .validator(getCollectionInput('preview'))
+  .handler(({ data }) => getOperations().collections.preview(data));
+export const eraseCollectionField = createServerFn({ method: 'POST' })
+  .validator(getCollectionInput('eraseField'))
+  .handler(({ data }) => getOperations().collections.eraseField(data));
 export const deleteCollection = createServerFn({ method: 'POST' })
   .validator(getCollectionInput('delete'))
   .handler(({ data }) => getOperations().collections.delete(data));

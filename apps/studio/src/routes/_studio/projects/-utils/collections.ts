@@ -13,9 +13,11 @@ import {
   deleteCollection,
   deleteItem,
   deleteItems,
+  eraseCollectionField,
   getItem,
   listCollections,
   listItems,
+  previewCollectionFields,
   publishItem,
   saveCollection,
   saveItem,
@@ -25,6 +27,8 @@ import {
 export type ProjectCollection = Awaited<
   ReturnType<typeof listCollections>
 >[number];
+/** What saving changed fields would do to a collection's live items. */
+export type FieldsPreview = Awaited<ReturnType<typeof previewCollectionFields>>;
 export type CollectionItem = Awaited<
   ReturnType<typeof listItems>
 >['items'][number];
@@ -123,6 +127,18 @@ export function createCollectionMutationOptions(projectId: string) {
 export function saveCollectionMutationOptions(projectId: string) {
   return mutationOptions({
     mutationFn: saveCollection,
+    onSettled: (_data, _error, _variables, _result, { client }) =>
+      reloadCollections(client, projectId),
+  });
+}
+
+export function previewFieldsMutationOptions() {
+  return mutationOptions({ mutationFn: previewCollectionFields });
+}
+
+export function eraseFieldMutationOptions(projectId: string) {
+  return mutationOptions({
+    mutationFn: eraseCollectionField,
     onSettled: (_data, _error, _variables, _result, { client }) =>
       reloadCollections(client, projectId),
   });
