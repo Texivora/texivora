@@ -89,6 +89,28 @@ export const collections = {
         ),
       ),
     ),
+  preview: define
+    .member('collection.preview')
+    .input(collectionInput.extend({ fields: collectionFields }))
+    .run(({ projectId, partId, collectionId, fields }) =>
+      Collections.use((service) =>
+        service.previewFields(projectId, partId, collectionId, { fields }),
+      ),
+    ),
+  eraseField: define
+    .member('collection.erase_field')
+    .input(collectionInput.extend({ fieldId: z.uuid(), expectedRevision }))
+    .run(({ projectId, partId, collectionId, fieldId, expectedRevision }) =>
+      Collections.use((service) =>
+        service.eraseField(
+          projectId,
+          partId,
+          collectionId,
+          fieldId,
+          expectedRevision,
+        ),
+      ),
+    ),
   delete: define
     .member('collection.delete')
     .input(collectionInput.extend({ expectedRevision }))

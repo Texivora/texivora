@@ -80,6 +80,21 @@ const memberCalls = {
         name: 'Posts',
         fields: [{ id, name: 'Title', type: 'text' }],
       }),
+    preview: () =>
+      operations.collections.preview({
+        projectId: id,
+        partId: id,
+        collectionId: id,
+        fields: [{ id, name: 'Title', type: 'text' }],
+      }),
+    eraseField: () =>
+      operations.collections.eraseField({
+        projectId: id,
+        partId: id,
+        collectionId: id,
+        fieldId: id,
+        expectedRevision: 1,
+      }),
     delete: () =>
       operations.collections.delete({
         projectId: id,
