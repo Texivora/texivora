@@ -1,5 +1,12 @@
 [
   {
+    "version": "0.17.1",
+    "changes": [
+      "Owners can now publish their sites from Studio.",
+      "The published sites go live at a production address ending in `.texivora.app`."
+    ]
+  },
+  {
     "version": "0.17.0",
     "changes": [
       "Theme spacing tokens and text styles shrink on phones and tablets, making adaptive pages look consistent in Studio and on published sites.",
