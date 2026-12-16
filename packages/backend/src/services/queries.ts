@@ -36,10 +36,16 @@ export type QueryPreview =
   | {
       status: 'ready';
       columns: QueryColumn[];
-      rows: unknown[][];
+      rows: QueryCell[][];
       truncated: boolean;
       counts: (number | null)[];
     };
+
+/**
+ * A value of a result's row: text, a number, yes or no, or nothing. A link
+ * stays the JSON text it is stored as.
+ */
+export type QueryCell = string | number | boolean | null;
 
 type Row = Record<string, unknown>;
 
@@ -98,20 +104,21 @@ function parameterValue(value: string | undefined, type: ColumnType) {
   return value;
 }
 
-function presentValue(value: unknown, type: ColumnType) {
+function presentValue(value: unknown, type: ColumnType): QueryCell {
   if (type === 'boolean' && typeof value === 'number') {
     return value !== 0;
   }
 
-  if (type === 'link' && typeof value === 'string') {
-    try {
-      return JSON.parse(value) as unknown;
-    } catch {
-      return value;
-    }
+  if (
+    value === null ||
+    typeof value === 'string' ||
+    typeof value === 'number' ||
+    typeof value === 'boolean'
+  ) {
+    return value;
   }
 
-  return value;
+  return String(value);
 }
 
 // SQLite says why a query failed; D1 wraps it in its own words.
