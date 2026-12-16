@@ -82,6 +82,13 @@ function PopoverTitle({ className, ...props }: React.ComponentProps<'h2'>) {
   );
 }
 
+/** Places the popover by an element that does not open it. */
+function PopoverAnchor(
+  props: React.ComponentProps<typeof PopoverPrimitive.Anchor>,
+) {
+  return <PopoverPrimitive.Anchor data-slot='popover-anchor' {...props} />;
+}
+
 function PopoverClose(
   props: React.ComponentProps<typeof PopoverPrimitive.Close>,
 ) {
@@ -90,6 +97,7 @@ function PopoverClose(
 
 export {
   Popover,
+  PopoverAnchor,
   PopoverClose,
   PopoverContent,
   PopoverHeader,
