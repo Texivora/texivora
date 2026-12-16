@@ -434,6 +434,8 @@ export const projectCollections = sqliteTable(
     name: text().notNull(),
     slug: text().notNull(),
     fields: text().notNull().default('[]'),
+    // Removed fields, whose values items keep until they are erased.
+    retiredFields: text('retired_fields').notNull().default('[]'),
     revision: integer().notNull().default(1),
     deletedAt: integer('deleted_at', { mode: 'timestamp_ms' }),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
@@ -456,6 +458,10 @@ export const projectCollections = sqliteTable(
       .on(table.applicationId, table.slug)
       .where(sql`${table.deletedAt} IS NULL`),
     check('project_collection_fields_json', sql`json_valid(${table.fields})`),
+    check(
+      'project_collection_retired_fields_json',
+      sql`json_valid(${table.retiredFields})`,
+    ),
     check('project_collection_revision_positive', sql`${table.revision} > 0`),
   ],
 );
