@@ -245,6 +245,7 @@ const memberCalls = {
       }),
     get: () => operations.pages.get({ projectId: id, partId: id, pageId: id }),
     list: () => operations.pages.list({ projectId: id, partId: id }),
+    targets: () => operations.pages.targets({ projectId: id }),
     create: () =>
       operations.pages.create({ projectId: id, partId: id, name: 'Page' }),
     save: () =>

@@ -1,11 +1,6 @@
-import { useQueries, useQuery } from '@tanstack/react-query';
+import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
-import {
-  type CollectionField,
-  type ItemValue,
-  isAppPart,
-  type PageAction,
-} from '@texivora/kernel';
+import type { CollectionField, ItemValue, PageAction } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import { Input } from '@texivora/ui/components/input';
 import {
@@ -20,9 +15,9 @@ import { Textarea } from '@texivora/ui/components/textarea';
 import { ImageIcon, X } from 'lucide-react';
 import { useState } from 'react';
 import { applicationQueryOptions } from '../../../-utils/queries';
+import { useProjectPermission } from '../../-hooks/project-access';
 import { assetUrl } from '../../-utils/asset-files';
-import { pagesQueryOptions } from '../../-utils/pages';
-import { openParts } from '../../-utils/parts';
+import { pageTargetsQueryOptions } from '../../-utils/pages';
 import { AssetPicker } from '../assets/picker';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
@@ -218,24 +213,33 @@ function ImageInput({
   );
 }
 
-/** The pages of the project's open apps, by app, for links to them. */
+/**
+ * The pages of the project's open apps, for links to them, named with their
+ * app when there is more than one. Only those who edit content list them.
+ */
 function useProjectPages() {
   const { projectId } = projectRoute.useParams();
+  const canEdit = useProjectPermission('content');
   const projects = useQuery(applicationQueryOptions());
-  const project = projects.data?.find((item) => item.id === projectId);
-  const apps = project
-    ? openParts(project.parts).filter((part) => isAppPart(part.kind))
-    : [];
-  const pages = useQueries({
-    queries: apps.map((app) => pagesQueryOptions(projectId, app.id)),
+  const targets = useQuery({
+    ...pageTargetsQueryOptions(projectId),
+    enabled: canEdit,
   });
+  const project = projects.data?.find((item) => item.id === projectId);
+  const pages = targets.data ?? [];
+  const apps = new Set(pages.map((page) => page.partId));
 
-  return apps.flatMap((app, index) =>
-    (pages[index]?.data ?? []).map((page) => ({
-      id: page.id,
-      label: apps.length > 1 ? `${app.name} · ${page.name}` : page.name,
-    })),
-  );
+  return {
+    pages: pages.map((page) => {
+      const app = project?.parts.find((part) => part.id === page.partId);
+
+      return {
+        id: page.id,
+        label: apps.size > 1 && app ? `${app.name} · ${page.name}` : page.name,
+      };
+    }),
+    failed: targets.isError,
+  };
 }
 
 /** A page of the project or a web address. */
@@ -250,10 +254,13 @@ function LinkInput({
   disabled: boolean;
   onChange: (value: PageAction | undefined) => void;
 }) {
-  const pages = useProjectPages();
+  const { pages, failed } = useProjectPages();
   const [typingAddress, setTypingAddress] = useState(value?.type === 'openUrl');
   const chosen = value?.type === 'navigate' ? value.pageId : undefined;
   const selected = chosen ?? (typingAddress ? webAddress : noValue);
+  // A linked page whose name is not listed, for viewers or while loading.
+  const unlisted =
+    chosen !== undefined && !pages.some((page) => page.id === chosen);
 
   return (
     <div className='space-y-2'>
@@ -278,6 +285,7 @@ function LinkInput({
         <SelectContent>
           <SelectItem value={noValue}>None</SelectItem>
           <SelectItem value={webAddress}>Web address</SelectItem>
+          {unlisted && <SelectItem value={chosen}>A project page</SelectItem>}
           {pages.map((page) => (
             <SelectItem key={page.id} value={page.id}>
               {page.label}
@@ -285,6 +293,11 @@ function LinkInput({
           ))}
         </SelectContent>
       </Select>
+      {failed && (
+        <p role='alert' className='text-xs text-destructive'>
+          The project's pages could not be loaded.
+        </p>
+      )}
       {typingAddress && (
         <Input
           aria-label='Web address'

@@ -116,6 +116,46 @@ const makePages = Effect.gen(function* () {
     );
   });
 
+  /**
+   * The pages of the project's open apps that a collection item can link to:
+   * only their IDs, names and apps, so editing content needs no `design`.
+   */
+  const listLinkTargets = Effect.fnUntraced(function* (projectId: string) {
+    const actor = yield* Actor;
+    yield* applicationsService.requireApplication(projectId, 'content');
+
+    return yield* database.query(() =>
+      db
+        .select({
+          id: projectPages.id,
+          name: projectPages.name,
+          partId: projectPages.partId,
+        })
+        .from(projectPages)
+        .innerJoin(
+          projectParts,
+          and(
+            eq(projectParts.id, projectPages.partId),
+            eq(projectParts.applicationId, projectPages.applicationId),
+          ),
+        )
+        .where(
+          and(
+            eq(projectPages.applicationId, projectId),
+            isNull(projectPages.deletedAt),
+            inArray(projectParts.kind, [...appPartKinds]),
+            isNull(projectParts.archivedAt),
+            hasProjectPermission(actor.id, projectId, 'content'),
+          ),
+        )
+        .orderBy(
+          asc(projectParts.createdAt),
+          asc(projectPages.createdAt),
+          asc(projectPages.id),
+        ),
+    );
+  });
+
   const getPage = Effect.fnUntraced(function* (
     projectId: string,
     partId: string,
@@ -367,7 +407,14 @@ const makePages = Effect.gen(function* () {
     );
   });
 
-  return { listPages, getPage, createPage, savePage, deletePage };
+  return {
+    listPages,
+    listLinkTargets,
+    getPage,
+    createPage,
+    savePage,
+    deletePage,
+  };
 });
 
 export class Pages extends Context.Service<Pages>()('@texivora/backend/Pages', {

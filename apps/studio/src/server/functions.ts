@@ -26,6 +26,9 @@ export const listProjects = createServerFn({ method: 'GET' }).handler(() =>
 export const listPages = createServerFn({ method: 'GET' })
   .validator(getPageInput('list'))
   .handler(({ data }) => getOperations().pages.list(data));
+export const listPageTargets = createServerFn({ method: 'GET' })
+  .validator(getPageInput('targets'))
+  .handler(({ data }) => getOperations().pages.targets(data));
 export const getPage = createServerFn({ method: 'GET' })
   .validator(getPageInput('get'))
   .handler(({ data }) => getOperations().pages.get(data));

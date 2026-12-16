@@ -44,6 +44,13 @@ export const pages = {
     .run(({ projectId, partId }) =>
       Pages.use((service) => service.listPages(projectId, partId)),
     ),
+  // Pages a collection item may link to, for anyone who edits content.
+  targets: define
+    .member('pages.targets')
+    .input(z.object({ projectId: z.uuid() }).strict())
+    .run(({ projectId }) =>
+      Pages.use((service) => service.listLinkTargets(projectId)),
+    ),
   get: define
     .member('page.read')
     .input(pageInput)
