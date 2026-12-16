@@ -84,6 +84,7 @@ export const collectionField = z.discriminatedUnion('type', [
 /** A collection's fields, in the order Studio shows them. */
 export const collectionFields = z
   .array(collectionField)
+  .min(1, 'Add at least one field.')
   .max(
     maximumCollectionFields,
     `Use ${maximumCollectionFields} fields or fewer.`,

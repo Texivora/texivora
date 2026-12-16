@@ -1,8 +1,12 @@
 import type { CollectionField, CollectionFieldType } from '@texivora/kernel';
 
-/** What a new collection starts with; Blank has no fields. */
+/** What a new collection starts with; Blank has only a name. */
 export const collectionPresets = {
-  blank: { label: 'Blank', name: '', fields: [] },
+  blank: {
+    label: 'Blank',
+    name: '',
+    fields: [{ name: 'Name', type: 'text', required: true }],
+  },
   posts: {
     label: 'Posts',
     name: 'Posts',
