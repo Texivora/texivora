@@ -10,6 +10,14 @@ export const maximumCollections = 50;
 export const maximumCollectionItems = 1000;
 /** The most bytes one item's values take as JSON. */
 export const maximumItemValuesSize = 64 * 1024;
+/** How many made-up items a new collection's development data starts with. */
+export const sampleItemCount = 3;
+
+/**
+ * Which data an item belongs to: development data, which builders design
+ * with, or live data, the real content that published sites show.
+ */
+export const itemEnvironment = z.enum(['development', 'live']);
 
 /** What a field holds. */
 export const collectionFieldType = z.enum([
@@ -126,6 +134,7 @@ export const collectionFields = storedCollectionFields.min(
 );
 
 export type CollectionFieldType = z.infer<typeof collectionFieldType>;
+export type ItemEnvironment = z.infer<typeof itemEnvironment>;
 export type CollectionField = z.infer<typeof collectionField>;
 export type CollectionFields = z.infer<typeof collectionFields>;
 /** One field's value: text, a date or a choice, a number, yes or no, or a link. */
@@ -223,6 +232,46 @@ export function readItemValues(
         ? [[field.id, parsed.data as ItemValue]]
         : [];
     }),
+  );
+}
+
+/** A made-up value for the `number`th sample item; images and links have none. */
+function sampleValue(
+  field: CollectionField,
+  number: number,
+): ItemValue | undefined {
+  switch (field.type) {
+    case 'text':
+      return `${field.name} ${number}`;
+    case 'long-text':
+      return `Sample ${field.name.toLowerCase()} for item ${number}.`;
+    case 'number':
+      return number * 10;
+    case 'boolean':
+      return number % 2 === 1;
+    case 'date':
+      return `2026-0${number}-15`;
+    case 'choice':
+      return field.options[(number - 1) % field.options.length];
+    default:
+      return undefined;
+  }
+}
+
+/**
+ * Made-up values for development items, so a collection has something to
+ * design with before it holds real content. Each item's text names its
+ * field and number, such as `Title 2`.
+ */
+export function sampleItemValues(fields: CollectionFields): ItemValues[] {
+  return Array.from({ length: sampleItemCount }, (_, index) =>
+    Object.fromEntries(
+      fields.flatMap((field) => {
+        const value = sampleValue(field, index + 1);
+
+        return value === undefined ? [] : [[field.id, value]];
+      }),
+    ),
   );
 }
 

@@ -30,8 +30,10 @@ export {
   collectionName,
   collectionSlug,
   freeSlug,
+  type ItemEnvironment,
   type ItemValue,
   type ItemValues,
+  itemEnvironment,
   itemReferences,
   itemSlugBase,
   itemTitle,
@@ -42,6 +44,8 @@ export {
   maximumItemValuesSize,
   missingRequiredFields,
   readItemValues,
+  sampleItemCount,
+  sampleItemValues,
   storedCollectionFields,
 } from './collections';
 export {
