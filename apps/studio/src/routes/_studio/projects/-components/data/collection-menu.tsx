@@ -26,6 +26,7 @@ import { useBackendPart } from '../../-hooks/backend-part';
 import { useProjectPermission } from '../../-hooks/project-access';
 import {
   deleteCollectionMutationOptions,
+  freshView,
   type ProjectCollection,
   saveCollectionMutationOptions,
 } from '../../-utils/collections';
@@ -122,19 +123,14 @@ function CollectionEntry({
     onSuccess: () => {
       notify.success(`Deleted ${collection.name}`);
 
+      // The first remaining collection shows next.
       if (shown) {
         void navigate({
-          to: '.',
+          from: '/projects/$projectId/data',
+          to: '/projects/$projectId/data',
+          params: { projectId },
           resetScroll: false,
-          search: (previous) => ({
-            ...previous,
-            collection: undefined,
-            item: undefined,
-            q: undefined,
-            page: undefined,
-            sort: undefined,
-            order: undefined,
-          }),
+          search: (previous) => ({ ...previous, ...freshView }),
         });
       }
     },
@@ -152,17 +148,10 @@ function CollectionEntry({
           className={cn('w-full justify-start', shown && 'bg-accent')}
         >
           <Link
-            to='.'
-            // Each collection opens on its first page, unsorted.
-            search={(previous) => ({
-              ...previous,
-              collection: collection.id,
-              item: undefined,
-              q: undefined,
-              page: undefined,
-              sort: undefined,
-              order: undefined,
-            })}
+            from='/projects/$projectId/data'
+            to='/projects/$projectId/data/$collectionId'
+            params={{ projectId, collectionId: collection.id }}
+            search={(previous) => ({ ...previous, ...freshView })}
             aria-current={shown ? 'page' : undefined}
           >
             <Table2 className='size-4' />
@@ -180,9 +169,7 @@ function CollectionEntry({
         }}
       >
         <ContextMenuItem asChild className='cursor-pointer'>
-          <NewTabLink
-            href={`/projects/${projectId}/data?collection=${collection.id}`}
-          >
+          <NewTabLink href={`/projects/${projectId}/data/${collection.id}`}>
             <SquareArrowOutUpRight />
             Open in new tab
           </NewTabLink>
@@ -201,10 +188,12 @@ function CollectionEntry({
             </ContextMenuItem>
             <ContextMenuItem asChild className='cursor-pointer'>
               <Link
-                to='.'
+                from='/projects/$projectId/data'
+                to='/projects/$projectId/data/$collectionId'
+                params={{ projectId, collectionId: collection.id }}
                 search={(previous) => ({
                   ...previous,
-                  collection: collection.id,
+                  ...(shown ? {} : freshView),
                   fields: 'edit',
                 })}
               >

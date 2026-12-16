@@ -23,21 +23,17 @@ export type TabResource =
   | { kind: 'projects' };
 
 const projectPath =
-  /^\/projects\/([0-9a-f-]{36})(?:\/apps\/([^/?#]+)(?:\/(?:pages\/([^/?#]+)|(releases)))?|\/(theme|assets|data))?(?:[/?#]|$)/;
+  /^\/projects\/([0-9a-f-]{36})(?:\/apps\/([^/?#]+)(?:\/(?:pages\/([^/?#]+)|(releases)))?|\/(theme|assets|data)(?:\/([^/?#]+))?)?(?:[/?#]|$)/;
 const workspacePath = /^\/workspaces\/([0-9a-f-]{36})(?:[/?#]|$)/;
 
 export function tabResource(href: string): TabResource {
   const project = projectPath.exec(href);
 
   if (project) {
-    const [, projectId = '', partId, pageId, releases, screen] = project;
+    const [, projectId = '', partId, pageId, releases, screen, collectionId] =
+      project;
 
     if (screen === 'data') {
-      const collectionId =
-        new URL(href, 'https://studio.invalid').searchParams.get(
-          'collection',
-        ) ?? undefined;
-
       return { kind: 'data', projectId, collectionId };
     }
 

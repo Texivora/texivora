@@ -26,6 +26,19 @@ export type CollectionItem = Awaited<
   ReturnType<typeof listItems>
 >['items'][number];
 /** A page of items: a search, a sort and a page number. */
+/**
+ * A collection's view on the Data screen started afresh: no open item or
+ * dialog, search, page or sort. Opening another collection starts here.
+ */
+export const freshView = {
+  item: undefined,
+  fields: undefined,
+  q: undefined,
+  page: undefined,
+  sort: undefined,
+  order: undefined,
+} as const;
+
 export type ItemsQuery = {
   search?: string | undefined;
   sort?: string | undefined;

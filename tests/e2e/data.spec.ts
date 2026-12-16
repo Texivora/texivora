@@ -202,4 +202,20 @@ test('an owner creates a collection, writes items and publishes one', async ({
     await expect(articlesTab).toHaveCount(1);
     await expect(articlesTab).toHaveAttribute('aria-selected', 'true');
   }
+
+  // A collection has its own address, which Back and Forward follow.
+  const articlesUrl = page.url();
+  expect(new URL(articlesUrl).pathname).toMatch(/\/data\/[0-9a-f-]{36}$/);
+  const missing = new URL(articlesUrl);
+  missing.pathname = missing.pathname.replace(
+    /[0-9a-f-]{36}$/,
+    crypto.randomUUID(),
+  );
+  await page.goto(missing.href);
+  await expect(page.getByText('Collection not found')).toBeVisible();
+  await page.goBack();
+  await expect(page).toHaveURL(articlesUrl);
+  await expect(articleRows).toHaveCount(2);
+  await page.goForward();
+  await expect(page.getByText('Collection not found')).toBeVisible();
 });

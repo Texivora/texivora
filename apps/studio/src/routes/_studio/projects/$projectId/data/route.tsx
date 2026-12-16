@@ -1,15 +1,14 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { z } from 'zod';
-import { applicationQueryOptions } from '../../-utils/queries';
-import { collectionsQueryOptions } from '../-utils/collections';
-import { backendPart } from '../-utils/parts';
-import { renderProjectPane } from './-layout';
+import { applicationQueryOptions } from '../../../-utils/queries';
+import { collectionsQueryOptions } from '../../-utils/collections';
+import { backendPart } from '../../-utils/parts';
+import { renderProjectPane } from '../-layout';
 
 const renderData = renderProjectPane.forResource('data');
 
+/** How the shown collection's items are viewed; it is named by the path. */
 const dataSearch = z.object({
-  /** The collection shown; the first one when absent. */
-  collection: z.string().max(100).optional().catch(undefined),
   /** The item open in its form, or `new` while one is being added. */
   item: z.string().max(100).optional().catch(undefined),
   /** The collection dialog: a new collection, or the shown one's fields. */
@@ -28,7 +27,10 @@ const dataSearch = z.object({
   order: z.enum(['asc', 'desc']).optional().catch(undefined),
 });
 
-/** The collections of the project's Backend, and their items. */
+/**
+ * The collections of the project's Backend, and the items of the one at
+ * `data/$collectionId`, or of the first at `data` itself.
+ */
 export const Route = createFileRoute('/_studio/projects/$projectId/data')({
   validateSearch: dataSearch,
   loader: async ({ context, params }) => {

@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { getRouteApi, Link } from '@tanstack/react-router';
+import { getRouteApi, Link, useParams } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import {
   Empty,
@@ -8,7 +8,14 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@texivora/ui/components/empty';
-import { Plus, Server, Settings2, Table2, TriangleAlert } from 'lucide-react';
+import {
+  Plus,
+  SearchX,
+  Server,
+  Settings2,
+  Table2,
+  TriangleAlert,
+} from 'lucide-react';
 import { CollectionDialog } from '../../-components/data/collection-dialog';
 import { CollectionMenu } from '../../-components/data/collection-menu';
 import { ItemPanel } from '../../-components/data/item-panel';
@@ -38,16 +45,21 @@ import {
 } from '../-layout';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
-const dataRoute = getRouteApi('/_studio/projects/$projectId/data');
 
-/** The collection the URL names, or the first one. */
+/**
+ * The collection the path names, or the first one at `data` itself. A named
+ * collection that is not there is `missing`, rather than another shown.
+ */
 function useShownCollection(collections: ProjectCollection[]) {
-  const { collection } = dataRoute.useSearch();
+  const { collectionId } = useParams({ strict: false });
 
-  return (
-    collections.find((candidate) => candidate.id === collection) ??
-    collections[0]
-  );
+  if (collectionId === undefined) {
+    return { shown: collections[0], missing: false };
+  }
+
+  const shown = collections.find((candidate) => candidate.id === collectionId);
+
+  return { shown, missing: shown === undefined };
 }
 
 /** One collection's items in a table, each opening its form. */
@@ -103,7 +115,7 @@ function Collections() {
   const { data: collections } = useSuspenseQuery(
     collectionsQueryOptions(projectId, backend?.id ?? ''),
   );
-  const shown = useShownCollection(collections);
+  const { shown, missing } = useShownCollection(collections);
 
   return (
     <>
@@ -133,6 +145,19 @@ function Collections() {
         <DataLayout>
           <CollectionMenu collections={collections} shown={shown} />
           {shown && <CollectionItems key={shown.id} collection={shown} />}
+          {missing && (
+            <PaneEmpty
+              icon={<SearchX />}
+              title='Collection not found'
+              description='It may have been deleted, or the link is wrong.'
+            >
+              <Button asChild size='sm' variant='outline'>
+                <Link to='/projects/$projectId/data' params={{ projectId }}>
+                  Show all collections
+                </Link>
+              </Button>
+            </PaneEmpty>
+          )}
         </DataLayout>
       )}
       <CollectionDialog collection={shown} />

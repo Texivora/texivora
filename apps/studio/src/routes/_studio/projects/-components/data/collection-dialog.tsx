@@ -47,6 +47,7 @@ import {
 import {
   createCollectionMutationOptions,
   deleteCollectionMutationOptions,
+  freshView,
   type ProjectCollection,
   saveCollectionMutationOptions,
 } from '../../-utils/collections';
@@ -89,18 +90,28 @@ export function CollectionDialog({
   /** The collection whose fields are edited; absent for a new one. */
   collection: ProjectCollection | undefined;
 }) {
+  const { projectId } = projectRoute.useParams();
   const { fields: mode } = dataRoute.useSearch();
   const navigate = useNavigate();
 
+  // A new collection shows once created, on its first page.
   function close(collectionId?: string) {
+    if (collectionId === undefined) {
+      void navigate({
+        to: '.',
+        resetScroll: false,
+        search: (previous) => ({ ...previous, fields: undefined }),
+      });
+
+      return;
+    }
+
     void navigate({
-      to: '.',
+      from: '/projects/$projectId/data',
+      to: '/projects/$projectId/data/$collectionId',
+      params: { projectId, collectionId },
       resetScroll: false,
-      search: (previous) => ({
-        ...previous,
-        fields: undefined,
-        ...(collectionId === undefined ? {} : { collection: collectionId }),
-      }),
+      search: (previous) => ({ ...previous, ...freshView }),
     });
   }
 
@@ -467,14 +478,11 @@ function CollectionDeletion({ collection }: { collection: ProjectCollection }) {
     // The first remaining collection shows next.
     onSuccess: () =>
       navigate({
-        to: '.',
+        from: '/projects/$projectId/data',
+        to: '/projects/$projectId/data',
+        params: { projectId },
         resetScroll: false,
-        search: (previous) => ({
-          ...previous,
-          fields: undefined,
-          collection: undefined,
-          item: undefined,
-        }),
+        search: (previous) => ({ ...previous, ...freshView }),
       }),
   });
 
