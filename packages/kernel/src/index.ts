@@ -250,6 +250,7 @@ export {
   projectType,
   workspaceInput,
 } from './validation';
+export { formatValue, type LinkedValue } from './value-format';
 export {
   addPageToScope,
   createVariable,
