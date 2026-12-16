@@ -72,4 +72,5 @@ export {
   parseQuery,
   type QueryProblem,
 } from './parse';
+export { readStoredQuery } from './stored';
 export type * from './tree';
