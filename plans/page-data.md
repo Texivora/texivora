@@ -337,4 +337,4 @@ Each step is one pull request in a stack, and each leaves main deployable.
 
 ## Status
 
-Step 1 is done. Step 2 is in progress on the branch `feat/data-environments`: environments for items, samples, Copy live data and the Data screen's switch are done; retiring fields and type conversion follow. The first attempt at step 4 of the data binding plan is parked on the local branch `feat/page-bindings-attempt`. Its canvas copies, sample items, the read of all a collection's items and the check that a page names only its own project's collections carry over to steps 5 to 7.
+Steps 1 and 2 are done, step 2 on the branch `feat/data-environments`. Erasing a field's values does not list the releases that read it yet, since no release reads collections until step 7; step 7 adds that warning. The first attempt at step 4 of the data binding plan is parked on the local branch `feat/page-bindings-attempt`. Its canvas copies, sample items, the read of all a collection's items and the check that a page names only its own project's collections carry over to steps 5 to 7.

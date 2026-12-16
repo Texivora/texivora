@@ -1,5 +1,13 @@
 # Decision register
 
+## 2026-12-16 — Removed fields are kept beside a collection's fields, and type changes convert values when saved
+
+Removed fields go in their own `retired_fields` column rather than staying in `fields` with a mark. Every reader of `fields` (forms, the table, search, sort, samples and the checks on item values) keeps seeing only the fields in use, and nothing can show a retired field by forgetting to filter it out.
+
+A type change converts stored values in the same batch as the save, rather than each value being converted whenever it is read. Search and sort run in SQL over stored values, so values converted only on read would show in forms but sort and search as empty. Converting in the save keeps one meaning for every value. The batch holds only while every item still has the revision it was read with, so an item saved meanwhile cannot keep a value of the old type. The rules live in the kernel's `convertItemValue`, so Studio's preview and the server's save agree. A preview counts live values only, since development data is free to wipe.
+
+Erasing a removed field's values reaches deleted items too, because it exists for data that must go. Restoring a field is listing it again in a save, so it needs no operation of its own.
+
 ## 2026-12-16 — Development and live items share one table and one set of fields, and development data needs design
 
 Step 2 of the [page data plan](../plans/page-data.md) starts by keeping items in `collection_items` with an `environment` column rather than in a second table. The same checks, limits, revisions and audit serve both, and the queries of step 4 compile to one table with one more condition. Each environment has its own addresses, order and item limit, so copying live data never collides with samples.
