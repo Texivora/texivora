@@ -1,5 +1,11 @@
 # @texivora/studio
 
+## 0.17.1
+
+### Patch Changes
+
+- 496fa28: Owners can publish sites from Studio in production, to `<address>.texivora.app`.
+
 ## 0.17.0
 
 ### Minor Changes
