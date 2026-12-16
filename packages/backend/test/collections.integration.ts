@@ -883,7 +883,7 @@ describe('development and live data', () => {
     ).toMatchObject({ position: 0 });
   });
 
-  it('replaces development data with copies of live drafts, leaving live data alone', async () => {
+  it('replaces development data with copies of live drafts that keep their IDs, leaving live data alone', async () => {
     const { project, partId, posts, as } = await fixture();
     const editor = as('editor');
     const first = await editor.createItem(
@@ -907,9 +907,15 @@ describe('development and live data', () => {
       { values: { [titleField]: 'Second' } },
     );
     await editor.deleteItem(project.id, partId, posts.id, 'live', second.id, 1);
-    await editor.createItem(project.id, partId, posts.id, 'live', {
-      values: { [titleField]: 'Third' },
-    });
+    const third = await editor.createItem(
+      project.id,
+      partId,
+      posts.id,
+      'live',
+      {
+        values: { [titleField]: 'Third' },
+      },
+    );
     const designer = as('designer');
     const liveBefore = await designer.listItems(
       project.id,
@@ -928,27 +934,75 @@ describe('development and live data', () => {
 
     expect(development.items).toEqual([
       expect.objectContaining({
+        id: first.id,
+        environment: 'development',
         slug: 'first',
         revision: 1,
         draft: { [titleField]: 'First', [bodyField]: 'Drafted' },
         published: null,
       }),
       expect.objectContaining({
+        id: third.id,
         slug: 'third',
         draft: { [titleField]: 'Third' },
       }),
     ]);
-    expect(development.items.map((item) => item.id)).not.toContain(first.id);
     expect(
       await designer.listItems(project.id, partId, posts.id, 'live'),
     ).toEqual(liveBefore);
 
-    // Copying again replaces the copies rather than adding to them.
-    await designer.copyLiveItems(project.id, partId, posts.id);
+    // A copy and its live item share an ID but are written apart.
+    await designer.saveItem(
+      project.id,
+      partId,
+      posts.id,
+      'development',
+      first.id,
+      1,
+      { values: { [titleField]: 'Changed copy' } },
+    );
+    await designer.deleteItem(
+      project.id,
+      partId,
+      posts.id,
+      'development',
+      third.id,
+      1,
+    );
     expect(
-      (await designer.listItems(project.id, partId, posts.id, 'development'))
-        .total,
-    ).toBe(2);
+      await designer.listItems(project.id, partId, posts.id, 'live'),
+    ).toEqual(liveBefore);
+    await editor.saveItem(project.id, partId, posts.id, 'live', first.id, 2, {
+      values: { [titleField]: 'Changed live' },
+    });
+    expect(
+      await designer.getItem(
+        project.id,
+        partId,
+        posts.id,
+        'development',
+        first.id,
+      ),
+    ).toMatchObject({ revision: 2, draft: { [titleField]: 'Changed copy' } });
+
+    // Copying again replaces the copies, bringing deleted ones back with a
+    // new revision so stale edits are refused.
+    await designer.copyLiveItems(project.id, partId, posts.id);
+    const copiedAgain = await designer.listItems(
+      project.id,
+      partId,
+      posts.id,
+      'development',
+    );
+    expect(copiedAgain.items).toEqual([
+      expect.objectContaining({
+        id: first.id,
+        revision: 3,
+        draft: { [titleField]: 'Changed live' },
+      }),
+      expect.objectContaining({ id: third.id, revision: 2 }),
+    ]);
+    expect(copiedAgain.total).toBe(2);
     expect(
       (
         await db
