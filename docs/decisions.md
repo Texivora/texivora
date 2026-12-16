@@ -9,11 +9,11 @@ A first attempt put a repeat and field bindings directly on elements. It was har
 - Its scope is chosen from pages, apps or the whole project.
 - Elements link to it with display options.
 
-Queries are stored as checked trees naming collections and fields by ID. The server compiles them for one project and one environment and never runs query text, so another project's data cannot be named. Builders work with development data unless they turn on Apply live edits; published sites read live data.
+Queries are stored as checked trees naming collections and fields by ID. The server compiles them for one project and one environment and never runs query text, so another project's data cannot be named. Builders always work with development data, and the canvas can follow a query while it is edited; published sites read live data.
 
 This reverses the earlier decision to read collections at publish time. A release now pins the pages, variables, queries and fields, not the data. Published sites follow live data as it changes, rendering each page at publish or on request as each variable needs. Saving copies of the data with every release would undo content changes on every rollback, keep deleted items alive and grow with every publish.
 
-Fields only move forward: removing one retires it and keeps its values, so an older release can be restored. Pages and data-linked elements get Loading, Error, Not found and Empty states, modelled on react-layout's render states and designed as overrides, as size classes are. Each app gets its own Not found page. Texivora mirrors react-layout's model in the kernel rather than depending on react-layout, because published pages are not React and page documents must stay platform-neutral.
+Fields only move forward: removing one retires it and keeps its values, so an older release can be restored. Any element can have states: built-in Loading, Error, Not found and Empty states, and custom states shown when their conditions hold. They are modelled on react-layout's render states and designed as overrides, as size classes are. Each app gets its own Not found page. Texivora mirrors react-layout's model in the kernel rather than depending on react-layout, because published pages are not React and page documents must stay platform-neutral.
 
 ## 2026-12-16 — Data is a project screen with a server-paged table and the item docked beside it
 
