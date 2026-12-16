@@ -191,7 +191,8 @@ function CollectionForm({
         }
       }}
     >
-      <DialogContent className='max-h-[90dvh] overflow-y-auto sm:max-w-2xl'>
+      {/* A fixed height, so adding fields scrolls them instead of growing it. */}
+      <DialogContent className='flex h-[min(42rem,90dvh)] flex-col overflow-hidden sm:max-w-2xl'>
         <DialogHeader>
           <DialogTitle>
             {collection ? `Edit ${collection.name}` : 'New collection'}
@@ -203,7 +204,7 @@ function CollectionForm({
           </DialogDescription>
         </DialogHeader>
         <form
-          className='space-y-4'
+          className='flex min-h-0 flex-1 flex-col gap-4'
           onSubmit={(event) => {
             event.preventDefault();
             void form.handleSubmit().catch(() => undefined);
@@ -251,29 +252,44 @@ function CollectionForm({
             <form.Field name='slug'>
               {(field) => (
                 <Field className='gap-1'>
-                  <FieldLabel htmlFor='collection-slug'>Address</FieldLabel>
-                  <Input
-                    id='collection-slug'
-                    value={field.state.value}
-                    placeholder={collection ? undefined : 'From the name'}
-                    maxLength={64}
-                    onChange={(event) => field.handleChange(event.target.value)}
-                  />
-                  <FieldError errors={field.state.meta.errors} />
+                  <FieldLabel htmlFor='collection-slug'>URL path</FieldLabel>
+                  <div className='relative'>
+                    <span
+                      aria-hidden='true'
+                      className='pointer-events-none absolute top-1/2 left-3 -translate-y-1/2 text-sm text-muted-foreground'
+                    >
+                      /
+                    </span>
+                    <Input
+                      id='collection-slug'
+                      className='pl-6 font-mono'
+                      aria-describedby='collection-slug-help'
+                      value={field.state.value}
+                      placeholder={collection ? undefined : 'from-the-name'}
+                      maxLength={64}
+                      onChange={(event) =>
+                        field.handleChange(event.target.value)
+                      }
+                    />
+                  </div>
+                  {field.state.meta.errors.length > 0 ? (
+                    <FieldError errors={field.state.meta.errors} />
+                  ) : (
+                    <FieldDescription id='collection-slug-help'>
+                      Where its items' pages live, as in /
+                      {field.state.value || 'posts'}/my-first-post.
+                    </FieldDescription>
+                  )}
                 </Field>
               )}
             </form.Field>
           </div>
           <form.Field name='fields' mode='array'>
             {(fields) => (
-              <fieldset className='space-y-2'>
+              <fieldset className='flex min-h-0 flex-1 flex-col gap-2'>
                 <legend className='mb-2 text-sm font-medium'>Fields</legend>
-                {fields.state.value.length === 0 && (
-                  <FieldDescription>
-                    Add the fields every item of this collection has.
-                  </FieldDescription>
-                )}
-                <ul className='space-y-2'>
+                {/* Only the fields scroll; the rest of the dialog stays put. */}
+                <ul className='-mx-1 min-h-0 flex-1 space-y-2 overflow-y-auto px-1'>
                   {fields.state.value.map((listed, index) => (
                     // Each row reads its own value, so a type change keeps
                     // what was just typed in the row.
@@ -348,6 +364,8 @@ function CollectionForm({
                             variant='ghost'
                             aria-label={`Remove field ${index + 1}`}
                             className='cursor-pointer'
+                            // A collection keeps at least one field.
+                            disabled={fields.state.value.length === 1}
                             onClick={() => fields.removeValue(index)}
                           >
                             <Trash2 />
@@ -378,7 +396,7 @@ function CollectionForm({
                   type='button'
                   size='sm'
                   variant='outline'
-                  className='cursor-pointer'
+                  className='shrink-0 cursor-pointer self-start'
                   disabled={
                     fields.state.value.length >= maximumCollectionFields
                   }
