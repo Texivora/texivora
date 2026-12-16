@@ -41,7 +41,7 @@ A builder creates a variable from a data source, shapes it with a query written 
 ## Decisions
 
 1. **Variables are the only way data reaches a page.** Elements never query; they link to variables. A query is written once and shown in as many places as needed.
-2. **Queries are SQL**, in SQLite's dialect, read-only. The visual builder writes SQL. When the SQL uses more than the builder can show, the query keeps working, and the builder says it was edited in code and shows it read-only.
+2. **Queries are SQL**, in SQLite's dialect, read-only. The visual builder is a flow chart of steps that writes the same SQL. Each step offers only what fits after the steps before it, so the choices narrow as the query is built. When the SQL uses more than the flow can show, the query keeps working, and the builder says it was edited in code and shows it read-only.
 3. **Query text is never run.** Studio and the server parse it with a maintained SQL parser and check the tree:
    - a single `SELECT`;
    - only the project's collections as tables and their fields as columns;
@@ -158,6 +158,37 @@ Two kinds of column change, handled at different times.
 - **State conditions** are single SQL expressions, parsed and checked by the same package against the variables in scope and the row, if any. They are evaluated against resolved values when a page renders, never sent to the database.
 - The first step compares parsers against the check list: `node-sql-parser` (plain JavaScript) and sqlparser-rs built to WebAssembly. Both must parse SQLite's dialect and give a tree that can be turned back into SQL.
 
+### Visual builder
+
+The Visual tab draws the query as a flow chart, top to bottom, laid out automatically like a Mermaid diagram rather than placed by hand.
+
+- **It starts with one node,** the source: a collection, chosen from the project's collections.
+- **Suggested steps hang below the last node** as dashed nodes, showing only steps that can come next. Choosing one makes it a real node and suggests the steps after it, so the chart grows as the query does. A **+** on each connection offers the steps that fit there.
+- **The steps** follow the order SQL runs a query, so each turns into one part of a single `SELECT`:
+
+  | Step    | What it offers                                                                                                                                                                                              | SQL        |
+  | ------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------- |
+  | Source  | The project's collections                                                                                                                                                                                   | `FROM`     |
+  | Join    | Only collections linked to one already in the flow by a reference field, either way, named by the link, such as **Authors, by Author**; whether rows without a match stay                                   | `JOIN`     |
+  | Filter  | Conditions on the columns so far. Operators fit each column's type: before and after for dates, a choice's own options, contains for text. Values are fixed, a URL parameter or a variable of the same type | `WHERE`    |
+  | Group   | Columns to group by, and summaries that fit their types: count for any column, sum and average only for numbers                                                                                             | `GROUP BY` |
+  | Filter  | After a group, conditions on the grouped columns and summaries only                                                                                                                                         | `HAVING`   |
+  | Sort    | The columns so far, each ascending or descending                                                                                                                                                            | `ORDER BY` |
+  | Columns | Which columns to keep, their names and order                                                                                                                                                                | `SELECT`   |
+  | Limit   | At most a number of rows, or **First row**, which makes the variable one record and offers **Required**                                                                                                     | `LIMIT`    |
+
+- **Choices narrow as the flow grows.**
+  - Every picker lists only the columns that reach its step, with their types.
+  - After a group, only grouped columns and summaries go on.
+  - After First row, only Columns can follow.
+  - A step that would need a nested query, such as filtering the first ten rows, is not offered; it can be written on the SQL tab.
+- **Each node says what it does in plain words,** such as "Published on is after January 1" or "Newest first", and shows how many development rows reach it. Selecting a node shows the rows at that point in the results table.
+- **Changing an earlier step** checks the steps after it. A step that no longer fits, such as a filter on a column a new Columns step dropped, turns red with what to fix, instead of being removed.
+- **The last node is the result.** It shows the variable's type, such as "List of Posts, 5 columns" or "One Post".
+- **SQL and the flow are one query.** The flow writes SQL in the order above. SQL that fits that shape, one `SELECT` with these clauses, opens as a flow, and anything else opens read-only with a note that it was edited in code.
+- **Drawing:** the chart uses React Flow (`@xyflow/react`) with an automatic layout library such as dagre or ELK, chosen in step 4. Mermaid itself only draws diagrams from text and cannot be edited, so it is the look, not the tool.
+- **State conditions** use the Filter step's condition editor, with the same narrowing.
+
 ### States
 
 | State          | Shows when                                                                                                            | Without its own design                                                                                                          |
@@ -183,7 +214,7 @@ Two kinds of column change, handled at different times.
 
 - **Variables panel** beside Layers. It lists the variables this page can see, the page's own first. **New variable** asks for a source and a scope; a collection starts as all its items, ready to use.
 - **Scope select:** a multi-select with Whole project at the top, then each app with its pages beneath it.
-- **Query editor**, opened from a variable. It has Visual and SQL tabs over one query, with a results table from development data.
+- **Query editor**, opened from a variable. It has Visual and SQL tabs over one query, with a results table from development data. The Visual tab is the flow chart described above.
   - The SQL tab uses CodeMirror 6 and `@codemirror/lang-sql`. It completes collections, fields, parameters and allowed functions from the project's schema, and shows the server's check results as inline errors.
   - **Apply live edits** sits in its toolbar. While it is off, an **Apply** button applies the query.
 - **Linking.** Every property that can show data gets a link button. A linked property shows a chip, such as `posts › title`. Clicking it opens display options: date and number formats, text case, truncation, and what to show when empty. Text can insert values among its own words.
@@ -222,7 +253,7 @@ Two kinds of column change, handled at different times.
    - Removing a field retires it and keeps its values; erasing them is separate.
    - Changing a field's type converts its values after a preview.
 3. **Reference fields**, with joins in mind: the field type, the item picker and the table cell.
-4. **Queries.** The `queries` package, the preview operation, and the query editor with autocomplete, inline errors, the visual builder, results and Apply live edits.
+4. **Queries.** The `queries` package, the preview operation, and the query editor with autocomplete, inline errors, the flow chart builder, results and Apply live edits.
 5. **Variables and linking.**
    - The project variables document, scopes and the Variables panel.
    - Page document version 10 with links.
@@ -250,6 +281,11 @@ Each step is one pull request in a stack, and each leaves main deployable.
   - Unpublished live items never reach one either.
   - A live item published on the Data screen updates the site at once.
   - Editors cannot read or change development data.
+- **Visual builder tests.**
+  - Each step offers only the columns, operators, values and next steps that fit after the steps before it.
+  - Joins are offered only along reference fields.
+  - A flow turned into SQL and back gives the same flow.
+  - Changing an earlier step marks later steps that no longer fit.
 - **Apply live edits tests.**
   - On, the canvas follows a query as it is typed and keeps the last good result through errors.
   - Off, it changes only when the query is applied.
