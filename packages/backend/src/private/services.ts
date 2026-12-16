@@ -11,6 +11,7 @@ import { Execution } from '../services/execution';
 import { Notes } from '../services/notes';
 import { Pages } from '../services/pages';
 import { Projects } from '../services/projects';
+import { Queries } from '../services/queries';
 import { Sharing } from '../services/sharing';
 import { SiteStorage } from '../services/site-storage';
 import { Sites } from '../services/sites';
@@ -49,8 +50,10 @@ export function createServices(
     Pages.layer,
     Sites.layer,
     Assets.layer,
-    Collections.layer,
+    Queries.layer,
   ).pipe(
+    // Queries read the collections they name.
+    Layer.provideMerge(Collections.layer),
     // Publishing renders with the project's theme.
     Layer.provideMerge(Themes.layer),
     Layer.provideMerge(

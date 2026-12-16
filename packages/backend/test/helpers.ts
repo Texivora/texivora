@@ -11,6 +11,7 @@ import { Execution } from '../src/services/execution';
 import { Notes } from '../src/services/notes';
 import { Pages } from '../src/services/pages';
 import { Projects } from '../src/services/projects';
+import { Queries } from '../src/services/queries';
 import { Sharing } from '../src/services/sharing';
 import { SiteStorage } from '../src/services/site-storage';
 import { Sites } from '../src/services/sites';
@@ -58,8 +59,9 @@ function servicesFor(
     Pages.layer,
     Sites.layer,
     Assets.layer,
-    Collections.layer,
+    Queries.layer,
   ).pipe(
+    Layer.provideMerge(Collections.layer),
     Layer.provideMerge(Themes.layer),
     Layer.provideMerge(Applications.layer),
     Layer.provideMerge(platform),
@@ -195,6 +197,19 @@ export function createAssets(
     executionId,
     undefined,
     images,
+  );
+}
+
+export function createQueries(
+  db: DatabaseClient,
+  actorId: string,
+  executionId = crypto.randomUUID(),
+) {
+  return promised(
+    Queries.use(Effect.succeed),
+    db,
+    { id: actorId },
+    executionId,
   );
 }
 

@@ -289,6 +289,14 @@ const memberCalls = {
         },
       }),
   },
+  queries: {
+    preview: () =>
+      operations.queries.preview({
+        projectId: id,
+        partId: id,
+        query: 'SELECT 1',
+      }),
+  },
   session: {},
   sites: {
     publish: () =>

@@ -1,0 +1,279 @@
+import {
+  type ColumnType,
+  type CompiledQuery,
+  compileQuery,
+  parseQuery,
+  type QueryCollection,
+  type QueryColumn,
+  type QueryProblem,
+} from '@texivora/queries';
+import { type SQL, sql } from 'drizzle-orm';
+import { Context, Effect, Layer, Option } from 'effect';
+import { Collections } from './collections';
+import { Database } from './database';
+
+/** The most rows a preview returns. */
+export const maximumPreviewRows = 1000;
+/** The most steps of a visual query a preview counts the rows of. */
+export const maximumPreviewSteps = 12;
+const previewTime = '5 seconds';
+
+export type QueryPreviewInput = {
+  query: string;
+  /** Values to try the query's parameters with, by name. */
+  parameters: Record<string, string>;
+  /** Queries whose rows are counted, one for each step of a visual query. */
+  steps: string[];
+};
+
+/**
+ * What a query returns on development data: its first rows, or why it
+ * cannot run. Counts are `null` for steps that do not run.
+ */
+export type QueryPreview =
+  | { status: 'invalid'; problem: QueryProblem }
+  | { status: 'failed'; message: string }
+  | {
+      status: 'ready';
+      columns: QueryColumn[];
+      rows: unknown[][];
+      truncated: boolean;
+      counts: (number | null)[];
+    };
+
+type Row = Record<string, unknown>;
+
+const yes = new Set(['true', '1', 'yes']);
+const no = new Set(['false', '0', 'no']);
+
+/**
+ * The items a preview reads: development data of the part's collections
+ * that are not deleted, while the actor may still design. A query reads
+ * nothing else, so it cannot reach live data or another project's.
+ */
+function developmentItems(projectId: string, partId: string, authorized: SQL) {
+  return sql`SELECT item.id, item.collection_id, item.slug, item.created_at, item.updated_at, item.draft AS "values" FROM collection_items AS item WHERE item.application_id = ${projectId} AND item.environment = 'development' AND item.deleted_at IS NULL AND EXISTS (SELECT 1 FROM project_collections AS collection WHERE collection.id = item.collection_id AND collection.application_id = ${projectId} AND collection.part_id = ${partId} AND collection.deleted_at IS NULL) AND ${authorized}`;
+}
+
+function statement(
+  compiled: CompiledQuery,
+  items: SQL,
+  values: unknown[],
+  around: (body: SQL) => SQL = (body) => body,
+) {
+  const body = sql.join(
+    compiled.strings.flatMap((text, index) =>
+      index < values.length
+        ? [sql.raw(text), sql`${values[index]}`]
+        : [sql.raw(text)],
+    ),
+    sql.raw(''),
+  );
+  const tables = compiled.tables.map((table) => sql.raw(`, ${table}`));
+
+  return sql`WITH "items" AS (${items})${sql.join(tables, sql.raw(''))} ${around(body)}`;
+}
+
+// Values from the editor are text; numbers and yes or no are compared as
+// what they are.
+function parameterValue(value: string | undefined, type: ColumnType) {
+  if (value === undefined || value.trim() === '') {
+    return null;
+  }
+
+  if (type === 'number') {
+    const number = Number(value);
+
+    return Number.isFinite(number) ? number : value;
+  }
+
+  if (type === 'boolean' && yes.has(value.toLowerCase())) {
+    return 1;
+  }
+
+  if (type === 'boolean' && no.has(value.toLowerCase())) {
+    return 0;
+  }
+
+  return value;
+}
+
+function presentValue(value: unknown, type: ColumnType) {
+  if (type === 'boolean' && typeof value === 'number') {
+    return value !== 0;
+  }
+
+  if (type === 'link' && typeof value === 'string') {
+    try {
+      return JSON.parse(value) as unknown;
+    } catch {
+      return value;
+    }
+  }
+
+  return value;
+}
+
+// SQLite says why a query failed; D1 wraps it in its own words.
+function failure(cause: unknown) {
+  const inner =
+    cause instanceof Error && cause.cause instanceof Error
+      ? cause.cause
+      : cause;
+  const reason =
+    inner instanceof Error
+      ? inner.message
+          .replace(/^D1_ERROR:\s*/, '')
+          .replace(/:?\s*SQLITE_\w+$/, '')
+          .trim()
+      : '';
+
+  return reason
+    ? `The query could not run: ${reason}.`
+    : 'The query could not run.';
+}
+
+const makeQueries = Effect.gen(function* () {
+  const { db, query: run } = yield* Database;
+  const collectionsService = yield* Collections;
+
+  function rowsOf(statementSql: SQL) {
+    return run(() => db.all<Row>(statementSql)).pipe(
+      Effect.timeoutOption(previewTime),
+    );
+  }
+
+  /**
+   * Runs a query on development data and returns its first rows, with
+   * the rows each step of a visual query leaves. Only owners and designers
+   * may, as only they read development data.
+   */
+  const previewQuery = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+    input: QueryPreviewInput,
+  ) {
+    const { collections, authorized } =
+      yield* collectionsService.queryableCollections(projectId, partId);
+    const schema: QueryCollection[] = collections.map((collection) => ({
+      id: collection.id,
+      name: collection.name,
+      slug: collection.slug,
+      fields: collection.fields,
+    }));
+    const parsed = parseQuery(input.query, schema);
+
+    if (!parsed.query) {
+      return {
+        status: 'invalid',
+        problem: parsed.problem,
+      } satisfies QueryPreview;
+    }
+
+    const items = developmentItems(projectId, partId, authorized);
+    const compiled = compileQuery(parsed.query, schema, {
+      maximumRows: maximumPreviewRows + 1,
+    });
+    const types = new Map(
+      compiled.description.parameters.map((parameter) => [
+        parameter.name,
+        parameter.type,
+      ]),
+    );
+
+    function valuesOf(names: string[]) {
+      return names.map((name) =>
+        parameterValue(input.parameters[name], types.get(name) ?? 'text'),
+      );
+    }
+
+    function count(text: string) {
+      const step = parseQuery(text, schema);
+
+      if (!step.query) {
+        return Effect.succeed(null);
+      }
+
+      const stepCompiled = compileQuery(step.query, schema);
+      const stepTypes = new Map(
+        stepCompiled.description.parameters.map((parameter) => [
+          parameter.name,
+          parameter.type,
+        ]),
+      );
+      const values = stepCompiled.parameters.map((name) =>
+        parameterValue(input.parameters[name], stepTypes.get(name) ?? 'text'),
+      );
+
+      return rowsOf(
+        statement(
+          stepCompiled,
+          items,
+          values,
+          (body) => sql`SELECT count(*) AS "n" FROM (${body})`,
+        ),
+      ).pipe(
+        Effect.map((rows) =>
+          Option.match(rows, {
+            onNone: () => null,
+            onSome: ([row]) => Number(row?.n ?? 0),
+          }),
+        ),
+        Effect.catchTag('DatabaseError', () => Effect.succeed(null)),
+      );
+    }
+
+    const [result, counts] = yield* Effect.all(
+      [
+        rowsOf(statement(compiled, items, valuesOf(compiled.parameters))).pipe(
+          Effect.map((rows) => ({ rows, error: null })),
+          Effect.catchTag('DatabaseError', (error) =>
+            Effect.succeed({ rows: Option.none<Row[]>(), error }),
+          ),
+        ),
+        Effect.all(input.steps.map(count), { concurrency: 'unbounded' }),
+      ],
+      { concurrency: 'unbounded' },
+    );
+
+    if (result.error) {
+      return {
+        status: 'failed',
+        message: failure(result.error.cause),
+      } satisfies QueryPreview;
+    }
+
+    if (Option.isNone(result.rows)) {
+      return {
+        status: 'failed',
+        message: 'The query took longer than 5 seconds.',
+      } satisfies QueryPreview;
+    }
+
+    const { columns } = compiled.description;
+    const rows = result.rows.value;
+
+    return {
+      status: 'ready',
+      columns,
+      rows: rows
+        .slice(0, maximumPreviewRows)
+        .map((row) =>
+          columns.map((column, index) =>
+            presentValue(row[`c${index}`] ?? null, column.type),
+          ),
+        ),
+      truncated: rows.length > maximumPreviewRows,
+      counts,
+    } satisfies QueryPreview;
+  });
+
+  return { previewQuery };
+});
+
+export class Queries extends Context.Service<Queries>()(
+  '@texivora/backend/Queries',
+  { make: makeQueries },
+) {
+  static layer = Layer.effect(Queries, Queries.make);
+}

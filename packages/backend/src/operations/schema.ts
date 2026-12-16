@@ -44,6 +44,7 @@ export const operations = [
     'unpublish',
     'delete',
   ),
+  ...registerOperations('query', 'preview'),
   ...registerOperations('project_assets', 'list'),
   ...registerOperations('project_asset', 'read', 'upload', 'delete'),
   ...registerOperations('project_releases', 'list'),
