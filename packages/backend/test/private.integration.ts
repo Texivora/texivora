@@ -327,6 +327,15 @@ const memberCalls = {
         theme: starterTheme(),
       }),
   },
+  variables: {
+    get: () => operations.variables.get({ projectId: id }),
+    save: () =>
+      operations.variables.save({
+        projectId: id,
+        expectedRevision: 0,
+        variables: { version: 1, variables: [] },
+      }),
+  },
   workspaces: {
     list: () => operations.workspaces.list(),
     search: () => operations.workspaces.search({}),
@@ -344,6 +353,7 @@ const memberCalls = {
     | 'items'
     | 'pages'
     | 'themes'
+    | 'variables'
     ? Calls<Category>
     : Omit<Calls<Category>, 'get'>;
 };

@@ -18,6 +18,7 @@ import { Sites } from '../services/sites';
 import { Storage } from '../services/storage';
 import { StoredImages } from '../services/stored-images';
 import { Themes } from '../services/themes';
+import { Variables } from '../services/variables';
 import { Workspaces } from '../services/workspaces';
 
 export type BackendEnvironment = {
@@ -51,8 +52,9 @@ export function createServices(
     Sites.layer,
     Assets.layer,
     Queries.layer,
+    Variables.layer,
   ).pipe(
-    // Queries read the collections they name.
+    // Queries and variables read the collections they name.
     Layer.provideMerge(Collections.layer),
     // Publishing renders with the project's theme.
     Layer.provideMerge(Themes.layer),
