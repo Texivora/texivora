@@ -1,5 +1,10 @@
 import { useMutation } from '@tanstack/react-query';
-import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
+import {
+  getRouteApi,
+  Link,
+  useMatch,
+  useNavigate,
+} from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import {
   ContextMenu,
@@ -18,6 +23,7 @@ import {
   SquareArrowOutUpRight,
   Table2,
   Trash2,
+  Workflow,
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { NewTabLink } from '../../../-components/tabs/new-tab-link';
@@ -235,6 +241,40 @@ function CollectionEntry({
   );
 }
 
+/** The query editor, for those who can read development data. */
+function QueryEntry() {
+  const { projectId } = projectRoute.useParams();
+  const canDesign = useProjectPermission('design');
+  const querying = useMatch({
+    from: '/_studio/projects/$projectId/data/query',
+    shouldThrow: false,
+  });
+
+  if (!canDesign) {
+    return null;
+  }
+
+  return (
+    <Button
+      asChild
+      size='sm'
+      variant='ghost'
+      className={cn('justify-start', querying && 'bg-accent')}
+    >
+      <Link
+        from='/projects/$projectId/data'
+        to='/projects/$projectId/data/query'
+        params={{ projectId }}
+        search={(previous) => ({ ...previous, ...freshView })}
+        aria-current={querying ? 'page' : undefined}
+      >
+        <Workflow className='size-4' />
+        Query
+      </Link>
+    </Button>
+  );
+}
+
 /** The project's collections, with a way to add one for those who can. */
 export function CollectionMenu({
   collections,
@@ -266,6 +306,7 @@ export function CollectionMenu({
           </li>
         ))}
       </CollectionNavList>
+      <QueryEntry />
       {canDesign && (
         <Button
           asChild

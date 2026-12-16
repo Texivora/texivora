@@ -8,6 +8,7 @@ import {
   LayoutGrid,
   Palette,
   Table2,
+  Workflow,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type {
@@ -151,6 +152,14 @@ function getMetaData(options: {
     }
 
     case 'data': {
+      if (resource.collectionId === 'query') {
+        return {
+          title: 'Query',
+          description: 'Development data',
+          icon: <Workflow className='size-3.5 shrink-0' />,
+        };
+      }
+
       const collection = collections?.find(
         ({ id }) => id === resource.collectionId,
       );
