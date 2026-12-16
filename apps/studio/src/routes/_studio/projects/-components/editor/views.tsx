@@ -217,9 +217,13 @@ export function EditorViews({
           >
             <SelectTrigger
               aria-label='Canvas zoom'
-              className='ml-auto hidden h-7 w-24 cursor-pointer border-0 text-xs shadow-none md:flex'
+              className='ml-auto hidden h-7 w-16 cursor-pointer border-0 text-xs shadow-none md:flex lg:w-24'
             >
-              <SelectValue />
+              <SelectValue>
+                {activeZoom === undefined
+                  ? 'Fit'
+                  : `${Math.round(activeZoom * 100)}%`}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value='fit'>Zoom to fit</SelectItem>
