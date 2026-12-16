@@ -98,6 +98,10 @@ const memberCalls = {
         collectionId: id,
         itemIds: [id],
       }),
+    sample: () =>
+      operations.items.sample({ projectId: id, partId: id, collectionId: id }),
+    copy: () =>
+      operations.items.copy({ projectId: id, partId: id, collectionId: id }),
     deleteMany: () =>
       operations.items.deleteMany({
         projectId: id,

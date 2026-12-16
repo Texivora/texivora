@@ -19,7 +19,14 @@ export const operations = [
   ...registerOperations('project_theme', 'read', 'save'),
   ...registerOperations('collections', 'list'),
   ...registerOperations('collection', 'read', 'create', 'save', 'delete'),
-  ...registerOperations('collection_items', 'list', 'reorder', 'delete'),
+  ...registerOperations(
+    'collection_items',
+    'list',
+    'reorder',
+    'delete',
+    'sample',
+    'copy',
+  ),
   ...registerOperations(
     'collection_item',
     'read',

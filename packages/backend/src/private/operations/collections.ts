@@ -2,6 +2,7 @@ import {
   collectionFields,
   collectionName,
   collectionSlug,
+  itemEnvironment,
   partId,
 } from '@texivora/kernel';
 import { z } from 'zod';
@@ -12,7 +13,13 @@ import { define } from './define';
 // for one made when the project started, 32 hex digits.
 const partInput = z.object({ projectId: z.uuid(), partId }).strict();
 const collectionInput = partInput.extend({ collectionId: z.uuid() });
-const itemInput = collectionInput.extend({ itemId: z.uuid() });
+// Item operations work on one environment's data, live unless told otherwise.
+const dataInput = collectionInput.extend({
+  environment: itemEnvironment.default('live'),
+});
+const itemInput = dataInput.extend({ itemId: z.uuid() });
+// Only live items are published.
+const liveItemInput = collectionInput.extend({ itemId: z.uuid() });
 const expectedRevision = z
   .number()
   .int()
@@ -100,46 +107,74 @@ export const collections = {
 export const items = {
   list: define
     .member('collection_items.list')
-    .input(collectionInput.extend(itemQuery))
-    .run(({ projectId, partId, collectionId, ...query }) =>
+    .input(dataInput.extend(itemQuery))
+    .run(({ projectId, partId, collectionId, environment, ...query }) =>
       Collections.use((service) =>
-        service.listItems(projectId, partId, collectionId, query),
+        service.listItems(projectId, partId, collectionId, environment, query),
       ),
     ),
   deleteMany: define
     .member('collection_items.delete')
     .input(
-      collectionInput.extend({
+      dataInput.extend({
         itemIds: z.array(z.uuid()).min(1).max(maximumItemsPage),
       }),
     )
-    .run(({ projectId, partId, collectionId, itemIds }) =>
+    .run(({ projectId, partId, collectionId, environment, itemIds }) =>
       Collections.use((service) =>
-        service.deleteItems(projectId, partId, collectionId, itemIds),
+        service.deleteItems(
+          projectId,
+          partId,
+          collectionId,
+          environment,
+          itemIds,
+        ),
       ),
     ),
   reorder: define
     .member('collection_items.reorder')
-    .input(collectionInput.extend({ itemIds: z.array(z.uuid()).max(1000) }))
-    .run(({ projectId, partId, collectionId, itemIds }) =>
+    .input(dataInput.extend({ itemIds: z.array(z.uuid()).max(1000) }))
+    .run(({ projectId, partId, collectionId, environment, itemIds }) =>
       Collections.use((service) =>
-        service.reorderItems(projectId, partId, collectionId, itemIds),
+        service.reorderItems(
+          projectId,
+          partId,
+          collectionId,
+          environment,
+          itemIds,
+        ),
+      ),
+    ),
+  sample: define
+    .member('collection_items.sample')
+    .input(collectionInput)
+    .run(({ projectId, partId, collectionId }) =>
+      Collections.use((service) =>
+        service.addSampleItems(projectId, partId, collectionId),
+      ),
+    ),
+  copy: define
+    .member('collection_items.copy')
+    .input(collectionInput)
+    .run(({ projectId, partId, collectionId }) =>
+      Collections.use((service) =>
+        service.copyLiveItems(projectId, partId, collectionId),
       ),
     ),
   get: define
     .member('collection_item.read')
     .input(itemInput)
-    .run(({ projectId, partId, collectionId, itemId }) =>
+    .run(({ projectId, partId, collectionId, environment, itemId }) =>
       Collections.use((service) =>
-        service.getItem(projectId, partId, collectionId, itemId),
+        service.getItem(projectId, partId, collectionId, environment, itemId),
       ),
     ),
   create: define
     .member('collection_item.create')
-    .input(collectionInput.extend(itemValues))
-    .run(({ projectId, partId, collectionId, ...input }) =>
+    .input(dataInput.extend(itemValues))
+    .run(({ projectId, partId, collectionId, environment, ...input }) =>
       Collections.use((service) =>
-        service.createItem(projectId, partId, collectionId, input),
+        service.createItem(projectId, partId, collectionId, environment, input),
       ),
     ),
   save: define
@@ -150,6 +185,7 @@ export const items = {
         projectId,
         partId,
         collectionId,
+        environment,
         itemId,
         expectedRevision,
         ...input
@@ -159,6 +195,7 @@ export const items = {
             projectId,
             partId,
             collectionId,
+            environment,
             itemId,
             expectedRevision,
             input,
@@ -167,7 +204,7 @@ export const items = {
     ),
   publish: define
     .member('collection_item.publish')
-    .input(itemInput.extend({ expectedRevision }))
+    .input(liveItemInput.extend({ expectedRevision }))
     .run(({ projectId, partId, collectionId, itemId, expectedRevision }) =>
       Collections.use((service) =>
         service.publishItem(
@@ -181,7 +218,7 @@ export const items = {
     ),
   unpublish: define
     .member('collection_item.unpublish')
-    .input(itemInput)
+    .input(liveItemInput)
     .run(({ projectId, partId, collectionId, itemId }) =>
       Collections.use((service) =>
         service.unpublishItem(projectId, partId, collectionId, itemId),
@@ -190,15 +227,24 @@ export const items = {
   delete: define
     .member('collection_item.delete')
     .input(itemInput.extend({ expectedRevision }))
-    .run(({ projectId, partId, collectionId, itemId, expectedRevision }) =>
-      Collections.use((service) =>
-        service.deleteItem(
-          projectId,
-          partId,
-          collectionId,
-          itemId,
-          expectedRevision,
+    .run(
+      ({
+        projectId,
+        partId,
+        collectionId,
+        environment,
+        itemId,
+        expectedRevision,
+      }) =>
+        Collections.use((service) =>
+          service.deleteItem(
+            projectId,
+            partId,
+            collectionId,
+            environment,
+            itemId,
+            expectedRevision,
+          ),
         ),
-      ),
     ),
 };
