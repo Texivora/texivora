@@ -32,7 +32,18 @@ import {
   readItemValues,
   slugFromName,
 } from '@texivora/kernel';
-import { and, asc, eq, isNull, ne, or, type SQL, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  type Column,
+  desc,
+  eq,
+  isNull,
+  ne,
+  or,
+  type SQL,
+  sql,
+} from 'drizzle-orm';
 import { Context, Effect, Exit, Layer } from 'effect';
 import { Actor } from './actor';
 import { Applications } from './applications';
@@ -43,6 +54,14 @@ import { hasProjectPermission } from './ownership';
 
 type CollectionInput = { name: unknown; slug?: unknown; fields: unknown };
 type ItemInput = { values: unknown; slug?: unknown };
+type ItemSort = 'position' | 'slug' | 'createdAt' | 'updatedAt' | (string & {});
+export type ItemQuery = {
+  search?: string | undefined;
+  sort?: ItemSort | undefined;
+  direction?: 'asc' | 'desc' | undefined;
+  page?: number | undefined;
+  pageSize?: number | undefined;
+};
 
 /** The project's Backend part, while it is not archived. */
 function activeBackendPart(projectId: string, partId: string) {
@@ -68,6 +87,67 @@ function slugsLike(column: SQL, base: string) {
 
 function parseFields(stored: string) {
   return collectionFields.parse(JSON.parse(stored));
+}
+
+const defaultPageSize = 25;
+// Values a person reads as text, which a search looks through.
+const searchableTypes = new Set([
+  'text',
+  'long-text',
+  'number',
+  'date',
+  'choice',
+]);
+
+function escapeLike(text: string) {
+  return text.replace(/[\\%_]/g, (character) => `\\${character}`);
+}
+
+/** Whether an item's address or a readable value contains `search`. */
+function matches(values: Column, fields: CollectionFields, search: string) {
+  const pattern = `%${escapeLike(search)}%`;
+  const fieldIds = JSON.stringify(
+    fields
+      .filter((field) => searchableTypes.has(field.type))
+      .map((field) => field.id),
+  );
+
+  return sql`(${collectionItems.slug} LIKE ${pattern} ESCAPE '\\' OR EXISTS (SELECT 1 FROM json_each(${values}) AS entry WHERE entry.key IN (SELECT searched.value FROM json_each(${fieldIds}) AS searched) AND CAST(entry.value AS TEXT) LIKE ${pattern} ESCAPE '\\'))`;
+}
+
+/**
+ * What a list is sorted by: one of the item's own columns or a field's
+ * value. Items without the value come last either way.
+ */
+function itemOrder(
+  values: Column,
+  fields: CollectionFields,
+  sort: ItemSort | undefined,
+  direction: 'asc' | 'desc' | undefined,
+): SQL[] {
+  const order = direction === 'desc' ? desc : asc;
+
+  if (sort === 'slug') {
+    return [order(collectionItems.slug)];
+  }
+
+  if (sort === 'createdAt') {
+    return [order(collectionItems.createdAt)];
+  }
+
+  if (sort === 'updatedAt') {
+    return [order(collectionItems.updatedAt)];
+  }
+
+  const field = fields.find((candidate) => candidate.id === sort);
+
+  if (!field) {
+    return [order(collectionItems.position)];
+  }
+
+  const value = sql`json_extract(${values}, ${`$."${field.id}"`})`;
+
+  return [sql`(${value} IS NULL)`, order(sql`${value} COLLATE NOCASE`)];
 }
 
 const makeCollections = Effect.gen(function* () {
@@ -511,6 +591,7 @@ const makeCollections = Effect.gen(function* () {
     projectId: string,
     partId: string,
     collectionId: string,
+    query: ItemQuery = {},
   ) {
     const { actor, collection, authorized } = yield* itemScope(
       projectId,
@@ -523,25 +604,46 @@ const makeCollections = Effect.gen(function* () {
     const visible = withDrafts
       ? hasProjectPermission(actor.id, projectId, 'content')
       : sql`${collectionItems.published} IS NOT NULL`;
+    // Editors search and sort by drafts, viewers by what is published.
+    const values = withDrafts
+      ? collectionItems.draft
+      : collectionItems.published;
+    const search = query.search?.trim();
+    const where = and(
+      eq(collectionItems.collectionId, collectionId),
+      eq(collectionItems.applicationId, projectId),
+      isNull(collectionItems.deletedAt),
+      search ? matches(values, collection.fields, search) : undefined,
+      visible,
+      authorized,
+    );
+    const pageSize = query.pageSize ?? defaultPageSize;
+    const page = query.page ?? 1;
     const records = yield* database.query(() =>
       db
         .select()
         .from(collectionItems)
-        .where(
-          and(
-            eq(collectionItems.collectionId, collectionId),
-            eq(collectionItems.applicationId, projectId),
-            isNull(collectionItems.deletedAt),
-            visible,
-            authorized,
-          ),
+        .where(where)
+        .orderBy(
+          ...itemOrder(values, collection.fields, query.sort, query.direction),
+          asc(collectionItems.id),
         )
-        .orderBy(asc(collectionItems.position), asc(collectionItems.id)),
+        .limit(pageSize)
+        .offset((page - 1) * pageSize),
+    );
+    const [counted] = yield* database.query(() =>
+      db
+        .select({ total: sql<number>`COUNT(*)` })
+        .from(collectionItems)
+        .where(where),
     );
 
-    return records.map((record) =>
-      presentItem(collection.fields, record, withDrafts),
-    );
+    return {
+      items: records.map((record) =>
+        presentItem(collection.fields, record, withDrafts),
+      ),
+      total: counted?.total ?? 0,
+    };
   });
 
   const getItem = Effect.fnUntraced(function* (
@@ -966,6 +1068,47 @@ const makeCollections = Effect.gen(function* () {
   });
 
   /**
+   * Deletes several items at once. Every one must still be there, so a list
+   * that is out of date deletes nothing.
+   */
+  const deleteItems = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+    collectionId: string,
+    itemIds: readonly string[],
+  ) {
+    const { project, actor, authorized } = yield* itemScope(
+      projectId,
+      partId,
+      collectionId,
+      'content',
+    );
+    const listed = JSON.stringify(itemIds);
+    const present = sql`(SELECT COUNT(DISTINCT value) FROM json_each(${listed})) = ${itemIds.length} AND NOT EXISTS (SELECT 1 FROM json_each(${listed}) listed WHERE NOT EXISTS (SELECT 1 FROM collection_items WHERE id = listed.value AND collection_id = ${collectionId} AND deleted_at IS NULL))`;
+
+    yield* database
+      .commit(sql`${authorized} AND ${present}`, [
+        db
+          .update(collectionItems)
+          .set({ deletedAt: new Date() })
+          .where(
+            and(
+              eq(collectionItems.collectionId, collectionId),
+              isNull(collectionItems.deletedAt),
+              sql`${collectionItems.id} IN (SELECT value FROM json_each(${listed}))`,
+            ),
+          ),
+        audit(actor.id, project.workspaceId, projectId, 'items.deleted'),
+      ])
+      .pipe(
+        Effect.catchIf(
+          (error) => error instanceof AccessDeniedError,
+          () => Effect.fail(new CollectionConflictError(undefined)),
+        ),
+      );
+  });
+
+  /**
    * Puts the collection's items in this order. The list must hold every
    * item exactly once, so an item added or deleted meanwhile refuses it.
    */
@@ -1020,6 +1163,7 @@ const makeCollections = Effect.gen(function* () {
     publishItem,
     unpublishItem,
     deleteItem,
+    deleteItems,
     reorderItems,
   };
 });
