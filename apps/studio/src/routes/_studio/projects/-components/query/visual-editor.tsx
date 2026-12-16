@@ -19,7 +19,6 @@ import { useCollections } from '../../-hooks/collections';
 import { useQueryView } from '../../-hooks/query-view';
 import { useQueryEditor } from './editor';
 import { FlowChart } from './flow-chart';
-import { StepPanel } from './step-panel';
 
 function OpenSqlButton() {
   const view = useQueryView();
@@ -84,14 +83,7 @@ export function VisualEditor() {
   const editor = useQueryEditor();
 
   if (editor.flow) {
-    return (
-      <div className='flex h-full min-h-0'>
-        <div className='min-w-0 flex-1'>
-          <FlowChart />
-        </div>
-        <StepPanel />
-      </div>
-    );
+    return <FlowChart />;
   }
 
   if (editor.sql.trim() === '') {

@@ -22,6 +22,7 @@ import {
   Handle,
   type Node,
   type NodeProps,
+  NodeToolbar,
   Position,
   ReactFlow,
   useNodesStore,
@@ -34,6 +35,7 @@ import { useCollections } from '../../-hooks/collections';
 import { useQueryView } from '../../-hooks/query-view';
 import { AddStepMenu, InsertStepButton, useAddStep } from './add-step';
 import { useQueryEditor } from './editor';
+import { StepPanel } from './step-panel';
 
 type StepNode = Node<{ step: FlowStep }, 'step'>;
 type SuggestionNode = Node<
@@ -375,6 +377,7 @@ export function FlowChart() {
 
   return (
     <ReactFlow
+      proOptions={{ hideAttribution: true }}
       nodes={chart.nodes}
       edges={chart.edges}
       nodeTypes={nodeTypes}
@@ -393,6 +396,14 @@ export function FlowChart() {
       aria-label='Query flow'
     >
       <FitToView />
+      <NodeToolbar
+        nodeId={step ?? 'result'}
+        isVisible
+        position={Position.Bottom}
+        align='center'
+      >
+        <StepPanel />
+      </NodeToolbar>
     </ReactFlow>
   );
 }

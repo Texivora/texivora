@@ -89,12 +89,12 @@ export function ApplyControls() {
   );
 }
 
-/** The query as a flow or SQL above the rows it returns. */
+/** The query as a flow or SQL beside the rows it returns. */
 export function QueryEditorBody() {
   const { tab } = useQueryView();
 
   return (
-    <ResizablePanelGroup orientation='vertical' className='min-h-0 flex-1'>
+    <ResizablePanelGroup orientation='horizontal' className='min-h-0 flex-1'>
       <ResizablePanel id='query-editor' defaultSize='60' minSize='20'>
         {tab === 'sql' ? <SqlEditor /> : <VisualEditor />}
       </ResizablePanel>
@@ -138,7 +138,7 @@ export function QueryView() {
 
   return (
     <QueryEditorProvider>
-      <CollectionView aria-label='Query'>
+      <CollectionView aria-label='Query' className='min-h-0 flex-1'>
         <CollectionHeader>
           <CollectionTitle>Query</CollectionTitle>
           <CollectionAddress>Development data</CollectionAddress>

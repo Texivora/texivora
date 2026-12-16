@@ -28,7 +28,7 @@ export function StepPanelFrame({
   return (
     <aside
       className={cn(
-        'flex w-[22rem] max-w-[50%] shrink-0 flex-col gap-4 overflow-auto border-l p-4',
+        'nodrag nopan nowheel flex max-h-[min(60dvh,32rem)] w-[22rem] max-w-[80vw] flex-col gap-4 overflow-auto rounded-xl border bg-card p-4 shadow-lg',
         className,
       )}
       {...props}
@@ -81,7 +81,7 @@ export function StepPanel() {
         <h3 className='text-sm font-semibold'>Result</h3>
         <p className='text-sm'>{resultWords(flow, collections)}</p>
         <p className='text-sm text-muted-foreground'>
-          Select a step to change it. Its rows show below.
+          Select a step to change it. Its rows show beside the query.
         </p>
       </StepPanelFrame>
     );

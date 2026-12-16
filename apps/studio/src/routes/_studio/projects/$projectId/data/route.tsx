@@ -3,12 +3,16 @@ import { z } from 'zod';
 import { applicationQueryOptions } from '../../../-utils/queries';
 import { collectionsQueryOptions } from '../../-utils/collections';
 import { backendPart } from '../../-utils/parts';
+import { querySearch } from '../../-utils/query-search';
 import { renderProjectPane } from '../-layout';
 
 const renderData = renderProjectPane.forResource('data');
 
 /** How the shown collection's items are viewed; it is named by the path. */
 const dataSearch = z.object({
+  ...querySearch.shape,
+  queryDock: z.enum(['open', 'full']).optional().catch(undefined),
+  queryHeight: z.number().min(20).max(80).optional().catch(undefined),
   /** Development data, which only owners and designers see; live otherwise. */
   env: z.enum(['development']).optional().catch(undefined),
   /** The item open in its form, or `new` while one is being added. */

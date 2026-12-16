@@ -36,8 +36,25 @@ test('a query is built as a flow or written as SQL, over development data', asyn
   await dialog.getByRole('button', { name: 'Create collection' }).click();
   await expect(dialog).toHaveCount(0);
 
-  await page.getByRole('link', { name: 'Query', exact: true }).click();
-  await expect(page).toHaveURL(/\/data\/query/);
+  await page.getByRole('button', { name: 'Query', exact: true }).click();
+  await expect(page).toHaveURL(/queryDock=open/);
+  const workbench = page.getByRole('region', { name: 'Query workbench' });
+  await expect(
+    page.getByRole('region', { name: 'Posts', exact: true }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('heading', { name: 'Data', exact: true }),
+  ).toHaveCount(0);
+  const handle = page.getByRole('separator', { name: 'Resize query dock' });
+  const dockBefore = (await workbench.boundingBox())!;
+  await handle.focus();
+  await page.keyboard.press('ArrowUp');
+  await expect(page).toHaveURL(/queryHeight=/);
+  await expect
+    .poll(async () => (await workbench.boundingBox())!.height)
+    .toBeGreaterThan(dockBefore.height);
+  await page.getByRole('button', { name: 'Maximize query dock' }).click();
+  await expect(page).toHaveURL(/queryDock=full/);
   const query = page.getByRole('region', { name: 'Query' });
   const results = page.getByRole('region', { name: 'Results' });
   const rows = results.getByRole('row');
@@ -49,6 +66,7 @@ test('a query is built as a flow or written as SQL, over development data', asyn
   await expect(
     chart.getByText(/^List of Posts, \d+ columns · 3 rows$/),
   ).toBeVisible();
+  await expect(chart.locator('.react-flow__attribution')).toHaveCount(0);
   await expect(rows).toHaveCount(4);
   await expect(results).toContainText('Title 1');
   await expect(rows.last()).toBeInViewport();
@@ -125,4 +143,12 @@ test('a query is built as a flow or written as SQL, over development data', asyn
   await expect(sql).toContainText('SELECT DISTINCT Title FROM posts');
   await query.getByRole('tab', { name: 'Visual' }).click();
   await expect(query.getByText('Edited in code')).toBeVisible();
+  await page.getByRole('button', { name: 'Restore query dock' }).click();
+  await expect(
+    page.getByRole('region', { name: 'Posts', exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Close query dock' }).click();
+  await expect(workbench).toHaveCount(0);
+  await page.goBack();
+  await expect(workbench).toBeVisible();
 });

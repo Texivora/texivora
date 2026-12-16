@@ -4,6 +4,7 @@ import {
   Link,
   useMatch,
   useNavigate,
+  useSearch,
 } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -243,7 +244,8 @@ function CollectionEntry({
 
 /** The query editor, for those who can read development data. */
 function QueryEntry() {
-  const { projectId } = projectRoute.useParams();
+  const navigate = useNavigate();
+  const { queryDock } = useSearch({ strict: false });
   const canDesign = useProjectPermission('design');
   const querying = useMatch({
     from: '/_studio/projects/$projectId/data/query',
@@ -256,21 +258,20 @@ function QueryEntry() {
 
   return (
     <Button
-      asChild
       size='sm'
       variant='ghost'
-      className={cn('justify-start', querying && 'bg-accent')}
+      className={cn('justify-start', (querying || queryDock) && 'bg-accent')}
+      aria-expanded={Boolean(querying || queryDock)}
+      onClick={() =>
+        void navigate({
+          to: '.',
+          resetScroll: false,
+          search: (previous) => ({ ...previous, queryDock: 'open' }),
+        })
+      }
     >
-      <Link
-        from='/projects/$projectId/data'
-        to='/projects/$projectId/data/query'
-        params={{ projectId }}
-        search={(previous) => ({ ...previous, ...freshView })}
-        aria-current={querying ? 'page' : undefined}
-      >
-        <Workflow className='size-4' />
-        Query
-      </Link>
+      <Workflow className='size-4' />
+      Query
     </Button>
   );
 }

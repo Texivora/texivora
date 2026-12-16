@@ -143,6 +143,7 @@ export function VariableQueryView() {
     // Each variable's editor starts afresh, so none applies another's query.
     <QueryEditorProvider key={variableId}>
       <CollectionView
+        className='min-h-0 flex-1'
         aria-label={`${draft.variable?.name ?? 'Variable'} query`}
       >
         <CollectionHeader>
