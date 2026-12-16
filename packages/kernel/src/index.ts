@@ -110,6 +110,18 @@ export {
   pageFontWeight,
   positionedPageAppearance,
 } from './page-appearance';
+export {
+  type ListLink,
+  linkedVariables,
+  listLink,
+  type TextTemplate,
+  templateText,
+  textTemplate,
+  type ValueDisplay,
+  type ValueLink,
+  valueDisplay,
+  valueLink,
+} from './page-links';
 export type {
   ImageFit,
   ImageNode,
