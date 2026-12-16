@@ -1,5 +1,28 @@
 # @texivora/backend
 
+## 0.13.0
+
+### Minor Changes
+
+- 35a9fbc: A new app can start as a copy of an existing app, keeping how every page looks on each screen size.
+- e643640: Pages can show images from the project's library. Place them with the new Image tool, drop image files on the canvas, or drag them from the library onto a page. Published sites carry their own copies.
+- f376552: Each project has an image library: owners upload PNG, JPEG, WebP and GIF images up to 10 MB from the new Assets page, and everyone who can open the project sees them.
+
+### Patch Changes
+
+- e864409: The asset library shows images while they upload, previews an image when you click it, has a right-click menu to preview, download or delete, and asks to confirm a delete on the card instead of in a dialog. Images used on pages show a link badge that lists those pages on hover, and the preview lists them too. The preview has its own address (`?preview=` and the image's ID), says so when that image is not in the library, opens as a drawer on small screens, steps between images with the arrow keys or its buttons, and offers Download and Delete. Uploads and deletes only show a toast when they fail. The Assets page opens in a tab of its own, named Assets.
+- 1bc3297: Studio has an **Open links in** setting: Current tab or New tab. You choose a default in Appearance, and a workspace or project can choose its own for everyone. Ctrl, Cmd and middle clicks always open a new tab.
+- 19b9c6e: Image alt text keeps the spaces you type, image resize handles stay reachable, new images fit inside a padded container, and release previews show the release's own image copies. Asset usages link only to editors you can open, and focus returns to the asset after a preview closes. A command picker action and a reload select the tab that already shows the resource, Search Studio follows the **Open links in** setting, and shared projects follow their workspace's choice.
+- Updated dependencies [e387e51]
+- Updated dependencies [35a9fbc]
+- Updated dependencies [1bc3297]
+- Updated dependencies [e643640]
+- Updated dependencies [dc30696]
+- Updated dependencies [f376552]
+  - @texivora/kernel@0.14.0
+  - @texivora/page-renderer@0.5.0
+  - @texivora/database@0.12.0
+
 ## 0.12.2
 
 ### Patch Changes

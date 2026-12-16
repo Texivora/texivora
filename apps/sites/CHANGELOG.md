@@ -1,5 +1,17 @@
 # @texivora/sites
 
+## 0.2.6
+
+### Patch Changes
+
+- Updated dependencies [e387e51]
+- Updated dependencies [35a9fbc]
+- Updated dependencies [1bc3297]
+- Updated dependencies [e643640]
+- Updated dependencies [dc30696]
+- Updated dependencies [f376552]
+  - @texivora/kernel@0.14.0
+
 ## 0.2.5
 
 ### Patch Changes

@@ -1,5 +1,15 @@
 # @texivora/database
 
+## 0.12.0
+
+### Minor Changes
+
+- f376552: Each project has an image library: owners upload PNG, JPEG, WebP and GIF images up to 10 MB from the new Assets page, and everyone who can open the project sees them.
+
+### Patch Changes
+
+- 1bc3297: Studio has an **Open links in** setting: Current tab or New tab. You choose a default in Appearance, and a workspace or project can choose its own for everyone. Ctrl, Cmd and middle clicks always open a new tab.
+
 ## 0.11.0
 
 ### Minor Changes

@@ -1,5 +1,24 @@
 # @texivora/page-renderer
 
+## 0.5.0
+
+### Minor Changes
+
+- e387e51: Theme spacing tokens and text styles shrink on tablets and phones with the rest of an adapting page, in Studio and on published sites.
+- e643640: Pages can show images from the project's library. Place them with the new Image tool, drop image files on the canvas, or drag them from the library onto a page. Published sites carry their own copies.
+- dc30696: Phone-first pages keep their content in a centered column on tablets and desktops, and any page can set a Content width for its content.
+
+### Patch Changes
+
+- 35a9fbc: A new app can start as a copy of an existing app, keeping how every page looks on each screen size.
+- Updated dependencies [e387e51]
+- Updated dependencies [35a9fbc]
+- Updated dependencies [1bc3297]
+- Updated dependencies [e643640]
+- Updated dependencies [dc30696]
+- Updated dependencies [f376552]
+  - @texivora/kernel@0.14.0
+
 ## 0.4.0
 
 ### Minor Changes
