@@ -1,4 +1,3 @@
-import { getRouteApi, Link } from '@tanstack/react-router';
 import { startFlow } from '@texivora/queries';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -17,23 +16,23 @@ import {
 } from '@texivora/ui/components/select';
 import { Code, Workflow } from 'lucide-react';
 import { useCollections } from '../../-hooks/collections';
+import { useQueryView } from '../../-hooks/query-view';
 import { useQueryEditor } from './editor';
 import { FlowChart } from './flow-chart';
 import { StepPanel } from './step-panel';
 
-const queryRoute = getRouteApi('/_studio/projects/$projectId/data/query');
-
 function OpenSqlButton() {
+  const view = useQueryView();
+
   return (
-    <Button asChild size='sm' variant='outline'>
-      <Link
-        from='/projects/$projectId/data/query'
-        to='.'
-        search={(previous) => ({ ...previous, tab: 'sql', step: undefined })}
-      >
-        <Code className='size-4' />
-        Open SQL
-      </Link>
+    <Button
+      size='sm'
+      variant='outline'
+      className='cursor-pointer'
+      onClick={() => view.change({ tab: 'sql', step: undefined })}
+    >
+      <Code className='size-4' />
+      Open SQL
     </Button>
   );
 }
@@ -42,7 +41,7 @@ function OpenSqlButton() {
 function StartFlow() {
   const editor = useQueryEditor();
   const collections = useCollections();
-  const navigate = queryRoute.useNavigate();
+  const view = useQueryView();
 
   return (
     <Empty>
@@ -59,9 +58,7 @@ function StartFlow() {
       <Select
         onValueChange={(collectionId) => {
           editor.editFlow(startFlow(collectionId));
-          void navigate({
-            search: (previous) => ({ ...previous, step: undefined }),
-          });
+          view.change({ step: undefined });
         }}
       >
         <SelectTrigger aria-label='Collection' className='w-56'>

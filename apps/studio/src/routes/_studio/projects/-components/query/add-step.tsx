@@ -1,4 +1,3 @@
-import { getRouteApi } from '@tanstack/react-router';
 import {
   addJoin,
   addStep,
@@ -22,9 +21,8 @@ import { cn } from '@texivora/ui/lib/utils';
 import { Plus } from 'lucide-react';
 import type { ComponentProps, ReactNode } from 'react';
 import { useCollections } from '../../-hooks/collections';
+import { useQueryView } from '../../-hooks/query-view';
 import { useQueryEditor } from './editor';
-
-const queryRoute = getRouteApi('/_studio/projects/$projectId/data/query');
 
 /** Where a join added after a step goes: after it, or first. */
 function joinIndex(after: FlowStep) {
@@ -38,10 +36,10 @@ function joinIndex(after: FlowStep) {
 export function useAddStep(after: FlowStep) {
   const editor = useQueryEditor();
   const collections = useCollections();
-  const navigate = queryRoute.useNavigate();
+  const view = useQueryView();
 
   function select(step: string) {
-    void navigate({ search: (previous) => ({ ...previous, step }) });
+    view.change({ step });
   }
 
   return {

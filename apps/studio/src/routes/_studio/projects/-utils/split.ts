@@ -23,7 +23,8 @@ export type PaneResource =
   | { kind: 'page'; part: string; page: string }
   | { kind: 'releases'; part: string }
   | { kind: 'release'; part: string; release: string }
-  | { kind: 'theme' };
+  | { kind: 'theme' }
+  | { kind: 'variable'; variable: string };
 
 /** The zones of a split, in order. An empty zone shows a chooser. */
 export type SplitZones = (PaneResource | null)[];
@@ -31,7 +32,7 @@ export type SplitZones = (PaneResource | null)[];
 const uuid = '[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}';
 const part = '[A-Za-z0-9_-]{1,64}';
 const paneValue = new RegExp(
-  `^(?:page:${part}:${uuid}|releases:${part}|release:${part}:${uuid}|theme)$`,
+  `^(?:page:${part}:${uuid}|releases:${part}|release:${part}:${uuid}|theme|variable:${uuid})$`,
 );
 const maxZones = Math.max(
   ...Object.values(splitLayouts).map((layout) => layout.sizes.length),
@@ -86,6 +87,10 @@ export function encodePane(resource: PaneResource) {
     case 'theme': {
       return 'theme';
     }
+
+    case 'variable': {
+      return `variable:${resource.variable}`;
+    }
   }
 }
 
@@ -98,6 +103,10 @@ export function decodePane(value: string | null): PaneResource | null {
 
   if (kind === 'theme') {
     return { kind };
+  }
+
+  if (kind === 'variable') {
+    return { kind, variable: part };
   }
 
   if (kind === 'page') {
@@ -126,6 +135,10 @@ export function paneResource(href: string): PaneResource | undefined {
 
   if (resource.kind === 'theme') {
     return { kind: 'theme' };
+  }
+
+  if (resource.kind === 'variable') {
+    return { kind: 'variable', variable: resource.variableId };
   }
 
   if (resource.kind === 'releases') {
@@ -174,6 +187,10 @@ export function splitSearchFor(
 export function paneHref(projectId: string, resource: PaneResource) {
   if (resource.kind === 'theme') {
     return `/projects/${projectId}/theme`;
+  }
+
+  if (resource.kind === 'variable') {
+    return `/projects/${projectId}/data/variables/${resource.variable}`;
   }
 
   const app = `/projects/${projectId}/apps/${resource.part}`;

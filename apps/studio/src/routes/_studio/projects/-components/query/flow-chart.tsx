@@ -1,5 +1,4 @@
 import dagre from '@dagrejs/dagre';
-import { getRouteApi } from '@tanstack/react-router';
 import {
   type Flow,
   type FlowStep,
@@ -32,10 +31,9 @@ import {
 import { Plus } from 'lucide-react';
 import { type ComponentProps, useEffect, useMemo } from 'react';
 import { useCollections } from '../../-hooks/collections';
+import { useQueryView } from '../../-hooks/query-view';
 import { AddStepMenu, InsertStepButton, useAddStep } from './add-step';
 import { useQueryEditor } from './editor';
-
-const queryRoute = getRouteApi('/_studio/projects/$projectId/data/query');
 
 type StepNode = Node<{ step: FlowStep }, 'step'>;
 type SuggestionNode = Node<
@@ -174,7 +172,7 @@ function SuggestionNodeView({ data }: NodeProps<SuggestionNode>) {
 function ResultNodeView({ selected }: NodeProps<ResultNode>) {
   const editor = useQueryEditor();
   const collections = useCollections();
-  const { step } = queryRoute.useSearch();
+  const { step } = useQueryView();
   const rows = step === undefined ? editor.result?.rows.length : undefined;
 
   if (!editor.flow) {
@@ -364,8 +362,8 @@ function FitToView() {
 export function FlowChart() {
   const editor = useQueryEditor();
   const collections = useCollections();
-  const { step } = queryRoute.useSearch();
-  const navigate = queryRoute.useNavigate();
+  const view = useQueryView();
+  const { step } = view;
   const chart = useMemo(
     () => (editor.flow ? chartOf(editor.flow, collections, step) : null),
     [editor.flow, collections, step],
@@ -388,12 +386,7 @@ export function FlowChart() {
       edgesFocusable={false}
       onNodeClick={(_event, node) => {
         if (node.type === 'step' || node.type === 'result') {
-          void navigate({
-            search: (previous) => ({
-              ...previous,
-              step: node.type === 'step' ? node.id : undefined,
-            }),
-          });
+          view.change({ step: node.type === 'step' ? node.id : undefined });
         }
       }}
       className='bg-transparent'

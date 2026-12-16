@@ -27,6 +27,9 @@ import {
   themeDraftKey,
   updatePageSession,
   updateThemeDraft,
+  updateVariableDraft,
+  type VariableDraft,
+  variableDraftKey,
 } from '../../-utils/studio-session';
 import { forgetPageHistories } from '../../projects/-utils/history';
 import { noSplit } from '../../projects/-utils/split';
@@ -61,6 +64,12 @@ const TabsContext = createContext<{
   setDraft: (key: string, draft: PageDraft | undefined) => void;
   /** Keeps a project's unsaved theme; undefined forgets it. */
   setThemeDraft: (projectId: string, draft: ThemeDraft | undefined) => void;
+  /** Keeps a variable's unsaved query; undefined forgets it. */
+  setVariableDraft: (
+    projectId: string,
+    variableId: string,
+    draft: VariableDraft | undefined,
+  ) => void;
   getSelection: (key: string) => string[] | undefined;
   setSelection: (key: string, selection: string[]) => void;
   /** Navigates the current tab without the unsaved-changes prompt. */
@@ -479,6 +488,15 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
     markDirty(themeDraftKey(projectId), !!draft);
   }
 
+  function setVariableDraft(
+    projectId: string,
+    variableId: string,
+    draft: VariableDraft | undefined,
+  ) {
+    updateVariableDraft(projectId, variableId, draft);
+    markDirty(variableDraftKey(projectId, variableId), !!draft);
+  }
+
   function markDirty(key: string, dirty: boolean) {
     setDirtyKeys((previous) => {
       if (previous.has(key) === dirty) {
@@ -666,6 +684,7 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
         getDraft: (key) => pageSessionOf(key).draft,
         setDraft,
         setThemeDraft,
+        setVariableDraft,
         getSelection: (key) => pageSessionOf(key).selection,
         setSelection: (key, selection) => {
           const [projectId = '', pageId = ''] = key.split('/');

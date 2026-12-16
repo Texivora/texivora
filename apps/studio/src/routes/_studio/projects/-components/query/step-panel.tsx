@@ -1,4 +1,3 @@
-import { getRouteApi } from '@tanstack/react-router';
 import {
   type FlowStep,
   flowStepId,
@@ -12,6 +11,7 @@ import { cn } from '@texivora/ui/lib/utils';
 import { Trash2 } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { useCollections } from '../../-hooks/collections';
+import { useQueryView } from '../../-hooks/query-view';
 import { ColumnsEditor } from './columns-editor';
 import { useQueryEditor } from './editor';
 import { FilterEditor } from './filter-editor';
@@ -19,8 +19,6 @@ import { GroupEditor } from './group-editor';
 import { LimitEditor } from './limit-editor';
 import { SortEditor } from './sort-editor';
 import { JoinEditor, SourceEditor } from './source-editor';
-
-const queryRoute = getRouteApi('/_studio/projects/$projectId/data/query');
 
 /** The panel beside the chart that edits the selected step. */
 export function StepPanelFrame({
@@ -66,8 +64,8 @@ function StepFields({ step }: { step: FlowStep }) {
 export function StepPanel() {
   const editor = useQueryEditor();
   const collections = useCollections();
-  const { step: selected } = queryRoute.useSearch();
-  const navigate = queryRoute.useNavigate();
+  const view = useQueryView();
+  const selected = view.step;
   const flow = editor.flow;
   const step = flow
     ? flowSteps(flow).find((candidate) => flowStepId(candidate) === selected)
@@ -104,9 +102,7 @@ export function StepPanel() {
             className='ml-auto cursor-pointer text-muted-foreground'
             onClick={() => {
               editor.editFlow(removeStep(flow, step));
-              void navigate({
-                search: (previous) => ({ ...previous, step: undefined }),
-              });
+              view.change({ step: undefined });
             }}
           >
             <Trash2 className='size-4' />

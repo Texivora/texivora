@@ -16,10 +16,18 @@ import {
   type QueryParameter,
   stepSql,
 } from '@texivora/queries';
-import { createContext, type ReactNode, use, useMemo, useState } from 'react';
+import {
+  createContext,
+  type ReactNode,
+  use,
+  useEffect,
+  useMemo,
+  useState,
+} from 'react';
 import { useBackendPart } from '../../-hooks/backend-part';
 import { useCollections } from '../../-hooks/collections';
-import { useQueryDraft } from '../../-hooks/query-draft';
+import { useEditedQuery } from '../../-hooks/edited-query';
+import { useQueryView } from '../../-hooks/query-view';
 import {
   countedSteps,
   type QueryPreview,
@@ -28,7 +36,6 @@ import {
 } from '../../-utils/query-preview';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
-const queryRoute = getRouteApi('/_studio/projects/$projectId/data/query');
 
 /** A query as it was applied: its SQL and, when it is one, its flow. */
 type Applied = { sql: string; flow: Flow | null };
@@ -99,15 +106,14 @@ function failureOf(preview: QueryPreview | undefined, parsed: ParsedQuery) {
  */
 export function QueryEditorProvider({ children }: { children: ReactNode }) {
   const { projectId } = projectRoute.useParams();
-  const { step, tab, apply: applyMode } = queryRoute.useSearch();
+  const { step, tab, apply: applyMode } = useQueryView();
   const selected = tab === 'sql' ? undefined : step;
   const backend = useBackendPart();
   const collections = useCollections();
-  const [sql, setSql, loaded] = useQueryDraft(projectId);
+  const { sql, setSql, loaded, values, setValue, publish } = useEditedQuery();
   // A flow edited on the chart, ahead of the SQL it writes, keeps the
   // steps that are not filled in yet.
   const [edited, setEdited] = useState<Flow | null>(null);
-  const [values, setValues] = useState<Record<string, string>>({});
   const [manual, setManual] = useState<Applied | null>(null);
   const [lastGood, setLastGood] = useState<ReadyPreview | null>(null);
   const live = applyMode !== 'manual';
@@ -136,6 +142,13 @@ export function QueryEditorProvider({ children }: { children: ReactNode }) {
   }
 
   const applied = live ? debounced : (manual ?? debounced);
+
+  // Canvases beside a variable's query follow what is applied.
+  useEffect(() => {
+    if (loaded) {
+      publish(applied.sql);
+    }
+  }, [loaded, applied.sql, publish]);
   const appliedParsed = useMemo(
     () => parseQuery(applied.sql, collections),
     [applied.sql, collections],
@@ -214,8 +227,7 @@ export function QueryEditorProvider({ children }: { children: ReactNode }) {
         setEdited(next);
         setSql(flowSql(next, collections));
       },
-      setValue: (name, value) =>
-        setValues((previous) => ({ ...previous, [name]: value })),
+      setValue,
       apply: () => setManual(current),
     };
   }, [
@@ -234,6 +246,7 @@ export function QueryEditorProvider({ children }: { children: ReactNode }) {
     request.ids,
     current,
     setSql,
+    setValue,
   ]);
 
   return <QueryEditorContext value={editor}>{children}</QueryEditorContext>;

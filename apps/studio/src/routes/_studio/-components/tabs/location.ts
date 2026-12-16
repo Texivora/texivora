@@ -17,6 +17,7 @@ export type TabResource =
       /** The collection shown, if one was chosen. */
       collectionId?: string | undefined;
     }
+  | { kind: 'variable'; projectId: string; variableId: string }
   | { kind: 'project'; projectId: string }
   | { kind: 'workspace'; workspaceId: string }
   | { kind: 'workspaces' }
@@ -24,9 +25,19 @@ export type TabResource =
 
 const projectPath =
   /^\/projects\/([0-9a-f-]{36})(?:\/apps\/([^/?#]+)(?:\/(?:pages\/([^/?#]+)|(releases)))?|\/(theme|assets|data)(?:\/([^/?#]+))?)?(?:[/?#]|$)/;
+const variablePath =
+  /^\/projects\/([0-9a-f-]{36})\/data\/variables\/([0-9a-f-]{36})(?:[/?#]|$)/;
 const workspacePath = /^\/workspaces\/([0-9a-f-]{36})(?:[/?#]|$)/;
 
 export function tabResource(href: string): TabResource {
+  const variable = variablePath.exec(href);
+
+  if (variable) {
+    const [, projectId = '', variableId = ''] = variable;
+
+    return { kind: 'variable', projectId, variableId };
+  }
+
   const project = projectPath.exec(href);
 
   if (project) {

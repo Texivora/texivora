@@ -14,6 +14,7 @@ import {
   getQueryInput,
   getSiteInput,
   getThemeInput,
+  getVariablesInput,
   getWorkspaceInput,
 } from './input';
 
@@ -151,6 +152,12 @@ export const copyLiveItems = createServerFn({ method: 'POST' })
 export const previewQuery = createServerFn({ method: 'POST' })
   .validator(getQueryInput('preview'))
   .handler(({ data }) => getOperations().queries.preview(data));
+export const getVariables = createServerFn({ method: 'GET' })
+  .validator(getVariablesInput('get'))
+  .handler(({ data }) => getOperations().variables.get(data));
+export const saveVariables = createServerFn({ method: 'POST' })
+  .validator(getVariablesInput('save'))
+  .handler(({ data }) => getOperations().variables.save(data));
 export const saveAppearance = createServerFn({ method: 'POST' })
   .validator(getAppearanceInput('save'))
   .handler(({ data }) => getOperations().appearance.save(data));

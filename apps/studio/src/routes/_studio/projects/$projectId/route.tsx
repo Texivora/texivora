@@ -129,6 +129,7 @@ export const Route = createFileRoute('/_studio/projects/$projectId')({
       return (
         pane?.kind !== undefined &&
         pane.kind !== 'theme' &&
+        pane.kind !== 'variable' &&
         !project?.parts.some((part) => part.id === pane.part)
       );
     });

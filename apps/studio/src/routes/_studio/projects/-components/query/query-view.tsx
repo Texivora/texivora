@@ -1,4 +1,3 @@
-import { getRouteApi } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import {
   Empty,
@@ -17,6 +16,7 @@ import { Switch } from '@texivora/ui/components/switch';
 import { Tabs, TabsList, TabsTrigger } from '@texivora/ui/components/tabs';
 import { Lock } from 'lucide-react';
 import { useProjectPermission } from '../../-hooks/project-access';
+import { useQueryView } from '../../-hooks/query-view';
 import {
   CollectionActions,
   CollectionAddress,
@@ -29,24 +29,18 @@ import { QueryResults } from './query-results';
 import { SqlEditor } from './sql-editor';
 import { VisualEditor } from './visual-editor';
 
-const queryRoute = getRouteApi('/_studio/projects/$projectId/data/query');
-
 /** The Visual and SQL tabs, over one query. */
-function QueryTabs() {
-  const { tab } = queryRoute.useSearch();
-  const navigate = queryRoute.useNavigate();
+export function QueryTabs() {
+  const view = useQueryView();
 
   return (
     <Tabs
-      value={tab ?? 'visual'}
+      value={view.tab ?? 'visual'}
       onValueChange={(next) =>
-        void navigate({
-          // SQL shows the whole query, so a selected step is let go.
-          search: (previous) =>
-            next === 'sql'
-              ? { ...previous, tab: 'sql', step: undefined }
-              : { ...previous, tab: undefined },
-        })
+        // SQL shows the whole query, so a selected step is let go.
+        view.change(
+          next === 'sql' ? { tab: 'sql', step: undefined } : { tab: undefined },
+        )
       }
     >
       <TabsList>
@@ -65,9 +59,9 @@ function QueryTabs() {
  * Apply live edits: on, results follow the query after a pause; off, they
  * change only when Apply is pressed.
  */
-function ApplyControls() {
+export function ApplyControls() {
   const editor = useQueryEditor();
-  const navigate = queryRoute.useNavigate();
+  const view = useQueryView();
 
   return (
     <>
@@ -76,12 +70,7 @@ function ApplyControls() {
           id='query-live-edits'
           checked={editor.live}
           onCheckedChange={(live) =>
-            void navigate({
-              search: (previous) => ({
-                ...previous,
-                apply: live ? undefined : 'manual',
-              }),
-            })
+            view.change({ apply: live ? undefined : 'manual' })
           }
         />
         <Label htmlFor='query-live-edits'>Apply live edits</Label>
@@ -100,8 +89,9 @@ function ApplyControls() {
   );
 }
 
-function QueryEditorBody() {
-  const { tab } = queryRoute.useSearch();
+/** The query as a flow or SQL above the rows it returns. */
+export function QueryEditorBody() {
+  const { tab } = useQueryView();
 
   return (
     <ResizablePanelGroup orientation='vertical' className='min-h-0 flex-1'>
@@ -116,6 +106,24 @@ function QueryEditorBody() {
   );
 }
 
+/** Why someone who cannot design sees no query. */
+export function DesignersOnly() {
+  return (
+    <Empty>
+      <EmptyHeader>
+        <EmptyMedia variant='icon'>
+          <Lock />
+        </EmptyMedia>
+        <EmptyTitle>Queries are for designers</EmptyTitle>
+        <EmptyDescription>
+          Queries run on development data, which the project’s owners and
+          designers work with.
+        </EmptyDescription>
+      </EmptyHeader>
+    </Empty>
+  );
+}
+
 /**
  * The query editor on the Data screen: a query over the project's
  * collections, built as a flow or written as SQL, with its rows from
@@ -125,20 +133,7 @@ export function QueryView() {
   const canDesign = useProjectPermission('design');
 
   if (!canDesign) {
-    return (
-      <Empty>
-        <EmptyHeader>
-          <EmptyMedia variant='icon'>
-            <Lock />
-          </EmptyMedia>
-          <EmptyTitle>Queries are for designers</EmptyTitle>
-          <EmptyDescription>
-            Queries run on development data, which the project’s owners and
-            designers work with.
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
-    );
+    return <DesignersOnly />;
   }
 
   return (

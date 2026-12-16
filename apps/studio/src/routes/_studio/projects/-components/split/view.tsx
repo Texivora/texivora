@@ -26,6 +26,7 @@ import {
   updatePaneZoom,
   useProjectSession,
 } from '../../../-utils/studio-session';
+import { useVariableDraft } from '../../-hooks/variable-draft';
 import { pagesQueryOptions } from '../../-utils/pages';
 import { isOpenApp, partDetails } from '../../-utils/parts';
 import {
@@ -355,6 +356,12 @@ function ResourcePane({
     return <ThemePane onFocus={() => onFocus()} />;
   }
 
+  if (resource.kind === 'variable') {
+    return (
+      <VariablePane variableId={resource.variable} onFocus={() => onFocus()} />
+    );
+  }
+
   return resource.kind === 'page' ? (
     <PagePane
       partId={resource.part}
@@ -441,6 +448,37 @@ function PagePane({
         onFocus={onFocus}
       />
     </CanvasViewport>
+  );
+}
+
+/**
+ * A variable's query beside a page: its SQL as applied, until one click
+ * opens its editor.
+ */
+function VariablePane({
+  variableId,
+  onFocus,
+}: {
+  variableId: string;
+  onFocus: () => void;
+}) {
+  const draft = useVariableDraft(variableId);
+
+  return (
+    <Button
+      type='button'
+      variant='ghost'
+      aria-label={`Edit the query of ${draft.variable?.name ?? 'the variable'}`}
+      className='flex h-full w-full cursor-pointer flex-col items-start gap-2 overflow-auto rounded-none p-4 text-left font-normal whitespace-normal'
+      onClick={onFocus}
+    >
+      <span className='text-sm font-semibold'>
+        {draft.variable?.name ?? 'Variable'}
+      </span>
+      <code className='text-xs whitespace-pre-wrap text-muted-foreground'>
+        {draft.applied}
+      </code>
+    </Button>
   );
 }
 

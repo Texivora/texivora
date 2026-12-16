@@ -36,6 +36,7 @@ import {
 } from '../../-components/data/layout';
 import { DataSkeleton } from '../../-components/data/skeletons';
 import { QueryView } from '../../-components/query/query-view';
+import { VariableQueryView } from '../../-components/query/variable-query-view';
 import { useBackendPart } from '../../-hooks/backend-part';
 import {
   useCanEditItems,
@@ -130,10 +131,15 @@ function Collections() {
     collectionsQueryOptions(projectId, backend?.id ?? ''),
   );
   const { shown, missing } = useShownCollection(collections);
-  const querying = useMatch({
+  const scratch = useMatch({
     from: '/_studio/projects/$projectId/data/query',
     shouldThrow: false,
   });
+  const variable = useMatch({
+    from: '/_studio/projects/$projectId/data/variables/$variableId',
+    shouldThrow: false,
+  });
+  const querying = scratch ?? variable;
 
   return (
     <>
@@ -165,7 +171,8 @@ function Collections() {
             collections={collections}
             shown={querying ? undefined : shown}
           />
-          {querying && <QueryView />}
+          {scratch && <QueryView />}
+          {variable && <VariableQueryView />}
           {!querying && shown && (
             <CollectionItems key={shown.id} collection={shown} />
           )}

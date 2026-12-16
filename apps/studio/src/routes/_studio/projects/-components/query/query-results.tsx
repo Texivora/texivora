@@ -15,6 +15,7 @@ import { cn } from '@texivora/ui/lib/utils';
 import { TriangleAlert } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { useQueryEditor } from './editor';
+import { InputSource } from './input-source';
 
 const rowFormat = new Intl.NumberFormat('en-US');
 
@@ -82,6 +83,7 @@ function ParameterInputs() {
             editor.setValue(parameter.name, event.currentTarget.value)
           }
         />
+        <InputSource name={parameter.name} />
       </div>
     );
   });
