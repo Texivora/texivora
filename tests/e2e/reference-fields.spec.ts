@@ -43,6 +43,10 @@ test('a post points at a team member, who cannot be deleted while it does', asyn
   await member.getByLabel('Name (required)').fill('Ada Lovelace');
   await member.getByRole('button', { name: 'Save', exact: true }).click();
   await page
+    .getByRole('alertdialog', { name: 'Edit live data?' })
+    .getByRole('button', { name: 'Continue editing live data' })
+    .click();
+  await page
     .getByRole('complementary', { name: 'Ada Lovelace' })
     .getByRole('button', { name: 'Close item' })
     .click();

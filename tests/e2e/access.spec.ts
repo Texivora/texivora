@@ -415,6 +415,10 @@ test("an editor writes items and links them to the project's pages", async ({
     'Home',
   );
   await item.getByRole('button', { name: 'Save', exact: true }).click();
+  await editor
+    .getByRole('alertdialog', { name: 'Edit live data?' })
+    .getByRole('button', { name: 'Continue editing live data' })
+    .click();
   item = editor.getByRole('complementary', { name: 'Ada' });
   await expect(item.getByText('Draft', { exact: true })).toBeVisible();
 

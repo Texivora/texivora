@@ -53,6 +53,9 @@ test('an owner designs with development data, apart from live data', async ({
   ).toHaveCount(0);
   await sheet.getByLabel('Title (required)').fill('Design draft');
   await sheet.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(
+    page.getByRole('alertdialog', { name: 'Edit live data?' }),
+  ).toHaveCount(0);
   sheet = page.getByRole('complementary', { name: 'Design draft' });
   await expect(sheet.getByText('/design-draft', { exact: true })).toBeVisible();
   await sheet.getByRole('button', { name: 'Close item' }).click();
@@ -65,6 +68,10 @@ test('an owner designs with development data, apart from live data', async ({
   sheet = page.getByRole('complementary', { name: 'New Posts item' });
   await sheet.getByLabel('Title (required)').fill('Real post');
   await sheet.getByRole('button', { name: 'Save and publish' }).click();
+  await page
+    .getByRole('alertdialog', { name: 'Edit live data?' })
+    .getByRole('button', { name: 'Continue editing live data' })
+    .click();
   sheet = page.getByRole('complementary', { name: 'Real post' });
   await expect(sheet.getByText('Published', { exact: true })).toBeVisible();
   await sheet.getByRole('button', { name: 'Close item' }).click();

@@ -34,6 +34,7 @@ import {
   DataLayout,
   ItemsArea,
 } from '../../-components/data/layout';
+import { LiveEditDialog } from '../../-components/data/live-edit-dialog';
 import { DataSkeleton } from '../../-components/data/skeletons';
 import { QueryWorkbench } from '../../-components/query/workbench';
 import { useBackendPart } from '../../-hooks/backend-part';
@@ -177,6 +178,7 @@ function Collections() {
         </QueryWorkbench>
       )}
       <CollectionDialog collection={shown} />
+      <LiveEditDialog />
     </>
   );
 }

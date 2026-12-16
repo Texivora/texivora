@@ -89,6 +89,7 @@ const variableDraft = z.object({
   inputs: z.record(z.string(), variableInput).optional(),
 });
 const projectSession = z.object({
+  liveEditing: z.boolean().optional(),
   sidebar: z.boolean().optional(),
   /**
    * Unsaved theme changes. Canvases in every pane show them. A draft that
