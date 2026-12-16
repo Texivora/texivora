@@ -112,6 +112,14 @@ const features = tableFeatures({
 });
 const helper = createColumnHelper<typeof features, CollectionItem>();
 const noItems: CollectionItem[] = [];
+const noSelection: RowSelectionState = {};
+
+/**
+ * The rows selected on one page: the page, search, sort and page size it was
+ * made in, as JSON. Another page starts with none, so a selection never
+ * holds more items than one deletion takes.
+ */
+type PageSelection = { view: string; rows: RowSelectionState };
 
 type ItemColumn = Column<typeof features, CollectionItem>;
 type ItemHeader = Header<typeof features, CollectionItem>;
@@ -751,7 +759,12 @@ export function ItemsTable({ collection }: { collection: ProjectCollection }) {
     () => buildColumns(collection.fields, canEdit),
     [collection.fields, canEdit],
   );
-  const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+  const view = JSON.stringify(query);
+  const [selection, setSelection] = useState<PageSelection>({
+    view,
+    rows: noSelection,
+  });
+  const rowSelection = selection.view === view ? selection.rows : noSelection;
   const [columnOrder, setColumnOrder] = useState<ColumnOrderState>([]);
   const [columnVisibility, setColumnVisibility] =
     useState<ColumnVisibilityState>({});
@@ -803,7 +816,8 @@ export function ItemsTable({ collection }: { collection: ProjectCollection }) {
     state: { sorting, pagination, rowSelection, columnOrder, columnVisibility },
     onSortingChange: changeSorting,
     onPaginationChange: changePagination,
-    onRowSelectionChange: setRowSelection,
+    onRowSelectionChange: (updater) =>
+      setSelection({ view, rows: functionalUpdate(updater, rowSelection) }),
     onColumnOrderChange: setColumnOrder,
     onColumnVisibilityChange: setColumnVisibility,
   });
