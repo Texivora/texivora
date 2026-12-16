@@ -461,8 +461,9 @@ export const projectCollections = sqliteTable(
 );
 
 /**
- * One item of a collection. Its draft and published values are JSON objects
- * keyed by field ID; only published values ever reach a site.
+ * One item of a collection, in its development data or its live data. Its
+ * draft and published values are JSON objects keyed by field ID; only
+ * published live values ever reach a site.
  */
 export const collectionItems = sqliteTable(
   'collection_items',
@@ -470,6 +471,10 @@ export const collectionItems = sqliteTable(
     id: text().primaryKey(),
     collectionId: text('collection_id').notNull(),
     applicationId: text('application_id').notNull(),
+    // Existing items are live data, the real content.
+    environment: text({ enum: ['development', 'live'] })
+      .notNull()
+      .default('live'),
     slug: text().notNull(),
     position: integer().notNull(),
     draft: text().notNull().default('{}'),
@@ -490,12 +495,18 @@ export const collectionItems = sqliteTable(
       columns: [table.collectionId, table.applicationId],
       foreignColumns: [projectCollections.id, projectCollections.applicationId],
     }),
+    // Development and live items each have their own addresses and order.
     uniqueIndex('collection_items_slug_unique')
-      .on(table.collectionId, table.slug)
+      .on(table.collectionId, table.environment, table.slug)
       .where(sql`${table.deletedAt} IS NULL`),
     index('collection_items_position_idx').on(
       table.collectionId,
+      table.environment,
       table.position,
+    ),
+    check(
+      'collection_item_environment',
+      sql`${table.environment} IN ('development', 'live')`,
     ),
     check('collection_item_draft_json', sql`json_valid(${table.draft})`),
     check('collection_item_draft_size', sql`length(${table.draft}) <= 65536`),
