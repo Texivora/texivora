@@ -1,11 +1,13 @@
 import { useQueries } from '@tanstack/react-query';
-import { getRouteApi, useSearch } from '@tanstack/react-router';
+import { getRouteApi, useParams, useSearch } from '@tanstack/react-router';
 import {
   formatValue,
   type ListLink,
   linkedVariables,
   type PageDocument,
   type PageNode,
+  pageVariables,
+  type ScopedPage,
   type TextTemplate,
   type ValueLink,
 } from '@texivora/kernel';
@@ -63,13 +65,24 @@ function nodeVariables(node: PageNode) {
 export function CanvasDataProvider({
   document,
   children,
+  page,
 }: {
   document: PageDocument;
   children: ReactNode;
+  page?: ScopedPage | undefined;
 }) {
   const { projectId } = projectRoute.useParams();
   const search = useSearch({ strict: false });
-  const variables = useVariables();
+  const saved = useVariables();
+  const params = useParams({ strict: false });
+  const scoped = pageVariables(
+    saved.document,
+    page ?? { id: params.pageId ?? '', partId: params.partId ?? '' },
+  );
+  const variables = {
+    ...saved,
+    document: { ...saved.document, variables: scoped },
+  };
   const backend = useBackendPart();
   const collections = useCollections();
   const drafts = useProjectSession(projectId).variables;

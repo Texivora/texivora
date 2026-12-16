@@ -32,6 +32,13 @@ export type VariableData = {
   shape: 'list' | 'one';
 };
 
+/** A variable a page can link to, with the columns it returns now. */
+export type LinkableVariable = {
+  variable: Variable;
+  columns: QueryColumn[];
+  shape: 'list' | 'one';
+};
+
 /** The column a fixed value or a URL parameter is read by, in links. */
 export const valueColumn = 'value';
 

@@ -52,8 +52,8 @@ export function createServices(
     Sites.layer,
     Assets.layer,
     Queries.layer,
-    Variables.layer,
   ).pipe(
+    Layer.provideMerge(Variables.layer),
     // Queries and variables read the collections they name.
     Layer.provideMerge(Collections.layer),
     // Publishing renders with the project's theme.

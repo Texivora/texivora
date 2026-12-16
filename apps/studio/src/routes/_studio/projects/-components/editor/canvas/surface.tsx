@@ -1,10 +1,11 @@
-import type { PageDocument, PageNode } from '@texivora/kernel';
+import type { PageDocument, PageNode, ScopedPage } from '@texivora/kernel';
 import {
   ContextMenu,
   ContextMenuTrigger,
 } from '@texivora/ui/components/context-menu';
 import { cn } from '@texivora/ui/lib/utils';
 import { type Ref, useId, useState } from 'react';
+import { useVariableDrop } from '../../../-hooks/variable-drop';
 import {
   type CanvasTool,
   type DrawnType,
@@ -46,8 +47,10 @@ export function PageCanvas({
   contextMenu = true,
   interactive = true,
   surfaceRef,
+  dataPage,
 }: {
   document: PageDocument;
+  dataPage?: ScopedPage | undefined;
   selectedId: string;
   preview: boolean;
   onSelect: (id: string, additive?: boolean) => void;
@@ -116,12 +119,19 @@ export function PageCanvas({
     selectedIds,
     onSelection,
   });
+  const variableDrop = useVariableDrop(
+    model,
+    dataPage,
+    preview ? undefined : onChangeDocument,
+  );
 
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild disabled={preview || !contextMenu}>
         <div
           ref={surfaceRef}
+          onDragOverCapture={variableDrop.over}
+          onDropCapture={variableDrop.drop}
           onContextMenuCapture={(event) => {
             if (!preview && event.target instanceof HTMLElement) {
               const id =
@@ -288,7 +298,7 @@ export function PageCanvas({
             }
           }}
         >
-          <CanvasDataProvider document={displayed}>
+          <CanvasDataProvider document={displayed} page={dataPage}>
             <CanvasElement
               node={root}
               model={displayed}

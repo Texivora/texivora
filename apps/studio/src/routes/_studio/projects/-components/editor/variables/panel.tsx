@@ -27,7 +27,9 @@ import {
 import { useState } from 'react';
 import { useProjectSession } from '../../../../-utils/studio-session';
 import { useEditedPage } from '../../../-hooks/edited-page';
+import { useLinkableVariables } from '../../../-hooks/linkable-variables';
 import { useSaveVariables, useVariables } from '../../../-hooks/variables';
+import { variableDragType } from '../../../-utils/variable-list';
 import { scopeSummary } from '../../../-utils/variables';
 import { SplitLink } from '../../split/split-link';
 import { VariableDialog } from './variable-dialog';
@@ -47,9 +49,25 @@ function VariableRow({ variable }: { variable: Variable }) {
   const unsaved =
     useProjectSession(projectId).variables?.[variable.id] !== undefined;
   const Icon = sourceIcons[variable.source.type];
+  const list = useLinkableVariables().some(
+    (item) => item.variable.id === variable.id && item.shape === 'list',
+  );
 
   return (
-    <li className='flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-xs hover:bg-muted/60'>
+    <li
+      data-variable-id={variable.id}
+      draggable={list}
+      onDragStart={(event) => {
+        event.stopPropagation();
+        event.dataTransfer.effectAllowed = 'copy';
+        event.dataTransfer.setData(variableDragType, variable.id);
+      }}
+      className={cn(
+        'flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-xs hover:bg-muted/60',
+        list && 'cursor-grab',
+      )}
+      title={list ? 'Drag onto the page to create a linked list' : undefined}
+    >
       <Icon className='size-3.5 shrink-0 text-muted-foreground' />
       <Link
         to='.'

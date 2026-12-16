@@ -13,6 +13,7 @@ import type {
   VariableSource,
   VariablesDocument,
 } from '@texivora/kernel';
+import { placedGeometry } from '@texivora/kernel';
 import { parseQuery, type QueryCollection } from '@texivora/queries';
 import { and, eq } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
@@ -20,6 +21,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import {
   createCollections,
   createManagement,
+  createPages,
   createProjects,
   createVariables,
 } from './helpers';
@@ -172,6 +174,80 @@ function document(...variables: Variable[]): VariablesDocument {
 }
 
 describe('project variables', () => {
+  it('allows scoped page links, denies foreign and out-of-scope links, and retains broken links as placeholders', async () => {
+    const { own, other, as, ids } = await fixture();
+    const local: Variable = {
+      id: crypto.randomUUID(),
+      name: 'local',
+      source: { type: 'value', value: 'Hello' },
+      loading: 'automatic',
+      scope: { project: false, apps: [], pages: [own.page] },
+    };
+    const outside: Variable = {
+      ...local,
+      id: crypto.randomUUID(),
+      name: 'outside',
+      scope: { project: false, apps: [], pages: [] },
+    };
+    const foreign: Variable = {
+      ...local,
+      id: crypto.randomUUID(),
+      scope: { project: true, apps: [], pages: [] },
+    };
+    await as.owner.saveVariables(own.id, 0, document(local, outside));
+    await as.owner.saveVariables(other.id, 0, document(foreign));
+    const pages = createPages(db, ids.owner);
+    const initial = await pages.getPage(own.id, own.app, own.page);
+    const linked = (id: string) => ({
+      ...initial.document,
+      nodes: [
+        ...initial.document.nodes,
+        {
+          id: 'linked-text',
+          parentId: 'root',
+          type: 'text' as const,
+          variant: 'paragraph' as const,
+          text: 'Placeholder',
+          ...placedGeometry({ x: 0, y: 0, width: 300, height: 60 }),
+          links: { text: [{ variable: id, column: 'value' }] },
+        },
+      ],
+    });
+
+    await expect(
+      pages.savePage(own.id, own.app, own.page, initial.revision, {
+        name: initial.name,
+        document: linked(foreign.id),
+      }),
+    ).rejects.toThrow();
+    await expect(
+      pages.savePage(own.id, own.app, own.page, initial.revision, {
+        name: initial.name,
+        document: linked(outside.id),
+      }),
+    ).rejects.toThrow();
+    const saved = await pages.savePage(
+      own.id,
+      own.app,
+      own.page,
+      initial.revision,
+      { name: initial.name, document: linked(local.id) },
+    );
+    expect(saved.document.nodes.at(-1)).toMatchObject({
+      links: { text: [{ variable: local.id }] },
+    });
+    await as.owner.saveVariables(own.id, 1, document(outside));
+    const preserved = await pages.savePage(
+      own.id,
+      own.app,
+      own.page,
+      saved.revision,
+      { name: 'Still editable', document: saved.document },
+    );
+    expect(preserved.document.nodes.at(-1)).toMatchObject({
+      text: 'Placeholder',
+    });
+  });
   it('start empty, and save in revisions that members can read', async () => {
     const { own, as, executionId } = await fixture();
     const posts = variable(

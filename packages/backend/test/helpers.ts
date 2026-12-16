@@ -61,8 +61,8 @@ function servicesFor(
     Sites.layer,
     Assets.layer,
     Queries.layer,
-    Variables.layer,
   ).pipe(
+    Layer.provideMerge(Variables.layer),
     Layer.provideMerge(Collections.layer),
     Layer.provideMerge(Themes.layer),
     Layer.provideMerge(Applications.layer),
