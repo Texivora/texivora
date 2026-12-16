@@ -36,7 +36,13 @@ export {
   sourceLabel,
   summaryName,
 } from './flow/columns';
-export { addJoin, addStep, removeStep, startFlow } from './flow/edit';
+export {
+  addJoin,
+  addStep,
+  removeStep,
+  removeSummary,
+  startFlow,
+} from './flow/edit';
 export { flowOf } from './flow/read';
 export { flowSql, stepSql } from './flow/sql';
 export {

@@ -2,6 +2,7 @@ import {
   columnsAt,
   type FlowGroup,
   type FlowSummaryChoice,
+  removeSummary,
   summaryChoices,
   summaryName,
 } from '@texivora/queries';
@@ -122,14 +123,7 @@ export function GroupEditor() {
             />
             <RemoveRowButton
               aria-label={`Remove summary ${index + 1}`}
-              onClick={() =>
-                change({
-                  ...group,
-                  summaries: group.summaries.filter(
-                    (_other, place) => place !== index,
-                  ),
-                })
-              }
+              onClick={() => editor.editFlow(removeSummary(flow, index))}
             />
           </StepRow>
         ))}

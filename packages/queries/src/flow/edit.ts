@@ -2,7 +2,13 @@ import type { QueryCollection } from '../collections';
 import type { FlowJoinChoice } from './choices';
 import { columnsAt } from './columns';
 import { flowSources, nextSourceKey } from './steps';
-import type { Flow, FlowStep, FlowStepKind } from './types';
+import type {
+  Flow,
+  FlowFilter,
+  FlowReference,
+  FlowStep,
+  FlowStepKind,
+} from './types';
 
 /** A new flow: every row of a collection. */
 export function startFlow(collectionId: string): Flow {
@@ -133,4 +139,70 @@ export function removeStep(flow: Flow, step: FlowStep): Flow {
   }
 
   return { ...flow, [step.kind]: null };
+}
+
+/**
+ * A summary reference after a summary is removed: later summaries move up
+ * one place, and the removed one is gone (`-1`), so the steps that read it
+ * are marked until they are changed rather than reading another.
+ */
+function withoutSummary(
+  reference: FlowReference,
+  removed: number,
+): FlowReference {
+  if (reference.type !== 'summary' || reference.index < removed) {
+    return reference;
+  }
+
+  return {
+    type: 'summary',
+    index: reference.index === removed ? -1 : reference.index - 1,
+  };
+}
+
+function filterWithoutSummary(
+  filter: FlowFilter | null,
+  removed: number,
+): FlowFilter | null {
+  return (
+    filter && {
+      ...filter,
+      conditions: filter.conditions.map((condition) => ({
+        ...condition,
+        reference: withoutSummary(condition.reference, removed),
+      })),
+    }
+  );
+}
+
+/**
+ * The flow without one of its group's summaries. The steps after the group
+ * keep reading the summaries they read.
+ */
+export function removeSummary(flow: Flow, index: number): Flow {
+  if (!flow.group) {
+    return flow;
+  }
+
+  return {
+    ...flow,
+    group: {
+      ...flow.group,
+      summaries: flow.group.summaries.filter(
+        (_summary, place) => place !== index,
+      ),
+    },
+    groupFilter: filterWithoutSummary(flow.groupFilter, index),
+    sort:
+      flow.sort?.map((ordering) => ({
+        ...ordering,
+        reference: withoutSummary(ordering.reference, index),
+      })) ?? null,
+    columns:
+      flow.columns?.map((column) =>
+        column.type === 'reference'
+          ? { ...column, reference: withoutSummary(column.reference, index) }
+          : column,
+      ) ?? null,
+  };
 }

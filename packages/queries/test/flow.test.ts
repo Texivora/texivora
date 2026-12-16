@@ -8,7 +8,13 @@ import {
   summaryChoices,
 } from '../src/flow/choices';
 import { columnsAt } from '../src/flow/columns';
-import { addJoin, addStep, removeStep, startFlow } from '../src/flow/edit';
+import {
+  addJoin,
+  addStep,
+  removeStep,
+  removeSummary,
+  startFlow,
+} from '../src/flow/edit';
 import { flowOf } from '../src/flow/read';
 import { flowSql, stepSql } from '../src/flow/sql';
 import type { Flow } from '../src/flow/types';
@@ -396,6 +402,46 @@ describe('checks', () => {
     ).toEqual([
       { step: { kind: 'sort' }, message: 'Title does not reach this step.' },
     ]);
+  });
+
+  it('keeps later steps on their summaries when one is removed', () => {
+    const grouped = flowOfSql(
+      'SELECT status, sum(price) AS total, count(title) AS titled, max(price) AS top FROM posts GROUP BY status HAVING top > 2 ORDER BY total, titled',
+    );
+
+    if (!grouped) {
+      throw new Error('The query should open as a flow.');
+    }
+
+    const removed = removeSummary(grouped, 0);
+
+    // The filter still reads Top, and the sort Titled; the sort on the
+    // removed Total is marked, not moved onto another summary.
+    expect(removed.groupFilter?.conditions[0]?.reference).toEqual({
+      type: 'summary',
+      index: 1,
+    });
+    expect(removed.sort?.map((ordering) => ordering.reference)).toEqual([
+      { type: 'summary', index: -1 },
+      { type: 'summary', index: 0 },
+    ]);
+    expect(checkFlow(removed, collections)).toEqual([
+      { step: { kind: 'sort' }, message: 'A column this step uses is gone.' },
+    ]);
+    expect(
+      checkFlow(
+        { ...removed, sort: removed.sort?.slice(1) ?? null },
+        collections,
+      ),
+    ).toEqual([]);
+    expect(
+      flowSql(
+        { ...removed, sort: removed.sort?.slice(1) ?? null },
+        collections,
+      ),
+    ).toBe(
+      'SELECT Status, count(Title) AS titled, max(Price) AS top FROM posts GROUP BY Status HAVING top > 2 ORDER BY titled',
+    );
   });
 
   it('says what is left to fill in', () => {
