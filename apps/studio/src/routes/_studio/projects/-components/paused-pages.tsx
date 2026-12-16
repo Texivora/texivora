@@ -1,5 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { useParams, useRouter } from '@tanstack/react-router';
+import { roleAllows } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import { ArchiveRestore } from 'lucide-react';
 import type { listProjects } from '../../../../server/functions';
@@ -32,6 +33,18 @@ export function PausedPages({
         <h2 className='text-lg font-semibold'>App unavailable</h2>
         <p className='text-sm text-muted-foreground'>
           This app is not part of the project.
+        </p>
+      </div>
+    );
+  }
+
+  // Archiving and restoring apps is for the project's owner.
+  if (!roleAllows(project.role, 'manage')) {
+    return (
+      <div className='space-y-3 p-8'>
+        <h2 className='text-lg font-semibold'>{part.name} is archived</h2>
+        <p className='text-sm text-muted-foreground'>
+          Its pages are preserved. The project's owner can restore it.
         </p>
       </div>
     );

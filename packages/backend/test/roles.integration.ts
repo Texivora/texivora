@@ -181,6 +181,76 @@ describe('project roles', () => {
     );
   });
 
+  it('refuses to invite someone who already has access', async () => {
+    const { ids, project } = await fixture();
+    const owner = createSharing(db, {
+      id: ids.owner,
+      email: `${ids.owner}@example.test`,
+    });
+
+    await expect(
+      owner.invite(project.id, `${ids.editor}@EXAMPLE.test`, 'designer'),
+    ).rejects.toMatchObject({ code: 'already_shared' });
+    expect((await owner.listAccess(project.id)).pending).toEqual([]);
+  });
+
+  it('lets only the newest invitation to the same person be accepted', async () => {
+    const { ids, project } = await fixture();
+    const invitedId = crypto.randomUUID();
+    const email = `${invitedId}@example.test`;
+    await db.insert(user).values({ id: invitedId, email, name: 'Invited' });
+    const owner = createSharing(db, {
+      id: ids.owner,
+      email: `${ids.owner}@example.test`,
+    });
+    const invited = createSharing(db, { id: invitedId, email });
+    const first = await owner.invite(project.id, email, 'designer');
+    const second = await owner.invite(project.id, email, 'viewer');
+
+    expect((await owner.listAccess(project.id)).pending).toMatchObject([
+      { email, role: 'viewer' },
+    ]);
+    await expect(invited.accept(first.token)).rejects.toMatchObject({
+      code: 'access_denied',
+    });
+    await invited.accept(second.token);
+    expect((await owner.listAccess(project.id)).grants).toContainEqual(
+      expect.objectContaining({ userId: invitedId, role: 'viewer' }),
+    );
+  });
+
+  it('reads a grant from before roles as a viewer', async () => {
+    const { ids, project } = await fixture();
+    const clientId = crypto.randomUUID();
+    await db.insert(user).values({
+      id: clientId,
+      email: `${clientId}@example.test`,
+      name: 'Client',
+    });
+    await binding
+      .prepare(
+        "INSERT INTO application_grants (application_id, user_id, role) VALUES (?, ?, 'client')",
+      )
+      .bind(project.id, clientId)
+      .run();
+    const owner = createSharing(db, {
+      id: ids.owner,
+      email: `${ids.owner}@example.test`,
+    });
+
+    const [listed] = await createManagement(db, clientId).listApplications();
+    expect(listed).toMatchObject({ id: project.id, role: 'viewer' });
+    expect((await owner.listAccess(project.id)).grants).toContainEqual(
+      expect.objectContaining({ userId: clientId, role: 'viewer' }),
+    );
+    expect(await createThemes(db, clientId).getTheme(project.id)).toMatchObject(
+      { revision: 1 },
+    );
+    await expect(
+      createThemes(db, clientId).saveTheme(project.id, 1, starterTheme()),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+  });
+
   it('changes a role with an audit, and a lowered role stops the next write', async () => {
     const { ids, project } = await fixture();
     const owner = createSharing(db, {

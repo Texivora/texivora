@@ -167,6 +167,12 @@ const makeSites = Effect.gen(function* () {
         ? target.siteSlug
         : yield* parseInput(siteSlug, input.siteSlug);
 
+    // A new address breaks the links to the old one, so only the owner moves
+    // a site; designers publish it at the address it has.
+    if (target.siteSlug && slug !== target.siteSlug) {
+      yield* applicationsService.requireApplication(projectId, 'manage');
+    }
+
     if (yield* slugTaken(slug, target.id)) {
       return yield* Effect.fail(new SiteSlugTakenError(undefined));
     }
@@ -341,7 +347,7 @@ const makeSites = Effect.gen(function* () {
     const unpinned = pages.filter((page) => page.unpin);
     const [, release] = yield* database
       .commit(
-        sql`${authorized} AND NOT EXISTS (SELECT 1 FROM part_targets WHERE site_slug = ${slug} AND id <> ${target.id})${
+        sql`${authorized} AND NOT EXISTS (SELECT 1 FROM part_targets WHERE site_slug = ${slug} AND id <> ${target.id}) AND (${hasProjectPermission(actor.id, projectId, 'manage')} OR EXISTS (SELECT 1 FROM part_targets WHERE id = ${target.id} AND (site_slug IS NULL OR site_slug = ${slug})))${
           // A rollback or unpublish while this was uploading turned auto
           // publish off, and wins.
           options.automatic

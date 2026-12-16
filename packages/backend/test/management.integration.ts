@@ -226,14 +226,16 @@ describe('D1 tenant authorization and atomic writes', () => {
     const { client, workspace, first, management, sharing } = await fixture();
     const accepted = await sharing.invite(first.id, client.email, 'viewer');
     await createSharing(db, client).accept(accepted.token);
-    const pending = await sharing.invite(first.id, client.email, 'viewer');
+    const invited = { id: crypto.randomUUID(), email: 'pending@example.test' };
+    await db.insert(user).values({ ...invited, name: 'Pending' });
+    const pending = await sharing.invite(first.id, invited.email, 'viewer');
     await management.deleteWorkspace(workspace.id);
     expect(await management.listApplications()).toEqual([]);
     expect(await createManagement(db, client.id).listApplications()).toEqual(
       [],
     );
     await expect(
-      createSharing(db, client).accept(pending.token),
+      createSharing(db, invited).accept(pending.token),
     ).rejects.toThrow(AccessDeniedError);
     expect(
       await db

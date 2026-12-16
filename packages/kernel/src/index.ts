@@ -31,6 +31,7 @@ export {
 } from './copy-app';
 export {
   AccessDeniedError,
+  AlreadySharedError,
   AssetInUseError,
   AssetLimitError,
   AuthenticationRequiredError,

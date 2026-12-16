@@ -21,7 +21,7 @@ import { Actor } from './actor';
 import { Database } from './database';
 import { Execution } from './execution';
 import { parseInput } from './input';
-import { ownsWorkspace } from './ownership';
+import { grantRole, ownsWorkspace } from './ownership';
 
 type Application = typeof applications.$inferSelect;
 /** A part as project lists show it. */
@@ -39,7 +39,7 @@ const projectParts = sql<string>`(SELECT json_group_array(json_object('id', id, 
 // The actor's role in each listed project: its workspace owner, else their
 // grant's role.
 function actorRole(actorId: string) {
-  return sql<ProjectAccessRole>`CASE WHEN ${workspaces.ownerId} = ${actorId} THEN 'owner' ELSE (SELECT role FROM application_grants WHERE application_id = ${applications.id} AND user_id = ${actorId}) END`;
+  return sql<ProjectAccessRole>`CASE WHEN ${workspaces.ownerId} = ${actorId} THEN 'owner' ELSE (SELECT CASE WHEN role = 'client' THEN 'viewer' ELSE role END FROM application_grants WHERE application_id = ${applications.id} AND user_id = ${actorId}) END`;
 }
 
 function presentApplication(
@@ -109,7 +109,7 @@ const makeApplications = Effect.gen(function* () {
         authorizeApplication(
           {
             isWorkspaceOwner: record.ownerId === actorId,
-            applicationRole: grant?.role ?? null,
+            applicationRole: grant ? grantRole(grant.role) : null,
           },
           permission,
         ),

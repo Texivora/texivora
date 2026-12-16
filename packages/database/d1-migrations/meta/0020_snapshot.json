@@ -190,7 +190,7 @@
       "checkConstraints": {
         "application_grants_role": {
           "name": "application_grants_role",
-          "value": "\"application_grants\".\"role\" IN ('designer', 'editor', 'viewer')"
+          "value": "\"application_grants\".\"role\" IN ('client', 'designer', 'editor', 'viewer')"
         }
       }
     },

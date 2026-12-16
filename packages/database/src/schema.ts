@@ -466,14 +466,17 @@ export const applicationGrants = sqliteTable(
     userId: text('user_id')
       .notNull()
       .references(() => user.id),
-    role: text({ enum: ['designer', 'editor', 'viewer'] }).notNull(),
+    // `client` grants come from before roles and read as viewers. They stay
+    // until every Studio that writes them is gone, then a migration converts
+    // them and drops `client`.
+    role: text({ enum: ['client', 'designer', 'editor', 'viewer'] }).notNull(),
   },
   (table) => [
     primaryKey({ columns: [table.applicationId, table.userId] }),
     index('application_grants_user_idx').on(table.userId),
     check(
       'application_grants_role',
-      sql`${table.role} IN ('designer', 'editor', 'viewer')`,
+      sql`${table.role} IN ('client', 'designer', 'editor', 'viewer')`,
     ),
   ],
 );

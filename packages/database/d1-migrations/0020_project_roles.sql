@@ -1,6 +1,8 @@
--- Project grants get a role. Every existing grant was a client, which can only
--- read, so it becomes a viewer. Invitations carry the role their grant gets;
--- open invitations were for clients, so they become viewers too.
+-- Project grants get a role. Existing grants stay `client`, which reads as a
+-- viewer, because the Studio running while this deploys, or one rolled back to,
+-- still reads and writes `client`. A later migration converts them once no
+-- such Studio remains. Invitations carry the role their grant gets; open ones
+-- were for clients, so they become viewers, which that Studio ignores.
 PRAGMA defer_foreign_keys = true;--> statement-breakpoint
 CREATE TABLE `__new_application_grants` (
 	`application_id` text NOT NULL,
@@ -9,10 +11,10 @@ CREATE TABLE `__new_application_grants` (
 	PRIMARY KEY(`application_id`, `user_id`),
 	FOREIGN KEY (`application_id`) REFERENCES `applications`(`id`) ON UPDATE no action ON DELETE no action,
 	FOREIGN KEY (`user_id`) REFERENCES `users`(`id`) ON UPDATE no action ON DELETE no action,
-	CONSTRAINT "application_grants_role" CHECK("__new_application_grants"."role" IN ('designer', 'editor', 'viewer'))
+	CONSTRAINT "application_grants_role" CHECK("__new_application_grants"."role" IN ('client', 'designer', 'editor', 'viewer'))
 );
 --> statement-breakpoint
-INSERT INTO `__new_application_grants`("application_id", "user_id", "role") SELECT "application_id", "user_id", CASE WHEN "role" = 'client' THEN 'viewer' ELSE "role" END FROM `application_grants`;--> statement-breakpoint
+INSERT INTO `__new_application_grants`("application_id", "user_id", "role") SELECT "application_id", "user_id", "role" FROM `application_grants`;--> statement-breakpoint
 DROP TABLE `application_grants`;--> statement-breakpoint
 ALTER TABLE `__new_application_grants` RENAME TO `application_grants`;--> statement-breakpoint
 CREATE INDEX `application_grants_user_idx` ON `application_grants` (`user_id`);--> statement-breakpoint
