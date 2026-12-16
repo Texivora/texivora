@@ -154,7 +154,8 @@ const valueSchemas = {
   link: pageAction,
 } as const satisfies Record<Exclude<CollectionFieldType, 'choice'>, z.ZodType>;
 
-function valueSchema(field: CollectionField) {
+/** The values a field takes, as its type and options say. */
+export function fieldValueSchema(field: CollectionField) {
   return field.type === 'choice'
     ? z.enum(field.options as [string, ...string[]])
     : valueSchemas[field.type];
@@ -174,7 +175,7 @@ export function itemValues(
   { complete = false }: { complete?: boolean } = {},
 ) {
   const shape = Object.fromEntries(
-    fields.map((field) => [field.id, valueSchema(field).optional()]),
+    fields.map((field) => [field.id, fieldValueSchema(field).optional()]),
   );
 
   return z
@@ -226,7 +227,7 @@ export function readItemValues(
 
   return Object.fromEntries(
     fields.flatMap((field) => {
-      const parsed = valueSchema(field).safeParse(values[field.id]);
+      const parsed = fieldValueSchema(field).safeParse(values[field.id]);
 
       return parsed.success && parsed.data !== undefined
         ? [[field.id, parsed.data as ItemValue]]
