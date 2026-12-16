@@ -421,6 +421,96 @@ export const projectAssets = sqliteTable(
   ],
 );
 
+/**
+ * A collection of a project's Backend part, such as Posts. Its fields are
+ * JSON the kernel's `collectionFields` validates.
+ */
+export const projectCollections = sqliteTable(
+  'project_collections',
+  {
+    id: text().primaryKey(),
+    applicationId: text('application_id').notNull(),
+    partId: text('part_id').notNull(),
+    name: text().notNull(),
+    slug: text().notNull(),
+    fields: text().notNull().default('[]'),
+    revision: integer().notNull().default(1),
+    deletedAt: integer('deleted_at', { mode: 'timestamp_ms' }),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.partId, table.applicationId],
+      foreignColumns: [projectParts.id, projectParts.applicationId],
+    }),
+    unique('project_collections_scope_unique').on(
+      table.id,
+      table.applicationId,
+    ),
+    uniqueIndex('project_collections_slug_unique')
+      .on(table.applicationId, table.slug)
+      .where(sql`${table.deletedAt} IS NULL`),
+    check('project_collection_fields_json', sql`json_valid(${table.fields})`),
+    check('project_collection_revision_positive', sql`${table.revision} > 0`),
+  ],
+);
+
+/**
+ * One item of a collection. Its draft and published values are JSON objects
+ * keyed by field ID; only published values ever reach a site.
+ */
+export const collectionItems = sqliteTable(
+  'collection_items',
+  {
+    id: text().primaryKey(),
+    collectionId: text('collection_id').notNull(),
+    applicationId: text('application_id').notNull(),
+    slug: text().notNull(),
+    position: integer().notNull(),
+    draft: text().notNull().default('{}'),
+    published: text(),
+    // The revision whose draft was published.
+    publishedRevision: integer('published_revision'),
+    revision: integer().notNull().default(1),
+    deletedAt: integer('deleted_at', { mode: 'timestamp_ms' }),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [
+    foreignKey({
+      columns: [table.collectionId, table.applicationId],
+      foreignColumns: [projectCollections.id, projectCollections.applicationId],
+    }),
+    uniqueIndex('collection_items_slug_unique')
+      .on(table.collectionId, table.slug)
+      .where(sql`${table.deletedAt} IS NULL`),
+    index('collection_items_position_idx').on(
+      table.collectionId,
+      table.position,
+    ),
+    check('collection_item_draft_json', sql`json_valid(${table.draft})`),
+    check('collection_item_draft_size', sql`length(${table.draft}) <= 65536`),
+    check(
+      'collection_item_published_json',
+      sql`${table.published} IS NULL OR (json_valid(${table.published}) AND length(${table.published}) <= 65536)`,
+    ),
+    check(
+      'collection_item_published_revision',
+      sql`(${table.published} IS NULL) = (${table.publishedRevision} IS NULL)`,
+    ),
+    check('collection_item_revision_positive', sql`${table.revision} > 0`),
+  ],
+);
+
 export const projectReleases = sqliteTable(
   'project_releases',
   {

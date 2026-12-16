@@ -56,6 +56,95 @@ const memberCalls = {
         role: 'editor',
       }),
   },
+  collections: {
+    list: () => operations.collections.list({ projectId: id, partId: id }),
+    get: () =>
+      operations.collections.get({
+        projectId: id,
+        partId: id,
+        collectionId: id,
+      }),
+    create: () =>
+      operations.collections.create({
+        projectId: id,
+        partId: id,
+        name: 'Posts',
+        fields: [],
+      }),
+    save: () =>
+      operations.collections.save({
+        projectId: id,
+        partId: id,
+        collectionId: id,
+        expectedRevision: 1,
+        name: 'Posts',
+        fields: [],
+      }),
+    delete: () =>
+      operations.collections.delete({
+        projectId: id,
+        partId: id,
+        collectionId: id,
+        expectedRevision: 1,
+      }),
+  },
+  items: {
+    list: () =>
+      operations.items.list({ projectId: id, partId: id, collectionId: id }),
+    reorder: () =>
+      operations.items.reorder({
+        projectId: id,
+        partId: id,
+        collectionId: id,
+        itemIds: [id],
+      }),
+    get: () =>
+      operations.items.get({
+        projectId: id,
+        partId: id,
+        collectionId: id,
+        itemId: id,
+      }),
+    create: () =>
+      operations.items.create({
+        projectId: id,
+        partId: id,
+        collectionId: id,
+        values: {},
+      }),
+    save: () =>
+      operations.items.save({
+        projectId: id,
+        partId: id,
+        collectionId: id,
+        itemId: id,
+        expectedRevision: 1,
+        values: {},
+      }),
+    publish: () =>
+      operations.items.publish({
+        projectId: id,
+        partId: id,
+        collectionId: id,
+        itemId: id,
+        expectedRevision: 1,
+      }),
+    unpublish: () =>
+      operations.items.unpublish({
+        projectId: id,
+        partId: id,
+        collectionId: id,
+        itemId: id,
+      }),
+    delete: () =>
+      operations.items.delete({
+        projectId: id,
+        partId: id,
+        collectionId: id,
+        itemId: id,
+        expectedRevision: 1,
+      }),
+  },
   applications: {
     list: () => operations.applications.list(),
     search: () => operations.applications.search({}),
@@ -216,6 +305,8 @@ const memberCalls = {
 } satisfies {
   [Category in keyof OperationCalls]: Category extends
     | 'appearance'
+    | 'collections'
+    | 'items'
     | 'pages'
     | 'themes'
     ? Calls<Category>

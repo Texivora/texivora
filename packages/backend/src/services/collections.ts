@@ -1,0 +1,1032 @@
+import {
+  applications,
+  auditEvents,
+  collectionItems,
+  projectCollections,
+  projectParts,
+} from '@texivora/database/schema';
+import {
+  AccessDeniedError,
+  type ApplicationPermission,
+  CollectionConflictError,
+  type CollectionFields,
+  CollectionLimitError,
+  CollectionSlugTakenError,
+  collectionFields,
+  collectionName,
+  collectionSlug,
+  freeSlug,
+  ItemIncompleteError,
+  ItemReferenceMissingError,
+  ItemSlugTakenError,
+  type ItemValues,
+  itemReferences,
+  itemSlugBase,
+  itemValues,
+  maximumCollectionItems,
+  maximumCollections,
+  maximumItemValuesSize,
+  missingRequiredFields,
+  PayloadTooLargeError,
+  RevisionConflictError,
+  readItemValues,
+  slugFromName,
+} from '@texivora/kernel';
+import { and, asc, eq, isNull, ne, or, type SQL, sql } from 'drizzle-orm';
+import { Context, Effect, Exit, Layer } from 'effect';
+import { Actor } from './actor';
+import { Applications } from './applications';
+import { Database } from './database';
+import { Execution } from './execution';
+import { parseInput } from './input';
+import { hasProjectPermission } from './ownership';
+
+type CollectionInput = { name: unknown; slug?: unknown; fields: unknown };
+type ItemInput = { values: unknown; slug?: unknown };
+
+/** The project's Backend part, while it is not archived. */
+function activeBackendPart(projectId: string, partId: string) {
+  return sql`EXISTS (SELECT 1 FROM project_parts WHERE id = ${partId} AND application_id = ${projectId} AND kind = 'backend' AND archived_at IS NULL)`;
+}
+
+function liveCollection(projectId: string, partId: string, id: string) {
+  return sql`EXISTS (SELECT 1 FROM project_collections WHERE id = ${id} AND application_id = ${projectId} AND part_id = ${partId} AND deleted_at IS NULL)`;
+}
+
+/** Whether every image and page an item points at is still in the project. */
+function referencesExist(
+  projectId: string,
+  references: { assetIds: string[]; pageIds: string[] },
+) {
+  return sql`NOT EXISTS (SELECT 1 FROM json_each(${JSON.stringify(references.assetIds)}) target WHERE NOT EXISTS (SELECT 1 FROM project_assets WHERE id = target.value AND application_id = ${projectId} AND deleted_at IS NULL)) AND NOT EXISTS (SELECT 1 FROM json_each(${JSON.stringify(references.pageIds)}) target WHERE NOT EXISTS (SELECT 1 FROM project_pages WHERE id = target.value AND application_id = ${projectId} AND deleted_at IS NULL))`;
+}
+
+/** Addresses in use that `base` or a numbered form of it could clash with. */
+function slugsLike(column: SQL, base: string) {
+  return or(sql`${column} = ${base}`, sql`${column} LIKE ${`${base}-%`}`);
+}
+
+function parseFields(stored: string) {
+  return collectionFields.parse(JSON.parse(stored));
+}
+
+const makeCollections = Effect.gen(function* () {
+  const database = yield* Database;
+  const applicationsService = yield* Applications;
+  const execution = yield* Execution;
+  const { db } = database;
+
+  // Collections belong to the project's Backend part while it is active.
+  const scope = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+    permission: ApplicationPermission,
+  ) {
+    const actor = yield* Actor;
+    const project = yield* applicationsService.requireApplication(
+      projectId,
+      permission,
+    );
+    const [part] = yield* database.query(() =>
+      db
+        .select({ id: projectParts.id })
+        .from(projectParts)
+        .where(
+          and(
+            eq(projectParts.id, partId),
+            eq(projectParts.applicationId, projectId),
+            eq(projectParts.kind, 'backend'),
+            isNull(projectParts.archivedAt),
+          ),
+        ),
+    );
+
+    if (!part) {
+      return yield* Effect.fail(new AccessDeniedError(undefined));
+    }
+
+    return {
+      project,
+      actor,
+      authorized: sql`${hasProjectPermission(actor.id, projectId, permission)} AND ${activeBackendPart(projectId, partId)}`,
+    };
+  });
+
+  // Whether a SQL condition holds for the project now, to explain a refused write.
+  const holds = (projectId: string, condition: SQL) =>
+    database
+      .query(() =>
+        db
+          .select({ value: sql<number>`${condition}` })
+          .from(applications)
+          .where(eq(applications.id, projectId)),
+      )
+      .pipe(Effect.map(([row]) => Boolean(row?.value)));
+
+  const findCollection = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+    collectionId: string,
+    authorized: SQL,
+  ) {
+    const [record] = yield* database.query(() =>
+      db
+        .select()
+        .from(projectCollections)
+        .where(
+          and(
+            eq(projectCollections.id, collectionId),
+            eq(projectCollections.applicationId, projectId),
+            eq(projectCollections.partId, partId),
+            isNull(projectCollections.deletedAt),
+            authorized,
+          ),
+        ),
+    );
+
+    if (!record) {
+      return yield* Effect.fail(new AccessDeniedError(undefined));
+    }
+
+    return { ...record, fields: parseFields(record.fields) };
+  });
+
+  const listCollections = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+  ) {
+    const { authorized } = yield* scope(projectId, partId, 'read');
+    const records = yield* database.query(() =>
+      db
+        .select()
+        .from(projectCollections)
+        .where(
+          and(
+            eq(projectCollections.applicationId, projectId),
+            eq(projectCollections.partId, partId),
+            isNull(projectCollections.deletedAt),
+            authorized,
+          ),
+        )
+        .orderBy(asc(projectCollections.createdAt), asc(projectCollections.id)),
+    );
+
+    return records.map((record) => ({
+      ...record,
+      fields: parseFields(record.fields),
+    }));
+  });
+
+  const getCollection = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+    collectionId: string,
+  ) {
+    const { authorized } = yield* scope(projectId, partId, 'read');
+
+    return yield* findCollection(projectId, partId, collectionId, authorized);
+  });
+
+  // A collection's address comes from its name until one is chosen.
+  const collectionAddress = Effect.fnUntraced(function* (
+    projectId: string,
+    collectionId: string,
+    name: string,
+    chosen: unknown,
+  ) {
+    if (chosen !== undefined) {
+      return yield* parseInput(collectionSlug, chosen);
+    }
+
+    const base = slugFromName(name);
+    const taken = yield* database.query(() =>
+      db
+        .select({ slug: projectCollections.slug })
+        .from(projectCollections)
+        .where(
+          and(
+            eq(projectCollections.applicationId, projectId),
+            ne(projectCollections.id, collectionId),
+            isNull(projectCollections.deletedAt),
+            slugsLike(sql`${projectCollections.slug}`, base),
+          ),
+        ),
+    );
+
+    return freeSlug(base, new Set(taken.map((row) => row.slug)));
+  });
+
+  const collectionSlugFree = (
+    projectId: string,
+    collectionId: string,
+    slug: string,
+  ) =>
+    sql`NOT EXISTS (SELECT 1 FROM project_collections WHERE application_id = ${projectId} AND slug = ${slug} AND id <> ${collectionId} AND deleted_at IS NULL)`;
+
+  const createCollection = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+    input: CollectionInput,
+  ) {
+    const { project, actor, authorized } = yield* scope(
+      projectId,
+      partId,
+      'design',
+    );
+    const id = crypto.randomUUID();
+    const name = yield* parseInput(collectionName, input.name);
+    const fields = yield* parseInput(collectionFields, input.fields);
+    const slug = yield* collectionAddress(projectId, id, name, input.slug);
+    const slugFree = collectionSlugFree(projectId, id, slug);
+    const belowLimit = sql`(SELECT COUNT(*) FROM project_collections WHERE application_id = ${projectId} AND deleted_at IS NULL) < ${maximumCollections}`;
+    const [, records] = yield* database
+      .commit(sql`${authorized} AND ${slugFree} AND ${belowLimit}`, [
+        db
+          .insert(projectCollections)
+          .values({
+            id,
+            applicationId: projectId,
+            partId,
+            name,
+            slug,
+            fields: JSON.stringify(fields),
+            // To the millisecond, so collections list in the order made.
+            createdAt: new Date(),
+          })
+          .returning(),
+        db.insert(auditEvents).values({
+          id: crypto.randomUUID(),
+          actorId: actor.id,
+          workspaceId: project.workspaceId,
+          applicationId: projectId,
+          operation: 'collection.created',
+          executionId: execution.id,
+        }),
+      ])
+      .pipe(
+        Effect.catchIf(
+          (error) => error instanceof AccessDeniedError,
+          (denied) =>
+            Effect.gen(function* () {
+              if (!(yield* holds(projectId, slugFree))) {
+                return yield* Effect.fail(
+                  new CollectionSlugTakenError(undefined),
+                );
+              }
+
+              if (!(yield* holds(projectId, belowLimit))) {
+                return yield* Effect.fail(
+                  new CollectionLimitError({
+                    limit: maximumCollections,
+                    of: 'collections',
+                  }),
+                );
+              }
+
+              return yield* Effect.fail(denied);
+            }),
+        ),
+      );
+
+    return { ...records[0]!, fields };
+  });
+
+  /**
+   * Renames a collection or changes its address or fields. Items keep the
+   * values of removed fields until they are next saved.
+   */
+  const saveCollection = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+    collectionId: string,
+    expectedRevision: number,
+    input: CollectionInput,
+  ) {
+    const { project, actor, authorized } = yield* scope(
+      projectId,
+      partId,
+      'design',
+    );
+    const current = yield* findCollection(
+      projectId,
+      partId,
+      collectionId,
+      authorized,
+    );
+    const name = yield* parseInput(collectionName, input.name);
+    const fields = yield* parseInput(collectionFields, input.fields);
+    const slug =
+      input.slug === undefined
+        ? current.slug
+        : yield* parseInput(collectionSlug, input.slug);
+    const slugFree = collectionSlugFree(projectId, collectionId, slug);
+
+    if (current.revision !== expectedRevision) {
+      return yield* Effect.fail(new CollectionConflictError(undefined));
+    }
+
+    const revision = expectedRevision + 1;
+    const [, records] = yield* database
+      .commit(
+        sql`${authorized} AND ${slugFree} AND EXISTS (SELECT 1 FROM project_collections WHERE id = ${collectionId} AND application_id = ${projectId} AND revision = ${expectedRevision} AND deleted_at IS NULL)`,
+        [
+          db
+            .update(projectCollections)
+            .set({
+              name,
+              slug,
+              fields: JSON.stringify(fields),
+              revision,
+              updatedAt: new Date(),
+            })
+            .where(
+              and(
+                eq(projectCollections.id, collectionId),
+                eq(projectCollections.applicationId, projectId),
+              ),
+            )
+            .returning(),
+          db.insert(auditEvents).values({
+            id: crypto.randomUUID(),
+            actorId: actor.id,
+            workspaceId: project.workspaceId,
+            applicationId: projectId,
+            operation: 'collection.saved',
+            executionId: execution.id,
+          }),
+        ],
+      )
+      .pipe(
+        Effect.catchIf(
+          (error) => error instanceof AccessDeniedError,
+          () =>
+            holds(projectId, slugFree).pipe(
+              Effect.flatMap((free) =>
+                Effect.fail(
+                  free
+                    ? new CollectionConflictError(undefined)
+                    : new CollectionSlugTakenError(undefined),
+                ),
+              ),
+            ),
+        ),
+      );
+
+    return { ...records[0]!, fields };
+  });
+
+  // Deleting a collection hides it and its items; nothing is erased.
+  const deleteCollection = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+    collectionId: string,
+    expectedRevision: number,
+  ) {
+    const { project, actor, authorized } = yield* scope(
+      projectId,
+      partId,
+      'design',
+    );
+    const current = yield* findCollection(
+      projectId,
+      partId,
+      collectionId,
+      authorized,
+    );
+
+    if (current.revision !== expectedRevision) {
+      return yield* Effect.fail(new CollectionConflictError(undefined));
+    }
+
+    yield* database
+      .commit(
+        sql`${authorized} AND EXISTS (SELECT 1 FROM project_collections WHERE id = ${collectionId} AND application_id = ${projectId} AND revision = ${expectedRevision} AND deleted_at IS NULL)`,
+        [
+          db
+            .update(projectCollections)
+            .set({ deletedAt: new Date() })
+            .where(
+              and(
+                eq(projectCollections.id, collectionId),
+                eq(projectCollections.applicationId, projectId),
+              ),
+            ),
+          db.insert(auditEvents).values({
+            id: crypto.randomUUID(),
+            actorId: actor.id,
+            workspaceId: project.workspaceId,
+            applicationId: projectId,
+            operation: 'collection.deleted',
+            executionId: execution.id,
+          }),
+        ],
+      )
+      .pipe(
+        Effect.catchIf(
+          (error) => error instanceof AccessDeniedError,
+          () => Effect.fail(new CollectionConflictError(undefined)),
+        ),
+      );
+  });
+
+  // Items of a live collection, for someone with `permission` in the project.
+  const itemScope = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+    collectionId: string,
+    permission: ApplicationPermission,
+  ) {
+    const context = yield* scope(projectId, partId, permission);
+    const collection = yield* findCollection(
+      projectId,
+      partId,
+      collectionId,
+      context.authorized,
+    );
+
+    return {
+      ...context,
+      collection,
+      authorized: sql`${context.authorized} AND ${liveCollection(projectId, partId, collectionId)}`,
+    };
+  });
+
+  /**
+   * People who edit items see drafts. Viewers see only published items, and
+   * only their published values.
+   */
+  const presentItem = (
+    fields: CollectionFields,
+    record: typeof collectionItems.$inferSelect,
+    withDrafts: boolean,
+  ) => ({
+    id: record.id,
+    collectionId: record.collectionId,
+    slug: record.slug,
+    position: record.position,
+    revision: record.revision,
+    draft: withDrafts ? readItemValues(fields, JSON.parse(record.draft)) : null,
+    published:
+      record.published === null
+        ? null
+        : readItemValues(fields, JSON.parse(record.published)),
+    publishedRevision: record.publishedRevision,
+    createdAt: record.createdAt,
+    updatedAt: record.updatedAt,
+  });
+
+  const findItem = Effect.fnUntraced(function* (
+    collectionId: string,
+    itemId: string,
+    authorized: SQL,
+  ) {
+    const [record] = yield* database.query(() =>
+      db
+        .select()
+        .from(collectionItems)
+        .where(
+          and(
+            eq(collectionItems.id, itemId),
+            eq(collectionItems.collectionId, collectionId),
+            isNull(collectionItems.deletedAt),
+            authorized,
+          ),
+        ),
+    );
+
+    if (!record) {
+      return yield* Effect.fail(new AccessDeniedError(undefined));
+    }
+
+    return record;
+  });
+
+  // Whether the actor edits items, which decides whether they see drafts.
+  const editsItems = (projectId: string) =>
+    Effect.exit(
+      applicationsService.requireApplication(projectId, 'content'),
+    ).pipe(Effect.map(Exit.isSuccess));
+
+  const listItems = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+    collectionId: string,
+  ) {
+    const { actor, collection, authorized } = yield* itemScope(
+      projectId,
+      partId,
+      collectionId,
+      'read',
+    );
+    const withDrafts = yield* editsItems(projectId);
+    // Checked in the query too, so a role lowered meanwhile hides drafts.
+    const visible = withDrafts
+      ? hasProjectPermission(actor.id, projectId, 'content')
+      : sql`${collectionItems.published} IS NOT NULL`;
+    const records = yield* database.query(() =>
+      db
+        .select()
+        .from(collectionItems)
+        .where(
+          and(
+            eq(collectionItems.collectionId, collectionId),
+            eq(collectionItems.applicationId, projectId),
+            isNull(collectionItems.deletedAt),
+            visible,
+            authorized,
+          ),
+        )
+        .orderBy(asc(collectionItems.position), asc(collectionItems.id)),
+    );
+
+    return records.map((record) =>
+      presentItem(collection.fields, record, withDrafts),
+    );
+  });
+
+  const getItem = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+    collectionId: string,
+    itemId: string,
+  ) {
+    const { actor, collection, authorized } = yield* itemScope(
+      projectId,
+      partId,
+      collectionId,
+      'read',
+    );
+    const withDrafts = yield* editsItems(projectId);
+    const visible = withDrafts
+      ? hasProjectPermission(actor.id, projectId, 'content')
+      : sql`${collectionItems.published} IS NOT NULL`;
+    const record = yield* findItem(
+      collectionId,
+      itemId,
+      sql`${visible} AND ${authorized}`,
+    );
+
+    return presentItem(collection.fields, record, withDrafts);
+  });
+
+  // Checks values against the collection's fields and the project's library.
+  const checkValues = Effect.fnUntraced(function* (
+    projectId: string,
+    fields: CollectionFields,
+    input: unknown,
+  ) {
+    const values: ItemValues = yield* parseInput(itemValues(fields), input);
+
+    if (JSON.stringify(values).length > maximumItemValuesSize) {
+      return yield* Effect.fail(new PayloadTooLargeError(undefined));
+    }
+
+    const referencesValid = referencesExist(
+      projectId,
+      itemReferences(fields, values),
+    );
+
+    if (!(yield* holds(projectId, referencesValid))) {
+      return yield* Effect.fail(new ItemReferenceMissingError(undefined));
+    }
+
+    return { values, referencesValid };
+  });
+
+  // An item's address comes from its title until it is published or chosen.
+  const itemAddress = Effect.fnUntraced(function* (
+    collectionId: string,
+    itemId: string,
+    base: string,
+    chosen: unknown,
+  ) {
+    if (chosen !== undefined) {
+      return yield* parseInput(collectionSlug, chosen);
+    }
+
+    const taken = yield* database.query(() =>
+      db
+        .select({ slug: collectionItems.slug })
+        .from(collectionItems)
+        .where(
+          and(
+            eq(collectionItems.collectionId, collectionId),
+            ne(collectionItems.id, itemId),
+            isNull(collectionItems.deletedAt),
+            slugsLike(sql`${collectionItems.slug}`, base),
+          ),
+        ),
+    );
+
+    return freeSlug(base, new Set(taken.map((row) => row.slug)));
+  });
+
+  const itemSlugFree = (collectionId: string, itemId: string, slug: string) =>
+    sql`NOT EXISTS (SELECT 1 FROM collection_items WHERE collection_id = ${collectionId} AND slug = ${slug} AND id <> ${itemId} AND deleted_at IS NULL)`;
+
+  // The fields an item was checked against are still the collection's.
+  const fieldsUnchanged = (collectionId: string, revision: number) =>
+    sql`EXISTS (SELECT 1 FROM project_collections WHERE id = ${collectionId} AND revision = ${revision})`;
+
+  // Explains a refused item write from the conditions it was guarded by.
+  const refusedItemWrite = (
+    projectId: string,
+    collectionId: string,
+    collectionRevision: number,
+    checks: { slugFree?: SQL; referencesValid?: SQL; belowLimit?: SQL },
+  ) =>
+    Effect.gen(function* () {
+      if (checks.slugFree && !(yield* holds(projectId, checks.slugFree))) {
+        return yield* Effect.fail(new ItemSlugTakenError(undefined));
+      }
+
+      if (
+        checks.referencesValid &&
+        !(yield* holds(projectId, checks.referencesValid))
+      ) {
+        return yield* Effect.fail(new ItemReferenceMissingError(undefined));
+      }
+
+      if (checks.belowLimit && !(yield* holds(projectId, checks.belowLimit))) {
+        return yield* Effect.fail(
+          new CollectionLimitError({
+            limit: maximumCollectionItems,
+            of: 'items',
+          }),
+        );
+      }
+
+      if (
+        !(yield* holds(
+          projectId,
+          fieldsUnchanged(collectionId, collectionRevision),
+        ))
+      ) {
+        return yield* Effect.fail(new CollectionConflictError(undefined));
+      }
+
+      return yield* Effect.fail(new RevisionConflictError(undefined));
+    });
+
+  const audit = (
+    actorId: string,
+    workspaceId: string,
+    projectId: string,
+    operation: string,
+  ) =>
+    db.insert(auditEvents).values({
+      id: crypto.randomUUID(),
+      actorId,
+      workspaceId,
+      applicationId: projectId,
+      operation,
+      executionId: execution.id,
+    });
+
+  const createItem = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+    collectionId: string,
+    input: ItemInput,
+  ) {
+    const { project, actor, collection, authorized } = yield* itemScope(
+      projectId,
+      partId,
+      collectionId,
+      'content',
+    );
+    const id = crypto.randomUUID();
+    const { values, referencesValid } = yield* checkValues(
+      projectId,
+      collection.fields,
+      input.values,
+    );
+    const slug = yield* itemAddress(
+      collectionId,
+      id,
+      itemSlugBase(collection.fields, values),
+      input.slug,
+    );
+    const slugFree = itemSlugFree(collectionId, id, slug);
+    const belowLimit = sql`(SELECT COUNT(*) FROM collection_items WHERE collection_id = ${collectionId} AND deleted_at IS NULL) < ${maximumCollectionItems}`;
+    const [, records] = yield* database
+      .commit(
+        sql`${authorized} AND ${slugFree} AND ${referencesValid} AND ${belowLimit} AND ${fieldsUnchanged(collectionId, collection.revision)}`,
+        [
+          db
+            .insert(collectionItems)
+            .values({
+              id,
+              collectionId,
+              applicationId: projectId,
+              slug,
+              // New items go last.
+              position: sql`(SELECT COALESCE(MAX(position), -1) + 1 FROM collection_items WHERE collection_id = ${collectionId})`,
+              draft: JSON.stringify(values),
+            })
+            .returning(),
+          audit(actor.id, project.workspaceId, projectId, 'item.created'),
+        ],
+      )
+      .pipe(
+        Effect.catchIf(
+          (error) => error instanceof AccessDeniedError,
+          () =>
+            refusedItemWrite(projectId, collectionId, collection.revision, {
+              slugFree,
+              referencesValid,
+              belowLimit,
+            }),
+        ),
+      );
+
+    return presentItem(collection.fields, records[0]!, true);
+  });
+
+  const saveItem = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+    collectionId: string,
+    itemId: string,
+    expectedRevision: number,
+    input: ItemInput,
+  ) {
+    const { project, actor, collection, authorized } = yield* itemScope(
+      projectId,
+      partId,
+      collectionId,
+      'content',
+    );
+    const current = yield* findItem(collectionId, itemId, authorized);
+    const { values, referencesValid } = yield* checkValues(
+      projectId,
+      collection.fields,
+      input.values,
+    );
+    // A published item keeps its address, so links to it keep working.
+    const slug =
+      input.slug === undefined && current.publishedRevision !== null
+        ? current.slug
+        : yield* itemAddress(
+            collectionId,
+            itemId,
+            itemSlugBase(collection.fields, values),
+            input.slug,
+          );
+    const slugFree = itemSlugFree(collectionId, itemId, slug);
+
+    if (current.revision !== expectedRevision) {
+      return yield* Effect.fail(new RevisionConflictError(undefined));
+    }
+
+    const [, records] = yield* database
+      .commit(
+        sql`${authorized} AND ${slugFree} AND ${referencesValid} AND ${fieldsUnchanged(collectionId, collection.revision)} AND EXISTS (SELECT 1 FROM collection_items WHERE id = ${itemId} AND collection_id = ${collectionId} AND revision = ${expectedRevision} AND deleted_at IS NULL)`,
+        [
+          db
+            .update(collectionItems)
+            .set({
+              slug,
+              draft: JSON.stringify(values),
+              revision: expectedRevision + 1,
+              updatedAt: new Date(),
+            })
+            .where(
+              and(
+                eq(collectionItems.id, itemId),
+                eq(collectionItems.collectionId, collectionId),
+              ),
+            )
+            .returning(),
+          audit(actor.id, project.workspaceId, projectId, 'item.saved'),
+        ],
+      )
+      .pipe(
+        Effect.catchIf(
+          (error) => error instanceof AccessDeniedError,
+          () =>
+            refusedItemWrite(projectId, collectionId, collection.revision, {
+              slugFree,
+              referencesValid,
+            }),
+        ),
+      );
+
+    return presentItem(collection.fields, records[0]!, true);
+  });
+
+  /**
+   * Publishes the item's current draft. Publishing keeps the revision, so an
+   * item whose published revision is its revision has no unpublished changes.
+   */
+  const publishItem = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+    collectionId: string,
+    itemId: string,
+    expectedRevision: number,
+  ) {
+    const { project, actor, collection, authorized } = yield* itemScope(
+      projectId,
+      partId,
+      collectionId,
+      'content',
+    );
+    const current = yield* findItem(collectionId, itemId, authorized);
+
+    if (current.revision !== expectedRevision) {
+      return yield* Effect.fail(new RevisionConflictError(undefined));
+    }
+
+    const values = readItemValues(collection.fields, JSON.parse(current.draft));
+    const missing = missingRequiredFields(collection.fields, values);
+
+    if (missing.length > 0) {
+      return yield* Effect.fail(new ItemIncompleteError({ fields: missing }));
+    }
+
+    const referencesValid = referencesExist(
+      projectId,
+      itemReferences(collection.fields, values),
+    );
+    const [, records] = yield* database
+      .commit(
+        sql`${authorized} AND ${referencesValid} AND ${fieldsUnchanged(collectionId, collection.revision)} AND EXISTS (SELECT 1 FROM collection_items WHERE id = ${itemId} AND collection_id = ${collectionId} AND revision = ${expectedRevision} AND deleted_at IS NULL)`,
+        [
+          db
+            .update(collectionItems)
+            .set({
+              published: JSON.stringify(values),
+              publishedRevision: expectedRevision,
+              updatedAt: new Date(),
+            })
+            .where(
+              and(
+                eq(collectionItems.id, itemId),
+                eq(collectionItems.collectionId, collectionId),
+              ),
+            )
+            .returning(),
+          audit(actor.id, project.workspaceId, projectId, 'item.published'),
+        ],
+      )
+      .pipe(
+        Effect.catchIf(
+          (error) => error instanceof AccessDeniedError,
+          () =>
+            refusedItemWrite(projectId, collectionId, collection.revision, {
+              referencesValid,
+            }),
+        ),
+      );
+
+    return presentItem(collection.fields, records[0]!, true);
+  });
+
+  // Takes an item off the site at its next publish; its draft stays.
+  const unpublishItem = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+    collectionId: string,
+    itemId: string,
+  ) {
+    const { project, actor, collection, authorized } = yield* itemScope(
+      projectId,
+      partId,
+      collectionId,
+      'content',
+    );
+    yield* findItem(collectionId, itemId, authorized);
+    const [, records] = yield* database.commit(
+      sql`${authorized} AND EXISTS (SELECT 1 FROM collection_items WHERE id = ${itemId} AND collection_id = ${collectionId} AND deleted_at IS NULL)`,
+      [
+        db
+          .update(collectionItems)
+          .set({
+            published: null,
+            publishedRevision: null,
+            updatedAt: new Date(),
+          })
+          .where(
+            and(
+              eq(collectionItems.id, itemId),
+              eq(collectionItems.collectionId, collectionId),
+            ),
+          )
+          .returning(),
+        audit(actor.id, project.workspaceId, projectId, 'item.unpublished'),
+      ],
+    );
+
+    return presentItem(collection.fields, records[0]!, true);
+  });
+
+  // Deleting an item hides it, published or not; nothing is erased.
+  const deleteItem = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+    collectionId: string,
+    itemId: string,
+    expectedRevision: number,
+  ) {
+    const { project, actor, authorized } = yield* itemScope(
+      projectId,
+      partId,
+      collectionId,
+      'content',
+    );
+    const current = yield* findItem(collectionId, itemId, authorized);
+
+    if (current.revision !== expectedRevision) {
+      return yield* Effect.fail(new RevisionConflictError(undefined));
+    }
+
+    yield* database
+      .commit(
+        sql`${authorized} AND EXISTS (SELECT 1 FROM collection_items WHERE id = ${itemId} AND collection_id = ${collectionId} AND revision = ${expectedRevision} AND deleted_at IS NULL)`,
+        [
+          db
+            .update(collectionItems)
+            .set({ deletedAt: new Date() })
+            .where(
+              and(
+                eq(collectionItems.id, itemId),
+                eq(collectionItems.collectionId, collectionId),
+              ),
+            ),
+          audit(actor.id, project.workspaceId, projectId, 'item.deleted'),
+        ],
+      )
+      .pipe(
+        Effect.catchIf(
+          (error) => error instanceof AccessDeniedError,
+          () => Effect.fail(new RevisionConflictError(undefined)),
+        ),
+      );
+  });
+
+  /**
+   * Puts the collection's items in this order. The list must hold every
+   * item exactly once, so an item added or deleted meanwhile refuses it.
+   */
+  const reorderItems = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+    collectionId: string,
+    itemIds: readonly string[],
+  ) {
+    const { project, actor, authorized } = yield* itemScope(
+      projectId,
+      partId,
+      collectionId,
+      'content',
+    );
+    const order = JSON.stringify(itemIds);
+    const complete = sql`(SELECT COUNT(DISTINCT value) FROM json_each(${order})) = ${itemIds.length} AND (SELECT COUNT(*) FROM collection_items WHERE collection_id = ${collectionId} AND deleted_at IS NULL) = ${itemIds.length} AND NOT EXISTS (SELECT 1 FROM json_each(${order}) listed WHERE NOT EXISTS (SELECT 1 FROM collection_items WHERE id = listed.value AND collection_id = ${collectionId} AND deleted_at IS NULL))`;
+
+    yield* database
+      .commit(sql`${authorized} AND ${complete}`, [
+        db
+          .update(collectionItems)
+          .set({
+            position: sql`(SELECT key FROM json_each(${order}) WHERE value = ${collectionItems.id})`,
+          })
+          .where(
+            and(
+              eq(collectionItems.collectionId, collectionId),
+              isNull(collectionItems.deletedAt),
+            ),
+          ),
+        audit(actor.id, project.workspaceId, projectId, 'items.reordered'),
+      ])
+      .pipe(
+        Effect.catchIf(
+          (error) => error instanceof AccessDeniedError,
+          () => Effect.fail(new CollectionConflictError(undefined)),
+        ),
+      );
+  });
+
+  return {
+    listCollections,
+    getCollection,
+    createCollection,
+    saveCollection,
+    deleteCollection,
+    listItems,
+    getItem,
+    createItem,
+    saveItem,
+    publishItem,
+    unpublishItem,
+    deleteItem,
+    reorderItems,
+  };
+});
+
+export class Collections extends Context.Service<Collections>()(
+  '@texivora/backend/Collections',
+  { make: makeCollections },
+) {
+  static layer = Layer.effect(Collections, Collections.make);
+}
