@@ -41,10 +41,11 @@ function QueryTabs() {
       value={tab ?? 'visual'}
       onValueChange={(next) =>
         void navigate({
-          search: (previous) => ({
-            ...previous,
-            tab: next === 'sql' ? 'sql' : undefined,
-          }),
+          // SQL shows the whole query, so a selected step is let go.
+          search: (previous) =>
+            next === 'sql'
+              ? { ...previous, tab: 'sql', step: undefined }
+              : { ...previous, tab: undefined },
         })
       }
     >

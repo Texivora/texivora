@@ -1,5 +1,4 @@
-import { getRouteApi } from '@tanstack/react-router';
-import { flowStepId, flowSteps, stepTitle } from '@texivora/queries';
+import { stepTitle } from '@texivora/queries';
 import { Input } from '@texivora/ui/components/input';
 import { Label } from '@texivora/ui/components/label';
 import { Spinner } from '@texivora/ui/components/spinner';
@@ -17,7 +16,6 @@ import { TriangleAlert } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { useQueryEditor } from './editor';
 
-const queryRoute = getRouteApi('/_studio/projects/$projectId/data/query');
 const rowFormat = new Intl.NumberFormat('en-US');
 
 /** A link's address, from the JSON it is stored as. */
@@ -95,10 +93,6 @@ function ParameterInputs() {
  */
 export function QueryResults() {
   const editor = useQueryEditor();
-  const { step } = queryRoute.useSearch();
-  const selected = editor.flow
-    ? flowSteps(editor.flow).find((candidate) => flowStepId(candidate) === step)
-    : undefined;
   const result = editor.result;
 
   return (
@@ -108,7 +102,7 @@ export function QueryResults() {
     >
       <ResultsBar>
         <h3 className='font-medium'>
-          {selected ? `Rows after ${stepTitle(selected)}` : 'Results'}
+          {editor.shown ? `Rows after ${stepTitle(editor.shown)}` : 'Results'}
         </h3>
         {result && (
           <span className='text-muted-foreground tabular-nums'>

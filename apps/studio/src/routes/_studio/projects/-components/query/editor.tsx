@@ -6,6 +6,7 @@ import {
   describeQuery,
   type Flow,
   type FlowProblem,
+  type FlowStep,
   flowOf,
   flowSql,
   flowStepId,
@@ -38,6 +39,11 @@ type QueryEditor = {
   parsed: ParsedQuery;
   /** The flow being built, or the one the SQL draws; `null` in code. */
   flow: Flow | null;
+  /**
+   * The step whose rows are shown, selected on the Visual tab; `null` for
+   * the whole query, which the SQL tab always shows.
+   */
+  shown: FlowStep | null;
   /** Steps of the flow that no longer fit. */
   problems: FlowProblem[];
   parameters: QueryParameter[];
@@ -93,7 +99,8 @@ function failureOf(preview: QueryPreview | undefined, parsed: ParsedQuery) {
  */
 export function QueryEditorProvider({ children }: { children: ReactNode }) {
   const { projectId } = projectRoute.useParams();
-  const { step, apply: applyMode } = queryRoute.useSearch();
+  const { step, tab, apply: applyMode } = queryRoute.useSearch();
+  const selected = tab === 'sql' ? undefined : step;
   const backend = useBackendPart();
   const collections = useCollections();
   const [sql, setSql, loaded] = useQueryDraft(projectId);
@@ -136,8 +143,8 @@ export function QueryEditorProvider({ children }: { children: ReactNode }) {
   const request = useMemo(() => {
     const steps = applied.flow ? flowSteps(applied.flow) : [];
     const queries = applied.flow ? stepSql(applied.flow, collections) : [];
-    const selected = steps.findIndex(
-      (candidate) => flowStepId(candidate) === step,
+    const shownIndex = steps.findIndex(
+      (candidate) => flowStepId(candidate) === selected,
     );
     const names = appliedParsed.query
       ? describeQuery(appliedParsed.query, collections).parameters.map(
@@ -146,14 +153,14 @@ export function QueryEditorProvider({ children }: { children: ReactNode }) {
       : [];
 
     return {
-      query: queries[selected] ?? applied.sql,
+      query: queries[shownIndex] ?? applied.sql,
       parameters: Object.fromEntries(
         names.map((name) => [name, values[name] ?? '']),
       ),
       steps: queries.slice(0, countedSteps),
       ids: steps.slice(0, countedSteps).map(flowStepId),
     };
-  }, [applied, appliedParsed, collections, step, values]);
+  }, [applied, appliedParsed, collections, selected, values]);
   const preview = useQuery({
     ...queryPreviewOptions(projectId, backend?.id ?? '', {
       query: request.query,
@@ -177,6 +184,12 @@ export function QueryEditorProvider({ children }: { children: ReactNode }) {
       sql,
       parsed,
       flow,
+      shown:
+        (flow &&
+          flowSteps(flow).find(
+            (candidate) => flowStepId(candidate) === selected,
+          )) ??
+        null,
       problems: flow ? checkFlow(flow, collections) : [],
       parameters: parsed.query
         ? describeQuery(parsed.query, collections).parameters
@@ -209,6 +222,7 @@ export function QueryEditorProvider({ children }: { children: ReactNode }) {
     sql,
     parsed,
     flow,
+    selected,
     collections,
     values,
     live,

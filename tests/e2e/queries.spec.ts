@@ -51,11 +51,24 @@ test('a query is built as a flow or written as SQL, over development data', asyn
   ).toBeVisible();
   await expect(rows).toHaveCount(4);
   await expect(results).toContainText('Title 1');
+  await expect(rows.last()).toBeInViewport();
+
+  // A condition's value stays with it when the one before is removed.
+  await chart.getByRole('button', { name: 'Filter', exact: true }).click();
+  const filter = page.getByRole('complementary', { name: 'Filter' });
+  await filter.getByRole('button', { name: 'Add condition' }).click();
+  await filter.getByRole('button', { name: 'Add condition' }).click();
+  await filter.getByLabel('Value of condition 1').fill('first');
+  await filter.getByLabel('Value of condition 2').fill('second');
+  await filter.getByRole('button', { name: 'Remove condition 1' }).click();
+  await expect(filter.getByLabel('Value of condition 1')).toHaveValue('second');
+  await filter.getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(rows).toHaveCount(4);
 
   // Steps that fit come next, each in its own place; First row makes the
   // result one post.
   await chart
-    .getByRole('button', { name: 'Filter', exact: true })
+    .getByRole('button', { name: 'Sort', exact: true })
     .click({ trial: true, timeout: 5000 });
   await chart.getByRole('button', { name: 'Limit' }).click();
   await expect(page).toHaveURL(/step=limit/);
@@ -71,11 +84,16 @@ test('a query is built as a flow or written as SQL, over development data', asyn
   await expect(rows).toHaveCount(4);
   await chart.getByText('One Post', { exact: true }).click();
   await expect(results.getByRole('heading')).toHaveText('Results');
+  await chart.getByText('Source', { exact: true }).click();
+  await expect(rows).toHaveCount(4);
 
-  // The SQL tab writes the same query. A mistake is marked, and the last
-  // rows that ran stay.
+  // The SQL tab writes the same query and shows all of its rows, whatever
+  // step was selected. A mistake is marked, and the last rows that ran stay.
   await query.getByRole('tab', { name: 'SQL' }).click();
   await expect(page).toHaveURL(/tab=sql/);
+  await expect(page).not.toHaveURL(/step=/);
+  await expect(results.getByRole('heading')).toHaveText('Results');
+  await expect(rows).toHaveCount(2);
   const sql = page.getByRole('textbox', { name: 'Query SQL' });
   await expect(sql).toContainText('LIMIT 1');
   await writeSql(page, 'SELECT Title FROM posts WHERE');
