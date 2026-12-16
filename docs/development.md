@@ -102,7 +102,7 @@ pnpm --filter @texivora/studio deploy:production
 pnpm --filter @texivora/website deploy:production
 ```
 
-The sites Worker (`apps/sites`) is not deployed by CI, and production publishing is off until an operator sets it up with authorization. The steps are in [published sites](operations.md#published-sites).
+The sites Worker (`apps/sites`) is not deployed by CI; an operator redeploys it by hand, with authorization, after changes to it. The steps are in [published sites](operations.md#published-sites).
 
 Locally, `pnpm dev` also starts it on port 3002 with Studio's local D1 and R2 state, so a site published in local Studio opens at `http://<slug>.localhost:3002`. Studio's `SITES_URL` variable is the public address pattern it shows owners, with `{slug}` for the site address: `http://{slug}.localhost:3002` locally and `https://{slug}.texivora.app` in production once publishing is set up. Alpha and production have none today, so its Publish dialog says publishing is unavailable. Browser tests run the sites Worker on port 3102 against the run's Studio D1 and sites bucket.
 
