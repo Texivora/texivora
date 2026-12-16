@@ -142,12 +142,30 @@ test('an owner creates a collection, writes items and publishes one', async ({
       .getByRole('complementary', { name: 'Hello world' })
       .getByLabel('Featured'),
   ).toBeVisible();
-  // The table stays in use beside the open item.
+  // The table stays in use beside the open item. A save from the table moves
+  // the open form onto it, keeping what was typed there, which saves after.
   await expect(rows).toHaveCount(3);
-  await page
-    .getByRole('complementary', { name: 'Hello world' })
-    .getByRole('button', { name: 'Close item' })
-    .click();
+  sheet = page.getByRole('complementary', { name: 'Hello world' });
+  await sheet.getByLabel('Summary').fill('Typed beside the table');
+  await rows.nth(2).getByText('Hello world', { exact: true }).dblclick();
+  await table.getByRole('textbox', { name: 'Title' }).fill('Hello again');
+  await page.keyboard.press('Enter');
+  sheet = page.getByRole('complementary', { name: 'Hello again' });
+  await expect(sheet.getByLabel('Title (required)')).toHaveValue('Hello again');
+  await expect(sheet.getByLabel('Summary')).toHaveValue(
+    'Typed beside the table',
+  );
+  await sheet.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(
+    sheet.getByRole('button', { name: 'Save', exact: true }),
+  ).toBeDisabled();
+  await expect(sheet.getByLabel('Summary')).toHaveValue(
+    'Typed beside the table',
+  );
+  await expect(
+    rows.nth(2).getByText('Hello again', { exact: true }),
+  ).toBeVisible();
+  await sheet.getByRole('button', { name: 'Close item' }).click();
 
   // A collection is renamed from its place in the list.
   const list = page.getByRole('navigation', { name: 'Collections' });
@@ -169,7 +187,7 @@ test('an owner creates a collection, writes items and publishes one', async ({
   await articles.getByRole('button', { name: 'Delete', exact: true }).click();
   await articles.getByRole('button', { name: 'Delete 1 item' }).click();
   await expect(articleRows).toHaveCount(2);
-  await expect(articleRows.nth(1)).toContainText('Hello world');
+  await expect(articleRows.nth(1)).toContainText('Hello again');
 
   // A collection opens in a tab of its own, named after it, once.
   const articlesTab = page.getByRole('tab', { name: /^Articles/ });

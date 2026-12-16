@@ -17,8 +17,9 @@ import {
 } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
 import { Spinner } from '@texivora/ui/components/spinner';
+import { dequal } from 'dequal';
 import { Check, Trash2, X } from 'lucide-react';
-import { type ReactNode, useId, useState } from 'react';
+import { type ReactNode, useEffect, useId, useState } from 'react';
 import { z } from 'zod';
 import { useBackendPart } from '../../-hooks/backend-part';
 import { useProjectPermission } from '../../-hooks/project-access';
@@ -52,9 +53,58 @@ const itemAddress = collectionSlug.or(z.literal(''));
 
 type ItemFormValues = { values: ItemValues; slug: string };
 
+/** What an item's form started from, and the revision it belongs to. */
+type ItemFormBase = { revision: number | undefined; values: ItemFormValues };
+
+/** The values an item's form starts from, or a new item's. */
+function formBase(item: CollectionItem | undefined): ItemFormBase {
+  return {
+    revision: item?.revision,
+    values: {
+      values: item?.draft ?? item?.published ?? {},
+      slug: item?.slug ?? '',
+    },
+  };
+}
+
+/**
+ * Moves what was typed in a form from the values it started from onto newer
+ * ones: a field changed here keeps what was typed, unless the newer values
+ * already hold it, and every other field takes the newer value.
+ */
+function rebaseTyped(
+  typed: ItemFormValues,
+  from: ItemFormValues,
+  to: ItemFormValues,
+) {
+  const ids = new Set([
+    ...Object.keys(typed.values),
+    ...Object.keys(from.values),
+  ]);
+  const edited = [...ids].filter(
+    (id) =>
+      !dequal(typed.values[id], from.values[id]) &&
+      !dequal(typed.values[id], to.values[id]),
+  );
+  const values: ItemValues = Object.fromEntries([
+    ...Object.entries(to.values).filter(([id]) => !edited.includes(id)),
+    ...edited.flatMap((id) => {
+      const value = typed.values[id];
+
+      return value === undefined ? [] : [[id, value] as const];
+    }),
+  ]);
+  const slugEdited = typed.slug !== from.slug && typed.slug !== to.slug;
+
+  return {
+    edited: edited.length > 0 || slugEdited,
+    values: { values, slug: slugEdited ? typed.slug : to.slug },
+  };
+}
+
 /**
  * Names an item form's writes, so the last one's error outlives the form,
- * which opens again under its new revision after every save.
+ * which opens again as the saved item after a new item is created.
  */
 function itemWriteKey(collectionId: string) {
   return ['collection-item-write', collectionId];
@@ -130,7 +180,7 @@ export function ItemPanel({ collection }: { collection: ProjectCollection }) {
 
   return (
     <ItemForm
-      key={item ? `${item.id}-${item.revision}` : 'new'}
+      key={item?.id ?? 'new'}
       collection={collection}
       item={item}
       onClose={close}
@@ -218,16 +268,32 @@ function ItemForm({
   });
   const lastWrite = writes.at(-1);
   const scope = { projectId, partId, collectionId: collection.id };
-  const defaultValues: ItemFormValues = {
-    values: item?.draft ?? item?.published ?? {},
-    slug: item?.slug ?? '',
-  };
+  const [base, setBase] = useState(() => formBase(item));
   const form = useForm({
-    defaultValues,
+    defaultValues: base.values,
     onSubmit: async ({ value }) => {
       await saveValues(value);
     },
   });
+
+  // A newer revision, from this form's save or an edit in the table, moves
+  // the form onto it and keeps what was typed here, so saving neither drops
+  // that nor writes over the other change.
+  useEffect(() => {
+    if (!item || item.revision === base.revision) {
+      return;
+    }
+
+    const next = formBase(item);
+    const typed = rebaseTyped(form.state.values, base.values, next.values);
+    setBase(next);
+    form.reset(next.values);
+
+    if (typed.edited) {
+      form.setFieldValue('values', typed.values.values);
+      form.setFieldValue('slug', typed.values.slug);
+    }
+  }, [item, base, form]);
 
   // Saves the form, returning the saved item; a new item opens once saved.
   async function saveValues(value: ItemFormValues) {
@@ -239,7 +305,7 @@ function ItemForm({
       const created = await create.mutateAsync({
         data: { ...scope, values: value.values, ...slug },
       });
-      // The sheet opens the new item without loading it again.
+      // The panel opens the new item without loading it again.
       client.setQueryData(
         itemQueryOptions(projectId, partId, collection.id, created.id).queryKey,
         created,
@@ -257,7 +323,8 @@ function ItemForm({
       data: {
         ...scope,
         itemId: item.id,
-        expectedRevision: item.revision,
+        // The revision the form's values were moved onto, not a newer one.
+        expectedRevision: base.revision ?? item.revision,
         values: value.values,
         ...slug,
       },
