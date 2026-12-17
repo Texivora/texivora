@@ -150,6 +150,10 @@ test('a list variable creates editable template content and follows its query be
   await expect(
     page.getByRole('tab', { name: 'Inspector', exact: true }),
   ).toBeVisible();
+  // A tab cannot grow, so it offers no maximize.
+  await expect(
+    page.getByRole('button', { name: /^(Maximize|Restore) query dock$/ }),
+  ).toHaveCount(0);
   await expect
     .poll(
       async () =>
@@ -277,10 +281,20 @@ test('a list variable creates editable template content and follows its query be
   ).toBeEnabled();
   await expect(query.getByText('Unsaved query', { exact: true })).toBeVisible();
   await page.unroute(/_serverFn/);
+  // Saving the query leaves the page's own edits unsaved.
+  await page
+    .getByRole('textbox', { name: 'Page name', exact: true })
+    .fill('Posts');
   await query.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(query.getByText('Unsaved query', { exact: true })).toHaveCount(
     0,
   );
+  const pageStatus = page
+    .getByRole('status')
+    .filter({ hasText: /^(Unsaved changes|Saved|Saving…)$/ });
+  await expect(pageStatus).toHaveText('Unsaved changes');
+  await page.getByRole('button', { name: 'Save page', exact: true }).click();
+  await expect(pageStatus).toHaveText('Saved');
   // A draft from this tab cannot overwrite a source saved in another tab.
   await sql.fill('SELECT * FROM posts LIMIT 1');
   const other = await page.context().newPage();
