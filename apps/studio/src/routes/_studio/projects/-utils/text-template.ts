@@ -1,4 +1,8 @@
-import type { TextTemplate, ValueLink } from '@texivora/kernel';
+import {
+  type TextTemplate,
+  type ValueLink,
+  variableKey,
+} from '@texivora/kernel';
 import type { LinkableVariable } from './variables';
 
 /** Shows stable links by the variable and column names people edit. */
@@ -20,7 +24,7 @@ export function writeTemplate(
         column &&
         found?.columns.filter((item) => item.name === column.name).length === 1;
 
-      return `{${found?.variable.name ?? part.variable}.${unique ? column.name : part.column}}`;
+      return `{${found ? variableKey(found.variable.name) : part.variable}.${unique ? column.name : part.column}}`;
     })
     .join('');
 }
@@ -43,7 +47,9 @@ export function readTemplate(
     const name = token.slice(0, dot);
     const field = token.slice(dot + 1);
     const found = variables.find(
-      (item) => item.variable.name === name || item.variable.id === name,
+      (item) =>
+        variableKey(item.variable.name) === variableKey(name) ||
+        item.variable.id === name,
     );
     const matches = found?.columns.filter((item) => item.name === field) ?? [];
     const column =

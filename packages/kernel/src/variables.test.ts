@@ -10,6 +10,7 @@ import {
   type Variable,
   type VariableScope,
   type VariablesDocument,
+  variableKey,
   variableReaches,
   variablesDocument,
 } from './variables';
@@ -100,7 +101,7 @@ describe('variable scope', () => {
     const copy = document.variables.find((entry) => entry.id === id)!;
 
     expect(document.variables).toHaveLength(2);
-    expect(copy.name).toBe('posts_2');
+    expect(copy.name).toBe('posts 2');
     expect(copy.source).toEqual(item.source);
     expect(copy.scope).toEqual({ project: false, apps: [], pages: [page] });
     expect(variablesDocument.safeParse(document).success).toBe(true);
@@ -115,7 +116,7 @@ describe('variable scope', () => {
       page,
     );
 
-    expect(item.name).toBe('posts_2');
+    expect(item.name).toBe('posts 2');
     expect(item.scope).toEqual({ project: false, apps: [], pages: [page] });
     expect(item.loading).toBe('automatic');
   });
@@ -149,21 +150,35 @@ describe('variable names', () => {
   it('find the next free name', () => {
     const document = documentOf(scoped('posts', {}), scoped('posts_2', {}));
 
-    expect(freeVariableName(document, 'Posts')).toBe('Posts_3');
+    expect(freeVariableName(document, 'Posts')).toBe('Posts 3');
     expect(freeVariableName(document, 'authors')).toBe('authors');
   });
 
-  it('start with a letter and use letters, digits and underscores', () => {
-    for (const name of ['1posts', 'my posts', 'posts.title', '']) {
+  it('are words that start with a letter', () => {
+    for (const name of ['1posts', 'posts.title', '', '   ', 'a'.repeat(41)]) {
       expect(
         variablesDocument.safeParse(documentOf(scoped(name, {}))).success,
       ).toBe(false);
     }
 
+    for (const name of ['recent_posts2', 'All posts', 'Café menu', 'to-do']) {
+      expect(
+        variablesDocument.safeParse(documentOf(scoped(name, {}))).success,
+      ).toBe(true);
+    }
+  });
+
+  it('give each name a typed key that no two variables share', () => {
+    expect(variableKey('All posts')).toBe('all_posts');
+    expect(variableKey(' To-do  list ')).toBe('to_do_list');
     expect(
-      variablesDocument.safeParse(documentOf(scoped('recent_posts2', {})))
-        .success,
-    ).toBe(true);
+      variablesDocument.safeParse(
+        documentOf(scoped('All posts', {}), scoped('all_posts', {})),
+      ).success,
+    ).toBe(false);
+    expect(
+      freeVariableName(documentOf(scoped('All posts', {})), 'all posts'),
+    ).toBe('all posts 2');
   });
 });
 
