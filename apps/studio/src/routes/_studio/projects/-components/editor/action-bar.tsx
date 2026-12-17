@@ -4,6 +4,9 @@ import {
   Popover,
   PopoverAnchor,
   PopoverContent,
+  PopoverHeader,
+  PopoverTitle,
+  PopoverTrigger,
 } from '@texivora/ui/components/popover';
 import {
   Select,
@@ -18,13 +21,26 @@ import {
   TooltipTrigger,
 } from '@texivora/ui/components/tooltip';
 import { cn } from '@texivora/ui/lib/utils';
-import { Braces, Image, Repeat, TextQuote, Unlink } from 'lucide-react';
+import {
+  Braces,
+  Image,
+  Repeat,
+  SlidersHorizontal,
+  TextQuote,
+  Unlink,
+} from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { z } from 'zod';
+import { notify } from '../../../-utils/notify';
 import { useLinkableVariables } from '../../-hooks/linkable-variables';
-import { insertValue, unlinkTemplate } from '../../-utils/text-template';
+import {
+  insertValue,
+  templateParts,
+  unlinkTemplate,
+} from '../../-utils/text-template';
 import { useTextCaret } from './canvas/caret';
-import { useValueWords } from './canvas/data';
+import { useLinkedValue, useValueWords } from './canvas/data';
+import { ValueDisplayInput } from './links/display';
 import { VariablePicker } from './links/variable-picker';
 
 /** The element's box on the screen, read again as the canvas moves. */
@@ -76,8 +92,19 @@ export function ElementActionBar({
           <VariablePicker
             label='Insert value'
             onPick={(link) => {
-              if (link) {
-                onChange(insertValue(node, link, caret.current));
+              if (!link) {
+                return;
+              }
+
+              const next = insertValue(node, link, caret.current);
+
+              if (next) {
+                onChange(next);
+              } else {
+                notify.error(
+                  'Value not added',
+                  `A text holds at most ${templateParts} words and values.`,
+                );
               }
             }}
           >
@@ -124,6 +151,9 @@ export function ElementActionBar({
             <Unlink />
           </BarButton>
         )}
+        {node.type === 'image' && node.links?.alt && (
+          <DescriptionFormat node={node} onChange={onChange} />
+        )}
         {node.type === 'image' && (node.links?.image || node.links?.alt) && (
           <BarButton
             label='Unlink image'
@@ -143,6 +173,43 @@ export function ElementActionBar({
             <Unlink />
           </BarButton>
         )}
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** How a linked image description shows, with the choices its type fits. */
+function DescriptionFormat({
+  node,
+  onChange,
+}: {
+  node: Extract<PageNode, { type: 'image' }>;
+  onChange: (node: PageNode) => void;
+}) {
+  const alt = node.links!.alt!;
+  const { column } = useLinkedValue(alt);
+
+  return (
+    <Popover>
+      <PopoverTrigger asChild>
+        <BarButton label='Format description'>
+          <SlidersHorizontal />
+        </BarButton>
+      </PopoverTrigger>
+      <PopoverContent side='right' align='start' className='w-56 gap-2 p-3'>
+        <PopoverHeader>
+          <PopoverTitle className='text-xs'>Description</PopoverTitle>
+        </PopoverHeader>
+        <ValueDisplayInput
+          value={alt.display}
+          type={column?.type}
+          onChange={(display) =>
+            onChange({
+              ...node,
+              links: { ...node.links, alt: { ...alt, display } },
+            })
+          }
+        />
       </PopoverContent>
     </Popover>
   );

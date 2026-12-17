@@ -1,5 +1,8 @@
 import type { PageNode, TextTemplate, ValueLink } from '@texivora/kernel';
 
+/** The most words and values one text holds. */
+export const templateParts = 40;
+
 /** Words or one linked value of a text. */
 export type TemplatePart = string | ValueLink;
 
@@ -48,7 +51,8 @@ export function editedTemplate(node: WordedNode): TemplatePart[] {
 
 /**
  * Puts a value where the caret last was in this text, while the text is
- * still as it was then; otherwise after its words.
+ * still as it was then; otherwise after its words. Nothing, when the text
+ * would hold more than `templateParts` words and values.
  */
 export function insertValue(
   node: WordedNode,
@@ -57,14 +61,15 @@ export function insertValue(
 ) {
   const current = editedTemplate(node);
 
-  if (
+  const parts =
     caret?.nodeId === node.id &&
     sameTemplate([...caret.before, ...caret.after], current)
-  ) {
-    return withTemplate(node, [...caret.before, link, ...caret.after]);
-  }
+      ? [...caret.before, link, ...caret.after]
+      : [...current, link];
 
-  return withTemplate(node, [...current, link]);
+  return tidyTemplate(parts).length > templateParts
+    ? undefined
+    : withTemplate(node, parts);
 }
 
 /**
@@ -85,7 +90,7 @@ export function withTemplate<Node extends WordedNode>(
   if (tidy.some((part) => typeof part !== 'string')) {
     return {
       ...node,
-      links: { ...links, text: tidy.slice(0, 40) as TextTemplate },
+      links: { ...links, text: tidy as TextTemplate },
     };
   }
 

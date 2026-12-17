@@ -1,6 +1,7 @@
-import { useNavigate } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import type { ValueLink } from '@texivora/kernel';
 import type { ColumnType } from '@texivora/queries';
+import { Button } from '@texivora/ui/components/button';
 import {
   Command,
   CommandEmpty,
@@ -39,7 +40,6 @@ export function VariablePicker({
 }) {
   const [open, setOpen] = useState(false);
   const variables = useLinkableVariables();
-  const navigate = useNavigate();
 
   function pick(link: ValueLink | undefined) {
     setOpen(false);
@@ -90,23 +90,27 @@ export function VariablePicker({
                   Unlink
                 </CommandItem>
               )}
-              <CommandItem
-                value='new variable'
-                onSelect={() => {
-                  setOpen(false);
-                  void navigate({
-                    to: '.',
-                    resetScroll: false,
-                    search: (previous) => ({ ...previous, variable: 'new' }),
-                  });
-                }}
-              >
-                <Plus />
-                New variable
-              </CommandItem>
             </CommandGroup>
           </CommandList>
         </Command>
+        <div className='border-t p-1'>
+          <Button
+            asChild
+            variant='ghost'
+            size='sm'
+            className='h-7 w-full justify-start px-2 text-xs'
+          >
+            <Link
+              to='.'
+              resetScroll={false}
+              search={(previous) => ({ ...previous, variable: 'new' })}
+              onClick={() => setOpen(false)}
+            >
+              <Plus />
+              New variable
+            </Link>
+          </Button>
+        </div>
       </PopoverContent>
     </Popover>
   );

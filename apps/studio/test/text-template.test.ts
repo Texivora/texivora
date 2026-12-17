@@ -36,7 +36,7 @@ describe('linked text', () => {
     const node = text('Hello !');
     const caret = { nodeId: node.id, before: ['Hello '], after: ['!'] };
 
-    expect(insertValue(node, title, caret).links?.text).toEqual([
+    expect(insertValue(node, title, caret)?.links?.text).toEqual([
       'Hello ',
       title,
       '!',
@@ -48,11 +48,11 @@ describe('linked text', () => {
 
     expect(
       insertValue(node, title, { nodeId: node.id, before: ['x'], after: [] })
-        .links?.text,
+        ?.links?.text,
     ).toEqual(['By ', author, title]);
     expect(
-      insertValue(node, title, { nodeId: 'other', before: [], after: [] }).links
-        ?.text,
+      insertValue(node, title, { nodeId: 'other', before: [], after: [] })
+        ?.links?.text,
     ).toEqual(['By ', author, title]);
   });
 
@@ -67,6 +67,21 @@ describe('linked text', () => {
 
     expect(plain.text).toBe('Hi there');
     expect(plain.links).toBeUndefined();
+  });
+
+  it('refuses a value that would make the text too long', () => {
+    const parts = Array.from({ length: 40 }, (_, index) =>
+      index % 2 ? title : `word ${index}`,
+    );
+    const node = text('', { text: parts });
+
+    expect(
+      insertValue(node, author, {
+        nodeId: node.id,
+        before: [...parts.slice(0, 2), 'wo'],
+        after: ['rd 2', ...parts.slice(3)],
+      }),
+    ).toBeUndefined();
   });
 
   it('keeps the words values show when it is unlinked', () => {

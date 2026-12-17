@@ -102,8 +102,10 @@ function ValueChip({
                 ...next,
                 // A column of another type cannot use this one's choices.
                 ...(link.display &&
-                  variable?.columns.find((item) => item.key === next.column)
-                    ?.type === column?.type && { display: link.display }),
+                  variables
+                    .find((item) => item.variable.id === next.variable)
+                    ?.columns.find((item) => item.key === next.column)?.type ===
+                    column?.type && { display: link.display }),
               },
             )
           }

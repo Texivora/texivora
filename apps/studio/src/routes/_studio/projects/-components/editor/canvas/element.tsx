@@ -279,7 +279,7 @@ export function CanvasElement(props: {
             theme,
           )}
         >
-          {text && (
+          {(text || chips) && (
             <span className='pointer-events-none whitespace-pre-wrap'>
               {skeleton ? <SkeletonText /> : words}
             </span>
