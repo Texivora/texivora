@@ -384,8 +384,11 @@ export function PageEditorForm({
   );
   const statePreview = useStatePreview();
   // Designing an element's state edits its overrides; Ready edits the page.
-  const designing =
-    statePreview && statePreview.state !== 'ready' ? statePreview : undefined;
+  // A state undone or removed since it was chosen is no longer designed.
+  const designedState = source.nodes
+    .find((node) => node.id === statePreview?.owner)
+    ?.states?.find((state) => state.id === statePreview?.state);
+  const designing = designedState ? statePreview : undefined;
   // The page as it looks in the size class and state being edited.
   // Everything edits this, and update writes the changes back to the source.
   const document = useMemo(
@@ -1046,23 +1049,39 @@ export function PageEditorForm({
     </section>
   );
 
-  const visibility: ElementVisibility = {
-    hidden: !!selected.hidden,
-    label: `${selected.hidden ? 'Show' : 'Hide'} ${
-      sizes.previewing ? `on ${sizeLabel}` : 'element'
-    }`,
-    sizeClass: sizes.previewing,
-    onToggle: () =>
-      commit(
-        setHidden(
-          source,
-          selected.id,
-          !selected.hidden,
-          sizes.size,
-          sizes.base,
-        ),
-      ),
-  };
+  const visibility: ElementVisibility = designedState
+    ? {
+        hidden: !!selected.hidden,
+        label: `${selected.hidden ? 'Show' : 'Hide'} in ${designedState.name}`,
+        sizeClass: sizes.previewing,
+        // In a state, visibility is one of the state's overrides.
+        onToggle: () =>
+          update({
+            ...document,
+            nodes: document.nodes.map((node) =>
+              node.id === selected.id
+                ? { ...node, hidden: !selected.hidden }
+                : node,
+            ),
+          }),
+      }
+    : {
+        hidden: !!selected.hidden,
+        label: `${selected.hidden ? 'Show' : 'Hide'} ${
+          sizes.previewing ? `on ${sizeLabel}` : 'element'
+        }`,
+        sizeClass: sizes.previewing,
+        onToggle: () =>
+          commit(
+            setHidden(
+              source,
+              selected.id,
+              !selected.hidden,
+              sizes.size,
+              sizes.base,
+            ),
+          ),
+      };
   const sourceSelected = source.nodes.find((node) => node.id === selected.id);
   const from = cascadesFrom(sizes.size, sizes.base);
   const inspectorSizeClass: InspectorSizeClass | undefined =

@@ -1,11 +1,11 @@
 import {
   type ActiveState,
-  type NodeOverride,
-  nodeOverride,
+  applyStateOverrides,
   type PageDocument,
   type PageNode,
-  resolveStateNode,
+  type StateOverride,
   type StatePreview,
+  stateOverride,
 } from '@texivora/kernel';
 import { dequal } from 'dequal';
 import {
@@ -51,7 +51,32 @@ function inside(document: PageDocument, id: string | null, ancestor: string) {
   return false;
 }
 
-/** A chosen design applied after size classes, without materializing it in the source. */
+/**
+ * Writes where an element is placed in a state: back to its base placement,
+ * at a new place, or flowing in a stack it is placed freely in otherwise.
+ */
+function placeInState(override: StateOverride, from: PageNode, node: PageNode) {
+  delete override.position;
+  delete override.flow;
+
+  if (node.position === undefined) {
+    if (from.position !== undefined) {
+      override.flow = true;
+    }
+
+    return;
+  }
+
+  if (!dequal(from.position, node.position)) {
+    override.position = node.position;
+  }
+}
+
+/**
+ * A chosen design's overrides applied after size classes, without writing
+ * them to the source. Show in is left to the canvas, which knows every
+ * element's state.
+ */
 export function previewElementState(
   document: PageDocument,
   preview: StatePreview | undefined,
@@ -78,7 +103,7 @@ export function previewElementState(
   return {
     ...document,
     nodes: document.nodes.map((node) =>
-      resolveStateNode(document, node, { active, fallback: null }),
+      applyStateOverrides(document, node, { active, fallback: null }),
     ),
   };
 }
@@ -113,9 +138,8 @@ export function editInElementState(
       continue;
     }
 
-    const override: NodeOverride = {
-      ...original.stateOverrides?.[preview.state],
-    };
+    const saved = original.stateOverrides?.[preview.state];
+    const override: StateOverride = { ...saved };
 
     for (const field of [
       'width',
@@ -132,13 +156,12 @@ export function editInElementState(
         continue;
       }
 
-      if (dequal(from[field] ?? defaultValue, node[field] ?? defaultValue)) {
+      if (field === 'position') {
+        placeInState(override, from, node);
+      } else if (
+        dequal(from[field] ?? defaultValue, node[field] ?? defaultValue)
+      ) {
         delete override[field];
-      } else if (field === 'position' && node.position === undefined) {
-        return {
-          error:
-            'Choose a position for this state, or reset its position override.',
-        };
       } else {
         Object.assign(override, { [field]: node[field] ?? defaultValue });
       }
@@ -175,10 +198,20 @@ export function editInElementState(
       override.appearance = appearance;
     }
 
-    const checked = nodeOverride.safeParse(compactOverride(override) ?? {});
+    const checked = stateOverride.safeParse(compactOverride(override) ?? {});
 
     if (!checked.success) {
       return { error: 'This state change does not fit the element.' };
+    }
+
+    if (
+      !dequal(compactOverride(checked.data), saved) &&
+      !inside(next, node.id, preview.owner)
+    ) {
+      return {
+        error:
+          'Only the element whose state you are designing and what is inside it change in that state. Choose Automatic to edit the rest of the page.',
+      };
     }
 
     const own: Record<string, unknown> = {
@@ -213,8 +246,10 @@ export function editInElementState(
 export function overriddenStateGroups(node: PageNode, id: string) {
   const override = node.stateOverrides?.[id];
 
-  return (Object.keys(overrideGroups) as OverrideGroup[]).filter((group) =>
-    overrideGroups[group].some((field) => override?.[field] !== undefined),
+  return (Object.keys(overrideGroups) as OverrideGroup[]).filter(
+    (group) =>
+      overrideGroups[group].some((field) => override?.[field] !== undefined) ||
+      (group === 'position' && override?.flow),
   );
 }
 
@@ -235,6 +270,10 @@ export function resetStateOverride(
 
       for (const field of overrideGroups[group]) {
         delete override[field];
+      }
+
+      if (group === 'position') {
+        delete override.flow;
       }
 
       const { [stateId]: _removed, ...others } = node.stateOverrides ?? {};
