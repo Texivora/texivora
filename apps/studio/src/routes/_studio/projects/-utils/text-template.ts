@@ -1,82 +1,97 @@
-import {
-  type TextTemplate,
-  type ValueLink,
-  variableKey,
-} from '@texivora/kernel';
-import type { LinkableVariable } from './variables';
+import type { PageNode, TextTemplate, ValueLink } from '@texivora/kernel';
 
-/** Shows stable links by the variable and column names people edit. */
-export function writeTemplate(
-  template: TextTemplate,
-  variables: LinkableVariable[],
-) {
-  return template
-    .map((part) => {
-      if (typeof part === 'string') {
-        return part;
-      }
+/** Words or one linked value of a text. */
+export type TemplatePart = string | ValueLink;
 
-      const found = variables.find(
-        (item) => item.variable.id === part.variable,
-      );
-      const column = found?.columns.find((item) => item.key === part.column);
-      const unique =
-        column &&
-        found?.columns.filter((item) => item.name === column.name).length === 1;
+/** An element whose words can link values. */
+export type WordedNode = Extract<PageNode, { type: 'text' | 'rectangle' }>;
 
-      return `{${found ? variableKey(found.variable.name) : part.variable}.${unique ? column.name : part.column}}`;
-    })
-    .join('');
+/** Where the caret was in a text when its editing ended. */
+export type TemplateCaret = {
+  nodeId: string;
+  before: TemplatePart[];
+  after: TemplatePart[];
+};
+
+/** Joins neighbouring words and drops empty ones, as a template is stored. */
+export function tidyTemplate(parts: TemplatePart[]) {
+  const tidy: TemplatePart[] = [];
+
+  for (const part of parts) {
+    const last = tidy.at(-1);
+
+    if (part === '') {
+      continue;
+    }
+
+    if (typeof part === 'string' && typeof last === 'string') {
+      tidy[tidy.length - 1] = `${last}${part}`;
+      continue;
+    }
+
+    tidy.push(part);
+  }
+
+  return tidy;
 }
 
-/** Reads named placeholders without silently discarding unresolved references. */
-export function readTemplate(
-  text: string,
-  variables: LinkableVariable[],
-  previous: TextTemplate = [],
-) {
-  const parts: TextTemplate = [];
-  let offset = 0;
-  const remaining = previous.filter(
-    (part): part is ValueLink => typeof part !== 'string',
+function sameTemplate(left: TemplatePart[], right: TemplatePart[]) {
+  return (
+    JSON.stringify(tidyTemplate(left)) === JSON.stringify(tidyTemplate(right))
   );
+}
 
-  for (const match of text.matchAll(/\{([^{}]+)\}/g)) {
-    const token = match[1]!;
-    const dot = token.indexOf('.');
-    const name = token.slice(0, dot);
-    const field = token.slice(dot + 1);
-    const found = variables.find(
-      (item) =>
-        variableKey(item.variable.name) === variableKey(name) ||
-        item.variable.id === name,
-    );
-    const matches = found?.columns.filter((item) => item.name === field) ?? [];
-    const column =
-      found?.columns.find((item) => item.key === field) ??
-      (matches.length === 1 ? matches[0] : undefined);
-    const oldIndex = remaining.findIndex(
-      (part) => writeTemplate([part], variables) === match[0],
-    );
-    const old = oldIndex < 0 ? undefined : remaining.splice(oldIndex, 1)[0];
+/** What a text is edited as: its words and linked values, or only its words. */
+export function editedTemplate(node: WordedNode): TemplatePart[] {
+  return node.links?.text ?? (node.text ? [node.text] : []);
+}
 
-    if ((!found || !column || dot < 1) && !old) {
-      return {
-        error: `Unknown value ${match[0]}. Choose a variable and column from Insert value.`,
-      };
-    }
+/**
+ * Puts a value where the caret last was in this text, while the text is
+ * still as it was then; otherwise after its words.
+ */
+export function insertValue(
+  node: WordedNode,
+  link: ValueLink,
+  caret: TemplateCaret | null,
+) {
+  const current = editedTemplate(node);
 
-    if (match.index > offset) {
-      parts.push(text.slice(offset, match.index));
-    }
-
-    parts.push(old ?? { variable: found!.variable.id, column: column!.key });
-    offset = match.index + match[0].length;
+  if (
+    caret?.nodeId === node.id &&
+    sameTemplate([...caret.before, ...caret.after], current)
+  ) {
+    return withTemplate(node, [...caret.before, link, ...caret.after]);
   }
 
-  if (offset < text.length) {
-    parts.push(text.slice(offset));
+  return withTemplate(node, [...current, link]);
+}
+
+/**
+ * A text's next content. While it links a value it is a template, and its own
+ * words stay as they are for Placeholders; with no value left, its words are
+ * its own again.
+ */
+export function withTemplate<Node extends WordedNode>(
+  node: Node,
+  parts: TemplatePart[],
+): Node {
+  const tidy = tidyTemplate(parts).map((part) =>
+    typeof part === 'string' ? part.slice(0, 2000) : part,
+  );
+  const { links: current, ...rest } = node;
+  const { text: _, ...links } = current ?? {};
+
+  if (tidy.some((part) => typeof part !== 'string')) {
+    return {
+      ...node,
+      links: { ...links, text: tidy.slice(0, 40) as TextTemplate },
+    };
   }
 
-  return { template: parts.length ? parts : undefined };
+  return {
+    ...rest,
+    text: tidy.join('').slice(0, 2000),
+    ...(Object.keys(links).length > 0 && { links }),
+  } as Node;
 }

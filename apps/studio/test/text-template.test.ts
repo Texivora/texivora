@@ -1,93 +1,70 @@
-import type { Variable } from '@texivora/kernel';
+import type { PageNode, ValueLink } from '@texivora/kernel';
 import { describe, expect, it } from 'vite-plus/test';
 import {
-  readTemplate,
-  writeTemplate,
+  insertValue,
+  tidyTemplate,
+  withTemplate,
 } from '../src/routes/_studio/projects/-utils/text-template';
-import type { LinkableVariable } from '../src/routes/_studio/projects/-utils/variables';
 
-const variable: Variable = {
-  id: '4eec3e0c-6261-416f-9533-0700c11041a5',
-  name: 'posts',
-  source: { type: 'value', value: '' },
-  scope: { project: true, apps: [], pages: [] },
-  loading: 'automatic',
+const title: ValueLink = {
+  variable: '4eec3e0c-6261-416f-9533-0700c11041a5',
+  column: 'title',
 };
-const available: LinkableVariable[] = [
-  {
-    variable,
-    shape: 'one',
-    columns: [{ key: 'title-id', name: 'Title', type: 'text', field: null }],
-  },
-];
+const author: ValueLink = { ...title, column: 'author' };
 
-describe('named text values', () => {
-  it('keeps joined columns with duplicate display names distinct', () => {
-    const variables = [
-      {
-        ...available[0]!,
-        columns: [
-          ...available[0]!.columns,
-          {
-            key: 'joined-title-id',
-            name: 'Title',
-            type: 'text' as const,
-            field: null,
-          },
-        ],
-      },
-    ];
-    const link = { variable: variable.id, column: 'joined-title-id' };
-    const token = writeTemplate([link], variables);
+function text(words: string, links?: { text: (string | ValueLink)[] }) {
+  return {
+    id: 'text-1',
+    parentId: 'root',
+    type: 'text',
+    text: words,
+    ...(links && { links }),
+  } as Extract<PageNode, { type: 'text' }>;
+}
 
-    expect(token).toBe('{posts.joined-title-id}');
-    expect(readTemplate(token, variables)).toEqual({ template: [link] });
-    expect(readTemplate('{posts.Title}', variables).error).toContain(
-      'Unknown value',
-    );
+describe('linked text', () => {
+  it('joins neighbouring words and drops empty ones', () => {
+    expect(tidyTemplate(['Hi', '', ' there', title, '', '!'])).toEqual([
+      'Hi there',
+      title,
+      '!',
+    ]);
   });
-  it('stores IDs while showing names and preserves formatting through word edits', () => {
-    const link = {
-      variable: variable.id,
-      column: 'title-id',
-      display: { truncate: 20 },
-    };
-    expect(writeTemplate(['Hello ', link], available)).toBe(
-      'Hello {posts.Title}',
-    );
-    expect(readTemplate('Welcome {posts.Title}!', available, [link])).toEqual({
-      template: ['Welcome ', link, '!'],
-    });
+
+  it('puts a value where the caret was while the text is unchanged', () => {
+    const node = text('Hello !');
+    const caret = { nodeId: node.id, before: ['Hello '], after: ['!'] };
+
+    expect(insertValue(node, title, caret).links?.text).toEqual([
+      'Hello ',
+      title,
+      '!',
+    ]);
+  });
+
+  it('puts a value at the end when the caret is stale or elsewhere', () => {
+    const node = text('Hello', { text: ['By ', author] });
+
     expect(
-      writeTemplate(
-        [link],
-        [{ ...available[0]!, variable: { ...variable, name: 'articles' } }],
-      ),
-    ).toBe('{articles.Title}');
-  });
-
-  it('reports unknown placeholders and retains existing broken references', () => {
-    expect(readTemplate('{other.Title}', available).error).toContain(
-      'Unknown value',
-    );
-    const link = { variable: variable.id, column: 'retired-field' };
-    const text = writeTemplate([link], []);
-    expect(readTemplate(text, [], [link])).toEqual({ template: [link] });
-  });
-
-  it('keeps each occurrence’s own formatting', () => {
-    const first = {
-      variable: variable.id,
-      column: 'title-id',
-      display: { truncate: 10 },
-    };
-    const second = { ...first, display: { truncate: 20 } };
+      insertValue(node, title, { nodeId: node.id, before: ['x'], after: [] })
+        .links?.text,
+    ).toEqual(['By ', author, title]);
     expect(
-      readTemplate('{posts.Title} and {posts.Title}', available, [
-        first,
-        ' and ',
-        second,
-      ]),
-    ).toEqual({ template: [first, ' and ', second] });
+      insertValue(node, title, { nodeId: 'other', before: [], after: [] }).links
+        ?.text,
+    ).toEqual(['By ', author, title]);
+  });
+
+  it('keeps its own words while it links values, and takes them back after', () => {
+    const node = text('Placeholder');
+    const linked = withTemplate(node, ['Hi ', title]);
+
+    expect(linked.text).toBe('Placeholder');
+    expect(linked.links?.text).toEqual(['Hi ', title]);
+
+    const plain = withTemplate(linked, ['Hi ', 'there']);
+
+    expect(plain.text).toBe('Hi there');
+    expect(plain.links).toBeUndefined();
   });
 });
