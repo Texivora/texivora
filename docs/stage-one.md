@@ -52,7 +52,7 @@ Stages 2–9 remain deferred as described in [roadmap](roadmap.md). SDK/registry
 
 ## Public site and delivery readiness
 
-`apps/website` is the public landing page (http://localhost:3001 locally). It has no database, image storage, secrets or session and links to Studio with ordinary links. `apps/studio` contains login, signup, invitations and the protected Studio pages. Old `/...` links redirect to the same page without the prefix. No database migration is required.
+`apps/website` is the public landing page (https://texivora.localhost locally). It has no database, image storage, secrets or session and links to Studio with ordinary links. `apps/studio` contains login, signup, invitations and the protected Studio pages. Old `/...` links redirect to the same page without the prefix. No database migration is required.
 
 Shared page UI uses composable Page, PageHeader, PageHeading, PageTitle, PageDescription, PageActions and PageContent primitives. Each accepts native element props, children and className so routes control markup, content and placement. The former fixed Page title/description/actions API is removed; the authenticated shell remains shared while route-owned primary components stay inline.
 
