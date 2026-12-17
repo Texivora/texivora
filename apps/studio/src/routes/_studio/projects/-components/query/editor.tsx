@@ -203,6 +203,7 @@ export function QueryEditorProvider({ children }: { children: ReactNode }) {
 
   const editor = useMemo((): QueryEditor => {
     const ready = preview.data?.status === 'ready' ? preview.data : null;
+    const kept = lastGood?.key === resultKey ? lastGood.result : null;
 
     return {
       sql,
@@ -221,7 +222,8 @@ export function QueryEditorProvider({ children }: { children: ReactNode }) {
       values,
       live,
       unapplied: applied.sql !== sql || applied.flow !== flow,
-      result: ready ?? (lastGood?.key === resultKey ? lastGood.result : null),
+      // An empty query, such as one just cleared, has no rows to show.
+      result: applied.sql.trim() === '' ? null : (ready ?? kept),
       failure:
         applied.sql.trim() === ''
           ? null

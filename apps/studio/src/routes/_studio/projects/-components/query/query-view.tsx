@@ -14,7 +14,7 @@ import {
 } from '@texivora/ui/components/resizable';
 import { Switch } from '@texivora/ui/components/switch';
 import { Tabs, TabsList, TabsTrigger } from '@texivora/ui/components/tabs';
-import { Lock } from 'lucide-react';
+import { Eraser, Lock } from 'lucide-react';
 import { useItemEnvironment } from '../../-hooks/item-environment';
 import { useProjectPermission } from '../../-hooks/project-access';
 import { useQueryView } from '../../-hooks/query-view';
@@ -91,6 +91,28 @@ export function ApplyControls() {
   );
 }
 
+/** Empties the query, so the editor starts again from a collection. */
+export function ClearQueryButton() {
+  const editor = useQueryEditor();
+  const view = useQueryView();
+
+  return (
+    <Button
+      size='sm'
+      variant='outline'
+      className='cursor-pointer'
+      disabled={editor.sql.trim() === ''}
+      onClick={() => {
+        editor.editSql('');
+        view.change({ step: undefined });
+      }}
+    >
+      <Eraser />
+      Clear query
+    </Button>
+  );
+}
+
 /** The query as a flow or SQL beside the rows it returns. */
 export function QueryEditorBody() {
   const { tab } = useQueryView();
@@ -158,6 +180,7 @@ export function QueryView() {
           <CollectionActions>
             <QueryTabs />
             <ApplyControls />
+            <ClearQueryButton />
             <QueryDockActions />
           </CollectionActions>
         </CollectionHeader>

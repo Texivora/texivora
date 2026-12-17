@@ -28,6 +28,7 @@ import { QueryDockActions } from './dock-actions';
 import { QueryEditorProvider } from './editor';
 import {
   ApplyControls,
+  ClearQueryButton,
   DesignersOnly,
   QueryEditorBody,
   QueryTabs,
@@ -208,6 +209,7 @@ export function VariableQueryView() {
           <CollectionActions>
             <QueryTabs />
             <ApplyControls />
+            <ClearQueryButton />
             <DraftActions onDiscard={discard} />
             <QueryDockActions />
           </CollectionActions>
