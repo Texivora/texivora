@@ -98,6 +98,15 @@ export const Route = createFileRoute(
       (item) => item.id === params.projectId,
     );
 
+    // Someone who cannot design never sees the editor, or that it exists.
+    if (project && !roleAllows(project.role, 'design')) {
+      throw redirect({
+        to: '/projects/$projectId',
+        params: { projectId: params.projectId },
+        replace: true,
+      });
+    }
+
     if (
       project &&
       isOpenApp(project.parts, params.partId) &&
@@ -207,13 +216,9 @@ function PageEditorContent() {
     return <DesktopOnly />;
   }
 
+  // The loader sends anyone who cannot design back to the project.
   if (canEdit === false) {
-    return (
-      <div className='p-8'>
-        <h2>Page unavailable</h2>
-        <p>You do not have permission to edit pages in this project.</p>
-      </div>
-    );
+    return null;
   }
 
   if (!supported) {

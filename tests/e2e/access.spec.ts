@@ -119,10 +119,12 @@ test('dedicated application routes enforce invitation scope, direct denial and r
     .getByRole('navigation', { name: 'Parts' });
   await expect(viewerParts.getByText('Web app', { exact: true })).toBeVisible();
   await expect(viewerParts.getByRole('link')).toHaveText(['Backend']);
+  // An app's address sends them back to the project, without a word about
+  // the editor they cannot open.
   await clientPage.goto(firstUrl.split('/pages/')[0]!);
-  await expect(
-    clientPage.getByRole('heading', { name: 'Editing is for designers' }),
-  ).toBeVisible();
+  await expect(clientPage).not.toHaveURL(/\/apps\//);
+  await clientPage.goto(firstUrl);
+  await expect(clientPage).not.toHaveURL(/\/apps\//);
   await clientPage.goto(
     firstProjectUrl.replace('/projects/', '/settings/applications/'),
   );
@@ -305,9 +307,7 @@ test('a designer edits pages but not sharing, until the owner makes them a viewe
   await page.getByRole('option', { name: /^Viewer/ }).click();
   await expect(page.getByRole('status')).toHaveText('Role changed.');
   await designer.goto(pageUrl.split('/pages/')[0]!);
-  await expect(
-    designer.getByRole('heading', { name: 'Editing is for designers' }),
-  ).toBeVisible();
+  await expect(designer).not.toHaveURL(/\/apps\//);
   await context.close();
 });
 
@@ -364,6 +364,16 @@ test("an editor writes items and links them to the project's pages", async ({
   await expect(
     members.getByRole('switch', { name: 'Development data' }),
   ).toHaveCount(0);
+
+  // Queries are for designers, and an editor sees no sign of them, even when
+  // the URL asks for the query dock.
+  await editor.goto(`${projectUrl}/data?queryDock=open`);
+  await expect(members.getByText(/^No items yet/)).toBeVisible();
+  await expect(
+    editor.getByRole('region', { name: 'Query workbench' }),
+  ).toHaveCount(0);
+  await expect(editor.getByRole('button', { name: 'Query' })).toHaveCount(0);
+  await expect(editor.getByText(/designers/)).toHaveCount(0);
 
   // An editor cannot open the page editor, but lists the project's pages to
   // link an item to one.

@@ -1,11 +1,4 @@
 import { Button } from '@texivora/ui/components/button';
-import {
-  Empty,
-  EmptyDescription,
-  EmptyHeader,
-  EmptyMedia,
-  EmptyTitle,
-} from '@texivora/ui/components/empty';
 import { Label } from '@texivora/ui/components/label';
 import {
   ResizableHandle,
@@ -14,9 +7,8 @@ import {
 } from '@texivora/ui/components/resizable';
 import { Switch } from '@texivora/ui/components/switch';
 import { Tabs, TabsList, TabsTrigger } from '@texivora/ui/components/tabs';
-import { Eraser, Lock } from 'lucide-react';
+import { Eraser } from 'lucide-react';
 import { useItemEnvironment } from '../../-hooks/item-environment';
-import { useProjectPermission } from '../../-hooks/project-access';
 import { useQueryView } from '../../-hooks/query-view';
 import {
   CollectionActions,
@@ -130,44 +122,13 @@ export function QueryEditorBody() {
   );
 }
 
-/** Why someone who cannot design sees no query. */
-export function DesignersOnly() {
-  return (
-    <CollectionView className='min-h-0 flex-1'>
-      <CollectionHeader>
-        <CollectionTitle>Query</CollectionTitle>
-        <CollectionActions>
-          <QueryDockActions />
-        </CollectionActions>
-      </CollectionHeader>
-      <Empty>
-        <EmptyHeader>
-          <EmptyMedia variant='icon'>
-            <Lock />
-          </EmptyMedia>
-          <EmptyTitle>Queries are for designers</EmptyTitle>
-          <EmptyDescription>
-            Queries run on development data, which the project’s owners and
-            designers work with.
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
-    </CollectionView>
-  );
-}
-
 /**
  * The query editor on the Data screen: a query over the project's
  * collections, built as a flow or written as SQL, with rows from the
- * selected environment. Query editing requires design permission.
+ * selected environment. The workbench shows it to designers only.
  */
 export function QueryView() {
   const environment = useItemEnvironment();
-  const canDesign = useProjectPermission('design');
-
-  if (!canDesign) {
-    return <DesignersOnly />;
-  }
 
   return (
     <QueryEditorProvider>

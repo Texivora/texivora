@@ -19,6 +19,15 @@ export const Route = createFileRoute(
       (item) => item.id === params.projectId,
     );
 
+    // Someone who cannot design never sees the editor, or that it exists.
+    if (project && !roleAllows(project.role, 'design')) {
+      throw redirect({
+        to: '/projects/$projectId',
+        params: { projectId: params.projectId },
+        replace: true,
+      });
+    }
+
     // Only owners and designers list and edit an app's pages.
     if (
       !project ||
@@ -50,20 +59,9 @@ function App() {
   const projects = useQuery(applicationQueryOptions());
   const project = projects.data?.find((item) => item.id === projectId);
 
-  if (!project) {
+  // The loader sends anyone who cannot design back to the project.
+  if (!project || !roleAllows(project.role, 'design')) {
     return null;
-  }
-
-  if (!roleAllows(project.role, 'design')) {
-    return (
-      <div className='space-y-3 p-8'>
-        <h2 className='text-lg font-semibold'>Editing is for designers</h2>
-        <p className='text-sm text-muted-foreground'>
-          This project is shared with you. Its owners and designers open its
-          apps.
-        </p>
-      </div>
-    );
   }
 
   return <PausedPages project={project} />;
