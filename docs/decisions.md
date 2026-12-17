@@ -1,5 +1,9 @@
 # Decision register
 
+## 2026-12-17 — Data environments are chosen from a menu in the project bar
+
+The Live/Development switch above a collection is replaced by a menu at the start of the project bar, after the sidebar toggle. Each option shows its icon and name, when it was last published and, below, when it was last edited, so a designer can tell which data is current before choosing. Live data was last published with the project's latest release; development data is never published. The last edit is the latest item change or deletion in that environment, read by `collections.activity`, which needs `content` for live data and `design` for development data, like reading the items. The menu is shown only to those who design, since only they can see development data.
+
 ## 2026-12-17 — Values are linked from an action bar on the selected element, and shown as chips
 
 Step 2 of the [components plan](../plans/components.md). The inspector's Data links section, with its `{variable.column}` text field, is gone. A narrow bar to the right of the one selected element holds what the element can show from data: **Insert value** on a text, **Link image** and **Link description** on an image, and **Repeat contents for** on a container until fills replace lists. The bar is a Radix popover anchored to the element and repositioned every frame, so it follows scrolling, zooming and dragging, and it never takes focus from the canvas.
