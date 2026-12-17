@@ -13,6 +13,7 @@ import {
   InvalidPageLinkError,
   isAppPart,
   linkedVariables,
+  nodeLinks,
   PageSlugTakenError,
   pageDescription,
   pageDocument,
@@ -29,6 +30,7 @@ import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
 import { Actor } from './actor';
 import { Applications } from './applications';
+import { Components } from './components';
 import { Database } from './database';
 import { Execution } from './execution';
 import { parseInput } from './input';
@@ -40,6 +42,7 @@ const makePages = Effect.gen(function* () {
   const database = yield* Database;
   const applicationsService = yield* Applications;
   const variablesService = yield* Variables;
+  const componentsService = yield* Components;
   const execution = yield* Execution;
   const { db } = database;
 
@@ -276,21 +279,19 @@ const makePages = Effect.gen(function* () {
     const previousLinks = new Map(
       current.document.nodes.map((node) => [
         node.id,
-        node.type === 'circle' ? [] : linkedVariables(node.links ?? {}),
+        linkedVariables(nodeLinks(node)),
       ]),
     );
-    const variablesValid = document.nodes.every(
-      (node) =>
-        node.type === 'circle' ||
-        linkedVariables(node.links ?? {}).every(
-          (id) =>
-            previousLinks.get(node.id)?.includes(id) ||
-            savedVariables.variables.variables.some(
-              (variable) =>
-                variable.id === id &&
-                variableReaches(variable, { id: pageId, partId }),
-            ),
-        ),
+    const variablesValid = document.nodes.every((node) =>
+      linkedVariables(nodeLinks(node)).every(
+        (id) =>
+          previousLinks.get(node.id)?.includes(id) ||
+          savedVariables.variables.variables.some(
+            (variable) =>
+              variable.id === id &&
+              variableReaches(variable, { id: pageId, partId }),
+          ),
+      ),
     );
 
     if (!variablesValid) {
@@ -342,6 +343,13 @@ const makePages = Effect.gen(function* () {
       return yield* Effect.fail(new InvalidPageLinkError(undefined));
     }
 
+    // Copies use only components offered in this app.
+    const validComponents = yield* componentsService.checkCopies(
+      projectId,
+      partId,
+      document,
+      current.document,
+    );
     const validVariables =
       savedVariables.revision === 0
         ? sql`NOT EXISTS (SELECT 1 FROM project_variables WHERE application_id = ${projectId})`
@@ -385,7 +393,7 @@ const makePages = Effect.gen(function* () {
     const revision = expectedRevision + 1;
     const [, records] = yield* database
       .commit(
-        sql`${authorized} AND ${validVariables} AND ${validTargets} AND EXISTS (SELECT 1 FROM project_pages WHERE id = ${pageId} AND application_id = ${projectId} AND part_id = ${partId} AND revision = ${expectedRevision} AND deleted_at IS NULL) AND NOT EXISTS (SELECT 1 FROM project_pages WHERE part_id = ${partId} AND slug = ${slug} AND id <> ${pageId} AND deleted_at IS NULL)`,
+        sql`${authorized} AND ${validVariables} AND ${validComponents} AND ${validTargets} AND EXISTS (SELECT 1 FROM project_pages WHERE id = ${pageId} AND application_id = ${projectId} AND part_id = ${partId} AND revision = ${expectedRevision} AND deleted_at IS NULL) AND NOT EXISTS (SELECT 1 FROM project_pages WHERE part_id = ${partId} AND slug = ${slug} AND id <> ${pageId} AND deleted_at IS NULL)`,
         [
           db
             .update(projectPages)

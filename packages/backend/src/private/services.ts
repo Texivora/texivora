@@ -6,6 +6,7 @@ import { Feedback } from '../feedback/feedback';
 import { Applications } from '../services/applications';
 import { Assets } from '../services/assets';
 import { Collections } from '../services/collections';
+import { Components } from '../services/components';
 import { Database } from '../services/database';
 import { Execution } from '../services/execution';
 import { Notes } from '../services/notes';
@@ -53,6 +54,8 @@ export function createServices(
     Assets.layer,
     Queries.layer,
   ).pipe(
+    // Pages and publishing read the components their copies name.
+    Layer.provideMerge(Components.layer),
     Layer.provideMerge(Variables.layer),
     // Queries and variables read the collections they name.
     Layer.provideMerge(Collections.layer),

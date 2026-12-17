@@ -342,6 +342,15 @@ const memberCalls = {
         variables: { version: 1, variables: [] },
       }),
   },
+  components: {
+    get: () => operations.components.get({ projectId: id }),
+    save: () =>
+      operations.components.save({
+        projectId: id,
+        expectedRevision: 0,
+        components: { version: 1, components: [] },
+      }),
+  },
   workspaces: {
     list: () => operations.workspaces.list(),
     search: () => operations.workspaces.search({}),
@@ -356,6 +365,7 @@ const memberCalls = {
   [Category in keyof OperationCalls]: Category extends
     | 'appearance'
     | 'collections'
+    | 'components'
     | 'items'
     | 'pages'
     | 'themes'

@@ -6,6 +6,7 @@ import { Actor } from '../src/services/actor';
 import { Applications } from '../src/services/applications';
 import { Assets } from '../src/services/assets';
 import { Collections } from '../src/services/collections';
+import { Components } from '../src/services/components';
 import { Database } from '../src/services/database';
 import { Execution } from '../src/services/execution';
 import { Notes } from '../src/services/notes';
@@ -62,6 +63,7 @@ function servicesFor(
     Assets.layer,
     Queries.layer,
   ).pipe(
+    Layer.provideMerge(Components.layer),
     Layer.provideMerge(Variables.layer),
     Layer.provideMerge(Collections.layer),
     Layer.provideMerge(Themes.layer),
@@ -209,6 +211,19 @@ export function createVariables(
 ) {
   return promised(
     Variables.use(Effect.succeed),
+    db,
+    { id: actorId },
+    executionId,
+  );
+}
+
+export function createComponents(
+  db: DatabaseClient,
+  actorId: string,
+  executionId = crypto.randomUUID(),
+) {
+  return promised(
+    Components.use(Effect.succeed),
     db,
     { id: actorId },
     executionId,

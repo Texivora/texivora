@@ -320,11 +320,7 @@ export function renderPage(
 
     const label =
       node.name ??
-      ((node.type === 'image'
-        ? node.alt
-        : node.type !== 'circle'
-          ? node.text
-          : '') ||
+      ((node.type === 'image' ? node.alt : 'text' in node ? node.text : '') ||
         'Open link');
 
     // A combined shape links from its outline instead, inside its SVG.
