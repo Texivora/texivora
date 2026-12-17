@@ -279,3 +279,17 @@ export async function emailLink(page: Page, email: string, subject: string) {
 
   return link;
 }
+
+/** Chooses the Data screen's data from the environments menu in the project bar. */
+export async function chooseDataEnvironment(
+  page: Page,
+  name: 'Live' | 'Development',
+) {
+  await page.getByRole('button', { name: /^Data environment: / }).click();
+  await page
+    .getByRole('menuitemradio', { name: new RegExp(`^${name}`) })
+    .click();
+  await expect(
+    page.getByRole('button', { name: `Data environment: ${name}` }),
+  ).toBeVisible();
+}

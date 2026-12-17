@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import {
+  chooseDataEnvironment,
   createAccount,
   createApplication,
   createWorkspace,
@@ -30,18 +31,29 @@ test('an owner designs with development data, apart from live data', async ({
 
   // Live data, the default, starts empty.
   const posts = page.getByRole('region', { name: 'Posts' });
-  const data = posts.getByRole('switch', {
-    name: 'Development data',
-    exact: true,
-  });
   const rows = posts
     .getByRole('table', { name: 'Posts items' })
     .getByRole('row');
-  await expect(data).not.toBeChecked();
+  await expect(
+    page.getByRole('button', { name: 'Data environment: Live', exact: true }),
+  ).toBeVisible();
   await expect(posts.getByText(/^No items yet/)).toBeVisible();
 
   // Development data starts with samples, which are never published.
-  await data.check();
+  await chooseDataEnvironment(page, 'Development');
+  // Each environment says when it was last published and edited.
+  await page
+    .getByRole('button', { name: 'Data environment: Development' })
+    .click();
+  const development = page.getByRole('menuitemradio', {
+    name: /^Development/,
+  });
+  await expect(development).toContainText('Never published');
+  await expect(development).toContainText(/Edited (just now|\d+ minutes? ago)/);
+  await expect(
+    page.getByRole('menuitemradio', { name: /^Live/ }),
+  ).toContainText('Not published yet');
+  await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/env=development/);
   await expect(rows).toHaveCount(4);
   await expect(rows.nth(2)).toContainText('Title 2');
@@ -104,7 +116,7 @@ test('an owner designs with development data, apart from live data', async ({
   await expect(rows).toHaveCount(7);
 
   // Live data has none of it.
-  await data.uncheck();
+  await chooseDataEnvironment(page, 'Live');
   await expect(posts.getByText(/^No items yet/)).toBeVisible();
   await posts.getByRole('link', { name: 'New item' }).click();
   sheet = page.getByRole('complementary', { name: 'New Posts item' });
@@ -119,7 +131,7 @@ test('an owner designs with development data, apart from live data', async ({
   await sheet.getByRole('button', { name: 'Close item' }).click();
 
   // Copying live data replaces development data, after a second choice.
-  await data.check();
+  await chooseDataEnvironment(page, 'Development');
   await expect(rows).toHaveCount(7);
   await posts.getByRole('button', { name: 'Fill' }).click();
   await page.getByRole('menuitem', { name: 'Copy live data' }).click();
@@ -161,7 +173,7 @@ test('an owner designs with development data, apart from live data', async ({
   await page.reload();
   await expect(rows).toHaveCount(8);
 
-  await data.uncheck();
+  await chooseDataEnvironment(page, 'Live');
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(1)).toContainText('Real post');
   await page.getByRole('button', { name: 'Query', exact: true }).click();
@@ -173,14 +185,12 @@ test('an owner designs with development data, apart from live data', async ({
   const results = query.getByRole('region', { name: 'Results', exact: true });
   await expect(results).toContainText('Real post');
   await expect(
-    query.getByRole('switch', { name: 'Development data', exact: true }),
+    query.getByRole('button', { name: /^Data environment: / }),
   ).toHaveCount(0);
-  await data.check();
-  await expect(data).toBeChecked();
+  await chooseDataEnvironment(page, 'Development');
   await expect(results.getByRole('row')).toHaveCount(8);
   await expect(results).not.toContainText('Real post');
-  await data.uncheck();
-  await expect(data).not.toBeChecked();
+  await chooseDataEnvironment(page, 'Live');
   await expect(results.getByRole('row')).toHaveCount(2);
   await expect(results).toContainText('Real post');
 });

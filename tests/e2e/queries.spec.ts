@@ -1,6 +1,7 @@
 import { expect, type Page, test } from '@playwright/test';
 import {
   addQueryStep,
+  chooseDataEnvironment,
   createAccount,
   createApplication,
   createWorkspace,
@@ -115,12 +116,9 @@ test('a query is built as a flow or written as SQL, over development data', asyn
     workbench.getByRole('button', { name: 'Maximize query dock' }),
   ).toBeVisible();
   await expect(
-    workbench.getByRole('switch', { name: 'Development data' }),
+    workbench.getByRole('button', { name: /^Data environment: / }),
   ).toHaveCount(0);
-  await page
-    .getByRole('region', { name: 'Posts', exact: true })
-    .getByRole('switch', { name: 'Development data' })
-    .check();
+  await chooseDataEnvironment(page, 'Development');
   await expect(
     page.getByRole('region', { name: 'Posts', exact: true }),
   ).toBeVisible();
