@@ -5,8 +5,17 @@ import {
   useParams,
   useSearch,
 } from '@tanstack/react-router';
+import { createContext, useContext } from 'react';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
+
+/** True where the query shares a tab with the inspector and cannot grow. */
+export const QueryDockTabbedContext = createContext(false);
+
+/** Whether the query is a tab beside the inspector instead of a dock. */
+export function useQueryDockTabbed() {
+  return useContext(QueryDockTabbedContext);
+}
 
 /**
  * The variable whose query the dock shows: named by the Data screen's

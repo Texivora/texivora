@@ -130,7 +130,10 @@ import {
 } from '../../-utils/state-overrides';
 import { useAssetUpload } from '../assets/library';
 import { VariableQueryView } from '../query/variable-query-view';
-import { VariableQueryWorkbench } from '../query/workbench';
+import {
+  QueryWorkbenchSection,
+  VariableQueryWorkbench,
+} from '../query/workbench';
 import { CanvasBoundary } from './canvas/boundary';
 import {
   type DroppedImages,
@@ -1251,6 +1254,15 @@ export function PageEditorForm({
         onSubmit={(event) => {
           event.preventDefault();
           event.stopPropagation();
+
+          // A query's own buttons sit inside this form but never save the page.
+          if (
+            event.nativeEvent instanceof SubmitEvent &&
+            event.nativeEvent.submitter?.closest('[data-query-workbench]')
+          ) {
+            return;
+          }
+
           void form.handleSubmit();
         }}
       >
@@ -1540,12 +1552,9 @@ export function PageEditorForm({
                       <TabsTrigger value='inspector'>Inspector</TabsTrigger>
                     </TabsList>
                     <TabsContent value='query' className='min-h-0 flex-1'>
-                      <section
-                        aria-label='Query workbench'
-                        className='flex h-full min-h-0 flex-col bg-background'
-                      >
+                      <QueryWorkbenchSection tabbed>
                         <VariableQueryView />
-                      </section>
+                      </QueryWorkbenchSection>
                     </TabsContent>
                     <TabsContent value='inspector' className='min-h-0 flex-1'>
                       {inspectorColumn}

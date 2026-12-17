@@ -7,10 +7,16 @@ import {
 } from '@texivora/ui/components/resizable';
 import { cn } from '@texivora/ui/lib/utils';
 import { animate, useReducedMotion } from 'motion/react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { hasOpenDialog, studioKeys } from '../../../-utils/keybindings';
 import { useProjectPermission } from '../../-hooks/project-access';
-import { useQueryDock } from '../../-hooks/query-dock';
+import { QueryDockTabbedContext, useQueryDock } from '../../-hooks/query-dock';
 import { QueryView } from './query-view';
 import { VariableQueryView } from './variable-query-view';
 
@@ -66,6 +72,39 @@ export function VariableQueryWorkbench({
     <DockedWorkbench shortcut={false} panel={<VariableQueryView />}>
       {children}
     </DockedWorkbench>
+  );
+}
+
+/**
+ * Holds a query inside the page editor's form. Enter in its fields does not
+ * submit the page, and the page's submit handler ignores its buttons
+ * (`data-query-workbench`), so working on a query never saves the page.
+ * Tabbed, it cannot be maximized.
+ */
+export function QueryWorkbenchSection({
+  tabbed = false,
+  children,
+}: {
+  tabbed?: boolean;
+  children: ReactNode;
+}) {
+  function keepFromForm(event: KeyboardEvent<HTMLElement>) {
+    if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
+      event.preventDefault();
+    }
+  }
+
+  return (
+    <QueryDockTabbedContext value={tabbed}>
+      <section
+        aria-label='Query workbench'
+        data-query-workbench=''
+        className='flex h-full min-h-0 flex-col bg-background'
+        onKeyDown={keepFromForm}
+      >
+        {children}
+      </section>
+    </QueryDockTabbedContext>
   );
 }
 
@@ -169,14 +208,7 @@ function DockedWorkbench({
         className='overflow-hidden'
         inert={!dock.open}
       >
-        {present && (
-          <section
-            aria-label='Query workbench'
-            className='flex h-full min-h-0 flex-col bg-background'
-          >
-            {panel}
-          </section>
-        )}
+        {present && <QueryWorkbenchSection>{panel}</QueryWorkbenchSection>}
       </ResizablePanel>
     </ResizablePanelGroup>
   );
