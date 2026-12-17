@@ -73,7 +73,9 @@ function same(
 }
 
 /** An override without empty parts, or undefined when nothing is left. */
-function compact(override: NodeOverride): NodeOverride | undefined {
+export function compactOverride(
+  override: NodeOverride,
+): NodeOverride | undefined {
   const { layout, appearance, ...rest } = override;
   const { padding, ...layoutRest } = layout ?? {};
   const nextLayout = {
@@ -109,7 +111,7 @@ function withOverride(
  * Writes a layout change as an override, field by field and padding side by
  * side. Fields the change left alone keep the override they had.
  */
-function layoutChange(
+export function layoutChange(
   override: LayoutOverride | undefined,
   shown: Layout,
   next: Layout,
@@ -156,13 +158,13 @@ function layoutChange(
  * becomes its cleared value; one without such a value cannot be cleared in
  * only one class, unless a text style now replaces it.
  */
-function appearanceChange(
+export function appearanceChange(
   node: PageNode,
   override: PageAppearance | undefined,
   shown: PageAppearance | undefined,
   next: PageAppearance | undefined,
   from: PageAppearance | undefined,
-  size: SizeClass,
+  scope: string,
 ): PageAppearance | string {
   const result: Record<string, unknown> = { ...override };
   const keys = new Set([
@@ -185,7 +187,7 @@ function appearanceChange(
       value = clearedValue(node, key);
 
       if (value === undefined) {
-        return `This can't be cleared on ${sizeClassLabels[size]} only. Choose a value instead.`;
+        return `This can't be cleared ${scope} only. Choose a value instead.`;
       }
     }
 
@@ -322,7 +324,7 @@ function writeNode(
       shown.appearance,
       next.appearance,
       from.appearance,
-      size,
+      `on ${sizeClassLabels[size]}`,
     );
 
     if (typeof appearance === 'string') {
@@ -333,10 +335,14 @@ function writeNode(
   }
 
   // Drop the classes the cleanup left empty.
-  const result = withOverride(node, size, compact(override as NodeOverride));
+  const result = withOverride(
+    node,
+    size,
+    compactOverride(override as NodeOverride),
+  );
   const overrides = Object.fromEntries(
     Object.entries(result.overrides ?? {}).flatMap(([key, value]) => {
-      const kept = value && compact(value);
+      const kept = value && compactOverride(value);
 
       return kept ? [[key, kept]] : [];
     }),
@@ -434,7 +440,11 @@ export function resetOverride(
         delete override[field];
       }
 
-      return withOverride(node, size, compact(override as NodeOverride));
+      return withOverride(
+        node,
+        size,
+        compactOverride(override as NodeOverride),
+      );
     }),
   };
 }
@@ -477,7 +487,11 @@ export function setHidden(
         override.hidden = hidden;
       }
 
-      return withOverride(node, size, compact(override as NodeOverride));
+      return withOverride(
+        node,
+        size,
+        compactOverride(override as NodeOverride),
+      );
     }),
   };
 }
@@ -569,7 +583,11 @@ export function keepOwnValues(
         }
       }
 
-      return withOverride(node, size, compact(override as NodeOverride));
+      return withOverride(
+        node,
+        size,
+        compactOverride(override as NodeOverride),
+      );
     }),
   };
 }

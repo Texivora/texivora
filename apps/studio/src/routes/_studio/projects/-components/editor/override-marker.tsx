@@ -30,7 +30,7 @@ const SizeClassContext = createContext<InspectorSizeClass | undefined>(
   undefined,
 );
 
-const groupLabels: Record<OverrideGroup, string> = {
+export const groupLabels: Record<OverrideGroup, string> = {
   size: 'Size',
   position: 'Position',
   layout: 'Layout',

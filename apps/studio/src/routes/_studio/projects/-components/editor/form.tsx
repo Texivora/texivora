@@ -116,6 +116,10 @@ import {
 } from '../../-utils/size-overrides';
 import { previewDocument, sizeClassLabels } from '../../-utils/size-preview';
 import { splitSearch } from '../../-utils/split';
+import {
+  editInElementState,
+  previewElementState,
+} from '../../-utils/state-overrides';
 import { useAssetUpload } from '../assets/library';
 import { CanvasBoundary } from './canvas/boundary';
 import {
@@ -137,6 +141,9 @@ import {
 import { PageSwitcher } from './page-switcher';
 import { SelectionInspector } from './selection';
 import { Shortcut } from './shortcut';
+import { ElementStates } from './states/inspector';
+import { useStatePreview } from './states/preview';
+import { StateSwitcher } from './states/switcher';
 import { ToolButton } from './tool-button';
 import { EditorToolbar } from './toolbar';
 import { EditorVariables } from './variables/panel';
@@ -370,11 +377,20 @@ export function PageEditorForm({
 
   // The page as saved in the form, with every size class's overrides.
   const source = useStore(form.store, (state) => state.values.document);
-  // The page as it looks in the size class being edited. Everything edits
-  // this, and update writes the changes back to the source.
-  const document = useMemo(
+  // The page as it looks in the size class being edited.
+  const sized = useMemo(
     () => previewDocument(source, sizes.size, sizes.base, sizes.theme),
     [source, sizes.size, sizes.base, sizes.theme],
+  );
+  const statePreview = useStatePreview();
+  // Designing an element's state edits its overrides; Ready edits the page.
+  const designing =
+    statePreview && statePreview.state !== 'ready' ? statePreview : undefined;
+  // The page as it looks in the size class and state being edited.
+  // Everything edits this, and update writes the changes back to the source.
+  const document = useMemo(
+    () => previewElementState(sized, designing),
+    [sized, designing],
   );
   const [pendingDelete, setPendingDelete] = useState<string[] | null>(null);
   const values = useStore(form.store, (state) => state.values);
@@ -403,14 +419,22 @@ export function PageEditorForm({
 
   /** Applies a change made to the page as this size class shows it. */
   function update(value: PageDocument) {
-    const written = editInSizeClass(
-      source,
-      document,
-      fitCombinedShapes(value),
-      sizes.size,
-      sizes.base,
-      sizes.theme,
-    );
+    const written = designing
+      ? editInElementState(
+          source,
+          sized,
+          document,
+          fitCombinedShapes(value),
+          designing,
+        )
+      : editInSizeClass(
+          source,
+          document,
+          fitCombinedShapes(value),
+          sizes.size,
+          sizes.base,
+          sizes.theme,
+        );
 
     if (!written.document) {
       setError(written.error);
@@ -1070,6 +1094,16 @@ export function PageEditorForm({
     arrangeable,
     onAction: action,
     onPageChange: (next) => update(next),
+    // States belong to the element in every size class and state, so they
+    // change the saved page directly.
+    states: sourceSelected && (
+      <ElementStates
+        key={`states-${sourceSelected.id}`}
+        node={sourceSelected}
+        document={source}
+        onChange={commit}
+      />
+    ),
     onChange: (node) => update(resizeCombinedShape(document, node)),
     onLayoutDirection: (direction) =>
       update(
@@ -1195,6 +1229,11 @@ export function PageEditorForm({
               />
               <EditorVariables />
             </>
+          </StudioHeaderSlot>
+        )}
+        {!preview && (
+          <StudioHeaderSlot name='actions'>
+            <StateSwitcher document={source} />
           </StudioHeaderSlot>
         )}
         <StudioHeaderSlot name='save'>
