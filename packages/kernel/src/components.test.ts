@@ -235,6 +235,35 @@ describe('copies', () => {
     expect(shown(expanded, 'only-title')).toMatchObject({ text: 'Untitled' });
   });
 
+  it('keep their design’s size-class looks under their own', () => {
+    const { component } = cardComponent();
+    const phone: Component = {
+      ...component,
+      design: {
+        ...component.design,
+        nodes: component.design.nodes.map((node) =>
+          node.parentId === null
+            ? {
+                ...node,
+                overrides: { compact: { appearance: { borderWidth: 4 } } },
+              }
+            : node,
+        ),
+      },
+    };
+    const expanded = expandCopies(
+      page({
+        ...copy('sized', {}),
+        overrides: { compact: { width: { mode: 'fill' } } },
+      }),
+      [phone],
+    );
+
+    expect(shown(expanded, 'sized')?.overrides).toEqual({
+      compact: { width: { mode: 'fill' }, appearance: { borderWidth: 4 } },
+    });
+  });
+
   it('keep their own size and place', () => {
     const { component } = cardComponent();
     const expanded = expandCopies(
@@ -263,6 +292,25 @@ describe('copies', () => {
 });
 
 describe('components document', () => {
+  it('refuses a link default that is not an http address', () => {
+    const { component } = cardComponent();
+    const scripted: Component = {
+      ...component,
+      props: component.props.map((prop) =>
+        prop.kind === 'link'
+          ? { ...prop, default: { type: 'url', url: 'javascript:alert(1)' } }
+          : prop,
+      ),
+    };
+
+    expect(
+      componentsDocument.safeParse({
+        ...createComponentsDocument(),
+        components: [scripted],
+      }).success,
+    ).toBe(false);
+  });
+
   it('accepts a component with bound props', () => {
     const { component } = cardComponent();
 
@@ -340,7 +388,7 @@ describe('components document', () => {
     expect(appComponents(document, otherApp)).toHaveLength(0);
   });
 
-  it('keeps a component in its first app when every app of it is gone', () => {
+  it('keeps only the apps the project has in scopes', () => {
     const { component } = cardComponent();
     const kept = keepComponentScopes(
       {

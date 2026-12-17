@@ -2,6 +2,7 @@ import { z } from 'zod';
 import {
   type CopyNode,
   type LinkValue,
+  linkValue,
   type PageDocument,
   type PageNode,
   type PropValue,
@@ -46,11 +47,6 @@ export const componentScope = z
   .object({ apps: z.array(z.uuid()).min(1).max(50) })
   .strict();
 
-const linkDefault = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('url'), url: z.string() }).strict(),
-  z.object({ type: z.literal('asset'), assetId: z.uuid() }).strict(),
-]);
-
 /**
  * A value each copy gives the component: text, a link that an image draws
  * or an action opens, or whether part of the design shows.
@@ -69,7 +65,7 @@ export const componentProp = z.discriminatedUnion('kind', [
       id: propId,
       name: componentName,
       kind: z.literal('link'),
-      default: linkDefault.nullable(),
+      default: linkValue.nullable(),
     })
     .strict(),
   z
@@ -215,9 +211,7 @@ function nestingIssue(components: readonly Component[]) {
     );
   }
 
-  return components.some(
-    (item) => depth(item.id, new Set()) > maximumNesting + 1,
-  );
+  return components.some((item) => depth(item.id, new Set()) > maximumNesting);
 }
 
 /**
@@ -261,8 +255,8 @@ export function appComponents(document: ComponentsDocument, partId: string) {
 }
 
 /**
- * The document without apps the project no longer has. A component left in
- * no app keeps the app it was made in, so it is never lost.
+ * The document without apps the project does not have. A component left in
+ * none is offered nowhere, so the server refuses such a save.
  */
 export function keepComponentScopes(
   document: ComponentsDocument,
@@ -273,10 +267,7 @@ export function keepComponentScopes(
     components: document.components.map((item) => {
       const kept = item.scope.apps.filter((app) => apps.has(app));
 
-      return {
-        ...item,
-        scope: { apps: kept.length > 0 ? kept : item.scope.apps.slice(0, 1) },
-      };
+      return { ...item, scope: { apps: kept } };
     }),
   };
 }
@@ -439,7 +430,7 @@ export function expandCopy(
     showIn: copy.showIn,
     states: [...(copy.states ?? []), ...(shownRoot.states ?? [])],
     stateOverrides: { ...shownRoot.stateOverrides, ...copy.stateOverrides },
-    overrides: copy.overrides,
+    overrides: mergedOverrides(shownRoot.overrides, copy.overrides),
   } as PageNode;
 
   return {
@@ -448,6 +439,36 @@ export function expandCopy(
       .filter((node) => node.parentId !== null)
       .map((node) => moved(node)),
   };
+}
+
+/**
+ * A copy's size-class changes over its design root's: the design's layout
+ * and look, then the copy's own size, place and look.
+ */
+function mergedOverrides(
+  design: PageNode['overrides'],
+  copy: PageNode['overrides'],
+): PageNode['overrides'] {
+  const sizes = ['compact', 'medium', 'expanded'] as const;
+  const merged = Object.fromEntries(
+    sizes.flatMap((size) => {
+      const own = design?.[size];
+      const placed = copy?.[size];
+
+      if (!own && !placed) {
+        return [];
+      }
+
+      const appearance =
+        own?.appearance || placed?.appearance
+          ? { ...own?.appearance, ...placed?.appearance }
+          : undefined;
+
+      return [[size, { ...own, ...placed, ...(appearance && { appearance }) }]];
+    }),
+  );
+
+  return Object.keys(merged).length > 0 ? merged : undefined;
 }
 
 /**
