@@ -95,3 +95,16 @@ export function withTemplate<Node extends WordedNode>(
     ...(Object.keys(links).length > 0 && { links }),
   } as Node;
 }
+
+/** Keeps each linked value as the words it shows now, and links nothing. */
+export function unlinkTemplate<Node extends WordedNode>(
+  node: Node,
+  words: (link: ValueLink) => string | undefined,
+) {
+  return withTemplate(
+    node,
+    editedTemplate(node).map((part) =>
+      typeof part === 'string' ? part : (words(part) ?? ''),
+    ),
+  );
+}

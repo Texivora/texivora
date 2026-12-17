@@ -506,3 +506,15 @@ export function useLinkedValue(link: ValueLink) {
 export function usePlaceholders() {
   return use(CanvasDataContext).placeholders;
 }
+
+/**
+ * Reads linked values as the canvas shows them now, so unlinking keeps
+ * what the builder sees. Nothing is read in the Placeholders view.
+ */
+export function useValueWords() {
+  const data = use(CanvasDataContext);
+  const rows = use(CanvasRowsContext);
+
+  return (link: ValueLink) =>
+    data.placeholders ? undefined : linkedText(data, rows, link);
+}

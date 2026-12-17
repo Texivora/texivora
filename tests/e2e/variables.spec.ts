@@ -94,6 +94,16 @@ test('a scoped variable links text, formats its value, and keeps the placeholder
   await expect(
     canvas.getByText('Hello ADA LOVELACE! Bye', { exact: true }),
   ).toBeVisible();
+  // Unlinking keeps the words the values show.
+  await canvas.locator('[data-element-type="text"]').click();
+  await page
+    .getByRole('toolbar', { name: 'Element actions', exact: true })
+    .getByRole('button', { name: 'Unlink values', exact: true })
+    .click();
+  await expect(canvas.locator('[data-value-chip]')).toHaveCount(0);
+  await expect(
+    canvas.getByText('Hello ADA LOVELACE! Bye', { exact: true }),
+  ).toBeVisible();
 });
 
 test('a list variable creates editable template content and follows its query beside the page', async ({

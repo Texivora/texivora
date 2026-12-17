@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import {
   insertValue,
   tidyTemplate,
+  unlinkTemplate,
   withTemplate,
 } from '../src/routes/_studio/projects/-utils/text-template';
 
@@ -66,5 +67,15 @@ describe('linked text', () => {
 
     expect(plain.text).toBe('Hi there');
     expect(plain.links).toBeUndefined();
+  });
+
+  it('keeps the words values show when it is unlinked', () => {
+    const node = text('Placeholder', { text: ['By ', author, ' on ', title] });
+    const unlinked = unlinkTemplate(node, (link) =>
+      link.column === 'author' ? 'Ada' : undefined,
+    );
+
+    expect(unlinked.text).toBe('By Ada on ');
+    expect(unlinked.links).toBeUndefined();
   });
 });

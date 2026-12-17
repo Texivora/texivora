@@ -7,7 +7,7 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from '@texivora/ui/components/popover';
-import { ChevronDown, Trash2 } from 'lucide-react';
+import { ChevronDown, Trash2, Unlink } from 'lucide-react';
 import { useLinkableVariables } from '../../../-hooks/linkable-variables';
 import {
   editedTemplate,
@@ -57,7 +57,8 @@ function ValueChip({
   onChange,
 }: {
   link: ValueLink;
-  onChange: (link: ValueLink | undefined) => void;
+  /** A value, words in its place, or nothing. */
+  onChange: (part: ValueLink | string | undefined) => void;
 }) {
   const { column, text } = useLinkedValue(link);
   const variables = useLinkableVariables();
@@ -79,8 +80,18 @@ function ValueChip({
         </Button>
       </PopoverTrigger>
       <PopoverContent align='start' className='w-56 gap-2 p-3 text-xs'>
-        <PopoverHeader>
+        <PopoverHeader className='flex-row items-center justify-between'>
           <PopoverTitle className='text-xs'>Linked value</PopoverTitle>
+          <Button
+            type='button'
+            variant='ghost'
+            size='icon-xs'
+            aria-label='Unlink value'
+            title='Unlink, keeping the words it shows'
+            onClick={() => onChange(text ?? '')}
+          >
+            <Unlink />
+          </Button>
         </PopoverHeader>
         <VariablePicker
           label='Change value'

@@ -18,11 +18,13 @@ import {
   TooltipTrigger,
 } from '@texivora/ui/components/tooltip';
 import { cn } from '@texivora/ui/lib/utils';
-import { Braces, Image, Repeat, TextQuote } from 'lucide-react';
+import { Braces, Image, Repeat, TextQuote, Unlink } from 'lucide-react';
 import type { ComponentProps } from 'react';
+import { z } from 'zod';
 import { useLinkableVariables } from '../../-hooks/linkable-variables';
-import { insertValue } from '../../-utils/text-template';
+import { insertValue, unlinkTemplate } from '../../-utils/text-template';
 import { useTextCaret } from './canvas/caret';
+import { useValueWords } from './canvas/data';
 import { VariablePicker } from './links/variable-picker';
 
 /** The element's box on the screen, read again as the canvas moves. */
@@ -44,6 +46,7 @@ export function ElementActionBar({
   onChange: (node: PageNode) => void;
 }) {
   const caret = useTextCaret();
+  const words = useValueWords();
   const worded =
     node.type === 'text' ||
     (node.type === 'rectangle' && !node.isGroup && !node.operation);
@@ -113,10 +116,40 @@ export function ElementActionBar({
             </VariablePicker>
           </>
         )}
+        {worded && node.links?.text && (
+          <BarButton
+            label='Unlink values'
+            onClick={() => onChange(unlinkTemplate(node, words))}
+          >
+            <Unlink />
+          </BarButton>
+        )}
+        {node.type === 'image' && (node.links?.image || node.links?.alt) && (
+          <BarButton
+            label='Unlink image'
+            onClick={() => {
+              const { image, alt, ...links } = node.links ?? {};
+              const asset = assetId.safeParse(image && words(image));
+              const description = alt && words(alt);
+
+              onChange({
+                ...node,
+                ...(asset.success && { assetId: asset.data }),
+                ...(description !== undefined && { alt: description }),
+                links,
+              });
+            }}
+          >
+            <Unlink />
+          </BarButton>
+        )}
       </PopoverContent>
     </Popover>
   );
 }
+
+/** The ID an image's linked value holds, kept when it is unlinked. */
+const assetId = z.uuid();
 
 /** One icon of the bar, named by its tooltip; filled while it links data. */
 function BarButton({
