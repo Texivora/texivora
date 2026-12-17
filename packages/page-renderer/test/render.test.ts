@@ -276,3 +276,44 @@ it('insets stretched elements from each side, and older ones evenly', () => {
   expect(css).toMatch(/\.e0\{[^}]*display:flex;flex-direction:column/);
   expect(css).toMatch(/\.c0\{[^}]*flex:1 0 auto/);
 });
+
+describe('element states', () => {
+  it('publishes the Ready design without what only other states show', () => {
+    const page = createPageDocument();
+    const root = page.nodes[0]!;
+    const document: PageDocument = {
+      ...page,
+      nodes: [
+        {
+          ...root,
+          states: [{ id: 'loading', kind: 'loading', name: 'Loading' }],
+          stateOverrides: { loading: { appearance: { opacity: 0.5 } } },
+        },
+        {
+          id: 'badge',
+          parentId: root.id,
+          type: 'text',
+          variant: 'paragraph',
+          text: 'Only while loading',
+          width: { mode: 'hug' },
+          height: { mode: 'hug' },
+          showIn: { owner: root.id, states: ['loading'] },
+        },
+        {
+          id: 'title',
+          parentId: root.id,
+          type: 'text',
+          variant: 'paragraph',
+          text: 'Always here',
+          width: { mode: 'hug' },
+          height: { mode: 'hug' },
+        },
+      ],
+    };
+
+    const { html } = renderPage(document);
+
+    expect(html).toContain('Always here');
+    expect(html).not.toContain('Only while loading');
+  });
+});

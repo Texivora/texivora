@@ -133,7 +133,9 @@ export {
 } from './page-links';
 export {
   type ActiveState,
+  applyStateOverrides,
   type ResolvedStates,
+  readyPageDocument,
   removeElementState,
   requiredVariable,
   resolvePageStates,
@@ -183,8 +185,10 @@ export {
   pageSize,
   placedGeometry,
   readPageDocument,
+  type StateOverride,
   shapeOperation,
   stateId,
+  stateOverride,
   supportsPages,
   treeOrder,
   withPageFrame,

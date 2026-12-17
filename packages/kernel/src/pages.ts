@@ -170,6 +170,14 @@ export const nodeOverride = z
   })
   .strict();
 
+/**
+ * What a state changes about an element: a size class's fields, and `flow`,
+ * which lets an element placed freely in the base design flow in a stack.
+ */
+export const stateOverride = nodeOverride
+  .extend({ flow: z.literal(true).optional() })
+  .strict();
+
 export const stateId = nodeId;
 export const builtinState = z.enum(['loading', 'error', 'notFound', 'empty']);
 export const elementState = z.discriminatedUnion('kind', [
@@ -203,7 +211,7 @@ const base = {
   /** Hidden elements take no space. */
   hidden: z.boolean().optional(),
   states: z.array(elementState).max(16).optional(),
-  stateOverrides: z.record(stateId, nodeOverride).optional(),
+  stateOverrides: z.record(stateId, stateOverride).optional(),
   showIn: z
     .object({ owner: nodeId, states: z.array(stateId).min(1).max(17) })
     .strict()
@@ -356,6 +364,13 @@ export const currentPageDocument = z
 
         if (issue) {
           context.addIssue({ code: 'custom', message: issue });
+        }
+
+        if (override.flow && override.position) {
+          context.addIssue({
+            code: 'custom',
+            message: 'An element either flows or is placed in a state.',
+          });
         }
       }
 
@@ -512,6 +527,7 @@ export type ShapeOperation = z.infer<typeof shapeOperation>;
 export type ImageFit = z.infer<typeof imageFit>;
 export type ImageNode = Extract<PageNode, { type: 'image' }>;
 export type ElementState = z.infer<typeof elementState>;
+export type StateOverride = z.infer<typeof stateOverride>;
 export type BuiltinState = z.infer<typeof builtinState>;
 
 /** The library images a page shows, each once. */

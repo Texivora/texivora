@@ -194,8 +194,12 @@ export function resolvePageStates(
   return { active, fallback };
 }
 
-/** State overrides are applied after size classes, outer element first. */
-export function resolveStateNode(
+/**
+ * An element with the overrides of the states it and its parents are in,
+ * applied after size classes, outer element first. Show in is left to
+ * `resolveStateNode`.
+ */
+export function applyStateOverrides(
   document: PageDocument,
   node: PageNode,
   states: ResolvedStates,
@@ -215,9 +219,26 @@ export function resolveStateNode(
     const override = node.stateOverrides?.[id];
 
     if (override) {
-      shown = applyNodeOverride(shown, override);
+      const { flow, ...fields } = override;
+      shown = applyNodeOverride(shown, fields);
+
+      if (flow) {
+        const { position: _position, ...flowing } = shown;
+        shown = flowing as PageNode;
+      }
     }
   }
+
+  return shown;
+}
+
+/** An element as its states show it: their overrides, then Show in. */
+export function resolveStateNode(
+  document: PageDocument,
+  node: PageNode,
+  states: ResolvedStates,
+): PageNode {
+  let shown = applyStateOverrides(document, node, states);
 
   if (
     node.showIn &&
@@ -253,5 +274,32 @@ export function removeElementState(
         ...(showIn && kept?.length && { showIn: { ...showIn, states: kept } }),
       } as PageNode;
     }),
+  };
+}
+
+/**
+ * The page as every element's Ready state shows it, without what only
+ * other states show. Static releases render this until published pages
+ * resolve states from data.
+ */
+export function readyPageDocument(document: PageDocument): PageDocument {
+  const left = new Set<string>();
+
+  for (const node of treeOrder(document.nodes)) {
+    if (
+      left.has(node.parentId ?? '') ||
+      (node.showIn && !node.showIn.states.includes('ready'))
+    ) {
+      left.add(node.id);
+    }
+  }
+
+  if (left.size === 0) {
+    return document;
+  }
+
+  return {
+    ...document,
+    nodes: document.nodes.filter((node) => !left.has(node.id)),
   };
 }
