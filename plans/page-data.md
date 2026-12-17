@@ -11,7 +11,7 @@ A first attempt at step 4 put a repeat and field bindings straight on elements. 
 
 A builder creates a variable from a data source, shapes it with a query written in SQL or built without code, and links it to elements, choosing how each value is shown.
 - **Scope:** a variable is available to the pages, apps or whole project its scope names.
-- **Data:** the builder always works with development data, and the canvas can follow a query while it is being edited. Published sites show live data and follow it as it changes.
+- **Data:** the canvas uses development data and follows applied query edits. The Data query editor follows the Data screen's selected Live or Development environment. Published sites show live data and follow it as it changes.
 - **States:** any element can have states, built in or custom, designed on the canvas and shown when their conditions hold.
 - **Loading:** how each variable loads on a published site is chosen automatically, and the builder can change it.
 
@@ -52,7 +52,7 @@ A builder creates a variable from a data source, shapes it with a query written 
 4. **Development and live data are separate.**
    - Development data is for designing: samples made from the fields, free to wipe, and **Copy live data**, which replaces it with copies of the live items' drafts. Owners and designers use both; they already read live drafts.
    - Live data is the real content. Items keep their draft and published values for the content workflow.
-   - The builder, meaning the canvas and the query editor, always shows development data. Live data is read and edited only on the Data screen, where Editors work.
+   - The canvas always shows development data. The Data screen's read-only query editor follows its Live/Development switch, while canvas previews remain on development data. Query previews still require design permission; live queries read the same drafts as collection browsing. Editors work with live items on the Data screen.
    - Development and live data share one set of fields, so a field change applies to both at once. That is safe because fields only move forward (decision 8) and each release pins the fields it was published with. A change that does not fit the live data, such as a changed type, shows what it affects before it is saved. A separate copy of the fields for live data would double every check, make copying live data convert between two sets of fields, and compile queries against different fields in each environment.
 5. **Apply live edits is a switch in the query editor.**
    - **On** (the default): the results and the canvas follow the query as it is edited, after a short pause. While the query has an error, they keep the last result that worked.
@@ -186,7 +186,7 @@ The Visual tab draws the query as a flow chart, top to bottom, laid out automati
 - **Changing an earlier step** checks the steps after it. A step that no longer fits, such as a filter on a column a new Columns step dropped, turns red with what to fix, instead of being removed.
 - **The last node is the result.** It shows the variable's type, such as "List of Posts, 5 columns" or "One Post".
 - **SQL and the flow are one query.** The flow writes SQL in the order above. SQL that fits that shape, one `SELECT` with these clauses, opens as a flow, and anything else opens read-only with a note that it was edited in code.
-- **Drawing:** the chart uses React Flow (`@xyflow/react`) with an automatic layout library such as dagre or ELK, chosen in step 4. Mermaid itself only draws diagrams from text and cannot be edited, so it is the look, not the tool.
+- **Drawing:** the chart uses React Flow (`@xyflow/react`) and dagre. Selecting a node animates it into a larger inline editor and brings it into view at a readable scale. Collapsing it restores the overview. Mermaid is a visual reference, not the editor engine.
 - **State conditions** use the Filter step's condition editor, with the same narrowing.
 
 ### States
@@ -275,7 +275,7 @@ Each step is one pull request in a stack, and each leaves main deployable.
 - **Query check tests.** Rejected: writes, `PRAGMA`, `ATTACH`, unknown tables and functions, another project's collection IDs, and several statements. A visual query turned into SQL and back gives the same query. Conditions are checked the same way.
 - **Cross-project tests.** A query cannot read another project's data, in either environment. The sites Worker runs only queries its release stores.
 - **Environment tests.**
-  - The builder never reads live data.
+  - Canvas previews never read live data. Data query previews read only the chosen environment and clear retained rows when that environment changes.
   - Development edits never reach a live site.
   - Unpublished live items never reach one either.
   - A live item published on the Data screen updates the site at once.

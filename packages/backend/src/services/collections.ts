@@ -44,6 +44,7 @@ import {
   retiredCollectionFields,
   retiredValues,
   retireFields,
+  sampleItemAmount,
   sampleItemCount,
   sampleItemValues,
   slugFromName,
@@ -298,10 +299,14 @@ function exampleText(value: unknown) {
  * Made-up development items for a collection's fields, each at an address
  * free of `taken`.
  */
-function sampleItems(fields: CollectionFields, taken: ReadonlySet<string>) {
+function sampleItems(
+  fields: CollectionFields,
+  taken: ReadonlySet<string>,
+  count = sampleItemCount,
+) {
   const used = new Set(taken);
 
-  return sampleItemValues(fields).map((values) => {
+  return sampleItemValues(fields, count).map((values) => {
     const slug = freeSlug(itemSlugBase(fields, values), used);
 
     used.add(slug);
@@ -1855,7 +1860,9 @@ const makeCollections = Effect.gen(function* () {
     projectId: string,
     partId: string,
     collectionId: string,
+    count = sampleItemCount,
   ) {
+    const amount = yield* parseInput(sampleItemAmount, count);
     const { project, actor, collection, authorized } = yield* itemScope(
       projectId,
       partId,
@@ -1878,6 +1885,7 @@ const makeCollections = Effect.gen(function* () {
     const samples = sampleItems(
       collection.fields,
       new Set(taken.map((row) => row.slug)),
+      amount,
     );
     const slugsFree = sql.join(
       samples.map((sample) =>
@@ -1885,7 +1893,7 @@ const makeCollections = Effect.gen(function* () {
       ),
       sql` AND `,
     );
-    const belowLimit = roomFor(collectionId, 'development', sampleItemCount);
+    const belowLimit = roomFor(collectionId, 'development', amount);
 
     yield* database
       .commit(

@@ -12,7 +12,6 @@ const renderData = renderProjectPane.forResource('data');
 const dataSearch = z.object({
   ...querySearch.shape,
   queryDock: z.enum(['open', 'full']).optional().catch(undefined),
-  queryHeight: z.number().min(20).max(80).optional().catch(undefined),
   /** Development data, which only owners and designers see; live otherwise. */
   env: z.enum(['development']).optional().catch(undefined),
   /** The item open in its form, or `new` while one is being added. */

@@ -8,7 +8,7 @@ import {
 } from '@texivora/queries';
 import { Button } from '@texivora/ui/components/button';
 import { cn } from '@texivora/ui/lib/utils';
-import { Trash2 } from 'lucide-react';
+import { Minimize2, Trash2 } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { useCollections } from '../../-hooks/collections';
 import { useQueryView } from '../../-hooks/query-view';
@@ -28,7 +28,7 @@ export function StepPanelFrame({
   return (
     <aside
       className={cn(
-        'nodrag nopan nowheel flex max-h-[min(60dvh,32rem)] w-[22rem] max-w-[80vw] flex-col gap-4 overflow-auto rounded-xl border bg-card p-4 shadow-lg',
+        'nodrag nopan nowheel flex w-full min-w-0 flex-col gap-4 bg-card p-4 text-foreground',
         className,
       )}
       {...props}
@@ -78,7 +78,19 @@ export function StepPanel() {
   if (!step) {
     return (
       <StepPanelFrame aria-label='Result'>
-        <h3 className='text-sm font-semibold'>Result</h3>
+        <header className='flex items-center gap-2'>
+          <h3 className='text-sm font-semibold'>Result</h3>
+          <Button
+            type='button'
+            size='icon-xs'
+            variant='ghost'
+            aria-label='Collapse query node'
+            className='ml-auto'
+            onClick={() => view.change({ step: undefined })}
+          >
+            <Minimize2 />
+          </Button>
+        </header>
         <p className='text-sm'>{resultWords(flow, collections)}</p>
         <p className='text-sm text-muted-foreground'>
           Select a step to change it. Its rows show beside the query.
@@ -93,8 +105,18 @@ export function StepPanel() {
 
   return (
     <StepPanelFrame aria-label={stepTitle(step)}>
-      <header className='flex items-center gap-2'>
+      <header className='sticky top-0 z-10 flex items-center gap-2 bg-card'>
         <h3 className='text-sm font-semibold'>{stepTitle(step)}</h3>
+        <Button
+          type='button'
+          size='icon-xs'
+          variant='ghost'
+          aria-label='Collapse query node'
+          className='ml-auto'
+          onClick={() => view.change({ step: undefined })}
+        >
+          <Minimize2 />
+        </Button>
         {step.kind !== 'source' && (
           <Button
             size='sm'

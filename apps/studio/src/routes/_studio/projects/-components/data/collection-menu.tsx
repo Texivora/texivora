@@ -15,9 +15,18 @@ import {
   ContextMenuTrigger,
 } from '@texivora/ui/components/context-menu';
 import { Input } from '@texivora/ui/components/input';
-import { cn } from '@texivora/ui/lib/utils';
+import {
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+} from '@texivora/ui/components/sidebar';
 import {
   Check,
+  PanelBottomClose,
+  PanelBottomOpen,
   Pencil,
   Plus,
   Settings2,
@@ -37,7 +46,7 @@ import {
   type ProjectCollection,
   saveCollectionMutationOptions,
 } from '../../-utils/collections';
-import { CollectionNav, CollectionNavList } from './layout';
+import { CollectionNav } from './layout';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
@@ -148,12 +157,7 @@ function CollectionEntry({
   return (
     <ContextMenu onOpenChange={() => setConfirming(false)}>
       <ContextMenuTrigger asChild>
-        <Button
-          asChild
-          size='sm'
-          variant='ghost'
-          className={cn('w-full justify-start', shown && 'bg-accent')}
-        >
+        <SidebarMenuButton asChild isActive={shown}>
           <Link
             from='/projects/$projectId/data'
             to='/projects/$projectId/data/$collectionId'
@@ -164,7 +168,7 @@ function CollectionEntry({
             <Table2 className='size-4' />
             <span className='truncate'>{collection.name}</span>
           </Link>
-        </Button>
+        </SidebarMenuButton>
       </ContextMenuTrigger>
       <ContextMenuContent
         onCloseAutoFocus={(event) => {
@@ -251,28 +255,59 @@ function QueryEntry() {
     from: '/_studio/projects/$projectId/data/query',
     shouldThrow: false,
   });
+  const variable = useMatch({
+    from: '/_studio/projects/$projectId/data/variables/$variableId',
+    shouldThrow: false,
+  });
+  const open = Boolean(querying || variable || queryDock);
+  const { projectId } = projectRoute.useParams();
+
+  function toggle() {
+    if (open && (querying || variable)) {
+      void navigate({
+        from: '/projects/$projectId/data',
+        to: '/projects/$projectId/data',
+        params: { projectId },
+        search: (previous) => ({
+          ...previous,
+          queryDock: undefined,
+          step: undefined,
+        }),
+      });
+    } else {
+      void navigate({
+        to: '.',
+        resetScroll: false,
+        search: (previous) => ({
+          ...previous,
+          queryDock: open ? undefined : 'open',
+        }),
+      });
+    }
+  }
 
   if (!canDesign) {
     return null;
   }
 
   return (
-    <Button
-      size='sm'
-      variant='ghost'
-      className={cn('justify-start', (querying || queryDock) && 'bg-accent')}
-      aria-expanded={Boolean(querying || queryDock)}
-      onClick={() =>
-        void navigate({
-          to: '.',
-          resetScroll: false,
-          search: (previous) => ({ ...previous, queryDock: 'open' }),
-        })
-      }
-    >
+    <SidebarMenuButton isActive={open} aria-expanded={open} onClick={toggle}>
       <Workflow className='size-4' />
       Query
-    </Button>
+      {open ? (
+        <PanelBottomClose
+          className='ml-auto'
+          aria-hidden
+          data-slot='query-panel-close'
+        />
+      ) : (
+        <PanelBottomOpen
+          className='ml-auto'
+          aria-hidden
+          data-slot='query-panel-open'
+        />
+      )}
+    </SidebarMenuButton>
   );
 }
 
@@ -289,38 +324,49 @@ export function CollectionMenu({
 
   return (
     <CollectionNav aria-label='Collections'>
-      <CollectionNavList>
-        {collections.map((collection) => (
-          <li key={collection.id}>
-            {renaming === collection.id ? (
-              <CollectionRename
-                collection={collection}
-                onDone={() => setRenaming(undefined)}
-              />
-            ) : (
-              <CollectionEntry
-                collection={collection}
-                shown={collection.id === shown?.id}
-                onRename={() => setRenaming(collection.id)}
-              />
-            )}
-          </li>
-        ))}
-      </CollectionNavList>
-      <QueryEntry />
-      {canDesign && (
-        <Button
-          asChild
-          size='sm'
-          variant='ghost'
-          className='justify-start text-muted-foreground'
-        >
-          <Link to='.' search={(previous) => ({ ...previous, fields: 'new' })}>
-            <Plus className='size-4' />
-            New collection
-          </Link>
-        </Button>
-      )}
+      <SidebarContent>
+        <SidebarGroup>
+          <SidebarMenu>
+            {collections.map((collection) => (
+              <SidebarMenuItem key={collection.id}>
+                {renaming === collection.id ? (
+                  <CollectionRename
+                    collection={collection}
+                    onDone={() => setRenaming(undefined)}
+                  />
+                ) : (
+                  <CollectionEntry
+                    collection={collection}
+                    shown={collection.id === shown?.id}
+                    onRename={() => setRenaming(collection.id)}
+                  />
+                )}
+              </SidebarMenuItem>
+            ))}
+          </SidebarMenu>
+          {canDesign && (
+            <SidebarMenuButton
+              asChild
+              className='justify-start text-muted-foreground'
+            >
+              <Link
+                to='.'
+                search={(previous) => ({ ...previous, fields: 'new' })}
+              >
+                <Plus className='size-4' />
+                New collection
+              </Link>
+            </SidebarMenuButton>
+          )}
+        </SidebarGroup>
+      </SidebarContent>
+      <SidebarFooter className='border-t'>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <QueryEntry />
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
     </CollectionNav>
   );
 }

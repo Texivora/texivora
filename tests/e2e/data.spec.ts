@@ -114,7 +114,7 @@ test('an owner creates a collection, writes items and publishes one', async ({
   await expect(page).toHaveURL(/q=hello/);
   await expect(rows).toHaveCount(2);
   await posts.getByRole('searchbox', { name: 'Search Posts' }).fill('nothing');
-  await expect(table.getByText('No items match “nothing”.')).toBeVisible();
+  await expect(posts.getByText('No items match “nothing”.')).toBeVisible();
   await posts.getByRole('searchbox', { name: 'Search Posts' }).fill('');
   await expect(rows).toHaveCount(3);
 

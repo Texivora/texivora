@@ -15,8 +15,10 @@ import {
 import { Switch } from '@texivora/ui/components/switch';
 import { Tabs, TabsList, TabsTrigger } from '@texivora/ui/components/tabs';
 import { Lock } from 'lucide-react';
+import { useItemEnvironment } from '../../-hooks/item-environment';
 import { useProjectPermission } from '../../-hooks/project-access';
 import { useQueryView } from '../../-hooks/query-view';
+import { DataEnvironmentSwitch } from '../data/development-data';
 import {
   CollectionActions,
   CollectionAddress,
@@ -126,10 +128,11 @@ export function DesignersOnly() {
 
 /**
  * The query editor on the Data screen: a query over the project's
- * collections, built as a flow or written as SQL, with its rows from
- * development data. Only owners and designers read development data.
+ * collections, built as a flow or written as SQL, with rows from the
+ * selected environment. Query editing requires design permission.
  */
 export function QueryView() {
+  const environment = useItemEnvironment();
   const canDesign = useProjectPermission('design');
 
   if (!canDesign) {
@@ -141,8 +144,11 @@ export function QueryView() {
       <CollectionView aria-label='Query' className='min-h-0 flex-1'>
         <CollectionHeader>
           <CollectionTitle>Query</CollectionTitle>
-          <CollectionAddress>Development data</CollectionAddress>
+          <CollectionAddress>
+            {environment === 'development' ? 'Development data' : 'Live data'}
+          </CollectionAddress>
           <CollectionActions>
+            <DataEnvironmentSwitch />
             <QueryTabs />
             <ApplyControls />
           </CollectionActions>

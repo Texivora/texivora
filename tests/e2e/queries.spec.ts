@@ -19,6 +19,7 @@ test('a query is built as a flow or written as SQL, over development data', asyn
   page,
 }) => {
   test.setTimeout(120000);
+  page.setDefaultTimeout(15000);
   await createAccount(
     page,
     `queries-${crypto.randomUUID()}@example.test`,
@@ -36,7 +37,24 @@ test('a query is built as a flow or written as SQL, over development data', asyn
   await dialog.getByRole('button', { name: 'Create collection' }).click();
   await expect(dialog).toHaveCount(0);
 
-  await page.getByRole('button', { name: 'Query', exact: true }).click();
+  const sidebar = page.getByRole('navigation', {
+    name: 'Collections',
+    exact: true,
+  });
+  const queryButton = sidebar
+    .locator('[data-slot="sidebar-footer"]')
+    .getByRole('button', { name: 'Query', exact: true });
+  await expect(
+    queryButton.locator('[data-slot="query-panel-open"]'),
+  ).toBeVisible();
+  const sidebarBox = (await sidebar.boundingBox())!;
+  expect((await queryButton.boundingBox())!.y).toBeGreaterThan(
+    sidebarBox.y + sidebarBox.height - 64,
+  );
+  await queryButton.click();
+  await expect(
+    queryButton.locator('[data-slot="query-panel-close"]'),
+  ).toBeVisible();
   await expect(page).toHaveURL(/queryDock=open/);
   const workbench = page.getByRole('region', { name: 'Query workbench' });
   await expect(
@@ -47,15 +65,19 @@ test('a query is built as a flow or written as SQL, over development data', asyn
   ).toHaveCount(0);
   const handle = page.getByRole('separator', { name: 'Resize query dock' });
   const dockBefore = (await workbench.boundingBox())!;
+  const beforeResize = page.url();
   await handle.focus();
   await page.keyboard.press('ArrowUp');
-  await expect(page).toHaveURL(/queryHeight=/);
+  await expect(page).toHaveURL(beforeResize);
   await expect
     .poll(async () => (await workbench.boundingBox())!.height)
     .toBeGreaterThan(dockBefore.height);
   await page.getByRole('button', { name: 'Maximize query dock' }).click();
   await expect(page).toHaveURL(/queryDock=full/);
   const query = page.getByRole('region', { name: 'Query' });
+  await query
+    .getByRole('switch', { name: 'Development data', exact: true })
+    .check();
   const results = page.getByRole('region', { name: 'Results' });
   const rows = results.getByRole('row');
 
@@ -70,6 +92,16 @@ test('a query is built as a flow or written as SQL, over development data', asyn
   await expect(rows).toHaveCount(4);
   await expect(results).toContainText('Title 1');
   await expect(rows.last()).toBeInViewport();
+  const sourceNode = chart.locator('.react-flow__node[data-id="source"]');
+  const collapsedWidth = (await sourceNode.boundingBox())!.width;
+  await sourceNode.click();
+  await expect(
+    sourceNode.getByRole('complementary', { name: 'Source', exact: true }),
+  ).toBeVisible();
+  await expect
+    .poll(async () => (await sourceNode.boundingBox())!.width)
+    .toBeGreaterThan(collapsedWidth + 100);
+  await sourceNode.getByRole('button', { name: 'Collapse query node' }).click();
 
   // A condition's value stays with it when the one before is removed.
   await chart.getByRole('button', { name: 'Filter', exact: true }).click();
@@ -97,11 +129,14 @@ test('a query is built as a flow or written as SQL, over development data', asyn
   await expect(rows).toHaveCount(2);
 
   // Selecting an earlier step shows the rows at that point.
+  await chart.getByRole('button', { name: 'Collapse query node' }).click();
   await chart.getByText('Source', { exact: true }).click();
   await expect(results.getByRole('heading')).toHaveText('Rows after Source');
   await expect(rows).toHaveCount(4);
-  await chart.getByText('One Post', { exact: true }).click();
+  await chart.getByRole('button', { name: 'Collapse query node' }).click();
+  await chart.locator('.react-flow__node[data-id="result"]').click();
   await expect(results.getByRole('heading')).toHaveText('Results');
+  await chart.getByRole('button', { name: 'Collapse query node' }).click();
   await chart.getByText('Source', { exact: true }).click();
   await expect(rows).toHaveCount(4);
 

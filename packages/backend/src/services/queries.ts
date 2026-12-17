@@ -1,3 +1,4 @@
+import type { ItemEnvironment } from '@texivora/kernel';
 import {
   type ColumnType,
   type CompiledQuery,
@@ -19,6 +20,7 @@ export const maximumPreviewSteps = 12;
 const previewTime = '5 seconds';
 
 export type QueryPreviewInput = {
+  environment?: ItemEnvironment;
   query: string;
   /** Values to try the query's parameters with, by name. */
   parameters: Record<string, string>;
@@ -27,7 +29,7 @@ export type QueryPreviewInput = {
 };
 
 /**
- * What a query returns on development data: its first rows, or why it
+ * What a query returns on the selected data: its first rows, or why it
  * cannot run. Counts are `null` for steps that do not run.
  */
 export type QueryPreview =
@@ -53,12 +55,17 @@ const yes = new Set(['true', '1', 'yes']);
 const no = new Set(['false', '0', 'no']);
 
 /**
- * The items a preview reads: development data of the part's collections
- * that are not deleted, while the actor may still design. A query reads
- * nothing else, so it cannot reach live data or another project's.
+ * Draft values in the selected environment of this project's Backend,
+ * while the actor may still design. Every statement remains scoped to
+ * that project, part and environment, independently of the SQL text.
  */
-function developmentItems(projectId: string, partId: string, authorized: SQL) {
-  return sql`SELECT item.id, item.collection_id, item.slug, item.created_at, item.updated_at, item.draft AS "values" FROM collection_items AS item WHERE item.application_id = ${projectId} AND item.environment = 'development' AND item.deleted_at IS NULL AND EXISTS (SELECT 1 FROM project_collections AS collection WHERE collection.id = item.collection_id AND collection.application_id = ${projectId} AND collection.part_id = ${partId} AND collection.deleted_at IS NULL) AND ${authorized}`;
+function previewItems(
+  projectId: string,
+  partId: string,
+  environment: ItemEnvironment,
+  authorized: SQL,
+) {
+  return sql`SELECT item.id, item.collection_id, item.slug, item.created_at, item.updated_at, item.draft AS "values" FROM collection_items AS item WHERE item.application_id = ${projectId} AND item.environment = ${environment} AND item.deleted_at IS NULL AND EXISTS (SELECT 1 FROM project_collections AS collection WHERE collection.id = item.collection_id AND collection.application_id = ${projectId} AND collection.part_id = ${partId} AND collection.deleted_at IS NULL) AND ${authorized}`;
 }
 
 function statement(
@@ -151,7 +158,7 @@ const makeQueries = Effect.gen(function* () {
   }
 
   /**
-   * Runs a query on development data and returns its first rows, with
+   * Runs a query on the selected environment and returns its first rows, with
    * the rows each step of a visual query leaves. Only owners and designers
    * may, as only they read development data.
    */
@@ -177,7 +184,12 @@ const makeQueries = Effect.gen(function* () {
       } satisfies QueryPreview;
     }
 
-    const items = developmentItems(projectId, partId, authorized);
+    const items = previewItems(
+      projectId,
+      partId,
+      input.environment ?? 'development',
+      authorized,
+    );
     const compiled = compileQuery(parsed.query, schema, {
       maximumRows: maximumPreviewRows + 1,
     });

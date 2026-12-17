@@ -1,4 +1,4 @@
-import { partId } from '@texivora/kernel';
+import { itemEnvironment, partId } from '@texivora/kernel';
 import { maximumQueryLength } from '@texivora/queries';
 import { z } from 'zod';
 import { maximumPreviewSteps, Queries } from '../../services/queries';
@@ -13,6 +13,7 @@ export const queries = {
     .input(
       partInput.extend({
         query: queryText,
+        environment: itemEnvironment.default('development'),
         // Values to try the query's parameters with, by name.
         parameters: z
           .record(z.string().max(64), z.string().max(1000))

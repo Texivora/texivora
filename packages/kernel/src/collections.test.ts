@@ -173,6 +173,14 @@ describe('item values', () => {
 });
 
 describe('sample items', () => {
+  it('uses the requested bounded sample count', () => {
+    expect(sampleItemValues(fields, 7)).toHaveLength(7);
+    expect(sampleItemValues(fields, 100)).toHaveLength(100);
+
+    for (const count of [0, -1, 1.5, 101]) {
+      expect(() => sampleItemValues(fields, count)).toThrow();
+    }
+  });
   it('fills every field that can be made up, with values the fields accept', () => {
     const samples = sampleItemValues(fields);
 

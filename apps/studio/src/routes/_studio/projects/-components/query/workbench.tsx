@@ -12,7 +12,7 @@ import {
 } from '@texivora/ui/components/resizable';
 import { cn } from '@texivora/ui/lib/utils';
 import { Maximize2, Minimize2, X } from 'lucide-react';
-import type { ReactNode } from 'react';
+import { type ReactNode, useState } from 'react';
 import { QueryView } from './query-view';
 import { VariableQueryView } from './variable-query-view';
 
@@ -21,7 +21,8 @@ const projectRoute = getRouteApi('/_studio/projects/$projectId');
 /** A query dock that makes room above itself and maximizes below Studio tabs. */
 export function QueryWorkbench({ children }: { children: ReactNode }) {
   const { projectId } = projectRoute.useParams();
-  const { queryDock, queryHeight } = useSearch({ strict: false });
+  const { queryDock } = useSearch({ strict: false });
+  const [queryHeight, setQueryHeight] = useState(50);
   const navigate = useNavigate();
   const scratch = useMatch({
     from: '/_studio/projects/$projectId/data/query',
@@ -62,18 +63,7 @@ export function QueryWorkbench({ children }: { children: ReactNode }) {
         const height = layout['query-dock'];
 
         if (open && !full && meta.isUserInteraction && height !== undefined) {
-          void navigate({
-            to: '.',
-            replace: true,
-            resetScroll: false,
-            search: (previous) => ({
-              ...previous,
-              queryHeight: Math.max(
-                20,
-                Math.min(80, Math.round(height * 100) / 100),
-              ),
-            }),
-          });
+          setQueryHeight(Math.max(20, Math.min(80, height)));
         }
       }}
     >

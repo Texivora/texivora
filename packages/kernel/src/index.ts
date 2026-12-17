@@ -47,6 +47,7 @@ export {
   type ReferencedItem,
   readItemValues,
   referencedCollections,
+  sampleItemAmount,
   sampleItemCount,
   sampleItemValues,
   storedCollectionFields,

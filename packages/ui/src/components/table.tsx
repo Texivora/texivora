@@ -12,6 +12,20 @@ function TableContainer({ className, ...props }: React.ComponentProps<'div'>) {
   );
 }
 
+/** Empty, error and initial states fill the table's available content area. */
+function TableState({ className, ...props }: React.ComponentProps<'div'>) {
+  return (
+    <div
+      data-slot='table-state'
+      className={cn(
+        'flex min-h-0 min-w-0 flex-1 flex-col items-center justify-center gap-3 p-6 text-center text-sm text-muted-foreground',
+        className,
+      )}
+      {...props}
+    />
+  );
+}
+
 function Table({ className, ...props }: React.ComponentProps<'table'>) {
   return (
     <table
@@ -89,4 +103,5 @@ export {
   TableHead,
   TableHeader,
   TableRow,
+  TableState,
 };

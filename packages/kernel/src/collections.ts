@@ -12,6 +12,12 @@ export const maximumCollectionItems = 1000;
 export const maximumItemValuesSize = 64 * 1024;
 /** How many made-up items a new collection's development data starts with. */
 export const sampleItemCount = 3;
+export const sampleItemAmount = z
+  .number()
+  .int()
+  .min(1)
+  .max(100)
+  .default(sampleItemCount);
 
 /**
  * Which data an item belongs to: development data, which builders design
@@ -282,8 +288,11 @@ function sampleValue(
  * design with before it holds real content. Each item's text names its
  * field and number, such as `Title 2`.
  */
-export function sampleItemValues(fields: CollectionFields): ItemValues[] {
-  return Array.from({ length: sampleItemCount }, (_, index) =>
+export function sampleItemValues(
+  fields: CollectionFields,
+  count = sampleItemCount,
+): ItemValues[] {
+  return Array.from({ length: sampleItemAmount.parse(count) }, (_, index) =>
     Object.fromEntries(
       fields.flatMap((field) => {
         const value = sampleValue(field, index + 1);

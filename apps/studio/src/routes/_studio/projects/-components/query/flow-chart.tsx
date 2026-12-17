@@ -15,6 +15,7 @@ import { Button } from '@texivora/ui/components/button';
 import { cn } from '@texivora/ui/lib/utils';
 import {
   BaseEdge,
+  Controls,
   type Edge,
   EdgeLabelRenderer,
   type EdgeProps,
@@ -22,14 +23,15 @@ import {
   Handle,
   type Node,
   type NodeProps,
-  NodeToolbar,
   Position,
   ReactFlow,
+  ReactFlowProvider,
   useNodesStore,
   useReactFlow,
   useViewportStore,
 } from '@xyflow/react';
 import { Plus } from 'lucide-react';
+import { motion, useReducedMotion } from 'motion/react';
 import { type ComponentProps, useEffect, useMemo } from 'react';
 import { useCollections } from '../../-hooks/collections';
 import { useQueryView } from '../../-hooks/query-view';
@@ -37,12 +39,13 @@ import { AddStepMenu, InsertStepButton, useAddStep } from './add-step';
 import { useQueryEditor } from './editor';
 import { StepPanel } from './step-panel';
 
-type StepNode = Node<{ step: FlowStep }, 'step'>;
+type EditorSize = { editorWidth: number; editorHeight: number };
+type StepNode = Node<{ step: FlowStep } & EditorSize, 'step'>;
 type SuggestionNode = Node<
   { after: FlowStep; kind: FlowStepKind },
   'suggestion'
 >;
-type ResultNode = Node<Record<string, never>, 'result'>;
+type ResultNode = Node<EditorSize, 'result'>;
 type ChartNode = StepNode | SuggestionNode | ResultNode;
 type InsertEdge = Edge<{ after: FlowStep }, 'insert'>;
 
@@ -80,10 +83,13 @@ function Anchors() {
 }
 
 /** A step: what it does in plain words and the rows that reach it. */
-function StepNodeView({ data, selected }: NodeProps<StepNode>) {
+function StepNodeView({ data }: NodeProps<StepNode>) {
+  const reducedMotion = useReducedMotion();
   const editor = useQueryEditor();
   const collections = useCollections();
   const id = flowStepId(data.step);
+  const { step } = useQueryView();
+  const selected = step === id;
   const problem = editor.problems.find(
     (candidate) => flowStepId(candidate.step) === id,
   );
@@ -94,32 +100,46 @@ function StepNodeView({ data, selected }: NodeProps<StepNode>) {
   }
 
   return (
-    <div
+    <motion.div
+      layout='size'
+      animate={{ width: selected ? data.editorWidth : sizes.step.width }}
+      transition={{ duration: reducedMotion ? 0 : 0.22 }}
+      style={{ maxHeight: selected ? data.editorHeight : undefined }}
       className={cn(
-        'flex h-[84px] w-64 cursor-pointer flex-col gap-1 rounded-lg border bg-card px-3 py-2 text-left shadow-xs',
-        selected && 'ring-2 ring-ring',
+        'flex flex-col overflow-auto rounded-lg border bg-card text-left text-foreground shadow-xs',
+        selected
+          ? 'nodrag nopan nowheel cursor-default ring-2 ring-ring'
+          : 'h-[84px] cursor-pointer gap-1 px-3 py-2',
         problem && 'border-destructive bg-destructive/5',
       )}
       title={problem?.message}
     >
       <Anchors />
-      <div className='flex items-center gap-2 text-xs'>
-        <span className='font-medium text-muted-foreground'>
-          {stepTitle(data.step)}
-        </span>
-        {count !== undefined && count !== null && (
-          <span className='ml-auto text-muted-foreground tabular-nums'>
-            {rowsWords(count)}
-          </span>
-        )}
-      </div>
-      <p className='line-clamp-2 text-sm'>
-        {stepWords(editor.flow, collections, data.step)}
-      </p>
-      {problem && (
-        <p className='truncate text-xs text-destructive'>{problem.message}</p>
+      {selected ? (
+        <StepPanel />
+      ) : (
+        <>
+          <div className='flex items-center gap-2 text-xs'>
+            <span className='font-medium text-muted-foreground'>
+              {stepTitle(data.step)}
+            </span>
+            {count !== undefined && count !== null && (
+              <span className='ml-auto text-muted-foreground tabular-nums'>
+                {rowsWords(count)}
+              </span>
+            )}
+          </div>
+          <p className='line-clamp-2 text-sm'>
+            {stepWords(editor.flow, collections, data.step)}
+          </p>
+          {problem && (
+            <p className='truncate text-xs text-destructive'>
+              {problem.message}
+            </p>
+          )}
+        </>
       )}
-    </div>
+    </motion.div>
   );
 }
 
@@ -171,31 +191,50 @@ function SuggestionNodeView({ data }: NodeProps<SuggestionNode>) {
 }
 
 /** The query's result: its type, such as "List of Posts, 5 columns". */
-function ResultNodeView({ selected }: NodeProps<ResultNode>) {
+function ResultNodeView({ data }: NodeProps<ResultNode>) {
+  const reducedMotion = useReducedMotion();
   const editor = useQueryEditor();
   const collections = useCollections();
   const { step } = useQueryView();
-  const rows = step === undefined ? editor.result?.rows.length : undefined;
+  const selected = step === 'result';
+  const rows =
+    step === undefined || step === 'result'
+      ? editor.result?.rows.length
+      : undefined;
 
   if (!editor.flow) {
     return null;
   }
 
   return (
-    <div
+    <motion.div
+      layout='size'
+      animate={{ width: selected ? data.editorWidth : sizes.result.width }}
+      transition={{ duration: reducedMotion ? 0 : 0.22 }}
+      style={{ maxHeight: selected ? data.editorHeight : undefined }}
       className={cn(
-        'flex h-14 w-64 cursor-pointer flex-col justify-center rounded-lg border border-primary/40 bg-primary/5 px-3 text-left',
-        selected && 'ring-2 ring-ring',
+        'flex flex-col overflow-auto rounded-lg border border-primary/40 bg-card text-left text-foreground',
+        selected
+          ? 'nodrag nopan nowheel cursor-default ring-2 ring-ring'
+          : 'h-14 cursor-pointer justify-center px-3',
       )}
     >
       <Anchors />
-      <span className='text-xs font-medium text-muted-foreground'>Result</span>
-      <span className='truncate text-sm font-medium'>
-        {resultWords(editor.flow, collections)}
-        {rows !== undefined &&
-          ` · ${editor.result?.truncated ? 'over ' : ''}${rowsWords(rows)}`}
-      </span>
-    </div>
+      {selected ? (
+        <StepPanel />
+      ) : (
+        <>
+          <span className='text-xs font-medium text-muted-foreground'>
+            Result
+          </span>
+          <span className='truncate text-sm font-medium'>
+            {resultWords(editor.flow, collections)}
+            {rows !== undefined &&
+              ` · ${editor.result?.truncated ? 'over ' : ''}${rowsWords(rows)}`}
+          </span>
+        </>
+      )}
+    </motion.div>
   );
 }
 
@@ -252,6 +291,8 @@ function chartOf(
   flow: Flow,
   collections: readonly QueryCollection[],
   selected: string | undefined,
+  editorSize: EditorSize,
+  selectedHeight: number,
 ) {
   const steps = flowSteps(flow);
   const last = steps.at(-1) ?? { kind: 'source' };
@@ -262,16 +303,18 @@ function chartOf(
         id: flowStepId(step),
         type: 'step',
         position: { x: 0, y: 0 },
-        data: { step },
+        data: { step, ...editorSize },
         selected: selected === flowStepId(step),
+        ariaLabel: `${stepTitle(step)} query node`,
       }),
     ),
     {
       id: 'result',
       type: 'result',
       position: { x: 0, y: 0 },
-      data: {},
-      selected: selected === undefined,
+      data: editorSize,
+      selected: selected === 'result',
+      ariaLabel: 'Result query node',
     },
     ...suggestions.map(
       (kind): SuggestionNode => ({
@@ -308,7 +351,12 @@ function chartOf(
 
   // Layout writes each node's place on its label, so each gets its own.
   for (const node of nodes) {
-    graph.setNode(node.id, { ...sizes[node.type] });
+    graph.setNode(
+      node.id,
+      node.selected
+        ? { width: editorSize.editorWidth, height: selectedHeight }
+        : { ...sizes[node.type] },
+    );
   }
 
   for (const edge of edges) {
@@ -320,13 +368,16 @@ function chartOf(
   return {
     nodes: nodes.map((node) => {
       const { x, y } = graph.node(node.id);
-      const { width, height } = sizes[node.type];
+      const { width, height } = node.selected
+        ? { width: editorSize.editorWidth, height: selectedHeight }
+        : sizes[node.type];
 
-      // Sizes are fixed, so nodes need no measuring before they show.
+      // Expanded editors measure their content; collapsed nodes have fixed bounds.
       return {
         ...node,
         width,
-        height,
+        ...(node.selected ? {} : { height }),
+        style: { transition: 'transform 220ms ease, width 220ms ease' },
         position: { x: x - width / 2, y: y - height / 2 },
       };
     }),
@@ -335,11 +386,21 @@ function chartOf(
 }
 
 /**
- * Fits the chart to its view again when its steps change or the view is
- * resized, so every step stays in sight.
+ * Fits collapsed steps together and centers an expanded editor at a
+ * readable scale, including after the workspace is resized.
  */
 function FitToView() {
-  const { fitView } = useReactFlow();
+  const { fitView, setCenter } = useReactFlow();
+  const { step } = useQueryView();
+  const reducedMotion = useReducedMotion();
+  const focused = useNodesStore((state) =>
+    state.nodes.find((node) => node.id === step),
+  );
+  const x = focused?.position.x ?? 0;
+  const y = focused?.position.y ?? 0;
+  const nodeWidth = focused?.measured?.width ?? focused?.width ?? 256;
+  const nodeHeight = focused?.measured?.height ?? focused?.height ?? 84;
+  const hasFocused = focused !== undefined;
   const shape = useNodesStore((state) =>
     state.nodes.map((node) => node.id).join(),
   );
@@ -349,9 +410,33 @@ function FitToView() {
   // biome-ignore lint/correctness/useExhaustiveDependencies: a new set of steps is fitted again.
   useEffect(() => {
     if (width > 0 && height > 0) {
-      void fitView(fitOptions);
+      if (step && hasFocused) {
+        void setCenter(x + nodeWidth / 2, y + nodeHeight / 2, {
+          zoom: Math.min(
+            1,
+            (width - 24) / nodeWidth,
+            (height - 24) / nodeHeight,
+          ),
+          duration: reducedMotion ? 0 : 250,
+        });
+      } else {
+        void fitView({ ...fitOptions, duration: reducedMotion ? 0 : 250 });
+      }
     }
-  }, [fitView, shape, width, height]);
+  }, [
+    fitView,
+    setCenter,
+    shape,
+    step,
+    width,
+    height,
+    x,
+    y,
+    nodeWidth,
+    nodeHeight,
+    hasFocused,
+    reducedMotion,
+  ]);
 
   return null;
 }
@@ -362,13 +447,38 @@ function FitToView() {
  * step shows the rows at that point.
  */
 export function FlowChart() {
+  return (
+    <ReactFlowProvider>
+      <FlowGraph />
+    </ReactFlowProvider>
+  );
+}
+
+function FlowGraph() {
   const editor = useQueryEditor();
   const collections = useCollections();
   const view = useQueryView();
   const { step } = view;
+  const width = useViewportStore((state) => state.width);
+  const height = useViewportStore((state) => state.height);
+  const editorWidth = Math.max(240, Math.min(480, (width || 512) - 32));
+  const editorHeight = Math.max(120, Math.min(520, (height || 552) - 32));
+  const selectedHeight =
+    useNodesStore(
+      (state) => state.nodes.find((node) => node.id === step)?.measured?.height,
+    ) ?? Math.min(300, editorHeight);
   const chart = useMemo(
-    () => (editor.flow ? chartOf(editor.flow, collections, step) : null),
-    [editor.flow, collections, step],
+    () =>
+      editor.flow
+        ? chartOf(
+            editor.flow,
+            collections,
+            step,
+            { editorWidth, editorHeight },
+            selectedHeight,
+          )
+        : null,
+    [editor.flow, collections, step, editorWidth, editorHeight, selectedHeight],
   );
 
   if (!chart) {
@@ -389,22 +499,24 @@ export function FlowChart() {
       nodesConnectable={false}
       edgesFocusable={false}
       onNodeClick={(_event, node) => {
-        if (node.type === 'step' || node.type === 'result') {
-          view.change({ step: node.type === 'step' ? node.id : undefined });
+        if (
+          (node.type === 'step' || node.type === 'result') &&
+          step !== node.id
+        ) {
+          view.change({ step: node.id });
         }
       }}
-      className='bg-transparent'
+      onPaneClick={() => view.change({ step: undefined })}
+      className='bg-background text-foreground'
+      style={{ backgroundColor: 'var(--background)' }}
       aria-label='Query flow'
     >
       <FitToView />
-      <NodeToolbar
-        nodeId={step ?? 'result'}
-        isVisible
-        position={Position.Bottom}
-        align='center'
-      >
-        <StepPanel />
-      </NodeToolbar>
+      <Controls
+        position='top-right'
+        showInteractive={false}
+        onFitView={() => view.change({ step: undefined })}
+      />
     </ReactFlow>
   );
 }

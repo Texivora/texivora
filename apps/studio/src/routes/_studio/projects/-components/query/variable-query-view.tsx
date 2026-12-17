@@ -17,6 +17,7 @@ import { useCollections } from '../../-hooks/collections';
 import { useProjectPermission } from '../../-hooks/project-access';
 import { useVariableDraft } from '../../-hooks/variable-draft';
 import { useSaveVariables } from '../../-hooks/variables';
+import { DataEnvironmentSwitch } from '../data/development-data';
 import {
   CollectionActions,
   CollectionAddress,
@@ -189,6 +190,7 @@ export function VariableQueryView() {
             {draft.dirty ? 'Unsaved query' : 'Variable'}
           </CollectionAddress>
           <CollectionActions>
+            <DataEnvironmentSwitch />
             <QueryTabs />
             <ApplyControls />
             <DraftActions onDiscard={discard} />

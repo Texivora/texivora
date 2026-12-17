@@ -390,9 +390,9 @@ test("an editor writes items and links them to the project's pages", async ({
   await editor.goto(`${projectUrl}/data?env=development`);
   const members = editor.getByRole('region', { name: 'Team members' });
   await expect(members.getByText(/^No items yet/)).toBeVisible();
-  await expect(members.getByRole('radiogroup', { name: 'Data' })).toHaveCount(
-    0,
-  );
+  await expect(
+    members.getByRole('switch', { name: 'Development data' }),
+  ).toHaveCount(0);
 
   // An editor cannot open the page editor, but lists the project's pages to
   // link an item to one.

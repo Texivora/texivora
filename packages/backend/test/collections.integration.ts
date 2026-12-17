@@ -884,6 +884,25 @@ describe('development and live data', () => {
     ).toMatchObject({ position: 0 });
   });
 
+  it('adds a chosen number of samples only to development data and rejects invalid amounts', async () => {
+    const { project, partId, posts, as } = await fixture();
+    const designer = as('designer');
+    await designer.addSampleItems(project.id, partId, posts.id, 7);
+    expect(
+      (await designer.listItems(project.id, partId, posts.id, 'development'))
+        .total,
+    ).toBe(10);
+    expect(
+      (await designer.listItems(project.id, partId, posts.id, 'live')).total,
+    ).toBe(0);
+
+    for (const count of [0, 101, 1.5]) {
+      await expect(
+        designer.addSampleItems(project.id, partId, posts.id, count),
+      ).rejects.toMatchObject({ _tag: 'InvalidInputError' });
+    }
+  });
+
   it('replaces development data with copies of live drafts that keep their IDs, leaving live data alone', async () => {
     const { project, partId, posts, as } = await fixture();
     const editor = as('editor');
