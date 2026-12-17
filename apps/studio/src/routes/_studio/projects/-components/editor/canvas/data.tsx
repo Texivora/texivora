@@ -484,3 +484,25 @@ export function useListRows(list: ListLink | undefined) {
 
   return Math.max(1, Math.min(rows, canvasRows));
 }
+
+/**
+ * One linked value as the canvas shows it: its words, when they can be
+ * shown, and the column it reads, when the variable still returns it.
+ */
+export function useLinkedValue(link: ValueLink) {
+  const data = use(CanvasDataContext);
+  const rows = use(CanvasRowsContext);
+  const column = data.variables
+    .get(link.variable)
+    ?.columns.find((item) => item.key === link.column);
+
+  return {
+    column,
+    text: data.placeholders ? undefined : linkedText(data, rows, link),
+  };
+}
+
+/** Whether the canvas shows elements' own content instead of their data. */
+export function usePlaceholders() {
+  return use(CanvasDataContext).placeholders;
+}
