@@ -52,7 +52,7 @@ test('an owner designs with development data, apart from live data', async ({
   await expect(development).toContainText(/Edited (just now|\d+ minutes? ago)/);
   await expect(
     page.getByRole('menuitemradio', { name: /^Live/ }),
-  ).toContainText('Site not published yet');
+  ).toContainText('Nothing published yet');
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/env=development/);
   await expect(rows).toHaveCount(4);
@@ -129,6 +129,12 @@ test('an owner designs with development data, apart from live data', async ({
   sheet = page.getByRole('complementary', { name: 'Real post' });
   await expect(sheet.getByText('Published', { exact: true })).toBeVisible();
   await sheet.getByRole('button', { name: 'Close item' }).click();
+  // Publishing an item is when live data last went out.
+  await page.getByRole('button', { name: 'Data environment: Live' }).click();
+  await expect(
+    page.getByRole('menuitemradio', { name: /^Live/ }),
+  ).toContainText(/Published (just now|\d+ minutes? ago)/);
+  await page.keyboard.press('Escape');
 
   // Copying live data replaces development data, after a second choice.
   await chooseDataEnvironment(page, 'Development');

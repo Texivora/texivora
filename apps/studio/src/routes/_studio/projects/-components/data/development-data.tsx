@@ -151,8 +151,8 @@ export function DataEnvironmentMenu() {
 }
 
 /**
- * When an environment's data last changed and, for live data, when the
- * project's site was last released, which is when live data goes out.
+ * When an environment's data last changed, and when the latest of its items
+ * still published was published.
  */
 type DataActivity = {
   lastEdited: number | null;
@@ -172,8 +172,8 @@ function publishedText(
   }
 
   return activity.lastPublished
-    ? `Site published ${ago(activity.lastPublished)}`
-    : 'Site not published yet';
+    ? `Published ${ago(activity.lastPublished)}`
+    : 'Nothing published yet';
 }
 
 function editedText(activity: DataActivity | undefined, failed: boolean) {
