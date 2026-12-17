@@ -6,6 +6,8 @@
   "compatibility_flags": ["nodejs_compat"],
   "vars": {
     "LOG_LEVEL": "info",
+    // Without portless; under it, vite.config.ts uses portless's address.
+    "BETTER_AUTH_URL": "http://localhost:3000",
     // Public address of a published site; {slug} is the site address.
     "SITES_URL": "http://{slug}.localhost:3002",
     // Wrangler keeps local email in its Local Explorer instead of sending it.

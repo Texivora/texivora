@@ -8,7 +8,13 @@ import { defineConfig } from 'vite-plus';
 import { localMigrations } from './local-migrations';
 import manifest from './package.json' with { type: 'json' };
 
+// portless serves Studio at a named HTTPS address and says which in
+// PORTLESS_URL, so sign-in trusts that address, in each worktree too.
+const portlessUrl = process.env.PORTLESS_URL;
+
 export default defineConfig({
+  // portless picks the port; without it, Studio stays on 3000.
+  server: { port: 3000, strictPort: true },
   // Built into both the browser and server code, so a stale tab can tell.
   define: {
     'import.meta.env.VITE_STUDIO_VERSION': JSON.stringify(manifest.version),
@@ -21,7 +27,14 @@ export default defineConfig({
   plugins: [
     localMigrations(),
     devtools(),
-    cloudflare({ viteEnvironment: { name: 'ssr' } }),
+    cloudflare({
+      viteEnvironment: { name: 'ssr' },
+      config: (worker) => {
+        if (portlessUrl) {
+          worker.vars = { ...worker.vars, BETTER_AUTH_URL: portlessUrl };
+        }
+      },
+    }),
     tanstackStart(),
     reactLayoutDevtools(),
     react(),

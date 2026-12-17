@@ -3,8 +3,9 @@
   "private": true,
   "version": "0.17.1",
   "type": "module",
+  "portless": "studio.texivora",
   "scripts": {
-    "dev": "vp dev --port 3000",
+    "dev": "portless run vp dev",
     "build": "vp build",
     "deploy:alpha": "node ../../scripts/deploy.mjs studio alpha",
     "deploy:production": "node ../../scripts/deploy.mjs studio",
