@@ -2,6 +2,8 @@
 
 This plan replaces steps 4 to 6 of the [data binding plan](data-binding.md). Steps 1 to 3 stand: project roles, collections and items, and the Data screen.
 
+The [components plan](components.md) revises how steps 5 and 6 link data, show lists and design states: values are linked from an action bar on the selected element, lists are components filled from variables, and states are automatic. The rest of step 6 follows it.
+
 A first attempt at step 4 put a repeat and field bindings straight on elements. It worked, but it was hard to follow and could only show one collection's items in one place. This plan builds data into pages through variables instead, so any data can be shaped, shared and shown anywhere. It also does three more things:
 - It separates the data builders design with from the data live sites show.
 - It gives any element states: built-in ones for loading, errors, missing data and empty lists, and custom ones with conditions for showing content conditionally.
