@@ -15,10 +15,11 @@ if (!existsSync(configPath)) {
     configPath,
     `BETTER_AUTH_SECRET="${randomBytes(32).toString('hex')}"\n`,
   );
-} else if (/^BETTER_AUTH_URL=/m.test(readFileSync(configPath, 'utf8'))) {
-  // portless gives Studio its address; a fixed one here would override it.
+} else if (/^\s*BETTER_AUTH_URL\s*=/m.test(readFileSync(configPath, 'utf8'))) {
+  // portless gives Studio its address; a fixed one here would override it,
+  // so `pnpm dev` refuses to start until the line is gone.
   console.warn(
-    `${configPath} sets BETTER_AUTH_URL. Remove that line so sign-in works at https://studio.texivora.localhost.`,
+    `${configPath} sets BETTER_AUTH_URL. Delete that line: pnpm dev stops while it is there, because it would break sign-in at https://studio.texivora.localhost.`,
   );
 }
 
