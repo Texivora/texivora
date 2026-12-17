@@ -103,7 +103,7 @@ function point(radius: number, angle: number) {
   return `${center + Math.cos(angle) * radius} ${center + Math.sin(angle) * radius}`;
 }
 
-/** One ring segment, the first centered at the top, and its icon's spot. */
+/** One ring segment, the first centered at the top, and its middle. */
 function segment(index: number, count: number) {
   const span = (Math.PI * 2) / count;
   const start = index * span - Math.PI / 2 - span / 2;
@@ -120,10 +120,8 @@ function segment(index: number, count: number) {
       `A ${inner} ${inner} 0 ${large} 0 ${point(inner, start + gap / inner)}`,
       'Z',
     ].join(' '),
-    icon: {
-      left: center + Math.cos(middle) * middleRadius - 8,
-      top: center + Math.sin(middle) * middleRadius - 8,
-    },
+    x: center + Math.cos(middle) * middleRadius,
+    y: center + Math.sin(middle) * middleRadius,
   };
 }
 
@@ -266,12 +264,18 @@ export function AddStepMenu({
             const label = kind === 'join' ? 'Join' : stepTitle({ kind });
             const shape = segment(index, options.length);
             const itemClass =
-              'group pointer-events-none absolute inset-0 block rounded-none p-0 focus:bg-transparent data-[disabled]:opacity-100 data-[state=open]:bg-transparent';
+              'group pointer-events-none absolute grid size-8 -translate-1/2 place-items-center rounded-none p-0 focus:bg-transparent data-[disabled]:opacity-100 data-[state=open]:bg-transparent';
             const face = (
               <>
                 <svg
                   aria-hidden
-                  className='absolute inset-0 size-full overflow-visible'
+                  className='absolute overflow-visible'
+                  style={{
+                    left: 16 - shape.x,
+                    top: 16 - shape.y,
+                    width: size,
+                    height: size,
+                  }}
                   viewBox={`0 0 ${size} ${size}`}
                 >
                   <path
@@ -279,10 +283,7 @@ export function AddStepMenu({
                     className='pointer-events-auto cursor-pointer fill-card stroke-border transition-colors group-data-[highlighted]:fill-accent group-data-[state=open]:fill-accent'
                   />
                 </svg>
-                <Icon
-                  className='absolute size-4 text-muted-foreground transition-colors group-data-[highlighted]:text-foreground group-data-[state=open]:text-foreground'
-                  style={shape.icon}
-                />
+                <Icon className='relative size-4 text-muted-foreground transition-colors group-data-[highlighted]:text-foreground group-data-[state=open]:text-foreground' />
                 <span className='sr-only'>{label}</span>
               </>
             );
@@ -301,6 +302,7 @@ export function AddStepMenu({
                     <DropdownMenuSubTrigger
                       disabled={!expanded}
                       className={cn(itemClass, '[&>svg:last-child]:hidden')}
+                      style={{ left: shape.x, top: shape.y }}
                       aria-label={label}
                       onFocus={() => setActive(label)}
                       onBlur={() => setActive(null)}
@@ -332,6 +334,7 @@ export function AddStepMenu({
                   <DropdownMenuItem
                     disabled={!expanded}
                     className={itemClass}
+                    style={{ left: shape.x, top: shape.y }}
                     aria-label={label}
                     onFocus={() => setActive(label)}
                     onBlur={() => setActive(null)}
