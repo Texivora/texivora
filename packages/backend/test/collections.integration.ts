@@ -652,6 +652,68 @@ describe('items', () => {
     );
   });
 
+  it('filters items by their values on the server', async () => {
+    const { project, partId, posts, as } = await fixture();
+    const editor = as('editor');
+
+    await as('designer').saveCollection(project.id, partId, posts.id, 1, {
+      name: 'Posts',
+      fields: postFields.map((field) =>
+        field.id === bodyField ? { ...field, type: 'number' } : field,
+      ),
+    });
+
+    for (const [title, body] of [
+      ['banana', 3],
+      ['Apple', 12],
+      ['cherry', undefined],
+    ] as const) {
+      await editor.createItem(project.id, partId, posts.id, 'live', {
+        values: { [titleField]: title, [bodyField]: body },
+      });
+    }
+
+    const titles = async (
+      filters: NonNullable<Parameters<typeof editor.listItems>[4]>['filters'],
+    ) =>
+      (
+        await editor.listItems(project.id, partId, posts.id, 'live', {
+          filters,
+          sort: titleField,
+        })
+      ).items.map((item) => item.draft?.[titleField]);
+
+    expect(
+      await titles([{ field: titleField, operator: 'contains', value: 'AN' }]),
+    ).toEqual(['banana']);
+    expect(
+      await titles([{ field: titleField, operator: 'is', value: 'apple' }]),
+    ).toEqual(['Apple']);
+    expect(
+      await titles([{ field: bodyField, operator: 'isNot', value: '3' }]),
+    ).toEqual(['Apple', 'cherry']);
+    expect(
+      await titles([{ field: bodyField, operator: 'greater', value: '5' }]),
+    ).toEqual(['Apple']);
+    expect(await titles([{ field: bodyField, operator: 'empty' }])).toEqual([
+      'cherry',
+    ]);
+    expect(
+      await titles([
+        { field: bodyField, operator: 'notEmpty' },
+        { field: bodyField, operator: 'less', value: '10' },
+      ]),
+    ).toEqual(['banana']);
+    // Half-written filters, and those on fields that are gone, show all.
+    expect(
+      await titles([
+        { field: bodyField, operator: 'less' },
+        { field: bodyField, operator: 'less', value: 'many' },
+        { field: crypto.randomUUID(), operator: 'empty' },
+      ]),
+    ).toEqual(['Apple', 'banana', 'cherry']);
+  });
+
   it('reads a collection saved without fields', async () => {
     const { project, partId, posts, as } = await fixture();
     await db

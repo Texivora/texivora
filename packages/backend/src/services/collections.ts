@@ -20,13 +20,16 @@ import {
   collectionSlug,
   convertItemValue,
   FieldCollectionMissingError,
+  filterTakesValue,
   freeSlug,
   type ItemEnvironment,
+  type ItemFilter,
   ItemIncompleteError,
   ItemReferenceMissingError,
   ItemSlugTakenError,
   type ItemValue,
   type ItemValues,
+  itemFilterOperators,
   itemReferences,
   itemSlugBase,
   itemValues,
@@ -76,6 +79,7 @@ type ItemInput = { values: unknown; slug?: unknown };
 type ItemSort = 'position' | 'slug' | 'createdAt' | 'updatedAt' | (string & {});
 export type ItemQuery = {
   search?: string | undefined;
+  filters?: ItemFilter[] | undefined;
   sort?: ItemSort | undefined;
   direction?: 'asc' | 'desc' | undefined;
   page?: number | undefined;
@@ -332,10 +336,96 @@ const searchableTypes = new Set([
  * Whether `entry`, a row of `json_each` over an item's values, holds a value
  * of the field `field` describes as JSON. A value left from a removed field,
  * or one that no longer fits a field whose type changed, reads as empty, as
- * `readItemValues` reads it.
+ * `readItemValues` reads it. Images, links and references are only told
+ * apart from empty.
  */
 function readsAs(field: SQL) {
-  return sql`CASE json_extract(${field}, '$.type') WHEN 'text' THEN entry.type = 'text' AND length(entry.value) <= 500 WHEN 'long-text' THEN entry.type = 'text' AND length(entry.value) <= 10000 WHEN 'number' THEN entry.type IN ('integer', 'real') WHEN 'boolean' THEN entry.type IN ('true', 'false') WHEN 'date' THEN entry.type = 'text' AND entry.value GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' WHEN 'choice' THEN entry.type = 'text' AND entry.value IN (SELECT value FROM json_each(${field}, '$.options')) ELSE 0 END`;
+  return sql`CASE json_extract(${field}, '$.type') WHEN 'text' THEN entry.type = 'text' AND length(entry.value) <= 500 WHEN 'long-text' THEN entry.type = 'text' AND length(entry.value) <= 10000 WHEN 'number' THEN entry.type IN ('integer', 'real') WHEN 'boolean' THEN entry.type IN ('true', 'false') WHEN 'date' THEN entry.type = 'text' AND entry.value GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' WHEN 'choice' THEN entry.type = 'text' AND entry.value IN (SELECT value FROM json_each(${field}, '$.options')) WHEN 'image' THEN entry.type = 'text' WHEN 'reference' THEN entry.type = 'text' WHEN 'link' THEN entry.type = 'object' ELSE 0 END`;
+}
+
+/** A field's value of an item, empty when it does not read as the field. */
+function fieldValue(values: Column, field: CollectionField) {
+  return sql`(SELECT entry.value FROM json_each(${values}) AS entry WHERE entry.key = ${field.id} AND ${readsAs(sql`${JSON.stringify(field)}`)})`;
+}
+
+/**
+ * The value a filter compares with, as the field's values are stored: a
+ * number, `1` or `0` for yes or no, or text. `undefined` when it cannot be
+ * one, so the filter is left out.
+ */
+function filterOperand(field: CollectionField, value: string) {
+  if (field.type === 'number') {
+    const number = Number(value);
+
+    return value.trim() !== '' && Number.isFinite(number) ? number : undefined;
+  }
+
+  if (field.type === 'boolean') {
+    if (value === 'true') {
+      return 1;
+    }
+
+    return value === 'false' ? 0 : undefined;
+  }
+
+  return value;
+}
+
+/**
+ * Whether an item meets a filter. Text compares ignoring case. Empty values
+ * never match a comparison except "is not". A filter on a field the
+ * collection no longer has, with a comparison its type does not take, or
+ * still missing its value is left out, so a half-written one shows every
+ * item.
+ */
+function filterMatches(
+  values: Column,
+  fields: CollectionFields,
+  filter: ItemFilter,
+): SQL | undefined {
+  const field = fields.find((candidate) => candidate.id === filter.field);
+
+  if (!field || !itemFilterOperators[field.type].includes(filter.operator)) {
+    return undefined;
+  }
+
+  const value = fieldValue(values, field);
+
+  if (filter.operator === 'empty') {
+    return sql`(${value} IS NULL OR ${value} = '')`;
+  }
+
+  if (filter.operator === 'notEmpty') {
+    return sql`(${value} IS NOT NULL AND ${value} <> '')`;
+  }
+
+  const operand =
+    filterTakesValue(filter.operator) && filter.value !== undefined
+      ? filterOperand(field, filter.value)
+      : undefined;
+
+  if (operand === undefined) {
+    return undefined;
+  }
+
+  const text = field.type === 'text' || field.type === 'long-text';
+  const compared = text ? sql`lower(${value})` : value;
+  const against = text ? sql`lower(${operand})` : sql`${operand}`;
+
+  switch (filter.operator) {
+    case 'contains':
+      return sql`instr(lower(${value}), lower(${operand})) > 0`;
+    case 'is':
+      return sql`${compared} = ${against}`;
+    case 'isNot':
+      return sql`(${value} IS NULL OR ${compared} <> ${against})`;
+    case 'less':
+      return sql`${value} < ${against}`;
+    case 'greater':
+      return sql`${value} > ${against}`;
+    default:
+      return undefined;
+  }
 }
 
 /**
@@ -382,7 +472,7 @@ function itemOrder(
   }
 
   // Empty when the stored value no longer fits the field, as it reads.
-  const value = sql`(SELECT entry.value FROM json_each(${values}) AS entry WHERE entry.key = ${field.id} AND ${readsAs(sql`${JSON.stringify(field)}`)})`;
+  const value = fieldValue(values, field);
 
   return [sql`(${value} IS NULL)`, order(sql`${value} COLLATE NOCASE`)];
 }
@@ -1186,6 +1276,9 @@ const makeCollections = Effect.gen(function* () {
       eq(collectionItems.environment, environment),
       isNull(collectionItems.deletedAt),
       search ? matches(values, collection.fields, search) : undefined,
+      ...(query.filters ?? []).map((filter) =>
+        filterMatches(values, collection.fields, filter),
+      ),
       visible,
       authorized,
     );

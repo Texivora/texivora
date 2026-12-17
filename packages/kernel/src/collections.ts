@@ -397,3 +397,53 @@ export function referencedCollections(
     ),
   ];
 }
+
+/** How a filter compares an item's value of a field. */
+export const itemFilterOperator = z.enum([
+  'contains',
+  'is',
+  'isNot',
+  'less',
+  'greater',
+  'empty',
+  'notEmpty',
+]);
+
+export type ItemFilterOperator = z.infer<typeof itemFilterOperator>;
+
+/** The comparisons each field type takes, the first being its default. */
+export const itemFilterOperators: Record<
+  CollectionFieldType,
+  readonly ItemFilterOperator[]
+> = {
+  text: ['contains', 'is', 'isNot', 'empty', 'notEmpty'],
+  'long-text': ['contains', 'is', 'isNot', 'empty', 'notEmpty'],
+  number: ['is', 'isNot', 'less', 'greater', 'empty', 'notEmpty'],
+  boolean: ['is', 'empty'],
+  date: ['is', 'less', 'greater', 'empty', 'notEmpty'],
+  choice: ['is', 'isNot', 'empty', 'notEmpty'],
+  image: ['notEmpty', 'empty'],
+  link: ['notEmpty', 'empty'],
+  reference: ['notEmpty', 'empty'],
+};
+
+/** Whether a comparison needs a value to compare with. */
+export function filterTakesValue(operator: ItemFilterOperator) {
+  return operator !== 'empty' && operator !== 'notEmpty';
+}
+
+/**
+ * One condition items must meet: a field, a comparison and, unless it asks
+ * whether the field is empty, a value written as text. A number is its
+ * digits, a date `YYYY-MM-DD` and a yes-or-no value `true` or `false`.
+ */
+export const itemFilter = z.object({
+  field: z.uuid(),
+  operator: itemFilterOperator,
+  value: z.string().max(200).optional(),
+});
+
+export const maximumItemFilters = 10;
+export const itemFilters = z.array(itemFilter).max(maximumItemFilters);
+
+export type ItemFilter = z.infer<typeof itemFilter>;
