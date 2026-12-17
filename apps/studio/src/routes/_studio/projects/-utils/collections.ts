@@ -18,6 +18,7 @@ import {
   deleteItem,
   deleteItems,
   eraseCollectionField,
+  getDataActivity,
   getItem,
   listCollections,
   listItems,
@@ -64,6 +65,19 @@ export function collectionsQueryOptions(projectId: string, partId: string) {
   return queryOptions({
     queryKey: ['collections', projectId, partId],
     queryFn: () => listCollections({ data: { projectId, partId } }),
+  });
+}
+
+/** When one environment's data was last edited and, for live data, published. */
+export function dataActivityQueryOptions(
+  projectId: string,
+  partId: string,
+  environment: ItemEnvironment,
+) {
+  return queryOptions({
+    queryKey: ['collections', projectId, partId, 'activity', environment],
+    queryFn: () =>
+      getDataActivity({ data: { projectId, partId, environment } }),
   });
 }
 

@@ -1,23 +1,34 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
+import type { ItemEnvironment } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
   DropdownMenu,
   DropdownMenuContent,
   DropdownMenuItem,
+  DropdownMenuRadioGroup,
+  DropdownMenuRadioItem,
   DropdownMenuTrigger,
 } from '@texivora/ui/components/dropdown-menu';
-import { Label } from '@texivora/ui/components/label';
 import { Spinner } from '@texivora/ui/components/spinner';
-import { Switch } from '@texivora/ui/components/switch';
-import { Check, ChevronDown, Copy, Sparkles } from 'lucide-react';
-import { useId, useState } from 'react';
+import {
+  Check,
+  ChevronDown,
+  Copy,
+  FlaskConical,
+  Globe,
+  type LucideIcon,
+  Pencil,
+  Sparkles,
+} from 'lucide-react';
+import { useState } from 'react';
 import { notify } from '../../../-utils/notify';
 import { useBackendPart } from '../../-hooks/backend-part';
 import { useItemEnvironment } from '../../-hooks/item-environment';
 import { useProjectPermission } from '../../-hooks/project-access';
 import {
   copyLiveItemsMutationOptions,
+  dataActivityQueryOptions,
   type ProjectCollection,
 } from '../../-utils/collections';
 import { SampleDataDialog } from './sample-data-dialog';
@@ -52,44 +63,154 @@ function useCopyLiveItems(collection: ProjectCollection) {
   };
 }
 
+const environments: {
+  value: ItemEnvironment;
+  name: string;
+  icon: LucideIcon;
+}[] = [
+  { value: 'live', name: 'Live', icon: Globe },
+  { value: 'development', name: 'Development', icon: FlaskConical },
+];
+
+const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
+const units: [Intl.RelativeTimeFormatUnit, number][] = [
+  ['year', 31_536_000_000],
+  ['month', 2_592_000_000],
+  ['week', 604_800_000],
+  ['day', 86_400_000],
+  ['hour', 3_600_000],
+  ['minute', 60_000],
+];
+
+/** How long ago a moment was, as in "5 minutes ago" or "yesterday". */
+function ago(at: number) {
+  const elapsed = at - Date.now();
+  const [unit, size] = units.find(
+    ([, length]) => Math.abs(elapsed) >= length,
+  ) ?? ['second', 1000];
+
+  return Math.abs(elapsed) < 60_000
+    ? 'just now'
+    : relative.format(Math.round(elapsed / size), unit);
+}
+
 /**
- * Switches the Data screen between live data, the real content published
- * sites show, and development data to design with. Only roles that design
- * see development data.
+ * Chooses the Data screen's data: live data, the real content published
+ * sites show, or development data to design with. Each choice says when it
+ * was last published and edited. Only roles that design see development
+ * data, so only they get the choice.
  */
-export function DataEnvironmentSwitch() {
-  const id = useId();
+export function DataEnvironmentMenu() {
   const environment = useItemEnvironment();
   const canDesign = useProjectPermission('design');
   const navigate = useNavigate();
+  const shown = environments.find((item) => item.value === environment)!;
 
   if (!canDesign) {
     return null;
   }
 
   return (
-    <div className='flex shrink-0 items-center gap-2'>
-      <span className='text-sm'>Live</span>
-      <Switch
-        id={id}
-        aria-label='Development data'
-        checked={environment === 'development'}
-        onCheckedChange={(checked) =>
-          void navigate({
-            to: '.',
-            resetScroll: false,
-            // The open item and page belong to the other data.
-            search: (previous) => ({
-              ...previous,
-              env: checked ? 'development' : undefined,
-              item: undefined,
-              page: undefined,
-            }),
-          })
-        }
-      />
-      <Label htmlFor={id}>Development</Label>
-    </div>
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button
+          size='sm'
+          variant='ghost'
+          aria-label={`Data environment: ${shown.name}`}
+          className='cursor-pointer'
+        >
+          <shown.icon className='size-4' />
+          {shown.name}
+          <ChevronDown className='size-4 opacity-60' />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align='start' className='w-72'>
+        <DropdownMenuRadioGroup
+          value={environment}
+          onValueChange={(next) =>
+            void navigate({
+              to: '.',
+              resetScroll: false,
+              // The open item and page belong to the other data.
+              search: (previous) => ({
+                ...previous,
+                env: next === 'development' ? 'development' : undefined,
+                item: undefined,
+                page: undefined,
+              }),
+            })
+          }
+        >
+          {environments.map((item) => (
+            <EnvironmentOption key={item.value} {...item} />
+          ))}
+        </DropdownMenuRadioGroup>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+/** When an environment's data last changed and, for live data, went out. */
+type DataActivity = {
+  lastEdited: number | null;
+  lastPublished: number | null;
+};
+
+function publishedText(
+  environment: ItemEnvironment,
+  activity: DataActivity | undefined,
+) {
+  if (environment === 'development') {
+    return 'Never published';
+  }
+
+  if (!activity) {
+    return '';
+  }
+
+  return activity.lastPublished
+    ? `Published ${ago(activity.lastPublished)}`
+    : 'Not published yet';
+}
+
+function editedText(activity: DataActivity | undefined) {
+  if (!activity) {
+    return 'Loading…';
+  }
+
+  return activity.lastEdited
+    ? `Edited ${ago(activity.lastEdited)}`
+    : 'No edits yet';
+}
+
+/** One environment: its name and last publish, then its last edit. */
+function EnvironmentOption({
+  value,
+  name,
+  icon: Icon,
+}: (typeof environments)[number]) {
+  const { projectId } = projectRoute.useParams();
+  const backend = useBackendPart();
+  const activity = useQuery(
+    dataActivityQueryOptions(projectId, backend?.id ?? '', value),
+  ).data;
+
+  return (
+    <DropdownMenuRadioItem value={value} className='cursor-pointer items-start'>
+      <div className='grid min-w-0 flex-1 gap-0.5'>
+        <div className='flex items-center gap-2'>
+          <Icon className='size-4' />
+          <span className='font-medium'>{name}</span>
+          <span className='ml-auto truncate text-xs text-muted-foreground'>
+            {publishedText(value, activity)}
+          </span>
+        </div>
+        <div className='flex items-center gap-1.5 text-xs text-muted-foreground'>
+          <Pencil className='size-3' />
+          {editedText(activity)}
+        </div>
+      </div>
+    </DropdownMenuRadioItem>
   );
 }
 

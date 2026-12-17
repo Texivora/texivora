@@ -16,10 +16,11 @@ import {
   Table2,
   TriangleAlert,
 } from 'lucide-react';
+import { StudioHeaderSlot } from '../../../-components/shell/header';
 import { CollectionDialog } from '../../-components/data/collection-dialog';
 import { CollectionMenu } from '../../-components/data/collection-menu';
 import {
-  DataEnvironmentSwitch,
+  DataEnvironmentMenu,
   DevelopmentDataMenu,
 } from '../../-components/data/development-data';
 import { ItemPanel } from '../../-components/data/item-panel';
@@ -84,7 +85,6 @@ function CollectionItems({ collection }: { collection: ProjectCollection }) {
         <CollectionTitle>{collection.name}</CollectionTitle>
         <CollectionAddress>/{collection.slug}</CollectionAddress>
         <CollectionActions>
-          <DataEnvironmentSwitch />
           {environment === 'development' && (
             <DevelopmentDataMenu collection={collection} />
           )}
@@ -158,6 +158,10 @@ function Collections() {
         </PaneEmpty>
       ) : (
         <QueryWorkbench>
+          {/* In the project bar: which data the screen shows. */}
+          <StudioHeaderSlot name='heading'>
+            <DataEnvironmentMenu />
+          </StudioHeaderSlot>
           <DataLayout>
             <CollectionMenu collections={collections} shown={shown} />
             {shown && <CollectionItems key={shown.id} collection={shown} />}
