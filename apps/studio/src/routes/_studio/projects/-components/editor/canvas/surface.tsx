@@ -218,11 +218,7 @@ export function PageCanvas({
 
             if (node?.type === 'text') {
               onSelect(node.id);
-
-              // Linked text is changed in the inspector, among its values.
-              if (!node.links?.text) {
-                setEditingId(node.id);
-              }
+              setEditingId(node.id);
 
               return;
             }

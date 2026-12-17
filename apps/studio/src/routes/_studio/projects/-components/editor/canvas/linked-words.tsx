@@ -74,7 +74,6 @@ function ValueChip({
           data-value-chip=''
           className='pointer-events-auto inline h-auto rounded-sm bg-primary/10 px-0.5 py-0 align-baseline font-[inherit] text-[length:inherit] leading-[inherit] text-inherit underline decoration-primary/60 decoration-dotted underline-offset-2 hover:bg-primary/20'
           onPointerDown={(event) => event.stopPropagation()}
-          onDoubleClick={(event) => event.stopPropagation()}
         >
           {text ?? column?.name ?? 'Missing value'}
         </Button>

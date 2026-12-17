@@ -71,8 +71,18 @@ test('a scoped variable links text, formats its value, and keeps the placeholder
     .click();
   await page.getByRole('option', { name: 'UPPERCASE', exact: true }).click();
   await page.keyboard.press('Escape');
+  // Linked text keeps taking words, even double-clicked on its value.
+  await canvas
+    .getByRole('button', { name: 'Value person › person', exact: true })
+    .dblclick();
+  await page.keyboard.press('End');
+  await page.keyboard.type(' Bye');
+  await page.keyboard.press('Escape');
   await expect(
-    canvas.getByText('Hello ADA LOVELACE!', { exact: true }),
+    canvas.getByText('Hello ADA LOVELACE! Bye', { exact: true }),
+  ).toBeVisible();
+  await expect(
+    canvas.getByText('Hello ADA LOVELACE! Bye', { exact: true }),
   ).toBeVisible();
   await page.getByRole('button', { name: 'Placeholders', exact: true }).click();
   await expect(canvas.getByText('Placeholder', { exact: true })).toBeVisible();
@@ -82,7 +92,7 @@ test('a scoped variable links text, formats its value, and keeps the placeholder
   await dismissPublishOffer(page);
   await page.reload();
   await expect(
-    canvas.getByText('Hello ADA LOVELACE!', { exact: true }),
+    canvas.getByText('Hello ADA LOVELACE! Bye', { exact: true }),
   ).toBeVisible();
 });
 

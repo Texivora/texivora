@@ -1,5 +1,5 @@
 import type { ValueLink } from '@texivora/kernel';
-import { useEffect, useRef, useState } from 'react';
+import { Fragment, useEffect, useRef, useState } from 'react';
 import {
   editedTemplate,
   type TemplatePart,
@@ -96,17 +96,24 @@ export function TextEditor({
         typeof part === 'string' ? (
           part
         ) : (
-          <EditedValue
-            // Parts keep their place while the text is edited.
-            key={index}
-            index={index}
-            link={part}
-          />
+          // Parts keep their place while the text is edited.
+          <Fragment key={index}>
+            {caretRoom}
+            <EditedValue index={index} link={part} />
+            {caretRoom}
+          </Fragment>
         ),
       )}
     </div>
   );
 }
+
+/**
+ * A caret cannot rest beside a piece that cannot be edited at the start or
+ * end of a field, so each chip has an invisible character on either side.
+ * They are not part of the text.
+ */
+const caretRoom = '\u200B';
 
 /** A linked value inside edited text: one piece, named by its column. */
 function EditedValue({ index, link }: { index: number; link: ValueLink }) {
@@ -129,7 +136,7 @@ function readParts(root: Node, template: TemplatePart[]) {
 
   for (const child of root.childNodes) {
     if (child.nodeType === Node.TEXT_NODE) {
-      parts.push(child.textContent ?? '');
+      parts.push((child.textContent ?? '').replaceAll(caretRoom, ''));
     } else if (child instanceof HTMLElement) {
       const part = child.dataset.valuePart;
 
