@@ -126,7 +126,7 @@ import {
 import { previewDocument, sizeClassLabels } from '../../-utils/size-preview';
 import { splitSearch } from '../../-utils/split';
 import {
-  designAutomaticState,
+  editInAutomaticState,
   editInElementState,
   previewElementState,
 } from '../../-utils/state-overrides';
@@ -459,28 +459,39 @@ export function PageEditorForm({
     setPageHistory(draftKey, next);
   }
 
+  /**
+   * Writes an edit into the state being designed, giving a state shown
+   * automatically its design first, or else into the size class.
+   */
+  function writeEdit(edited: PageDocument) {
+    if (undesigned) {
+      return editInAutomaticState(
+        source,
+        sized,
+        document,
+        edited,
+        undesigned.owner,
+        undesigned.kind,
+      );
+    }
+
+    if (designing) {
+      return editInElementState(source, sized, document, edited, designing);
+    }
+
+    return editInSizeClass(
+      source,
+      document,
+      edited,
+      sizes.size,
+      sizes.base,
+      sizes.theme,
+    );
+  }
+
   /** Applies a change made to the page as this size class shows it. */
   function update(value: PageDocument) {
-    // The state being designed, given a design first if it has none yet.
-    const target = undesigned
-      ? designAutomaticState(source, undesigned.owner, undesigned.kind)
-      : designing && { document: source, preview: designing };
-    const written = target
-      ? editInElementState(
-          target.document,
-          sized,
-          document,
-          fitCombinedShapes(value),
-          target.preview,
-        )
-      : editInSizeClass(
-          source,
-          document,
-          fitCombinedShapes(value),
-          sizes.size,
-          sizes.base,
-          sizes.theme,
-        );
+    const written = writeEdit(fitCombinedShapes(value));
 
     if (!written.document) {
       setError(written.error);

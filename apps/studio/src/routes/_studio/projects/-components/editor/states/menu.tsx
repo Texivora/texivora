@@ -194,6 +194,11 @@ export function ElementStatesMenu({ node }: { node: PageNode }) {
             onRemoved={() => choose(undefined)}
           />
         )}
+        <EnclosingStateChanges
+          node={saved}
+          document={document}
+          onChange={commit}
+        />
         <Button
           type='button'
           size='xs'
@@ -403,27 +408,36 @@ function LoaderChoice({
   onChange: (document: PageDocument) => void;
 }) {
   const loader = nodeLoader(document, node);
+  // Without a choice of its own, an element follows the one around it.
+  const inherits = node.parentId !== null && !node.loader;
 
   function choose(next: PageNode['loader']) {
-    onChange(withNode(document, { ...node, loader: next }));
+    const { loader: _own, ...rest } = node;
+
+    onChange(withNode(document, next ? { ...rest, loader: next } : rest));
   }
 
   return (
     <div className='grid gap-2'>
       <Select
-        value={loader.type}
-        onValueChange={(type) =>
-          choose(
-            type === 'indicator'
-              ? { type: 'indicator', icon: 'spinner' }
-              : { type: 'skeleton' },
-          )
-        }
+        value={inherits ? 'inherit' : loader.type}
+        onValueChange={(type) => {
+          if (type === 'inherit') {
+            choose(undefined);
+          } else if (type === 'indicator') {
+            choose({ type: 'indicator', icon: 'spinner' });
+          } else {
+            choose({ type: 'skeleton' });
+          }
+        }}
       >
         <SelectTrigger aria-label='Loader' size='sm' className='h-7 text-xs'>
           <SelectValue />
         </SelectTrigger>
         <SelectContent>
+          {node.parentId !== null && (
+            <SelectItem value='inherit'>Same as around it</SelectItem>
+          )}
           <SelectItem value='skeleton'>Skeleton</SelectItem>
           <SelectItem value='indicator'>Loading indicator</SelectItem>
         </SelectContent>
@@ -458,16 +472,52 @@ function LoaderChoice({
   );
 }
 
-/** What the chosen state changes on this element, each with a reset. */
+/**
+ * While an enclosing element's state is designed, what that state changes on
+ * this element, each with a reset.
+ */
+function EnclosingStateChanges({
+  node,
+  document,
+  onChange,
+}: {
+  node: PageNode;
+  document: PageDocument;
+  onChange: (document: PageDocument) => void;
+}) {
+  const preview = useStatePreview();
+  const owner = document.nodes.find((item) => item.id === preview?.owner);
+  const design = owner?.states?.find(
+    (state) => state.id === preview?.state || state.kind === preview?.state,
+  );
+
+  if (!owner || !design || owner.id === node.id) {
+    return null;
+  }
+
+  return (
+    <StateChanges
+      node={node}
+      document={document}
+      state={design.id}
+      label={`Changed in ${stateOwnerName(owner)}: ${design.name}`}
+      onChange={onChange}
+    />
+  );
+}
+
+/** What a state changes on this element, each with a reset. */
 function StateChanges({
   node,
   document,
   state,
+  label = 'Changed in this state',
   onChange,
 }: {
   node: PageNode;
   document: PageDocument;
   state: string;
+  label?: string;
   onChange: (document: PageDocument) => void;
 }) {
   const groups = overriddenStateGroups(node, state);
@@ -478,7 +528,7 @@ function StateChanges({
 
   return (
     <div className='flex flex-wrap items-center gap-1'>
-      <span className='text-muted-foreground'>Changed in this state:</span>
+      <span className='text-muted-foreground'>{label}:</span>
       {groups.map((group) => (
         <Button
           key={group}

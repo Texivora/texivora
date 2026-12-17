@@ -294,6 +294,31 @@ export function editInElementState(
   return { document: { ...next, nodes } };
 }
 
+/**
+ * The first edit made in a built-in state shown automatically: gives the
+ * element a design for it, in the saved page and the edited one, and writes
+ * the edit into that design.
+ */
+export function editInAutomaticState(
+  source: PageDocument,
+  sized: PageDocument,
+  shown: PageDocument,
+  next: PageDocument,
+  owner: PageNode,
+  kind: BuiltinState,
+) {
+  const { document, preview } = designAutomaticState(source, owner, kind);
+  const states = document.nodes.find((node) => node.id === owner.id)?.states;
+  const designed = {
+    ...next,
+    nodes: next.nodes.map((node) =>
+      node.id === owner.id ? { ...node, states } : node,
+    ),
+  };
+
+  return editInElementState(document, sized, shown, designed, preview);
+}
+
 export function overriddenStateGroups(node: PageNode, id: string) {
   const override = node.stateOverrides?.[id];
 

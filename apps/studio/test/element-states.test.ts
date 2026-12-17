@@ -10,6 +10,7 @@ import { changeLayoutDirection } from '../src/routes/_studio/projects/-utils/lay
 import { duplicateSelection } from '../src/routes/_studio/projects/-utils/selection';
 import {
   designAutomaticState,
+  editInAutomaticState,
   editInElementState,
   previewElementState,
   stateChoiceKey,
@@ -147,21 +148,25 @@ describe('element states in Studio', () => {
     expect(stateChoiceKey(designed.states!, preview.state)).toBe('error');
     expect(stateChoiceKey(designed.states!, 'note-custom')).toBe('note-custom');
 
-    const hidden = editInElementState(
-      document,
-      document,
-      document,
+    // The form edits the page as shown, which has no design yet.
+    const hidden = editInAutomaticState(
+      source,
+      source,
+      source,
       {
-        ...document,
-        nodes: document.nodes.map((node) =>
+        ...source,
+        nodes: source.nodes.map((node) =>
           node.id === 'note' ? { ...node, hidden: true } : node,
         ),
       },
-      preview,
+      note,
+      'error',
     );
+    expect(pageDocument.safeParse(hidden.document).success).toBe(true);
     const written = hidden.document!.nodes.find((node) => node.id === 'note')!;
+    const added = written.states!.find((state) => state.kind === 'error')!;
     expect(written.hidden).toBeUndefined();
-    expect(written.stateOverrides?.[preview.state]).toEqual({ hidden: true });
+    expect(written.stateOverrides?.[added.id]).toEqual({ hidden: true });
   });
 
   it('keeps content shown only in a state when previewing it', () => {

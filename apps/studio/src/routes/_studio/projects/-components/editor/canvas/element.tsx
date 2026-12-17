@@ -82,7 +82,10 @@ export function CanvasElement(props: {
     node.type === 'rectangle' && canRepeatList(model, node)
       ? node.links?.list
       : undefined;
-  const rows = useListRows(list);
+  // In its Empty state, designed or not, a list shows its template once,
+  // without a row's values, as when its query returns none.
+  const emptied = list !== undefined && state?.kind === 'empty';
+  const rows = useListRows(emptied ? undefined : list);
   const copy = props.copy === true;
   const { sourceRef, targetRef, dragging, over, line } = useElementDrag({
     ...props,
@@ -295,9 +298,17 @@ export function CanvasElement(props: {
             </span>
           )}
           <CanvasLoading loading={loading}>
-            {children.map((child) => (
-              <CanvasElement key={child.id} {...props} node={child} />
-            ))}
+            {emptied ? (
+              <CanvasRow variable={list.variable} index={-1}>
+                {children.map((child) => (
+                  <CanvasElement key={child.id} {...props} node={child} />
+                ))}
+              </CanvasRow>
+            ) : (
+              children.map((child) => (
+                <CanvasElement key={child.id} {...props} node={child} />
+              ))
+            )}
           </CanvasLoading>
           {/* A list's contents are its first row; each later row is a copy. */}
           {list &&
