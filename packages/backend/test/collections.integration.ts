@@ -806,7 +806,7 @@ describe('development and live data', () => {
     ).toEqual({ items: [], total: 0, referenced: {} });
   });
 
-  it('tells when each environment was last edited, and live data when it was last published', async () => {
+  it('tells when each environment was last edited, and when its items still published were last published', async () => {
     const { project, partId, posts, as } = await fixture();
     const owner = as('owner');
     const development = await owner.environmentActivity(
@@ -824,14 +824,29 @@ describe('development and live data', () => {
       { environment: 'live', lastEdited: null, lastPublished: null },
     );
 
-    await as('editor').createItem(project.id, partId, posts.id, 'live', {
+    const editor = as('editor');
+    const item = await editor.createItem(project.id, partId, posts.id, 'live', {
       values: { [titleField]: 'Live post' },
     });
 
     expect(
-      (await as('editor').environmentActivity(project.id, partId, 'live'))
-        .lastEdited,
+      await editor.environmentActivity(project.id, partId, 'live'),
+    ).toMatchObject({ lastEdited: expect.any(Number), lastPublished: null });
+
+    await editor.publishItem(project.id, partId, posts.id, item.id, 1);
+
+    expect(
+      (await editor.environmentActivity(project.id, partId, 'live'))
+        .lastPublished,
     ).toEqual(expect.any(Number));
+
+    // Only items still published count.
+    await editor.unpublishItem(project.id, partId, posts.id, item.id);
+
+    expect(
+      (await editor.environmentActivity(project.id, partId, 'live'))
+        .lastPublished,
+    ).toBeNull();
 
     for (const [role, environment] of [
       ['editor', 'development'],

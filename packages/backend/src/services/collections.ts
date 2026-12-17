@@ -4,7 +4,6 @@ import {
   collectionItems,
   projectCollections,
   projectParts,
-  projectReleases,
 } from '@texivora/database/schema';
 import {
   AccessDeniedError,
@@ -594,8 +593,8 @@ const makeCollections = Effect.gen(function* () {
   });
 
   /**
-   * When one environment's items last changed, deletions included, and for
-   * live data when the project last published a release. Edits include
+   * When one environment's items last changed, deletions included, and when
+   * the latest of its items still published was published. Edits include
    * unpublished drafts, so live data takes `content`, as seeing drafts does.
    * Development data is never published, and takes `design`, as reading it
    * does.
@@ -610,12 +609,15 @@ const makeCollections = Effect.gen(function* () {
       partId,
       environment === 'development' ? 'design' : 'content',
     );
-    const [edited] = yield* database.query(() =>
+    const [activity] = yield* database.query(() =>
       db
         .select({
-          at: sql<
+          edited: sql<
             number | null
           >`MAX(COALESCE(${collectionItems.deletedAt}, ${collectionItems.updatedAt}))`,
+          published: sql<
+            number | null
+          >`MAX(CASE WHEN ${collectionItems.deletedAt} IS NULL THEN ${collectionItems.publishedAt} END)`,
         })
         .from(collectionItems)
         .innerJoin(
@@ -633,24 +635,11 @@ const makeCollections = Effect.gen(function* () {
           ),
         ),
     );
-    const [published] =
-      environment === 'live'
-        ? yield* database.query(() =>
-            db
-              .select({
-                at: sql<number | null>`MAX(${projectReleases.createdAt})`,
-              })
-              .from(projectReleases)
-              .where(
-                and(eq(projectReleases.applicationId, projectId), authorized),
-              ),
-          )
-        : [];
 
     return {
       environment,
-      lastEdited: edited?.at ?? null,
-      lastPublished: published?.at ?? null,
+      lastEdited: activity?.edited ?? null,
+      lastPublished: activity?.published ?? null,
     };
   });
 
@@ -1818,6 +1807,7 @@ const makeCollections = Effect.gen(function* () {
             .set({
               published,
               publishedRevision: expectedRevision,
+              publishedAt: sql`(unixepoch() * 1000)`,
               updatedAt: new Date(),
             })
             .where(itemMatches(collectionId, 'live', itemId))
@@ -1861,6 +1851,7 @@ const makeCollections = Effect.gen(function* () {
           .set({
             published: null,
             publishedRevision: null,
+            publishedAt: null,
             updatedAt: new Date(),
           })
           .where(itemMatches(collectionId, 'live', itemId))
@@ -2123,6 +2114,7 @@ const makeCollections = Effect.gen(function* () {
               draft: copied.draft,
               published: sql<null>`NULL`.as('published'),
               publishedRevision: sql<null>`NULL`.as('published_revision'),
+              publishedAt: sql<null>`NULL`.as('published_at'),
               revision: sql<number>`1`.as('revision'),
               deletedAt: sql<null>`NULL`.as('deleted_at'),
               createdAt: sql<number>`(unixepoch() * 1000)`.as('created_at'),
@@ -2146,6 +2138,7 @@ const makeCollections = Effect.gen(function* () {
             draft: sql`excluded.draft`,
             published: null,
             publishedRevision: null,
+            publishedAt: null,
             revision: sql`${collectionItems.revision} + 1`,
             deletedAt: null,
             updatedAt: sql`excluded.updated_at`,
