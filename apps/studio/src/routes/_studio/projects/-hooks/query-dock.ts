@@ -2,15 +2,28 @@ import {
   getRouteApi,
   useMatch,
   useNavigate,
+  useParams,
   useSearch,
 } from '@tanstack/react-router';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
+/**
+ * The variable whose query the dock shows: named by the Data screen's
+ * address, or by a page editor's `queryVariable`.
+ */
+export function useDockedVariable() {
+  const { projectId } = projectRoute.useParams();
+  const params = useParams({ strict: false });
+  const search = useSearch({ strict: false });
+
+  return { projectId, variableId: params.variableId ?? search.queryVariable };
+}
+
 /** One dock action contract for the sidebar, header and keyboard shortcut. */
 export function useQueryDock() {
   const { projectId } = projectRoute.useParams();
-  const { queryDock } = useSearch({ strict: false });
+  const { queryDock, queryVariable } = useSearch({ strict: false });
   const navigate = useNavigate();
   const scratch = useMatch({
     from: '/_studio/projects/$projectId/data/query',
@@ -20,7 +33,7 @@ export function useQueryDock() {
     from: '/_studio/projects/$projectId/data/variables/$variableId',
     shouldThrow: false,
   });
-  const open = Boolean(queryDock || scratch || variable);
+  const open = Boolean(queryDock || scratch || variable || queryVariable);
   const full = queryDock === 'full';
 
   function close() {
@@ -40,7 +53,11 @@ export function useQueryDock() {
       void navigate({
         to: '.',
         resetScroll: false,
-        search: (previous) => ({ ...previous, queryDock: undefined }),
+        search: (previous) => ({
+          ...previous,
+          queryDock: undefined,
+          queryVariable: undefined,
+        }),
       });
     }
   }
@@ -68,5 +85,12 @@ export function useQueryDock() {
     });
   }
 
-  return { open, full, variable: Boolean(variable), close, toggle, maximize };
+  return {
+    open,
+    full,
+    variable: Boolean(variable || queryVariable),
+    close,
+    toggle,
+    maximize,
+  };
 }

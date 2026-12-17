@@ -61,6 +61,10 @@ const editorSearch = z.object({
     .regex(/^[a-zA-Z0-9_-]{1,64}$/)
     .optional()
     .catch(undefined),
+  /** The query dock under the canvas, open or covering it. */
+  queryDock: z.enum(['open', 'full']).optional().catch(undefined),
+  /** The variable whose query the dock shows. */
+  queryVariable: z.uuid().optional().catch(undefined),
   /** The variable dialog: a new variable, or one variable's settings. */
   variable: z
     .union([z.literal('new'), z.uuid()])

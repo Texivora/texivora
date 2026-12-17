@@ -28,11 +28,57 @@ export function QueryWorkbench({ children }: { children: ReactNode }) {
     );
   }
 
-  return <DockedWorkbench>{children}</DockedWorkbench>;
+  return (
+    <DockedWorkbench shortcut panel={<DataDockPanel />}>
+      {children}
+    </DockedWorkbench>
+  );
+}
+
+/** The Data screen's dock: a variable's query, or the query being tried. */
+function DataDockPanel() {
+  const dock = useQueryDock();
+
+  return dock.variable ? <VariableQueryView /> : <QueryView />;
+}
+
+/**
+ * A page editor's canvas with a variable's query docked below it. It covers
+ * the canvas only, so the sidebars beside it stay where they are. It opens
+ * from a variable, so it has no shortcut of its own. Where the inspector is
+ * stacked under the canvas, the query is a tab beside it instead
+ * (`docked` false).
+ */
+export function VariableQueryWorkbench({
+  docked,
+  children,
+}: {
+  docked: boolean;
+  children: ReactNode;
+}) {
+  if (!docked) {
+    return (
+      <div className='relative flex min-h-0 min-w-0 flex-col'>{children}</div>
+    );
+  }
+
+  return (
+    <DockedWorkbench shortcut={false} panel={<VariableQueryView />}>
+      {children}
+    </DockedWorkbench>
+  );
 }
 
 /** Persistent panels animate through the resizer's own layout API. */
-function DockedWorkbench({ children }: { children: ReactNode }) {
+function DockedWorkbench({
+  children,
+  panel,
+  shortcut,
+}: {
+  children: ReactNode;
+  panel: ReactNode;
+  shortcut: boolean;
+}) {
   const dock = useQueryDock();
   const group = useResizableGroupRef();
   const reducedMotion = useReducedMotion();
@@ -52,7 +98,7 @@ function DockedWorkbench({ children }: { children: ReactNode }) {
         dock.toggle();
       }
     },
-    { ignoreInputs: false, preventDefault: true },
+    { ignoreInputs: false, preventDefault: true, enabled: shortcut },
   );
 
   useEffect(() => {
@@ -128,7 +174,7 @@ function DockedWorkbench({ children }: { children: ReactNode }) {
             aria-label='Query workbench'
             className='flex h-full min-h-0 flex-col bg-background'
           >
-            {dock.variable ? <VariableQueryView /> : <QueryView />}
+            {panel}
           </section>
         )}
       </ResizablePanel>

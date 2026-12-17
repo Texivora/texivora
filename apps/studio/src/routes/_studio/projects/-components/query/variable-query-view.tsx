@@ -1,4 +1,3 @@
-import { getRouteApi } from '@tanstack/react-router';
 import { describeQuery, parseQuery } from '@texivora/queries';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -14,6 +13,7 @@ import { useStudioTabs } from '../../../-components/tabs/state';
 import { notify } from '../../../-utils/notify';
 import { readProjectSession } from '../../../-utils/studio-session';
 import { useCollections } from '../../-hooks/collections';
+import { useDockedVariable } from '../../-hooks/query-dock';
 import { useVariableDraft } from '../../-hooks/variable-draft';
 import { useSaveVariables } from '../../-hooks/variables';
 import {
@@ -32,13 +32,9 @@ import {
   QueryTabs,
 } from './query-view';
 
-const variableRoute = getRouteApi(
-  '/_studio/projects/$projectId/data/variables/$variableId',
-);
-
 /** Saves the variable's draft query, or lets it go. */
 function DraftActions({ onDiscard }: { onDiscard: () => void }) {
-  const { projectId, variableId } = variableRoute.useParams();
+  const { projectId, variableId = '' } = useDockedVariable();
   const draft = useVariableDraft(variableId);
   const collections = useCollections();
   const save = useSaveVariables();
@@ -133,7 +129,7 @@ function DraftActions({ onDiscard }: { onDiscard: () => void }) {
  * query as it is applied.
  */
 export function VariableQueryView() {
-  const { variableId } = variableRoute.useParams();
+  const { variableId = '' } = useDockedVariable();
   const draft = useVariableDraft(variableId);
   const [editorVersion, setEditorVersion] = useState(0);
 

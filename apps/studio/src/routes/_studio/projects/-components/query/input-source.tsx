@@ -1,4 +1,3 @@
-import { useParams } from '@tanstack/react-router';
 import type { VariableInput } from '@texivora/kernel';
 import {
   Select,
@@ -7,6 +6,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@texivora/ui/components/select';
+import { useDockedVariable } from '../../-hooks/query-dock';
 import { useVariableDraft } from '../../-hooks/variable-draft';
 import { inputSample } from '../../-utils/variables';
 
@@ -26,7 +26,7 @@ function isSource(value: string): value is VariableInput['type'] {
  * The Data screen's own query has no inputs, so it shows nothing.
  */
 export function InputSource({ name }: { name: string }) {
-  const { variableId } = useParams({ strict: false });
+  const { variableId } = useDockedVariable();
   const draft = useVariableDraft(variableId);
   const input = draft.inputs[name];
 
