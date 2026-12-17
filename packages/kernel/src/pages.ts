@@ -94,24 +94,27 @@ const phoneNumber = z
   .trim()
   .regex(/^\+?[0-9][0-9 ()*#.-]{0,39}$/, 'Enter a telephone number.');
 
+/** An https or http address. */
+const webUrl = z
+  .string()
+  .trim()
+  .min(1)
+  .max(2048)
+  .refine((value) => {
+    try {
+      return ['https:', 'http:'].includes(new URL(value).protocol);
+    } catch {
+      return false;
+    }
+  }, 'Use an https or http link.');
+
 /** What clicking an element does, as an intent each target translates. */
 export const pageAction = z.discriminatedUnion('type', [
   z.object({ type: z.literal('navigate'), pageId: z.uuid() }).strict(),
   z
     .object({
       type: z.literal('openUrl'),
-      url: z
-        .string()
-        .trim()
-        .min(1)
-        .max(2048)
-        .refine((value) => {
-          try {
-            return ['https:', 'http:'].includes(new URL(value).protocol);
-          } catch {
-            return false;
-          }
-        }, 'Use an https or http link.'),
+      url: webUrl,
     })
     .strict(),
   z
@@ -218,6 +221,38 @@ export const elementLoader = z.discriminatedUnion('type', [
   z.object({ type: z.literal('indicator'), icon: loaderIcon }).strict(),
 ]);
 
+/** A component prop's ID, which bindings and copies name it by. */
+export const propId = nodeId;
+
+/**
+ * A link prop's value: an address, or an image in the project's library.
+ * An image draws a library image, and an action opens an address.
+ */
+export const linkValue = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('url'), url: webUrl }).strict(),
+  z.object({ type: z.literal('asset'), assetId: z.uuid() }).strict(),
+]);
+
+/** A value a copy gives one of its component's props. */
+export const propValue = z.union([
+  z.string().max(2000),
+  z.boolean(),
+  linkValue,
+]);
+
+/**
+ * Where an element of a component's main design takes values from the
+ * component's props: its text, its image or where it goes, and whether it
+ * shows. Elements of pages have none.
+ */
+export const propBindings = z
+  .object({
+    text: propId.optional(),
+    link: propId.optional(),
+    visible: propId.optional(),
+  })
+  .strict();
+
 const base = {
   id: nodeId,
   parentId: nodeId.nullable(),
@@ -234,6 +269,8 @@ const base = {
   /** Left out, the nearest enclosing element's choice, then a skeleton. */
   loader: elementLoader.optional(),
   stateOverrides: z.record(stateId, stateOverride).optional(),
+  /** In a component's main design, the props this element shows. */
+  bind: propBindings.optional(),
   showIn: z
     .object({ owner: nodeId, states: z.array(stateId).min(1).max(17) })
     .strict()
@@ -299,18 +336,32 @@ export const pageNode = z.discriminatedUnion('type', [
         .optional(),
     })
     .strict(),
+  z
+    .object({
+      ...base,
+      /**
+       * A copy of a component: the component's main design with this
+       * copy's prop values, at this copy's size and place.
+       */
+      type: z.literal('component'),
+      component: z.uuid(),
+      /** Values for the component's props, by ID; left out, the default. */
+      props: z.record(propId, propValue).optional(),
+    })
+    .strict(),
 ]);
 
 /** The page document version Studio saves and releases record. */
-export const pageDocumentVersion = 12;
+export const pageDocumentVersion = 13;
 
 /**
- * A version 12 page document, as Studio saves it. Version 5 added theme
+ * A version 13 page document, as Studio saves it. Version 5 added theme
  * token references, version 6 size-class overrides and hidden elements,
  * version 7 the switch that turns off adapting to other classes, version 8 a
  * container's content width, version 9 images, version 10 links to
- * variables, version 11 element states and version 12 loaders, so version 4
- * to 11 pages read unchanged.
+ * variables, version 11 element states, version 12 loaders and version 13
+ * component copies and prop bindings, so version 4 to 12 pages read
+ * unchanged.
  */
 export const currentPageDocument = z
   .object({
@@ -549,19 +600,41 @@ export type PageAction = z.infer<typeof pageAction>;
 export type ShapeOperation = z.infer<typeof shapeOperation>;
 export type ImageFit = z.infer<typeof imageFit>;
 export type ImageNode = Extract<PageNode, { type: 'image' }>;
+export type CopyNode = Extract<PageNode, { type: 'component' }>;
+export type LinkValue = z.infer<typeof linkValue>;
+export type PropValue = z.infer<typeof propValue>;
+export type PropBindings = z.infer<typeof propBindings>;
 export type ElementState = z.infer<typeof elementState>;
 export type StateOverride = z.infer<typeof stateOverride>;
 export type BuiltinState = z.infer<typeof builtinState>;
 export type ElementLoader = z.infer<typeof elementLoader>;
 export type LoaderIcon = z.infer<typeof loaderIcon>;
 
+/** An element's links to variables; circles and copies have none. */
+export function nodeLinks(node: PageNode) {
+  return node.type === 'circle' || node.type === 'component'
+    ? {}
+    : (node.links ?? {});
+}
+
 /** The library images a page shows, each once. */
 export function pageAssetIds(document: Pick<PageDocument, 'nodes'>) {
   return [
     ...new Set(
-      document.nodes.flatMap((node) =>
-        node.type === 'image' ? [node.assetId] : [],
-      ),
+      document.nodes.flatMap((node) => {
+        if (node.type === 'image') {
+          return [node.assetId];
+        }
+
+        // A copy's image props name library images too.
+        return node.type === 'component'
+          ? Object.values(node.props ?? {}).flatMap((value) =>
+              typeof value === 'object' && value.type === 'asset'
+                ? [value.assetId]
+                : [],
+            )
+          : [];
+      }),
     ),
   ];
 }
@@ -854,7 +927,7 @@ export function convertPositionedPage(document: PositionedPageDocument) {
   };
 }
 
-// Versions 4 to 11 lack only newer optional fields and element types, so they
+// Versions 4 to 12 lack only newer optional fields and element types, so they
 // need only their version raised.
 const earlierPageDocument = z
   .looseObject({
@@ -867,6 +940,7 @@ const earlierPageDocument = z
       z.literal(9),
       z.literal(10),
       z.literal(11),
+      z.literal(12),
     ]),
   })
   .transform((document) => ({ ...document, version: pageDocumentVersion }))

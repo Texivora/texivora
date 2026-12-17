@@ -1,0 +1,355 @@
+import { describe, expect, it } from 'vite-plus/test';
+import {
+  appComponents,
+  type Component,
+  componentsDocument,
+  copiedComponents,
+  createComponentsDocument,
+  expandCopies,
+  keepComponentScopes,
+  makeComponent,
+} from './components';
+import {
+  type CopyNode,
+  createPageDocument,
+  currentPageDocument,
+  type PageDocument,
+  type PageNode,
+  pageAssetIds,
+} from './pages';
+
+const app = '00000000-0000-4000-8000-000000000001';
+const otherApp = '00000000-0000-4000-8000-000000000002';
+const cardId = '00000000-0000-4000-8000-0000000000c1';
+const asset = '00000000-0000-4000-8000-0000000000f1';
+const otherAsset = '00000000-0000-4000-8000-0000000000f2';
+
+function page(...nodes: PageNode[]): PageDocument {
+  const empty = createPageDocument();
+
+  return { ...empty, nodes: [...empty.nodes, ...nodes] };
+}
+
+/** A card in the page: a rectangle holding a title and an image. */
+function cardPage() {
+  return page(
+    {
+      id: 'card',
+      parentId: 'root',
+      type: 'rectangle',
+      width: { mode: 'fixed', value: 240 },
+      height: { mode: 'hug' },
+      layout: {
+        direction: 'vertical',
+        gap: 8,
+        padding: { top: 8, right: 8, bottom: 8, left: 8 },
+        align: 'stretch',
+        justify: 'start',
+        wrap: false,
+      },
+      text: '',
+    },
+    {
+      id: 'title',
+      parentId: 'card',
+      type: 'text',
+      variant: 'heading',
+      text: 'Title',
+      width: { mode: 'fill' },
+      height: { mode: 'hug' },
+    },
+    {
+      id: 'photo',
+      parentId: 'card',
+      type: 'image',
+      assetId: asset,
+      alt: '',
+      fit: 'cover',
+      width: { mode: 'fill' },
+      height: { mode: 'fixed', value: 120 },
+    },
+  );
+}
+
+/** The card as a component with a text prop for its title. */
+function cardComponent(): { page: PageDocument; component: Component } {
+  const made = makeComponent(cardPage(), 'card', {
+    id: cardId,
+    name: 'Post card',
+    partId: app,
+  })!;
+  const component: Component = {
+    ...made.component,
+    props: [
+      { id: 'title', name: 'Title', kind: 'text', default: 'Untitled' },
+      { id: 'photo', name: 'Photo', kind: 'link', default: null },
+      { id: 'new', name: 'Is new', kind: 'visibility', default: true },
+    ],
+    design: {
+      ...made.component.design,
+      nodes: made.component.design.nodes.map((node) => {
+        if (node.id === 'title') {
+          return { ...node, bind: { text: 'title', visible: 'new' } };
+        }
+
+        return node.id === 'photo'
+          ? { ...node, bind: { link: 'photo' } }
+          : node;
+      }),
+    },
+  };
+
+  return { page: made.page, component };
+}
+
+function copy(id: string, props: CopyNode['props']): CopyNode {
+  return {
+    id,
+    parentId: 'root',
+    type: 'component',
+    component: cardId,
+    width: { mode: 'fixed', value: 240 },
+    height: { mode: 'hug' },
+    props,
+  };
+}
+
+function shown(document: PageDocument, id: string) {
+  return document.nodes.find((node) => node.id === id);
+}
+
+describe('making a component', () => {
+  it('moves the element into the main design and leaves a copy in its place', () => {
+    const made = makeComponent(cardPage(), 'card', {
+      id: cardId,
+      name: 'Post card',
+      partId: app,
+    })!;
+
+    expect(currentPageDocument.safeParse(made.page).success).toBe(true);
+    expect(currentPageDocument.safeParse(made.component.design).success).toBe(
+      true,
+    );
+    expect(made.page.nodes.map((node) => node.id)).toEqual(['root', 'card']);
+    expect(shown(made.page, 'card')).toMatchObject({
+      type: 'component',
+      component: cardId,
+      width: { mode: 'fixed', value: 240 },
+    });
+    expect(made.component.design.nodes.map((node) => node.id)).toEqual([
+      'card',
+      'title',
+      'photo',
+    ]);
+    expect(made.component.scope.apps).toEqual([app]);
+  });
+
+  it('wraps an element other than a rectangle in a box', () => {
+    const made = makeComponent(cardPage(), 'title', {
+      id: cardId,
+      name: 'Heading',
+      partId: app,
+    })!;
+
+    expect(currentPageDocument.safeParse(made.component.design).success).toBe(
+      true,
+    );
+    expect(
+      made.component.design.nodes.find((node) => node.parentId === null)?.type,
+    ).toBe('rectangle');
+  });
+
+  it('refuses the page itself', () => {
+    expect(
+      makeComponent(cardPage(), 'root', {
+        id: cardId,
+        name: 'Page',
+        partId: app,
+      }),
+    ).toBeNull();
+  });
+});
+
+describe('copies', () => {
+  it('change with the main design while each keeps its prop values', () => {
+    const { component } = cardComponent();
+    const document = page(
+      copy('first', {
+        title: 'Hello',
+        photo: { type: 'asset', assetId: otherAsset },
+      }),
+      copy('second', { title: 'World', new: false }),
+    );
+    // The main design gets a border and a new caption.
+    const edited: Component = {
+      ...component,
+      design: {
+        ...component.design,
+        nodes: [
+          ...component.design.nodes.map((node) =>
+            node.parentId === null
+              ? { ...node, appearance: { borderWidth: 2 } }
+              : node,
+          ),
+          {
+            id: 'caption',
+            parentId: 'card',
+            type: 'text',
+            variant: 'paragraph',
+            text: 'Read more',
+            width: { mode: 'fill' },
+            height: { mode: 'hug' },
+          },
+        ],
+      },
+    };
+    const expanded = expandCopies(document, [edited]);
+
+    for (const id of ['first', 'second']) {
+      expect(shown(expanded, id)).toMatchObject({
+        type: 'rectangle',
+        appearance: { borderWidth: 2 },
+      });
+      expect(shown(expanded, `${id}-caption`)).toMatchObject({
+        parentId: id,
+        text: 'Read more',
+      });
+    }
+
+    expect(shown(expanded, 'first-title')).toMatchObject({ text: 'Hello' });
+    expect(shown(expanded, 'first-title')?.hidden).toBeUndefined();
+    expect(shown(expanded, 'first-photo')).toMatchObject({
+      assetId: otherAsset,
+    });
+    expect(shown(expanded, 'second-title')).toMatchObject({
+      text: 'World',
+      hidden: true,
+    });
+    expect(shown(expanded, 'second-photo')).toMatchObject({ assetId: asset });
+  });
+
+  it('use the defaults for props they give no value', () => {
+    const { component } = cardComponent();
+    const expanded = expandCopies(page(copy('only', {})), [component]);
+
+    expect(shown(expanded, 'only-title')).toMatchObject({ text: 'Untitled' });
+  });
+
+  it('keep their own size and place', () => {
+    const { component } = cardComponent();
+    const expanded = expandCopies(
+      page({ ...copy('wide', {}), width: { mode: 'fill' } }),
+      [component],
+    );
+
+    expect(shown(expanded, 'wide')?.width).toEqual({ mode: 'fill' });
+  });
+
+  it('show an empty box for a component that is gone', () => {
+    const expanded = expandCopies(page(copy('lost', {})), []);
+
+    expect(shown(expanded, 'lost')).toMatchObject({ type: 'rectangle' });
+    expect(expanded.nodes).toHaveLength(2);
+  });
+
+  it('name the images of their link props', () => {
+    expect(
+      pageAssetIds(
+        page(copy('one', { photo: { type: 'asset', assetId: otherAsset } })),
+      ),
+    ).toEqual([otherAsset]);
+    expect(copiedComponents(page(copy('one', {})))).toEqual([cardId]);
+  });
+});
+
+describe('components document', () => {
+  it('accepts a component with bound props', () => {
+    const { component } = cardComponent();
+
+    expect(
+      componentsDocument.safeParse({
+        ...createComponentsDocument(),
+        components: [component],
+      }).success,
+    ).toBe(true);
+  });
+
+  it('refuses text bound to a prop of another kind', () => {
+    const { component } = cardComponent();
+    const wrong: Component = {
+      ...component,
+      design: {
+        ...component.design,
+        nodes: component.design.nodes.map((node) =>
+          node.id === 'title' ? { ...node, bind: { text: 'new' } } : node,
+        ),
+      },
+    };
+
+    expect(
+      componentsDocument.safeParse({
+        ...createComponentsDocument(),
+        components: [wrong],
+      }).success,
+    ).toBe(false);
+  });
+
+  it('refuses a component that contains a copy of itself', () => {
+    const { component } = cardComponent();
+    const looped: Component = {
+      ...component,
+      design: {
+        ...component.design,
+        nodes: [
+          ...component.design.nodes,
+          { ...copy('inner', {}), parentId: 'card' },
+        ],
+      },
+    };
+
+    expect(
+      componentsDocument.safeParse({
+        ...createComponentsDocument(),
+        components: [looped],
+      }).success,
+    ).toBe(false);
+  });
+
+  it('refuses two components with the same name', () => {
+    const { component } = cardComponent();
+
+    expect(
+      componentsDocument.safeParse({
+        ...createComponentsDocument(),
+        components: [
+          component,
+          { ...component, id: crypto.randomUUID(), name: 'post card' },
+        ],
+      }).success,
+    ).toBe(false);
+  });
+
+  it('offers a component only in the apps of its scope', () => {
+    const { component } = cardComponent();
+    const document = {
+      ...createComponentsDocument(),
+      components: [component],
+    };
+
+    expect(appComponents(document, app)).toHaveLength(1);
+    expect(appComponents(document, otherApp)).toHaveLength(0);
+  });
+
+  it('keeps a component in its first app when every app of it is gone', () => {
+    const { component } = cardComponent();
+    const kept = keepComponentScopes(
+      {
+        ...createComponentsDocument(),
+        components: [{ ...component, scope: { apps: [app, otherApp] } }],
+      },
+      new Set([otherApp]),
+    );
+
+    expect(kept.components[0]?.scope.apps).toEqual([otherApp]);
+  });
+});

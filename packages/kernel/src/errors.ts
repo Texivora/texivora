@@ -125,6 +125,27 @@ export class VariablesConflictError extends createPlatformError({
     () => 'The project’s variables changed. Reload them before saving again.',
   ) {}
 
+/** The project's components were saved by someone else since they were loaded. */
+export class ComponentsConflictError extends createPlatformError({
+  code: 'components_conflict',
+  status: 409,
+})
+  .defineContext(z.undefined())
+  .implement(
+    () => 'The project’s components changed. Reload them before saving again.',
+  ) {}
+
+/** A page places a component its app does not have. */
+export class ComponentUnavailableError extends createPlatformError({
+  code: 'component_unavailable',
+  status: 422,
+})
+  .defineContext(z.undefined())
+  .implement(
+    () =>
+      'This page uses a component that is not available in its app. Add the app to the component or remove the copy.',
+  ) {}
+
 /** A variable's query does not pass the check against the project's collections. */
 export class VariableQueryError extends createPlatformError({
   code: 'variable_query',

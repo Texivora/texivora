@@ -247,7 +247,7 @@ describe('page states', () => {
     page.nodes[1] = { ...page.nodes[1]!, loader: { type: 'skeleton' } };
     expect(nodeLoader(page, page.nodes[2]!)).toEqual({ type: 'skeleton' });
     expect(currentPageDocument.safeParse(page).success).toBe(true);
-    expect(pageDocument.parse({ ...page, version: 11 }).version).toBe(12);
+    expect(pageDocument.parse({ ...page, version: 11 }).version).toBe(13);
   });
 
   it('removes a state with its overrides and leaves no empty fields behind', () => {
@@ -357,7 +357,7 @@ describe('page states', () => {
     };
     expect(currentPageDocument.safeParse(duplicate).success).toBe(false);
     const old = { ...createPageDocument(), version: 10 };
-    expect(pageDocument.parse(old).version).toBe(12);
+    expect(pageDocument.parse(old).version).toBe(13);
   });
 
   it('keeps missing links as placeholders and gives error boundaries stable priority', () => {
