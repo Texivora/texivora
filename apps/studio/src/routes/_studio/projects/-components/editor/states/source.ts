@@ -9,6 +9,8 @@ import { createContext, use } from 'react';
 type PageSource = {
   document: PageDocument;
   commit: (document: PageDocument) => boolean;
+  /** The page and commit as they are now, for work that awaits first. */
+  latest: () => Pick<PageSource, 'document' | 'commit'>;
 };
 
 export const PageSourceContext = createContext<PageSource | null>(null);

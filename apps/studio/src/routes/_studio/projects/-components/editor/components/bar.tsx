@@ -28,6 +28,7 @@ import {
   SelectValue,
 } from '@texivora/ui/components/select';
 import { Switch } from '@texivora/ui/components/switch';
+import { dequal } from 'dequal';
 import {
   Component as ComponentIcon,
   PencilRuler,
@@ -124,7 +125,25 @@ function MakeComponent({ node }: { node: PageNode }) {
       components: [...document.components, made.component],
     }));
 
-    if (source.commit(made.page)) {
+    // The page may have changed while the component saved, so the copy
+    // replaces the element in the page as it is now, when it is unchanged.
+    const now = source.latest();
+    const placed = makeComponent(now.document, node.id, {
+      id: made.component.id,
+      name,
+      partId,
+    });
+
+    if (!placed || !dequal(placed.component, made.component)) {
+      notify.error(
+        `${name} made`,
+        'The element changed while it was saved, so it was left in place.',
+      );
+
+      return;
+    }
+
+    if (now.commit(placed.page)) {
       notify.success(
         `${name} made`,
         'Save the page to keep the copy in its place.',

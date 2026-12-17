@@ -65,6 +65,7 @@ import {
   type CSSProperties,
   startTransition,
   useEffect,
+  useLayoutEffect,
   useMemo,
   useOptimistic,
   useRef,
@@ -611,6 +612,12 @@ export function PageEditorForm({
 
     return true;
   }
+
+  // The page and commit of the latest render, for work that finishes later.
+  const latestSource = useRef({ document: source, commit });
+  useLayoutEffect(() => {
+    latestSource.current = { document: source, commit };
+  });
 
   /** Shows a version of the page and keeps it as the tab's draft. */
   function show(value: PageDocument) {
@@ -1655,7 +1662,13 @@ export function PageEditorForm({
                     : null
                 }
               >
-                <PageSourceContext value={{ document: source, commit }}>
+                <PageSourceContext
+                  value={{
+                    document: source,
+                    commit,
+                    latest: () => latestSource.current,
+                  }}
+                >
                   <VariableQueryWorkbench docked={!tabbed}>
                     <CanvasBoundary
                       document={document}
