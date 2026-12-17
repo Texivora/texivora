@@ -104,6 +104,51 @@ describe('page states', () => {
     expect(removed.nodes[2]!.showIn).toBeUndefined();
   });
 
+  it('finds loading before empty, and marks built-in states without a design', () => {
+    const page = design();
+    page.nodes[1] = {
+      ...page.nodes[1]!,
+      states: [],
+      links: { list: { variable } },
+    } as PageDocument['nodes'][number];
+    const empty = new Map<string, StateData>([
+      [
+        variable,
+        {
+          status: 'ready',
+          shape: 'list',
+          columns: [{ key: 'title' }],
+          rows: [],
+        },
+      ],
+    ]);
+    expect(resolvePageStates(page, empty).active.get('card')).toEqual({
+      id: 'empty',
+      kind: 'empty',
+      designed: false,
+    });
+    const loading = new Map<string, StateData>([
+      [variable, { status: 'loading', shape: 'list', columns: [], rows: [] }],
+    ]);
+    expect(resolvePageStates(page, loading).active.get('card')).toMatchObject({
+      kind: 'loading',
+      designed: false,
+    });
+  });
+
+  it('removes a state with its overrides and leaves no empty fields behind', () => {
+    const page = design();
+    page.nodes[2] = {
+      ...page.nodes[2]!,
+      stateOverrides: { archived: { hidden: true } },
+      showIn: { owner: 'card', states: ['archived'] },
+    };
+    const removed = removeElementState(page, 'card', 'archived');
+    expect(removed.nodes[1]).not.toHaveProperty('states');
+    expect(removed.nodes[2]).not.toHaveProperty('stateOverrides');
+    expect(removed.nodes[2]).not.toHaveProperty('showIn');
+  });
+
   it('chooses the first matching custom state, evaluated per list row', () => {
     const page = design();
     page.nodes[1] = {
