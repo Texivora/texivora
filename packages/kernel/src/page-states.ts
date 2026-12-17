@@ -1,6 +1,8 @@
 import { linkedVariables } from './page-links';
 import {
   type BuiltinState,
+  builtinState,
+  type ElementLoader,
   type ElementState,
   type PageDocument,
   type PageNode,
@@ -181,17 +183,87 @@ export function resolvePageStates(
 
   if (preview) {
     const owner = nodes.get(preview.owner);
-    const state = owner?.states?.find((item) => item.id === preview.state);
+    const automatic = builtinState.safeParse(preview.state);
+    // A built-in state can be chosen by its kind, which shows its design or,
+    // without one, what the element shows in it automatically.
+    const state = owner?.states?.find(
+      (item) =>
+        item.id === preview.state ||
+        (automatic.success && item.kind === automatic.data),
+    );
 
-    if (owner && (state || preview.state === 'ready')) {
-      active.set(
-        owner.id,
-        state ? { id: state.id, kind: state.kind, designed: true } : ready,
-      );
+    if (owner && state) {
+      active.set(owner.id, { id: state.id, kind: state.kind, designed: true });
+    } else if (owner && automatic.success) {
+      active.set(owner.id, activeState(automatic.data, undefined));
+    } else if (owner && preview.state === 'ready') {
+      active.set(owner.id, ready);
     }
   }
 
   return { active, fallback };
+}
+
+/**
+ * What an element shows while it loads without a Loading design: its own
+ * choice, else the nearest enclosing element's, else a skeleton.
+ */
+export function nodeLoader(
+  document: PageDocument,
+  node: PageNode,
+): ElementLoader {
+  let current: PageNode | undefined = node;
+
+  while (current) {
+    if (current.loader) {
+      return current.loader;
+    }
+
+    const parentId: string | null = current.parentId;
+    current = document.nodes.find((item) => item.id === parentId);
+  }
+
+  return { type: 'skeleton' };
+}
+
+/**
+ * The built-in states that fit an element's data, in the order they win:
+ * Loading and Error when it or its contents show data, Not found when that
+ * data is one row, and Empty when it repeats a list. States it has a design
+ * for always fit. `shape` says whether a variable holds one row or a list.
+ */
+export function elementStateKinds(
+  document: PageDocument,
+  node: PageNode,
+  shape: (variable: string) => StateData['shape'] | undefined,
+): BuiltinState[] {
+  const inside = new Set([node.id]);
+  const linked = new Set<string>();
+
+  for (const item of treeOrder(document.nodes)) {
+    if (item.id !== node.id && !inside.has(item.parentId ?? '')) {
+      continue;
+    }
+
+    inside.add(item.id);
+
+    if (item.type !== 'circle') {
+      for (const variable of linkedVariables(item.links ?? {})) {
+        linked.add(variable);
+      }
+    }
+  }
+
+  const fits: Record<BuiltinState, boolean> = {
+    loading: linked.size > 0,
+    error: linked.size > 0,
+    notFound: [...linked].some((variable) => shape(variable) === 'one'),
+    empty: node.type === 'rectangle' && !!node.links?.list,
+  };
+
+  return builtinOrder.filter(
+    (kind) => fits[kind] || node.states?.some((state) => state.kind === kind),
+  );
 }
 
 /**

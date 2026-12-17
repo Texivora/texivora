@@ -198,6 +198,26 @@ export const elementState = z.discriminatedUnion('kind', [
     .strict(),
 ]);
 
+/** The icons a loading indicator can show. */
+export const loaderIcon = z.enum([
+  'spinner',
+  'loader',
+  'refresh',
+  'hourglass',
+  'clock',
+  'dots',
+  'sparkles',
+]);
+
+/**
+ * What an element shows while its data loads and it has no Loading design:
+ * a skeleton of itself, or an icon centered in its box.
+ */
+export const elementLoader = z.discriminatedUnion('type', [
+  z.object({ type: z.literal('skeleton') }).strict(),
+  z.object({ type: z.literal('indicator'), icon: loaderIcon }).strict(),
+]);
+
 const base = {
   id: nodeId,
   parentId: nodeId.nullable(),
@@ -211,6 +231,8 @@ const base = {
   /** Hidden elements take no space. */
   hidden: z.boolean().optional(),
   states: z.array(elementState).max(16).optional(),
+  /** Left out, the nearest enclosing element's choice, then a skeleton. */
+  loader: elementLoader.optional(),
   stateOverrides: z.record(stateId, stateOverride).optional(),
   showIn: z
     .object({ owner: nodeId, states: z.array(stateId).min(1).max(17) })
@@ -280,14 +302,15 @@ export const pageNode = z.discriminatedUnion('type', [
 ]);
 
 /** The page document version Studio saves and releases record. */
-export const pageDocumentVersion = 11;
+export const pageDocumentVersion = 12;
 
 /**
- * A version 10 page document, as Studio saves it. Version 5 added theme
+ * A version 12 page document, as Studio saves it. Version 5 added theme
  * token references, version 6 size-class overrides and hidden elements,
  * version 7 the switch that turns off adapting to other classes, version 8 a
- * container's content width, version 9 images and version 10 links to
- * variables, so version 4 to 9 pages read unchanged.
+ * container's content width, version 9 images, version 10 links to
+ * variables, version 11 element states and version 12 loaders, so version 4
+ * to 11 pages read unchanged.
  */
 export const currentPageDocument = z
   .object({
@@ -529,6 +552,8 @@ export type ImageNode = Extract<PageNode, { type: 'image' }>;
 export type ElementState = z.infer<typeof elementState>;
 export type StateOverride = z.infer<typeof stateOverride>;
 export type BuiltinState = z.infer<typeof builtinState>;
+export type ElementLoader = z.infer<typeof elementLoader>;
+export type LoaderIcon = z.infer<typeof loaderIcon>;
 
 /** The library images a page shows, each once. */
 export function pageAssetIds(document: Pick<PageDocument, 'nodes'>) {
@@ -829,7 +854,7 @@ export function convertPositionedPage(document: PositionedPageDocument) {
   };
 }
 
-// Versions 4 to 9 lack only newer optional fields and element types, so they
+// Versions 4 to 11 lack only newer optional fields and element types, so they
 // need only their version raised.
 const earlierPageDocument = z
   .looseObject({
@@ -841,12 +866,13 @@ const earlierPageDocument = z
       z.literal(8),
       z.literal(9),
       z.literal(10),
+      z.literal(11),
     ]),
   })
   .transform((document) => ({ ...document, version: pageDocumentVersion }))
   .pipe(currentPageDocument);
 
-/** Reads any stored page version as version 10. */
+/** Reads any stored page version as the current one. */
 export const pageDocument = z.union([
   currentPageDocument,
   earlierPageDocument,
