@@ -4,6 +4,7 @@ import {
   collectionItems,
   projectCollections,
   projectParts,
+  projectReleases,
 } from '@texivora/database/schema';
 import {
   AccessDeniedError,
@@ -590,6 +591,67 @@ const makeCollections = Effect.gen(function* () {
     const { authorized } = yield* scope(projectId, partId, 'read');
 
     return yield* readCollections(projectId, partId, authorized);
+  });
+
+  /**
+   * When one environment's items last changed, deletions included, and for
+   * live data when the project last published a release. Edits include
+   * unpublished drafts, so live data takes `content`, as seeing drafts does.
+   * Development data is never published, and takes `design`, as reading it
+   * does.
+   */
+  const environmentActivity = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+    environment: ItemEnvironment,
+  ) {
+    const { authorized } = yield* scope(
+      projectId,
+      partId,
+      environment === 'development' ? 'design' : 'content',
+    );
+    const [edited] = yield* database.query(() =>
+      db
+        .select({
+          at: sql<
+            number | null
+          >`MAX(COALESCE(${collectionItems.deletedAt}, ${collectionItems.updatedAt}))`,
+        })
+        .from(collectionItems)
+        .innerJoin(
+          projectCollections,
+          eq(projectCollections.id, collectionItems.collectionId),
+        )
+        .where(
+          and(
+            eq(collectionItems.applicationId, projectId),
+            eq(collectionItems.environment, environment),
+            eq(projectCollections.applicationId, projectId),
+            eq(projectCollections.partId, partId),
+            isNull(projectCollections.deletedAt),
+            authorized,
+          ),
+        ),
+    );
+    const [published] =
+      environment === 'live'
+        ? yield* database.query(() =>
+            db
+              .select({
+                at: sql<number | null>`MAX(${projectReleases.createdAt})`,
+              })
+              .from(projectReleases)
+              .where(
+                and(eq(projectReleases.applicationId, projectId), authorized),
+              ),
+          )
+        : [];
+
+    return {
+      environment,
+      lastEdited: edited?.at ?? null,
+      lastPublished: published?.at ?? null,
+    };
   });
 
   /**
@@ -2095,6 +2157,7 @@ const makeCollections = Effect.gen(function* () {
 
   return {
     listCollections,
+    environmentActivity,
     queryableCollections,
     getCollection,
     createCollection,

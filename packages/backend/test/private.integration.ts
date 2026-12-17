@@ -58,6 +58,12 @@ const memberCalls = {
   },
   collections: {
     list: () => operations.collections.list({ projectId: id, partId: id }),
+    activity: () =>
+      operations.collections.activity({
+        projectId: id,
+        partId: id,
+        environment: 'live',
+      }),
     get: () =>
       operations.collections.get({
         projectId: id,

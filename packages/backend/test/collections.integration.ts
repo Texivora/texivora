@@ -806,6 +806,45 @@ describe('development and live data', () => {
     ).toEqual({ items: [], total: 0, referenced: {} });
   });
 
+  it('tells when each environment was last edited, and live data when it was last published', async () => {
+    const { project, partId, posts, as } = await fixture();
+    const owner = as('owner');
+    const development = await owner.environmentActivity(
+      project.id,
+      partId,
+      'development',
+    );
+
+    expect(development).toMatchObject({
+      environment: 'development',
+      lastPublished: null,
+    });
+    expect(development.lastEdited).toEqual(expect.any(Number));
+    expect(await owner.environmentActivity(project.id, partId, 'live')).toEqual(
+      { environment: 'live', lastEdited: null, lastPublished: null },
+    );
+
+    await as('editor').createItem(project.id, partId, posts.id, 'live', {
+      values: { [titleField]: 'Live post' },
+    });
+
+    expect(
+      (await as('editor').environmentActivity(project.id, partId, 'live'))
+        .lastEdited,
+    ).toEqual(expect.any(Number));
+
+    for (const [role, environment] of [
+      ['editor', 'development'],
+      ['viewer', 'development'],
+      ['viewer', 'live'],
+      ['stranger', 'live'],
+    ] as const) {
+      await expect(
+        as(role).environmentActivity(project.id, partId, environment),
+      ).rejects.toMatchObject({ code: 'access_denied' });
+    }
+  });
+
   it('keeps development data from editors, viewers and other workspaces', async () => {
     const { project, partId, posts, as } = await fixture();
     const [sample] = (
