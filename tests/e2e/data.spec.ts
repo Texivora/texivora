@@ -124,22 +124,48 @@ test('an owner creates a collection, writes items and publishes one', async ({
   await titleHead.click({ button: 'right' });
   await page.getByRole('menuitem', { name: 'Filter by this column' }).click();
   const filters = page.getByRole('dialog', { name: 'Filters' });
+  // A value typed just before the panel closes still applies.
   await filters
     .getByRole('textbox', { name: 'Value of filter 1' })
     .fill('second');
+  await page.keyboard.press('Escape');
+  await expect(filters).toHaveCount(0);
+  await expect(
+    posts.getByRole('button', {
+      name: 'Remove filter: Title contains “second”',
+    }),
+  ).toBeVisible();
   await expect(page).toHaveURL(/filters=/);
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(1)).toContainText('Second post');
+  await posts.getByRole('button', { name: /^Filter/ }).click();
   await filters
     .getByRole('combobox', { name: 'Comparison of filter 1' })
     .click();
   // "Is" and "is not" compare whole values, ignoring case.
   await page.getByRole('option', { name: 'is not', exact: true }).click();
   await expect(rows).toHaveCount(3);
+  await filters.getByRole('button', { name: 'Add filter' }).click();
+  await filters
+    .getByRole('textbox', { name: 'Value of filter 2' })
+    .fill('hello');
+  await expect(rows).toHaveCount(2);
+  // Removing a filter leaves the next one with its own value.
+  await filters.getByRole('button', { name: 'Remove filter 1' }).click();
+  await expect(
+    filters.getByRole('textbox', { name: 'Value of filter 1' }),
+  ).toHaveValue('hello');
   await page.keyboard.press('Escape');
-  await expect(filters).toHaveCount(0);
+  // Back undoes the removal.
+  await page.goBack();
+  await expect(
+    posts.getByRole('button', { name: 'Remove filter: Title is not “second”' }),
+  ).toBeVisible();
   await posts
     .getByRole('button', { name: 'Remove filter: Title is not “second”' })
+    .click();
+  await posts
+    .getByRole('button', { name: 'Remove filter: Title contains “hello”' })
     .click();
   await expect(page).not.toHaveURL(/filters=/);
   await expect(rows).toHaveCount(3);

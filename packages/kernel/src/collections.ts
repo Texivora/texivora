@@ -419,7 +419,7 @@ export const itemFilterOperators: Record<
   text: ['contains', 'is', 'isNot', 'empty', 'notEmpty'],
   'long-text': ['contains', 'is', 'isNot', 'empty', 'notEmpty'],
   number: ['is', 'isNot', 'less', 'greater', 'empty', 'notEmpty'],
-  boolean: ['is', 'empty'],
+  boolean: ['is', 'empty', 'notEmpty'],
   date: ['is', 'less', 'greater', 'empty', 'notEmpty'],
   choice: ['is', 'isNot', 'empty', 'notEmpty'],
   image: ['notEmpty', 'empty'],

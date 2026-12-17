@@ -1,4 +1,4 @@
-import { useDebouncedCallback } from '@tanstack/react-pacer';
+import { useDebouncer } from '@tanstack/react-pacer';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import {
   type CollectionField,
@@ -97,20 +97,23 @@ export function newFilter(field: CollectionField): ItemFilter {
 }
 
 /**
- * The URL's filters on fields the collection still has, and a change to
- * them, which goes back to the first page.
+ * The URL's filters on fields the collection still has, and changes to
+ * them, which go back to the first page. A change adds a history entry, so
+ * Back undoes it; a typed value replaces the entry, so Back skips keystrokes.
  */
 export function useItemFilters(fields: CollectionFields) {
   const { filters } = dataRoute.useSearch();
   const navigate = useNavigate();
-  const shown = (filters ?? []).filter((filter) =>
-    fields.some((field) => field.id === filter.field),
-  );
+
+  function known(list: ItemFilter[] | undefined) {
+    return (list ?? []).filter((filter) =>
+      fields.some((field) => field.id === filter.field),
+    );
+  }
 
   function change(next: ItemFilter[]) {
     void navigate({
       to: '.',
-      replace: true,
       resetScroll: false,
       search: (previous) => ({
         ...previous,
@@ -120,7 +123,31 @@ export function useItemFilters(fields: CollectionFields) {
     });
   }
 
-  return { filters: shown, change };
+  /**
+   * Types the value of the filter at `index`. It reads the filters from the
+   * URL as they are when it runs, since a value can arrive after the panel
+   * that typed it has closed.
+   */
+  function type(index: number, value: string | undefined) {
+    void navigate({
+      to: '.',
+      replace: true,
+      resetScroll: false,
+      search: (previous) => {
+        const next = known(previous.filters).map((filter, at) =>
+          at === index ? { ...filter, value } : filter,
+        );
+
+        return {
+          ...previous,
+          filters: next.length > 0 ? next : undefined,
+          page: undefined,
+        };
+      },
+    });
+  }
+
+  return { filters: known(filters), change, type };
 }
 
 /** A filter in words, such as `Title contains “an”`. */
@@ -154,22 +181,30 @@ function inputType(type: CollectionFieldType) {
   return type === 'date' ? 'date' : 'text';
 }
 
-/** A typed value, sent once typing pauses. */
+/**
+ * A typed value, sent once typing pauses, or at once when the panel closes
+ * first. The URL wins when it changes from elsewhere, such as the filter
+ * before this one being removed.
+ */
 function TypedValue({
   type,
   value,
   label,
-  onChange,
+  onType,
 }: {
   type: CollectionFieldType;
   value: string | undefined;
   label: string;
-  onChange: (value: string | undefined) => void;
+  onType: (value: string | undefined) => void;
 }) {
-  const [draft, setDraft] = useState(value ?? '');
-  const send = useDebouncedCallback(
-    (next: string) => onChange(next === '' ? undefined : next),
-    { wait: 300 },
+  const [draft, setDraft] = useState({ source: value, text: value ?? '' });
+  const text =
+    draft.source === value || (value ?? '') === draft.text
+      ? draft.text
+      : (value ?? '');
+  const sender = useDebouncer(
+    (next: string) => onType(next === '' ? undefined : next),
+    { wait: 300, onUnmount: (debouncer) => debouncer.flush() },
   );
 
   return (
@@ -179,10 +214,10 @@ function TypedValue({
       placeholder='Value'
       className='h-8 w-40'
       maxLength={200}
-      value={draft}
+      value={text}
       onChange={(event) => {
-        setDraft(event.target.value);
-        send(event.target.value);
+        setDraft({ source: value, text: event.target.value });
+        sender.maybeExecute(event.target.value);
       }}
     />
   );
@@ -194,11 +229,13 @@ function FilterValue({
   filter,
   label,
   onChange,
+  onType,
 }: {
   field: CollectionField;
   filter: ItemFilter;
   label: string;
   onChange: (value: string | undefined) => void;
+  onType: (value: string | undefined) => void;
 }) {
   if (field.type === 'boolean' || field.type === 'choice') {
     const options =
@@ -231,7 +268,7 @@ function FilterValue({
       type={field.type}
       value={filter.value}
       label={label}
-      onChange={onChange}
+      onType={onType}
     />
   );
 }
@@ -242,12 +279,14 @@ function FilterRow({
   filter,
   number,
   onChange,
+  onType,
   onRemove,
 }: {
   fields: CollectionFields;
   filter: ItemFilter;
   number: number;
   onChange: (filter: ItemFilter) => void;
+  onType: (value: string | undefined) => void;
   onRemove: () => void;
 }) {
   const field = fields.find((candidate) => candidate.id === filter.field);
@@ -320,6 +359,7 @@ function FilterRow({
           filter={filter}
           label={`Value of filter ${number}`}
           onChange={(value) => onChange({ ...filter, value })}
+          onType={onType}
         />
       )}
       <Button
@@ -344,7 +384,7 @@ export function ItemFilterButton({
 }: {
   collection: ProjectCollection;
 }) {
-  const { filters, change } = useItemFilters(collection.fields);
+  const { filters, change, type } = useItemFilters(collection.fields);
   const panel = useFilterPanel();
   const [first] = collection.fields;
 
@@ -381,6 +421,7 @@ export function ItemFilterButton({
             onChange={(next) =>
               change(filters.map((old, at) => (at === index ? next : old)))
             }
+            onType={(value) => type(index, value)}
             onRemove={() => change(filters.filter((_, at) => at !== index))}
           />
         ))}

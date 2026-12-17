@@ -23,10 +23,11 @@ import {
   type Updater,
   useTable,
 } from '@tanstack/react-table';
-import type {
-  CollectionFields,
-  CollectionFieldType,
-  ItemEnvironment,
+import {
+  type CollectionFields,
+  type CollectionFieldType,
+  type ItemEnvironment,
+  maximumItemFilters,
 } from '@texivora/kernel';
 import { Badge } from '@texivora/ui/components/badge';
 import { Button } from '@texivora/ui/components/button';
@@ -674,6 +675,7 @@ function ColumnHead({
           <>
             <ContextMenuItem
               className='cursor-pointer'
+              disabled={filters.length >= maximumItemFilters}
               onSelect={() => {
                 opensFilters.current = true;
                 change([...filters, newFilter(field)]);
