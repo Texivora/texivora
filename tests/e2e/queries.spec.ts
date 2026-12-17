@@ -15,6 +15,30 @@ async function writeSql(page: Page, text: string) {
   await page.keyboard.press('Escape');
 }
 
+/** Samples rendered frames so transitions cannot silently become instant jumps. */
+async function transitionFrames(page: Page, selector: string) {
+  return page.evaluate(async (selector) => {
+    const frames: { width: number; height: number }[] = [];
+    const start = performance.now();
+    await new Promise<void>((resolve) => {
+      function frame(now: number) {
+        const box = document.querySelector(selector)?.getBoundingClientRect();
+        frames.push({ width: box?.width ?? 0, height: box?.height ?? 0 });
+
+        if (now - start < 600) {
+          requestAnimationFrame(frame);
+        } else {
+          resolve();
+        }
+      }
+
+      requestAnimationFrame(frame);
+    });
+
+    return frames;
+  }, selector);
+}
+
 test('a query is built as a flow or written as SQL, over development data', async ({
   page,
 }) => {
@@ -48,15 +72,42 @@ test('a query is built as a flow or written as SQL, over development data', asyn
     queryButton.locator('[data-slot="query-panel-open"]'),
   ).toBeVisible();
   const sidebarBox = (await sidebar.boundingBox())!;
+  const footer = sidebar.locator('[data-slot="sidebar-footer"]');
+  const pagination = page.locator('[data-slot="items-pagination"]');
+  await expect
+    .poll(async () =>
+      Math.abs(
+        (await footer.boundingBox())!.y - (await pagination.boundingBox())!.y,
+      ),
+    )
+    .toBeLessThan(1);
   expect((await queryButton.boundingBox())!.y).toBeGreaterThan(
     sidebarBox.y + sidebarBox.height - 64,
   );
-  await queryButton.click();
+  const opening = transitionFrames(page, '[aria-label="Query workbench"]');
+  await page.keyboard.press('ControlOrMeta+j');
+  const dockFrames = await opening;
+  const dockHeight = dockFrames.at(-1)!.height;
+  expect(
+    dockFrames.filter(
+      (frame) => frame.height > 5 && frame.height < dockHeight - 5,
+    ).length,
+  ).toBeGreaterThan(1);
   await expect(
     queryButton.locator('[data-slot="query-panel-close"]'),
   ).toBeVisible();
   await expect(page).toHaveURL(/queryDock=open/);
   const workbench = page.getByRole('region', { name: 'Query workbench' });
+  await expect(
+    workbench.getByRole('button', { name: 'Maximize query dock' }),
+  ).toBeVisible();
+  await expect(
+    workbench.getByRole('switch', { name: 'Development data' }),
+  ).toHaveCount(0);
+  await page
+    .getByRole('region', { name: 'Posts', exact: true })
+    .getByRole('switch', { name: 'Development data' })
+    .check();
   await expect(
     page.getByRole('region', { name: 'Posts', exact: true }),
   ).toBeVisible();
@@ -75,9 +126,9 @@ test('a query is built as a flow or written as SQL, over development data', asyn
   await page.getByRole('button', { name: 'Maximize query dock' }).click();
   await expect(page).toHaveURL(/queryDock=full/);
   const query = page.getByRole('region', { name: 'Query' });
-  await query
-    .getByRole('switch', { name: 'Development data', exact: true })
-    .check();
+  await expect(
+    query.locator('header').getByRole('button', { name: 'Restore query dock' }),
+  ).toBeVisible();
   const results = page.getByRole('region', { name: 'Results' });
   const rows = results.getByRole('row');
 
@@ -89,12 +140,43 @@ test('a query is built as a flow or written as SQL, over development data', asyn
     chart.getByText(/^List of Posts, \d+ columns · 3 rows$/),
   ).toBeVisible();
   await expect(chart.locator('.react-flow__attribution')).toHaveCount(0);
+  const resultNode = chart.locator('.react-flow__node[data-id="result"]');
+  await expect
+    .poll(async () => {
+      const result = (await resultNode.boundingBox())!;
+      const suggestions = await chart
+        .locator('.react-flow__node-suggestion')
+        .all();
+
+      return (
+        await Promise.all(
+          suggestions.map(async (node) => {
+            const box = (await node.boundingBox())!;
+
+            return box.y + box.height;
+          }),
+        )
+      ).every((bottom) => bottom < result.y);
+    })
+    .toBe(true);
   await expect(rows).toHaveCount(4);
   await expect(results).toContainText('Title 1');
   await expect(rows.last()).toBeInViewport();
   const sourceNode = chart.locator('.react-flow__node[data-id="source"]');
   const collapsedWidth = (await sourceNode.boundingBox())!.width;
+  const expanding = transitionFrames(
+    page,
+    '.react-flow__node[data-id="source"]',
+  );
   await sourceNode.click();
+  const nodeFrames = await expanding;
+  const expandedWidth = nodeFrames.at(-1)!.width;
+  expect(
+    nodeFrames.some(
+      (frame) =>
+        frame.width > collapsedWidth + 5 && frame.width < expandedWidth - 5,
+    ),
+  ).toBe(true);
   await expect(
     sourceNode.getByRole('complementary', { name: 'Source', exact: true }),
   ).toBeVisible();
@@ -106,6 +188,21 @@ test('a query is built as a flow or written as SQL, over development data', asyn
   // A condition's value stays with it when the one before is removed.
   await chart.getByRole('button', { name: 'Filter', exact: true }).click();
   const filter = page.getByRole('complementary', { name: 'Filter' });
+  const collapseAction = filter.getByRole('button', {
+    name: 'Collapse query node',
+  });
+  const removeAction = filter.getByRole('button', {
+    name: 'Remove',
+    exact: true,
+  });
+  await expect
+    .poll(async () => {
+      const collapse = (await collapseAction.boundingBox())!;
+      const remove = (await removeAction.boundingBox())!;
+
+      return Math.abs(remove.x - (collapse.x + collapse.width));
+    })
+    .toBeLessThan(12);
   await filter.getByRole('button', { name: 'Add condition' }).click();
   await filter.getByRole('button', { name: 'Add condition' }).click();
   await filter.getByLabel('Value of condition 1').fill('first');
@@ -176,6 +273,12 @@ test('a query is built as a flow or written as SQL, over development data', asyn
   await expect(rows).toHaveCount(4);
   await page.reload();
   await expect(sql).toContainText('SELECT DISTINCT Title FROM posts');
+  await sql.click();
+  await page.keyboard.press('ControlOrMeta+j');
+  await expect(workbench).toHaveCount(0);
+  await page.keyboard.press('ControlOrMeta+j');
+  await expect(sql).toContainText('SELECT DISTINCT Title FROM posts');
+  await page.getByRole('button', { name: 'Maximize query dock' }).click();
   await query.getByRole('tab', { name: 'Visual' }).click();
   await expect(query.getByText('Edited in code')).toBeVisible();
   await page.getByRole('button', { name: 'Restore query dock' }).click();

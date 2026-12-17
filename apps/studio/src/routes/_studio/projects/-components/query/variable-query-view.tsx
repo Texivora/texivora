@@ -17,7 +17,6 @@ import { useCollections } from '../../-hooks/collections';
 import { useProjectPermission } from '../../-hooks/project-access';
 import { useVariableDraft } from '../../-hooks/variable-draft';
 import { useSaveVariables } from '../../-hooks/variables';
-import { DataEnvironmentSwitch } from '../data/development-data';
 import {
   CollectionActions,
   CollectionAddress,
@@ -25,6 +24,7 @@ import {
   CollectionTitle,
   CollectionView,
 } from '../data/layout';
+import { QueryDockActions } from './dock-actions';
 import { QueryEditorProvider } from './editor';
 import {
   ApplyControls,
@@ -151,27 +151,43 @@ export function VariableQueryView() {
   // The editor starts from the saved query, so it waits for it.
   if (!draft.loaded) {
     return (
-      <p role='status' className='p-6 text-sm text-muted-foreground'>
-        Loading the query…
-      </p>
+      <CollectionView className='min-h-0 flex-1'>
+        <CollectionHeader>
+          <CollectionTitle>Query</CollectionTitle>
+          <CollectionActions>
+            <QueryDockActions />
+          </CollectionActions>
+        </CollectionHeader>
+        <p role='status' className='p-6 text-sm text-muted-foreground'>
+          Loading the query…
+        </p>
+      </CollectionView>
     );
   }
 
   if (draft.variable?.source.type !== 'query') {
     return (
-      <Empty>
-        <EmptyHeader>
-          <EmptyMedia variant='icon'>
-            <SearchX />
-          </EmptyMedia>
-          <EmptyTitle>No query here</EmptyTitle>
-          <EmptyDescription>
-            {draft.variable
-              ? `${draft.variable.name} holds a value, not a query. Change it in a page’s Variables panel.`
-              : 'This variable may have been deleted, or the link is wrong.'}
-          </EmptyDescription>
-        </EmptyHeader>
-      </Empty>
+      <CollectionView className='min-h-0 flex-1'>
+        <CollectionHeader>
+          <CollectionTitle>Query</CollectionTitle>
+          <CollectionActions>
+            <QueryDockActions />
+          </CollectionActions>
+        </CollectionHeader>
+        <Empty>
+          <EmptyHeader>
+            <EmptyMedia variant='icon'>
+              <SearchX />
+            </EmptyMedia>
+            <EmptyTitle>No query here</EmptyTitle>
+            <EmptyDescription>
+              {draft.variable
+                ? `${draft.variable.name} holds a value, not a query. Change it in a page’s Variables panel.`
+                : 'This variable may have been deleted, or the link is wrong.'}
+            </EmptyDescription>
+          </EmptyHeader>
+        </Empty>
+      </CollectionView>
     );
   }
 
@@ -190,10 +206,10 @@ export function VariableQueryView() {
             {draft.dirty ? 'Unsaved query' : 'Variable'}
           </CollectionAddress>
           <CollectionActions>
-            <DataEnvironmentSwitch />
             <QueryTabs />
             <ApplyControls />
             <DraftActions onDiscard={discard} />
+            <QueryDockActions />
           </CollectionActions>
         </CollectionHeader>
         <QueryEditorBody />

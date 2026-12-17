@@ -1,4 +1,5 @@
 import dagre from '@dagrejs/dagre';
+import { useDebouncedValue } from '@tanstack/react-pacer';
 import {
   type Flow,
   type FlowStep,
@@ -26,13 +27,13 @@ import {
   Position,
   ReactFlow,
   ReactFlowProvider,
-  useNodesStore,
   useReactFlow,
   useViewportStore,
 } from '@xyflow/react';
 import { Plus } from 'lucide-react';
-import { motion, useReducedMotion } from 'motion/react';
+import { useReducedMotion } from 'motion/react';
 import { type ComponentProps, useEffect, useMemo } from 'react';
+import { useAnimatedQueryNodes } from '../../-hooks/animated-query-nodes';
 import { useCollections } from '../../-hooks/collections';
 import { useQueryView } from '../../-hooks/query-view';
 import { AddStepMenu, InsertStepButton, useAddStep } from './add-step';
@@ -84,7 +85,6 @@ function Anchors() {
 
 /** A step: what it does in plain words and the rows that reach it. */
 function StepNodeView({ data }: NodeProps<StepNode>) {
-  const reducedMotion = useReducedMotion();
   const editor = useQueryEditor();
   const collections = useCollections();
   const id = flowStepId(data.step);
@@ -100,16 +100,12 @@ function StepNodeView({ data }: NodeProps<StepNode>) {
   }
 
   return (
-    <motion.div
-      layout='size'
-      animate={{ width: selected ? data.editorWidth : sizes.step.width }}
-      transition={{ duration: reducedMotion ? 0 : 0.22 }}
-      style={{ maxHeight: selected ? data.editorHeight : undefined }}
+    <div
       className={cn(
-        'flex flex-col overflow-auto rounded-lg border bg-card text-left text-foreground shadow-xs',
+        'flex h-full w-full flex-col overflow-auto rounded-lg border bg-card text-left text-foreground shadow-xs',
         selected
           ? 'nodrag nopan nowheel cursor-default ring-2 ring-ring'
-          : 'h-[84px] cursor-pointer gap-1 px-3 py-2',
+          : 'cursor-pointer gap-1 px-3 py-2',
         problem && 'border-destructive bg-destructive/5',
       )}
       title={problem?.message}
@@ -139,7 +135,7 @@ function StepNodeView({ data }: NodeProps<StepNode>) {
           )}
         </>
       )}
-    </motion.div>
+    </div>
   );
 }
 
@@ -191,8 +187,7 @@ function SuggestionNodeView({ data }: NodeProps<SuggestionNode>) {
 }
 
 /** The query's result: its type, such as "List of Posts, 5 columns". */
-function ResultNodeView({ data }: NodeProps<ResultNode>) {
-  const reducedMotion = useReducedMotion();
+function ResultNodeView(_props: NodeProps<ResultNode>) {
   const editor = useQueryEditor();
   const collections = useCollections();
   const { step } = useQueryView();
@@ -207,16 +202,12 @@ function ResultNodeView({ data }: NodeProps<ResultNode>) {
   }
 
   return (
-    <motion.div
-      layout='size'
-      animate={{ width: selected ? data.editorWidth : sizes.result.width }}
-      transition={{ duration: reducedMotion ? 0 : 0.22 }}
-      style={{ maxHeight: selected ? data.editorHeight : undefined }}
+    <div
       className={cn(
-        'flex flex-col overflow-auto rounded-lg border border-primary/40 bg-card text-left text-foreground',
+        'flex h-full w-full flex-col overflow-auto rounded-lg border border-primary/40 bg-card text-left text-foreground',
         selected
           ? 'nodrag nopan nowheel cursor-default ring-2 ring-ring'
-          : 'h-14 cursor-pointer justify-center px-3',
+          : 'cursor-pointer justify-center px-3',
       )}
     >
       <Anchors />
@@ -234,7 +225,7 @@ function ResultNodeView({ data }: NodeProps<ResultNode>) {
           </span>
         </>
       )}
-    </motion.div>
+    </div>
   );
 }
 
@@ -285,6 +276,7 @@ const nodeTypes = {
   result: ResultNodeView,
 };
 const edgeTypes = { insert: InsertEdgeView };
+const emptyNodes: ChartNode[] = [];
 
 /** The flow's nodes and edges, laid out top to bottom like a diagram. */
 function chartOf(
@@ -292,7 +284,6 @@ function chartOf(
   collections: readonly QueryCollection[],
   selected: string | undefined,
   editorSize: EditorSize,
-  selectedHeight: number,
 ) {
   const steps = flowSteps(flow);
   const last = steps.at(-1) ?? { kind: 'source' };
@@ -354,7 +345,7 @@ function chartOf(
     graph.setNode(
       node.id,
       node.selected
-        ? { width: editorSize.editorWidth, height: selectedHeight }
+        ? { width: editorSize.editorWidth, height: editorSize.editorHeight }
         : { ...sizes[node.type] },
     );
   }
@@ -363,21 +354,26 @@ function chartOf(
     graph.setEdge(edge.source, edge.target);
   }
 
+  // Suggested steps occupy a rank before the final result, not beside it.
+  for (const kind of suggestions) {
+    graph.setEdge(`suggest-${kind}`, 'result');
+  }
+
   dagre.layout(graph);
 
   return {
     nodes: nodes.map((node) => {
       const { x, y } = graph.node(node.id);
       const { width, height } = node.selected
-        ? { width: editorSize.editorWidth, height: selectedHeight }
+        ? { width: editorSize.editorWidth, height: editorSize.editorHeight }
         : sizes[node.type];
 
-      // Expanded editors measure their content; collapsed nodes have fixed bounds.
+      // Final bounds stay stable throughout the node and viewport animation.
       return {
         ...node,
         width,
-        ...(node.selected ? {} : { height }),
-        style: { transition: 'transform 220ms ease, width 220ms ease' },
+        height,
+        style: { width, height },
         position: { x: x - width / 2, y: y - height / 2 },
       };
     }),
@@ -389,54 +385,67 @@ function chartOf(
  * Fits collapsed steps together and centers an expanded editor at a
  * readable scale, including after the workspace is resized.
  */
-function FitToView() {
-  const { fitView, setCenter } = useReactFlow();
+function FitToView({
+  nodes,
+  width,
+  height,
+}: {
+  nodes: ChartNode[];
+  width: number;
+  height: number;
+}) {
+  const { fitBounds, setCenter } = useReactFlow();
   const { step } = useQueryView();
   const reducedMotion = useReducedMotion();
-  const focused = useNodesStore((state) =>
-    state.nodes.find((node) => node.id === step),
+  const focused = nodes.find((node) => node.id === step);
+  const geometry = JSON.stringify(
+    nodes.map((node) => [
+      node.id,
+      node.position.x,
+      node.position.y,
+      node.width,
+      node.height,
+    ]),
   );
-  const x = focused?.position.x ?? 0;
-  const y = focused?.position.y ?? 0;
-  const nodeWidth = focused?.measured?.width ?? focused?.width ?? 256;
-  const nodeHeight = focused?.measured?.height ?? focused?.height ?? 84;
-  const hasFocused = focused !== undefined;
-  const shape = useNodesStore((state) =>
-    state.nodes.map((node) => node.id).join(),
-  );
-  const width = useViewportStore((state) => state.width);
-  const height = useViewportStore((state) => state.height);
 
-  // biome-ignore lint/correctness/useExhaustiveDependencies: a new set of steps is fitted again.
+  // Camera targets use the final layout, never in-flight measured DOM bounds.
   useEffect(() => {
-    if (width > 0 && height > 0) {
-      if (step && hasFocused) {
-        void setCenter(x + nodeWidth / 2, y + nodeHeight / 2, {
+    if (width <= 0 || height <= 0 || nodes.length === 0) {
+      return;
+    }
+
+    const duration = reducedMotion ? 0 : 280;
+
+    if (focused) {
+      const nodeWidth = focused.width ?? 256;
+      const nodeHeight = focused.height ?? 84;
+      void setCenter(
+        focused.position.x + nodeWidth / 2,
+        focused.position.y + nodeHeight / 2,
+        {
           zoom: Math.min(
             1,
-            (width - 24) / nodeWidth,
-            (height - 24) / nodeHeight,
+            (width - 32) / nodeWidth,
+            (height - 32) / nodeHeight,
           ),
-          duration: reducedMotion ? 0 : 250,
-        });
-      } else {
-        void fitView({ ...fitOptions, duration: reducedMotion ? 0 : 250 });
-      }
+          duration,
+        },
+      );
+    } else {
+      const x = Math.min(...nodes.map((node) => node.position.x));
+      const y = Math.min(...nodes.map((node) => node.position.y));
+      const right = Math.max(
+        ...nodes.map((node) => node.position.x + (node.width ?? 0)),
+      );
+      const bottom = Math.max(
+        ...nodes.map((node) => node.position.y + (node.height ?? 0)),
+      );
+      void fitBounds(
+        { x, y, width: right - x, height: bottom - y },
+        { ...fitOptions, duration },
+      );
     }
-  }, [
-    fitView,
-    setCenter,
-    shape,
-    step,
-    width,
-    height,
-    x,
-    y,
-    nodeWidth,
-    nodeHeight,
-    hasFocused,
-    reducedMotion,
-  ]);
+  }, [geometry, step, width, height, reducedMotion, fitBounds, setCenter]);
 
   return null;
 }
@@ -459,27 +468,20 @@ function FlowGraph() {
   const collections = useCollections();
   const view = useQueryView();
   const { step } = view;
-  const width = useViewportStore((state) => state.width);
-  const height = useViewportStore((state) => state.height);
+  const measuredWidth = useViewportStore((state) => state.width);
+  const measuredHeight = useViewportStore((state) => state.height);
+  const [width] = useDebouncedValue(measuredWidth, { wait: 100 });
+  const [height] = useDebouncedValue(measuredHeight, { wait: 100 });
   const editorWidth = Math.max(240, Math.min(480, (width || 512) - 32));
   const editorHeight = Math.max(120, Math.min(520, (height || 552) - 32));
-  const selectedHeight =
-    useNodesStore(
-      (state) => state.nodes.find((node) => node.id === step)?.measured?.height,
-    ) ?? Math.min(300, editorHeight);
   const chart = useMemo(
     () =>
       editor.flow
-        ? chartOf(
-            editor.flow,
-            collections,
-            step,
-            { editorWidth, editorHeight },
-            selectedHeight,
-          )
+        ? chartOf(editor.flow, collections, step, { editorWidth, editorHeight })
         : null,
-    [editor.flow, collections, step, editorWidth, editorHeight, selectedHeight],
+    [editor.flow, collections, step, editorWidth, editorHeight],
   );
+  const nodes = useAnimatedQueryNodes(chart?.nodes ?? emptyNodes);
 
   if (!chart) {
     return null;
@@ -488,11 +490,10 @@ function FlowGraph() {
   return (
     <ReactFlow
       proOptions={{ hideAttribution: true }}
-      nodes={chart.nodes}
+      nodes={nodes}
       edges={chart.edges}
       nodeTypes={nodeTypes}
       edgeTypes={edgeTypes}
-      fitView
       minZoom={0.1}
       fitViewOptions={fitOptions}
       nodesDraggable={false}
@@ -511,8 +512,9 @@ function FlowGraph() {
       style={{ backgroundColor: 'var(--background)' }}
       aria-label='Query flow'
     >
-      <FitToView />
+      <FitToView nodes={chart.nodes} width={width} height={height} />
       <Controls
+        className='overflow-hidden rounded-md border border-border shadow-sm [&>button]:border-border [&>button]:bg-card [&>button]:fill-current [&>button]:text-foreground [&>button:hover]:bg-accent'
         position='top-right'
         showInteractive={false}
         onFitView={() => view.change({ step: undefined })}

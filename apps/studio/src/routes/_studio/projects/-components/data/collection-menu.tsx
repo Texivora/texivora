@@ -1,11 +1,5 @@
 import { useMutation } from '@tanstack/react-query';
-import {
-  getRouteApi,
-  Link,
-  useMatch,
-  useNavigate,
-  useSearch,
-} from '@tanstack/react-router';
+import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import {
   ContextMenu,
@@ -37,15 +31,18 @@ import {
 } from 'lucide-react';
 import { useRef, useState } from 'react';
 import { NewTabLink } from '../../../-components/tabs/new-tab-link';
+import { studioKeys } from '../../../-utils/keybindings';
 import { notify } from '../../../-utils/notify';
 import { useBackendPart } from '../../-hooks/backend-part';
 import { useProjectPermission } from '../../-hooks/project-access';
+import { useQueryDock } from '../../-hooks/query-dock';
 import {
   deleteCollectionMutationOptions,
   freshView,
   type ProjectCollection,
   saveCollectionMutationOptions,
 } from '../../-utils/collections';
+import { Shortcut } from '../editor/shortcut';
 import { CollectionNav } from './layout';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
@@ -248,65 +245,40 @@ function CollectionEntry({
 
 /** The query editor, for those who can read development data. */
 function QueryEntry() {
-  const navigate = useNavigate();
-  const { queryDock } = useSearch({ strict: false });
+  const dock = useQueryDock();
   const canDesign = useProjectPermission('design');
-  const querying = useMatch({
-    from: '/_studio/projects/$projectId/data/query',
-    shouldThrow: false,
-  });
-  const variable = useMatch({
-    from: '/_studio/projects/$projectId/data/variables/$variableId',
-    shouldThrow: false,
-  });
-  const open = Boolean(querying || variable || queryDock);
-  const { projectId } = projectRoute.useParams();
-
-  function toggle() {
-    if (open && (querying || variable)) {
-      void navigate({
-        from: '/projects/$projectId/data',
-        to: '/projects/$projectId/data',
-        params: { projectId },
-        search: (previous) => ({
-          ...previous,
-          queryDock: undefined,
-          step: undefined,
-        }),
-      });
-    } else {
-      void navigate({
-        to: '.',
-        resetScroll: false,
-        search: (previous) => ({
-          ...previous,
-          queryDock: open ? undefined : 'open',
-        }),
-      });
-    }
-  }
 
   if (!canDesign) {
     return null;
   }
 
   return (
-    <SidebarMenuButton isActive={open} aria-expanded={open} onClick={toggle}>
+    <SidebarMenuButton
+      aria-label='Query'
+      isActive={dock.open}
+      aria-expanded={dock.open}
+      aria-keyshortcuts='Control+J Meta+J'
+      title='Toggle query panel'
+      onClick={dock.toggle}
+    >
       <Workflow className='size-4' />
       Query
-      {open ? (
-        <PanelBottomClose
-          className='ml-auto'
-          aria-hidden
-          data-slot='query-panel-close'
-        />
-      ) : (
-        <PanelBottomOpen
-          className='ml-auto'
-          aria-hidden
-          data-slot='query-panel-open'
-        />
-      )}
+      <span className='ml-auto flex items-center gap-2'>
+        <Shortcut hotkey={studioKeys.queryPanel} />
+        {dock.open ? (
+          <PanelBottomClose
+            className='size-4'
+            aria-hidden
+            data-slot='query-panel-close'
+          />
+        ) : (
+          <PanelBottomOpen
+            className='size-4'
+            aria-hidden
+            data-slot='query-panel-open'
+          />
+        )}
+      </span>
     </SidebarMenuButton>
   );
 }
@@ -360,7 +332,7 @@ export function CollectionMenu({
           )}
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter className='border-t'>
+      <SidebarFooter className='h-14 shrink-0 justify-center border-t'>
         <SidebarMenu>
           <SidebarMenuItem>
             <QueryEntry />

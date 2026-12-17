@@ -146,16 +146,15 @@ test('an owner designs with development data, apart from live data', async ({
   await page.getByRole('option', { name: 'Posts', exact: true }).click();
   const results = query.getByRole('region', { name: 'Results', exact: true });
   await expect(results).toContainText('Real post');
-  await query
-    .getByRole('switch', { name: 'Development data', exact: true })
-    .check();
+  await expect(
+    query.getByRole('switch', { name: 'Development data', exact: true }),
+  ).toHaveCount(0);
+  await data.check();
   await expect(data).toBeChecked();
   await expect(results.getByRole('row')).toHaveCount(8);
   await expect(results).not.toContainText('Real post');
   await data.uncheck();
-  await expect(
-    query.getByRole('switch', { name: 'Development data', exact: true }),
-  ).not.toBeChecked();
+  await expect(data).not.toBeChecked();
   await expect(results.getByRole('row')).toHaveCount(2);
   await expect(results).toContainText('Real post');
 });

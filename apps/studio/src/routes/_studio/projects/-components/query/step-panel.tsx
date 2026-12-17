@@ -107,30 +107,34 @@ export function StepPanel() {
     <StepPanelFrame aria-label={stepTitle(step)}>
       <header className='sticky top-0 z-10 flex items-center gap-2 bg-card'>
         <h3 className='text-sm font-semibold'>{stepTitle(step)}</h3>
-        <Button
-          type='button'
-          size='icon-xs'
-          variant='ghost'
-          aria-label='Collapse query node'
-          className='ml-auto'
-          onClick={() => view.change({ step: undefined })}
+        <div
+          className='ml-auto flex items-center gap-1'
+          aria-label='Query node actions'
         >
-          <Minimize2 />
-        </Button>
-        {step.kind !== 'source' && (
           <Button
-            size='sm'
+            type='button'
+            size='icon-xs'
             variant='ghost'
-            className='ml-auto cursor-pointer text-muted-foreground'
-            onClick={() => {
-              editor.editFlow(removeStep(flow, step));
-              view.change({ step: undefined });
-            }}
+            aria-label='Collapse query node'
+            onClick={() => view.change({ step: undefined })}
           >
-            <Trash2 className='size-4' />
-            Remove
+            <Minimize2 />
           </Button>
-        )}
+          {step.kind !== 'source' && (
+            <Button
+              size='sm'
+              variant='ghost'
+              className='cursor-pointer text-muted-foreground'
+              onClick={() => {
+                editor.editFlow(removeStep(flow, step));
+                view.change({ step: undefined });
+              }}
+            >
+              <Trash2 className='size-4' />
+              Remove
+            </Button>
+          )}
+        </div>
       </header>
       {problem && (
         <p role='alert' className='text-sm text-destructive'>

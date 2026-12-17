@@ -166,7 +166,7 @@ export function DataSkeleton() {
           </SidebarGroup>
         </SidebarContent>
         {canDesign && (
-          <SidebarFooter className='border-t'>
+          <SidebarFooter className='h-14 shrink-0 justify-center border-t'>
             <SidebarMenuButton disabled>
               <Workflow />
               Query

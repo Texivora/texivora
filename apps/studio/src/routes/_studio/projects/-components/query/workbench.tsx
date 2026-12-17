@@ -1,136 +1,121 @@
-import {
-  getRouteApi,
-  useMatch,
-  useNavigate,
-  useSearch,
-} from '@tanstack/react-router';
-import { Button } from '@texivora/ui/components/button';
+import { useHotkey } from '@tanstack/react-hotkeys';
 import {
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
+  useResizableGroupRef,
 } from '@texivora/ui/components/resizable';
 import { cn } from '@texivora/ui/lib/utils';
-import { Maximize2, Minimize2, X } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { animate, useReducedMotion } from 'motion/react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { hasOpenDialog, studioKeys } from '../../../-utils/keybindings';
+import { useProjectPermission } from '../../-hooks/project-access';
+import { useQueryDock } from '../../-hooks/query-dock';
 import { QueryView } from './query-view';
 import { VariableQueryView } from './variable-query-view';
 
-const projectRoute = getRouteApi('/_studio/projects/$projectId');
-
-/** A query dock that makes room above itself and maximizes below Studio tabs. */
+/** Persistent panels animate through the resizer's own layout API. */
 export function QueryWorkbench({ children }: { children: ReactNode }) {
-  const { projectId } = projectRoute.useParams();
-  const { queryDock } = useSearch({ strict: false });
+  const dock = useQueryDock();
+  const canDesign = useProjectPermission('design');
+  const group = useResizableGroupRef();
+  const reducedMotion = useReducedMotion();
   const [queryHeight, setQueryHeight] = useState(50);
-  const navigate = useNavigate();
-  const scratch = useMatch({
-    from: '/_studio/projects/$projectId/data/query',
-    shouldThrow: false,
-  });
-  const variable = useMatch({
-    from: '/_studio/projects/$projectId/data/variables/$variableId',
-    shouldThrow: false,
-  });
-  const open = Boolean(queryDock || scratch || variable);
-  const full = queryDock === 'full';
+  const [present, setPresent] = useState(dock.open);
+  const height = useRef(dock.open ? (dock.full ? 100 : queryHeight) : 0);
+  const [initialLayout] = useState(() => ({
+    'data-content': 100 - height.current,
+    'query-dock': height.current,
+  }));
+  const target = dock.open ? (dock.full ? 100 : queryHeight) : 0;
 
-  function close() {
-    if (scratch || variable) {
-      void navigate({
-        to: '/projects/$projectId/data',
-        from: '/projects/$projectId/data',
-        params: { projectId },
-        search: (previous) => ({
-          ...previous,
-          queryDock: undefined,
-          step: undefined,
-        }),
-      });
-    } else {
-      void navigate({
-        to: '.',
-        search: (previous) => ({ ...previous, queryDock: undefined }),
-      });
+  useHotkey(
+    studioKeys.queryPanel,
+    () => {
+      if (!hasOpenDialog()) {
+        dock.toggle();
+      }
+    },
+    { enabled: canDesign, ignoreInputs: false, preventDefault: true },
+  );
+
+  useEffect(() => {
+    if (dock.open) {
+      setPresent(true);
     }
-  }
+
+    const animation = animate(height.current, target, {
+      duration: reducedMotion ? 0 : 0.28,
+      ease: [0.22, 1, 0.36, 1],
+      onUpdate: (value) => {
+        height.current = value;
+        group.current?.setLayout({
+          'data-content': 100 - value,
+          'query-dock': value,
+        });
+      },
+      onComplete: () => {
+        if (!dock.open) {
+          setPresent(false);
+        }
+      },
+    });
+
+    return () => animation.stop();
+  }, [dock.open, target, group, reducedMotion]);
 
   return (
     <ResizablePanelGroup
+      groupRef={group}
       orientation='vertical'
       className='relative min-h-0 flex-1'
+      defaultLayout={initialLayout}
       onLayoutChanged={(layout, meta) => {
-        const height = layout['query-dock'];
+        const value = layout['query-dock'];
 
-        if (open && !full && meta.isUserInteraction && height !== undefined) {
-          setQueryHeight(Math.max(20, Math.min(80, height)));
+        if (
+          dock.open &&
+          !dock.full &&
+          meta.isUserInteraction &&
+          value !== undefined
+        ) {
+          const bounded = Math.max(20, Math.min(80, value));
+          height.current = value;
+          setQueryHeight(bounded);
         }
       }}
     >
       <ResizablePanel
         id='data-content'
-        defaultSize={`${open ? 100 - (queryHeight ?? 50) : 100}%`}
-        minSize='20%'
-        inert={full}
-        className={cn('flex min-h-0 flex-col', full && 'invisible')}
+        minSize='0%'
+        inert={dock.full}
+        className='flex min-h-0 flex-col'
       >
         {children}
       </ResizablePanel>
-      {open && (
-        <ResizableHandle
-          aria-label='Resize query dock'
-          withHandle
-          className={cn(full && 'invisible')}
-        />
-      )}
-      {open && (
-        <ResizablePanel
-          id='query-dock'
-          defaultSize={`${queryHeight ?? 50}%`}
-          minSize='20%'
-          maxSize='80%'
-          style={{ overflow: 'visible', position: 'static' }}
-        >
+      <ResizableHandle
+        aria-label='Resize query dock'
+        withHandle
+        disabled={!dock.open || dock.full}
+        className={cn(
+          (!present || dock.full) && 'pointer-events-none invisible',
+        )}
+      />
+      <ResizablePanel
+        id='query-dock'
+        minSize='0%'
+        className='overflow-hidden'
+        inert={!dock.open}
+      >
+        {present && (
           <section
             aria-label='Query workbench'
-            className={cn(
-              'flex min-h-0 flex-col bg-background',
-              full ? 'absolute inset-0 z-20' : 'h-full',
-            )}
+            className='flex h-full min-h-0 flex-col bg-background'
           >
-            <div className='flex h-8 shrink-0 items-center justify-end gap-1 border-b px-2'>
-              <Button
-                type='button'
-                size='icon-xs'
-                variant='ghost'
-                aria-label={full ? 'Restore query dock' : 'Maximize query dock'}
-                onClick={() =>
-                  void navigate({
-                    to: '.',
-                    resetScroll: false,
-                    search: (previous) => ({
-                      ...previous,
-                      queryDock: full ? 'open' : 'full',
-                    }),
-                  })
-                }
-              >
-                {full ? <Minimize2 /> : <Maximize2 />}
-              </Button>
-              <Button
-                type='button'
-                size='icon-xs'
-                variant='ghost'
-                aria-label='Close query dock'
-                onClick={close}
-              >
-                <X />
-              </Button>
-            </div>
-            {variable ? <VariableQueryView /> : <QueryView />}
+            {dock.variable ? <VariableQueryView /> : <QueryView />}
           </section>
-        </ResizablePanel>
-      )}
+        )}
+      </ResizablePanel>
     </ResizablePanelGroup>
   );
 }

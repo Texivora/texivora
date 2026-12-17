@@ -18,7 +18,6 @@ import { Lock } from 'lucide-react';
 import { useItemEnvironment } from '../../-hooks/item-environment';
 import { useProjectPermission } from '../../-hooks/project-access';
 import { useQueryView } from '../../-hooks/query-view';
-import { DataEnvironmentSwitch } from '../data/development-data';
 import {
   CollectionActions,
   CollectionAddress,
@@ -26,6 +25,7 @@ import {
   CollectionTitle,
   CollectionView,
 } from '../data/layout';
+import { QueryDockActions } from './dock-actions';
 import { QueryEditorProvider, useQueryEditor } from './editor';
 import { QueryResults } from './query-results';
 import { SqlEditor } from './sql-editor';
@@ -111,18 +111,26 @@ export function QueryEditorBody() {
 /** Why someone who cannot design sees no query. */
 export function DesignersOnly() {
   return (
-    <Empty>
-      <EmptyHeader>
-        <EmptyMedia variant='icon'>
-          <Lock />
-        </EmptyMedia>
-        <EmptyTitle>Queries are for designers</EmptyTitle>
-        <EmptyDescription>
-          Queries run on development data, which the project’s owners and
-          designers work with.
-        </EmptyDescription>
-      </EmptyHeader>
-    </Empty>
+    <CollectionView className='min-h-0 flex-1'>
+      <CollectionHeader>
+        <CollectionTitle>Query</CollectionTitle>
+        <CollectionActions>
+          <QueryDockActions />
+        </CollectionActions>
+      </CollectionHeader>
+      <Empty>
+        <EmptyHeader>
+          <EmptyMedia variant='icon'>
+            <Lock />
+          </EmptyMedia>
+          <EmptyTitle>Queries are for designers</EmptyTitle>
+          <EmptyDescription>
+            Queries run on development data, which the project’s owners and
+            designers work with.
+          </EmptyDescription>
+        </EmptyHeader>
+      </Empty>
+    </CollectionView>
   );
 }
 
@@ -148,9 +156,9 @@ export function QueryView() {
             {environment === 'development' ? 'Development data' : 'Live data'}
           </CollectionAddress>
           <CollectionActions>
-            <DataEnvironmentSwitch />
             <QueryTabs />
             <ApplyControls />
+            <QueryDockActions />
           </CollectionActions>
         </CollectionHeader>
         <QueryEditorBody />
