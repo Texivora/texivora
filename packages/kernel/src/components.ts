@@ -360,8 +360,10 @@ export function applyProps(
         }
       }
 
-      if (visible !== undefined && values.get(visible) === false) {
-        next = { ...next, hidden: true };
+      const shown = visible === undefined ? undefined : values.get(visible);
+
+      if (typeof shown === 'boolean') {
+        next = { ...next, hidden: !shown };
       }
 
       return next;

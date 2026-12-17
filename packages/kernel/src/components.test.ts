@@ -217,7 +217,7 @@ describe('copies', () => {
     }
 
     expect(shown(expanded, 'first-title')).toMatchObject({ text: 'Hello' });
-    expect(shown(expanded, 'first-title')?.hidden).toBeUndefined();
+    expect(shown(expanded, 'first-title')?.hidden).toBe(false);
     expect(shown(expanded, 'first-photo')).toMatchObject({
       assetId: otherAsset,
     });
