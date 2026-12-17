@@ -103,7 +103,8 @@ describe('page states', () => {
     expect(resolveStateNode(page, page.nodes[2]!, forced).hidden).toBe(true);
     const removed = removeElementState(page, 'card', 'archived');
     expect(currentPageDocument.safeParse(removed).success).toBe(true);
-    expect(removed.nodes[2]!.showIn).toBeUndefined();
+    // Shown only in the removed state, the title goes with it.
+    expect(removed.nodes.map((node) => node.id)).not.toContain('title');
   });
 
   it('finds loading before empty, and marks built-in states without a design', () => {
@@ -199,6 +200,37 @@ describe('page states', () => {
     ).toEqual({ id: 'waiting', kind: 'loading', designed: true });
   });
 
+  it('shows a container’s Loading design while its contents load, in place of theirs', () => {
+    const page = design();
+    page.nodes[2] = {
+      ...page.nodes[2]!,
+      links: { text: [{ variable, column: 'title' }] },
+    } as PageDocument['nodes'][number];
+    const loading = new Map<string, StateData>([
+      [variable, { status: 'loading', shape: 'one', columns: [], rows: [] }],
+    ]);
+
+    // Without a design, only the linked text loads.
+    let states = resolvePageStates(page, loading);
+    expect(states.active.get('card')?.kind).not.toBe('loading');
+    expect(states.active.get('title')).toMatchObject({
+      kind: 'loading',
+      designed: false,
+    });
+
+    page.nodes[1] = {
+      ...page.nodes[1]!,
+      states: [{ id: 'waiting', kind: 'loading', name: 'Loading' }],
+    };
+    states = resolvePageStates(page, loading);
+    expect(states.active.get('card')).toEqual({
+      id: 'waiting',
+      kind: 'loading',
+      designed: true,
+    });
+    expect(states.active.get('title')?.kind).toBe('ready');
+  });
+
   it('takes the nearest loader, and a skeleton when none is chosen', () => {
     const page = design();
     expect(nodeLoader(page, page.nodes[2]!)).toEqual({ type: 'skeleton' });
@@ -223,12 +255,15 @@ describe('page states', () => {
     page.nodes[2] = {
       ...page.nodes[2]!,
       stateOverrides: { archived: { hidden: true } },
-      showIn: { owner: 'card', states: ['archived'] },
+      showIn: { owner: 'card', states: ['archived', 'ready'] },
     };
     const removed = removeElementState(page, 'card', 'archived');
     expect(removed.nodes[1]).not.toHaveProperty('states');
     expect(removed.nodes[2]).not.toHaveProperty('stateOverrides');
-    expect(removed.nodes[2]).not.toHaveProperty('showIn');
+    expect(removed.nodes[2]!.showIn).toEqual({
+      owner: 'card',
+      states: ['ready'],
+    });
   });
 
   it('chooses the first matching custom state, evaluated per list row', () => {
