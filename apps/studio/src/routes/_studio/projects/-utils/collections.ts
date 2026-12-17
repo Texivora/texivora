@@ -123,7 +123,10 @@ export function itemQueryOptions(
 
 /** Any write can change a project's collections and their items. */
 function reloadCollections(client: QueryClient, projectId: string) {
-  return client.invalidateQueries({ queryKey: ['collections', projectId] });
+  return Promise.all([
+    client.invalidateQueries({ queryKey: ['collections', projectId] }),
+    client.invalidateQueries({ queryKey: ['query-preview', projectId] }),
+  ]);
 }
 
 export function createCollectionMutationOptions(projectId: string) {

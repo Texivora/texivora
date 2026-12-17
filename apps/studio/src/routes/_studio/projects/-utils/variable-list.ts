@@ -9,6 +9,21 @@ import type { LinkableVariable } from './variables';
 
 export const variableDragType = 'application/x-texivora-variable';
 
+/** Nested list templates stay editable without multiplying generated copies. */
+export function canRepeatList(document: PageDocument, node: PageNode) {
+  let parent = document.nodes.find((item) => item.id === node.parentId);
+
+  while (parent) {
+    if (parent.type === 'rectangle' && parent.links?.list) {
+      return false;
+    }
+
+    parent = document.nodes.find((item) => item.id === parent?.parentId);
+  }
+
+  return true;
+}
+
 /** A working list with one editable card; subsequent rows come from the canvas. */
 export function insertVariableList(
   document: PageDocument,

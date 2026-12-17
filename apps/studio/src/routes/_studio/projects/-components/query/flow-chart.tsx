@@ -52,7 +52,7 @@ const sizes = {
   result: { width: 256, height: 56 },
 };
 
-const fitOptions = { maxZoom: 1, padding: 0.2 };
+const fitOptions = { minZoom: 0.1, maxZoom: 1, padding: 0.2 };
 const rowFormat = new Intl.NumberFormat('en-US');
 
 function rowsWords(count: number) {
@@ -383,6 +383,7 @@ export function FlowChart() {
       nodeTypes={nodeTypes}
       edgeTypes={edgeTypes}
       fitView
+      minZoom={0.1}
       fitViewOptions={fitOptions}
       nodesDraggable={false}
       nodesConnectable={false}

@@ -12,13 +12,16 @@ import {
   type ValueLink,
 } from '@texivora/kernel';
 import { describeQuery, parseQuery } from '@texivora/queries';
-import { createContext, type ReactNode, use, useMemo } from 'react';
+import { createContext, type ReactNode, use, useMemo, useState } from 'react';
 import { z } from 'zod';
 import { useProjectSession } from '../../../../-utils/studio-session';
 import { useBackendPart } from '../../../-hooks/backend-part';
 import { useCollections } from '../../../-hooks/collections';
 import { useVariables } from '../../../-hooks/variables';
-import { queryPreviewOptions } from '../../../-utils/query-preview';
+import {
+  queryPreviewOptions,
+  type ReadyPreview,
+} from '../../../-utils/query-preview';
 import {
   inputSample,
   plainVariableData,
@@ -135,6 +138,50 @@ export function CanvasDataProvider({
       enabled: backend !== undefined && request.sql.trim() !== '',
     })),
   });
+  const identity = JSON.stringify([
+    projectId,
+    backend?.id,
+    page ?? { id: params.pageId, partId: params.partId },
+    scoped.map((variable) => [variable.id, variable.scope]),
+  ]);
+  const [retained, setRetained] = useState<{
+    identity: string;
+    previews: Map<
+      string,
+      { preview: ReadyPreview; shape: VariableData['shape'] }
+    >;
+  }>({ identity, previews: new Map() });
+  const previews = new Map<
+    string,
+    { preview: ReadyPreview; shape: VariableData['shape'] }
+  >();
+
+  requests.forEach((request, index) => {
+    const result = results[index];
+    const previous =
+      retained.identity === identity
+        ? retained.previews.get(request.id)
+        : undefined;
+
+    if (result?.data?.status === 'ready' && !result.isPlaceholderData) {
+      previews.set(request.id, { preview: result.data, shape: request.shape });
+    } else if (previous) {
+      previews.set(request.id, previous);
+    }
+  });
+
+  if (
+    retained.identity !== identity ||
+    previews.size !== retained.previews.size ||
+    [...previews].some(
+      ([id, value]) =>
+        value.preview !== retained.previews.get(id)?.preview ||
+        value.shape !== retained.previews.get(id)?.shape,
+    )
+  ) {
+    setRetained({ identity, previews });
+  }
+
   const data = useMemo(() => {
     const loaded = new Map<string, VariableData>();
 
@@ -148,20 +195,16 @@ export function CanvasDataProvider({
       }
     }
 
-    requests.forEach((request, index) => {
-      const preview = results[index]?.data;
-
-      if (preview?.status === 'ready') {
-        loaded.set(request.id, {
-          columns: preview.columns,
-          rows: preview.rows,
-          shape: request.shape,
-        });
-      }
+    previews.forEach(({ preview, shape }, id) => {
+      loaded.set(id, {
+        columns: preview.columns,
+        rows: preview.rows,
+        shape,
+      });
     });
 
     return loaded;
-  }, [variables.document, linked, requests, results]);
+  }, [variables.document, linked, previews]);
   const value = useMemo(
     () => ({ variables: data, placeholders: search.placeholders === true }),
     [data, search.placeholders],

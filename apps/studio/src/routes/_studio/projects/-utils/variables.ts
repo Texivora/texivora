@@ -10,10 +10,10 @@ import {
   describeQuery,
   parseQuery,
   printQuery,
+  type Query,
   type QueryCollection,
   type QueryColumn,
   quoteName,
-  readStoredQuery,
 } from '@texivora/queries';
 import { getVariables } from '../../../../server/functions';
 import type { VariableDraft } from '../../-utils/studio-session';
@@ -59,9 +59,13 @@ export function variableSql(
     return '';
   }
 
-  const read = readStoredQuery(variable.source.query, collections);
-
-  return read.query ? printQuery(read.query, collections) : '';
+  // Saved trees were checked on write. Printing keeps their pinned columns
+  // and exposes missing references for repair; reparsing is the editor's job.
+  try {
+    return printQuery(variable.source.query as Query, collections);
+  } catch {
+    return '';
+  }
 }
 
 /** The query that lists every item of a collection. */

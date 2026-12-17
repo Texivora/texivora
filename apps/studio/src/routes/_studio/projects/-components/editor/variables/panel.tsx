@@ -43,15 +43,18 @@ const sourceIcons = {
 } satisfies Record<VariableSource['type'], typeof Database>;
 
 /** A variable this page can use: its settings, and its query beside it. */
-function VariableRow({ variable }: { variable: Variable }) {
+function VariableRow({
+  variable,
+  list,
+}: {
+  variable: Variable;
+  list: boolean;
+}) {
   const { projectId } = projectRoute.useParams();
   const page = useEditedPage();
   const unsaved =
     useProjectSession(projectId).variables?.[variable.id] !== undefined;
   const Icon = sourceIcons[variable.source.type];
-  const list = useLinkableVariables().some(
-    (item) => item.variable.id === variable.id && item.shape === 'list',
-  );
 
   return (
     <li
@@ -196,6 +199,11 @@ export function EditorVariables() {
   const page = useEditedPage();
   const { document, loaded } = useVariables();
   const shown = pageVariables(document, page);
+  const lists = new Set(
+    useLinkableVariables()
+      .filter((item) => item.shape === 'list')
+      .map((item) => item.variable.id),
+  );
   const others = document.variables.filter(
     (item) => !variableReaches(item, page),
   );
@@ -223,7 +231,11 @@ export function EditorVariables() {
       </h2>
       <ul aria-label='Page variables'>
         {shown.map((item) => (
-          <VariableRow key={item.id} variable={item} />
+          <VariableRow
+            key={item.id}
+            variable={item}
+            list={lists.has(item.id)}
+          />
         ))}
       </ul>
       {loaded && shown.length === 0 && (

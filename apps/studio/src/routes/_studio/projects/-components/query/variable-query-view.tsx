@@ -9,7 +9,10 @@ import {
   EmptyTitle,
 } from '@texivora/ui/components/empty';
 import { SearchX } from 'lucide-react';
+import { useState } from 'react';
+import { useStudioTabs } from '../../../-components/tabs/state';
 import { notify } from '../../../-utils/notify';
+import { readProjectSession } from '../../../-utils/studio-session';
 import { useCollections } from '../../-hooks/collections';
 import { useProjectPermission } from '../../-hooks/project-access';
 import { useVariableDraft } from '../../-hooks/variable-draft';
@@ -34,11 +37,12 @@ const variableRoute = getRouteApi(
 );
 
 /** Saves the variable's draft query, or lets it go. */
-function DraftActions() {
-  const { variableId } = variableRoute.useParams();
+function DraftActions({ onDiscard }: { onDiscard: () => void }) {
+  const { projectId, variableId } = variableRoute.useParams();
   const draft = useVariableDraft(variableId);
   const collections = useCollections();
   const save = useSaveVariables();
+  const tabs = useStudioTabs();
   const parsed = parseQuery(draft.sql, collections);
 
   function saveDraft() {
@@ -60,15 +64,40 @@ function DraftActions() {
     save.mutate(
       (document) => ({
         ...document,
-        variables: document.variables.map((item) =>
-          item.id === variableId
-            ? { ...item, source: { type: 'query', query, inputs } }
-            : item,
-        ),
+        variables: document.variables.map((item) => {
+          if (item.id !== variableId) {
+            return item;
+          }
+
+          if (draft.baseline !== JSON.stringify(item.source)) {
+            throw new Error(
+              'This variable changed since this draft started. Discard the draft to load the saved query before editing it again.',
+            );
+          }
+
+          return { ...item, source: { type: 'query', query, inputs } };
+        }),
       }),
       {
-        onSuccess: () => {
-          draft.discard();
+        onSuccess: (saved) => {
+          const latest = readProjectSession(projectId).variables?.[variableId];
+
+          if (
+            latest?.sql === draft.sql &&
+            JSON.stringify(latest.inputs ?? draft.inputs) ===
+              JSON.stringify(draft.inputs)
+          ) {
+            onDiscard();
+          } else if (latest && latest.baseline === draft.baseline) {
+            tabs.setVariableDraft(projectId, variableId, {
+              ...latest,
+              baseline: JSON.stringify(
+                saved.variables.variables.find((item) => item.id === variableId)
+                  ?.source,
+              ),
+            });
+          }
+
           notify.success('Variable saved');
         },
       },
@@ -82,7 +111,7 @@ function DraftActions() {
         variant='ghost'
         className='cursor-pointer'
         disabled={!draft.dirty || save.isPending}
-        onClick={draft.discard}
+        onClick={onDiscard}
       >
         Discard
       </Button>
@@ -107,6 +136,12 @@ export function VariableQueryView() {
   const { variableId } = variableRoute.useParams();
   const canDesign = useProjectPermission('design');
   const draft = useVariableDraft(variableId);
+  const [editorVersion, setEditorVersion] = useState(0);
+
+  function discard() {
+    draft.discard();
+    setEditorVersion((version) => version + 1);
+  }
 
   if (!canDesign) {
     return <DesignersOnly />;
@@ -141,7 +176,7 @@ export function VariableQueryView() {
 
   return (
     // Each variable's editor starts afresh, so none applies another's query.
-    <QueryEditorProvider key={variableId}>
+    <QueryEditorProvider key={`${variableId}/${editorVersion}`}>
       <CollectionView
         className='min-h-0 flex-1'
         aria-label={`${draft.variable?.name ?? 'Variable'} query`}
@@ -156,7 +191,7 @@ export function VariableQueryView() {
           <CollectionActions>
             <QueryTabs />
             <ApplyControls />
-            <DraftActions />
+            <DraftActions onDiscard={discard} />
           </CollectionActions>
         </CollectionHeader>
         <QueryEditorBody />

@@ -16,8 +16,11 @@ export function writeTemplate(
         (item) => item.variable.id === part.variable,
       );
       const column = found?.columns.find((item) => item.key === part.column);
+      const unique =
+        column &&
+        found?.columns.filter((item) => item.name === column.name).length === 1;
 
-      return `{${found?.variable.name ?? part.variable}.${column?.name ?? part.column}}`;
+      return `{${found?.variable.name ?? part.variable}.${unique ? column.name : part.column}}`;
     })
     .join('');
 }
@@ -42,9 +45,10 @@ export function readTemplate(
     const found = variables.find(
       (item) => item.variable.name === name || item.variable.id === name,
     );
-    const column = found?.columns.find(
-      (item) => item.name === field || item.key === field,
-    );
+    const matches = found?.columns.filter((item) => item.name === field) ?? [];
+    const column =
+      found?.columns.find((item) => item.key === field) ??
+      (matches.length === 1 ? matches[0] : undefined);
     const oldIndex = remaining.findIndex(
       (part) => writeTemplate([part], variables) === match[0],
     );

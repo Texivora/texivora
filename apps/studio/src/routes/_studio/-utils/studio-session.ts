@@ -85,6 +85,8 @@ const themeDraft = z.object({
 const variableDraft = z.object({
   sql: z.string(),
   applied: z.string(),
+  /** The saved source this edit started from, for concurrent-edit checks. */
+  baseline: z.string().optional(),
   /** Where each parameter of the query gets its value, by name. */
   inputs: z.record(z.string(), variableInput).optional(),
 });

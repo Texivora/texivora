@@ -12,6 +12,7 @@ import { cn } from '@texivora/ui/lib/utils';
 import { type CSSProperties, useMemo } from 'react';
 import type { CanvasTool } from '../../../-utils/layers';
 import { clickTarget } from '../../../-utils/shapes';
+import { canRepeatList } from '../../../-utils/variable-list';
 import { CanvasRow, useListRows, useShownNode } from './data';
 import { useElementDrag } from './drag';
 import type { CanvasDraft } from './gestures';
@@ -53,7 +54,10 @@ export function CanvasElement(props: {
   const shown = useShownNode(node);
   const text =
     shown.type === 'rectangle' || shown.type === 'text' ? shown.text : '';
-  const list = node.type === 'rectangle' ? node.links?.list : undefined;
+  const list =
+    node.type === 'rectangle' && canRepeatList(model, node)
+      ? node.links?.list
+      : undefined;
   const rows = useListRows(list);
   const copy = props.copy === true;
   const { sourceRef, targetRef, dragging, over, line } = useElementDrag({

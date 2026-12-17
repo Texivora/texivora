@@ -22,6 +22,30 @@ const available: LinkableVariable[] = [
 ];
 
 describe('named text values', () => {
+  it('keeps joined columns with duplicate display names distinct', () => {
+    const variables = [
+      {
+        ...available[0]!,
+        columns: [
+          ...available[0]!.columns,
+          {
+            key: 'joined-title-id',
+            name: 'Title',
+            type: 'text' as const,
+            field: null,
+          },
+        ],
+      },
+    ];
+    const link = { variable: variable.id, column: 'joined-title-id' };
+    const token = writeTemplate([link], variables);
+
+    expect(token).toBe('{posts.joined-title-id}');
+    expect(readTemplate(token, variables)).toEqual({ template: [link] });
+    expect(readTemplate('{posts.Title}', variables).error).toContain(
+      'Unknown value',
+    );
+  });
   it('stores IDs while showing names and preserves formatting through word edits', () => {
     const link = {
       variable: variable.id,

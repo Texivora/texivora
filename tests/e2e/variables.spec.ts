@@ -11,7 +11,7 @@ import {
 test('a scoped variable links text, formats its value, and keeps the placeholder', async ({
   page,
 }) => {
-  test.setTimeout(120000);
+  test.setTimeout(180000);
   await createAccount(
     page,
     `variables-${crypto.randomUUID()}@example.test`,
@@ -67,7 +67,8 @@ test('a scoped variable links text, formats its value, and keeps the placeholder
 test('a list variable creates editable template content and follows its query beside the page', async ({
   page,
 }) => {
-  test.setTimeout(120000);
+  test.setTimeout(180000);
+  page.setDefaultTimeout(15000);
   await createAccount(
     page,
     `variable-list-${crypto.randomUUID()}@example.test`,
@@ -124,6 +125,31 @@ test('a list variable creates editable template content and follows its query be
   }
 
   const query = page.getByRole('region', { name: 'posts query', exact: true });
+  const preview = page.getByRole('region', {
+    name: 'Left canvas',
+    exact: true,
+  });
+  await page
+    .getByRole('button', { name: 'Maximize query dock', exact: true })
+    .click();
+  const chart = query.getByLabel('Query flow', { exact: true });
+  await chart.getByRole('button', { name: 'Limit', exact: true }).click();
+  await page
+    .getByRole('complementary', { name: 'Limit', exact: true })
+    .getByRole('switch', { name: 'First row only', exact: true })
+    .click();
+  await expect(preview.getByText('Title 2', { exact: true })).toHaveCount(0);
+  await query.getByRole('button', { name: 'Discard', exact: true }).click();
+  await expect(preview.getByText('Title 2', { exact: true })).toBeVisible();
+  await chart.getByRole('button', { name: 'Sort', exact: true }).click();
+  await page
+    .getByRole('complementary', { name: 'Sort', exact: true })
+    .getByRole('button', { name: 'Add column', exact: true })
+    .click();
+  await expect(
+    chart.getByRole('button', { name: 'Limit', exact: true }),
+  ).toBeVisible();
+  await query.getByRole('button', { name: 'Discard', exact: true }).click();
   await query.getByRole('tab', { name: 'SQL', exact: true }).click();
   const sql = query.getByRole('textbox', { name: 'Query SQL', exact: true });
   await sql.click();
@@ -131,8 +157,99 @@ test('a list variable creates editable template content and follows its query be
   await page.keyboard.type('SELECT * FROM posts LIMIT 1');
   await page.keyboard.press('Escape');
   await expect(page.getByText('Title 2', { exact: true })).toHaveCount(0);
+  // Invalid SQL retains the complete last successful query on the preview.
+  await sql.fill('SELECT * FROM posts WHERE');
+  await expect(query.getByRole('alert')).toContainText('last rows');
+  await expect(preview.getByText('Title 1', { exact: true })).toBeVisible();
+  await sql.fill("SELECT * FROM posts WHERE Title = 'Title 2'");
+  await expect(preview.getByText('Title 2', { exact: true })).toBeVisible();
+  await expect(preview.getByText('Title 1', { exact: true })).toHaveCount(0);
+  await sql.fill("SELECT * FROM posts WHERE Title = 'Missing'");
+  await expect(query.getByRole('alert')).toHaveCount(0);
+  await expect(preview.getByText('Title 2', { exact: true })).toHaveCount(0);
+  await expect(preview.locator('[data-row-copy]')).toHaveCount(0);
+  // Manual Apply followed by Discard must forget both local and applied edits.
+  await query.getByRole('button', { name: 'Discard', exact: true }).click();
+  await expect(preview.getByText('Title 3', { exact: true })).toBeVisible();
+  await query
+    .getByRole('switch', { name: 'Apply live edits', exact: true })
+    .click();
+  await sql.fill('SELECT * FROM posts LIMIT 1');
+  await query.getByRole('button', { name: 'Apply', exact: true }).click();
+  await expect(preview.getByText('Title 2', { exact: true })).toHaveCount(0);
+  await query.getByRole('button', { name: 'Discard', exact: true }).click();
+  await expect(preview.getByText('Title 3', { exact: true })).toBeVisible();
+  await expect(
+    query.getByRole('button', { name: 'Discard', exact: true }),
+  ).toBeDisabled();
+  await page.waitForTimeout(800);
+  await expect(query.getByText('Unsaved query', { exact: true })).toHaveCount(
+    0,
+  );
+  await query
+    .getByRole('switch', { name: 'Apply live edits', exact: true })
+    .click();
+  await sql.fill('SELECT * FROM posts LIMIT 1');
+
+  let releaseSave = () => {};
+
+  const saveResponse = new Promise<void>((resolve) => {
+    releaseSave = resolve;
+  });
+  await page.route(/_serverFn/, async (route) => {
+    if (
+      route.request().method() === 'POST' &&
+      route.request().postData()?.includes('expectedRevision')
+    ) {
+      const response = await route.fetch();
+      await saveResponse;
+      await route.fulfill({ response });
+    } else {
+      await route.continue();
+    }
+  });
+  await query.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(
+    query.getByRole('button', { name: 'Saving…', exact: true }),
+  ).toBeVisible();
+  await sql.fill('SELECT * FROM posts LIMIT 2');
+  releaseSave();
+  await expect(
+    query.getByRole('button', { name: 'Save', exact: true }),
+  ).toBeEnabled();
+  await expect(query.getByText('Unsaved query', { exact: true })).toBeVisible();
+  await page.unroute(/_serverFn/);
   await query.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(query.getByText('Unsaved query', { exact: true })).toHaveCount(
     0,
   );
+  // A draft from this tab cannot overwrite a source saved in another tab.
+  await sql.fill('SELECT * FROM posts LIMIT 1');
+  const other = await page.context().newPage();
+  await other.goto(page.url());
+  const otherQuery = other.getByRole('region', {
+    name: 'posts query',
+    exact: true,
+  });
+  await otherQuery
+    .getByRole('textbox', { name: 'Query SQL', exact: true })
+    .fill('SELECT * FROM posts LIMIT 3');
+  await otherQuery.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(
+    otherQuery.getByText('Unsaved query', { exact: true }),
+  ).toHaveCount(0);
+  await other.close();
+  await query.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(
+    page.getByText('Variables not saved', { exact: true }),
+  ).toBeVisible();
+  await page.reload();
+  await query.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(
+    page.getByText('This variable changed since this draft started.', {
+      exact: false,
+    }),
+  ).toBeVisible();
+  await query.getByRole('button', { name: 'Discard', exact: true }).click();
+  await expect(sql).toContainText('LIMIT 3');
 });

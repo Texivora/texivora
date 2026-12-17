@@ -54,7 +54,16 @@ export function useVariableDraft(variableId: string | undefined) {
       JSON.stringify(next.inputs ?? savedInputs) ===
         JSON.stringify(savedInputs);
 
-    tabs.setVariableDraft(projectId, variableId, unchanged ? undefined : next);
+    tabs.setVariableDraft(
+      projectId,
+      variableId,
+      unchanged
+        ? undefined
+        : {
+            ...next,
+            baseline: draft ? draft.baseline : JSON.stringify(variable?.source),
+          },
+    );
   }
 
   return {
@@ -66,6 +75,7 @@ export function useVariableDraft(variableId: string | undefined) {
     sql: current.sql,
     applied: current.applied,
     inputs,
+    baseline: current.baseline,
     setSql: (sql: string) => keep({ ...current, sql }),
     setApplied: (applied: string) => {
       if (applied !== current.applied) {
