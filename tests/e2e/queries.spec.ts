@@ -23,7 +23,6 @@ async function transitionFrames(page: Page, selector: string) {
       width: number;
       height: number;
       opacity: number;
-      ring: number;
     }[] = [];
     const start = performance.now();
     await new Promise<void>((resolve) => {
@@ -35,9 +34,6 @@ async function transitionFrames(page: Page, selector: string) {
           height: box?.height ?? 0,
           opacity: element
             ? Number.parseFloat(getComputedStyle(element).opacity)
-            : 0,
-          ring: element
-            ? Number.parseFloat(getComputedStyle(element).strokeDasharray) || 0
             : 0,
         });
 
@@ -211,10 +207,12 @@ test('a query is built as a flow or written as SQL, over development data', asyn
     exact: true,
   });
   const trigger = page.locator(`[id="${await plus.getAttribute('id')}"]`);
-  const reveal = transitionFrames(page, '[data-query-step-ring]');
+  const reveal = transitionFrames(page, '[data-query-step-chooser]');
   await plus.click();
   expect(
-    (await reveal).some((frame) => frame.ring > 0.01 && frame.ring < 0.99),
+    (await reveal).some(
+      (frame) => frame.opacity > 0.01 && frame.opacity < 0.99,
+    ),
   ).toBe(true);
   const chooser = page.getByRole('menu', {
     name: 'Choose a query step',
@@ -225,9 +223,7 @@ test('a query is built as a flow or written as SQL, over development data', asyn
     exact: true,
   });
   await filterChoice.hover();
-  await expect(
-    page.getByRole('tooltip', { name: 'Filter', exact: true }),
-  ).toBeVisible();
+  await expect(chooser.locator('[data-query-step-label]')).toHaveText('Filter');
   await expect
     .poll(
       async () =>
@@ -239,10 +235,12 @@ test('a query is built as a flow or written as SQL, over development data', asyn
   await page.screenshot({
     path: test.info().outputPath('radial-query-chooser.png'),
   });
-  const retract = transitionFrames(page, '[data-query-step-ring]');
+  const retract = transitionFrames(page, '[data-query-step-chooser]');
   await page.keyboard.press('Escape');
   expect(
-    (await retract).some((frame) => frame.ring > 0.01 && frame.ring < 0.99),
+    (await retract).some(
+      (frame) => frame.opacity > 0.01 && frame.opacity < 0.99,
+    ),
   ).toBe(true);
   await expect(chooser).toHaveCount(0);
   await expect(chart.locator('.react-flow__node-step')).toHaveCount(1);

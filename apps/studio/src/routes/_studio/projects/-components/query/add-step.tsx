@@ -18,11 +18,6 @@ import {
   DropdownMenuSubTrigger,
   DropdownMenuTrigger,
 } from '@texivora/ui/components/dropdown-menu';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@texivora/ui/components/tooltip';
 import { cn } from '@texivora/ui/lib/utils';
 import { useReactFlow } from '@xyflow/react';
 import {
@@ -97,6 +92,41 @@ const icons: Record<Exclude<FlowStepKind, 'source'>, LucideIcon> = {
   columns: Columns3,
   limit: ListStart,
 };
+/** The chooser's width, its ring's edges and the space between segments. */
+const size = 160;
+const center = size / 2;
+const outer = 78;
+const inner = 42;
+const gap = 1.5;
+
+function point(radius: number, angle: number) {
+  return `${center + Math.cos(angle) * radius} ${center + Math.sin(angle) * radius}`;
+}
+
+/** One ring segment, the first centered at the top, and its icon's spot. */
+function segment(index: number, count: number) {
+  const span = (Math.PI * 2) / count;
+  const start = index * span - Math.PI / 2 - span / 2;
+  const end = start + span;
+  const middle = start + span / 2;
+  const large = span > Math.PI ? 1 : 0;
+  const middleRadius = (outer + inner) / 2;
+
+  return {
+    path: [
+      `M ${point(outer, start + gap / outer)}`,
+      `A ${outer} ${outer} 0 ${large} 1 ${point(outer, end - gap / outer)}`,
+      `L ${point(inner, end - gap / inner)}`,
+      `A ${inner} ${inner} 0 ${large} 0 ${point(inner, start + gap / inner)}`,
+      'Z',
+    ].join(' '),
+    icon: {
+      left: center + Math.cos(middle) * middleRadius - 8,
+      top: center + Math.sin(middle) * middleRadius - 8,
+    },
+  };
+}
+
 const circle: Variants = {
   open: {
     opacity: 1,
@@ -120,7 +150,7 @@ const circle: Variants = {
 };
 const choiceMotion: Variants = {
   open: { opacity: 1, scale: 1, transition: { duration: 0.16 } },
-  closed: { opacity: 0, scale: 0.1, transition: { duration: 0.16 } },
+  closed: { opacity: 0, scale: 0.6, transition: { duration: 0.16 } },
 };
 const instant: Variants = {
   open: { opacity: 1, scale: 1, transition: { duration: 0 } },
@@ -146,6 +176,7 @@ export function AddStepMenu({
   const [open, setOpen] = useState(false);
   const [expanded, setExpanded] = useState(false);
   const [joining, setJoining] = useState(false);
+  const [active, setActive] = useState<string | null>(null);
   const [available, setAvailable] = useState(kinds);
   const [links, setLinks] = useState(choices);
   const options = available.filter(
@@ -155,6 +186,7 @@ export function AddStepMenu({
   function close() {
     setJoining(false);
     setExpanded(false);
+    setActive(null);
 
     if (reducedMotion) {
       setOpen(false);
@@ -174,7 +206,7 @@ export function AddStepMenu({
           const right = trigger.current?.getBoundingClientRect().right ?? 0;
           const overflow = Math.max(
             0,
-            right + 12 + 224 + 16 - window.innerWidth,
+            right + 12 + size + 16 - window.innerWidth,
           );
 
           if (overflow > 0) {
@@ -206,9 +238,10 @@ export function AddStepMenu({
         updatePositionStrategy='always'
         aria-label='Choose a query step'
         aria-labelledby={titleId}
-        className='nodrag nopan nowheel size-56 min-w-0 overflow-visible rounded-full p-0 data-[state=closed]:animate-none data-[state=open]:animate-none'
+        className='nodrag nopan nowheel size-40 min-w-0 overflow-visible rounded-full border-0 bg-transparent p-0 shadow-none drop-shadow-md data-[state=closed]:animate-none data-[state=open]:animate-none'
       >
         <motion.div
+          data-query-step-chooser
           initial={reducedMotion ? false : 'closed'}
           animate={expanded ? 'open' : 'closed'}
           variants={reducedMotion ? instant : circle}
@@ -223,45 +256,41 @@ export function AddStepMenu({
           </span>
           <span
             aria-hidden
+            data-query-step-label
             className='pointer-events-none absolute inset-0 grid place-items-center text-xs text-muted-foreground'
           >
-            Add step
+            {active ?? 'Add step'}
           </span>
-          <svg
-            aria-hidden
-            className='pointer-events-none absolute inset-0 size-full -rotate-90'
-            viewBox='0 0 224 224'
-          >
-            <motion.circle
-              data-query-step-ring
-              cx='112'
-              cy='112'
-              r='96'
-              fill='none'
-              stroke='currentColor'
-              strokeWidth='2'
-              className='text-primary/30'
-              initial={reducedMotion ? false : { pathLength: 0 }}
-              animate={{ pathLength: expanded ? 1 : 0 }}
-              transition={{ duration: reducedMotion ? 0 : 0.32 }}
-            />
-          </svg>
           {options.map((kind, index) => {
             const Icon = icons[kind];
-            const angle = (index * Math.PI * 2) / options.length - Math.PI / 2;
             const label = kind === 'join' ? 'Join' : stepTitle({ kind });
-            const position = {
-              left: 112 + Math.cos(angle) * 76 - 18,
-              top: 112 + Math.sin(angle) * 76 - 18,
-            };
+            const shape = segment(index, options.length);
             const itemClass =
-              'grid size-9 cursor-pointer place-items-center rounded-full border bg-card p-0 shadow-xs data-[disabled]:opacity-100 [&>svg:last-child]:ml-0';
+              'group pointer-events-none absolute inset-0 block rounded-none p-0 focus:bg-transparent data-[disabled]:opacity-100 data-[state=open]:bg-transparent';
+            const face = (
+              <>
+                <svg
+                  aria-hidden
+                  className='absolute inset-0 size-full overflow-visible'
+                  viewBox={`0 0 ${size} ${size}`}
+                >
+                  <path
+                    d={shape.path}
+                    className='pointer-events-auto cursor-pointer fill-card stroke-border transition-colors group-data-[highlighted]:fill-accent group-data-[state=open]:fill-accent'
+                  />
+                </svg>
+                <Icon
+                  className='absolute size-4 text-muted-foreground transition-colors group-data-[highlighted]:text-foreground group-data-[state=open]:text-foreground'
+                  style={shape.icon}
+                />
+                <span className='sr-only'>{label}</span>
+              </>
+            );
 
             return (
               <motion.div
                 key={kind}
-                className='absolute'
-                style={position}
+                className='pointer-events-none absolute inset-0'
                 variants={reducedMotion ? instant : choiceMotion}
               >
                 {kind === 'join' ? (
@@ -269,21 +298,15 @@ export function AddStepMenu({
                     open={joining && expanded}
                     onOpenChange={setJoining}
                   >
-                    <Tooltip>
-                      <TooltipTrigger asChild>
-                        <DropdownMenuSubTrigger
-                          disabled={!expanded}
-                          className={cn(itemClass, '[&>svg:last-child]:hidden')}
-                          aria-label={label}
-                        >
-                          <Icon className='size-4' />
-                          <span className='sr-only'>{label}</span>
-                        </DropdownMenuSubTrigger>
-                      </TooltipTrigger>
-                      <TooltipContent side='top' onEscapeKeyDown={close}>
-                        {label}
-                      </TooltipContent>
-                    </Tooltip>
+                    <DropdownMenuSubTrigger
+                      disabled={!expanded}
+                      className={cn(itemClass, '[&>svg:last-child]:hidden')}
+                      aria-label={label}
+                      onFocus={() => setActive(label)}
+                      onBlur={() => setActive(null)}
+                    >
+                      {face}
+                    </DropdownMenuSubTrigger>
                     <DropdownMenuSubContent
                       aria-label='Choose a relationship'
                       aria-labelledby={relationshipTitleId}
@@ -306,26 +329,20 @@ export function AddStepMenu({
                     </DropdownMenuSubContent>
                   </DropdownMenuSub>
                 ) : (
-                  <Tooltip>
-                    <TooltipTrigger asChild>
-                      <DropdownMenuItem
-                        disabled={!expanded}
-                        className={itemClass}
-                        aria-label={label}
-                        onSelect={(event) => {
-                          event.preventDefault();
-                          close();
-                          add(kind);
-                        }}
-                      >
-                        <Icon className='size-4' />
-                        <span className='sr-only'>{label}</span>
-                      </DropdownMenuItem>
-                    </TooltipTrigger>
-                    <TooltipContent side='top' onEscapeKeyDown={close}>
-                      {label}
-                    </TooltipContent>
-                  </Tooltip>
+                  <DropdownMenuItem
+                    disabled={!expanded}
+                    className={itemClass}
+                    aria-label={label}
+                    onFocus={() => setActive(label)}
+                    onBlur={() => setActive(null)}
+                    onSelect={(event) => {
+                      event.preventDefault();
+                      close();
+                      add(kind);
+                    }}
+                  >
+                    {face}
+                  </DropdownMenuItem>
                 )}
               </motion.div>
             );
