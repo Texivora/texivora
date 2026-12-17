@@ -37,19 +37,40 @@ test('a scoped variable links text, formats its value, and keeps the placeholder
     page.getByRole('list', { name: 'Page variables' }),
   ).toContainText('person');
   await placeElement(page, 'Text', 50, 60, 300, 70);
-  await page.getByLabel('Text content', { exact: true }).fill('Placeholder');
-  await page
-    .getByLabel('Linked text', { exact: true })
-    .fill('Hello {person.person}!');
   const canvas = page.getByLabel('Page canvas', { exact: true });
+  // Words are typed on the canvas, and a value goes in where the caret is.
+  await canvas.locator('[data-element-type="text"]').dblclick();
+  await page.keyboard.type('Hello !');
+  await page.keyboard.press('ArrowLeft');
+  const actions = page.getByRole('toolbar', {
+    name: 'Element actions',
+    exact: true,
+  });
+  await actions
+    .getByRole('button', { name: 'Insert value', exact: true })
+    .click();
+  await page.getByRole('option', { name: 'person', exact: true }).click();
   await expect(
     canvas.getByText('Hello Ada Lovelace!', { exact: true }),
   ).toBeVisible();
-  await page.getByText('{person.person} display', { exact: true }).click();
-  await page
+  // The element's own words are what Placeholders shows.
+  await page.getByLabel('Text content', { exact: true }).fill('Placeholder');
+  await canvas
+    .getByRole('button', { name: 'Value person › person', exact: true })
+    .click();
+  const settings = page.getByRole('dialog', {
+    name: 'Linked value',
+    exact: true,
+  });
+  // Text is offered text choices only.
+  await expect(
+    settings.getByRole('combobox', { name: 'Date format', exact: true }),
+  ).toHaveCount(0);
+  await settings
     .getByRole('combobox', { name: 'Letter case', exact: true })
     .click();
   await page.getByRole('option', { name: 'UPPERCASE', exact: true }).click();
+  await page.keyboard.press('Escape');
   await expect(
     canvas.getByText('Hello ADA LOVELACE!', { exact: true }),
   ).toBeVisible();
@@ -107,14 +128,24 @@ test('a list variable creates editable template content and follows its query be
   const canvas = page.getByLabel('Page canvas', { exact: true });
   // Variables are not dragged onto the canvas; a container repeats for one.
   await placeElement(page, 'Rectangle', 40, 40, 400, 320);
-  await page
+  const actions = page.getByRole('toolbar', {
+    name: 'Element actions',
+    exact: true,
+  });
+  await actions
     .getByRole('combobox', { name: 'Repeat contents for', exact: true })
     .click();
   await page.getByRole('option', { name: 'All posts', exact: true }).click();
   await placeElement(page, 'Text', 60, 60, 200, 40);
-  await page
-    .getByLabel('Linked text', { exact: true })
-    .fill('{all_posts.Title}');
+  await canvas
+    .locator('[data-element-type="text"]:not([data-row-copy] *)')
+    .first()
+    .dblclick();
+  await page.keyboard.press('Delete');
+  await actions
+    .getByRole('button', { name: 'Insert value', exact: true })
+    .click();
+  await page.getByRole('option', { name: 'Title', exact: true }).click();
   await expect(canvas.getByText('Title 1', { exact: true })).toBeVisible();
   await expect(canvas.getByText('Title 2', { exact: true })).toBeVisible();
   await expect(canvas.getByText('Title 3', { exact: true })).toBeVisible();
