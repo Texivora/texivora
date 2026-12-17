@@ -150,7 +150,10 @@ export function DataEnvironmentMenu() {
   );
 }
 
-/** When an environment's data last changed and, for live data, went out. */
+/**
+ * When an environment's data last changed and, for live data, when the
+ * project's site was last released, which is when live data goes out.
+ */
 type DataActivity = {
   lastEdited: number | null;
   lastPublished: number | null;
@@ -169,11 +172,15 @@ function publishedText(
   }
 
   return activity.lastPublished
-    ? `Published ${ago(activity.lastPublished)}`
-    : 'Not published yet';
+    ? `Site published ${ago(activity.lastPublished)}`
+    : 'Site not published yet';
 }
 
-function editedText(activity: DataActivity | undefined) {
+function editedText(activity: DataActivity | undefined, failed: boolean) {
+  if (failed) {
+    return 'Activity unavailable';
+  }
+
   if (!activity) {
     return 'Loading…';
   }
@@ -191,9 +198,9 @@ function EnvironmentOption({
 }: (typeof environments)[number]) {
   const { projectId } = projectRoute.useParams();
   const backend = useBackendPart();
-  const activity = useQuery(
+  const { data: activity, isError } = useQuery(
     dataActivityQueryOptions(projectId, backend?.id ?? '', value),
-  ).data;
+  );
 
   return (
     <DropdownMenuRadioItem value={value} className='cursor-pointer items-start'>
@@ -207,7 +214,7 @@ function EnvironmentOption({
         </div>
         <div className='flex items-center gap-1.5 text-xs text-muted-foreground'>
           <Pencil className='size-3' />
-          {editedText(activity)}
+          {editedText(activity, isError)}
         </div>
       </div>
     </DropdownMenuRadioItem>

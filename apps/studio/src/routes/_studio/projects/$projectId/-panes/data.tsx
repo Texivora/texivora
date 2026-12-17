@@ -134,6 +134,10 @@ function Collections() {
 
   return (
     <>
+      {/* In the project bar: which data the screen shows. */}
+      <StudioHeaderSlot name='heading'>
+        <DataEnvironmentMenu />
+      </StudioHeaderSlot>
       {collections.length === 0 ? (
         <PaneEmpty
           icon={<Table2 />}
@@ -158,10 +162,6 @@ function Collections() {
         </PaneEmpty>
       ) : (
         <QueryWorkbench>
-          {/* In the project bar: which data the screen shows. */}
-          <StudioHeaderSlot name='heading'>
-            <DataEnvironmentMenu />
-          </StudioHeaderSlot>
           <DataLayout>
             <CollectionMenu collections={collections} shown={shown} />
             {shown && <CollectionItems key={shown.id} collection={shown} />}

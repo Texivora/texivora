@@ -52,7 +52,7 @@ test('an owner designs with development data, apart from live data', async ({
   await expect(development).toContainText(/Edited (just now|\d+ minutes? ago)/);
   await expect(
     page.getByRole('menuitemradio', { name: /^Live/ }),
-  ).toContainText('Not published yet');
+  ).toContainText('Site not published yet');
   await page.keyboard.press('Escape');
   await expect(page).toHaveURL(/env=development/);
   await expect(rows).toHaveCount(4);
