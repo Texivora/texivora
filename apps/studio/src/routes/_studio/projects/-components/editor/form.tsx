@@ -1213,7 +1213,13 @@ export function PageEditorForm({
           void form.handleSubmit();
         }}
       >
-        <StudioHeaderSlot name='heading'>{pageNameControl}</StudioHeaderSlot>
+        <StudioHeaderSlot name='heading'>
+          <>
+            {pageNameControl}
+            {/* Beside the page name: which state the canvas shows. */}
+            {!preview && <StateSwitcher document={source} />}
+          </>
+        </StudioHeaderSlot>
         {!preview && (
           <StudioHeaderSlot name='layers'>
             <>
@@ -1248,11 +1254,6 @@ export function PageEditorForm({
               />
               <EditorVariables />
             </>
-          </StudioHeaderSlot>
-        )}
-        {!preview && (
-          <StudioHeaderSlot name='actions'>
-            <StateSwitcher document={source} />
           </StudioHeaderSlot>
         )}
         <StudioHeaderSlot name='save'>

@@ -54,12 +54,13 @@ export function StateSwitcher({ document }: { document: PageDocument }) {
           variant={label ? 'secondary' : 'ghost'}
           size='sm'
           aria-label='Element state'
+          className='ml-1 shrink-0'
         >
           <Layers2 />
           <span className='max-w-32 truncate'>{label ?? 'Automatic'}</span>
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent align='end'>
+      <DropdownMenuContent align='start'>
         <DropdownMenuRadioGroup
           value={label && preview ? `${preview.owner}/${preview.state}` : ''}
           onValueChange={(value) => {
