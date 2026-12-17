@@ -131,6 +131,17 @@ export {
   valueDisplay,
   valueLink,
 } from './page-links';
+export {
+  type ActiveState,
+  type ResolvedStates,
+  removeElementState,
+  requiredVariable,
+  resolvePageStates,
+  resolveStateNode,
+  type StateData,
+  type StatePreview,
+  stateValue,
+} from './page-states';
 export type {
   ImageFit,
   ImageNode,
@@ -147,9 +158,13 @@ export type {
 export {
   actionLink,
   anchoredPosition,
+  type BuiltinState,
+  builtinState,
   convertPositionedPage,
   createPageDocument,
   currentPageDocument,
+  type ElementState,
+  elementState,
   emptyLayout,
   imageFit,
   isShape,
@@ -169,6 +184,7 @@ export {
   placedGeometry,
   readPageDocument,
   shapeOperation,
+  stateId,
   supportsPages,
   treeOrder,
   withPageFrame,
@@ -216,6 +232,7 @@ export type {
   SizeClass,
 } from './size-classes';
 export {
+  applyNodeOverride,
   baseSizeClass,
   cascadesFrom,
   resolveDocument,
@@ -225,6 +242,17 @@ export {
   sizeClassForWidth,
   sizeClassOrder,
 } from './size-classes';
+export {
+  conditionReferences,
+  conditionTruth,
+  evaluateCondition,
+  type StateCondition,
+  type StateExpression,
+  type StateValue,
+  stateCondition,
+  stateConditionFromTree,
+  stateConditionTree,
+} from './state-condition';
 export type {
   ColorScheme,
   ProjectTheme,

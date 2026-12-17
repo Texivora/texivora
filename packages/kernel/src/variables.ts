@@ -102,6 +102,7 @@ export const variable = z
     source: variableSource,
     scope: variableScope,
     loading: variableLoading,
+    required: z.enum(['automatic', 'required', 'optional']).optional(),
   })
   .strict();
 

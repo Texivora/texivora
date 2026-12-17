@@ -8,6 +8,7 @@ import {
   AccessDeniedError,
   appFrames,
   appPartKinds,
+  conditionReferences,
   createPageDocument,
   InvalidPageLinkError,
   isAppPart,
@@ -293,6 +294,51 @@ const makePages = Effect.gen(function* () {
     );
 
     if (!variablesValid) {
+      return yield* Effect.fail(new InvalidPageLinkError(undefined));
+    }
+
+    const schemas = document.nodes.some((node) =>
+      node.states?.some((state) => state.kind === 'custom'),
+    )
+      ? yield* variablesService.conditionSchemas(
+          projectId,
+          savedVariables.variables,
+          { id: pageId, partId },
+        )
+      : [];
+    const previousConditions = new Map(
+      current.document.nodes.map((node) => [
+        node.id,
+        new Set(
+          (node.states ?? []).flatMap((state) =>
+            state.kind === 'custom'
+              ? conditionReferences(state.condition).map((reference) =>
+                  JSON.stringify(reference),
+                )
+              : [],
+          ),
+        ),
+      ]),
+    );
+    const conditionsValid = document.nodes.every((node) =>
+      (node.states ?? []).every(
+        (state) =>
+          state.kind !== 'custom' ||
+          conditionReferences(state.condition).every(
+            (reference) =>
+              previousConditions.get(node.id)?.has(JSON.stringify(reference)) ||
+              schemas.some(
+                (variable) =>
+                  variable.id === reference.variable &&
+                  variable.fields.some(
+                    (column) => column.id === reference.column,
+                  ),
+              ),
+          ),
+      ),
+    );
+
+    if (!conditionsValid) {
       return yield* Effect.fail(new InvalidPageLinkError(undefined));
     }
 

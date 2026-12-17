@@ -76,7 +76,10 @@ function defined<T extends object>(value: T) {
  * One override applied to a node. Layout and appearance merge field by
  * field, padding side by side; sizes and the position are replaced whole.
  */
-function applyOverride(node: PageNode, override: NodeOverride): PageNode {
+export function applyNodeOverride(
+  node: PageNode,
+  override: NodeOverride,
+): PageNode {
   const { layout, appearance, ...replaced } = override;
   const next = {
     ...node,
@@ -121,7 +124,7 @@ export function resolveNode(
     const override = overrides?.[step];
 
     if (override) {
-      resolved = applyOverride(resolved, override);
+      resolved = applyNodeOverride(resolved, override);
     }
   }
 
