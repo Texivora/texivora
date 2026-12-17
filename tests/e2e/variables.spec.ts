@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import {
+  addQueryStep,
   createAccount,
   createApplication,
   createWorkspace,
@@ -133,7 +134,42 @@ test('a list variable creates editable template content and follows its query be
     .getByRole('button', { name: 'Maximize query dock', exact: true })
     .click();
   const chart = query.getByLabel('Query flow', { exact: true });
-  await chart.getByRole('button', { name: 'Limit', exact: true }).click();
+  const originalViewport = page.viewportSize()!;
+  await page.setViewportSize({ width: 900, height: originalViewport.height });
+  await expect
+    .poll(
+      async () =>
+        (await chart
+          .locator('.react-flow__node[data-id="source"]')
+          .boundingBox())!.width <
+        (await chart.boundingBox())!.width + 1,
+    )
+    .toBe(true);
+  const plus = chart.getByRole('button', {
+    name: 'Add step after Source',
+    exact: true,
+  });
+  const anchor = page.locator(`[id="${await plus.getAttribute('id')}"]`);
+  await plus.click();
+  const radial = page.getByRole('menu', { name: 'Choose a query step' });
+  await expect
+    .poll(async () => {
+      const box = (await radial.boundingBox())!;
+
+      return box.x + box.width;
+    })
+    .toBeLessThanOrEqual(884.5);
+  await expect
+    .poll(async () => {
+      const box = (await anchor.boundingBox())!;
+
+      return (await radial.boundingBox())!.x - box.x - box.width;
+    })
+    .toBeGreaterThan(0);
+  await page.keyboard.press('Escape');
+  await expect(radial).toHaveCount(0);
+  await page.setViewportSize(originalViewport);
+  await addQueryStep(page, chart, 'Source', 'Limit');
   await page
     .getByRole('complementary', { name: 'Limit', exact: true })
     .getByRole('switch', { name: 'First row only', exact: true })
@@ -141,14 +177,19 @@ test('a list variable creates editable template content and follows its query be
   await expect(preview.getByText('Title 2', { exact: true })).toHaveCount(0);
   await query.getByRole('button', { name: 'Discard', exact: true }).click();
   await expect(preview.getByText('Title 2', { exact: true })).toBeVisible();
-  await chart.getByRole('button', { name: 'Sort', exact: true }).click();
+  await addQueryStep(page, chart, 'Source', 'Sort');
   await page
     .getByRole('complementary', { name: 'Sort', exact: true })
     .getByRole('button', { name: 'Add column', exact: true })
     .click();
+  await chart.getByRole('button', { name: 'Collapse query node' }).click();
+  await chart.getByRole('button', { name: 'Add step after Sort' }).click();
+  const choices = page.getByRole('menu', { name: 'Choose a query step' });
   await expect(
-    chart.getByRole('button', { name: 'Limit', exact: true }),
+    choices.getByRole('menuitem', { name: 'Limit', exact: true }),
   ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(choices).toHaveCount(0);
   await query.getByRole('button', { name: 'Discard', exact: true }).click();
   await query.getByRole('tab', { name: 'SQL', exact: true }).click();
   const sql = query.getByRole('textbox', { name: 'Query SQL', exact: true });
@@ -250,6 +291,11 @@ test('a list variable creates editable template content and follows its query be
       exact: false,
     }),
   ).toBeVisible();
+  await page
+    .locator('[data-sonner-toast]')
+    .filter({ hasText: 'This variable changed since this draft started.' })
+    .getByRole('button', { name: 'Close toast', exact: true })
+    .click();
   await query.getByRole('button', { name: 'Discard', exact: true }).click();
   await expect(sql).toContainText('LIMIT 3');
 });

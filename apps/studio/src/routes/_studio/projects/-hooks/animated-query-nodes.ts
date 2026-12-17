@@ -19,17 +19,21 @@ export function useAnimatedQueryNodes<T extends Node>(target: T[]) {
 
   useEffect(() => {
     const starts = new Map(current.current.map((node) => [node.id, node]));
-    const changed = target.some((node) => {
-      const start = starts.get(node.id);
+    const ids = new Set(target.map((node) => node.id));
+    const leaving = current.current.filter((node) => !ids.has(node.id));
+    const changed =
+      leaving.length > 0 ||
+      target.some((node) => {
+        const start = starts.get(node.id);
 
-      return (
-        start &&
-        (start.position.x !== node.position.x ||
-          start.position.y !== node.position.y ||
-          start.width !== node.width ||
-          start.height !== node.height)
-      );
-    });
+        return (
+          start &&
+          (start.position.x !== node.position.x ||
+            start.position.y !== node.position.y ||
+            start.width !== node.width ||
+            start.height !== node.height)
+        );
+      });
 
     function show(progress: number) {
       const next = target.map((node) => {
@@ -52,8 +56,21 @@ export function useAnimatedQueryNodes<T extends Node>(target: T[]) {
           style: { ...node.style, width, height },
         };
       });
-      current.current = next;
-      setNodes(next);
+      // Retain inert deleted nodes long enough for their exit effect.
+      const shown =
+        progress < 1
+          ? [
+              ...next,
+              ...leaving.map((node) => ({
+                ...node,
+                data: { ...node.data, exiting: true },
+                selectable: false,
+                focusable: false,
+              })),
+            ]
+          : next;
+      current.current = shown;
+      setNodes(shown);
     }
 
     if (!changed || reducedMotion) {
@@ -66,6 +83,7 @@ export function useAnimatedQueryNodes<T extends Node>(target: T[]) {
       duration: 0.28,
       ease: [0.22, 1, 0.36, 1],
       onUpdate: show,
+      onComplete: () => show(1),
     });
 
     return () => animation.stop();

@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import {
+  addQueryStep,
   createAccount,
   createApplication,
   createWorkspace,
@@ -18,12 +19,27 @@ async function writeSql(page: Page, text: string) {
 /** Samples rendered frames so transitions cannot silently become instant jumps. */
 async function transitionFrames(page: Page, selector: string) {
   return page.evaluate(async (selector) => {
-    const frames: { width: number; height: number }[] = [];
+    const frames: {
+      width: number;
+      height: number;
+      opacity: number;
+      ring: number;
+    }[] = [];
     const start = performance.now();
     await new Promise<void>((resolve) => {
       function frame(now: number) {
-        const box = document.querySelector(selector)?.getBoundingClientRect();
-        frames.push({ width: box?.width ?? 0, height: box?.height ?? 0 });
+        const element = document.querySelector(selector);
+        const box = element?.getBoundingClientRect();
+        frames.push({
+          width: box?.width ?? 0,
+          height: box?.height ?? 0,
+          opacity: element
+            ? Number.parseFloat(getComputedStyle(element).opacity)
+            : 0,
+          ring: element
+            ? Number.parseFloat(getComputedStyle(element).strokeDasharray) || 0
+            : 0,
+        });
 
         if (now - start < 600) {
           requestAnimationFrame(frame);
@@ -44,6 +60,7 @@ test('a query is built as a flow or written as SQL, over development data', asyn
 }) => {
   test.setTimeout(120000);
   page.setDefaultTimeout(15000);
+  await page.emulateMedia({ reducedMotion: 'no-preference' });
   await createAccount(
     page,
     `queries-${crypto.randomUUID()}@example.test`,
@@ -133,9 +150,13 @@ test('a query is built as a flow or written as SQL, over development data', asyn
   const rows = results.getByRole('row');
 
   // A query starts from a collection, and reads its development samples.
+  const chart = page.getByLabel('Query flow');
+  await expect(chart.locator('.react-flow__node')).toHaveCount(1);
+  await expect(
+    chart.getByRole('button', { name: /Add step after/ }),
+  ).toHaveCount(0);
   await query.getByRole('combobox', { name: 'Collection' }).click();
   await page.getByRole('option', { name: 'Posts' }).click();
-  const chart = page.getByLabel('Query flow');
   await expect(
     chart.getByText(/^List of Posts, \d+ columns · 3 rows$/),
   ).toBeVisible();
@@ -144,9 +165,7 @@ test('a query is built as a flow or written as SQL, over development data', asyn
   await expect
     .poll(async () => {
       const result = (await resultNode.boundingBox())!;
-      const suggestions = await chart
-        .locator('.react-flow__node-suggestion')
-        .all();
+      const suggestions = await chart.locator('.react-flow__node-step').all();
 
       return (
         await Promise.all(
@@ -176,6 +195,7 @@ test('a query is built as a flow or written as SQL, over development data', asyn
       (frame) =>
         frame.width > collapsedWidth + 5 && frame.width < expandedWidth - 5,
     ),
+    JSON.stringify({ collapsedWidth, nodeFrames }),
   ).toBe(true);
   await expect(
     sourceNode.getByRole('complementary', { name: 'Source', exact: true }),
@@ -186,8 +206,64 @@ test('a query is built as a flow or written as SQL, over development data', asyn
   await sourceNode.getByRole('button', { name: 'Collapse query node' }).click();
 
   // A condition's value stays with it when the one before is removed.
-  await chart.getByRole('button', { name: 'Filter', exact: true }).click();
+  const plus = chart.getByRole('button', {
+    name: 'Add step after Source',
+    exact: true,
+  });
+  const trigger = page.locator(`[id="${await plus.getAttribute('id')}"]`);
+  const reveal = transitionFrames(page, '[data-query-step-ring]');
+  await plus.click();
+  expect(
+    (await reveal).some((frame) => frame.ring > 0.01 && frame.ring < 0.99),
+  ).toBe(true);
+  const chooser = page.getByRole('menu', {
+    name: 'Choose a query step',
+    exact: true,
+  });
+  const filterChoice = chooser.getByRole('menuitem', {
+    name: 'Filter',
+    exact: true,
+  });
+  await filterChoice.hover();
+  await expect(
+    page.getByRole('tooltip', { name: 'Filter', exact: true }),
+  ).toBeVisible();
+  await expect
+    .poll(
+      async () =>
+        (await chooser.boundingBox())!.x -
+        ((await trigger.boundingBox())!.x +
+          (await trigger.boundingBox())!.width),
+    )
+    .toBeGreaterThan(0);
+  await page.screenshot({
+    path: test.info().outputPath('radial-query-chooser.png'),
+  });
+  const retract = transitionFrames(page, '[data-query-step-ring]');
+  await page.keyboard.press('Escape');
+  expect(
+    (await retract).some((frame) => frame.ring > 0.01 && frame.ring < 0.99),
+  ).toBe(true);
+  await expect(chooser).toHaveCount(0);
+  await expect(chart.locator('.react-flow__node-step')).toHaveCount(1);
+  await plus.focus();
+  await page.keyboard.press('Enter');
+  await expect(filterChoice).toBeFocused();
+  await page.keyboard.press('Enter');
+  await expect(chooser).toHaveCount(0);
   const filter = page.getByRole('complementary', { name: 'Filter' });
+  await expect
+    .poll(async () => {
+      const node = (await chart
+        .locator('.react-flow__node[data-id="filter"]')
+        .boundingBox())!;
+      const add = (await chart
+        .getByRole('button', { name: 'Add step after Filter' })
+        .boundingBox())!;
+
+      return add.y - node.y - node.height;
+    })
+    .toBeGreaterThan(10);
   const collapseAction = filter.getByRole('button', {
     name: 'Collapse query node',
   });
@@ -209,15 +285,23 @@ test('a query is built as a flow or written as SQL, over development data', asyn
   await filter.getByLabel('Value of condition 2').fill('second');
   await filter.getByRole('button', { name: 'Remove condition 1' }).click();
   await expect(filter.getByLabel('Value of condition 1')).toHaveValue('second');
+  const removal = transitionFrames(
+    page,
+    '.react-flow__node[data-id="filter"] [data-query-node-exiting]',
+  );
   await filter.getByRole('button', { name: 'Remove', exact: true }).click();
+  const removalFrames = await removal;
+  await expect(
+    chart.locator('.react-flow__node[data-id="filter"]'),
+  ).toHaveCount(0);
+  expect(
+    removalFrames.some((frame) => frame.opacity > 0.05 && frame.opacity < 0.95),
+  ).toBe(true);
   await expect(rows).toHaveCount(4);
 
   // Steps that fit come next, each in its own place; First row makes the
   // result one post.
-  await chart
-    .getByRole('button', { name: 'Sort', exact: true })
-    .click({ trial: true, timeout: 5000 });
-  await chart.getByRole('button', { name: 'Limit' }).click();
+  await addQueryStep(page, chart, 'Source', 'Limit');
   await expect(page).toHaveURL(/step=limit/);
   const limit = page.getByRole('complementary', { name: 'Limit' });
   await limit.getByRole('switch', { name: 'First row only' }).click();
@@ -289,4 +373,18 @@ test('a query is built as a flow or written as SQL, over development data', asyn
   await expect(workbench).toHaveCount(0);
   await page.goBack();
   await expect(workbench).toBeVisible();
+
+  // The same chooser and deletion work immediately when motion is reduced.
+  await page.emulateMedia({ reducedMotion: 'reduce' });
+  await query.getByRole('tab', { name: 'SQL' }).click();
+  await writeSql(page, 'SELECT Title FROM posts');
+  await expect(rows).toHaveCount(4);
+  await query.getByRole('tab', { name: 'Visual' }).click();
+  await addQueryStep(page, chart, 'Source', 'Filter');
+  await expect(filter).toBeVisible();
+  await filter.getByRole('button', { name: 'Remove', exact: true }).click();
+  await expect(
+    chart.locator('.react-flow__node[data-id="filter"]'),
+  ).toHaveCount(0);
+  await expect(chart.locator('[data-query-node-exiting]')).toHaveCount(0);
 });

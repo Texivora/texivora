@@ -163,7 +163,7 @@ Two kinds of column change, handled at different times.
 The Visual tab draws the query as a flow chart, top to bottom, laid out automatically like a Mermaid diagram rather than placed by hand.
 
 - **It starts with one node,** the source: a collection, chosen from the project's collections.
-- **Suggested steps hang below the last node** as dashed nodes, showing only steps that can come next. Choosing one makes it a real node and suggests the steps after it, so the chart grows as the query does. A **+** on each connection offers the steps that fit there.
+- **The collection chooser is the only initial node.** Once a collection is chosen, the result and contextual **+** controls appear. Each **+** opens an icon-only circular chooser immediately to its right, containing only steps that fit there. Tooltips name the icons on hover and focus. The circle reveals its options clockwise and closes counterclockwise, including after choosing a step. New nodes appear with a short scale/blur poof; deleted nodes poof out before being removed. Keyboard navigation, Escape dismissal and reduced-motion preferences remain supported.
 - **The steps** follow the order SQL runs a query, so each turns into one part of a single `SELECT`:
 
   | Step    | What it offers                                                                                                                                                                                              | SQL        |
@@ -188,6 +188,8 @@ The Visual tab draws the query as a flow chart, top to bottom, laid out automati
 - **SQL and the flow are one query.** The flow writes SQL in the order above. SQL that fits that shape, one `SELECT` with these clauses, opens as a flow, and anything else opens read-only with a note that it was edited in code.
 - **Drawing:** the chart uses React Flow (`@xyflow/react`) and dagre. Selecting a node animates it into a larger inline editor and brings it into view at a readable scale. Collapsing it restores the overview. Mermaid is a visual reference, not the editor engine.
 - **State conditions** use the Filter step's condition editor, with the same narrowing.
+
+The agreed advanced-filtering follow-up is a generic, typed expression system shared by SQL and Visual, with plain-language conditions first and nested transformations, functions and groups revealed as needed. Functions belong to one registry with argument types, return types and compilation rules. Dataset operations such as ranking and selecting every nth row need explicit, stable ordering before pagination. Titles containing even numbers and selecting every fourth title are acceptance examples for that general system, not dedicated filter types. General number extraction, window operations and the corresponding visual expression controls remain unimplemented; the radial chooser changes only graph interaction and does not claim to add those query capabilities.
 
 ### States
 

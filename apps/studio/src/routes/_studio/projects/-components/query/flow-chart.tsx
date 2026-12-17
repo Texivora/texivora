@@ -3,16 +3,13 @@ import { useDebouncedValue } from '@tanstack/react-pacer';
 import {
   type Flow,
   type FlowStep,
-  type FlowStepKind,
   flowStepId,
   flowSteps,
   nextSteps,
-  type QueryCollection,
   resultWords,
   stepTitle,
   stepWords,
 } from '@texivora/queries';
-import { Button } from '@texivora/ui/components/button';
 import { cn } from '@texivora/ui/lib/utils';
 import {
   BaseEdge,
@@ -21,6 +18,7 @@ import {
   EdgeLabelRenderer,
   type EdgeProps,
   getStraightPath,
+  getViewportForBounds,
   Handle,
   type Node,
   type NodeProps,
@@ -30,29 +28,31 @@ import {
   useReactFlow,
   useViewportStore,
 } from '@xyflow/react';
-import { Plus } from 'lucide-react';
 import { useReducedMotion } from 'motion/react';
-import { type ComponentProps, useEffect, useMemo } from 'react';
+import { useEffect, useMemo } from 'react';
 import { useAnimatedQueryNodes } from '../../-hooks/animated-query-nodes';
 import { useCollections } from '../../-hooks/collections';
 import { useQueryView } from '../../-hooks/query-view';
-import { AddStepMenu, InsertStepButton, useAddStep } from './add-step';
+import { AddStepMenu, InsertStepButton } from './add-step';
+import { CollectionNode } from './collection-node';
 import { useQueryEditor } from './editor';
+import { QueryNodeFrame } from './node-frame';
 import { StepPanel } from './step-panel';
 
-type EditorSize = { editorWidth: number; editorHeight: number };
+type EditorSize = {
+  editorWidth: number;
+  editorHeight: number;
+  exiting?: boolean;
+};
 type StepNode = Node<{ step: FlowStep } & EditorSize, 'step'>;
-type SuggestionNode = Node<
-  { after: FlowStep; kind: FlowStepKind },
-  'suggestion'
->;
+type StartNode = Node<Record<string, never>, 'start'>;
 type ResultNode = Node<EditorSize, 'result'>;
-type ChartNode = StepNode | SuggestionNode | ResultNode;
+type ChartNode = StepNode | StartNode | ResultNode;
 type InsertEdge = Edge<{ after: FlowStep }, 'insert'>;
 
 const sizes = {
   step: { width: 256, height: 84 },
-  suggestion: { width: 112, height: 36 },
+  start: { width: 320, height: 180 },
   result: { width: 256, height: 56 },
 };
 
@@ -100,94 +100,52 @@ function StepNodeView({ data }: NodeProps<StepNode>) {
   }
 
   return (
-    <div
-      className={cn(
-        'flex h-full w-full flex-col overflow-auto rounded-lg border bg-card text-left text-foreground shadow-xs',
-        selected
-          ? 'nodrag nopan nowheel cursor-default ring-2 ring-ring'
-          : 'cursor-pointer gap-1 px-3 py-2',
-        problem && 'border-destructive bg-destructive/5',
-      )}
-      title={problem?.message}
-    >
+    <>
       <Anchors />
-      {selected ? (
-        <StepPanel />
-      ) : (
-        <>
-          <div className='flex items-center gap-2 text-xs'>
-            <span className='font-medium text-muted-foreground'>
-              {stepTitle(data.step)}
-            </span>
-            {count !== undefined && count !== null && (
-              <span className='ml-auto text-muted-foreground tabular-nums'>
-                {rowsWords(count)}
+      <QueryNodeFrame
+        exiting={data.exiting === true}
+        className={cn(
+          'flex h-full w-full flex-col overflow-auto rounded-lg border bg-card text-left text-foreground shadow-xs',
+          selected
+            ? 'nodrag nopan nowheel cursor-default ring-2 ring-ring'
+            : 'cursor-pointer gap-1 px-3 py-2',
+          problem && 'border-destructive bg-destructive/5',
+        )}
+        title={problem?.message}
+      >
+        {data.exiting ? (
+          <p className='p-3 text-sm font-medium'>{stepTitle(data.step)}</p>
+        ) : selected ? (
+          <StepPanel />
+        ) : (
+          <>
+            <div className='flex items-center gap-2 text-xs'>
+              <span className='font-medium text-muted-foreground'>
+                {stepTitle(data.step)}
               </span>
-            )}
-          </div>
-          <p className='line-clamp-2 text-sm'>
-            {stepWords(editor.flow, collections, data.step)}
-          </p>
-          {problem && (
-            <p className='truncate text-xs text-destructive'>
-              {problem.message}
+              {count !== undefined && count !== null && (
+                <span className='ml-auto text-muted-foreground tabular-nums'>
+                  {rowsWords(count)}
+                </span>
+              )}
+            </div>
+            <p className='line-clamp-2 text-sm'>
+              {stepWords(editor.flow, collections, data.step)}
             </p>
-          )}
-        </>
-      )}
-    </div>
-  );
-}
-
-/** A step that can come next, drawn dashed until it is chosen. */
-function SuggestionButton({
-  className,
-  ...props
-}: ComponentProps<typeof Button>) {
-  return (
-    <Button
-      variant='outline'
-      size='sm'
-      className={cn(
-        'h-9 w-28 cursor-pointer gap-1 border-dashed text-xs text-muted-foreground hover:border-solid',
-        className,
-      )}
-      {...props}
-    />
-  );
-}
-
-function SuggestionNodeView({ data }: NodeProps<SuggestionNode>) {
-  const { add } = useAddStep(data.after);
-  const { kind } = data;
-
-  if (kind === 'source') {
-    return null;
-  }
-
-  if (kind === 'join') {
-    return (
-      <AddStepMenu after={data.after} kinds={['join']}>
-        <SuggestionButton>
-          <Anchors />
-          <Plus className='size-3' />
-          Join
-        </SuggestionButton>
-      </AddStepMenu>
-    );
-  }
-
-  return (
-    <SuggestionButton onClick={() => add(kind)}>
-      <Anchors />
-      <Plus className='size-3' />
-      {stepTitle({ kind })}
-    </SuggestionButton>
+            {problem && (
+              <p className='truncate text-xs text-destructive'>
+                {problem.message}
+              </p>
+            )}
+          </>
+        )}
+      </QueryNodeFrame>
+    </>
   );
 }
 
 /** The query's result: its type, such as "List of Posts, 5 columns". */
-function ResultNodeView(_props: NodeProps<ResultNode>) {
+function ResultNodeView({ data }: NodeProps<ResultNode>) {
   const editor = useQueryEditor();
   const collections = useCollections();
   const { step } = useQueryView();
@@ -202,30 +160,33 @@ function ResultNodeView(_props: NodeProps<ResultNode>) {
   }
 
   return (
-    <div
-      className={cn(
-        'flex h-full w-full flex-col overflow-auto rounded-lg border border-primary/40 bg-card text-left text-foreground',
-        selected
-          ? 'nodrag nopan nowheel cursor-default ring-2 ring-ring'
-          : 'cursor-pointer justify-center px-3',
-      )}
-    >
+    <>
       <Anchors />
-      {selected ? (
-        <StepPanel />
-      ) : (
-        <>
-          <span className='text-xs font-medium text-muted-foreground'>
-            Result
-          </span>
-          <span className='truncate text-sm font-medium'>
-            {resultWords(editor.flow, collections)}
-            {rows !== undefined &&
-              ` · ${editor.result?.truncated ? 'over ' : ''}${rowsWords(rows)}`}
-          </span>
-        </>
-      )}
-    </div>
+      <QueryNodeFrame
+        exiting={data.exiting === true}
+        className={cn(
+          'flex h-full w-full flex-col overflow-auto rounded-lg border border-primary/40 bg-card text-left text-foreground',
+          selected
+            ? 'nodrag nopan nowheel cursor-default ring-2 ring-ring'
+            : 'cursor-pointer justify-center px-3',
+        )}
+      >
+        {selected ? (
+          <StepPanel />
+        ) : (
+          <>
+            <span className='text-xs font-medium text-muted-foreground'>
+              Result
+            </span>
+            <span className='truncate text-sm font-medium'>
+              {resultWords(editor.flow, collections)}
+              {rows !== undefined &&
+                ` · ${editor.result?.truncated ? 'over ' : ''}${rowsWords(rows)}`}
+            </span>
+          </>
+        )}
+      </QueryNodeFrame>
+    </>
   );
 }
 
@@ -252,7 +213,7 @@ function InsertEdgeView({
   return (
     <>
       <BaseEdge id={id} path={path} />
-      {data && kinds.length > 0 && (
+      {data && (
         <EdgeLabelRenderer>
           <div
             className='nodrag nopan pointer-events-auto absolute'
@@ -261,7 +222,9 @@ function InsertEdgeView({
             }}
           >
             <AddStepMenu after={data.after} kinds={kinds}>
-              <InsertStepButton />
+              <InsertStepButton
+                aria-label={`Add step after ${stepTitle(data.after)}`}
+              />
             </AddStepMenu>
           </div>
         </EdgeLabelRenderer>
@@ -272,26 +235,47 @@ function InsertEdgeView({
 
 const nodeTypes = {
   step: StepNodeView,
-  suggestion: SuggestionNodeView,
+  start: CollectionNode,
   result: ResultNodeView,
 };
 const edgeTypes = { insert: InsertEdgeView };
-const emptyNodes: ChartNode[] = [];
+
+const startingChart: { nodes: ChartNode[]; edges: Edge[] } = {
+  nodes: [
+    {
+      id: 'source',
+      type: 'start',
+      data: {},
+      position: { x: 0, y: 0 },
+      width: 320,
+      height: 180,
+      style: { width: 320, height: 180 },
+      ariaLabel: 'Choose a collection',
+      selectable: false,
+    },
+  ],
+  edges: [],
+};
+
+/** Join UI identities follow their source keys even when an earlier join is removed. */
+function nodeId(flow: Flow, step: FlowStep) {
+  return step.kind === 'join'
+    ? `join-${flow.joins[step.index]?.key ?? step.index}`
+    : flowStepId(step);
+}
 
 /** The flow's nodes and edges, laid out top to bottom like a diagram. */
 function chartOf(
   flow: Flow,
-  collections: readonly QueryCollection[],
   selected: string | undefined,
   editorSize: EditorSize,
 ) {
   const steps = flowSteps(flow);
   const last = steps.at(-1) ?? { kind: 'source' };
-  const suggestions = nextSteps(flow, collections, last);
   const nodes: ChartNode[] = [
     ...steps.map(
       (step): StepNode => ({
-        id: flowStepId(step),
+        id: nodeId(flow, step),
         type: 'step',
         position: { x: 0, y: 0 },
         data: { step, ...editorSize },
@@ -307,37 +291,28 @@ function chartOf(
       selected: selected === 'result',
       ariaLabel: 'Result query node',
     },
-    ...suggestions.map(
-      (kind): SuggestionNode => ({
-        id: `suggest-${kind}`,
-        type: 'suggestion',
-        position: { x: 0, y: 0 },
-        data: { after: last, kind },
-        selectable: false,
-      }),
-    ),
   ];
   const edges: Edge[] = [
     ...steps.slice(1).map(
       (step, index): InsertEdge => ({
-        id: `edge-${flowStepId(step)}`,
+        id: `edge-${nodeId(flow, step)}`,
         type: 'insert',
-        source: flowStepId(steps[index] ?? last),
-        target: flowStepId(step),
+        source: nodeId(flow, steps[index] ?? last),
+        target: nodeId(flow, step),
         data: { after: steps[index] ?? last },
       }),
     ),
-    { id: 'edge-result', source: flowStepId(last), target: 'result' },
-    ...suggestions.map((kind) => ({
-      id: `edge-suggest-${kind}`,
-      source: flowStepId(last),
-      target: `suggest-${kind}`,
-      style: { strokeDasharray: '4 4' },
-    })),
+    {
+      id: 'edge-result',
+      type: 'insert',
+      source: nodeId(flow, last),
+      target: 'result',
+      data: { after: last },
+    },
   ];
   const graph = new dagre.graphlib.Graph();
 
-  graph.setGraph({ rankdir: 'TB', nodesep: 16, ranksep: 40 });
+  graph.setGraph({ rankdir: 'TB', nodesep: 16, ranksep: 80 });
   graph.setDefaultEdgeLabel(() => ({}));
 
   // Layout writes each node's place on its label, so each gets its own.
@@ -352,11 +327,6 @@ function chartOf(
 
   for (const edge of edges) {
     graph.setEdge(edge.source, edge.target);
-  }
-
-  // Suggested steps occupy a rank before the final result, not beside it.
-  for (const kind of suggestions) {
-    graph.setEdge(`suggest-${kind}`, 'result');
   }
 
   dagre.layout(graph);
@@ -394,10 +364,10 @@ function FitToView({
   width: number;
   height: number;
 }) {
-  const { fitBounds, setCenter } = useReactFlow();
+  const { setViewport, setCenter } = useReactFlow();
   const { step } = useQueryView();
   const reducedMotion = useReducedMotion();
-  const focused = nodes.find((node) => node.id === step);
+  const focused = nodes.find((node) => node.selected);
   const geometry = JSON.stringify(
     nodes.map((node) => [
       node.id,
@@ -440,12 +410,17 @@ function FitToView({
       const bottom = Math.max(
         ...nodes.map((node) => node.position.y + (node.height ?? 0)),
       );
-      void fitBounds(
+      const viewport = getViewportForBounds(
         { x, y, width: right - x, height: bottom - y },
-        { ...fitOptions, duration },
+        width,
+        height,
+        fitOptions.minZoom,
+        fitOptions.maxZoom,
+        fitOptions.padding,
       );
+      void setViewport(viewport, { duration });
     }
-  }, [geometry, step, width, height, reducedMotion, fitBounds, setCenter]);
+  }, [geometry, step, width, height, reducedMotion, setViewport, setCenter]);
 
   return null;
 }
@@ -465,7 +440,6 @@ export function FlowChart() {
 
 function FlowGraph() {
   const editor = useQueryEditor();
-  const collections = useCollections();
   const view = useQueryView();
   const { step } = view;
   const measuredWidth = useViewportStore((state) => state.width);
@@ -477,15 +451,11 @@ function FlowGraph() {
   const chart = useMemo(
     () =>
       editor.flow
-        ? chartOf(editor.flow, collections, step, { editorWidth, editorHeight })
-        : null,
-    [editor.flow, collections, step, editorWidth, editorHeight],
+        ? chartOf(editor.flow, step, { editorWidth, editorHeight })
+        : startingChart,
+    [editor.flow, step, editorWidth, editorHeight],
   );
-  const nodes = useAnimatedQueryNodes(chart?.nodes ?? emptyNodes);
-
-  if (!chart) {
-    return null;
-  }
+  const nodes = useAnimatedQueryNodes(chart.nodes);
 
   return (
     <ReactFlow
@@ -499,12 +469,23 @@ function FlowGraph() {
       nodesDraggable={false}
       nodesConnectable={false}
       edgesFocusable={false}
-      onNodeClick={(_event, node) => {
+      onNodeClick={(event, node) => {
         if (
-          (node.type === 'step' || node.type === 'result') &&
-          step !== node.id
+          event.target instanceof Element &&
+          event.target.closest(
+            'button, input, textarea, select, [role="combobox"], [role="option"], [role="menuitem"]',
+          )
         ) {
-          view.change({ step: node.id });
+          return;
+        }
+
+        if (node.type === 'step' || node.type === 'result') {
+          const id =
+            node.type === 'step' ? flowStepId(node.data.step) : 'result';
+
+          if (step !== id) {
+            view.change({ step: id });
+          }
         }
       }}
       onPaneClick={() => view.change({ step: undefined })}
