@@ -1,5 +1,11 @@
 # Decision register
 
+## 2026-12-17 — Values are linked from an action bar on the selected element, and shown as chips
+
+Step 2 of the [components plan](../plans/components.md). The inspector's Data links section, with its `{variable.column}` text field, is gone. A narrow bar to the right of the one selected element holds what the element can show from data: **Insert value** on a text, **Link image** and **Link description** on an image, and **Repeat contents for** on a container until fills replace lists. The bar is a Radix popover anchored to the element and repositioned every frame, so it follows scrolling, zooming and dragging, and it never takes focus from the canvas.
+
+Words are typed on the canvas. A linked value sits in the text as a chip that moves and deletes whole while the text is edited. Picking from the bar ends the edit, so the editor keeps where the caret was, and the value goes there when the text has not changed since; otherwise it goes at the end. The selected text shows its values as chips. Clicking a chip opens its settings: which variable and column it shows, the display choices that fit the column's type, and removing it. Dates get formats, numbers get decimals and thousands, and words get letter case and a length; every type can say what shows when it is empty. A text that links values keeps its own words for Placeholders. When its last value is removed, its words become its own again.
+
 ## 2026-12-17 — Variables are named in plain words, and their query opens below the canvas
 
 Step 1 of the [components plan](../plans/components.md). A variable's name is what people read, such as "All posts", so it may hold letters, digits, spaces, hyphens and underscores, up to 40 characters, starting with a letter. Text templates and state conditions need a name without spaces, so each variable also has a key derived from its name (`variableKey`): lowercase, with every run of other characters turned into one underscore, so "All posts" is `all_posts`. Keys, not names, must be unique in a project, which stops "All posts" and "all_posts" from both existing. Templates are written with the key and still match by variable ID, so renaming a variable keeps its links.
