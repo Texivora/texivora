@@ -17,11 +17,25 @@ A builder designs a card once, places it, picks **Fill from → posts**, and get
    - A builder selects elements and chooses **Make component**. The selection becomes the component's main design, and a copy of it takes the selection's place.
    - Editing the main design updates every copy. A copy changes only its prop values, so the main design always reaches every copy.
    - A component belongs to the app it was made in. The builder can add it to other apps of the project, as a variable's scope reaches more pages. Pages can use the components of their app.
-2. **Props come in three kinds: text, link and show/hide.**
+2. **Props come in five kinds: text, link, show/hide, variant and slot.**
    - A **text** prop fills a text inside the component, such as a card's title.
    - A **link** prop holds a URL or a library image. The element that uses it decides how it shows: an image element draws the picture, and an action uses it as where clicking goes. Under the hood both are links, so one kind covers both.
    - A **show/hide** prop shows or hides part of the component, such as a New badge.
-   - In the main design, the selected element's action bar turns its text, image or action into a prop, or ties its visibility to one.
+   - A **variant** prop picks one of a few named looks, such as a card's size or style. Each option is a design of the component, made of overrides as size classes and states are. Show/hide covers one badge; a variant covers three sizes of the same card.
+   - A **slot** prop is a place in the component that each copy fills with its own elements, such as a section's content or a modal's body. Slots are for layout pieces; a card filled from posts does not need one.
+   - In the main design, the selected element's action bar turns its text, image or action into a prop, ties its visibility to one, or marks a container as a slot. Variants are added from the component's own action bar.
+   - Every field type lands on one of these kinds, so a fill never needs a kind of its own:
+
+     | Field type                            | Prop it fills                                                       |
+     | ------------------------------------- | ------------------------------------------------------------------- |
+     | Text, long text, number, date, choice | **Text.** The field type decides which display options are offered. |
+     | Yes or no                             | **Show/hide**, or **text** to show the word.                        |
+     | Choice                                | **Variant**, when its options name the variant's options.           |
+     | Image, link                           | **Link.**                                                           |
+     | Reference                             | The referenced item's fields, through the same kinds.               |
+
+   - Lists inside one item, such as a post's tags, are a nested fill: a small component inside the card, filled from that list. They are not a prop kind.
+   - A raw **number** prop, for elements that use the value itself such as a rating or a progress bar, comes with those elements.
 3. **A component copy can be filled from a variable.**
    - **Fill from** in the copy's action bar picks a variable. A one-row variable fills one copy. A list variable shows one copy per item, in a stack whose direction and gap the builder sets.
    - Props are matched to columns by name and type, and the builder can change each match in a popover.
@@ -55,7 +69,9 @@ A builder designs a card once, places it, picks **Fill from → posts**, and get
   - Each component has an ID, a name, a scope (the apps it is available in), its main design and its props.
   - The main design is the component's own tree of page nodes.
   - Props have an ID, a name, a kind and a default value.
-- **Elements bind to props.** In the main design, an element can take its text, link or visibility from a prop.
+- **Elements bind to props.** In the main design, an element can take its text, link or visibility from a prop, and a container can be a slot.
+- **Variants** are named options of a variant prop. Each option holds overrides of the main design's elements, applied after size classes and before states.
+- **Slots** hold each copy's own elements. A copy stores the elements it puts in each slot as its own child nodes, so they are designed on the canvas like any others.
 - **Copies are a new page node type.** A copy node names its component, gives values to its props, and may have a fill:
   - The fill names a variable and maps each prop to a column.
   - A copy takes size, position and appearance like any element, and can have states.
@@ -73,8 +89,9 @@ Each step is one pull request in the stack:
    - The components document, scopes, and authorization and audit.
    - Making a component and editing its main design.
    - Props and their bindings, and placing copies.
-5. **Filling components from variables.** Fill from, prop-to-column matching, lists of copies, and list links removed.
-6. **The rest of the page data plan's step 6.** Required variables, and each app's Not found and Error pages served by published sites for unknown addresses.
+5. **Filling components from variables.** Fill from, prop-to-column matching, lists of copies, nested fills, and list links removed.
+6. **Variants and slots.** Variant props with their designed options, choice fields filling them, and slots filled per copy.
+7. **The rest of the page data plan's step 6.** Required variables, and each app's Not found and Error pages served by published sites for unknown addresses.
 
 Published data resolution (the page data plan's step 7) follows. It renders components, fills and states in the sites Worker.
 
@@ -82,6 +99,7 @@ Published data resolution (the page data plan's step 7) follows. It renders comp
 
 - **Components:** a test edits a main design and checks that every copy changes while each copy keeps its prop values. A cross-project test refuses components of another project, and a scope test refuses components of an app the page is not in.
 - **Fills:** a test fills a component from a list and checks one copy per row, each with its own values and states.
+- **Variants and slots:** a test changes a copy's variant and checks only that copy's look changes; another puts elements in a slot and checks they stay with their copy when the main design changes.
 - **Display options:** a test checks that each column type is offered only its own display options.
 - **Loaders:** a browser test checks the skeleton and the spinner while a query is still loading.
 - **Browser journey:** make a card component, fill it from a collection's list, design its Empty state, and save and reload.
