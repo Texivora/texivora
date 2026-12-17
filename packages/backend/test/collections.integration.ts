@@ -896,6 +896,25 @@ describe('development and live data', () => {
       (await designer.listItems(project.id, partId, posts.id, 'live')).total,
     ).toBe(0);
 
+    // A repeated slug must get a new address, including at the maximum size.
+    // Previously even 35 samples exceeded D1's SQL parameter limit.
+    await designer.addSampleItems(project.id, partId, posts.id, 35);
+    await designer.addSampleItems(project.id, partId, posts.id, 100);
+    const generated = await designer.listItems(
+      project.id,
+      partId,
+      posts.id,
+      'development',
+      { pageSize: 100 },
+    );
+    expect(generated.total).toBe(145);
+    expect(new Set(generated.items.map((item) => item.slug)).size).toBe(
+      generated.items.length,
+    );
+    expect(
+      (await designer.listItems(project.id, partId, posts.id, 'live')).total,
+    ).toBe(0);
+
     for (const count of [0, 101, 1.5]) {
       await expect(
         designer.addSampleItems(project.id, partId, posts.id, count),

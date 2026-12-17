@@ -1,6 +1,11 @@
 import { useMutation } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { sampleItemAmount, sampleItemCount } from '@texivora/kernel';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from '@texivora/ui/components/alert';
 import { Button } from '@texivora/ui/components/button';
 import {
   Dialog,
@@ -44,7 +49,6 @@ export function SampleDataDialog({
       notify.success('Added sample items');
       onOpenChange(false);
     },
-    onError: (error) => notify.error('Sample items not added', error.message),
   });
 
   return (
@@ -52,6 +56,7 @@ export function SampleDataDialog({
       open={open}
       onOpenChange={(next) => {
         if (!samples.isPending) {
+          samples.reset();
           onOpenChange(next);
         }
       }}
@@ -91,12 +96,26 @@ export function SampleDataDialog({
               step={1}
               value={count}
               disabled={samples.isPending}
-              onChange={(event) => setCount(event.target.value)}
+              onChange={(event) => {
+                setCount(event.target.value);
+
+                if (samples.isError) {
+                  samples.reset();
+                }
+              }}
             />
             <p className='text-xs text-muted-foreground'>
               Add between 1 and 100 items.
             </p>
           </div>
+          {samples.isError && (
+            <Alert variant='destructive'>
+              <AlertTitle>Sample items not added</AlertTitle>
+              <AlertDescription className='min-w-0 break-words'>
+                {samples.error.message}
+              </AlertDescription>
+            </Alert>
+          )}
           <DialogFooter>
             <DialogClose asChild>
               <Button

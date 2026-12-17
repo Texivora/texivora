@@ -56,7 +56,33 @@ test('an owner designs with development data, apart from live data', async ({
     name: 'Add sample items',
     exact: true,
   });
+  await fillDialog.getByLabel('Number of items').fill('35');
+  await page.route(/_serverFn/, async (route) => {
+    if (route.request().method() === 'POST') {
+      await route.abort();
+    } else {
+      await route.continue();
+    }
+  });
+  await fillDialog
+    .getByRole('button', { name: 'Add items', exact: true })
+    .click();
+  await expect(fillDialog.getByRole('alert')).toContainText(
+    'Sample items not added',
+  );
+  await expect(fillDialog.getByLabel('Number of items')).toHaveValue('35');
+  await expect(
+    page
+      .locator('[data-sonner-toast]')
+      .filter({ hasText: 'Sample items not added' }),
+  ).toHaveCount(0);
+  // The dialog makes the background inert; its rows are still unchanged.
+  await expect(page.locator('table[aria-label="Posts items"] tr')).toHaveCount(
+    4,
+  );
+  await page.unroute(/_serverFn/);
   await fillDialog.getByLabel('Number of items').fill('2');
+  await expect(fillDialog.getByRole('alert')).toHaveCount(0);
   await fillDialog
     .getByRole('button', { name: 'Add items', exact: true })
     .click();

@@ -1887,12 +1887,10 @@ const makeCollections = Effect.gen(function* () {
       new Set(taken.map((row) => row.slug)),
       amount,
     );
-    const slugsFree = sql.join(
-      samples.map((sample) =>
-        itemSlugFree(collectionId, 'development', sample.id, sample.slug),
-      ),
-      sql` AND `,
-    );
+    // Bind the requested slugs once, keeping even 100 samples below D1's
+    // per-statement parameter limit while preserving the atomic guard.
+    const slugs = JSON.stringify(samples.map((sample) => sample.slug));
+    const slugsFree = sql`NOT EXISTS (SELECT 1 FROM collection_items WHERE collection_id = ${collectionId} AND environment = 'development' AND deleted_at IS NULL AND slug IN (SELECT value FROM json_each(${slugs})))`;
     const belowLimit = roomFor(collectionId, 'development', amount);
 
     yield* database
