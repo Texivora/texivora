@@ -53,9 +53,15 @@ test('a forgotten password is reset through an emailed one-time link', async ({
   await expect(otherPage).toHaveURL(/\/login/);
   await other.close();
 
-  // The link works once.
+  // The link works once. Its token never reaches the server on load, so a
+  // used link is turned down when the form is sent. Leaving the page first
+  // makes the link load it afresh rather than change only its fragment.
+  await page.goto('/login', { waitUntil: 'domcontentloaded' });
   await page.goto(link, { waitUntil: 'domcontentloaded' });
   await waitForHydration(page);
+  await page.getByLabel('New password', { exact: true }).fill(`${password}x`);
+  await page.getByLabel('Confirm new password').fill(`${password}x`);
+  await page.getByRole('button', { name: 'Change password' }).click();
   await expect(page.getByRole('alert')).toContainText(
     'This link has expired or was already used.',
   );

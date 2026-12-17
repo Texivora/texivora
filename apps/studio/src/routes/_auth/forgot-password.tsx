@@ -37,10 +37,7 @@ export const Route = createFileRoute('/_auth/forgot-password')({
  */
 async function requestReset(email: string) {
   const result = await authClient
-    .requestPasswordReset({
-      email,
-      redirectTo: `${window.location.origin}/reset-password`,
-    })
+    .requestPasswordReset({ email })
     .catch(() => null);
 
   if (!result) {

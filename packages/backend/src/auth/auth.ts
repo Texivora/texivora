@@ -8,7 +8,11 @@ import { createMailer } from '../email/transport';
 import { AuthProviderError } from '../errors';
 import { Database } from '../services/database';
 import { Execution } from '../services/execution';
-import { createPasswordReset } from './password-reset';
+import {
+  closeResetCallback,
+  createPasswordReset,
+  createResetSessionCheck,
+} from './password-reset';
 import { authRateLimitRules, createAuthPolicy } from './policy';
 import { createAuthRateLimitStorage } from './rate-limit';
 import { createSignupPolicy } from './signup-policy';
@@ -38,6 +42,8 @@ const makeAuth = Effect.gen(function* () {
       minPasswordLength: 12,
       requireEmailVerification: false,
       ...createPasswordReset({
+        db,
+        origin: policy.baseURL,
         send: createMailer(config),
         onSent: (sent) => {
           if (!sent) {
@@ -47,7 +53,11 @@ const makeAuth = Effect.gen(function* () {
         onReset: () => logger.diagnostic('auth.password_reset', 'info'),
       }),
     },
-    databaseHooks: createSignupPolicy(db, config),
+    databaseHooks: {
+      ...createSignupPolicy(db, config),
+      session: { create: createResetSessionCheck(db) },
+    },
+    hooks: { before: closeResetCallback },
     rateLimit: {
       enabled: true,
       window: 60,

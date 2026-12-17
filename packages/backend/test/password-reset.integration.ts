@@ -1,6 +1,9 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { createDatabase } from '@texivora/database';
-import { sql } from 'drizzle-orm';
+import { session } from '@texivora/database/schema';
+import type { GenericEndpointContext } from 'better-auth';
+import { verifyPassword } from 'better-auth/crypto';
+import { eq, sql } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import {
   afterAll,
@@ -10,6 +13,7 @@ import {
   it,
   vi,
 } from 'vite-plus/test';
+import { createResetSessionCheck } from '../src/auth/password-reset';
 import { createPrivateBackend } from '../src/private';
 
 const runtime = new Miniflare(
@@ -23,6 +27,7 @@ const runtime = new Miniflare(
 );
 const origin = 'https://studio.example.test';
 const binding = await runtime.getD1Database('DB');
+const { db } = createDatabase(binding);
 const send = vi.fn();
 const background: Promise<unknown>[] = [];
 const backend = createPrivateBackend(
@@ -77,17 +82,17 @@ function cookieOf(response: Response) {
 
 async function signedInUser(cookie: string) {
   const response = await authRequest('get-session', { headers: { cookie } });
-  const session: { user: { email: string } } | null = await response.json();
+  const current: { user: { email: string } } | null = await response.json();
 
-  return session?.user.email ?? null;
+  return current?.user.email ?? null;
 }
 
-/** Asks for a reset link and returns the one emailed, once it has left. */
-async function requestReset(
-  email: string,
-  redirectTo = `${origin}/reset-password`,
-) {
-  const response = await post('request-password-reset', { email, redirectTo });
+/** Asks for a reset link and waits for its email to leave. */
+async function requestReset(email: string, redirectTo?: string) {
+  const response = await post('request-password-reset', {
+    email,
+    ...(redirectTo && { redirectTo }),
+  });
   await Promise.all(background.splice(0));
 
   return response;
@@ -104,8 +109,11 @@ function sentLink() {
   return new URL(link);
 }
 
+function sentToken() {
+  return new URLSearchParams(sentLink().hash.slice(1)).get('token') ?? '';
+}
+
 beforeAll(async () => {
-  const { db } = createDatabase(binding);
   const directory = new URL('../../database/d1-migrations/', import.meta.url);
 
   for (const filename of (await readdir(directory))
@@ -145,15 +153,20 @@ it('emails a one-time link that sets a new password and signs out everywhere', a
     subject: 'Reset your Texivora password',
   });
 
-  // The link checks the token, then hands it to Studio's reset page.
+  // The link opens Studio's reset page with the token in its fragment,
+  // which never reaches a server or a referrer.
   const link = sentLink();
-  expect(link.origin).toBe(origin);
-  const opened = await authRequest(link.href);
-  expect(opened.status).toBe(302);
-  const page = new URL(opened.headers.get('location') ?? '');
-  expect(`${page.origin}${page.pathname}`).toBe(`${origin}/reset-password`);
-  const token = page.searchParams.get('token');
+  expect(`${link.origin}${link.pathname}${link.search}`).toBe(
+    `${origin}/reset-password`,
+  );
+  const token = sentToken();
   expect(token).toBeTruthy();
+
+  // Better Auth's own link, which would put the token in a query, is closed.
+  const callback = await authRequest(
+    `reset-password/${token}?callbackURL=${encodeURIComponent('/reset-password')}`,
+  );
+  expect(callback.status).toBe(404);
 
   const reset = await post('reset-password', {
     token,
@@ -214,10 +227,7 @@ it('refuses short passwords and made-up tokens', async () => {
   const email = 'short@example.test';
   await post('sign-up/email', { name: 'Short', email, password });
   await requestReset(email);
-  const opened = await authRequest(sentLink().href);
-  const token = new URL(opened.headers.get('location') ?? '').searchParams.get(
-    'token',
-  );
+  const token = sentToken();
 
   expect(
     (await post('reset-password', { token, newPassword: 'too-short' })).status,
@@ -230,4 +240,59 @@ it('refuses short passwords and made-up tokens', async () => {
       })
     ).status,
   ).toBe(400);
+});
+
+it('removes a sign-in session saved with a password a reset just replaced', async () => {
+  const email = 'racing@example.test';
+  const signedUp = await post('sign-up/email', {
+    name: 'Racing',
+    email,
+    password,
+  });
+  const signedUpBody: { user: { id: string } } = await signedUp.json();
+  const userId = signedUpBody.user.id;
+  await requestReset(email);
+  await post('reset-password', {
+    token: sentToken(),
+    newPassword: 'the-second-long-password',
+  });
+
+  // A sign-in that checked the old password before the reset saves its
+  // session after the reset revoked every session.
+  async function signInSaved(attempt: string) {
+    const id = crypto.randomUUID();
+    await db.insert(session).values({
+      id,
+      token: crypto.randomUUID(),
+      userId,
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+    const context = {
+      path: '/sign-in/email',
+      body: { email, password: attempt },
+      context: { password: { verify: verifyPassword } },
+    } as unknown as GenericEndpointContext;
+    const checked = await createResetSessionCheck(db)
+      .after({ id, userId }, context)
+      .then(
+        () => 'kept',
+        () => 'refused',
+      );
+    const saved = await db
+      .select({ id: session.id })
+      .from(session)
+      .where(eq(session.id, id))
+      .get();
+
+    return { checked, saved: Boolean(saved) };
+  }
+
+  expect(await signInSaved(password)).toEqual({
+    checked: 'refused',
+    saved: false,
+  });
+  expect(await signInSaved('the-second-long-password')).toEqual({
+    checked: 'kept',
+    saved: true,
+  });
 });

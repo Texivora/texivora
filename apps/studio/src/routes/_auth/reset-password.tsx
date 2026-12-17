@@ -1,6 +1,11 @@
 import { useForm } from '@tanstack/react-form';
 import { useMutation } from '@tanstack/react-query';
-import { createFileRoute, Link, useHydrated } from '@tanstack/react-router';
+import {
+  createFileRoute,
+  Link,
+  useHydrated,
+  useLocation,
+} from '@tanstack/react-router';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -29,12 +34,9 @@ const ResetPasswordLayout = createAuthLayout({
   ),
 });
 
-// The emailed link arrives with its token in the address. It moves to this
-// tab's storage at once, so it stays out of history and shared addresses.
-const resetSearch = z.object({
-  token: z.string().min(1).max(200).optional().catch(undefined),
-  error: z.string().max(100).optional().catch(undefined),
-});
+// The emailed link carries its token in the fragment, which browsers never
+// send to a server or put in a referrer. It moves to this tab's storage at
+// once, so it stays out of history and shared addresses too.
 const tokenKey = 'studio-password-reset';
 const passwords = z
   .object({
@@ -50,7 +52,6 @@ const passwords = z
   });
 
 export const Route = createFileRoute('/_auth/reset-password')({
-  validateSearch: resetSearch,
   component: ResetPasswordPage,
 });
 
@@ -60,6 +61,12 @@ function storedToken() {
   } catch {
     return null;
   }
+}
+
+function linkToken(hash: string) {
+  const token = new URLSearchParams(hash.replace(/^#/, '')).get('token');
+
+  return token && token.length <= 200 ? token : null;
 }
 
 function forgetToken() {
@@ -104,11 +111,12 @@ async function resetPassword({
 }
 
 function ResetPasswordPage() {
-  const search = Route.useSearch();
+  const hash = useLocation({ select: (location) => location.hash });
   const navigate = Route.useNavigate();
   const hydrated = useHydrated();
   const reset = useMutation({ mutationFn: resetPassword });
-  const token = search.token ?? (hydrated ? storedToken() : null);
+  const fromLink = hydrated ? linkToken(hash) : null;
+  const token = fromLink ?? (hydrated ? storedToken() : null);
   const form = useForm({
     defaultValues: { password: '', confirm: '' },
     validators: { onSubmit: passwords },
@@ -119,17 +127,17 @@ function ResetPasswordPage() {
   });
 
   useEffect(() => {
-    if (search.token) {
+    if (fromLink) {
       try {
-        sessionStorage.setItem(tokenKey, search.token);
+        sessionStorage.setItem(tokenKey, fromLink);
       } catch {
         // Without storage, the token stays in the address instead.
         return;
       }
 
-      void navigate({ search: {}, replace: true });
+      void navigate({ hash: '', replace: true });
     }
-  }, [search.token, navigate]);
+  }, [fromLink, navigate]);
 
   if (reset.isSuccess) {
     return (
@@ -147,10 +155,7 @@ function ResetPasswordPage() {
     );
   }
 
-  if (
-    hydrated &&
-    (search.error || !token || reset.error instanceof ExpiredLinkError)
-  ) {
+  if (hydrated && (!token || reset.error instanceof ExpiredLinkError)) {
     return (
       <ResetPasswordLayout>
         <div className='space-y-4 text-sm'>
