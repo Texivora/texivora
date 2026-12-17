@@ -1,6 +1,8 @@
 import {
   type ActiveState,
   applyStateOverrides,
+  type BuiltinState,
+  type ElementState,
   type PageDocument,
   type PageNode,
   type StateOverride,
@@ -70,6 +72,55 @@ function placeInState(override: StateOverride, from: PageNode, node: PageNode) {
   if (!dequal(from.position, node.position)) {
     override.position = node.position;
   }
+}
+
+/** What Studio calls each built-in state. */
+export const stateLabels: Record<BuiltinState, string> = {
+  loading: 'Loading',
+  error: 'Error',
+  notFound: 'Not found',
+  empty: 'Empty',
+};
+
+/**
+ * How a chosen state is named in the URL and menus: a built-in state by its
+ * kind, designed or not, and a custom state by its ID.
+ */
+export function stateChoiceKey(states: readonly ElementState[], state: string) {
+  const design = states.find((item) => item.id === state);
+
+  return design && design.kind !== 'custom' ? design.kind : state;
+}
+
+/**
+ * Gives an element a design for a built-in state it shows automatically,
+ * before the first edit made in it, with built-in designs before custom ones.
+ */
+export function designAutomaticState(
+  document: PageDocument,
+  owner: PageNode,
+  kind: BuiltinState,
+): { document: PageDocument; preview: StatePreview } {
+  const id = crypto.randomUUID();
+  const states = owner.states ?? [];
+  const designed: PageNode = {
+    ...owner,
+    states: [
+      ...states.filter((state) => state.kind !== 'custom'),
+      { id, kind, name: stateLabels[kind] },
+      ...states.filter((state) => state.kind === 'custom'),
+    ],
+  };
+
+  return {
+    document: {
+      ...document,
+      nodes: document.nodes.map((node) =>
+        node.id === owner.id ? designed : node,
+      ),
+    },
+    preview: { owner: owner.id, state: id },
+  };
 }
 
 /**

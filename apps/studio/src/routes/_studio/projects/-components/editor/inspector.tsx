@@ -179,7 +179,6 @@ export function ElementInspector({
   visibility,
   adapt,
   pageDetails,
-  states,
   children,
   className,
 }: {
@@ -207,8 +206,6 @@ export function ElementInspector({
   adapt?: PageAdapting | undefined;
   /** Page-level fields, shown when the page itself is selected. */
   pageDetails?: ReactNode;
-  /** The element's states and where it shows, for pages that have data. */
-  states?: ReactNode;
   children?: ReactNode;
   className?: string;
 }) {
@@ -674,7 +671,6 @@ export function ElementInspector({
               onChange={onChange}
             />
           )}
-          {states}
           {node.type !== 'circle' && node.type !== 'image' && !operation && (
             <InspectorSection>
               <InspectorSectionTitle>Content</InspectorSectionTitle>

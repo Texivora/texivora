@@ -3,13 +3,16 @@ import {
   pageDocument,
   placedGeometry,
   resolveStateNode,
+  stateConditionFromTree,
 } from '@texivora/kernel';
 import { describe, expect, it } from 'vite-plus/test';
 import { changeLayoutDirection } from '../src/routes/_studio/projects/-utils/layers';
 import { duplicateSelection } from '../src/routes/_studio/projects/-utils/selection';
 import {
+  designAutomaticState,
   editInElementState,
   previewElementState,
+  stateChoiceKey,
 } from '../src/routes/_studio/projects/-utils/state-overrides';
 import { createFreePage } from './free-page';
 
@@ -117,6 +120,48 @@ describe('element states in Studio', () => {
       ),
     }));
     expect(outside.error).toMatch(/Choose Automatic/);
+  });
+
+  it('designs a state shown automatically on its first edit', () => {
+    const source = fixture();
+    const note = source.nodes.find((node) => node.id === 'note')!;
+    note.states = [
+      {
+        id: 'note-custom',
+        kind: 'custom',
+        name: 'Custom',
+        condition: stateConditionFromTree({ type: 'value', value: false })
+          .data!,
+      },
+    ];
+    const { document, preview } = designAutomaticState(source, note, 'error');
+    const designed = document.nodes.find((node) => node.id === 'note')!;
+    expect(designed.states?.map((state) => state.kind)).toEqual([
+      'error',
+      'custom',
+    ]);
+    expect(designed.states?.[0]).toMatchObject({
+      id: preview.state,
+      name: 'Error',
+    });
+    expect(stateChoiceKey(designed.states!, preview.state)).toBe('error');
+    expect(stateChoiceKey(designed.states!, 'note-custom')).toBe('note-custom');
+
+    const hidden = editInElementState(
+      document,
+      document,
+      document,
+      {
+        ...document,
+        nodes: document.nodes.map((node) =>
+          node.id === 'note' ? { ...node, hidden: true } : node,
+        ),
+      },
+      preview,
+    );
+    const written = hidden.document!.nodes.find((node) => node.id === 'note')!;
+    expect(written.hidden).toBeUndefined();
+    expect(written.stateOverrides?.[preview.state]).toEqual({ hidden: true });
   });
 
   it('keeps content shown only in a state when previewing it', () => {

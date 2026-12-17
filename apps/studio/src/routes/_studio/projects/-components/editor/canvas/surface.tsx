@@ -89,7 +89,7 @@ export function PageCanvas({
       tool,
       onCreate,
       onChange,
-      onSelect,
+      onSelect: choose,
     });
   const resizing =
     draft && !draft.creating
@@ -112,10 +112,25 @@ export function PageCanvas({
   const { theme, scheme } = useCanvasTheme();
   const [editingId, setEditingId] = useState<string | null>(null);
   const caret = useRef<TemplateCaret | null>(null);
+  // Whether the page itself was last clicked. With nothing chosen the page
+  // is selected, but it gets the action bar only when clicked, so the bar
+  // is not always on screen.
+  const [pageChosen, setPageChosen] = useState(false);
+
+  /** Selects an element, noting whether it was the page itself. */
+  function choose(id: string, additive = false) {
+    setPageChosen(id === root.id && !additive);
+    onSelect(id, additive);
+  }
+
   // One element chosen on its own gets the action bar.
+  const single =
+    selectedIds.length === 1 || (selectedIds.length === 0 && pageChosen)
+      ? (selectedIds[0] ?? selectedId)
+      : undefined;
   const acted =
-    !preview && tool === 'select' && !draft && selectedIds.length === 1
-      ? model.nodes.find((node) => node.id === selectedIds[0])
+    !preview && tool === 'select' && !draft && single
+      ? model.nodes.find((node) => node.id === single)
       : undefined;
   const imageDrop = useImageDrop({
     model,
@@ -148,7 +163,7 @@ export function PageCanvas({
                   : clickTarget(model, id, selectedIds));
 
               if (target && !selectedIds.includes(target)) {
-                onSelect(target);
+                choose(target);
               }
             }
           }}
@@ -211,13 +226,13 @@ export function PageCanvas({
             const entered = node && enterTarget(model, node.id, selectedIds);
 
             if (entered) {
-              onSelect(entered);
+              choose(entered);
 
               return;
             }
 
             if (node?.type === 'text') {
-              onSelect(node.id);
+              choose(node.id);
               setEditingId(node.id);
 
               return;
@@ -244,14 +259,14 @@ export function PageCanvas({
                 });
 
               if (inside?.dataset.elementId) {
-                onSelect(inside.dataset.elementId);
+                choose(inside.dataset.elementId);
               }
 
               return;
             }
 
             if (node && shapeOwner(model, node.id)) {
-              onSelect(node.id);
+              choose(node.id);
 
               return;
             }
@@ -312,7 +327,7 @@ export function PageCanvas({
                 scope={`${scope}:${instance}`}
                 onChange={onChange}
                 onFollow={onFollow}
-                onSelect={onSelect}
+                onSelect={choose}
                 editingId={editingId}
                 onEditDone={(node, next) => {
                   setEditingId(null);
