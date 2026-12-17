@@ -94,10 +94,36 @@ test('a scoped variable links text, formats its value, and keeps the placeholder
   await expect(
     canvas.getByText('Hello ADA LOVELACE! Bye', { exact: true }),
   ).toBeVisible();
-  // Unlinking keeps the words the values show.
+  // Linked, the text has a Loading state with no setup: a skeleton, or an
+  // indicator with an icon of its choice.
   await canvas.locator('[data-element-type="text"]').click();
+  await actions.getByRole('button', { name: 'States', exact: true }).click();
+  const states = page.getByRole('dialog', { name: 'States', exact: true });
+  await states.getByRole('option', { name: /^Loading/ }).click();
+  await expect(
+    page.getByRole('button', { name: 'Element state', exact: true }),
+  ).toContainText('Loading');
+  await expect(
+    canvas.locator('[data-element-type="text"] [data-skeleton]'),
+  ).toBeVisible();
+  await states.getByRole('combobox', { name: 'Loader', exact: true }).click();
   await page
-    .getByRole('toolbar', { name: 'Element actions', exact: true })
+    .getByRole('option', { name: 'Loading indicator', exact: true })
+    .click();
+  await expect(
+    canvas.locator('[data-loading-indicator="spinner"]'),
+  ).toBeVisible();
+  await states.getByRole('radio', { name: 'Hourglass', exact: true }).click();
+  await expect(
+    canvas.locator('[data-loading-indicator="hourglass"]'),
+  ).toBeVisible();
+  await states
+    .getByRole('button', { name: 'Follow data', exact: true })
+    .click();
+  await expect(canvas.locator('[data-loading-indicator]')).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  // Unlinking keeps the words the values show.
+  await actions
     .getByRole('button', { name: 'Unlink values', exact: true })
     .click();
   await expect(canvas.locator('[data-value-chip]')).toHaveCount(0);
