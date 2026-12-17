@@ -1,8 +1,11 @@
 import {
   type BaseSizeClass,
+  type Component,
+  expandCopies,
   type PageDocument,
   type ProjectTheme,
   resolveDocument,
+  resolveNode,
   type SizeClass,
   sizeClassForWidth,
 } from '@texivora/kernel';
@@ -46,6 +49,29 @@ export function previewDocument(
       sizeClassForWidth(node.width.value) !== size
         ? { ...node, width: { ...node.width, value: previewWidths[size] } }
         : node,
+    ),
+  };
+}
+
+/**
+ * A page with each copy drawn as its main design. The page arrives already
+ * in the size class shown, so only what the copies add is resolved to it.
+ */
+export function sizedCopies(
+  document: PageDocument,
+  components: readonly Component[],
+  size: SizeClass,
+  base: BaseSizeClass,
+): PageDocument {
+  const expanded = expandCopies(document, components);
+  const own = new Map(document.nodes.map((node) => [node.id, node.type]));
+
+  return {
+    ...expanded,
+    nodes: expanded.nodes.map((node) =>
+      own.has(node.id) && own.get(node.id) !== 'component'
+        ? node
+        : resolveNode(node, size, base),
     ),
   };
 }

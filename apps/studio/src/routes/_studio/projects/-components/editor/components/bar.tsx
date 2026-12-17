@@ -386,14 +386,10 @@ function PropBindings({ node }: { node: PageNode }) {
     const kept = Object.fromEntries(
       Object.entries(bindings).filter(([, id]) => id !== undefined),
     );
-    const used = new Set(
-      document.nodes.flatMap((item) =>
-        Object.values(item.id === node.id ? kept : (item.bind ?? {})),
-      ),
-    );
 
-    // Props no element uses any more go with their last binding.
-    setProps(next.filter((prop) => used.has(prop.id)));
+    // A prop outlives its last binding until the save, so undo can bring the
+    // binding back; saving drops the props no element uses.
+    setProps(next);
     commit({
       ...document,
       nodes: document.nodes.map((item) => {

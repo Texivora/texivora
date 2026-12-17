@@ -363,6 +363,11 @@ export function PageEditorForm({
             initialPage.applicationId,
             initialPage.id,
             { name: value.name, ...synced },
+            {
+              name: baseline.name,
+              design: baseline.document,
+              props: baseline.props,
+            },
           );
           const component = saved.components.components.find(
             (item) => item.id === initialPage.id,

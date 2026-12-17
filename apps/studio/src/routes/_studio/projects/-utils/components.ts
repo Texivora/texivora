@@ -5,6 +5,7 @@ import type {
   PageConversionNote,
   PageDocument,
 } from '@texivora/kernel';
+import { dequal } from 'dequal';
 import { getComponents, saveComponents } from '../../../../server/functions';
 
 export function componentsQueryOptions(projectId: string) {
@@ -56,21 +57,45 @@ export function componentPage(
   };
 }
 
+/** What the component editor edits of a component. */
+export type ComponentDesign = {
+  name: string;
+  design: PageDocument;
+  props: ComponentProp[];
+};
+
 /**
  * Saves a component's name, main design and props over the components as
- * last loaded, keeping every other component and the component's scope.
+ * last saved, keeping every other component and the component's scope. A
+ * change made to this component since the editor loaded it is refused, so
+ * the save never undoes it unseen.
  */
 export async function saveComponentDesign(
   queryClient: QueryClient,
   projectId: string,
   componentId: string,
-  change: { name: string; design: PageDocument; props: ComponentProp[] },
+  change: ComponentDesign,
+  loaded: ComponentDesign,
 ) {
   const options = componentsQueryOptions(projectId);
-  const current = await queryClient.ensureQueryData(options);
+  const current = await queryClient.fetchQuery({ ...options, staleTime: 0 });
+  const latest = current.components.components.find(
+    (item) => item.id === componentId,
+  );
 
-  if (!current.components.components.some((item) => item.id === componentId)) {
+  if (!latest) {
     throw new Error('This component was deleted.');
+  }
+
+  if (
+    !dequal(
+      { name: latest.name, design: latest.design, props: latest.props },
+      loaded,
+    )
+  ) {
+    throw new Error(
+      'This component changed since you opened it. Reload it to see the latest.',
+    );
   }
 
   try {

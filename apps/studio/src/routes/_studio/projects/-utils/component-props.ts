@@ -116,7 +116,7 @@ export function syncProps(
     }
 
     if (prop.kind === 'link') {
-      return [{ ...prop, default: ownLink(bound) ?? prop.default }];
+      return [{ ...prop, default: ownLink(bound) }];
     }
 
     return [{ ...prop, default: !bound.hidden }];

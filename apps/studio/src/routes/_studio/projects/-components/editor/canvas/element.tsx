@@ -1,6 +1,5 @@
 import {
   type CopyNode,
-  expandCopies,
   type LoaderIcon,
   nodeLoader,
   type PageDocument,
@@ -21,6 +20,7 @@ import { useComponents } from '../../../-hooks/components';
 import type { CanvasTool } from '../../../-utils/layers';
 import { clickTarget } from '../../../-utils/shapes';
 import { canRepeatList } from '../../../-utils/variable-list';
+import { useExpandedPage } from './copies';
 import {
   CanvasLoading,
   CanvasRow,
@@ -87,10 +87,7 @@ function CanvasCopy(props: CanvasElementProps & { node: CopyNode }) {
     (item) => item.id === props.node.component,
   );
   // Every copy in the page drawn as its design, copies inside designs too.
-  const expanded = useMemo(
-    () => expandCopies(props.model, components.components),
-    [props.model, components],
-  );
+  const expanded = useExpandedPage(props.model);
   const box =
     expanded.nodes.find((node) => node.id === props.node.id) ?? props.node;
 
@@ -363,13 +360,14 @@ function CanvasShape({
                   key={child.id}
                   {...props}
                   node={child}
-                  {...(sealed && {
-                    copy: true,
-                    preview: true,
-                    interactive: false,
-                    draft: null,
-                    editingId: null,
-                  })}
+                  {...(sealed &&
+                    !preview && {
+                      copy: true,
+                      preview: true,
+                      interactive: false,
+                      draft: null,
+                      editingId: null,
+                    })}
                 />
               ))
             )}
