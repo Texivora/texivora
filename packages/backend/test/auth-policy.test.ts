@@ -45,6 +45,35 @@ it('permits loopback HTTP only and rejects unsafe remote or non-canonical auth U
   ).toBe('cloudflare');
 });
 
+it('treats named .localhost development addresses as local', () => {
+  const portless = parseEnvironment({
+    ...baseEnvironment,
+    BETTER_AUTH_URL: 'https://studio.texivora.localhost',
+  });
+  expect(portless).toMatchObject({ isLocal: true, AUTH_IP_SOURCE: 'local' });
+
+  const request = new Request(
+    'https://studio.texivora.localhost/api/auth/get-session',
+    { headers: { 'x-forwarded-for': '198.51.100.1' } },
+  );
+  const prepared = prepareAuthRequest(request, {
+    BETTER_AUTH_URL: 'https://studio.texivora.localhost',
+    AUTH_IP_SOURCE: 'local',
+  });
+  expect(prepared?.headers.get('x-texivora-client-ip')).toBe('127.0.0.1');
+  expect(prepared?.headers.get('x-forwarded-for')).toBeNull();
+
+  // A name that only ends like one is a remote address.
+  for (const url of [
+    'https://studio.localhost.example.com',
+    'https://localhost-studio.example.com',
+  ]) {
+    expect(() =>
+      parseEnvironment({ ...baseEnvironment, BETTER_AUTH_URL: url }),
+    ).toThrow('AUTH_IP_SOURCE');
+  }
+});
+
 it('sets secure host-only cookies on HTTPS with explicit database-backed session policy', () => {
   const policy = createAuthPolicy('https://studio.example.com');
   expect(policy.trustedOrigins).toEqual(['https://studio.example.com']);
