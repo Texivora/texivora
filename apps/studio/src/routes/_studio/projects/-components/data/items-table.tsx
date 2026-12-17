@@ -75,19 +75,23 @@ import {
 import { cn } from '@texivora/ui/lib/utils';
 import {
   ArrowDown,
+  ArrowLeft,
+  ArrowRight,
   ArrowUp,
   ArrowUpDown,
   Check,
   ChevronLeft,
   ChevronRight,
   Columns3,
+  EyeOff,
+  ListFilter,
   Maximize2,
   Search,
   SquareCheck,
   Trash2,
   TriangleAlert,
 } from 'lucide-react';
-import { type ReactNode, useMemo, useState } from 'react';
+import { type ReactNode, useMemo, useRef, useState } from 'react';
 import { useDrag, useDrop } from 'react-dnd';
 import { notify } from '../../../-utils/notify';
 import { useBackendPart } from '../../-hooks/backend-part';
@@ -111,6 +115,14 @@ import {
   ReferencedTitles,
   shownValues,
 } from './item-cells';
+import {
+  ItemFilterButton,
+  ItemFilterChips,
+  ItemFiltersProvider,
+  newFilter,
+  useFilterPanel,
+  useItemFilters,
+} from './item-filters';
 import { ItemsFooter, ItemsToolbar } from './layout';
 import { TableSkeleton } from './skeletons';
 
@@ -167,6 +179,7 @@ function errorMessage(error: unknown) {
 /** The page of items the URL asks for, as the server takes it. */
 function useItemsQuery(collection: ProjectCollection): ItemsQuery {
   const { q, page, rows, sort, order } = dataRoute.useSearch();
+  const { filters } = useItemFilters(collection.fields);
   // A sort the collection no longer has falls back to the items' order.
   const sortable =
     sort !== undefined &&
@@ -175,6 +188,7 @@ function useItemsQuery(collection: ProjectCollection): ItemsQuery {
 
   return {
     search: q,
+    filters: filters.length > 0 ? filters : undefined,
     sort: sortable ? sort : undefined,
     direction: sortable ? order : undefined,
     page: page ?? 1,
@@ -337,7 +351,8 @@ function ItemSearch({ label }: { label: string }) {
   );
 
   return (
-    <div className='relative'>
+    // Narrows before the toolbar wraps, as when an item is open beside it.
+    <div className='relative max-w-56 min-w-24 flex-1'>
       <Search
         aria-hidden='true'
         className='pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground'
@@ -346,7 +361,7 @@ function ItemSearch({ label }: { label: string }) {
         type='search'
         aria-label={label}
         placeholder='Search'
-        className='h-8 w-56 pl-8'
+        className='h-8 w-full pl-8'
         value={value}
         onChange={(event) => {
           setDraft({ source: q, value: event.target.value });
@@ -509,17 +524,48 @@ function ariaSort(column: ItemColumn) {
 
 /**
  * A column's heading: a click sorts by it, and dragging it onto another
- * heading moves the column there.
+ * heading moves the column there. Its context menu sorts, filters, moves
+ * and hides it.
  */
 function ColumnHead({
+  collection,
   header,
   table,
 }: {
+  collection: ProjectCollection;
   header: ItemHeader;
   table: ItemsTableInstance;
 }) {
   const { column } = header;
   const movable = !fixedColumns.has(column.id);
+  const field = collection.fields.find(
+    (candidate) => candidate.id === column.id,
+  );
+  const { filters, change } = useItemFilters(collection.fields);
+  const panel = useFilterPanel();
+  // The filter panel opens once the menu has closed, so returning focus to
+  // the heading does not close it again.
+  const opensFilters = useRef(false);
+  const neighbors = table
+    .getVisibleLeafColumns()
+    .filter((leaf) => !fixedColumns.has(leaf.id));
+  const place = neighbors.findIndex((leaf) => leaf.id === column.id);
+
+  function moveBy(step: number) {
+    const neighbor = neighbors[place + step];
+
+    if (!neighbor) {
+      return;
+    }
+
+    const order = table.getAllLeafColumns().map((leaf) => leaf.id);
+    const from = order.indexOf(column.id);
+    const to = order.indexOf(neighbor.id);
+    order[from] = neighbor.id;
+    order[to] = column.id;
+    table.setColumnOrder(order);
+  }
+
   const [{ dragging }, drag] = useDrag(
     () => ({
       type: columnDragType,
@@ -544,7 +590,7 @@ function ColumnHead({
     [column.id, movable, table],
   );
 
-  return (
+  const head = (
     <TableHead
       ref={(element) => {
         drag(drop(element));
@@ -574,6 +620,98 @@ function ColumnHead({
         <table.FlexRender header={header} />
       )}
     </TableHead>
+  );
+
+  if (!movable) {
+    return head;
+  }
+
+  const sorted = column.getIsSorted();
+
+  return (
+    <ContextMenu>
+      <ContextMenuTrigger asChild>{head}</ContextMenuTrigger>
+      <ContextMenuContent
+        onCloseAutoFocus={(event) => {
+          if (opensFilters.current) {
+            event.preventDefault();
+            opensFilters.current = false;
+            panel.setOpen(true);
+          }
+        }}
+      >
+        {column.getCanSort() && (
+          <>
+            <ContextMenuItem
+              className='cursor-pointer'
+              disabled={sorted === 'asc'}
+              onSelect={() => column.toggleSorting(false)}
+            >
+              <ArrowUp />
+              Sort ascending
+            </ContextMenuItem>
+            <ContextMenuItem
+              className='cursor-pointer'
+              disabled={sorted === 'desc'}
+              onSelect={() => column.toggleSorting(true)}
+            >
+              <ArrowDown />
+              Sort descending
+            </ContextMenuItem>
+            {sorted !== false && (
+              <ContextMenuItem
+                className='cursor-pointer'
+                onSelect={() => column.clearSorting()}
+              >
+                <ArrowUpDown />
+                Clear sort
+              </ContextMenuItem>
+            )}
+            <ContextMenuSeparator />
+          </>
+        )}
+        {field && (
+          <>
+            <ContextMenuItem
+              className='cursor-pointer'
+              onSelect={() => {
+                opensFilters.current = true;
+                change([...filters, newFilter(field)]);
+              }}
+            >
+              <ListFilter />
+              Filter by this column
+            </ContextMenuItem>
+            <ContextMenuSeparator />
+          </>
+        )}
+        <ContextMenuItem
+          className='cursor-pointer'
+          disabled={place <= 0}
+          onSelect={() => moveBy(-1)}
+        >
+          <ArrowLeft />
+          Move left
+        </ContextMenuItem>
+        <ContextMenuItem
+          className='cursor-pointer'
+          disabled={place === -1 || place >= neighbors.length - 1}
+          onSelect={() => moveBy(1)}
+        >
+          <ArrowRight />
+          Move right
+        </ContextMenuItem>
+        {column.getCanHide() && (
+          <ContextMenuItem
+            className='cursor-pointer'
+            onSelect={() => column.toggleVisibility(false)}
+          >
+            <EyeOff />
+            Hide column
+          </ContextMenuItem>
+        )}
+      </ContextMenuContent>
+    </ContextMenu>
   );
 }
 
@@ -836,6 +974,10 @@ export function ItemsTable({ collection }: { collection: ProjectCollection }) {
   const rows = table.getRowModel().rows;
 
   function body() {
+    if (rows.length === 0 && query.filters) {
+      return <TableState>No items match these filters.</TableState>;
+    }
+
     if (rows.length === 0 && query.search) {
       return <TableState>No items match “{query.search}”.</TableState>;
     }
@@ -938,7 +1080,12 @@ export function ItemsTable({ collection }: { collection: ProjectCollection }) {
               {table.getHeaderGroups().map((group) => (
                 <TableRow key={group.id} className='hover:bg-transparent'>
                   {group.headers.map((header) => (
-                    <ColumnHead key={header.id} header={header} table={table} />
+                    <ColumnHead
+                      key={header.id}
+                      collection={collection}
+                      header={header}
+                      table={table}
+                    />
                   ))}
                 </TableRow>
               ))}
@@ -955,9 +1102,11 @@ export function ItemsTable({ collection }: { collection: ProjectCollection }) {
   }
 
   return (
-    <>
+    <ItemFiltersProvider>
       <ItemsToolbar>
         <ItemSearch label={`Search ${collection.name}`} />
+        <ItemFilterButton collection={collection} />
+        <ItemFilterChips collection={collection} />
         {result.isFetching && !result.isPending && (
           <Spinner className='text-muted-foreground' />
         )}
@@ -967,6 +1116,6 @@ export function ItemsTable({ collection }: { collection: ProjectCollection }) {
         </div>
       </ItemsToolbar>
       {content()}
-    </>
+    </ItemFiltersProvider>
   );
 }
