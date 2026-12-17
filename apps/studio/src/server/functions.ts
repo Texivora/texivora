@@ -6,6 +6,7 @@ import {
   getApplicationInput,
   getAssetInput,
   getCollectionInput,
+  getComponentsInput,
   getInvitationInput,
   getItemInput,
   getPageInput,
@@ -161,6 +162,12 @@ export const getVariables = createServerFn({ method: 'GET' })
 export const saveVariables = createServerFn({ method: 'POST' })
   .validator(getVariablesInput('save'))
   .handler(({ data }) => getOperations().variables.save(data));
+export const getComponents = createServerFn({ method: 'GET' })
+  .validator(getComponentsInput('get'))
+  .handler(({ data }) => getOperations().components.get(data));
+export const saveComponents = createServerFn({ method: 'POST' })
+  .validator(getComponentsInput('save'))
+  .handler(({ data }) => getOperations().components.save(data));
 export const saveAppearance = createServerFn({ method: 'POST' })
   .validator(getAppearanceInput('save'))
   .handler(({ data }) => getOperations().appearance.save(data));

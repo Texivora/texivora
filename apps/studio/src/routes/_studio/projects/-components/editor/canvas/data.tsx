@@ -7,6 +7,7 @@ import {
   formatValue,
   type ListLink,
   linkedVariables,
+  nodeLinks,
   type PageDocument,
   type PageNode,
   pageVariables,
@@ -86,11 +87,7 @@ function nodeVariables(node: PageNode) {
       : [],
   );
 
-  if (node.type === 'circle' || !node.links) {
-    return conditions;
-  }
-
-  return [...linkedVariables(node.links), ...conditions];
+  return [...linkedVariables(nodeLinks(node)), ...conditions];
 }
 
 /** The state the URL asks the canvas to show, if any. */
@@ -448,7 +445,12 @@ export function useShownNode(node: PageNode): PageNode {
   const data = use(CanvasDataContext);
   const rows = use(CanvasRowsContext);
 
-  if (data.placeholders || node.type === 'circle' || !node.links) {
+  if (
+    data.placeholders ||
+    node.type === 'circle' ||
+    node.type === 'component' ||
+    !node.links
+  ) {
     return node;
   }
 

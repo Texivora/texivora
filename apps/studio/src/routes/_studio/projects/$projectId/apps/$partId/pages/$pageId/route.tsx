@@ -2,6 +2,7 @@ import { useQuery } from '@tanstack/react-query';
 import {
   ClientOnly,
   createFileRoute,
+  Link,
   Navigate,
   Outlet,
   redirect,
@@ -33,6 +34,10 @@ import { DesktopOnly } from '../../../../../-components/editor/desktop-only';
 import { PageEditorForm } from '../../../../../-components/editor/form';
 import { PausedPages } from '../../../../../-components/paused-pages';
 import { paneZoomId } from '../../../../../-components/split/state';
+import {
+  componentPage,
+  componentsQueryOptions,
+} from '../../../../../-utils/components';
 import {
   pageQueryOptions,
   pagesQueryOptions,
@@ -68,6 +73,8 @@ const editorSearch = z.object({
   queryDock: z.enum(['open', 'full']).optional().catch(undefined),
   /** The variable whose query the dock shows. */
   queryVariable: z.uuid().optional().catch(undefined),
+  /** The component whose main design the editor shows instead of the page. */
+  component: z.uuid().optional().catch(undefined),
   /** The variable dialog: a new variable, or one variable's settings. */
   variable: z
     .union([z.literal('new'), z.uuid()])
@@ -157,7 +164,7 @@ function PageEditor() {
 function PageEditorContent() {
   const { projectId, partId, pageId } = Route.useParams();
   const search = useLocation({ select: (location) => location.search });
-  const { view, inspector, canvas } = editorSearch.parse(search);
+  const { view, inspector, canvas, component } = editorSearch.parse(search);
   const { zoom } = usePageSession(projectId, pageId);
   const navigate = Route.useNavigate();
   const router = useRouter();
@@ -199,6 +206,13 @@ function PageEditorContent() {
     ...pageQueryOptions(projectId, partId, pageId),
     enabled: supported && canEdit === true && !isMobile,
   });
+  const components = useQuery({
+    ...componentsQueryOptions(projectId),
+    enabled: supported && canEdit === true && !isMobile,
+  });
+  const designed = components.data?.components.components.find(
+    (item) => item.id === component,
+  );
 
   if (opensSplit && pages.data && !isMobile) {
     // A sole other page opens beside this one, and a sole page beside
@@ -262,16 +276,48 @@ function PageEditorContent() {
     );
   }
 
+  if (component && components.isPending) {
+    return (
+      <p className='p-8' role='status'>
+        Loading component…
+      </p>
+    );
+  }
+
+  if (component && !designed) {
+    return (
+      <div role='alert' className='space-y-3 p-8'>
+        <h2>This component was not found</h2>
+        <p>It may have been deleted, or it is not in this project.</p>
+        <Button className='cursor-pointer' asChild>
+          <Link
+            to='.'
+            search={(previous) => ({ ...previous, component: undefined })}
+          >
+            Back to the page
+          </Link>
+        </Button>
+      </div>
+    );
+  }
+
+  const editing =
+    designed && components.data
+      ? componentPage(projectId, partId, designed, components.data.revision)
+      : page.data;
+
   return (
     // Unsaved drafts live in session storage, which the server cannot read,
     // so the editor renders after hydration.
     <ClientOnly fallback={<div aria-busy='true' className='flex-1' />}>
       <PageEditorForm
-        key={pageId}
-        initialPage={page.data}
+        key={editing.id}
+        kind={designed ? 'component' : 'page'}
+        initialPage={editing}
         preview={view === 'preview'}
         inspector={inspector ?? 'open'}
-        canvasMode={canvasView}
+        // A main design is edited alone.
+        canvasMode={designed ? 'page' : canvasView}
         zoom={shownZoom}
         onFocusPage={(id, targetNode) => {
           // The page being opened keeps its own selection unless a node
@@ -308,10 +354,10 @@ function PageEditorContent() {
             : updatePageSession(projectId, pageId, { zoom: next })
         }
         onSelection={(selection) =>
-          updatePageSession(projectId, pageId, { selection })
+          updatePageSession(projectId, editing.id, { selection })
         }
         onSelect={(id) =>
-          updatePageSession(projectId, pageId, { selection: [id] })
+          updatePageSession(projectId, editing.id, { selection: [id] })
         }
         onPreview={() =>
           void navigate({

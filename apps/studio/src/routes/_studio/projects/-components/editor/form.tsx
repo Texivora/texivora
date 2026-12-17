@@ -10,7 +10,9 @@ import {
 import {
   adapts,
   builtinState,
+  type Component,
   cascadesFrom,
+  componentProp,
   currentPageDocument,
   type PageConversionNote,
   type PageDocument,
@@ -49,7 +51,15 @@ import {
   TooltipTrigger,
 } from '@texivora/ui/components/tooltip';
 import { cn } from '@texivora/ui/lib/utils';
-import { PanelBottomClose, PanelRight, Redo2, Save, Undo2 } from 'lucide-react';
+import {
+  ArrowLeft,
+  Component as ComponentIcon,
+  PanelBottomClose,
+  PanelRight,
+  Redo2,
+  Save,
+  Undo2,
+} from 'lucide-react';
 import {
   type ComponentProps,
   type CSSProperties,
@@ -75,6 +85,13 @@ import {
   isArrangeAction,
 } from '../../-utils/alignment';
 import type { DraggedAsset } from '../../-utils/asset-files';
+import { syncProps } from '../../-utils/component-props';
+import {
+  componentPage,
+  componentsQueryOptions,
+  type EditorPage,
+  saveComponentDesign,
+} from '../../-utils/components';
 import {
   emptyHistory,
   type PageHistory,
@@ -85,6 +102,7 @@ import {
   undoChange,
 } from '../../-utils/history';
 import {
+  addCopy,
   addElement,
   addImage,
   type CanvasTool,
@@ -147,6 +165,8 @@ import { CanvasDragPreview } from './canvas/preview';
 import { useSizePreview } from './canvas/size';
 import { PageCanvas } from './canvas/surface';
 import { SizeClassCanvasTheme } from './canvas/theme';
+import { ComponentDesignContext } from './components/design';
+import { ComponentDetails } from './components/details';
 import { ElementInspector, type ElementVisibility } from './inspector';
 import { EditorLayers } from './layers';
 import {
@@ -220,10 +240,21 @@ const formSchema = z.object({
   slug: pageSlug.or(z.literal('')),
   title: pageTitle,
   description: pageDescription,
+  /** A component's props, edited with its main design. */
+  props: z.array(componentProp),
 });
+
+/** Form values for what the editor edits, with a component's props. */
+function editorValues(page: EditorPage) {
+  return {
+    ...pageFormValues(page),
+    props: page.props ?? [],
+  };
+}
 
 export function PageEditorForm({
   initialPage,
+  kind = 'page',
   preview: previewView,
   inspector,
   onSelect,
@@ -237,7 +268,9 @@ export function PageEditorForm({
   onFocusPage,
   onSelection,
 }: {
-  initialPage: Awaited<ReturnType<typeof getPage>>;
+  initialPage: EditorPage;
+  /** A page, or a component's main design. */
+  kind?: 'page' | 'component';
   preview: boolean;
   inspector: 'open' | 'closed' | 'floating';
   canvasMode: 'page' | 'overview' | 'split';
@@ -278,7 +311,7 @@ export function PageEditorForm({
   // Drafts from before page details existed lack them.
   const [baseline, setBaseline] = useState(() =>
     currentValues({
-      ...pageFormValues(initialPage),
+      ...editorValues(initialPage),
       ...cachedDraft?.baseline,
     }),
   );
@@ -302,7 +335,7 @@ export function PageEditorForm({
   const [reloading, setReloading] = useState(false);
   const [initialValues, setInitialValues] = useState(() =>
     currentValues({
-      ...pageFormValues(initialPage),
+      ...editorValues(initialPage),
       ...cachedDraft?.values,
     }),
   );
@@ -321,6 +354,46 @@ export function PageEditorForm({
     onSubmit: async ({ value }) => {
       setError('');
 
+      if (kind === 'component') {
+        try {
+          // Each prop's default is what its element shows in the design.
+          const synced = syncProps(value.document, value.props);
+          const saved = await saveComponentDesign(
+            queryClient,
+            initialPage.applicationId,
+            initialPage.id,
+            { name: value.name, ...synced },
+          );
+          const component = saved.components.components.find(
+            (item) => item.id === initialPage.id,
+          );
+
+          if (component) {
+            const next = editorValues(
+              componentPage(
+                initialPage.applicationId,
+                initialPage.partId,
+                component,
+                saved.revision,
+              ),
+            );
+            setRevision(saved.revision);
+            setBaseline(next);
+            setInitialValues(next);
+            form.reset(next);
+            tabs.setDraft(draftKey, undefined);
+          }
+        } catch (cause) {
+          setError(
+            cause instanceof Error
+              ? cause.message
+              : 'Unable to save this component. Try again.',
+          );
+        }
+
+        return;
+      }
+
       try {
         const { autoPublish, ...saved } = await savePage({
           data: {
@@ -328,10 +401,14 @@ export function PageEditorForm({
             partId: initialPage.partId,
             pageId: initialPage.id,
             expectedRevision: revision,
-            ...value,
+            name: value.name,
+            document: value.document,
+            slug: value.slug,
+            title: value.title,
+            description: value.description,
           },
         });
-        const next = pageFormValues(saved);
+        const next = editorValues(saved);
         setRevision(saved.revision);
         setBaseline(next);
         setInitialValues(next);
@@ -659,8 +736,66 @@ export function PageEditorForm({
     );
   }
 
+  /** Places a copy of a component in the selected container, or the page. */
+  function placeComponent(component: Component) {
+    const container =
+      dropContainer(document, selected.id) ??
+      document.nodes.find((node) => node.parentId === null)!;
+    const placed = addCopy(document, container.id, component, {
+      x: 40,
+      y: 40,
+    });
+
+    if (update(placed.document)) {
+      onSelect(placed.id);
+    }
+  }
+
   async function reload() {
     setReloading(true);
+
+    if (kind === 'component') {
+      try {
+        const options = componentsQueryOptions(initialPage.applicationId);
+        const saved = await queryClient.fetchQuery({
+          ...options,
+          staleTime: 0,
+        });
+        const component = saved.components.components.find(
+          (item) => item.id === initialPage.id,
+        );
+
+        if (!component) {
+          throw new Error('This component was deleted.');
+        }
+
+        const next = editorValues(
+          componentPage(
+            initialPage.applicationId,
+            initialPage.partId,
+            component,
+            saved.revision,
+          ),
+        );
+        setRevision(saved.revision);
+        setBaseline(next);
+        setInitialValues(next);
+        form.reset(next);
+        setHistory(emptyHistory);
+        tabs.setDraft(draftKey, undefined);
+        setError('');
+      } catch (cause) {
+        setError(
+          cause instanceof Error
+            ? cause.message
+            : 'Unable to reload this component.',
+        );
+      } finally {
+        setReloading(false);
+      }
+
+      return;
+    }
 
     try {
       const saved = await getPage({
@@ -670,7 +805,7 @@ export function PageEditorForm({
           pageId: initialPage.id,
         },
       });
-      const next = pageFormValues(saved);
+      const next = editorValues(saved);
       setRevision(saved.revision);
       setBaseline(next);
       setInitialValues(next);
@@ -1027,81 +1162,84 @@ export function PageEditorForm({
 
   // The project's first page is the site's home, served at its root.
   const isHome = initialPage.id === initialPage.applicationId;
-  const pageDetails = (
-    <section aria-label='Page details' className='space-y-3 p-4'>
-      <h3 className='text-xs font-semibold'>Search and sharing</h3>
-      {isHome ? (
-        <p className='text-xs text-muted-foreground'>
-          The home page is published at your site's address.
-        </p>
-      ) : (
-        <form.Field name='slug'>
+  const pageDetails =
+    kind === 'component' ? (
+      <ComponentDetails />
+    ) : (
+      <section aria-label='Page details' className='space-y-3 p-4'>
+        <h3 className='text-xs font-semibold'>Search and sharing</h3>
+        {isHome ? (
+          <p className='text-xs text-muted-foreground'>
+            The home page is published at your site's address.
+          </p>
+        ) : (
+          <form.Field name='slug'>
+            {(field) => (
+              <Field className='gap-1'>
+                <FieldLabel htmlFor={`${formId}-slug`} className='text-xs'>
+                  Page URL
+                </FieldLabel>
+                <div className='flex items-center gap-1 text-sm'>
+                  <span className='text-muted-foreground'>/</span>
+                  <Input
+                    form={formId}
+                    id={`${formId}-slug`}
+                    value={field.state.value}
+                    maxLength={64}
+                    placeholder={initialPage.slug ?? slugFromName(values.name)}
+                    onChange={(event) => field.handleChange(event.target.value)}
+                    onBlur={field.handleBlur}
+                  />
+                </div>
+                <FieldError errors={field.state.meta.errors} />
+              </Field>
+            )}
+          </form.Field>
+        )}
+        <form.Field name='title'>
           {(field) => (
             <Field className='gap-1'>
-              <FieldLabel htmlFor={`${formId}-slug`} className='text-xs'>
-                Page URL
+              <FieldLabel htmlFor={`${formId}-title`} className='text-xs'>
+                Search title
               </FieldLabel>
-              <div className='flex items-center gap-1 text-sm'>
-                <span className='text-muted-foreground'>/</span>
-                <Input
-                  form={formId}
-                  id={`${formId}-slug`}
-                  value={field.state.value}
-                  maxLength={64}
-                  placeholder={initialPage.slug ?? slugFromName(values.name)}
-                  onChange={(event) => field.handleChange(event.target.value)}
-                  onBlur={field.handleBlur}
-                />
-              </div>
+              <Input
+                form={formId}
+                id={`${formId}-title`}
+                value={field.state.value}
+                maxLength={100}
+                placeholder={values.name}
+                onChange={(event) => field.handleChange(event.target.value)}
+                onBlur={field.handleBlur}
+              />
               <FieldError errors={field.state.meta.errors} />
             </Field>
           )}
         </form.Field>
-      )}
-      <form.Field name='title'>
-        {(field) => (
-          <Field className='gap-1'>
-            <FieldLabel htmlFor={`${formId}-title`} className='text-xs'>
-              Search title
-            </FieldLabel>
-            <Input
-              form={formId}
-              id={`${formId}-title`}
-              value={field.state.value}
-              maxLength={100}
-              placeholder={values.name}
-              onChange={(event) => field.handleChange(event.target.value)}
-              onBlur={field.handleBlur}
-            />
-            <FieldError errors={field.state.meta.errors} />
-          </Field>
-        )}
-      </form.Field>
-      <form.Field name='description'>
-        {(field) => (
-          <Field className='gap-1'>
-            <FieldLabel htmlFor={`${formId}-description`} className='text-xs'>
-              Search description
-            </FieldLabel>
-            <Textarea
-              form={formId}
-              id={`${formId}-description`}
-              value={field.state.value}
-              maxLength={300}
-              rows={3}
-              placeholder='Uses the project description'
-              onChange={(event) => field.handleChange(event.target.value)}
-              onBlur={field.handleBlur}
-            />
-            <FieldError errors={field.state.meta.errors} />
-          </Field>
-        )}
-      </form.Field>
-      <p className='text-xs text-muted-foreground'>
-        Published with the next save and publish.
-      </p>
-    </section>
-  );
+        <form.Field name='description'>
+          {(field) => (
+            <Field className='gap-1'>
+              <FieldLabel htmlFor={`${formId}-description`} className='text-xs'>
+                Search description
+              </FieldLabel>
+              <Textarea
+                form={formId}
+                id={`${formId}-description`}
+                value={field.state.value}
+                maxLength={300}
+                rows={3}
+                placeholder='Uses the project description'
+                onChange={(event) => field.handleChange(event.target.value)}
+                onBlur={field.handleBlur}
+              />
+              <FieldError errors={field.state.meta.errors} />
+            </Field>
+          )}
+        </form.Field>
+        <p className='text-xs text-muted-foreground'>
+          Published with the next save and publish.
+        </p>
+      </section>
+    );
 
   const visibility: ElementVisibility = designedState
     ? {
@@ -1239,34 +1377,55 @@ export function PageEditorForm({
     </Sidebar>
   );
 
-  const pageNameControl = (
-    <PageSwitcher
-      partId={initialPage.partId}
-      pageId={initialPage.id}
-      onSelect={(id) => onFocusPage(id)}
-    >
-      <form.Field name='name'>
-        {(field) => (
-          <Field className='min-w-0 max-w-48 gap-0'>
-            <FieldLabel htmlFor='page-name' className='sr-only'>
-              Page name
-            </FieldLabel>
-            <Input
-              form={formId}
-              id='page-name'
-              disabled={disabled}
-              value={field.state.value}
-              maxLength={100}
-              className='h-8 min-w-0 border-transparent bg-transparent px-2 text-sm font-medium shadow-none hover:bg-muted/60 focus-visible:bg-background'
-              onChange={(event) => field.handleChange(event.target.value)}
-              onBlur={field.handleBlur}
-            />
-            <FieldError errors={field.state.meta.errors} />
-          </Field>
-        )}
-      </form.Field>
-    </PageSwitcher>
+  const nameField = (
+    <form.Field name='name'>
+      {(field) => (
+        <Field className='min-w-0 max-w-48 gap-0'>
+          <FieldLabel htmlFor='page-name' className='sr-only'>
+            Page name
+          </FieldLabel>
+          <Input
+            form={formId}
+            id='page-name'
+            disabled={disabled}
+            value={field.state.value}
+            maxLength={100}
+            className='h-8 min-w-0 border-transparent bg-transparent px-2 text-sm font-medium shadow-none hover:bg-muted/60 focus-visible:bg-background'
+            onChange={(event) => field.handleChange(event.target.value)}
+            onBlur={field.handleBlur}
+          />
+          <FieldError errors={field.state.meta.errors} />
+        </Field>
+      )}
+    </form.Field>
   );
+  const pageNameControl =
+    kind === 'component' ? (
+      <div className='flex min-w-0 items-center gap-1'>
+        <Button variant='ghost' size='sm' className='h-8 gap-1 px-2' asChild>
+          <Link
+            to='.'
+            search={(previous) => ({ ...previous, component: undefined })}
+          >
+            <ArrowLeft />
+            Page
+          </Link>
+        </Button>
+        <ComponentIcon
+          aria-hidden='true'
+          className='size-4 shrink-0 text-muted-foreground'
+        />
+        {nameField}
+      </div>
+    ) : (
+      <PageSwitcher
+        partId={initialPage.partId}
+        pageId={initialPage.id}
+        onSelect={(id) => onFocusPage(id)}
+      >
+        {nameField}
+      </PageSwitcher>
+    );
 
   return (
     <>
@@ -1382,7 +1541,9 @@ export function PageEditorForm({
                   form={formId}
                   type='submit'
                   size='icon-sm'
-                  aria-label='Save page'
+                  aria-label={
+                    kind === 'component' ? 'Save component' : 'Save page'
+                  }
                   disabled={!canSave}
                   className='cursor-pointer'
                 >
@@ -1390,7 +1551,7 @@ export function PageEditorForm({
                 </Button>
               </TooltipTrigger>
               <TooltipContent className='flex items-center gap-2'>
-                {submitting ? 'Saving…' : dirty ? 'Save page' : 'Saved'}
+                {submitting ? 'Saving…' : dirty ? 'Save' : 'Saved'}
                 <Shortcut hotkey={studioKeys.save} />
               </TooltipContent>
             </Tooltip>
@@ -1479,86 +1640,98 @@ export function PageEditorForm({
               }
             >
               {/* States and loaders change the saved page directly. */}
-              <PageSourceContext value={{ document: source, commit }}>
-                <VariableQueryWorkbench docked={!tabbed}>
-                  <CanvasBoundary
-                    document={document}
-                    scope={formId}
-                    onChangeDocument={(next) => update(next)}
-                  >
-                    <EditorViews
-                      partId={initialPage.partId}
-                      pageId={initialPage.id}
-                      mode={canvasMode}
-                      zoom={zoom}
-                      onFocusPage={onFocusPage}
-                      onMode={onCanvasMode}
-                      onZoom={onZoom}
-                      tool={tool}
+              <ComponentDesignContext
+                value={
+                  kind === 'component'
+                    ? {
+                        props: values.props,
+                        setProps: (props) => form.setFieldValue('props', props),
+                      }
+                    : null
+                }
+              >
+                <PageSourceContext value={{ document: source, commit }}>
+                  <VariableQueryWorkbench docked={!tabbed}>
+                    <CanvasBoundary
+                      document={document}
+                      scope={formId}
+                      onChangeDocument={(next) => update(next)}
                     >
-                      <PageCanvas
-                        document={document}
-                        contextMenu={canvasMode !== 'overview'}
-                        scope={formId}
-                        surfaceRef={surfaceRef}
-                        selectedId={selected.id}
-                        selectedIds={selection}
-                        onSelection={onSelection}
-                        onAction={action}
-                        onChangeDocument={(next) => update(next)}
-                        preview={preview || disabled}
+                      <EditorViews
+                        partId={initialPage.partId}
+                        pageId={initialPage.id}
+                        mode={canvasMode}
+                        zoom={zoom}
+                        onFocusPage={onFocusPage}
+                        onMode={onCanvasMode}
+                        onZoom={onZoom}
                         tool={tool}
-                        onCreate={add}
-                        onDropImages={
-                          document.nodes.length < 100
-                            ? (drop, images) => void dropImages(drop, images)
-                            : undefined
-                        }
-                        onChange={(node) => controls.onChange(node)}
-                        onSelect={disabled ? () => undefined : select}
-                        onFollow={(pageId) =>
-                          void tabs.navigate(
-                            router.buildLocation({
-                              to: '/projects/$projectId/apps/$partId/pages/$pageId',
-                              params: {
-                                projectId: initialPage.applicationId,
-                                partId: initialPage.partId,
-                                pageId,
-                              },
-                              // The link opens in this pane, so a split stays.
-                              search: (previous) => ({
-                                ...splitSearch.parse(previous),
-                                view: 'preview',
-                              }),
-                            }).href,
-                          )
-                        }
+                      >
+                        <PageCanvas
+                          document={document}
+                          contextMenu={canvasMode !== 'overview'}
+                          scope={formId}
+                          surfaceRef={surfaceRef}
+                          selectedId={selected.id}
+                          selectedIds={selection}
+                          onSelection={onSelection}
+                          onAction={action}
+                          onChangeDocument={(next) => update(next)}
+                          preview={preview || disabled}
+                          tool={tool}
+                          onCreate={add}
+                          onDropImages={
+                            document.nodes.length < 100
+                              ? (drop, images) => void dropImages(drop, images)
+                              : undefined
+                          }
+                          onChange={(node) => controls.onChange(node)}
+                          onSelect={disabled ? () => undefined : select}
+                          onFollow={(pageId) =>
+                            void tabs.navigate(
+                              router.buildLocation({
+                                to: '/projects/$projectId/apps/$partId/pages/$pageId',
+                                params: {
+                                  projectId: initialPage.applicationId,
+                                  partId: initialPage.partId,
+                                  pageId,
+                                },
+                                // The link opens in this pane, so a split stays.
+                                search: (previous) => ({
+                                  ...splitSearch.parse(previous),
+                                  view: 'preview',
+                                }),
+                              }).href,
+                            )
+                          }
+                        />
+                      </EditorViews>
+                      <EditorToolbar
+                        onImage={placeImage}
+                        onComponent={placeComponent}
+                        disabled={disabled}
+                        full={document.nodes.length >= 100}
+                        preview={previewView}
+                        tool={tool}
+                        onTool={setTool}
+                        onPreview={onPreview}
+                        onInspector={toggleInspector}
                       />
-                    </EditorViews>
-                    <EditorToolbar
-                      onImage={placeImage}
-                      disabled={disabled}
-                      full={document.nodes.length >= 100}
-                      preview={previewView}
-                      tool={tool}
-                      onTool={setTool}
-                      onPreview={onPreview}
-                      onInspector={toggleInspector}
-                    />
-                    {!preview && visibleInspector !== 'open' && (
-                      <InspectorWidget
-                        {...controls}
-                        selectionCount={selection.length}
-                        combinable={canCombine(document, selection)}
-                        onAction={action}
-                        open={visibleInspector === 'floating'}
-                        onOpenChange={onQuickInspector}
-                        onExpand={toggleInspector}
-                      />
-                    )}
-                  </CanvasBoundary>
-                </VariableQueryWorkbench>
-              </PageSourceContext>
+                      {!preview && visibleInspector !== 'open' && (
+                        <InspectorWidget
+                          {...controls}
+                          selectionCount={selection.length}
+                          combinable={canCombine(document, selection)}
+                          onAction={action}
+                          open={visibleInspector === 'floating'}
+                          onOpenChange={onQuickInspector}
+                          onExpand={toggleInspector}
+                        />
+                      )}
+                    </CanvasBoundary>
+                  </VariableQueryWorkbench>
+                </PageSourceContext>
+              </ComponentDesignContext>
               <div
                 aria-hidden={visibleInspector !== 'open' || preview}
                 inert={visibleInspector !== 'open' || preview}
