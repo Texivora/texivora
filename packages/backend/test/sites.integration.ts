@@ -9,6 +9,7 @@ import {
 } from '@texivora/database/schema';
 import {
   createPageDocument,
+  makeComponent,
   type PageDocument,
   pageDocumentVersion,
   releaseKey,
@@ -20,6 +21,7 @@ import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
 import {
   createAssets,
+  createComponents,
   createManagement,
   createPages,
   createProjects,
@@ -702,6 +704,41 @@ function withImage(assetId: string): PageDocument {
 
   return document;
 }
+
+it('keeps an image that a page shows only through a copy of a component', async () => {
+  const { ownerId, assets, pages, project } = await fixture();
+  const image = await assets.uploadAsset(project.id, {
+    name: 'Team',
+    bytes: png,
+    contentType: 'image/png',
+    width: 2,
+    height: 1,
+  });
+  const made = makeComponent(withImage(image.id), 'photo', {
+    id: crypto.randomUUID(),
+    name: 'Photo',
+    partId: project.id,
+  });
+
+  if (!made) {
+    throw new Error('The image can become a component.');
+  }
+
+  await createComponents(db, ownerId).saveComponents(project.id, 0, {
+    version: 1,
+    components: [made.component],
+  });
+  await pages.savePage(project.id, project.id, project.id, 1, {
+    name: 'Home',
+    document: made.page,
+  });
+
+  expect(made.page.nodes.some((node) => node.type === 'image')).toBe(false);
+  await expect(assets.deleteAsset(project.id, image.id)).rejects.toMatchObject({
+    code: 'asset_in_use',
+    details: { pages: ['Home'] },
+  });
+});
 
 it('publishes a copy of each image the pages show, which outlives the library', async () => {
   const { owner, assets, pages, project } = await fixture();

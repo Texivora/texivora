@@ -9,6 +9,7 @@ import {
   AccessDeniedError,
   AssetInUseError,
   AssetLimitError,
+  expandCopies,
   pageAssetIds,
   pageDocument,
 } from '@texivora/kernel';
@@ -20,6 +21,7 @@ import { Database } from './database';
 import { Execution } from './execution';
 import { parseInput } from './input';
 import { hasProjectPermission } from './ownership';
+import { savedComponents } from './saved-components';
 import { Storage } from './storage';
 
 /** The most images one project keeps in its library. */
@@ -125,10 +127,15 @@ const makeAssets = Effect.gen(function* () {
           and(
             eq(projectPages.applicationId, projectId),
             isNull(projectPages.deletedAt),
-            sql`instr(${pageRevisions.document}, ${assetId ?? '"assetId"'}) > 0`,
+            // Copies show the images of their components' designs too.
+            sql`(instr(${pageRevisions.document}, ${assetId ?? '"assetId"'}) > 0 OR instr(${pageRevisions.document}, '"type":"component"') > 0)`,
           ),
         )
         .orderBy(projectParts.name, projectPages.name),
+    );
+
+    const saved = yield* savedComponents(projectId).pipe(
+      Effect.provideService(Database, database),
     );
 
     return yield* Effect.forEach(rows, ({ document, partId, ...row }) =>
@@ -138,7 +145,9 @@ const makeAssets = Effect.gen(function* () {
           // Pages from before projects had apps belong to its first Web
           // app, which shares the project's ID.
           partId: partId ?? projectId,
-          assetIds: pageAssetIds(parsed),
+          assetIds: pageAssetIds(
+            expandCopies(parsed, saved.components.components),
+          ),
         })),
       ),
     );

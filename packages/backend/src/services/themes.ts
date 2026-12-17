@@ -8,6 +8,7 @@ import {
 } from '@texivora/database/schema';
 import {
   AccessDeniedError,
+  expandCopies,
   type ProjectTheme,
   pageDocument,
   projectTheme,
@@ -23,6 +24,7 @@ import { Database } from './database';
 import { Execution } from './execution';
 import { parseInput } from './input';
 import { hasProjectPermission } from './ownership';
+import { savedComponents } from './saved-components';
 
 function tokenIds(theme: ProjectTheme) {
   return [theme.colors, theme.spacing, theme.radii, theme.textStyles].flatMap(
@@ -106,10 +108,23 @@ const makeThemes = Effect.gen(function* () {
     // is more than one.
     const apps = new Set(rows.map((row) => row.partId));
 
-    return rows.map((row, index) => ({
-      name: apps.size > 1 && row.app ? `${row.app} / ${row.name}` : row.name,
-      tokens: tokenUses(documents[index]!),
-    }));
+    const saved = yield* savedComponents(projectId).pipe(
+      Effect.provideService(Database, database),
+    );
+    const { components } = saved.components;
+
+    // Copies use the tokens of their components' designs, and a design
+    // uses its own even before it is placed.
+    return [
+      ...rows.map((row, index) => ({
+        name: apps.size > 1 && row.app ? `${row.app} / ${row.name}` : row.name,
+        tokens: tokenUses(expandCopies(documents[index]!, components)),
+      })),
+      ...components.map((item) => ({
+        name: `${item.name} component`,
+        tokens: tokenUses(item.design),
+      })),
+    ];
   });
 
   /**

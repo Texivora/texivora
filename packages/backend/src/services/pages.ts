@@ -344,7 +344,7 @@ const makePages = Effect.gen(function* () {
     }
 
     // Copies use only components offered in this app.
-    const validComponents = yield* componentsService.checkCopies(
+    const copies = yield* componentsService.checkCopies(
       projectId,
       partId,
       document,
@@ -370,7 +370,8 @@ const makePages = Effect.gen(function* () {
       return yield* Effect.fail(new PageSlugTakenError(undefined));
     }
 
-    const targets = document.nodes.flatMap((node) =>
+    // Links inside copies stay inside the app too.
+    const targets = copies.expanded.nodes.flatMap((node) =>
       node.action?.type === 'navigate' ? [node.action.pageId] : [],
     );
     const validTargets = sql`NOT EXISTS (SELECT 1 FROM json_each(${JSON.stringify(targets)}) target WHERE NOT EXISTS (SELECT 1 FROM project_pages WHERE id = target.value AND application_id = ${projectId} AND part_id = ${partId} AND deleted_at IS NULL))`;
@@ -393,7 +394,7 @@ const makePages = Effect.gen(function* () {
     const revision = expectedRevision + 1;
     const [, records] = yield* database
       .commit(
-        sql`${authorized} AND ${validVariables} AND ${validComponents} AND ${validTargets} AND EXISTS (SELECT 1 FROM project_pages WHERE id = ${pageId} AND application_id = ${projectId} AND part_id = ${partId} AND revision = ${expectedRevision} AND deleted_at IS NULL) AND NOT EXISTS (SELECT 1 FROM project_pages WHERE part_id = ${partId} AND slug = ${slug} AND id <> ${pageId} AND deleted_at IS NULL)`,
+        sql`${authorized} AND ${validVariables} AND ${copies.guard} AND ${validTargets} AND EXISTS (SELECT 1 FROM project_pages WHERE id = ${pageId} AND application_id = ${projectId} AND part_id = ${partId} AND revision = ${expectedRevision} AND deleted_at IS NULL) AND NOT EXISTS (SELECT 1 FROM project_pages WHERE part_id = ${partId} AND slug = ${slug} AND id <> ${pageId} AND deleted_at IS NULL)`,
         [
           db
             .update(projectPages)

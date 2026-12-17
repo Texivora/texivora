@@ -11,15 +11,14 @@ import {
   componentReaches,
   componentsDocument,
   conditionReferences,
-  copiedComponents,
-  createComponentsDocument,
+  expandCopies,
   InvalidPageLinkError,
   keepComponentScopes,
   linkedVariables,
   nodeLinks,
   type PageDocument,
 } from '@texivora/kernel';
-import { and, eq, isNull, sql } from 'drizzle-orm';
+import { eq, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { Actor } from './actor';
 import { Applications } from './applications';
@@ -27,6 +26,7 @@ import { Database } from './database';
 import { Execution } from './execution';
 import { parseInput } from './input';
 import { hasProjectPermission } from './ownership';
+import { savedComponents } from './saved-components';
 import { Variables } from './variables';
 
 /** The kinds of part that have pages, which a scope can name. */
@@ -55,49 +55,9 @@ const makeComponents = Effect.gen(function* () {
   const execution = yield* Execution;
   const { db } = database;
 
-  // The current revision, without checking who asks. A project that never
-  // saved components has none, at revision 0.
-  const currentComponents = Effect.fnUntraced(function* (projectId: string) {
-    const [record] = yield* database.query(() =>
-      db
-        .select({
-          revision: projectComponents.revision,
-          updatedAt: projectComponents.updatedAt,
-          document: componentRevisions.document,
-        })
-        .from(projectComponents)
-        .innerJoin(
-          componentRevisions,
-          and(
-            eq(
-              componentRevisions.applicationId,
-              projectComponents.applicationId,
-            ),
-            eq(componentRevisions.revision, projectComponents.revision),
-          ),
-        )
-        .where(eq(projectComponents.applicationId, projectId)),
-    );
-
-    if (!record) {
-      return {
-        revision: 0,
-        updatedAt: null,
-        components: createComponentsDocument(),
-      };
-    }
-
-    const components = yield* parseInput(
-      componentsDocument,
-      JSON.parse(record.document),
-    );
-
-    return {
-      revision: record.revision,
-      updatedAt: record.updatedAt,
-      components,
-    };
-  });
+  // The current revision, without checking who asks.
+  const currentComponents = (projectId: string) =>
+    savedComponents(projectId).pipe(Effect.provideService(Database, database));
 
   /** The project's components, for anyone who can read the project. */
   const getComponents = Effect.fnUntraced(function* (projectId: string) {
@@ -112,12 +72,7 @@ const makeComponents = Effect.gen(function* () {
       db
         .select({ id: projectParts.id, kind: projectParts.kind })
         .from(projectParts)
-        .where(
-          and(
-            eq(projectParts.applicationId, projectId),
-            isNull(projectParts.archivedAt),
-          ),
-        ),
+        .where(eq(projectParts.applicationId, projectId)),
     );
 
     return new Set(
@@ -158,6 +113,17 @@ const makeComponents = Effect.gen(function* () {
     }
 
     const apps = yield* projectApps(projectId);
+
+    // Archived apps stay in scopes, so a restored app keeps its components.
+    // A component offered in none of the project's apps is refused.
+    if (
+      document.components.some(
+        (item) => !item.scope.apps.some((app) => apps.has(app)),
+      )
+    ) {
+      return yield* Effect.fail(new AccessDeniedError(undefined));
+    }
+
     const components = keepComponentScopes(document, apps);
     const revision = expectedRevision + 1;
     const updatedAt = new Date();
@@ -214,24 +180,43 @@ const makeComponents = Effect.gen(function* () {
     previous: PageDocument,
   ) {
     const saved = yield* currentComponents(projectId);
-    const had = new Set(copiedComponents(previous));
-    const valid = copiedComponents(document).every((id) => {
+    // A copy the page already had, the same element of the same component,
+    // stays; a new one, even of the same component, needs it in this app.
+    const had = new Set(
+      previous.nodes.flatMap((node) =>
+        node.type === 'component' ? [`${node.id}/${node.component}`] : [],
+      ),
+    );
+    const valid = document.nodes.every((node) => {
+      if (
+        node.type !== 'component' ||
+        had.has(`${node.id}/${node.component}`)
+      ) {
+        return true;
+      }
+
       const item = saved.components.components.find(
-        (candidate) => candidate.id === id,
+        (candidate) => candidate.id === node.component,
       );
 
-      return (
-        had.has(id) || (item !== undefined && componentReaches(item, partId))
-      );
+      return item !== undefined && componentReaches(item, partId);
     });
 
     if (!valid) {
       return yield* Effect.fail(new ComponentUnavailableError(undefined));
     }
 
-    return saved.revision === 0
-      ? sql`NOT EXISTS (SELECT 1 FROM project_components WHERE application_id = ${projectId})`
-      : sql`EXISTS (SELECT 1 FROM project_components WHERE application_id = ${projectId} AND revision = ${saved.revision})`;
+    const guard =
+      saved.revision === 0
+        ? sql`NOT EXISTS (SELECT 1 FROM project_components WHERE application_id = ${projectId})`
+        : sql`EXISTS (SELECT 1 FROM project_components WHERE application_id = ${projectId} AND revision = ${saved.revision})`;
+
+    // What the page shows, with each copy drawn as its main design, so its
+    // links are checked as the page's own.
+    return {
+      guard,
+      expanded: expandCopies(document, saved.components.components),
+    };
   });
 
   return { currentComponents, getComponents, saveComponents, checkCopies };

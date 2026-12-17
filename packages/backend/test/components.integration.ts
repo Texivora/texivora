@@ -328,4 +328,67 @@ describe('project components', () => {
       }),
     ).toMatchObject({ revision: screen.revision + 1 });
   });
+  it('refuse a component offered in none of the project’s apps', async () => {
+    const { own, other, as, ids } = await fixture();
+    const home = await createPages(db, ids.owner).getPage(
+      own.id,
+      own.app,
+      own.page,
+    );
+    const { component } = card(home.document, own.app);
+
+    await expect(
+      as.owner.saveComponents(
+        own.id,
+        0,
+        components({ ...component, scope: { apps: [other.app] } }),
+      ),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+  });
+
+  it('keep copies placed before their app left the scope, but refuse new ones', async () => {
+    const { own, as, ids } = await fixture();
+    const pages = createPages(db, ids.owner);
+    const mobile = await createProjects(db, ids.owner).addPart(own.id, {
+      kind: 'mobile',
+    });
+    const home = await pages.getPage(own.id, own.app, own.page);
+    const made = card(home.document, own.app);
+    await as.owner.saveComponents(own.id, 0, components(made.component));
+    const placed = await pages.savePage(
+      own.id,
+      own.app,
+      own.page,
+      home.revision,
+      { name: home.name, document: made.page },
+    );
+    // The component moves to the mobile app only.
+    await as.owner.saveComponents(
+      own.id,
+      1,
+      components({ ...made.component, scope: { apps: [mobile.id] } }),
+    );
+    const copy = placed.document.nodes.at(-1)!;
+
+    // The page still saves with the copy it had.
+    const kept = await pages.savePage(
+      own.id,
+      own.app,
+      own.page,
+      placed.revision,
+      { name: home.name, document: placed.document },
+    );
+    expect(kept.revision).toBe(placed.revision + 1);
+
+    // A second copy is new, so the app's page cannot add it.
+    await expect(
+      pages.savePage(own.id, own.app, own.page, kept.revision, {
+        name: home.name,
+        document: {
+          ...kept.document,
+          nodes: [...kept.document.nodes, { ...copy, id: 'second-copy' }],
+        },
+      }),
+    ).rejects.toMatchObject({ code: 'component_unavailable' });
+  });
 });
