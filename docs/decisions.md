@@ -1,5 +1,20 @@
 # Decision register
 
+## 2026-12-16 — Pages get data through variables, and published sites follow live data
+
+The [page data plan](../plans/page-data.md) replaces steps 4 to 6 of the [data binding plan](../plans/data-binding.md).
+
+A first attempt put a repeat and field bindings directly on elements. It was hard to follow and could show one collection's items in only one place. Data now reaches pages only through variables:
+- A variable is shaped by a SQL query, written by hand or by a visual builder.
+- Its scope is chosen from pages, apps or the whole project.
+- Elements link to it with display options.
+
+Queries are stored as checked trees naming collections and fields by ID. The server compiles them for one project and one environment and never runs query text, so another project's data cannot be named. Builders always work with development data, and the canvas can follow a query while it is edited; published sites read live data.
+
+This reverses the earlier decision to read collections at publish time. A release now pins the pages, variables, queries and fields, not the data. Published sites follow live data as it changes, rendering each page at publish or on request as each variable needs. Saving copies of the data with every release would undo content changes on every rollback, keep deleted items alive and grow with every publish.
+
+Fields only move forward: removing one retires it and keeps its values, so an older release can be restored. Any element can have states: built-in Loading, Error, Not found and Empty states, and custom states shown when their conditions hold. They are modelled on react-layout's render states and designed as overrides, as size classes are. Each app gets its own Not found page. Texivora mirrors react-layout's model in the kernel rather than depending on react-layout, because published pages are not React and page documents must stay platform-neutral.
+
 ## 2026-12-16 — Data is a project screen with a server-paged table and the item docked beside it
 
 Collections get their own project screen, **Data**, beside Theme and Assets, rather than a screen inside the Backend part, because a project has at most one open Backend and its collections serve every app. The Backend in the part tree opens the same screen. Items show in a table, like a database's, rather than a list: the server searches, sorts and pages them, because a collection holds up to 1,000 items and a search or sort over one loaded page would mislead. Each collection has its own path, `/projects/$projectId/data/$collectionId`, because it is a resource; the search, sort and page are search params, like the open item and the collection dialog, so a view can be reloaded, shared and undone with Back. The item form docks beside the table instead of covering it, so the table stays in use while an item is open. Each collection is a tab resource of its own, so it can be opened in a new Studio tab; an open item is passing state inside its collection's tab, so moving between items never opens tabs. Text, numbers and dates are edited in place, since they need no picker; images, links, choices and yes-or-no values change in the form. Publishing an item from its form saves it first, because a publish that skipped unsaved edits would surprise. Column order and hidden columns are not saved yet. The server keeps reordering items, which no screen offers while the table sorts by column.
