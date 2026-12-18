@@ -56,6 +56,23 @@ test('a project gains, renames, archives and restores parts, and the header foll
   await expect(
     sidebar(page).getByRole('link', { name: 'Home', exact: true }),
   ).toBeVisible();
+  await expect(page).toHaveURL(/explorer=/);
+  await page.reload();
+  await expect(sidebar(page).getByLabel('Search project explorer')).toHaveValue(
+    'Home',
+  );
+  await sidebar(page).getByLabel('Search project explorer').fill('missing');
+  await expect(
+    sidebar(page).getByRole('link', { name: 'Home', exact: true }),
+  ).toHaveCount(0);
+  await page.goBack();
+  await expect(sidebar(page).getByLabel('Search project explorer')).toHaveValue(
+    'Home',
+  );
+  await page.goForward();
+  await expect(sidebar(page).getByLabel('Search project explorer')).toHaveValue(
+    'missing',
+  );
   await sidebar(page).getByLabel('Search project explorer').clear();
   await expect(web).toHaveAttribute('aria-expanded', 'false');
   await page.reload();

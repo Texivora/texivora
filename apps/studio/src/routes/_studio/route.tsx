@@ -26,6 +26,7 @@ const searchSchema = z.object({
   createWorkspace: z.literal(true).optional().catch(undefined),
   start: startingPoint.optional().catch(undefined),
   feedback: z.enum(['panel', 'review']).optional().catch(undefined),
+  explorer: z.record(z.uuid(), z.string().max(200)).optional().catch(undefined),
   notificationProject: z.uuid().optional().catch(undefined),
   notificationWorkspace: z.uuid().optional().catch(undefined),
 });
@@ -43,6 +44,7 @@ export const Route = createFileRoute('/_studio')({
     middlewares: [
       retainSearchParams([
         'feedback',
+        'explorer',
         'notificationWorkspace',
         'notificationProject',
       ]),

@@ -9,3 +9,6 @@ Use a shared generation request budget across jobs and direct sample requests. R
 
 
 Add durable pause, resume, stop and notification dismissal with migration 0033. Show a compact notification list with accessible colored status icons, standard workspace/project icons, scope filters and generic capacity-wait messaging.
+
+
+Bound database work per generation step, reconcile terminal background failures, retain unfinished notifications beyond the history limit, and avoid charging quota for unsupported collection schemas. Refresh development query previews as samples arrive. Preserve explorer searches in the URL and show collection creation only to project designers.

@@ -1,4 +1,4 @@
-import { Link } from '@tanstack/react-router';
+import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
 import { roleAllows } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -15,7 +15,6 @@ import {
   Plus,
   SquareArrowOutUpRight,
 } from 'lucide-react';
-import { useState } from 'react';
 import type { listProjects } from '../../../../server/functions';
 import { ApplicationIcon } from '../../-components/projects/icon';
 import { NewTabLink } from '../../-components/tabs/new-tab-link';
@@ -31,6 +30,8 @@ import { AppResources } from './parts/app-resources';
 import { PartTree } from './parts/tree';
 import { SplitLink } from './split/split-link';
 
+const studioRoute = getRouteApi('/_studio');
+
 export function ProjectTools({
   project,
   preview = false,
@@ -41,7 +42,9 @@ export function ProjectTools({
   // Designers work on pages; only owners change the project's parts.
   const canDesign = roleAllows(project.role, 'design');
   const canManage = roleAllows(project.role, 'manage');
-  const [query, setQuery] = useState('');
+  const { explorer } = studioRoute.useSearch();
+  const navigate = useNavigate();
+  const query = explorer?.[project.id] ?? '';
 
   return (
     <ExplorerProjectContext value={project.id}>
@@ -62,7 +65,26 @@ export function ProjectTools({
             aria-label='Search project explorer'
             placeholder='Search resources…'
             value={query}
-            onChange={(event) => setQuery(event.target.value)}
+            onChange={(event) => {
+              const value = event.target.value;
+              void navigate({
+                to: '.',
+                search: (previous) => {
+                  const entries = { ...previous.explorer };
+
+                  if (value) {
+                    entries[project.id] = value;
+                  } else {
+                    delete entries[project.id];
+                  }
+
+                  return {
+                    ...previous,
+                    explorer: Object.keys(entries).length ? entries : undefined,
+                  };
+                },
+              });
+            }}
             className='mb-3 h-8 shrink-0'
           />
           <div className='min-h-0 flex-1 overflow-y-auto'>

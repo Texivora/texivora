@@ -118,7 +118,12 @@ test('dedicated application routes enforce invitation scope, direct denial and r
     .getByRole('complementary', { name: 'Project tools', exact: true })
     .getByRole('navigation', { name: 'Parts' });
   await expect(viewerParts.getByText('Web app', { exact: true })).toBeVisible();
-  await expect(viewerParts.getByRole('link')).toHaveText(['Backend']);
+  await expect(
+    viewerParts.getByRole('link', { name: 'Add collection', exact: true }),
+  ).toHaveCount(0);
+  await expect(
+    viewerParts.getByRole('link', { name: 'Data', exact: true }),
+  ).toBeVisible();
   // An app's address sends them back to the project, without a word about
   // the editor they cannot open.
   await clientPage.goto(firstUrl.split('/pages/')[0]!);

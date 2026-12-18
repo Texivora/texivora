@@ -13,7 +13,13 @@ import {
   useExplorerSearch,
 } from '../explorer';
 
-export function BackendNavigation({ partId }: { partId: string }) {
+export function BackendNavigation({
+  partId,
+  canCreate,
+}: {
+  partId: string;
+  canCreate: boolean;
+}) {
   const projectId = use(ExplorerProjectContext);
   const data = useMatch({
     from: '/_studio/projects/$projectId/data',
@@ -49,16 +55,18 @@ export function BackendNavigation({ partId }: { partId: string }) {
             Data
           </Link>
         </Button>
-        <Button variant='ghost' size='icon-xs' asChild>
-          <Link
-            aria-label='Add collection'
-            to='/projects/$projectId/data'
-            params={{ projectId }}
-            search={{ env, fields: 'new' }}
-          >
-            <Plus />
-          </Link>
-        </Button>
+        {canCreate && (
+          <Button variant='ghost' size='icon-xs' asChild>
+            <Link
+              aria-label='Add collection'
+              to='/projects/$projectId/data'
+              params={{ projectId }}
+              search={{ env, fields: 'new' }}
+            >
+              <Plus />
+            </Link>
+          </Button>
+        )}
       </ExplorerGroupHeading>
       <ExplorerGroupContent>
         {shown?.map((collection) => (

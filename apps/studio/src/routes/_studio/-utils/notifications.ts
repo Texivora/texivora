@@ -1,4 +1,8 @@
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import {
+  type QueryClient,
+  useQuery,
+  useQueryClient,
+} from '@tanstack/react-query';
 import { useLocation, useRouteContext } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef } from 'react';
 import {
@@ -99,16 +103,7 @@ export function useNotifications() {
       const active = location.pathname.startsWith(
         `/projects/${job.projectId}/data`,
       );
-      void client.invalidateQueries({
-        queryKey: [
-          'collections',
-          job.projectId,
-          job.partId,
-          job.collectionId,
-          'development',
-        ],
-        refetchType: active ? 'active' : 'none',
-      });
+      void refreshSampleQueries(client, job, active);
     }
   }, [rows, location.pathname, client]);
 
@@ -145,6 +140,38 @@ export function useNotifications() {
       })),
     [rows],
   );
+}
+
+/** Completed development samples affect collection rows and mounted query previews. */
+export function refreshSampleQueries(
+  client: QueryClient,
+  job: { projectId: string; partId: string; collectionId: string },
+  active: boolean,
+) {
+  return Promise.all([
+    client.invalidateQueries({
+      queryKey: ['query-preview', job.projectId],
+      predicate: (query) => {
+        const request = query.queryKey[3];
+
+        return (
+          typeof request === 'object' &&
+          request !== null &&
+          (!('environment' in request) || request.environment !== 'live')
+        );
+      },
+    }),
+    client.invalidateQueries({
+      queryKey: [
+        'collections',
+        job.projectId,
+        job.partId,
+        job.collectionId,
+        'development',
+      ],
+      refetchType: active ? 'active' : 'none',
+    }),
+  ]);
 }
 
 export type Notification = ReturnType<typeof useNotifications>[number];

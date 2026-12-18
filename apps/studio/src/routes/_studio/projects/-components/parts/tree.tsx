@@ -109,7 +109,7 @@ export function PartTree({
                 <ExplorerGroupContent>
                   {open && isAppPart(part.kind) && children?.(part)}
                   {part.kind === 'backend' && (
-                    <BackendNavigation partId={part.id} />
+                    <BackendNavigation partId={part.id} canCreate={open} />
                   )}
                   {part.kind === 'content' && (
                     <p className='p-2 text-xs text-muted-foreground'>
