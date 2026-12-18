@@ -1,9 +1,9 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link } from '@tanstack/react-router';
+import { Link, useMatch } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import { Plus, Table2 } from 'lucide-react';
 import { use } from 'react';
-import { collectionsQueryOptions } from '../../-utils/collections';
+import { collectionsQueryOptions, freshView } from '../../-utils/collections';
 import {
   ExplorerGroup,
   ExplorerGroupContent,
@@ -15,6 +15,12 @@ import {
 
 export function BackendNavigation({ partId }: { partId: string }) {
   const projectId = use(ExplorerProjectContext);
+  const data = useMatch({
+    from: '/_studio/projects/$projectId/data',
+    shouldThrow: false,
+  });
+  const env =
+    data?.params.projectId === projectId ? data.search.env : undefined;
   const collections = useQuery(collectionsQueryOptions(projectId, partId));
   const query = useExplorerSearch();
   const shown = collections.data?.filter((item) =>
@@ -34,7 +40,11 @@ export function BackendNavigation({ partId }: { partId: string }) {
           className='min-w-0 flex-1 justify-start px-1 text-xs'
           asChild
         >
-          <Link to='/projects/$projectId/data' params={{ projectId }}>
+          <Link
+            to='/projects/$projectId/data'
+            params={{ projectId }}
+            search={{ env }}
+          >
             <Table2 className='size-3.5' />
             Data
           </Link>
@@ -44,7 +54,7 @@ export function BackendNavigation({ partId }: { partId: string }) {
             aria-label='Add collection'
             to='/projects/$projectId/data'
             params={{ projectId }}
-            search={{ fields: 'new' }}
+            search={{ env, fields: 'new' }}
           >
             <Plus />
           </Link>
@@ -62,6 +72,7 @@ export function BackendNavigation({ partId }: { partId: string }) {
             <Link
               to='/projects/$projectId/data/$collectionId'
               params={{ projectId, collectionId: collection.id }}
+              search={{ ...freshView, env }}
               activeProps={{ className: 'bg-accent' }}
             >
               <Table2 className='size-3.5 shrink-0' />

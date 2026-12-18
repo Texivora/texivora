@@ -173,6 +173,9 @@ describe('durable notification controls', () => {
     ).rejects.toMatchObject({ code: 'access_denied' });
     await jobs(designer).control({ id: input.id, action: 'pause' });
     expect(await jobs(designer).list()).toMatchObject([{ command: 'paused' }]);
+    await expect(
+      jobs(designer).control({ id: input.id, action: 'clear' }),
+    ).rejects.toMatchObject({ code: 'access_denied' });
     const state = {
       cooldownUntil: 0,
       pending: [0, 1].map((index) => ({ index, attempts: 0, readyAt: 0 })),
@@ -239,10 +242,12 @@ describe('durable notification controls', () => {
       );
       const active = { ...input, id: crypto.randomUUID() };
       await jobs(designer).start(active);
-      await jobs(designer).control({ id: active.id, action: 'clear' });
+      await expect(
+        jobs(designer).control({ id: active.id, action: 'clear' }),
+      ).rejects.toMatchObject({ code: 'access_denied' });
       expect(
         (await jobs(designer).list()).find((job) => job.id === active.id),
-      ).toMatchObject({ command: 'active', dismissedAt: expect.any(Number) });
+      ).toMatchObject({ command: 'active', dismissedAt: null });
       expect(terminate).toHaveBeenCalledTimes(1);
       await jobs(designer).control({ id: active.id, action: 'pause' });
       sendEvent.mockRejectedValueOnce(new Error('Temporary delivery outage'));

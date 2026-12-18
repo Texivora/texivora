@@ -208,6 +208,47 @@ test('an owner designs with development data, apart from live data', async ({
   await chooseDataEnvironment(page, 'Live');
   await expect(results.getByRole('row')).toHaveCount(2);
   await expect(results).toContainText('Real post');
+
+  const explorer = page.getByRole('complementary', {
+    name: 'Project tools',
+    exact: true,
+  });
+  await explorer
+    .getByRole('link', { name: 'Add collection', exact: true })
+    .click();
+  const collection = page.getByRole('dialog', { name: 'New collection' });
+  await collection.getByRole('combobox', { name: 'Start from' }).click();
+  await page.getByRole('option', { name: 'Team members', exact: true }).click();
+  await collection.getByRole('button', { name: 'Create collection' }).click();
+
+  for (const environment of ['Development', 'Live'] as const) {
+    await chooseDataEnvironment(page, environment);
+
+    for (const name of ['Posts', 'Team members']) {
+      await explorer.getByRole('link', { name, exact: true }).click();
+      await expect(
+        page.getByRole('button', {
+          name: `Data environment: ${environment}`,
+          exact: true,
+        }),
+      ).toBeVisible();
+      expect(new URL(page.url()).searchParams.get('env') ?? 'live').toBe(
+        environment.toLowerCase(),
+      );
+    }
+
+    await explorer.getByRole('link', { name: 'Data', exact: true }).click();
+    expect(new URL(page.url()).searchParams.get('env') ?? 'live').toBe(
+      environment.toLowerCase(),
+    );
+    await explorer
+      .getByRole('link', { name: 'Add collection', exact: true })
+      .click();
+    expect(new URL(page.url()).searchParams.get('env') ?? 'live').toBe(
+      environment.toLowerCase(),
+    );
+    await page.keyboard.press('Escape');
+  }
 });
 
 test('AI sample submission closes immediately and its notification survives navigation and reload', async ({
@@ -284,6 +325,12 @@ test('AI sample submission closes immediately and its notification survives navi
   await expect(
     notifications.getByRole('img', { name: 'Paused', exact: true }).first(),
   ).toBeVisible();
+  await expect(
+    notifications.getByRole('button', {
+      name: 'Clear notification',
+      exact: true,
+    }),
+  ).toHaveCount(0);
   await page.reload();
   await page
     .getByRole('button', { name: /^Notifications(?:, \d+ running)?$/ })
@@ -291,6 +338,12 @@ test('AI sample submission closes immediately and its notification survives navi
   await expect(
     notifications.getByRole('img', { name: 'Paused', exact: true }).first(),
   ).toBeVisible();
+  await expect(
+    notifications.getByRole('button', {
+      name: 'Clear notification',
+      exact: true,
+    }),
+  ).toHaveCount(0);
   await notifications
     .getByRole('button', { name: 'Resume generation', exact: true })
     .click();

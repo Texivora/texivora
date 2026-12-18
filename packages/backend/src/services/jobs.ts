@@ -151,7 +151,7 @@ function makeJobs(workflow?: SampleWorkflow) {
           : input.action === 'stop'
             ? 'stopped'
             : 'active';
-      const allowed = sql`${hasProjectPermission(actor.id, job.projectId, 'design')} AND EXISTS (SELECT 1 FROM background_jobs WHERE id = ${input.id} AND actor_id = ${actor.id} ${input.action === 'clear' ? sql`` : sql`AND status IN ('queued', 'running') AND command <> 'stopped'`})`;
+      const allowed = sql`${hasProjectPermission(actor.id, job.projectId, 'design')} AND EXISTS (SELECT 1 FROM background_jobs WHERE id = ${input.id} AND actor_id = ${actor.id} ${input.action === 'clear' ? sql`AND (status IN ('completed', 'failed') OR command = 'stopped')` : sql`AND status IN ('queued', 'running') AND command <> 'stopped'`})`;
       yield* database.commit(allowed, [
         db
           .update(backgroundJobs)

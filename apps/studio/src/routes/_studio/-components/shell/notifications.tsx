@@ -16,7 +16,12 @@ import { NotificationFilters } from './notification-filters';
 const route = getRouteApi('/_studio');
 
 export function Notifications() {
-  const notifications = useNotifications().filter((item) => !item.dismissedAt);
+  const notifications = useNotifications().filter(
+    (item) =>
+      !item.dismissedAt ||
+      (['queued', 'running'].includes(item.status) &&
+        item.command !== 'stopped'),
+  );
   const control = useNotificationControl();
   const { notificationWorkspace, notificationProject } = route.useSearch();
   const shown = notifications.filter(

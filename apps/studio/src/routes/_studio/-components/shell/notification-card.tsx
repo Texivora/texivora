@@ -70,15 +70,17 @@ export function NotificationCard({ item }: { item: Notification }) {
               </NotificationAction>
             </>
           )}
-          <NotificationAction
-            label='Clear notification'
-            disabled={action.isPending}
-            onClick={() =>
-              action.mutate({ data: { id: item.id, action: 'clear' } })
-            }
-          >
-            <X />
-          </NotificationAction>
+          {!active && (
+            <NotificationAction
+              label='Clear notification'
+              disabled={action.isPending}
+              onClick={() =>
+                action.mutate({ data: { id: item.id, action: 'clear' } })
+              }
+            >
+              <X />
+            </NotificationAction>
+          )}
         </div>
       </div>
       <div className='flex min-w-0 items-center gap-1.5 overflow-hidden text-muted-foreground'>
