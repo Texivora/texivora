@@ -19,6 +19,8 @@ import type {
   ThemeConflictError,
   ThemeTokenInUseError,
   ThemeTokenMissingError,
+  VariableQueryError,
+  VariablesConflictError,
 } from '@texivora/kernel';
 import { z } from 'zod';
 
@@ -108,4 +110,6 @@ export type BackendError =
   | ThemeConflictError
   | ThemeTokenInUseError
   | ThemeTokenMissingError
+  | VariableQueryError
+  | VariablesConflictError
   | StorageError;

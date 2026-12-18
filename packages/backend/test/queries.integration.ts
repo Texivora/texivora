@@ -6,7 +6,7 @@ import {
   projectParts,
   user,
 } from '@texivora/database/schema';
-import type { ProjectRole } from '@texivora/kernel';
+import type { ItemEnvironment, ProjectRole } from '@texivora/kernel';
 import { and, eq } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
@@ -148,12 +148,17 @@ async function fixture() {
   function preview(
     role: (typeof users)[number],
     query: string,
-    input: { parameters?: Record<string, string>; steps?: string[] } = {},
+    input: {
+      environment?: ItemEnvironment;
+      parameters?: Record<string, string>;
+      steps?: string[];
+    } = {},
   ) {
     return createQueries(db, ids[role]).previewQuery(project.id, partId, {
       query,
       parameters: input.parameters ?? {},
       steps: input.steps ?? [],
+      ...(input.environment && { environment: input.environment }),
     });
   }
 
@@ -161,7 +166,7 @@ async function fixture() {
 }
 
 describe('query previews', () => {
-  it('runs a query on development data, never live data', async () => {
+  it('defaults to development data and reads live drafts only when explicitly selected', async () => {
     const { project, partId, posts, ids, preview } = await fixture();
     const editor = createCollections(db, ids.editor);
     const live = await editor.createItem(project.id, partId, posts.id, 'live', {
@@ -188,6 +193,25 @@ describe('query previews', () => {
       truncated: false,
       counts: [],
     });
+    const draft = await editor.createItem(
+      project.id,
+      partId,
+      posts.id,
+      'live',
+      { values: { [titleField]: 'Unpublished', [priceField]: 2 } },
+    );
+    expect(draft.id).toBeTruthy();
+    expect(
+      await preview('designer', 'SELECT title FROM posts ORDER BY price', {
+        environment: 'live',
+      }),
+    ).toMatchObject({ status: 'ready', rows: [['Live'], ['Unpublished']] });
+    await expect(
+      preview('stranger', 'SELECT title FROM posts', { environment: 'live' }),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+    await expect(
+      preview('editor', 'SELECT title FROM posts', { environment: 'live' }),
+    ).rejects.toMatchObject({ code: 'access_denied' });
   });
 
   it('joins along reference fields', async () => {

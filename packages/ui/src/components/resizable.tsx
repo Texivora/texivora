@@ -46,10 +46,12 @@ function ResizableHandle({
 
 /** Keeps a panel group's sizes in storage, such as per browser tab. */
 const useResizableLayout = ResizablePrimitive.useDefaultLayout;
+const useResizableGroupRef = ResizablePrimitive.useGroupRef;
 
 export {
   ResizableHandle,
   ResizablePanel,
   ResizablePanelGroup,
+  useResizableGroupRef,
   useResizableLayout,
 };

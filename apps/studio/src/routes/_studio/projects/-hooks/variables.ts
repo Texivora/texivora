@@ -1,0 +1,56 @@
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
+import { getRouteApi } from '@tanstack/react-router';
+import {
+  createVariablesDocument,
+  type VariablesDocument,
+} from '@texivora/kernel';
+import { saveVariables } from '../../../../server/functions';
+import { notify } from '../../-utils/notify';
+import { variablesQueryOptions } from '../-utils/variables';
+
+const projectRoute = getRouteApi('/_studio/projects/$projectId');
+const noVariables = createVariablesDocument();
+
+/** The open project's saved variables; none until they load. */
+export function useVariables() {
+  const { projectId } = projectRoute.useParams();
+  const query = useQuery(variablesQueryOptions(projectId));
+
+  return {
+    document: query.data?.variables ?? noVariables,
+    revision: query.data?.revision ?? 0,
+    loaded: query.isSuccess,
+  };
+}
+
+/**
+ * Saves a change to the open project's variables. The change is made to
+ * the variables as last saved, and a save made elsewhere since is refused
+ * and loaded again.
+ */
+export function useSaveVariables() {
+  const { projectId } = projectRoute.useParams();
+  const queryClient = useQueryClient();
+  const options = variablesQueryOptions(projectId);
+
+  return useMutation({
+    mutationFn: async (
+      change: (document: VariablesDocument) => VariablesDocument,
+    ) => {
+      const current = await queryClient.ensureQueryData(options);
+
+      return saveVariables({
+        data: {
+          projectId,
+          expectedRevision: current.revision,
+          variables: change(current.variables),
+        },
+      });
+    },
+    onSuccess: (saved) => queryClient.setQueryData(options.queryKey, saved),
+    onError: (cause) => {
+      notify.error('Variables not saved', cause.message);
+      void queryClient.invalidateQueries({ queryKey: options.queryKey });
+    },
+  });
+}

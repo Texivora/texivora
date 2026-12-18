@@ -1,5 +1,3 @@
-import { getRouteApi, Link } from '@tanstack/react-router';
-import { startFlow } from '@texivora/queries';
 import { Button } from '@texivora/ui/components/button';
 import {
   Empty,
@@ -8,74 +6,24 @@ import {
   EmptyMedia,
   EmptyTitle,
 } from '@texivora/ui/components/empty';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@texivora/ui/components/select';
-import { Code, Workflow } from 'lucide-react';
-import { useCollections } from '../../-hooks/collections';
+import { Code } from 'lucide-react';
+import { useQueryView } from '../../-hooks/query-view';
 import { useQueryEditor } from './editor';
 import { FlowChart } from './flow-chart';
-import { StepPanel } from './step-panel';
-
-const queryRoute = getRouteApi('/_studio/projects/$projectId/data/query');
 
 function OpenSqlButton() {
+  const view = useQueryView();
+
   return (
-    <Button asChild size='sm' variant='outline'>
-      <Link
-        from='/projects/$projectId/data/query'
-        to='.'
-        search={(previous) => ({ ...previous, tab: 'sql', step: undefined })}
-      >
-        <Code className='size-4' />
-        Open SQL
-      </Link>
+    <Button
+      size='sm'
+      variant='outline'
+      className='cursor-pointer'
+      onClick={() => view.change({ tab: 'sql', step: undefined })}
+    >
+      <Code className='size-4' />
+      Open SQL
     </Button>
-  );
-}
-
-/** A new query starts with one node: the collection its rows come from. */
-function StartFlow() {
-  const editor = useQueryEditor();
-  const collections = useCollections();
-  const navigate = queryRoute.useNavigate();
-
-  return (
-    <Empty>
-      <EmptyHeader>
-        <EmptyMedia variant='icon'>
-          <Workflow />
-        </EmptyMedia>
-        <EmptyTitle>Start a query</EmptyTitle>
-        <EmptyDescription>
-          Choose the collection its rows come from. Steps to filter, group and
-          sort them follow.
-        </EmptyDescription>
-      </EmptyHeader>
-      <Select
-        onValueChange={(collectionId) => {
-          editor.editFlow(startFlow(collectionId));
-          void navigate({
-            search: (previous) => ({ ...previous, step: undefined }),
-          });
-        }}
-      >
-        <SelectTrigger aria-label='Collection' className='w-56'>
-          <SelectValue placeholder='Choose a collection' />
-        </SelectTrigger>
-        <SelectContent>
-          {collections.map((collection) => (
-            <SelectItem key={collection.id} value={collection.id}>
-              {collection.name}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-    </Empty>
   );
 }
 
@@ -86,19 +34,8 @@ function StartFlow() {
 export function VisualEditor() {
   const editor = useQueryEditor();
 
-  if (editor.flow) {
-    return (
-      <div className='flex h-full min-h-0'>
-        <div className='min-w-0 flex-1'>
-          <FlowChart />
-        </div>
-        <StepPanel />
-      </div>
-    );
-  }
-
-  if (editor.sql.trim() === '') {
-    return <StartFlow />;
+  if (editor.flow || editor.sql.trim() === '') {
+    return <FlowChart />;
   }
 
   return (

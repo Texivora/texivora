@@ -11,7 +11,7 @@ A first attempt at step 4 put a repeat and field bindings straight on elements. 
 
 A builder creates a variable from a data source, shapes it with a query written in SQL or built without code, and links it to elements, choosing how each value is shown.
 - **Scope:** a variable is available to the pages, apps or whole project its scope names.
-- **Data:** the builder always works with development data, and the canvas can follow a query while it is being edited. Published sites show live data and follow it as it changes.
+- **Data:** the canvas uses development data and follows applied query edits. The Data query editor follows the Data screen's selected Live or Development environment. Published sites show live data and follow it as it changes.
 - **States:** any element can have states, built in or custom, designed on the canvas and shown when their conditions hold.
 - **Loading:** how each variable loads on a published site is chosen automatically, and the builder can change it.
 
@@ -52,7 +52,7 @@ A builder creates a variable from a data source, shapes it with a query written 
 4. **Development and live data are separate.**
    - Development data is for designing: samples made from the fields, free to wipe, and **Copy live data**, which replaces it with copies of the live items' drafts. Owners and designers use both; they already read live drafts.
    - Live data is the real content. Items keep their draft and published values for the content workflow.
-   - The builder, meaning the canvas and the query editor, always shows development data. Live data is read and edited only on the Data screen, where Editors work.
+   - The canvas always shows development data. The Data screen's read-only query editor follows its Live/Development switch, while canvas previews remain on development data. Query previews still require design permission; live queries read the same drafts as collection browsing. Editors work with live items on the Data screen.
    - Development and live data share one set of fields, so a field change applies to both at once. That is safe because fields only move forward (decision 8) and each release pins the fields it was published with. A change that does not fit the live data, such as a changed type, shows what it affects before it is saved. A separate copy of the fields for live data would double every check, make copying live data convert between two sets of fields, and compile queries against different fields in each environment.
 5. **Apply live edits is a switch in the query editor.**
    - **On** (the default): the results and the canvas follow the query as it is edited, after a short pause. While the query has an error, they keep the last result that worked.
@@ -163,7 +163,7 @@ Two kinds of column change, handled at different times.
 The Visual tab draws the query as a flow chart, top to bottom, laid out automatically like a Mermaid diagram rather than placed by hand.
 
 - **It starts with one node,** the source: a collection, chosen from the project's collections.
-- **Suggested steps hang below the last node** as dashed nodes, showing only steps that can come next. Choosing one makes it a real node and suggests the steps after it, so the chart grows as the query does. A **+** on each connection offers the steps that fit there.
+- **The collection chooser is the only initial node.** Once a collection is chosen, the result and contextual **+** controls appear. Each **+** opens an icon-only circular chooser immediately to its right, containing only steps that fit there. Tooltips name the icons on hover and focus. The circle reveals its options clockwise and closes counterclockwise, including after choosing a step. New nodes appear with a short scale/blur poof; deleted nodes poof out before being removed. Keyboard navigation, Escape dismissal and reduced-motion preferences remain supported.
 - **The steps** follow the order SQL runs a query, so each turns into one part of a single `SELECT`:
 
   | Step    | What it offers                                                                                                                                                                                              | SQL        |
@@ -186,8 +186,10 @@ The Visual tab draws the query as a flow chart, top to bottom, laid out automati
 - **Changing an earlier step** checks the steps after it. A step that no longer fits, such as a filter on a column a new Columns step dropped, turns red with what to fix, instead of being removed.
 - **The last node is the result.** It shows the variable's type, such as "List of Posts, 5 columns" or "One Post".
 - **SQL and the flow are one query.** The flow writes SQL in the order above. SQL that fits that shape, one `SELECT` with these clauses, opens as a flow, and anything else opens read-only with a note that it was edited in code.
-- **Drawing:** the chart uses React Flow (`@xyflow/react`) with an automatic layout library such as dagre or ELK, chosen in step 4. Mermaid itself only draws diagrams from text and cannot be edited, so it is the look, not the tool.
+- **Drawing:** the chart uses React Flow (`@xyflow/react`) and dagre. Selecting a node animates it into a larger inline editor and brings it into view at a readable scale. Collapsing it restores the overview. Mermaid is a visual reference, not the editor engine.
 - **State conditions** use the Filter step's condition editor, with the same narrowing.
+
+The agreed advanced-filtering follow-up is a generic, typed expression system shared by SQL and Visual, with plain-language conditions first and nested transformations, functions and groups revealed as needed. Functions belong to one registry with argument types, return types and compilation rules. Dataset operations such as ranking and selecting every nth row need explicit, stable ordering before pagination. Titles containing even numbers and selecting every fourth title are acceptance examples for that general system, not dedicated filter types. General number extraction, window operations and the corresponding visual expression controls remain unimplemented; the radial chooser changes only graph interaction and does not claim to add those query capabilities.
 
 ### States
 
@@ -217,7 +219,7 @@ The Visual tab draws the query as a flow chart, top to bottom, laid out automati
 - **Query editor**, opened from a variable. It has Visual and SQL tabs over one query, with a results table from development data. The Visual tab is the flow chart described above.
   - The SQL tab uses CodeMirror 6 and `@codemirror/lang-sql`. It completes collections, fields, parameters and allowed functions from the project's schema, and shows the server's check results as inline errors.
   - **Apply live edits** sits in its toolbar. While it is off, an **Apply** button applies the query.
-- **Linking.** Every property that can show data gets a link button. A linked property shows a chip, such as `posts › title`. Clicking it opens display options: date and number formats, text case, truncation, and what to show when empty. Text can insert values among its own words.
+- **Linking.** Each text, image and image-description property has a link button that focuses its controls in the inspector's Data links section. Linked properties show a chip with their variable and column names. The section offers display options for each text value: date and number formats, text case, truncation, and what to show when empty. Text mixes its own words with named placeholders while the document keeps stable IDs.
 - **Lists.**
   - Linking a list variable to a container makes its contents the item template, repeated in the container's layout.
   - Inside it, elements link to the row's fields.
@@ -231,7 +233,7 @@ The Visual tab draws the query as a flow chart, top to bottom, laid out automati
   - Choosing a state shows it on the canvas, and edits go into that state's overrides.
   - The inspector shows override markers and resets for states, as it does for size classes.
 - **Not found and Error pages** are listed under each app's pages.
-- **The Data screen** has an environment switch for development and live data. Editors see live data only; designers and owners see both.
+- **The Data screen** keeps queries in a height-resizable bottom dock, with editor and results beside each other and a content-area maximize option. Visual step controls stay in the graph. The redundant Data heading is omitted from the layout. The first live-item mutation asks for confirmation per project and browser-tab session; cancelling sends no write. Its environment switch separates development and live data. Editors see live data only; designers and owners see both.
 - **Placeholders**, a canvas view option, shows each element's own values instead of data.
 
 ### Published sites
@@ -275,7 +277,7 @@ Each step is one pull request in a stack, and each leaves main deployable.
 - **Query check tests.** Rejected: writes, `PRAGMA`, `ATTACH`, unknown tables and functions, another project's collection IDs, and several statements. A visual query turned into SQL and back gives the same query. Conditions are checked the same way.
 - **Cross-project tests.** A query cannot read another project's data, in either environment. The sites Worker runs only queries its release stores.
 - **Environment tests.**
-  - The builder never reads live data.
+  - Canvas previews never read live data. Data query previews read only the chosen environment and clear retained rows when that environment changes.
   - Development edits never reach a live site.
   - Unpublished live items never reach one either.
   - A live item published on the Data screen updates the site at once.
@@ -338,3 +340,5 @@ Each step is one pull request in a stack, and each leaves main deployable.
 ## Status
 
 Steps 1 to 4 are done, step 2 on the branch `feat/data-environments`, step 3 on `feat/reference-fields` and step 4 on `feat/queries`. Step 4 chose `node-sql-parser` and dagre; see the [decision register](../docs/decisions.md). Queries are kept in the browser until step 5 saves them in variables. Erasing a field's values does not list the releases that read it yet, since no release reads collections until step 7; step 7 adds that warning. The first attempt at step 4 of the data binding plan is parked on the local branch `feat/page-bindings-attempt`. Its canvas copies, sample items, the read of all a collection's items and the check that a page names only its own project's collections carry over to steps 5 to 7.
+
+Step 5 is implemented on `feat/variables`: revisioned variables, scoped inspector links, display formatting, inert list copies, drag-in list cards and variable-query drafts shown beside a page. The query workbench and first-live-edit confirmation are included in this slice. States remain step 6 and published variable resolution remains step 7. Existing static releases continue to use placeholder content; no production migration is run as part of validation.

@@ -15,6 +15,7 @@ import {
   InspectorRowLabel,
 } from './inspector-row';
 import { InspectorSection, InspectorSectionTitle } from './inspector-section';
+import { PropertyLink } from './links/property';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
@@ -39,7 +40,14 @@ export function ImageInspector({
 
   return (
     <InspectorSection>
-      <InspectorSectionTitle>Image</InspectorSectionTitle>
+      <div className='flex min-w-0 items-center gap-2'>
+        <InspectorSectionTitle>Image</InspectorSectionTitle>
+        <PropertyLink
+          label='Link image'
+          target='Linked image'
+          value={node.links?.image}
+        />
+      </div>
       <div className='flex items-center gap-2'>
         <div className='flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-[repeating-conic-gradient(var(--color-muted)_0_25%,transparent_0_50%)] bg-size-[8px_8px]'>
           <img
@@ -99,6 +107,11 @@ export function ImageInspector({
       <p className='text-xs text-muted-foreground'>
         Leave it empty if the image is only decoration.
       </p>
+      <PropertyLink
+        label='Link description'
+        target='Linked image description'
+        value={node.links?.alt}
+      />
     </InspectorSection>
   );
 }

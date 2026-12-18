@@ -11,6 +11,7 @@ import {
   createPageDocument,
   InvalidPageLinkError,
   isAppPart,
+  linkedVariables,
   PageSlugTakenError,
   pageDescription,
   pageDocument,
@@ -19,6 +20,7 @@ import {
   pageTitle,
   RevisionConflictError,
   readPageDocument,
+  variableReaches,
   withPageFrame,
 } from '@texivora/kernel';
 import { and, asc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
@@ -31,10 +33,12 @@ import { Execution } from './execution';
 import { parseInput } from './input';
 import { hasProjectPermission } from './ownership';
 import { activeAppPart } from './parts';
+import { Variables } from './variables';
 
 const makePages = Effect.gen(function* () {
   const database = yield* Database;
   const applicationsService = yield* Applications;
+  const variablesService = yield* Variables;
   const execution = yield* Execution;
   const { db } = database;
 
@@ -267,6 +271,35 @@ const makePages = Effect.gen(function* () {
     const current = yield* getPage(projectId, partId, pageId);
     const name = yield* parseInput(pageName, input.name);
     const document = yield* parseInput(pageDocument, input.document);
+    const savedVariables = yield* variablesService.currentVariables(projectId);
+    const previousLinks = new Map(
+      current.document.nodes.map((node) => [
+        node.id,
+        node.type === 'circle' ? [] : linkedVariables(node.links ?? {}),
+      ]),
+    );
+    const variablesValid = document.nodes.every(
+      (node) =>
+        node.type === 'circle' ||
+        linkedVariables(node.links ?? {}).every(
+          (id) =>
+            previousLinks.get(node.id)?.includes(id) ||
+            savedVariables.variables.variables.some(
+              (variable) =>
+                variable.id === id &&
+                variableReaches(variable, { id: pageId, partId }),
+            ),
+        ),
+    );
+
+    if (!variablesValid) {
+      return yield* Effect.fail(new InvalidPageLinkError(undefined));
+    }
+
+    const validVariables =
+      savedVariables.revision === 0
+        ? sql`NOT EXISTS (SELECT 1 FROM project_variables WHERE application_id = ${projectId})`
+        : sql`EXISTS (SELECT 1 FROM project_variables WHERE application_id = ${projectId} AND revision = ${savedVariables.revision})`;
     // An empty slug clears it, so publishing derives one from the name again.
     const slug =
       input.slug === undefined
@@ -306,7 +339,7 @@ const makePages = Effect.gen(function* () {
     const revision = expectedRevision + 1;
     const [, records] = yield* database
       .commit(
-        sql`${authorized} AND ${validTargets} AND EXISTS (SELECT 1 FROM project_pages WHERE id = ${pageId} AND application_id = ${projectId} AND part_id = ${partId} AND revision = ${expectedRevision} AND deleted_at IS NULL) AND NOT EXISTS (SELECT 1 FROM project_pages WHERE part_id = ${partId} AND slug = ${slug} AND id <> ${pageId} AND deleted_at IS NULL)`,
+        sql`${authorized} AND ${validVariables} AND ${validTargets} AND EXISTS (SELECT 1 FROM project_pages WHERE id = ${pageId} AND application_id = ${projectId} AND part_id = ${partId} AND revision = ${expectedRevision} AND deleted_at IS NULL) AND NOT EXISTS (SELECT 1 FROM project_pages WHERE part_id = ${partId} AND slug = ${slug} AND id <> ${pageId} AND deleted_at IS NULL)`,
         [
           db
             .update(projectPages)

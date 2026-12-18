@@ -13,6 +13,7 @@ import { queries } from './queries';
 import { session } from './session';
 import { sites } from './sites';
 import { themes } from './themes';
+import { variables } from './variables';
 import { workspaces } from './workspaces';
 
 export const operations = {
@@ -33,4 +34,5 @@ export const operations = {
   queries,
   sites,
   themes,
+  variables,
 };

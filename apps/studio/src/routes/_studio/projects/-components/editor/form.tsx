@@ -139,6 +139,7 @@ import { SelectionInspector } from './selection';
 import { Shortcut } from './shortcut';
 import { ToolButton } from './tool-button';
 import { EditorToolbar } from './toolbar';
+import { EditorVariables } from './variables/panel';
 import { EditorViews } from './views';
 import { InspectorWidget } from './widget';
 
@@ -1162,35 +1163,38 @@ export function PageEditorForm({
         <StudioHeaderSlot name='heading'>{pageNameControl}</StudioHeaderSlot>
         {!preview && (
           <StudioHeaderSlot name='layers'>
-            <EditorLayers
-              document={document}
-              selectedIds={selection}
-              onSelect={select}
-              onAction={action}
-              onChange={(node) =>
-                update({
-                  ...document,
-                  nodes: document.nodes.map((item) =>
-                    item.id === node.id ? node : item,
-                  ),
-                })
-              }
-              onReorder={(id, target, placement) => {
-                const surface = surfaceRef.current;
-
-                if (surface) {
-                  update(
-                    reorderLayer(
-                      document,
-                      id,
-                      target,
-                      placement,
-                      measureLayers(surface),
+            <>
+              <EditorLayers
+                document={document}
+                selectedIds={selection}
+                onSelect={select}
+                onAction={action}
+                onChange={(node) =>
+                  update({
+                    ...document,
+                    nodes: document.nodes.map((item) =>
+                      item.id === node.id ? node : item,
                     ),
-                  );
+                  })
                 }
-              }}
-            />
+                onReorder={(id, target, placement) => {
+                  const surface = surfaceRef.current;
+
+                  if (surface) {
+                    update(
+                      reorderLayer(
+                        document,
+                        id,
+                        target,
+                        placement,
+                        measureLayers(surface),
+                      ),
+                    );
+                  }
+                }}
+              />
+              <EditorVariables />
+            </>
           </StudioHeaderSlot>
         )}
         <StudioHeaderSlot name='save'>

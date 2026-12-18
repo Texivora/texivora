@@ -30,21 +30,63 @@ test('an owner designs with development data, apart from live data', async ({
 
   // Live data, the default, starts empty.
   const posts = page.getByRole('region', { name: 'Posts' });
-  const data = posts.getByRole('radiogroup', { name: 'Data' });
+  const data = posts.getByRole('switch', {
+    name: 'Development data',
+    exact: true,
+  });
   const rows = posts
     .getByRole('table', { name: 'Posts items' })
     .getByRole('row');
-  await expect(data.getByRole('radio', { name: 'Live' })).toBeChecked();
+  await expect(data).not.toBeChecked();
   await expect(posts.getByText(/^No items yet/)).toBeVisible();
 
   // Development data starts with samples, which are never published.
-  await data.getByRole('radio', { name: 'Development' }).click();
+  await data.check();
   await expect(page).toHaveURL(/env=development/);
   await expect(rows).toHaveCount(4);
   await expect(rows.nth(2)).toContainText('Title 2');
   await expect(posts.getByRole('columnheader', { name: 'Status' })).toHaveCount(
     0,
   );
+  await posts.getByRole('button', { name: 'Fill', exact: true }).click();
+  await page
+    .getByRole('menuitem', { name: 'Add sample items', exact: true })
+    .click();
+  const fillDialog = page.getByRole('dialog', {
+    name: 'Add sample items',
+    exact: true,
+  });
+  await fillDialog.getByLabel('Number of items').fill('35');
+  await page.route(/_serverFn/, async (route) => {
+    if (route.request().method() === 'POST') {
+      await route.abort();
+    } else {
+      await route.continue();
+    }
+  });
+  await fillDialog
+    .getByRole('button', { name: 'Add items', exact: true })
+    .click();
+  await expect(fillDialog.getByRole('alert')).toContainText(
+    'Sample items not added',
+  );
+  await expect(fillDialog.getByLabel('Number of items')).toHaveValue('35');
+  await expect(
+    page
+      .locator('[data-sonner-toast]')
+      .filter({ hasText: 'Sample items not added' }),
+  ).toHaveCount(0);
+  // The dialog makes the background inert; its rows are still unchanged.
+  await expect(page.locator('table[aria-label="Posts items"] tr')).toHaveCount(
+    4,
+  );
+  await page.unroute(/_serverFn/);
+  await fillDialog.getByLabel('Number of items').fill('2');
+  await expect(fillDialog.getByRole('alert')).toHaveCount(0);
+  await fillDialog
+    .getByRole('button', { name: 'Add items', exact: true })
+    .click();
+  await expect(rows).toHaveCount(6);
 
   await posts.getByRole('link', { name: 'New item' }).click();
   let sheet = page.getByRole('complementary', { name: 'New Posts item' });
@@ -53,25 +95,32 @@ test('an owner designs with development data, apart from live data', async ({
   ).toHaveCount(0);
   await sheet.getByLabel('Title (required)').fill('Design draft');
   await sheet.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(
+    page.getByRole('alertdialog', { name: 'Edit live data?' }),
+  ).toHaveCount(0);
   sheet = page.getByRole('complementary', { name: 'Design draft' });
   await expect(sheet.getByText('/design-draft', { exact: true })).toBeVisible();
   await sheet.getByRole('button', { name: 'Close item' }).click();
-  await expect(rows).toHaveCount(5);
+  await expect(rows).toHaveCount(7);
 
   // Live data has none of it.
-  await data.getByRole('radio', { name: 'Live' }).click();
+  await data.uncheck();
   await expect(posts.getByText(/^No items yet/)).toBeVisible();
   await posts.getByRole('link', { name: 'New item' }).click();
   sheet = page.getByRole('complementary', { name: 'New Posts item' });
   await sheet.getByLabel('Title (required)').fill('Real post');
   await sheet.getByRole('button', { name: 'Save and publish' }).click();
+  await page
+    .getByRole('alertdialog', { name: 'Edit live data?' })
+    .getByRole('button', { name: 'Continue editing live data' })
+    .click();
   sheet = page.getByRole('complementary', { name: 'Real post' });
   await expect(sheet.getByText('Published', { exact: true })).toBeVisible();
   await sheet.getByRole('button', { name: 'Close item' }).click();
 
   // Copying live data replaces development data, after a second choice.
-  await data.getByRole('radio', { name: 'Development' }).click();
-  await expect(rows).toHaveCount(5);
+  await data.check();
+  await expect(rows).toHaveCount(7);
   await posts.getByRole('button', { name: 'Fill' }).click();
   await page.getByRole('menuitem', { name: 'Copy live data' }).click();
   await page
@@ -85,12 +134,53 @@ test('an owner designs with development data, apart from live data', async ({
   await posts.getByRole('button', { name: 'Delete', exact: true }).click();
   await posts.getByRole('button', { name: 'Delete 1 item' }).click();
   await expect(posts.getByText(/^No development data/)).toBeVisible();
+  const state = posts.locator('[data-slot="table-state"]');
+  const stateBox = (await state.boundingBox())!;
+  const contentBox = (await state
+    .locator(':scope > div')
+    .first()
+    .boundingBox())!;
+  expect(
+    Math.abs(
+      contentBox.x + contentBox.width / 2 - (stateBox.x + stateBox.width / 2),
+    ),
+  ).toBeLessThan(3);
+  expect(
+    Math.abs(
+      contentBox.y + contentBox.height / 2 - (stateBox.y + stateBox.height / 2),
+    ),
+  ).toBeLessThan(3);
   await posts.getByRole('button', { name: 'Add sample items' }).click();
-  await expect(rows).toHaveCount(4);
+  const samples = page.getByRole('dialog', {
+    name: 'Add sample items',
+    exact: true,
+  });
+  await samples.getByLabel('Number of items').fill('7');
+  await samples.getByRole('button', { name: 'Add items', exact: true }).click();
+  await expect(rows).toHaveCount(8);
   await page.reload();
-  await expect(rows).toHaveCount(4);
+  await expect(rows).toHaveCount(8);
 
-  await data.getByRole('radio', { name: 'Live' }).click();
+  await data.uncheck();
   await expect(rows).toHaveCount(2);
   await expect(rows.nth(1)).toContainText('Real post');
+  await page.getByRole('button', { name: 'Query', exact: true }).click();
+  const query = page.getByRole('region', { name: 'Query', exact: true });
+  await query
+    .getByRole('combobox', { name: 'Collection', exact: true })
+    .click();
+  await page.getByRole('option', { name: 'Posts', exact: true }).click();
+  const results = query.getByRole('region', { name: 'Results', exact: true });
+  await expect(results).toContainText('Real post');
+  await expect(
+    query.getByRole('switch', { name: 'Development data', exact: true }),
+  ).toHaveCount(0);
+  await data.check();
+  await expect(data).toBeChecked();
+  await expect(results.getByRole('row')).toHaveCount(8);
+  await expect(results).not.toContainText('Real post');
+  await data.uncheck();
+  await expect(data).not.toBeChecked();
+  await expect(results.getByRole('row')).toHaveCount(2);
+  await expect(results).toContainText('Real post');
 });

@@ -26,6 +26,7 @@ import {
   saveItem,
   unpublishItem,
 } from '../../../../server/functions';
+import { withLiveEdit } from './live-edit';
 
 export type ProjectCollection = Awaited<
   ReturnType<typeof listCollections>
@@ -122,7 +123,10 @@ export function itemQueryOptions(
 
 /** Any write can change a project's collections and their items. */
 function reloadCollections(client: QueryClient, projectId: string) {
-  return client.invalidateQueries({ queryKey: ['collections', projectId] });
+  return Promise.all([
+    client.invalidateQueries({ queryKey: ['collections', projectId] }),
+    client.invalidateQueries({ queryKey: ['query-preview', projectId] }),
+  ]);
 }
 
 export function createCollectionMutationOptions(projectId: string) {
@@ -162,48 +166,76 @@ export function deleteCollectionMutationOptions(projectId: string) {
 }
 
 export function createItemMutationOptions(projectId: string) {
+  const mutationFn = withLiveEdit(
+    projectId,
+    createItem,
+    (input) => input.data.environment ?? 'live',
+  );
+
   return mutationOptions({
-    mutationFn: createItem,
+    mutationFn,
     onSettled: (_data, _error, _variables, _result, { client }) =>
       reloadCollections(client, projectId),
   });
 }
 
 export function saveItemMutationOptions(projectId: string) {
+  const mutationFn = withLiveEdit(
+    projectId,
+    saveItem,
+    (input) => input.data.environment ?? 'live',
+  );
+
   return mutationOptions({
-    mutationFn: saveItem,
+    mutationFn,
     onSettled: (_data, _error, _variables, _result, { client }) =>
       reloadCollections(client, projectId),
   });
 }
 
 export function publishItemMutationOptions(projectId: string) {
+  const mutationFn = withLiveEdit(projectId, publishItem, () => 'live');
+
   return mutationOptions({
-    mutationFn: publishItem,
+    mutationFn,
     onSettled: (_data, _error, _variables, _result, { client }) =>
       reloadCollections(client, projectId),
   });
 }
 
 export function unpublishItemMutationOptions(projectId: string) {
+  const mutationFn = withLiveEdit(projectId, unpublishItem, () => 'live');
+
   return mutationOptions({
-    mutationFn: unpublishItem,
+    mutationFn,
     onSettled: (_data, _error, _variables, _result, { client }) =>
       reloadCollections(client, projectId),
   });
 }
 
 export function deleteItemMutationOptions(projectId: string) {
+  const mutationFn = withLiveEdit(
+    projectId,
+    deleteItem,
+    (input) => input.data.environment ?? 'live',
+  );
+
   return mutationOptions({
-    mutationFn: deleteItem,
+    mutationFn,
     onSettled: (_data, _error, _variables, _result, { client }) =>
       reloadCollections(client, projectId),
   });
 }
 
 export function deleteItemsMutationOptions(projectId: string) {
+  const mutationFn = withLiveEdit(
+    projectId,
+    deleteItems,
+    (input) => input.data.environment ?? 'live',
+  );
+
   return mutationOptions({
-    mutationFn: deleteItems,
+    mutationFn,
     onSettled: (_data, _error, _variables, _result, { client }) =>
       reloadCollections(client, projectId),
   });

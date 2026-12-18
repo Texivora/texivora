@@ -178,7 +178,7 @@ describe('page documents', () => {
 
     expect(converted.success && converted.notes).toHaveLength(3);
     expect(current).toMatchObject({ success: true, notes: [] });
-    expect(pageDocument.parse(positioned).version).toBe(9);
+    expect(pageDocument.parse(positioned).version).toBe(10);
     expect(readPageDocument({ version: 9, nodes: [] }).success).toBe(false);
   });
 
@@ -206,7 +206,7 @@ describe('page documents', () => {
       ...placedGeometry({ x: 10, y: 20, width: 100, height: 50 }),
     };
     const valid = (nodes: unknown[]) =>
-      currentPageDocument.safeParse({ version: 9, nodes }).success;
+      currentPageDocument.safeParse({ version: 10, nodes }).success;
 
     expect(valid([root, child])).toBe(true);
 
@@ -276,7 +276,7 @@ describe('page documents', () => {
       },
     };
     const valid = (node: unknown) =>
-      currentPageDocument.safeParse({ version: 9, nodes: [node] }).success;
+      currentPageDocument.safeParse({ version: 10, nodes: [node] }).success;
 
     expect(valid(themed)).toBe(true);
     expect(
@@ -288,6 +288,62 @@ describe('page documents', () => {
     expect(
       valid({ ...themed, appearance: { fontFamily: { token: 'tok_x' } } }),
     ).toBe(false);
+  });
+
+  it('links elements to variables from version 10 and reads version 9 pages unchanged', () => {
+    const document = createPageDocument();
+    const root = document.nodes[0]!;
+    const posts = crypto.randomUUID();
+    const title = crypto.randomUUID();
+    const card = {
+      id: 'card',
+      parentId: 'root',
+      type: 'rectangle',
+      layout: root.type === 'rectangle' ? root.layout : undefined,
+      text: '',
+      ...placedGeometry({ x: 0, y: 0, width: 300, height: 200 }),
+    };
+    const heading = {
+      id: 'heading',
+      parentId: 'card',
+      type: 'text',
+      text: 'Title',
+      variant: 'heading',
+      ...placedGeometry({ x: 0, y: 0, width: 200, height: 40 }),
+    };
+    const valid = (nodes: unknown[]) =>
+      currentPageDocument.safeParse({ version: 10, nodes }).success;
+
+    expect(
+      valid([
+        root,
+        { ...card, links: { list: { variable: posts } } },
+        {
+          ...heading,
+          links: {
+            text: [
+              'Read ',
+              { variable: posts, column: title, display: { case: 'upper' } },
+            ],
+          },
+        },
+      ]),
+    ).toBe(true);
+    // The page itself is never a list, and only containers are.
+    expect(
+      valid([{ ...root, links: { list: { variable: posts } } }, card]),
+    ).toBe(false);
+    expect(
+      valid([root, card, { ...heading, links: { list: { variable: posts } } }]),
+    ).toBe(false);
+    expect(
+      valid([
+        root,
+        card,
+        { ...heading, links: { text: [{ variable: 'posts', column: title }] } },
+      ]),
+    ).toBe(false);
+    expect(pageDocument.parse({ ...document, version: 9 }).version).toBe(10);
   });
 
   it('shows library images from version 9 and reads version 8 pages unchanged', () => {
@@ -304,7 +360,7 @@ describe('page documents', () => {
       ...placedGeometry({ x: 0, y: 0, width: 300, height: 200 }),
     };
     const valid = (nodes: unknown[]) =>
-      currentPageDocument.safeParse({ version: 9, nodes }).success;
+      currentPageDocument.safeParse({ version: 10, nodes }).success;
 
     expect(valid([root, image])).toBe(true);
     expect(valid([root, { ...image, alt: '' }])).toBe(true);

@@ -70,6 +70,7 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  TableState,
 } from '@texivora/ui/components/table';
 import { cn } from '@texivora/ui/lib/utils';
 import {
@@ -668,26 +669,6 @@ function ItemRowMenu({
   );
 }
 
-/** A full-width row for loading, empty and error states. */
-function StateRow({
-  columns,
-  children,
-}: {
-  columns: number;
-  children: ReactNode;
-}) {
-  return (
-    <TableRow className='hover:bg-transparent'>
-      <TableCell
-        colSpan={columns}
-        className='h-40 text-center whitespace-normal text-muted-foreground'
-      >
-        {children}
-      </TableCell>
-    </TableRow>
-  );
-}
-
 /** Pages through the items; the page and its size live in the URL. */
 function ItemsPagination({
   table,
@@ -852,21 +833,16 @@ export function ItemsTable({ collection }: { collection: ProjectCollection }) {
     onColumnOrderChange: setColumnOrder,
     onColumnVisibilityChange: setColumnVisibility,
   });
-  const visibleColumns = table.getVisibleLeafColumns().length;
   const rows = table.getRowModel().rows;
 
   function body() {
     if (rows.length === 0 && query.search) {
-      return (
-        <StateRow columns={visibleColumns}>
-          No items match “{query.search}”.
-        </StateRow>
-      );
+      return <TableState>No items match “{query.search}”.</TableState>;
     }
 
     if (rows.length === 0 && (result.data?.total ?? 0) > 0) {
       return (
-        <StateRow columns={visibleColumns}>
+        <TableState>
           <div className='flex flex-col items-center gap-3'>
             <span>This page is empty.</span>
             <Button
@@ -877,25 +853,25 @@ export function ItemsTable({ collection }: { collection: ProjectCollection }) {
               Go to the first page
             </Button>
           </div>
-        </StateRow>
+        </TableState>
       );
     }
 
     if (rows.length === 0 && environment === 'development') {
       return (
-        <StateRow columns={visibleColumns}>
+        <TableState>
           <DevelopmentDataEmpty collection={collection} />
-        </StateRow>
+        </TableState>
       );
     }
 
     if (rows.length === 0) {
       return (
-        <StateRow columns={visibleColumns}>
+        <TableState>
           {canEdit
             ? `No items yet. Add the first item to ${collection.name}.`
             : 'Nothing is published here yet.'}
-        </StateRow>
+        </TableState>
       );
     }
 
@@ -929,26 +905,33 @@ export function ItemsTable({ collection }: { collection: ProjectCollection }) {
 
     if (result.isError && !result.data) {
       return (
-        <Empty role='alert'>
-          <EmptyHeader>
-            <EmptyMedia variant='icon'>
-              <TriangleAlert />
-            </EmptyMedia>
-            <EmptyTitle>The items could not be loaded</EmptyTitle>
-            <EmptyDescription>{errorMessage(result.error)}</EmptyDescription>
-          </EmptyHeader>
-          <Button size='sm' variant='outline' onClick={() => result.refetch()}>
-            Try again
-          </Button>
-        </Empty>
+        <TableState>
+          <Empty role='alert' className='flex-none'>
+            <EmptyHeader>
+              <EmptyMedia variant='icon'>
+                <TriangleAlert />
+              </EmptyMedia>
+              <EmptyTitle>The items could not be loaded</EmptyTitle>
+              <EmptyDescription>{errorMessage(result.error)}</EmptyDescription>
+            </EmptyHeader>
+            <Button
+              size='sm'
+              variant='outline'
+              onClick={() => result.refetch()}
+            >
+              Try again
+            </Button>
+          </Empty>
+        </TableState>
       );
     }
 
     return (
       <>
-        <TableContainer className='min-h-0 flex-1'>
+        <TableContainer className='flex min-h-0 flex-1 flex-col'>
           <Table
             aria-label={`${collection.name} items`}
+            className='shrink-0'
             aria-busy={result.isFetching}
           >
             <TableHeader className='[&_tr]:border-b-0'>
@@ -961,9 +944,10 @@ export function ItemsTable({ collection }: { collection: ProjectCollection }) {
               ))}
             </TableHeader>
             <ReferencedTitles value={result.data.referenced}>
-              <TableBody>{body()}</TableBody>
+              <TableBody>{rows.length > 0 && body()}</TableBody>
             </ReferencedTitles>
           </Table>
+          {rows.length === 0 && body()}
         </TableContainer>
         <ItemsPagination table={table} total={result.data.total} />
       </>

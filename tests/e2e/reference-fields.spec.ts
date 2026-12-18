@@ -43,6 +43,10 @@ test('a post points at a team member, who cannot be deleted while it does', asyn
   await member.getByLabel('Name (required)').fill('Ada Lovelace');
   await member.getByRole('button', { name: 'Save', exact: true }).click();
   await page
+    .getByRole('alertdialog', { name: 'Edit live data?' })
+    .getByRole('button', { name: 'Continue editing live data' })
+    .click();
+  await page
     .getByRole('complementary', { name: 'Ada Lovelace' })
     .getByRole('button', { name: 'Close item' })
     .click();
@@ -82,6 +86,32 @@ test('a post points at a team member, who cannot be deleted while it does', asyn
       .getByRole('row')
       .nth(1),
   ).toContainText('Ada Lovelace');
+
+  // The radial Join option follows a relationship and creates an editable node.
+  await page.getByRole('button', { name: 'Query', exact: true }).click();
+  await page.getByRole('button', { name: 'Maximize query dock' }).click();
+  const query = page.getByRole('region', { name: 'Query', exact: true });
+  await query.getByRole('combobox', { name: 'Collection' }).click();
+  await page.getByRole('option', { name: 'Posts', exact: true }).click();
+  await query.getByRole('button', { name: 'Add step after Source' }).click();
+  const chooser = page.getByRole('menu', { name: 'Choose a query step' });
+  await chooser.getByRole('menuitem', { name: 'Join', exact: true }).hover();
+  const relationships = page.getByRole('menu', {
+    name: 'Choose a relationship',
+  });
+  await relationships.getByRole('menuitem', { name: /Author/ }).click();
+  await expect(chooser).toHaveCount(0);
+  await expect(
+    query.getByRole('complementary', { name: 'Join', exact: true }),
+  ).toBeVisible();
+  await expect(
+    query.getByRole('region', { name: 'Results', exact: true }),
+  ).toContainText('Ada Lovelace');
+  await page.getByRole('button', { name: 'Restore query dock' }).click();
+  await page.getByRole('button', { name: 'Close query dock' }).click();
+  await expect(
+    page.getByRole('region', { name: 'Query workbench' }),
+  ).toHaveCount(0);
 
   // Team members cannot go while Posts point at it.
   await page

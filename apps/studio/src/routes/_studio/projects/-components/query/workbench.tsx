@@ -1,0 +1,121 @@
+import { useHotkey } from '@tanstack/react-hotkeys';
+import {
+  ResizableHandle,
+  ResizablePanel,
+  ResizablePanelGroup,
+  useResizableGroupRef,
+} from '@texivora/ui/components/resizable';
+import { cn } from '@texivora/ui/lib/utils';
+import { animate, useReducedMotion } from 'motion/react';
+import { type ReactNode, useEffect, useRef, useState } from 'react';
+import { hasOpenDialog, studioKeys } from '../../../-utils/keybindings';
+import { useProjectPermission } from '../../-hooks/project-access';
+import { useQueryDock } from '../../-hooks/query-dock';
+import { QueryView } from './query-view';
+import { VariableQueryView } from './variable-query-view';
+
+/** Persistent panels animate through the resizer's own layout API. */
+export function QueryWorkbench({ children }: { children: ReactNode }) {
+  const dock = useQueryDock();
+  const canDesign = useProjectPermission('design');
+  const group = useResizableGroupRef();
+  const reducedMotion = useReducedMotion();
+  const [queryHeight, setQueryHeight] = useState(50);
+  const [present, setPresent] = useState(dock.open);
+  const height = useRef(dock.open ? (dock.full ? 100 : queryHeight) : 0);
+  const [initialLayout] = useState(() => ({
+    'data-content': 100 - height.current,
+    'query-dock': height.current,
+  }));
+  const target = dock.open ? (dock.full ? 100 : queryHeight) : 0;
+
+  useHotkey(
+    studioKeys.queryPanel,
+    () => {
+      if (!hasOpenDialog()) {
+        dock.toggle();
+      }
+    },
+    { enabled: canDesign, ignoreInputs: false, preventDefault: true },
+  );
+
+  useEffect(() => {
+    if (dock.open) {
+      setPresent(true);
+    }
+
+    const animation = animate(height.current, target, {
+      duration: reducedMotion ? 0 : 0.28,
+      ease: [0.22, 1, 0.36, 1],
+      onUpdate: (value) => {
+        height.current = value;
+        group.current?.setLayout({
+          'data-content': 100 - value,
+          'query-dock': value,
+        });
+      },
+      onComplete: () => {
+        if (!dock.open) {
+          setPresent(false);
+        }
+      },
+    });
+
+    return () => animation.stop();
+  }, [dock.open, target, group, reducedMotion]);
+
+  return (
+    <ResizablePanelGroup
+      groupRef={group}
+      orientation='vertical'
+      className='relative min-h-0 flex-1'
+      defaultLayout={initialLayout}
+      onLayoutChanged={(layout, meta) => {
+        const value = layout['query-dock'];
+
+        if (
+          dock.open &&
+          !dock.full &&
+          meta.isUserInteraction &&
+          value !== undefined
+        ) {
+          const bounded = Math.max(20, Math.min(80, value));
+          height.current = value;
+          setQueryHeight(bounded);
+        }
+      }}
+    >
+      <ResizablePanel
+        id='data-content'
+        minSize='0%'
+        inert={dock.full}
+        className='flex min-h-0 flex-col'
+      >
+        {children}
+      </ResizablePanel>
+      <ResizableHandle
+        aria-label='Resize query dock'
+        withHandle
+        disabled={!dock.open || dock.full}
+        className={cn(
+          (!present || dock.full) && 'pointer-events-none invisible',
+        )}
+      />
+      <ResizablePanel
+        id='query-dock'
+        minSize='0%'
+        className='overflow-hidden'
+        inert={!dock.open}
+      >
+        {present && (
+          <section
+            aria-label='Query workbench'
+            className='flex h-full min-h-0 flex-col bg-background'
+          >
+            {dock.variable ? <VariableQueryView /> : <QueryView />}
+          </section>
+        )}
+      </ResizablePanel>
+    </ResizablePanelGroup>
+  );
+}

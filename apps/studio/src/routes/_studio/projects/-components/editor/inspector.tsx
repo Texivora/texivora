@@ -62,6 +62,8 @@ import {
 import { InspectorSection, InspectorSectionTitle } from './inspector-section';
 import { InspectorSelectTrigger } from './inspector-select-trigger';
 import { LayoutInspector } from './layout-inspector';
+import { LinksInspector } from './links/inspector';
+import { PropertyLink } from './links/property';
 import { nodeIcon, shapeIcons } from './node-icons';
 import { NumberInput } from './number-input';
 import { OverrideMarker } from './override-marker';
@@ -671,9 +673,25 @@ export function ElementInspector({
               onChange={onChange}
             />
           )}
+          <LinksInspector
+            key={`links-${node.id}`}
+            node={node}
+            onChange={onChange}
+          />
           {node.type !== 'circle' && node.type !== 'image' && !operation && (
             <InspectorSection>
-              <InspectorSectionTitle>Content</InspectorSectionTitle>
+              <div className='flex min-w-0 items-center gap-2'>
+                <InspectorSectionTitle>Content</InspectorSectionTitle>
+                {!isRoot && (
+                  <PropertyLink
+                    label='Link text'
+                    target='Linked text'
+                    value={node.links?.text?.find(
+                      (part) => typeof part !== 'string',
+                    )}
+                  />
+                )}
+              </div>
               {node.type === 'text' && (
                 <InspectorRow>
                   <InspectorRowLabel>Style</InspectorRowLabel>

@@ -37,3 +37,4 @@ export const getAssetInput = createInput('assets');
 export const getCollectionInput = createInput('collections');
 export const getItemInput = createInput('items');
 export const getQueryInput = createInput('queries');
+export const getVariablesInput = createInput('variables');

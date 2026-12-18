@@ -4,6 +4,7 @@ import {
   collectionSlug,
   itemEnvironment,
   partId,
+  sampleItemAmount,
 } from '@texivora/kernel';
 import { z } from 'zod';
 import { Collections } from '../../services/collections';
@@ -169,10 +170,10 @@ export const items = {
     ),
   sample: define
     .member('collection_items.sample')
-    .input(collectionInput)
-    .run(({ projectId, partId, collectionId }) =>
+    .input(collectionInput.extend({ count: sampleItemAmount }))
+    .run(({ projectId, partId, collectionId, count }) =>
       Collections.use((service) =>
-        service.addSampleItems(projectId, partId, collectionId),
+        service.addSampleItems(projectId, partId, collectionId, count),
       ),
     ),
   copy: define

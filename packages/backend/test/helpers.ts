@@ -17,6 +17,7 @@ import { SiteStorage } from '../src/services/site-storage';
 import { Sites } from '../src/services/sites';
 import { Storage } from '../src/services/storage';
 import { Themes } from '../src/services/themes';
+import { Variables } from '../src/services/variables';
 import { Workspaces } from '../src/services/workspaces';
 
 export {
@@ -61,6 +62,7 @@ function servicesFor(
     Assets.layer,
     Queries.layer,
   ).pipe(
+    Layer.provideMerge(Variables.layer),
     Layer.provideMerge(Collections.layer),
     Layer.provideMerge(Themes.layer),
     Layer.provideMerge(Applications.layer),
@@ -197,6 +199,19 @@ export function createAssets(
     executionId,
     undefined,
     images,
+  );
+}
+
+export function createVariables(
+  db: DatabaseClient,
+  actorId: string,
+  executionId = crypto.randomUUID(),
+) {
+  return promised(
+    Variables.use(Effect.succeed),
+    db,
+    { id: actorId },
+    executionId,
   );
 }
 

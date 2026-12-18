@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { pageAppearance } from './page-appearance';
+import { listLink, textTemplate, valueLink } from './page-links';
 import {
   type PageLength,
   type PositionedPageDocument,
@@ -204,6 +205,14 @@ export const pageNode = z.discriminatedUnion('type', [
       isGroup: z.boolean().optional(),
       /** Makes a group a combined shape: one outline from its shapes. */
       operation: shapeOperation.optional(),
+      /**
+       * Data shown instead of the element's own values: its text, and a
+       * list that repeats its contents for each row.
+       */
+      links: z
+        .object({ text: textTemplate.optional(), list: listLink.optional() })
+        .strict()
+        .optional(),
     })
     .strict(),
   z.object({ ...base, type: z.literal('circle') }).strict(),
@@ -213,6 +222,8 @@ export const pageNode = z.discriminatedUnion('type', [
       type: z.literal('text'),
       text: z.string().max(2000),
       variant: z.enum(['heading', 'paragraph']),
+      /** Text of its own words and values, shown instead of `text`. */
+      links: z.object({ text: textTemplate.optional() }).strict().optional(),
     })
     .strict(),
   z
@@ -224,19 +235,24 @@ export const pageNode = z.discriminatedUnion('type', [
       /** Describes the image for people who cannot see it; empty if decorative. */
       alt: z.string().trim().max(500),
       fit: imageFit,
+      /** An image field's value, and a value for its description. */
+      links: z
+        .object({ image: valueLink.optional(), alt: valueLink.optional() })
+        .strict()
+        .optional(),
     })
     .strict(),
 ]);
 
 /** The page document version Studio saves and releases record. */
-export const pageDocumentVersion = 9;
+export const pageDocumentVersion = 10;
 
 /**
- * A version 9 page document, as Studio saves it. Version 5 added theme token
- * references, version 6 size-class overrides and hidden elements, version 7
- * the switch that turns off adapting to other classes, version 8 a
- * container's content width and version 9 images, so version 4 to 8 pages
- * read unchanged.
+ * A version 10 page document, as Studio saves it. Version 5 added theme
+ * token references, version 6 size-class overrides and hidden elements,
+ * version 7 the switch that turns off adapting to other classes, version 8 a
+ * container's content width, version 9 images and version 10 links to
+ * variables, so version 4 to 9 pages read unchanged.
  */
 export const currentPageDocument = z
   .object({
@@ -277,6 +293,17 @@ export const currentPageDocument = z
     }
 
     for (const node of document.nodes) {
+      if (
+        node.type === 'rectangle' &&
+        node.links?.list &&
+        (node.parentId === null || node.isGroup || node.operation)
+      ) {
+        context.addIssue({
+          code: 'custom',
+          message: 'Only a container inside the page can be a list.',
+        });
+      }
+
       if (node.type === 'rectangle' && node.operation) {
         const children = document.nodes.filter(
           (child) => child.parentId === node.id,
@@ -688,7 +715,7 @@ export function convertPositionedPage(document: PositionedPageDocument) {
   };
 }
 
-// Versions 4 to 8 lack only newer optional fields and element types, so they
+// Versions 4 to 9 lack only newer optional fields and element types, so they
 // need only their version raised.
 const earlierPageDocument = z
   .looseObject({
@@ -698,12 +725,13 @@ const earlierPageDocument = z
       z.literal(6),
       z.literal(7),
       z.literal(8),
+      z.literal(9),
     ]),
   })
   .transform((document) => ({ ...document, version: pageDocumentVersion }))
   .pipe(currentPageDocument);
 
-/** Reads any stored page version as version 9. */
+/** Reads any stored page version as version 10. */
 export const pageDocument = z.union([
   currentPageDocument,
   earlierPageDocument,

@@ -28,6 +28,7 @@ import { zoneName } from '../../-utils/split';
 import { useSplit } from '../split/state';
 import { CanvasViewport } from './canvas/viewport';
 import { OverviewCanvas } from './overview';
+import { PlaceholdersToggle } from './placeholders-toggle';
 import { Shortcut } from './shortcut';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
@@ -207,6 +208,7 @@ export function EditorViews({
               </Tooltip>
             ))}
           </RadioGroup>
+          <PlaceholdersToggle />
           <Select
             value={activeZoom === undefined ? 'fit' : String(activeZoom)}
             onValueChange={(value) =>
@@ -215,9 +217,13 @@ export function EditorViews({
           >
             <SelectTrigger
               aria-label='Canvas zoom'
-              className='ml-auto hidden h-7 w-24 cursor-pointer border-0 text-xs shadow-none md:flex'
+              className='ml-auto hidden h-7 w-16 cursor-pointer border-0 text-xs shadow-none md:flex lg:w-24'
             >
-              <SelectValue />
+              <SelectValue>
+                {activeZoom === undefined
+                  ? 'Fit'
+                  : `${Math.round(activeZoom * 100)}%`}
+              </SelectValue>
             </SelectTrigger>
             <SelectContent>
               <SelectItem value='fit'>Zoom to fit</SelectItem>

@@ -1,4 +1,3 @@
-import { getRouteApi } from '@tanstack/react-router';
 import {
   type FlowStep,
   flowStepId,
@@ -9,9 +8,10 @@ import {
 } from '@texivora/queries';
 import { Button } from '@texivora/ui/components/button';
 import { cn } from '@texivora/ui/lib/utils';
-import { Trash2 } from 'lucide-react';
+import { Minimize2, Trash2 } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { useCollections } from '../../-hooks/collections';
+import { useQueryView } from '../../-hooks/query-view';
 import { ColumnsEditor } from './columns-editor';
 import { useQueryEditor } from './editor';
 import { FilterEditor } from './filter-editor';
@@ -19,8 +19,6 @@ import { GroupEditor } from './group-editor';
 import { LimitEditor } from './limit-editor';
 import { SortEditor } from './sort-editor';
 import { JoinEditor, SourceEditor } from './source-editor';
-
-const queryRoute = getRouteApi('/_studio/projects/$projectId/data/query');
 
 /** The panel beside the chart that edits the selected step. */
 export function StepPanelFrame({
@@ -30,7 +28,7 @@ export function StepPanelFrame({
   return (
     <aside
       className={cn(
-        'flex w-[22rem] max-w-[50%] shrink-0 flex-col gap-4 overflow-auto border-l p-4',
+        'nodrag nopan nowheel flex w-full min-w-0 flex-col gap-4 bg-card p-4 text-foreground',
         className,
       )}
       {...props}
@@ -66,8 +64,8 @@ function StepFields({ step }: { step: FlowStep }) {
 export function StepPanel() {
   const editor = useQueryEditor();
   const collections = useCollections();
-  const { step: selected } = queryRoute.useSearch();
-  const navigate = queryRoute.useNavigate();
+  const view = useQueryView();
+  const selected = view.step;
   const flow = editor.flow;
   const step = flow
     ? flowSteps(flow).find((candidate) => flowStepId(candidate) === selected)
@@ -80,10 +78,22 @@ export function StepPanel() {
   if (!step) {
     return (
       <StepPanelFrame aria-label='Result'>
-        <h3 className='text-sm font-semibold'>Result</h3>
+        <header className='flex items-center gap-2'>
+          <h3 className='text-sm font-semibold'>Result</h3>
+          <Button
+            type='button'
+            size='icon-xs'
+            variant='ghost'
+            aria-label='Collapse query node'
+            className='ml-auto'
+            onClick={() => view.change({ step: undefined })}
+          >
+            <Minimize2 />
+          </Button>
+        </header>
         <p className='text-sm'>{resultWords(flow, collections)}</p>
         <p className='text-sm text-muted-foreground'>
-          Select a step to change it. Its rows show below.
+          Select a step to change it. Its rows show beside the query.
         </p>
       </StepPanelFrame>
     );
@@ -95,24 +105,36 @@ export function StepPanel() {
 
   return (
     <StepPanelFrame aria-label={stepTitle(step)}>
-      <header className='flex items-center gap-2'>
+      <header className='sticky top-0 z-10 flex items-center gap-2 bg-card'>
         <h3 className='text-sm font-semibold'>{stepTitle(step)}</h3>
-        {step.kind !== 'source' && (
+        <div
+          className='ml-auto flex items-center gap-1'
+          aria-label='Query node actions'
+        >
           <Button
-            size='sm'
+            type='button'
+            size='icon-xs'
             variant='ghost'
-            className='ml-auto cursor-pointer text-muted-foreground'
-            onClick={() => {
-              editor.editFlow(removeStep(flow, step));
-              void navigate({
-                search: (previous) => ({ ...previous, step: undefined }),
-              });
-            }}
+            aria-label='Collapse query node'
+            onClick={() => view.change({ step: undefined })}
           >
-            <Trash2 className='size-4' />
-            Remove
+            <Minimize2 />
           </Button>
-        )}
+          {step.kind !== 'source' && (
+            <Button
+              size='sm'
+              variant='ghost'
+              className='cursor-pointer text-muted-foreground'
+              onClick={() => {
+                editor.editFlow(removeStep(flow, step));
+                view.change({ step: undefined });
+              }}
+            >
+              <Trash2 className='size-4' />
+              Remove
+            </Button>
+          )}
+        </div>
       </header>
       {problem && (
         <p role='alert' className='text-sm text-destructive'>

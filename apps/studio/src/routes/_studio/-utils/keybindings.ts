@@ -58,6 +58,7 @@ export const {
     selectAll: 'Mod+A',
     share: 'Mod+Shift+S',
     publish: 'Mod+Alt+P',
+    queryPanel: 'Mod+J',
     zoomIn: 'Mod+=',
     zoomOut: 'Mod+-',
     inspector: 'Mod+Alt+B',
@@ -83,6 +84,7 @@ export const {
       { label: 'Toggle navigation sidebar', key: 'sidebar' },
     ],
     Project: [
+      { label: 'Toggle query panel in Data', key: 'queryPanel' },
       { label: 'Share project', key: 'share' },
       { label: 'Open publishing', key: 'publish' },
     ],

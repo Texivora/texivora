@@ -179,6 +179,7 @@ function CompanionEditor({
         onSelect={(id) => onFocus(id)}
         label={label}
         scope={`page-editor-${initialPage.id}`}
+        dataPage={{ id: initialPage.id, partId: initialPage.partId }}
         onCreate={(parentId, type, box, index) => {
           const result = addElement(document, parentId, type, box, index);
           update(result.document, result.id);

@@ -74,6 +74,11 @@ export function openParts<TPart extends ProjectPart>(parts: TPart[]) {
   return partQueries.on(parts)('where open');
 }
 
+/** The project's open apps, which have pages, Web apps first. */
+export function openApps<TPart extends ProjectPart>(parts: TPart[]) {
+  return partQueries.on(sortParts(parts))('where open and app');
+}
+
 /** Parts in a fixed order, apps first, whatever order they were added in. */
 export function sortParts<TPart extends ProjectPart>(parts: TPart[]) {
   return [...parts].sort(

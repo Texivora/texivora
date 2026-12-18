@@ -1,5 +1,13 @@
 import { Button } from '@texivora/ui/components/button';
 import { Input } from '@texivora/ui/components/input';
+import {
+  SidebarContent,
+  SidebarFooter,
+  SidebarGroup,
+  SidebarMenu,
+  SidebarMenuButton,
+  SidebarMenuItem,
+} from '@texivora/ui/components/sidebar';
 import { Skeleton } from '@texivora/ui/components/skeleton';
 import { cn } from '@texivora/ui/lib/utils';
 import {
@@ -7,23 +15,19 @@ import {
   ChevronRight,
   ChevronsUpDown,
   Columns3,
+  PanelBottomOpen,
   Plus,
   Search,
+  Workflow,
 } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { useProjectPermission } from '../../-hooks/project-access';
-import {
-  ProjectPane,
-  ProjectPaneContent,
-  ProjectPaneTitle,
-  ProjectPaneToolbar,
-} from '../pane';
+import { ProjectPane, ProjectPaneContent } from '../pane';
 import {
   CollectionActions,
   CollectionBody,
   CollectionHeader,
   CollectionNav,
-  CollectionNavList,
   CollectionView,
   DataLayout,
   ItemsArea,
@@ -135,24 +139,40 @@ export function DataSkeleton() {
   return (
     <DataLayout role='status' aria-label='Loading collections'>
       <CollectionNav>
-        <CollectionNavList>
-          {skeletonCollections.map((width) => (
-            <li key={width} className='flex h-8 items-center gap-2 px-3'>
-              <Skeleton className='size-4' />
-              <Skeleton className={cn('h-4', width)} />
-            </li>
-          ))}
-        </CollectionNavList>
+        <SidebarContent>
+          <SidebarGroup>
+            <SidebarMenu>
+              {skeletonCollections.map((width) => (
+                <SidebarMenuItem
+                  key={width}
+                  className='flex h-8 items-center gap-2 px-3'
+                >
+                  <Skeleton className='size-4' />
+                  <Skeleton className={cn('h-4', width)} />
+                </SidebarMenuItem>
+              ))}
+            </SidebarMenu>
+            {canDesign && (
+              <Button
+                disabled
+                size='sm'
+                variant='ghost'
+                className='justify-start text-muted-foreground'
+              >
+                <Plus className='size-4' />
+                New collection
+              </Button>
+            )}
+          </SidebarGroup>
+        </SidebarContent>
         {canDesign && (
-          <Button
-            disabled
-            size='sm'
-            variant='ghost'
-            className='justify-start text-muted-foreground'
-          >
-            <Plus className='size-4' />
-            New collection
-          </Button>
+          <SidebarFooter className='h-14 shrink-0 justify-center border-t'>
+            <SidebarMenuButton disabled>
+              <Workflow />
+              Query
+              <PanelBottomOpen className='ml-auto' />
+            </SidebarMenuButton>
+          </SidebarFooter>
         )}
       </CollectionNav>
       <CollectionView>
@@ -182,9 +202,6 @@ export function DataSkeleton() {
 export function DataPaneSkeleton() {
   return (
     <ProjectPane>
-      <ProjectPaneToolbar>
-        <ProjectPaneTitle>Data</ProjectPaneTitle>
-      </ProjectPaneToolbar>
       <ProjectPaneContent>
         <DataSkeleton />
       </ProjectPaneContent>

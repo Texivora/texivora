@@ -10,11 +10,14 @@ import {
   TableHead,
   TableHeader,
   TableRow,
+  TableState,
 } from '@texivora/ui/components/table';
 import { cn } from '@texivora/ui/lib/utils';
 import { TriangleAlert } from 'lucide-react';
 import type { ComponentProps } from 'react';
+import { useItemEnvironment } from '../../-hooks/item-environment';
 import { useQueryEditor } from './editor';
+import { InputSource } from './input-source';
 
 const rowFormat = new Intl.NumberFormat('en-US');
 
@@ -82,6 +85,7 @@ function ParameterInputs() {
             editor.setValue(parameter.name, event.currentTarget.value)
           }
         />
+        <InputSource name={parameter.name} />
       </div>
     );
   });
@@ -92,6 +96,7 @@ function ParameterInputs() {
  * step. Through an error the last rows that ran stay, below what went wrong.
  */
 export function QueryResults() {
+  const environment = useItemEnvironment();
   const editor = useQueryEditor();
   const result = editor.result;
 
@@ -116,7 +121,7 @@ export function QueryResults() {
           <ParameterInputs />
         </div>
       </ResultsBar>
-      {editor.failure && (
+      {editor.failure && result && (
         <p
           role='alert'
           className='flex shrink-0 items-start gap-2 border-b bg-destructive/5 px-4 py-2 text-sm text-destructive'
@@ -134,8 +139,8 @@ export function QueryResults() {
         </p>
       )}
       {result ? (
-        <TableContainer className='min-h-0 flex-1'>
-          <Table>
+        <TableContainer className='flex min-h-0 flex-1 flex-col'>
+          <Table className='shrink-0'>
             <TableHeader className='sticky top-0 bg-background'>
               <TableRow>
                 {result.columns.map((column) => (
@@ -165,13 +170,17 @@ export function QueryResults() {
               ))}
             </TableBody>
           </Table>
+          {result.rows.length === 0 && (
+            <TableState>No rows match this query.</TableState>
+          )}
         </TableContainer>
       ) : (
-        <p className='p-4 text-sm text-muted-foreground'>
-          {editor.sql.trim() === ''
-            ? 'Rows from development data show here.'
-            : 'No rows yet.'}
-        </p>
+        <TableState role={editor.failure ? 'alert' : 'status'}>
+          {editor.failure ??
+            (editor.sql.trim() === ''
+              ? `Rows from ${environment} data show here.`
+              : 'No rows yet.')}
+        </TableState>
       )}
     </section>
   );

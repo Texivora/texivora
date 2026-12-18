@@ -1,5 +1,5 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
-import { getRouteApi, Link, useMatch, useParams } from '@tanstack/react-router';
+import { getRouteApi, Link, useParams } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import {
   Empty,
@@ -34,8 +34,9 @@ import {
   DataLayout,
   ItemsArea,
 } from '../../-components/data/layout';
+import { LiveEditDialog } from '../../-components/data/live-edit-dialog';
 import { DataSkeleton } from '../../-components/data/skeletons';
-import { QueryView } from '../../-components/query/query-view';
+import { QueryWorkbench } from '../../-components/query/workbench';
 import { useBackendPart } from '../../-hooks/backend-part';
 import {
   useCanEditItems,
@@ -130,10 +131,6 @@ function Collections() {
     collectionsQueryOptions(projectId, backend?.id ?? ''),
   );
   const { shown, missing } = useShownCollection(collections);
-  const querying = useMatch({
-    from: '/_studio/projects/$projectId/data/query',
-    shouldThrow: false,
-  });
 
   return (
     <>
@@ -160,31 +157,28 @@ function Collections() {
           )}
         </PaneEmpty>
       ) : (
-        <DataLayout>
-          <CollectionMenu
-            collections={collections}
-            shown={querying ? undefined : shown}
-          />
-          {querying && <QueryView />}
-          {!querying && shown && (
-            <CollectionItems key={shown.id} collection={shown} />
-          )}
-          {!querying && missing && (
-            <PaneEmpty
-              icon={<SearchX />}
-              title='Collection not found'
-              description='It may have been deleted, or the link is wrong.'
-            >
-              <Button asChild size='sm' variant='outline'>
-                <Link to='/projects/$projectId/data' params={{ projectId }}>
-                  Show all collections
-                </Link>
-              </Button>
-            </PaneEmpty>
-          )}
-        </DataLayout>
+        <QueryWorkbench>
+          <DataLayout>
+            <CollectionMenu collections={collections} shown={shown} />
+            {shown && <CollectionItems key={shown.id} collection={shown} />}
+            {missing && (
+              <PaneEmpty
+                icon={<SearchX />}
+                title='Collection not found'
+                description='It may have been deleted, or the link is wrong.'
+              >
+                <Button asChild size='sm' variant='outline'>
+                  <Link to='/projects/$projectId/data' params={{ projectId }}>
+                    Show all collections
+                  </Link>
+                </Button>
+              </PaneEmpty>
+            )}
+          </DataLayout>
+        </QueryWorkbench>
       )}
       <CollectionDialog collection={shown} />
+      <LiveEditDialog />
     </>
   );
 }
@@ -275,5 +269,6 @@ export const DataPane = createResourceLayout({
   resource: 'data',
   name: 'DataPane',
   title: 'Data',
+  toolbar: false,
   subject: 'collections',
 });

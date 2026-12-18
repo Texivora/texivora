@@ -382,6 +382,52 @@ export const themeRevisions = sqliteTable(
   ],
 );
 
+/**
+ * The current revision of a project's variables document. A project
+ * without a row has no variables yet; its first save adds the row.
+ */
+export const projectVariables = sqliteTable(
+  'project_variables',
+  {
+    applicationId: text('application_id')
+      .primaryKey()
+      .references(() => applications.id),
+    revision: integer().notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [
+    check('project_variables_revision_positive', sql`${table.revision} > 0`),
+  ],
+);
+
+/**
+ * Every saved variables document. Revisions are never changed after
+ * saving, so a release can name the one it was published with.
+ */
+export const variableRevisions = sqliteTable(
+  'variable_revisions',
+  {
+    applicationId: text('application_id')
+      .notNull()
+      .references(() => projectVariables.applicationId),
+    revision: integer().notNull(),
+    document: text().notNull(),
+    actorId: text('actor_id')
+      .notNull()
+      .references(() => user.id),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [
+    primaryKey({ columns: [table.applicationId, table.revision] }),
+    check('variable_revision_positive', sql`${table.revision} > 0`),
+    check('variable_document_json', sql`json_valid(${table.document})`),
+  ],
+);
+
 /** An immutable published snapshot of an app's pages for one target. */
 /**
  * An image in a project's asset library. The bytes live in private storage

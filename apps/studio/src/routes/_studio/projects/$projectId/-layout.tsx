@@ -38,6 +38,7 @@ export const {
     /** What the screen shows, for its loading and error messages. */
     subject: z.string(),
     actions: reactNode().optional(),
+    toolbar: z.boolean().default(true),
   },
   composables: (create) => ({
     Pane: create({
@@ -91,17 +92,27 @@ export const PaneEmpty = createReusable({
 export const paneState = createRenderState({
   state: 'Pane',
   props: {
-    include: { title: 'optional', subject: 'optional', actions: 'optional' },
+    include: {
+      title: 'optional',
+      subject: 'optional',
+      actions: 'optional',
+      toolbar: 'optional',
+    },
   },
-  render: function PaneRender({ children, title, actions }, { composables }) {
+  render: function PaneRender(
+    { children, title, actions, toolbar },
+    { composables },
+  ) {
     return (
       <composables.Pane>
-        <composables.Toolbar>
-          <composables.Title>{title}</composables.Title>
-          <composables.Actions renderIf={actions}>
-            {actions}
-          </composables.Actions>
-        </composables.Toolbar>
+        {toolbar !== false && (
+          <composables.Toolbar>
+            <composables.Title>{title}</composables.Title>
+            <composables.Actions renderIf={actions}>
+              {actions}
+            </composables.Actions>
+          </composables.Toolbar>
+        )}
         <composables.Content>{children}</composables.Content>
       </composables.Pane>
     );

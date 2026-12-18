@@ -2,6 +2,24 @@ import { expect, type Locator, type Page } from '@playwright/test';
 import { browserAccount } from '../../scripts/browser-account.mjs';
 import { studioOrigin as origin } from '../../scripts/browser-config.mjs';
 
+/** Adds a graph step through the same icon chooser used by pointer and keyboard. */
+export async function addQueryStep(
+  page: Page,
+  chart: Locator,
+  after: string,
+  kind: string,
+) {
+  await chart
+    .getByRole('button', { name: `Add step after ${after}`, exact: true })
+    .click();
+  const chooser = page.getByRole('menu', {
+    name: 'Choose a query step',
+    exact: true,
+  });
+  await chooser.getByRole('menuitem', { name: kind, exact: true }).click();
+  await expect(chooser).toHaveCount(0);
+}
+
 // Wait for Studio itself, independently of optional lazy development tools.
 export async function waitForHydration(page: Page) {
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true', {

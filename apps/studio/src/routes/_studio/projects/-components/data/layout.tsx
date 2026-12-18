@@ -1,5 +1,6 @@
+import { Sidebar, SidebarProvider } from '@texivora/ui/components/sidebar';
 import { cn } from '@texivora/ui/lib/utils';
-import type { ComponentProps } from 'react';
+import type { ComponentProps, CSSProperties } from 'react';
 
 /** Collections on the left, the chosen collection's items beside them. */
 export function DataLayout({ className, ...props }: ComponentProps<'div'>) {
@@ -16,21 +17,19 @@ export function DataLayout({ className, ...props }: ComponentProps<'div'>) {
 
 export function CollectionNav({ className, ...props }: ComponentProps<'nav'>) {
   return (
-    <nav
-      className={cn(
-        'flex min-h-0 flex-col gap-1 overflow-auto border-r p-3',
-        className,
-      )}
-      {...props}
-    />
+    <SidebarProvider
+      keyboardShortcut={false}
+      className='min-h-0 overflow-hidden'
+      style={{ '--sidebar-width': '14rem' } as CSSProperties}
+    >
+      <Sidebar collapsible='none' className='min-h-0 border-r bg-background'>
+        <nav
+          className={cn('flex min-h-0 flex-1 flex-col', className)}
+          {...props}
+        />
+      </Sidebar>
+    </SidebarProvider>
   );
-}
-
-export function CollectionNavList({
-  className,
-  ...props
-}: ComponentProps<'ul'>) {
-  return <ul className={cn('flex flex-col gap-0.5', className)} {...props} />;
 }
 
 export function CollectionView({

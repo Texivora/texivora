@@ -95,6 +95,14 @@ export function useSplit(projectId: string) {
       }).href;
     }
 
+    if (resource.kind === 'variable') {
+      return router.buildLocation({
+        to: '/projects/$projectId/data/variables/$variableId',
+        params: { projectId, variableId: resource.variable },
+        search: split,
+      }).href;
+    }
+
     if (resource.kind === 'page') {
       return router.buildLocation({
         to: '/projects/$projectId/apps/$partId/pages/$pageId',

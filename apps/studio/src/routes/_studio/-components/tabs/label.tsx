@@ -8,6 +8,7 @@ import {
   LayoutGrid,
   Palette,
   Table2,
+  Variable,
   Workflow,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
@@ -31,6 +32,10 @@ import {
   allReleases,
   releasesQueryOptions,
 } from '../../projects/-utils/releases';
+import {
+  type SavedVariables,
+  variablesQueryOptions,
+} from '../../projects/-utils/variables';
 import { WorkspaceAvatar } from '../navigation/workspace-avatar';
 import { ApplicationIcon } from '../projects/icon';
 import { type TabResource, tabResource } from './location';
@@ -102,12 +107,21 @@ function getMetaData(options: {
   pages: Awaited<ReturnType<typeof listPages>> | undefined;
   releases: Awaited<ReturnType<typeof listReleases>>['releases'] | undefined;
   collections: ProjectCollection[] | undefined;
+  variables: SavedVariables | undefined;
   part: Project['parts'][number] | undefined;
   project: Project | undefined;
   workspace: Workspace | undefined;
 }) {
-  const { resource, pages, releases, collections, part, project, workspace } =
-    options;
+  const {
+    resource,
+    pages,
+    releases,
+    collections,
+    variables,
+    part,
+    project,
+    workspace,
+  } = options;
   const { kind } = resource;
   const app = part ? partNames[part.kind] : undefined;
   const appDescription = part?.name ?? app ?? 'an app';
@@ -168,6 +182,16 @@ function getMetaData(options: {
         title: collection?.name ?? 'Data',
         description: collection ? 'Collection' : 'Project collections',
         icon: <Table2 className='size-3.5 shrink-0' />,
+      };
+    }
+
+    case 'variable': {
+      return {
+        title: variables?.variables.variables.find(
+          ({ id }) => id === resource.variableId,
+        )?.name,
+        description: 'Variable query',
+        icon: <Variable className='size-3.5 shrink-0' />,
       };
     }
 
@@ -260,6 +284,17 @@ export function useResourceLabels(hrefs: string[]): ResourceLabel[] {
       };
     }),
   });
+  // Projects with a tab on a variable's query, which is named after it.
+  const variableProjects = [
+    ...new Set(
+      resources.flatMap((resource) =>
+        resource.kind === 'variable' ? [resource.projectId] : [],
+      ),
+    ),
+  ];
+  const variables = useQueries({
+    queries: variableProjects.map(variablesQueryOptions),
+  });
   const pages = useQueries({
     queries: pageParts.map((key) => {
       const [projectId = '', partId = ''] = key.split('/');
@@ -296,6 +331,7 @@ export function useResourceLabels(hrefs: string[]): ResourceLabel[] {
       releases: releases[releaseParts.indexOf(key ?? '')]?.data?.releases,
       collections:
         collections[collectionProjects.indexOf(projectId ?? '')]?.data,
+      variables: variables[variableProjects.indexOf(projectId ?? '')]?.data,
       part,
       project,
       workspace,

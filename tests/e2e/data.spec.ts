@@ -53,12 +53,26 @@ test('an owner creates a collection, writes items and publishes one', async ({
   let sheet = page.getByRole('complementary', { name: 'New Posts item' });
   await sheet.getByLabel('Summary').fill('No title yet');
   await sheet.getByRole('button', { name: 'Save and publish' }).click();
+  const liveConfirmation = page.getByRole('alertdialog', {
+    name: 'Edit live data?',
+  });
+  await expect(liveConfirmation).toBeVisible();
+  await liveConfirmation
+    .getByRole('button', { name: 'Cancel', exact: true })
+    .click();
+  await expect(sheet).toBeVisible();
+  await expect(posts.getByText(/^No items yet/)).toBeVisible();
+  await sheet.getByRole('button', { name: 'Save and publish' }).click();
+  await liveConfirmation
+    .getByRole('button', { name: 'Continue editing live data' })
+    .click();
   sheet = page.getByRole('complementary', { name: 'Untitled' });
   await expect(sheet.getByRole('alert')).toHaveText(
     'Fill in Title before publishing this item.',
   );
   await sheet.getByLabel('Title (required)').fill('Hello world');
   await sheet.getByRole('button', { name: 'Save and publish' }).click();
+  await expect(liveConfirmation).toHaveCount(0);
   sheet = page.getByRole('complementary', { name: 'Hello world' });
   await expect(sheet.getByText('Published', { exact: true })).toBeVisible();
   await expect(sheet.getByText('/hello-world', { exact: true })).toBeVisible();
@@ -100,7 +114,7 @@ test('an owner creates a collection, writes items and publishes one', async ({
   await expect(page).toHaveURL(/q=hello/);
   await expect(rows).toHaveCount(2);
   await posts.getByRole('searchbox', { name: 'Search Posts' }).fill('nothing');
-  await expect(table.getByText('No items match “nothing”.')).toBeVisible();
+  await expect(posts.getByText('No items match “nothing”.')).toBeVisible();
   await posts.getByRole('searchbox', { name: 'Search Posts' }).fill('');
   await expect(rows).toHaveCount(3);
 

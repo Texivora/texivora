@@ -6,13 +6,26 @@ import {
   showProjectTools,
 } from './helpers';
 
-async function addItem(page: Page, title: string, summary: string) {
+async function addItem(
+  page: Page,
+  title: string,
+  summary: string,
+  confirmLive = false,
+) {
   const posts = page.getByRole('region', { name: 'Posts' });
   await posts.getByRole('link', { name: 'New item' }).click();
   const sheet = page.getByRole('complementary', { name: 'New Posts item' });
   await sheet.getByLabel('Title (required)').fill(title);
   await sheet.getByLabel('Summary').fill(summary);
   await sheet.getByRole('button', { name: 'Save', exact: true }).click();
+
+  if (confirmLive) {
+    await page
+      .getByRole('alertdialog', { name: 'Edit live data?' })
+      .getByRole('button', { name: 'Continue editing live data' })
+      .click();
+  }
+
   await page
     .getByRole('complementary', { name: title })
     .getByRole('button', { name: 'Close item' })
@@ -41,7 +54,7 @@ test('a designer changes, removes, restores and erases a field', async ({
     .getByRole('button', { name: 'Create collection' })
     .click();
 
-  await addItem(page, 'First', '12');
+  await addItem(page, 'First', '12', true);
   await addItem(page, 'Second', 'about 5');
   const posts = page.getByRole('region', { name: 'Posts' });
   const table = posts.getByRole('table', { name: 'Posts items' });

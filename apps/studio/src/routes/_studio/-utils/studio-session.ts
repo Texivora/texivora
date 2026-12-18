@@ -1,4 +1,8 @@
-import { type ProjectTheme, pageDocument } from '@texivora/kernel';
+import {
+  type ProjectTheme,
+  pageDocument,
+  variableInput,
+} from '@texivora/kernel';
 import { useSyncExternalStore } from 'react';
 import { z } from 'zod';
 import { onAccountCleared } from '../../../lib/account';
@@ -74,13 +78,28 @@ const themeDraft = z.object({
   /** The saved revision the draft started from. */
   revision: z.number(),
 });
+/**
+ * A variable's query being edited: the SQL as written and the SQL applied,
+ * which canvases show. Saving stores it in the project's variables.
+ */
+const variableDraft = z.object({
+  sql: z.string(),
+  applied: z.string(),
+  /** The saved source this edit started from, for concurrent-edit checks. */
+  baseline: z.string().optional(),
+  /** Where each parameter of the query gets its value, by name. */
+  inputs: z.record(z.string(), variableInput).optional(),
+});
 const projectSession = z.object({
+  liveEditing: z.boolean().optional(),
   sidebar: z.boolean().optional(),
   /**
    * Unsaved theme changes. Canvases in every pane show them. A draft that
    * no longer validates is dropped instead of the whole session.
    */
   theme: themeDraft.optional().catch(undefined),
+  /** Unsaved variable queries, by variable ID. */
+  variables: z.record(z.string(), variableDraft).optional().catch(undefined),
   pages: z.record(z.string(), pageSession).default({}),
   /** The zoom of each split pane, by Studio tab and pane position. */
   paneZoom: z.record(z.string(), zoom).optional(),
@@ -91,6 +110,7 @@ const studioSession = z.object({
 
 export type PageDraft = z.infer<typeof pageDraft>;
 export type ThemeDraft = z.infer<typeof themeDraft>;
+export type VariableDraft = z.infer<typeof variableDraft>;
 export type PageSession = z.infer<typeof pageSession>;
 export type ProjectSession = z.infer<typeof projectSession>;
 type StudioSession = z.infer<typeof studioSession>;
@@ -236,6 +256,22 @@ export function updateThemeDraft(
   );
 }
 
+/** Keeps or, with undefined, forgets a variable's unsaved query. */
+export function updateVariableDraft(
+  projectId: string,
+  variableId: string,
+  draft: VariableDraft | undefined,
+) {
+  updateProjectSession(projectId, (project) => {
+    const { [variableId]: _previous, ...variables } = project.variables ?? {};
+
+    return {
+      ...project,
+      variables: draft ? { ...variables, [variableId]: draft } : variables,
+    };
+  });
+}
+
 /** Forgets a project's unsaved drafts and selections, as closing it does. */
 export function forgetProject(projectId: string) {
   const session = read();
@@ -250,8 +286,9 @@ export function forgetAllProjects() {
 }
 
 /**
- * Every page of every project with unsaved changes, as `project/page`, and
- * every unsaved theme, as `project/theme`.
+ * Every page of every project with unsaved changes, as `project/page`,
+ * every unsaved theme, as `project/theme`, and every unsaved variable
+ * query, as `project/variables/variable`.
  */
 export function draftKeys() {
   return Object.entries(read().projects).flatMap(([projectId, project]) => [
@@ -259,7 +296,15 @@ export function draftKeys() {
       .filter(([, page]) => page.draft)
       .map(([pageId]) => `${projectId}/${pageId}`),
     ...(project.theme ? [themeDraftKey(projectId)] : []),
+    ...Object.keys(project.variables ?? {}).map((variableId) =>
+      variableDraftKey(projectId, variableId),
+    ),
   ]);
+}
+
+/** The draft key of a variable's unsaved query. */
+export function variableDraftKey(projectId: string, variableId: string) {
+  return `${projectId}/variables/${variableId}`;
 }
 
 /** The draft key of a project's unsaved theme. */
