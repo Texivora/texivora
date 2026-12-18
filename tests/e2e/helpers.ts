@@ -28,11 +28,16 @@ export async function waitForHydration(page: Page) {
 }
 
 // Seed feature-test accounts; signUpWithForm exercises the real signup flow.
-export async function createAccount(page: Page, email: string, name: string) {
+export async function createAccount(
+  page: Page,
+  email: string,
+  name: string,
+  options?: { autosave?: boolean },
+) {
   await page.context().addCookies([
     {
       name: 'better-auth.session_token',
-      value: await browserAccount(email, name),
+      value: await browserAccount(email, name, options),
       url: origin,
       httpOnly: true,
       sameSite: 'Lax',
