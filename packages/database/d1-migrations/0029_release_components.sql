@@ -1,0 +1,1 @@
+ALTER TABLE `project_releases` ADD `component_revision` integer;

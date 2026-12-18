@@ -18,11 +18,11 @@ import {
   nodeLinks,
   type PageDocument,
 } from '@texivora/kernel';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, not, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { Actor } from './actor';
 import { Applications } from './applications';
-import { autosaveOf, publishedSince } from './autosaves';
+import { autosaveOf, componentsReleased } from './autosaves';
 import { Database } from './database';
 import { Execution } from './execution';
 import { parseInput } from './input';
@@ -132,7 +132,7 @@ const makeComponents = Effect.gen(function* () {
         .select({
           actorId: componentRevisions.actorId,
           autosaveStartedAt: componentRevisions.autosaveStartedAt,
-          published: publishedSince('component_revisions', projectId),
+          published: componentsReleased(projectId, expectedRevision),
         })
         .from(componentRevisions)
         .where(
@@ -166,14 +166,14 @@ const makeComponents = Effect.gen(function* () {
           }),
           // A run of autosaves keeps one revision and one audit event.
           run.replaces
-            ? db
-                .delete(componentRevisions)
-                .where(
-                  and(
-                    eq(componentRevisions.applicationId, projectId),
-                    eq(componentRevisions.revision, expectedRevision),
-                  ),
-                )
+            ? db.delete(componentRevisions).where(
+                and(
+                  eq(componentRevisions.applicationId, projectId),
+                  eq(componentRevisions.revision, expectedRevision),
+                  // Unless it was published since it was read above.
+                  not(componentsReleased(projectId, expectedRevision)),
+                ),
+              )
             : db.insert(auditEvents).values({
                 id: crypto.randomUUID(),
                 actorId: actor.id,

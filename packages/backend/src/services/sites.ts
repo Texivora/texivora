@@ -10,12 +10,14 @@ import {
 } from '@texivora/database/schema';
 import {
   AccessDeniedError,
+  AutosavesPendingError,
   baseSizeClass,
   expandCopies,
   ImageMissingError,
   InvalidPageLinkError,
   missingTokens,
   PlatformError,
+  PublishConflictError,
   pageAssetIds,
   pageDocument,
   pageDocumentVersion,
@@ -37,6 +39,7 @@ import { strToU8, zipSync } from 'fflate';
 import { StorageError } from '../errors';
 import { Actor } from './actor';
 import { Applications } from './applications';
+import { autosavesPending } from './autosaves';
 import { Components } from './components';
 import { Database } from './database';
 import { Execution } from './execution';
@@ -152,7 +155,7 @@ const makeSites = Effect.gen(function* () {
       )
       .pipe(Effect.map((rows) => rows.length > 0));
 
-  const publish = Effect.fnUntraced(function* (
+  const publishOnce = Effect.fnUntraced(function* (
     projectId: string,
     partId: string,
     input: { siteSlug?: unknown; autoPublish?: boolean | undefined },
@@ -179,6 +182,27 @@ const makeSites = Effect.gen(function* () {
     if (yield* slugTaken(slug, target.id)) {
       return yield* Effect.fail(new SiteSlugTakenError(undefined));
     }
+
+    const pending = autosavesPending(projectId, target.partId, target.id);
+    // Only a person publishes autosaved edits, which may be half done.
+    const refuseAutosaves = Effect.gen(function* () {
+      if (!options.automatic) {
+        return;
+      }
+
+      const [state] = yield* database.query(() =>
+        db
+          .select({ pending })
+          .from(partTargets)
+          .where(eq(partTargets.id, target.id)),
+      );
+
+      if (state?.pending) {
+        return yield* Effect.fail(new AutosavesPendingError(undefined));
+      }
+    });
+
+    yield* refuseAutosaves;
 
     // Saved revisions only: drafts never reach a release.
     const rows = yield* database.query(() =>
@@ -352,6 +376,16 @@ const makeSites = Effect.gen(function* () {
       { concurrency: 4 },
     );
 
+    const contents = JSON.stringify(
+      pages.map((page) => ({
+        pageId: page.id,
+        revision: page.revision,
+        slug: page.assigned,
+      })),
+    );
+    // An autosave while this was uploading may have replaced a revision
+    // this was built from.
+    const revisionsExist = sql`(NOT EXISTS (SELECT 1 FROM json_each(${contents}) page WHERE NOT EXISTS (SELECT 1 FROM page_revisions WHERE page_id = json_extract(page.value, '$.pageId') AND revision = json_extract(page.value, '$.revision'))) AND (${saved.revision} = 0 OR EXISTS (SELECT 1 FROM component_revisions WHERE application_id = ${projectId} AND revision = ${saved.revision})))`;
     const pinned = pages.filter((page) => page.isNew);
     const unpinned = pages.filter((page) => page.unpin);
     const [, release] = yield* database
@@ -360,13 +394,13 @@ const makeSites = Effect.gen(function* () {
           // A rollback or unpublish while this was uploading turned auto
           // publish off, and wins.
           options.automatic
-            ? sql` AND EXISTS (SELECT 1 FROM part_targets WHERE id = ${target.id} AND auto_publish = 1 AND live_release_id IS NOT NULL)`
+            ? sql` AND EXISTS (SELECT 1 FROM part_targets WHERE id = ${target.id} AND auto_publish = 1 AND live_release_id IS NOT NULL) AND NOT ${pending}`
             : sql``
         }${
           // A theme saved while this was uploading would otherwise be
           // replaced by the older one this rendered.
           sql` AND EXISTS (SELECT 1 FROM project_themes WHERE application_id = ${projectId} AND revision = ${theme.revision})`
-        }`,
+        } AND ${revisionsExist}`,
         [
           db
             .insert(projectReleases)
@@ -378,14 +412,9 @@ const makeSites = Effect.gen(function* () {
               actorId: actor.id,
               rendererVersion,
               documentVersion: pageDocumentVersion,
-              pages: JSON.stringify(
-                pages.map((page) => ({
-                  pageId: page.id,
-                  revision: page.revision,
-                  slug: page.assigned,
-                })),
-              ),
+              pages: contents,
               themeRevision: theme.revision,
+              componentRevision: saved.revision,
               size,
             })
             .returning(),
@@ -441,12 +470,24 @@ const makeSites = Effect.gen(function* () {
                 return yield* Effect.fail(new SiteSlugTakenError(undefined));
               }
 
+              // An autosave landed while this was uploading.
+              yield* refuseAutosaves;
+
               const now = yield* themes.currentTheme(projectId);
 
+              if (now.revision !== theme.revision) {
+                return yield* Effect.fail(new ThemeConflictError(undefined));
+              }
+
+              const [state] = yield* database.query(() =>
+                db
+                  .select({ current: revisionsExist.mapWith(Boolean) })
+                  .from(partTargets)
+                  .where(eq(partTargets.id, target.id)),
+              );
+
               return yield* Effect.fail(
-                now.revision === theme.revision
-                  ? error
-                  : new ThemeConflictError(undefined),
+                state?.current ? error : new PublishConflictError(undefined),
               );
             }),
         ),
@@ -454,6 +495,15 @@ const makeSites = Effect.gen(function* () {
 
     return { siteSlug: slug, release: release[0]! };
   });
+
+  /** Publishes the saved pages, again from the latest if some were saved. */
+  const publish = (...input: Parameters<typeof publishOnce>) =>
+    publishOnce(...input).pipe(
+      Effect.retry({
+        times: 2,
+        while: (error) => error instanceof PublishConflictError,
+      }),
+    );
 
   const unpublish = Effect.fnUntraced(function* (
     projectId: string,

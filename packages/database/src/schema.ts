@@ -654,6 +654,9 @@ export const projectReleases = sqliteTable(
     pages: text().notNull(),
     // The theme revision the release was rendered with; null before themes.
     themeRevision: integer('theme_revision'),
+    // The components revision its copies were drawn from; null before this
+    // was recorded, and 0 for a project without components.
+    componentRevision: integer('component_revision'),
     size: integer().notNull(),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()

@@ -25,12 +25,12 @@ import {
   variableReaches,
   withPageFrame,
 } from '@texivora/kernel';
-import { and, asc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, ne, not, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
 import { Actor } from './actor';
 import { Applications } from './applications';
-import { autosaveOf, publishedSince } from './autosaves';
+import { autosaveOf, pageReleased } from './autosaves';
 import { Components } from './components';
 import { Database } from './database';
 import { Execution } from './execution';
@@ -400,7 +400,7 @@ const makePages = Effect.gen(function* () {
         .select({
           actorId: pageRevisions.actorId,
           autosaveStartedAt: pageRevisions.autosaveStartedAt,
-          published: publishedSince('page_revisions', projectId),
+          published: pageReleased(projectId, pageId, expectedRevision),
         })
         .from(pageRevisions)
         .where(
@@ -441,15 +441,15 @@ const makePages = Effect.gen(function* () {
           }),
           // A run of autosaves keeps one revision and one audit event.
           run.replaces
-            ? db
-                .delete(pageRevisions)
-                .where(
-                  and(
-                    eq(pageRevisions.pageId, pageId),
-                    eq(pageRevisions.applicationId, projectId),
-                    eq(pageRevisions.revision, expectedRevision),
-                  ),
-                )
+            ? db.delete(pageRevisions).where(
+                and(
+                  eq(pageRevisions.pageId, pageId),
+                  eq(pageRevisions.applicationId, projectId),
+                  eq(pageRevisions.revision, expectedRevision),
+                  // Unless it was published since it was read above.
+                  not(pageReleased(projectId, pageId, expectedRevision)),
+                ),
+              )
             : db.insert(auditEvents).values({
                 id: crypto.randomUUID(),
                 actorId: actor.id,

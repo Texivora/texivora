@@ -204,6 +204,13 @@
       "when": 1797552555582,
       "tag": "0028_autosave",
       "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "6",
+      "when": 1797554931835,
+      "tag": "0029_release_components",
+      "breakpoints": true
     }
   ]
 }

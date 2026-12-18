@@ -336,9 +336,8 @@ it('keeps one revision for a run of autosaves, and every save made by hand', asy
     number: 1,
     actorId: ownerId,
     rendererVersion: 1,
-    pages: '[]',
+    pages: JSON.stringify([{ pageId: page.id, revision, slug: 'about' }]),
     size: 1,
-    createdAt: new Date(Date.now() + 1000),
   });
   await save('Five', true);
   expect(await kept()).toEqual(['About', 'Three', 'By hand', 'Four', 'Five']);
