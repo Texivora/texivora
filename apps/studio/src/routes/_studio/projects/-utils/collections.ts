@@ -6,6 +6,7 @@ import {
 import {
   type CollectionFields,
   type ItemEnvironment,
+  type ItemFilter,
   itemTitle,
 } from '@texivora/kernel';
 import {
@@ -52,6 +53,7 @@ export const freshView = {
 
 export type ItemsQuery = {
   search?: string | undefined;
+  filters?: ItemFilter[] | undefined;
   sort?: string | undefined;
   direction?: 'asc' | 'desc' | undefined;
   page: number;

@@ -1,4 +1,5 @@
 import { createFileRoute } from '@tanstack/react-router';
+import { itemFilters } from '@texivora/kernel';
 import { z } from 'zod';
 import { applicationQueryOptions } from '../../../-utils/queries';
 import { collectionsQueryOptions } from '../../-utils/collections';
@@ -20,6 +21,8 @@ const dataSearch = z.object({
   fields: z.enum(['new', 'edit']).optional().catch(undefined),
   /** A search through the items' readable values. */
   q: z.string().max(200).optional().catch(undefined),
+  /** Conditions the items shown meet, on their fields. */
+  filters: itemFilters.optional().catch(undefined),
   /** The page of items shown, from 1. */
   page: z.number().int().min(1).max(1000).optional().catch(undefined),
   /** Items on a page. */

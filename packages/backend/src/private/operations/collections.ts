@@ -3,6 +3,7 @@ import {
   collectionName,
   collectionSlug,
   itemEnvironment,
+  itemFilters,
   partId,
   sampleItemAmount,
 } from '@texivora/kernel';
@@ -45,6 +46,8 @@ const itemValues = {
 const maximumItemsPage = 100;
 const itemQuery = {
   search: z.string().max(200).optional(),
+  // Conditions every item listed meets.
+  filters: itemFilters.optional(),
   sort: z
     .union([z.enum(['position', 'slug', 'createdAt', 'updatedAt']), z.uuid()])
     .optional(),

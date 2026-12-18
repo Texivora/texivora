@@ -385,4 +385,11 @@ test('a query is built as a flow or written as SQL, over development data', asyn
     chart.locator('.react-flow__node[data-id="filter"]'),
   ).toHaveCount(0);
   await expect(chart.locator('[data-query-node-exiting]')).toHaveCount(0);
+
+  // Clearing empties the query, so the flow starts again from a source.
+  const clear = query.getByRole('button', { name: 'Clear query', exact: true });
+  await clear.click();
+  await expect(clear).toBeDisabled();
+  await expect(chart.getByLabel('Choose a collection')).toBeVisible();
+  await expect(rows).toHaveCount(0);
 });

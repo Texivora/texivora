@@ -14,7 +14,6 @@ import { useStudioTabs } from '../../../-components/tabs/state';
 import { notify } from '../../../-utils/notify';
 import { readProjectSession } from '../../../-utils/studio-session';
 import { useCollections } from '../../-hooks/collections';
-import { useProjectPermission } from '../../-hooks/project-access';
 import { useVariableDraft } from '../../-hooks/variable-draft';
 import { useSaveVariables } from '../../-hooks/variables';
 import {
@@ -28,7 +27,7 @@ import { QueryDockActions } from './dock-actions';
 import { QueryEditorProvider } from './editor';
 import {
   ApplyControls,
-  DesignersOnly,
+  ClearQueryButton,
   QueryEditorBody,
   QueryTabs,
 } from './query-view';
@@ -135,17 +134,12 @@ function DraftActions({ onDiscard }: { onDiscard: () => void }) {
  */
 export function VariableQueryView() {
   const { variableId } = variableRoute.useParams();
-  const canDesign = useProjectPermission('design');
   const draft = useVariableDraft(variableId);
   const [editorVersion, setEditorVersion] = useState(0);
 
   function discard() {
     draft.discard();
     setEditorVersion((version) => version + 1);
-  }
-
-  if (!canDesign) {
-    return <DesignersOnly />;
   }
 
   // The editor starts from the saved query, so it waits for it.
@@ -208,6 +202,7 @@ export function VariableQueryView() {
           <CollectionActions>
             <QueryTabs />
             <ApplyControls />
+            <ClearQueryButton />
             <DraftActions onDiscard={discard} />
             <QueryDockActions />
           </CollectionActions>

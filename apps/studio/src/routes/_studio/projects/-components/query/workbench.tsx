@@ -14,10 +14,26 @@ import { useQueryDock } from '../../-hooks/query-dock';
 import { QueryView } from './query-view';
 import { VariableQueryView } from './variable-query-view';
 
-/** Persistent panels animate through the resizer's own layout API. */
+/**
+ * The Data screen with the query dock below it, for those who can design.
+ * Everyone else gets the screen alone, whatever the URL asks: no dock, no
+ * shortcut and no word of either.
+ */
 export function QueryWorkbench({ children }: { children: ReactNode }) {
-  const dock = useQueryDock();
   const canDesign = useProjectPermission('design');
+
+  if (!canDesign) {
+    return (
+      <div className='relative flex min-h-0 flex-1 flex-col'>{children}</div>
+    );
+  }
+
+  return <DockedWorkbench>{children}</DockedWorkbench>;
+}
+
+/** Persistent panels animate through the resizer's own layout API. */
+function DockedWorkbench({ children }: { children: ReactNode }) {
+  const dock = useQueryDock();
   const group = useResizableGroupRef();
   const reducedMotion = useReducedMotion();
   const [queryHeight, setQueryHeight] = useState(50);
@@ -36,7 +52,7 @@ export function QueryWorkbench({ children }: { children: ReactNode }) {
         dock.toggle();
       }
     },
-    { enabled: canDesign, ignoreInputs: false, preventDefault: true },
+    { ignoreInputs: false, preventDefault: true },
   );
 
   useEffect(() => {
