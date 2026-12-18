@@ -12,11 +12,14 @@ export const appearanceInput = z.object({
   iconShape: applicationIconShape,
   canvasView,
   linkTarget,
+  /** Whether page and component edits save on their own. */
+  autosave: z.boolean(),
 });
 export const defaultAppearance = {
   iconShape: 'circle',
   canvasView: 'page',
   linkTarget: 'current',
+  autosave: true,
 } as const;
 
 export type CanvasView = z.infer<typeof canvasView>;

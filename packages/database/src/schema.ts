@@ -42,6 +42,8 @@ export const userAppearance = sqliteTable(
     linkTarget: text('link_target', { enum: ['current', 'new'] })
       .notNull()
       .default('current'),
+    // Whether page and component edits save on their own.
+    autosave: integer({ mode: 'boolean' }).notNull().default(true),
   },
   (table) => [
     check(
@@ -328,6 +330,11 @@ export const pageRevisions = sqliteTable(
     // Search title and summary; null uses the defaults when publishing.
     title: text(),
     description: text(),
+    // Who saved it; empty for revisions from before this was recorded.
+    actorId: text('actor_id').references(() => user.id),
+    // When the run of autosaves this revision belongs to began. Only these
+    // revisions can be deleted, when the run's next autosave replaces them.
+    autosaveStartedAt: integer('autosave_started_at', { mode: 'timestamp_ms' }),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .default(sql`(unixepoch() * 1000)`),
@@ -449,8 +456,8 @@ export const projectComponents = sqliteTable(
 );
 
 /**
- * Every saved components document. Revisions are never changed after
- * saving, so a release can name the one it was published with.
+ * Saved components documents. Revisions are never changed after saving; an
+ * autosaved one is replaced by the next autosave of its run.
  */
 export const componentRevisions = sqliteTable(
   'component_revisions',
@@ -463,6 +470,8 @@ export const componentRevisions = sqliteTable(
     actorId: text('actor_id')
       .notNull()
       .references(() => user.id),
+    // When the run of autosaves this revision belongs to began.
+    autosaveStartedAt: integer('autosave_started_at', { mode: 'timestamp_ms' }),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .default(sql`(unixepoch() * 1000)`),

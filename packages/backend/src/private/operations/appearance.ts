@@ -19,6 +19,7 @@ const readAppearance = Effect.gen(function* () {
         iconShape: userAppearance.iconShape,
         canvasView: userAppearance.canvasView,
         linkTarget: userAppearance.linkTarget,
+        autosave: userAppearance.autosave,
       })
       .from(userAppearance)
       .where(eq(userAppearance.userId, actor.id)),
@@ -43,6 +44,7 @@ export const appearance = {
           iconShape: changes.iconShape ?? current.iconShape,
           canvasView: changes.canvasView ?? current.canvasView,
           linkTarget: changes.linkTarget ?? current.linkTarget,
+          autosave: changes.autosave ?? current.autosave,
         };
         yield* commit(sql`1`, [
           db

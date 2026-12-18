@@ -78,6 +78,7 @@ it('defaults to circular, persists per account across requests, and audits each 
     iconShape: 'circle',
     canvasView: 'page',
     linkTarget: 'current',
+    autosave: true,
   });
   const executionId = crypto.randomUUID();
   await calls(first, executionId).save({ iconShape: 'rounded' });
@@ -85,20 +86,24 @@ it('defaults to circular, persists per account across requests, and audits each 
     iconShape: 'rounded',
     canvasView: 'page',
     linkTarget: 'current',
+    autosave: true,
   });
   expect(await calls(second).get()).toEqual({
     iconShape: 'circle',
     canvasView: 'page',
     linkTarget: 'current',
+    autosave: true,
   });
   await calls(second).save({ iconShape: 'square' });
   // Each setting saves on its own and keeps the others.
   await calls(first).save({ canvasView: 'overview' });
   await calls(first).save({ linkTarget: 'new' });
+  await calls(first).save({ autosave: false });
   expect(await calls(first).get()).toEqual({
     iconShape: 'rounded',
     canvasView: 'overview',
     linkTarget: 'new',
+    autosave: false,
   });
   const event = await binding
     .prepare(

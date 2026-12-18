@@ -27,6 +27,8 @@ const saveInput = pageInput.extend({
   slug: pageSlug.or(z.literal('')).optional(),
   title: pageTitle.optional(),
   description: pageDescription.optional(),
+  // Saved by Studio on its own rather than by hand; never publishes.
+  autosave: z.boolean().optional(),
 });
 
 export const pages = {
@@ -71,6 +73,12 @@ export const pages = {
         const page = yield* Pages.use((service) =>
           service.savePage(projectId, partId, pageId, expectedRevision, input),
         );
+
+        // Autosaves hold edits still being made, so only a person publishes.
+        if (input.autosave) {
+          return { ...page, autoPublish: null };
+        }
+
         // After the save commits, so a failed publish never loses the save.
         const autoPublish = yield* Sites.use((service) =>
           service.publishAfterSave(projectId, partId),

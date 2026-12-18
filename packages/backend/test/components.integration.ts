@@ -3,6 +3,7 @@ import { createDatabase } from '@texivora/database';
 import {
   applicationGrants,
   auditEvents,
+  componentRevisions,
   projectPages,
   projectParts,
   user,
@@ -328,6 +329,46 @@ describe('project components', () => {
       }),
     ).toMatchObject({ revision: screen.revision + 1 });
   });
+  it('keep one revision for a run of autosaves', async () => {
+    const { own, as, ids } = await fixture();
+    const home = await createPages(db, ids.owner).getPage(
+      own.id,
+      own.app,
+      own.page,
+    );
+    const { component } = card(home.document, own.app);
+    await as.owner.saveComponents(own.id, 0, components(component));
+    await as.owner.saveComponents(own.id, 1, components(component), true);
+    await as.owner.saveComponents(
+      own.id,
+      2,
+      components({ ...component, name: 'Renamed' }),
+      true,
+    );
+    // Someone else's autosave starts a run of its own.
+    await as.designer.saveComponents(own.id, 3, components(component), true);
+
+    expect(
+      (
+        await db
+          .select({ revision: componentRevisions.revision })
+          .from(componentRevisions)
+          .where(eq(componentRevisions.applicationId, own.id))
+      ).map((row) => row.revision),
+    ).toEqual([1, 3, 4]);
+    expect(
+      await db
+        .select()
+        .from(auditEvents)
+        .where(
+          and(
+            eq(auditEvents.applicationId, own.id),
+            eq(auditEvents.operation, 'project_components.autosaved'),
+          ),
+        ),
+    ).toHaveLength(2);
+  });
+
   it('refuse a component offered in none of the project’s apps', async () => {
     const { own, other, as, ids } = await fixture();
     const home = await createPages(db, ids.owner).getPage(
