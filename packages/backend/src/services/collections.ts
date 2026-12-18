@@ -593,6 +593,57 @@ const makeCollections = Effect.gen(function* () {
   });
 
   /**
+   * When one environment's items last changed, deletions included, and when
+   * the latest of its items still published was published. Edits include
+   * unpublished drafts, so live data takes `content`, as seeing drafts does.
+   * Development data is never published, and takes `design`, as reading it
+   * does.
+   */
+  const environmentActivity = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+    environment: ItemEnvironment,
+  ) {
+    const { authorized } = yield* scope(
+      projectId,
+      partId,
+      environment === 'development' ? 'design' : 'content',
+    );
+    const [activity] = yield* database.query(() =>
+      db
+        .select({
+          edited: sql<
+            number | null
+          >`MAX(COALESCE(${collectionItems.deletedAt}, ${collectionItems.updatedAt}))`,
+          published: sql<
+            number | null
+          >`MAX(CASE WHEN ${collectionItems.deletedAt} IS NULL THEN ${collectionItems.publishedAt} END)`,
+        })
+        .from(collectionItems)
+        .innerJoin(
+          projectCollections,
+          eq(projectCollections.id, collectionItems.collectionId),
+        )
+        .where(
+          and(
+            eq(collectionItems.applicationId, projectId),
+            eq(collectionItems.environment, environment),
+            eq(projectCollections.applicationId, projectId),
+            eq(projectCollections.partId, partId),
+            isNull(projectCollections.deletedAt),
+            authorized,
+          ),
+        ),
+    );
+
+    return {
+      environment,
+      lastEdited: activity?.edited ?? null,
+      lastPublished: activity?.published ?? null,
+    };
+  });
+
+  /**
    * The collections queries can name, with the condition that lets the
    * actor read their development data. Queries are designed, so reading
    * them needs `design`.
@@ -1756,6 +1807,7 @@ const makeCollections = Effect.gen(function* () {
             .set({
               published,
               publishedRevision: expectedRevision,
+              publishedAt: sql`(unixepoch() * 1000)`,
               updatedAt: new Date(),
             })
             .where(itemMatches(collectionId, 'live', itemId))
@@ -1799,6 +1851,7 @@ const makeCollections = Effect.gen(function* () {
           .set({
             published: null,
             publishedRevision: null,
+            publishedAt: null,
             updatedAt: new Date(),
           })
           .where(itemMatches(collectionId, 'live', itemId))
@@ -2061,6 +2114,7 @@ const makeCollections = Effect.gen(function* () {
               draft: copied.draft,
               published: sql<null>`NULL`.as('published'),
               publishedRevision: sql<null>`NULL`.as('published_revision'),
+              publishedAt: sql<null>`NULL`.as('published_at'),
               revision: sql<number>`1`.as('revision'),
               deletedAt: sql<null>`NULL`.as('deleted_at'),
               createdAt: sql<number>`(unixepoch() * 1000)`.as('created_at'),
@@ -2084,6 +2138,7 @@ const makeCollections = Effect.gen(function* () {
             draft: sql`excluded.draft`,
             published: null,
             publishedRevision: null,
+            publishedAt: null,
             revision: sql`${collectionItems.revision} + 1`,
             deletedAt: null,
             updatedAt: sql`excluded.updated_at`,
@@ -2095,6 +2150,7 @@ const makeCollections = Effect.gen(function* () {
 
   return {
     listCollections,
+    environmentActivity,
     queryableCollections,
     getCollection,
     createCollection,

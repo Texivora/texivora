@@ -63,6 +63,14 @@ export const collections = {
     .run(({ projectId, partId }) =>
       Collections.use((service) => service.listCollections(projectId, partId)),
     ),
+  activity: define
+    .member('collections.activity')
+    .input(partInput.extend({ environment: itemEnvironment }))
+    .run(({ projectId, partId, environment }) =>
+      Collections.use((service) =>
+        service.environmentActivity(projectId, partId, environment),
+      ),
+    ),
   get: define
     .member('collection.read')
     .input(collectionInput)

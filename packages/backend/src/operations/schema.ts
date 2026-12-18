@@ -18,7 +18,7 @@ export const operations = [
   ...registerOperations('part', 'add', 'copy', 'archive', 'restore', 'rename'),
   ...registerOperations('project_theme', 'read', 'save'),
   ...registerOperations('project_variables', 'read', 'save'),
-  ...registerOperations('collections', 'list'),
+  ...registerOperations('collections', 'list', 'activity'),
   ...registerOperations(
     'collection',
     'read',

@@ -362,7 +362,7 @@ test("an editor writes items and links them to the project's pages", async ({
   const members = editor.getByRole('region', { name: 'Team members' });
   await expect(members.getByText(/^No items yet/)).toBeVisible();
   await expect(
-    members.getByRole('switch', { name: 'Development data' }),
+    editor.getByRole('button', { name: /^Data environment: / }),
   ).toHaveCount(0);
 
   // Queries are for designers, and an editor sees no sign of them, even when

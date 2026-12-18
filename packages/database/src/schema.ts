@@ -534,6 +534,8 @@ export const collectionItems = sqliteTable(
     published: text(),
     // The revision whose draft was published.
     publishedRevision: integer('published_revision'),
+    // When the item was last published; empty while it is not.
+    publishedAt: integer('published_at', { mode: 'timestamp_ms' }),
     revision: integer().notNull().default(1),
     deletedAt: integer('deleted_at', { mode: 'timestamp_ms' }),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })

@@ -806,6 +806,60 @@ describe('development and live data', () => {
     ).toEqual({ items: [], total: 0, referenced: {} });
   });
 
+  it('tells when each environment was last edited, and when its items still published were last published', async () => {
+    const { project, partId, posts, as } = await fixture();
+    const owner = as('owner');
+    const development = await owner.environmentActivity(
+      project.id,
+      partId,
+      'development',
+    );
+
+    expect(development).toMatchObject({
+      environment: 'development',
+      lastPublished: null,
+    });
+    expect(development.lastEdited).toEqual(expect.any(Number));
+    expect(await owner.environmentActivity(project.id, partId, 'live')).toEqual(
+      { environment: 'live', lastEdited: null, lastPublished: null },
+    );
+
+    const editor = as('editor');
+    const item = await editor.createItem(project.id, partId, posts.id, 'live', {
+      values: { [titleField]: 'Live post' },
+    });
+
+    expect(
+      await editor.environmentActivity(project.id, partId, 'live'),
+    ).toMatchObject({ lastEdited: expect.any(Number), lastPublished: null });
+
+    await editor.publishItem(project.id, partId, posts.id, item.id, 1);
+
+    expect(
+      (await editor.environmentActivity(project.id, partId, 'live'))
+        .lastPublished,
+    ).toEqual(expect.any(Number));
+
+    // Only items still published count.
+    await editor.unpublishItem(project.id, partId, posts.id, item.id);
+
+    expect(
+      (await editor.environmentActivity(project.id, partId, 'live'))
+        .lastPublished,
+    ).toBeNull();
+
+    for (const [role, environment] of [
+      ['editor', 'development'],
+      ['viewer', 'development'],
+      ['viewer', 'live'],
+      ['stranger', 'live'],
+    ] as const) {
+      await expect(
+        as(role).environmentActivity(project.id, partId, environment),
+      ).rejects.toMatchObject({ code: 'access_denied' });
+    }
+  });
+
   it('keeps development data from editors, viewers and other workspaces', async () => {
     const { project, partId, posts, as } = await fixture();
     const [sample] = (
