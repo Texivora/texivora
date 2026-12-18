@@ -1,11 +1,14 @@
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { useLocation, useRouteContext } from '@tanstack/react-router';
 import { useEffect, useMemo, useRef } from 'react';
-import { listNotifications } from '../../../server/functions';
+import {
+  listNotifications,
+  streamSampleProgress,
+} from '../../../server/functions';
 
 const empty: Awaited<ReturnType<typeof listNotifications>> = [];
 
-/** The server owns work and history; polling only observes durable progress. */
+/** Streams observe the active collection; the server owns work and history. */
 export function useNotifications() {
   const { user } = useRouteContext({ from: '/_studio' });
   const client = useQueryClient();
@@ -14,13 +17,79 @@ export function useNotifications() {
   const result = useQuery({
     queryKey: ['notifications', user.id],
     queryFn: () => listNotifications(),
-    refetchInterval: 2000,
+    refetchInterval: (query) =>
+      query.state.data?.some(
+        (job) =>
+          ['queued', 'running'].includes(job.status) &&
+          job.command === 'active' &&
+          location.pathname ===
+            `/projects/${job.projectId}/data/${job.collectionId}`,
+      )
+        ? false
+        : 2000,
   });
   const rows = result.data ?? empty;
 
+  const streaming =
+    /\/data\/[^/]+/.test(location.pathname) &&
+    rows.some(
+      (job) =>
+        ['queued', 'running'].includes(job.status) &&
+        job.command === 'active' &&
+        location.pathname ===
+          `/projects/${job.projectId}/data/${job.collectionId}`,
+    );
+
+  useEffect(() => {
+    if (!streaming) {
+      return;
+    }
+
+    const controller = new AbortController();
+
+    async function observe() {
+      while (!controller.signal.aborted) {
+        try {
+          const progress = await streamSampleProgress({
+            signal: controller.signal,
+          });
+
+          for await (const snapshot of progress) {
+            if (controller.signal.aborted) {
+              return;
+            }
+
+            client.setQueryData(['notifications', user.id], snapshot);
+
+            if (
+              !snapshot.some(
+                (job) =>
+                  ['queued', 'running'].includes(job.status) &&
+                  job.command === 'active',
+              )
+            ) {
+              return;
+            }
+          }
+        } catch {
+          if (!controller.signal.aborted) {
+            await client.invalidateQueries({
+              queryKey: ['notifications', user.id],
+            });
+            await new Promise((resolve) => setTimeout(resolve, 1000));
+          }
+        }
+      }
+    }
+
+    void observe();
+
+    return () => controller.abort();
+  }, [streaming, location.pathname, client, user.id]);
+
   useEffect(() => {
     for (const job of rows) {
-      const version = `${job.completed}:${job.status}`;
+      const version = `${job.completed}:${job.status}:${job.command}:${JSON.stringify(job.states)}`;
 
       if (seen.current.get(job.id) === version) {
         continue;
@@ -51,17 +120,28 @@ export function useNotifications() {
           job.status === 'failed'
             ? 'Generation stopped. Earlier items were kept; remaining items were not added.'
             : undefined,
-        items: Array.from({ length: job.total }, (_, index) =>
-          index < job.completed
+        items: Array.from({ length: job.total }, (_, index) => {
+          const status = job.states[String(index)];
+
+          return status === 'completed'
             ? 'added'
-            : index < job.completed + 5 && job.status === 'running'
-              ? 'generating'
-              : index < job.completed + 5 && job.status === 'failed'
-                ? 'failed'
-                : job.status === 'failed'
-                  ? 'not added'
-                  : 'queued',
-        ),
+            : job.command === 'stopped'
+              ? 'stopped'
+              : job.command === 'paused'
+                ? 'paused'
+                : job.providerWaitUntil && status !== 'failed'
+                  ? 'waiting'
+                  : status === 'running'
+                    ? 'generating'
+                    : status === 'failed'
+                      ? 'failed'
+                      : index < job.completed &&
+                          Object.keys(job.states).length === 0
+                        ? 'added'
+                        : job.status === 'failed'
+                          ? 'not added'
+                          : 'queued';
+        }),
       })),
     [rows],
   );

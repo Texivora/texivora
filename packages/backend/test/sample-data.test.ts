@@ -1,6 +1,10 @@
 import { type CollectionFields } from '@texivora/kernel';
 import { describe, expect, it, vi } from 'vite-plus/test';
 import { generateSampleValues } from '../src/services/sample-data';
+import {
+  SampleRateLimit,
+  sampleRateLimit,
+} from '../src/services/sample-rate-limit';
 import { sampleReply as reply } from './sample-reply';
 
 const textId = crypto.randomUUID();
@@ -27,6 +31,67 @@ const fields: CollectionFields = [
 ];
 
 describe('OpenRouter development samples', () => {
+  it('honors the provider reset even with a malformed Retry-After value', () => {
+    const now = Date.UTC(2026, 11, 18);
+    const limit = sampleRateLimit(
+      new Headers({
+        'Retry-After': 'invalid',
+        'X-RateLimit-Reset': String(now + 120000),
+        'X-RateLimit-Limit': '5',
+      }),
+      now,
+    );
+    expect(limit.retryAfterMs).toBe(120000);
+    expect(limit.requestsPerMinute).toBe(5);
+  });
+
+  it('retains only safe retry timing from a rate-limited response', async () => {
+    const request = vi.fn<typeof fetch>().mockResolvedValue(
+      new Response('private provider details', {
+        status: 429,
+        headers: { 'Retry-After': '42' },
+      }),
+    );
+    await expect(
+      generateSampleValues({
+        apiKey: 'test-key',
+        fields,
+        count: 1,
+        name: 'Products',
+        request,
+      }),
+    ).rejects.toMatchObject({ retryAfterMs: 42000 });
+    await expect(
+      generateSampleValues({
+        apiKey: 'test-key',
+        fields,
+        count: 1,
+        name: 'Products',
+        request,
+      }),
+    ).rejects.toBeInstanceOf(SampleRateLimit);
+  });
+
+  it('preserves provider rate limits returned as an SSE error after HTTP 200', async () => {
+    const request = vi
+      .fn<typeof fetch>()
+      .mockResolvedValue(
+        new Response(
+          'data: {"error":{"code":429},"choices":[{"finish_reason":"error"}]}\n\n',
+          { headers: { 'content-type': 'text/event-stream' } },
+        ),
+      );
+    await expect(
+      generateSampleValues({
+        apiKey: 'test-key',
+        fields,
+        count: 1,
+        name: 'Products',
+        request,
+      }),
+    ).rejects.toBeInstanceOf(SampleRateLimit);
+  });
+
   it('uses only free models, sends schema metadata only and validates every field', async () => {
     const rows = [{ [textId]: 'Alpine shelter', [choiceId]: 'Tent' }];
     const request = vi.fn<typeof fetch>().mockResolvedValue(reply(rows));

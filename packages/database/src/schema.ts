@@ -29,6 +29,13 @@ export const backgroundJobs = sqliteTable(
       .notNull()
       .references(() => projectCollections.id),
     collectionRevision: integer('collection_revision').notNull(),
+    command: text({ enum: ['active', 'paused', 'stopped'] })
+      .notNull()
+      .default('active'),
+    dismissedAt: integer('dismissed_at'),
+    controlSynced: integer('control_synced', { mode: 'boolean' })
+      .notNull()
+      .default(true),
     prompt: text().notNull(),
     total: integer().notNull(),
     completed: integer().notNull().default(0),
@@ -875,5 +882,41 @@ export const notes = sqliteTable(
     ),
     check('notes_body_length', sql`length(${table.body}) <= 100000`),
     check('notes_created_at_nonnegative', sql`${table.createdAt} >= 0`),
+  ],
+);
+
+export const backgroundJobItems = sqliteTable(
+  'background_job_items',
+  {
+    jobId: text('job_id')
+      .notNull()
+      .references(() => backgroundJobs.id),
+    position: integer().notNull(),
+    status: text({ enum: ['running', 'completed', 'failed'] }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.jobId, table.position] })],
+);
+
+export const providerBudgets = sqliteTable('provider_budgets', {
+  id: text().primaryKey(),
+  observedAt: integer('observed_at').notNull().default(0),
+  checkedAt: integer('checked_at').notNull().default(0),
+  day: integer().notNull().default(0),
+  remaining: integer().notNull().default(0),
+  rpm: integer().notNull().default(20),
+  blockedUntil: integer('blocked_until').notNull().default(0),
+  refreshLease: integer('refresh_lease').notNull().default(0),
+});
+export const providerReservations = sqliteTable(
+  'provider_reservations',
+  {
+    id: text().primaryKey(),
+    budgetId: text('budget_id')
+      .notNull()
+      .references(() => providerBudgets.id),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [
+    index('provider_reservations_time').on(table.budgetId, table.createdAt),
   ],
 );

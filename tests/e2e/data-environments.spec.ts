@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { browserQuotaPause } from '../../scripts/browser-account.mjs';
 import {
   chooseDataEnvironment,
   createAccount,
@@ -10,7 +11,7 @@ import {
 test('an owner designs with development data, apart from live data', async ({
   page,
 }) => {
-  test.setTimeout(120000);
+  test.setTimeout(240000);
   await createAccount(
     page,
     `data-environments-${crypto.randomUUID()}@example.test`,
@@ -212,7 +213,7 @@ test('an owner designs with development data, apart from live data', async ({
 test('AI sample submission closes immediately and its notification survives navigation and reload', async ({
   page,
 }) => {
-  test.setTimeout(120000);
+  test.setTimeout(240000);
   await createAccount(
     page,
     `notifications-${crypto.randomUUID()}@example.test`,
@@ -259,23 +260,79 @@ test('AI sample submission closes immediately and its notification survives navi
   });
   await expect(notifications).toContainText('Notifications project');
   await expect(notifications).toContainText('0 added');
-  await expect(notifications.getByRole('combobox')).toHaveCount(0);
+  await expect(notifications).not.toContainText(/OpenRouter|provider/i);
+  await browserQuotaPause();
+  await expect(
+    notifications
+      .getByRole('img', { name: 'Waiting for capacity', exact: true })
+      .first(),
+  ).toBeVisible();
+  await expect(
+    notifications.getByText('Limit reached', { exact: false }),
+  ).toHaveClass(/amber/);
+  await expect(
+    page
+      .locator('[data-sonner-toast]')
+      .filter({ hasText: 'Adding sample data' }),
+  ).toHaveCount(0);
+  await notifications.screenshot({
+    path: 'test-results/notifications-warning.png',
+  });
+  await notifications
+    .getByRole('button', { name: 'Pause generation', exact: true })
+    .click();
+  await expect(
+    notifications.getByRole('img', { name: 'Paused', exact: true }).first(),
+  ).toBeVisible();
   await page.reload();
   await page
     .getByRole('button', { name: /^Notifications(?:, \d+ running)?$/ })
     .click();
-  await expect(notifications).toContainText('Notifications project');
-  await expect(notifications).toContainText('Failed', { timeout: 90000 });
-  await expect(notifications).toContainText('Earlier items were kept');
+  await expect(
+    notifications.getByRole('img', { name: 'Paused', exact: true }).first(),
+  ).toBeVisible();
+  await notifications
+    .getByRole('button', { name: 'Resume generation', exact: true })
+    .click();
+  await expect(
+    notifications.getByRole('button', {
+      name: 'Pause generation',
+      exact: true,
+    }),
+  ).toBeVisible();
+  await notifications
+    .getByRole('button', { name: 'Stop generation', exact: true })
+    .click();
+  await expect(
+    notifications.getByRole('img', { name: 'Stopped', exact: true }).first(),
+  ).toBeVisible();
+  await expect(
+    notifications.getByRole('button', {
+      name: 'Resume generation',
+      exact: true,
+    }),
+  ).toHaveCount(0);
   await page.keyboard.press('Escape');
   await createWorkspace(page, 'Another notifications workspace');
   await page
     .getByRole('button', { name: 'Notifications', exact: true })
     .click();
-  await expect(notifications).toContainText(
-    'Notifications workspace / Notifications project',
-  );
+  await expect(notifications).toContainText('Notifications workspace');
   await notifications
+    .getByRole('button', { name: 'Filter notifications', exact: true })
+    .click();
+  const filters = page.getByRole('dialog', {
+    name: 'Filter notifications',
+    exact: true,
+  });
+  await filters
+    .getByRole('combobox', { name: 'Filter notifications by project' })
+    .click();
+  await page
+    .getByRole('option', { name: 'Notifications project', exact: true })
+    .click();
+  await expect(page).toHaveURL(/notificationProject=/);
+  await filters
     .getByRole('combobox', { name: 'Filter notifications by workspace' })
     .click();
   await page
@@ -285,7 +342,17 @@ test('AI sample submission closes immediately and its notification survives navi
     })
     .click();
   await expect(page).toHaveURL(/notificationWorkspace=/);
-  await expect(notifications).toContainText('No notifications yet.');
+  await page.keyboard.press('Escape');
+  await expect(notifications).toContainText('No matching notifications.');
   await page.goBack();
   await expect(notifications).toContainText('Notifications project');
+  await notifications
+    .getByRole('button', { name: 'Clear finished notifications', exact: true })
+    .click();
+  await expect(notifications).toContainText(/No (?:matching )?notifications/);
+  await page.reload();
+  await page
+    .getByRole('button', { name: 'Notifications', exact: true })
+    .click();
+  await expect(notifications).not.toContainText('Adding sample data');
 });

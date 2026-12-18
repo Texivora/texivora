@@ -352,6 +352,7 @@ const memberCalls = {
       }),
   },
   jobs: {
+    control: () => operations.jobs.control({ id, action: 'pause' }),
     list: () => operations.jobs.list(),
     start: () =>
       operations.jobs.start({

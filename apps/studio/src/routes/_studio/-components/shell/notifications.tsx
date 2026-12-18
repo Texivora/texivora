@@ -1,4 +1,4 @@
-import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
+import { getRouteApi } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import {
   Popover,
@@ -6,35 +6,33 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from '@texivora/ui/components/popover';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@texivora/ui/components/select';
-import { Bell } from 'lucide-react';
-import { useWorkspace } from '../../-hooks/workspace';
+import { Bell, ListX } from 'lucide-react';
+import { useNotificationControl } from '../../-hooks/notification-control';
 import { useNotifications } from '../../-utils/notifications';
+import { NotificationAction } from './notification-action';
+import { NotificationCard } from './notification-card';
+import { NotificationFilters } from './notification-filters';
 
-const studioRoute = getRouteApi('/_studio');
+const route = getRouteApi('/_studio');
 
 export function Notifications() {
-  const { user, workspaces } = useWorkspace();
-  const notifications = useNotifications().filter(
-    (item) => item.actorId === user.id,
-  );
-  const { notificationWorkspace } = studioRoute.useSearch();
-  const navigate = useNavigate();
-  const workspace = notificationWorkspace ?? 'all';
-  const multiple = (workspaces.data?.length ?? 0) > 1;
+  const notifications = useNotifications().filter((item) => !item.dismissedAt);
+  const control = useNotificationControl();
+  const { notificationWorkspace, notificationProject } = route.useSearch();
   const shown = notifications.filter(
     (item) =>
-      !multiple || workspace === 'all' || item.workspaceId === workspace,
+      (!notificationWorkspace || item.workspaceId === notificationWorkspace) &&
+      (!notificationProject || item.projectId === notificationProject),
   );
-  const running = notifications.filter((item) =>
-    ['queued', 'running'].includes(item.status),
+  const running = notifications.filter(
+    (item) =>
+      ['queued', 'running'].includes(item.status) && item.command === 'active',
   ).length;
+  const finished = shown.filter(
+    (item) =>
+      ['completed', 'failed'].includes(item.status) ||
+      item.command === 'stopped',
+  );
 
   return (
     <Popover>
@@ -50,110 +48,44 @@ export function Notifications() {
         >
           <Bell />
           {running > 0 && (
-            <span className='absolute top-0 right-0 size-2 rounded-full bg-primary' />
+            <span className='absolute top-0 right-0 size-2 rounded-full bg-blue-500' />
           )}
         </Button>
       </PopoverTrigger>
       <PopoverContent
         align='end'
-        className='w-96 max-w-[calc(100vw-2rem)] gap-3'
+        className='w-[25rem] max-w-[calc(100vw-2rem)] gap-0 px-4 py-2'
       >
-        <PopoverTitle>Notifications</PopoverTitle>
-        {multiple && (
-          <Select
-            value={workspace}
-            onValueChange={(value) =>
-              void navigate({
-                to: '.',
-                search: (previous) => ({
-                  ...previous,
-                  notificationWorkspace: value === 'all' ? undefined : value,
-                }),
-              })
-            }
-          >
-            <SelectTrigger
-              aria-label='Filter notifications by workspace'
-              className='w-full'
+        <div className='flex items-center justify-between gap-2 border-b py-1.5'>
+          <PopoverTitle>Notifications</PopoverTitle>
+          <div className='flex items-center gap-1'>
+            <NotificationAction
+              label='Clear finished notifications'
+              disabled={!finished.length || control.isPending}
+              onClick={() =>
+                finished.forEach((item) =>
+                  control.mutate({ data: { id: item.id, action: 'clear' } }),
+                )
+              }
             >
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value='all'>All workspaces</SelectItem>
-              {workspaces.data?.map((item) => (
-                <SelectItem key={item.id} value={item.id}>
-                  {item.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        )}
-        <ul className='max-h-96 space-y-3 overflow-y-auto'>
-          {shown.map((item) => {
-            const done = item.items.filter(
-              (status) => status === 'added',
-            ).length;
-
-            return (
-              <li
-                key={item.id}
-                className='grid gap-2 rounded-md border p-3 text-xs'
-              >
-                <div className='flex justify-between gap-2'>
-                  <span className='font-semibold'>Adding sample data</span>
-                  <span>
-                    {['queued', 'running'].includes(item.status)
-                      ? 'In progress'
-                      : item.status === 'completed'
-                        ? 'Completed'
-                        : 'Failed'}
-                  </span>
-                </div>
-                <p className='text-muted-foreground'>
-                  {multiple
-                    ? `${item.workspace} / ${item.project}`
-                    : item.project}{' '}
-                  / {item.collection}
-                </p>
-                <progress
-                  aria-label={`Sample data for ${item.collection}`}
-                  value={done}
-                  max={item.items.length}
-                  className='h-2 w-full'
-                />
-                <p>
-                  {done} added · {item.items.length - done} left
-                </p>
-                {item.message && (
-                  <p className='text-destructive'>{item.message}</p>
-                )}
-                <details>
-                  <summary className='cursor-pointer'>Item statuses</summary>
-                  <ol className='mt-2 max-h-32 overflow-y-auto'>
-                    {item.items.map((status, index) => (
-                      <li key={index}>
-                        Item {index + 1}: {status}
-                      </li>
-                    ))}
-                  </ol>
-                </details>
-                <Link
-                  to='/projects/$projectId/data/$collectionId'
-                  params={{
-                    projectId: item.projectId,
-                    collectionId: item.collectionId,
-                  }}
-                  search={{ env: 'development' }}
-                >
-                  Open collection
-                </Link>
-              </li>
-            );
-          })}
+              <ListX />
+            </NotificationAction>
+            <NotificationFilters />
+          </div>
+        </div>
+        <ul
+          aria-label='Notifications'
+          className='max-h-[min(34rem,70vh)] divide-y overflow-y-auto'
+        >
+          {shown.map((item) => (
+            <NotificationCard key={item.id} item={item} />
+          ))}
         </ul>
-        {shown.length === 0 && (
-          <p className='py-6 text-center text-sm text-muted-foreground'>
-            No notifications yet.
+        {!shown.length && (
+          <p className='py-8 text-center text-sm text-muted-foreground'>
+            {notificationWorkspace || notificationProject
+              ? 'No matching notifications.'
+              : 'No notifications yet.'}
           </p>
         )}
       </PopoverContent>

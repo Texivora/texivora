@@ -1,6 +1,7 @@
 import {
   applications,
   auditEvents,
+  backgroundJobItems,
   backgroundJobs,
   collectionItems,
   projectCollections,
@@ -75,8 +76,11 @@ import { Applications } from './applications';
 import { Database } from './database';
 import { Execution } from './execution';
 import { parseInput } from './input';
+import { SampleJobControl } from './job-control';
 import { hasProjectPermission } from './ownership';
+import { blockSampleRequests, reserveSampleRequest } from './provider-budget';
 import { generateSampleValues, sampleGeneration } from './sample-data';
+import { SampleRateLimit } from './sample-rate-limit';
 
 type CollectionInput = { name: unknown; slug?: unknown; fields: unknown };
 type ItemInput = { values: unknown; slug?: unknown };
@@ -2013,7 +2017,13 @@ const makeCollections = Effect.gen(function* () {
     collectionId: string,
     count = sampleItemCount,
     generation: { source?: 'basic' | 'ai'; prompt?: string } = {},
-    job?: { id: string; offset: number; total: number; revision: number },
+    job?: {
+      id: string;
+      offset: number;
+      total: number;
+      revision: number;
+      index?: number;
+    },
   ) {
     const amount = yield* parseInput(sampleItemAmount, count);
     const options = yield* parseInput(sampleGeneration, generation);
@@ -2058,16 +2068,51 @@ const makeCollections = Effect.gen(function* () {
       }
 
       generated = yield* Effect.tryPromise({
-        try: () =>
-          generateSampleValues({
-            apiKey: config.OPENROUTER_API_KEY!,
-            fields: collection.fields,
-            count: amount,
-            name: collection.name,
-            prompt: options.prompt,
-            executionId: execution.id,
-          }),
-        catch: () => new SampleGenerationError({ reason: 'response' }),
+        try: async () => {
+          if (job) {
+            const [intent] = await db
+              .select({ command: backgroundJobs.command })
+              .from(backgroundJobs)
+              .where(eq(backgroundJobs.id, job.id));
+
+            if (intent && intent.command !== 'active') {
+              throw new SampleJobControl(intent.command);
+            }
+          }
+
+          await reserveSampleRequest(
+            db,
+            config.OPENROUTER_API_KEY!,
+            undefined,
+            undefined,
+            job?.id,
+          );
+
+          try {
+            return await generateSampleValues({
+              apiKey: config.OPENROUTER_API_KEY!,
+              fields: collection.fields,
+              count: amount,
+              name: collection.name,
+              prompt: options.prompt,
+              executionId: execution.id,
+            });
+          } catch (error) {
+            if (error instanceof SampleRateLimit) {
+              await blockSampleRequests(db, error);
+            }
+
+            throw error;
+          }
+        },
+        catch: (cause) =>
+          new SampleGenerationError(
+            { reason: 'response' },
+            cause instanceof SampleRateLimit ||
+              cause instanceof SampleJobControl
+              ? { cause }
+              : undefined,
+          ),
       });
     }
 
@@ -2077,6 +2122,11 @@ const makeCollections = Effect.gen(function* () {
       amount,
       generated,
     );
+
+    if (job?.index !== undefined) {
+      samples[0]!.slug = `sample-${job.id}-${job.index}`;
+    }
+
     // Bind the requested slugs once, keeping even 100 samples below D1's
     // per-statement parameter limit while preserving the atomic guard.
     const slugs = JSON.stringify(samples.map((sample) => sample.slug));
@@ -2085,7 +2135,7 @@ const makeCollections = Effect.gen(function* () {
 
     yield* database
       .commit(
-        sql`${authorized} AND ${slugsFree} AND ${belowLimit} AND ${fieldsUnchanged(collectionId, collection.revision)} ${job ? sql`AND ${fieldsUnchanged(collectionId, job.revision)} AND EXISTS (SELECT 1 FROM background_jobs WHERE id = ${job.id} AND actor_id = ${actor.id} AND project_id = ${projectId} AND collection_id = ${collectionId} AND completed = ${job.offset} AND status IN ('queued', 'running'))` : sql``}`,
+        sql`${authorized} AND ${slugsFree} AND ${belowLimit} AND ${fieldsUnchanged(collectionId, collection.revision)} ${job ? sql`AND ${fieldsUnchanged(collectionId, job.revision)} AND EXISTS (SELECT 1 FROM background_jobs WHERE id = ${job.id} AND actor_id = ${actor.id} AND project_id = ${projectId} AND collection_id = ${collectionId} AND ${job.index === undefined ? sql`completed = ${job.offset}` : sql`EXISTS (SELECT 1 FROM background_job_items i WHERE i.job_id = ${job.id} AND i.position = ${job.index} AND i.status = 'running')`} AND command <> 'stopped' AND status IN ('queued', 'running'))` : sql``}`,
         [
           audit(actor.id, project.workspaceId, projectId, 'items.sampled'),
           ...samples.map((sample) =>
@@ -2097,16 +2147,31 @@ const makeCollections = Effect.gen(function* () {
               position: nextPosition(collectionId, 'development'),
             }),
           ),
+          ...(job?.index !== undefined
+            ? [
+                db
+                  .update(backgroundJobItems)
+                  .set({ status: 'completed' })
+                  .where(
+                    sql`${backgroundJobItems.jobId} = ${job.id} AND ${backgroundJobItems.position} = ${job.index}`,
+                  ),
+              ]
+            : []),
           ...(job
             ? [
                 db
                   .update(backgroundJobs)
                   .set({
-                    completed: job.offset + amount,
+                    completed:
+                      job.index === undefined
+                        ? job.offset + amount
+                        : sql`${backgroundJobs.completed} + 1`,
                     status:
-                      job.offset + amount === job.total
-                        ? 'completed'
-                        : 'running',
+                      job.index === undefined
+                        ? job.offset + amount === job.total
+                          ? 'completed'
+                          : 'running'
+                        : sql`CASE WHEN ${backgroundJobs.completed} + 1 = ${job.total} THEN 'completed' ELSE 'running' END`,
                     updatedAt: Date.now(),
                   })
                   .where(eq(backgroundJobs.id, job.id)),

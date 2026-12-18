@@ -15,7 +15,9 @@ import { Applications } from './applications';
 import { Collections } from './collections';
 import { Database } from './database';
 import { Execution } from './execution';
+import { syncSampleControl } from './job-control';
 import { hasProjectPermission } from './ownership';
+import { sampleRequestWait } from './provider-budget';
 
 export const sampleJobInput = z
   .object({
@@ -25,6 +27,12 @@ export const sampleJobInput = z
     collectionId: z.uuid(),
     count: sampleItemAmount,
     prompt: z.string().trim().max(500).default(''),
+  })
+  .strict();
+export const sampleJobControlInput = z
+  .object({
+    id: z.uuid(),
+    action: z.enum(['pause', 'resume', 'stop', 'clear']),
   })
   .strict();
 export type SampleJobParams = { jobId: string; count: number };
@@ -116,10 +124,67 @@ function makeJobs(workflow?: SampleWorkflow) {
       return { id: input.id };
     });
 
+    const control = Effect.fnUntraced(function* (
+      input: z.output<typeof sampleJobControlInput>,
+    ) {
+      const actor = yield* Actor;
+      const [job] = yield* database.query(() =>
+        db
+          .select()
+          .from(backgroundJobs)
+          .where(
+            and(
+              eq(backgroundJobs.id, input.id),
+              eq(backgroundJobs.actorId, actor.id),
+            ),
+          ),
+      );
+
+      if (!job) {
+        return yield* Effect.fail(new AccessDeniedError(undefined));
+      }
+
+      yield* applicationsService.requireApplication(job.projectId, 'design');
+      const command =
+        input.action === 'pause'
+          ? 'paused'
+          : input.action === 'stop'
+            ? 'stopped'
+            : 'active';
+      const allowed = sql`${hasProjectPermission(actor.id, job.projectId, 'design')} AND EXISTS (SELECT 1 FROM background_jobs WHERE id = ${input.id} AND actor_id = ${actor.id} ${input.action === 'clear' ? sql`` : sql`AND status IN ('queued', 'running') AND command <> 'stopped'`})`;
+      yield* database.commit(allowed, [
+        db
+          .update(backgroundJobs)
+          .set(
+            input.action === 'clear'
+              ? { dismissedAt: Date.now() }
+              : { command, controlSynced: false, updatedAt: Date.now() },
+          )
+          .where(eq(backgroundJobs.id, input.id)),
+        db.insert(auditEvents).values({
+          id: crypto.randomUUID(),
+          actorId: actor.id,
+          workspaceId: job.workspaceId,
+          applicationId: job.projectId,
+          operation: `sample_job.${input.action}`,
+          executionId: execution.id,
+        }),
+      ]);
+
+      if (input.action !== 'clear') {
+        yield* Effect.tryPromise({
+          try: () => syncSampleControl(db, workflow, input.id, command),
+          catch: () => undefined,
+        }).pipe(Effect.catch(() => Effect.succeed(undefined)));
+      }
+
+      return { id: input.id };
+    });
+
     const list = Effect.fnUntraced(function* () {
       const actor = yield* Actor;
 
-      return yield* database.query(() =>
+      const notifications = yield* database.query(() =>
         db
           .select({
             id: backgroundJobs.id,
@@ -132,9 +197,21 @@ function makeJobs(workflow?: SampleWorkflow) {
             collectionId: backgroundJobs.collectionId,
             collection: projectCollections.name,
             status: backgroundJobs.status,
+            command: backgroundJobs.command,
+            dismissedAt: backgroundJobs.dismissedAt,
             completed: backgroundJobs.completed,
             total: backgroundJobs.total,
             updatedAt: backgroundJobs.updatedAt,
+            states:
+              sql<string>`(SELECT json_group_object(position, status) FROM background_job_items WHERE job_id = ${backgroundJobs.id})`.mapWith(
+                (value: unknown) =>
+                  z
+                    .record(
+                      z.string(),
+                      z.enum(['running', 'completed', 'failed']),
+                    )
+                    .parse(JSON.parse(z.string().parse(value))),
+              ),
           })
           .from(backgroundJobs)
           .innerJoin(
@@ -159,9 +236,21 @@ function makeJobs(workflow?: SampleWorkflow) {
           .orderBy(desc(backgroundJobs.createdAt))
           .limit(100),
       );
+      const waiting = notifications.some(
+        (job) => job.status === 'queued' || job.status === 'running',
+      )
+        ? yield* database.query(() => sampleRequestWait(db))
+        : null;
+
+      return notifications.map((job) => ({
+        ...job,
+        title: 'Adding sample data',
+        providerWaitUntil:
+          job.status === 'queued' || job.status === 'running' ? waiting : null,
+      }));
     });
 
-    return { enqueue, list };
+    return { enqueue, list, control };
   });
 }
 

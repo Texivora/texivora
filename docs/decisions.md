@@ -731,3 +731,34 @@ AI sample requests belong to the server. Submitting closes the dialog and shows 
 Migration `0030_background_jobs.sql` introduces persistent jobs and notification history. Studio's custom Worker entry exports the Workflow and scheduled dispatcher; every environment requires the SAMPLE_JOBS binding and scheduled trigger alongside the server-only OpenRouter key. No production migration or deployment has been run. Older clients retain their synchronous sample operation, but cannot observe the new job notifications.
 
 The project sidebar is an explorer with independently collapsible app, Backend and Resources groups. Apps expose Pages, Components and Releases; Backend exposes Data and collections; Resources contains Theme and Assets. Local search expands matching groups temporarily, while user collapse choices persist per project through navigation and reloads. Page-specific Layers and Variables remain nested under their owning page. Add to project stays at the bottom. This sidebar change needs no database migration.
+
+
+## 2026-12-18 — Individual sample completion and parallel generation
+
+The sample Workflow now runs four deterministic lanes with an independently retried step per item. Completed items commit immediately, including when earlier requests are still running. A failed item is recorded separately and does not cancel remaining work. The Workflow marks an incomplete job failed only after all lanes settle. Item markers and the aggregate count commit with the row, so out-of-order completion and replay cannot duplicate data or lose increments. Stable per-job item addresses avoid concurrent slug collisions. Migration `0031_background_job_items.sql` adds the item ledger and backfills prior completed positions. Active collection pages consume a typed server-function stream of changed progress snapshots; navigation aborts observation without affecting generation. Notifications on other pages retain metadata polling. This is completion streaming, not partial JSON rendering from the model. The explorer width is 320px on desktop and 288px on smaller screens, with the hover explorer also 320px.
+
+
+## 2026-12-18 — Adaptive sample concurrency
+
+The fixed four-lane scheduler is replaced by a per-job adaptive pool. It starts with one request, grows by one after a successful concurrency window, halves on failures and respects a server-configured ceiling. Rate-limited responses retain only a bounded retry interval, never response bodies or credentials. HTTP 429 pauses new admissions; existing requests can finish. Failed items retry independently up to two times. Successful completions still commit and stream individually. SAMPLE_GENERATION_MAX_CONCURRENCY defaults to 8 and validates integers 1–32. This is feedback-driven per-job concurrency, not a provider-wide quota reservation shared across jobs.
+
+The pool runs plain asynchronous requests within a durable Workflow scheduling step. After five minutes it stops admitting work, drains in-flight requests and checkpoints pending indices, retry counts, concurrency and cooldown time. Another named step resumes the checkpoint. D1 item markers remain the authority for completed work when a step replays. The scheduling step has a ten-minute timeout and bounded infrastructure retries. No additional schema migration is needed beyond migration 0031.
+
+
+## 2026-12-18 — Immediate parallel admission
+
+New sample jobs start by filling the smaller of their pending item count and the configured concurrency ceiling, without waiting for a first item to finish. The prior single-request warm-up delayed parallel work. Checkpoints retain the reduced concurrency and cooldown reached through provider feedback; the initial admission rule does not reset backoff on every checkpoint. Completed items still save and stream independently, without waiting for a group to finish. Regression tests hold every initial provider response open and require multiple requests to be in flight before releasing any result.
+
+
+## 2026-12-18 — Shared provider admission budget
+
+The per-job adaptive concurrency ceiling is removed. Every AI sample request must atomically reserve an OpenRouter request allowance before contacting the generation endpoint, after authorization. Migration 0032 adds provider budget metadata and rolling-window reservations. A single platform-account scope covers jobs, direct samples, free-model fallbacks and callers across Worker instances. OpenRouter's published `:free` policy supplies the 20-per-minute bound, because the key API does not expose RPM; the key API supplies actual remaining daily quota. Provider 429 headers can tighten that bound and set shared cooldown/reset times. Mid-stream SSE 429 errors also defer admissions. Requests which actually reach generation remain charged even if they fail validation or the provider fails. No arbitrary per-job request cap replaces the removed value.
+
+Metadata refresh is leased, cached for one minute, and reconciled conservatively with local reservations, including requests not yet reflected by the provider. Missing or malformed metadata fails closed. UTC rollover refreshes daily quota while preserving the rolling-minute window. Long quota waits checkpoint pending work and sleep durably until the provider reset; quota denials do not spend item retry attempts. Other clients using the account are outside the reservation mechanism and can only be reconciled through metadata refresh or provider feedback. No production migration or deployment has been performed.
+
+
+## 2026-12-18 — Notification presentation and durable controls
+
+Notifications use a compact divided list with inline workspace/project identity primitives, accessible status icons and restrained status color. Waiting uses an amber icon, progress indicator and short retry time, without colored cards or callout boxes. The filter button exposes workspace and project filters backed by validated URL search. Provider names and provider configuration details stay outside end-user copy, including generation dialogs, errors and unreleased release notes.
+
+Migration 0033 adds durable pause, stop and dismissal state. The initiating actor alone can control a job while retaining project design access. Pausing closes admission atomically with the shared quota reservation; requests already admitted can finish. Stop also blocks later row commits and terminates the Workflow. Resume sends a durable control event; failed delivery is retried by the scheduled dispatcher. Dismissal hides a notification without stopping its work or deleting generated data. Clear finished acts on the displayed scope. Paused workflows wait for a resume event, with periodic durable-state rechecks after an event timeout. Existing jobs default to active and visible.

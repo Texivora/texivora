@@ -145,16 +145,16 @@ export function SampleDataDialog({
                 <SelectValue />
               </SelectTrigger>
               <SelectContent>
-                <SelectItem value='ai'>AI · Free model</SelectItem>
+                <SelectItem value='ai'>AI generated</SelectItem>
                 <SelectItem value='basic'>Basic samples</SelectItem>
               </SelectContent>
             </Select>
             {source === 'ai' && (
               <>
                 <p className='text-xs text-muted-foreground'>
-                  OpenRouter receives the collection name, field names and
-                  brief. Existing items stay private. Images, links and
-                  references stay empty.
+                  Generation uses the collection name, field names and brief.
+                  Existing items stay private. Images, links and references stay
+                  empty.
                 </p>
                 <Label htmlFor={`${inputId}-prompt`}>
                   What should the examples be about?

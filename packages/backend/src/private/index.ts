@@ -3,7 +3,10 @@ import { PlatformError } from '@texivora/kernel';
 export {
   dispatchSampleJobs,
   failSampleJob,
+  failSampleJobItem,
+  runAdaptiveSampleJob,
   runSampleJobBatch,
+  runSampleJobItem,
 } from './sample-jobs';
 
 import { Cause, Effect, Exit } from 'effect';
@@ -284,3 +287,5 @@ export function createPrivateBackend(
       ),
   };
 }
+
+export type { SampleSchedule } from '../services/adaptive-samples';
