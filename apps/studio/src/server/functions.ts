@@ -11,6 +11,7 @@ import {
   getPageInput,
   getPartInput,
   getProjectInput,
+  getQueryInput,
   getSiteInput,
   getThemeInput,
   getWorkspaceInput,
@@ -147,6 +148,9 @@ export const addSampleItems = createServerFn({ method: 'POST' })
 export const copyLiveItems = createServerFn({ method: 'POST' })
   .validator(getItemInput('copy'))
   .handler(({ data }) => getOperations().items.copy(data));
+export const previewQuery = createServerFn({ method: 'POST' })
+  .validator(getQueryInput('preview'))
+  .handler(({ data }) => getOperations().queries.preview(data));
 export const saveAppearance = createServerFn({ method: 'POST' })
   .validator(getAppearanceInput('save'))
   .handler(({ data }) => getOperations().appearance.save(data));

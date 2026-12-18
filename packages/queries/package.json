@@ -1,0 +1,25 @@
+{
+  "name": "@texivora/queries",
+  "private": true,
+  "version": "0.0.0",
+  "type": "module",
+  "exports": {
+    ".": "./src/index.ts"
+  },
+  "scripts": {
+    "build": "tsc",
+    "typecheck": "tsc",
+    "test": "vp test run"
+  },
+  "dependencies": {
+    "@texivora/kernel": "workspace:*",
+    "node-sql-parser": "5.4.0",
+    "pluralize": "^8.0.0"
+  },
+  "devDependencies": {
+    "@types/node": "^22.20.5",
+    "@types/pluralize": "^0.0.33",
+    "typescript": "^6.0.3",
+    "vite-plus": "^1.5.0"
+  }
+}

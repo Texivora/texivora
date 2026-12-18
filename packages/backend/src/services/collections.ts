@@ -463,27 +463,53 @@ const makeCollections = Effect.gen(function* () {
     return presentCollection(record);
   });
 
+  const readCollections = (
+    projectId: string,
+    partId: string,
+    authorized: SQL,
+  ) =>
+    database
+      .query(() =>
+        db
+          .select()
+          .from(projectCollections)
+          .where(
+            and(
+              eq(projectCollections.applicationId, projectId),
+              eq(projectCollections.partId, partId),
+              isNull(projectCollections.deletedAt),
+              authorized,
+            ),
+          )
+          .orderBy(
+            asc(projectCollections.createdAt),
+            asc(projectCollections.id),
+          ),
+      )
+      .pipe(Effect.map((records) => records.map(presentCollection)));
+
   const listCollections = Effect.fnUntraced(function* (
     projectId: string,
     partId: string,
   ) {
     const { authorized } = yield* scope(projectId, partId, 'read');
-    const records = yield* database.query(() =>
-      db
-        .select()
-        .from(projectCollections)
-        .where(
-          and(
-            eq(projectCollections.applicationId, projectId),
-            eq(projectCollections.partId, partId),
-            isNull(projectCollections.deletedAt),
-            authorized,
-          ),
-        )
-        .orderBy(asc(projectCollections.createdAt), asc(projectCollections.id)),
-    );
 
-    return records.map(presentCollection);
+    return yield* readCollections(projectId, partId, authorized);
+  });
+
+  /**
+   * The collections queries can name, with the condition that lets the
+   * actor read their development data. Queries are designed, so reading
+   * them needs `design`.
+   */
+  const queryableCollections = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+  ) {
+    const { authorized } = yield* scope(projectId, partId, 'design');
+    const collections = yield* readCollections(projectId, partId, authorized);
+
+    return { collections, authorized };
   });
 
   const getCollection = Effect.fnUntraced(function* (
@@ -1970,6 +1996,7 @@ const makeCollections = Effect.gen(function* () {
 
   return {
     listCollections,
+    queryableCollections,
     getCollection,
     createCollection,
     saveCollection,

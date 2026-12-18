@@ -1,5 +1,13 @@
 # Decision register
 
+## 2026-12-16 — Queries are parsed into our own tree, and the visual builder is a fixed flow over it
+
+Step 4 of the [page data plan](../plans/page-data.md) compared `node-sql-parser` with sqlparser-rs built to WebAssembly and chose `node-sql-parser`. It is plain JavaScript, so Studio checks SQL as it is typed without loading a WebAssembly module, and the same code runs in the Worker. Its tree is not used beyond parsing. The parser reads some SQL differently from SQLite: it gives `AND` and `OR` the same precedence, reads `"x"` as a name, cannot read `CROSS JOIN`, reserves names such as `count`, and does not escape what it writes back. The package therefore turns its tree into our own, fixes the precedence, refuses whatever it cannot read the way SQLite would, and prints SQL with its own printer, which quotes names the parser reserves and writes cross joins as commas. Tests check that printed SQL parses back to the same tree, including randomly built queries.
+
+The visual builder edits a `Flow` with one place for each clause, in the order SQL runs them, rather than a free graph of nodes. A free graph would need its own rules for what may follow what, and could draw queries no single `SELECT` writes. With a fixed order, any flow writes one query, and any query of that shape reads back as the same flow. Queries of another shape, such as `DISTINCT`, `IN` or a subquery, stay on the SQL tab, read-only in the chart. Joins follow reference fields only, so the builder never offers a join that matches nothing.
+
+The chart uses React Flow laid out with dagre, a small synchronous layout that is enough for a chain of eight steps; ELK would add a worker and an asynchronous layout for no gain. The SQL tab uses CodeMirror 6 through `@uiw/react-codemirror`, whose SQL language completes the collections and fields from a schema. Until step 5 saves queries in variables, the query being tried is kept in the browser's local storage, so nothing about it is stored on the server yet.
+
 ## 2026-12-16 — A development copy keeps its live item's ID, and references are checked within one environment
 
 Items are keyed by their ID and environment (migration `0024`), so copying live data into development data keeps each item's ID. A reference field stores an item ID, and copies with new IDs would leave every copied reference pointing at live items, or at nothing. Keeping IDs means copying the collections a reference joins gives development data the same links as live data, with no remapping. The cost is that every lookup and write of one item names its environment too; the service does that through one helper (`itemMatches`), and a test checks that writing a copy never touches its live item.

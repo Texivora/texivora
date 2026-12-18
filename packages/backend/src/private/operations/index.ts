@@ -9,6 +9,7 @@ import { notes } from './notes';
 import { pages } from './pages';
 import { parts } from './parts';
 import { projects } from './projects';
+import { queries } from './queries';
 import { session } from './session';
 import { sites } from './sites';
 import { themes } from './themes';
@@ -29,6 +30,7 @@ export const operations = {
   projects,
   pages,
   parts,
+  queries,
   sites,
   themes,
 };

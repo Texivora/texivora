@@ -22,6 +22,14 @@ Kernel owns identity, workspace/application lifecycle, authorization, resource s
 
 Services are built for each request. Expected failures are typed errors. Permission errors keep their message; every other failure reaches the browser as one generic message.
 
+## Queries
+
+`packages/queries` is shared by Studio and the backend. It parses one SQLite `SELECT` over a project's collections into its own tree (`parseQuery`), describes its columns and parameters (`describeQuery`), prints it back to SQL, and compiles it against an `items` table expression that the caller defines (`compileQuery`). Studio uses it to complete and check SQL as it is typed. The backend uses it to check and compile every query it runs, so neither trusts the other's copy.
+
+The visual builder works on a `Flow`: a source, joins along reference fields, a filter, a group, a filter after the group, a sort, columns and a limit, in the order SQL runs them. `queryOfFlow` turns a flow into the tree, and `flowOf` turns a tree back into a flow when it has that shape, or returns `null` when the query can only be edited as SQL. The flow module also offers the choices that fit each step (`columnsAt`, `joinChoices`, `nextSteps`, `operatorsFor`), marks steps that no longer fit (`checkFlow`), and describes each step in plain words.
+
+`queries.preview` runs a query on development data and returns its rows and the number of rows that reach each step of a flow. Studio's query editor lives on the Data screen at `data/query`. Its chart is drawn with React Flow and laid out with dagre, and the SQL tab uses CodeMirror. Until variables save queries, the query being tried is kept in the browser.
+
 ## Deployment boundaries
 
 Proposed boundaries, not mandatory separate services. Only Website and Studio exist in code; add another Worker when a feature needs it. Do not scaffold it earlier.
