@@ -11,6 +11,55 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
 
+export const backgroundJobs = sqliteTable(
+  'background_jobs',
+  {
+    id: text().primaryKey(),
+    actorId: text('actor_id')
+      .notNull()
+      .references(() => user.id),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => applications.id),
+    partId: text('part_id').notNull(),
+    collectionId: text('collection_id')
+      .notNull()
+      .references(() => projectCollections.id),
+    collectionRevision: integer('collection_revision').notNull(),
+    command: text({ enum: ['active', 'paused', 'stopped'] })
+      .notNull()
+      .default('active'),
+    dismissedAt: integer('dismissed_at'),
+    controlSynced: integer('control_synced', { mode: 'boolean' })
+      .notNull()
+      .default(true),
+    prompt: text().notNull(),
+    total: integer().notNull(),
+    completed: integer().notNull().default(0),
+    status: text({ enum: ['queued', 'running', 'completed', 'failed'] })
+      .notNull()
+      .default('queued'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    index('background_jobs_actor').on(table.actorId, table.createdAt),
+    index('background_jobs_pending').on(table.status, table.createdAt),
+    check('background_jobs_total', sql`${table.total} BETWEEN 1 AND 100`),
+    check(
+      'background_jobs_completed',
+      sql`${table.completed} BETWEEN 0 AND ${table.total}`,
+    ),
+    check(
+      'background_jobs_status',
+      sql`${table.status} IN ('queued', 'running', 'completed', 'failed')`,
+    ),
+  ],
+);
+
 export const user = sqliteTable('users', {
   id: text().primaryKey(),
   name: text().notNull(),
@@ -833,5 +882,41 @@ export const notes = sqliteTable(
     ),
     check('notes_body_length', sql`length(${table.body}) <= 100000`),
     check('notes_created_at_nonnegative', sql`${table.createdAt} >= 0`),
+  ],
+);
+
+export const backgroundJobItems = sqliteTable(
+  'background_job_items',
+  {
+    jobId: text('job_id')
+      .notNull()
+      .references(() => backgroundJobs.id),
+    position: integer().notNull(),
+    status: text({ enum: ['running', 'completed', 'failed'] }).notNull(),
+  },
+  (table) => [primaryKey({ columns: [table.jobId, table.position] })],
+);
+
+export const providerBudgets = sqliteTable('provider_budgets', {
+  id: text().primaryKey(),
+  observedAt: integer('observed_at').notNull().default(0),
+  checkedAt: integer('checked_at').notNull().default(0),
+  day: integer().notNull().default(0),
+  remaining: integer().notNull().default(0),
+  rpm: integer().notNull().default(20),
+  blockedUntil: integer('blocked_until').notNull().default(0),
+  refreshLease: integer('refresh_lease').notNull().default(0),
+});
+export const providerReservations = sqliteTable(
+  'provider_reservations',
+  {
+    id: text().primaryKey(),
+    budgetId: text('budget_id')
+      .notNull()
+      .references(() => providerBudgets.id),
+    createdAt: integer('created_at').notNull(),
+  },
+  (table) => [
+    index('provider_reservations_time').on(table.budgetId, table.createdAt),
   ],
 );

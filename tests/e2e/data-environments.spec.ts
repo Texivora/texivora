@@ -1,4 +1,5 @@
 import { expect, test } from '@playwright/test';
+import { browserQuotaPause } from '../../scripts/browser-account.mjs';
 import {
   chooseDataEnvironment,
   createAccount,
@@ -10,7 +11,7 @@ import {
 test('an owner designs with development data, apart from live data', async ({
   page,
 }) => {
-  test.setTimeout(120000);
+  test.setTimeout(240000);
   await createAccount(
     page,
     `data-environments-${crypto.randomUUID()}@example.test`,
@@ -207,4 +208,204 @@ test('an owner designs with development data, apart from live data', async ({
   await chooseDataEnvironment(page, 'Live');
   await expect(results.getByRole('row')).toHaveCount(2);
   await expect(results).toContainText('Real post');
+
+  const explorer = page.getByRole('complementary', {
+    name: 'Project tools',
+    exact: true,
+  });
+  await explorer
+    .getByRole('link', { name: 'Add collection', exact: true })
+    .click();
+  const collection = page.getByRole('dialog', { name: 'New collection' });
+  await collection.getByRole('combobox', { name: 'Start from' }).click();
+  await page.getByRole('option', { name: 'Team members', exact: true }).click();
+  await collection.getByRole('button', { name: 'Create collection' }).click();
+
+  for (const environment of ['Development', 'Live'] as const) {
+    await chooseDataEnvironment(page, environment);
+
+    for (const name of ['Posts', 'Team members']) {
+      await explorer.getByRole('link', { name, exact: true }).click();
+      await expect(
+        page.getByRole('button', {
+          name: `Data environment: ${environment}`,
+          exact: true,
+        }),
+      ).toBeVisible();
+      expect(new URL(page.url()).searchParams.get('env') ?? 'live').toBe(
+        environment.toLowerCase(),
+      );
+    }
+
+    await explorer.getByRole('link', { name: 'Data', exact: true }).click();
+    expect(new URL(page.url()).searchParams.get('env') ?? 'live').toBe(
+      environment.toLowerCase(),
+    );
+    await explorer
+      .getByRole('link', { name: 'Add collection', exact: true })
+      .click();
+    expect(new URL(page.url()).searchParams.get('env') ?? 'live').toBe(
+      environment.toLowerCase(),
+    );
+    await page.keyboard.press('Escape');
+  }
+});
+
+test('AI sample submission closes immediately and its notification survives navigation and reload', async ({
+  page,
+}) => {
+  test.setTimeout(240000);
+  await createAccount(
+    page,
+    `notifications-${crypto.randomUUID()}@example.test`,
+    'Notifications owner',
+  );
+  const workspace = await createWorkspace(page, 'Notifications workspace');
+  await createApplication(page, workspace, 'Notifications project');
+  await showProjectTools(page);
+  await page
+    .getByRole('complementary', { name: 'Project tools', exact: true })
+    .getByRole('link', { name: 'Data', exact: true })
+    .click();
+  await page.getByRole('link', { name: 'New collection' }).click();
+  await page
+    .getByRole('dialog', { name: 'New collection' })
+    .getByRole('button', { name: 'Create collection' })
+    .click();
+  await chooseDataEnvironment(page, 'Development');
+  await page
+    .getByRole('region', { name: 'Posts' })
+    .getByRole('button', { name: 'Fill', exact: true })
+    .click();
+  await page
+    .getByRole('menuitem', { name: 'Add sample items', exact: true })
+    .click();
+  const dialog = page.getByRole('dialog', {
+    name: 'Add sample items',
+    exact: true,
+  });
+  await dialog.getByRole('button', { name: 'Add items', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    page
+      .locator('[data-sonner-toast]')
+      .filter({ hasText: 'Adding sample data' }),
+  ).toBeVisible();
+  await page.getByRole('link', { name: 'All projects', exact: true }).click();
+  await page
+    .getByRole('button', { name: /^Notifications(?:, \d+ running)?$/ })
+    .click();
+  const notifications = page.getByRole('dialog', {
+    name: 'Notifications',
+    exact: true,
+  });
+  await expect(notifications).toContainText('Notifications project');
+  await expect(notifications).toContainText('0 added');
+  await expect(notifications).not.toContainText(/OpenRouter|provider/i);
+  await browserQuotaPause();
+  await expect(
+    notifications
+      .getByRole('img', { name: 'Waiting for capacity', exact: true })
+      .first(),
+  ).toBeVisible();
+  await expect(
+    notifications.getByText('Limit reached', { exact: false }),
+  ).toHaveClass(/amber/);
+  await expect(
+    page
+      .locator('[data-sonner-toast]')
+      .filter({ hasText: 'Adding sample data' }),
+  ).toHaveCount(0);
+  await notifications.screenshot({
+    path: 'test-results/notifications-warning.png',
+  });
+  await notifications
+    .getByRole('button', { name: 'Pause generation', exact: true })
+    .click();
+  await expect(
+    notifications.getByRole('img', { name: 'Paused', exact: true }).first(),
+  ).toBeVisible();
+  await expect(
+    notifications.getByRole('button', {
+      name: 'Clear notification',
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await page.reload();
+  await page
+    .getByRole('button', { name: /^Notifications(?:, \d+ running)?$/ })
+    .click();
+  await expect(
+    notifications.getByRole('img', { name: 'Paused', exact: true }).first(),
+  ).toBeVisible();
+  await expect(
+    notifications.getByRole('button', {
+      name: 'Clear notification',
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await notifications
+    .getByRole('button', { name: 'Resume generation', exact: true })
+    .click();
+  await expect(
+    notifications.getByRole('button', {
+      name: 'Pause generation',
+      exact: true,
+    }),
+  ).toBeVisible();
+  await notifications
+    .getByRole('button', { name: 'Stop generation', exact: true })
+    .click();
+  await expect(
+    notifications.getByRole('img', { name: 'Stopped', exact: true }).first(),
+  ).toBeVisible();
+  await expect(
+    notifications.getByRole('button', {
+      name: 'Resume generation',
+      exact: true,
+    }),
+  ).toHaveCount(0);
+  await page.keyboard.press('Escape');
+  await createWorkspace(page, 'Another notifications workspace');
+  await page
+    .getByRole('button', { name: 'Notifications', exact: true })
+    .click();
+  await expect(notifications).toContainText('Notifications workspace');
+  await notifications
+    .getByRole('button', { name: 'Filter notifications', exact: true })
+    .click();
+  const filters = page.getByRole('dialog', {
+    name: 'Filter notifications',
+    exact: true,
+  });
+  await filters
+    .getByRole('combobox', { name: 'Filter notifications by project' })
+    .click();
+  await page
+    .getByRole('option', { name: 'Notifications project', exact: true })
+    .click();
+  await expect(page).toHaveURL(/notificationProject=/);
+  await filters
+    .getByRole('combobox', { name: 'Filter notifications by workspace' })
+    .click();
+  await page
+    .getByRole('option', {
+      name: 'Another notifications workspace',
+      exact: true,
+    })
+    .click();
+  await expect(page).toHaveURL(/notificationWorkspace=/);
+  await page.keyboard.press('Escape');
+  await expect(notifications).toContainText('No matching notifications.');
+  await page.goBack();
+  await expect(notifications).toContainText('Notifications project');
+  await notifications
+    .getByRole('button', { name: 'Clear finished notifications', exact: true })
+    .click();
+  await expect(notifications).toContainText(/No (?:matching )?notifications/);
+  await page.reload();
+  await page
+    .getByRole('button', { name: 'Notifications', exact: true })
+    .click();
+  await expect(notifications).not.toContainText('Adding sample data');
 });

@@ -1,5 +1,44 @@
 import { createServerFn } from '@tanstack/react-start';
+import { getRequest } from '@tanstack/react-start/server';
 import { getOperations, getSitesUrl } from './backend';
+import { getJobInput } from './input';
+
+export const controlSampleJob = createServerFn({ method: 'POST' })
+  .validator(getJobInput('control'))
+  .handler(({ data }) => getOperations().jobs.control(data));
+export const startSampleJob = createServerFn({ method: 'POST' })
+  .validator(getJobInput('start'))
+  .handler(({ data }) => getOperations().jobs.start(data));
+export const listNotifications = createServerFn({ method: 'GET' }).handler(() =>
+  getOperations().jobs.list(),
+);
+
+export const streamSampleProgress = createServerFn({ method: 'GET' }).handler(
+  async function* () {
+    const operations = getOperations();
+    const signal = getRequest().signal;
+    let previous = '';
+
+    for (let tick = 0; tick < 120 && !signal.aborted; tick++) {
+      const rows = await operations.jobs.list();
+      const serialized = JSON.stringify(rows);
+
+      if (serialized !== previous) {
+        previous = serialized;
+        yield rows;
+      }
+
+      if (
+        !rows.some((job) => job.status === 'queued' || job.status === 'running')
+      ) {
+        return;
+      }
+
+      await new Promise((resolve) => setTimeout(resolve, 250));
+    }
+  },
+);
+
 import {
   getAppearanceInput,
   getApplicationAccessInput,

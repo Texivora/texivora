@@ -30,7 +30,7 @@ export function ownsWorkspace(actorId: string, workspaceId: string) {
  */
 export function hasProjectPermission(
   actorId: string,
-  projectId: string,
+  projectId: string | SQL,
   permission: ApplicationPermission,
 ) {
   const owner = sql`EXISTS (SELECT 1 FROM applications a JOIN workspaces w ON w.id = a.workspace_id WHERE a.id = ${projectId} AND w.owner_id = ${actorId} AND w.deleted_at IS NULL)`;

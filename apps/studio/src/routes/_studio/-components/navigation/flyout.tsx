@@ -16,7 +16,7 @@ export function ProjectFlyout() {
   return (
     <aside
       aria-label='Project preview navigation'
-      className='fixed top-10 bottom-0 left-16 z-40 w-60 overflow-y-auto border-r bg-card p-4 shadow-xl'
+      className='fixed top-10 bottom-0 left-16 z-40 w-80 overflow-y-auto border-r bg-card p-4 shadow-xl'
       onPointerEnter={preview.keep}
       onPointerLeave={preview.leave}
       onFocusCapture={preview.keep}

@@ -1,4 +1,14 @@
 import { PlatformError } from '@texivora/kernel';
+
+export {
+  dispatchSampleJobs,
+  failSampleJob,
+  failSampleJobItem,
+  runAdaptiveSampleJob,
+  runSampleJobBatch,
+  runSampleJobItem,
+} from './sample-jobs';
+
 import { Cause, Effect, Exit } from 'effect';
 import type { BackendError } from '../errors';
 import { createOperationLogger } from '../logging/logger';
@@ -277,3 +287,5 @@ export function createPrivateBackend(
       ),
   };
 }
+
+export type { SampleSchedule } from '../services/adaptive-samples';

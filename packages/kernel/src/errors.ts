@@ -334,6 +334,6 @@ export class SampleGenerationError extends createPlatformError({
   .defineContext(z.object({ reason: z.enum(['configuration', 'response']) }))
   .implement(({ reason }) =>
     reason === 'configuration'
-      ? 'AI samples need OPENROUTER_API_KEY configured on the Studio server. You can use basic samples in the meantime.'
-      : 'The free model could not generate valid samples. Try again or choose basic samples. No items were added.',
+      ? 'AI generation is unavailable. You can use basic samples in the meantime.'
+      : 'AI generation could not create valid samples. Try again or choose basic samples. No items were added.',
   ) {}

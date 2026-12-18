@@ -3,16 +3,39 @@ import { createDatabase } from '@texivora/database';
 import {
   applicationGrants,
   auditEvents,
+  backgroundJobs,
   collectionItems,
   projectAssets,
   projectCollections,
   projectParts,
+  providerBudgets,
+  providerReservations,
   user,
 } from '@texivora/database/schema';
 import type { ProjectRole } from '@texivora/kernel';
 import { and, eq } from 'drizzle-orm';
+import { Effect } from 'effect';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
-import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
+import {
+  afterAll,
+  beforeAll,
+  beforeEach,
+  describe,
+  expect,
+  it,
+  vi,
+} from 'vite-plus/test';
+import {
+  dispatchSampleJobs,
+  failSampleJob,
+  failSampleJobItem,
+  runAdaptiveSampleJob,
+  runSampleJobBatch,
+  runSampleJobItem,
+} from '../src/private/sample-jobs';
+import { createServices } from '../src/private/services';
+import { Actor } from '../src/services/actor';
+import { Jobs } from '../src/services/jobs';
 import { createCollections, createManagement, createProjects } from './helpers';
 import { sampleReply } from './sample-reply';
 
@@ -43,6 +66,31 @@ beforeAll(async () => {
     }
   }
 });
+beforeEach(async () => {
+  await db.delete(providerReservations);
+  await db
+    .insert(providerBudgets)
+    .values({
+      id: 'openrouter:free',
+      remaining: 1000,
+      day: Math.floor(Date.now() / 86400000) * 86400000,
+      checkedAt: Date.now(),
+      observedAt: Date.now(),
+    })
+    .onConflictDoUpdate({
+      target: providerBudgets.id,
+      set: {
+        remaining: 1000,
+        day: Math.floor(Date.now() / 86400000) * 86400000,
+        checkedAt: Date.now(),
+        observedAt: Date.now(),
+        blockedUntil: 0,
+        refreshLease: 0,
+        rpm: 20,
+      },
+    });
+});
+
 afterAll(() => runtime.dispose());
 
 const titleField = crypto.randomUUID();
@@ -121,6 +169,336 @@ async function storedDraft(itemId: string) {
 }
 
 describe('collections', () => {
+  it('persists background work without a browser, isolates notifications and replays batches without duplicates', async () => {
+    const { ids, workspace, project, partId, posts, as } = await fixture();
+    const dispatch = vi
+      .fn()
+      .mockRejectedValue(new Error('Temporary dispatcher outage'));
+    const environment = {
+      DB: binding,
+      WORKSPACE_IMAGES: {} as R2Bucket,
+      BETTER_AUTH_SECRET: 'test-secret-for-collection-generation',
+      BETTER_AUTH_URL: 'http://localhost:3000',
+      OPENROUTER_API_KEY: 'test-sample-key',
+      SAMPLE_JOBS: { create: dispatch, get: vi.fn() },
+    };
+    const execution = {
+      id: crypto.randomUUID(),
+      headers: new Headers(),
+      logger: { diagnostic: () => undefined },
+    };
+
+    function jobsFor(actorId: string) {
+      return {
+        enqueue: (input: Parameters<Jobs['Service']['enqueue']>[0]) =>
+          Effect.runPromise(
+            Jobs.use((jobs) => jobs.enqueue(input)).pipe(
+              Effect.provideService(Actor, {
+                id: actorId,
+                name: '',
+                email: '',
+              }),
+              Effect.provide(createServices(environment, execution)),
+            ),
+          ),
+        list: () =>
+          Effect.runPromise(
+            Jobs.use((jobs) => jobs.list()).pipe(
+              Effect.provideService(Actor, {
+                id: actorId,
+                name: '',
+                email: '',
+              }),
+              Effect.provide(createServices(environment, execution)),
+            ),
+          ),
+      };
+    }
+
+    const input = {
+      id: crypto.randomUUID(),
+      projectId: project.id,
+      partId,
+      collectionId: posts.id,
+      count: 6,
+      prompt: 'Fictional products',
+    };
+    await expect(jobsFor(ids.stranger).enqueue(input)).rejects.toMatchObject({
+      code: 'access_denied',
+    });
+    expect(dispatch).not.toHaveBeenCalled();
+    await jobsFor(ids.designer).enqueue(input);
+    await jobsFor(ids.designer).enqueue(input);
+    expect(await jobsFor(ids.owner).list()).toEqual([]);
+    expect(await jobsFor(ids.stranger).list()).toEqual([]);
+    expect(await jobsFor(ids.designer).list()).toMatchObject([
+      { id: input.id, status: 'queued', total: 6, workspaceId: workspace.id },
+    ]);
+    expect((await jobsFor(ids.designer).list())[0]).not.toHaveProperty(
+      'prompt',
+    );
+    dispatch.mockResolvedValue({ id: input.id });
+    await dispatchSampleJobs(environment);
+    expect(dispatch).toHaveBeenLastCalledWith({
+      id: input.id,
+      params: { jobId: input.id, count: 6 },
+    });
+    const request = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      sampleReply(
+        Array.from({ length: 5 }, (_, index) => ({
+          [titleField]: `Sample ${index}`,
+          [bodyField]: `Description ${index}`,
+        })),
+      ),
+    );
+
+    try {
+      const before = (
+        await as('designer').listItems(
+          project.id,
+          partId,
+          posts.id,
+          'development',
+        )
+      ).total;
+      await runSampleJobBatch(environment, input.id, 0);
+      await runSampleJobBatch(environment, input.id, 0);
+      expect(request).toHaveBeenCalledTimes(1);
+      expect(
+        (
+          await as('designer').listItems(
+            project.id,
+            partId,
+            posts.id,
+            'development',
+          )
+        ).total,
+      ).toBe(before + 5);
+      expect(await jobsFor(ids.designer).list()).toMatchObject([
+        { completed: 5, status: 'running' },
+      ]);
+      request.mockImplementation(async () =>
+        sampleReply([
+          { [titleField]: 'Last sample', [bodyField]: 'Last description' },
+        ]),
+      );
+      await runSampleJobBatch(environment, input.id, 5);
+      await runSampleJobBatch(environment, input.id, 5);
+      await failSampleJob(environment, input.id);
+      expect(await jobsFor(ids.designer).list()).toMatchObject([
+        { completed: 6, status: 'completed' },
+      ]);
+      expect(
+        (await as('designer').listItems(project.id, partId, posts.id, 'live'))
+          .total,
+      ).toBe(0);
+
+      const parallel = { ...input, id: crypto.randomUUID(), count: 3 };
+      await jobsFor(ids.owner).enqueue(parallel);
+      const pending: Array<{
+        resolve: (response: Response) => void;
+        reject: (error: Error) => void;
+      }> = [];
+      request.mockImplementation(
+        () =>
+          new Promise<Response>((resolve, reject) =>
+            pending.push({ resolve, reject }),
+          ),
+      );
+      const work = [];
+
+      for (let index = 0; index < 3; index++) {
+        const item = runSampleJobItem(environment, parallel.id, index);
+        work.push(item);
+        // Start all three requests before resolving any, in a known order.
+        await Promise.race([
+          item,
+          vi.waitFor(() => expect(pending).toHaveLength(index + 1), {
+            timeout: 10000,
+          }),
+        ]);
+      }
+
+      const settled = Promise.allSettled(work);
+      pending[2]!.resolve(
+        sampleReply([
+          {
+            [titleField]: 'Finished first',
+            [bodyField]: 'Third requested item',
+          },
+        ]),
+      );
+      await work[2];
+      expect(await jobsFor(ids.owner).list()).toMatchObject([
+        { completed: 1, states: { '2': 'completed' } },
+      ]);
+      pending[1]!.reject(new Error('Provider unavailable'));
+      pending[0]!.resolve(
+        sampleReply([
+          {
+            [titleField]: 'Finished second',
+            [bodyField]: 'First requested item',
+          },
+        ]),
+      );
+      await settled;
+      await failSampleJobItem(environment, parallel.id, 1);
+      await failSampleJob(environment, parallel.id);
+      expect(await jobsFor(ids.owner).list()).toMatchObject([
+        {
+          completed: 2,
+          status: 'failed',
+          states: { '0': 'completed', '1': 'failed', '2': 'completed' },
+        },
+      ]);
+      await runSampleJobItem(environment, parallel.id, 2);
+      expect(request).toHaveBeenCalledTimes(5);
+
+      const limited = { ...input, id: crypto.randomUUID(), count: 1 };
+      await jobsFor(ids.owner).enqueue(limited);
+      request.mockResolvedValueOnce(
+        new Response('private provider detail', {
+          status: 429,
+          headers: { 'retry-after': '1' },
+        }),
+      );
+      await expect(
+        runSampleJobItem(environment, limited.id, 0),
+      ).rejects.toMatchObject({ cause: { retryAfterMs: 1000 } });
+      request.mockImplementation(async () =>
+        sampleReply([
+          { [titleField]: 'Recovered', [bodyField]: 'After rate limit' },
+        ]),
+      );
+      const resumed = await runAdaptiveSampleJob(environment, limited.id, {
+        concurrency: 1,
+        successes: 0,
+        cooldownUntil: 0,
+        pending: [{ index: 0, attempts: 1, readyAt: 0 }],
+      });
+      expect(resumed.pending).toEqual([]);
+      expect(
+        (await jobsFor(ids.owner).list()).find((job) => job.id === limited.id),
+      ).toMatchObject({ status: 'completed', completed: 1 });
+
+      const replayed = await runAdaptiveSampleJob(environment, parallel.id, {
+        concurrency: 2,
+        successes: 0,
+        cooldownUntil: 0,
+        pending: [0, 1, 2].map((index) => ({ index, attempts: 0, readyAt: 0 })),
+      });
+      expect(replayed.pending).toEqual([]);
+      expect(request).toHaveBeenCalledTimes(7);
+
+      const thirty = { ...input, id: crypto.randomUUID(), count: 30 };
+      await jobsFor(ids.owner).enqueue(thirty);
+      request.mockImplementation(async () =>
+        sampleReply([
+          {
+            [titleField]: 'Same generated title',
+            [bodyField]: 'Independent item',
+          },
+        ]),
+      );
+
+      for (let start = 0; start < 30; start += 4) {
+        // Advance the shared request window without waiting a real minute.
+        await db
+          .update(providerReservations)
+          .set({ createdAt: Date.now() - 60001 });
+        await Promise.all(
+          Array.from({ length: Math.min(4, 30 - start) }, (_, lane) =>
+            runSampleJobItem(environment, thirty.id, start + lane),
+          ),
+        );
+      }
+
+      expect(
+        (await jobsFor(ids.owner).list()).find((job) => job.id === thirty.id),
+      ).toMatchObject({ completed: 30, total: 30, status: 'completed' });
+      expect(request).toHaveBeenCalledTimes(37);
+
+      const revoked = { ...input, id: crypto.randomUUID() };
+      await jobsFor(ids.designer).enqueue(revoked);
+      await db
+        .delete(applicationGrants)
+        .where(
+          and(
+            eq(applicationGrants.applicationId, project.id),
+            eq(applicationGrants.userId, ids.designer),
+          ),
+        );
+      await expect(
+        runSampleJobBatch(environment, revoked.id, 0),
+      ).rejects.toBeDefined();
+      expect(request).toHaveBeenCalledTimes(37);
+      expect(await jobsFor(ids.designer).list()).toEqual([]);
+      await failSampleJob(environment, revoked.id);
+      expect(
+        await db
+          .select()
+          .from(backgroundJobs)
+          .where(eq(backgroundJobs.id, revoked.id)),
+      ).toMatchObject([{ status: 'failed', completed: 0 }]);
+      const burst = { ...input, id: crypto.randomUUID(), count: 3 };
+      await jobsFor(ids.owner).enqueue(burst);
+      const releases: Array<(response: Response) => void> = [];
+      request.mockImplementation(
+        () => new Promise<Response>((resolve) => releases.push(resolve)),
+      );
+      const burstWork = runAdaptiveSampleJob(environment, burst.id, {
+        concurrency: 0,
+        successes: 0,
+        cooldownUntil: 0,
+        pending: [0, 1, 2].map((index) => ({ index, attempts: 0, readyAt: 0 })),
+      });
+      await vi.waitFor(() => expect(releases).toHaveLength(3), {
+        timeout: 10000,
+      });
+      expect(
+        (await jobsFor(ids.owner).list()).find((job) => job.id === burst.id),
+      ).toMatchObject({ completed: 0 });
+      releases.forEach((resolve) =>
+        resolve(
+          sampleReply([
+            {
+              [titleField]: 'Parallel',
+              [bodyField]: 'No request waited for another result',
+            },
+          ]),
+        ),
+      );
+      expect((await burstWork).pending).toEqual([]);
+      expect(
+        (await jobsFor(ids.owner).list()).find((job) => job.id === burst.id),
+      ).toMatchObject({ completed: 3, status: 'completed' });
+    } finally {
+      request.mockRestore();
+    }
+  }, 60000);
+
+  it('rejects collections without generatable fields before quota reservation or network requests', async () => {
+    const { project, partId, as } = await fixture();
+    const collection = await as('owner').createCollection(project.id, partId, {
+      name: 'Images',
+      fields: [{ id: crypto.randomUUID(), name: 'Image', type: 'image' }],
+    });
+    const before = await db.select().from(providerReservations);
+    const request = vi.spyOn(globalThis, 'fetch');
+
+    try {
+      await expect(
+        as('designer').addSampleItems(project.id, partId, collection.id, 1, {
+          source: 'ai',
+        }),
+      ).rejects.toMatchObject({ code: 'sample_generation_failed' });
+      expect(request).not.toHaveBeenCalled();
+      expect(await db.select().from(providerReservations)).toEqual(before);
+    } finally {
+      request.mockRestore();
+    }
+  });
+
   it('authorizes AI generation before contacting the provider and stores only valid development rows', async () => {
     const { project, partId, posts, as } = await fixture();
     const request = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>

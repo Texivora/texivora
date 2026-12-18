@@ -91,6 +91,7 @@ const variableDraft = z.object({
   inputs: z.record(z.string(), variableInput).optional(),
 });
 const projectSession = z.object({
+  explorer: z.record(z.string(), z.boolean()).optional(),
   liveEditing: z.boolean().optional(),
   sidebar: z.boolean().optional(),
   /**

@@ -12,7 +12,7 @@ const require = createRequire(
 // Feature tests need an account, not another request against the signup limiter.
 // This operates only on the disposable database created by browser.mjs.
 // Autosave is off unless asked for, so tests choose when a page is saved.
-export async function browserAccount(email, name, { autosave = false } = {}) {
+function browserRuntime() {
   const directory = process.env.BROWSER_TEST_RUN_DIR;
 
   if (
@@ -44,6 +44,11 @@ export async function browserAccount(email, name, { autosave = false } = {}) {
     );
   }
 
+  return { workerDirectory, configPath };
+}
+
+export async function browserAccount(email, name, { autosave = false } = {}) {
+  const { workerDirectory, configPath } = browserRuntime();
   const { getPlatformProxy } = require('wrangler');
   const { hashPassword } = await import(
     pathToFileURL(require.resolve('better-auth/crypto')).href
@@ -87,4 +92,26 @@ export async function browserAccount(email, name, { autosave = false } = {}) {
   const signature = createHmac('sha256', secret).update(token).digest('base64');
 
   return encodeURIComponent(`${token}.${signature}`);
+}
+
+/** Seed only the disposable test runtime so the waiting UI can be verified. */
+export async function browserQuotaPause() {
+  const { workerDirectory, configPath } = browserRuntime();
+  const { getPlatformProxy } = require('wrangler');
+  const proxy = await getPlatformProxy({
+    configPath,
+    persist: { path: path.join(workerDirectory, 'state', 'studio', 'v3') },
+    remoteBindings: false,
+  });
+  const now = Date.now();
+
+  try {
+    await proxy.env.DB.prepare(
+      "INSERT INTO provider_budgets (id, remaining, day, checked_at, observed_at) VALUES ('openrouter:free', 0, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET remaining = 0, day = excluded.day, checked_at = excluded.checked_at, observed_at = excluded.observed_at",
+    )
+      .bind(Math.floor(now / 86400000) * 86400000, now, now)
+      .run();
+  } finally {
+    await proxy.dispose();
+  }
 }

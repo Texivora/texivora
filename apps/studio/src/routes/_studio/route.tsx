@@ -26,6 +26,9 @@ const searchSchema = z.object({
   createWorkspace: z.literal(true).optional().catch(undefined),
   start: startingPoint.optional().catch(undefined),
   feedback: z.enum(['panel', 'review']).optional().catch(undefined),
+  explorer: z.record(z.uuid(), z.string().max(200)).optional().catch(undefined),
+  notificationProject: z.uuid().optional().catch(undefined),
+  notificationWorkspace: z.uuid().optional().catch(undefined),
 });
 
 const sessionQueryOptions = queryOptions({
@@ -37,7 +40,16 @@ const sessionQueryOptions = queryOptions({
 export const Route = createFileRoute('/_studio')({
   validateSearch: searchSchema,
   // The panel stays open while moving between pages.
-  search: { middlewares: [retainSearchParams(['feedback'])] },
+  search: {
+    middlewares: [
+      retainSearchParams([
+        'feedback',
+        'explorer',
+        'notificationWorkspace',
+        'notificationProject',
+      ]),
+    ],
+  },
   head: () => ({ meta: [{ title: 'Texivora Studio' }] }),
   beforeLoad: async ({ context, location }) => {
     const user = await context.queryClient.query(sessionQueryOptions);

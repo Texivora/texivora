@@ -63,6 +63,7 @@ export type ItemsQuery = {
 
 export function collectionsQueryOptions(projectId: string, partId: string) {
   return queryOptions({
+    enabled: !!projectId && !!partId,
     queryKey: ['collections', projectId, partId],
     queryFn: () => listCollections({ data: { projectId, partId } }),
   });

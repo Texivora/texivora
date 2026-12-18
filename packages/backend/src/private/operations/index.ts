@@ -6,6 +6,7 @@ import { collections, items } from './collections';
 import { components } from './components';
 import { feedback } from './feedback';
 import { invitations } from './invitations';
+import { jobs } from './jobs';
 import { notes } from './notes';
 import { pages } from './pages';
 import { parts } from './parts';
@@ -18,6 +19,7 @@ import { variables } from './variables';
 import { workspaces } from './workspaces';
 
 export const operations = {
+  jobs,
   appearance,
   applicationAccess,
   applications,

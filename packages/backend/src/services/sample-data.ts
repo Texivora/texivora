@@ -8,6 +8,7 @@ import {
   sampleItemAmount,
 } from '@texivora/kernel';
 import { z } from 'zod';
+import { SampleRateLimit, sampleRateLimit } from './sample-rate-limit';
 
 export const sampleGeneration = z.object({
   source: z.enum(['basic', 'ai']).default('basic'),
@@ -93,6 +94,7 @@ export async function generateSampleValues({
       log: () => undefined,
     },
   });
+  let limited: SampleRateLimit | undefined;
   const result = await chat({
     adapter,
     threadId: `collection-samples:${executionId}`,
@@ -133,13 +135,40 @@ export async function generateSampleValues({
     // Keep the provider transport bounded; the adapter owns its request and schema handling.
     wrapFetch: () => async (input, init) => {
       const response = await request(input, init);
+
+      if (response.status === 429) {
+        limited = sampleRateLimit(response.headers);
+        await response.body?.cancel();
+        throw limited;
+      }
+
       const text = await readReply(response);
+      const throttled = text.split('\n').some((line) => {
+        if (!line.startsWith('data:')) {
+          return false;
+        }
+
+        try {
+          return z
+            .object({ error: z.object({ code: z.literal(429) }) })
+            .safeParse(JSON.parse(line.slice(5))).success;
+        } catch {
+          return false;
+        }
+      });
+
+      if (throttled) {
+        limited = new SampleRateLimit(60000);
+        throw limited;
+      }
 
       return new Response(text, {
         status: response.status,
         headers: response.headers,
       });
     },
+  }).catch((cause: unknown) => {
+    throw limited ?? cause;
   });
   const rows = output.parse(result).items;
 
