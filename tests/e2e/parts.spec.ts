@@ -34,6 +34,9 @@ test('a project gains, renames, archives and restores parts, and the header foll
 
   // A single-part project still has an independently collapsible app group.
   await showProjectTools(page);
+  expect((await sidebar(page).boundingBox())!.width).toBeGreaterThanOrEqual(
+    320,
+  );
   await expect(
     sidebar(page).getByRole('navigation', { name: 'Pages' }),
   ).toBeVisible();

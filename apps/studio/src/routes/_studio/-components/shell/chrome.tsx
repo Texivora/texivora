@@ -156,7 +156,7 @@ export function StudioChrome({ children }: { children: ReactNode }) {
           content, which make room for it. */}
       <SidebarInset
         className={cn(
-          'h-dvh min-w-0 overflow-clip bg-stone-100/70 [--project-sidebar-width:10rem] sm:[--project-sidebar-width:12rem] dark:bg-background',
+          'h-dvh min-w-0 overflow-clip bg-stone-100/70 [--project-sidebar-width:18rem] sm:[--project-sidebar-width:20rem] dark:bg-background',
           applicationId && 'ml-16',
           applicationId &&
             sidebarMotion &&
