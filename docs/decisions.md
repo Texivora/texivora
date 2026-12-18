@@ -1,5 +1,9 @@
 # Decision register
 
+## 2026-12-16 — Data binding reads collections at publish time
+
+The first data binding slice resolves bindings when a site is published, not while it is viewed, following the [data binding plan](../plans/data-binding.md). Published sites stay static and script-free under their content security policy, with no public data API and no end-user identity to protect. A site shows its items as of its latest release, and auto publish keeps that current. Collections and items are rows scoped by project in the shared D1 database, with each item's values in one JSON document validated against its collection's typed fields, because a table or database per customer collection would need runtime schema changes. Writes from published sites, such as forms, need a runtime and a change to that security model, so they get their own plan. Who edits what is set by project roles that the plan adds first: Owner, Designer (pages, fields and publishing, but not sharing), Editor (items only) and Viewer (published items, as today's client grants), checked on the server.
+
 ## 2026-12-16 — Production publishing is on
 
 Studio's production configuration has the `SITES` bucket binding and `SITES_URL` again, so owners can publish sites to `*.texivora.app`. The operator steps were done in their documented order, with authorization: the wildcard DNS record and Always Use HTTPS on the `texivora.app` zone, the private `texivora-sites` bucket, the production migrations, and the sites Worker, which was checked to return the platform 404 for an unused address before Studio was connected. The sites Worker is still deployed by hand rather than by CI, so a change to it needs an authorized deploy. Alpha stays without publishing.
