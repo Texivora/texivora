@@ -89,6 +89,14 @@ EMAIL_DELIVERY is disabled or cloudflare; with no setting, delivery is disabled.
 
 Provider failures are redacted and the invitation is revoked when sending fails. No silent transport fallback, durable retry queue or outbox is implemented. Validate delivery, failure/revocation and environment isolation before private alpha. Local and browser-test email stays in Wrangler's simulator; unit tests exercise the Cloudflare adapter with a fake binding.
 
+## AI development samples
+
+The Add sample items dialog defaults to AI through TanStack AI's OpenRouter adapter and `google/gemma-4-31b-it:free`, with Basic samples available without AI. Set `OPENROUTER_API_KEY` in the ignored `apps/studio/.dev.vars` and restart Studio to enable local AI generation. Production needs the same name as a Worker secret, configured separately with deployment authorization. Do not put this key in a `VITE_` variable or a tracked file. The existing release-notes script uses its own process environment; configuring its key does not configure the running Studio Worker.
+
+The AI panel is registered in the existing development-only TanStack Devtools, with the server event bus connection enabled; the Vite plugin starts that bus. Sample generations use the operation execution ID as their run ID.
+
+The server sends only the collection name, generated fields' names/types/options and the optional brief. Existing rows, credentials, image IDs and reference IDs are not sent. Only text, long text, numbers, booleans, dates and choices are generated; images, links and references stay empty. Requests use the pinned free model with explicitly free NVIDIA and Gemma fallbacks, a 60-second timeout, a token limit and a bounded reply. Invalid data or a provider failure adds no items and leaves the dialog open for retry or switching to basic samples. AI stays optional; collection creation still adds its initial basic samples locally. Authorization is checked before contacting OpenRouter and again in the audited write, along with the collection revision, available addresses and item limit.
+
 ## Images, logging and production gates
 
 Workspace PNG/JPEG/WebP images up to 1 MiB use the private WORKSPACE_IMAGES binding with local remote access disabled. Reads and writes recheck ownership. Image-pointer changes and audit commit atomically in D1; R2 cleanup remains a separate side effect with correlated errors. No remote bucket is created by local setup.

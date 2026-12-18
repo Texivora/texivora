@@ -47,6 +47,7 @@ import {
   retiredCollectionFields,
   retiredValues,
   retireFields,
+  SampleGenerationError,
   sampleItemAmount,
   sampleItemCount,
   sampleItemValues,
@@ -67,12 +68,14 @@ import {
 } from 'drizzle-orm';
 import { alias } from 'drizzle-orm/sqlite-core';
 import { Context, Effect, Exit, Layer } from 'effect';
+import { Config } from '../config/config';
 import { Actor } from './actor';
 import { Applications } from './applications';
 import { Database } from './database';
 import { Execution } from './execution';
 import { parseInput } from './input';
 import { hasProjectPermission } from './ownership';
+import { generateSampleValues, sampleGeneration } from './sample-data';
 
 type CollectionInput = { name: unknown; slug?: unknown; fields: unknown };
 type ItemInput = { values: unknown; slug?: unknown };
@@ -307,10 +310,11 @@ function sampleItems(
   fields: CollectionFields,
   taken: ReadonlySet<string>,
   count = sampleItemCount,
+  generated?: ItemValues[],
 ) {
   const used = new Set(taken);
 
-  return sampleItemValues(fields, count).map((values) => {
+  return (generated ?? sampleItemValues(fields, count)).map((values) => {
     const slug = freeSlug(itemSlugBase(fields, values), used);
 
     used.add(slug);
@@ -2007,8 +2011,10 @@ const makeCollections = Effect.gen(function* () {
     partId: string,
     collectionId: string,
     count = sampleItemCount,
+    generation: { source?: 'basic' | 'ai'; prompt?: string } = {},
   ) {
     const amount = yield* parseInput(sampleItemAmount, count);
+    const options = yield* parseInput(sampleGeneration, generation);
     const { project, actor, collection, authorized } = yield* itemScope(
       projectId,
       partId,
@@ -2028,10 +2034,46 @@ const makeCollections = Effect.gen(function* () {
           ),
         ),
     );
+
+    if (taken.length + amount > maximumCollectionItems) {
+      return yield* Effect.fail(
+        new CollectionLimitError({
+          of: 'items',
+          limit: maximumCollectionItems,
+        }),
+      );
+    }
+
+    let generated: ItemValues[] | undefined;
+
+    if (options.source === 'ai') {
+      const config = yield* Config;
+
+      if (!config.OPENROUTER_API_KEY) {
+        return yield* Effect.fail(
+          new SampleGenerationError({ reason: 'configuration' }),
+        );
+      }
+
+      generated = yield* Effect.tryPromise({
+        try: () =>
+          generateSampleValues({
+            apiKey: config.OPENROUTER_API_KEY!,
+            fields: collection.fields,
+            count: amount,
+            name: collection.name,
+            prompt: options.prompt,
+            executionId: execution.id,
+          }),
+        catch: () => new SampleGenerationError({ reason: 'response' }),
+      });
+    }
+
     const samples = sampleItems(
       collection.fields,
       new Set(taken.map((row) => row.slug)),
       amount,
+      generated,
     );
     // Bind the requested slugs once, keeping even 100 samples below D1's
     // per-statement parameter limit while preserving the atomic guard.

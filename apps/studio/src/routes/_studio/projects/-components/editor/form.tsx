@@ -17,6 +17,7 @@ import {
   currentPageDocument,
   type PageConversionNote,
   type PageDocument,
+  type PropValue,
   pageDescription,
   pageDocument,
   pageName,
@@ -562,6 +563,9 @@ export function PageEditorForm({
 
   // The page as saved in the form, with every size class's overrides.
   const source = useStore(form.store, (state) => state.values.document);
+  const [testValues, setTestValues] = useState<
+    Record<string, PropValue | null>
+  >({});
   // The page as it looks in the size class being edited.
   const sized = useMemo(
     () => previewDocument(source, sizes.size, sizes.base, sizes.theme),
@@ -1764,6 +1768,8 @@ export function PageEditorForm({
                     ? {
                         props: values.props,
                         setProps: (props) => form.setFieldValue('props', props),
+                        testValues,
+                        setTestValues,
                       }
                     : null
                 }

@@ -1,11 +1,13 @@
 import { cn } from '@texivora/ui/lib/utils';
 import {
   type ReactNode,
+  useCallback,
   useEffect,
   useLayoutEffect,
   useRef,
   useState,
 } from 'react';
+import { CanvasViewportContext } from './overlay';
 import { CanvasScaleContext } from './scale';
 
 export function CanvasViewport({
@@ -22,6 +24,11 @@ export function CanvasViewport({
   centered?: boolean;
 }) {
   const viewport = useRef<HTMLDivElement>(null);
+  const [boundary, setBoundary] = useState<HTMLDivElement | null>(null);
+  const captureViewport = useCallback((element: HTMLDivElement | null) => {
+    viewport.current = element;
+    setBoundary(element);
+  }, []);
   const content = useRef<HTMLDivElement>(null);
   const anchor = useRef<{
     x: number;
@@ -117,7 +124,7 @@ export function CanvasViewport({
 
   return (
     <div
-      ref={viewport}
+      ref={captureViewport}
       role='region'
       aria-label={label}
       data-canvas-viewport
@@ -173,7 +180,9 @@ export function CanvasViewport({
           className='relative w-max shrink-0'
           style={{ zoom: scale }}
         >
-          <CanvasScaleContext value={scale}>{children}</CanvasScaleContext>
+          <CanvasViewportContext value={boundary}>
+            <CanvasScaleContext value={scale}>{children}</CanvasScaleContext>
+          </CanvasViewportContext>
         </div>
       </div>
     </div>

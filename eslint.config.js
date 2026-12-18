@@ -118,6 +118,8 @@ export default [
             'react',
             'react-dom',
             '@tanstack/*',
+            '!@tanstack/ai',
+            '!@tanstack/ai-openrouter',
             'cloudflare:*',
             '@texivora/ui',
             '@texivora/ui/*',

@@ -12,8 +12,9 @@ import {
 import type { ProjectRole } from '@texivora/kernel';
 import { and, eq } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
-import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
 import { createCollections, createManagement, createProjects } from './helpers';
+import { sampleReply } from './sample-reply';
 
 const runtime = new Miniflare(
   convertV4MiniflareOptions({
@@ -120,6 +121,102 @@ async function storedDraft(itemId: string) {
 }
 
 describe('collections', () => {
+  it('authorizes AI generation before contacting the provider and stores only valid development rows', async () => {
+    const { project, partId, posts, as } = await fixture();
+    const request = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      sampleReply([
+        {
+          [titleField]: 'Camp lantern',
+          [bodyField]: 'A fictional trail light.',
+        },
+      ]),
+    );
+
+    try {
+      for (const role of ['editor', 'viewer', 'stranger'] as const) {
+        await expect(
+          as(role).addSampleItems(project.id, partId, posts.id, 1, {
+            source: 'ai',
+          }),
+        ).rejects.toMatchObject({ code: 'access_denied' });
+      }
+
+      expect(request).not.toHaveBeenCalled();
+      await as('designer').addSampleItems(project.id, partId, posts.id, 1, {
+        source: 'ai',
+      });
+      expect(request).toHaveBeenCalledTimes(1);
+      expect(
+        (
+          await as('designer').listItems(
+            project.id,
+            partId,
+            posts.id,
+            'development',
+          )
+        ).total,
+      ).toBe(4);
+      expect(
+        (await as('designer').listItems(project.id, partId, posts.id, 'live'))
+          .total,
+      ).toBe(0);
+      request.mockResolvedValue(Response.json({ choices: [] }));
+      await expect(
+        as('designer').addSampleItems(project.id, partId, posts.id, 1, {
+          source: 'ai',
+        }),
+      ).rejects.toMatchObject({ code: 'sample_generation_failed' });
+      expect(
+        (
+          await as('designer').listItems(
+            project.id,
+            partId,
+            posts.id,
+            'development',
+          )
+        ).total,
+      ).toBe(4);
+    } finally {
+      request.mockRestore();
+    }
+  });
+
+  it('refuses generated rows when collection fields change during the request', async () => {
+    const { project, partId, posts, as } = await fixture();
+    const request = vi
+      .spyOn(globalThis, 'fetch')
+      .mockImplementation(async () => {
+        await as('owner').saveCollection(project.id, partId, posts.id, 1, {
+          name: 'Posts',
+          fields: oneField,
+        });
+
+        return sampleReply([
+          { [titleField]: 'Camp lantern', [bodyField]: 'Fictional' },
+        ]);
+      });
+
+    try {
+      await expect(
+        as('designer').addSampleItems(project.id, partId, posts.id, 1, {
+          source: 'ai',
+        }),
+      ).rejects.toMatchObject({ code: 'collection_conflict' });
+      expect(
+        (
+          await as('designer').listItems(
+            project.id,
+            partId,
+            posts.id,
+            'development',
+          )
+        ).total,
+      ).toBe(3);
+    } finally {
+      request.mockRestore();
+    }
+  });
+
   it('gives a collection an address from its name, unless one is chosen', async () => {
     const { project, partId, posts, as } = await fixture();
     const owner = as('owner');

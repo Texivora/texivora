@@ -123,6 +123,7 @@ export {
   PlatformError,
   PublishConflictError,
   RevisionConflictError,
+  SampleGenerationError,
   SiteSlugTakenError,
   ThemeConflictError,
   ThemeTokenInUseError,

@@ -30,7 +30,7 @@ export function EditorLayers(props: {
   const root = props.document.nodes.find((node) => node.parentId === null)!;
 
   return (
-    <section aria-label='Layers' className='my-4 min-w-0 border-t pt-4'>
+    <section aria-label='Layers' className='my-3 min-w-0'>
       <h2 className='mb-2 flex items-center gap-2 text-xs font-semibold'>
         <Layers className='size-3.5' />
         Layers
