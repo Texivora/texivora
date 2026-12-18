@@ -4,8 +4,14 @@ import type {
   AssetInUseError,
   AssetLimitError,
   AuthenticationRequiredError,
+  CollectionConflictError,
+  CollectionLimitError,
+  CollectionSlugTakenError,
   ImageMissingError,
   InvalidPageLinkError,
+  ItemIncompleteError,
+  ItemReferenceMissingError,
+  ItemSlugTakenError,
   PayloadTooLargeError,
   RevisionConflictError,
   ThemeConflictError,
@@ -80,6 +86,9 @@ export type BackendError =
   | AssetLimitError
   | AuthenticationRequiredError
   | AuthProviderError
+  | CollectionConflictError
+  | CollectionLimitError
+  | CollectionSlugTakenError
   | ConfigurationError
   | DatabaseError
   | EmailDeliveryError
@@ -87,6 +96,9 @@ export type BackendError =
   | ImageMissingError
   | InvalidInputError
   | InvalidPageLinkError
+  | ItemIncompleteError
+  | ItemReferenceMissingError
+  | ItemSlugTakenError
   | PayloadTooLargeError
   | RevisionConflictError
   | ThemeConflictError

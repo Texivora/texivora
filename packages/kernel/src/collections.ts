@@ -1,0 +1,268 @@
+import { z } from 'zod';
+import { pageAction } from './pages';
+import { slugFromName } from './sites';
+
+/** The most fields one collection has. */
+export const maximumCollectionFields = 30;
+/** The most collections one project has. */
+export const maximumCollections = 50;
+/** The most items one collection has. */
+export const maximumCollectionItems = 1000;
+/** The most bytes one item's values take as JSON. */
+export const maximumItemValuesSize = 64 * 1024;
+
+/** What a field holds. */
+export const collectionFieldType = z.enum([
+  'text',
+  'long-text',
+  'number',
+  'boolean',
+  'date',
+  'image',
+  'link',
+  'choice',
+]);
+
+export const collectionName = z
+  .string()
+  .trim()
+  .min(1, 'Enter a name.')
+  .max(60, 'Use 60 characters or fewer.');
+
+/** A collection's or item's address segment, such as `posts` or `hello-world`. */
+export const collectionSlug = z
+  .string()
+  .trim()
+  .regex(
+    /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/,
+    'Use up to 64 lowercase letters, numbers or hyphens, starting and ending with a letter or number.',
+  );
+
+const fieldName = z
+  .string()
+  .trim()
+  .min(1, 'Enter a field name.')
+  .max(60, 'Use 60 characters or fewer.');
+const choiceOption = z
+  .string()
+  .trim()
+  .min(1, 'Enter an option.')
+  .max(60, 'Use 60 characters or fewer.');
+// A field's ID never changes, so renaming a field keeps its bindings.
+const fieldBase = {
+  id: z.uuid(),
+  name: fieldName,
+  // Required fields must be filled in before an item is published.
+  required: z.boolean().default(false),
+};
+
+/** One typed field of a collection. */
+export const collectionField = z.discriminatedUnion('type', [
+  z.object({ ...fieldBase, type: z.literal('text') }).strict(),
+  z.object({ ...fieldBase, type: z.literal('long-text') }).strict(),
+  z.object({ ...fieldBase, type: z.literal('number') }).strict(),
+  z.object({ ...fieldBase, type: z.literal('boolean') }).strict(),
+  z.object({ ...fieldBase, type: z.literal('date') }).strict(),
+  z.object({ ...fieldBase, type: z.literal('image') }).strict(),
+  z.object({ ...fieldBase, type: z.literal('link') }).strict(),
+  z
+    .object({
+      ...fieldBase,
+      type: z.literal('choice'),
+      options: z
+        .array(choiceOption)
+        .min(1, 'Add an option.')
+        .max(50, 'Use 50 options or fewer.')
+        .refine(
+          (options) => new Set(options).size === options.length,
+          'Options must be different.',
+        ),
+    })
+    .strict(),
+]);
+
+/** A collection's fields, in the order Studio shows them. */
+export const collectionFields = z
+  .array(collectionField)
+  .max(
+    maximumCollectionFields,
+    `Use ${maximumCollectionFields} fields or fewer.`,
+  )
+  .superRefine((fields, context) => {
+    const ids = new Set<string>();
+    const names = new Set<string>();
+
+    for (const [index, field] of fields.entries()) {
+      const name = field.name.toLowerCase();
+
+      if (ids.has(field.id)) {
+        context.addIssue({
+          code: 'custom',
+          path: [index, 'id'],
+          message: 'Each field needs its own ID.',
+        });
+      }
+
+      if (names.has(name)) {
+        context.addIssue({
+          code: 'custom',
+          path: [index, 'name'],
+          message: 'Each field needs its own name.',
+        });
+      }
+
+      ids.add(field.id);
+      names.add(name);
+    }
+  });
+
+export type CollectionFieldType = z.infer<typeof collectionFieldType>;
+export type CollectionField = z.infer<typeof collectionField>;
+export type CollectionFields = z.infer<typeof collectionFields>;
+/** An item's values by field ID. Fields with no value are left out. */
+export type ItemValues = Record<string, unknown>;
+
+const valueSchemas = {
+  text: z.string().trim().max(500),
+  'long-text': z.string().trim().max(10_000),
+  number: z.number().finite(),
+  boolean: z.boolean(),
+  date: z.iso.date(),
+  // An image in the project's asset library.
+  image: z.uuid(),
+  // The same intent a clickable element has, so a bound action takes it as is.
+  link: pageAction,
+} as const satisfies Record<Exclude<CollectionFieldType, 'choice'>, z.ZodType>;
+
+function valueSchema(field: CollectionField) {
+  return field.type === 'choice'
+    ? z.enum(field.options as [string, ...string[]])
+    : valueSchemas[field.type];
+}
+
+function isEmpty(value: unknown) {
+  return value === undefined || value === '';
+}
+
+/**
+ * The schema of an item's values for these fields. Values of fields the
+ * collection no longer has are dropped. Drafts may leave required fields
+ * empty; `complete` requires them, as publishing does.
+ */
+export function itemValues(
+  fields: CollectionFields,
+  { complete = false }: { complete?: boolean } = {},
+) {
+  const shape = Object.fromEntries(
+    fields.map((field) => [field.id, valueSchema(field).optional()]),
+  );
+
+  return z.object(shape).superRefine((values, context) => {
+    if (!complete) {
+      return;
+    }
+
+    for (const field of fields) {
+      if (field.required && isEmpty(values[field.id])) {
+        context.addIssue({
+          code: 'custom',
+          path: [field.id],
+          message: `Fill in ${field.name}.`,
+        });
+      }
+    }
+  });
+}
+
+/**
+ * Stored values as the collection's fields read them now. Values of removed
+ * fields, or that no longer fit a field whose type changed, read as empty.
+ */
+export function readItemValues(
+  fields: CollectionFields,
+  stored: unknown,
+): ItemValues {
+  if (typeof stored !== 'object' || stored === null) {
+    return {};
+  }
+
+  const values = stored as Record<string, unknown>;
+
+  return Object.fromEntries(
+    fields.flatMap((field) => {
+      const parsed = valueSchema(field).safeParse(values[field.id]);
+
+      return parsed.success && parsed.data !== undefined
+        ? [[field.id, parsed.data]]
+        : [];
+    }),
+  );
+}
+
+/**
+ * The first address free of `taken`, adding `-2`, `-3` and so on to `base`
+ * until one is, within the 64 characters an address has.
+ */
+export function freeSlug(base: string, taken: ReadonlySet<string>) {
+  let slug = base;
+
+  for (let number = 2; taken.has(slug); number += 1) {
+    const suffix = `-${number}`;
+    slug = `${base.slice(0, 64 - suffix.length).replace(/-+$/, '')}${suffix}`;
+  }
+
+  return slug;
+}
+
+/** The address an item gets from its title, before it is made free. */
+export function itemSlugBase(fields: CollectionFields, values: ItemValues) {
+  const title = itemTitle(fields, values).trim();
+
+  return title ? slugFromName(title) : 'item';
+}
+
+/** Required fields an item leaves empty, by name, so publishing can say which. */
+export function missingRequiredFields(
+  fields: CollectionFields,
+  values: ItemValues,
+) {
+  return fields
+    .filter((field) => field.required && isEmpty(values[field.id]))
+    .map((field) => field.name);
+}
+
+/** The text an item's address is derived from: its first text field. */
+export function itemTitle(fields: CollectionFields, values: ItemValues) {
+  const field = fields.find((candidate) => candidate.type === 'text');
+  const value = field ? values[field.id] : undefined;
+
+  return typeof value === 'string' ? value : '';
+}
+
+/** Asset and page IDs an item's values point at, which must stay in the project. */
+export function itemReferences(fields: CollectionFields, values: ItemValues) {
+  const assetIds: string[] = [];
+  const pageIds: string[] = [];
+
+  for (const field of fields) {
+    const value = values[field.id];
+
+    if (field.type === 'image' && typeof value === 'string') {
+      assetIds.push(value);
+    }
+
+    if (
+      field.type === 'link' &&
+      typeof value === 'object' &&
+      value !== null &&
+      'type' in value &&
+      value.type === 'navigate' &&
+      'pageId' in value &&
+      typeof value.pageId === 'string'
+    ) {
+      pageIds.push(value.pageId);
+    }
+  }
+
+  return { assetIds, pageIds };
+}

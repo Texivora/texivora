@@ -5,6 +5,7 @@ import { Mailer } from '../email/mailer';
 import { Feedback } from '../feedback/feedback';
 import { Applications } from '../services/applications';
 import { Assets } from '../services/assets';
+import { Collections } from '../services/collections';
 import { Database } from '../services/database';
 import { Execution } from '../services/execution';
 import { Notes } from '../services/notes';
@@ -48,6 +49,7 @@ export function createServices(
     Pages.layer,
     Sites.layer,
     Assets.layer,
+    Collections.layer,
   ).pipe(
     // Publishing renders with the project's theme.
     Layer.provideMerge(Themes.layer),

@@ -2,6 +2,7 @@ import { appearance } from './appearance';
 import { applicationAccess } from './application-access';
 import { applications } from './applications';
 import { assets } from './assets';
+import { collections, items } from './collections';
 import { feedback } from './feedback';
 import { invitations } from './invitations';
 import { notes } from './notes';
@@ -18,6 +19,8 @@ export const operations = {
   applicationAccess,
   applications,
   assets,
+  collections,
+  items,
   feedback,
   invitations,
   notes,

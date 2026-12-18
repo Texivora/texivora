@@ -44,15 +44,17 @@ The active SQLite schema lives in packages/database/src/schema.ts and its migrat
 
 A project grant has a role (migration `0020`), and the workspace owner has every permission. Roles map to permissions in `packages/kernel/src/authorization.ts`:
 
-| Permission | Allows                                    | Owner | Designer | Editor | Viewer |
-| ---------- | ----------------------------------------- | ----- | -------- | ------ | ------ |
-| `read`     | The project, its theme and assets         | Yes   | Yes      | Yes    | Yes    |
-| `content`  | Content, such as collection items (later) | Yes   | Yes      | Yes    | No     |
-| `design`   | Pages, the theme, assets and publishing   | Yes   | Yes      | No     | No     |
-| `share`    | Invitations, roles and revoking access    | Yes   | No       | No     | No     |
-| `manage`   | Project settings and parts                | Yes   | No       | No     | No     |
+| Permission | Allows                                  | Owner | Designer | Editor | Viewer |
+| ---------- | --------------------------------------- | ----- | -------- | ------ | ------ |
+| `read`     | The project, its theme and assets       | Yes   | Yes      | Yes    | Yes    |
+| `content`  | Collection items and their drafts       | Yes   | Yes      | Yes    | No     |
+| `design`   | Pages, the theme, assets and publishing | Yes   | Yes      | No     | No     |
+| `share`    | Invitations, roles and revoking access  | Yes   | No       | No     | No     |
+| `manage`   | Project settings and parts              | Yes   | No       | No     | No     |
 
 Each service checks the permission when an operation starts and again inside its write batch (`hasProjectPermission` in `packages/backend/src/services/ownership.ts`), so a role lowered or revoked while an operation runs still stops its write. Studio receives the viewer's role with each project only to decide what it offers. Grants from before roles keep their stored `client` role for now, and every read and permission check treats it as Viewer, which keeps what they allowed. The database still accepts `client` so that the Worker running before the deploy, or after a rollback, keeps finding those grants; a later migration converts them to `viewer` and drops `client` once the role-aware Worker has shipped. An invitation records the role its grant gets; its role, like its recipient and token, cannot change once it is sent. Inviting someone who already has access is refused (`already_shared`), because accepting would change nothing; their role changes from the access list instead. A new invitation to the same address revokes the older open ones in the same batch, so only the newest role can be accepted. Only the owner invites, changes roles (`access.role_changed`) and revokes access, so a designer cannot widen their own access. Restoring an archived app is part of `manage`, so Studio offers it only to the owner.
+
+Collections follow the same rules. Fields and collections need `design`, and items need `content`. Anyone with `read` sees a collection's fields and its published items with their published values only: drafts and unpublished items are left out of the query itself, which checks `content` again, so a role lowered while reading still hides them. An item may point only at images and pages of its own project, checked when it is saved and again inside the write batch.
 
 ## Published sites
 

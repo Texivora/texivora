@@ -176,3 +176,66 @@ export class AssetLimitError extends createPlatformError({
     ({ limit }) =>
       `This project already has ${limit} images. Delete some before uploading more.`,
   ) {}
+
+/** Another collection of the project already uses the requested address. */
+export class CollectionSlugTakenError extends createPlatformError({
+  code: 'collection_slug_taken',
+  status: 409,
+})
+  .defineContext(z.undefined())
+  .implement(
+    () => 'Another collection already uses that address. Choose another one.',
+  ) {}
+
+/** Another item of the collection already uses the requested address. */
+export class ItemSlugTakenError extends createPlatformError({
+  code: 'item_slug_taken',
+  status: 409,
+})
+  .defineContext(z.undefined())
+  .implement(
+    () => 'Another item already uses that address. Choose another one.',
+  ) {}
+
+/** A collection changed while it was being changed. */
+export class CollectionConflictError extends createPlatformError({
+  code: 'collection_conflict',
+  status: 409,
+})
+  .defineContext(z.undefined())
+  .implement(() => 'This changed. Reload it before saving again.') {}
+
+/** A project holds a bounded number of collections, and a collection of items. */
+export class CollectionLimitError extends createPlatformError({
+  code: 'collection_limit',
+  status: 409,
+})
+  .defineContext(
+    z.object({ limit: z.number(), of: z.enum(['collections', 'items']) }),
+  )
+  .implement(({ limit, of }) =>
+    of === 'collections'
+      ? `This project already has ${limit} collections. Delete one before adding another.`
+      : `This collection already has ${limit} items. Delete some before adding more.`,
+  ) {}
+
+/** An item cannot be published while required fields are empty. */
+export class ItemIncompleteError extends createPlatformError({
+  code: 'item_incomplete',
+  status: 422,
+})
+  .defineContext(z.object({ fields: z.array(z.string()) }))
+  .implement(
+    ({ fields }) => `Fill in ${fields.join(', ')} before publishing this item.`,
+  ) {}
+
+/** An item shows an image or links to a page the project no longer has. */
+export class ItemReferenceMissingError extends createPlatformError({
+  code: 'item_reference_missing',
+  status: 422,
+})
+  .defineContext(z.undefined())
+  .implement(
+    () =>
+      'This item shows an image or links to a page that is no longer in the project. Choose another one.',
+  ) {}

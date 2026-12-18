@@ -5,6 +5,7 @@ import { Effect, Layer } from 'effect';
 import { Actor } from '../src/services/actor';
 import { Applications } from '../src/services/applications';
 import { Assets } from '../src/services/assets';
+import { Collections } from '../src/services/collections';
 import { Database } from '../src/services/database';
 import { Execution } from '../src/services/execution';
 import { Notes } from '../src/services/notes';
@@ -57,6 +58,7 @@ function servicesFor(
     Pages.layer,
     Sites.layer,
     Assets.layer,
+    Collections.layer,
   ).pipe(
     Layer.provideMerge(Themes.layer),
     Layer.provideMerge(Applications.layer),
@@ -193,5 +195,18 @@ export function createAssets(
     executionId,
     undefined,
     images,
+  );
+}
+
+export function createCollections(
+  db: DatabaseClient,
+  actorId: string,
+  executionId = crypto.randomUUID(),
+) {
+  return promised(
+    Collections.use(Effect.succeed),
+    db,
+    { id: actorId },
+    executionId,
   );
 }
