@@ -97,6 +97,14 @@ Published data resolution (the page data plan's step 7) follows. It renders comp
 
 ## Completion evidence
 
+### Component editing corrections
+
+The sidebar lists saved components in the selected app, with links to their main designs. Layers and Variables sit beneath the active page, or beneath the component being edited. Data is listed under its Backend part; planned tools are omitted until usable. The action bar and the connected React Flow prop panels stay inside the visible canvas, outside the header and inspector. The panels use a row when the canvas has room and stack when it is narrow.
+
+Props are created inline in a list with a type icon and name. Selecting one opens its name, explicit default, temporary test value and Render on targets. Text, image/link and show/hide use the existing binding contract, and one prop can supply several elements. Test values affect only the current editor and are not saved or published. Unbound props and explicit defaults survive a save. Variants and slots remain step 6; these corrections introduce no document or database migration.
+
+Development sample generation offers AI through OpenRouter's free Gemma model and basic samples. AI receives schema descriptions and an optional brief, never existing item values. Generated values are checked before the existing authorized, revision-checked development write; failures add nothing. Server configuration is described in [development](../docs/development.md#ai-development-samples).
+
 - **Components:** a test edits a main design and checks that every copy changes while each copy keeps its prop values. A cross-project test refuses components of another project, and a scope test refuses components of an app the page is not in.
 - **Fills:** a test fills a component from a list and checks one copy per row, each with its own values and states.
 - **Variants and slots:** a test changes a copy's variant and checks only that copy's look changes; another puts elements in a slot and checks they stay with their copy when the main design changes.
