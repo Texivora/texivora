@@ -7,13 +7,18 @@ import {
   user,
   workspaces,
 } from '@texivora/database/schema';
-import { AccessDeniedError } from '@texivora/kernel';
+import {
+  AccessDeniedError,
+  AlreadySharedError,
+  type ProjectRole,
+} from '@texivora/kernel';
 import { and, eq, gt, isNull, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { Actor } from './actor';
 import { Applications } from './applications';
 import { Database } from './database';
 import { Execution } from './execution';
+import { grantRoleSql } from './ownership';
 
 export async function hashInvitationToken(token: string) {
   const digest = await crypto.subtle.digest(
@@ -63,32 +68,71 @@ const makeSharing = Effect.gen(function* () {
   const invite = Effect.fnUntraced(function* (
     applicationId: string,
     email: string,
+    role: ProjectRole,
   ) {
     const { id: actorId } = yield* Actor;
     const application = yield* applicationsService.requireApplication(
       applicationId,
       'share',
     );
+    const recipient = email.toLowerCase();
+    // Someone with access changes role from the access list; a second
+    // invitation would be accepted without changing anything.
+    const shared = sql`EXISTS (SELECT 1 FROM application_grants g JOIN users u ON u.id = g.user_id WHERE g.application_id = ${applicationId} AND lower(u.email) = ${recipient})`;
+    const [existing] = yield* database.query(() =>
+      db
+        .select({ userId: applicationGrants.userId })
+        .from(applicationGrants)
+        .innerJoin(user, eq(applicationGrants.userId, user.id))
+        .where(
+          and(
+            eq(applicationGrants.applicationId, applicationId),
+            sql`lower(${user.email}) = ${recipient}`,
+          ),
+        )
+        .limit(1),
+    );
+
+    if (existing) {
+      return yield* Effect.fail(new AlreadySharedError(undefined));
+    }
+
     const token = crypto.randomUUID();
     const tokenHash = yield* Effect.promise(() => hashInvitationToken(token));
     const invitationId = crypto.randomUUID();
-    yield* database.commit(ownsApplication(actorId, applicationId), [
-      db.insert(invitations).values({
-        id: invitationId,
-        applicationId,
-        email: email.toLowerCase(),
-        tokenHash,
-        expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000),
-      }),
-      db.insert(auditEvents).values({
-        id: crypto.randomUUID(),
-        actorId,
-        workspaceId: application.workspaceId,
-        applicationId,
-        operation: 'invitation.created',
-        executionId: execution.id,
-      }),
-    ]);
+    yield* database.commit(
+      sql`${ownsApplication(actorId, applicationId)} AND NOT ${shared}`,
+      [
+        // The newest invitation decides the role, so older ones stop working.
+        db
+          .update(invitations)
+          .set({ revokedAt: new Date() })
+          .where(
+            and(
+              eq(invitations.applicationId, applicationId),
+              eq(invitations.email, recipient),
+              isNull(invitations.acceptedAt),
+              isNull(invitations.revokedAt),
+            ),
+          ),
+        db.insert(invitations).values({
+          id: invitationId,
+          applicationId,
+          email: recipient,
+          role,
+          tokenHash,
+          expiresAt: new Date(Date.now() + 48 * 60 * 60 * 1000),
+        }),
+        db.insert(auditEvents).values({
+          id: crypto.randomUUID(),
+          actorId,
+          workspaceId: application.workspaceId,
+          applicationId,
+          operation: 'invitation.created',
+          executionId: execution.id,
+        }),
+      ],
+    );
 
     return { token, invitationId };
   });
@@ -124,7 +168,7 @@ const makeSharing = Effect.gen(function* () {
         .values({
           applicationId: invitation.applicationId,
           userId: actorId,
-          role: 'client',
+          role: invitation.role,
         })
         .onConflictDoNothing(),
       db
@@ -149,7 +193,12 @@ const makeSharing = Effect.gen(function* () {
     yield* applicationsService.requireApplication(applicationId, 'share');
     const grants = yield* database.query(() =>
       db
-        .select({ userId: user.id, name: user.name, email: user.email })
+        .select({
+          userId: user.id,
+          name: user.name,
+          email: user.email,
+          role: grantRoleSql(sql`${applicationGrants.role}`),
+        })
         .from(applicationGrants)
         .innerJoin(user, eq(applicationGrants.userId, user.id))
         .where(
@@ -164,6 +213,7 @@ const makeSharing = Effect.gen(function* () {
         .select({
           id: invitations.id,
           email: invitations.email,
+          role: invitations.role,
           expiresAt: invitations.expiresAt,
         })
         .from(invitations)
@@ -219,7 +269,43 @@ const makeSharing = Effect.gen(function* () {
     ]);
   });
 
-  return { findOpen, invite, accept, listAccess, revoke };
+  // Changes what someone the project is shared with may do. Their open
+  // invitations keep the role they were sent with.
+  const changeRole = Effect.fnUntraced(function* (
+    applicationId: string,
+    userId: string,
+    role: ProjectRole,
+  ) {
+    const { id: actorId } = yield* Actor;
+    const application = yield* applicationsService.requireApplication(
+      applicationId,
+      'share',
+    );
+    yield* database.commit(
+      sql`${ownsApplication(actorId, applicationId)} AND EXISTS (SELECT 1 FROM application_grants WHERE application_id = ${applicationId} AND user_id = ${userId})`,
+      [
+        db
+          .update(applicationGrants)
+          .set({ role })
+          .where(
+            and(
+              eq(applicationGrants.applicationId, applicationId),
+              eq(applicationGrants.userId, userId),
+            ),
+          ),
+        db.insert(auditEvents).values({
+          id: crypto.randomUUID(),
+          actorId,
+          workspaceId: application.workspaceId,
+          applicationId,
+          operation: 'access.role_changed',
+          executionId: execution.id,
+        }),
+      ],
+    );
+  });
+
+  return { findOpen, invite, accept, listAccess, revoke, changeRole };
 });
 
 export class Sharing extends Context.Service<Sharing>()(

@@ -19,7 +19,7 @@ import { Applications } from './applications';
 import { Database } from './database';
 import { Execution } from './execution';
 import { parseInput } from './input';
-import { ownsWorkspace } from './ownership';
+import { hasProjectPermission } from './ownership';
 import { Storage } from './storage';
 
 /** The most images one project keeps in its library. */
@@ -217,7 +217,7 @@ const makeAssets = Effect.gen(function* () {
     upload: AssetUpload,
   ) {
     const actor = yield* Actor;
-    const project = yield* applications.requireApplication(projectId, 'manage');
+    const project = yield* applications.requireApplication(projectId, 'design');
 
     if ((yield* activeCount(projectId)) >= maximumAssets) {
       return yield* Effect.fail(new AssetLimitError({ limit: maximumAssets }));
@@ -241,7 +241,7 @@ const makeAssets = Effect.gen(function* () {
     yield* storage.put(key, upload.bytes, upload.contentType);
     yield* database
       .commit(
-        sql`${ownsWorkspace(actor.id, project.workspaceId)} AND (SELECT count(*) FROM project_assets WHERE application_id = ${projectId} AND deleted_at IS NULL) < ${maximumAssets}`,
+        sql`${hasProjectPermission(actor.id, projectId, 'design')} AND (SELECT count(*) FROM project_assets WHERE application_id = ${projectId} AND deleted_at IS NULL) < ${maximumAssets}`,
         [
           db.insert(projectAssets).values(record),
           db.insert(auditEvents).values({
@@ -292,7 +292,7 @@ const makeAssets = Effect.gen(function* () {
     assetId: string,
   ) {
     const actor = yield* Actor;
-    const project = yield* applications.requireApplication(projectId, 'manage');
+    const project = yield* applications.requireApplication(projectId, 'design');
     const [asset] = yield* database.query(() =>
       db
         .select({ key: projectAssets.key })
@@ -311,7 +311,7 @@ const makeAssets = Effect.gen(function* () {
     }
 
     yield* database.commit(
-      sql`${ownsWorkspace(actor.id, project.workspaceId)} AND EXISTS (SELECT 1 FROM project_assets WHERE id = ${assetId} AND application_id = ${projectId} AND deleted_at IS NULL)`,
+      sql`${hasProjectPermission(actor.id, projectId, 'design')} AND EXISTS (SELECT 1 FROM project_assets WHERE id = ${assetId} AND application_id = ${projectId} AND deleted_at IS NULL)`,
       [
         db
           .update(projectAssets)

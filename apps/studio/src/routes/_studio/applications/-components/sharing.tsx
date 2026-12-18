@@ -1,6 +1,7 @@
 import { useForm } from '@tanstack/react-form';
-import { useQuery, useQueryClient } from '@tanstack/react-query';
+import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import { useNavigate } from '@tanstack/react-router';
+import { type ProjectRole, projectRole } from '@texivora/kernel';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -10,14 +11,62 @@ import {
   FieldLabel,
 } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@texivora/ui/components/select';
 import { SettingsGroup, SettingsRow } from '@texivora/ui/components/settings';
 import { useState } from 'react';
 import { z } from 'zod';
 import {
-  inviteClient,
+  changeApplicationRole,
+  inviteToProject,
   listApplicationAccess,
   revokeApplicationAccess,
 } from '../../../../server/functions';
+import { projectRoles } from './roles';
+
+/** Chooses a project role, describing what each one allows. */
+function RoleSelect({
+  id,
+  label,
+  value,
+  disabled,
+  onChange,
+}: {
+  id?: string;
+  label: string;
+  value: ProjectRole;
+  disabled?: boolean;
+  onChange: (role: ProjectRole) => void;
+}) {
+  return (
+    <Select
+      value={value}
+      disabled={disabled}
+      onValueChange={(next) => onChange(projectRole.parse(next))}
+    >
+      <SelectTrigger id={id} aria-label={label} className='w-32'>
+        <SelectValue>{projectRoles[value].label}</SelectValue>
+      </SelectTrigger>
+      <SelectContent align='end'>
+        {projectRole.options.map((role) => (
+          <SelectItem key={role} value={role}>
+            <div>
+              <p>{projectRoles[role].label}</p>
+              <p className='text-xs text-muted-foreground'>
+                {projectRoles[role].description}
+              </p>
+            </div>
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
+}
 
 export function SharingPanel({
   applicationId,
@@ -41,17 +90,34 @@ export function SharingPanel({
   const [message, setMessage] = useState('');
   const [error, setError] = useState('');
   const [isRevoking, setIsRevoking] = useState(false);
+  const changeRole = useMutation({
+    mutationFn: (change: { userId: string; role: ProjectRole }) =>
+      changeApplicationRole({ data: { applicationId, ...change } }),
+    onMutate: () => {
+      setError('');
+      setMessage('');
+    },
+    onSuccess: async () => {
+      await queryClient.invalidateQueries({ queryKey });
+      setMessage('Role changed.');
+    },
+    onError: () => setError('Unable to change the role. Please try again.'),
+  });
   const form = useForm({
-    defaultValues: { email: '' },
-    validators: { onSubmit: z.object({ email: z.email() }) },
+    defaultValues: { email: '', role: 'viewer' as ProjectRole },
+    validators: {
+      onSubmit: z.object({ email: z.email(), role: projectRole }),
+    },
     onSubmit: async ({ value }) => {
       setError('');
       setMessage('');
 
       try {
-        await inviteClient({ data: { applicationId, email: value.email } });
+        await inviteToProject({
+          data: { applicationId, email: value.email, role: value.role },
+        });
         await queryClient.invalidateQueries({ queryKey });
-        form.reset();
+        form.reset({ email: '', role: value.role });
         setMessage('Invitation sent. It expires in 48 hours.');
       } catch (cause) {
         setError(
@@ -83,8 +149,9 @@ export function SharingPanel({
           <FieldContent>
             <p className='text-sm font-medium'>Project access</p>
             <FieldDescription>
-              Clients can view this project only. They cannot manage your
-              workspace or see other projects.
+              Each person's role decides what they can change in this project.
+              Only you share it and change its settings, and nobody you invite
+              can manage your workspace or see other projects.
             </FieldDescription>
           </FieldContent>
           <div className='flex sm:justify-end'>
@@ -107,9 +174,11 @@ export function SharingPanel({
             {(field) => (
               <SettingsRow data-invalid={field.state.meta.errors.length > 0}>
                 <FieldContent>
-                  <FieldLabel htmlFor='client-email'>Client email</FieldLabel>
+                  <FieldLabel htmlFor='client-email'>
+                    Invite by email
+                  </FieldLabel>
                   <FieldDescription>
-                    Invite someone to view this project.
+                    Invite someone to this project with a role.
                   </FieldDescription>
                 </FieldContent>
                 <div className='space-y-2'>
@@ -125,6 +194,15 @@ export function SharingPanel({
                         field.handleChange(event.target.value)
                       }
                     />
+                    <form.Field name='role'>
+                      {(role) => (
+                        <RoleSelect
+                          label='Invitation role'
+                          value={role.state.value}
+                          onChange={role.handleChange}
+                        />
+                      )}
+                    </form.Field>
                     <form.Subscribe selector={(state) => state.isSubmitting}>
                       {(busy) => (
                         <Button type='submit' disabled={busy}>
@@ -158,9 +236,19 @@ export function SharingPanel({
               <SettingsRow key={grant.userId}>
                 <div className='min-w-0'>
                   <p className='truncate text-sm'>{grant.email}</p>
-                  <p className='text-xs text-muted-foreground'>Client access</p>
+                  <p className='text-xs text-muted-foreground'>
+                    {projectRoles[grant.role].description}
+                  </p>
                 </div>
-                <div className='flex sm:justify-end'>
+                <div className='flex flex-wrap gap-2 sm:justify-end'>
+                  <RoleSelect
+                    label={`Role of ${grant.email}`}
+                    value={grant.role}
+                    disabled={changeRole.isPending || isRevoking}
+                    onChange={(role) =>
+                      changeRole.mutate({ userId: grant.userId, role })
+                    }
+                  />
                   <Button
                     variant='outline'
                     size='sm'
@@ -180,6 +268,7 @@ export function SharingPanel({
                     {new Date(invitation.expiresAt) <= new Date()
                       ? 'Expired invitation'
                       : 'Invitation pending'}
+                    {` · ${projectRoles[invitation.role].label}`}
                   </p>
                 </div>
                 <div className='flex sm:justify-end'>

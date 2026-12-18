@@ -50,7 +50,7 @@ import {
   useAssetUpload,
   usePendingUploads,
 } from '../../-components/assets/library';
-import { useCanManageProject } from '../../-hooks/project-access';
+import { useProjectPermission } from '../../-hooks/project-access';
 import { assetRule, assetUrl, formatBytes } from '../../-utils/asset-files';
 import {
   assetsQueryOptions,
@@ -68,8 +68,8 @@ import {
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 const assetsRoute = getRouteApi('/_studio/projects/$projectId/assets');
 
-function emptyDescription(canManage: boolean) {
-  if (canManage) {
+function emptyDescription(canDesign: boolean) {
+  if (canDesign) {
     return `Upload or drop a ${assetRule}. Every app in this project can use it.`;
   }
 
@@ -93,9 +93,9 @@ function AssetUsage({ asset }: { asset: ProjectAsset }) {
   const { projectId } = projectRoute.useParams();
   // The editor is for owners on wider screens, and closed for archived apps;
   // anyone else sees where the image is used without a link there.
-  const canManage = useCanManageProject();
+  const canDesign = useProjectPermission('design');
   const isMobile = useIsMobile();
-  const canEdit = canManage && !isMobile;
+  const canEdit = canDesign && !isMobile;
   // Pages of different apps can share a name, so name the app when the
   // image is used in more than one.
   const apps = new Set(asset.usedOn.map((usage) => usage.partId));
@@ -312,7 +312,7 @@ function AssetDeleteControl({
 /** One image: click to preview it, right-click for its actions. */
 function AssetCard({ asset }: { asset: ProjectAsset }) {
   const { projectId } = projectRoute.useParams();
-  const canManage = useCanManageProject();
+  const canDesign = useProjectPermission('design');
   const [confirming, setConfirming] = useState(false);
   const confirm = useRef<HTMLButtonElement>(null);
   // Delete from the menu moves focus to the card's confirm button once the
@@ -353,7 +353,7 @@ function AssetCard({ asset }: { asset: ProjectAsset }) {
                 {assetDetails(asset)}
               </p>
             </div>
-            {canManage && (
+            {canDesign && (
               <AssetDeleteControl
                 asset={asset}
                 confirming={confirming}
@@ -388,7 +388,7 @@ function AssetCard({ asset }: { asset: ProjectAsset }) {
             Download
           </a>
         </ContextMenuItem>
-        {canManage && (
+        {canDesign && (
           <>
             <ContextMenuSeparator />
             <ContextMenuItem
@@ -508,7 +508,7 @@ function AssetPreviewActions({
   onDeleted: () => void;
 }) {
   const { projectId } = projectRoute.useParams();
-  const canManage = useCanManageProject();
+  const canDesign = useProjectPermission('design');
   const [confirming, setConfirming] = useState(false);
   const confirm = useRef<HTMLButtonElement>(null);
 
@@ -520,7 +520,7 @@ function AssetPreviewActions({
           Download
         </a>
       </Button>
-      {canManage && (
+      {canDesign && (
         <div className='flex items-center gap-1 rounded-md'>
           <AssetDeleteControl
             key={asset.id}
@@ -656,14 +656,14 @@ function AssetLibrary() {
   const { projectId } = projectRoute.useParams();
   const { data: assets } = useSuspenseQuery(assetsQueryOptions(projectId));
   const pending = usePendingUploads();
-  const canManage = useCanManageProject();
+  const canDesign = useProjectPermission('design');
 
   if (assets.length === 0 && pending.length === 0) {
     return (
       <PaneEmpty
         icon={<ImageIcon />}
         title='No images yet'
-        description={emptyDescription(canManage)}
+        description={emptyDescription(canDesign)}
       />
     );
   }
@@ -684,14 +684,14 @@ function AssetLibrary() {
 const assetsState = paneState.createRenderState({
   state: 'default',
   render: function AssetsPage(props, { composables }) {
-    const canManage = useCanManageProject();
+    const canDesign = useProjectPermission('design');
     const { uploadFiles, pending } = useAssetUpload();
 
     return (
       <composables.Ref
         {...props}
         actions={
-          canManage && (
+          canDesign && (
             <AssetUploadButton
               pending={pending}
               onFiles={(files) => void uploadFiles(files)}
@@ -701,7 +701,7 @@ const assetsState = paneState.createRenderState({
       >
         <AssetDropZone
           className='flex min-h-0 flex-1 flex-col overflow-auto p-4'
-          disabled={!canManage}
+          disabled={!canDesign}
           onFiles={(files) => void uploadFiles(files)}
         >
           <AssetLibrary />

@@ -8,7 +8,11 @@ import {
   useLocation,
   useRouter,
 } from '@tanstack/react-router';
-import { defaultAppearance, defaultCanvasView } from '@texivora/kernel';
+import {
+  defaultAppearance,
+  defaultCanvasView,
+  roleAllows,
+} from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import { useIsMobile } from '@texivora/ui/hooks/use-mobile';
 import { z } from 'zod';
@@ -90,7 +94,7 @@ export const Route = createFileRoute(
     if (
       project &&
       isOpenApp(project.parts, params.partId) &&
-      data.workspaces.some((workspace) => workspace.id === project.workspaceId)
+      roleAllows(project.role, 'design')
     ) {
       await Promise.all([
         context.queryClient
@@ -128,9 +132,8 @@ function PageEditorContent() {
   const projects = useQuery(applicationQueryOptions());
   const project = projects.data?.find((item) => item.id === projectId);
   const workspaces = useQuery(workspaceQueryOptions());
-  const canEdit = workspaces.data?.some(
-    (workspace) => workspace.id === project?.workspaceId,
-  );
+  // Unknown until the project list loads.
+  const canEdit = project ? roleAllows(project.role, 'design') : undefined;
   const supported = !!project && isOpenApp(project.parts, partId);
   const appearance = useQuery(appearanceQueryOptions);
   // A link that names no view opens the one chosen for this project.

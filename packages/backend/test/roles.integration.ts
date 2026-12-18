@@ -1,0 +1,361 @@
+import { readdir, readFile } from 'node:fs/promises';
+import { createDatabase } from '@texivora/database';
+import {
+  applicationGrants,
+  auditEvents,
+  user,
+} from '@texivora/database/schema';
+import { type ProjectRole, starterTheme } from '@texivora/kernel';
+import { and, eq } from 'drizzle-orm';
+import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
+import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import {
+  createManagement,
+  createPages,
+  createProjects,
+  createSharing,
+  createThemes,
+} from './helpers';
+
+const runtime = new Miniflare(
+  convertV4MiniflareOptions({
+    modules: true,
+    script: 'export default { fetch() { return new Response("test"); } }',
+    compatibilityDate: '2026-11-30',
+    d1Databases: ['DB'],
+  }),
+);
+const binding = await runtime.getD1Database('DB');
+const { db } = createDatabase(binding);
+
+beforeAll(async () => {
+  const directory = new URL('../../database/d1-migrations/', import.meta.url);
+
+  for (const filename of (await readdir(directory))
+    .filter((name) => name.endsWith('.sql'))
+    .sort()) {
+    for (const statement of (
+      await readFile(new URL(filename, directory), 'utf8')
+    )
+      .split('--> statement-breakpoint')
+      .map((value) => value.trim())
+      .filter(Boolean)) {
+      await binding.prepare(statement).run();
+    }
+  }
+});
+afterAll(() => runtime.dispose());
+
+/** A project shared with a designer, an editor and a viewer. */
+async function fixture() {
+  const ids = {
+    owner: crypto.randomUUID(),
+    designer: crypto.randomUUID(),
+    editor: crypto.randomUUID(),
+    viewer: crypto.randomUUID(),
+  };
+  await db.insert(user).values(
+    Object.values(ids).map((id) => ({
+      id,
+      email: `${id}@example.test`,
+      name: 'Roles test',
+    })),
+  );
+  const workspace = await createManagement(db, ids.owner).saveWorkspace({
+    name: 'Roles',
+  });
+  const project = await createProjects(db, ids.owner).createProject(
+    workspace.id,
+    { name: 'Shared', description: '', start: 'web-app-with-backend' },
+  );
+  const roles: ProjectRole[] = ['designer', 'editor', 'viewer'];
+  await db.insert(applicationGrants).values(
+    roles.map((role) => ({
+      applicationId: project.id,
+      userId: ids[role],
+      role,
+    })),
+  );
+
+  return { ids, workspace, project };
+}
+
+describe('project roles', () => {
+  it('lists each person their own role in the project', async () => {
+    const { ids, project } = await fixture();
+
+    for (const role of ['owner', 'designer', 'editor', 'viewer'] as const) {
+      const [listed] = await createManagement(db, ids[role]).listApplications();
+      expect(listed).toMatchObject({ id: project.id, role });
+    }
+  });
+
+  it('lets owners and designers edit pages and the theme, but not editors or viewers', async () => {
+    const { ids, project } = await fixture();
+    const theme = { ...starterTheme(), colorScheme: 'dark' as const };
+    const page = await createPages(db, ids.owner).createPage(
+      project.id,
+      project.id,
+      'About',
+    );
+
+    expect(
+      await createPages(db, ids.designer).savePage(
+        project.id,
+        project.id,
+        page.id,
+        1,
+        { name: 'About us', document: page.document },
+      ),
+    ).toMatchObject({ revision: 2 });
+    expect(
+      await createThemes(db, ids.designer).saveTheme(project.id, 1, theme),
+    ).toMatchObject({ revision: 2 });
+
+    for (const role of ['editor', 'viewer'] as const) {
+      await expect(
+        createPages(db, ids[role]).getPage(project.id, project.id, page.id),
+      ).rejects.toMatchObject({ code: 'access_denied' });
+      await expect(
+        createPages(db, ids[role]).savePage(
+          project.id,
+          project.id,
+          page.id,
+          2,
+          { name: 'Taken over', document: page.document },
+        ),
+      ).rejects.toMatchObject({ code: 'access_denied' });
+      await expect(
+        createThemes(db, ids[role]).saveTheme(project.id, 2, theme),
+      ).rejects.toMatchObject({ code: 'access_denied' });
+      expect(
+        await createThemes(db, ids[role]).getTheme(project.id),
+      ).toMatchObject({ revision: 2 });
+    }
+  });
+
+  it('keeps project settings, parts and sharing with the owner', async () => {
+    const { ids, project } = await fixture();
+
+    for (const role of ['designer', 'editor', 'viewer'] as const) {
+      const projects = createProjects(db, ids[role]);
+      const sharing = createSharing(db, {
+        id: ids[role],
+        email: `${ids[role]}@example.test`,
+      });
+      await expect(
+        projects.addPart(project.id, { kind: 'mobile' }),
+      ).rejects.toMatchObject({ code: 'access_denied' });
+      await expect(
+        projects.setCanvasView(project.id, 'overview'),
+      ).rejects.toMatchObject({ code: 'access_denied' });
+      await expect(
+        sharing.invite(project.id, 'someone@example.test', 'designer'),
+      ).rejects.toMatchObject({ code: 'access_denied' });
+      await expect(
+        sharing.changeRole(project.id, ids.viewer, 'designer'),
+      ).rejects.toMatchObject({ code: 'access_denied' });
+      await expect(sharing.listAccess(project.id)).rejects.toMatchObject({
+        code: 'access_denied',
+      });
+    }
+  });
+
+  it('grants the role an invitation was sent with', async () => {
+    const { ids, project } = await fixture();
+    const invitedId = crypto.randomUUID();
+    const email = `${invitedId}@example.test`;
+    await db.insert(user).values({ id: invitedId, email, name: 'Invited' });
+    const owner = createSharing(db, {
+      id: ids.owner,
+      email: `${ids.owner}@example.test`,
+    });
+    const { token } = await owner.invite(project.id, email, 'editor');
+
+    expect((await owner.listAccess(project.id)).pending).toMatchObject([
+      { email, role: 'editor' },
+    ]);
+    await createSharing(db, { id: invitedId, email }).accept(token);
+    expect((await owner.listAccess(project.id)).grants).toContainEqual(
+      expect.objectContaining({ userId: invitedId, role: 'editor' }),
+    );
+  });
+
+  it('refuses to invite someone who already has access', async () => {
+    const { ids, project } = await fixture();
+    const owner = createSharing(db, {
+      id: ids.owner,
+      email: `${ids.owner}@example.test`,
+    });
+
+    await expect(
+      owner.invite(project.id, `${ids.editor}@EXAMPLE.test`, 'designer'),
+    ).rejects.toMatchObject({ code: 'already_shared' });
+    expect((await owner.listAccess(project.id)).pending).toEqual([]);
+  });
+
+  it('lets only the newest invitation to the same person be accepted', async () => {
+    const { ids, project } = await fixture();
+    const invitedId = crypto.randomUUID();
+    const email = `${invitedId}@example.test`;
+    await db.insert(user).values({ id: invitedId, email, name: 'Invited' });
+    const owner = createSharing(db, {
+      id: ids.owner,
+      email: `${ids.owner}@example.test`,
+    });
+    const invited = createSharing(db, { id: invitedId, email });
+    const first = await owner.invite(project.id, email, 'designer');
+    const second = await owner.invite(project.id, email, 'viewer');
+
+    expect((await owner.listAccess(project.id)).pending).toMatchObject([
+      { email, role: 'viewer' },
+    ]);
+    await expect(invited.accept(first.token)).rejects.toMatchObject({
+      code: 'access_denied',
+    });
+    await invited.accept(second.token);
+    expect((await owner.listAccess(project.id)).grants).toContainEqual(
+      expect.objectContaining({ userId: invitedId, role: 'viewer' }),
+    );
+  });
+
+  it('reads a grant from before roles as a viewer', async () => {
+    const { ids, project } = await fixture();
+    const clientId = crypto.randomUUID();
+    await db.insert(user).values({
+      id: clientId,
+      email: `${clientId}@example.test`,
+      name: 'Client',
+    });
+    await binding
+      .prepare(
+        "INSERT INTO application_grants (application_id, user_id, role) VALUES (?, ?, 'client')",
+      )
+      .bind(project.id, clientId)
+      .run();
+    const owner = createSharing(db, {
+      id: ids.owner,
+      email: `${ids.owner}@example.test`,
+    });
+
+    const [listed] = await createManagement(db, clientId).listApplications();
+    expect(listed).toMatchObject({ id: project.id, role: 'viewer' });
+    expect((await owner.listAccess(project.id)).grants).toContainEqual(
+      expect.objectContaining({ userId: clientId, role: 'viewer' }),
+    );
+    expect(await createThemes(db, clientId).getTheme(project.id)).toMatchObject(
+      { revision: 1 },
+    );
+    await expect(
+      createThemes(db, clientId).saveTheme(project.id, 1, starterTheme()),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+  });
+
+  it('changes a role with an audit, and a lowered role stops the next write', async () => {
+    const { ids, project } = await fixture();
+    const owner = createSharing(db, {
+      id: ids.owner,
+      email: `${ids.owner}@example.test`,
+    });
+    const designerPages = createPages(db, ids.designer);
+    const page = await designerPages.getPage(
+      project.id,
+      project.id,
+      project.id,
+    );
+
+    await owner.changeRole(project.id, ids.designer, 'viewer');
+
+    await expect(
+      designerPages.savePage(
+        project.id,
+        project.id,
+        project.id,
+        page.revision,
+        {
+          name: 'Home',
+          document: page.document,
+        },
+      ),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+    expect(
+      await db
+        .select({ role: applicationGrants.role })
+        .from(applicationGrants)
+        .where(
+          and(
+            eq(applicationGrants.applicationId, project.id),
+            eq(applicationGrants.userId, ids.designer),
+          ),
+        ),
+    ).toEqual([{ role: 'viewer' }]);
+    expect(
+      await db
+        .select({ operation: auditEvents.operation })
+        .from(auditEvents)
+        .where(
+          and(
+            eq(auditEvents.applicationId, project.id),
+            eq(auditEvents.operation, 'access.role_changed'),
+          ),
+        ),
+    ).toHaveLength(1);
+  });
+
+  it('refuses to change the role of someone the project is not shared with', async () => {
+    const { ids, project } = await fixture();
+    const owner = createSharing(db, {
+      id: ids.owner,
+      email: `${ids.owner}@example.test`,
+    });
+
+    await expect(
+      owner.changeRole(project.id, crypto.randomUUID(), 'designer'),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+  });
+
+  it('keeps the role and recipient of a sent invitation fixed', async () => {
+    const { ids, project } = await fixture();
+    const owner = createSharing(db, {
+      id: ids.owner,
+      email: `${ids.owner}@example.test`,
+    });
+    const { invitationId } = await owner.invite(
+      project.id,
+      'fixed@example.test',
+      'viewer',
+    );
+
+    for (const change of [
+      "role = 'designer'",
+      "email = 'other@example.test'",
+    ]) {
+      await expect(
+        binding
+          .prepare(`UPDATE invitations SET ${change} WHERE id = ?`)
+          .bind(invitationId)
+          .run(),
+      ).rejects.toThrow(/invitation_identity_immutable/);
+    }
+  });
+
+  it('rejects a role the database does not know', async () => {
+    const { ids, project } = await fixture();
+
+    await expect(
+      binding
+        .prepare(
+          'INSERT INTO invitations (id, application_id, email, role, token_hash, expires_at) VALUES (?, ?, ?, ?, ?, ?)',
+        )
+        .bind(
+          crypto.randomUUID(),
+          project.id,
+          `${ids.viewer}@example.test`,
+          'client',
+          crypto.randomUUID(),
+          Date.now() + 60_000,
+        )
+        .run(),
+    ).rejects.toThrow(/invitations_role/);
+  });
+});

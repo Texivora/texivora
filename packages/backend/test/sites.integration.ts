@@ -76,7 +76,7 @@ async function fixture(start: StartingPoint = 'web-app-with-backend') {
   );
   await db
     .insert(applicationGrants)
-    .values({ applicationId: project.id, userId: clientId, role: 'client' });
+    .values({ applicationId: project.id, userId: clientId, role: 'viewer' });
   const executionId = crypto.randomUUID();
 
   return {
@@ -833,4 +833,34 @@ it("never publishes another project's image", async () => {
       siteSlug: slug(),
     }),
   ).rejects.toMatchObject({ code: 'image_missing' });
+});
+
+it('lets a designer publish at the address a site has, but only the owner moves it', async () => {
+  const { project, owner } = await fixture();
+  const designerId = crypto.randomUUID();
+  await db.insert(user).values({
+    id: designerId,
+    email: `${designerId}@example.test`,
+    name: 'Designer',
+  });
+  await db.insert(applicationGrants).values({
+    applicationId: project.id,
+    userId: designerId,
+    role: 'designer',
+  });
+  const designer = createSites(db, designerId, bucket);
+  const site = slug();
+
+  // The first publish chooses the address.
+  await designer.publish(project.id, project.id, { siteSlug: site });
+  await designer.publish(project.id, project.id, {});
+  await designer.publish(project.id, project.id, { siteSlug: site });
+  await expect(
+    designer.publish(project.id, project.id, { siteSlug: slug() }),
+  ).rejects.toMatchObject({ code: 'access_denied' });
+
+  const moved = slug();
+  expect(
+    await owner.publish(project.id, project.id, { siteSlug: moved }),
+  ).toMatchObject({ siteSlug: moved });
 });

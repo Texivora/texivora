@@ -148,7 +148,7 @@ export const setApplicationMonogram = createServerFn({ method: 'POST' })
   .validator(getApplicationInput('setMonogram'))
   .handler(({ data }) => getOperations().applications.setMonogram(data));
 
-export const inviteClient = createServerFn({ method: 'POST' })
+export const inviteToProject = createServerFn({ method: 'POST' })
   .validator(getInvitationInput('create'))
   .handler(({ data }) => getOperations().invitations.create(data));
 
@@ -168,3 +168,7 @@ export const listApplicationAccess = createServerFn({ method: 'GET' })
 export const revokeApplicationAccess = createServerFn({ method: 'POST' })
   .validator(getApplicationAccessInput('revoke'))
   .handler(({ data }) => getOperations().applicationAccess.revoke(data));
+
+export const changeApplicationRole = createServerFn({ method: 'POST' })
+  .validator(getApplicationAccessInput('role'))
+  .handler(({ data }) => getOperations().applicationAccess.role(data));

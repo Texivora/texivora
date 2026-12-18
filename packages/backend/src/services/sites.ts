@@ -39,7 +39,7 @@ import { Applications } from './applications';
 import { Database } from './database';
 import { Execution } from './execution';
 import { parseInput } from './input';
-import { ownsWorkspace } from './ownership';
+import { hasProjectPermission } from './ownership';
 import { SiteStorage } from './site-storage';
 import { Storage } from './storage';
 import { Themes } from './themes';
@@ -93,7 +93,7 @@ const makeSites = Effect.gen(function* () {
     const actor = yield* Actor;
     const project = yield* applicationsService.requireApplication(
       projectId,
-      'manage',
+      'design',
     );
     const [target] = yield* database.query(() =>
       db
@@ -133,7 +133,7 @@ const makeSites = Effect.gen(function* () {
       project,
       actor,
       target,
-      authorized: sql`${ownsWorkspace(actor.id, project.workspaceId)} AND EXISTS (SELECT 1 FROM part_targets t JOIN project_parts p ON p.id = t.part_id AND p.application_id = t.application_id WHERE t.id = ${target.id} AND t.application_id = ${projectId} AND t.platform = 'site' AND p.archived_at IS NULL)`,
+      authorized: sql`${hasProjectPermission(actor.id, projectId, 'design')} AND EXISTS (SELECT 1 FROM part_targets t JOIN project_parts p ON p.id = t.part_id AND p.application_id = t.application_id WHERE t.id = ${target.id} AND t.application_id = ${projectId} AND t.platform = 'site' AND p.archived_at IS NULL)`,
     };
   });
 
@@ -166,6 +166,12 @@ const makeSites = Effect.gen(function* () {
       (input.siteSlug === undefined || input.siteSlug === target.siteSlug)
         ? target.siteSlug
         : yield* parseInput(siteSlug, input.siteSlug);
+
+    // A new address breaks the links to the old one, so only the owner moves
+    // a site; designers publish it at the address it has.
+    if (target.siteSlug && slug !== target.siteSlug) {
+      yield* applicationsService.requireApplication(projectId, 'manage');
+    }
 
     if (yield* slugTaken(slug, target.id)) {
       return yield* Effect.fail(new SiteSlugTakenError(undefined));
@@ -341,7 +347,7 @@ const makeSites = Effect.gen(function* () {
     const unpinned = pages.filter((page) => page.unpin);
     const [, release] = yield* database
       .commit(
-        sql`${authorized} AND NOT EXISTS (SELECT 1 FROM part_targets WHERE site_slug = ${slug} AND id <> ${target.id})${
+        sql`${authorized} AND NOT EXISTS (SELECT 1 FROM part_targets WHERE site_slug = ${slug} AND id <> ${target.id}) AND (${hasProjectPermission(actor.id, projectId, 'manage')} OR EXISTS (SELECT 1 FROM part_targets WHERE id = ${target.id} AND (site_slug IS NULL OR site_slug = ${slug})))${
           // A rollback or unpublish while this was uploading turned auto
           // publish off, and wins.
           options.automatic

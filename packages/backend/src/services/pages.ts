@@ -29,7 +29,7 @@ import { Applications } from './applications';
 import { Database } from './database';
 import { Execution } from './execution';
 import { parseInput } from './input';
-import { ownsWorkspace } from './ownership';
+import { hasProjectPermission } from './ownership';
 import { activeAppPart } from './parts';
 
 const makePages = Effect.gen(function* () {
@@ -46,7 +46,7 @@ const makePages = Effect.gen(function* () {
     const actor = yield* Actor;
     const project = yield* applicationsService.requireApplication(
       projectId,
-      'manage',
+      'design',
     );
     const [part] = yield* database.query(() =>
       db
@@ -70,7 +70,7 @@ const makePages = Effect.gen(function* () {
       project,
       actor,
       kind: part.kind,
-      authorized: sql`${ownsWorkspace(actor.id, project.workspaceId)} AND ${activeAppPart(projectId, partId)}`,
+      authorized: sql`${hasProjectPermission(actor.id, projectId, 'design')} AND ${activeAppPart(projectId, partId)}`,
     };
   });
 

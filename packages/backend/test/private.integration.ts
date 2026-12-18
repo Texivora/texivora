@@ -49,6 +49,12 @@ const memberCalls = {
     list: () => operations.applicationAccess.list({ applicationId: id }),
     revoke: () =>
       operations.applicationAccess.revoke({ applicationId: id, userId: id }),
+    role: () =>
+      operations.applicationAccess.role({
+        applicationId: id,
+        userId: id,
+        role: 'editor',
+      }),
   },
   applications: {
     list: () => operations.applications.list(),

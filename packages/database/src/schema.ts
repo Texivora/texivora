@@ -466,12 +466,18 @@ export const applicationGrants = sqliteTable(
     userId: text('user_id')
       .notNull()
       .references(() => user.id),
-    role: text({ enum: ['client'] }).notNull(),
+    // `client` grants come from before roles and read as viewers. They stay
+    // until every Studio that writes them is gone, then a migration converts
+    // them and drops `client`.
+    role: text({ enum: ['client', 'designer', 'editor', 'viewer'] }).notNull(),
   },
   (table) => [
     primaryKey({ columns: [table.applicationId, table.userId] }),
     index('application_grants_user_idx').on(table.userId),
-    check('application_grants_client_role', sql`${table.role} = 'client'`),
+    check(
+      'application_grants_role',
+      sql`${table.role} IN ('client', 'designer', 'editor', 'viewer')`,
+    ),
   ],
 );
 
@@ -483,6 +489,10 @@ export const invitations = sqliteTable(
       .notNull()
       .references(() => applications.id),
     email: text().notNull(),
+    /** The role the grant gets when the invitation is accepted. */
+    role: text({ enum: ['designer', 'editor', 'viewer'] })
+      .notNull()
+      .default('viewer'),
     tokenHash: text('token_hash').notNull().unique(),
     expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
     acceptedAt: integer('accepted_at', { mode: 'timestamp_ms' }),
@@ -491,7 +501,13 @@ export const invitations = sqliteTable(
       .notNull()
       .default(sql`(unixepoch() * 1000)`),
   },
-  (table) => [index('invitations_application_idx').on(table.applicationId)],
+  (table) => [
+    index('invitations_application_idx').on(table.applicationId),
+    check(
+      'invitations_role',
+      sql`${table.role} IN ('designer', 'editor', 'viewer')`,
+    ),
+  ],
 );
 
 export const auditEvents = sqliteTable(

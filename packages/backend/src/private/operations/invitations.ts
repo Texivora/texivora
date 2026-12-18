@@ -1,3 +1,4 @@
+import { projectRole } from '@texivora/kernel';
 import { Effect } from 'effect';
 import { z } from 'zod';
 import { Auth } from '../../auth/auth';
@@ -10,6 +11,7 @@ import { define } from './define';
 const createInput = z.object({
   applicationId: z.string().min(1),
   email: z.email().transform((value) => value.toLowerCase()),
+  role: projectRole.default('viewer'),
 });
 const getInput = z.object({ token: z.string() });
 const acceptInput = z.object({ token: z.uuid() });
@@ -17,10 +19,15 @@ const acceptInput = z.object({ token: z.uuid() });
 const createInvitation = Effect.fnUntraced(function* ({
   applicationId,
   email,
+  role,
 }: z.output<typeof createInput>) {
   const sharing = yield* Sharing;
   const { logger } = yield* Execution;
-  const { token, invitationId } = yield* sharing.invite(applicationId, email);
+  const { token, invitationId } = yield* sharing.invite(
+    applicationId,
+    email,
+    role,
+  );
 
   yield* sendInvitation(email, token).pipe(
     Effect.tapError(() => {

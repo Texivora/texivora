@@ -1,7 +1,6 @@
 import { readdir, readFile } from 'node:fs/promises';
 import { createDatabase } from '@texivora/database';
 import {
-  applicationGrants,
   applications,
   auditEvents,
   mutationChecks,
@@ -73,9 +72,13 @@ beforeAll(async () => {
         )
         .bind(legacyId, workspaceId, 'Legacy project')
         .run();
-      await db
-        .insert(applicationGrants)
-        .values({ applicationId: legacyId, userId: clientId, role: 'client' });
+      // Grants were for clients before migration 0020 gave them roles.
+      await binding
+        .prepare(
+          'INSERT INTO application_grants (application_id, user_id, role) VALUES (?, ?, ?)',
+        )
+        .bind(legacyId, clientId, 'client')
+        .run();
       await db.insert(pluginInstallations).values({
         id: legacyInstallationId,
         applicationId: legacyId,
@@ -424,7 +427,12 @@ it('saves where links open for owned workspaces and projects, with an audit reco
     (await createProjects(db, clientId).listProjects()).find(
       (item) => item.id === legacyId,
     ),
-  ).toMatchObject({ linkTarget: null, workspaceLinkTarget: 'new' });
+  ).toMatchObject({
+    linkTarget: null,
+    workspaceLinkTarget: 'new',
+    // Migration 0020 turned the legacy client grant into a viewer.
+    role: 'viewer',
+  });
   expect(
     (await createManagement(db, clientId).listWorkspaces()).map(
       (workspace) => workspace.id,

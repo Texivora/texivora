@@ -22,7 +22,7 @@ import { Applications } from './applications';
 import { Database } from './database';
 import { Execution } from './execution';
 import { parseInput } from './input';
-import { ownsWorkspace } from './ownership';
+import { hasProjectPermission } from './ownership';
 
 function tokenIds(theme: ProjectTheme) {
   return [theme.colors, theme.spacing, theme.radii, theme.textStyles].flatMap(
@@ -124,7 +124,7 @@ const makeThemes = Effect.gen(function* () {
     const actor = yield* Actor;
     const project = yield* applicationsService.requireApplication(
       projectId,
-      'manage',
+      'design',
     );
     const theme = yield* parseInput(projectTheme, input);
     const current = yield* currentTheme(projectId);
@@ -154,7 +154,7 @@ const makeThemes = Effect.gen(function* () {
 
     yield* database
       .commit(
-        sql`${ownsWorkspace(actor.id, project.workspaceId)} AND EXISTS (SELECT 1 FROM project_themes WHERE application_id = ${projectId} AND revision = ${expectedRevision})`,
+        sql`${hasProjectPermission(actor.id, projectId, 'design')} AND EXISTS (SELECT 1 FROM project_themes WHERE application_id = ${projectId} AND revision = ${expectedRevision})`,
         [
           db
             .update(projectThemes)

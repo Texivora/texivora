@@ -10,8 +10,16 @@ export {
   type LinkTarget,
   linkTarget,
 } from './appearance';
-export type { ApplicationAccess, ApplicationPermission } from './authorization';
-export { authorizeApplication } from './authorization';
+export {
+  type ApplicationAccess,
+  type ApplicationPermission,
+  authorizeApplication,
+  type ProjectAccessRole,
+  type ProjectRole,
+  projectRole,
+  roleAllows,
+  rolesWith,
+} from './authorization';
 export {
   type AppPage,
   type CopyNote,
@@ -23,6 +31,7 @@ export {
 } from './copy-app';
 export {
   AccessDeniedError,
+  AlreadySharedError,
   AssetInUseError,
   AssetLimitError,
   AuthenticationRequiredError,

@@ -1,4 +1,5 @@
 import { Link, useParams } from '@tanstack/react-router';
+import { roleAllows } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
   ContextMenu,
@@ -25,17 +26,18 @@ import { SplitLink } from './split/split-link';
 
 export function ProjectTools({
   project,
-  canManage,
   preview = false,
 }: {
   project: Awaited<ReturnType<typeof listProjects>>[number];
-  canManage: boolean;
   preview?: boolean;
 }) {
+  // Designers work on pages; only owners change the project's parts.
+  const canDesign = roleAllows(project.role, 'design');
+  const canManage = roleAllows(project.role, 'manage');
   // The open app's pages, or the first app's outside the page editor.
   const { partId } = useParams({ strict: false });
   const app = selectedApp(project.parts, partId);
-  const pages = canManage && app && (
+  const pages = canDesign && app && (
     <>
       <PageNavigation
         key={`${project.id}/${app.id}`}
@@ -103,7 +105,7 @@ export function ProjectTools({
         <PartTree
           project={project}
           selectedId={app?.id}
-          open={canManage}
+          open={canDesign}
           manage={canManage && !preview}
         >
           {pages}
@@ -191,7 +193,7 @@ export function ProjectTools({
           </Link>
         </Button>
       )}
-      {canManage && app && !preview && <StudioLayersTarget />}
+      {canDesign && app && !preview && <StudioLayersTarget />}
       <div className='hidden sm:block'>
         {projectTools(project.parts)
           // Pages and assets have their own links above.

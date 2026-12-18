@@ -14,6 +14,7 @@ import {
   type BaseSizeClass,
   baseSizeClass,
   isAppPart,
+  roleAllows,
   type SizeClass,
   sizeClass,
   sizeClassOrder,
@@ -153,7 +154,7 @@ export const Route = createFileRoute('/_studio/projects/$projectId')({
         `/projects/${params.projectId}` &&
       project &&
       app &&
-      data.workspaces.some((workspace) => workspace.id === project.workspaceId)
+      roleAllows(project.role, 'design')
     ) {
       // The app route opens the app at its first page.
       throw redirect({
@@ -297,9 +298,11 @@ function Project() {
     initialData: initialData.applications,
   });
   const project = query.data.find((item) => item.id === projectId);
-  const canManage = initialData.workspaces.some(
-    (workspace) => workspace.id === project?.workspaceId,
-  );
+  // Designers edit pages and publish; only owners share and change the
+  // project's parts and settings.
+  const canDesign = project ? roleAllows(project.role, 'design') : false;
+  const canManage = project ? roleAllows(project.role, 'manage') : false;
+  const canShare = project ? roleAllows(project.role, 'share') : false;
   const app = project && selectedApp(project.parts, partId);
   const web = project && selectedWebApp(project.parts, partId);
 
@@ -319,7 +322,7 @@ function Project() {
   useHotkey(
     studioKeys.publish,
     () => {
-      if (canManage && web && !hasOpenDialog()) {
+      if (canDesign && web && !hasOpenDialog()) {
         void navigate({
           to: '.',
           search: (previous) => ({ ...previous, panel: 'publish' }),
@@ -331,7 +334,7 @@ function Project() {
   useHotkey(
     studioKeys.share,
     () => {
-      if (canManage && !hasOpenDialog()) {
+      if (canShare && !hasOpenDialog()) {
         void navigate({
           to: '.',
           search: (previous) => ({ ...previous, panel: 'sharing' }),
@@ -380,7 +383,7 @@ function Project() {
             )}
             aria-label='Project tools'
           >
-            <ProjectTools project={project} canManage={canManage} />
+            <ProjectTools project={project} />
           </aside>
           <StudioHeaderSlot name='sidebar'>
             <Button
@@ -400,7 +403,7 @@ function Project() {
               <CanvasSizeSwitcher base={baseSizeClass(app.kind)} />
             )}
             {contentOpen && <CanvasSchemeToggle />}
-            {canManage && app && (
+            {canDesign && app && (
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button variant='ghost' size='icon-sm' asChild>
@@ -420,7 +423,7 @@ function Project() {
                 <TooltipContent>New page in {app.name}</TooltipContent>
               </Tooltip>
             )}
-            {canManage && web && <PublishButton partId={web.id} />}
+            {canDesign && web && <PublishButton partId={web.id} />}
             {project.externalUrl && (
               <Button variant='ghost' size='icon-sm' asChild>
                 <a
@@ -503,7 +506,7 @@ function Project() {
             </div>
           )}
           {!settingsOpen && <SharingDialog />}
-          {canManage && app && (
+          {canDesign && app && (
             <PageCreation
               app={app}
               open={!settingsOpen && panel === 'new-page'}
@@ -518,7 +521,7 @@ function Project() {
               open={!settingsOpen && panel === 'add-part'}
             />
           )}
-          {canManage && web && (
+          {canDesign && web && (
             <PublishDialog
               project={project}
               partId={web.id}
