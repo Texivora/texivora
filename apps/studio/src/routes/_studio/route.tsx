@@ -65,7 +65,7 @@ export const Route = createFileRoute('/_studio')({
     }
 
     await Promise.all([
-      context.queryClient.ensureQueryData(notificationsQueryOptions(user.id)),
+      context.queryClient.prefetchQuery(notificationsQueryOptions(user.id)),
       context.queryClient.ensureQueryData(feedbackQueryOptions()),
       context.queryClient.ensureQueryData(appearanceQueryOptions),
     ]);

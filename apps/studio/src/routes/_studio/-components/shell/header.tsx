@@ -94,7 +94,7 @@ export function StudioHeaderProvider({ children }: { children: ReactNode }) {
               <div ref={setSidebar} className='flex shrink-0 items-center' />
               <div
                 ref={setHeading}
-                className='flex min-w-0 max-w-56 shrink-0 items-center empty:hidden'
+                className='flex min-w-0 max-w-full shrink-0 flex-wrap items-center empty:hidden'
               />
               <div className='min-w-0 flex-1' />
               <div
