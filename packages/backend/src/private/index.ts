@@ -1,4 +1,11 @@
 import { PlatformError } from '@texivora/kernel';
+
+export {
+  dispatchSampleJobs,
+  failSampleJob,
+  runSampleJobBatch,
+} from './sample-jobs';
+
 import { Cause, Effect, Exit } from 'effect';
 import type { BackendError } from '../errors';
 import { createOperationLogger } from '../logging/logger';

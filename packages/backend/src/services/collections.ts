@@ -1,6 +1,7 @@
 import {
   applications,
   auditEvents,
+  backgroundJobs,
   collectionItems,
   projectCollections,
   projectParts,
@@ -2012,6 +2013,7 @@ const makeCollections = Effect.gen(function* () {
     collectionId: string,
     count = sampleItemCount,
     generation: { source?: 'basic' | 'ai'; prompt?: string } = {},
+    job?: { id: string; offset: number; total: number; revision: number },
   ) {
     const amount = yield* parseInput(sampleItemAmount, count);
     const options = yield* parseInput(sampleGeneration, generation);
@@ -2083,7 +2085,7 @@ const makeCollections = Effect.gen(function* () {
 
     yield* database
       .commit(
-        sql`${authorized} AND ${slugsFree} AND ${belowLimit} AND ${fieldsUnchanged(collectionId, collection.revision)}`,
+        sql`${authorized} AND ${slugsFree} AND ${belowLimit} AND ${fieldsUnchanged(collectionId, collection.revision)} ${job ? sql`AND ${fieldsUnchanged(collectionId, job.revision)} AND EXISTS (SELECT 1 FROM background_jobs WHERE id = ${job.id} AND actor_id = ${actor.id} AND project_id = ${projectId} AND collection_id = ${collectionId} AND completed = ${job.offset} AND status IN ('queued', 'running'))` : sql``}`,
         [
           audit(actor.id, project.workspaceId, projectId, 'items.sampled'),
           ...samples.map((sample) =>
@@ -2095,6 +2097,21 @@ const makeCollections = Effect.gen(function* () {
               position: nextPosition(collectionId, 'development'),
             }),
           ),
+          ...(job
+            ? [
+                db
+                  .update(backgroundJobs)
+                  .set({
+                    completed: job.offset + amount,
+                    status:
+                      job.offset + amount === job.total
+                        ? 'completed'
+                        : 'running',
+                    updatedAt: Date.now(),
+                  })
+                  .where(eq(backgroundJobs.id, job.id)),
+              ]
+            : []),
         ],
       )
       .pipe(

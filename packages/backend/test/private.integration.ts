@@ -351,6 +351,18 @@ const memberCalls = {
         components: { version: 1, components: [] },
       }),
   },
+  jobs: {
+    list: () => operations.jobs.list(),
+    start: () =>
+      operations.jobs.start({
+        id,
+        projectId: id,
+        partId: id,
+        collectionId: id,
+        count: 1,
+        prompt: '',
+      }),
+  },
   workspaces: {
     list: () => operations.workspaces.list(),
     search: () => operations.workspaces.search({}),

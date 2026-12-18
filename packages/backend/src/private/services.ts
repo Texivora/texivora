@@ -9,6 +9,7 @@ import { Collections } from '../services/collections';
 import { Components } from '../services/components';
 import { Database } from '../services/database';
 import { Execution } from '../services/execution';
+import { Jobs, type SampleWorkflow } from '../services/jobs';
 import { Notes } from '../services/notes';
 import { Pages } from '../services/pages';
 import { Projects } from '../services/projects';
@@ -23,6 +24,7 @@ import { Variables } from '../services/variables';
 import { Workspaces } from '../services/workspaces';
 
 export type BackendEnvironment = {
+  SAMPLE_JOBS?: SampleWorkflow;
   DB: D1Database;
   WORKSPACE_IMAGES: R2Bucket;
   /** Published site files; absent until an operator creates the bucket. */
@@ -44,6 +46,7 @@ export function createServices(
   );
 
   return Layer.mergeAll(
+    Jobs.layer(environment.SAMPLE_JOBS),
     Workspaces.layer,
     Sharing.layer,
     Feedback.layer,

@@ -81,6 +81,13 @@ export function browserWorkerConfig(
             SITES_URL: `http://{slug}.localhost:${new URL(origins.sites).port}`,
           },
           send_email: [{ name: 'EMAIL' }],
+          workflows: [
+            {
+              binding: 'SAMPLE_JOBS',
+              name: 'browser-samples',
+              class_name: 'SampleGenerationWorkflow',
+            },
+          ],
           d1_databases: [
             {
               ...database,

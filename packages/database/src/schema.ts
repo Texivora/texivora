@@ -11,6 +11,48 @@ import {
   uniqueIndex,
 } from 'drizzle-orm/sqlite-core';
 
+export const backgroundJobs = sqliteTable(
+  'background_jobs',
+  {
+    id: text().primaryKey(),
+    actorId: text('actor_id')
+      .notNull()
+      .references(() => user.id),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => applications.id),
+    partId: text('part_id').notNull(),
+    collectionId: text('collection_id')
+      .notNull()
+      .references(() => projectCollections.id),
+    collectionRevision: integer('collection_revision').notNull(),
+    prompt: text().notNull(),
+    total: integer().notNull(),
+    completed: integer().notNull().default(0),
+    status: text({ enum: ['queued', 'running', 'completed', 'failed'] })
+      .notNull()
+      .default('queued'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    index('background_jobs_actor').on(table.actorId, table.createdAt),
+    index('background_jobs_pending').on(table.status, table.createdAt),
+    check('background_jobs_total', sql`${table.total} BETWEEN 1 AND 100`),
+    check(
+      'background_jobs_completed',
+      sql`${table.completed} BETWEEN 0 AND ${table.total}`,
+    ),
+    check(
+      'background_jobs_status',
+      sql`${table.status} IN ('queued', 'running', 'completed', 'failed')`,
+    ),
+  ],
+);
+
 export const user = sqliteTable('users', {
   id: text().primaryKey(),
   name: text().notNull(),

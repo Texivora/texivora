@@ -1,5 +1,14 @@
 import { createServerFn } from '@tanstack/react-start';
 import { getOperations, getSitesUrl } from './backend';
+import { getJobInput } from './input';
+
+export const startSampleJob = createServerFn({ method: 'POST' })
+  .validator(getJobInput('start'))
+  .handler(({ data }) => getOperations().jobs.start(data));
+export const listNotifications = createServerFn({ method: 'GET' }).handler(() =>
+  getOperations().jobs.list(),
+);
+
 import {
   getAppearanceInput,
   getApplicationAccessInput,

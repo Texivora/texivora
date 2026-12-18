@@ -3,6 +3,7 @@ import { createDatabase } from '@texivora/database';
 import {
   applicationGrants,
   auditEvents,
+  backgroundJobs,
   collectionItems,
   projectAssets,
   projectCollections,
@@ -11,8 +12,17 @@ import {
 } from '@texivora/database/schema';
 import type { ProjectRole } from '@texivora/kernel';
 import { and, eq } from 'drizzle-orm';
+import { Effect } from 'effect';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, describe, expect, it, vi } from 'vite-plus/test';
+import {
+  dispatchSampleJobs,
+  failSampleJob,
+  runSampleJobBatch,
+} from '../src/private/sample-jobs';
+import { createServices } from '../src/private/services';
+import { Actor } from '../src/services/actor';
+import { Jobs } from '../src/services/jobs';
 import { createCollections, createManagement, createProjects } from './helpers';
 import { sampleReply } from './sample-reply';
 
@@ -121,6 +131,157 @@ async function storedDraft(itemId: string) {
 }
 
 describe('collections', () => {
+  it('persists background work without a browser, isolates notifications and replays batches without duplicates', async () => {
+    const { ids, workspace, project, partId, posts, as } = await fixture();
+    const dispatch = vi
+      .fn()
+      .mockRejectedValue(new Error('Temporary dispatcher outage'));
+    const environment = {
+      DB: binding,
+      WORKSPACE_IMAGES: {} as R2Bucket,
+      BETTER_AUTH_SECRET: 'test-secret-for-collection-generation',
+      BETTER_AUTH_URL: 'http://localhost:3000',
+      OPENROUTER_API_KEY: 'test-sample-key',
+      SAMPLE_JOBS: { create: dispatch, get: vi.fn() },
+    };
+    const execution = {
+      id: crypto.randomUUID(),
+      headers: new Headers(),
+      logger: { diagnostic: () => undefined },
+    };
+
+    function jobsFor(actorId: string) {
+      return {
+        enqueue: (input: Parameters<Jobs['Service']['enqueue']>[0]) =>
+          Effect.runPromise(
+            Jobs.use((jobs) => jobs.enqueue(input)).pipe(
+              Effect.provideService(Actor, {
+                id: actorId,
+                name: '',
+                email: '',
+              }),
+              Effect.provide(createServices(environment, execution)),
+            ),
+          ),
+        list: () =>
+          Effect.runPromise(
+            Jobs.use((jobs) => jobs.list()).pipe(
+              Effect.provideService(Actor, {
+                id: actorId,
+                name: '',
+                email: '',
+              }),
+              Effect.provide(createServices(environment, execution)),
+            ),
+          ),
+      };
+    }
+
+    const input = {
+      id: crypto.randomUUID(),
+      projectId: project.id,
+      partId,
+      collectionId: posts.id,
+      count: 6,
+      prompt: 'Fictional products',
+    };
+    await expect(jobsFor(ids.stranger).enqueue(input)).rejects.toMatchObject({
+      code: 'access_denied',
+    });
+    expect(dispatch).not.toHaveBeenCalled();
+    await jobsFor(ids.designer).enqueue(input);
+    await jobsFor(ids.designer).enqueue(input);
+    expect(await jobsFor(ids.owner).list()).toEqual([]);
+    expect(await jobsFor(ids.stranger).list()).toEqual([]);
+    expect(await jobsFor(ids.designer).list()).toMatchObject([
+      { id: input.id, status: 'queued', total: 6, workspaceId: workspace.id },
+    ]);
+    expect((await jobsFor(ids.designer).list())[0]).not.toHaveProperty(
+      'prompt',
+    );
+    dispatch.mockResolvedValue({ id: input.id });
+    await dispatchSampleJobs(environment);
+    expect(dispatch).toHaveBeenLastCalledWith({
+      id: input.id,
+      params: { jobId: input.id, count: 6 },
+    });
+    const request = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
+      sampleReply(
+        Array.from({ length: 5 }, (_, index) => ({
+          [titleField]: `Sample ${index}`,
+          [bodyField]: `Description ${index}`,
+        })),
+      ),
+    );
+
+    try {
+      const before = (
+        await as('designer').listItems(
+          project.id,
+          partId,
+          posts.id,
+          'development',
+        )
+      ).total;
+      await runSampleJobBatch(environment, input.id, 0);
+      await runSampleJobBatch(environment, input.id, 0);
+      expect(request).toHaveBeenCalledTimes(1);
+      expect(
+        (
+          await as('designer').listItems(
+            project.id,
+            partId,
+            posts.id,
+            'development',
+          )
+        ).total,
+      ).toBe(before + 5);
+      expect(await jobsFor(ids.designer).list()).toMatchObject([
+        { completed: 5, status: 'running' },
+      ]);
+      request.mockImplementation(async () =>
+        sampleReply([
+          { [titleField]: 'Last sample', [bodyField]: 'Last description' },
+        ]),
+      );
+      await runSampleJobBatch(environment, input.id, 5);
+      await runSampleJobBatch(environment, input.id, 5);
+      await failSampleJob(environment, input.id);
+      expect(await jobsFor(ids.designer).list()).toMatchObject([
+        { completed: 6, status: 'completed' },
+      ]);
+      expect(
+        (await as('designer').listItems(project.id, partId, posts.id, 'live'))
+          .total,
+      ).toBe(0);
+
+      const revoked = { ...input, id: crypto.randomUUID() };
+      await jobsFor(ids.designer).enqueue(revoked);
+      await db
+        .delete(applicationGrants)
+        .where(
+          and(
+            eq(applicationGrants.applicationId, project.id),
+            eq(applicationGrants.userId, ids.designer),
+          ),
+        );
+      await expect(
+        runSampleJobBatch(environment, revoked.id, 0),
+      ).rejects.toBeDefined();
+      expect(request).toHaveBeenCalledTimes(2);
+      expect(await jobsFor(ids.designer).list()).toEqual([]);
+      await failSampleJob(environment, revoked.id);
+      expect(
+        await db
+          .select()
+          .from(backgroundJobs)
+          .where(eq(backgroundJobs.id, revoked.id)),
+      ).toMatchObject([{ status: 'failed', completed: 0 }]);
+    } finally {
+      request.mockRestore();
+    }
+  });
+
   it('authorizes AI generation before contacting the provider and stores only valid development rows', async () => {
     const { project, partId, posts, as } = await fixture();
     const request = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>
