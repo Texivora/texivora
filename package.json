@@ -6,6 +6,7 @@
   "packageManager": "pnpm@10.12.1",
   "scripts": {
     "build": "vp run -r build",
+    "check:commit": "pnpm typecheck && pnpm test && pnpm test:integration && pnpm test:e2e --grep-invert @polish",
     "typecheck": "vp run -r typecheck",
     "test": "vp run -r test && node --test scripts/browser.test.mjs scripts/affected.test.mjs scripts/ci.test.mjs scripts/releases.test.mjs",
     "format": "biome check --write --linter-enabled=false . && eslint --fix .",

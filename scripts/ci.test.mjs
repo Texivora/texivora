@@ -235,3 +235,20 @@ test('propagates failures and stops subsequent validation commands', () => {
     0,
   );
 });
+
+test('pre-commit requires formatting and the complete local validation gate', () => {
+  const hook = readFileSync(
+    new URL('../.githooks/pre-commit', import.meta.url),
+    'utf8',
+  );
+  const manifest = JSON.parse(
+    readFileSync(new URL('../package.json', import.meta.url), 'utf8'),
+  );
+  assert.match(hook, /set -e/);
+  assert.match(hook, /pnpm exec lint-staged/);
+  assert.match(hook, /pnpm check:commit/);
+  assert.equal(
+    manifest.scripts['check:commit'],
+    'pnpm typecheck && pnpm test && pnpm test:integration && pnpm test:e2e --grep-invert @polish',
+  );
+});

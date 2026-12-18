@@ -776,3 +776,10 @@ Sample progress invalidates affected project development query previews as well 
 ## 2026-12-18 - Full stack browser verification
 
 The complete browser suite runs when the stack reaches main; passing checks on a child branch do not establish that this suite passed. Notification data is loaded into the authenticated Studio query cache before hydration. The project header uses its own available width for compact controls and wraps groups at narrow sizes. Its heading can grow or wrap independently so a long state label does not squeeze away the page name. Notification preloading is best-effort; failed reads stay in the notification query cache and do not reject Studio navigation. Component prop popovers track a moving canvas anchor continuously. Canvas geometry tests set exact shape operands after drawing, since zoom changes the logical snapping tolerance, and centering assertions treat positive and negative zero equivalently. Explorer tests scope component insertion to the canvas and identify the active page rather than treating collapsible app groups as navigation links. No database migration or stored document change is required.
+
+
+## 2026-12-18 - Commit validation and settings tab restoration
+
+The local pre-commit hook now requires formatting and lint, workspace typechecks and unit tests, backend integration tests, and the CI browser suite. A failed command rejects the commit. Git normalizes hook scripts to LF. CI still checks the merged tree and remains authoritative for hosted infrastructure; successful hooks cannot rule out nondeterministic failures or network outages.
+
+Opening a settings URL can restore tabs before or after its client redirect to the masked Studio start page. Both paths restore the existing resource addresses and retain the stored current tab while settings are open. Settings must not overwrite a resource tab or drop its current identity. The ordinary start page still clears the active tab. Browser coverage checks the unchanged resource addresses before settings edits as well as the tab count after returning to the page.

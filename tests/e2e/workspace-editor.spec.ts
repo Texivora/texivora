@@ -636,9 +636,21 @@ test('links open in a new tab when the account, workspace or project says so', a
    */
   async function chooseLinkTarget(settings: string, option: string) {
     const open = await allTabs.count();
+    const addresses = await allTabs.evaluateAll((tabs) =>
+      tabs.map((tab) => tab.getAttribute('href')),
+    );
     await page.goto(settings);
     await waitForHydration(page);
     const dialog = page.getByRole('dialog', { name: 'Settings', exact: true });
+    await expect(dialog).toBeVisible();
+    await expect
+      .poll(() =>
+        page
+          .getByRole('tablist', { name: 'Studio tabs', includeHidden: true })
+          .getByRole('tab', { includeHidden: true })
+          .evaluateAll((tabs) => tabs.map((tab) => tab.getAttribute('href'))),
+      )
+      .toEqual(addresses);
     await dialog.getByRole('combobox', { name: 'Open links in' }).click();
     await page.getByRole('option', { name: option, exact: true }).click();
     await expect(
