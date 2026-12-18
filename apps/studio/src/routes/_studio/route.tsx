@@ -18,6 +18,7 @@ import { StudioShell } from './-layout';
 import { loadSettings } from './-settings/load';
 import { settingsSearchSchema } from './-settings/location';
 import { appearanceQueryOptions } from './-utils/appearance';
+import { notificationsQueryOptions } from './-utils/notifications';
 
 const searchSchema = z.object({
   ...settingsSearchSchema.shape,
@@ -64,6 +65,7 @@ export const Route = createFileRoute('/_studio')({
     }
 
     await Promise.all([
+      context.queryClient.ensureQueryData(notificationsQueryOptions(user.id)),
       context.queryClient.ensureQueryData(feedbackQueryOptions()),
       context.queryClient.ensureQueryData(appearanceQueryOptions),
     ]);

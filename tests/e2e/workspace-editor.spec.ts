@@ -371,8 +371,12 @@ test('split view puts a Web app page beside a Mobile app page and its releases',
   await expect(
     tools
       .getByRole('navigation', { name: 'Parts' })
-      .getByRole('link', { name: 'Web app', exact: true }),
-  ).toHaveAttribute('aria-current', 'page');
+      .getByRole('link', { name: 'Home', exact: true })
+      .and(tools.locator('[aria-current=page]')),
+  ).toHaveAttribute(
+    'href',
+    `${new URL(page.url()).pathname}${new URL(page.url()).search}`,
+  );
 
   // Open in split view replaces the pane that is not being edited.
   await tools

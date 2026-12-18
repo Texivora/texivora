@@ -264,7 +264,7 @@ test('the library keeps its toolbar while it loads or fails, and retries', async
   await expect(alert).toBeVisible();
   await expect(title).toBeVisible();
 
-  await page.unroute(/_serverFn/);
+  await page.unrouteAll({ behavior: 'wait' });
   await alert.getByRole('button', { name: 'Retry', exact: true }).click();
   await expect(page.getByText('No images yet', { exact: true })).toBeVisible();
 });

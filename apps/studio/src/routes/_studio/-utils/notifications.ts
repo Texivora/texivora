@@ -1,5 +1,6 @@
 import {
   type QueryClient,
+  queryOptions,
   useQuery,
   useQueryClient,
 } from '@tanstack/react-query';
@@ -10,6 +11,14 @@ import {
   streamSampleProgress,
 } from '../../../server/functions';
 
+export function notificationsQueryOptions(userId: string) {
+  return queryOptions({
+    queryKey: ['notifications', userId],
+    queryFn: () => listNotifications(),
+    staleTime: 2000,
+  });
+}
+
 const empty: Awaited<ReturnType<typeof listNotifications>> = [];
 
 /** Streams observe the active collection; the server owns work and history. */
@@ -19,8 +28,7 @@ export function useNotifications() {
   const location = useLocation();
   const seen = useRef(new Map<string, string>());
   const result = useQuery({
-    queryKey: ['notifications', user.id],
-    queryFn: () => listNotifications(),
+    ...notificationsQueryOptions(user.id),
     refetchInterval: (query) =>
       query.state.data?.some(
         (job) =>

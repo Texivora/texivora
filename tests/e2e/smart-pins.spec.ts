@@ -21,8 +21,10 @@ async function offCenter(element: Locator) {
     const own = box.getBoundingClientRect();
     const page = root.getBoundingClientRect();
 
-    return Math.round(
-      (own.left + own.width / 2 - (page.left + page.width / 2)) / scale,
+    return Math.abs(
+      Math.round(
+        (own.left + own.width / 2 - (page.left + page.width / 2)) / scale,
+      ),
     );
   });
 }

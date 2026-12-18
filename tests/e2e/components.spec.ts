@@ -99,7 +99,10 @@ test('a component’s main design reaches every copy, and each copy keeps its pr
   await canvas.locator('[data-element-id="root"]').click({
     position: { x: 10, y: 10 },
   });
-  await page.getByRole('button', { name: 'Components', exact: true }).click();
+  await page
+    .getByTestId('data-content')
+    .getByRole('button', { name: 'Components', exact: true })
+    .click();
   await page
     .getByRole('dialog', { name: 'Components', exact: true })
     .getByRole('button', { name: 'Component', exact: true })
@@ -161,14 +164,19 @@ test('a component’s main design reaches every copy, and each copy keeps its pr
   await bar.getByRole('button', { name: 'Props', exact: true }).click();
   await props.getByRole('button', { name: 'Title', exact: true }).click();
   await expect(props.getByLabel('Prop name', { exact: true })).toBeVisible();
-  const panel = (await props.boundingBox())!;
-  const visible = (await viewport.boundingBox())!;
-  expect(panel.x).toBeGreaterThanOrEqual(visible.x);
-  expect(panel.y).toBeGreaterThanOrEqual(visible.y);
-  expect(panel.x + panel.width).toBeLessThanOrEqual(visible.x + visible.width);
-  expect(panel.y + panel.height).toBeLessThanOrEqual(
-    visible.y + visible.height,
-  );
+  await expect
+    .poll(async () => {
+      const panel = (await props.boundingBox())!;
+      const visible = (await viewport.boundingBox())!;
+
+      return (
+        panel.x >= visible.x &&
+        panel.y >= visible.y &&
+        panel.x + panel.width <= visible.x + visible.width &&
+        panel.y + panel.height <= visible.y + visible.height
+      );
+    })
+    .toBe(true);
   await page.keyboard.press('Escape');
 
   // Both stay after reloading.

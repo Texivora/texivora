@@ -228,7 +228,7 @@ function CanvasSizeSwitcher({ base }: { base: BaseSizeClass }) {
         aria-label='Size class'
         value={shown}
         onValueChange={choose}
-        className='hidden lg:flex'
+        className='hidden @3xl/studio-header:flex'
       >
         {sizeClassOrder(base).map((item) => {
           const Icon = sizeClassIcons[item];
@@ -253,7 +253,7 @@ function CanvasSizeSwitcher({ base }: { base: BaseSizeClass }) {
             variant='ghost'
             size='icon-sm'
             aria-label={`Size class: ${sizeClassLabels[shown]}`}
-            className='cursor-pointer lg:hidden'
+            className='cursor-pointer @3xl/studio-header:hidden'
           >
             <ShownIcon />
           </Button>

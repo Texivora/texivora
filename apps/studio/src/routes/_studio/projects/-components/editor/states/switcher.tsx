@@ -84,7 +84,9 @@ export function StateSwitcher({ document }: { document: PageDocument }) {
           className='ml-1 shrink-0'
         >
           <Layers2 />
-          <span className='max-w-40 truncate'>{label ?? 'Automatic'}</span>
+          <span className='hidden max-w-40 truncate @3xl/studio-header:inline'>
+            {label ?? 'Automatic'}
+          </span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align='start'>

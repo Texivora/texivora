@@ -30,7 +30,9 @@ export function AutosaveStatus({
             onClick={onRetry}
           >
             <CloudOff />
-            <span className='sr-only lg:not-sr-only'>Not saved</span>
+            <span className='sr-only @3xl/studio-header:not-sr-only'>
+              Not saved
+            </span>
           </Button>
         </TooltipTrigger>
         <TooltipContent>
@@ -48,14 +50,14 @@ export function AutosaveStatus({
     // Smaller headers keep only the icon.
     <span
       data-testid='autosave-status'
-      className='flex items-center justify-center gap-1.5 text-xs text-muted-foreground lg:w-20 lg:justify-start'
+      className='flex items-center justify-center gap-1.5 text-xs text-muted-foreground @3xl/studio-header:w-20 @3xl/studio-header:justify-start'
     >
       {pending ? (
         <Spinner className='size-3.5' />
       ) : (
         <Check aria-hidden='true' className='size-3.5' />
       )}
-      <span className='sr-only lg:not-sr-only'>
+      <span className='sr-only @3xl/studio-header:not-sr-only'>
         {pending ? 'Saving…' : 'Saved'}
       </span>
     </span>

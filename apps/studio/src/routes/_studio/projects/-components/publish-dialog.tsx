@@ -74,7 +74,7 @@ export function PublishButton({ partId }: { partId: string }) {
       >
         <Globe className='size-4' />
         {/* Smaller headers keep only the icon. */}
-        <span className='hidden lg:inline'>Publish</span>
+        <span className='hidden @3xl/studio-header:inline'>Publish</span>
         {auto && (
           <Tooltip>
             <TooltipTrigger asChild>
