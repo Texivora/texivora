@@ -57,6 +57,9 @@ export function componentPage(
   };
 }
 
+/** The component changed since the editor loaded it. */
+export class StaleComponentError extends Error {}
+
 /** What the component editor edits of a component. */
 export type ComponentDesign = {
   name: string;
@@ -76,6 +79,7 @@ export async function saveComponentDesign(
   componentId: string,
   change: ComponentDesign,
   loaded: ComponentDesign,
+  autosave = false,
 ) {
   const options = componentsQueryOptions(projectId);
   const current = await queryClient.fetchQuery({ ...options, staleTime: 0 });
@@ -93,7 +97,7 @@ export async function saveComponentDesign(
       loaded,
     )
   ) {
-    throw new Error(
+    throw new StaleComponentError(
       'This component changed since you opened it. Reload it to see the latest.',
     );
   }
@@ -103,6 +107,7 @@ export async function saveComponentDesign(
       data: {
         projectId,
         expectedRevision: current.revision,
+        autosave,
         components: {
           ...current.components,
           components: current.components.components.map((item) =>

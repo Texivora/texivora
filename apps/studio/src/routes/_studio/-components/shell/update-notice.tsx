@@ -17,6 +17,8 @@ import {
 import { Download } from 'lucide-react';
 import { useState } from 'react';
 import { useNewVersion } from '../../../-hooks/use-new-version';
+import { draftKeys } from '../../-utils/studio-session';
+import { flushAutosave } from '../../projects/-components/editor/autosave';
 import { useStudioTabs } from '../tabs/state';
 
 /** Release note text, with `backticks` shown as inline code. */
@@ -46,8 +48,10 @@ export function UpdateNotice() {
     return null;
   }
 
-  function refresh() {
-    if (tabs.dirtyKeys.size) {
+  async function refresh() {
+    await flushAutosave();
+
+    if (draftKeys().length > 0) {
       setConfirming(true);
     } else {
       tabs.reload();
@@ -63,7 +67,7 @@ export function UpdateNotice() {
             size='icon'
             aria-label={`Refresh to update Studio to version ${newVersion}`}
             className='relative cursor-pointer rounded-xl text-primary'
-            onClick={refresh}
+            onClick={() => void refresh()}
           >
             <Download className='size-4' />
             <span className='absolute top-1.5 right-1.5 size-1.5 rounded-full bg-primary' />

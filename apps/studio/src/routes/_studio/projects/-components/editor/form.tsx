@@ -1,6 +1,6 @@
 import { useForm, useStore } from '@tanstack/react-form';
 import { useHotkey } from '@tanstack/react-hotkeys';
-import { useQueryClient } from '@tanstack/react-query';
+import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Link,
   useBlocker,
@@ -11,6 +11,7 @@ import {
   adapts,
   builtinState,
   type Component,
+  type ComponentsDocument,
   cascadesFrom,
   componentProp,
   currentPageDocument,
@@ -75,6 +76,7 @@ import { z } from 'zod';
 import { getPage, savePage } from '../../../../../server/functions';
 import { StudioHeaderSlot } from '../../../-components/shell/header';
 import { useStudioTabs } from '../../../-components/tabs/state';
+import { appearanceQueryOptions } from '../../../-utils/appearance';
 import { hasOpenDialog, studioKeys } from '../../../-utils/keybindings';
 import { notify } from '../../../-utils/notify';
 import { usePageSession } from '../../../-utils/studio-session';
@@ -155,6 +157,8 @@ import {
   QueryWorkbenchSection,
   VariableQueryWorkbench,
 } from '../query/workbench';
+import { InvalidEditError, useAutosave } from './autosave';
+import { AutosaveStatus } from './autosave-status';
 import { CanvasBoundary } from './canvas/boundary';
 import {
   type DroppedImages,
@@ -246,11 +250,49 @@ const formSchema = z.object({
 });
 
 /** Form values for what the editor edits, with a component's props. */
-function editorValues(page: EditorPage) {
+function editorValues(page: EditorPage): z.infer<typeof formSchema> {
   return {
     ...pageFormValues(page),
     props: page.props ?? [],
   };
+}
+
+type EditorValues = ReturnType<typeof editorValues>;
+
+/** What is saved: the values the server has, and their revision. */
+type SavedPage = {
+  baseline: EditorValues;
+  revision: number;
+  /**
+   * The edited values that count as saved. Saving may tidy what was typed,
+   * such as a trailing space, which the form keeps while it is edited.
+   */
+  submitted: string;
+};
+
+function savedPage(
+  baseline: EditorValues,
+  revision: number,
+  submitted = baseline,
+): SavedPage {
+  return { baseline, revision, submitted: JSON.stringify(submitted) };
+}
+
+function isUnsaved(values: EditorValues, saved: SavedPage) {
+  const current = JSON.stringify(values);
+
+  return (
+    current !== saved.submitted && current !== JSON.stringify(saved.baseline)
+  );
+}
+
+/** The component a location's editor shows instead of its page. */
+function editedComponent(search: object) {
+  return 'component' in search ? search.component : undefined;
+}
+
+function opensPublishing(search: object) {
+  return 'panel' in search && search.panel === 'publish';
 }
 
 export function PageEditorForm({
@@ -310,19 +352,22 @@ export function PageEditorForm({
   const draftKey = `${initialPage.applicationId}/${initialPage.id}`;
   const cachedDraft = tabs.getDraft(draftKey);
   // Drafts from before page details existed lack them.
-  const [baseline, setBaseline] = useState(() =>
-    currentValues({
-      ...editorValues(initialPage),
-      ...cachedDraft?.baseline,
-    }),
+  const [saved, setSaved] = useState(() =>
+    savedPage(
+      currentValues({
+        ...editorValues(initialPage),
+        ...cachedDraft?.baseline,
+      }),
+      cachedDraft?.revision ?? initialPage.revision,
+    ),
   );
+  // Saves can follow one another before a render shows the first.
+  const latestSaved = useRef(saved);
+  const { baseline } = saved;
   const formId = `page-editor-${initialPage.id}`;
   // Companion boards render their own surfaces, so measure this canvas directly.
   const surfaceRef = useRef<HTMLDivElement>(null);
   const [tool, setTool] = useState<CanvasTool>('select');
-  const [revision, setRevision] = useState(
-    cachedDraft?.revision ?? initialPage.revision,
-  );
   const [error, setError] = useState('');
   const [history, setLocalHistory] = useState<PageHistory>(() =>
     pageHistory(draftKey),
@@ -346,8 +391,8 @@ export function PageEditorForm({
       onChange: ({ formApi }) =>
         tabs.setDraft(draftKey, {
           values: formApi.state.values,
-          baseline,
-          revision,
+          baseline: latestSaved.current.baseline,
+          revision: latestSaved.current.revision,
           selection: selectedIds,
         }),
     },
@@ -355,90 +400,132 @@ export function PageEditorForm({
     onSubmit: async ({ value }) => {
       setError('');
 
-      if (kind === 'component') {
-        try {
-          // Each prop's default is what its element shows in the design.
-          const synced = syncProps(value.document, value.props);
-          const saved = await saveComponentDesign(
-            queryClient,
-            initialPage.applicationId,
-            initialPage.id,
-            { name: value.name, ...synced },
-            {
-              name: baseline.name,
-              design: baseline.document,
-              props: baseline.props,
-            },
-          );
-          const component = saved.components.components.find(
-            (item) => item.id === initialPage.id,
-          );
-
-          if (component) {
-            const next = editorValues(
-              componentPage(
-                initialPage.applicationId,
-                initialPage.partId,
-                component,
-                saved.revision,
-              ),
-            );
-            setRevision(saved.revision);
-            setBaseline(next);
-            setInitialValues(next);
-            form.reset(next);
-            tabs.setDraft(draftKey, undefined);
-          }
-        } catch (cause) {
-          setError(
-            cause instanceof Error
-              ? cause.message
-              : 'Unable to save this component. Try again.',
-          );
-        }
-
-        return;
-      }
-
       try {
-        const { autoPublish, ...saved } = await savePage({
-          data: {
-            projectId: initialPage.applicationId,
-            partId: initialPage.partId,
-            pageId: initialPage.id,
-            expectedRevision: revision,
-            name: value.name,
-            document: value.document,
-            slug: value.slug,
-            title: value.title,
-            description: value.description,
-          },
-        });
-        const next = editorValues(saved);
-        setRevision(saved.revision);
-        setBaseline(next);
-        setInitialValues(next);
-        form.reset(next);
-        tabs.setDraft(draftKey, undefined);
-        queryClient.setQueryData(
-          pageQueryOptions(saved.applicationId, saved.partId, saved.id)
-            .queryKey,
-          saved,
-        );
-        await queryClient.invalidateQueries({
-          queryKey: pagesQueryOptions(saved.applicationId, saved.partId)
-            .queryKey,
-        });
-        await afterSave(saved.applicationId, autoPublish);
+        const { page, autoPublish } = await persist(value, false);
+        showSaved(page);
+
+        if (kind === 'page') {
+          await afterSave(page.applicationId, autoPublish);
+        }
       } catch (cause) {
         setError(
           cause instanceof Error
             ? cause.message
-            : 'Unable to save this page. Try again.',
+            : `Unable to save this ${kind}. Try again.`,
         );
       }
     },
   });
+
+  function markSaved(next: SavedPage) {
+    latestSaved.current = next;
+    setSaved(next);
+  }
+
+  /** Shows a page as saved, in place of what was being edited. */
+  function showSaved(page: EditorPage) {
+    const next = editorValues(page);
+    markSaved(savedPage(next, page.revision));
+    setInitialValues(next);
+    form.reset(next);
+    tabs.setDraft(draftKey, undefined);
+  }
+
+  /** Saves values over the page or component as last saved or loaded. */
+  async function persist(value: EditorValues, autosave: boolean) {
+    const { baseline, revision } = latestSaved.current;
+
+    if (kind === 'component') {
+      // Each prop's default is what its element shows in the design.
+      const synced = syncProps(value.document, value.props);
+      const result = await saveComponentDesign(
+        queryClient,
+        initialPage.applicationId,
+        initialPage.id,
+        { name: value.name, ...synced },
+        {
+          name: baseline.name,
+          design: baseline.document,
+          props: baseline.props,
+        },
+        autosave,
+      );
+
+      return {
+        page: savedComponent(result.components, result.revision),
+        autoPublish: null,
+      };
+    }
+
+    const { autoPublish, ...page } = await savePage({
+      data: {
+        projectId: initialPage.applicationId,
+        partId: initialPage.partId,
+        pageId: initialPage.id,
+        expectedRevision: revision,
+        name: value.name,
+        document: value.document,
+        slug: value.slug,
+        title: value.title,
+        description: value.description,
+        autosave,
+      },
+    });
+    queryClient.setQueryData(
+      pageQueryOptions(page.applicationId, page.partId, page.id).queryKey,
+      page,
+    );
+    await queryClient.invalidateQueries({
+      queryKey: pagesQueryOptions(page.applicationId, page.partId).queryKey,
+    });
+
+    return { page, autoPublish };
+  }
+
+  /** This component in the project's components, as the editor edits it. */
+  function savedComponent(components: ComponentsDocument, at: number) {
+    const component = components.components.find(
+      (item) => item.id === initialPage.id,
+    );
+
+    if (!component) {
+      throw new Error('This component was deleted.');
+    }
+
+    return componentPage(
+      initialPage.applicationId,
+      initialPage.partId,
+      component,
+      at,
+    );
+  }
+
+  /** Saves without touching the form, which may be edited meanwhile. */
+  async function saveQuietly(submitted: EditorValues) {
+    const parsed = formSchema.safeParse(submitted);
+
+    if (!parsed.success) {
+      throw new InvalidEditError(
+        parsed.error.issues[0]?.message ?? 'This page is invalid.',
+      );
+    }
+
+    const { page } = await persist(parsed.data, true);
+    const next = savedPage(editorValues(page), page.revision, submitted);
+    const values = form.state.values;
+    markSaved(next);
+    tabs.setDraft(
+      draftKey,
+      isUnsaved(values, next)
+        ? {
+            values,
+            baseline: next.baseline,
+            revision: next.revision,
+            selection: selectedIds,
+          }
+        : undefined,
+    );
+  }
 
   // Keeps publishing current, and offers it on the first save of a project
   // that has never been published.
@@ -519,17 +606,47 @@ export function PageEditorForm({
   // Stacked under the canvas, a docked query and the inspector take turns.
   const tabbed = narrow && dock.open && visibleInspector === 'open' && !preview;
   const values = useStore(form.store, (state) => state.values);
-  const dirty = JSON.stringify(values) !== JSON.stringify(baseline);
+  const dirty = isUnsaved(values, saved);
   const submitting = useStore(form.store, (state) => state.isSubmitting);
   const disabled = submitting || reloading;
+  // On unless turned off; unknown, it waits, so it never saves unasked.
+  const autosaves = useQuery(appearanceQueryOptions).data?.autosave ?? false;
+  const autosave = useAutosave({
+    enabled: autosaves && !disabled,
+    values,
+    getValues: () => form.state.values,
+    isChanged: (current) => isUnsaved(current, latestSaved.current),
+    save: saveQuietly,
+  });
+  const problem =
+    error ||
+    (autosave.failure && autosave.failure.kind !== 'offline'
+      ? autosave.failure.message
+      : '');
   const selected =
     document.nodes.find((node) => node.id === selectedId) ??
     document.nodes.find((node) => node.parentId === null)!;
   const blocker = useBlocker({
-    shouldBlockFn: ({ current, next }) =>
-      dirty &&
-      !tabs.isSwitching(next.pathname) &&
-      current.pathname !== next.pathname,
+    shouldBlockFn: async ({ current, next }) => {
+      const leaving = current.pathname !== next.pathname;
+      const switching = leaving && tabs.isSwitching(next.pathname);
+
+      // What is edited is saved before something else takes its place, and
+      // before publishing, which uses saved pages.
+      if (
+        leaving ||
+        editedComponent(current.search) !== editedComponent(next.search) ||
+        opensPublishing(next.search)
+      ) {
+        await autosave.flush();
+      }
+
+      return (
+        leaving &&
+        !switching &&
+        isUnsaved(form.state.values, latestSaved.current)
+      );
+    },
     // Drafts are kept as tab drafts, and the Studio shell warns before the
     // browser leaves with any, so a refresh Studio confirmed is not asked
     // about twice.
@@ -625,8 +742,8 @@ export function PageEditorForm({
     form.setFieldValue('document', value);
     tabs.setDraft(draftKey, {
       values: { ...form.state.values, document: value },
-      baseline,
-      revision,
+      baseline: latestSaved.current.baseline,
+      revision: latestSaved.current.revision,
       selection: selectedIds,
     });
   }
@@ -763,75 +880,45 @@ export function PageEditorForm({
     }
   }
 
+  /** The page or component as saved now. */
+  async function loadSaved(): Promise<EditorPage> {
+    if (kind === 'component') {
+      const latest = await queryClient.fetchQuery({
+        ...componentsQueryOptions(initialPage.applicationId),
+        staleTime: 0,
+      });
+
+      return savedComponent(latest.components, latest.revision);
+    }
+
+    const page = await getPage({
+      data: {
+        projectId: initialPage.applicationId,
+        partId: initialPage.partId,
+        pageId: initialPage.id,
+      },
+    });
+    queryClient.setQueryData(
+      pageQueryOptions(page.applicationId, page.partId, page.id).queryKey,
+      page,
+    );
+
+    return page;
+  }
+
   async function reload() {
     setReloading(true);
 
-    if (kind === 'component') {
-      try {
-        const options = componentsQueryOptions(initialPage.applicationId);
-        const saved = await queryClient.fetchQuery({
-          ...options,
-          staleTime: 0,
-        });
-        const component = saved.components.components.find(
-          (item) => item.id === initialPage.id,
-        );
-
-        if (!component) {
-          throw new Error('This component was deleted.');
-        }
-
-        const next = editorValues(
-          componentPage(
-            initialPage.applicationId,
-            initialPage.partId,
-            component,
-            saved.revision,
-          ),
-        );
-        setRevision(saved.revision);
-        setBaseline(next);
-        setInitialValues(next);
-        form.reset(next);
-        setHistory(emptyHistory);
-        tabs.setDraft(draftKey, undefined);
-        setError('');
-      } catch (cause) {
-        setError(
-          cause instanceof Error
-            ? cause.message
-            : 'Unable to reload this component.',
-        );
-      } finally {
-        setReloading(false);
-      }
-
-      return;
-    }
-
     try {
-      const saved = await getPage({
-        data: {
-          projectId: initialPage.applicationId,
-          partId: initialPage.partId,
-          pageId: initialPage.id,
-        },
-      });
-      const next = editorValues(saved);
-      setRevision(saved.revision);
-      setBaseline(next);
-      setInitialValues(next);
-      form.reset(next);
+      showSaved(await loadSaved());
       setHistory(emptyHistory);
-      tabs.setDraft(draftKey, undefined);
-      queryClient.setQueryData(
-        pageQueryOptions(saved.applicationId, saved.partId, saved.id).queryKey,
-        saved,
-      );
       setError('');
+      autosave.reset();
     } catch (cause) {
       setError(
-        cause instanceof Error ? cause.message : 'Unable to reload this page.',
+        cause instanceof Error
+          ? cause.message
+          : `Unable to reload this ${kind}.`,
       );
     } finally {
       setReloading(false);
@@ -1034,11 +1121,19 @@ export function PageEditorForm({
   // Matches the Save button, which is disabled with nothing to save.
   const canSave = !disabled && dirty;
 
+  function saveNow() {
+    if (autosaves) {
+      void autosave.flush();
+    } else {
+      void form.handleSubmit();
+    }
+  }
+
   useHotkey(
     studioKeys.save,
     () => {
       if (canSave && !hasOpenDialog()) {
-        void form.handleSubmit();
+        saveNow();
       }
     },
     { ignoreInputs: false, preventDefault: true },
@@ -1459,7 +1554,7 @@ export function PageEditorForm({
             return;
           }
 
-          void form.handleSubmit();
+          saveNow();
         }}
       >
         <StudioHeaderSlot name='heading'>
@@ -1543,30 +1638,40 @@ export function PageEditorForm({
                 </Tooltip>
               </div>
             )}
-            {/* Announced to screen readers; the button shows the state. */}
-            <span role='status' className='sr-only'>
-              {submitting ? 'Saving…' : dirty ? 'Unsaved changes' : 'Saved'}
-            </span>
-            <Tooltip>
-              <TooltipTrigger asChild>
-                <Button
-                  form={formId}
-                  type='submit'
-                  size='icon-sm'
-                  aria-label={
-                    kind === 'component' ? 'Save component' : 'Save page'
-                  }
-                  disabled={!canSave}
-                  className='cursor-pointer'
-                >
-                  <Save />
-                </Button>
-              </TooltipTrigger>
-              <TooltipContent className='flex items-center gap-2'>
-                {submitting ? 'Saving…' : dirty ? 'Save' : 'Saved'}
-                <Shortcut hotkey={studioKeys.save} />
-              </TooltipContent>
-            </Tooltip>
+            {autosaves ? (
+              <AutosaveStatus
+                pending={dirty || autosave.saving}
+                failure={autosave.failure}
+                onRetry={() => void autosave.flush()}
+              />
+            ) : (
+              <>
+                {/* Announced to screen readers; the button shows the state. */}
+                <span role='status' className='sr-only'>
+                  {submitting ? 'Saving…' : dirty ? 'Unsaved changes' : 'Saved'}
+                </span>
+                <Tooltip>
+                  <TooltipTrigger asChild>
+                    <Button
+                      form={formId}
+                      type='submit'
+                      size='icon-sm'
+                      aria-label={
+                        kind === 'component' ? 'Save component' : 'Save page'
+                      }
+                      disabled={!canSave}
+                      className='cursor-pointer'
+                    >
+                      <Save />
+                    </Button>
+                  </TooltipTrigger>
+                  <TooltipContent className='flex items-center gap-2'>
+                    {submitting ? 'Saving…' : dirty ? 'Save' : 'Saved'}
+                    <Shortcut hotkey={studioKeys.save} />
+                  </TooltipContent>
+                </Tooltip>
+              </>
+            )}
           </>
         </StudioHeaderSlot>
         {conversion.length > 0 && (
@@ -1610,15 +1715,15 @@ export function PageEditorForm({
             </AlertDescription>
           </Alert>
         )}
-        {error && (
+        {problem && (
           <Alert variant='destructive' className='shrink-0 rounded-none'>
             <AlertDescription>
-              {error} <span>Reloading replaces your unsaved changes.</span>
+              {problem} <span>Reloading replaces your unsaved changes.</span>
               <Button
                 type='button'
                 variant='outline'
                 size='sm'
-                disabled={disabled}
+                disabled={disabled || autosave.saving}
                 className='cursor-pointer'
                 onClick={() => void reload()}
               >
