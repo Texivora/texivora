@@ -79,9 +79,8 @@ export function newProp(
 }
 
 /**
- * A component's props as its main design shows them: each prop's default is
- * the value of the first element bound to it, and props no element uses are
- * dropped. Bindings to props that are gone are dropped too.
+ * Keep explicitly created props and their defaults, including props not yet
+ * assigned to an element. Only bindings to deleted props are removed.
  */
 export function syncProps(
   design: PageDocument,
@@ -102,25 +101,6 @@ export function syncProps(
       Object.keys(kept).length > 0 ? { ...rest, bind: kept } : rest
     ) as PageNode;
   });
-  const synced = props.flatMap((prop): ComponentProp[] => {
-    const bound = nodes.find((node) =>
-      Object.values(node.bind ?? {}).includes(prop.id),
-    );
 
-    if (!bound) {
-      return [];
-    }
-
-    if (prop.kind === 'text') {
-      return [{ ...prop, default: 'text' in bound ? bound.text : '' }];
-    }
-
-    if (prop.kind === 'link') {
-      return [{ ...prop, default: ownLink(bound) }];
-    }
-
-    return [{ ...prop, default: !bound.hidden }];
-  });
-
-  return { design: { ...design, nodes }, props: synced };
+  return { design: { ...design, nodes }, props: [...props] };
 }

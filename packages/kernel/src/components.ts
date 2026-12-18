@@ -315,7 +315,7 @@ function isLink(value: PropValue | null | undefined): value is LinkValue {
  * show or hide.
  */
 export function applyProps(
-  item: Component,
+  item: Pick<Component, 'design'>,
   values: ReadonlyMap<string, PropValue | null>,
 ): PageDocument {
   return {

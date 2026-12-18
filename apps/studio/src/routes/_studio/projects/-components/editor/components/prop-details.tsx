@@ -1,0 +1,224 @@
+import {
+  type ComponentProp,
+  componentKey,
+  componentName,
+  componentProp,
+  type PageNode,
+  type PropValue,
+} from '@texivora/kernel';
+import { Button } from '@texivora/ui/components/button';
+import { Checkbox } from '@texivora/ui/components/checkbox';
+import { Input } from '@texivora/ui/components/input';
+import { Label } from '@texivora/ui/components/label';
+import { useId, useState } from 'react';
+import { bindingSlots } from '../../../-utils/component-props';
+import { usePageSource } from '../states/source';
+import { useComponentDesign } from './design';
+import { PropInput } from './value-input';
+
+const slots = { text: 'text', link: 'link', visibility: 'visible' } as const;
+
+/** Values and explicit render targets for one prop of the main design. */
+export function PropDetails({
+  prop,
+  node,
+}: {
+  prop: ComponentProp;
+  node: PageNode;
+}) {
+  const design = useComponentDesign();
+  const source = usePageSource();
+  const nameId = useId();
+  const [name, setName] = useState(prop.name);
+
+  if (!design || !source) {
+    return null;
+  }
+
+  const slot = slots[prop.kind];
+  const targets = source.document.nodes.filter((item) =>
+    bindingSlots(item).includes(slot),
+  );
+  const validName = componentName.safeParse(name);
+  const unique = !design.props.some(
+    (item) =>
+      item.id !== prop.id && componentKey(item.name) === componentKey(name),
+  );
+  const testing = Object.hasOwn(design.testValues, prop.id);
+
+  function target(id: string, checked: boolean) {
+    if (!source) {
+      return;
+    }
+
+    const latest = source.latest();
+    latest.commit({
+      ...latest.document,
+      nodes: latest.document.nodes.map((item) => {
+        if (item.id !== id) {
+          return item;
+        }
+
+        const bind = { ...item.bind };
+
+        if (checked) {
+          bind[slot] = prop.id;
+        } else {
+          delete bind[slot];
+        }
+
+        return { ...item, bind };
+      }),
+    });
+  }
+
+  function changeDefault(value: PropValue | null) {
+    const parsed = componentProp.safeParse({ ...prop, default: value });
+
+    if (parsed.success && design) {
+      design.setProps(
+        design.props.map((item) => (item.id === prop.id ? parsed.data : item)),
+      );
+    }
+  }
+
+  return (
+    <div className='grid gap-4 p-3 text-xs'>
+      <div className='grid gap-1'>
+        <Label htmlFor={nameId} className='text-xs'>
+          Prop name
+        </Label>
+        <Input
+          id={nameId}
+          value={name}
+          maxLength={40}
+          aria-invalid={!validName.success || !unique}
+          onChange={(event) => {
+            const value = event.target.value;
+            setName(value);
+            const parsed = componentName.safeParse(value);
+
+            if (
+              parsed.success &&
+              !design.props.some(
+                (item) =>
+                  item.id !== prop.id &&
+                  componentKey(item.name) === componentKey(parsed.data),
+              )
+            ) {
+              design.setProps(
+                design.props.map((item) =>
+                  item.id === prop.id ? { ...item, name: parsed.data } : item,
+                ),
+              );
+            }
+          }}
+        />
+        {(!validName.success || !unique) && (
+          <p role='alert' className='text-destructive'>
+            Enter a valid, unique name.
+          </p>
+        )}
+      </div>
+      <fieldset className='grid gap-2 border-t pt-3'>
+        <legend className='px-1 font-semibold'>Default value</legend>
+        <PropInput
+          component={{ design: source.document }}
+          prop={{ ...prop, name: 'Default value' }}
+          value={prop.default}
+          onChange={changeDefault}
+        />
+      </fieldset>
+      <fieldset className='grid gap-2 border-t pt-3'>
+        <legend className='px-1 font-semibold'>Test value</legend>
+        <p className='text-muted-foreground'>
+          Preview here without changing defaults or copies.
+        </p>
+        <PropInput
+          component={{ design: source.document }}
+          prop={{ ...prop, name: 'Test value' }}
+          value={testing ? design.testValues[prop.id]! : prop.default}
+          onChange={(value) =>
+            design.setTestValues({ ...design.testValues, [prop.id]: value })
+          }
+        />
+        {testing && (
+          <Button
+            type='button'
+            size='sm'
+            variant='outline'
+            onClick={() => {
+              const { [prop.id]: _, ...others } = design.testValues;
+              design.setTestValues(others);
+            }}
+          >
+            Reset test value
+          </Button>
+        )}
+      </fieldset>
+      <fieldset className='grid gap-2 border-t pt-3'>
+        <legend className='px-1 font-semibold'>Render on</legend>
+        <p className='text-muted-foreground'>
+          Choose which elements use this prop
+          {prop.kind === 'link' ? ' as their image or click destination' : ''}.
+        </p>
+        {targets.some((item) => item.id === node.id) && (
+          <Button
+            type='button'
+            variant='outline'
+            size='sm'
+            onClick={() => target(node.id, true)}
+          >
+            Use on selected element
+          </Button>
+        )}
+        {targets.map((item) => (
+          <Label key={item.id} className='flex items-center gap-2 text-xs'>
+            <Checkbox
+              checked={item.bind?.[slot] === prop.id}
+              onCheckedChange={(checked) => target(item.id, checked === true)}
+            />
+            <span className='truncate'>
+              {item.name ??
+                (item.parentId === null ? 'Component root' : item.type)}
+            </span>
+          </Label>
+        ))}
+        {targets.length === 0 && (
+          <p className='text-muted-foreground'>
+            Add a compatible element to the design first.
+          </p>
+        )}
+      </fieldset>
+      <Button
+        type='button'
+        size='sm'
+        variant='ghost'
+        className='text-destructive'
+        onClick={() => {
+          const latest = source.latest();
+          const bound = latest.document.nodes.some((item) =>
+            Object.values(item.bind ?? {}).includes(prop.id),
+          );
+          const next = {
+            ...latest.document,
+            nodes: latest.document.nodes.map((item) => ({
+              ...item,
+              bind: Object.fromEntries(
+                Object.entries(item.bind ?? {}).filter(
+                  ([, id]) => id !== prop.id,
+                ),
+              ),
+            })),
+          };
+
+          if (!bound || latest.commit(next)) {
+            design.setProps(design.props.filter((item) => item.id !== prop.id));
+          }
+        }}
+      >
+        Delete prop
+      </Button>
+    </div>
+  );
+}

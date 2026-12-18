@@ -40,6 +40,7 @@ import {
 import { BarButton } from './bar-button';
 import { useTextCaret } from './canvas/caret';
 import { useLinkedValue, useValueWords } from './canvas/data';
+import { useCanvasViewport } from './canvas/overlay';
 import { ComponentActions } from './components/bar';
 import { ValueDisplayInput } from './links/display';
 import { VariablePicker } from './links/variable-picker';
@@ -65,6 +66,28 @@ export function ElementActionBar({
   onChange: (node: PageNode) => void;
 }) {
   const caret = useTextCaret();
+  const viewport = useCanvasViewport();
+  const boundedAnchor = {
+    getBoundingClientRect: () => {
+      const box = anchor.getBoundingClientRect();
+      const bounds = viewport?.getBoundingClientRect();
+
+      if (!bounds) {
+        return box;
+      }
+
+      const right = Math.max(
+        bounds.left + 8,
+        Math.min(box.right, bounds.right - 48),
+      );
+      const top = Math.max(
+        bounds.top + 8,
+        Math.min(box.top, bounds.bottom - 180),
+      );
+
+      return new DOMRect(right, top, 0, 0);
+    },
+  };
   const words = useValueWords();
   const stated = usePageSource() !== null;
   const root = node.parentId === null;
@@ -80,7 +103,7 @@ export function ElementActionBar({
 
   return (
     <Popover open>
-      <PopoverAnchor virtualRef={{ current: anchor }} />
+      <PopoverAnchor virtualRef={{ current: boundedAnchor }} />
       <PopoverContent
         role='toolbar'
         aria-label='Element actions'
@@ -89,6 +112,9 @@ export function ElementActionBar({
         align='start'
         sideOffset={8}
         updatePositionStrategy='always'
+        collisionBoundary={viewport}
+        collisionPadding={8}
+        sticky='always'
         className='w-auto flex-col items-center gap-0.5 overflow-visible rounded-md p-0.5 data-[state=open]:animate-none'
         onOpenAutoFocus={(event) => event.preventDefault()}
         onCloseAutoFocus={(event) => event.preventDefault()}

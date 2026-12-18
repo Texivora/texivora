@@ -1,4 +1,5 @@
 import {
+  applyProps,
   type CopyNode,
   type LoaderIcon,
   nodeLoader,
@@ -20,6 +21,7 @@ import { useComponents } from '../../../-hooks/components';
 import type { CanvasTool } from '../../../-utils/layers';
 import { clickTarget } from '../../../-utils/shapes';
 import { canRepeatList } from '../../../-utils/variable-list';
+import { useComponentDesign } from '../components/design';
 import { useExpandedPage } from './copies';
 import {
   CanvasLoading,
@@ -96,6 +98,7 @@ function CanvasCopy(props: CanvasElementProps & { node: CopyNode }) {
       {...props}
       model={expanded}
       node={box}
+      interaction={{ node: props.node, model: props.model }}
       sealed
       missing={missing}
     />
@@ -105,18 +108,35 @@ function CanvasCopy(props: CanvasElementProps & { node: CopyNode }) {
 function CanvasShape({
   sealed = false,
   missing = false,
+  interaction,
   ...props
 }: CanvasElementProps & {
   /** A copy's box: its contents are drawn but not chosen or dropped into. */
   sealed?: boolean;
   /** A copy of a component the project no longer has. */
   missing?: boolean;
+  /** Editing always uses the stored copy, never its expanded design. */
+  interaction?: { node: PageNode; model: PageDocument };
 }) {
   const { node, model, selectedId, preview, tool, draft, onSelect } = props;
   const { theme } = useCanvasTheme();
+  const design = useComponentDesign();
   // The element as the state it is in draws it.
   const { node: stated, state } = useElementState(node);
-  const shown = useShownNode(stated);
+  const linked = useShownNode(stated);
+  const shown = design
+    ? applyProps(
+        { design: { ...model, nodes: [linked] } },
+        new Map(
+          design.props.map((prop) => [
+            prop.id,
+            Object.hasOwn(design.testValues, prop.id)
+              ? design.testValues[prop.id]!
+              : prop.default,
+          ]),
+        ),
+      ).nodes[0]!
+    : linked;
   // Undesigned loading draws the element and its contents as a skeleton,
   // or hides them behind the loading indicator it or a parent chose.
   const loading = state?.kind === 'loading' && !state.designed;
@@ -137,6 +157,7 @@ function CanvasShape({
   const copy = props.copy === true;
   const { sourceRef, targetRef, dragging, over, line } = useElementDrag({
     ...props,
+    ...interaction,
     enabled:
       !preview &&
       tool === 'select' &&
@@ -161,7 +182,7 @@ function CanvasShape({
     ...(part && { background: 'transparent', border: 'none', opacity: 1 }),
     // Hidden in this size class or state: it takes no space, as on the
     // published page.
-    ...(stated.hidden && { display: 'none' }),
+    ...(shown.hidden && { display: 'none' }),
   };
   const outline = useMemo(
     () => (combined && !part ? shapePath(model, node.id, theme) : ''),
@@ -481,7 +502,10 @@ function CanvasShape({
         tool === 'select' &&
         props.selectedIds.length <= 1 &&
         props.onChange && (
-          <RotateHandle node={node} onChange={props.onChange} />
+          <RotateHandle
+            node={interaction?.node ?? node}
+            onChange={props.onChange}
+          />
         )}
     </div>
   );
