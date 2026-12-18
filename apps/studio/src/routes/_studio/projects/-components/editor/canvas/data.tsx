@@ -1,13 +1,22 @@
 import { useQueries } from '@tanstack/react-query';
 import { getRouteApi, useParams, useSearch } from '@tanstack/react-router';
 import {
+  type ActiveState,
+  conditionReferences,
+  createPageDocument,
   formatValue,
   type ListLink,
   linkedVariables,
   type PageDocument,
   type PageNode,
   pageVariables,
+  type ResolvedStates,
+  requiredVariable,
+  resolvePageStates,
+  resolveStateNode,
   type ScopedPage,
+  type StateData,
+  type StatePreview,
   type TextTemplate,
   type ValueLink,
 } from '@texivora/kernel';
@@ -36,8 +45,14 @@ const projectRoute = getRouteApi('/_studio/projects/$projectId');
 export const canvasRows = 12;
 
 type CanvasData = {
+  /** The page the canvas draws. */
+  document: PageDocument;
   /** What each variable the page links to holds, by ID, once it is there. */
   variables: ReadonlyMap<string, VariableData>;
+  /** Whether each variable the page uses is loading, failed or ready. */
+  states: ReadonlyMap<string, StateData>;
+  /** The state the designer chose to look at, if any. */
+  preview: StatePreview | undefined;
   /** Whether elements show their own values instead of data. */
   placeholders: boolean;
 };
@@ -45,19 +60,49 @@ type CanvasData = {
 /** The row each list an element is drawn in shows, by its variable's ID. */
 type CanvasRows = Readonly<Record<string, number>>;
 
+const noStates: ResolvedStates = { active: new Map(), fallback: null };
 const CanvasDataContext = createContext<CanvasData>({
+  document: createPageDocument(),
   variables: new Map(),
+  states: new Map(),
+  preview: undefined,
   placeholders: false,
 });
 const CanvasRowsContext = createContext<CanvasRows>({});
+/** The state each element is in, for the rows it is drawn in. */
+const CanvasStatesContext = createContext<ResolvedStates>(noStates);
+/** Whether an element is drawn inside one still loading without a design. */
+const CanvasLoadingContext = createContext(false);
 // An image field holds the ID of an image in the project's library.
 const assetId = z.uuid();
 
-/** The variables an element's links name. */
+/** The variables an element's links and its states' conditions name. */
 function nodeVariables(node: PageNode) {
-  return node.type === 'circle' || !node.links
-    ? []
-    : linkedVariables(node.links);
+  const conditions = (node.states ?? []).flatMap((state) =>
+    state.kind === 'custom'
+      ? conditionReferences(state.condition).map(
+          (reference) => reference.variable,
+        )
+      : [],
+  );
+
+  if (node.type === 'circle' || !node.links) {
+    return conditions;
+  }
+
+  return [...linkedVariables(node.links), ...conditions];
+}
+
+/** The state the URL asks the canvas to show, if any. */
+function statePreview(search: { state?: unknown; stateOwner?: unknown }) {
+  if (
+    typeof search.state !== 'string' ||
+    typeof search.stateOwner !== 'string'
+  ) {
+    return undefined;
+  }
+
+  return { owner: search.stateOwner, state: search.state };
 }
 
 /**
@@ -155,6 +200,7 @@ export function CanvasDataProvider({
     string,
     { preview: ReadyPreview; shape: VariableData['shape'] }
   >();
+  const failed = new Set<string>();
 
   requests.forEach((request, index) => {
     const result = results[index];
@@ -166,7 +212,13 @@ export function CanvasDataProvider({
     if (result?.data?.status === 'ready' && !result.isPlaceholderData) {
       previews.set(request.id, { preview: result.data, shape: request.shape });
     } else if (previous) {
+      // A draft being typed keeps the last rows it showed.
       previews.set(request.id, previous);
+    } else if (
+      result?.isError ||
+      (result?.data && result.data.status !== 'ready')
+    ) {
+      failed.add(request.id);
     }
   });
 
@@ -205,12 +257,72 @@ export function CanvasDataProvider({
 
     return loaded;
   }, [variables.document, linked, previews]);
-  const value = useMemo(
-    () => ({ variables: data, placeholders: search.placeholders === true }),
-    [data, search.placeholders],
-  );
+  // Failures are compared by their IDs, as the queries' results change each render.
+  const failedKey = [...failed].join();
+  const states = useMemo(() => {
+    const found = new Map<string, StateData>();
 
-  return <CanvasDataContext value={value}>{children}</CanvasDataContext>;
+    for (const id of linked) {
+      const variable = variables.document.variables.find(
+        (item) => item.id === id,
+      );
+      const loaded = data.get(id);
+
+      if (!variable) {
+        continue;
+      }
+
+      const shape = loaded?.shape ?? 'list';
+      const required = requiredVariable(variable, shape);
+
+      if (loaded) {
+        found.set(id, { status: 'ready', required, ...loaded });
+      } else if (failedKey.split(',').includes(id)) {
+        found.set(id, { status: 'error', shape, columns: [], rows: [] });
+      } else if (
+        variable.source.type === 'query' &&
+        requests.some((request) => request.id === id && request.sql.trim())
+      ) {
+        found.set(id, { status: 'loading', shape, columns: [], rows: [] });
+      }
+    }
+
+    return found;
+  }, [linked, variables.document, data, failedKey, requests]);
+  const preview = useMemo(
+    () => statePreview({ state: search.state, stateOwner: search.stateOwner }),
+    [search.state, search.stateOwner],
+  );
+  const value = useMemo(
+    () => ({
+      document,
+      variables: data,
+      states,
+      preview,
+      placeholders: search.placeholders === true,
+    }),
+    [document, data, states, preview, search.placeholders],
+  );
+  const resolved = useMemo(() => pageStates(value, {}), [value]);
+
+  return (
+    <CanvasDataContext value={value}>
+      <CanvasStatesContext value={resolved}>{children}</CanvasStatesContext>
+    </CanvasDataContext>
+  );
+}
+
+/**
+ * The state each element is in at these list rows: only the chosen one in
+ * the Placeholders view, otherwise what the data says, with the chosen state
+ * in place of its owner's.
+ */
+function pageStates(data: CanvasData, rows: CanvasRows) {
+  if (data.placeholders) {
+    return resolvePageStates(data.document, new Map(), rows, data.preview);
+  }
+
+  return resolvePageStates(data.document, data.states, rows, data.preview);
 }
 
 /** Draws its elements as one row of a list. */
@@ -223,13 +335,62 @@ export function CanvasRow({
   index: number;
   children: ReactNode;
 }) {
+  const data = use(CanvasDataContext);
   const rows = use(CanvasRowsContext);
   const value = useMemo(
     () => ({ ...rows, [variable]: index }),
     [rows, variable, index],
   );
+  const states = useMemo(() => pageStates(data, value), [data, value]);
 
-  return <CanvasRowsContext value={value}>{children}</CanvasRowsContext>;
+  return (
+    <CanvasRowsContext value={value}>
+      <CanvasStatesContext value={states}>{children}</CanvasStatesContext>
+    </CanvasRowsContext>
+  );
+}
+
+/**
+ * The state an element is in and the element as that state draws it: its
+ * own state's and its parents' overrides applied, and hidden where its Show
+ * in leaves it out.
+ */
+export function useElementState(node: PageNode): {
+  node: PageNode;
+  state: ActiveState | undefined;
+} {
+  const data = use(CanvasDataContext);
+  const states = use(CanvasStatesContext);
+
+  return useMemo(
+    () => ({
+      node: resolveStateNode(data.document, node, states),
+      state: states.active.get(node.id),
+    }),
+    [data.document, node, states],
+  );
+}
+
+/** Whether an element sits inside one loading without a design. */
+export function useInLoading() {
+  return use(CanvasLoadingContext);
+}
+
+/** Draws its elements as the skeleton of one still loading. */
+export function CanvasLoading({
+  loading,
+  children,
+}: {
+  loading: boolean;
+  children: ReactNode;
+}) {
+  const inherited = use(CanvasLoadingContext);
+
+  return (
+    <CanvasLoadingContext value={inherited || loading}>
+      {children}
+    </CanvasLoadingContext>
+  );
 }
 
 /**

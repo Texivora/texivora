@@ -1,3 +1,4 @@
+import { type StateCondition, stateConditionFromTree } from '@texivora/kernel';
 import sqlite from 'node-sql-parser/build/sqlite.js';
 import {
   collectionColumns,
@@ -75,6 +76,135 @@ const parserOptions = {
   database: 'sqlite',
   parseOptions: { includeLocations: true },
 };
+
+/** A condition's variables described as virtual collections, never database tables. */
+export function parseStateCondition(
+  source: string,
+  variables: readonly QueryCollection[],
+): { condition: StateCondition | null; problem: QueryProblem | null } {
+  if (!source.trim() || source.length > 4000) {
+    return {
+      condition: null,
+      problem: {
+        message: 'Write a condition using 1 to 4,000 characters.',
+        from: 0,
+        to: source.length,
+      },
+    };
+  }
+
+  try {
+    const ast: unknown = parser.astify(
+      `SELECT 1 WHERE (${source})`,
+      parserOptions,
+    );
+
+    if (
+      !isNode(ast) ||
+      ast.type !== 'select' ||
+      !isNode(ast.where) ||
+      ast.from ||
+      ast.groupby ||
+      ast.having ||
+      ast.orderby ||
+      ast.limit ||
+      ast._next ||
+      nodes(ast.columns).length !== 1
+    ) {
+      return {
+        condition: null,
+        problem: {
+          message: 'Write one condition, without queries or extra SQL clauses.',
+          from: 0,
+          to: source.length,
+        },
+      };
+    }
+
+    const scope: Scope = {
+      parent: null,
+      sources: variables.map((variable) => ({
+        source: {
+          type: 'collection',
+          collectionId: variable.id,
+          key: variable.id,
+          alias: null,
+        },
+        names: [variable.slug.toLowerCase()],
+        columns: variable.fields.map((field) => ({
+          id: field.id,
+          name: field.name,
+        })),
+      })),
+    };
+    const expression = readExpression(ast.where, {
+      reader: {
+        collections: variables,
+        nextKey: 0,
+        parts: 0,
+        sources: 0,
+        parameters: new Set(),
+      },
+      scope,
+      place: 'where',
+      outputs: [],
+      inAggregate: false,
+      depth: 0,
+    });
+    const checked = stateConditionFromTree(conditionExpression(expression));
+
+    return checked.success
+      ? { condition: checked.data, problem: null }
+      : {
+          condition: null,
+          problem: {
+            message:
+              'Use comparisons, AND, OR, NOT, LIKE, null checks, lower(), upper(), length() or date() over variables.',
+            from: 0,
+            to: source.length,
+          },
+        };
+  } catch (cause) {
+    return {
+      condition: null,
+      problem: {
+        message:
+          cause instanceof Refusal
+            ? cause.message
+            : 'Write a single SQL condition over the available variables.',
+        from: 0,
+        to: source.length,
+      },
+    };
+  }
+}
+
+function conditionExpression(expression: Expression): unknown {
+  switch (expression.type) {
+    case 'function':
+      return {
+        type: 'call',
+        name: expression.name,
+        arguments: expression.distinct
+          ? []
+          : expression.args.map(conditionExpression),
+      };
+    case 'binary':
+      return {
+        ...expression,
+        left: conditionExpression(expression.left),
+        right: conditionExpression(expression.right),
+      };
+    case 'unary':
+      return {
+        ...expression,
+        operand: conditionExpression(expression.operand),
+      };
+    default:
+      return expression;
+  }
+}
+
 const binaryOperators: Record<string, BinaryOperator> = {
   OR: 'or',
   AND: 'and',

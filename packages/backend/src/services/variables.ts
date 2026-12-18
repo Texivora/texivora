@@ -9,12 +9,23 @@ import {
   AccessDeniedError,
   createVariablesDocument,
   keepScopesWithin,
+  pageVariables,
+  type ScopedPage,
   type Variable,
   VariableQueryError,
   VariablesConflictError,
+  type VariablesDocument,
   variablesDocument,
 } from '@texivora/kernel';
-import { type QueryCollection, readStoredQuery } from '@texivora/queries';
+import {
+  describeQuery,
+  parseQuery,
+  printQuery,
+  type Query,
+  type QueryCollection,
+  readStoredQuery,
+  stateConditionVariables,
+} from '@texivora/queries';
 import { and, eq, isNull, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { Actor } from './actor';
@@ -246,7 +257,40 @@ const makeVariables = Effect.gen(function* () {
     return { revision, updatedAt, variables };
   });
 
-  return { currentVariables, getVariables, saveVariables };
+  /** Only columns returned by variables offered on this authenticated page. */
+  const conditionSchemas = Effect.fnUntraced(function* (
+    projectId: string,
+    document: VariablesDocument,
+    page: ScopedPage,
+  ) {
+    const collections = yield* backendCollections(projectId);
+
+    return stateConditionVariables(
+      pageVariables(document, page).map((variable) => {
+        let columns: { key: string; name: string }[] = [
+          { key: 'value', name: variable.name },
+        ];
+
+        if (variable.source.type === 'query') {
+          try {
+            const parsed = parseQuery(
+              printQuery(variable.source.query as Query, collections),
+              collections,
+            );
+            columns = parsed.query
+              ? describeQuery(parsed.query, collections).columns
+              : [];
+          } catch {
+            columns = [];
+          }
+        }
+
+        return { id: variable.id, name: variable.name, columns };
+      }),
+    );
+  });
+
+  return { currentVariables, getVariables, saveVariables, conditionSchemas };
 });
 
 export class Variables extends Context.Service<Variables>()(

@@ -6,6 +6,7 @@ import {
   type PageDocument,
   type PageNode,
   type ProjectTheme,
+  readyPageDocument,
   resolveDocument,
   type SizeClass,
   sectionId,
@@ -207,7 +208,7 @@ export function actionHref(
  * values; no customer code is emitted.
  */
 export function renderPage(
-  document: PageDocument,
+  saved: PageDocument,
   options: {
     pageHref?: (pageId: string) => string | undefined;
     /**
@@ -230,6 +231,8 @@ export function renderPage(
 ) {
   const { theme } = options;
   const base = options.base ?? 'expanded';
+  // Until published pages resolve states, they show the Ready design.
+  const document = readyPageDocument(saved);
   const rules = [...baseCss];
   const anchors = sectionAnchors(document);
   // Every size class when the page has overrides, so each rule can differ.

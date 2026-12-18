@@ -13,7 +13,14 @@ import { type CSSProperties, useMemo } from 'react';
 import type { CanvasTool } from '../../../-utils/layers';
 import { clickTarget } from '../../../-utils/shapes';
 import { canRepeatList } from '../../../-utils/variable-list';
-import { CanvasRow, useListRows, useShownNode } from './data';
+import {
+  CanvasLoading,
+  CanvasRow,
+  useElementState,
+  useInLoading,
+  useListRows,
+  useShownNode,
+} from './data';
 import { useElementDrag } from './drag';
 import type { CanvasDraft } from './gestures';
 import { ResizeHandles } from './handles';
@@ -51,7 +58,13 @@ export function CanvasElement(props: {
 }) {
   const { node, model, selectedId, preview, tool, draft, onSelect } = props;
   const { theme } = useCanvasTheme();
-  const shown = useShownNode(node);
+  // The element as the state it is in draws it.
+  const { node: stated, state } = useElementState(node);
+  const shown = useShownNode(stated);
+  // Undesigned loading draws the element and its contents as a skeleton.
+  const loading = state?.kind === 'loading' && !state.designed;
+  const skeleton = useInLoading() || loading;
+  const empty = state?.kind === 'empty' && !state.designed;
   const text =
     shown.type === 'rectangle' || shown.type === 'text' ? shown.text : '';
   const list =
@@ -82,10 +95,11 @@ export function CanvasElement(props: {
   const entered =
     part && clickTarget(model, node.id, props.selectedIds) === node.id;
   const style: CSSProperties = {
-    ...nodeStyle(model, node, { box, theme }),
+    ...nodeStyle(model, stated, { box, theme }),
     ...(part && { background: 'transparent', border: 'none', opacity: 1 }),
-    // Hidden in this size class: it takes no space, as on the published page.
-    ...(node.hidden && { display: 'none' }),
+    // Hidden in this size class or state: it takes no space, as on the
+    // published page.
+    ...(stated.hidden && { display: 'none' }),
   };
   const outline = useMemo(
     () => (combined && !part ? shapePath(model, node.id, theme) : ''),
@@ -118,6 +132,7 @@ export function CanvasElement(props: {
       inert={copy}
       data-hidden-part={hiddenPart ? '' : undefined}
       data-element-type={node.type}
+      data-element-state={state && state.id !== 'ready' ? state.id : undefined}
       data-element-group={
         node.type === 'rectangle' && node.isGroup ? true : undefined
       }
@@ -165,6 +180,7 @@ export function CanvasElement(props: {
         hiddenPart && 'pointer-events-none outline-none',
         preview && part && 'invisible',
         selected && 'outline-2 outline-primary',
+        loading && 'animate-pulse',
         dragging && 'opacity-30',
         over && 'ring-2 ring-primary',
         // Elements without an action let clicks reach an ancestor's action.
@@ -232,17 +248,26 @@ export function CanvasElement(props: {
         <div
           ref={copy ? undefined : targetRef}
           data-node-children={copy ? undefined : node.id}
-          className={cn(following && 'pointer-events-none')}
-          style={childrenStyle(node, theme)}
+          className={cn(
+            following && 'pointer-events-none',
+            // An empty list without a design shows its template row dimmed.
+            empty && 'opacity-50',
+          )}
+          style={childrenStyle(
+            stated.type === 'rectangle' ? stated : node,
+            theme,
+          )}
         >
           {text && (
             <span className='pointer-events-none whitespace-pre-wrap'>
-              {text}
+              {skeleton ? <SkeletonText /> : text}
             </span>
           )}
-          {children.map((child) => (
-            <CanvasElement key={child.id} {...props} node={child} />
-          ))}
+          <CanvasLoading loading={loading}>
+            {children.map((child) => (
+              <CanvasElement key={child.id} {...props} node={child} />
+            ))}
+          </CanvasLoading>
           {/* A list's contents are its first row; each later row is a copy. */}
           {list &&
             Array.from({ length: rows - 1 }, (_, offset) => (
@@ -290,6 +315,8 @@ export function CanvasElement(props: {
             />
           )}
         </div>
+      ) : node.type === 'image' && skeleton ? (
+        <div data-skeleton className='size-full rounded-sm bg-muted' />
       ) : node.type === 'image' ? (
         <CanvasImage node={shown.type === 'image' ? shown : node} />
       ) : node.type === 'text' && props.editingId === node.id ? (
@@ -297,6 +324,8 @@ export function CanvasElement(props: {
           node={node}
           onDone={(text) => props.onEditDone?.(node, text)}
         />
+      ) : node.type === 'text' && skeleton ? (
+        <SkeletonText />
       ) : (
         node.type === 'text' &&
         (node.variant === 'heading' ? (
@@ -328,5 +357,15 @@ export function CanvasElement(props: {
           <RotateHandle node={node} onChange={props.onChange} />
         )}
     </div>
+  );
+}
+
+/** A line of text that has not loaded yet. */
+function SkeletonText() {
+  return (
+    <span
+      data-skeleton
+      className='pointer-events-none inline-block h-[0.8em] w-full max-w-48 rounded-sm bg-muted align-middle'
+    />
   );
 }

@@ -8,6 +8,7 @@ import {
   positionedPageDocument,
 } from './positioned-pages';
 import { sectionId } from './sections';
+import { stateCondition } from './state-condition';
 import { tokenRef } from './tokens';
 
 const nodeId = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/);
@@ -169,6 +170,34 @@ export const nodeOverride = z
   })
   .strict();
 
+/**
+ * What a state changes about an element: a size class's fields, and `flow`,
+ * which lets an element placed freely in the base design flow in a stack.
+ */
+export const stateOverride = nodeOverride
+  .extend({ flow: z.literal(true).optional() })
+  .strict();
+
+export const stateId = nodeId;
+export const builtinState = z.enum(['loading', 'error', 'notFound', 'empty']);
+export const elementState = z.discriminatedUnion('kind', [
+  z
+    .object({
+      id: stateId,
+      kind: builtinState,
+      name: z.string().trim().min(1).max(60),
+    })
+    .strict(),
+  z
+    .object({
+      id: stateId,
+      kind: z.literal('custom'),
+      name: z.string().trim().min(1).max(60),
+      condition: stateCondition,
+    })
+    .strict(),
+]);
+
 const base = {
   id: nodeId,
   parentId: nodeId.nullable(),
@@ -181,6 +210,12 @@ const base = {
   rotation: rotation.optional(),
   /** Hidden elements take no space. */
   hidden: z.boolean().optional(),
+  states: z.array(elementState).max(16).optional(),
+  stateOverrides: z.record(stateId, stateOverride).optional(),
+  showIn: z
+    .object({ owner: nodeId, states: z.array(stateId).min(1).max(17) })
+    .strict()
+    .optional(),
   /**
    * Changes for the size classes other than the app's base. Each class
    * starts from the one nearer the base.
@@ -245,7 +280,7 @@ export const pageNode = z.discriminatedUnion('type', [
 ]);
 
 /** The page document version Studio saves and releases record. */
-export const pageDocumentVersion = 10;
+export const pageDocumentVersion = 11;
 
 /**
  * A version 10 page document, as Studio saves it. Version 5 added theme
@@ -258,6 +293,7 @@ export const currentPageDocument = z
   .object({
     version: z.literal(pageDocumentVersion),
     nodes: z.array(pageNode).min(1).max(100),
+    role: z.enum(['page', 'notFound', 'error']).optional(),
     /**
      * Whether the page adapts to other size classes on its own. Left out,
      * it does; false shows its own values and overrides only.
@@ -268,6 +304,28 @@ export const currentPageDocument = z
   .superRefine((document, context) => {
     const nodes = new Map(document.nodes.map((node) => [node.id, node]));
     const roots = document.nodes.filter((node) => node.parentId === null);
+    const states = new Map<string, string>();
+
+    for (const node of document.nodes) {
+      const kinds = new Set<string>();
+
+      for (const state of node.states ?? []) {
+        if (
+          state.id === 'ready' ||
+          states.has(state.id) ||
+          (state.kind !== 'custom' && kinds.has(state.kind))
+        ) {
+          context.addIssue({
+            code: 'custom',
+            message:
+              'Use unique state IDs and one design for each built-in state.',
+          });
+        }
+
+        states.set(state.id, node.id);
+        kinds.add(state.kind);
+      }
+    }
 
     if (
       nodes.size !== document.nodes.length ||
@@ -283,6 +341,59 @@ export const currentPageDocument = z
     }
 
     for (const node of document.nodes) {
+      const owners = new Set([node.id]);
+      let parent = nodes.get(node.parentId ?? '');
+
+      while (parent && !owners.has(parent.id)) {
+        owners.add(parent.id);
+        parent = nodes.get(parent.parentId ?? '');
+      }
+
+      for (const id of Object.keys(node.stateOverrides ?? {})) {
+        if (!owners.has(states.get(id) ?? '')) {
+          context.addIssue({
+            code: 'custom',
+            message:
+              'State overrides and visibility must name a state on this element or one of its parents.',
+          });
+        }
+      }
+
+      for (const override of Object.values(node.stateOverrides ?? {})) {
+        const issue = overrideIssue(node, override);
+
+        if (issue) {
+          context.addIssue({ code: 'custom', message: issue });
+        }
+
+        if (override.flow && override.position) {
+          context.addIssue({
+            code: 'custom',
+            message: 'An element either flows or is placed in a state.',
+          });
+        }
+      }
+
+      if (
+        node.showIn &&
+        (!owners.has(node.showIn.owner) ||
+          node.showIn.states.some(
+            (id) => id !== 'ready' && states.get(id) !== node.showIn?.owner,
+          ))
+      ) {
+        context.addIssue({
+          code: 'custom',
+          message: 'Show in must use states of an enclosing element.',
+        });
+      }
+
+      if (node.parentId === null && node.showIn) {
+        context.addIssue({
+          code: 'custom',
+          message: 'The page must stay visible in every state.',
+        });
+      }
+
       for (const override of Object.values(node.overrides ?? {})) {
         const issue = override && overrideIssue(node, override);
 
@@ -415,6 +526,9 @@ export type PageAction = z.infer<typeof pageAction>;
 export type ShapeOperation = z.infer<typeof shapeOperation>;
 export type ImageFit = z.infer<typeof imageFit>;
 export type ImageNode = Extract<PageNode, { type: 'image' }>;
+export type ElementState = z.infer<typeof elementState>;
+export type StateOverride = z.infer<typeof stateOverride>;
+export type BuiltinState = z.infer<typeof builtinState>;
 
 /** The library images a page shows, each once. */
 export function pageAssetIds(document: Pick<PageDocument, 'nodes'>) {
@@ -726,6 +840,7 @@ const earlierPageDocument = z
       z.literal(7),
       z.literal(8),
       z.literal(9),
+      z.literal(10),
     ]),
   })
   .transform((document) => ({ ...document, version: pageDocumentVersion }))

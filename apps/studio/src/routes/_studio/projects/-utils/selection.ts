@@ -1,4 +1,4 @@
-import { type PageDocument, treeOrder } from '@texivora/kernel';
+import { type PageDocument, type PageNode, treeOrder } from '@texivora/kernel';
 
 export function selectionRoots(document: PageDocument, ids: string[]) {
   const selected = new Set(ids);
@@ -23,6 +23,36 @@ export function selectionRoots(document: PageDocument, ids: string[]) {
   });
 }
 
+/** An element's states and state references, renamed for its copy. */
+function copiedStates(
+  node: PageNode,
+  nodeIds: ReadonlyMap<string, string>,
+  stateIds: ReadonlyMap<string, string>,
+): PageNode {
+  const renamed = (id: string) => stateIds.get(id) ?? id;
+
+  return {
+    ...node,
+    ...(node.states && {
+      states: node.states.map((state) => ({ ...state, id: renamed(state.id) })),
+    }),
+    ...(node.stateOverrides && {
+      stateOverrides: Object.fromEntries(
+        Object.entries(node.stateOverrides).map(([id, override]) => [
+          renamed(id),
+          override,
+        ]),
+      ),
+    }),
+    ...(node.showIn && {
+      showIn: {
+        owner: nodeIds.get(node.showIn.owner) ?? node.showIn.owner,
+        states: node.showIn.states.map(renamed),
+      },
+    }),
+  };
+}
+
 export function duplicateSelection(document: PageDocument, ids: string[]) {
   const roots = selectionRoots(document, ids);
   const included = new Set(roots.map((node) => node.id));
@@ -38,10 +68,17 @@ export function duplicateSelection(document: PageDocument, ids: string[]) {
   const replacements = new Map(
     [...included].map((id) => [id, crypto.randomUUID()]),
   );
+  // A copy's states are its own, so they and what names them get new IDs.
+  const stateIds = new Map(
+    document.nodes
+      .filter((node) => included.has(node.id))
+      .flatMap((node) => node.states ?? [])
+      .map((state) => [state.id, crypto.randomUUID()]),
+  );
   const nodes = document.nodes
     .filter((node) => included.has(node.id))
     .map((node) => ({
-      ...node,
+      ...copiedStates(node, replacements, stateIds),
       id: replacements.get(node.id)!,
       parentId: replacements.get(node.parentId!) ?? node.parentId,
       ...(node.position && !replacements.has(node.parentId!)

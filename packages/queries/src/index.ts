@@ -70,7 +70,13 @@ export {
   maximumQueryLength,
   type ParsedQuery,
   parseQuery,
+  parseStateCondition,
   type QueryProblem,
 } from './parse';
+export {
+  type ConditionVariable,
+  printStateCondition,
+  stateConditionVariables,
+} from './state-conditions';
 export { readStoredQuery } from './stored';
 export type * from './tree';

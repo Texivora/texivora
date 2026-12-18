@@ -51,6 +51,16 @@ const editorSearch = z.object({
   inspector: z.enum(['open', 'closed', 'floating']).optional().catch(undefined),
   /** Shows each element's own values instead of its linked data. */
   placeholders: z.boolean().optional().catch(undefined),
+  state: z
+    .string()
+    .regex(/^[a-zA-Z0-9_-]{1,64}$/)
+    .optional()
+    .catch(undefined),
+  stateOwner: z
+    .string()
+    .regex(/^[a-zA-Z0-9_-]{1,64}$/)
+    .optional()
+    .catch(undefined),
   /** The variable dialog: a new variable, or one variable's settings. */
   variable: z
     .union([z.literal('new'), z.uuid()])

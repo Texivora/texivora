@@ -13,7 +13,7 @@ import type {
   VariableSource,
   VariablesDocument,
 } from '@texivora/kernel';
-import { placedGeometry } from '@texivora/kernel';
+import { placedGeometry, stateConditionFromTree } from '@texivora/kernel';
 import { parseQuery, type QueryCollection } from '@texivora/queries';
 import { and, eq } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
@@ -248,6 +248,81 @@ describe('project variables', () => {
       text: 'Placeholder',
     });
   });
+  it('accept state conditions on the page’s own variables, and refuse foreign ones and unknown columns', async () => {
+    const { own, other, as, ids } = await fixture();
+    const local: Variable = {
+      id: crypto.randomUUID(),
+      name: 'local',
+      source: { type: 'value', value: 'Hello' },
+      loading: 'automatic',
+      scope: { project: false, apps: [], pages: [own.page] },
+    };
+    const foreign: Variable = {
+      ...local,
+      id: crypto.randomUUID(),
+      scope: { project: true, apps: [], pages: [] },
+    };
+    await as.owner.saveVariables(own.id, 0, document(local));
+    await as.owner.saveVariables(other.id, 0, document(foreign));
+    const pages = createPages(db, ids.owner);
+    const initial = await pages.getPage(own.id, own.app, own.page);
+
+    const withState = (variable: string, column: string) => {
+      const condition = stateConditionFromTree({
+        type: 'binary',
+        operator: '=',
+        left: { type: 'column', source: variable, column },
+        right: { type: 'value', value: 'Hello' },
+      });
+
+      if (!condition.success) {
+        throw condition.error;
+      }
+
+      return {
+        ...initial.document,
+        nodes: initial.document.nodes.map((node) =>
+          node.parentId === null
+            ? {
+                ...node,
+                states: [
+                  {
+                    id: 'greeting',
+                    kind: 'custom' as const,
+                    name: 'Greeting',
+                    condition: condition.data,
+                  },
+                ],
+              }
+            : node,
+        ),
+      };
+    };
+
+    await expect(
+      pages.savePage(own.id, own.app, own.page, initial.revision, {
+        name: initial.name,
+        document: withState(foreign.id, 'value'),
+      }),
+    ).rejects.toThrow();
+    await expect(
+      pages.savePage(own.id, own.app, own.page, initial.revision, {
+        name: initial.name,
+        document: withState(local.id, 'missing'),
+      }),
+    ).rejects.toThrow();
+    const saved = await pages.savePage(
+      own.id,
+      own.app,
+      own.page,
+      initial.revision,
+      { name: initial.name, document: withState(local.id, 'value') },
+    );
+    expect(
+      saved.document.nodes.find((node) => node.parentId === null)?.states,
+    ).toMatchObject([{ id: 'greeting', kind: 'custom' }]);
+  });
+
   it('start empty, and save in revisions that members can read', async () => {
     const { own, as, executionId } = await fixture();
     const posts = variable(
