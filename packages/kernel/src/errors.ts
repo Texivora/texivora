@@ -229,7 +229,10 @@ export class ItemIncompleteError extends createPlatformError({
     ({ fields }) => `Fill in ${fields.join(', ')} before publishing this item.`,
   ) {}
 
-/** An item shows an image or links to a page the project no longer has. */
+/**
+ * An item shows an image, links to a page or points at an item the project
+ * no longer has.
+ */
 export class ItemReferenceMissingError extends createPlatformError({
   code: 'item_reference_missing',
   status: 422,
@@ -237,5 +240,27 @@ export class ItemReferenceMissingError extends createPlatformError({
   .defineContext(z.undefined())
   .implement(
     () =>
-      'This item shows an image or links to a page that is no longer in the project. Choose another one.',
+      'This item shows an image, links to a page or points at an item that is no longer in the project. Choose another one.',
+  ) {}
+
+/** A reference field points at a collection the project no longer has. */
+export class FieldCollectionMissingError extends createPlatformError({
+  code: 'field_collection_missing',
+  status: 422,
+})
+  .defineContext(z.undefined())
+  .implement(
+    () =>
+      'A reference field points at a collection that is no longer in the project. Choose another one.',
+  ) {}
+
+/** Other collections' reference fields point at a collection being deleted. */
+export class CollectionInUseError extends createPlatformError({
+  code: 'collection_in_use',
+  status: 409,
+})
+  .defineContext(z.object({ collections: z.array(z.string()) }))
+  .implement(
+    ({ collections }) =>
+      `Reference fields of ${collections.join(', ')} point at this collection. Remove or change them first, then delete it.`,
   ) {}

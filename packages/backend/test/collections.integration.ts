@@ -266,6 +266,7 @@ describe('items', () => {
     ).toEqual({
       items: [],
       total: 0,
+      referenced: {},
     });
     expect(
       (
@@ -321,7 +322,7 @@ describe('items', () => {
       await viewer.listItems(project.id, partId, posts.id, 'live', {
         search: 'edited',
       }),
-    ).toEqual({ items: [], total: 0 });
+    ).toEqual({ items: [], total: 0, referenced: {} });
     await expect(
       viewer.getItem(project.id, partId, posts.id, 'live', draft.id),
     ).rejects.toMatchObject({ code: 'access_denied' });
@@ -740,7 +741,7 @@ describe('development and live data', () => {
     });
     expect(
       await designer.listItems(project.id, partId, posts.id, 'live'),
-    ).toEqual({ items: [], total: 0 });
+    ).toEqual({ items: [], total: 0, referenced: {} });
   });
 
   it('keeps development data from editors, viewers and other workspaces', async () => {
@@ -883,7 +884,7 @@ describe('development and live data', () => {
     ).toMatchObject({ position: 0 });
   });
 
-  it('replaces development data with copies of live drafts, leaving live data alone', async () => {
+  it('replaces development data with copies of live drafts that keep their IDs, leaving live data alone', async () => {
     const { project, partId, posts, as } = await fixture();
     const editor = as('editor');
     const first = await editor.createItem(
@@ -907,9 +908,15 @@ describe('development and live data', () => {
       { values: { [titleField]: 'Second' } },
     );
     await editor.deleteItem(project.id, partId, posts.id, 'live', second.id, 1);
-    await editor.createItem(project.id, partId, posts.id, 'live', {
-      values: { [titleField]: 'Third' },
-    });
+    const third = await editor.createItem(
+      project.id,
+      partId,
+      posts.id,
+      'live',
+      {
+        values: { [titleField]: 'Third' },
+      },
+    );
     const designer = as('designer');
     const liveBefore = await designer.listItems(
       project.id,
@@ -928,27 +935,75 @@ describe('development and live data', () => {
 
     expect(development.items).toEqual([
       expect.objectContaining({
+        id: first.id,
+        environment: 'development',
         slug: 'first',
         revision: 1,
         draft: { [titleField]: 'First', [bodyField]: 'Drafted' },
         published: null,
       }),
       expect.objectContaining({
+        id: third.id,
         slug: 'third',
         draft: { [titleField]: 'Third' },
       }),
     ]);
-    expect(development.items.map((item) => item.id)).not.toContain(first.id);
     expect(
       await designer.listItems(project.id, partId, posts.id, 'live'),
     ).toEqual(liveBefore);
 
-    // Copying again replaces the copies rather than adding to them.
-    await designer.copyLiveItems(project.id, partId, posts.id);
+    // A copy and its live item share an ID but are written apart.
+    await designer.saveItem(
+      project.id,
+      partId,
+      posts.id,
+      'development',
+      first.id,
+      1,
+      { values: { [titleField]: 'Changed copy' } },
+    );
+    await designer.deleteItem(
+      project.id,
+      partId,
+      posts.id,
+      'development',
+      third.id,
+      1,
+    );
     expect(
-      (await designer.listItems(project.id, partId, posts.id, 'development'))
-        .total,
-    ).toBe(2);
+      await designer.listItems(project.id, partId, posts.id, 'live'),
+    ).toEqual(liveBefore);
+    await editor.saveItem(project.id, partId, posts.id, 'live', first.id, 2, {
+      values: { [titleField]: 'Changed live' },
+    });
+    expect(
+      await designer.getItem(
+        project.id,
+        partId,
+        posts.id,
+        'development',
+        first.id,
+      ),
+    ).toMatchObject({ revision: 2, draft: { [titleField]: 'Changed copy' } });
+
+    // Copying again replaces the copies, bringing deleted ones back with a
+    // new revision so stale edits are refused.
+    await designer.copyLiveItems(project.id, partId, posts.id);
+    const copiedAgain = await designer.listItems(
+      project.id,
+      partId,
+      posts.id,
+      'development',
+    );
+    expect(copiedAgain.items).toEqual([
+      expect.objectContaining({
+        id: first.id,
+        revision: 3,
+        draft: { [titleField]: 'Changed live' },
+      }),
+      expect.objectContaining({ id: third.id, revision: 2 }),
+    ]);
+    expect(copiedAgain.total).toBe(2);
     expect(
       (
         await db
@@ -1203,5 +1258,219 @@ describe('changing fields', () => {
           ),
         ),
     ).toHaveLength(1);
+  });
+});
+
+describe('reference fields', () => {
+  const authorField = crypto.randomUUID();
+
+  /** A Posts collection with a Writer field pointing at a People one. */
+  async function referencing() {
+    const base = await fixture();
+    const { project, partId, as } = base;
+    const people = await as('owner').createCollection(project.id, partId, {
+      name: 'People',
+      fields: oneField,
+    });
+    const writer = {
+      id: authorField,
+      name: 'Writer',
+      type: 'reference',
+      collectionId: people.id,
+    };
+    const posts = await as('owner').saveCollection(
+      project.id,
+      partId,
+      base.posts.id,
+      1,
+      { name: 'Posts', fields: [...postFields, writer] },
+    );
+
+    return { ...base, people, posts, writer };
+  }
+
+  it('points only at items of its collection, in the same data', async () => {
+    const { project, partId, posts, people, as } = await referencing();
+    const editor = as('editor');
+    const designer = as('designer');
+    const ada = await editor.createItem(project.id, partId, people.id, 'live', {
+      values: { [titleField]: 'Ada' },
+    });
+    const post = await editor.createItem(project.id, partId, posts.id, 'live', {
+      values: { [titleField]: 'Hello', [authorField]: ada.id },
+    });
+    const sample = (
+      await designer.listItems(project.id, partId, people.id, 'development')
+    ).items[0]!;
+    const other = await referencing();
+    const stranger = await other
+      .as('editor')
+      .createItem(other.project.id, other.partId, other.people.id, 'live', {
+        values: { [titleField]: 'Elsewhere' },
+      });
+
+    expect(
+      (await editor.listItems(project.id, partId, posts.id, 'live')).referenced,
+    ).toEqual({ [ada.id]: 'Ada' });
+
+    // Development items, items of another collection and items of another
+    // project are not there to point at.
+    for (const target of [sample.id, post.id, stranger.id]) {
+      await expect(
+        editor.createItem(project.id, partId, posts.id, 'live', {
+          values: { [titleField]: 'Wrong', [authorField]: target },
+        }),
+      ).rejects.toMatchObject({ code: 'item_reference_missing' });
+    }
+
+    await expect(
+      designer.createItem(project.id, partId, posts.id, 'development', {
+        values: { [titleField]: 'Draft', [authorField]: ada.id },
+      }),
+    ).rejects.toMatchObject({ code: 'item_reference_missing' });
+
+    // A development copy keeps its live item's ID, so the reference holds.
+    await designer.copyLiveItems(project.id, partId, people.id);
+    await designer.copyLiveItems(project.id, partId, posts.id);
+    expect(
+      await designer.listItems(project.id, partId, posts.id, 'development'),
+    ).toMatchObject({
+      items: [{ id: post.id, draft: { [authorField]: ada.id } }],
+      referenced: { [ada.id]: 'Ada' },
+    });
+
+    // Deleting an item leaves references to it pointing at nothing.
+    await editor.deleteItem(project.id, partId, people.id, 'live', ada.id, 1);
+    expect(
+      (await editor.listItems(project.id, partId, posts.id, 'live')).referenced,
+    ).toEqual({});
+    await expect(
+      editor.saveItem(project.id, partId, posts.id, 'live', post.id, 1, {
+        values: { [titleField]: 'Hello again', [authorField]: ada.id },
+      }),
+    ).rejects.toMatchObject({ code: 'item_reference_missing' });
+  });
+
+  it('shows viewers the titles of published items only', async () => {
+    const { project, partId, posts, people, as } = await referencing();
+    const editor = as('editor');
+    const ada = await editor.createItem(project.id, partId, people.id, 'live', {
+      values: { [titleField]: 'Ada' },
+    });
+    const post = await editor.createItem(project.id, partId, posts.id, 'live', {
+      values: { [titleField]: 'Hello', [authorField]: ada.id },
+    });
+    await editor.publishItem(project.id, partId, posts.id, post.id, 1);
+
+    expect(
+      (await as('viewer').listItems(project.id, partId, posts.id, 'live'))
+        .referenced,
+    ).toEqual({});
+
+    await editor.publishItem(project.id, partId, people.id, ada.id, 1);
+    expect(
+      (await as('viewer').listItems(project.id, partId, posts.id, 'live'))
+        .referenced,
+    ).toEqual({ [ada.id]: 'Ada' });
+
+    // An item with no title reads as its address.
+    const untitled = await editor.createItem(
+      project.id,
+      partId,
+      people.id,
+      'live',
+      { values: {}, slug: 'someone' },
+    );
+    await editor.saveItem(project.id, partId, posts.id, 'live', post.id, 1, {
+      values: { [titleField]: 'Hello', [authorField]: untitled.id },
+    });
+    expect(
+      (await editor.listItems(project.id, partId, posts.id, 'live')).referenced,
+    ).toEqual({ [untitled.id]: 'someone', [ada.id]: 'Ada' });
+  });
+
+  it('points only at collections of the project, which cannot be deleted while it does', async () => {
+    const { project, partId, posts, people, writer, as } = await referencing();
+    const owner = as('owner');
+    const other = await referencing();
+
+    for (const collectionId of [crypto.randomUUID(), other.people.id]) {
+      await expect(
+        owner.createCollection(project.id, partId, {
+          name: 'Elsewhere',
+          fields: [...oneField, { ...writer, collectionId }],
+        }),
+      ).rejects.toMatchObject({ code: 'field_collection_missing' });
+      await expect(
+        owner.saveCollection(project.id, partId, posts.id, 2, {
+          name: 'Posts',
+          fields: [...postFields, { ...writer, collectionId }],
+        }),
+      ).rejects.toMatchObject({ code: 'field_collection_missing' });
+    }
+
+    await expect(
+      owner.deleteCollection(project.id, partId, people.id, 1),
+    ).rejects.toMatchObject({
+      code: 'collection_in_use',
+      details: { collections: ['Posts'] },
+    });
+
+    // A collection can point at itself, and still be deleted.
+    const pages = await owner.createCollection(project.id, partId, {
+      name: 'Pages',
+      fields: [...oneField, { ...writer, name: 'Parent' }],
+    });
+    const selfReferencing = await owner.saveCollection(
+      project.id,
+      partId,
+      pages.id,
+      1,
+      {
+        name: 'Pages',
+        fields: [
+          ...oneField,
+          { ...writer, name: 'Parent', collectionId: pages.id },
+        ],
+      },
+    );
+    await owner.deleteCollection(
+      project.id,
+      partId,
+      pages.id,
+      selfReferencing.revision,
+    );
+
+    // Once no field points at it, it can go.
+    await owner.saveCollection(project.id, partId, posts.id, 2, {
+      name: 'Posts',
+      fields: postFields,
+    });
+    await owner.deleteCollection(project.id, partId, people.id, 1);
+  });
+
+  it('empties references when a field points at another collection', async () => {
+    const { project, partId, posts, people, writer, as } = await referencing();
+    const editor = as('editor');
+    const ada = await editor.createItem(project.id, partId, people.id, 'live', {
+      values: { [titleField]: 'Ada' },
+    });
+    const post = await editor.createItem(project.id, partId, posts.id, 'live', {
+      values: { [titleField]: 'Hello', [authorField]: ada.id },
+    });
+    const fields = [...postFields, { ...writer, collectionId: posts.id }];
+
+    expect(
+      await as('designer').previewFields(project.id, partId, posts.id, {
+        fields,
+      }),
+    ).toMatchObject({
+      changes: [{ fieldId: authorField, values: 1, lost: 1 }],
+    });
+    await as('designer').saveCollection(project.id, partId, posts.id, 2, {
+      name: 'Posts',
+      fields,
+    });
+    expect(await storedDraft(post.id)).toEqual({ [titleField]: 'Hello' });
   });
 });

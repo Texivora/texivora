@@ -11,6 +11,7 @@ import {
   CollectionConflictError,
   type CollectionField,
   type CollectionFields,
+  CollectionInUseError,
   CollectionLimitError,
   CollectionSlugTakenError,
   changedFields,
@@ -18,6 +19,7 @@ import {
   collectionName,
   collectionSlug,
   convertItemValue,
+  FieldCollectionMissingError,
   freeSlug,
   type ItemEnvironment,
   ItemIncompleteError,
@@ -34,9 +36,11 @@ import {
   missingRequiredFields,
   newlyRequiredFields,
   PayloadTooLargeError,
+  type ReferencedItem,
   type RetiredCollectionFields,
   RevisionConflictError,
   readItemValues,
+  referencedCollections,
   retiredCollectionFields,
   retiredValues,
   retireFields,
@@ -86,12 +90,59 @@ function activeCollection(projectId: string, partId: string, id: string) {
   return sql`EXISTS (SELECT 1 FROM project_collections WHERE id = ${id} AND application_id = ${projectId} AND part_id = ${partId} AND deleted_at IS NULL)`;
 }
 
-/** Whether every image and page an item points at is still in the project. */
+/** The item with this ID in a collection's data in one environment. */
+function itemMatches(
+  collectionId: string,
+  environment: ItemEnvironment,
+  itemId: string,
+) {
+  return and(
+    eq(collectionItems.id, itemId),
+    eq(collectionItems.collectionId, collectionId),
+    eq(collectionItems.environment, environment),
+  );
+}
+
+/**
+ * Whether an item is still in a collection's data in one environment, at
+ * `revision` when one is given.
+ */
+function itemExists(
+  collectionId: string,
+  environment: ItemEnvironment,
+  itemId: string,
+  revision?: number,
+) {
+  const atRevision =
+    revision === undefined ? sql`` : sql` AND revision = ${revision}`;
+
+  return sql`EXISTS (SELECT 1 FROM collection_items WHERE id = ${itemId} AND collection_id = ${collectionId} AND environment = ${environment}${atRevision} AND deleted_at IS NULL)`;
+}
+
+/**
+ * Whether every image, page and item an item points at is still in the
+ * project. Items it points at are in its own data, live or development.
+ */
 function referencesExist(
   projectId: string,
-  references: { assetIds: string[]; pageIds: string[] },
+  environment: ItemEnvironment,
+  references: {
+    assetIds: string[];
+    pageIds: string[];
+    items: ReferencedItem[];
+  },
 ) {
-  return sql`NOT EXISTS (SELECT 1 FROM json_each(${JSON.stringify(references.assetIds)}) target WHERE NOT EXISTS (SELECT 1 FROM project_assets WHERE id = target.value AND application_id = ${projectId} AND deleted_at IS NULL)) AND NOT EXISTS (SELECT 1 FROM json_each(${JSON.stringify(references.pageIds)}) target WHERE NOT EXISTS (SELECT 1 FROM project_pages WHERE id = target.value AND application_id = ${projectId} AND deleted_at IS NULL))`;
+  return sql`NOT EXISTS (SELECT 1 FROM json_each(${JSON.stringify(references.assetIds)}) target WHERE NOT EXISTS (SELECT 1 FROM project_assets WHERE id = target.value AND application_id = ${projectId} AND deleted_at IS NULL)) AND NOT EXISTS (SELECT 1 FROM json_each(${JSON.stringify(references.pageIds)}) target WHERE NOT EXISTS (SELECT 1 FROM project_pages WHERE id = target.value AND application_id = ${projectId} AND deleted_at IS NULL)) AND NOT EXISTS (SELECT 1 FROM json_each(${JSON.stringify(references.items)}) target WHERE NOT EXISTS (SELECT 1 FROM collection_items JOIN project_collections ON project_collections.id = collection_items.collection_id WHERE collection_items.id = target.value ->> '$.itemId' AND collection_items.collection_id = target.value ->> '$.collectionId' AND collection_items.environment = ${environment} AND collection_items.application_id = ${projectId} AND collection_items.deleted_at IS NULL AND project_collections.deleted_at IS NULL))`;
+}
+
+/** Whether every collection reference fields point at is in the project. */
+function collectionsExist(projectId: string, collectionIds: string[]) {
+  return sql`NOT EXISTS (SELECT 1 FROM json_each(${JSON.stringify(collectionIds)}) target WHERE NOT EXISTS (SELECT 1 FROM project_collections WHERE id = target.value AND application_id = ${projectId} AND deleted_at IS NULL))`;
+}
+
+/** Other collections of the project whose reference fields point at this one. */
+function referencesTo(projectId: string, collectionId: string) {
+  return sql`SELECT other.name FROM project_collections AS other WHERE other.application_id = ${projectId} AND other.id <> ${collectionId} AND other.deleted_at IS NULL AND EXISTS (SELECT 1 FROM json_each(other.fields) AS field WHERE field.value ->> '$.type' = 'reference' AND field.value ->> '$.collectionId' = ${collectionId})`;
 }
 
 /** Addresses in use that `base` or a numbered form of it could clash with. */
@@ -135,12 +186,16 @@ function storedValue(values: string | null, fieldId: string): unknown {
  * What a stored value becomes in a changed field: `undefined` when it stays
  * as it is, `null` when it cannot be converted and is removed.
  */
-function conversion(value: unknown, field: CollectionField) {
+function conversion(
+  value: unknown,
+  field: CollectionField,
+  previous: CollectionField,
+) {
   if (value === undefined) {
     return undefined;
   }
 
-  const next = convertItemValue(value, field);
+  const next = convertItemValue(value, field, previous);
 
   if (JSON.stringify(next) === JSON.stringify(value)) {
     return undefined;
@@ -149,31 +204,47 @@ function conversion(value: unknown, field: CollectionField) {
   return next ?? null;
 }
 
-/** A changed field's new values by item: `d` for the draft, `p` for the published copy. */
-type FieldConversions = Record<
-  string,
-  { d?: ItemValue | null; p?: ItemValue | null }
->;
+/**
+ * A changed field's new values in one item, found by its ID `i` and
+ * environment `e`: `d` for the draft, `p` for the published copy.
+ */
+type FieldConversion = {
+  i: string;
+  e: ItemEnvironment;
+  d?: ItemValue | null;
+  p?: ItemValue | null;
+};
+
+/** A field as it is saved, and as it was before. */
+type FieldChange = { field: CollectionField; previous: CollectionField };
 
 /** A changed field's values as they read before and after it changes. */
 type StoredFieldValues = {
   id: string;
+  environment: ItemEnvironment;
   draft: string;
   published: string | null;
 };
 
-function fieldConversions(field: CollectionField, rows: StoredFieldValues[]) {
-  const conversions: FieldConversions = {};
+function fieldConversions(change: FieldChange, rows: StoredFieldValues[]) {
+  const { field, previous } = change;
+  const conversions: FieldConversion[] = [];
 
   for (const row of rows) {
-    const draft = conversion(storedValue(row.draft, field.id), field);
-    const published = conversion(storedValue(row.published, field.id), field);
+    const draft = conversion(storedValue(row.draft, field.id), field, previous);
+    const published = conversion(
+      storedValue(row.published, field.id),
+      field,
+      previous,
+    );
 
     if (draft !== undefined || published !== undefined) {
-      conversions[row.id] = {
+      conversions.push({
+        i: row.id,
+        e: row.environment,
         ...(draft === undefined ? {} : { d: draft }),
         ...(published === undefined ? {} : { p: published }),
-      };
+      });
     }
   }
 
@@ -477,40 +548,48 @@ const makeCollections = Effect.gen(function* () {
     const slug = yield* collectionAddress(projectId, id, name, input.slug);
     const slugFree = collectionSlugFree(projectId, id, slug);
     const belowLimit = sql`(SELECT COUNT(*) FROM project_collections WHERE application_id = ${projectId} AND deleted_at IS NULL) < ${maximumCollections}`;
+    // A new collection can point at itself, which is not stored yet.
+    const targetsExist = collectionsExist(
+      projectId,
+      referencedCollections(id, fields),
+    );
     const [, records] = yield* database
-      .commit(sql`${authorized} AND ${slugFree} AND ${belowLimit}`, [
-        db
-          .insert(projectCollections)
-          .values({
-            id,
+      .commit(
+        sql`${authorized} AND ${slugFree} AND ${belowLimit} AND ${targetsExist}`,
+        [
+          db
+            .insert(projectCollections)
+            .values({
+              id,
+              applicationId: projectId,
+              partId,
+              name,
+              slug,
+              fields: JSON.stringify(fields),
+              // To the millisecond, so collections list in the order made.
+              createdAt: new Date(),
+            })
+            .returning(),
+          db.insert(auditEvents).values({
+            id: crypto.randomUUID(),
+            actorId: actor.id,
+            workspaceId: project.workspaceId,
             applicationId: projectId,
-            partId,
-            name,
-            slug,
-            fields: JSON.stringify(fields),
-            // To the millisecond, so collections list in the order made.
-            createdAt: new Date(),
-          })
-          .returning(),
-        db.insert(auditEvents).values({
-          id: crypto.randomUUID(),
-          actorId: actor.id,
-          workspaceId: project.workspaceId,
-          applicationId: projectId,
-          operation: 'collection.created',
-          executionId: execution.id,
-        }),
-        // Its development data starts with samples to design with.
-        ...sampleItems(fields, new Set()).map((sample, position) =>
-          db.insert(collectionItems).values({
-            ...sample,
-            collectionId: id,
-            applicationId: projectId,
-            environment: 'development',
-            position,
+            operation: 'collection.created',
+            executionId: execution.id,
           }),
-        ),
-      ])
+          // Its development data starts with samples to design with.
+          ...sampleItems(fields, new Set()).map((sample, position) =>
+            db.insert(collectionItems).values({
+              ...sample,
+              collectionId: id,
+              applicationId: projectId,
+              environment: 'development',
+              position,
+            }),
+          ),
+        ],
+      )
       .pipe(
         Effect.catchIf(
           (error) => error instanceof AccessDeniedError,
@@ -528,6 +607,12 @@ const makeCollections = Effect.gen(function* () {
                     limit: maximumCollections,
                     of: 'collections',
                   }),
+                );
+              }
+
+              if (!(yield* holds(projectId, targetsExist))) {
+                return yield* Effect.fail(
+                  new FieldCollectionMissingError(undefined),
                 );
               }
 
@@ -554,6 +639,7 @@ const makeCollections = Effect.gen(function* () {
       db
         .select({
           id: collectionItems.id,
+          environment: collectionItems.environment,
           revision: collectionItems.revision,
           publishedRevision: collectionItems.publishedRevision,
           draft: sql<string>`(SELECT json_group_object(listed.value, json(${collectionItems.draft} -> ('$."' || listed.value || '"'))) FROM json_each(${listed}) AS listed)`,
@@ -581,35 +667,35 @@ const makeCollections = Effect.gen(function* () {
    */
   const valueConversions = Effect.fnUntraced(function* (
     collectionId: string,
-    changed: CollectionField[],
+    changed: FieldChange[],
   ) {
     const rows = yield* readFieldValues(
       collectionId,
-      changed.map((field) => field.id),
+      changed.map((change) => change.field.id),
     );
     const seen = JSON.stringify(
-      Object.fromEntries(
-        rows.map((row) => [row.id, [row.revision, row.publishedRevision]]),
-      ),
+      rows.map((row) => [
+        row.id,
+        row.environment,
+        row.revision,
+        row.publishedRevision,
+      ]),
     );
-    const unchanged = sql`(SELECT COUNT(*) FROM collection_items WHERE collection_id = ${collectionId} AND deleted_at IS NULL) = ${rows.length} AND NOT EXISTS (SELECT 1 FROM json_each(${seen}) AS seen WHERE NOT EXISTS (SELECT 1 FROM collection_items AS item WHERE item.id = seen.key AND item.deleted_at IS NULL AND item.revision = json_extract(seen.value, '$[0]') AND item.published_revision IS json_extract(seen.value, '$[1]')))`;
-    const updates = changed.flatMap((field) => {
-      const path = valuePath(field.id);
+    const unchanged = sql`(SELECT COUNT(*) FROM collection_items WHERE collection_id = ${collectionId} AND deleted_at IS NULL) = ${rows.length} AND NOT EXISTS (SELECT 1 FROM json_each(${seen}) AS seen WHERE NOT EXISTS (SELECT 1 FROM collection_items AS item WHERE item.id = seen.value ->> '$[0]' AND item.environment = seen.value ->> '$[1]' AND item.collection_id = ${collectionId} AND item.deleted_at IS NULL AND item.revision = seen.value ->> '$[2]' AND item.published_revision IS seen.value ->> '$[3]'))`;
+    const updates = changed.flatMap((change) => {
+      const path = valuePath(change.field.id);
 
-      return parameterChunks(Object.entries(fieldConversions(field, rows))).map(
-        (chunk) =>
-          db
-            .update(collectionItems)
-            .set({
-              draft: sql`CASE WHEN json_type(conversion.value, '$.d') IS NULL THEN collection_items.draft WHEN json_type(conversion.value, '$.d') = 'null' THEN json_remove(collection_items.draft, ${path}) ELSE json_set(collection_items.draft, ${path}, conversion.value -> '$.d') END`,
-              published: sql`CASE WHEN collection_items.published IS NULL OR json_type(conversion.value, '$.p') IS NULL THEN collection_items.published WHEN json_type(conversion.value, '$.p') = 'null' THEN json_remove(collection_items.published, ${path}) ELSE json_set(collection_items.published, ${path}, conversion.value -> '$.p') END`,
-            })
-            .from(
-              sql`json_each(${JSON.stringify(Object.fromEntries(chunk))}) AS conversion`,
-            )
-            .where(
-              sql`collection_items.id = conversion.key AND collection_items.collection_id = ${collectionId}`,
-            ),
+      return parameterChunks(fieldConversions(change, rows)).map((chunk) =>
+        db
+          .update(collectionItems)
+          .set({
+            draft: sql`CASE WHEN json_type(conversion.value, '$.d') IS NULL THEN collection_items.draft WHEN json_type(conversion.value, '$.d') = 'null' THEN json_remove(collection_items.draft, ${path}) ELSE json_set(collection_items.draft, ${path}, conversion.value -> '$.d') END`,
+            published: sql`CASE WHEN collection_items.published IS NULL OR json_type(conversion.value, '$.p') IS NULL THEN collection_items.published WHEN json_type(conversion.value, '$.p') = 'null' THEN json_remove(collection_items.published, ${path}) ELSE json_set(collection_items.published, ${path}, conversion.value -> '$.p') END`,
+          })
+          .from(sql`json_each(${JSON.stringify(chunk)}) AS conversion`)
+          .where(
+            sql`collection_items.id = conversion.value ->> '$.i' AND collection_items.environment = conversion.value ->> '$.e' AND collection_items.collection_id = ${collectionId}`,
+          ),
       );
     });
 
@@ -659,7 +745,11 @@ const makeCollections = Effect.gen(function* () {
     const changed = changedFields(
       [...current.fields, ...current.retiredFields.map((entry) => entry.field)],
       fields,
-    ).map((change) => change.field);
+    );
+    const targetsExist = collectionsExist(
+      projectId,
+      referencedCollections(collectionId, fields),
+    );
     const conversions =
       changed.length > 0
         ? yield* valueConversions(collectionId, changed)
@@ -667,7 +757,7 @@ const makeCollections = Effect.gen(function* () {
     const revision = expectedRevision + 1;
     const [, records] = yield* database
       .commit(
-        sql`${authorized} AND ${slugFree} AND ${conversions.unchanged} AND EXISTS (SELECT 1 FROM project_collections WHERE id = ${collectionId} AND application_id = ${projectId} AND revision = ${expectedRevision} AND deleted_at IS NULL)`,
+        sql`${authorized} AND ${slugFree} AND ${targetsExist} AND ${conversions.unchanged} AND EXISTS (SELECT 1 FROM project_collections WHERE id = ${collectionId} AND application_id = ${projectId} AND revision = ${expectedRevision} AND deleted_at IS NULL)`,
         [
           db
             .update(projectCollections)
@@ -701,15 +791,21 @@ const makeCollections = Effect.gen(function* () {
         Effect.catchIf(
           (error) => error instanceof AccessDeniedError,
           () =>
-            holds(projectId, slugFree).pipe(
-              Effect.flatMap((free) =>
-                Effect.fail(
-                  free
-                    ? new CollectionConflictError(undefined)
-                    : new CollectionSlugTakenError(undefined),
-                ),
-              ),
-            ),
+            Effect.gen(function* () {
+              if (!(yield* holds(projectId, slugFree))) {
+                return yield* Effect.fail(
+                  new CollectionSlugTakenError(undefined),
+                );
+              }
+
+              if (!(yield* holds(projectId, targetsExist))) {
+                return yield* Effect.fail(
+                  new FieldCollectionMissingError(undefined),
+                );
+              }
+
+              return yield* Effect.fail(new CollectionConflictError(undefined));
+            }),
         ),
       );
 
@@ -735,19 +831,25 @@ const makeCollections = Effect.gen(function* () {
       authorized,
     );
     const fields = yield* parseInput(collectionFields, input.fields);
-    const changed = changedFields(
-      [...current.fields, ...current.retiredFields.map((entry) => entry.field)],
-      fields,
-    ).map((change) => change.field);
+    const before = [
+      ...current.fields,
+      ...current.retiredFields.map((entry) => entry.field),
+    ];
+    const changed = changedFields(before, fields);
     const required = newlyRequiredFields(current.fields, fields);
-    const fieldIds = [...new Set([...changed, ...required].map((f) => f.id))];
+    const fieldIds = [
+      ...new Set([
+        ...changed.map((change) => change.field.id),
+        ...required.map((field) => field.id),
+      ]),
+    ];
     const rows =
       fieldIds.length > 0
         ? yield* readFieldValues(collectionId, fieldIds, 'live')
         : [];
 
     return {
-      changes: changed.map((field) => {
+      changes: changed.map(({ field, previous }) => {
         const values = rows.flatMap((row) =>
           [row.draft, row.published].flatMap((stored) => {
             const value = storedValue(stored, field.id);
@@ -756,7 +858,7 @@ const makeCollections = Effect.gen(function* () {
           }),
         );
         const lost = values.filter(
-          (value) => convertItemValue(value, field) === undefined,
+          (value) => convertItemValue(value, field, previous) === undefined,
         );
 
         return {
@@ -774,6 +876,7 @@ const makeCollections = Effect.gen(function* () {
           const value = convertItemValue(
             storedValue(row.draft, field.id),
             field,
+            before.find((candidate) => candidate.id === field.id) ?? field,
           );
 
           return value === undefined || value === '';
@@ -883,9 +986,12 @@ const makeCollections = Effect.gen(function* () {
       return yield* Effect.fail(new CollectionConflictError(undefined));
     }
 
+    // Reference fields of other collections would point at nothing.
+    const unreferenced = sql`NOT EXISTS (${referencesTo(projectId, collectionId)})`;
+
     yield* database
       .commit(
-        sql`${authorized} AND EXISTS (SELECT 1 FROM project_collections WHERE id = ${collectionId} AND application_id = ${projectId} AND revision = ${expectedRevision} AND deleted_at IS NULL)`,
+        sql`${authorized} AND ${unreferenced} AND EXISTS (SELECT 1 FROM project_collections WHERE id = ${collectionId} AND application_id = ${projectId} AND revision = ${expectedRevision} AND deleted_at IS NULL)`,
         [
           db
             .update(projectCollections)
@@ -909,7 +1015,22 @@ const makeCollections = Effect.gen(function* () {
       .pipe(
         Effect.catchIf(
           (error) => error instanceof AccessDeniedError,
-          () => Effect.fail(new CollectionConflictError(undefined)),
+          () =>
+            Effect.gen(function* () {
+              const referencing = yield* database.query(() =>
+                db.all<{ name: string }>(referencesTo(projectId, collectionId)),
+              );
+
+              if (referencing.length > 0) {
+                return yield* Effect.fail(
+                  new CollectionInUseError({
+                    collections: referencing.map((row) => row.name),
+                  }),
+                );
+              }
+
+              return yield* Effect.fail(new CollectionConflictError(undefined));
+            }),
         ),
       );
   });
@@ -1058,12 +1179,83 @@ const makeCollections = Effect.gen(function* () {
         .where(where),
     );
 
+    const items = records.map((record) =>
+      presentItem(collection.fields, record, withDrafts),
+    );
+
     return {
-      items: records.map((record) =>
-        presentItem(collection.fields, record, withDrafts),
-      ),
+      items,
       total: counted?.total ?? 0,
+      // Titles of the items reference fields point at, for the table.
+      referenced: yield* referencedTitles(
+        projectId,
+        environment,
+        collection.fields,
+        items,
+        values,
+        visible,
+      ),
     };
+  });
+
+  /**
+   * The titles of the items that reference fields of `items` point at, by
+   * ID, read from `values`, drafts or published values, for whoever
+   * `visible` lets read them, as the listed items were. An item that is gone,
+   * or not visible, has none. An item with no title reads as its address.
+   * Only each title is read, never the rest of an item's values.
+   */
+  const referencedTitles = Effect.fnUntraced(function* (
+    projectId: string,
+    environment: ItemEnvironment,
+    fields: CollectionFields,
+    items: { draft: ItemValues | null; published: ItemValues | null }[],
+    values: Column,
+    visible: SQL,
+  ) {
+    const targets = items.flatMap((item) =>
+      [item.draft, item.published].flatMap((stored) =>
+        stored === null ? [] : itemReferences(fields, stored).items,
+      ),
+    );
+
+    if (targets.length === 0) {
+      return {};
+    }
+
+    const listed = JSON.stringify(targets);
+    // The target collection's first text field, as `itemTitle` reads it.
+    const path = sql`('$."' || (field.value ->> '$.id') || '"')`;
+    const title = sql<
+      string | null
+    >`(SELECT CASE WHEN json_type(${values}, ${path}) = 'text' AND length(${values} ->> ${path}) <= 500 THEN ${values} ->> ${path} END FROM json_each(${projectCollections.fields}) AS field WHERE field.value ->> '$.type' = 'text' ORDER BY field.key LIMIT 1)`;
+    const rows = yield* database.query(() =>
+      db
+        .select({ id: collectionItems.id, slug: collectionItems.slug, title })
+        .from(collectionItems)
+        .innerJoin(
+          projectCollections,
+          eq(projectCollections.id, collectionItems.collectionId),
+        )
+        .where(
+          and(
+            sql`EXISTS (SELECT 1 FROM json_each(${listed}) AS target WHERE target.value ->> '$.itemId' = ${collectionItems.id} AND target.value ->> '$.collectionId' = ${collectionItems.collectionId})`,
+            eq(collectionItems.applicationId, projectId),
+            eq(collectionItems.environment, environment),
+            isNull(collectionItems.deletedAt),
+            eq(projectCollections.applicationId, projectId),
+            isNull(projectCollections.deletedAt),
+            visible,
+          ),
+        ),
+    );
+    const titles: Record<string, string> = {};
+
+    for (const row of rows) {
+      titles[row.id] = row.title || row.slug;
+    }
+
+    return titles;
   });
 
   const getItem = Effect.fnUntraced(function* (
@@ -1097,6 +1289,7 @@ const makeCollections = Effect.gen(function* () {
   // Checks values against the collection's fields and the project's library.
   const checkValues = Effect.fnUntraced(function* (
     projectId: string,
+    environment: ItemEnvironment,
     fields: CollectionFields,
     input: unknown,
   ) {
@@ -1108,6 +1301,7 @@ const makeCollections = Effect.gen(function* () {
 
     const referencesValid = referencesExist(
       projectId,
+      environment,
       itemReferences(fields, values),
     );
 
@@ -1244,6 +1438,7 @@ const makeCollections = Effect.gen(function* () {
     const id = crypto.randomUUID();
     const { values, referencesValid } = yield* checkValues(
       projectId,
+      environment,
       collection.fields,
       input.values,
     );
@@ -1315,6 +1510,7 @@ const makeCollections = Effect.gen(function* () {
     );
     const { values, referencesValid } = yield* checkValues(
       projectId,
+      environment,
       collection.fields,
       input.values,
     );
@@ -1347,7 +1543,7 @@ const makeCollections = Effect.gen(function* () {
 
     const [, records] = yield* database
       .commit(
-        sql`${authorized} AND ${slugFree} AND ${referencesValid} AND ${fieldsUnchanged(collectionId, collection.revision)} AND EXISTS (SELECT 1 FROM collection_items WHERE id = ${itemId} AND collection_id = ${collectionId} AND revision = ${expectedRevision} AND deleted_at IS NULL)`,
+        sql`${authorized} AND ${slugFree} AND ${referencesValid} AND ${fieldsUnchanged(collectionId, collection.revision)} AND ${itemExists(collectionId, environment, itemId, expectedRevision)}`,
         [
           db
             .update(collectionItems)
@@ -1357,12 +1553,7 @@ const makeCollections = Effect.gen(function* () {
               revision: expectedRevision + 1,
               updatedAt: new Date(),
             })
-            .where(
-              and(
-                eq(collectionItems.id, itemId),
-                eq(collectionItems.collectionId, collectionId),
-              ),
-            )
+            .where(itemMatches(collectionId, environment, itemId))
             .returning(),
           audit(actor.id, project.workspaceId, projectId, 'item.saved'),
         ],
@@ -1429,11 +1620,12 @@ const makeCollections = Effect.gen(function* () {
 
     const referencesValid = referencesExist(
       projectId,
+      'live',
       itemReferences(collection.fields, values),
     );
     const [, records] = yield* database
       .commit(
-        sql`${authorized} AND ${referencesValid} AND ${fieldsUnchanged(collectionId, collection.revision)} AND EXISTS (SELECT 1 FROM collection_items WHERE id = ${itemId} AND collection_id = ${collectionId} AND revision = ${expectedRevision} AND deleted_at IS NULL)`,
+        sql`${authorized} AND ${referencesValid} AND ${fieldsUnchanged(collectionId, collection.revision)} AND ${itemExists(collectionId, 'live', itemId, expectedRevision)}`,
         [
           db
             .update(collectionItems)
@@ -1442,12 +1634,7 @@ const makeCollections = Effect.gen(function* () {
               publishedRevision: expectedRevision,
               updatedAt: new Date(),
             })
-            .where(
-              and(
-                eq(collectionItems.id, itemId),
-                eq(collectionItems.collectionId, collectionId),
-              ),
-            )
+            .where(itemMatches(collectionId, 'live', itemId))
             .returning(),
           audit(actor.id, project.workspaceId, projectId, 'item.published'),
         ],
@@ -1481,7 +1668,7 @@ const makeCollections = Effect.gen(function* () {
     );
     yield* findItem(collectionId, 'live', itemId, authorized);
     const [, records] = yield* database.commit(
-      sql`${authorized} AND EXISTS (SELECT 1 FROM collection_items WHERE id = ${itemId} AND collection_id = ${collectionId} AND deleted_at IS NULL)`,
+      sql`${authorized} AND ${itemExists(collectionId, 'live', itemId)}`,
       [
         db
           .update(collectionItems)
@@ -1490,12 +1677,7 @@ const makeCollections = Effect.gen(function* () {
             publishedRevision: null,
             updatedAt: new Date(),
           })
-          .where(
-            and(
-              eq(collectionItems.id, itemId),
-              eq(collectionItems.collectionId, collectionId),
-            ),
-          )
+          .where(itemMatches(collectionId, 'live', itemId))
           .returning(),
         audit(actor.id, project.workspaceId, projectId, 'item.unpublished'),
       ],
@@ -1533,17 +1715,12 @@ const makeCollections = Effect.gen(function* () {
 
     yield* database
       .commit(
-        sql`${authorized} AND EXISTS (SELECT 1 FROM collection_items WHERE id = ${itemId} AND collection_id = ${collectionId} AND revision = ${expectedRevision} AND deleted_at IS NULL)`,
+        sql`${authorized} AND ${itemExists(collectionId, environment, itemId, expectedRevision)}`,
         [
           db
             .update(collectionItems)
             .set({ deletedAt: new Date() })
-            .where(
-              and(
-                eq(collectionItems.id, itemId),
-                eq(collectionItems.collectionId, collectionId),
-              ),
-            ),
+            .where(itemMatches(collectionId, environment, itemId)),
           audit(actor.id, project.workspaceId, projectId, 'item.deleted'),
         ],
       )
@@ -1714,8 +1891,10 @@ const makeCollections = Effect.gen(function* () {
 
   /**
    * Replaces the collection's development data with copies of its live
-   * items, drafts and all, so designs can be tried on real content. Live
-   * data is never written.
+   * items, drafts and all, so designs can be tried on real content. A copy
+   * keeps its live item's ID, so references between items still hold, and
+   * a copy made before is brought back with a new revision. Live data is
+   * never written.
    */
   const copyLiveItems = Effect.fnUntraced(function* (
     projectId: string,
@@ -1729,23 +1908,6 @@ const makeCollections = Effect.gen(function* () {
       'development',
       'design',
     );
-    const live = yield* database.query(() =>
-      db
-        .select({ id: collectionItems.id })
-        .from(collectionItems)
-        .where(
-          and(
-            eq(collectionItems.collectionId, collectionId),
-            eq(collectionItems.applicationId, projectId),
-            eq(collectionItems.environment, 'live'),
-            isNull(collectionItems.deletedAt),
-          ),
-        ),
-    );
-    // Each copy's ID beside the live item it copies, as one parameter.
-    const copies = JSON.stringify(
-      live.map((item) => ({ id: crypto.randomUUID(), from: item.id })),
-    );
 
     yield* database.commit(authorized, [
       db
@@ -1758,37 +1920,50 @@ const makeCollections = Effect.gen(function* () {
             isNull(collectionItems.deletedAt),
           ),
         ),
-      db.insert(collectionItems).select((query) =>
-        query
-          .select({
-            id: sql<string>`json_extract(copy.value, '$.id')`.as('id'),
-            collectionId: copied.collectionId,
-            applicationId: copied.applicationId,
-            environment: sql<ItemEnvironment>`'development'`.as('environment'),
-            slug: copied.slug,
-            position: copied.position,
-            draft: copied.draft,
-            published: sql<null>`NULL`.as('published'),
-            publishedRevision: sql<null>`NULL`.as('published_revision'),
-            revision: sql<number>`1`.as('revision'),
-            deletedAt: sql<null>`NULL`.as('deleted_at'),
-            createdAt: sql<number>`(unixepoch() * 1000)`.as('created_at'),
-            updatedAt: sql<number>`(unixepoch() * 1000)`.as('updated_at'),
-          })
-          .from(sql`json_each(${copies}) AS copy`)
-          .innerJoin(
-            copied,
-            sql`${copied.id} = json_extract(copy.value, '$.from')`,
-          )
-          .where(
-            and(
-              eq(copied.collectionId, collectionId),
-              eq(copied.applicationId, projectId),
-              eq(copied.environment, 'live'),
-              isNull(copied.deletedAt),
+      db
+        .insert(collectionItems)
+        .select((query) =>
+          query
+            .select({
+              id: copied.id,
+              collectionId: copied.collectionId,
+              applicationId: copied.applicationId,
+              environment: sql<ItemEnvironment>`'development'`.as(
+                'environment',
+              ),
+              slug: copied.slug,
+              position: copied.position,
+              draft: copied.draft,
+              published: sql<null>`NULL`.as('published'),
+              publishedRevision: sql<null>`NULL`.as('published_revision'),
+              revision: sql<number>`1`.as('revision'),
+              deletedAt: sql<null>`NULL`.as('deleted_at'),
+              createdAt: sql<number>`(unixepoch() * 1000)`.as('created_at'),
+              updatedAt: sql<number>`(unixepoch() * 1000)`.as('updated_at'),
+            })
+            .from(copied)
+            .where(
+              and(
+                eq(copied.collectionId, collectionId),
+                eq(copied.applicationId, projectId),
+                eq(copied.environment, 'live'),
+                isNull(copied.deletedAt),
+              ),
             ),
-          ),
-      ),
+        )
+        .onConflictDoUpdate({
+          target: [collectionItems.id, collectionItems.environment],
+          set: {
+            slug: sql`excluded.slug`,
+            position: sql`excluded.position`,
+            draft: sql`excluded.draft`,
+            published: null,
+            publishedRevision: null,
+            revision: sql`${collectionItems.revision} + 1`,
+            deletedAt: null,
+            updatedAt: sql`excluded.updated_at`,
+          },
+        }),
       audit(actor.id, project.workspaceId, projectId, 'items.copied'),
     ]);
   });

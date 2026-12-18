@@ -5,8 +5,10 @@ import type {
   AssetLimitError,
   AuthenticationRequiredError,
   CollectionConflictError,
+  CollectionInUseError,
   CollectionLimitError,
   CollectionSlugTakenError,
+  FieldCollectionMissingError,
   ImageMissingError,
   InvalidPageLinkError,
   ItemIncompleteError,
@@ -87,11 +89,13 @@ export type BackendError =
   | AuthenticationRequiredError
   | AuthProviderError
   | CollectionConflictError
+  | CollectionInUseError
   | CollectionLimitError
   | CollectionSlugTakenError
   | ConfigurationError
   | DatabaseError
   | EmailDeliveryError
+  | FieldCollectionMissingError
   | GitHubError
   | ImageMissingError
   | InvalidInputError

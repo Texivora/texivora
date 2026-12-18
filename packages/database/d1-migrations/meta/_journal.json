@@ -169,6 +169,13 @@
       "when": 1797436398913,
       "tag": "0023_retired_fields",
       "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "6",
+      "when": 1797437366172,
+      "tag": "0024_item_copies_keep_ids",
+      "breakpoints": true
     }
   ]
 }

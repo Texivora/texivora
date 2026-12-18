@@ -74,7 +74,24 @@ function keepsValues(from: CollectionField, to: CollectionField) {
     return from.options.every((option) => to.options.includes(option));
   }
 
+  if (from.type === 'reference' && to.type === 'reference') {
+    return from.collectionId === to.collectionId;
+  }
+
   return true;
+}
+
+/**
+ * Whether values of `previous` can become values of `field` at all. An item
+ * ID means something only to a reference to the same collection, so no value
+ * becomes a reference, and a reference becomes nothing else.
+ */
+function convertible(previous: CollectionField, field: CollectionField) {
+  if (previous.type !== 'reference' && field.type !== 'reference') {
+    return true;
+  }
+
+  return keepsValues(previous, field);
 }
 
 /**
@@ -196,14 +213,20 @@ function convertedCandidate(value: unknown, field: CollectionField) {
 }
 
 /**
- * A stored value as `field` takes it: as it is when it fits, converted when
- * it can be, such as `"12"` to a number or `true` to `Yes`, and otherwise
- * nothing, which reads as empty.
+ * A stored value of `previous` as `field` takes it: as it is when it fits,
+ * converted when it can be, such as `"12"` to a number or `true` to `Yes`,
+ * and otherwise nothing, which reads as empty. `previous` is `field` itself
+ * when the field did not change.
  */
 export function convertItemValue(
   value: unknown,
   field: CollectionField,
+  previous: CollectionField,
 ): ItemValue | undefined {
+  if (!convertible(previous, field)) {
+    return undefined;
+  }
+
   const schema = fieldValueSchema(field);
   const fits = schema.safeParse(value);
 

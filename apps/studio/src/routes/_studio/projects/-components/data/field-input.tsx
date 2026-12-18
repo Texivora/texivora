@@ -19,6 +19,7 @@ import { useProjectPermission } from '../../-hooks/project-access';
 import { assetUrl } from '../../-utils/asset-files';
 import { pageTargetsQueryOptions } from '../../-utils/pages';
 import { AssetPicker } from '../assets/picker';
+import { ReferenceInput } from './reference-input';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
@@ -141,6 +142,18 @@ export function FieldInput({
         <LinkInput
           id={id}
           value={typeof value === 'object' ? value : undefined}
+          disabled={disabled}
+          onChange={onChange}
+        />
+      );
+    }
+
+    case 'reference': {
+      return (
+        <ReferenceInput
+          id={id}
+          field={field}
+          value={typeof value === 'string' ? value : undefined}
           disabled={disabled}
           onChange={onChange}
         />

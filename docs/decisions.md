@@ -1,5 +1,11 @@
 # Decision register
 
+## 2026-12-16 — A development copy keeps its live item's ID, and references are checked within one environment
+
+Items are keyed by their ID and environment (migration `0024`), so copying live data into development data keeps each item's ID. A reference field stores an item ID, and copies with new IDs would leave every copied reference pointing at live items, or at nothing. Keeping IDs means copying the collections a reference joins gives development data the same links as live data, with no remapping. The cost is that every lookup and write of one item names its environment too; the service does that through one helper (`itemMatches`), and a test checks that writing a copy never touches its live item.
+
+A reference must point at an item of the field's collection in the same environment, checked when an item is saved and again in its write batch, so development data never points into live data or the other way. A reference field must name a collection of the same project, and a collection that another collection's fields point at cannot be deleted (`collection_in_use`, naming them). Deleting a single item is still allowed: references to it read as missing until changed, as images deleted from the library do. A value never becomes a reference, and a reference becomes nothing else, since an item ID means something only to its own collection.
+
 ## 2026-12-16 — Removed fields are kept beside a collection's fields, and type changes convert values when saved
 
 Removed fields go in their own `retired_fields` column rather than staying in `fields` with a mark. Every reader of `fields` (forms, the table, search, sort, samples and the checks on item values) keeps seeing only the fields in use, and nothing can show a retired field by forgetting to filter it out.

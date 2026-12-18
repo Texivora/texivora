@@ -104,7 +104,12 @@ import {
   type ProjectCollection,
 } from '../../-utils/collections';
 import { DevelopmentDataEmpty } from './development-data';
-import { CellContent, FieldCell, shownValues } from './item-cells';
+import {
+  CellContent,
+  FieldCell,
+  ReferencedTitles,
+  shownValues,
+} from './item-cells';
 import { ItemsFooter, ItemsToolbar } from './layout';
 import { TableSkeleton } from './skeletons';
 
@@ -141,7 +146,11 @@ const fixedColumns = new Set([selectColumn, openColumn]);
 // Columns the server sorts by besides fields.
 const itemColumns = new Set(['slug', 'updatedAt']);
 // Fields whose values have no useful order.
-const unsortedTypes = new Set<CollectionFieldType>(['image', 'link']);
+const unsortedTypes = new Set<CollectionFieldType>([
+  'image',
+  'link',
+  'reference',
+]);
 const pageSizes = [25, 50, 100] as const;
 const columnDragType = 'texivora-item-column';
 
@@ -951,7 +960,9 @@ export function ItemsTable({ collection }: { collection: ProjectCollection }) {
                 </TableRow>
               ))}
             </TableHeader>
-            <TableBody>{body()}</TableBody>
+            <ReferencedTitles value={result.data.referenced}>
+              <TableBody>{body()}</TableBody>
+            </ReferencedTitles>
           </Table>
         </TableContainer>
         <ItemsPagination table={table} total={result.data.total} />

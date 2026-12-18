@@ -45,7 +45,7 @@ export const collectionPresets = {
     name: string;
     fields: {
       name: string;
-      type: Exclude<CollectionFieldType, 'choice'>;
+      type: Exclude<CollectionFieldType, 'choice' | 'reference'>;
       required?: boolean;
     }[];
   }
@@ -62,6 +62,7 @@ export const fieldTypeLabels = {
   image: 'Image',
   link: 'Link',
   choice: 'Choice',
+  reference: 'Reference',
 } as const satisfies Record<CollectionFieldType, string>;
 
 /** A preset's fields, each with an ID of its own. */
@@ -80,7 +81,14 @@ export function fieldOfType(
 ): CollectionField {
   const { id, name, required } = field;
 
-  return type === 'choice'
-    ? { id, name, required, type, options: ['Option 1'] }
-    : { id, name, required, type };
+  if (type === 'choice') {
+    return { id, name, required, type, options: ['Option 1'] };
+  }
+
+  // Saving asks for the collection, chosen next to the field.
+  if (type === 'reference') {
+    return { id, name, required, type, collectionId: '' };
+  }
+
+  return { id, name, required, type };
 }

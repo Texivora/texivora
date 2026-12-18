@@ -469,12 +469,13 @@ export const projectCollections = sqliteTable(
 /**
  * One item of a collection, in its development data or its live data. Its
  * draft and published values are JSON objects keyed by field ID; only
- * published live values ever reach a site.
+ * published live values ever reach a site. A development copy of a live item
+ * keeps its ID, so references between items hold in both.
  */
 export const collectionItems = sqliteTable(
   'collection_items',
   {
-    id: text().primaryKey(),
+    id: text().notNull(),
     collectionId: text('collection_id').notNull(),
     applicationId: text('application_id').notNull(),
     // Existing items are live data, the real content.
@@ -497,6 +498,7 @@ export const collectionItems = sqliteTable(
       .default(sql`(unixepoch() * 1000)`),
   },
   (table) => [
+    primaryKey({ columns: [table.id, table.environment] }),
     foreignKey({
       columns: [table.collectionId, table.applicationId],
       foreignColumns: [projectCollections.id, projectCollections.applicationId],

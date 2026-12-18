@@ -18,7 +18,13 @@ import {
 import { Textarea } from '@texivora/ui/components/textarea';
 import { cn } from '@texivora/ui/lib/utils';
 import { Check, ExternalLink, Minus } from 'lucide-react';
-import { type ComponentProps, type KeyboardEvent, useState } from 'react';
+import {
+  type ComponentProps,
+  createContext,
+  type KeyboardEvent,
+  use,
+  useState,
+} from 'react';
 import { notify } from '../../../-utils/notify';
 import { useBackendPart } from '../../-hooks/backend-part';
 import { useCanEditItems } from '../../-hooks/item-environment';
@@ -34,6 +40,12 @@ const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 const numberFormat = new Intl.NumberFormat();
 
 type CellProps = { field: CollectionField; item: CollectionItem };
+
+/**
+ * The titles of the items the shown page's reference fields point at, by
+ * ID, as the server lists them with the page.
+ */
+export const ReferencedTitles = createContext<Record<string, string>>({});
 
 /** The values a person sees: drafts for those who edit, else what is live. */
 export function shownValues(item: CollectionItem) {
@@ -300,6 +312,28 @@ function ImageCell({ value }: { value: ItemValue | undefined }) {
   );
 }
 
+/** The title of the item a reference points at, changed in the item's form. */
+function ReferenceCell({ value }: { value: ItemValue | undefined }) {
+  const titles = use(ReferencedTitles);
+
+  if (typeof value !== 'string') {
+    return <CellContent />;
+  }
+
+  const title = titles[value];
+
+  // Deleted, or for viewers not published.
+  if (title === undefined) {
+    return (
+      <CellContent className='text-muted-foreground italic'>
+        Missing item
+      </CellContent>
+    );
+  }
+
+  return <CellContent>{title}</CellContent>;
+}
+
 /** A value that is read here and changed in the item's form. */
 function ReadOnlyCell({
   field,
@@ -348,6 +382,10 @@ export function FieldCell(props: CellProps) {
 
   if (field.type === 'image') {
     return <ImageCell value={value} />;
+  }
+
+  if (field.type === 'reference') {
+    return <ReferenceCell value={value} />;
   }
 
   if (!canEdit) {

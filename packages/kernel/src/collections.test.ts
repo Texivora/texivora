@@ -6,6 +6,7 @@ import {
   itemTitle,
   itemValues,
   missingRequiredFields,
+  referencedCollections,
   sampleItemCount,
   sampleItemValues,
   storedCollectionFields,
@@ -18,6 +19,9 @@ const ids = {
   cover: '00000000-0000-4000-8000-000000000004',
   more: '00000000-0000-4000-8000-000000000005',
   kind: '00000000-0000-4000-8000-000000000006',
+  author: '00000000-0000-4000-8000-000000000007',
+  posts: '00000000-0000-4000-8000-000000000008',
+  people: '00000000-0000-4000-8000-000000000009',
 };
 const fields: CollectionFields = collectionFields.parse([
   { id: ids.title, name: 'Title', type: 'text', required: true },
@@ -26,6 +30,12 @@ const fields: CollectionFields = collectionFields.parse([
   { id: ids.cover, name: 'Cover', type: 'image' },
   { id: ids.more, name: 'Read more', type: 'link' },
   { id: ids.kind, name: 'Kind', type: 'choice', options: ['News', 'Guide'] },
+  {
+    id: ids.author,
+    name: 'Author',
+    type: 'reference',
+    collectionId: ids.people,
+  },
 ]);
 
 describe('collection fields', () => {
@@ -64,6 +74,38 @@ describe('collection fields', () => {
         { id: ids.kind, name: 'Kind', type: 'choice', options: [] },
       ]).success,
     ).toBe(false);
+  });
+
+  it('needs a reference field to name its collection', () => {
+    expect(
+      collectionFields.safeParse([
+        { id: ids.author, name: 'Author', type: 'reference' },
+      ]).success,
+    ).toBe(false);
+  });
+
+  it('lists the other collections reference fields point at, once each', () => {
+    const selfAndOthers = [
+      ...fields,
+      {
+        id: ids.body,
+        name: 'Editor',
+        type: 'reference' as const,
+        required: false,
+        collectionId: ids.people,
+      },
+      {
+        id: ids.price,
+        name: 'Related',
+        type: 'reference' as const,
+        required: false,
+        collectionId: ids.posts,
+      },
+    ];
+
+    expect(referencedCollections(ids.posts, selfAndOthers)).toEqual([
+      ids.people,
+    ]);
   });
 });
 
@@ -107,20 +149,26 @@ describe('item values', () => {
     expect(missingRequiredFields(fields, { [ids.title]: 'Hi' })).toEqual([]);
   });
 
-  it('finds the title and the assets and pages an item points at', () => {
+  it('finds the title and the assets, pages and items an item points at', () => {
     const page = crypto.randomUUID();
     const asset = crypto.randomUUID();
+    const person = crypto.randomUUID();
     const values = {
       [ids.title]: 'Hello',
       [ids.cover]: asset,
       [ids.more]: { type: 'navigate' as const, pageId: page },
+      [ids.author]: person,
     };
 
     expect(itemTitle(fields, values)).toBe('Hello');
     expect(itemReferences(fields, values)).toEqual({
       assetIds: [asset],
       pageIds: [page],
+      items: [{ collectionId: ids.people, itemId: person }],
     });
+    expect(itemValues(fields).safeParse({ [ids.author]: 'Ada' }).success).toBe(
+      false,
+    );
   });
 });
 
@@ -142,11 +190,12 @@ describe('sample items', () => {
     });
   });
 
-  it('leaves images and links empty, so samples point at nothing', () => {
+  it('leaves images, links and references empty, so samples point at nothing', () => {
     for (const values of sampleItemValues(fields)) {
       expect(itemReferences(fields, values)).toEqual({
         assetIds: [],
         pageIds: [],
+        items: [],
       });
     }
   });
