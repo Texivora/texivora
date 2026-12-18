@@ -6,6 +6,8 @@ import {
   itemTitle,
   itemValues,
   missingRequiredFields,
+  sampleItemCount,
+  sampleItemValues,
   storedCollectionFields,
 } from './collections';
 
@@ -119,5 +121,33 @@ describe('item values', () => {
       assetIds: [asset],
       pageIds: [page],
     });
+  });
+});
+
+describe('sample items', () => {
+  it('fills every field that can be made up, with values the fields accept', () => {
+    const samples = sampleItemValues(fields);
+
+    expect(samples).toHaveLength(sampleItemCount);
+
+    for (const values of samples) {
+      expect(itemValues(fields).parse(values)).toEqual(values);
+    }
+
+    expect(samples[1]).toEqual({
+      [ids.title]: 'Title 2',
+      [ids.body]: 'Sample body for item 2.',
+      [ids.price]: 20,
+      [ids.kind]: 'Guide',
+    });
+  });
+
+  it('leaves images and links empty, so samples point at nothing', () => {
+    for (const values of sampleItemValues(fields)) {
+      expect(itemReferences(fields, values)).toEqual({
+        assetIds: [],
+        pageIds: [],
+      });
+    }
   });
 });

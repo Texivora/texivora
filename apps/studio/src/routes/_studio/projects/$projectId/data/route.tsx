@@ -9,6 +9,8 @@ const renderData = renderProjectPane.forResource('data');
 
 /** How the shown collection's items are viewed; it is named by the path. */
 const dataSearch = z.object({
+  /** Development data, which only owners and designers see; live otherwise. */
+  env: z.enum(['development']).optional().catch(undefined),
   /** The item open in its form, or `new` while one is being added. */
   item: z.string().max(100).optional().catch(undefined),
   /** The collection dialog: a new collection, or the shown one's fields. */

@@ -108,6 +108,12 @@ export const createCollection = createServerFn({ method: 'POST' })
 export const saveCollection = createServerFn({ method: 'POST' })
   .validator(getCollectionInput('save'))
   .handler(({ data }) => getOperations().collections.save(data));
+export const previewCollectionFields = createServerFn({ method: 'POST' })
+  .validator(getCollectionInput('preview'))
+  .handler(({ data }) => getOperations().collections.preview(data));
+export const eraseCollectionField = createServerFn({ method: 'POST' })
+  .validator(getCollectionInput('eraseField'))
+  .handler(({ data }) => getOperations().collections.eraseField(data));
 export const deleteCollection = createServerFn({ method: 'POST' })
   .validator(getCollectionInput('delete'))
   .handler(({ data }) => getOperations().collections.delete(data));
@@ -135,6 +141,12 @@ export const deleteItem = createServerFn({ method: 'POST' })
 export const deleteItems = createServerFn({ method: 'POST' })
   .validator(getItemInput('deleteMany'))
   .handler(({ data }) => getOperations().items.deleteMany(data));
+export const addSampleItems = createServerFn({ method: 'POST' })
+  .validator(getItemInput('sample'))
+  .handler(({ data }) => getOperations().items.sample(data));
+export const copyLiveItems = createServerFn({ method: 'POST' })
+  .validator(getItemInput('copy'))
+  .handler(({ data }) => getOperations().items.copy(data));
 export const saveAppearance = createServerFn({ method: 'POST' })
   .validator(getAppearanceInput('save'))
   .handler(({ data }) => getOperations().appearance.save(data));

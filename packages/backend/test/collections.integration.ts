@@ -109,6 +109,16 @@ async function fixture() {
   return { ids, workspace, project, partId: backend!.id, posts, as };
 }
 
+/** An item's draft as stored, with the values of removed fields. */
+async function storedDraft(itemId: string) {
+  const [row] = await db
+    .select({ draft: collectionItems.draft })
+    .from(collectionItems)
+    .where(eq(collectionItems.id, itemId));
+
+  return JSON.parse(row!.draft);
+}
+
 describe('collections', () => {
   it('gives a collection an address from its name, unless one is chosen', async () => {
     const { project, partId, posts, as } = await fixture();
@@ -213,7 +223,7 @@ describe('items', () => {
   it('lets editors write, publish and delete items, with an audit for each', async () => {
     const { project, partId, posts, as } = await fixture();
     const editor = as('editor');
-    const item = await editor.createItem(project.id, partId, posts.id, {
+    const item = await editor.createItem(project.id, partId, posts.id, 'live', {
       values: { [titleField]: 'Hello world' },
     });
 
@@ -229,6 +239,7 @@ describe('items', () => {
       project.id,
       partId,
       posts.id,
+      'live',
       item.id,
       1,
       { values: { [titleField]: 'Hello again', [bodyField]: 'Body' } },
@@ -249,8 +260,10 @@ describe('items', () => {
     });
 
     await editor.unpublishItem(project.id, partId, posts.id, item.id);
-    await editor.deleteItem(project.id, partId, posts.id, item.id, 2);
-    expect(await editor.listItems(project.id, partId, posts.id)).toEqual({
+    await editor.deleteItem(project.id, partId, posts.id, 'live', item.id, 2);
+    expect(
+      await editor.listItems(project.id, partId, posts.id, 'live'),
+    ).toEqual({
       items: [],
       total: 0,
     });
@@ -276,20 +289,26 @@ describe('items', () => {
   it('shows viewers only published items and their published values', async () => {
     const { project, partId, posts, as } = await fixture();
     const editor = as('editor');
-    const draft = await editor.createItem(project.id, partId, posts.id, {
-      values: { [titleField]: 'Draft' },
-    });
-    const live = await editor.createItem(project.id, partId, posts.id, {
+    const draft = await editor.createItem(
+      project.id,
+      partId,
+      posts.id,
+      'live',
+      {
+        values: { [titleField]: 'Draft' },
+      },
+    );
+    const live = await editor.createItem(project.id, partId, posts.id, 'live', {
       values: { [titleField]: 'Live' },
     });
     await editor.publishItem(project.id, partId, posts.id, live.id, 1);
-    await editor.saveItem(project.id, partId, posts.id, live.id, 1, {
+    await editor.saveItem(project.id, partId, posts.id, 'live', live.id, 1, {
       values: { [titleField]: 'Live, edited' },
     });
     const viewer = as('viewer');
 
     expect(
-      (await viewer.listItems(project.id, partId, posts.id)).items,
+      (await viewer.listItems(project.id, partId, posts.id, 'live')).items,
     ).toEqual([
       expect.objectContaining({
         id: live.id,
@@ -299,33 +318,51 @@ describe('items', () => {
     ]);
     // Viewers search what is published, not drafts.
     expect(
-      await viewer.listItems(project.id, partId, posts.id, {
+      await viewer.listItems(project.id, partId, posts.id, 'live', {
         search: 'edited',
       }),
     ).toEqual({ items: [], total: 0 });
     await expect(
-      viewer.getItem(project.id, partId, posts.id, draft.id),
+      viewer.getItem(project.id, partId, posts.id, 'live', draft.id),
     ).rejects.toMatchObject({ code: 'access_denied' });
     await expect(
-      viewer.createItem(project.id, partId, posts.id, { values: {} }),
+      viewer.createItem(project.id, partId, posts.id, 'live', { values: {} }),
     ).rejects.toMatchObject({ code: 'access_denied' });
     await expect(
-      as('stranger').listItems(project.id, partId, posts.id),
+      as('stranger').listItems(project.id, partId, posts.id, 'live'),
     ).rejects.toMatchObject({ code: 'access_denied' });
   });
 
   it('keeps addresses apart, and a published item keeps its address', async () => {
     const { project, partId, posts, as } = await fixture();
     const editor = as('editor');
-    const first = await editor.createItem(project.id, partId, posts.id, {
-      values: { [titleField]: 'Same' },
-    });
-    const second = await editor.createItem(project.id, partId, posts.id, {
-      values: { [titleField]: 'Same' },
-    });
-    const untitled = await editor.createItem(project.id, partId, posts.id, {
-      values: {},
-    });
+    const first = await editor.createItem(
+      project.id,
+      partId,
+      posts.id,
+      'live',
+      {
+        values: { [titleField]: 'Same' },
+      },
+    );
+    const second = await editor.createItem(
+      project.id,
+      partId,
+      posts.id,
+      'live',
+      {
+        values: { [titleField]: 'Same' },
+      },
+    );
+    const untitled = await editor.createItem(
+      project.id,
+      partId,
+      posts.id,
+      'live',
+      {
+        values: {},
+      },
+    );
 
     expect([first.slug, second.slug, untitled.slug]).toEqual([
       'same',
@@ -333,7 +370,7 @@ describe('items', () => {
       'item',
     ]);
     await expect(
-      editor.saveItem(project.id, partId, posts.id, untitled.id, 1, {
+      editor.saveItem(project.id, partId, posts.id, 'live', untitled.id, 1, {
         values: {},
         slug: 'same',
       }),
@@ -341,7 +378,7 @@ describe('items', () => {
 
     await editor.publishItem(project.id, partId, posts.id, first.id, 1);
     expect(
-      await editor.saveItem(project.id, partId, posts.id, first.id, 1, {
+      await editor.saveItem(project.id, partId, posts.id, 'live', first.id, 1, {
         values: { [titleField]: 'Renamed' },
       }),
     ).toMatchObject({ slug: 'same' });
@@ -350,7 +387,7 @@ describe('items', () => {
   it('publishes only items with every required field filled in', async () => {
     const { project, partId, posts, as } = await fixture();
     const editor = as('editor');
-    const item = await editor.createItem(project.id, partId, posts.id, {
+    const item = await editor.createItem(project.id, partId, posts.id, 'live', {
       values: { [bodyField]: 'No title yet' },
     });
 
@@ -365,20 +402,20 @@ describe('items', () => {
   it('refuses stale revisions', async () => {
     const { project, partId, posts, as } = await fixture();
     const editor = as('editor');
-    const item = await editor.createItem(project.id, partId, posts.id, {
+    const item = await editor.createItem(project.id, partId, posts.id, 'live', {
       values: { [titleField]: 'One' },
     });
-    await editor.saveItem(project.id, partId, posts.id, item.id, 1, {
+    await editor.saveItem(project.id, partId, posts.id, 'live', item.id, 1, {
       values: { [titleField]: 'Two' },
     });
 
     for (const write of [
       () =>
-        editor.saveItem(project.id, partId, posts.id, item.id, 1, {
+        editor.saveItem(project.id, partId, posts.id, 'live', item.id, 1, {
           values: { [titleField]: 'Lost' },
         }),
       () => editor.publishItem(project.id, partId, posts.id, item.id, 1),
-      () => editor.deleteItem(project.id, partId, posts.id, item.id, 1),
+      () => editor.deleteItem(project.id, partId, posts.id, 'live', item.id, 1),
     ]) {
       await expect(write()).rejects.toMatchObject({
         code: 'revision_conflict',
@@ -404,7 +441,7 @@ describe('items', () => {
 
     // The starter Home page has the project's ID.
     expect(
-      await editor.createItem(project.id, partId, posts.id, {
+      await editor.createItem(project.id, partId, posts.id, 'live', {
         values: {
           [titleField]: 'Linked',
           [coverField]: assetId,
@@ -418,40 +455,86 @@ describe('items', () => {
       { [linkField]: { type: 'navigate', pageId: crypto.randomUUID() } },
     ]) {
       await expect(
-        editor.createItem(project.id, partId, posts.id, { values }),
+        editor.createItem(project.id, partId, posts.id, 'live', { values }),
       ).rejects.toMatchObject({ code: 'item_reference_missing' });
     }
   });
 
-  it('reads values of removed fields as empty, and drops them on the next save', async () => {
+  it('reads values of removed fields as empty, and keeps them when items are saved', async () => {
     const { project, partId, posts, as } = await fixture();
     const editor = as('editor');
-    const item = await editor.createItem(project.id, partId, posts.id, {
-      values: { [titleField]: 'Kept', [bodyField]: 'Removed' },
+    const item = await editor.createItem(project.id, partId, posts.id, 'live', {
+      values: { [titleField]: 'Kept', [bodyField]: 'Retired' },
     });
+    const saved = await as('owner').saveCollection(
+      project.id,
+      partId,
+      posts.id,
+      1,
+      { name: 'Posts', fields: [postFields[0]] },
+    );
+
+    expect(saved.retiredFields).toEqual([
+      expect.objectContaining({
+        field: expect.objectContaining({ id: bodyField, name: 'Body' }),
+        erasedAt: null,
+      }),
+      expect.objectContaining({
+        field: expect.objectContaining({ id: coverField }),
+      }),
+      expect.objectContaining({
+        field: expect.objectContaining({ id: linkField }),
+      }),
+    ]);
+    expect(
+      await editor.getItem(project.id, partId, posts.id, 'live', item.id),
+    ).toMatchObject({ draft: { [titleField]: 'Kept' } });
+
+    // A value sent for a removed field is ignored; the stored one stays.
+    await editor.saveItem(project.id, partId, posts.id, 'live', item.id, 1, {
+      values: { [titleField]: 'Saved', [bodyField]: 'Sent' },
+    });
+    expect(await storedDraft(item.id)).toEqual({
+      [titleField]: 'Saved',
+      [bodyField]: 'Retired',
+    });
+
+    // Listing the field again restores it with its values.
+    await as('designer').saveCollection(project.id, partId, posts.id, 2, {
+      name: 'Posts',
+      fields: [postFields[0], postFields[1]],
+    });
+    expect(
+      await editor.getItem(project.id, partId, posts.id, 'live', item.id),
+    ).toMatchObject({
+      draft: { [titleField]: 'Saved', [bodyField]: 'Retired' },
+    });
+  });
+
+  it('keeps the published values of removed fields when an item is published again', async () => {
+    const { project, partId, posts, as } = await fixture();
+    const editor = as('editor');
+    const item = await editor.createItem(project.id, partId, posts.id, 'live', {
+      values: { [titleField]: 'First', [bodyField]: 'Published body' },
+    });
+    await editor.publishItem(project.id, partId, posts.id, item.id, 1);
     await as('owner').saveCollection(project.id, partId, posts.id, 1, {
       name: 'Posts',
       fields: [postFields[0]],
     });
-    const stored = async () =>
-      JSON.parse(
-        (
-          await db
-            .select({ draft: collectionItems.draft })
-            .from(collectionItems)
-            .where(eq(collectionItems.id, item.id))
-        )[0]!.draft,
-      );
-
-    expect(
-      await editor.getItem(project.id, partId, posts.id, item.id),
-    ).toMatchObject({ draft: { [titleField]: 'Kept' } });
-    expect(await stored()).toHaveProperty(bodyField);
-
-    await editor.saveItem(project.id, partId, posts.id, item.id, 1, {
-      values: { [titleField]: 'Kept', [bodyField]: 'Removed' },
+    await editor.saveItem(project.id, partId, posts.id, 'live', item.id, 1, {
+      values: { [titleField]: 'Second' },
     });
-    expect(await stored()).toEqual({ [titleField]: 'Kept' });
+    await editor.publishItem(project.id, partId, posts.id, item.id, 2);
+    const [row] = await db
+      .select({ published: collectionItems.published })
+      .from(collectionItems)
+      .where(eq(collectionItems.id, item.id));
+
+    expect(JSON.parse(row!.published!)).toEqual({
+      [titleField]: 'Second',
+      [bodyField]: 'Published body',
+    });
   });
 
   it('reorders items only with every item listed once', async () => {
@@ -459,19 +542,19 @@ describe('items', () => {
     const editor = as('editor');
     const [a, b, c] = await Promise.all(
       ['A', 'B', 'C'].map((title) =>
-        editor.createItem(project.id, partId, posts.id, {
+        editor.createItem(project.id, partId, posts.id, 'live', {
           values: { [titleField]: title },
         }),
       ),
     );
 
-    await editor.reorderItems(project.id, partId, posts.id, [
+    await editor.reorderItems(project.id, partId, posts.id, 'live', [
       c!.id,
       a!.id,
       b!.id,
     ]);
     expect(
-      (await editor.listItems(project.id, partId, posts.id)).items.map(
+      (await editor.listItems(project.id, partId, posts.id, 'live')).items.map(
         (item) => item.id,
       ),
     ).toEqual([c!.id, a!.id, b!.id]);
@@ -481,7 +564,7 @@ describe('items', () => {
       [a!.id, a!.id, b!.id],
     ]) {
       await expect(
-        editor.reorderItems(project.id, partId, posts.id, order),
+        editor.reorderItems(project.id, partId, posts.id, 'live', order),
       ).rejects.toMatchObject({ code: 'collection_conflict' });
     }
   });
@@ -495,16 +578,18 @@ describe('items', () => {
       ['Apple', 'red 100%'],
       ['cherry', ''],
     ] as const) {
-      await editor.createItem(project.id, partId, posts.id, {
+      await editor.createItem(project.id, partId, posts.id, 'live', {
         values: { [titleField]: title, [bodyField]: body },
       });
     }
 
-    await editor.createItem(project.id, partId, posts.id, { values: {} });
-    const titles = async (query: Parameters<typeof editor.listItems>[3]) =>
-      (await editor.listItems(project.id, partId, posts.id, query)).items.map(
-        (item) => item.draft?.[titleField] ?? null,
-      );
+    await editor.createItem(project.id, partId, posts.id, 'live', {
+      values: {},
+    });
+    const titles = async (query: Parameters<typeof editor.listItems>[4]) =>
+      (
+        await editor.listItems(project.id, partId, posts.id, 'live', query)
+      ).items.map((item) => item.draft?.[titleField] ?? null);
 
     expect(await titles({ sort: titleField })).toEqual([
       'Apple',
@@ -523,7 +608,7 @@ describe('items', () => {
     expect(await titles({ search: '0%' })).toEqual(['Apple']);
     expect(await titles({ search: '_' })).toEqual([]);
     expect(
-      await editor.listItems(project.id, partId, posts.id, {
+      await editor.listItems(project.id, partId, posts.id, 'live', {
         sort: titleField,
         page: 2,
         pageSize: 3,
@@ -538,7 +623,7 @@ describe('items', () => {
     const editor = as('editor');
 
     for (const title of ['First', 'Second']) {
-      await editor.createItem(project.id, partId, posts.id, {
+      await editor.createItem(project.id, partId, posts.id, 'live', {
         values: { [titleField]: title, [bodyField]: '12 apples' },
       });
     }
@@ -550,13 +635,13 @@ describe('items', () => {
         field.id === bodyField ? { ...field, type: 'number' } : field,
       ),
     });
-    await editor.createItem(project.id, partId, posts.id, {
+    await editor.createItem(project.id, partId, posts.id, 'live', {
       values: { [titleField]: 'Third', [bodyField]: 7 },
     });
-    const titles = async (query: Parameters<typeof editor.listItems>[3]) =>
-      (await editor.listItems(project.id, partId, posts.id, query)).items.map(
-        (item) => item.draft?.[titleField],
-      );
+    const titles = async (query: Parameters<typeof editor.listItems>[4]) =>
+      (
+        await editor.listItems(project.id, partId, posts.id, 'live', query)
+      ).items.map((item) => item.draft?.[titleField]);
 
     expect(await titles({ search: 'apples' })).toEqual([]);
     expect(await titles({ search: '7' })).toEqual(['Third']);
@@ -583,21 +668,24 @@ describe('items', () => {
     const editor = as('editor');
     const [a, b, c] = await Promise.all(
       ['A', 'B', 'C'].map((title) =>
-        editor.createItem(project.id, partId, posts.id, {
+        editor.createItem(project.id, partId, posts.id, 'live', {
           values: { [titleField]: title },
         }),
       ),
     );
 
     await expect(
-      as('viewer').deleteItems(project.id, partId, posts.id, [a!.id]),
+      as('viewer').deleteItems(project.id, partId, posts.id, 'live', [a!.id]),
     ).rejects.toMatchObject({ code: 'access_denied' });
-    await editor.deleteItems(project.id, partId, posts.id, [a!.id, b!.id]);
+    await editor.deleteItems(project.id, partId, posts.id, 'live', [
+      a!.id,
+      b!.id,
+    ]);
     await expect(
-      editor.deleteItems(project.id, partId, posts.id, [b!.id, c!.id]),
+      editor.deleteItems(project.id, partId, posts.id, 'live', [b!.id, c!.id]),
     ).rejects.toMatchObject({ code: 'collection_conflict' });
     expect(
-      (await editor.listItems(project.id, partId, posts.id)).items.map(
+      (await editor.listItems(project.id, partId, posts.id, 'live')).items.map(
         (item) => item.id,
       ),
     ).toEqual([c!.id]);
@@ -616,14 +704,504 @@ describe('items', () => {
 
   it('hides the items of a deleted collection', async () => {
     const { project, partId, posts, as } = await fixture();
-    await as('editor').createItem(project.id, partId, posts.id, {
+    await as('editor').createItem(project.id, partId, posts.id, 'live', {
       values: { [titleField]: 'Gone' },
     });
     await as('designer').deleteCollection(project.id, partId, posts.id, 1);
 
     await expect(
-      as('editor').listItems(project.id, partId, posts.id),
+      as('editor').listItems(project.id, partId, posts.id, 'live'),
     ).rejects.toMatchObject({ code: 'access_denied' });
     expect(await as('owner').listCollections(project.id, partId)).toEqual([]);
+  });
+});
+
+describe('development and live data', () => {
+  const slugs = (list: { items: { slug: string }[] }) =>
+    list.items.map((item) => item.slug);
+
+  it('starts a collection with sample development items and no live ones', async () => {
+    const { project, partId, posts, as } = await fixture();
+    const designer = as('designer');
+    const development = await designer.listItems(
+      project.id,
+      partId,
+      posts.id,
+      'development',
+    );
+
+    expect(slugs(development)).toEqual(['title-1', 'title-2', 'title-3']);
+    expect(development.items[1]).toMatchObject({
+      draft: {
+        [titleField]: 'Title 2',
+        [bodyField]: 'Sample body for item 2.',
+      },
+      published: null,
+    });
+    expect(
+      await designer.listItems(project.id, partId, posts.id, 'live'),
+    ).toEqual({ items: [], total: 0 });
+  });
+
+  it('keeps development data from editors, viewers and other workspaces', async () => {
+    const { project, partId, posts, as } = await fixture();
+    const [sample] = (
+      await as('owner').listItems(project.id, partId, posts.id, 'development')
+    ).items;
+
+    for (const role of ['editor', 'viewer', 'stranger'] as const) {
+      const actor = as(role);
+
+      for (const attempt of [
+        () => actor.listItems(project.id, partId, posts.id, 'development'),
+        () =>
+          actor.getItem(
+            project.id,
+            partId,
+            posts.id,
+            'development',
+            sample!.id,
+          ),
+        () =>
+          actor.createItem(project.id, partId, posts.id, 'development', {
+            values: { [titleField]: 'Sneaked in' },
+          }),
+        () =>
+          actor.saveItem(
+            project.id,
+            partId,
+            posts.id,
+            'development',
+            sample!.id,
+            1,
+            { values: { [titleField]: 'Changed' } },
+          ),
+        () =>
+          actor.deleteItem(
+            project.id,
+            partId,
+            posts.id,
+            'development',
+            sample!.id,
+            1,
+          ),
+        () => actor.addSampleItems(project.id, partId, posts.id),
+        () => actor.copyLiveItems(project.id, partId, posts.id),
+      ]) {
+        await expect(attempt()).rejects.toMatchObject({
+          code: 'access_denied',
+        });
+      }
+    }
+  });
+
+  it('keeps the two apart, each with its own addresses', async () => {
+    const { project, partId, posts, as } = await fixture();
+    const designer = as('designer');
+    const live = await as('editor').createItem(
+      project.id,
+      partId,
+      posts.id,
+      'live',
+      { values: { [titleField]: 'Title 1' } },
+    );
+    const development = await designer.createItem(
+      project.id,
+      partId,
+      posts.id,
+      'development',
+      { values: { [titleField]: 'Mine' } },
+    );
+
+    // The samples' address is free in live data.
+    expect(live).toMatchObject({ slug: 'title-1', position: 0 });
+    expect(development).toMatchObject({ slug: 'mine', position: 3 });
+    await expect(
+      designer.getItem(project.id, partId, posts.id, 'live', development.id),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+    await expect(
+      designer.saveItem(
+        project.id,
+        partId,
+        posts.id,
+        'development',
+        live.id,
+        1,
+        {
+          values: { [titleField]: 'Moved' },
+        },
+      ),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+    expect(
+      slugs(await designer.listItems(project.id, partId, posts.id, 'live')),
+    ).toEqual(['title-1']);
+  });
+
+  it('publishes only live items', async () => {
+    const { project, partId, posts, as } = await fixture();
+    const [sample] = (
+      await as('owner').listItems(project.id, partId, posts.id, 'development')
+    ).items;
+
+    await expect(
+      as('owner').publishItem(project.id, partId, posts.id, sample!.id, 1),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+  });
+
+  it('adds more samples at free addresses, within the limit of its own data', async () => {
+    const { project, partId, posts, as } = await fixture();
+    const designer = as('designer');
+
+    await designer.addSampleItems(project.id, partId, posts.id);
+    expect(
+      slugs(
+        await designer.listItems(project.id, partId, posts.id, 'development'),
+      ),
+    ).toEqual([
+      'title-1',
+      'title-2',
+      'title-3',
+      'title-1-2',
+      'title-2-2',
+      'title-3-2',
+    ]);
+
+    // Fill development data to one under the limit.
+    await binding
+      .prepare(
+        `INSERT INTO collection_items (id, collection_id, application_id, environment, slug, position, draft) WITH RECURSIVE n(i) AS (SELECT 1 UNION ALL SELECT i + 1 FROM n WHERE i < 993) SELECT lower(hex(randomblob(16))), ?1, ?2, 'development', 'filler-' || i, 100 + i, '{}' FROM n`,
+      )
+      .bind(posts.id, project.id)
+      .run();
+    await expect(
+      designer.addSampleItems(project.id, partId, posts.id),
+    ).rejects.toMatchObject({ code: 'collection_limit' });
+    expect(
+      await as('editor').createItem(project.id, partId, posts.id, 'live', {
+        values: {},
+      }),
+    ).toMatchObject({ position: 0 });
+  });
+
+  it('replaces development data with copies of live drafts, leaving live data alone', async () => {
+    const { project, partId, posts, as } = await fixture();
+    const editor = as('editor');
+    const first = await editor.createItem(
+      project.id,
+      partId,
+      posts.id,
+      'live',
+      {
+        values: { [titleField]: 'First', [bodyField]: 'Published' },
+      },
+    );
+    await editor.publishItem(project.id, partId, posts.id, first.id, 1);
+    await editor.saveItem(project.id, partId, posts.id, 'live', first.id, 1, {
+      values: { [titleField]: 'First', [bodyField]: 'Drafted' },
+    });
+    const second = await editor.createItem(
+      project.id,
+      partId,
+      posts.id,
+      'live',
+      { values: { [titleField]: 'Second' } },
+    );
+    await editor.deleteItem(project.id, partId, posts.id, 'live', second.id, 1);
+    await editor.createItem(project.id, partId, posts.id, 'live', {
+      values: { [titleField]: 'Third' },
+    });
+    const designer = as('designer');
+    const liveBefore = await designer.listItems(
+      project.id,
+      partId,
+      posts.id,
+      'live',
+    );
+
+    await designer.copyLiveItems(project.id, partId, posts.id);
+    const development = await designer.listItems(
+      project.id,
+      partId,
+      posts.id,
+      'development',
+    );
+
+    expect(development.items).toEqual([
+      expect.objectContaining({
+        slug: 'first',
+        revision: 1,
+        draft: { [titleField]: 'First', [bodyField]: 'Drafted' },
+        published: null,
+      }),
+      expect.objectContaining({
+        slug: 'third',
+        draft: { [titleField]: 'Third' },
+      }),
+    ]);
+    expect(development.items.map((item) => item.id)).not.toContain(first.id);
+    expect(
+      await designer.listItems(project.id, partId, posts.id, 'live'),
+    ).toEqual(liveBefore);
+
+    // Copying again replaces the copies rather than adding to them.
+    await designer.copyLiveItems(project.id, partId, posts.id);
+    expect(
+      (await designer.listItems(project.id, partId, posts.id, 'development'))
+        .total,
+    ).toBe(2);
+    expect(
+      (
+        await db
+          .select({ operation: auditEvents.operation })
+          .from(auditEvents)
+          .where(
+            and(
+              eq(auditEvents.applicationId, project.id),
+              eq(auditEvents.operation, 'items.copied'),
+            ),
+          )
+      ).length,
+    ).toBe(2);
+  });
+});
+
+describe('changing fields', () => {
+  const asNumber = postFields.map((field) =>
+    field.id === bodyField ? { ...field, type: 'number' } : field,
+  );
+
+  it('converts more values than one statement takes, in several', async () => {
+    const { project, posts, partId, as } = await fixture();
+    // About 600,000 characters of addresses, past one parameter's share.
+    const items = Array.from({ length: 300 }, (_, index) => ({
+      id: crypto.randomUUID(),
+      collectionId: posts.id,
+      applicationId: project.id,
+      environment: 'live' as const,
+      slug: `item-${index}`,
+      position: index,
+      draft: JSON.stringify({
+        [linkField]: {
+          type: 'openUrl',
+          url: `https://example.com/${index}/${'a'.repeat(1900)}`,
+        },
+      }),
+    }));
+
+    for (let start = 0; start < items.length; start += 10) {
+      await db.insert(collectionItems).values(items.slice(start, start + 10));
+    }
+
+    await as('designer').saveCollection(project.id, partId, posts.id, 1, {
+      name: 'Posts',
+      fields: postFields.map((field) =>
+        field.id === linkField ? { ...field, type: 'long-text' } : field,
+      ),
+    });
+
+    for (const item of [items[0]!, items[299]!]) {
+      expect(await storedDraft(item.id)).toEqual({
+        [linkField]: `https://example.com/${item.position}/${'a'.repeat(1900)}`,
+      });
+    }
+  });
+
+  it('previews and converts values when a field changes type, in both environments', async () => {
+    const { project, partId, posts, as } = await fixture();
+    const editor = as('editor');
+    const designer = as('designer');
+    const twelve = await editor.createItem(
+      project.id,
+      partId,
+      posts.id,
+      'live',
+      {
+        values: { [titleField]: 'Twelve', [bodyField]: ' 12 ' },
+      },
+    );
+    await editor.publishItem(project.id, partId, posts.id, twelve.id, 1);
+    const words = await editor.createItem(
+      project.id,
+      partId,
+      posts.id,
+      'live',
+      {
+        values: { [titleField]: 'Words', [bodyField]: 'about 5' },
+      },
+    );
+    const sample = await designer.createItem(
+      project.id,
+      partId,
+      posts.id,
+      'development',
+      { values: { [titleField]: 'Sample', [bodyField]: '3' } },
+    );
+
+    // Only live values count, the draft and the published copy each.
+    expect(
+      await designer.previewFields(project.id, partId, posts.id, {
+        fields: asNumber,
+      }),
+    ).toEqual({
+      changes: [
+        {
+          fieldId: bodyField,
+          name: 'Body',
+          values: 3,
+          lost: 1,
+          examples: ['about 5'],
+        },
+      ],
+      required: [],
+    });
+    await expect(
+      editor.previewFields(project.id, partId, posts.id, { fields: asNumber }),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+
+    await designer.saveCollection(project.id, partId, posts.id, 1, {
+      name: 'Posts',
+      fields: asNumber,
+    });
+    expect(
+      await editor.getItem(project.id, partId, posts.id, 'live', twelve.id),
+    ).toMatchObject({
+      revision: 1,
+      publishedRevision: 1,
+      draft: { [bodyField]: 12 },
+      published: { [bodyField]: 12 },
+    });
+    expect(await storedDraft(words.id)).toEqual({ [titleField]: 'Words' });
+    expect(await storedDraft(sample.id)).toMatchObject({ [bodyField]: 3 });
+  });
+
+  it('converts the kept values of a field restored with another type', async () => {
+    const { project, partId, posts, as } = await fixture();
+    const designer = as('designer');
+    const item = await as('editor').createItem(
+      project.id,
+      partId,
+      posts.id,
+      'live',
+      { values: { [titleField]: 'Kept', [bodyField]: '40' } },
+    );
+    await designer.saveCollection(project.id, partId, posts.id, 1, {
+      name: 'Posts',
+      fields: [postFields[0]],
+    });
+    await designer.saveCollection(project.id, partId, posts.id, 2, {
+      name: 'Posts',
+      fields: [postFields[0], { ...postFields[1]!, type: 'number' }],
+    });
+
+    expect(await storedDraft(item.id)).toEqual({
+      [titleField]: 'Kept',
+      [bodyField]: 40,
+    });
+  });
+
+  it('counts the live items a newly required field leaves empty', async () => {
+    const { project, partId, posts, as } = await fixture();
+    const editor = as('editor');
+    await editor.createItem(project.id, partId, posts.id, 'live', {
+      values: { [titleField]: 'Filled', [bodyField]: 'Body' },
+    });
+    await editor.createItem(project.id, partId, posts.id, 'live', {
+      values: { [titleField]: 'Empty' },
+    });
+    const preview = await as('designer').previewFields(
+      project.id,
+      partId,
+      posts.id,
+      {
+        fields: postFields.map((field) =>
+          field.id === bodyField ? { ...field, required: true } : field,
+        ),
+      },
+    );
+
+    // The development samples are not counted.
+    expect(preview).toEqual({
+      changes: [],
+      required: [{ fieldId: bodyField, name: 'Body', missing: 1 }],
+    });
+  });
+
+  it('erases a removed field from every item, deleted ones too', async () => {
+    const { project, partId, posts, as } = await fixture();
+    const editor = as('editor');
+    const designer = as('designer');
+    const kept = await editor.createItem(project.id, partId, posts.id, 'live', {
+      values: { [titleField]: 'Kept', [bodyField]: 'Secret' },
+    });
+    await editor.publishItem(project.id, partId, posts.id, kept.id, 1);
+    const deleted = await editor.createItem(
+      project.id,
+      partId,
+      posts.id,
+      'live',
+      { values: { [titleField]: 'Gone', [bodyField]: 'Secret too' } },
+    );
+    await editor.deleteItem(
+      project.id,
+      partId,
+      posts.id,
+      'live',
+      deleted.id,
+      1,
+    );
+
+    // Only a removed field is erased.
+    await expect(
+      designer.eraseField(project.id, partId, posts.id, bodyField, 1),
+    ).rejects.toMatchObject({ code: 'collection_conflict' });
+    await designer.saveCollection(project.id, partId, posts.id, 1, {
+      name: 'Posts',
+      fields: postFields.filter((field) => field.id !== bodyField),
+    });
+    await expect(
+      editor.eraseField(project.id, partId, posts.id, bodyField, 2),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+    await expect(
+      designer.eraseField(project.id, partId, posts.id, bodyField, 1),
+    ).rejects.toMatchObject({ code: 'collection_conflict' });
+
+    const erased = await designer.eraseField(
+      project.id,
+      partId,
+      posts.id,
+      bodyField,
+      2,
+    );
+
+    expect(erased).toMatchObject({ revision: 3 });
+    expect(
+      erased.retiredFields.find((entry) => entry.field.id === bodyField)
+        ?.erasedAt,
+    ).toEqual(expect.any(Number));
+
+    for (const id of [kept.id, deleted.id]) {
+      const [row] = await db
+        .select({
+          draft: collectionItems.draft,
+          published: collectionItems.published,
+        })
+        .from(collectionItems)
+        .where(eq(collectionItems.id, id));
+
+      expect(row!.draft).not.toContain('Secret');
+      expect(row!.published ?? '').not.toContain('Secret');
+    }
+
+    expect(
+      await db
+        .select({ operation: auditEvents.operation })
+        .from(auditEvents)
+        .where(
+          and(
+            eq(auditEvents.applicationId, project.id),
+            eq(auditEvents.operation, 'collection.field_erased'),
+          ),
+        ),
+    ).toHaveLength(1);
   });
 });

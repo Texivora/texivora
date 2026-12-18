@@ -6,7 +6,13 @@ import {
   useQueryClient,
 } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { collectionSlug, type ItemValues, itemTitle } from '@texivora/kernel';
+import {
+  type CollectionFields,
+  collectionSlug,
+  fieldValueSchema,
+  type ItemValues,
+  itemTitle,
+} from '@texivora/kernel';
 import { Badge } from '@texivora/ui/components/badge';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -29,7 +35,10 @@ import { Check, EyeOff, MoreHorizontal, Trash2, X } from 'lucide-react';
 import { type ReactNode, useEffect, useId, useState } from 'react';
 import { z } from 'zod';
 import { useBackendPart } from '../../-hooks/backend-part';
-import { useProjectPermission } from '../../-hooks/project-access';
+import {
+  useCanEditItems,
+  useItemEnvironment,
+} from '../../-hooks/item-environment';
 import {
   type CollectionItem,
   createItemMutationOptions,
@@ -60,12 +69,20 @@ const itemAddress = collectionSlug.or(z.literal(''));
 
 type ItemFormValues = { values: ItemValues; slug: string };
 
-/** What an item's form started from, and the revision it belongs to. */
-type ItemFormBase = { revision: number | undefined; values: ItemFormValues };
+/**
+ * What an item's form started from: the item as loaded, its revision and
+ * its values.
+ */
+type ItemFormBase = {
+  item: CollectionItem | undefined;
+  revision: number | undefined;
+  values: ItemFormValues;
+};
 
 /** The values an item's form starts from, or a new item's. */
 function formBase(item: CollectionItem | undefined): ItemFormBase {
   return {
+    item,
     revision: item?.revision,
     values: {
       values: item?.draft ?? item?.published ?? {},
@@ -74,12 +91,27 @@ function formBase(item: CollectionItem | undefined): ItemFormBase {
   };
 }
 
+/** Whether a value typed in the form, or cleared, still fits its field. */
+function fitsField(fields: CollectionFields, id: string, value: unknown) {
+  const field = fields.find((candidate) => candidate.id === id);
+
+  if (!field) {
+    return false;
+  }
+
+  return (
+    value === undefined || fieldValueSchema(field).safeParse(value).success
+  );
+}
+
 /**
  * Moves what was typed in a form from the values it started from onto newer
  * ones: a field changed here keeps what was typed, unless the newer values
- * already hold it, and every other field takes the newer value.
+ * already hold it or it no longer fits the field, whose type may have
+ * changed, and every other field takes the newer value.
  */
 function rebaseTyped(
+  fields: CollectionFields,
   typed: ItemFormValues,
   from: ItemFormValues,
   to: ItemFormValues,
@@ -91,7 +123,8 @@ function rebaseTyped(
   const edited = [...ids].filter(
     (id) =>
       !dequal(typed.values[id], from.values[id]) &&
-      !dequal(typed.values[id], to.values[id]),
+      !dequal(typed.values[id], to.values[id]) &&
+      fitsField(fields, id, typed.values[id]),
   );
   const values: ItemValues = Object.fromEntries([
     ...Object.entries(to.values).filter(([id]) => !edited.includes(id)),
@@ -137,6 +170,7 @@ export function itemName(collection: ProjectCollection, item: CollectionItem) {
 export function ItemPanel({ collection }: { collection: ProjectCollection }) {
   const { projectId } = projectRoute.useParams();
   const { item: itemId } = dataRoute.useSearch();
+  const environment = useItemEnvironment();
   const backend = useBackendPart();
   const navigate = useNavigate();
   const client = useQueryClient();
@@ -146,6 +180,7 @@ export function ItemPanel({ collection }: { collection: ProjectCollection }) {
       projectId,
       backend?.id ?? '',
       collection.id,
+      environment,
       itemId ?? '',
     ),
     enabled: existing,
@@ -251,7 +286,10 @@ function ItemForm({
   const partId = backend?.id ?? '';
   const navigate = useNavigate();
   const client = useQueryClient();
-  const canEdit = useProjectPermission('content');
+  const environment = useItemEnvironment();
+  const canEdit = useCanEditItems(environment);
+  // Development items are never published.
+  const live = environment === 'live';
   const mutationKey = itemWriteKey(collection.id);
   const create = useMutation({
     ...createItemMutationOptions(projectId),
@@ -279,16 +317,23 @@ function ItemForm({
     },
   });
 
-  // A newer revision, from this form's save or an edit in the table, moves
-  // the form onto it and keeps what was typed here, so saving neither drops
-  // that nor writes over the other change.
+  // A newer revision, from this form's save or an edit in the table, or
+  // values converted by a change to the collection's fields, moves the form
+  // onto them and keeps what was typed here, so saving neither drops that nor
+  // writes over the other change. Query results keep their object while
+  // their data is the same, so only a change moves the form.
   useEffect(() => {
-    if (!item || item.revision === base.revision) {
+    if (!item || item === base.item) {
       return;
     }
 
     const next = formBase(item);
-    const typed = rebaseTyped(form.state.values, base.values, next.values);
+    const typed = rebaseTyped(
+      collection.fields,
+      form.state.values,
+      base.values,
+      next.values,
+    );
     setBase(next);
     form.reset(next.values);
 
@@ -296,7 +341,7 @@ function ItemForm({
       form.setFieldValue('values', typed.values.values);
       form.setFieldValue('slug', typed.values.slug);
     }
-  }, [item, base, form]);
+  }, [item, base, form, collection.fields]);
 
   // Saves the form, returning the saved item; a new item opens once saved.
   async function saveValues(value: ItemFormValues) {
@@ -306,11 +351,17 @@ function ItemForm({
 
     if (!item) {
       const created = await create.mutateAsync({
-        data: { ...scope, values: value.values, ...slug },
+        data: { ...scope, environment, values: value.values, ...slug },
       });
       // The panel opens the new item without loading it again.
       client.setQueryData(
-        itemQueryOptions(projectId, partId, collection.id, created.id).queryKey,
+        itemQueryOptions(
+          projectId,
+          partId,
+          collection.id,
+          environment,
+          created.id,
+        ).queryKey,
         created,
       );
       await navigate({
@@ -325,6 +376,7 @@ function ItemForm({
     return save.mutateAsync({
       data: {
         ...scope,
+        environment,
         itemId: item.id,
         // The revision the form's values were moved onto, not a newer one.
         expectedRevision: base.revision ?? item.revision,
@@ -369,9 +421,13 @@ function ItemForm({
                 : `New ${collection.name} item`}
             </ItemPanelTitle>
             <ItemPanelDescription>
-              <Badge variant={status === 'published' ? 'default' : 'secondary'}>
-                {itemStatusLabels[status]}
-              </Badge>
+              {live && (
+                <Badge
+                  variant={status === 'published' ? 'default' : 'secondary'}
+                >
+                  {itemStatusLabels[status]}
+                </Badge>
+              )}
               {item && (
                 <span className='min-w-0 truncate font-mono'>/{item.slug}</span>
               )}
@@ -425,7 +481,9 @@ function ItemForm({
                     onChange={(event) => field.handleChange(event.target.value)}
                   />
                   <FieldDescription>
-                    Follows the title until the item is published.
+                    {live
+                      ? 'Follows the title until the item is published.'
+                      : 'Follows the title unless you choose one.'}
                   </FieldDescription>
                   <FieldError errors={field.state.meta.errors} />
                 </Field>
@@ -453,18 +511,22 @@ function ItemForm({
                   >
                     Save
                   </Button>
-                  <Button
-                    type='button'
-                    className='cursor-pointer'
-                    disabled={
-                      submitting ||
-                      publish.isPending ||
-                      (status === 'published' && !dirty)
-                    }
-                    onClick={() => void saveAndPublish().catch(() => undefined)}
-                  >
-                    {dirty || !item ? 'Save and publish' : 'Publish'}
-                  </Button>
+                  {live && (
+                    <Button
+                      type='button'
+                      className='cursor-pointer'
+                      disabled={
+                        submitting ||
+                        publish.isPending ||
+                        (status === 'published' && !dirty)
+                      }
+                      onClick={() =>
+                        void saveAndPublish().catch(() => undefined)
+                      }
+                    >
+                      {dirty || !item ? 'Save and publish' : 'Publish'}
+                    </Button>
+                  )}
                 </>
               )}
             </form.Subscribe>
@@ -554,7 +616,11 @@ function ItemActions({
             }
 
             deletion.mutate({
-              data: { ...scope, expectedRevision: item.revision },
+              data: {
+                ...scope,
+                environment: item.environment,
+                expectedRevision: item.revision,
+              },
             });
           }}
         >

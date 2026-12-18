@@ -1,18 +1,22 @@
 import {
-  keepPreviousData,
   mutationOptions,
   type QueryClient,
   queryOptions,
 } from '@tanstack/react-query';
+import type { ItemEnvironment } from '@texivora/kernel';
 import {
+  addSampleItems,
+  copyLiveItems,
   createCollection,
   createItem,
   deleteCollection,
   deleteItem,
   deleteItems,
+  eraseCollectionField,
   getItem,
   listCollections,
   listItems,
+  previewCollectionFields,
   publishItem,
   saveCollection,
   saveItem,
@@ -22,6 +26,8 @@ import {
 export type ProjectCollection = Awaited<
   ReturnType<typeof listCollections>
 >[number];
+/** What saving changed fields would do to a collection's live items. */
+export type FieldsPreview = Awaited<ReturnType<typeof previewCollectionFields>>;
 export type CollectionItem = Awaited<
   ReturnType<typeof listItems>
 >['items'][number];
@@ -58,14 +64,31 @@ export function itemsQueryOptions(
   projectId: string,
   partId: string,
   collectionId: string,
+  environment: ItemEnvironment,
   query: ItemsQuery,
 ) {
   return queryOptions({
-    queryKey: ['collections', projectId, partId, collectionId, 'items', query],
+    queryKey: [
+      'collections',
+      projectId,
+      partId,
+      collectionId,
+      environment,
+      'items',
+      query,
+    ],
     queryFn: () =>
-      listItems({ data: { projectId, partId, collectionId, ...query } }),
-    // The last page stays in view while the next one loads.
-    placeholderData: keepPreviousData,
+      listItems({
+        data: { projectId, partId, collectionId, environment, ...query },
+      }),
+    // The last page stays in view while the next one loads, but only of the
+    // same collection and data: rows of live data must never stand in for
+    // development data, where their actions would still write live items.
+    placeholderData: (previous, previousQuery) =>
+      previousQuery?.queryKey[3] === collectionId &&
+      previousQuery.queryKey[4] === environment
+        ? previous
+        : undefined,
   });
 }
 
@@ -73,12 +96,23 @@ export function itemQueryOptions(
   projectId: string,
   partId: string,
   collectionId: string,
+  environment: ItemEnvironment,
   itemId: string,
 ) {
   return queryOptions({
-    queryKey: ['collections', projectId, partId, collectionId, 'item', itemId],
+    queryKey: [
+      'collections',
+      projectId,
+      partId,
+      collectionId,
+      environment,
+      'item',
+      itemId,
+    ],
     queryFn: () =>
-      getItem({ data: { projectId, partId, collectionId, itemId } }),
+      getItem({
+        data: { projectId, partId, collectionId, environment, itemId },
+      }),
   });
 }
 
@@ -98,6 +132,18 @@ export function createCollectionMutationOptions(projectId: string) {
 export function saveCollectionMutationOptions(projectId: string) {
   return mutationOptions({
     mutationFn: saveCollection,
+    onSettled: (_data, _error, _variables, _result, { client }) =>
+      reloadCollections(client, projectId),
+  });
+}
+
+export function previewFieldsMutationOptions() {
+  return mutationOptions({ mutationFn: previewCollectionFields });
+}
+
+export function eraseFieldMutationOptions(projectId: string) {
+  return mutationOptions({
+    mutationFn: eraseCollectionField,
     onSettled: (_data, _error, _variables, _result, { client }) =>
       reloadCollections(client, projectId),
   });
@@ -154,6 +200,22 @@ export function deleteItemMutationOptions(projectId: string) {
 export function deleteItemsMutationOptions(projectId: string) {
   return mutationOptions({
     mutationFn: deleteItems,
+    onSettled: (_data, _error, _variables, _result, { client }) =>
+      reloadCollections(client, projectId),
+  });
+}
+
+export function addSampleItemsMutationOptions(projectId: string) {
+  return mutationOptions({
+    mutationFn: addSampleItems,
+    onSettled: (_data, _error, _variables, _result, { client }) =>
+      reloadCollections(client, projectId),
+  });
+}
+
+export function copyLiveItemsMutationOptions(projectId: string) {
+  return mutationOptions({
+    mutationFn: copyLiveItems,
     onSettled: (_data, _error, _variables, _result, { client }) =>
       reloadCollections(client, projectId),
   });

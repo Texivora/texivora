@@ -1,5 +1,23 @@
 # Decision register
 
+## 2026-12-16 — Removed fields are kept beside a collection's fields, and type changes convert values when saved
+
+Removed fields go in their own `retired_fields` column rather than staying in `fields` with a mark. Every reader of `fields` (forms, the table, search, sort, samples and the checks on item values) keeps seeing only the fields in use, and nothing can show a retired field by forgetting to filter it out.
+
+A type change converts stored values in the same batch as the save, rather than each value being converted whenever it is read. Search and sort run in SQL over stored values, so values converted only on read would show in forms but sort and search as empty. Converting in the save keeps one meaning for every value. The batch holds only while every item still has the revision it was read with, so an item saved meanwhile cannot keep a value of the old type. The rules live in the kernel's `convertItemValue`, so Studio's preview and the server's save agree. A preview counts live values only, since development data is free to wipe.
+
+Erasing a removed field's values reaches deleted items too, because it exists for data that must go. Restoring a field is listing it again in a save, so it needs no operation of its own.
+
+## 2026-12-16 — Development and live items share one table and one set of fields, and development data needs design
+
+Step 2 of the [page data plan](../plans/page-data.md) starts by keeping items in `collection_items` with an `environment` column rather than in a second table. The same checks, limits, revisions and audit serve both, and the queries of step 4 compile to one table with one more condition. Each environment has its own addresses, order and item limit, so copying live data never collides with samples.
+
+Both environments share the collection's fields, as Bubble's do, instead of live data keeping its own copy that a publish brings up to date, as the plan first had it. A field change reaches live data at once. That is safe because each release pins the fields it was published with, and fields only move forward: removing one retires it and keeps its values. A second set of fields would double every check, make copying live data convert between them, and compile each query against different fields in each environment.
+
+Reading development data needs `design`, not only writing it. It exists for designing, and it can hold copies of live drafts, which Viewers may not read. Designers already read live drafts through `content`, so **Copy live data** is theirs as well as owners', not owners' alone as the plan first said. Copying replaces the development data instead of adding to it, so repeated copies never pile up, and it runs as one `INSERT … SELECT` batch, so up to 1,000 drafts never pass through the Worker.
+
+Samples are stored items, made in the collection's create batch, rather than values shown while development data is empty. They can be edited, deleted and queried like any item. Publishing takes live items only, so nothing designed with can reach a site.
+
 ## 2026-12-16 — Pages get data through variables, and published sites follow live data
 
 The [page data plan](../plans/page-data.md) replaces steps 4 to 6 of the [data binding plan](../plans/data-binding.md).

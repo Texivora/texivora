@@ -2,11 +2,14 @@ import { useForm } from '@tanstack/react-form';
 import { useMutation } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import {
+  type CollectionFields,
   type CollectionFieldType,
+  changedFields,
   collectionFields,
   collectionName,
   collectionSlug,
   maximumCollectionFields,
+  newlyRequiredFields,
 } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -47,10 +50,13 @@ import {
 import {
   createCollectionMutationOptions,
   deleteCollectionMutationOptions,
+  type FieldsPreview,
   freshView,
   type ProjectCollection,
+  previewFieldsMutationOptions,
   saveCollectionMutationOptions,
 } from '../../-utils/collections';
+import { FieldChangesReview, RemovedFields } from './field-changes';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 const dataRoute = getRouteApi('/_studio/projects/$projectId/data');
@@ -64,6 +70,9 @@ const schema = z.object({
 
 type CollectionFormValues = z.input<typeof schema>;
 
+/** A preview of what saving these fields does, and the fields, as JSON. */
+type FieldsReview = { fields: string; preview: FieldsPreview };
+
 function errorMessage(error: unknown, fallback: string) {
   return error instanceof Error ? error.message : fallback;
 }
@@ -71,6 +80,44 @@ function errorMessage(error: unknown, fallback: string) {
 /** Lists a choice field's options as text, one per comma. */
 function optionsText(options: readonly string[]) {
   return options.join(', ');
+}
+
+/**
+ * Whether saving `fields` changes live values: a field whose type or choices
+ * changed, or one that became required.
+ */
+function changesValues(
+  collection: ProjectCollection,
+  fields: CollectionFields,
+) {
+  const previous = [
+    ...collection.fields,
+    ...collection.retiredFields.map((entry) => entry.field),
+  ];
+
+  return (
+    changedFields(previous, fields).length > 0 ||
+    newlyRequiredFields(collection.fields, fields).length > 0
+  );
+}
+
+function submitLabel(
+  collection: ProjectCollection | undefined,
+  review: FieldsReview | undefined,
+) {
+  if (!collection) {
+    return 'Create collection';
+  }
+
+  return review ? 'Save anyway' : 'Save';
+}
+
+/** Whether a preview found values that would be emptied or left empty. */
+function needsConfirming(preview: FieldsPreview) {
+  return (
+    preview.changes.some((change) => change.lost > 0) ||
+    preview.required.some((entry) => entry.missing > 0)
+  );
 }
 
 function parseOptions(text: string) {
@@ -144,7 +191,11 @@ function CollectionForm({
   const partId = backend?.id ?? '';
   const create = useMutation(createCollectionMutationOptions(projectId));
   const save = useMutation(saveCollectionMutationOptions(projectId));
+  const preview = useMutation(previewFieldsMutationOptions());
   const mutation = collection ? save : create;
+  // Shown before a save that empties live values; saving the same fields
+  // again goes ahead.
+  const [review, setReview] = useState<FieldsReview>();
   const defaultValues: CollectionFormValues = collection
     ? {
         name: collection.name,
@@ -162,6 +213,27 @@ function CollectionForm({
     onSubmit: async ({ value: input }) => {
       const value = schema.parse(input);
       const slug = value.slug === '' ? {} : { slug: value.slug };
+
+      if (collection && changesValues(collection, value.fields)) {
+        const fields = JSON.stringify(value.fields);
+
+        if (review?.fields !== fields) {
+          const found = await preview.mutateAsync({
+            data: {
+              projectId,
+              partId,
+              collectionId: collection.id,
+              fields: value.fields,
+            },
+          });
+
+          if (needsConfirming(found)) {
+            setReview({ fields, preview: found });
+
+            return;
+          }
+        }
+      }
 
       if (collection) {
         await save.mutateAsync({
@@ -210,7 +282,7 @@ function CollectionForm({
           </DialogTitle>
           <DialogDescription>
             {collection
-              ? 'Renaming a field keeps its values. Removing one keeps them until each item is saved again.'
+              ? 'Renaming a field keeps its values, and changing its type converts them. Removing one keeps its values for older releases until you erase them.'
               : 'A collection holds items with the same fields, such as blog posts or products.'}
           </DialogDescription>
         </DialogHeader>
@@ -300,109 +372,127 @@ function CollectionForm({
               <fieldset className='flex min-h-0 flex-1 flex-col gap-2'>
                 <legend className='mb-2 text-sm font-medium'>Fields</legend>
                 {/* Only the fields scroll; the rest of the dialog stays put. */}
-                <ul className='-mx-1 min-h-0 flex-1 space-y-2 overflow-y-auto px-1'>
-                  {fields.state.value.map((listed, index) => (
-                    // Each row reads its own value, so a type change keeps
-                    // what was just typed in the row.
-                    <form.Field key={listed.id} name={`fields[${index}]`}>
-                      {(row) => (
-                        <li className='grid grid-cols-[minmax(0,1fr)_9rem_auto_auto] items-center gap-2'>
-                          <form.Field name={`fields[${index}].name`}>
-                            {(field) => (
+                <div className='-mx-1 min-h-0 flex-1 space-y-4 overflow-y-auto px-1'>
+                  <ul className='space-y-2'>
+                    {fields.state.value.map((listed, index) => (
+                      // Each row reads its own value, so a type change keeps
+                      // what was just typed in the row.
+                      <form.Field key={listed.id} name={`fields[${index}]`}>
+                        {(row) => (
+                          <li className='grid grid-cols-[minmax(0,1fr)_9rem_auto_auto] items-center gap-2'>
+                            <form.Field name={`fields[${index}].name`}>
+                              {(field) => (
+                                <Input
+                                  aria-label={`Field ${index + 1} name`}
+                                  aria-invalid={
+                                    field.state.meta.errors.length > 0
+                                  }
+                                  value={field.state.value}
+                                  maxLength={60}
+                                  onChange={(event) =>
+                                    field.handleChange(event.target.value)
+                                  }
+                                />
+                              )}
+                            </form.Field>
+                            <Select
+                              value={row.state.value.type}
+                              onValueChange={(type) =>
+                                row.handleChange(
+                                  fieldOfType(
+                                    {
+                                      ...row.state.value,
+                                      required:
+                                        row.state.value.required ?? false,
+                                    },
+                                    type as CollectionFieldType,
+                                  ),
+                                )
+                              }
+                            >
+                              <SelectTrigger
+                                aria-label={`Field ${index + 1} type`}
+                                className='w-full'
+                              >
+                                <SelectValue />
+                              </SelectTrigger>
+                              <SelectContent>
+                                {Object.entries(fieldTypeLabels).map(
+                                  ([type, label]) => (
+                                    <SelectItem key={type} value={type}>
+                                      {label}
+                                    </SelectItem>
+                                  ),
+                                )}
+                              </SelectContent>
+                            </Select>
+                            <form.Field name={`fields[${index}].required`}>
+                              {(field) => (
+                                <div className='flex items-center gap-1.5'>
+                                  <Switch
+                                    id={`field-${listed.id}-required`}
+                                    checked={field.state.value}
+                                    onCheckedChange={field.handleChange}
+                                  />
+                                  <Label
+                                    htmlFor={`field-${listed.id}-required`}
+                                    className='text-xs font-normal text-muted-foreground'
+                                  >
+                                    Required
+                                  </Label>
+                                </div>
+                              )}
+                            </form.Field>
+                            <Button
+                              type='button'
+                              size='icon'
+                              variant='ghost'
+                              aria-label={`Remove field ${index + 1}`}
+                              className='cursor-pointer'
+                              // A collection keeps at least one field.
+                              disabled={fields.state.value.length === 1}
+                              onClick={() => fields.removeValue(index)}
+                            >
+                              <Trash2 />
+                            </Button>
+                            {row.state.value.type === 'choice' && (
                               <Input
-                                aria-label={`Field ${index + 1} name`}
-                                aria-invalid={
-                                  field.state.meta.errors.length > 0
-                                }
-                                value={field.state.value}
-                                maxLength={60}
+                                aria-label={`Field ${index + 1} options`}
+                                className='col-span-4'
+                                defaultValue={optionsText(
+                                  row.state.value.options,
+                                )}
+                                placeholder='Options, separated by commas'
                                 onChange={(event) =>
-                                  field.handleChange(event.target.value)
+                                  row.handleChange({
+                                    ...row.state.value,
+                                    type: 'choice',
+                                    options: parseOptions(event.target.value),
+                                  })
                                 }
                               />
                             )}
-                          </form.Field>
-                          <Select
-                            value={row.state.value.type}
-                            onValueChange={(type) =>
-                              row.handleChange(
-                                fieldOfType(
-                                  {
-                                    ...row.state.value,
-                                    required: row.state.value.required ?? false,
-                                  },
-                                  type as CollectionFieldType,
-                                ),
-                              )
-                            }
-                          >
-                            <SelectTrigger
-                              aria-label={`Field ${index + 1} type`}
-                              className='w-full'
-                            >
-                              <SelectValue />
-                            </SelectTrigger>
-                            <SelectContent>
-                              {Object.entries(fieldTypeLabels).map(
-                                ([type, label]) => (
-                                  <SelectItem key={type} value={type}>
-                                    {label}
-                                  </SelectItem>
-                                ),
-                              )}
-                            </SelectContent>
-                          </Select>
-                          <form.Field name={`fields[${index}].required`}>
-                            {(field) => (
-                              <div className='flex items-center gap-1.5'>
-                                <Switch
-                                  id={`field-${listed.id}-required`}
-                                  checked={field.state.value}
-                                  onCheckedChange={field.handleChange}
-                                />
-                                <Label
-                                  htmlFor={`field-${listed.id}-required`}
-                                  className='text-xs font-normal text-muted-foreground'
-                                >
-                                  Required
-                                </Label>
-                              </div>
-                            )}
-                          </form.Field>
-                          <Button
-                            type='button'
-                            size='icon'
-                            variant='ghost'
-                            aria-label={`Remove field ${index + 1}`}
-                            className='cursor-pointer'
-                            // A collection keeps at least one field.
-                            disabled={fields.state.value.length === 1}
-                            onClick={() => fields.removeValue(index)}
-                          >
-                            <Trash2 />
-                          </Button>
-                          {row.state.value.type === 'choice' && (
-                            <Input
-                              aria-label={`Field ${index + 1} options`}
-                              className='col-span-4'
-                              defaultValue={optionsText(
-                                row.state.value.options,
-                              )}
-                              placeholder='Options, separated by commas'
-                              onChange={(event) =>
-                                row.handleChange({
-                                  ...row.state.value,
-                                  type: 'choice',
-                                  options: parseOptions(event.target.value),
-                                })
-                              }
-                            />
-                          )}
-                        </li>
+                          </li>
+                        )}
+                      </form.Field>
+                    ))}
+                  </ul>
+                  {collection && (
+                    <form.Subscribe selector={(state) => state.isDirty}>
+                      {(dirty) => (
+                        <RemovedFields
+                          collection={collection}
+                          listed={fields.state.value.map((field) => field.id)}
+                          editing={dirty}
+                          full={
+                            fields.state.value.length >= maximumCollectionFields
+                          }
+                          onRestore={(field) => fields.pushValue(field)}
+                        />
                       )}
-                    </form.Field>
-                  ))}
-                </ul>
+                    </form.Subscribe>
+                  )}
+                </div>
                 <Button
                   type='button'
                   size='sm'
@@ -438,9 +528,15 @@ function CollectionForm({
               </fieldset>
             )}
           </form.Field>
+          {review && <FieldChangesReview preview={review.preview} />}
           {mutation.isError && (
             <p role='alert' className='text-sm text-destructive'>
               {errorMessage(mutation.error, 'Unable to save this collection.')}
+            </p>
+          )}
+          {preview.isError && (
+            <p role='alert' className='text-sm text-destructive'>
+              {errorMessage(preview.error, 'Unable to check these changes.')}
             </p>
           )}
           <DialogFooter className='gap-2 sm:justify-between'>
@@ -456,7 +552,7 @@ function CollectionForm({
                   disabled={pending}
                   className='cursor-pointer'
                 >
-                  {collection ? 'Save' : 'Create collection'}
+                  {submitLabel(collection, review)}
                 </Button>
               )}
             </form.Subscribe>

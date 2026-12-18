@@ -18,6 +18,10 @@ import {
 } from 'lucide-react';
 import { CollectionDialog } from '../../-components/data/collection-dialog';
 import { CollectionMenu } from '../../-components/data/collection-menu';
+import {
+  DataEnvironmentSwitch,
+  DevelopmentDataMenu,
+} from '../../-components/data/development-data';
 import { ItemPanel } from '../../-components/data/item-panel';
 import { ItemsTable } from '../../-components/data/items-table';
 import {
@@ -32,6 +36,10 @@ import {
 } from '../../-components/data/layout';
 import { DataSkeleton } from '../../-components/data/skeletons';
 import { useBackendPart } from '../../-hooks/backend-part';
+import {
+  useCanEditItems,
+  useItemEnvironment,
+} from '../../-hooks/item-environment';
 import { useProjectPermission } from '../../-hooks/project-access';
 import {
   collectionsQueryOptions,
@@ -65,7 +73,8 @@ function useShownCollection(collections: ProjectCollection[]) {
 /** One collection's items in a table, each opening its form. */
 function CollectionItems({ collection }: { collection: ProjectCollection }) {
   const canDesign = useProjectPermission('design');
-  const canEdit = useProjectPermission('content');
+  const environment = useItemEnvironment();
+  const canEdit = useCanEditItems(environment);
 
   return (
     <CollectionView aria-label={collection.name}>
@@ -73,6 +82,10 @@ function CollectionItems({ collection }: { collection: ProjectCollection }) {
         <CollectionTitle>{collection.name}</CollectionTitle>
         <CollectionAddress>/{collection.slug}</CollectionAddress>
         <CollectionActions>
+          <DataEnvironmentSwitch />
+          {environment === 'development' && (
+            <DevelopmentDataMenu collection={collection} />
+          )}
           {canDesign && (
             <Button asChild size='sm' variant='outline'>
               <Link

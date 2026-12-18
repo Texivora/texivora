@@ -29,9 +29,12 @@ export {
   collectionFieldType,
   collectionName,
   collectionSlug,
+  fieldValueSchema,
   freeSlug,
+  type ItemEnvironment,
   type ItemValue,
   type ItemValues,
+  itemEnvironment,
   itemReferences,
   itemSlugBase,
   itemTitle,
@@ -42,6 +45,8 @@ export {
   maximumItemValuesSize,
   missingRequiredFields,
   readItemValues,
+  sampleItemCount,
+  sampleItemValues,
   storedCollectionFields,
 } from './collections';
 export {
@@ -79,6 +84,18 @@ export {
   ThemeTokenInUseError,
   ThemeTokenMissingError,
 } from './errors';
+export {
+  changedFields,
+  convertItemValue,
+  maximumRetiredFields,
+  newlyRequiredFields,
+  type RetiredCollectionField,
+  type RetiredCollectionFields,
+  retiredCollectionField,
+  retiredCollectionFields,
+  retiredValues,
+  retireFields,
+} from './field-changes';
 export type { PageAppearance } from './page-appearance';
 export {
   pageAppearance,
