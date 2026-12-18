@@ -1,5 +1,10 @@
 import { getRouteApi } from '@tanstack/react-router';
-import { type PageDocument, type PageNode, treeOrder } from '@texivora/kernel';
+import {
+  builtinState,
+  type PageDocument,
+  type PageNode,
+  treeOrder,
+} from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
   DropdownMenu,
@@ -12,6 +17,7 @@ import {
   DropdownMenuTrigger,
 } from '@texivora/ui/components/dropdown-menu';
 import { Layers2 } from 'lucide-react';
+import { stateChoiceKey, stateLabels } from '../../../-utils/state-overrides';
 import { useStatePreview } from './preview';
 
 const pageRoute = getRouteApi(
@@ -27,15 +33,34 @@ export function stateOwnerName(node: PageNode) {
   return node.parentId === null ? 'Page' : `${node.type} element`;
 }
 
+/** What the chosen state of an element is called. */
+function stateName(owner: PageNode, key: string) {
+  if (key === 'ready') {
+    return 'Ready';
+  }
+
+  const design = owner.states?.find(
+    (state) => state.id === key || state.kind === key,
+  );
+  const automatic = builtinState.safeParse(key);
+
+  if (design) {
+    return design.name;
+  }
+
+  return automatic.success ? stateLabels[automatic.data] : undefined;
+}
+
 /**
- * Chooses which state the canvas shows: Automatic follows development data,
- * and choosing an element's state shows it and edits its design.
+ * Says which state the canvas shows, beside the page name: Automatic follows
+ * development data, and choosing an element's state shows it and edits its
+ * design, as its action bar does.
  */
 export function StateSwitcher({ document }: { document: PageDocument }) {
   const navigate = pageRoute.useNavigate();
   const preview = useStatePreview();
   const owners = treeOrder(document.nodes).filter(
-    (node) => (node.states?.length ?? 0) > 0,
+    (node) => (node.states?.length ?? 0) > 0 || node.id === preview?.owner,
   );
 
   if (owners.length === 0) {
@@ -43,8 +68,10 @@ export function StateSwitcher({ document }: { document: PageDocument }) {
   }
 
   const owner = owners.find((node) => node.id === preview?.owner);
-  const chosen = owner?.states?.find((item) => item.id === preview?.state);
-  const label = preview?.state === 'ready' && owner ? 'Ready' : chosen?.name;
+  const key =
+    owner && preview ? stateChoiceKey(owner.states ?? [], preview.state) : '';
+  const name = owner ? stateName(owner, key) : undefined;
+  const label = owner && name ? `${stateOwnerName(owner)}: ${name}` : undefined;
 
   return (
     <DropdownMenu>
@@ -57,12 +84,12 @@ export function StateSwitcher({ document }: { document: PageDocument }) {
           className='ml-1 shrink-0'
         >
           <Layers2 />
-          <span className='max-w-32 truncate'>{label ?? 'Automatic'}</span>
+          <span className='max-w-40 truncate'>{label ?? 'Automatic'}</span>
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent align='start'>
         <DropdownMenuRadioGroup
-          value={label && preview ? `${preview.owner}/${preview.state}` : ''}
+          value={label && owner ? `${owner.id}/${key}` : ''}
           onValueChange={(value) => {
             const [stateOwner, state] = value.split('/');
 
@@ -78,23 +105,37 @@ export function StateSwitcher({ document }: { document: PageDocument }) {
           }}
         >
           <DropdownMenuRadioItem value=''>Automatic</DropdownMenuRadioItem>
-          {owners.map((node) => (
-            <DropdownMenuGroup key={node.id}>
-              <DropdownMenuSeparator />
-              <DropdownMenuLabel>{stateOwnerName(node)}</DropdownMenuLabel>
-              <DropdownMenuRadioItem value={`${node.id}/ready`}>
-                Ready
-              </DropdownMenuRadioItem>
-              {node.states?.map((item) => (
-                <DropdownMenuRadioItem
-                  key={item.id}
-                  value={`${node.id}/${item.id}`}
-                >
-                  {item.name}
+          {owners.map((node) => {
+            const keys = (node.states ?? []).map((item) =>
+              stateChoiceKey(node.states ?? [], item.id),
+            );
+
+            if (
+              node.id === owner?.id &&
+              key !== 'ready' &&
+              !keys.includes(key)
+            ) {
+              keys.push(key);
+            }
+
+            return (
+              <DropdownMenuGroup key={node.id}>
+                <DropdownMenuSeparator />
+                <DropdownMenuLabel>{stateOwnerName(node)}</DropdownMenuLabel>
+                <DropdownMenuRadioItem value={`${node.id}/ready`}>
+                  Ready
                 </DropdownMenuRadioItem>
-              ))}
-            </DropdownMenuGroup>
-          ))}
+                {keys.map((item) => (
+                  <DropdownMenuRadioItem
+                    key={item}
+                    value={`${node.id}/${item}`}
+                  >
+                    {stateName(node, item)}
+                  </DropdownMenuRadioItem>
+                ))}
+              </DropdownMenuGroup>
+            );
+          })}
         </DropdownMenuRadioGroup>
       </DropdownMenuContent>
     </DropdownMenu>

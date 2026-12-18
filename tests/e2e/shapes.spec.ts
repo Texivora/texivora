@@ -38,7 +38,8 @@ test('combines shapes into one outline and splits them again', async ({
   const scale = rootBox.width / (await pageWidth(root));
   await page.mouse.click(rootBox.x + 80 * scale, rootBox.y + 120 * scale);
   await page.keyboard.down('Shift');
-  await page.mouse.click(rootBox.x + 290 * scale, rootBox.y + 120 * scale);
+  // Clicked beside the rectangle, clear of its action bar.
+  await page.mouse.click(rootBox.x + 267 * scale, rootBox.y + 120 * scale);
   await page.keyboard.up('Shift');
   await expect(
     page.getByRole('heading', { name: '2 elements selected' }),

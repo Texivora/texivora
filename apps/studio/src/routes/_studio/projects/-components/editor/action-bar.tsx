@@ -29,7 +29,6 @@ import {
   TextQuote,
   Unlink,
 } from 'lucide-react';
-import type { ComponentProps } from 'react';
 import { z } from 'zod';
 import { notify } from '../../../-utils/notify';
 import { useLinkableVariables } from '../../-hooks/linkable-variables';
@@ -38,18 +37,21 @@ import {
   templateParts,
   unlinkTemplate,
 } from '../../-utils/text-template';
+import { BarButton } from './bar-button';
 import { useTextCaret } from './canvas/caret';
 import { useLinkedValue, useValueWords } from './canvas/data';
 import { ValueDisplayInput } from './links/display';
 import { VariablePicker } from './links/variable-picker';
+import { ElementStatesMenu } from './states/menu';
+import { usePageSource } from './states/source';
 
 /** The element's box on the screen, read again as the canvas moves. */
 type Measurable = { getBoundingClientRect: () => DOMRect };
 
 /**
  * A narrow bar to the right of the selected element on the canvas, for what it shows
- * from data: values in a text, an image and its description, and the rows a
- * container repeats for. It follows the element as the canvas scrolls,
+ * from data: values in a text, an image and its description, the rows a
+ * container repeats for, and its states. It follows the element as the canvas scrolls,
  * zooms and the element moves, and never takes focus from the canvas.
  */
 export function ElementActionBar({
@@ -63,11 +65,15 @@ export function ElementActionBar({
 }) {
   const caret = useTextCaret();
   const words = useValueWords();
+  const stated = usePageSource() !== null;
+  const root = node.parentId === null;
   const worded =
-    node.type === 'text' ||
-    (node.type === 'rectangle' && !node.isGroup && !node.operation);
+    !root &&
+    (node.type === 'text' ||
+      (node.type === 'rectangle' && !node.isGroup && !node.operation));
+  const image = !root && node.type === 'image';
 
-  if (node.parentId === null || (!worded && node.type !== 'image')) {
+  if (!worded && !image && !stated) {
     return null;
   }
 
@@ -113,10 +119,10 @@ export function ElementActionBar({
             </BarButton>
           </VariablePicker>
         )}
-        {node.type === 'rectangle' && !node.isGroup && !node.operation && (
+        {worded && node.type === 'rectangle' && (
           <ListSelect node={node} onChange={onChange} />
         )}
-        {node.type === 'image' && (
+        {image && node.type === 'image' && (
           <>
             <VariablePicker
               label='Link image'
@@ -173,6 +179,7 @@ export function ElementActionBar({
             <Unlink />
           </BarButton>
         )}
+        <ElementStatesMenu node={node} />
       </PopoverContent>
     </Popover>
   );
@@ -217,31 +224,6 @@ function DescriptionFormat({
 
 /** The ID an image's linked value holds, kept when it is unlinked. */
 const assetId = z.uuid();
-
-/** One icon of the bar, named by its tooltip; filled while it links data. */
-function BarButton({
-  label,
-  active = false,
-  children,
-  ...props
-}: ComponentProps<typeof Button> & { label: string; active?: boolean }) {
-  return (
-    <Tooltip>
-      <TooltipTrigger asChild>
-        <Button
-          type='button'
-          size='icon-xs'
-          variant={active ? 'secondary' : 'ghost'}
-          aria-label={label}
-          {...props}
-        >
-          {children}
-        </Button>
-      </TooltipTrigger>
-      <TooltipContent side='right'>{label}</TooltipContent>
-    </Tooltip>
-  );
-}
 
 /** Until components can be filled, a container repeats for a list's rows. */
 function ListSelect({

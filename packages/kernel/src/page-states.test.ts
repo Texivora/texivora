@@ -1,5 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
 import {
+  elementStateKinds,
+  nodeLoader,
   removeElementState,
   resolvePageStates,
   resolveStateNode,
@@ -101,7 +103,8 @@ describe('page states', () => {
     expect(resolveStateNode(page, page.nodes[2]!, forced).hidden).toBe(true);
     const removed = removeElementState(page, 'card', 'archived');
     expect(currentPageDocument.safeParse(removed).success).toBe(true);
-    expect(removed.nodes[2]!.showIn).toBeUndefined();
+    // Shown only in the removed state, the title goes with it.
+    expect(removed.nodes.map((node) => node.id)).not.toContain('title');
   });
 
   it('finds loading before empty, and marks built-in states without a design', () => {
@@ -136,17 +139,131 @@ describe('page states', () => {
     });
   });
 
+  it('offers the built-in states that fit what an element shows', () => {
+    const page = design();
+    page.nodes[2] = {
+      ...page.nodes[2]!,
+      links: { text: [{ variable, column: 'title' }] },
+    } as PageDocument['nodes'][number];
+
+    expect(elementStateKinds(page, page.nodes[0]!, () => 'one')).toEqual([
+      'loading',
+      'error',
+      'notFound',
+    ]);
+    expect(elementStateKinds(page, page.nodes[1]!, () => 'list')).toEqual([
+      'loading',
+      'error',
+    ]);
+    expect(
+      elementStateKinds(design(), design().nodes[1]!, () => 'one'),
+    ).toEqual([]);
+
+    page.nodes[1] = {
+      ...page.nodes[1]!,
+      links: { list: { variable } },
+      states: [{ id: 'gone', kind: 'notFound', name: 'Not found' }],
+    } as PageDocument['nodes'][number];
+    expect(elementStateKinds(page, page.nodes[1]!, () => 'list')).toEqual([
+      'loading',
+      'error',
+      'notFound',
+      'empty',
+    ]);
+  });
+
+  it('shows a built-in state chosen by its kind, designed or not', () => {
+    const page = design();
+    const automatic = resolvePageStates(
+      page,
+      new Map(),
+      {},
+      { owner: 'card', state: 'loading' },
+    );
+    expect(automatic.active.get('card')).toEqual({
+      id: 'loading',
+      kind: 'loading',
+      designed: false,
+    });
+
+    page.nodes[1] = {
+      ...page.nodes[1]!,
+      states: [{ id: 'waiting', kind: 'loading', name: 'Loading' }],
+    };
+    expect(
+      resolvePageStates(
+        page,
+        new Map(),
+        {},
+        { owner: 'card', state: 'loading' },
+      ).active.get('card'),
+    ).toEqual({ id: 'waiting', kind: 'loading', designed: true });
+  });
+
+  it('shows a container’s Loading design while its contents load, in place of theirs', () => {
+    const page = design();
+    page.nodes[2] = {
+      ...page.nodes[2]!,
+      links: { text: [{ variable, column: 'title' }] },
+    } as PageDocument['nodes'][number];
+    const loading = new Map<string, StateData>([
+      [variable, { status: 'loading', shape: 'one', columns: [], rows: [] }],
+    ]);
+
+    // Without a design, only the linked text loads.
+    let states = resolvePageStates(page, loading);
+    expect(states.active.get('card')?.kind).not.toBe('loading');
+    expect(states.active.get('title')).toMatchObject({
+      kind: 'loading',
+      designed: false,
+    });
+
+    page.nodes[1] = {
+      ...page.nodes[1]!,
+      states: [{ id: 'waiting', kind: 'loading', name: 'Loading' }],
+    };
+    states = resolvePageStates(page, loading);
+    expect(states.active.get('card')).toEqual({
+      id: 'waiting',
+      kind: 'loading',
+      designed: true,
+    });
+    expect(states.active.get('title')?.kind).toBe('ready');
+  });
+
+  it('takes the nearest loader, and a skeleton when none is chosen', () => {
+    const page = design();
+    expect(nodeLoader(page, page.nodes[2]!)).toEqual({ type: 'skeleton' });
+
+    page.nodes[0] = {
+      ...page.nodes[0]!,
+      loader: { type: 'indicator', icon: 'spinner' },
+    };
+    expect(nodeLoader(page, page.nodes[2]!)).toEqual({
+      type: 'indicator',
+      icon: 'spinner',
+    });
+
+    page.nodes[1] = { ...page.nodes[1]!, loader: { type: 'skeleton' } };
+    expect(nodeLoader(page, page.nodes[2]!)).toEqual({ type: 'skeleton' });
+    expect(currentPageDocument.safeParse(page).success).toBe(true);
+    expect(pageDocument.parse({ ...page, version: 11 }).version).toBe(12);
+  });
+
   it('removes a state with its overrides and leaves no empty fields behind', () => {
     const page = design();
     page.nodes[2] = {
       ...page.nodes[2]!,
       stateOverrides: { archived: { hidden: true } },
-      showIn: { owner: 'card', states: ['archived'] },
+      showIn: { owner: 'card', states: ['archived', 'ready'] },
     };
     const removed = removeElementState(page, 'card', 'archived');
     expect(removed.nodes[1]).not.toHaveProperty('states');
     expect(removed.nodes[2]).not.toHaveProperty('stateOverrides');
-    expect(removed.nodes[2]).not.toHaveProperty('showIn');
+    expect(removed.nodes[2]!.showIn).toEqual({
+      owner: 'card',
+      states: ['ready'],
+    });
   });
 
   it('chooses the first matching custom state, evaluated per list row', () => {
@@ -240,7 +357,7 @@ describe('page states', () => {
     };
     expect(currentPageDocument.safeParse(duplicate).success).toBe(false);
     const old = { ...createPageDocument(), version: 10 };
-    expect(pageDocument.parse(old).version).toBe(11);
+    expect(pageDocument.parse(old).version).toBe(12);
   });
 
   it('keeps missing links as placeholders and gives error boundaries stable priority', () => {

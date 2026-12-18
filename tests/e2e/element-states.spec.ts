@@ -19,9 +19,6 @@ test('a custom state is designed on its own, and Automatic follows its condition
   );
   const workspace = await createWorkspace(page, 'States workspace');
   await createApplication(page, workspace, 'Stateful page');
-  const inspector = page.getByRole('complementary', {
-    name: 'Element inspector',
-  });
   const canvas = page.getByLabel('Page canvas', { exact: true });
   const switcher = page.getByRole('button', {
     name: 'Element state',
@@ -30,24 +27,40 @@ test('a custom state is designed on its own, and Automatic follows its condition
 
   // The page starts with no states, so there is nothing to switch.
   await expect(switcher).toHaveCount(0);
-  await inspector.getByRole('combobox', { name: 'Add state' }).click();
-  await page.getByRole('option', { name: 'Custom state', exact: true }).click();
-  const name = inspector.getByLabel('Name of Custom state state');
+  // States are in the selected element's action bar.
+  await canvas.locator('[data-element-id="root"]').click({
+    position: { x: 10, y: 10 },
+  });
+  await page
+    .getByRole('toolbar', { name: 'Element actions', exact: true })
+    .getByRole('button', { name: 'States', exact: true })
+    .click();
+  const states = page.getByRole('dialog', { name: 'States', exact: true });
+  // Without data, the page has only Ready.
+  await expect(states.getByRole('option')).toHaveText(['Ready']);
+  await states.getByRole('button', { name: 'Add state…', exact: true }).click();
+  const name = states.getByLabel('State name', { exact: true });
   await name.fill('Signed in');
   await name.blur();
-  await inspector
-    .getByRole('button', { name: 'Design Signed in', exact: true })
-    .click();
-  await expect(switcher).toContainText('Signed in');
+  await expect(switcher).toContainText('Page: Signed in');
+  await expect(
+    states.getByRole('option', { name: /^Signed in/ }),
+  ).toHaveAttribute('aria-selected', 'true');
+  await page.keyboard.press('Escape');
 
   // Added while designing the state, it shows only in that state.
   await placeElement(page, 'Text', 50, 60, 300, 70);
   await page.getByLabel('Text content', { exact: true }).fill('Welcome back');
   const welcome = canvas.getByText('Welcome back', { exact: true });
   await expect(welcome).toBeVisible();
-  await expect(
-    inspector.getByRole('combobox', { name: 'Show in' }),
-  ).toContainText('Page: Signed in');
+  await page
+    .getByRole('toolbar', { name: 'Element actions', exact: true })
+    .getByRole('button', { name: 'States', exact: true })
+    .click();
+  await expect(states.getByRole('combobox', { name: 'Show in' })).toContainText(
+    'Page: Signed in',
+  );
+  await page.keyboard.press('Escape');
 
   // Its condition starts false, so Automatic shows the page without it.
   await switcher.click();

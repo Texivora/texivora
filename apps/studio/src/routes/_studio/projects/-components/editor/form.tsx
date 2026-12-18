@@ -9,6 +9,7 @@ import {
 } from '@tanstack/react-router';
 import {
   adapts,
+  builtinState,
   cascadesFrom,
   currentPageDocument,
   type PageConversionNote,
@@ -125,6 +126,7 @@ import {
 import { previewDocument, sizeClassLabels } from '../../-utils/size-preview';
 import { splitSearch } from '../../-utils/split';
 import {
+  editInAutomaticState,
   editInElementState,
   previewElementState,
 } from '../../-utils/state-overrides';
@@ -154,8 +156,8 @@ import {
 import { PageSwitcher } from './page-switcher';
 import { SelectionInspector } from './selection';
 import { Shortcut } from './shortcut';
-import { ElementStates } from './states/inspector';
 import { useStatePreview } from './states/preview';
+import { PageSourceContext } from './states/source';
 import { StateSwitcher } from './states/switcher';
 import { ToolButton } from './tool-button';
 import { EditorToolbar } from './toolbar';
@@ -397,11 +399,29 @@ export function PageEditorForm({
   );
   const statePreview = useStatePreview();
   // Designing an element's state edits its overrides; Ready edits the page.
+  // A built-in state is chosen by its kind, and has a design once edited.
   // A state undone or removed since it was chosen is no longer designed.
-  const designedState = source.nodes
-    .find((node) => node.id === statePreview?.owner)
-    ?.states?.find((state) => state.id === statePreview?.state);
-  const designing = designedState ? statePreview : undefined;
+  const stateOwner = source.nodes.find(
+    (node) => node.id === statePreview?.owner,
+  );
+  const designedState = stateOwner?.states?.find(
+    (state) =>
+      state.id === statePreview?.state || state.kind === statePreview?.state,
+  );
+  const designing = useMemo(
+    () =>
+      designedState && stateOwner
+        ? { owner: stateOwner.id, state: designedState.id }
+        : undefined,
+    [designedState, stateOwner],
+  );
+  // Choosing a built-in state with no design shows it automatically; the
+  // first edit gives it a design.
+  const automatic = builtinState.safeParse(statePreview?.state);
+  const undesigned =
+    stateOwner && automatic.success && !designedState
+      ? { owner: stateOwner, kind: automatic.data }
+      : undefined;
   // The page as it looks in the size class and state being edited.
   // Everything edits this, and update writes the changes back to the source.
   const document = useMemo(
@@ -439,24 +459,39 @@ export function PageEditorForm({
     setPageHistory(draftKey, next);
   }
 
+  /**
+   * Writes an edit into the state being designed, giving a state shown
+   * automatically its design first, or else into the size class.
+   */
+  function writeEdit(edited: PageDocument) {
+    if (undesigned) {
+      return editInAutomaticState(
+        source,
+        sized,
+        document,
+        edited,
+        undesigned.owner,
+        undesigned.kind,
+      );
+    }
+
+    if (designing) {
+      return editInElementState(source, sized, document, edited, designing);
+    }
+
+    return editInSizeClass(
+      source,
+      document,
+      edited,
+      sizes.size,
+      sizes.base,
+      sizes.theme,
+    );
+  }
+
   /** Applies a change made to the page as this size class shows it. */
   function update(value: PageDocument) {
-    const written = designing
-      ? editInElementState(
-          source,
-          sized,
-          document,
-          fitCombinedShapes(value),
-          designing,
-        )
-      : editInSizeClass(
-          source,
-          document,
-          fitCombinedShapes(value),
-          sizes.size,
-          sizes.base,
-          sizes.theme,
-        );
+    const written = writeEdit(fitCombinedShapes(value));
 
     if (!written.document) {
       setError(written.error);
@@ -1132,16 +1167,6 @@ export function PageEditorForm({
     arrangeable,
     onAction: action,
     onPageChange: (next) => update(next),
-    // States belong to the element in every size class and state, so they
-    // change the saved page directly.
-    states: sourceSelected && (
-      <ElementStates
-        key={`states-${sourceSelected.id}`}
-        node={sourceSelected}
-        document={source}
-        onChange={commit}
-      />
-    ),
     onChange: (node) => update(resizeCombinedShape(document, node)),
     onLayoutDirection: (direction) =>
       update(
@@ -1453,84 +1478,87 @@ export function PageEditorForm({
                 } as CSSProperties
               }
             >
-              <VariableQueryWorkbench docked={!tabbed}>
-                <CanvasBoundary
-                  document={document}
-                  scope={formId}
-                  onChangeDocument={(next) => update(next)}
-                >
-                  <EditorViews
-                    partId={initialPage.partId}
-                    pageId={initialPage.id}
-                    mode={canvasMode}
-                    zoom={zoom}
-                    onFocusPage={onFocusPage}
-                    onMode={onCanvasMode}
-                    onZoom={onZoom}
-                    tool={tool}
+              {/* States and loaders change the saved page directly. */}
+              <PageSourceContext value={{ document: source, commit }}>
+                <VariableQueryWorkbench docked={!tabbed}>
+                  <CanvasBoundary
+                    document={document}
+                    scope={formId}
+                    onChangeDocument={(next) => update(next)}
                   >
-                    <PageCanvas
-                      document={document}
-                      contextMenu={canvasMode !== 'overview'}
-                      scope={formId}
-                      surfaceRef={surfaceRef}
-                      selectedId={selected.id}
-                      selectedIds={selection}
-                      onSelection={onSelection}
-                      onAction={action}
-                      onChangeDocument={(next) => update(next)}
-                      preview={preview || disabled}
+                    <EditorViews
+                      partId={initialPage.partId}
+                      pageId={initialPage.id}
+                      mode={canvasMode}
+                      zoom={zoom}
+                      onFocusPage={onFocusPage}
+                      onMode={onCanvasMode}
+                      onZoom={onZoom}
                       tool={tool}
-                      onCreate={add}
-                      onDropImages={
-                        document.nodes.length < 100
-                          ? (drop, images) => void dropImages(drop, images)
-                          : undefined
-                      }
-                      onChange={(node) => controls.onChange(node)}
-                      onSelect={disabled ? () => undefined : select}
-                      onFollow={(pageId) =>
-                        void tabs.navigate(
-                          router.buildLocation({
-                            to: '/projects/$projectId/apps/$partId/pages/$pageId',
-                            params: {
-                              projectId: initialPage.applicationId,
-                              partId: initialPage.partId,
-                              pageId,
-                            },
-                            // The link opens in this pane, so a split stays.
-                            search: (previous) => ({
-                              ...splitSearch.parse(previous),
-                              view: 'preview',
-                            }),
-                          }).href,
-                        )
-                      }
+                    >
+                      <PageCanvas
+                        document={document}
+                        contextMenu={canvasMode !== 'overview'}
+                        scope={formId}
+                        surfaceRef={surfaceRef}
+                        selectedId={selected.id}
+                        selectedIds={selection}
+                        onSelection={onSelection}
+                        onAction={action}
+                        onChangeDocument={(next) => update(next)}
+                        preview={preview || disabled}
+                        tool={tool}
+                        onCreate={add}
+                        onDropImages={
+                          document.nodes.length < 100
+                            ? (drop, images) => void dropImages(drop, images)
+                            : undefined
+                        }
+                        onChange={(node) => controls.onChange(node)}
+                        onSelect={disabled ? () => undefined : select}
+                        onFollow={(pageId) =>
+                          void tabs.navigate(
+                            router.buildLocation({
+                              to: '/projects/$projectId/apps/$partId/pages/$pageId',
+                              params: {
+                                projectId: initialPage.applicationId,
+                                partId: initialPage.partId,
+                                pageId,
+                              },
+                              // The link opens in this pane, so a split stays.
+                              search: (previous) => ({
+                                ...splitSearch.parse(previous),
+                                view: 'preview',
+                              }),
+                            }).href,
+                          )
+                        }
+                      />
+                    </EditorViews>
+                    <EditorToolbar
+                      onImage={placeImage}
+                      disabled={disabled}
+                      full={document.nodes.length >= 100}
+                      preview={previewView}
+                      tool={tool}
+                      onTool={setTool}
+                      onPreview={onPreview}
+                      onInspector={toggleInspector}
                     />
-                  </EditorViews>
-                  <EditorToolbar
-                    onImage={placeImage}
-                    disabled={disabled}
-                    full={document.nodes.length >= 100}
-                    preview={previewView}
-                    tool={tool}
-                    onTool={setTool}
-                    onPreview={onPreview}
-                    onInspector={toggleInspector}
-                  />
-                  {!preview && visibleInspector !== 'open' && (
-                    <InspectorWidget
-                      {...controls}
-                      selectionCount={selection.length}
-                      combinable={canCombine(document, selection)}
-                      onAction={action}
-                      open={visibleInspector === 'floating'}
-                      onOpenChange={onQuickInspector}
-                      onExpand={toggleInspector}
-                    />
-                  )}
-                </CanvasBoundary>
-              </VariableQueryWorkbench>
+                    {!preview && visibleInspector !== 'open' && (
+                      <InspectorWidget
+                        {...controls}
+                        selectionCount={selection.length}
+                        combinable={canCombine(document, selection)}
+                        onAction={action}
+                        open={visibleInspector === 'floating'}
+                        onOpenChange={onQuickInspector}
+                        onExpand={toggleInspector}
+                      />
+                    )}
+                  </CanvasBoundary>
+                </VariableQueryWorkbench>
+              </PageSourceContext>
               <div
                 aria-hidden={visibleInspector !== 'open' || preview}
                 inert={visibleInspector !== 'open' || preview}

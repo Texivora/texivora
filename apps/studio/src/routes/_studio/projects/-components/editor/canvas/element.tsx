@@ -1,4 +1,9 @@
-import type { PageDocument, PageNode } from '@texivora/kernel';
+import {
+  type LoaderIcon,
+  nodeLoader,
+  type PageDocument,
+  type PageNode,
+} from '@texivora/kernel';
 import {
   actionHref,
   childrenStyle,
@@ -27,6 +32,7 @@ import type { CanvasDraft } from './gestures';
 import { ResizeHandles } from './handles';
 import { CanvasImage } from './image';
 import { LinkedWords } from './linked-words';
+import { loaderIcons } from './loader-icons';
 import { RotateHandle } from './rotate-handle';
 import { SpacingOverlay } from './spacing-overlay';
 import { TextEditor } from './text-editor';
@@ -63,8 +69,11 @@ export function CanvasElement(props: {
   // The element as the state it is in draws it.
   const { node: stated, state } = useElementState(node);
   const shown = useShownNode(stated);
-  // Undesigned loading draws the element and its contents as a skeleton.
+  // Undesigned loading draws the element and its contents as a skeleton,
+  // or hides them behind the loading indicator it or a parent chose.
   const loading = state?.kind === 'loading' && !state.designed;
+  const loader = loading ? nodeLoader(model, node) : undefined;
+  const indicator = loader?.type === 'indicator' ? loader.icon : undefined;
   const skeleton = useInLoading() || loading;
   const empty = state?.kind === 'empty' && !state.designed;
   const text =
@@ -73,7 +82,10 @@ export function CanvasElement(props: {
     node.type === 'rectangle' && canRepeatList(model, node)
       ? node.links?.list
       : undefined;
-  const rows = useListRows(list);
+  // In its Empty state, designed or not, a list shows its template once,
+  // without a row's values, as when its query returns none.
+  const emptied = list !== undefined && state?.kind === 'empty';
+  const rows = useListRows(emptied ? undefined : list);
   const copy = props.copy === true;
   const { sourceRef, targetRef, dragging, over, line } = useElementDrag({
     ...props,
@@ -201,7 +213,7 @@ export function CanvasElement(props: {
         hiddenPart && 'pointer-events-none outline-none',
         preview && part && 'invisible',
         selected && 'outline-2 outline-primary',
-        loading && 'animate-pulse',
+        loading && !indicator && 'animate-pulse',
         dragging && 'opacity-30',
         over && 'ring-2 ring-primary',
         // Elements without an action let clicks reach an ancestor's action.
@@ -273,6 +285,7 @@ export function CanvasElement(props: {
             following && 'pointer-events-none',
             // An empty list without a design shows its template row dimmed.
             empty && 'opacity-50',
+            indicator && 'invisible',
           )}
           style={childrenStyle(
             stated.type === 'rectangle' ? stated : node,
@@ -285,9 +298,17 @@ export function CanvasElement(props: {
             </span>
           )}
           <CanvasLoading loading={loading}>
-            {children.map((child) => (
-              <CanvasElement key={child.id} {...props} node={child} />
-            ))}
+            {emptied ? (
+              <CanvasRow variable={list.variable} index={-1}>
+                {children.map((child) => (
+                  <CanvasElement key={child.id} {...props} node={child} />
+                ))}
+              </CanvasRow>
+            ) : (
+              children.map((child) => (
+                <CanvasElement key={child.id} {...props} node={child} />
+              ))
+            )}
           </CanvasLoading>
           {/* A list's contents are its first row; each later row is a copy. */}
           {list &&
@@ -337,7 +358,13 @@ export function CanvasElement(props: {
           )}
         </div>
       ) : node.type === 'image' && skeleton ? (
-        <div data-skeleton className='size-full rounded-sm bg-muted' />
+        <div
+          data-skeleton
+          className={cn(
+            'size-full rounded-sm bg-muted',
+            indicator && 'invisible',
+          )}
+        />
       ) : node.type === 'image' ? (
         <CanvasImage node={shown.type === 'image' ? shown : node} />
       ) : node.type === 'text' && props.editingId === node.id ? (
@@ -346,7 +373,7 @@ export function CanvasElement(props: {
           onDone={(next) => props.onEditDone?.(node, next)}
         />
       ) : node.type === 'text' && skeleton ? (
-        <SkeletonText />
+        <SkeletonText hidden={indicator !== undefined} />
       ) : (
         node.type === 'text' &&
         (node.variant === 'heading' ? (
@@ -366,6 +393,15 @@ export function CanvasElement(props: {
           </p>
         ))
       )}
+      {indicator && <LoadingIndicator icon={indicator} />}
+      {empty && (
+        <div
+          data-empty-message
+          className='pointer-events-none absolute inset-0 flex items-center justify-center p-2 text-center text-xs text-muted-foreground'
+        >
+          Nothing to show yet
+        </div>
+      )}
       {selected &&
         !isRoot &&
         tool === 'select' &&
@@ -381,12 +417,31 @@ export function CanvasElement(props: {
   );
 }
 
-/** A line of text that has not loaded yet. */
-function SkeletonText() {
+/** A line of text that has not loaded yet, kept for its size when hidden. */
+function SkeletonText({ hidden = false }: { hidden?: boolean }) {
   return (
     <span
       data-skeleton
-      className='pointer-events-none inline-block h-[0.8em] w-full max-w-48 rounded-sm bg-muted align-middle'
+      className={cn(
+        'pointer-events-none inline-block h-[0.8em] w-full max-w-48 rounded-sm bg-muted align-middle',
+        hidden && 'invisible',
+      )}
     />
+  );
+}
+
+/** The icon an element chose to show, centered, while its data loads. */
+function LoadingIndicator({ icon }: { icon: LoaderIcon }) {
+  const { icon: Icon, label, spins } = loaderIcons[icon];
+
+  return (
+    <div
+      role='status'
+      aria-label={`Loading: ${label}`}
+      data-loading-indicator={icon}
+      className='pointer-events-none absolute inset-0 flex items-center justify-center text-muted-foreground'
+    >
+      <Icon className={cn('size-5', spins && 'animate-spin')} />
+    </div>
   );
 }
