@@ -28,6 +28,11 @@ const partQueries = defineQuery<ProjectPart>()({
   },
 });
 
+/** The project's open Backend, which holds its collections. */
+export function backendPart<TPart extends ProjectPart>(parts: TPart[]) {
+  return parts.find((part) => part.kind === 'backend' && !part.archived);
+}
+
 /** The project's open Web app, which holds the pages its site publishes. */
 export function webApp(parts: ProjectPart[]) {
   return partQueries.on(parts)('first where open and kind is web');

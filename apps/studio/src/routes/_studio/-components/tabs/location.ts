@@ -11,20 +11,31 @@ export type TabResource =
   | { kind: 'app'; projectId: string; partId: string }
   | { kind: 'theme'; projectId: string }
   | { kind: 'assets'; projectId: string }
+  | {
+      kind: 'data';
+      projectId: string;
+      /** The collection shown, if one was chosen. */
+      collectionId?: string | undefined;
+    }
   | { kind: 'project'; projectId: string }
   | { kind: 'workspace'; workspaceId: string }
   | { kind: 'workspaces' }
   | { kind: 'projects' };
 
 const projectPath =
-  /^\/projects\/([0-9a-f-]{36})(?:\/apps\/([^/?#]+)(?:\/(?:pages\/([^/?#]+)|(releases)))?|\/(theme|assets))?(?:[/?#]|$)/;
+  /^\/projects\/([0-9a-f-]{36})(?:\/apps\/([^/?#]+)(?:\/(?:pages\/([^/?#]+)|(releases)))?|\/(theme|assets|data)(?:\/([^/?#]+))?)?(?:[/?#]|$)/;
 const workspacePath = /^\/workspaces\/([0-9a-f-]{36})(?:[/?#]|$)/;
 
 export function tabResource(href: string): TabResource {
   const project = projectPath.exec(href);
 
   if (project) {
-    const [, projectId = '', partId, pageId, releases, screen] = project;
+    const [, projectId = '', partId, pageId, releases, screen, collectionId] =
+      project;
+
+    if (screen === 'data') {
+      return { kind: 'data', projectId, collectionId };
+    }
 
     if (screen === 'theme' || screen === 'assets') {
       return { kind: screen, projectId };
@@ -60,7 +71,8 @@ export function tabResource(href: string): TabResource {
 
 /**
  * Identifies a resource, so two links to it count once. The Releases list
- * and each release are separate resources; filters are not part of it.
+ * and each release are separate resources, as are the Data screen and each
+ * collection; filters and an open item are not part of it.
  */
 export function resourceKey(href: string) {
   return JSON.stringify(tabResource(href));

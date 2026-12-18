@@ -134,6 +134,46 @@ describe('project roles', () => {
     }
   });
 
+  it('lets content editors list the pages items link to, and only those of the project', async () => {
+    const { ids, workspace, project } = await fixture();
+    const about = await createPages(db, ids.owner).createPage(
+      project.id,
+      project.id,
+      'About',
+    );
+    const other = await createProjects(db, ids.owner).createProject(
+      workspace.id,
+      { name: 'Other', description: '', start: 'web-app-with-backend' },
+    );
+    await createPages(db, ids.owner).createPage(
+      other.id,
+      other.id,
+      'Elsewhere',
+    );
+
+    for (const role of ['owner', 'designer', 'editor'] as const) {
+      const targets = await createPages(db, ids[role]).listLinkTargets(
+        project.id,
+      );
+
+      // Only IDs, names and apps; Home and About may share a creation time.
+      expect(targets).toHaveLength(2);
+      expect(targets).toEqual(
+        expect.arrayContaining([
+          { id: project.id, name: 'Home', partId: project.id },
+          { id: about.id, name: 'About', partId: project.id },
+        ]),
+      );
+    }
+
+    await expect(
+      createPages(db, ids.viewer).listLinkTargets(project.id),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+    await expect(
+      createPages(db, ids.editor).listLinkTargets(other.id),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+  });
+
   it('keeps project settings, parts and sharing with the owner', async () => {
     const { ids, project } = await fixture();
 

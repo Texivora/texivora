@@ -55,9 +55,11 @@ export function FeedbackFab() {
       data-above-dialogs
       className={cn(
         'pointer-events-auto fixed right-4 bottom-4 z-90 flex flex-col items-end sm:right-6 sm:bottom-6',
-        // Clear of a drawer's actions, which fill its top and bottom edges.
+        // Above a table's pagination, which fills the bottom edge.
+        'in-[body:has([data-slot=items-pagination])]:bottom-16 sm:in-[body:has([data-slot=items-pagination])]:bottom-16',
+        // Clear of a drawer's or sheet's actions, which fill its top and bottom edges.
         !panelOpen &&
-          'in-[body:has([data-vaul-drawer][data-state=open])]:right-2 in-[body:has([data-vaul-drawer][data-state=open])]:bottom-1/2',
+          'in-[body:has(:is([data-vaul-drawer],[data-slot=sheet-content])[data-state=open])]:right-2 in-[body:has(:is([data-vaul-drawer],[data-slot=sheet-content])[data-state=open])]:bottom-1/2',
       )}
     >
       <motion.div
@@ -128,7 +130,7 @@ export function FeedbackFab() {
                 </TooltipContent>
               </Tooltip>
               <span
-                className='h-5 w-px bg-primary-foreground/20 in-[body:has([data-vaul-drawer][data-state=open])]:hidden'
+                className='h-5 w-px bg-primary-foreground/20 in-[body:has(:is([data-vaul-drawer],[data-slot=sheet-content])[data-state=open])]:hidden'
                 aria-hidden
               />
               <Tooltip>
@@ -136,7 +138,7 @@ export function FeedbackFab() {
                   <Button
                     type='button'
                     size='lg'
-                    className='h-11 gap-2 rounded-full pr-4 pl-3 text-sm in-[body:has([data-vaul-drawer][data-state=open])]:hidden'
+                    className='h-11 gap-2 rounded-full pr-4 pl-3 text-sm in-[body:has(:is([data-vaul-drawer],[data-slot=sheet-content])[data-state=open])]:hidden'
                     aria-label={
                       count > 0
                         ? `Open feedback (${count} saved)`

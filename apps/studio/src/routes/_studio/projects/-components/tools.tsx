@@ -14,12 +14,18 @@ import {
   Palette,
   Plus,
   SquareArrowOutUpRight,
+  Table2,
 } from 'lucide-react';
 import type { listProjects } from '../../../../server/functions';
 import { ApplicationIcon } from '../../-components/projects/icon';
 import { StudioLayersTarget } from '../../-components/shell/header';
 import { NewTabLink } from '../../-components/tabs/new-tab-link';
-import { projectTools, selectedApp, showsParts } from '../-utils/parts';
+import {
+  backendPart,
+  projectTools,
+  selectedApp,
+  showsParts,
+} from '../-utils/parts';
 import { PageNavigation } from './editor/navigation';
 import { PartTree } from './parts/tree';
 import { SplitLink } from './split/split-link';
@@ -177,6 +183,35 @@ export function ProjectTools({
           </ContextMenuContent>
         </ContextMenu>
       )}
+      {backendPart(project.parts) && !preview && (
+        <ContextMenu>
+          <ContextMenuTrigger asChild>
+            <Button
+              variant='ghost'
+              size='sm'
+              className='mb-3 w-full justify-start'
+              asChild
+            >
+              <Link
+                to='/projects/$projectId/data'
+                params={{ projectId: project.id }}
+                activeProps={{ className: 'bg-accent' }}
+              >
+                <Table2 className='size-4' />
+                Data
+              </Link>
+            </Button>
+          </ContextMenuTrigger>
+          <ContextMenuContent>
+            <ContextMenuItem asChild className='cursor-pointer'>
+              <NewTabLink href={`/projects/${project.id}/data`}>
+                <SquareArrowOutUpRight />
+                Open in new tab
+              </NewTabLink>
+            </ContextMenuItem>
+          </ContextMenuContent>
+        </ContextMenu>
+      )}
       {canManage && !preview && (
         <Button
           variant='ghost'
@@ -196,8 +231,8 @@ export function ProjectTools({
       {canDesign && app && !preview && <StudioLayersTarget />}
       <div className='hidden sm:block'>
         {projectTools(project.parts)
-          // Pages and assets have their own links above.
-          .filter((tool) => tool !== 'Pages' && tool !== 'Assets')
+          // Pages, assets and data have their own links above.
+          .filter((tool) => !['Pages', 'Assets', 'Data'].includes(tool))
           .map((tool) => (
             <div
               key={tool}

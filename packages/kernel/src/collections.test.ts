@@ -6,6 +6,7 @@ import {
   itemTitle,
   itemValues,
   missingRequiredFields,
+  storedCollectionFields,
 } from './collections';
 
 const ids = {
@@ -26,6 +27,11 @@ const fields: CollectionFields = collectionFields.parse([
 ]);
 
 describe('collection fields', () => {
+  it('needs a field to save, but reads a stored collection without one', () => {
+    expect(collectionFields.safeParse([]).success).toBe(false);
+    expect(storedCollectionFields.parse([])).toEqual([]);
+  });
+
   it('refuses two fields with the same ID or name', () => {
     expect(
       collectionFields.safeParse([
@@ -105,7 +111,7 @@ describe('item values', () => {
     const values = {
       [ids.title]: 'Hello',
       [ids.cover]: asset,
-      [ids.more]: { type: 'navigate', pageId: page },
+      [ids.more]: { type: 'navigate' as const, pageId: page },
     };
 
     expect(itemTitle(fields, values)).toBe('Hello');

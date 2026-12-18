@@ -34,3 +34,5 @@ export const getPageInput = createInput('pages');
 export const getSiteInput = createInput('sites');
 export const getThemeInput = createInput('themes');
 export const getAssetInput = createInput('assets');
+export const getCollectionInput = createInput('collections');
+export const getItemInput = createInput('items');

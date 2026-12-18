@@ -69,7 +69,7 @@ const memberCalls = {
         projectId: id,
         partId: id,
         name: 'Posts',
-        fields: [],
+        fields: [{ id, name: 'Title', type: 'text' }],
       }),
     save: () =>
       operations.collections.save({
@@ -78,7 +78,7 @@ const memberCalls = {
         collectionId: id,
         expectedRevision: 1,
         name: 'Posts',
-        fields: [],
+        fields: [{ id, name: 'Title', type: 'text' }],
       }),
     delete: () =>
       operations.collections.delete({
@@ -93,6 +93,13 @@ const memberCalls = {
       operations.items.list({ projectId: id, partId: id, collectionId: id }),
     reorder: () =>
       operations.items.reorder({
+        projectId: id,
+        partId: id,
+        collectionId: id,
+        itemIds: [id],
+      }),
+    deleteMany: () =>
+      operations.items.deleteMany({
         projectId: id,
         partId: id,
         collectionId: id,
@@ -238,6 +245,7 @@ const memberCalls = {
       }),
     get: () => operations.pages.get({ projectId: id, partId: id, pageId: id }),
     list: () => operations.pages.list({ projectId: id, partId: id }),
+    targets: () => operations.pages.targets({ projectId: id }),
     create: () =>
       operations.pages.create({ projectId: id, partId: id, name: 'Page' }),
     save: () =>

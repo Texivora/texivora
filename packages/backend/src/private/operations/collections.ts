@@ -2,13 +2,15 @@ import {
   collectionFields,
   collectionName,
   collectionSlug,
+  partId,
 } from '@texivora/kernel';
 import { z } from 'zod';
 import { Collections } from '../../services/collections';
 import { define } from './define';
 
-// Collections belong to the project's Backend part.
-const partInput = z.object({ projectId: z.uuid(), partId: z.uuid() }).strict();
+// Collections belong to the project's Backend part, whose ID is a UUID or,
+// for one made when the project started, 32 hex digits.
+const partInput = z.object({ projectId: z.uuid(), partId }).strict();
 const collectionInput = partInput.extend({ collectionId: z.uuid() });
 const itemInput = collectionInput.extend({ itemId: z.uuid() });
 const expectedRevision = z
@@ -28,6 +30,19 @@ const itemValues = {
   values: z.record(z.string(), z.unknown()),
   // Omitted, the address follows the item's title until it is published.
   slug: collectionSlug.optional(),
+};
+
+// A page of items, found by a search over their readable values and sorted
+// by one of their own columns or a field's ID.
+const maximumItemsPage = 100;
+const itemQuery = {
+  search: z.string().max(200).optional(),
+  sort: z
+    .union([z.enum(['position', 'slug', 'createdAt', 'updatedAt']), z.uuid()])
+    .optional(),
+  direction: z.enum(['asc', 'desc']).optional(),
+  page: z.number().int().min(1).max(1000).optional(),
+  pageSize: z.number().int().min(1).max(maximumItemsPage).optional(),
 };
 
 export const collections = {
@@ -85,10 +100,22 @@ export const collections = {
 export const items = {
   list: define
     .member('collection_items.list')
-    .input(collectionInput)
-    .run(({ projectId, partId, collectionId }) =>
+    .input(collectionInput.extend(itemQuery))
+    .run(({ projectId, partId, collectionId, ...query }) =>
       Collections.use((service) =>
-        service.listItems(projectId, partId, collectionId),
+        service.listItems(projectId, partId, collectionId, query),
+      ),
+    ),
+  deleteMany: define
+    .member('collection_items.delete')
+    .input(
+      collectionInput.extend({
+        itemIds: z.array(z.uuid()).min(1).max(maximumItemsPage),
+      }),
+    )
+    .run(({ projectId, partId, collectionId, itemIds }) =>
+      Collections.use((service) =>
+        service.deleteItems(projectId, partId, collectionId, itemIds),
       ),
     ),
   reorder: define

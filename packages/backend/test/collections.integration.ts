@@ -5,6 +5,7 @@ import {
   auditEvents,
   collectionItems,
   projectAssets,
+  projectCollections,
   projectParts,
   user,
 } from '@texivora/database/schema';
@@ -47,6 +48,7 @@ const titleField = crypto.randomUUID();
 const bodyField = crypto.randomUUID();
 const coverField = crypto.randomUUID();
 const linkField = crypto.randomUUID();
+const oneField = [{ id: titleField, name: 'Title', type: 'text' }];
 const postFields = [
   { id: titleField, name: 'Title', type: 'text', required: true },
   { id: bodyField, name: 'Body', type: 'long-text' },
@@ -116,14 +118,14 @@ describe('collections', () => {
     expect(
       await owner.createCollection(project.id, partId, {
         name: 'Posts',
-        fields: [],
+        fields: oneField,
       }),
     ).toMatchObject({ slug: 'posts-2' });
     await expect(
       owner.createCollection(project.id, partId, {
         name: 'Articles',
         slug: 'posts',
-        fields: [],
+        fields: oneField,
       }),
     ).rejects.toMatchObject({ code: 'collection_slug_taken' });
     expect(
@@ -151,7 +153,7 @@ describe('collections', () => {
     await expect(
       as('owner').saveCollection(project.id, partId, posts.id, 1, {
         name: 'Stale',
-        fields: [],
+        fields: oneField,
       }),
     ).rejects.toMatchObject({ code: 'collection_conflict' });
 
@@ -159,13 +161,13 @@ describe('collections', () => {
       await expect(
         as(role).saveCollection(project.id, partId, posts.id, 2, {
           name: 'Taken over',
-          fields: [],
+          fields: oneField,
         }),
       ).rejects.toMatchObject({ code: 'access_denied' });
       await expect(
         as(role).createCollection(project.id, partId, {
           name: 'Mine',
-          fields: [],
+          fields: oneField,
         }),
       ).rejects.toMatchObject({ code: 'access_denied' });
       expect(
@@ -192,7 +194,7 @@ describe('collections', () => {
     await expect(
       owner.createCollection(project.id, project.id, {
         name: 'Elsewhere',
-        fields: [],
+        fields: oneField,
       }),
     ).rejects.toMatchObject({ code: 'access_denied' });
   });
@@ -248,7 +250,10 @@ describe('items', () => {
 
     await editor.unpublishItem(project.id, partId, posts.id, item.id);
     await editor.deleteItem(project.id, partId, posts.id, item.id, 2);
-    expect(await editor.listItems(project.id, partId, posts.id)).toEqual([]);
+    expect(await editor.listItems(project.id, partId, posts.id)).toEqual({
+      items: [],
+      total: 0,
+    });
     expect(
       (
         await db
@@ -283,13 +288,21 @@ describe('items', () => {
     });
     const viewer = as('viewer');
 
-    expect(await viewer.listItems(project.id, partId, posts.id)).toEqual([
+    expect(
+      (await viewer.listItems(project.id, partId, posts.id)).items,
+    ).toEqual([
       expect.objectContaining({
         id: live.id,
         draft: null,
         published: { [titleField]: 'Live' },
       }),
     ]);
+    // Viewers search what is published, not drafts.
+    expect(
+      await viewer.listItems(project.id, partId, posts.id, {
+        search: 'edited',
+      }),
+    ).toEqual({ items: [], total: 0 });
     await expect(
       viewer.getItem(project.id, partId, posts.id, draft.id),
     ).rejects.toMatchObject({ code: 'access_denied' });
@@ -458,7 +471,7 @@ describe('items', () => {
       b!.id,
     ]);
     expect(
-      (await editor.listItems(project.id, partId, posts.id)).map(
+      (await editor.listItems(project.id, partId, posts.id)).items.map(
         (item) => item.id,
       ),
     ).toEqual([c!.id, a!.id, b!.id]);
@@ -471,6 +484,134 @@ describe('items', () => {
         editor.reorderItems(project.id, partId, posts.id, order),
       ).rejects.toMatchObject({ code: 'collection_conflict' });
     }
+  });
+
+  it('searches, sorts and pages items on the server', async () => {
+    const { project, partId, posts, as } = await fixture();
+    const editor = as('editor');
+
+    for (const [title, body] of [
+      ['banana', 'yellow'],
+      ['Apple', 'red 100%'],
+      ['cherry', ''],
+    ] as const) {
+      await editor.createItem(project.id, partId, posts.id, {
+        values: { [titleField]: title, [bodyField]: body },
+      });
+    }
+
+    await editor.createItem(project.id, partId, posts.id, { values: {} });
+    const titles = async (query: Parameters<typeof editor.listItems>[3]) =>
+      (await editor.listItems(project.id, partId, posts.id, query)).items.map(
+        (item) => item.draft?.[titleField] ?? null,
+      );
+
+    expect(await titles({ sort: titleField })).toEqual([
+      'Apple',
+      'banana',
+      'cherry',
+      null,
+    ]);
+    expect(await titles({ sort: titleField, direction: 'desc' })).toEqual([
+      'cherry',
+      'banana',
+      'Apple',
+      null,
+    ]);
+    expect(await titles({ search: 'YELL' })).toEqual(['banana']);
+    // Wildcards are searched for as written.
+    expect(await titles({ search: '0%' })).toEqual(['Apple']);
+    expect(await titles({ search: '_' })).toEqual([]);
+    expect(
+      await editor.listItems(project.id, partId, posts.id, {
+        sort: titleField,
+        page: 2,
+        pageSize: 3,
+      }),
+    ).toMatchObject({ total: 4, items: [{ draft: {} }] });
+    // Longer than the 50 bytes D1 allows a LIKE pattern.
+    expect(await titles({ search: 'y'.repeat(200) })).toEqual([]);
+  });
+
+  it('searches and sorts by values as their fields read them', async () => {
+    const { project, partId, posts, as } = await fixture();
+    const editor = as('editor');
+
+    for (const title of ['First', 'Second']) {
+      await editor.createItem(project.id, partId, posts.id, {
+        values: { [titleField]: title, [bodyField]: '12 apples' },
+      });
+    }
+
+    // Body becomes a number: its old text reads, searches and sorts as empty.
+    await as('designer').saveCollection(project.id, partId, posts.id, 1, {
+      name: 'Posts',
+      fields: postFields.map((field) =>
+        field.id === bodyField ? { ...field, type: 'number' } : field,
+      ),
+    });
+    await editor.createItem(project.id, partId, posts.id, {
+      values: { [titleField]: 'Third', [bodyField]: 7 },
+    });
+    const titles = async (query: Parameters<typeof editor.listItems>[3]) =>
+      (await editor.listItems(project.id, partId, posts.id, query)).items.map(
+        (item) => item.draft?.[titleField],
+      );
+
+    expect(await titles({ search: 'apples' })).toEqual([]);
+    expect(await titles({ search: '7' })).toEqual(['Third']);
+    expect((await titles({ sort: bodyField }))[0]).toBe('Third');
+    expect((await titles({ sort: bodyField, direction: 'desc' }))[0]).toBe(
+      'Third',
+    );
+  });
+
+  it('reads a collection saved without fields', async () => {
+    const { project, partId, posts, as } = await fixture();
+    await db
+      .update(projectCollections)
+      .set({ fields: '[]' })
+      .where(eq(projectCollections.id, posts.id));
+
+    expect(await as('viewer').listCollections(project.id, partId)).toEqual([
+      expect.objectContaining({ id: posts.id, fields: [] }),
+    ]);
+  });
+
+  it('deletes several items at once, or none when one is gone', async () => {
+    const { project, partId, posts, as } = await fixture();
+    const editor = as('editor');
+    const [a, b, c] = await Promise.all(
+      ['A', 'B', 'C'].map((title) =>
+        editor.createItem(project.id, partId, posts.id, {
+          values: { [titleField]: title },
+        }),
+      ),
+    );
+
+    await expect(
+      as('viewer').deleteItems(project.id, partId, posts.id, [a!.id]),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+    await editor.deleteItems(project.id, partId, posts.id, [a!.id, b!.id]);
+    await expect(
+      editor.deleteItems(project.id, partId, posts.id, [b!.id, c!.id]),
+    ).rejects.toMatchObject({ code: 'collection_conflict' });
+    expect(
+      (await editor.listItems(project.id, partId, posts.id)).items.map(
+        (item) => item.id,
+      ),
+    ).toEqual([c!.id]);
+    expect(
+      await db
+        .select({ operation: auditEvents.operation })
+        .from(auditEvents)
+        .where(
+          and(
+            eq(auditEvents.applicationId, project.id),
+            eq(auditEvents.operation, 'items.deleted'),
+          ),
+        ),
+    ).toHaveLength(1);
   });
 
   it('hides the items of a deleted collection', async () => {

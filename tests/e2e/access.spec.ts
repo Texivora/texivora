@@ -140,13 +140,14 @@ test('dedicated application routes enforce invitation scope, direct denial and r
   await expect(
     clientPage.getByRole('button', { name: 'More actions' }),
   ).toHaveCount(0);
-  // Viewers see the project's parts but cannot open its apps' editors.
+  // Viewers see the project's parts but cannot open its apps' editors; the
+  // Backend opens its data, whose published items they may read.
   await showProjectTools(clientPage);
   const viewerParts = clientPage
     .getByRole('complementary', { name: 'Project tools', exact: true })
     .getByRole('navigation', { name: 'Parts' });
   await expect(viewerParts.getByText('Web app', { exact: true })).toBeVisible();
-  await expect(viewerParts.getByRole('link')).toHaveCount(0);
+  await expect(viewerParts.getByRole('link')).toHaveText(['Backend']);
   await clientPage.goto(firstUrl.split('/pages/')[0]!);
   await expect(
     clientPage.getByRole('heading', { name: 'Editing is for designers' }),
@@ -336,5 +337,86 @@ test('a designer edits pages but not sharing, until the owner makes them a viewe
   await expect(
     designer.getByRole('heading', { name: 'Editing is for designers' }),
   ).toBeVisible();
+  await context.close();
+});
+
+test("an editor writes items and links them to the project's pages", async ({
+  page,
+  browser,
+}) => {
+  test.setTimeout(120000);
+  const suffix = crypto.randomUUID().slice(0, 8);
+  const email = `editor-${suffix}@example.test`;
+  await createAccount(page, `content-owner-${suffix}@example.test`, 'Owner');
+  const workspaceUrl = await createWorkspace(page, `Content ${suffix}`);
+  const pageUrl = await createApplication(
+    page,
+    workspaceUrl,
+    `Content ${suffix}`,
+  );
+  const projectUrl = pageUrl.split('/apps/')[0]!;
+
+  // The owner starts a Team members collection, whose Profile is a link.
+  await page.goto(`${projectUrl}/data?fields=new`);
+  const dialog = page.getByRole('dialog', { name: 'New collection' });
+  await dialog.getByRole('combobox', { name: 'Start from' }).click();
+  await page.getByRole('option', { name: 'Team members' }).click();
+  await dialog.getByRole('button', { name: 'Create collection' }).click();
+  await expect(dialog).toHaveCount(0);
+
+  await page.goto(`${projectUrl}?panel=sharing`);
+  await page.getByLabel('Invite by email').fill(email);
+  await page.getByRole('combobox', { name: 'Invitation role' }).click();
+  await page.getByRole('option', { name: /^Editor/ }).click();
+  await page.getByRole('button', { name: 'Send invitation' }).click();
+  await expect(page.getByText('Invitation pending · Editor')).toBeVisible();
+  const link = await emailLink(
+    page,
+    email,
+    'An application has been shared with you',
+  );
+
+  const context = await browser.newContext();
+  const editor = await context.newPage();
+  await createAccount(editor, email, 'Editor');
+  await editor.goto(link);
+  await editor.getByRole('button', { name: 'Accept invitation' }).click();
+  await expect(
+    editor.getByRole('heading', { name: `Content ${suffix}`, level: 1 }),
+  ).toBeVisible();
+
+  // An editor cannot open the page editor, but lists the project's pages to
+  // link an item to one.
+  await editor.goto(`${projectUrl}/data`);
+  await editor
+    .getByRole('region', { name: 'Team members' })
+    .getByRole('link', { name: 'New item' })
+    .click();
+  let item = editor.getByRole('complementary', {
+    name: 'New Team members item',
+  });
+  await item.getByLabel('Name (required)').fill('Ada');
+  await item.getByRole('combobox', { name: 'Profile' }).click();
+  await expect(editor.getByRole('option')).toHaveText([
+    'None',
+    'Web address',
+    'Home',
+  ]);
+  // The Feedback button can cover the list's corner, so the keyboard picks.
+  await editor.getByRole('option', { name: 'Home' }).focus();
+  await editor.keyboard.press('Enter');
+  await expect(item.getByRole('combobox', { name: 'Profile' })).toHaveText(
+    'Home',
+  );
+  await item.getByRole('button', { name: 'Save', exact: true }).click();
+  item = editor.getByRole('complementary', { name: 'Ada' });
+  await expect(item.getByText('Draft', { exact: true })).toBeVisible();
+
+  await editor.reload();
+  await expect(
+    editor
+      .getByRole('complementary', { name: 'Ada' })
+      .getByRole('combobox', { name: 'Profile' }),
+  ).toHaveText('Home');
   await context.close();
 });

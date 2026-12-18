@@ -3,7 +3,7 @@ import { InvalidOperatorError } from '../errors';
 import { registerOperations } from './register';
 
 export const operations = [
-  ...registerOperations('pages', 'list'),
+  ...registerOperations('pages', 'list', 'targets'),
   ...registerOperations('page', 'read', 'create', 'save', 'delete'),
   ...registerOperations('projects', 'list'),
   ...registerOperations(
@@ -19,7 +19,7 @@ export const operations = [
   ...registerOperations('project_theme', 'read', 'save'),
   ...registerOperations('collections', 'list'),
   ...registerOperations('collection', 'read', 'create', 'save', 'delete'),
-  ...registerOperations('collection_items', 'list', 'reorder'),
+  ...registerOperations('collection_items', 'list', 'reorder', 'delete'),
   ...registerOperations(
     'collection_item',
     'read',

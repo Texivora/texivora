@@ -1,6 +1,11 @@
 import { mutationOptions } from '@tanstack/react-query';
 import type { PageDocument, PageNode } from '@texivora/kernel';
-import { createPage, getPage, listPages } from '../../../../server/functions';
+import {
+  createPage,
+  getPage,
+  listPages,
+  listPageTargets,
+} from '../../../../server/functions';
 
 /** A saved page as editor form values; an unset slug is empty. */
 export function pageFormValues(page: {
@@ -24,6 +29,18 @@ export function pagesQueryOptions(projectId: string, partId: string) {
     queryKey: ['pages', projectId, partId],
     queryFn: () => listPages({ data: { projectId, partId } }),
     staleTime: 30_000,
+  };
+}
+
+/**
+ * The pages of the project's open apps that a collection item may link to.
+ * Editors may list them; loaded again whenever a link picker opens.
+ */
+export function pageTargetsQueryOptions(projectId: string) {
+  return {
+    queryKey: ['page-targets', projectId],
+    queryFn: () => listPageTargets({ data: { projectId } }),
+    staleTime: 0,
   };
 }
 

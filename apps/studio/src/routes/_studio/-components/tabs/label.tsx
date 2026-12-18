@@ -7,6 +7,7 @@ import {
   Layers,
   LayoutGrid,
   Palette,
+  Table2,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
 import type {
@@ -19,8 +20,12 @@ import {
   applicationQueryOptions,
   workspaceQueryOptions,
 } from '../../-utils/queries';
+import {
+  collectionsQueryOptions,
+  type ProjectCollection,
+} from '../../projects/-utils/collections';
 import { pagesQueryOptions } from '../../projects/-utils/pages';
-import { partDetails } from '../../projects/-utils/parts';
+import { backendPart, partDetails } from '../../projects/-utils/parts';
 import {
   allReleases,
   releasesQueryOptions,
@@ -95,11 +100,13 @@ function getMetaData(options: {
   resource: TabResource;
   pages: Awaited<ReturnType<typeof listPages>> | undefined;
   releases: Awaited<ReturnType<typeof listReleases>>['releases'] | undefined;
+  collections: ProjectCollection[] | undefined;
   part: Project['parts'][number] | undefined;
   project: Project | undefined;
   workspace: Workspace | undefined;
 }) {
-  const { resource, pages, releases, part, project, workspace } = options;
+  const { resource, pages, releases, collections, part, project, workspace } =
+    options;
   const { kind } = resource;
   const app = part ? partNames[part.kind] : undefined;
   const appDescription = part?.name ?? app ?? 'an app';
@@ -140,6 +147,18 @@ function getMetaData(options: {
         title: 'Assets',
         description: 'Project images',
         icon: <ImageIcon className='size-3.5 shrink-0' />,
+      };
+    }
+
+    case 'data': {
+      const collection = collections?.find(
+        ({ id }) => id === resource.collectionId,
+      );
+
+      return {
+        title: collection?.name ?? 'Data',
+        description: collection ? 'Collection' : 'Project collections',
+        icon: <Table2 className='size-3.5 shrink-0' />,
       };
     }
 
@@ -211,6 +230,27 @@ export function useResourceLabels(hrefs: string[]): ResourceLabel[] {
       ),
     ),
   ];
+  // Projects with a tab on one collection, which is named after it.
+  const collectionProjects = [
+    ...new Set(
+      resources.flatMap((resource) =>
+        resource.kind === 'data' && resource.collectionId
+          ? [resource.projectId]
+          : [],
+      ),
+    ),
+  ];
+  const collections = useQueries({
+    queries: collectionProjects.map((projectId) => {
+      const project = projects.data?.find((item) => item.id === projectId);
+      const backend = project ? backendPart(project.parts) : undefined;
+
+      return {
+        ...collectionsQueryOptions(projectId, backend?.id ?? ''),
+        enabled: backend !== undefined,
+      };
+    }),
+  });
   const pages = useQueries({
     queries: pageParts.map((key) => {
       const [projectId = '', partId = ''] = key.split('/');
@@ -245,6 +285,8 @@ export function useResourceLabels(hrefs: string[]): ResourceLabel[] {
       resource,
       pages: pages[pageParts.indexOf(key ?? '')]?.data,
       releases: releases[releaseParts.indexOf(key ?? '')]?.data?.releases,
+      collections:
+        collections[collectionProjects.indexOf(projectId ?? '')]?.data,
       part,
       project,
       workspace,

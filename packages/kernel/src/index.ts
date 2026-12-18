@@ -30,6 +30,7 @@ export {
   collectionName,
   collectionSlug,
   freeSlug,
+  type ItemValue,
   type ItemValues,
   itemReferences,
   itemSlugBase,
@@ -41,6 +42,7 @@ export {
   maximumItemValuesSize,
   missingRequiredFields,
   readItemValues,
+  storedCollectionFields,
 } from './collections';
 export {
   type AppPage,
@@ -139,6 +141,7 @@ export {
   appFrames,
   appPartKinds,
   isAppPart,
+  partId,
   partKind,
   partName,
   partNames,
