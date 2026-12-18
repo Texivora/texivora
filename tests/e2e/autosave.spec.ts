@@ -9,7 +9,9 @@ import {
   waitForHydration,
 } from './helpers';
 
-const status = (page: Page) => page.getByTestId('autosave-status');
+function status(page: Page) {
+  return page.getByTestId('autosave-status');
+}
 
 async function start(page: Page, name: string) {
   await createAccount(
@@ -156,6 +158,37 @@ test('autosave keeps edits made while it saves, waits offline and stops at a con
     page.getByLabel('Page canvas').getByText('From the other tab'),
   ).toBeVisible();
   await expect(status(page)).toHaveText('Saved');
+});
+
+test('closing a tab without saving throws its edits away', async ({ page }) => {
+  const home = await start(page, 'Thrown away');
+  await placeElement(page, 'Text');
+  await page.getByLabel('Text content').fill('Kept words');
+  await expect(status(page)).toHaveText('Saving…');
+  await expect(status(page)).toHaveText('Saved');
+
+  await page.route('**/*', (route) =>
+    route.request().postData()?.includes('Unwanted words')
+      ? route.abort()
+      : route.continue(),
+  );
+  await page.getByLabel('Text content').fill('Unwanted words');
+  await expect(
+    page.getByRole('button', { name: 'Not saved', exact: true }),
+  ).toBeVisible();
+  await page.getByRole('button', { name: 'Close Home tab' }).click();
+  const discard = page.getByRole('button', { name: 'Discard and close' });
+  await expect(discard).toBeVisible();
+  // Saving would work again from here.
+  await page.unroute('**/*');
+  await discard.click();
+  await expect(status(page)).toHaveCount(0);
+
+  await page.goto(home);
+  await waitForHydration(page);
+  await expect(page.locator('[data-element-type="text"]')).toHaveText(
+    'Kept words',
+  );
 });
 
 test('turning autosave off brings the Save button back', async ({ page }) => {

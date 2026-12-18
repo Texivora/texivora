@@ -86,8 +86,8 @@ export function PublishButton({ partId }: { partId: string }) {
               </span>
             </TooltipTrigger>
             <TooltipContent>
-              Auto publish is on: saving by hand publishes the site. Autosaved
-              changes wait until you publish.
+              Auto publish is on: saving by hand publishes the site, unless
+              autosaved changes are waiting for you to publish.
             </TooltipContent>
           </Tooltip>
         )}
@@ -107,8 +107,8 @@ function AutoPublishField({
       <div className='space-y-0.5'>
         <FieldLabel htmlFor={id}>Auto publish</FieldLabel>
         <p id={describedBy} className='text-xs text-muted-foreground'>
-          Publish the site again each time a page or the theme is saved by hand.
-          Autosaved changes wait until you publish.
+          Publish the site again each time a page or the theme is saved by hand,
+          unless autosaved changes are waiting for you to publish.
         </p>
       </div>
       <Switch id={id} aria-describedby={describedBy} {...props} />

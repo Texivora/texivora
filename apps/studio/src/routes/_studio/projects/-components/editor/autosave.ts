@@ -38,6 +38,20 @@ function failureKind(cause: unknown): Failure['kind'] {
 // The open editor's flush. Only one page is edited at a time.
 let openFlush: (() => Promise<boolean>) | undefined;
 
+// Whether the open editor's unsaved edits are being thrown away.
+let discarding = false;
+
+/** Leaves the open editor without saving the edits someone chose to discard. */
+export async function discardAutosave(leave: () => Promise<void>) {
+  discarding = true;
+
+  try {
+    await leave();
+  } finally {
+    discarding = false;
+  }
+}
+
 /** Saves what the open editor has not autosaved yet, if autosave is on. */
 export async function flushAutosave() {
   await openFlush?.();
@@ -104,9 +118,13 @@ export function useAutosave<Values>({
 
   /** Saves everything now. Resolves to whether nothing is left unsaved. */
   async function flush() {
-    if (!enabled) {
+    if (!enabled || discarding) {
       return false;
     }
+
+    // What a running save writes decides whether anything is left: an edit
+    // undone meanwhile has to be saved over it.
+    await running.current;
 
     while (isChanged(getValues())) {
       if (!(await saveOnce())) {
@@ -117,7 +135,11 @@ export function useAutosave<Values>({
     return true;
   }
 
-  const saveNow = useEffectEvent(() => void saveOnce());
+  const saveNow = useEffectEvent(() => {
+    if (!discarding) {
+      void saveOnce();
+    }
+  });
   const flushNow = useEffectEvent(() => flush());
 
   useEffect(() => {

@@ -620,7 +620,8 @@ export function PageEditorForm({
   });
   const problem =
     error ||
-    (autosave.failure && autosave.failure.kind !== 'offline'
+    // Undoing the edits that failed leaves nothing to report.
+    (dirty && autosave.failure && autosave.failure.kind !== 'offline'
       ? autosave.failure.message
       : '');
   const selected =

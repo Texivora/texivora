@@ -25,7 +25,10 @@ import { cn } from '@texivora/ui/lib/utils';
 import { Plus, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
 import { draftKeys } from '../../-utils/studio-session';
-import { flushAutosave } from '../../projects/-components/editor/autosave';
+import {
+  discardAutosave,
+  flushAutosave,
+} from '../../projects/-components/editor/autosave';
 import { type ResourceLabel, useResourceLabels } from './label';
 import { tabProject } from './location';
 import { type StudioTab, useStudioTabs } from './state';
@@ -202,9 +205,9 @@ export function StudioTabs() {
               className='cursor-pointer'
               onClick={() => {
                 if (closingAll) {
-                  void tabs.closeAll();
+                  void discardAutosave(() => tabs.closeAll());
                 } else if (closing) {
-                  void tabs.close(closing.id);
+                  void discardAutosave(() => tabs.close(closing.id));
                 }
 
                 setClosing(null);
