@@ -246,9 +246,13 @@ test('pre-commit requires formatting and the complete local validation gate', ()
   );
   assert.match(hook, /set -e/);
   assert.match(hook, /pnpm exec lint-staged/);
-  assert.match(hook, /pnpm check:commit/);
+  assert.match(
+    hook,
+    /--config scripts\/commit-tasks\.mjs --concurrent false --hide-all/,
+  );
+  assert.doesNotMatch(hook, /\npnpm check:commit/);
   assert.equal(
     manifest.scripts['check:commit'],
-    'pnpm typecheck && pnpm test && pnpm test:integration && pnpm test:e2e --grep-invert @polish',
+    'node scripts/check-browser.mjs && pnpm typecheck && pnpm test && pnpm test:integration && pnpm test:e2e --grep-invert @polish',
   );
 });

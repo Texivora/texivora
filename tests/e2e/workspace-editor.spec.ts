@@ -636,6 +636,9 @@ test('links open in a new tab when the account, workspace or project says so', a
    */
   async function chooseLinkTarget(settings: string, option: string) {
     const open = await allTabs.count();
+    const selectedTab = await tablist
+      .getByRole('tab', { selected: true })
+      .evaluate((tab) => tab.id);
     const addresses = await allTabs.evaluateAll((tabs) =>
       tabs.map((tab) => tab.getAttribute('href')),
     );
@@ -651,6 +654,11 @@ test('links open in a new tab when the account, workspace or project says so', a
           .evaluateAll((tabs) => tabs.map((tab) => tab.getAttribute('href'))),
       )
       .toEqual(addresses);
+    await expect(
+      page
+        .getByRole('tablist', { name: 'Studio tabs', includeHidden: true })
+        .getByRole('tab', { selected: true, includeHidden: true }),
+    ).toHaveAttribute('id', selectedTab);
     await dialog.getByRole('combobox', { name: 'Open links in' }).click();
     await page.getByRole('option', { name: option, exact: true }).click();
     await expect(

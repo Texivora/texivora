@@ -1,4 +1,3 @@
 #!/bin/sh
 set -e
-pnpm exec lint-staged
-pnpm check:commit
+pnpm exec lint-staged --config scripts/commit-tasks.mjs --concurrent false --hide-all
