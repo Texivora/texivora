@@ -68,6 +68,10 @@ test('an owner designs with development data, apart from live data', async ({
     name: 'Add sample items',
     exact: true,
   });
+  await fillDialog.getByRole('combobox', { name: 'Generate with' }).click();
+  await page
+    .getByRole('option', { name: 'Basic samples', exact: true })
+    .click();
   await fillDialog.getByLabel('Number of items').fill('35');
   await page.route(/_serverFn/, async (route) => {
     if (route.request().method() === 'POST') {
@@ -173,6 +177,10 @@ test('an owner designs with development data, apart from live data', async ({
     name: 'Add sample items',
     exact: true,
   });
+  await samples.getByRole('combobox', { name: 'Generate with' }).click();
+  await page
+    .getByRole('option', { name: 'Basic samples', exact: true })
+    .click();
   await samples.getByLabel('Number of items').fill('7');
   await samples.getByRole('button', { name: 'Add items', exact: true }).click();
   await expect(rows).toHaveCount(8);

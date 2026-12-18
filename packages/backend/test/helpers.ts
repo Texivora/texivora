@@ -2,6 +2,7 @@ import type { Database as DatabaseClient } from '@texivora/database';
 import type { SQL } from 'drizzle-orm';
 import type { BatchItem } from 'drizzle-orm/batch';
 import { Effect, Layer } from 'effect';
+import { Config } from '../src/config/config';
 import { Actor } from '../src/services/actor';
 import { Applications } from '../src/services/applications';
 import { Assets } from '../src/services/assets';
@@ -43,6 +44,11 @@ function servicesFor(
   images?: R2Bucket,
 ) {
   const platform = Layer.mergeAll(
+    Config.layer({
+      BETTER_AUTH_SECRET: 'test-secret-for-collection-generation',
+      BETTER_AUTH_URL: 'http://localhost:3000',
+      OPENROUTER_API_KEY: 'test-sample-key',
+    }),
     Database.layer(db.$client),
     Storage.layer(images as R2Bucket),
     SiteStorage.layer(sites),

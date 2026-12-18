@@ -325,3 +325,15 @@ export class CollectionInUseError extends createPlatformError({
     ({ collections }) =>
       `Reference fields of ${collections.join(', ')} point at this collection. Remove or change them first, then delete it.`,
   ) {}
+
+/** AI sample generation never falls back silently or stores an invalid reply. */
+export class SampleGenerationError extends createPlatformError({
+  code: 'sample_generation_failed',
+  status: 503,
+})
+  .defineContext(z.object({ reason: z.enum(['configuration', 'response']) }))
+  .implement(({ reason }) =>
+    reason === 'configuration'
+      ? 'AI samples need OPENROUTER_API_KEY configured on the Studio server. You can use basic samples in the meantime.'
+      : 'The free model could not generate valid samples. Try again or choose basic samples. No items were added.',
+  ) {}

@@ -18,6 +18,7 @@ import type {
   ItemSlugTakenError,
   PayloadTooLargeError,
   RevisionConflictError,
+  SampleGenerationError,
   ThemeConflictError,
   ThemeTokenInUseError,
   ThemeTokenMissingError,
@@ -94,6 +95,7 @@ export type BackendError =
   | AuthProviderError
   | CollectionConflictError
   | CollectionInUseError
+  | SampleGenerationError
   | CollectionLimitError
   | CollectionSlugTakenError
   | ConfigurationError

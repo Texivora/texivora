@@ -19,6 +19,7 @@
     "@playwright/test": "^1.65.1",
     "@tailwindcss/vite": "^4.3.5",
     "@tanstack/devtools-vite": "^0.8.7",
+    "@tanstack/react-ai-devtools": "^1.0.2",
     "@tanstack/react-devtools": "^0.10.15",
     "@tanstack/react-form-devtools": "^0.2.35",
     "@tanstack/react-query-devtools": "^5.108.4",

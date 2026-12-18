@@ -20,6 +20,7 @@ const environmentSchema = z
     AUTH_IP_SOURCE: z.enum(['local', 'cloudflare']).default('local'),
     BETTER_AUTH_SECRET: z.string().min(32),
     BETTER_AUTH_URL: z.url(),
+    OPENROUTER_API_KEY: z.string().min(1).optional(),
     // Locally, Wrangler keeps sent email for inspection instead of delivering it.
     EMAIL_DELIVERY: z.enum(['disabled', 'cloudflare']).default('disabled'),
     EMAIL_FROM: z.email().optional(),

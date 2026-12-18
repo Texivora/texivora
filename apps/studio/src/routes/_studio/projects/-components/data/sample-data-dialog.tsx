@@ -18,7 +18,15 @@ import {
 } from '@texivora/ui/components/dialog';
 import { Input } from '@texivora/ui/components/input';
 import { Label } from '@texivora/ui/components/label';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@texivora/ui/components/select';
 import { Spinner } from '@texivora/ui/components/spinner';
+import { Textarea } from '@texivora/ui/components/textarea';
 import { useId, useState } from 'react';
 import { notify } from '../../../-utils/notify';
 import { useBackendPart } from '../../-hooks/backend-part';
@@ -42,6 +50,8 @@ export function SampleDataDialog({
   const backend = useBackendPart();
   const inputId = useId();
   const [count, setCount] = useState(String(sampleItemCount));
+  const [source, setSource] = useState<'ai' | 'basic'>('ai');
+  const [prompt, setPrompt] = useState('');
   const parsed = sampleItemAmount.safeParse(Number(count));
   const samples = useMutation({
     ...addSampleItemsMutationOptions(projectId),
@@ -81,11 +91,57 @@ export function SampleDataDialog({
                   partId: backend?.id ?? '',
                   collectionId: collection.id,
                   count: parsed.data,
+                  source,
+                  prompt,
                 },
               });
             }
           }}
         >
+          <div className='grid gap-2'>
+            <Label htmlFor={`${inputId}-source`}>Generate with</Label>
+            <Select
+              value={source}
+              disabled={samples.isPending}
+              onValueChange={(value) => {
+                if (value === 'ai' || value === 'basic') {
+                  setSource(value);
+                  samples.reset();
+                }
+              }}
+            >
+              <SelectTrigger id={`${inputId}-source`} className='w-full'>
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value='ai'>AI · Free model</SelectItem>
+                <SelectItem value='basic'>Basic samples</SelectItem>
+              </SelectContent>
+            </Select>
+            {source === 'ai' && (
+              <>
+                <p className='text-xs text-muted-foreground'>
+                  OpenRouter receives the collection name, field names and
+                  brief. Existing items stay private. Images, links and
+                  references stay empty.
+                </p>
+                <Label htmlFor={`${inputId}-prompt`}>
+                  What should the examples be about?
+                </Label>
+                <Textarea
+                  id={`${inputId}-prompt`}
+                  value={prompt}
+                  maxLength={500}
+                  disabled={samples.isPending}
+                  placeholder='For example, outdoor gear for a camping shop'
+                  onChange={(event) => {
+                    setPrompt(event.target.value);
+                    samples.reset();
+                  }}
+                />
+              </>
+            )}
+          </div>
           <div className='grid gap-2'>
             <Label htmlFor={inputId}>Number of items</Label>
             <Input

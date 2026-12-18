@@ -9,6 +9,7 @@ import {
 } from '@texivora/kernel';
 import { z } from 'zod';
 import { Collections } from '../../services/collections';
+import { sampleGeneration } from '../../services/sample-data';
 import { define } from './define';
 
 // Collections belong to the project's Backend part, whose ID is a UUID or,
@@ -181,10 +182,21 @@ export const items = {
     ),
   sample: define
     .member('collection_items.sample')
-    .input(collectionInput.extend({ count: sampleItemAmount }))
-    .run(({ projectId, partId, collectionId, count }) =>
+    .input(
+      collectionInput.extend({
+        count: sampleItemAmount,
+        ...sampleGeneration.shape,
+      }),
+    )
+    .run(({ projectId, partId, collectionId, count, ...generation }) =>
       Collections.use((service) =>
-        service.addSampleItems(projectId, partId, collectionId, count),
+        service.addSampleItems(
+          projectId,
+          partId,
+          collectionId,
+          count,
+          generation,
+        ),
       ),
     ),
   copy: define
