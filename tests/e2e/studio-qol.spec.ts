@@ -341,6 +341,8 @@ test('the header fits narrow windows and tablets get a bottom inspector', async 
     page,
     `layout-${crypto.randomUUID()}@example.test`,
     'Layout owner',
+    // Its status is the widest thing the bar shows for saving.
+    { autosave: true },
   );
   const workspace = await createWorkspace(page, 'Layout workspace');
   await createApplication(page, workspace, 'Layout');
@@ -371,9 +373,7 @@ test('the header fits narrow windows and tablets get a bottom inspector', async 
 
   // The first bar holds tabs and search, the second the project's controls.
   await expect(bars[0]!.getByRole('tablist')).toBeVisible();
-  await expect(
-    bars[1]!.getByRole('button', { name: 'Save page' }),
-  ).toBeVisible();
+  await expect(bars[1]!.getByTestId('autosave-status')).toBeVisible();
 
   // Tablets put the inspector in the bottom half and the tools on the right.
   await page.setViewportSize({ width: 834, height: 1194 });

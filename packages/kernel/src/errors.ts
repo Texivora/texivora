@@ -38,6 +38,25 @@ export class InvalidPageLinkError extends createPlatformError({
       'A link goes to a page that no longer exists. Change or remove it, then save.',
   ) {}
 
+/** Pages or components were saved while a release was being built from them. */
+export class PublishConflictError extends createPlatformError({
+  code: 'publish_conflict',
+  status: 409,
+})
+  .defineContext(z.undefined())
+  .implement(() => 'Pages were saved while publishing. Publish again.') {}
+
+/** Automatic publishing would put edits nobody saved by hand live. */
+export class AutosavesPendingError extends createPlatformError({
+  code: 'autosaves_pending',
+  status: 409,
+})
+  .defineContext(z.undefined())
+  .implement(
+    () =>
+      'Autosaved changes are not published yet. Choose Publish to put everything live.',
+  ) {}
+
 /** Another project already publishes at the requested subdomain. */
 export class SiteSlugTakenError extends createPlatformError({
   code: 'site_slug_taken',

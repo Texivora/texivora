@@ -11,7 +11,8 @@ const require = createRequire(
 
 // Feature tests need an account, not another request against the signup limiter.
 // This operates only on the disposable database created by browser.mjs.
-export async function browserAccount(email, name) {
+// Autosave is off unless asked for, so tests choose when a page is saved.
+export async function browserAccount(email, name, { autosave = false } = {}) {
   const directory = process.env.BROWSER_TEST_RUN_DIR;
 
   if (
@@ -68,6 +69,9 @@ export async function browserAccount(email, name) {
       proxy.env.DB.prepare(
         'INSERT INTO sessions (id, token, user_id, expires_at) VALUES (?, ?, ?, ?)',
       ).bind(randomUUID(), token, id, expires),
+      proxy.env.DB.prepare(
+        'INSERT INTO user_appearance (user_id, autosave) VALUES (?, ?)',
+      ).bind(id, autosave ? 1 : 0),
     ]);
   } finally {
     await proxy.dispose();

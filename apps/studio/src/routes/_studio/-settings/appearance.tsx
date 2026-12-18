@@ -17,6 +17,7 @@ import {
 import { cn } from '@texivora/ui/lib/utils';
 import { saveAppearance } from '../../../server/functions';
 import { appearanceQueryOptions, iconShapeClasses } from '../-utils/appearance';
+import { AutosaveSetting } from './autosave';
 import { CanvasViewSetting } from './canvas-view';
 import { AppearanceSettingsLayout } from './layout';
 import { LinkTargetSetting } from './link-target';
@@ -123,6 +124,10 @@ export function AppearanceSettings() {
             </div>
           </SettingsRow>
         </SettingsGroup>
+      </SettingsSection>
+      <SettingsSection aria-labelledby='saving-title'>
+        <SettingsTitle id='saving-title'>Saving</SettingsTitle>
+        <AutosaveSetting />
       </SettingsSection>
       <SettingsSection aria-labelledby='canvas-title'>
         <SettingsTitle id='canvas-title'>Canvas</SettingsTitle>

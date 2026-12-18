@@ -5,6 +5,7 @@ import {
   auditEvents,
   partTargets,
   projectPages,
+  projectReleases,
   user,
 } from '@texivora/database/schema';
 import {
@@ -405,6 +406,144 @@ it('publishes after a save only while auto publish is on and the site is live', 
     liveReleaseId: null,
   });
   expect(await owner.publishAfterSave(project.id, project.id)).toBeNull();
+});
+
+it('never publishes autosaved edits by itself, from any save', async () => {
+  const { ownerId, owner, pages, project } = await fixture();
+  const about = await pages.createPage(project.id, project.id, 'About');
+  await owner.publish(project.id, project.id, {
+    siteSlug: slug(),
+    autoPublish: true,
+  });
+  const held = {
+    published: false,
+    message: expect.stringContaining('Autosaved changes'),
+  };
+
+  async function liveReleases() {
+    const { total } = await owner.listReleases(project.id, project.id);
+
+    return total;
+  }
+
+  await pages.savePage(project.id, project.id, project.id, 1, {
+    name: 'Home',
+    title: 'Unfinished',
+    document: createPageDocument(),
+    autosave: true,
+  });
+  // Saving the theme, or another page by hand, publishes every page.
+  expect(await owner.publishProjectAfterSave(project.id)).toMatchObject([held]);
+  await pages.savePage(project.id, project.id, about.id, 1, {
+    name: 'About',
+    document: createPageDocument(),
+  });
+  expect(await owner.publishAfterSave(project.id, project.id)).toMatchObject(
+    held,
+  );
+  expect(await liveReleases()).toBe(1);
+
+  // Publishing puts them live, and automatic publishing works again.
+  const { release } = await owner.publish(project.id, project.id, {});
+  expect(
+    await body(releaseKey(project.id, release.id, 'index.html')),
+  ).toContain('Unfinished');
+  expect(await owner.publishAfterSave(project.id, project.id)).toMatchObject({
+    published: true,
+  });
+
+  // So does saving the page by hand.
+  const edit = { name: 'Home', document: createPageDocument() };
+  await pages.savePage(project.id, project.id, project.id, 2, {
+    ...edit,
+    autosave: true,
+  });
+  await pages.savePage(project.id, project.id, project.id, 3, edit);
+  expect(await owner.publishAfterSave(project.id, project.id)).toMatchObject({
+    published: true,
+  });
+
+  // Components are saved together, so one saved by hand does not settle
+  // another's autosaved design.
+  const components = createComponents(db, ownerId);
+  const document = {
+    version: 1 as const,
+    components: [
+      {
+        id: crypto.randomUUID(),
+        name: 'Card',
+        scope: { apps: [project.id] },
+        design: createPageDocument(),
+        props: [],
+      },
+    ],
+  };
+  await components.saveComponents(project.id, 0, document, true);
+  await components.saveComponents(project.id, 1, document);
+  expect(await owner.publishAfterSave(project.id, project.id)).toMatchObject(
+    held,
+  );
+  await owner.publish(project.id, project.id, {});
+  expect(await owner.publishAfterSave(project.id, project.id)).toMatchObject({
+    published: true,
+  });
+});
+
+it('publishes again from the latest pages when an autosave lands while uploading', async () => {
+  const { ownerId, owner, pages, project } = await fixture();
+  const edit = { name: 'Home', document: createPageDocument(), autosave: true };
+  await owner.publish(project.id, project.id, {
+    siteSlug: slug(),
+    autoPublish: true,
+  });
+  await pages.savePage(project.id, project.id, project.id, 1, edit);
+  let revision = 2;
+
+  function racing() {
+    let landed = false;
+
+    return {
+      get: bucket.get.bind(bucket),
+      list: bucket.list.bind(bucket),
+      put: async (...args: Parameters<R2Bucket['put']>) => {
+        if (!landed) {
+          landed = true;
+          await pages.savePage(
+            project.id,
+            project.id,
+            project.id,
+            revision,
+            edit,
+          );
+          revision += 1;
+        }
+
+        return bucket.put(...args);
+      },
+    } as unknown as R2Bucket;
+  }
+
+  // The autosave replaced the revision the release was built from.
+  const { release } = await createSites(db, ownerId, racing()).publish(
+    project.id,
+    project.id,
+    {},
+  );
+  const [record] = await db
+    .select({ pages: projectReleases.pages })
+    .from(projectReleases)
+    .where(eq(projectReleases.id, release.id));
+  expect(JSON.parse(record!.pages)).toMatchObject([
+    { pageId: project.id, revision: 3 },
+  ]);
+
+  // An automatic release gives way to it instead.
+  expect(
+    await createSites(db, ownerId, racing()).publishAfterSave(
+      project.id,
+      project.id,
+    ),
+  ).toMatchObject({ published: false });
 });
 
 it('reports a failed automatic publish without failing', async () => {

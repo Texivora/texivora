@@ -18,10 +18,11 @@ import {
   nodeLinks,
   type PageDocument,
 } from '@texivora/kernel';
-import { eq, sql } from 'drizzle-orm';
+import { and, eq, not, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { Actor } from './actor';
 import { Applications } from './applications';
+import { autosaveOf, componentsReleased } from './autosaves';
 import { Database } from './database';
 import { Execution } from './execution';
 import { parseInput } from './input';
@@ -89,6 +90,7 @@ const makeComponents = Effect.gen(function* () {
     projectId: string,
     expectedRevision: number,
     input: unknown,
+    autosave = false,
   ) {
     const actor = yield* Actor;
     const project = yield* applicationsService.requireApplication(
@@ -125,6 +127,22 @@ const makeComponents = Effect.gen(function* () {
     }
 
     const components = keepComponentScopes(document, apps);
+    const [previous] = yield* database.query(() =>
+      db
+        .select({
+          actorId: componentRevisions.actorId,
+          autosaveStartedAt: componentRevisions.autosaveStartedAt,
+          published: componentsReleased(projectId, expectedRevision),
+        })
+        .from(componentRevisions)
+        .where(
+          and(
+            eq(componentRevisions.applicationId, projectId),
+            eq(componentRevisions.revision, expectedRevision),
+          ),
+        ),
+    );
+    const run = autosaveOf(autosave, actor.id, previous);
     const revision = expectedRevision + 1;
     const updatedAt = new Date();
 
@@ -144,15 +162,28 @@ const makeComponents = Effect.gen(function* () {
             revision,
             document: JSON.stringify(components),
             actorId: actor.id,
+            autosaveStartedAt: run.startedAt,
           }),
-          db.insert(auditEvents).values({
-            id: crypto.randomUUID(),
-            actorId: actor.id,
-            workspaceId: project.workspaceId,
-            applicationId: projectId,
-            operation: 'project_components.saved',
-            executionId: execution.id,
-          }),
+          // A run of autosaves keeps one revision and one audit event.
+          run.replaces
+            ? db.delete(componentRevisions).where(
+                and(
+                  eq(componentRevisions.applicationId, projectId),
+                  eq(componentRevisions.revision, expectedRevision),
+                  // Unless it was published since it was read above.
+                  not(componentsReleased(projectId, expectedRevision)),
+                ),
+              )
+            : db.insert(auditEvents).values({
+                id: crypto.randomUUID(),
+                actorId: actor.id,
+                workspaceId: project.workspaceId,
+                applicationId: projectId,
+                operation: autosave
+                  ? 'project_components.autosaved'
+                  : 'project_components.saved',
+                executionId: execution.id,
+              }),
         ],
       )
       .pipe(

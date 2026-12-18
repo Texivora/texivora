@@ -25,11 +25,12 @@ import {
   variableReaches,
   withPageFrame,
 } from '@texivora/kernel';
-import { and, asc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, ne, not, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
 import { Actor } from './actor';
 import { Applications } from './applications';
+import { autosaveOf, pageReleased } from './autosaves';
 import { Components } from './components';
 import { Database } from './database';
 import { Execution } from './execution';
@@ -242,6 +243,7 @@ const makePages = Effect.gen(function* () {
         revision: 1,
         name,
         document: JSON.stringify(document),
+        actorId: actor.id,
       }),
       db.insert(auditEvents).values({
         id: crypto.randomUUID(),
@@ -269,6 +271,8 @@ const makePages = Effect.gen(function* () {
       slug?: unknown;
       title?: unknown;
       description?: unknown;
+      /** Saved by Studio on its own, so it may replace the autosave before. */
+      autosave?: boolean | undefined;
     },
   ) {
     const { project, actor, authorized } = yield* scope(projectId, partId);
@@ -391,6 +395,23 @@ const makePages = Effect.gen(function* () {
       return yield* Effect.fail(new RevisionConflictError(undefined));
     }
 
+    const [previous] = yield* database.query(() =>
+      db
+        .select({
+          actorId: pageRevisions.actorId,
+          autosaveStartedAt: pageRevisions.autosaveStartedAt,
+          published: pageReleased(projectId, pageId, expectedRevision),
+        })
+        .from(pageRevisions)
+        .where(
+          and(
+            eq(pageRevisions.pageId, pageId),
+            eq(pageRevisions.applicationId, projectId),
+            eq(pageRevisions.revision, expectedRevision),
+          ),
+        ),
+    );
+    const run = autosaveOf(input.autosave ?? false, actor.id, previous);
     const revision = expectedRevision + 1;
     const [, records] = yield* database
       .commit(
@@ -415,15 +436,28 @@ const makePages = Effect.gen(function* () {
             document: JSON.stringify(document),
             title: title || null,
             description: description || null,
-          }),
-          db.insert(auditEvents).values({
-            id: crypto.randomUUID(),
             actorId: actor.id,
-            workspaceId: project.workspaceId,
-            applicationId: projectId,
-            operation: 'page.saved',
-            executionId: execution.id,
+            autosaveStartedAt: run.startedAt,
           }),
+          // A run of autosaves keeps one revision and one audit event.
+          run.replaces
+            ? db.delete(pageRevisions).where(
+                and(
+                  eq(pageRevisions.pageId, pageId),
+                  eq(pageRevisions.applicationId, projectId),
+                  eq(pageRevisions.revision, expectedRevision),
+                  // Unless it was published since it was read above.
+                  not(pageReleased(projectId, pageId, expectedRevision)),
+                ),
+              )
+            : db.insert(auditEvents).values({
+                id: crypto.randomUUID(),
+                actorId: actor.id,
+                workspaceId: project.workspaceId,
+                applicationId: projectId,
+                operation: input.autosave ? 'page.autosaved' : 'page.saved',
+                executionId: execution.id,
+              }),
         ],
       )
       .pipe(

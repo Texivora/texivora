@@ -4,8 +4,10 @@ import {
   applicationGrants,
   auditEvents,
   pageRevisions,
+  partTargets,
   projectPages,
   projectParts,
+  projectReleases,
   user,
 } from '@texivora/database/schema';
 import {
@@ -79,6 +81,7 @@ async function fixture() {
   return {
     project,
     sibling,
+    ownerId,
     workspace,
     owner: createPages(db, ownerId, executionId),
     client: createPages(db, clientId),
@@ -268,6 +271,89 @@ it('creates and renames pages with immutable revisions and correlated audit', as
       .set({ applicationId: sibling.id })
       .where(eq(projectPages.id, page.id)),
   ).rejects.toThrow();
+});
+
+it('keeps one revision for a run of autosaves, and every save made by hand', async () => {
+  const { owner, ownerId, project } = await fixture();
+  const page = await owner.createPage(project.id, project.id, 'About');
+  let revision = 1;
+
+  async function save(name: string, autosave: boolean) {
+    const saved = await owner.savePage(
+      project.id,
+      project.id,
+      page.id,
+      revision,
+      { name, document: page.document, autosave },
+    );
+    revision = saved.revision;
+  }
+
+  async function kept() {
+    const rows = await db
+      .select({ name: pageRevisions.name })
+      .from(pageRevisions)
+      .where(eq(pageRevisions.pageId, page.id))
+      .orderBy(pageRevisions.revision);
+
+    return rows.map((row) => row.name);
+  }
+
+  await save('One', true);
+  await save('Two', true);
+  await save('Three', true);
+  expect(revision).toBe(4);
+  // The page as it was before the run stays.
+  expect(await kept()).toEqual(['About', 'Three']);
+  expect(await owner.getPage(project.id, project.id, page.id)).toMatchObject({
+    name: 'Three',
+    revision: 4,
+  });
+
+  await save('By hand', false);
+  await save('Four', true);
+  expect(await kept()).toEqual(['About', 'Three', 'By hand', 'Four']);
+
+  // A stale autosave is refused like any save, and replaces nothing.
+  await expect(
+    owner.savePage(project.id, project.id, page.id, 2, {
+      name: 'Stale',
+      document: page.document,
+      autosave: true,
+    }),
+  ).rejects.toMatchObject({ code: 'revision_conflict' });
+  expect(await kept()).toHaveLength(4);
+
+  // What a release was published from stays.
+  const [target] = await db
+    .select({ id: partTargets.id })
+    .from(partTargets)
+    .where(eq(partTargets.partId, project.id));
+  await db.insert(projectReleases).values({
+    id: crypto.randomUUID(),
+    applicationId: project.id,
+    targetId: target!.id,
+    number: 1,
+    actorId: ownerId,
+    rendererVersion: 1,
+    pages: JSON.stringify([{ pageId: page.id, revision, slug: 'about' }]),
+    size: 1,
+  });
+  await save('Five', true);
+  expect(await kept()).toEqual(['About', 'Three', 'By hand', 'Four', 'Five']);
+
+  // One audit event for each run.
+  expect(
+    await db
+      .select()
+      .from(auditEvents)
+      .where(
+        and(
+          eq(auditEvents.applicationId, project.id),
+          eq(auditEvents.operation, 'page.autosaved'),
+        ),
+      ),
+  ).toHaveLength(3);
 });
 
 it('denies client and stranger draft reads/writes and sibling page IDs', async () => {

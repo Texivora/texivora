@@ -23,10 +23,10 @@ test('appearance defaults to circular, updates every app icon, and syncs after a
   await page.goto('/settings/appearance');
   await waitForHydration(page);
   const dialog = page.getByRole('dialog', { name: 'Settings', exact: true });
-  // Project icons, Canvas and Tabs.
-  await expect(dialog.locator('[data-slot=settings-section]')).toHaveCount(3);
-  await expect(dialog.locator('[data-slot=settings-group]')).toHaveCount(3);
-  await expect(dialog.locator('[data-slot=settings-row]')).toHaveCount(3);
+  // Project icons, Saving, Canvas and Tabs.
+  await expect(dialog.locator('[data-slot=settings-section]')).toHaveCount(4);
+  await expect(dialog.locator('[data-slot=settings-group]')).toHaveCount(4);
+  await expect(dialog.locator('[data-slot=settings-row]')).toHaveCount(4);
   await dialog.screenshot({
     path: testInfo.outputPath('appearance-settings.png'),
   });

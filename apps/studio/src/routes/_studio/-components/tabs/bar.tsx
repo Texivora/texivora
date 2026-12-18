@@ -24,6 +24,11 @@ import {
 import { cn } from '@texivora/ui/lib/utils';
 import { Plus, X } from 'lucide-react';
 import { useEffect, useRef, useState } from 'react';
+import { draftKeys } from '../../-utils/studio-session';
+import {
+  discardAutosave,
+  flushAutosave,
+} from '../../projects/-components/editor/autosave';
 import { type ResourceLabel, useResourceLabels } from './label';
 import { tabProject } from './location';
 import { type StudioTab, useStudioTabs } from './state';
@@ -61,18 +66,30 @@ export function StudioTabs() {
     return !!projectId && tabs.hasDrafts(projectId);
   }
 
-  function close(tab: StudioTab) {
+  async function close(tab: StudioTab) {
     const projectId = tabProject(tab.href);
+    await flushAutosave();
 
     // Drafts are only lost with the project's last tab.
     if (
       projectId &&
       tabs.isLastOfProject(tab.id) &&
-      tabs.hasDrafts(projectId)
+      // Read now, because autosave may just have saved the drafts.
+      draftKeys().some((key) => key.startsWith(`${projectId}/`))
     ) {
       setClosing(tab);
     } else {
-      void tabs.close(tab.id);
+      await tabs.close(tab.id);
+    }
+  }
+
+  async function closeAll() {
+    await flushAutosave();
+
+    if (draftKeys().length > 0) {
+      setClosingAll(true);
+    } else {
+      await tabs.closeAll();
     }
   }
 
@@ -136,7 +153,7 @@ export function StudioTabs() {
                     selected={tab.id === tabs.currentId}
                     dirty={hasDrafts(tab)}
                     onSelect={() => void tabs.select(tab.id)}
-                    onClose={() => close(tab)}
+                    onClose={() => void close(tab)}
                   />
                 )
               );
@@ -154,15 +171,7 @@ export function StudioTabs() {
           </div>
         </ContextMenuTrigger>
         <ContextMenuContent>
-          <ContextMenuItem
-            onSelect={() => {
-              if (tabs.dirtyKeys.size) {
-                setClosingAll(true);
-              } else {
-                void tabs.closeAll();
-              }
-            }}
-          >
+          <ContextMenuItem onSelect={() => void closeAll()}>
             Close all tabs
           </ContextMenuItem>
         </ContextMenuContent>
@@ -196,9 +205,9 @@ export function StudioTabs() {
               className='cursor-pointer'
               onClick={() => {
                 if (closingAll) {
-                  void tabs.closeAll();
+                  void discardAutosave(() => tabs.closeAll());
                 } else if (closing) {
-                  void tabs.close(closing.id);
+                  void discardAutosave(() => tabs.close(closing.id));
                 }
 
                 setClosing(null);

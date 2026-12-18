@@ -86,7 +86,8 @@ export function PublishButton({ partId }: { partId: string }) {
               </span>
             </TooltipTrigger>
             <TooltipContent>
-              Auto publish is on: each save publishes the site
+              Auto publish is on: saving by hand publishes the site, unless
+              autosaved changes are waiting for you to publish.
             </TooltipContent>
           </Tooltip>
         )}
@@ -106,7 +107,8 @@ function AutoPublishField({
       <div className='space-y-0.5'>
         <FieldLabel htmlFor={id}>Auto publish</FieldLabel>
         <p id={describedBy} className='text-xs text-muted-foreground'>
-          Publish the site again each time a page is saved.
+          Publish the site again each time a page or the theme is saved by hand,
+          unless autosaved changes are waiting for you to publish.
         </p>
       </div>
       <Switch id={id} aria-describedby={describedBy} {...props} />
@@ -131,7 +133,7 @@ function PublishForm({
   const form = useForm({
     defaultValues: {
       siteSlug: address ?? slugFromName(projectName),
-      // On by default, so the live site keeps up with saved pages.
+      // On by default, so the live site keeps up with pages saved by hand.
       autoPublish: true,
     },
     validators: { onSubmit: address ? republishSchema : schema },

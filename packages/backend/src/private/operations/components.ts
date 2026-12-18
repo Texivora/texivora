@@ -12,6 +12,8 @@ const saveInput = projectInput.extend({
     .nonnegative()
     .max(Number.MAX_SAFE_INTEGER - 1),
   components: componentsDocument,
+  // Saved by Studio on its own rather than by hand.
+  autosave: z.boolean().optional(),
 });
 
 export const components = {
@@ -24,9 +26,14 @@ export const components = {
   save: define
     .member('project_components.save')
     .input(saveInput)
-    .run(({ projectId, expectedRevision, components }) =>
+    .run(({ projectId, expectedRevision, components, autosave }) =>
       Components.use((service) =>
-        service.saveComponents(projectId, expectedRevision, components),
+        service.saveComponents(
+          projectId,
+          expectedRevision,
+          components,
+          autosave,
+        ),
       ),
     ),
 };
