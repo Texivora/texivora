@@ -8,6 +8,7 @@ import { studioKeys } from '../../-utils/keybindings';
 import { Shortcut } from '../../projects/-components/editor/shortcut';
 import { StudioTabs } from '../tabs/bar';
 import { useStudioTabs } from '../tabs/state';
+import { Notifications } from './notifications';
 
 type HeaderSlot =
   | 'sidebar'
@@ -74,6 +75,7 @@ export function StudioHeaderProvider({ children }: { children: ReactNode }) {
                 <Shortcut hotkey={studioKeys.search} />
               </span>
             </Button>
+            <Notifications />
             {/* Outside a project, page actions such as New project. */}
             {!applicationId && (
               <div

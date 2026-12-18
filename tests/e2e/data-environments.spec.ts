@@ -208,3 +208,84 @@ test('an owner designs with development data, apart from live data', async ({
   await expect(results.getByRole('row')).toHaveCount(2);
   await expect(results).toContainText('Real post');
 });
+
+test('AI sample submission closes immediately and its notification survives navigation and reload', async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await createAccount(
+    page,
+    `notifications-${crypto.randomUUID()}@example.test`,
+    'Notifications owner',
+  );
+  const workspace = await createWorkspace(page, 'Notifications workspace');
+  await createApplication(page, workspace, 'Notifications project');
+  await showProjectTools(page);
+  await page
+    .getByRole('complementary', { name: 'Project tools', exact: true })
+    .getByRole('link', { name: 'Data', exact: true })
+    .click();
+  await page.getByRole('link', { name: 'New collection' }).click();
+  await page
+    .getByRole('dialog', { name: 'New collection' })
+    .getByRole('button', { name: 'Create collection' })
+    .click();
+  await chooseDataEnvironment(page, 'Development');
+  await page
+    .getByRole('region', { name: 'Posts' })
+    .getByRole('button', { name: 'Fill', exact: true })
+    .click();
+  await page
+    .getByRole('menuitem', { name: 'Add sample items', exact: true })
+    .click();
+  const dialog = page.getByRole('dialog', {
+    name: 'Add sample items',
+    exact: true,
+  });
+  await dialog.getByRole('button', { name: 'Add items', exact: true }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(
+    page
+      .locator('[data-sonner-toast]')
+      .filter({ hasText: 'Adding sample data' }),
+  ).toBeVisible();
+  await page.getByRole('link', { name: 'All projects', exact: true }).click();
+  await page
+    .getByRole('button', { name: /^Notifications(?:, \d+ running)?$/ })
+    .click();
+  const notifications = page.getByRole('dialog', {
+    name: 'Notifications',
+    exact: true,
+  });
+  await expect(notifications).toContainText('Notifications project');
+  await expect(notifications).toContainText('0 added');
+  await expect(notifications.getByRole('combobox')).toHaveCount(0);
+  await page.reload();
+  await page
+    .getByRole('button', { name: /^Notifications(?:, \d+ running)?$/ })
+    .click();
+  await expect(notifications).toContainText('Notifications project');
+  await expect(notifications).toContainText('Failed', { timeout: 90000 });
+  await expect(notifications).toContainText('Earlier items were kept');
+  await page.keyboard.press('Escape');
+  await createWorkspace(page, 'Another notifications workspace');
+  await page
+    .getByRole('button', { name: 'Notifications', exact: true })
+    .click();
+  await expect(notifications).toContainText(
+    'Notifications workspace / Notifications project',
+  );
+  await notifications
+    .getByRole('combobox', { name: 'Filter notifications by workspace' })
+    .click();
+  await page
+    .getByRole('option', {
+      name: 'Another notifications workspace',
+      exact: true,
+    })
+    .click();
+  await expect(page).toHaveURL(/notificationWorkspace=/);
+  await expect(notifications).toContainText('No notifications yet.');
+  await page.goBack();
+  await expect(notifications).toContainText('Notifications project');
+});

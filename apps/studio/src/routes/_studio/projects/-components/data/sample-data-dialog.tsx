@@ -1,4 +1,4 @@
-import { useMutation } from '@tanstack/react-query';
+import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { sampleItemAmount, sampleItemCount } from '@texivora/kernel';
 import {
@@ -28,7 +28,9 @@ import {
 import { Spinner } from '@texivora/ui/components/spinner';
 import { Textarea } from '@texivora/ui/components/textarea';
 import { useId, useState } from 'react';
+import { useWorkspace } from '../../../-hooks/workspace';
 import { notify } from '../../../-utils/notify';
+import { startSampleJob } from '../../../-utils/sample-job';
 import { useBackendPart } from '../../-hooks/backend-part';
 import {
   addSampleItemsMutationOptions,
@@ -47,6 +49,8 @@ export function SampleDataDialog({
   onOpenChange: (open: boolean) => void;
 }) {
   const { projectId } = projectRoute.useParams();
+  const client = useQueryClient();
+  const workspace = useWorkspace();
   const backend = useBackendPart();
   const inputId = useId();
   const [count, setCount] = useState(String(sampleItemCount));
@@ -85,6 +89,33 @@ export function SampleDataDialog({
             event.preventDefault();
 
             if (parsed.success && !samples.isPending) {
+              if (source === 'ai') {
+                const project = workspace.applications.data?.find(
+                  (item) => item.id === projectId,
+                );
+
+                if (!project || !backend) {
+                  return;
+                }
+
+                void startSampleJob(
+                  {
+                    id: crypto.randomUUID(),
+                    projectId,
+                    project: project.name,
+                    partId: backend.id,
+                    collectionId: collection.id,
+                    collection: collection.name,
+                    count: parsed.data,
+                  },
+                  prompt,
+                  client,
+                );
+                onOpenChange(false);
+
+                return;
+              }
+
               samples.mutate({
                 data: {
                   projectId,
