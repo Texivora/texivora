@@ -97,6 +97,7 @@ describe('durable notification controls', () => {
     );
     const sendEvent = vi.fn().mockResolvedValue(undefined);
     const terminate = vi.fn().mockResolvedValue(undefined);
+    const status = vi.fn().mockResolvedValue({ status: 'running' });
     const environment = {
       DB: binding,
       WORKSPACE_IMAGES: {} as R2Bucket,
@@ -106,7 +107,7 @@ describe('durable notification controls', () => {
       SAMPLE_JOBS: {
         create: vi.fn().mockResolvedValue({}),
         get: vi.fn().mockResolvedValue({
-          status: async () => ({ status: 'running' }),
+          status,
           sendEvent,
           terminate,
         }),
@@ -265,6 +266,124 @@ describe('durable notification controls', () => {
           .from(backgroundJobs)
           .where(eq(backgroundJobs.id, active.id)),
       ).toMatchObject([{ command: 'active', controlSynced: true }]);
+      const [template] = await db
+        .select()
+        .from(backgroundJobs)
+        .where(eq(backgroundJobs.id, active.id));
+      const oldPaused = crypto.randomUUID();
+      await db.insert(backgroundJobs).values({
+        ...template!,
+        id: oldPaused,
+        status: 'running',
+        command: 'paused',
+        createdAt: 1,
+        updatedAt: 1,
+      });
+
+      for (let batch = 0; batch < 30; batch++) {
+        await db.insert(backgroundJobs).values(
+          Array.from({ length: 4 }, (_, position) => ({
+            ...template!,
+            id: crypto.randomUUID(),
+            status: 'completed' as const,
+            command: 'active' as const,
+            completed: 2,
+            total: 2,
+            dismissedAt: Date.now(),
+            createdAt: Date.now() + 100 + batch * 4 + position,
+          })),
+        );
+      }
+
+      const history = await jobs(designer).list();
+      expect(history.find((job) => job.id === oldPaused)?.command).toBe(
+        'paused',
+      );
+      expect(history.filter((job) => job.status === 'completed')).toHaveLength(
+        100,
+      );
+
+      for (const terminal of ['errored', 'terminated', 'complete']) {
+        status.mockResolvedValue({ status: terminal });
+        await dispatchSampleJobs(environment);
+        const [reconciled] = await db
+          .select()
+          .from(backgroundJobs)
+          .where(eq(backgroundJobs.id, oldPaused));
+        expect(reconciled).toMatchObject({ status: 'failed', completed: 0 });
+
+        if (terminal !== 'complete') {
+          await db
+            .update(backgroundJobs)
+            .set({ status: 'running' })
+            .where(eq(backgroundJobs.id, oldPaused));
+        }
+      }
+
+      await db
+        .update(backgroundJobs)
+        .set({ status: 'running' })
+        .where(eq(backgroundJobs.id, oldPaused));
+      status.mockRejectedValue(new Error('Temporary status lookup failure'));
+      await dispatchSampleJobs(environment);
+      expect(
+        (
+          await db
+            .select()
+            .from(backgroundJobs)
+            .where(eq(backgroundJobs.id, oldPaused))
+        )[0]?.status,
+      ).toBe('running');
+      expect(
+        (
+          await collections.listItems(
+            project.id,
+            backend!.id,
+            collection.id,
+            'development',
+          )
+        ).total,
+      ).toBe(before);
+      // Exercise one real scheduling invocation from a 100-item job, including
+      // authorization, quota refresh/reservation, item writes and progress.
+      const now = Date.now();
+      await db.update(providerBudgets).set({
+        rpm: 1000,
+        remaining: 1000,
+        observedAt: now,
+        checkedAt: now,
+        blockedUntil: 0,
+        day: Math.floor(now / 86400000) * 86400000,
+      });
+      fetch.mockImplementation(async () =>
+        sampleReply([{ [field]: 'Completed sample' }]),
+      );
+      const large = { ...input, id: crypto.randomUUID(), count: 100 };
+      await jobs(designer).start(large);
+      const queries = vi.spyOn(binding, 'prepare');
+
+      try {
+        const checkpoint = await runAdaptiveSampleJob(environment, large.id, {
+          cooldownUntil: 0,
+          pending: Array.from({ length: 100 }, (_, index) => ({
+            index,
+            attempts: 0,
+            readyAt: 0,
+          })),
+        });
+        expect(checkpoint.pending).toHaveLength(80);
+        expect(queries.mock.calls.length).toBeLessThan(1000);
+        expect(
+          (
+            await db
+              .select()
+              .from(backgroundJobs)
+              .where(eq(backgroundJobs.id, large.id))
+          )[0],
+        ).toMatchObject({ completed: 20, status: 'running' });
+      } finally {
+        queries.mockRestore();
+      }
     } finally {
       fetch.mockRestore();
     }

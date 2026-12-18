@@ -2059,6 +2059,16 @@ const makeCollections = Effect.gen(function* () {
     let generated: ItemValues[] | undefined;
 
     if (options.source === 'ai') {
+      if (
+        !collection.fields.some(
+          (field) => !['image', 'reference', 'link'].includes(field.type),
+        )
+      ) {
+        return yield* Effect.fail(
+          new SampleGenerationError({ reason: 'response' }),
+        );
+      }
+
       const config = yield* Config;
 
       if (!config.OPENROUTER_API_KEY) {

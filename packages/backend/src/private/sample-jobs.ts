@@ -5,7 +5,7 @@ import {
   backgroundJobs,
 } from '@texivora/database/schema';
 import { CollectionConflictError } from '@texivora/kernel';
-import { and, eq, lt, ne } from 'drizzle-orm';
+import { and, asc, eq, inArray, lt, ne } from 'drizzle-orm';
 import { Effect } from 'effect';
 import { createOperationLogger } from '../logging/logger';
 import { Actor } from '../services/actor';
@@ -150,6 +150,7 @@ export async function runSampleJobBatch(
 export async function failSampleJob(
   environment: BackendEnvironment,
   id: string,
+  terminalWorkflow = false,
 ) {
   const { db } = createDatabase(environment.DB);
   const [job] = await db
@@ -161,7 +162,8 @@ export async function failSampleJob(
     !job ||
     job.completed === job.total ||
     job.status === 'failed' ||
-    job.command !== 'active'
+    job.command === 'stopped' ||
+    (!terminalWorkflow && job.command !== 'active')
   ) {
     return;
   }
@@ -171,7 +173,12 @@ export async function failSampleJob(
       .update(backgroundJobs)
       .set({ status: 'failed', updatedAt: Date.now() })
       .where(
-        and(eq(backgroundJobs.id, id), lt(backgroundJobs.completed, job.total)),
+        and(
+          eq(backgroundJobs.id, id),
+          lt(backgroundJobs.completed, job.total),
+          eq(backgroundJobs.command, job.command),
+          inArray(backgroundJobs.status, ['queued', 'running']),
+        ),
       ),
     db.insert(auditEvents).values({
       id: crypto.randomUUID(),
@@ -201,6 +208,38 @@ export async function dispatchSampleJobs(environment: BackendEnvironment) {
       ),
     )
     .limit(50);
+
+  // Rotate through unfinished jobs so a terminal runtime cannot strand D1 progress.
+  // A failed status lookup is transient and must never fail the job.
+  const running = await db
+    .select()
+    .from(backgroundJobs)
+    .where(
+      and(
+        inArray(backgroundJobs.status, ['queued', 'running']),
+        ne(backgroundJobs.command, 'stopped'),
+      ),
+    )
+    .orderBy(asc(backgroundJobs.updatedAt))
+    .limit(50);
+
+  for (const job of running) {
+    try {
+      const instance = await environment.SAMPLE_JOBS.get(job.id);
+      const status = await instance.status();
+
+      if (['errored', 'terminated', 'complete'].includes(status.status)) {
+        await failSampleJob(environment, job.id, true);
+      } else {
+        await db
+          .update(backgroundJobs)
+          .set({ updatedAt: Date.now() })
+          .where(eq(backgroundJobs.id, job.id));
+      }
+    } catch {
+      // Retry inspection on the next scheduled reconciliation.
+    }
+  }
 
   const controls = await db
     .select()

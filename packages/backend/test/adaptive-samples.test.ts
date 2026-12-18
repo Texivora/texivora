@@ -27,16 +27,38 @@ function clock() {
 }
 
 describe('provider-admitted sample scheduling', () => {
-  it('offers all remaining work for shared admission before any response finishes', async () => {
+  it('admits a parallel step and checkpoints excess work before its database budget is exhausted', async () => {
     const pending: Array<(result: SampleOutcome) => void> = [];
     const run = runSampleSchedule(
       schedule(30),
       () => new Promise((resolve) => pending.push(resolve)),
       vi.fn(),
     );
-    await vi.waitFor(() => expect(pending).toHaveLength(30));
+    await vi.waitFor(() => expect(pending).toHaveLength(20));
     pending.forEach((resolve) => resolve({ status: 'completed' }));
-    expect((await run).pending).toEqual([]);
+    const state = await run;
+    expect(state.pending).toHaveLength(10);
+    expect(
+      (
+        await runSampleSchedule(
+          state,
+          async () => ({ status: 'completed' }),
+          vi.fn(),
+        )
+      ).pending,
+    ).toEqual([]);
+  });
+  it('counts retries against the same step budget and resumes without duplicating success', async () => {
+    const execute = vi.fn(async () => ({ status: 'failed' as const }));
+    const fail = vi.fn();
+    const state = await runSampleSchedule(schedule(10), execute, fail, clock());
+    expect(execute).toHaveBeenCalledTimes(20);
+    expect(fail).not.toHaveBeenCalled();
+    expect(state.pending).toHaveLength(10);
+    expect(state.pending.every((item) => item.attempts === 2)).toBe(true);
+    const next = await runSampleSchedule(state, execute, fail, clock());
+    expect(next.pending).toEqual([]);
+    expect(fail).toHaveBeenCalledTimes(10);
   });
   it('rechecks shared admission after a wait without waiting for another model response', async () => {
     let finishSlow: (() => void) | undefined;

@@ -477,6 +477,28 @@ describe('collections', () => {
     }
   }, 60000);
 
+  it('rejects collections without generatable fields before quota reservation or network requests', async () => {
+    const { project, partId, as } = await fixture();
+    const collection = await as('owner').createCollection(project.id, partId, {
+      name: 'Images',
+      fields: [{ id: crypto.randomUUID(), name: 'Image', type: 'image' }],
+    });
+    const before = await db.select().from(providerReservations);
+    const request = vi.spyOn(globalThis, 'fetch');
+
+    try {
+      await expect(
+        as('designer').addSampleItems(project.id, partId, collection.id, 1, {
+          source: 'ai',
+        }),
+      ).rejects.toMatchObject({ code: 'sample_generation_failed' });
+      expect(request).not.toHaveBeenCalled();
+      expect(await db.select().from(providerReservations)).toEqual(before);
+    } finally {
+      request.mockRestore();
+    }
+  });
+
   it('authorizes AI generation before contacting the provider and stores only valid development rows', async () => {
     const { project, partId, posts, as } = await fixture();
     const request = vi.spyOn(globalThis, 'fetch').mockImplementation(async () =>

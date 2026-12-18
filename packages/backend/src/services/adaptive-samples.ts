@@ -16,6 +16,12 @@ export type SampleOutcome =
   | { status: 'completed' | 'failed' | 'skipped' | 'paused' | 'stopped' }
   | { status: 'limited'; retryAfterMs: number };
 
+// D1 permits 1,000 queries per paid invocation. Reserve 200 for setup and
+// cleanup, and 40 per item attempt (authorization, item ledger, quota metadata,
+// reservation and final write/failure). Retries and quota denials count too.
+// This bounds database work per durable step, not provider concurrency.
+const maximumStepAttempts = Math.floor((1000 - 200) / 40);
+
 /** Plain async work inside one durable step; the caller checkpoints between runs. */
 export async function runSampleSchedule(
   state: SampleSchedule,
@@ -46,9 +52,11 @@ export async function runSampleSchedule(
     pending: state.pending.map((item) => ({ ...item })),
   };
   const deadline = clock.now() + budgetMs;
+  let attempts = 0;
   const running = new Map<number, Promise<void>>();
 
   function launch(item: SampleAttempt) {
+    attempts++;
     const task = (async () => {
       const outcome = await execute(item.index);
 
@@ -84,6 +92,7 @@ export async function runSampleSchedule(
 
   while (next.pending.length || running.size) {
     while (
+      attempts < maximumStepAttempts &&
       !next.paused &&
       !next.stopped &&
       clock.now() < deadline &&
@@ -103,7 +112,10 @@ export async function runSampleSchedule(
 
     if (running.size) {
       const readyAt =
-        next.pending.length && !next.paused && !next.stopped
+        next.pending.length &&
+        attempts < maximumStepAttempts &&
+        !next.paused &&
+        !next.stopped
           ? Math.max(
               next.cooldownUntil,
               Math.min(...next.pending.map((item) => item.readyAt)),
@@ -122,6 +134,7 @@ export async function runSampleSchedule(
         wake.abort();
       }
     } else if (
+      attempts >= maximumStepAttempts ||
       next.paused ||
       next.stopped ||
       !next.pending.length ||

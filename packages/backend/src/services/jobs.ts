@@ -226,6 +226,7 @@ function makeJobs(workflow?: SampleWorkflow) {
           .where(
             and(
               eq(backgroundJobs.actorId, actor.id),
+              sql`((${backgroundJobs.status} IN ('queued', 'running') AND ${backgroundJobs.command} <> 'stopped') OR ${backgroundJobs.id} IN (SELECT id FROM background_jobs WHERE actor_id = ${actor.id} AND (status IN ('completed', 'failed') OR command = 'stopped') ORDER BY created_at DESC, id DESC LIMIT 100))`,
               hasProjectPermission(
                 actor.id,
                 sql`background_jobs.project_id`,
@@ -233,8 +234,7 @@ function makeJobs(workflow?: SampleWorkflow) {
               ),
             ),
           )
-          .orderBy(desc(backgroundJobs.createdAt))
-          .limit(100),
+          .orderBy(desc(backgroundJobs.createdAt)),
       );
       const waiting = notifications.some(
         (job) => job.status === 'queued' || job.status === 'running',
