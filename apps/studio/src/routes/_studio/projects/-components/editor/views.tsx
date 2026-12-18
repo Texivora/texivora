@@ -217,7 +217,7 @@ export function EditorViews({
           >
             <SelectTrigger
               aria-label='Canvas zoom'
-              className='ml-auto hidden h-7 w-16 cursor-pointer border-0 text-xs shadow-none md:flex lg:w-24'
+              className='ml-auto hidden h-7 w-16 cursor-pointer border-0 text-xs shadow-none @xl/studio-header:flex @3xl/studio-header:w-24'
             >
               <SelectValue>
                 {activeZoom === undefined

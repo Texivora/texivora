@@ -33,7 +33,30 @@ test('combines shapes into one outline and splits them again', async ({
   // Drawing starts on empty page, so both land beside each other; the circle
   // is the bottom shape.
   await placeElement(page, 'Circle', 200, 70, 100, 100);
+
+  for (const [name, value] of [
+    ['Position X', '200'],
+    ['Position Y', '70'],
+    ['Width', '100'],
+    ['Height', '100'],
+  ]) {
+    await inspector.getByRole('spinbutton', { name, exact: true }).fill(value!);
+    await inspector.getByRole('spinbutton', { name, exact: true }).press('Tab');
+  }
+
   await placeElement(page, 'Rectangle', 60, 70, 200, 100);
+
+  // Set exact operands after drawing: snapping tolerance depends on canvas zoom.
+  for (const [name, value] of [
+    ['Position X', '60'],
+    ['Position Y', '70'],
+    ['Width', '200'],
+    ['Height', '100'],
+  ]) {
+    await inspector.getByRole('spinbutton', { name, exact: true }).fill(value!);
+    await inspector.getByRole('spinbutton', { name, exact: true }).press('Tab');
+  }
+
   const rootBox = (await root.boundingBox())!;
   const scale = rootBox.width / (await pageWidth(root));
   await page.mouse.click(rootBox.x + 80 * scale, rootBox.y + 120 * scale);

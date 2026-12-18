@@ -1,6 +1,10 @@
 import { QueryClient, QueryObserver } from '@tanstack/react-query';
 import { expect, it, vi } from 'vite-plus/test';
-import { refreshSampleQueries } from '../src/routes/_studio/-utils/notifications';
+import {
+  notificationsQueryOptions,
+  refreshSampleQueries,
+} from '../src/routes/_studio/-utils/notifications';
+import { listNotifications } from '../src/server/functions';
 
 vi.mock('../src/server/functions', () => ({
   listNotifications: vi.fn(),
@@ -48,4 +52,21 @@ it('refreshes mounted development previews while keeping live and other projects
     unsubscribe();
     client.clear();
   }
+});
+
+it('keeps notification preload failures in their query cache and can recover', async () => {
+  const client = new QueryClient({
+    defaultOptions: { queries: { retry: false } },
+  });
+  const options = notificationsQueryOptions('owner');
+  vi.mocked(listNotifications).mockRejectedValueOnce(
+    new Error('Notifications unavailable'),
+  );
+  await expect(client.prefetchQuery(options)).resolves.toBeUndefined();
+  expect(client.getQueryState(options.queryKey)?.status).toBe('error');
+  vi.mocked(listNotifications).mockResolvedValueOnce([]);
+  await client.prefetchQuery(options);
+  expect(client.getQueryState(options.queryKey)?.status).toBe('success');
+  expect(client.getQueryData(options.queryKey)).toEqual([]);
+  client.clear();
 });

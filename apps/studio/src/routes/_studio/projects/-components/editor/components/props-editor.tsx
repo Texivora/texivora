@@ -8,6 +8,7 @@ import { Button } from '@texivora/ui/components/button';
 import { Input } from '@texivora/ui/components/input';
 import {
   Popover,
+  PopoverAnchor,
   PopoverContent,
   PopoverTrigger,
 } from '@texivora/ui/components/popover';
@@ -26,7 +27,7 @@ import {
   ReactFlow,
 } from '@xyflow/react';
 import { Eye, Link2, Plus, SlidersHorizontal, Type, X } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { type BindingSlot, newProp } from '../../../-utils/component-props';
 import { BarButton } from '../bar-button';
 import { useCanvasViewport } from '../canvas/overlay';
@@ -67,6 +68,7 @@ const propSlots = {
 export function PropsEditor({ node }: { node: PageNode }) {
   const design = useComponentDesign();
   const viewport = useCanvasViewport();
+  const trigger = useRef<HTMLButtonElement>(null);
   const [selected, setSelected] = useState<string>();
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
@@ -89,6 +91,31 @@ export function PropsEditor({ node }: { node: PageNode }) {
       (viewport?.clientHeight ?? 660) - 24,
     ),
   );
+  const anchor = {
+    getBoundingClientRect: () => {
+      const button = trigger.current?.getBoundingClientRect() ?? new DOMRect();
+      const bounds = viewport?.getBoundingClientRect();
+
+      if (!bounds) {
+        return button;
+      }
+
+      const preferred =
+        button.right + 8 + width <= bounds.right - 8
+          ? button.right + 8
+          : button.left - width - 8;
+      const left = Math.max(
+        bounds.left + 8,
+        Math.min(preferred, bounds.right - width - 8),
+      );
+      const top = Math.max(
+        bounds.top + 8,
+        Math.min(button.top, bounds.bottom - height - 8),
+      );
+
+      return new DOMRect(left, top, 0, 0);
+    },
+  };
   const direction = horizontal ? Position.Right : Position.Bottom;
   const validName = componentName.safeParse(name);
   const unique = !design.props.some(
@@ -295,16 +322,20 @@ export function PropsEditor({ node }: { node: PageNode }) {
         }
       }}
     >
+      <PopoverAnchor virtualRef={{ current: anchor }} />
       <PopoverTrigger asChild>
-        <BarButton label='Props' active={!!node.bind}>
+        <BarButton ref={trigger} label='Props' active={!!node.bind}>
           <SlidersHorizontal />
         </BarButton>
       </PopoverTrigger>
       <PopoverContent
         aria-label='Props'
         aria-labelledby={undefined}
-        side='right'
+        side='bottom'
+        sideOffset={0}
         align='start'
+        avoidCollisions={!viewport}
+        updatePositionStrategy='always'
         collisionBoundary={viewport}
         collisionPadding={8}
         sticky='always'

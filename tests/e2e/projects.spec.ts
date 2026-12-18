@@ -139,7 +139,7 @@ test('project creation preserves drafts across starting points and changes profi
   await expect(tools).not.toContainText('Web app + Backend');
   await expect(
     page.getByRole('complementary', { name: 'Project tools' }),
-  ).toContainText('Endpoints');
+  ).toContainText('Data');
   await expect.poll(() => new URL(page.url()).pathname).toBe(projectUrl);
   const projectBase = projectUrl.split('/apps/')[0]!;
   // Old application links open the project's Web app.

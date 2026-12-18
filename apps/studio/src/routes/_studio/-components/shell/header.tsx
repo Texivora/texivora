@@ -44,7 +44,7 @@ export function StudioHeaderProvider({ children }: { children: ReactNode }) {
         <header
           data-slot='page-header'
           aria-label='Studio header'
-          className='flex min-w-0 shrink-0 flex-col border-b bg-card'
+          className='@container/studio-header flex min-w-0 shrink-0 flex-col border-b bg-card'
         >
           {/* Studio-wide: open tabs and search. */}
           <div className='flex h-12 min-w-0 items-center gap-1 px-2'>
@@ -89,12 +89,12 @@ export function StudioHeaderProvider({ children }: { children: ReactNode }) {
             <div
               role='toolbar'
               aria-label='Project bar'
-              className='flex h-11 min-w-0 items-center gap-1 overflow-hidden border-t px-2'
+              className='flex min-h-11 min-w-0 flex-wrap items-center gap-1 border-t px-2 py-1'
             >
               <div ref={setSidebar} className='flex shrink-0 items-center' />
               <div
                 ref={setHeading}
-                className='flex min-w-0 shrink items-center empty:hidden'
+                className='flex min-w-0 max-w-full shrink-0 flex-wrap items-center empty:hidden'
               />
               <div className='min-w-0 flex-1' />
               <div
