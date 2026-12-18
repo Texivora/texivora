@@ -1,5 +1,5 @@
 import '@tanstack/react-start/server-only';
-import { env } from 'cloudflare:workers';
+import { env, waitUntil } from 'cloudflare:workers';
 import {
   getRequestHeaders,
   setResponseHeader,
@@ -8,7 +8,10 @@ import { createPrivateBackend } from '@texivora/backend/private';
 
 export function getBackend() {
   // Only the local dev server shows why an unexpected request failed.
-  return createPrivateBackend(env, { revealErrors: import.meta.env.DEV });
+  return createPrivateBackend(env, {
+    revealErrors: import.meta.env.DEV,
+    waitUntil,
+  });
 }
 
 /** Operations for the current request: `getOperations().{category}.{action}(input)`. */

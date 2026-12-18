@@ -8,6 +8,7 @@ type Diagnostic =
   | 'application_icon.cleanup_failed'
   | 'project_asset.cleanup_failed'
   | 'auth.provider_diagnostic'
+  | 'auth.password_reset'
   | 'database.cleanup_failed'
   | 'site.auto_publish_failed';
 export type LogRecord = {

@@ -93,11 +93,13 @@ type OperationRequest = { executionId: string; headers: Headers };
 export type PrivateBackendOptions = {
   /** Shows the cause of unexpected failures to callers. Only for local development. */
   revealErrors?: boolean;
+  /** Keeps work running after a response is sent, as a Worker's `waitUntil`. */
+  waitUntil?: (promise: Promise<unknown>) => void;
 };
 
 export function createPrivateBackend(
   environment: BackendEnvironment,
-  { revealErrors = false }: PrivateBackendOptions = {},
+  { revealErrors = false, waitUntil }: PrivateBackendOptions = {},
 ) {
   async function run<A>(
     effect: Effect.Effect<A, BackendError, BackendServices>,
@@ -108,7 +110,11 @@ export function createPrivateBackend(
     },
   ) {
     const exit = await Effect.runPromiseExit(
-      effect.pipe(Effect.provide(createServices(environment, execution))),
+      effect.pipe(
+        Effect.provide(
+          createServices(environment, { ...execution, waitUntil }),
+        ),
+      ),
     );
 
     return Exit.isSuccess(exit)

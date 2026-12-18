@@ -103,7 +103,17 @@ function LoginPage() {
             <form.Field name='password'>
               {(field) => (
                 <Field data-invalid={field.state.meta.errors.length > 0}>
-                  <FieldLabel htmlFor='login-password'>Password</FieldLabel>
+                  <div className='flex items-center justify-between gap-2'>
+                    <FieldLabel htmlFor='login-password'>Password</FieldLabel>
+                    <Button
+                      variant='link'
+                      size='sm'
+                      asChild
+                      className='h-auto p-0 font-normal text-muted-foreground'
+                    >
+                      <Link to='/forgot-password'>Forgot password?</Link>
+                    </Button>
+                  </div>
                   <Input
                     id='login-password'
                     type='password'

@@ -4,9 +4,15 @@ import { betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { Context, Effect, Layer } from 'effect';
 import { Config } from '../config/config';
+import { createMailer } from '../email/transport';
 import { AuthProviderError } from '../errors';
 import { Database } from '../services/database';
 import { Execution } from '../services/execution';
+import {
+  closeResetCallback,
+  createPasswordReset,
+  createResetSessionCheck,
+} from './password-reset';
 import { authRateLimitRules, createAuthPolicy } from './policy';
 import { createAuthRateLimitStorage } from './rate-limit';
 import { createSignupPolicy } from './signup-policy';
@@ -15,10 +21,17 @@ import { prepareAuthRequest, sessionRequestHeaders } from './transport';
 const makeAuth = Effect.gen(function* () {
   const config = yield* Config;
   const { db } = yield* Database;
-  const { headers, logger } = yield* Execution;
+  const { headers, logger, waitUntil } = yield* Execution;
+  const policy = createAuthPolicy(config.BETTER_AUTH_URL);
   const auth = betterAuth({
     secret: config.BETTER_AUTH_SECRET,
-    ...createAuthPolicy(config.BETTER_AUTH_URL),
+    ...policy,
+    advanced: {
+      ...policy.advanced,
+      // Reset emails leave after the response, so how long a request takes
+      // does not tell whether the address has an account.
+      ...(waitUntil && { backgroundTasks: { handler: waitUntil } }),
+    },
     database: drizzleAdapter(db, {
       provider: 'sqlite',
       transaction: false,
@@ -28,8 +41,23 @@ const makeAuth = Effect.gen(function* () {
       enabled: true,
       minPasswordLength: 12,
       requireEmailVerification: false,
+      ...createPasswordReset({
+        db,
+        origin: policy.baseURL,
+        send: createMailer(config),
+        onSent: (sent) => {
+          if (!sent) {
+            logger.diagnostic('email.delivery_failed', 'error');
+          }
+        },
+        onReset: () => logger.diagnostic('auth.password_reset', 'info'),
+      }),
     },
-    databaseHooks: createSignupPolicy(db, config),
+    databaseHooks: {
+      ...createSignupPolicy(db, config),
+      session: { create: createResetSessionCheck(db) },
+    },
+    hooks: { before: closeResetCallback },
     rateLimit: {
       enabled: true,
       window: 60,

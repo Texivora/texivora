@@ -1,7 +1,18 @@
 import { z } from 'zod';
 
+/**
+ * Loopback addresses and `.localhost` names, which only ever reach this
+ * machine, as with portless's named development addresses.
+ */
+export function isLocalHostname(hostname: string) {
+  return (
+    ['localhost', '127.0.0.1', '[::1]'].includes(hostname) ||
+    hostname.endsWith('.localhost')
+  );
+}
+
 function isLocalOrigin(origin: string) {
-  return ['localhost', '127.0.0.1', '[::1]'].includes(new URL(origin).hostname);
+  return isLocalHostname(new URL(origin).hostname);
 }
 
 const environmentSchema = z

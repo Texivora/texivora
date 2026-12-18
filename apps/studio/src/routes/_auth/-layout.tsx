@@ -14,7 +14,7 @@ import { z } from 'zod';
 import { websiteUrl } from '../../lib/website';
 
 export const authLayouts = defineResourceLayout.withLayout({
-  resources: ['login', 'signup'],
+  resources: ['login', 'signup', 'forgotPassword', 'resetPassword'],
   options: {
     title: z.string(),
     description: z.string(),

@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { isLocalHostname } from '../config/environment';
 
 const ipSchema = z.union([z.ipv4(), z.ipv6()]);
 const addressHeaders = [
@@ -31,7 +32,7 @@ export function prepareAuthRequest(
     }
 
     ip = parsed.data;
-  } else if (!['localhost', '127.0.0.1', '[::1]'].includes(base.hostname)) {
+  } else if (!isLocalHostname(base.hostname)) {
     return null;
   }
 

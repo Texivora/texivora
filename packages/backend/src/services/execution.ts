@@ -8,5 +8,10 @@ export class Execution extends Context.Service<
     id: string;
     headers: Headers;
     logger: Pick<ReturnType<typeof createOperationLogger>, 'diagnostic'>;
+    /**
+     * Keeps work running after the response is sent, such as sending an
+     * email the response must not wait for. Without it, the work is awaited.
+     */
+    waitUntil?: ((promise: Promise<unknown>) => void) | undefined;
   }
 >()('@texivora/backend/Execution') {}
