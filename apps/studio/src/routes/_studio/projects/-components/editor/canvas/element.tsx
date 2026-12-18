@@ -1,4 +1,5 @@
 import {
+  type CopyNode,
   type LoaderIcon,
   nodeLoader,
   type PageDocument,
@@ -15,9 +16,11 @@ import {
 import { Button } from '@texivora/ui/components/button';
 import { cn } from '@texivora/ui/lib/utils';
 import { type CSSProperties, useMemo } from 'react';
+import { useComponents } from '../../../-hooks/components';
 import type { CanvasTool } from '../../../-utils/layers';
 import { clickTarget } from '../../../-utils/shapes';
 import { canRepeatList } from '../../../-utils/variable-list';
+import { useExpandedPage } from './copies';
 import {
   CanvasLoading,
   CanvasRow,
@@ -38,7 +41,7 @@ import { SpacingOverlay } from './spacing-overlay';
 import { TextEditor } from './text-editor';
 import { useCanvasTheme } from './theme';
 
-export function CanvasElement(props: {
+type CanvasElementProps = {
   node: PageNode;
   model: PageDocument;
   selectedId: string;
@@ -63,6 +66,51 @@ export function CanvasElement(props: {
    * out of the elements the canvas measures and drops onto.
    */
   copy?: boolean;
+};
+
+export function CanvasElement(props: CanvasElementProps) {
+  if (props.node.type === 'component') {
+    return <CanvasCopy {...props} node={props.node} />;
+  }
+
+  return <CanvasShape {...props} />;
+}
+
+/**
+ * A copy of a component: its main design with the copy's prop values, at
+ * the copy's size and place. Its contents are drawn, not edited, here; the
+ * main design is edited on its own.
+ */
+function CanvasCopy(props: CanvasElementProps & { node: CopyNode }) {
+  const { document: components } = useComponents();
+  const missing = !components.components.some(
+    (item) => item.id === props.node.component,
+  );
+  // Every copy in the page drawn as its design, copies inside designs too.
+  const expanded = useExpandedPage(props.model);
+  const box =
+    expanded.nodes.find((node) => node.id === props.node.id) ?? props.node;
+
+  return (
+    <CanvasShape
+      {...props}
+      model={expanded}
+      node={box}
+      sealed
+      missing={missing}
+    />
+  );
+}
+
+function CanvasShape({
+  sealed = false,
+  missing = false,
+  ...props
+}: CanvasElementProps & {
+  /** A copy's box: its contents are drawn but not chosen or dropped into. */
+  sealed?: boolean;
+  /** A copy of a component the project no longer has. */
+  missing?: boolean;
 }) {
   const { node, model, selectedId, preview, tool, draft, onSelect } = props;
   const { theme } = useCanvasTheme();
@@ -164,7 +212,7 @@ export function CanvasElement(props: {
       data-row-copy={copy ? '' : undefined}
       inert={copy}
       data-hidden-part={hiddenPart ? '' : undefined}
-      data-element-type={node.type}
+      data-element-type={sealed ? 'component' : node.type}
       data-element-state={state && state.id !== 'ready' ? state.id : undefined}
       data-element-group={
         node.type === 'rectangle' && node.isGroup ? true : undefined
@@ -175,7 +223,9 @@ export function CanvasElement(props: {
       style={style}
       tabIndex={preview || copy ? undefined : 0}
       role={preview || copy ? undefined : 'group'}
-      aria-label={isRoot ? 'Page bounds' : `${node.type} element`}
+      aria-label={
+        isRoot ? 'Page bounds' : `${sealed ? 'component' : node.type} element`
+      }
       onClick={(event) => {
         if (!preview) {
           event.stopPropagation();
@@ -279,8 +329,8 @@ export function CanvasElement(props: {
       )}
       {node.type === 'rectangle' ? (
         <div
-          ref={copy ? undefined : targetRef}
-          data-node-children={copy ? undefined : node.id}
+          ref={copy || sealed ? undefined : targetRef}
+          data-node-children={copy || sealed ? undefined : node.id}
           className={cn(
             following && 'pointer-events-none',
             // An empty list without a design shows its template row dimmed.
@@ -306,7 +356,19 @@ export function CanvasElement(props: {
               </CanvasRow>
             ) : (
               children.map((child) => (
-                <CanvasElement key={child.id} {...props} node={child} />
+                <CanvasElement
+                  key={child.id}
+                  {...props}
+                  node={child}
+                  {...(sealed &&
+                    !preview && {
+                      copy: true,
+                      preview: true,
+                      interactive: false,
+                      draft: null,
+                      editingId: null,
+                    })}
+                />
               ))
             )}
           </CanvasLoading>
@@ -394,6 +456,14 @@ export function CanvasElement(props: {
         ))
       )}
       {indicator && <LoadingIndicator icon={indicator} />}
+      {missing && (
+        <div
+          data-missing-component
+          className='pointer-events-none absolute inset-0 flex items-center justify-center border border-dashed border-destructive p-2 text-center text-xs text-muted-foreground'
+        >
+          Missing component
+        </div>
+      )}
       {empty && (
         <div
           data-empty-message

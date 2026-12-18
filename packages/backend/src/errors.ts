@@ -8,6 +8,8 @@ import type {
   CollectionInUseError,
   CollectionLimitError,
   CollectionSlugTakenError,
+  ComponentsConflictError,
+  ComponentUnavailableError,
   FieldCollectionMissingError,
   ImageMissingError,
   InvalidPageLinkError,
@@ -112,4 +114,6 @@ export type BackendError =
   | ThemeTokenMissingError
   | VariableQueryError
   | VariablesConflictError
+  | ComponentsConflictError
+  | ComponentUnavailableError
   | StorageError;

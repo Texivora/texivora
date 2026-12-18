@@ -1,0 +1,230 @@
+import {
+  auditEvents,
+  componentRevisions,
+  projectComponents,
+  projectParts,
+} from '@texivora/database/schema';
+import {
+  AccessDeniedError,
+  ComponentsConflictError,
+  ComponentUnavailableError,
+  componentReaches,
+  componentsDocument,
+  conditionReferences,
+  expandCopies,
+  InvalidPageLinkError,
+  keepComponentScopes,
+  linkedVariables,
+  nodeLinks,
+  type PageDocument,
+} from '@texivora/kernel';
+import { eq, sql } from 'drizzle-orm';
+import { Context, Effect, Layer } from 'effect';
+import { Actor } from './actor';
+import { Applications } from './applications';
+import { Database } from './database';
+import { Execution } from './execution';
+import { parseInput } from './input';
+import { hasProjectPermission } from './ownership';
+import { savedComponents } from './saved-components';
+import { Variables } from './variables';
+
+/** The kinds of part that have pages, which a scope can name. */
+const appKinds = new Set(['web', 'mobile', 'extension']);
+
+/** The variables a main design's links and conditions name, each once. */
+function designVariables(document: PageDocument) {
+  return new Set(
+    document.nodes.flatMap((node) => [
+      ...linkedVariables(nodeLinks(node)),
+      ...(node.states ?? []).flatMap((state) =>
+        state.kind === 'custom'
+          ? conditionReferences(state.condition).map(
+              (reference) => reference.variable,
+            )
+          : [],
+      ),
+    ]),
+  );
+}
+
+const makeComponents = Effect.gen(function* () {
+  const database = yield* Database;
+  const applicationsService = yield* Applications;
+  const variablesService = yield* Variables;
+  const execution = yield* Execution;
+  const { db } = database;
+
+  // The current revision, without checking who asks.
+  const currentComponents = (projectId: string) =>
+    savedComponents(projectId).pipe(Effect.provideService(Database, database));
+
+  /** The project's components, for anyone who can read the project. */
+  const getComponents = Effect.fnUntraced(function* (projectId: string) {
+    yield* applicationsService.requireApplication(projectId, 'read');
+
+    return yield* currentComponents(projectId);
+  });
+
+  // The project's apps, which are all a scope may name.
+  const projectApps = Effect.fnUntraced(function* (projectId: string) {
+    const parts = yield* database.query(() =>
+      db
+        .select({ id: projectParts.id, kind: projectParts.kind })
+        .from(projectParts)
+        .where(eq(projectParts.applicationId, projectId)),
+    );
+
+    return new Set(
+      parts.filter((part) => appKinds.has(part.kind)).map((part) => part.id),
+    );
+  });
+
+  /**
+   * Saves a new revision of the project's components. Owners and designers
+   * can. Scopes keep only the project's own apps, and main designs may link
+   * only the project's own variables.
+   */
+  const saveComponents = Effect.fnUntraced(function* (
+    projectId: string,
+    expectedRevision: number,
+    input: unknown,
+  ) {
+    const actor = yield* Actor;
+    const project = yield* applicationsService.requireApplication(
+      projectId,
+      'design',
+    );
+    const document = yield* parseInput(componentsDocument, input);
+    const current = yield* currentComponents(projectId);
+
+    if (current.revision !== expectedRevision) {
+      return yield* Effect.fail(new ComponentsConflictError(undefined));
+    }
+
+    const saved = yield* variablesService.currentVariables(projectId);
+    const known = new Set(saved.variables.variables.map((item) => item.id));
+    const linksValid = document.components.every((item) =>
+      [...designVariables(item.design)].every((id) => known.has(id)),
+    );
+
+    if (!linksValid) {
+      return yield* Effect.fail(new InvalidPageLinkError(undefined));
+    }
+
+    const apps = yield* projectApps(projectId);
+
+    // Archived apps stay in scopes, so a restored app keeps its components.
+    // A component offered in none of the project's apps is refused.
+    if (
+      document.components.some(
+        (item) => !item.scope.apps.some((app) => apps.has(app)),
+      )
+    ) {
+      return yield* Effect.fail(new AccessDeniedError(undefined));
+    }
+
+    const components = keepComponentScopes(document, apps);
+    const revision = expectedRevision + 1;
+    const updatedAt = new Date();
+
+    yield* database
+      .commit(
+        sql`${hasProjectPermission(actor.id, projectId, 'design')} AND coalesce((SELECT revision FROM project_components WHERE application_id = ${projectId}), 0) = ${expectedRevision}`,
+        [
+          db
+            .insert(projectComponents)
+            .values({ applicationId: projectId, revision, updatedAt })
+            .onConflictDoUpdate({
+              target: projectComponents.applicationId,
+              set: { revision, updatedAt },
+            }),
+          db.insert(componentRevisions).values({
+            applicationId: projectId,
+            revision,
+            document: JSON.stringify(components),
+            actorId: actor.id,
+          }),
+          db.insert(auditEvents).values({
+            id: crypto.randomUUID(),
+            actorId: actor.id,
+            workspaceId: project.workspaceId,
+            applicationId: projectId,
+            operation: 'project_components.saved',
+            executionId: execution.id,
+          }),
+        ],
+      )
+      .pipe(
+        Effect.catchIf(
+          (error) => error instanceof AccessDeniedError,
+          // Access was checked above, so the guard failed on a save that
+          // landed first.
+          () => Effect.fail(new ComponentsConflictError(undefined)),
+        ),
+      );
+
+    return { revision, updatedAt, components };
+  });
+
+  /**
+   * Checks that every copy on a page names a component offered in the
+   * page's app. Copies the page already had stay valid, so a component
+   * taken out of an app does not stop its pages saving. Returns the guard
+   * that the components did not change before the page is written.
+   */
+  const checkCopies = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+    document: PageDocument,
+    previous: PageDocument,
+  ) {
+    const saved = yield* currentComponents(projectId);
+    // A copy the page already had, the same element of the same component,
+    // stays; a new one, even of the same component, needs it in this app.
+    const had = new Set(
+      previous.nodes.flatMap((node) =>
+        node.type === 'component' ? [`${node.id}/${node.component}`] : [],
+      ),
+    );
+    const valid = document.nodes.every((node) => {
+      if (
+        node.type !== 'component' ||
+        had.has(`${node.id}/${node.component}`)
+      ) {
+        return true;
+      }
+
+      const item = saved.components.components.find(
+        (candidate) => candidate.id === node.component,
+      );
+
+      return item !== undefined && componentReaches(item, partId);
+    });
+
+    if (!valid) {
+      return yield* Effect.fail(new ComponentUnavailableError(undefined));
+    }
+
+    const guard =
+      saved.revision === 0
+        ? sql`NOT EXISTS (SELECT 1 FROM project_components WHERE application_id = ${projectId})`
+        : sql`EXISTS (SELECT 1 FROM project_components WHERE application_id = ${projectId} AND revision = ${saved.revision})`;
+
+    // What the page shows, with each copy drawn as its main design, so its
+    // links are checked as the page's own.
+    return {
+      guard,
+      expanded: expandCopies(document, saved.components.components),
+    };
+  });
+
+  return { currentComponents, getComponents, saveComponents, checkCopies };
+});
+
+export class Components extends Context.Service<Components>()(
+  '@texivora/backend/Components',
+  { make: makeComponents },
+) {
+  static layer = Layer.effect(Components, Components.make);
+}

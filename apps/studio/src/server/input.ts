@@ -38,3 +38,4 @@ export const getCollectionInput = createInput('collections');
 export const getItemInput = createInput('items');
 export const getQueryInput = createInput('queries');
 export const getVariablesInput = createInput('variables');
+export const getComponentsInput = createInput('components');

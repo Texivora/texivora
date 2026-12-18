@@ -11,6 +11,7 @@ import {
 import {
   AccessDeniedError,
   baseSizeClass,
+  expandCopies,
   ImageMissingError,
   InvalidPageLinkError,
   missingTokens,
@@ -36,6 +37,7 @@ import { strToU8, zipSync } from 'fflate';
 import { StorageError } from '../errors';
 import { Actor } from './actor';
 import { Applications } from './applications';
+import { Components } from './components';
 import { Database } from './database';
 import { Execution } from './execution';
 import { parseInput } from './input';
@@ -81,6 +83,7 @@ const makeSites = Effect.gen(function* () {
   const storage = yield* SiteStorage;
   const images = yield* Storage;
   const themes = yield* Themes;
+  const componentsService = yield* Components;
   const { db } = database;
   const { logger } = execution;
 
@@ -218,8 +221,14 @@ const makeSites = Effect.gen(function* () {
     }
 
     const pages = assignSlugs(rows, homeId);
+    // Copies publish as their components' main designs, as saved now.
+    const saved = yield* componentsService.currentComponents(projectId);
     const documents = yield* Effect.forEach(pages, (page) =>
-      parseInput(pageDocument, JSON.parse(page.document)),
+      parseInput(pageDocument, JSON.parse(page.document)).pipe(
+        Effect.map((document) =>
+          expandCopies(document, saved.components.components),
+        ),
+      ),
     );
     const ids = new Set(pages.map((page) => page.id));
     const deadLink = documents.some((document) =>

@@ -1,6 +1,13 @@
-import { createPageDocument, type PageDocument } from '@texivora/kernel';
+import {
+  createPageDocument,
+  makeComponent,
+  type PageDocument,
+} from '@texivora/kernel';
 import { describe, expect, it } from 'vite-plus/test';
-import { previewDocument } from '../src/routes/_studio/projects/-utils/size-preview';
+import {
+  previewDocument,
+  sizedCopies,
+} from '../src/routes/_studio/projects/-utils/size-preview';
 
 /** A desktop page with a note that is hidden on phones and narrower on tablets. */
 function adaptedPage(): PageDocument {
@@ -64,5 +71,35 @@ describe('size class preview', () => {
     expect(
       node(previewDocument(narrow, 'medium', 'expanded'), 'root').width,
     ).toEqual({ mode: 'fixed', value: 700 });
+  });
+});
+
+describe('copies in a size class', () => {
+  it('draw their contents as the class shown', () => {
+    const made = makeComponent(adaptedPage(), 'note', {
+      id: '00000000-0000-4000-8000-0000000000c1',
+      name: 'Note',
+      partId: '00000000-0000-4000-8000-000000000001',
+    })!;
+    // The main design hides its text on tablets.
+    const component = {
+      ...made.component,
+      design: {
+        ...made.component.design,
+        nodes: made.component.design.nodes.map((item) =>
+          item.id === 'note'
+            ? { ...item, overrides: { medium: { hidden: true } } }
+            : item,
+        ),
+      },
+    };
+    const tablet = previewDocument(made.page, 'medium', 'expanded');
+    const drawn = sizedCopies(tablet, [component], 'medium', 'expanded');
+
+    expect(node(drawn, 'note')).toMatchObject({
+      width: { mode: 'fixed', value: 400 },
+    });
+    expect(node(drawn, 'note-note')).toMatchObject({ hidden: true });
+    expect(node(drawn, 'note-note').overrides).toBeUndefined();
   });
 });

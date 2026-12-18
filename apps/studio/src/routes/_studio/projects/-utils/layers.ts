@@ -1,5 +1,6 @@
 import {
   anchoredPosition,
+  type Component,
   emptyLayout,
   isShape,
   type PageDocument,
@@ -603,7 +604,7 @@ export function placeInFree(
 }
 
 /** The elements the canvas tools draw. Images come from the library instead. */
-export type DrawnType = Exclude<PageNode['type'], 'image'>;
+export type DrawnType = Exclude<PageNode['type'], 'image' | 'component'>;
 
 /** What the canvas does with the pointer: select, or draw an element. */
 export type CanvasTool = 'select' | DrawnType;
@@ -634,7 +635,7 @@ function stackSizes(
     value: Math.max(0.01, value),
   });
 
-  if (type === 'circle' || type === 'image') {
+  if (type === 'circle' || type === 'image' || type === 'component') {
     return { width: fixed(box.width), height: fixed(box.height) };
   }
 
@@ -804,6 +805,46 @@ export function addImage(
   };
 
   return insertElement(document, created, { ...point, ...size }, index);
+}
+
+/**
+ * Places a copy of a component at a point of its parent, at its main
+ * design's size. A design that grows with its content keeps growing.
+ */
+export function addCopy(
+  document: PageDocument,
+  parentId: string,
+  component: Component,
+  point: { x: number; y: number },
+) {
+  const root = component.design.nodes.find((node) => node.parentId === null);
+  const width = root?.width.mode === 'fixed' ? root.width.value : 240;
+  const height = root?.height.mode === 'fixed' ? root.height.value : 120;
+  const created: PageNode = {
+    id: crypto.randomUUID(),
+    parentId,
+    type: 'component',
+    component: component.id,
+    width: { mode: 'fixed', value: width },
+    height: { mode: 'fixed', value: height },
+  };
+  const placed = insertElement(document, created, { ...point, width, height });
+
+  if (root?.height.mode !== 'hug') {
+    return placed;
+  }
+
+  return {
+    ...placed,
+    document: {
+      ...placed.document,
+      nodes: placed.document.nodes.map((node) =>
+        node.id === placed.id
+          ? { ...node, height: { mode: 'hug' as const } }
+          : node,
+      ),
+    },
+  };
 }
 
 /**

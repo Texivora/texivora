@@ -671,58 +671,59 @@ export function ElementInspector({
               onChange={onChange}
             />
           )}
-          {node.type !== 'circle' && node.type !== 'image' && !operation && (
-            <InspectorSection>
-              <InspectorSectionTitle>Content</InspectorSectionTitle>
-              {node.type === 'text' && (
-                <InspectorRow>
-                  <InspectorRowLabel>Style</InspectorRowLabel>
-                  <InspectorRowControl>
-                    <RadioGroup
-                      aria-label='Text style'
-                      value={node.variant}
-                      disabled={disabled}
-                      className='grid w-full grid-cols-2 gap-0.5 rounded-md bg-muted p-0.5'
-                      onValueChange={(value) => {
-                        const parsed =
-                          pageNode.options[2].shape.variant.safeParse(value);
+          {(node.type === 'text' || node.type === 'rectangle') &&
+            !operation && (
+              <InspectorSection>
+                <InspectorSectionTitle>Content</InspectorSectionTitle>
+                {node.type === 'text' && (
+                  <InspectorRow>
+                    <InspectorRowLabel>Style</InspectorRowLabel>
+                    <InspectorRowControl>
+                      <RadioGroup
+                        aria-label='Text style'
+                        value={node.variant}
+                        disabled={disabled}
+                        className='grid w-full grid-cols-2 gap-0.5 rounded-md bg-muted p-0.5'
+                        onValueChange={(value) => {
+                          const parsed =
+                            pageNode.options[2].shape.variant.safeParse(value);
 
-                        if (parsed.success) {
-                          onChange({ ...node, variant: parsed.data });
-                        }
-                      }}
-                    >
-                      <RadioGroupItem
-                        value='heading'
-                        aria-label='Heading'
-                        className='h-7 cursor-pointer rounded text-xs data-[state=checked]:bg-background data-[state=checked]:shadow-sm'
+                          if (parsed.success) {
+                            onChange({ ...node, variant: parsed.data });
+                          }
+                        }}
                       >
-                        Heading
-                      </RadioGroupItem>
-                      <RadioGroupItem
-                        value='paragraph'
-                        aria-label='Paragraph'
-                        className='h-7 cursor-pointer rounded text-xs data-[state=checked]:bg-background data-[state=checked]:shadow-sm'
-                      >
-                        Text
-                      </RadioGroupItem>
-                    </RadioGroup>
-                  </InspectorRowControl>
-                </InspectorRow>
-              )}
-              <Textarea
-                aria-label={
-                  node.type === 'text' ? 'Text content' : 'Shape text'
-                }
-                value={node.text}
-                maxLength={2000}
-                className='mt-1 min-h-20 text-sm'
-                onChange={(event) =>
-                  onChange({ ...node, text: event.target.value })
-                }
-              />
-            </InspectorSection>
-          )}
+                        <RadioGroupItem
+                          value='heading'
+                          aria-label='Heading'
+                          className='h-7 cursor-pointer rounded text-xs data-[state=checked]:bg-background data-[state=checked]:shadow-sm'
+                        >
+                          Heading
+                        </RadioGroupItem>
+                        <RadioGroupItem
+                          value='paragraph'
+                          aria-label='Paragraph'
+                          className='h-7 cursor-pointer rounded text-xs data-[state=checked]:bg-background data-[state=checked]:shadow-sm'
+                        >
+                          Text
+                        </RadioGroupItem>
+                      </RadioGroup>
+                    </InspectorRowControl>
+                  </InspectorRow>
+                )}
+                <Textarea
+                  aria-label={
+                    node.type === 'text' ? 'Text content' : 'Shape text'
+                  }
+                  value={node.text}
+                  maxLength={2000}
+                  className='mt-1 min-h-20 text-sm'
+                  onChange={(event) =>
+                    onChange({ ...node, text: event.target.value })
+                  }
+                />
+              </InspectorSection>
+            )}
           <AppearanceInspector
             key={node.id}
             node={node}

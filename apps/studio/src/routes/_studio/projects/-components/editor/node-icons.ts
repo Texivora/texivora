@@ -1,6 +1,7 @@
 import type { PageNode, ShapeOperation } from '@texivora/kernel';
 import {
   Circle,
+  Component,
   Group,
   ImageIcon,
   type LucideIcon,
@@ -32,6 +33,10 @@ export function nodeIcon(node: PageNode) {
 
   if (node.type === 'image') {
     return ImageIcon;
+  }
+
+  if (node.type === 'component') {
+    return Component;
   }
 
   if (node.operation) {

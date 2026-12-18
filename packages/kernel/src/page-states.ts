@@ -4,6 +4,7 @@ import {
   builtinState,
   type ElementLoader,
   type ElementState,
+  nodeLinks,
   type PageDocument,
   type PageNode,
   treeOrder,
@@ -91,7 +92,7 @@ function activeState(
 /** The variables an element's own links and custom conditions name. */
 function nodeReferences(node: PageNode) {
   return new Set([
-    ...(node.type === 'circle' ? [] : linkedVariables(node.links ?? {})),
+    ...linkedVariables(nodeLinks(node)),
     ...(node.states ?? []).flatMap((state) =>
       state.kind === 'custom'
         ? conditionReferences(state.condition).map(
@@ -285,10 +286,8 @@ export function elementStateKinds(
 
     inside.add(item.id);
 
-    if (item.type !== 'circle') {
-      for (const variable of linkedVariables(item.links ?? {})) {
-        linked.add(variable);
-      }
+    for (const variable of linkedVariables(nodeLinks(item))) {
+      linked.add(variable);
     }
   }
 

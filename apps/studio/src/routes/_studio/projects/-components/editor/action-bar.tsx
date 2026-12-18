@@ -40,6 +40,7 @@ import {
 import { BarButton } from './bar-button';
 import { useTextCaret } from './canvas/caret';
 import { useLinkedValue, useValueWords } from './canvas/data';
+import { ComponentActions } from './components/bar';
 import { ValueDisplayInput } from './links/display';
 import { VariablePicker } from './links/variable-picker';
 import { ElementStatesMenu } from './states/menu';
@@ -179,6 +180,7 @@ export function ElementActionBar({
             <Unlink />
           </BarButton>
         )}
+        <ComponentActions node={node} />
         <ElementStatesMenu node={node} />
       </PopoverContent>
     </Popover>

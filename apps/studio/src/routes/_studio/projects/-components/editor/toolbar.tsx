@@ -1,4 +1,5 @@
 import { useHotkey } from '@tanstack/react-hotkeys';
+import type { Component } from '@texivora/kernel';
 import {
   Tooltip,
   TooltipContent,
@@ -7,6 +8,7 @@ import {
 } from '@texivora/ui/components/tooltip';
 import {
   Circle,
+  Component as ComponentIcon,
   Eye,
   ImageIcon,
   MousePointer2,
@@ -18,6 +20,7 @@ import { useState } from 'react';
 import type { DraggedAsset } from '../../-utils/asset-files';
 import type { CanvasTool } from '../../-utils/layers';
 import { AssetPicker } from '../assets/picker';
+import { ComponentPicker } from './components/picker';
 import { Shortcut } from './shortcut';
 import { ToolButton } from './tool-button';
 
@@ -28,6 +31,7 @@ export function EditorToolbar({
   tool,
   onTool,
   onImage,
+  onComponent,
   onPreview,
   onInspector,
 }: {
@@ -38,6 +42,8 @@ export function EditorToolbar({
   onTool: (tool: CanvasTool) => void;
   /** Places a library image on the page. */
   onImage: (image: DraggedAsset) => void;
+  /** Places a copy of a component on the page. */
+  onComponent: (component: Component) => void;
   onPreview: () => void;
   onInspector: () => void;
 }) {
@@ -193,6 +199,27 @@ export function EditorToolbar({
                 </TooltipTrigger>
               </AssetPicker>
               <TooltipContent>Image</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <ComponentPicker
+                onPick={(component) => {
+                  onTool('select');
+                  onComponent(component);
+                }}
+              >
+                <TooltipTrigger asChild>
+                  <ToolButton
+                    size='icon'
+                    variant='ghost'
+                    aria-label='Components'
+                    disabled={!drawable}
+                    className='rounded-xl'
+                  >
+                    <ComponentIcon className='size-4' />
+                  </ToolButton>
+                </TooltipTrigger>
+              </ComponentPicker>
+              <TooltipContent>Components</TooltipContent>
             </Tooltip>
             <hr className='mx-1 h-5 w-px bg-border pane-narrow:mx-0 pane-narrow:my-1 pane-narrow:h-px pane-narrow:w-5' />
           </>
