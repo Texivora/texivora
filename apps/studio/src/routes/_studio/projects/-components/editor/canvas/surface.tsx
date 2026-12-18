@@ -4,7 +4,7 @@ import {
   ContextMenuTrigger,
 } from '@texivora/ui/components/context-menu';
 import { cn } from '@texivora/ui/lib/utils';
-import { type Ref, useId, useState } from 'react';
+import { type Ref, useId, useRef, useState } from 'react';
 import {
   type CanvasTool,
   type DrawnType,
@@ -17,6 +17,9 @@ import {
   resizeCombinedShape,
   shapeOwner,
 } from '../../../-utils/shapes';
+import type { TemplateCaret } from '../../../-utils/text-template';
+import { ElementActionBar } from '../action-bar';
+import { TextCaretContext } from './caret';
 import { CanvasDataProvider } from './data';
 import { flowingBoxes } from './drag';
 import { CanvasElement } from './element';
@@ -108,6 +111,12 @@ export function PageCanvas({
   const instance = useId();
   const { theme, scheme } = useCanvasTheme();
   const [editingId, setEditingId] = useState<string | null>(null);
+  const caret = useRef<TemplateCaret | null>(null);
+  // One element chosen on its own gets the action bar.
+  const acted =
+    !preview && tool === 'select' && !draft && selectedIds.length === 1
+      ? model.nodes.find((node) => node.id === selectedIds[0])
+      : undefined;
   const imageDrop = useImageDrop({
     model,
     enabled: !preview,
@@ -124,6 +133,7 @@ export function PageCanvas({
       <ContextMenuTrigger asChild disabled={preview || !contextMenu}>
         <div
           ref={surfaceRef}
+          data-canvas-instance={instance}
           onContextMenuCapture={(event) => {
             if (!preview && event.target instanceof HTMLElement) {
               const id =
@@ -208,11 +218,7 @@ export function PageCanvas({
 
             if (node?.type === 'text') {
               onSelect(node.id);
-
-              // Linked text is changed in the inspector, among its values.
-              if (!node.links?.text) {
-                setEditingId(node.id);
-              }
+              setEditingId(node.id);
 
               return;
             }
@@ -291,30 +297,46 @@ export function PageCanvas({
           }}
         >
           <CanvasDataProvider document={displayed} page={dataPage}>
-            <CanvasElement
-              node={root}
-              model={displayed}
-              selectedId={selectedId}
-              selectedIds={selectedIds}
-              onSelection={onSelection}
-              onChangeDocument={onChangeDocument}
-              preview={preview}
-              interactive={interactive}
-              tool={tool}
-              draft={draft}
-              scope={`${scope}:${instance}`}
-              onChange={onChange}
-              onFollow={onFollow}
-              onSelect={onSelect}
-              editingId={editingId}
-              onEditDone={(node, text) => {
-                setEditingId(null);
+            <TextCaretContext value={caret}>
+              <CanvasElement
+                node={root}
+                model={displayed}
+                selectedId={selectedId}
+                selectedIds={selectedIds}
+                onSelection={onSelection}
+                onChangeDocument={onChangeDocument}
+                preview={preview}
+                interactive={interactive}
+                tool={tool}
+                draft={draft}
+                scope={`${scope}:${instance}`}
+                onChange={onChange}
+                onFollow={onFollow}
+                onSelect={onSelect}
+                editingId={editingId}
+                onEditDone={(node, next) => {
+                  setEditingId(null);
 
-                if (node.type === 'text' && text !== node.text) {
-                  onChange?.({ ...node, text });
-                }
-              }}
-            />
+                  if (JSON.stringify(next) !== JSON.stringify(node)) {
+                    onChange?.(next);
+                  }
+                }}
+              />
+              {acted && onChange && (
+                <ElementActionBar
+                  node={acted}
+                  anchor={{
+                    getBoundingClientRect: () =>
+                      globalThis.document
+                        .querySelector(
+                          `[data-canvas-instance="${CSS.escape(instance)}"] [data-element-id="${CSS.escape(acted.id)}"]`,
+                        )
+                        ?.getBoundingClientRect() ?? new DOMRect(),
+                  }}
+                  onChange={onChange}
+                />
+              )}
+            </TextCaretContext>
           </CanvasDataProvider>
           {marquee.box && (
             <div

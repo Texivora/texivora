@@ -1,28 +1,73 @@
-import type { PageNode } from '@texivora/kernel';
-import { useEffect, useRef } from 'react';
+import type { ValueLink } from '@texivora/kernel';
+import { Fragment, useEffect, useRef, useState } from 'react';
+import {
+  editedTemplate,
+  type TemplatePart,
+  type WordedNode,
+  withTemplate,
+} from '../../../-utils/text-template';
+import { useTextCaret } from './caret';
+import { useLinkedValue } from './data';
 
 /**
- * Edits a text element where it sits on the canvas, with its own styles. All
- * of its text starts selected, so typing replaces it. Leaving the field or
- * pressing Escape finishes; keys never reach canvas shortcuts while editing.
+ * Edits a text element where it sits on the canvas, with its own styles.
+ * Linked values sit in it as chips that are moved and deleted whole. Plain
+ * text starts selected, so typing replaces it; linked text starts with the
+ * caret at its end. Leaving the field or pressing Escape finishes, and keys
+ * never reach canvas shortcuts while editing.
  */
 export function TextEditor({
   node,
   onDone,
 }: {
-  node: Extract<PageNode, { type: 'text' }>;
-  onDone: (text: string) => void;
+  node: Extract<WordedNode, { type: 'text' }>;
+  onDone: (node: WordedNode) => void;
 }) {
   const field = useRef<HTMLDivElement>(null);
+  const caret = useTextCaret();
+  // What the field started with; its chips stand for these parts.
+  const [template] = useState(() => editedTemplate(node));
+  const linked = template.some((part) => typeof part !== 'string');
 
   useEffect(() => {
     const element = field.current;
 
-    if (element) {
-      element.focus({ preventScroll: true });
+    if (!element) {
+      return;
+    }
+
+    element.focus({ preventScroll: true });
+
+    if (linked) {
+      window.getSelection()?.collapse(element, element.childNodes.length);
+    } else {
       window.getSelection()?.selectAllChildren(element);
     }
-  }, []);
+  }, [linked]);
+
+  function finish(element: HTMLElement) {
+    const selection = window.getSelection();
+    const focus = selection?.focusNode;
+    const parts = withoutLastBreak(readParts(element, template));
+
+    if (focus && element.contains(focus)) {
+      const before = document.createRange();
+      const after = document.createRange();
+      before.selectNodeContents(element);
+      before.setEnd(focus, selection.focusOffset);
+      after.selectNodeContents(element);
+      after.setStart(focus, selection.focusOffset);
+      caret.current = {
+        nodeId: node.id,
+        before: readParts(before.cloneContents(), template),
+        after: withoutLastBreak(readParts(after.cloneContents(), template)),
+      };
+    } else {
+      caret.current = null;
+    }
+
+    onDone(withTemplate(node, parts));
+  }
 
   return (
     <div
@@ -34,9 +79,7 @@ export function TextEditor({
       contentEditable='plaintext-only'
       suppressContentEditableWarning
       className='cursor-text whitespace-pre-wrap break-words outline-none select-text'
-      onBlur={(event) =>
-        onDone(event.currentTarget.innerText.replace(/\n$/, '').slice(0, 2000))
-      }
+      onBlur={(event) => finish(event.currentTarget)}
       onKeyDown={(event) => {
         event.stopPropagation();
 
@@ -49,7 +92,82 @@ export function TextEditor({
       onClick={(event) => event.stopPropagation()}
       onDoubleClick={(event) => event.stopPropagation()}
     >
-      {node.text}
+      {template.map((part, index) =>
+        typeof part === 'string' ? (
+          part
+        ) : (
+          // Parts keep their place while the text is edited.
+          <Fragment key={index}>
+            {caretRoom}
+            <EditedValue index={index} link={part} />
+            {caretRoom}
+          </Fragment>
+        ),
+      )}
     </div>
   );
+}
+
+/**
+ * A caret cannot rest beside a piece that cannot be edited at the start or
+ * end of a field, so each chip has an invisible character on either side.
+ * They are not part of the text.
+ */
+const caretRoom = '\u200B';
+
+/** A linked value inside edited text: one piece, named by its column. */
+function EditedValue({ index, link }: { index: number; link: ValueLink }) {
+  const { column } = useLinkedValue(link);
+
+  return (
+    <span
+      contentEditable={false}
+      data-value-part={index}
+      className='mx-px rounded-sm bg-primary/15 px-1 text-primary'
+    >
+      {column?.name ?? 'Missing value'}
+    </span>
+  );
+}
+
+/** Reads edited text back into words and the values its chips stand for. */
+function readParts(root: Node, template: TemplatePart[]) {
+  const parts: TemplatePart[] = [];
+
+  for (const child of root.childNodes) {
+    if (child.nodeType === Node.TEXT_NODE) {
+      parts.push((child.textContent ?? '').replaceAll(caretRoom, ''));
+    } else if (child instanceof HTMLElement) {
+      const part = child.dataset.valuePart;
+
+      if (part !== undefined) {
+        const value = template[Number(part)];
+
+        if (value !== undefined) {
+          parts.push(value);
+        }
+      } else if (child.tagName === 'BR') {
+        parts.push('\n');
+      } else {
+        if (parts.length > 0) {
+          parts.push('\n');
+        }
+
+        parts.push(...readParts(child, template));
+      }
+    }
+  }
+
+  return parts;
+}
+
+/** The line break a field keeps after its last line is not the text's. */
+function withoutLastBreak(parts: TemplatePart[]) {
+  const last = parts.at(-1);
+
+  if (typeof last === 'string' && last.endsWith('\n')) {
+    return [...parts.slice(0, -1), last.slice(0, -1)];
+  }
+
+  return parts;
 }

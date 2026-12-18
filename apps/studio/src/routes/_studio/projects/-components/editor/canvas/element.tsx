@@ -19,12 +19,14 @@ import {
   useElementState,
   useInLoading,
   useListRows,
+  usePlaceholders,
   useShownNode,
 } from './data';
 import { useElementDrag } from './drag';
 import type { CanvasDraft } from './gestures';
 import { ResizeHandles } from './handles';
 import { CanvasImage } from './image';
+import { LinkedWords } from './linked-words';
 import { RotateHandle } from './rotate-handle';
 import { SpacingOverlay } from './spacing-overlay';
 import { TextEditor } from './text-editor';
@@ -49,7 +51,7 @@ export function CanvasElement(props: {
   onFollow?: ((pageId: string) => void) | undefined;
   /** The text element being edited in place, if any. */
   editingId?: string | null;
-  onEditDone?: ((node: PageNode, text: string) => void) | undefined;
+  onEditDone?: ((node: PageNode, next: PageNode) => void) | undefined;
   /**
    * Draws one of a list's later rows: inert, outside selection, and left
    * out of the elements the canvas measures and drops onto.
@@ -110,6 +112,25 @@ export function CanvasElement(props: {
     !preview &&
     (props.selectedIds.includes(node.id) ||
       (props.selectedIds.length === 0 && selectedId === node.id));
+  const placeholders = usePlaceholders();
+  // Chosen on its own, a text shows its linked values as chips to set up.
+  const chips =
+    selected &&
+    !copy &&
+    !skeleton &&
+    !placeholders &&
+    props.selectedIds.length === 1 &&
+    props.onChange !== undefined &&
+    (node.type === 'text' || node.type === 'rectangle') &&
+    node.links?.text !== undefined;
+  const words =
+    chips &&
+    props.onChange &&
+    (node.type === 'text' || node.type === 'rectangle') ? (
+      <LinkedWords node={node} onChange={props.onChange} />
+    ) : (
+      text
+    );
 
   // A stack chosen on its own shows its padding and gaps on hover.
   const spacing =
@@ -258,9 +279,9 @@ export function CanvasElement(props: {
             theme,
           )}
         >
-          {text && (
+          {(text || chips) && (
             <span className='pointer-events-none whitespace-pre-wrap'>
-              {skeleton ? <SkeletonText /> : text}
+              {skeleton ? <SkeletonText /> : words}
             </span>
           )}
           <CanvasLoading loading={loading}>
@@ -322,7 +343,7 @@ export function CanvasElement(props: {
       ) : node.type === 'text' && props.editingId === node.id ? (
         <TextEditor
           node={node}
-          onDone={(text) => props.onEditDone?.(node, text)}
+          onDone={(next) => props.onEditDone?.(node, next)}
         />
       ) : node.type === 'text' && skeleton ? (
         <SkeletonText />
@@ -337,11 +358,11 @@ export function CanvasElement(props: {
             }}
             className='pointer-events-none whitespace-pre-wrap break-words'
           >
-            {text}
+            {words}
           </h2>
         ) : (
           <p className='pointer-events-none whitespace-pre-wrap break-words'>
-            {text}
+            {words}
           </p>
         ))
       )}
