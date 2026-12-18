@@ -32,15 +32,35 @@ test('a project gains, renames, archives and restores parts, and the header foll
   const projectId = projectPath.split('/')[2]!;
   const header = page.locator('main [data-slot=page-header]');
 
-  // A single-part project looks as it always has: pages, no parts.
+  // A single-part project still has an independently collapsible app group.
   await showProjectTools(page);
   await expect(
     sidebar(page).getByRole('navigation', { name: 'Pages' }),
   ).toBeVisible();
   await expect(
     sidebar(page).getByRole('navigation', { name: 'Parts' }),
-  ).toHaveCount(0);
+  ).toHaveCount(1);
   await expect(header.getByRole('link', { name: 'Publish' })).toBeVisible();
+
+  // Search reveals collapsed resources without changing the stored choice.
+  const web = sidebar(page).getByRole('button', {
+    name: 'Web app',
+    exact: true,
+  });
+  await web.click();
+  await expect(web).toHaveAttribute('aria-expanded', 'false');
+  await sidebar(page).getByLabel('Search project explorer').fill('Home');
+  await expect(
+    sidebar(page).getByRole('link', { name: 'Home', exact: true }),
+  ).toBeVisible();
+  await sidebar(page).getByLabel('Search project explorer').clear();
+  await expect(web).toHaveAttribute('aria-expanded', 'false');
+  await page.reload();
+  await expect(web).toHaveAttribute('aria-expanded', 'false');
+  await expect(
+    sidebar(page).getByRole('button', { name: 'Resources', exact: true }),
+  ).toHaveAttribute('aria-expanded', 'true');
+  await web.click();
 
   await sidebar(page).getByRole('link', { name: 'Add to project' }).click();
   const dialog = page.getByRole('dialog', { name: 'Add to project' });
@@ -58,12 +78,11 @@ test('a project gains, renames, archives and restores parts, and the header foll
   await expect(header.getByRole('link', { name: 'Publish' })).toHaveCount(0);
   const parts = sidebar(page).getByRole('navigation', { name: 'Parts' });
   await expect(
-    parts.getByRole('link', { name: 'Web app', exact: true }),
+    parts.getByRole('button', { name: 'Web app', exact: true }),
   ).toBeVisible();
-  await expect(parts.getByRole('link', { name: 'Mobile app' })).toHaveAttribute(
-    'aria-current',
-    'page',
-  );
+  await expect(
+    parts.getByRole('button', { name: 'Mobile app', exact: true }),
+  ).toHaveAttribute('aria-expanded', 'true');
 
   await partAction(page, 'Mobile app', 'Rename');
   const rename = page.getByRole('dialog', { name: 'Rename Mobile app' });
@@ -73,16 +92,28 @@ test('a project gains, renames, archives and restores parts, and the header foll
   await expect(rename).toBeVisible();
   await rename.getByLabel('Name').fill('iPhone app');
   await rename.getByRole('button', { name: 'Rename', exact: true }).click();
-  await expect(parts.getByRole('link', { name: 'iPhone app' })).toBeVisible();
+  await expect(
+    parts.getByRole('button', { name: 'iPhone app', exact: true }),
+  ).toBeVisible();
 
   // Opening the Web app brings Publish back.
-  await parts.getByRole('link', { name: 'Web app' }).click();
+  await parts
+    .locator(':scope > ul > li')
+    .filter({ has: page.getByRole('button', { name: 'Web app', exact: true }) })
+    .getByRole('link', { name: 'Home', exact: true })
+    .click();
   await expect(page).toHaveURL(
     new RegExp(`/projects/${projectId}/apps/${projectId}/pages/`),
   );
   await expect(header.getByRole('link', { name: 'Publish' })).toBeVisible();
 
-  await parts.getByRole('link', { name: 'iPhone app' }).click();
+  await parts
+    .locator(':scope > ul > li')
+    .filter({
+      has: page.getByRole('button', { name: 'iPhone app', exact: true }),
+    })
+    .getByRole('link', { name: 'Home', exact: true })
+    .click();
   await partAction(page, 'iPhone app', 'Archive');
   const archive = page.getByRole('alertdialog', {
     name: 'Archive iPhone app?',
@@ -95,7 +126,7 @@ test('a project gains, renames, archives and restores parts, and the header foll
   );
   await expect(
     sidebar(page).getByRole('navigation', { name: 'Parts' }),
-  ).toHaveCount(0);
+  ).toHaveCount(1);
 
   // The command menu opens Add to project, where archived parts come back.
   await page.keyboard.press('Control+k');
@@ -114,6 +145,6 @@ test('a project gains, renames, archives and restores parts, and the header foll
   ).toHaveCount(0);
   await page.keyboard.press('Escape');
   await expect(
-    parts.getByRole('link', { name: 'iPhone app', exact: true }),
+    parts.getByRole('button', { name: 'iPhone app', exact: true }),
   ).toBeVisible();
 });

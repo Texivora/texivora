@@ -1,4 +1,4 @@
-import { Link, useParams } from '@tanstack/react-router';
+import { Link } from '@tanstack/react-router';
 import { roleAllows } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -7,21 +7,27 @@ import {
   ContextMenuItem,
   ContextMenuTrigger,
 } from '@texivora/ui/components/context-menu';
+import { Input } from '@texivora/ui/components/input';
 import {
   Columns2,
-  History,
   ImageIcon,
   Palette,
   Plus,
   SquareArrowOutUpRight,
-  Table2,
 } from 'lucide-react';
+import { useState } from 'react';
 import type { listProjects } from '../../../../server/functions';
 import { ApplicationIcon } from '../../-components/projects/icon';
 import { NewTabLink } from '../../-components/tabs/new-tab-link';
-import { backendPart, selectedApp, showsParts } from '../-utils/parts';
-import { ComponentNavigation } from './editor/components/navigation';
-import { PageNavigation } from './editor/navigation';
+import {
+  ExplorerGroup,
+  ExplorerGroupContent,
+  ExplorerGroupHeading,
+  ExplorerGroupTrigger,
+  ExplorerProjectContext,
+  ExplorerSearchContext,
+} from './explorer';
+import { AppResources } from './parts/app-resources';
 import { PartTree } from './parts/tree';
 import { SplitLink } from './split/split-link';
 
@@ -35,195 +41,137 @@ export function ProjectTools({
   // Designers work on pages; only owners change the project's parts.
   const canDesign = roleAllows(project.role, 'design');
   const canManage = roleAllows(project.role, 'manage');
-  // The open app's pages, or the first app's outside the page editor.
-  const { partId } = useParams({ strict: false });
-  const app = selectedApp(project.parts, partId);
-  const pages = canDesign && app && (
-    <>
-      <PageNavigation
-        key={`${project.id}/${app.id}`}
-        projectId={project.id}
-        partId={app.id}
-        preview={preview}
-      />
-      {!preview && <ComponentNavigation appId={app.id} />}
-      {app.kind === 'web' && !preview && (
-        <ContextMenu>
-          <ContextMenuTrigger asChild>
-            <Button
-              variant='ghost'
-              size='sm'
-              className='mb-3 w-full justify-start'
-              asChild
-            >
-              <Link
-                to='/projects/$projectId/apps/$partId/releases'
-                params={{ projectId: project.id, partId: app.id }}
-                activeProps={{ className: 'bg-accent' }}
-              >
-                <History className='size-4' />
-                Releases
-              </Link>
-            </Button>
-          </ContextMenuTrigger>
-          <ContextMenuContent>
-            <ContextMenuItem asChild className='cursor-pointer'>
-              <NewTabLink
-                href={`/projects/${project.id}/apps/${app.id}/releases`}
-              >
-                <SquareArrowOutUpRight />
-                Open in new tab
-              </NewTabLink>
-            </ContextMenuItem>
-            <ContextMenuItem asChild className='cursor-pointer'>
-              <SplitLink
-                projectId={project.id}
-                pane={{ kind: 'releases', part: app.id }}
-              >
-                <Columns2 />
-                Open in split view
-              </SplitLink>
-            </ContextMenuItem>
-          </ContextMenuContent>
-        </ContextMenu>
-      )}
-    </>
-  );
+  const [query, setQuery] = useState('');
 
   return (
-    <>
-      <div className='mb-4 flex h-10 items-center gap-2'>
-        <ApplicationIcon
-          name={project.name}
-          url={project.icon.url}
-          monogramColor={project.icon.monogramColor}
-          className='size-7'
-        />
-        <h1 className='min-w-0 truncate text-sm font-semibold'>
-          {project.name}
-        </h1>
-      </div>
-      {showsParts(project.parts) ? (
-        <PartTree
-          project={project}
-          selectedId={app?.id}
-          open={canDesign}
-          manage={canManage && !preview}
-        >
-          {pages}
-        </PartTree>
-      ) : (
-        pages
-      )}
-      {!preview && (
-        <ContextMenu>
-          <ContextMenuTrigger asChild>
+    <ExplorerProjectContext value={project.id}>
+      <ExplorerSearchContext value={query}>
+        <div className='flex h-full min-h-0 flex-col'>
+          <div className='mb-4 flex h-10 items-center gap-2'>
+            <ApplicationIcon
+              name={project.name}
+              url={project.icon.url}
+              monogramColor={project.icon.monogramColor}
+              className='size-7'
+            />
+            <h1 className='min-w-0 truncate text-sm font-semibold'>
+              {project.name}
+            </h1>
+          </div>
+          <Input
+            aria-label='Search project explorer'
+            placeholder='Search resources…'
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            className='mb-3 h-8 shrink-0'
+          />
+          <div className='min-h-0 flex-1 overflow-y-auto'>
+            <PartTree
+              project={project}
+              open={canDesign}
+              manage={canManage && !preview}
+            >
+              {(part) => (
+                <AppResources project={project} app={part} preview={preview} />
+              )}
+            </PartTree>
+            <ExplorerGroup groupId='resources'>
+              <ExplorerGroupHeading>
+                <ExplorerGroupTrigger>Resources</ExplorerGroupTrigger>
+              </ExplorerGroupHeading>
+              <ExplorerGroupContent>
+                {!preview &&
+                  (!query ||
+                    'theme'.includes(query.trim().toLocaleLowerCase())) && (
+                    <ContextMenu>
+                      <ContextMenuTrigger asChild>
+                        <Button
+                          variant='ghost'
+                          size='sm'
+                          className='mb-3 w-full justify-start'
+                          asChild
+                        >
+                          <Link
+                            to='/projects/$projectId/theme'
+                            params={{ projectId: project.id }}
+                            activeProps={{ className: 'bg-accent' }}
+                          >
+                            <Palette className='size-4' />
+                            Theme
+                          </Link>
+                        </Button>
+                      </ContextMenuTrigger>
+                      <ContextMenuContent>
+                        <ContextMenuItem asChild className='cursor-pointer'>
+                          <NewTabLink href={`/projects/${project.id}/theme`}>
+                            <SquareArrowOutUpRight />
+                            Open in new tab
+                          </NewTabLink>
+                        </ContextMenuItem>
+                        <ContextMenuItem asChild className='cursor-pointer'>
+                          <SplitLink
+                            projectId={project.id}
+                            pane={{ kind: 'theme' }}
+                          >
+                            <Columns2 />
+                            Open in split view
+                          </SplitLink>
+                        </ContextMenuItem>
+                      </ContextMenuContent>
+                    </ContextMenu>
+                  )}
+                {!preview &&
+                  (!query ||
+                    'assets'.includes(query.trim().toLocaleLowerCase())) && (
+                    <ContextMenu>
+                      <ContextMenuTrigger asChild>
+                        <Button
+                          variant='ghost'
+                          size='sm'
+                          className='mb-3 w-full justify-start'
+                          asChild
+                        >
+                          <Link
+                            to='/projects/$projectId/assets'
+                            params={{ projectId: project.id }}
+                            activeProps={{ className: 'bg-accent' }}
+                          >
+                            <ImageIcon className='size-4' />
+                            Assets
+                          </Link>
+                        </Button>
+                      </ContextMenuTrigger>
+                      <ContextMenuContent>
+                        <ContextMenuItem asChild className='cursor-pointer'>
+                          <NewTabLink href={`/projects/${project.id}/assets`}>
+                            <SquareArrowOutUpRight />
+                            Open in new tab
+                          </NewTabLink>
+                        </ContextMenuItem>
+                      </ContextMenuContent>
+                    </ContextMenu>
+                  )}
+              </ExplorerGroupContent>
+            </ExplorerGroup>
+          </div>
+          {canManage && !preview && (
             <Button
               variant='ghost'
               size='sm'
-              className='mb-3 w-full justify-start'
+              className='mt-3 w-full shrink-0 justify-start border-t text-muted-foreground'
               asChild
             >
               <Link
-                to='/projects/$projectId/theme'
-                params={{ projectId: project.id }}
-                activeProps={{ className: 'bg-accent' }}
+                to='.'
+                search={(previous) => ({ ...previous, panel: 'add-part' })}
               >
-                <Palette className='size-4' />
-                Theme
+                <Plus className='size-4' />
+                Add to project
               </Link>
             </Button>
-          </ContextMenuTrigger>
-          <ContextMenuContent>
-            <ContextMenuItem asChild className='cursor-pointer'>
-              <NewTabLink href={`/projects/${project.id}/theme`}>
-                <SquareArrowOutUpRight />
-                Open in new tab
-              </NewTabLink>
-            </ContextMenuItem>
-            <ContextMenuItem asChild className='cursor-pointer'>
-              <SplitLink projectId={project.id} pane={{ kind: 'theme' }}>
-                <Columns2 />
-                Open in split view
-              </SplitLink>
-            </ContextMenuItem>
-          </ContextMenuContent>
-        </ContextMenu>
-      )}
-      {!preview && (
-        <ContextMenu>
-          <ContextMenuTrigger asChild>
-            <Button
-              variant='ghost'
-              size='sm'
-              className='mb-3 w-full justify-start'
-              asChild
-            >
-              <Link
-                to='/projects/$projectId/assets'
-                params={{ projectId: project.id }}
-                activeProps={{ className: 'bg-accent' }}
-              >
-                <ImageIcon className='size-4' />
-                Assets
-              </Link>
-            </Button>
-          </ContextMenuTrigger>
-          <ContextMenuContent>
-            <ContextMenuItem asChild className='cursor-pointer'>
-              <NewTabLink href={`/projects/${project.id}/assets`}>
-                <SquareArrowOutUpRight />
-                Open in new tab
-              </NewTabLink>
-            </ContextMenuItem>
-          </ContextMenuContent>
-        </ContextMenu>
-      )}
-      {backendPart(project.parts) && !showsParts(project.parts) && !preview && (
-        <ContextMenu>
-          <ContextMenuTrigger asChild>
-            <Button
-              variant='ghost'
-              size='sm'
-              className='mb-3 w-full justify-start'
-              asChild
-            >
-              <Link
-                to='/projects/$projectId/data'
-                params={{ projectId: project.id }}
-                activeProps={{ className: 'bg-accent' }}
-              >
-                <Table2 className='size-4' />
-                Data
-              </Link>
-            </Button>
-          </ContextMenuTrigger>
-          <ContextMenuContent>
-            <ContextMenuItem asChild className='cursor-pointer'>
-              <NewTabLink href={`/projects/${project.id}/data`}>
-                <SquareArrowOutUpRight />
-                Open in new tab
-              </NewTabLink>
-            </ContextMenuItem>
-          </ContextMenuContent>
-        </ContextMenu>
-      )}
-      {canManage && !preview && (
-        <Button
-          variant='ghost'
-          size='sm'
-          className='mb-3 w-full justify-start text-muted-foreground'
-          asChild
-        >
-          <Link
-            to='.'
-            search={(previous) => ({ ...previous, panel: 'add-part' })}
-          >
-            <Plus className='size-4' />
-            Add to project
-          </Link>
-        </Button>
-      )}
-    </>
+          )}
+        </div>
+      </ExplorerSearchContext>
+    </ExplorerProjectContext>
   );
 }

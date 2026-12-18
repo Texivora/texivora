@@ -8,40 +8,38 @@ import type { listProjects } from '../../../../../server/functions';
 import { NewTabLink } from '../../../-components/tabs/new-tab-link';
 import { pagesQueryOptions } from '../../-utils/pages';
 import { openParts, partDetails, sortParts } from '../../-utils/parts';
+import {
+  ExplorerGroup,
+  ExplorerGroupContent,
+  ExplorerGroupTrigger,
+} from '../explorer';
 import { SplitLink } from '../split/split-link';
-import { PartIcon } from './part-icon';
+import { BackendNavigation } from './backend-navigation';
 import {
   PartRow,
   PartRowActions,
-  PartRowBadge,
-  PartRowButton,
-  PartRowContent,
   PartRowHeader,
-  PartRowLabel,
   PartRowName,
-  PartRowText,
 } from './part-row';
 
 type Project = Awaited<ReturnType<typeof listProjects>>[number];
 
 /**
- * The project's open parts, shown once it has more than one. The selected
- * app's pages and tools sit beneath it.
+ * Every open part owns an independent resource group; navigation never
+ * changes another group's expansion state.
  */
 export function PartTree({
   project,
-  selectedId,
   open,
   manage,
   children,
 }: {
   project: Project;
-  selectedId: string | undefined;
   /** Whether apps can be opened; only owners edit pages. */
   open: boolean;
   /** Whether parts can be renamed and archived from here. */
   manage: boolean;
-  children?: ReactNode;
+  children?: (part: Project['parts'][number]) => ReactNode;
 }) {
   const parts = sortParts(openParts(project.parts));
 
@@ -53,97 +51,73 @@ export function PartTree({
 
           return (
             <PartRow key={part.id}>
-              <PartRowHeader>
-                {open && isAppPart(part.kind) ? (
-                  <PartRowButton active={part.id === selectedId}>
-                    <Link
-                      to='/projects/$projectId/apps/$partId'
-                      params={{ projectId: project.id, partId: part.id }}
-                      search={{}}
-                    >
-                      <PartIcon>
-                        <Icon />
-                      </PartIcon>
-                      <PartRowName>{part.name}</PartRowName>
-                    </Link>
-                  </PartRowButton>
-                ) : (
-                  <PartRowLabel>
-                    <PartIcon>
-                      <Icon />
-                    </PartIcon>
-                    <PartRowText>
-                      <PartRowName>{part.name}</PartRowName>
-                      {part.kind === 'content' && (
-                        <PartRowBadge>Coming soon</PartRowBadge>
+              <ExplorerGroup groupId={part.id}>
+                <PartRowHeader>
+                  <ExplorerGroupTrigger>
+                    <Icon className='size-4 shrink-0' />
+                    <PartRowName>{part.name}</PartRowName>
+                  </ExplorerGroupTrigger>
+                  {(manage || (open && isAppPart(part.kind))) && (
+                    <PartRowActions aria-label={`${part.name} actions`}>
+                      {open && isAppPart(part.kind) && (
+                        <DropdownMenuItem asChild className='cursor-pointer'>
+                          <NewTabLink
+                            href={`/projects/${project.id}/apps/${part.id}`}
+                          >
+                            <SquareArrowOutUpRight className='size-4' />
+                            Open in new tab
+                          </NewTabLink>
+                        </DropdownMenuItem>
                       )}
-                    </PartRowText>
-                  </PartRowLabel>
-                )}
-                {(manage || (open && isAppPart(part.kind))) && (
-                  <PartRowActions aria-label={`${part.name} actions`}>
-                    {open && isAppPart(part.kind) && (
-                      <DropdownMenuItem asChild className='cursor-pointer'>
-                        <NewTabLink
-                          href={`/projects/${project.id}/apps/${part.id}`}
-                        >
-                          <SquareArrowOutUpRight className='size-4' />
-                          Open in new tab
-                        </NewTabLink>
-                      </DropdownMenuItem>
-                    )}
-                    {open && isAppPart(part.kind) && (
-                      <AppSplitItem projectId={project.id} partId={part.id} />
-                    )}
-                    {manage && (
-                      <DropdownMenuItem className='cursor-pointer' asChild>
-                        <Link
-                          to='.'
-                          search={(previous) => ({
-                            ...previous,
-                            panel: 'rename-part',
-                            part: part.id,
-                          })}
-                        >
-                          <Pencil className='size-4' />
-                          Rename
-                        </Link>
-                      </DropdownMenuItem>
-                    )}
-                    {/* A project keeps at least one open part. */}
-                    {manage && parts.length > 1 && (
-                      <DropdownMenuItem className='cursor-pointer' asChild>
-                        <Link
-                          to='.'
-                          search={(previous) => ({
-                            ...previous,
-                            panel: 'archive-part',
-                            part: part.id,
-                          })}
-                        >
-                          <Archive className='size-4' />
-                          Archive
-                        </Link>
-                      </DropdownMenuItem>
-                    )}
-                  </PartRowActions>
-                )}
-              </PartRowHeader>
-              {part.id === selectedId && children && (
-                <PartRowContent>{children}</PartRowContent>
-              )}
-              {part.kind === 'backend' && (
-                <PartRowContent>
-                  <PartRowButton>
-                    <Link
-                      to='/projects/$projectId/data'
-                      params={{ projectId: project.id }}
-                    >
-                      Data
-                    </Link>
-                  </PartRowButton>
-                </PartRowContent>
-              )}
+                      {open && isAppPart(part.kind) && (
+                        <AppSplitItem projectId={project.id} partId={part.id} />
+                      )}
+                      {manage && (
+                        <DropdownMenuItem className='cursor-pointer' asChild>
+                          <Link
+                            to='.'
+                            search={(previous) => ({
+                              ...previous,
+                              panel: 'rename-part',
+                              part: part.id,
+                            })}
+                          >
+                            <Pencil className='size-4' />
+                            Rename
+                          </Link>
+                        </DropdownMenuItem>
+                      )}
+                      {/* A project keeps at least one open part. */}
+                      {manage && parts.length > 1 && (
+                        <DropdownMenuItem className='cursor-pointer' asChild>
+                          <Link
+                            to='.'
+                            search={(previous) => ({
+                              ...previous,
+                              panel: 'archive-part',
+                              part: part.id,
+                            })}
+                          >
+                            <Archive className='size-4' />
+                            Archive
+                          </Link>
+                        </DropdownMenuItem>
+                      )}
+                    </PartRowActions>
+                  )}
+                </PartRowHeader>
+                <ExplorerGroupContent>
+                  {open && isAppPart(part.kind) && children?.(part)}
+                  {part.kind === 'backend' && (
+                    <BackendNavigation partId={part.id} />
+                  )}
+                  {part.kind === 'content' && (
+                    <p className='p-2 text-xs text-muted-foreground'>
+                      Coming soon
+                    </p>
+                  )}
+                </ExplorerGroupContent>
+              </ExplorerGroup>
             </PartRow>
           );
         })}
