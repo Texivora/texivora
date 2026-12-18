@@ -18,14 +18,9 @@ import {
 } from 'lucide-react';
 import type { listProjects } from '../../../../server/functions';
 import { ApplicationIcon } from '../../-components/projects/icon';
-import { StudioLayersTarget } from '../../-components/shell/header';
 import { NewTabLink } from '../../-components/tabs/new-tab-link';
-import {
-  backendPart,
-  projectTools,
-  selectedApp,
-  showsParts,
-} from '../-utils/parts';
+import { backendPart, selectedApp, showsParts } from '../-utils/parts';
+import { ComponentNavigation } from './editor/components/navigation';
 import { PageNavigation } from './editor/navigation';
 import { PartTree } from './parts/tree';
 import { SplitLink } from './split/split-link';
@@ -51,6 +46,7 @@ export function ProjectTools({
         partId={app.id}
         preview={preview}
       />
+      {!preview && <ComponentNavigation appId={app.id} />}
       {app.kind === 'web' && !preview && (
         <ContextMenu>
           <ContextMenuTrigger asChild>
@@ -183,7 +179,7 @@ export function ProjectTools({
           </ContextMenuContent>
         </ContextMenu>
       )}
-      {backendPart(project.parts) && !preview && (
+      {backendPart(project.parts) && !showsParts(project.parts) && !preview && (
         <ContextMenu>
           <ContextMenuTrigger asChild>
             <Button
@@ -228,21 +224,6 @@ export function ProjectTools({
           </Link>
         </Button>
       )}
-      {canDesign && app && !preview && <StudioLayersTarget />}
-      <div className='hidden sm:block'>
-        {projectTools(project.parts)
-          // Pages, assets and data have their own links above.
-          .filter((tool) => !['Pages', 'Assets', 'Data'].includes(tool))
-          .map((tool) => (
-            <div
-              key={tool}
-              className='mb-3 flex items-center justify-between text-sm text-muted-foreground'
-            >
-              <span>{tool}</span>
-              <span className='text-[10px]'>Planned</span>
-            </div>
-          ))}
-      </div>
     </>
   );
 }

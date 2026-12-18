@@ -1,5 +1,10 @@
 import { useQuery } from '@tanstack/react-query';
-import { Link, useNavigate, useParams } from '@tanstack/react-router';
+import {
+  Link,
+  useNavigate,
+  useParams,
+  useSearch,
+} from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import {
   ContextMenu,
@@ -16,6 +21,7 @@ import {
 } from '@texivora/ui/components/select';
 import { Columns2, Plus, SquareArrowOutUpRight, Trash2 } from 'lucide-react';
 import { useState } from 'react';
+import { StudioLayersTarget } from '../../../-components/shell/header';
 import { NewTabLink } from '../../../-components/tabs/new-tab-link';
 import { pagesQueryOptions } from '../../-utils/pages';
 import { SplitLink } from '../split/split-link';
@@ -34,6 +40,7 @@ export function PageNavigation({
 }) {
   const pages = useQuery(pagesQueryOptions(projectId, partId));
   const { pageId } = useParams({ strict: false });
+  const { component } = useSearch({ strict: false });
   const navigate = useNavigate();
   const [deleting, setDeleting] = useState<DeletingPage>();
   // A project keeps at least one page, and the rail preview closes too
@@ -185,6 +192,11 @@ export function PageNavigation({
                   </ContextMenuItem>
                 )}
               </ContextMenuContent>
+              {page.id === pageId && !component && !preview && (
+                <div className='ml-3 border-l pl-2'>
+                  <StudioLayersTarget />
+                </div>
+              )}
             </ContextMenu>
           ))
         )}
