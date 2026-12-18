@@ -38,6 +38,7 @@ import {
   pagesQueryOptions,
 } from '../../../../../-utils/pages';
 import { isOpenApp } from '../../../../../-utils/parts';
+import { querySearch } from '../../../../../-utils/query-search';
 import { encodePane, noSplit, splitSearch } from '../../../../../-utils/split';
 
 // Selection and zoom are kept per page in the Studio session instead, so
@@ -61,6 +62,12 @@ const editorSearch = z.object({
     .regex(/^[a-zA-Z0-9_-]{1,64}$/)
     .optional()
     .catch(undefined),
+  /** How the docked query is viewed, as on the Data screen. */
+  ...querySearch.shape,
+  /** The query dock under the canvas, open or covering it. */
+  queryDock: z.enum(['open', 'full']).optional().catch(undefined),
+  /** The variable whose query the dock shows. */
+  queryVariable: z.uuid().optional().catch(undefined),
   /** The variable dialog: a new variable, or one variable's settings. */
   variable: z
     .union([z.literal('new'), z.uuid()])

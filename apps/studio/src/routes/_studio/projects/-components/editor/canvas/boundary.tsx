@@ -118,7 +118,7 @@ export function CanvasBoundary({
         boundary.current = element;
         drop(element);
       }}
-      className='relative min-h-0 min-w-0 overflow-hidden'
+      className='relative min-h-0 min-w-0 flex-1 overflow-hidden'
     >
       {children}
     </div>

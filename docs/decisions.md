@@ -1,5 +1,13 @@
 # Decision register
 
+## 2026-12-17 — Variables are named in plain words, and their query opens below the canvas
+
+Step 1 of the [components plan](../plans/components.md). A variable's name is what people read, such as "All posts", so it may hold letters, digits, spaces, hyphens and underscores, up to 40 characters, starting with a letter. Text templates and state conditions need a name without spaces, so each variable also has a key derived from its name (`variableKey`): lowercase, with every run of other characters turned into one underscore, so "All posts" is `all_posts`. Keys, not names, must be unique in a project, which stops "All posts" and "all_posts" from both existing. Templates are written with the key and still match by variable ID, so renaming a variable keeps its links.
+
+**Edit query** on a variable opens the same query dock the Data screen uses, below the canvas, instead of splitting the page. The dock lives in the URL (`queryDock`, `queryVariable`) like the Data screen's, and it only resizes the canvas, so the sidebars stay where they are. When the editor is narrow enough that the inspector sits below the canvas, the query and the inspector share that space as two tabs rather than stacking.
+
+Dragging a variable onto the canvas is removed. It inserted a card that showed every column, and it was the only way to start a list from a variable. Lists are built by choosing **Repeat contents for** on a container until components and fills replace them in later steps of the plan.
+
 ## 2026-12-17 — Element states are overrides on the page, and Studio resolves them from development data
 
 Step 6 of the [page data plan](../plans/page-data.md) ships in two pull requests. This one gives any element states; the second adds Required variables and each app's Not found and Error pages. Page documents move to version 11. An element lists its states (`states`): at most one design for each built-in state (Loading, Error, Not found, Empty) and any number of custom states with a condition. What a state changes is kept on each element it changes, keyed by state ID (`stateOverrides`), with the same fields a size class overrides. An element added while a state is being designed gets **Show in** for that state, so it appears only there. Keeping a state's changes beside the base values, as size classes do, means a state never copies the structure, and an edit to the base design reaches every state that does not override it.

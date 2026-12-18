@@ -98,14 +98,23 @@ test('a list variable creates editable template content and follows its query be
     .getByRole('combobox', { name: 'Collection', exact: true })
     .click();
   await page.getByRole('option', { name: 'Posts', exact: true }).click();
+  // Names are plain words; values are typed by the name's key.
+  await dialog.getByLabel('Name', { exact: true }).fill('All posts');
   await dialog
     .getByRole('button', { name: 'Create variable', exact: true })
     .click();
   await expect(dialog).toHaveCount(0);
   const canvas = page.getByLabel('Page canvas', { exact: true });
+  // Variables are not dragged onto the canvas; a container repeats for one.
+  await placeElement(page, 'Rectangle', 40, 40, 400, 320);
   await page
-    .locator('[data-variable-id]')
-    .dragTo(canvas, { targetPosition: { x: 80, y: 80 } });
+    .getByRole('combobox', { name: 'Repeat contents for', exact: true })
+    .click();
+  await page.getByRole('option', { name: 'All posts', exact: true }).click();
+  await placeElement(page, 'Text', 60, 60, 200, 40);
+  await page
+    .getByLabel('Linked text', { exact: true })
+    .fill('{all_posts.Title}');
   await expect(canvas.getByText('Title 1', { exact: true })).toBeVisible();
   await expect(canvas.getByText('Title 2', { exact: true })).toBeVisible();
   await expect(canvas.getByText('Title 3', { exact: true })).toBeVisible();
@@ -114,10 +123,10 @@ test('a list variable creates editable template content and follows its query be
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await dismissPublishOffer(page);
   await page
-    .getByRole('link', { name: 'Edit the query of posts', exact: true })
+    .getByRole('link', { name: 'Edit the query of All posts', exact: true })
     .click();
   const editorButton = page.getByRole('button', {
-    name: 'Edit the query of posts',
+    name: 'Edit the query of All posts',
     exact: true,
   });
 
@@ -125,17 +134,26 @@ test('a list variable creates editable template content and follows its query be
     await editorButton.click();
   }
 
-  const query = page.getByRole('region', { name: 'posts query', exact: true });
-  const preview = page.getByRole('region', {
-    name: 'Left canvas',
+  const query = page.getByRole('region', {
+    name: 'All posts query',
     exact: true,
   });
+  // The query docks under the canvas, which still shows its rows.
+  const preview = canvas;
   await page
     .getByRole('button', { name: 'Maximize query dock', exact: true })
     .click();
   const chart = query.getByLabel('Query flow', { exact: true });
   const originalViewport = page.viewportSize()!;
   await page.setViewportSize({ width: 900, height: originalViewport.height });
+  // Stacked under the canvas, the query and the inspector are tabs.
+  await expect(
+    page.getByRole('tab', { name: 'Inspector', exact: true }),
+  ).toBeVisible();
+  // A tab cannot grow, so it offers no maximize.
+  await expect(
+    page.getByRole('button', { name: /^(Maximize|Restore) query dock$/ }),
+  ).toHaveCount(0);
   await expect
     .poll(
       async () =>
@@ -169,6 +187,9 @@ test('a list variable creates editable template content and follows its query be
   await page.keyboard.press('Escape');
   await expect(radial).toHaveCount(0);
   await page.setViewportSize(originalViewport);
+  await page
+    .getByRole('button', { name: 'Restore query dock', exact: true })
+    .click();
   await addQueryStep(page, chart, 'Source', 'Limit');
   await page
     .getByRole('complementary', { name: 'Limit', exact: true })
@@ -260,16 +281,26 @@ test('a list variable creates editable template content and follows its query be
   ).toBeEnabled();
   await expect(query.getByText('Unsaved query', { exact: true })).toBeVisible();
   await page.unroute(/_serverFn/);
+  // Saving the query leaves the page's own edits unsaved.
+  await page
+    .getByRole('textbox', { name: 'Page name', exact: true })
+    .fill('Posts');
   await query.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(query.getByText('Unsaved query', { exact: true })).toHaveCount(
     0,
   );
+  const pageStatus = page
+    .getByRole('status')
+    .filter({ hasText: /^(Unsaved changes|Saved|Saving…)$/ });
+  await expect(pageStatus).toHaveText('Unsaved changes');
+  await page.getByRole('button', { name: 'Save page', exact: true }).click();
+  await expect(pageStatus).toHaveText('Saved');
   // A draft from this tab cannot overwrite a source saved in another tab.
   await sql.fill('SELECT * FROM posts LIMIT 1');
   const other = await page.context().newPage();
   await other.goto(page.url());
   const otherQuery = other.getByRole('region', {
-    name: 'posts query',
+    name: 'All posts query',
     exact: true,
   });
   await otherQuery

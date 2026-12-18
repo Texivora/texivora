@@ -27,11 +27,8 @@ import {
 import { useState } from 'react';
 import { useProjectSession } from '../../../../-utils/studio-session';
 import { useEditedPage } from '../../../-hooks/edited-page';
-import { useLinkableVariables } from '../../../-hooks/linkable-variables';
 import { useSaveVariables, useVariables } from '../../../-hooks/variables';
-import { variableDragType } from '../../../-utils/variable-list';
 import { scopeSummary } from '../../../-utils/variables';
-import { SplitLink } from '../../split/split-link';
 import { VariableDialog } from './variable-dialog';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
@@ -43,13 +40,7 @@ const sourceIcons = {
 } satisfies Record<VariableSource['type'], typeof Database>;
 
 /** A variable this page can use: its settings, and its query beside it. */
-function VariableRow({
-  variable,
-  list,
-}: {
-  variable: Variable;
-  list: boolean;
-}) {
+function VariableRow({ variable }: { variable: Variable }) {
   const { projectId } = projectRoute.useParams();
   const page = useEditedPage();
   const unsaved =
@@ -59,17 +50,7 @@ function VariableRow({
   return (
     <li
       data-variable-id={variable.id}
-      draggable={list}
-      onDragStart={(event) => {
-        event.stopPropagation();
-        event.dataTransfer.effectAllowed = 'copy';
-        event.dataTransfer.setData(variableDragType, variable.id);
-      }}
-      className={cn(
-        'flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-xs hover:bg-muted/60',
-        list && 'cursor-grab',
-      )}
-      title={list ? 'Drag onto the page to create a linked list' : undefined}
+      className='flex min-w-0 items-center gap-1.5 rounded-md px-1.5 py-1 text-xs hover:bg-muted/60'
     >
       <Icon className='size-3.5 shrink-0 text-muted-foreground' />
       <Link
@@ -94,16 +75,20 @@ function VariableRow({
       {variable.source.type === 'query' && (
         <Tooltip>
           <TooltipTrigger asChild>
-            <SplitLink
-              projectId={projectId}
-              pane={{ kind: 'variable', variable: variable.id }}
+            <Link
+              to='.'
+              resetScroll={false}
+              search={(previous) => ({
+                ...previous,
+                queryVariable: variable.id,
+              })}
               aria-label={`Edit the query of ${variable.name}`}
               className='rounded p-0.5 text-muted-foreground hover:bg-muted hover:text-foreground'
             >
               <Workflow className='size-3.5' />
-            </SplitLink>
+            </Link>
           </TooltipTrigger>
-          <TooltipContent>Edit query beside the page</TooltipContent>
+          <TooltipContent>Edit query</TooltipContent>
         </Tooltip>
       )}
     </li>
@@ -199,11 +184,6 @@ export function EditorVariables() {
   const page = useEditedPage();
   const { document, loaded } = useVariables();
   const shown = pageVariables(document, page);
-  const lists = new Set(
-    useLinkableVariables()
-      .filter((item) => item.shape === 'list')
-      .map((item) => item.variable.id),
-  );
   const others = document.variables.filter(
     (item) => !variableReaches(item, page),
   );
@@ -231,11 +211,7 @@ export function EditorVariables() {
       </h2>
       <ul aria-label='Page variables'>
         {shown.map((item) => (
-          <VariableRow
-            key={item.id}
-            variable={item}
-            list={lists.has(item.id)}
-          />
+          <VariableRow key={item.id} variable={item} />
         ))}
       </ul>
       {loaded && shown.length === 0 && (

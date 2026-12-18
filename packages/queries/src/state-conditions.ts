@@ -2,6 +2,7 @@ import {
   type StateCondition,
   type StateExpression,
   stateConditionTree,
+  variableKey,
 } from '@texivora/kernel';
 import type { QueryCollection } from './collections';
 import { quoteName } from './names';
@@ -19,7 +20,7 @@ export function stateConditionVariables(
   return variables.map((variable) => ({
     id: variable.id,
     name: variable.name,
-    slug: variable.name.toLowerCase(),
+    slug: variableKey(variable.name),
     fields: variable.columns.map((column) => ({
       id: column.key,
       name:

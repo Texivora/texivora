@@ -5,7 +5,6 @@ import {
 } from '@texivora/ui/components/context-menu';
 import { cn } from '@texivora/ui/lib/utils';
 import { type Ref, useId, useState } from 'react';
-import { useVariableDrop } from '../../../-hooks/variable-drop';
 import {
   type CanvasTool,
   type DrawnType,
@@ -119,19 +118,12 @@ export function PageCanvas({
     selectedIds,
     onSelection,
   });
-  const variableDrop = useVariableDrop(
-    model,
-    dataPage,
-    preview ? undefined : onChangeDocument,
-  );
 
   return (
     <ContextMenu>
       <ContextMenuTrigger asChild disabled={preview || !contextMenu}>
         <div
           ref={surfaceRef}
-          onDragOverCapture={variableDrop.over}
-          onDropCapture={variableDrop.drop}
           onContextMenuCapture={(event) => {
             if (!preview && event.target instanceof HTMLElement) {
               const id =

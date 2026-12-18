@@ -1,46 +1,33 @@
 import {
   createPageDocument,
-  currentPageDocument,
-  type Variable,
+  type PageDocument,
+  type PageNode,
 } from '@texivora/kernel';
 import { expect, it } from 'vite-plus/test';
-import {
-  canRepeatList,
-  insertVariableList,
-} from '../src/routes/_studio/projects/-utils/variable-list';
+import { canRepeatList } from '../src/routes/_studio/projects/-utils/variable-list';
 
-it('creates one editable card with stable links, without adding generated rows to the document', () => {
-  const variable: Variable = {
-    id: crypto.randomUUID(),
-    name: 'posts',
-    source: { type: 'value', value: '' },
-    scope: { project: true, apps: [], pages: [] },
-    loading: 'automatic',
+/** A container that repeats for a list variable. */
+function list(root: PageNode, id: string, parentId: string): PageNode {
+  if (root.type !== 'rectangle') {
+    throw new Error('A page starts with a rectangle.');
+  }
+
+  return {
+    ...root,
+    id,
+    parentId,
+    links: { list: { variable: crypto.randomUUID() } },
   };
-  const result = insertVariableList(
-    createPageDocument(),
-    {
-      variable,
-      shape: 'list',
-      columns: [{ key: 'title-id', name: 'Title', type: 'text', field: null }],
-    },
-    { x: 10, y: 20, width: 360, height: 200 },
-  );
+}
 
-  expect(result).not.toBeNull();
-  expect(currentPageDocument.safeParse(result!.document).success).toBe(true);
-  const outer = result!.document.nodes.find((node) => node.id === result!.id)!;
-  const inner = result!.document.nodes.find(
-    (node) => node.parentId === outer.id,
-  )!;
-  expect(canRepeatList(result!.document, outer)).toBe(true);
-  expect(canRepeatList(result!.document, inner)).toBe(false);
-  expect(result!.document.nodes).toHaveLength(4);
-  expect(
-    result!.document.nodes.find((node) => node.id === result!.id),
-  ).toMatchObject({ links: { list: { variable: variable.id } } });
-  expect(result!.document.nodes.at(-1)).toMatchObject({
-    text: 'Title',
-    links: { text: [{ variable: variable.id, column: 'title-id' }] },
-  });
+it('repeats only the outermost list, so nested templates stay editable', () => {
+  const page = createPageDocument();
+  const root = page.nodes[0]!;
+  const document: PageDocument = {
+    ...page,
+    nodes: [root, list(root, 'outer', root.id), list(root, 'inner', 'outer')],
+  };
+
+  expect(canRepeatList(document, document.nodes[1]!)).toBe(true);
+  expect(canRepeatList(document, document.nodes[2]!)).toBe(false);
 });

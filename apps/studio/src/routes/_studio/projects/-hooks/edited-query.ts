@@ -1,20 +1,20 @@
-import { getRouteApi, useParams } from '@tanstack/react-router';
+import { getRouteApi } from '@tanstack/react-router';
 import { useState } from 'react';
 import { inputSample } from '../-utils/variables';
+import { useDockedVariable } from './query-dock';
 import { useQueryDraft } from './query-draft';
 import { useVariableDraft } from './variable-draft';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
 /**
- * The query the open editor changes: a variable's, at
- * `data/variables/$variableId`, or the Data screen's own, kept in this
+ * The query the open editor changes: the docked variable's, or the Data screen's own, kept in this
  * browser. Values to try its parameters with come along: a variable keeps
  * them as its inputs' samples.
  */
 export function useEditedQuery() {
   const { projectId } = projectRoute.useParams();
-  const { variableId } = useParams({ strict: false });
+  const { variableId } = useDockedVariable();
   const [sql, setSql, loaded] = useQueryDraft(projectId);
   const [values, setValues] = useState<Record<string, string>>({});
   const variable = useVariableDraft(variableId);

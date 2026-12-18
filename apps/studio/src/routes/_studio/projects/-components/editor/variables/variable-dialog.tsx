@@ -5,6 +5,7 @@ import {
   type Variable,
   type VariableScope,
   type VariableSource,
+  variableKey,
   variableName,
 } from '@texivora/kernel';
 import { parseQuery, type QueryCollection } from '@texivora/queries';
@@ -197,7 +198,7 @@ function VariableForm() {
     const taken = document.variables.some(
       (item) =>
         item.id !== editing?.id &&
-        item.name.toLowerCase() === name.toLowerCase(),
+        variableKey(item.name) === variableKey(checked.data),
     );
 
     return taken ? `Another variable is called ${name}.` : undefined;

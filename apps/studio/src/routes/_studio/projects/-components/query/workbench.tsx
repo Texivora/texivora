@@ -7,10 +7,16 @@ import {
 } from '@texivora/ui/components/resizable';
 import { cn } from '@texivora/ui/lib/utils';
 import { animate, useReducedMotion } from 'motion/react';
-import { type ReactNode, useEffect, useRef, useState } from 'react';
+import {
+  type KeyboardEvent,
+  type ReactNode,
+  useEffect,
+  useRef,
+  useState,
+} from 'react';
 import { hasOpenDialog, studioKeys } from '../../../-utils/keybindings';
 import { useProjectPermission } from '../../-hooks/project-access';
-import { useQueryDock } from '../../-hooks/query-dock';
+import { QueryDockTabbedContext, useQueryDock } from '../../-hooks/query-dock';
 import { QueryView } from './query-view';
 import { VariableQueryView } from './variable-query-view';
 
@@ -28,11 +34,90 @@ export function QueryWorkbench({ children }: { children: ReactNode }) {
     );
   }
 
-  return <DockedWorkbench>{children}</DockedWorkbench>;
+  return (
+    <DockedWorkbench shortcut panel={<DataDockPanel />}>
+      {children}
+    </DockedWorkbench>
+  );
+}
+
+/** The Data screen's dock: a variable's query, or the query being tried. */
+function DataDockPanel() {
+  const dock = useQueryDock();
+
+  return dock.variable ? <VariableQueryView /> : <QueryView />;
+}
+
+/**
+ * A page editor's canvas with a variable's query docked below it. It covers
+ * the canvas only, so the sidebars beside it stay where they are. It opens
+ * from a variable, so it has no shortcut of its own. Where the inspector is
+ * stacked under the canvas, the query is a tab beside it instead
+ * (`docked` false).
+ */
+export function VariableQueryWorkbench({
+  docked,
+  children,
+}: {
+  docked: boolean;
+  children: ReactNode;
+}) {
+  if (!docked) {
+    return (
+      <div className='relative flex min-h-0 min-w-0 flex-col'>{children}</div>
+    );
+  }
+
+  return (
+    <DockedWorkbench shortcut={false} panel={<VariableQueryView />}>
+      {children}
+    </DockedWorkbench>
+  );
+}
+
+/**
+ * Holds a query inside the page editor's form. Enter in its fields does not
+ * submit the page, and the page's submit handler ignores its buttons
+ * (`data-query-workbench`), so working on a query never saves the page.
+ * Tabbed, it cannot be maximized.
+ */
+export function QueryWorkbenchSection({
+  tabbed = false,
+  children,
+}: {
+  tabbed?: boolean;
+  children: ReactNode;
+}) {
+  function keepFromForm(event: KeyboardEvent<HTMLElement>) {
+    if (event.key === 'Enter' && event.target instanceof HTMLInputElement) {
+      event.preventDefault();
+    }
+  }
+
+  return (
+    <QueryDockTabbedContext value={tabbed}>
+      <section
+        aria-label='Query workbench'
+        data-query-workbench=''
+        className='flex h-full min-h-0 flex-col bg-background'
+        onKeyDown={keepFromForm}
+      >
+        {children}
+      </section>
+    </QueryDockTabbedContext>
+  );
 }
 
 /** Persistent panels animate through the resizer's own layout API. */
-function DockedWorkbench({ children }: { children: ReactNode }) {
+function DockedWorkbench({
+  children,
+  panel,
+  shortcut,
+}: {
+  children: ReactNode;
+  panel: ReactNode;
+  shortcut: boolean;
+}) {
   const dock = useQueryDock();
   const group = useResizableGroupRef();
   const reducedMotion = useReducedMotion();
@@ -52,7 +137,7 @@ function DockedWorkbench({ children }: { children: ReactNode }) {
         dock.toggle();
       }
     },
-    { ignoreInputs: false, preventDefault: true },
+    { ignoreInputs: false, preventDefault: true, enabled: shortcut },
   );
 
   useEffect(() => {
@@ -123,14 +208,7 @@ function DockedWorkbench({ children }: { children: ReactNode }) {
         className='overflow-hidden'
         inert={!dock.open}
       >
-        {present && (
-          <section
-            aria-label='Query workbench'
-            className='flex h-full min-h-0 flex-col bg-background'
-          >
-            {dock.variable ? <VariableQueryView /> : <QueryView />}
-          </section>
-        )}
+        {present && <QueryWorkbenchSection>{panel}</QueryWorkbenchSection>}
       </ResizablePanel>
     </ResizablePanelGroup>
   );

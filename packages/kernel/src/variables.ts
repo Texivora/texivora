@@ -17,15 +17,30 @@ export const maximumVariables = 200;
 export const variableId = z.uuid();
 
 /**
- * What a variable is called where people pick it, as in `posts.title`:
- * letters, digits and underscores, starting with a letter.
+ * What a variable is called where people pick it, in plain words such as
+ * `All posts`: up to 40 letters, digits, spaces, hyphens and underscores,
+ * starting with a letter.
  */
 export const variableName = z
   .string()
+  .trim()
   .regex(
-    /^[A-Za-z][A-Za-z0-9_]{0,39}$/,
-    'Name a variable with up to 40 letters, digits and underscores, starting with a letter.',
+    /^\p{L}[\p{L}\p{N} _-]{0,39}$/u,
+    'Name a variable with up to 40 letters, digits, spaces, hyphens and underscores, starting with a letter.',
   );
+
+/**
+ * The key a variable's name gives it where it is typed, as in
+ * `all_posts.title`: lowercase, with every run of other characters as one
+ * underscore. Two variables of a project never share a key.
+ */
+export function variableKey(name: string) {
+  return name
+    .trim()
+    .toLowerCase()
+    .replaceAll(/[^\p{L}\p{N}]+/gu, '_')
+    .replaceAll(/^_+|_+$/g, '');
+}
 
 /**
  * The pages a variable is offered on: every page of the project, every
@@ -117,7 +132,7 @@ export const variablesDocument = z
     const names = new Set<string>();
 
     for (const item of document.variables) {
-      const name = item.name.toLowerCase();
+      const name = variableKey(item.name);
 
       if (ids.has(item.id)) {
         context.addIssue({
@@ -200,18 +215,18 @@ export function pageVariables(document: VariablesDocument, page: ScopedPage) {
 /** A name like `name` that no variable of the document has yet. */
 export function freeVariableName(document: VariablesDocument, name: string) {
   const taken = new Set(
-    document.variables.map((item) => item.name.toLowerCase()),
+    document.variables.map((item) => variableKey(item.name)),
   );
-  const base = name.slice(0, 36);
+  const base = name.trim().slice(0, 36).trim();
 
-  if (!taken.has(base.toLowerCase())) {
+  if (!taken.has(variableKey(base))) {
     return base;
   }
 
   for (let number = 2; ; number += 1) {
-    const candidate = `${base}_${number}`;
+    const candidate = `${base} ${number}`;
 
-    if (!taken.has(candidate.toLowerCase())) {
+    if (!taken.has(variableKey(candidate))) {
       return candidate;
     }
   }
