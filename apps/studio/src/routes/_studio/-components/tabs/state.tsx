@@ -228,9 +228,18 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
 
     const current = router.state.location;
 
-    if (current.pathname === '/') {
+    if (current.pathname === '/' || current.pathname.startsWith('/settings')) {
+      const settings =
+        current.pathname.startsWith('/settings') ||
+        current.search.settings !== undefined;
       updateTabs(() => stored.tabs);
-      setCurrent(undefined);
+      // Settings can restore before or after their redirect to the masked start
+      // page. Neither timing may replace a tab or forget which tab was current.
+      setCurrent(
+        settings && stored.tabs.some((tab) => tab.id === stored.current)
+          ? stored.current
+          : undefined,
+      );
 
       return;
     }

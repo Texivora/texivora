@@ -1,2 +1,3 @@
 #!/bin/sh
-pnpm exec lint-staged
+set -e
+pnpm exec lint-staged --config scripts/commit-tasks.mjs --concurrent false --hide-all
