@@ -43,7 +43,7 @@ One browser job installs Chromium once then runs every affected Playwright proje
 Browser tests run once per change:
 - CI skips tests whose title ends in `@polish`. They cover interface details rather than security, saved data or account isolation. `pnpm test:e2e` still runs them, so run the full suite locally before opening a PR that touches Studio's interface.
 - A PR stacked on another branch skips browser tests until it targets `main`. To run them earlier, start CI on its branch with `gh workflow run ci.yml --ref <branch>`.
-- A merge to `main` skips them when the commit before it is `validated/main`, the merged tree is exactly the PR head, and that head has a successful `Browser tests` check. Anything else, such as a squash merge or a PR that was behind `main`, runs them again.
+- A merge to `main` skips them when the merged tree is exactly the PR head, that head has a successful `Browser tests` check, and that run covered every app `main` still needs tested. This holds after a failed `main` run too. Anything else, such as a squash merge or a PR that was behind `main`, runs them again.
 
 The `CI passed` job also posts CI failures to Discord, so a failed check does not bill a separate notification job. The notification job now covers only failed deploys and release preparation.
 

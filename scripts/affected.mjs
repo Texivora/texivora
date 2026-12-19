@@ -5,7 +5,7 @@
 // BASE_SHA scopes PR validation; otherwise validated/main is the baseline.
 // Browser tests run once per change: a PR stacked on another branch skips them
 // until it targets main, and a merge to main reuses its PR's browser run when
-// the merged tree is exactly the tested PR head.
+// the merged tree is exactly the tested PR head, even after a failed main run.
 // Deployments independently compare each app with its deployed/<app> tag.
 // `affected.mjs pending <from> <to>` prints the apps a version PR will redeploy.
 import { execFileSync } from 'node:child_process';
@@ -116,21 +116,23 @@ export function isStackedLayer(baseRef) {
 }
 
 /**
- * A merge to main needs no second browser run when main was validated just
- * before it, the merge changed nothing beyond the PR head, and that head
- * passed browser tests.
+ * A merge to main needs no second browser run when the merge changed nothing
+ * beyond the PR head, that head passed browser tests, and they covered every
+ * browser project main still needs. Main itself may have failed before: its
+ * tree was never better tested than this one.
  */
 export function reusesTestedMerge({
   parents,
   tree,
   headTree,
-  validated,
+  needed,
+  tested,
   browserTests,
 }) {
   return (
     parents.length === 2 &&
-    parents[0] === validated &&
     tree === headTree &&
+    needed.every((app) => tested.includes(app)) &&
     browserTests.includes('success')
   );
 }
@@ -213,13 +215,16 @@ function readGit(...args) {
 }
 
 // Fails closed: anything unreadable means the merge is tested again.
-function mergeAlreadyTested() {
+function mergeAlreadyTested(needed, workspace) {
   const parents = readGit('rev-parse', 'HEAD^@').split('\n').filter(Boolean);
+  const files = readChangedFiles(parents[0], '..');
   const merge = {
     parents,
     tree: readGit('rev-parse', 'HEAD^{tree}'),
     headTree: parents[1] ? readGit('rev-parse', `${parents[1]}^{tree}`) : '',
-    validated: readGit('rev-parse', `${validatedRef}^{commit}`),
+    needed,
+    // The browser projects the PR's own changes selected.
+    tested: files ? resolveAffected(files, workspace).e2e : [],
     browserTests: ['success'],
   };
 
@@ -318,7 +323,7 @@ function main() {
   } else if (
     process.env.GITHUB_EVENT_NAME === 'push' &&
     result.e2e.length > 0 &&
-    mergeAlreadyTested()
+    mergeAlreadyTested(result.e2e, workspace)
   ) {
     console.error('The merged PR head already passed browser tests.');
     result.e2e = [];

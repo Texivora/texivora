@@ -389,16 +389,21 @@ test('browser tests run once a stacked PR targets main', () => {
 
 test('a merge reuses browser tests only for the exact tested PR head', () => {
   const merge = {
-    parents: ['validated-main', 'pr-head'],
+    parents: ['main', 'pr-head'],
     tree: 'tree-a',
     headTree: 'tree-a',
-    validated: 'validated-main',
+    needed: ['studio'],
+    tested: ['studio', 'website'],
     browserTests: ['failure', 'success'],
   };
 
   assert.equal(reusesTestedMerge(merge), true);
-  // Main moved on without being validated.
-  assert.equal(reusesTestedMerge({ ...merge, validated: 'older-main' }), false);
+  // An earlier failure left main needing a project this PR never ran.
+  assert.equal(
+    reusesTestedMerge({ ...merge, needed: ['studio'], tested: ['website'] }),
+    false,
+  );
+  assert.equal(reusesTestedMerge({ ...merge, tested: [] }), false);
   // The merge combined the PR with main changes it never ran with.
   assert.equal(reusesTestedMerge({ ...merge, headTree: 'tree-b' }), false);
   // A direct push or squash merge has one parent.

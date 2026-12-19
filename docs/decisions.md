@@ -1,5 +1,11 @@
 # Decision register
 
+## 2026-12-19 — A merge reuses its PR's browser run even when main was failing
+
+A merge to `main` reused its PR's browser run only on top of a validated `main`. Once one `main` run failed, `validated/main` stopped moving, so every later merge repeated all the browser tests on code that had just passed them, and one intermittent failure blocked deploys again. The merged tree being exactly the tested PR head is enough proof, whatever `main` did before, so the previous commit no longer has to be validated. The PR's run must instead have covered every app `main` still needs tested. Squash merges and PRs behind `main` are still tested again.
+
+Checks that count animation frames depend on how fast the machine draws, so the query ones moved to an `@polish` test, which CI and the commit hook skip. Browser tests still have no automatic retries, because a retry would have hidden the tab restoration bug fixed in #166.
+
 ## 2026-12-17 — Pages and components save as they are edited, and only publishing goes live
 
 Edits to a page or a component's main design are saved two seconds after they pause, and at least every thirty seconds while they do not. With autosave on there is no Save button: the project bar shows **Saving…** or **Saved**, and Ctrl/Cmd+S saves at once. It is a personal setting in Appearance (`user_appearance.autosave`, migration `0028`), on by default. Turned off, the Save button and the prompt about unsaved changes work as before. Queries, the theme and collection data are still saved by hand, because half an edit of those is seldom worth keeping.

@@ -52,11 +52,8 @@ async function transitionFrames(page: Page, selector: string) {
   }, selector);
 }
 
-test('a query is built as a flow or written as SQL, over development data', async ({
-  page,
-}) => {
-  test.setTimeout(120000);
-  page.setDefaultTimeout(15000);
+/** Opens a new project's data, with a Posts collection. */
+async function createPosts(page: Page) {
   await page.emulateMedia({ reducedMotion: 'no-preference' });
   await createAccount(
     page,
@@ -74,6 +71,14 @@ test('a query is built as a flow or written as SQL, over development data', asyn
   const dialog = page.getByRole('dialog', { name: 'New collection' });
   await dialog.getByRole('button', { name: 'Create collection' }).click();
   await expect(dialog).toHaveCount(0);
+}
+
+test('a query is built as a flow or written as SQL, over development data', async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  page.setDefaultTimeout(15000);
+  await createPosts(page);
 
   const sidebar = page.getByRole('navigation', {
     name: 'Collections',
@@ -98,15 +103,7 @@ test('a query is built as a flow or written as SQL, over development data', asyn
   expect((await queryButton.boundingBox())!.y).toBeGreaterThan(
     sidebarBox.y + sidebarBox.height - 64,
   );
-  const opening = transitionFrames(page, '[aria-label="Query workbench"]');
   await page.keyboard.press('ControlOrMeta+j');
-  const dockFrames = await opening;
-  const dockHeight = dockFrames.at(-1)!.height;
-  expect(
-    dockFrames.filter(
-      (frame) => frame.height > 5 && frame.height < dockHeight - 5,
-    ).length,
-  ).toBeGreaterThan(1);
   await expect(
     queryButton.locator('[data-slot="query-panel-close"]'),
   ).toBeVisible();
@@ -177,20 +174,7 @@ test('a query is built as a flow or written as SQL, over development data', asyn
   await expect(rows.last()).toBeInViewport();
   const sourceNode = chart.locator('.react-flow__node[data-id="source"]');
   const collapsedWidth = (await sourceNode.boundingBox())!.width;
-  const expanding = transitionFrames(
-    page,
-    '.react-flow__node[data-id="source"]',
-  );
   await sourceNode.click();
-  const nodeFrames = await expanding;
-  const expandedWidth = nodeFrames.at(-1)!.width;
-  expect(
-    nodeFrames.some(
-      (frame) =>
-        frame.width > collapsedWidth + 5 && frame.width < expandedWidth - 5,
-    ),
-    JSON.stringify({ collapsedWidth, nodeFrames }),
-  ).toBe(true);
   await expect(
     sourceNode.getByRole('complementary', { name: 'Source', exact: true }),
   ).toBeVisible();
@@ -205,13 +189,7 @@ test('a query is built as a flow or written as SQL, over development data', asyn
     exact: true,
   });
   const trigger = page.locator(`[id="${await plus.getAttribute('id')}"]`);
-  const reveal = transitionFrames(page, '[data-query-step-chooser]');
   await plus.click();
-  expect(
-    (await reveal).some(
-      (frame) => frame.opacity > 0.01 && frame.opacity < 0.99,
-    ),
-  ).toBe(true);
   const chooser = page.getByRole('menu', {
     name: 'Choose a query step',
     exact: true,
@@ -233,13 +211,7 @@ test('a query is built as a flow or written as SQL, over development data', asyn
   await page.screenshot({
     path: test.info().outputPath('radial-query-chooser.png'),
   });
-  const retract = transitionFrames(page, '[data-query-step-chooser]');
   await page.keyboard.press('Escape');
-  expect(
-    (await retract).some(
-      (frame) => frame.opacity > 0.01 && frame.opacity < 0.99,
-    ),
-  ).toBe(true);
   await expect(chooser).toHaveCount(0);
   await expect(chart.locator('.react-flow__node-step')).toHaveCount(1);
   await plus.focus();
@@ -281,18 +253,10 @@ test('a query is built as a flow or written as SQL, over development data', asyn
   await filter.getByLabel('Value of condition 2').fill('second');
   await filter.getByRole('button', { name: 'Remove condition 1' }).click();
   await expect(filter.getByLabel('Value of condition 1')).toHaveValue('second');
-  const removal = transitionFrames(
-    page,
-    '.react-flow__node[data-id="filter"] [data-query-node-exiting]',
-  );
   await filter.getByRole('button', { name: 'Remove', exact: true }).click();
-  const removalFrames = await removal;
   await expect(
     chart.locator('.react-flow__node[data-id="filter"]'),
   ).toHaveCount(0);
-  expect(
-    removalFrames.some((frame) => frame.opacity > 0.05 && frame.opacity < 0.95),
-  ).toBe(true);
   await expect(rows).toHaveCount(4);
 
   // Steps that fit come next, each in its own place; First row makes the
@@ -390,4 +354,84 @@ test('a query is built as a flow or written as SQL, over development data', asyn
   await expect(clear).toBeDisabled();
   await expect(chart.getByLabel('Choose a collection')).toBeVisible();
   await expect(rows).toHaveCount(0);
+});
+
+// Counting frames depends on how fast the machine draws, so this is @polish and
+// the test above covers what the same steps do.
+test('the query dock, nodes and step chooser animate @polish', async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  await createPosts(page);
+
+  const workbench = page.getByRole('region', { name: 'Query workbench' });
+  const opening = transitionFrames(page, '[aria-label="Query workbench"]');
+  await page.keyboard.press('ControlOrMeta+j');
+  const dockFrames = await opening;
+  const dockHeight = (await workbench.boundingBox())!.height;
+  expect(
+    dockFrames.some(
+      (frame) => frame.height > 5 && frame.height < dockHeight - 5,
+    ),
+  ).toBe(true);
+
+  await chooseDataEnvironment(page, 'Development');
+  await page.getByRole('button', { name: 'Maximize query dock' }).click();
+  const query = page.getByRole('region', { name: 'Query' });
+  const chart = page.getByLabel('Query flow');
+  await query.getByRole('combobox', { name: 'Collection' }).click();
+  await page.getByRole('option', { name: 'Posts' }).click();
+  await expect(
+    chart.getByText(/^List of Posts, \d+ columns · 3 rows$/),
+  ).toBeVisible();
+
+  const sourceNode = chart.locator('.react-flow__node[data-id="source"]');
+  const collapsedWidth = (await sourceNode.boundingBox())!.width;
+  const expanding = transitionFrames(
+    page,
+    '.react-flow__node[data-id="source"]',
+  );
+  await sourceNode.click();
+  const nodeFrames = await expanding;
+  const expandedWidth = nodeFrames.at(-1)!.width;
+  expect(
+    nodeFrames.some(
+      (frame) =>
+        frame.width > collapsedWidth + 5 && frame.width < expandedWidth - 5,
+    ),
+    JSON.stringify({ collapsedWidth, nodeFrames }),
+  ).toBe(true);
+  await sourceNode.getByRole('button', { name: 'Collapse query node' }).click();
+
+  const plus = chart.getByRole('button', {
+    name: 'Add step after Source',
+    exact: true,
+  });
+  const reveal = transitionFrames(page, '[data-query-step-chooser]');
+  await plus.click();
+  expect(
+    (await reveal).some(
+      (frame) => frame.opacity > 0.01 && frame.opacity < 0.99,
+    ),
+  ).toBe(true);
+  const retract = transitionFrames(page, '[data-query-step-chooser]');
+  await page.keyboard.press('Escape');
+  expect(
+    (await retract).some(
+      (frame) => frame.opacity > 0.01 && frame.opacity < 0.99,
+    ),
+  ).toBe(true);
+
+  await addQueryStep(page, chart, 'Source', 'Filter');
+  const filter = page.getByRole('complementary', { name: 'Filter' });
+  const removal = transitionFrames(
+    page,
+    '.react-flow__node[data-id="filter"] [data-query-node-exiting]',
+  );
+  await filter.getByRole('button', { name: 'Remove', exact: true }).click();
+  expect(
+    (await removal).some(
+      (frame) => frame.opacity > 0.05 && frame.opacity < 0.95,
+    ),
+  ).toBe(true);
 });
