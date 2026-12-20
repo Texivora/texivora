@@ -132,6 +132,7 @@ export {
   PlatformError,
   PublishConflictError,
   PublishedDataError,
+  ReleaseCollectionMissingError,
   RevisionConflictError,
   SampleGenerationError,
   SiteSlugTakenError,

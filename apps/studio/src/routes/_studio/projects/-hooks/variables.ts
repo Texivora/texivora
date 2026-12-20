@@ -6,6 +6,7 @@ import {
 } from '@texivora/kernel';
 import { saveVariables } from '../../../../server/functions';
 import { notify } from '../../-utils/notify';
+import { releasesKey } from '../-utils/releases';
 import { variablesQueryOptions } from '../-utils/variables';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
@@ -47,7 +48,11 @@ export function useSaveVariables() {
         },
       });
     },
-    onSuccess: (saved) => queryClient.setQueryData(options.queryKey, saved),
+    onSuccess: (saved) => {
+      queryClient.setQueryData(options.queryKey, saved);
+      // They tell whether the live site shows the variables as they are now.
+      void queryClient.invalidateQueries({ queryKey: releasesKey(projectId) });
+    },
     onError: (cause) => {
       notify.error('Variables not saved', cause.message);
       void queryClient.invalidateQueries({ queryKey: options.queryKey });

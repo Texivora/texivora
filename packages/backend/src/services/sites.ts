@@ -46,11 +46,14 @@ import {
   liveCollections,
   type ReleaseSource,
   SiteData,
+  shownImages,
   siteFiles,
+  variableHashes,
 } from './site-data';
 import { SiteStorage } from './site-storage';
 import { Storage } from './storage';
 import { Themes } from './themes';
+import { Variables } from './variables';
 
 // Gives each page without a pinned slug a unique one derived from its name.
 function assignSlugs<
@@ -91,6 +94,7 @@ const makeSites = Effect.gen(function* () {
   const themes = yield* Themes;
   const componentsService = yield* Components;
   const siteData = yield* SiteData;
+  const variablesService = yield* Variables;
   const { db } = database;
   const { logger } = execution;
 
@@ -158,6 +162,23 @@ const makeSites = Effect.gen(function* () {
           ),
       )
       .pipe(Effect.map((rows) => rows.length > 0));
+
+  /**
+   * Checks a release that just went live against its data, which shows as
+   * `shown`. It is live either way, so a failure is only logged.
+   */
+  const followData = (
+    projectId: string,
+    releaseId: string,
+    shown: string | undefined,
+  ) =>
+    siteData.renderRelease(projectId, releaseId, shown).pipe(
+      Effect.catch(() => {
+        logger.diagnostic('site.data_update_failed');
+
+        return Effect.succeed(undefined);
+      }),
+    );
 
   const publishOnce = Effect.fnUntraced(function* (
     projectId: string,
@@ -316,7 +337,7 @@ const makeSites = Effect.gen(function* () {
           ),
         ),
     );
-    const used = new Set(drawn.flatMap((page) => pageAssetIds(page.document)));
+    const used = new Set(shownImages(drawn));
     const shown = library.filter((asset) => used.has(asset.id));
     const imageBytes = yield* Effect.forEach(
       shown,
@@ -330,7 +351,7 @@ const makeSites = Effect.gen(function* () {
     const imageless = pages.filter((_, index) => {
       const own = new Set(pageAssetIds(documents[index]!));
 
-      return pageAssetIds(drawn[index]!.document).some(
+      return shownImages([drawn[index]!]).some(
         (id) => own.has(id) && !published.has(id),
       );
     });
@@ -412,7 +433,7 @@ const makeSites = Effect.gen(function* () {
     );
 
     if (source) {
-      yield* siteData.keepSource(projectId, releaseId, source);
+      yield* siteData.keepSource(projectId, releaseId, source, documents);
     }
 
     const contents = JSON.stringify(
@@ -455,6 +476,12 @@ const makeSites = Effect.gen(function* () {
               themeRevision: theme.revision,
               componentRevision: saved.revision,
               collections: source && JSON.stringify(collections),
+              variables:
+                siteVariables.variables.length > 0
+                  ? JSON.stringify(
+                      yield* variableHashes(siteVariables.variables),
+                    )
+                  : null,
               size,
             })
             .returning(),
@@ -536,13 +563,7 @@ const makeSites = Effect.gen(function* () {
     // An item that changed while this was uploading updated the release that
     // was live then, so this one checks its data once more.
     if (source) {
-      yield* siteData.renderRelease(projectId, releaseId, dataKey(data)).pipe(
-        Effect.catch(() => {
-          logger.diagnostic('site.data_update_failed');
-
-          return Effect.succeed(undefined);
-        }),
-      );
+      yield* followData(projectId, releaseId, dataKey(data));
     }
 
     return { siteSlug: slug, release: release[0]! };
@@ -722,6 +743,7 @@ const makeSites = Effect.gen(function* () {
     pages: projectReleases.pages,
     themeRevision: projectReleases.themeRevision,
     collections: projectReleases.collections,
+    variables: projectReleases.variables,
     createdAt: projectReleases.createdAt,
   };
 
@@ -730,10 +752,12 @@ const makeSites = Effect.gen(function* () {
   function presentRelease({
     pages,
     collections,
+    variables: _,
     ...release
   }: {
     pages: string;
     collections: string | null;
+    variables: string | null;
     id: string;
     number: number;
     actorId: string;
@@ -756,6 +780,23 @@ const makeSites = Effect.gen(function* () {
       liveData: collections !== null,
     };
   }
+
+  const variablesChanged = Effect.fnUntraced(function* (
+    projectId: string,
+    recorded: string | null,
+  ) {
+    if (!recorded) {
+      return false;
+    }
+
+    const published = JSON.parse(recorded) as Record<string, string>;
+    const { variables } = yield* variablesService.currentVariables(projectId);
+    const current = yield* variableHashes(
+      variables.variables.filter((item) => Object.hasOwn(published, item.id)),
+    );
+
+    return Object.entries(published).some(([id, hash]) => current[id] !== hash);
+  });
 
   /** The newest releases, up to `limit`, with the total and the live one. */
   const listReleases = Effect.fnUntraced(function* (
@@ -803,6 +844,11 @@ const makeSites = Effect.gen(function* () {
       liveReleaseId: target.liveReleaseId,
       autoPublish: target.autoPublish,
       total: counts[0]?.total ?? 0,
+      /** Whether a variable the live release shows was changed since. */
+      variablesChanged: yield* variablesChanged(
+        projectId,
+        live[0]?.variables ?? null,
+      ),
       live: live[0] ? presentRelease(live[0]) : null,
       releases: releases.map(presentRelease),
     };
@@ -857,8 +903,15 @@ const makeSites = Effect.gen(function* () {
     }
 
     // A release that shows live data goes live with what it is now.
+    let shown: string | undefined;
+
     if (release.collections) {
-      yield* siteData.renderRelease(projectId, releaseId);
+      yield* siteData.requireCollections(
+        projectId,
+        releaseId,
+        release.collections,
+      );
+      shown = yield* siteData.renderRelease(projectId, releaseId);
     }
 
     yield* database.commit(
@@ -878,6 +931,12 @@ const makeSites = Effect.gen(function* () {
         }),
       ],
     );
+
+    // An item changed before this release was live updated only the one that
+    // was, so the data is checked once more.
+    if (release.collections) {
+      yield* followData(projectId, releaseId, shown);
+    }
 
     return { liveReleaseId: releaseId, releaseNumber: release.number };
   });

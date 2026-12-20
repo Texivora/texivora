@@ -124,6 +124,10 @@ export function releaseKey(projectId: string, releaseId: string, path: string) {
  * data and are rendered again when it changes. The sites Worker serves only
  * `releaseKey` addresses, so visitors can never read it.
  */
-export function releaseSourceKey(projectId: string, releaseId: string) {
-  return `release-sources/${projectId}/${releaseId}.json`;
+export function releaseSourceKey(
+  projectId: string,
+  releaseId: string,
+  path = 'source.json',
+) {
+  return `release-sources/${projectId}/${releaseId}/${path}`;
 }

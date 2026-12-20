@@ -8,6 +8,9 @@ A release that shows live data keeps what it was made from (pages, components, t
 
 - **Rendered within the request that changed the item**, not in a queue. The person who published it sees at once if the site could not follow, and the item is saved either way. A queue can come when sites grow.
 - **Earlier releases are rendered again when they go live or are opened in Studio**, not on every change. Their version addresses send visitors to the live site, because they could otherwise keep showing an item that was deleted.
+- **What an item no longer shows is removed from the release**, images included, because its address would otherwise keep serving it. Images the design itself uses are also kept with the release's source, so they can return after the library image is deleted.
+- **Going live needs the release's collections.** Restoring a release whose collection was deleted is refused, naming it, instead of showing an empty list. A field whose type changed is read as the type the release was published with.
+- **A release records a hash of each variable it uses**, so the publish dialog says when a changed query or value is not live yet.
 - **Publishing refuses** a page that uses a value its variable no longer returns, a query that fails or returns more than 1,000 rows, and a page whose lists draw more than 5,000 elements. Cutting lists short without saying so was rejected.
 - **Variables that read the page's address have no value yet.** Their elements keep their own content, as before, and their samples are never published. Pages with path parameters and loading on each request come next.
 

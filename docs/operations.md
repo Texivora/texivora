@@ -45,7 +45,7 @@ Propagate correlation through jobs, events and external calls. Audit mutations w
 
 ## Published sites
 
-Published sites live on `*.texivora.app`, a separate domain from Studio (`studio.texivora.com`), and are served by the `texivora-sites` Worker in `apps/sites`. Release files are stored in the `texivora-sites` R2 bucket under `sites/<projectId>/<releaseId>/`, and what a release with live data was made from under `release-sources/<projectId>/<releaseId>.json`, which is never served, and D1 records each release and each project's live release. CI deploys Studio and the website, but not the sites Worker.
+Published sites live on `*.texivora.app`, a separate domain from Studio (`studio.texivora.com`), and are served by the `texivora-sites` Worker in `apps/sites`. Release files are stored in the `texivora-sites` R2 bucket under `sites/<projectId>/<releaseId>/`, and what a release with live data was made from under `release-sources/<projectId>/<releaseId>/`, which is never served, and D1 records each release and each project's live release. CI deploys Studio and the website, but not the sites Worker.
 
 Production publishing is on: Studio's production configuration has the `SITES` bucket binding and `SITES_URL`. A Studio without them, such as alpha, says in its Publish dialog that publishing is unavailable, and the operations that read or write release files fail with a configuration error: publishing, ZIP export and release previews. Listing releases, unpublishing and changing auto publish only use D1 and keep working, so an owner can always take a site down. Production was set up with these steps, in this order, which also rebuild it in another account; each needs authorization:
 

@@ -20,6 +20,7 @@ import { and, eq } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import {
+  createAssets,
   createCollections,
   createComponents,
   createManagement,
@@ -63,7 +64,16 @@ beforeAll(async () => {
 afterAll(() => runtime.dispose());
 
 const titleField = crypto.randomUUID();
+const photoField = crypto.randomUUID();
 const hug = { width: { mode: 'hug' }, height: { mode: 'hug' } } as const;
+
+// A 2×1 PNG.
+const png = Uint8Array.from(
+  atob(
+    'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP4z8DAwMDAwAAADQEB/pVY9iEAAAAASUVORK5CYII=',
+  ),
+  (character) => character.charCodeAt(0),
+);
 
 /**
  * A project whose home page lists its Posts in cards filled from a variable,
@@ -99,16 +109,26 @@ async function fixture(
   const collections = createCollections(db, ownerId);
   const posts = await collections.createCollection(project.id, partId, {
     name: 'Posts',
-    fields: [{ id: titleField, name: 'Title', type: 'text' }],
+    fields: [
+      { id: titleField, name: 'Title', type: 'text' },
+      { id: photoField, name: 'Photo', type: 'image' },
+    ],
   });
   await db
     .update(collectionItems)
     .set({ deletedAt: new Date() })
     .where(eq(collectionItems.applicationId, project.id));
 
-  function add(title: string, environment: 'development' | 'live' = 'live') {
+  function add(
+    title: string,
+    environment: 'development' | 'live' = 'live',
+    photo?: string,
+  ) {
     return collections.createItem(project.id, partId, posts.id, environment, {
-      values: { [titleField]: title },
+      values: {
+        [titleField]: title,
+        ...(photo && { [photoField]: photo }),
+      },
     });
   }
 
@@ -241,8 +261,19 @@ async function fixture(
     );
   }
 
+  async function upload(name: string) {
+    const image = await createAssets(db, ownerId, images).uploadAsset(
+      project.id,
+      { name, bytes: png, contentType: 'image/png', width: 2, height: 1 },
+    );
+
+    return image.id;
+  }
+
   return {
+    ownerId,
     project,
+    upload,
     partId,
     posts,
     collections,
@@ -351,6 +382,122 @@ describe('published pages with live data', () => {
       { number: 2, liveData: false },
       { number: 1, liveData: true },
     ]);
+  });
+
+  it('take the images of withdrawn items off the site', async () => {
+    const site = await fixture('SELECT title, photo FROM posts ORDER BY title');
+    const [own, withdrawn] = [
+      await site.upload('Own'),
+      await site.upload('Withdrawn'),
+    ];
+    const item = await site.add('A photo', 'live', withdrawn);
+    await site.publishPost(item);
+    const picture = {
+      type: 'image',
+      alt: '',
+      fit: 'cover',
+      width: { mode: 'fixed', value: 20 },
+      height: { mode: 'fixed', value: 10 },
+    } as const;
+    await site.savePage(
+      2,
+      { ...picture, id: 'own', parentId: 'root', assetId: own },
+      {
+        ...picture,
+        id: 'photo',
+        parentId: 'root',
+        assetId: own,
+        links: { image: { variable: site.variable.id, column: photoField } },
+      },
+    );
+    const release = await site.publish();
+
+    const served = async () => {
+      const { objects } = await bucket.list({
+        prefix: releaseKey(site.project.id, release.id, '_site/images/'),
+      });
+
+      return objects.map((object) =>
+        object.key.split('/').at(-1)!.replace('.png', ''),
+      );
+    };
+
+    expect((await served()).sort()).toEqual([own, withdrawn].sort());
+
+    await site.collections.unpublishItem(
+      site.project.id,
+      site.partId,
+      site.posts.id,
+      item.id,
+    );
+    expect(await site.follow()).toEqual({ updated: true });
+    expect(await served()).toEqual([own]);
+  });
+
+  it('go live again only while their collections exist', async () => {
+    const site = await fixture();
+    const first = await site.publish();
+    await site.savePage(2);
+    const second = await site.publish();
+    await site.collections.deleteCollection(
+      site.project.id,
+      site.partId,
+      site.posts.id,
+      site.posts.revision,
+    );
+
+    await expect(
+      site.sites.restoreRelease(site.project.id, site.project.id, first.id),
+    ).rejects.toMatchObject({
+      code: 'release_collection_missing',
+      message: expect.stringContaining('Posts'),
+    });
+    expect(
+      await site.sites.listReleases(site.project.id, site.project.id),
+    ).toMatchObject({ liveReleaseId: second.id });
+  });
+
+  it('say when a variable they show was changed since', async () => {
+    const site = await fixture();
+    await site.publish();
+    const changed = async () =>
+      (await site.sites.listReleases(site.project.id, site.project.id))
+        .variablesChanged;
+
+    async function save(revision: number, ...variables: Variable[]) {
+      await site.variables.saveVariables(site.project.id, revision, {
+        ...createVariablesDocument(),
+        variables,
+      });
+    }
+
+    expect(await changed()).toBe(false);
+    // A new name shows nowhere on the site, and one no page uses neither.
+    await save(
+      1,
+      { ...site.variable, name: 'Renamed' },
+      {
+        ...site.variable,
+        id: crypto.randomUUID(),
+        name: 'Other',
+      },
+    );
+    expect(await changed()).toBe(false);
+
+    const parsed = parseQuery('SELECT title FROM posts ORDER BY title DESC', [
+      site.posts,
+    ]);
+    await save(2, {
+      ...site.variable,
+      source: {
+        type: 'query',
+        query: JSON.parse(JSON.stringify(parsed.query)),
+        inputs: {},
+      },
+    });
+    expect(await changed()).toBe(true);
+    await site.publish();
+    expect(await changed()).toBe(false);
   });
 
   it('never read another project’s items', async () => {

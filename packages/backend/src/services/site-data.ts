@@ -21,6 +21,7 @@ import {
   pageDocument,
   pageVariables,
   projectTheme,
+  ReleaseCollectionMissingError,
   type ResolvedStates,
   releaseKey,
   releaseSourceKey,
@@ -152,6 +153,43 @@ export function liveCollections(
 
         return query ? queryCollections(query) : [];
       }),
+    ),
+  ];
+}
+
+/**
+ * What each variable is defined as, as a hash by its ID. A release records
+ * them, so Studio can tell when a variable it shows was changed since.
+ */
+export function variableHashes(variables: readonly Variable[]) {
+  return Effect.promise(async () => {
+    const entries = await Promise.all(
+      variables.map(async ({ id, source, required }) => {
+        const definition = new TextEncoder().encode(
+          JSON.stringify([source, required ?? 'automatic']),
+        );
+        const hash = new Uint8Array(
+          await crypto.subtle.digest('SHA-256', definition),
+        );
+
+        return [
+          id,
+          [...hash].map((byte) => byte.toString(16).padStart(2, '0')).join(''),
+        ] as const;
+      }),
+    );
+
+    return Object.fromEntries(entries);
+  });
+}
+
+/** The images visitors can see, each once. A missing page shows none. */
+export function shownImages(pages: readonly DrawnPage[]) {
+  return [
+    ...new Set(
+      pages.flatMap((page) =>
+        page.missing ? [] : pageAssetIds(page.document),
+      ),
     ),
   ];
 }
@@ -353,33 +391,8 @@ const makeSiteData = Effect.gen(function* () {
     return drawn satisfies DrawnPage[];
   });
 
-  /** Keeps what a release was made from, to render it again later. */
-  const keepSource = (
-    projectId: string,
-    releaseId: string,
-    source: ReleaseSource,
-  ) =>
-    storage.put(
-      releaseSourceKey(projectId, releaseId),
-      JSON.stringify(source),
-      'application/json',
-    );
-
-  /**
-   * The images pages show that the release can serve: those it has copied
-   * already, and new ones its data names, which are copied now. One deleted
-   * from the library before it was copied is left out.
-   */
-  const releaseImages = Effect.fnUntraced(function* (
-    projectId: string,
-    prefix: string,
-    keys: ReadonlySet<string>,
-    pages: readonly DrawnPage[],
-  ) {
-    const used = JSON.stringify([
-      ...new Set(pages.flatMap((page) => pageAssetIds(page.document))),
-    ]);
-    const assets = yield* run(() =>
+  const libraryImages = (projectId: string, ids: readonly string[]) =>
+    run(() =>
       db
         .select({
           id: projectAssets.id,
@@ -391,23 +404,83 @@ const makeSiteData = Effect.gen(function* () {
         .where(
           and(
             eq(projectAssets.applicationId, projectId),
-            sql`${projectAssets.id} IN (SELECT value FROM json_each(${used}))`,
+            sql`${projectAssets.id} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`,
           ),
         ),
     );
+
+  /**
+   * Keeps what a release was made from, to render it again later, with the
+   * images its own design uses. Those outlive the library, and one the data
+   * hides for now is not among the files visitors can fetch.
+   */
+  const keepSource = Effect.fnUntraced(function* (
+    projectId: string,
+    releaseId: string,
+    source: ReleaseSource,
+    designs: readonly PageDocument[],
+  ) {
+    const assets = yield* libraryImages(projectId, [
+      ...new Set(designs.flatMap(pageAssetIds)),
+    ]);
+
+    yield* Effect.forEach(
+      assets.filter((asset) => !asset.deletedAt),
+      (asset) =>
+        Effect.gen(function* () {
+          const bytes = yield* library.bytes(asset.key);
+
+          if (bytes) {
+            yield* storage.put(
+              releaseSourceKey(projectId, releaseId, `images/${asset.id}`),
+              bytes,
+              asset.contentType,
+            );
+          }
+        }),
+      { concurrency: 4 },
+    );
+    yield* storage.put(
+      releaseSourceKey(projectId, releaseId),
+      JSON.stringify(source),
+      'application/json',
+    );
+  });
+
+  /**
+   * The images pages show that the release can serve: those it has copied
+   * already, ones its design keeps, and new ones its data names, which are
+   * copied now. One deleted from the library before that is left out.
+   */
+  const releaseImages = Effect.fnUntraced(function* (
+    projectId: string,
+    releaseId: string,
+    keys: ReadonlySet<string>,
+    pages: readonly DrawnPage[],
+  ) {
+    const assets = yield* libraryImages(projectId, shownImages(pages));
     const served = yield* Effect.forEach(
       assets,
       (asset) =>
         Effect.gen(function* () {
-          const key = `${prefix}${siteImagePath({ assetId: asset.id, contentType: asset.contentType })}`;
+          const key = releaseKey(
+            projectId,
+            releaseId,
+            siteImagePath({
+              assetId: asset.id,
+              contentType: asset.contentType,
+            }),
+          );
 
           if (keys.has(key)) {
             return [asset];
           }
 
-          const bytes = asset.deletedAt
-            ? null
-            : yield* library.bytes(asset.key);
+          const kept = yield* storage.bytes(
+            releaseSourceKey(projectId, releaseId, `images/${asset.id}`),
+          );
+          const bytes =
+            kept ?? (asset.deletedAt ? null : yield* library.bytes(asset.key));
 
           if (!bytes) {
             return [];
@@ -436,11 +509,17 @@ const makeSiteData = Effect.gen(function* () {
   ) {
     const prefix = releaseKey(projectId, releaseId, '');
     const keys = new Set(yield* storage.list(prefix));
-    const images = yield* releaseImages(projectId, prefix, keys, drawn);
+    const images = yield* releaseImages(projectId, releaseId, keys, drawn);
     const files = siteFiles(source, drawn, images);
     const pages = files.filter((file) => file.path.endsWith('.html'));
     const rest = files.filter((file) => !file.path.endsWith('.html'));
-    const kept = new Set(files.map((file) => `${prefix}${file.path}`));
+    const kept = new Set([
+      ...files.map((file) => `${prefix}${file.path}`),
+      ...images.map(
+        (image) =>
+          `${prefix}${siteImagePath({ assetId: image.id, contentType: image.contentType })}`,
+      ),
+    ]);
 
     yield* Effect.forEach(
       rest.filter((file) => !keys.has(`${prefix}${file.path}`)),
@@ -468,21 +547,15 @@ const makeSiteData = Effect.gen(function* () {
         }),
       { concurrency: 4 },
     );
-    // Pages whose required row is gone, and stylesheets two renders old.
-    yield* storage.remove(
-      [...keys].filter((key) => /\.(html|css)$/.test(key) && !kept.has(key)),
-    );
+    // Nothing an item no longer shows stays where visitors could fetch it:
+    // pages whose required row is gone, and images no page shows now. An
+    // older stylesheet goes one render after the page that used it.
+    yield* storage.remove([...keys].filter((key) => !kept.has(key)));
   });
 
-  /**
-   * Renders a release again with the live data of now. It reads the data
-   * once more after writing, so of two renders at once, the one that ends
-   * last leaves the newest data. `shown` is the data its pages show already.
-   */
-  const renderRelease = Effect.fnUntraced(function* (
+  const readSource = Effect.fnUntraced(function* (
     projectId: string,
     releaseId: string,
-    shown?: string,
   ) {
     const bytes = yield* storage.bytes(releaseSourceKey(projectId, releaseId));
 
@@ -490,10 +563,24 @@ const makeSiteData = Effect.gen(function* () {
       return yield* Effect.fail(new StorageError(undefined));
     }
 
-    const source = yield* parseInput(
+    return yield* parseInput(
       releaseSource,
       JSON.parse(new TextDecoder().decode(bytes)),
     );
+  });
+
+  /**
+   * Renders a release again with the live data of now. It reads the data
+   * once more after writing, so of two renders at once, the one that ends
+   * last leaves the newest data. `shown` is the data its pages show already.
+   * Returns the data they show in the end.
+   */
+  const renderRelease = Effect.fnUntraced(function* (
+    projectId: string,
+    releaseId: string,
+    shown?: string,
+  ) {
+    const source = yield* readSource(projectId, releaseId);
     const pages = source.pages.map((page) => ({
       ...page,
       document: expandCopies(page.document, source.components.components),
@@ -509,7 +596,7 @@ const makeSiteData = Effect.gen(function* () {
       const current = dataKey(data);
 
       if (current === written) {
-        return;
+        return current;
       }
 
       yield* writePages(
@@ -520,7 +607,48 @@ const makeSiteData = Effect.gen(function* () {
       );
       written = current;
     }
+
+    return written;
   });
+
+  /** Refuses a release whose collections are not all there any more. */
+  const requireCollections = Effect.fnUntraced(function* (
+    projectId: string,
+    releaseId: string,
+    collections: string,
+  ) {
+    const missing = yield* run(() =>
+      db.all<{ id: string }>(
+        sql`SELECT read.value AS id FROM json_each(${collections}) AS read WHERE NOT EXISTS (SELECT 1 FROM project_collections WHERE id = read.value AND application_id = ${projectId} AND deleted_at IS NULL)`,
+      ),
+    );
+
+    if (missing.length === 0) {
+      return;
+    }
+
+    const { collections: pinned } = yield* readSource(projectId, releaseId);
+
+    return yield* Effect.fail(
+      new ReleaseCollectionMissingError({
+        collections: missing.map(
+          ({ id }) => pinned.find((item) => item.id === id)?.name ?? id,
+        ),
+      }),
+    );
+  });
+
+  function updateFailed(error: unknown) {
+    logger.diagnostic('site.data_update_failed');
+
+    return Effect.succeed({
+      updated: false as const,
+      message:
+        error instanceof PlatformError
+          ? error.message
+          : 'The site could not be updated.',
+    });
+  }
 
   /**
    * Renders the project's live sites again after a collection's live items
@@ -551,24 +679,20 @@ const makeSiteData = Effect.gen(function* () {
         return null;
       }
 
-      yield* Effect.forEach(releases, (release) =>
-        renderRelease(projectId, release.id),
+      // One site that cannot follow never holds back the others.
+      const outcomes = yield* Effect.forEach(releases, (release) =>
+        renderRelease(projectId, release.id).pipe(
+          Effect.as({ updated: true as const }),
+          Effect.catch((error) => updateFailed(error)),
+        ),
       );
 
-      return { updated: true as const };
-    }).pipe(
-      Effect.catch((error) => {
-        logger.diagnostic('site.data_update_failed');
-
-        return Effect.succeed({
-          updated: false as const,
-          message:
-            error instanceof PlatformError
-              ? error.message
-              : 'The site could not be updated.',
-        });
-      }),
-    );
+      return (
+        outcomes.find((outcome) => !outcome.updated) ?? {
+          updated: true as const,
+        }
+      );
+    }).pipe(Effect.catch((error) => updateFailed(error)));
 
   return {
     pagesVariables,
@@ -576,6 +700,7 @@ const makeSiteData = Effect.gen(function* () {
     drawPages,
     keepSource,
     renderRelease,
+    requireCollections,
     renderAfterChange,
   };
 });

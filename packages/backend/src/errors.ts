@@ -20,6 +20,7 @@ import type {
   PageDataLimitError,
   PayloadTooLargeError,
   PublishedDataError,
+  ReleaseCollectionMissingError,
   RevisionConflictError,
   SampleGenerationError,
   ThemeConflictError,

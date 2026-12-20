@@ -709,6 +709,9 @@ export const projectReleases = sqliteTable(
     // JSON list of the collections whose live items the release shows, which
     // is rendered again when they change. Null when it shows none.
     collections: text(),
+    // JSON object of the variables its pages use, each with a hash of its
+    // definition, to tell when one was changed since. Null when it uses none.
+    variables: text(),
     size: integer().notNull(),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()

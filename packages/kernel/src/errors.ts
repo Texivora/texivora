@@ -260,6 +260,17 @@ export class PublishedDataError extends createPlatformError({
       `The data of ${variable} could not be published: ${problem}`,
   ) {}
 
+/** An earlier release shows collections the project no longer has. */
+export class ReleaseCollectionMissingError extends createPlatformError({
+  code: 'release_collection_missing',
+  status: 409,
+})
+  .defineContext(z.object({ collections: z.array(z.string()).min(1) }))
+  .implement(
+    ({ collections }) =>
+      `This release shows items of a collection that was deleted: ${collections.join(', ')}. It cannot go live without it.`,
+  ) {}
+
 /** A project holds a bounded number of images. */
 export class AssetLimitError extends createPlatformError({
   code: 'asset_limit',
