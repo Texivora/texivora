@@ -76,6 +76,13 @@ const cases = [
     ['studio'],
     [],
   ],
+  [
+    'sites worker, tested through Studio',
+    ['apps/sites/src/serve.ts'],
+    ['@texivora/sites'],
+    ['studio'],
+    ['sites'],
+  ],
   ['browser test', ['tests/e2e/website.spec.ts'], [], ['website'], []],
   ['workflow', ['.github/workflows/ci.yml'], all, ['studio', 'website'], []],
   ['unrelated workflow', ['.github/workflows/pullfrog.yml'], [], [], []],

@@ -233,7 +233,9 @@ jobs:
             const previous = JSON.parse(execFileSync('git', ['show', `HEAD^1:${directory}/package.json`], { encoding: 'utf8' })).version;
             const notes = readNotesSince(project, previous);
             const changelogUrl = `${process.env.REPOSITORY_URL}/blob/${process.env.SHA}/${directory}/CHANGELOG.md`;
-            const excerpt = notes.length > 1600 ? `${notes.slice(0, 1600)}…` : notes;
+            // Discord allows 4,096 characters in all, so the apps share them.
+            const budget = Math.floor(3200 / apps.length);
+            const excerpt = notes.length > budget ? `${notes.slice(0, budget)}…` : notes;
 
             return `${excerpt}\n[Full changelog](${changelogUrl})`;
           });

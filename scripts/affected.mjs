@@ -106,6 +106,11 @@ export function resolveAffected(files, workspace) {
     }
   }
 
+  // Studio's browser tests publish sites and open them through the Worker.
+  if (checked.has('@texivora/sites')) {
+    e2e.add('studio');
+  }
+
   return {
     packages: everything.filter((name) => checked.has(name)),
     e2e: apps.filter((app) => e2e.has(app)),
