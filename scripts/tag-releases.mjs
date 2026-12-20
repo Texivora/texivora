@@ -79,19 +79,24 @@ export function readReleaseNotes(changelog, version) {
 }
 
 // The notes of every version released since `previous`, newest first, or of the
-// current version when there is no newer one.
+// current version when there is no newer one. Several versions are listed first,
+// so cutting long notes short never hides one.
 export function readNotesSince({ name, version, changelog }, previous) {
   const added = previous
     ? versionsSince(changelog, (item) => item === previous).reverse()
     : [];
 
-  return (added.length > 0 ? added : [version])
-    .map((item) => {
-      const notes = readReleaseNotes(changelog, item);
+  const notes = (added.length > 0 ? added : [version]).map((item) => {
+    const text = readReleaseNotes(changelog, item);
 
-      return `**${name}@${item}**\n${notes || 'No release notes recorded.'}`;
-    })
-    .join('\n\n');
+    return `**${name}@${item}**\n${text || 'No release notes recorded.'}`;
+  });
+
+  if (added.length > 1) {
+    notes.unshift(`${added.length} new versions: ${added.join(', ')}`);
+  }
+
+  return notes.join('\n\n');
 }
 
 // Runs apart from tagging, so a release that failed is retried by the next run.

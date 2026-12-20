@@ -135,7 +135,7 @@ test('deploy notes list every version added since the previous one', () => {
 
   assert.equal(
     readNotesSince(project, '0.1.0'),
-    '**studio@0.3.0**\n- C\n\n**studio@0.2.0**\n- B',
+    '2 new versions: 0.3.0, 0.2.0\n\n**studio@0.3.0**\n- C\n\n**studio@0.2.0**\n- B',
   );
   assert.equal(readNotesSince(project, '0.3.0'), '**studio@0.3.0**\n- C');
 });
