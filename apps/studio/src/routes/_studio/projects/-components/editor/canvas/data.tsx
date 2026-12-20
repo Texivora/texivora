@@ -68,6 +68,8 @@ const CanvasDataContext = createContext<CanvasData>({
   placeholders: false,
 });
 const CanvasRowsContext = createContext<CanvasRows>({});
+/** How many lists an element is drawn in, counting one inside itself. */
+const CanvasDepthContext = createContext(0);
 /** The state each element is in, for the rows it is drawn in. */
 const CanvasStatesContext = createContext<ResolvedStates>(noStates);
 /** Whether an element is drawn inside one still loading without a design. */
@@ -330,6 +332,7 @@ export function CanvasRow({
 }) {
   const data = use(CanvasDataContext);
   const rows = use(CanvasRowsContext);
+  const depth = use(CanvasDepthContext);
   const value = useMemo(
     () => ({ ...rows, [variable]: index }),
     [rows, variable, index],
@@ -337,9 +340,11 @@ export function CanvasRow({
   const states = useMemo(() => pageStates(data, value), [data, value]);
 
   return (
-    <CanvasRowsContext value={value}>
-      <CanvasStatesContext value={states}>{children}</CanvasStatesContext>
-    </CanvasRowsContext>
+    <CanvasDepthContext value={depth + 1}>
+      <CanvasRowsContext value={value}>
+        <CanvasStatesContext value={states}>{children}</CanvasStatesContext>
+      </CanvasRowsContext>
+    </CanvasDepthContext>
   );
 }
 
@@ -419,7 +424,7 @@ export function useShownNode(node: PageNode): PageNode {
  */
 export function useListRows(variable: string | undefined) {
   const data = use(CanvasDataContext);
-  const depth = Object.keys(use(CanvasRowsContext)).length;
+  const depth = use(CanvasDepthContext);
 
   if (!variable || data.placeholders) {
     return 1;

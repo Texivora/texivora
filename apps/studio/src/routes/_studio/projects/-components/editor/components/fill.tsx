@@ -241,6 +241,9 @@ function FillList({
   );
 }
 
+/** Select values of columns are prefixed, so no column's name is taken. */
+const columnPrefix = 'column:';
+
 /** The column that gives one prop its value, and how a text shows it. */
 function FilledProp({
   component,
@@ -263,9 +266,13 @@ function FilledProp({
       <InspectorRowLabel title={prop.name}>{prop.name}</InspectorRowLabel>
       <InspectorRowControl>
         <Select
-          value={value?.column ?? ''}
+          value={value ? `${columnPrefix}${value.column}` : ''}
           onValueChange={(key) =>
-            onChange(key === 'own' ? undefined : { column: key })
+            onChange(
+              key === 'own'
+                ? undefined
+                : { column: key.slice(columnPrefix.length) },
+            )
           }
         >
           <SelectTrigger
@@ -278,10 +285,12 @@ function FilledProp({
           <SelectContent>
             <SelectItem value='own'>Own value</SelectItem>
             {value && !column && (
-              <SelectItem value={value.column}>Missing column</SelectItem>
+              <SelectItem value={`${columnPrefix}${value.column}`}>
+                Missing column
+              </SelectItem>
             )}
             {columns.map((item) => (
-              <SelectItem key={item.key} value={item.key}>
+              <SelectItem key={item.key} value={`${columnPrefix}${item.key}`}>
                 {item.name}
               </SelectItem>
             ))}
