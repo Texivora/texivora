@@ -97,6 +97,13 @@ export {
   shapePaintDefaults,
 } from './copy-app';
 export {
+  dataPage,
+  hasBrokenData,
+  maximumDataNodes,
+  type PageData,
+  pageDataVariables,
+} from './data-pages';
+export {
   AccessDeniedError,
   AlreadySharedError,
   AssetInUseError,
@@ -117,11 +124,14 @@ export {
   ItemReferenceMissingError,
   ItemSlugTakenError,
   LastPartError,
+  PageDataBrokenError,
+  PageDataLimitError,
   PageSlugTakenError,
   PartConflictError,
   PayloadTooLargeError,
   PlatformError,
   PublishConflictError,
+  PublishedDataError,
   RevisionConflictError,
   SampleGenerationError,
   SiteSlugTakenError,
@@ -279,6 +289,7 @@ export {
   parseSiteLabel,
   releaseKey,
   releaseSiteLabel,
+  releaseSourceKey,
   siteSlug,
   slugFromName,
 } from './sites';

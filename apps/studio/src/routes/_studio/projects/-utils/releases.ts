@@ -34,16 +34,20 @@ export function releasesKey(projectId: string) {
   return ['releases', projectId];
 }
 
-/** A release's published files, which never change once published. */
+/**
+ * A release's published files. They change only when it shows live data,
+ * which is read again each time the release is opened.
+ */
 export function releaseFilesQueryOptions(
   projectId: string,
   partId: string,
-  releaseId: string,
+  release: Pick<ReleaseSummary, 'id' | 'liveData'>,
 ) {
   return queryOptions({
-    queryKey: ['release-files', projectId, partId, releaseId],
-    queryFn: () => readRelease({ data: { projectId, partId, releaseId } }),
-    staleTime: Number.POSITIVE_INFINITY,
+    queryKey: ['release-files', projectId, partId, release.id],
+    queryFn: () =>
+      readRelease({ data: { projectId, partId, releaseId: release.id } }),
+    staleTime: release.liveData ? 0 : Number.POSITIVE_INFINITY,
   });
 }
 

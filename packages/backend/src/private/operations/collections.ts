@@ -7,9 +7,11 @@ import {
   partId,
   sampleItemAmount,
 } from '@texivora/kernel';
+import { Effect } from 'effect';
 import { z } from 'zod';
 import { Collections } from '../../services/collections';
 import { sampleGeneration } from '../../services/sample-data';
+import { SiteData } from '../../services/site-data';
 import { define } from './define';
 
 // Collections belong to the project's Backend part, whose ID is a UUID or,
@@ -57,6 +59,30 @@ const itemQuery = {
   pageSize: z.number().int().min(1).max(maximumItemsPage).optional(),
 };
 
+/**
+ * A change with what it did to the project's live sites, which show a
+ * collection's published items as they are now. The sites are rendered once
+ * the change is saved, so a failed render never loses it. `siteUpdate` is
+ * null when no site shows the collection or `published` data did not change.
+ */
+function withSiteUpdate<A extends object | void, E, R>(
+  change: Effect.Effect<A, E, R>,
+  projectId: string,
+  collectionId: string,
+  published = true,
+) {
+  return Effect.gen(function* () {
+    const result = yield* change;
+    const siteUpdate = published
+      ? yield* SiteData.use((service) =>
+          service.renderAfterChange(projectId, collectionId),
+        )
+      : null;
+
+    return { ...result, siteUpdate };
+  });
+}
+
 export const collections = {
   list: define
     .member('collections.list')
@@ -92,14 +118,18 @@ export const collections = {
     .member('collection.save')
     .input(collectionInput.extend({ expectedRevision, ...collectionValues }))
     .run(({ projectId, partId, collectionId, expectedRevision, ...input }) =>
-      Collections.use((service) =>
-        service.saveCollection(
-          projectId,
-          partId,
-          collectionId,
-          expectedRevision,
-          input,
+      withSiteUpdate(
+        Collections.use((service) =>
+          service.saveCollection(
+            projectId,
+            partId,
+            collectionId,
+            expectedRevision,
+            input,
+          ),
         ),
+        projectId,
+        collectionId,
       ),
     ),
   preview: define
@@ -114,27 +144,35 @@ export const collections = {
     .member('collection.erase_field')
     .input(collectionInput.extend({ fieldId: z.uuid(), expectedRevision }))
     .run(({ projectId, partId, collectionId, fieldId, expectedRevision }) =>
-      Collections.use((service) =>
-        service.eraseField(
-          projectId,
-          partId,
-          collectionId,
-          fieldId,
-          expectedRevision,
+      withSiteUpdate(
+        Collections.use((service) =>
+          service.eraseField(
+            projectId,
+            partId,
+            collectionId,
+            fieldId,
+            expectedRevision,
+          ),
         ),
+        projectId,
+        collectionId,
       ),
     ),
   delete: define
     .member('collection.delete')
     .input(collectionInput.extend({ expectedRevision }))
     .run(({ projectId, partId, collectionId, expectedRevision }) =>
-      Collections.use((service) =>
-        service.deleteCollection(
-          projectId,
-          partId,
-          collectionId,
-          expectedRevision,
+      withSiteUpdate(
+        Collections.use((service) =>
+          service.deleteCollection(
+            projectId,
+            partId,
+            collectionId,
+            expectedRevision,
+          ),
         ),
+        projectId,
+        collectionId,
       ),
     ),
 };
@@ -156,14 +194,19 @@ export const items = {
       }),
     )
     .run(({ projectId, partId, collectionId, environment, itemIds }) =>
-      Collections.use((service) =>
-        service.deleteItems(
-          projectId,
-          partId,
-          collectionId,
-          environment,
-          itemIds,
+      withSiteUpdate(
+        Collections.use((service) =>
+          service.deleteItems(
+            projectId,
+            partId,
+            collectionId,
+            environment,
+            itemIds,
+          ),
         ),
+        projectId,
+        collectionId,
+        environment === 'live',
       ),
     ),
   reorder: define
@@ -236,38 +279,51 @@ export const items = {
         expectedRevision,
         ...input
       }) =>
-        Collections.use((service) =>
-          service.saveItem(
-            projectId,
-            partId,
-            collectionId,
-            environment,
-            itemId,
-            expectedRevision,
-            input,
+        withSiteUpdate(
+          Collections.use((service) =>
+            service.saveItem(
+              projectId,
+              partId,
+              collectionId,
+              environment,
+              itemId,
+              expectedRevision,
+              input,
+            ),
           ),
+          projectId,
+          collectionId,
+          environment === 'live' && input.slug !== undefined,
         ),
     ),
   publish: define
     .member('collection_item.publish')
     .input(liveItemInput.extend({ expectedRevision }))
     .run(({ projectId, partId, collectionId, itemId, expectedRevision }) =>
-      Collections.use((service) =>
-        service.publishItem(
-          projectId,
-          partId,
-          collectionId,
-          itemId,
-          expectedRevision,
+      withSiteUpdate(
+        Collections.use((service) =>
+          service.publishItem(
+            projectId,
+            partId,
+            collectionId,
+            itemId,
+            expectedRevision,
+          ),
         ),
+        projectId,
+        collectionId,
       ),
     ),
   unpublish: define
     .member('collection_item.unpublish')
     .input(liveItemInput)
     .run(({ projectId, partId, collectionId, itemId }) =>
-      Collections.use((service) =>
-        service.unpublishItem(projectId, partId, collectionId, itemId),
+      withSiteUpdate(
+        Collections.use((service) =>
+          service.unpublishItem(projectId, partId, collectionId, itemId),
+        ),
+        projectId,
+        collectionId,
       ),
     ),
   delete: define
@@ -282,15 +338,20 @@ export const items = {
         itemId,
         expectedRevision,
       }) =>
-        Collections.use((service) =>
-          service.deleteItem(
-            projectId,
-            partId,
-            collectionId,
-            environment,
-            itemId,
-            expectedRevision,
+        withSiteUpdate(
+          Collections.use((service) =>
+            service.deleteItem(
+              projectId,
+              partId,
+              collectionId,
+              environment,
+              itemId,
+              expectedRevision,
+            ),
           ),
+          projectId,
+          collectionId,
+          environment === 'live',
         ),
     ),
 };

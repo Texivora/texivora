@@ -7,7 +7,8 @@ What Studio still needs before someone can build, publish and host a complete st
 | A static site needs                                | Today                                                                         | Step |
 | -------------------------------------------------- | ----------------------------------------------------------------------------- | ---- |
 | Lists of cards from a collection                   | A component can be filled from a variable                                     | Done |
-| Real content on published pages                    | Published pages show placeholders                                             | 2    |
+| Real content on published pages                    | Variables, links, states and lists show published live items and follow them  | Done |
+| A page for each item, such as a post               | A page that reads its address shows its own content                           | 2    |
 | A column that stays in view while the rest scrolls | An element flows or is placed freely                                          | 3    |
 | An existing brand's colors and type                | Tokens are entered one by one in the theme editor                             | 4    |
 | Icons                                              | Only the loading indicator has icons, and the asset library refuses SVG files | 5    |
@@ -22,7 +23,7 @@ A light and dark switch and tooltips need script on published pages, which they 
 Each step is one or more stacked pull requests, each with tests, docs and a changeset.
 
 1. **Fill a component from a variable.** Done. Step 5 of the [components plan](components.md): **Fill from**, matching props to columns, and one copy per row.
-2. **Publish real data.** Step 7 of the [page data plan](page-data.md), starting with variables, links and filled components rendered from published live items, and rendered again when those change. Pages with path parameters and per-request loading follow. Development samples must never reach a published page.
+2. **Publish real data.** Step 7 of the [page data plan](page-data.md), starting with variables, links and filled components rendered from published live items, and rendered again when those change. That first part is done. Pages with path parameters, per-request loading and listing the releases that read a field before its values are erased follow. Development samples must never reach a published page.
 3. **Sticky elements.**
 4. **Theme import** from a file and from a website address.
 5. **Icon packs**, the first installable plugins.

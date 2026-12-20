@@ -113,3 +113,40 @@ it('shows library images from their published paths, with their alt text', () =>
   expect(css).toMatch(/\.e1\{[^}]*border-radius:12px/);
   expect(css).not.toMatch(/\.e1\{[^}]*background-color/);
 });
+
+it('renders a page drawn with data in its states, under a stylesheet of its own', () => {
+  const page = createPageDocument();
+  const row = (id: string) => ({
+    ...page.nodes[0]!,
+    id,
+    parentId: 'root',
+    stateOverrides: { sold: { hidden: true } },
+  });
+  page.nodes.push(row('first'), row('second'), row('third'));
+  const states = {
+    active: new Map([
+      ['third', { id: 'sold', kind: 'custom' as const, designed: true }],
+    ]),
+    fallback: null,
+  };
+  const files = renderSite({
+    name: 'Shop',
+    description: '',
+    pages: [
+      { id: 'home', name: 'Home', slug: '', document: page, states },
+      { id: 'gone', name: 'Gone', slug: 'gone', document: page, missing: true },
+    ],
+  });
+  const sheet = files.find((file) => file.path.endsWith('.css'))!;
+
+  expect(files.map((file) => file.path)).toEqual([
+    'index.html',
+    sheet.path,
+    '404.html',
+  ]);
+  expect(sheet.path).toMatch(/^_site\/index\.[0-9a-f]{16}\.css$/);
+  expect(files[0]!.body).toContain(`href="/${sheet.path}"`);
+  // Rows that look the same share their rules; the hidden one has its own.
+  expect(sheet.body).toContain('.e1,.e2{');
+  expect(sheet.body).toMatch(/\.e3\{[^}]*display:none/);
+});

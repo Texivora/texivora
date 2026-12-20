@@ -12,6 +12,7 @@
     "test": "vp test run"
   },
   "dependencies": {
+    "@noble/hashes": "2.4.0",
     "@texivora/kernel": "workspace:*",
     "paper": "0.17.0"
   },

@@ -45,7 +45,7 @@ Propagate correlation through jobs, events and external calls. Audit mutations w
 
 ## Published sites
 
-Published sites live on `*.texivora.app`, a separate domain from Studio (`studio.texivora.com`), and are served by the `texivora-sites` Worker in `apps/sites`. Release files are stored in the `texivora-sites` R2 bucket under `sites/<projectId>/<releaseId>/`, and D1 records each release and each project's live release. CI deploys Studio and the website, but not the sites Worker.
+Published sites live on `*.texivora.app`, a separate domain from Studio (`studio.texivora.com`), and are served by the `texivora-sites` Worker in `apps/sites`. Release files are stored in the `texivora-sites` R2 bucket under `sites/<projectId>/<releaseId>/`, and what a release with live data was made from under `release-sources/<projectId>/<releaseId>.json`, which is never served, and D1 records each release and each project's live release. CI deploys Studio and the website, but not the sites Worker.
 
 Production publishing is on: Studio's production configuration has the `SITES` bucket binding and `SITES_URL`. A Studio without them, such as alpha, says in its Publish dialog that publishing is unavailable, and the operations that read or write release files fail with a configuration error: publishing, ZIP export and release previews. Listing releases, unpublishing and changing auto publish only use D1 and keep working, so an owner can always take a site down. Production was set up with these steps, in this order, which also rebuild it in another account; each needs authorization:
 
@@ -62,7 +62,7 @@ Retention: a release is never changed after it is written. Publishing again adds
 
 Recovery: publishing again always renders the latest saved pages, so it cannot undo a bad edit; revert and save the affected pages first, or make an older release live. An owner rolls a site back by making an older release live from the publish dialog or the releases page. This moves the live pointer, turns auto publish off and is audited as `project.release_restored`; every earlier release also stays reachable at its version address, `<slug>-v<n>`, while the site is published; the live release's version address redirects to the main address. To take a site down quickly, its owner unpublishes it, which also takes down its version addresses. D1 bookmark recovery restores release rows and live pointers but not R2 objects, so check that the files of the restored live releases still exist.
 
-Logs: the sites Worker emits Workers logs with invocation logs off. Studio logs the publish, unpublish, auto publish and export operations through the structured logger, and a failed publish after a save emits the `site.auto_publish_failed` diagnostic without failing the save. Publishing, unpublishing and changing auto publish are audited.
+Logs: the sites Worker emits Workers logs with invocation logs off. Studio logs the publish, unpublish, auto publish and export operations through the structured logger, and a failed publish after a save emits the `site.auto_publish_failed` diagnostic without failing the save. A live site that could not follow a change to its data emits `site.data_update_failed`; publishing the item or the site again renders it. Publishing, unpublishing and changing auto publish are audited.
 
 ## Changesets and versioning
 

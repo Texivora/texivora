@@ -65,9 +65,7 @@ export function ReleasePreview({
   const navigate = useNavigate();
   // The page whose links Studio follows, once the frame has loaded it.
   const [followed, setFollowed] = useState<string>();
-  const files = useQuery(
-    releaseFilesQueryOptions(projectId, partId, release.id),
-  );
+  const files = useQuery(releaseFilesQueryOptions(projectId, partId, release));
   const pages = files.data ? releasePages(files.data.files) : [];
   const current = page && pages.includes(page) ? page : pages[0];
   const html =

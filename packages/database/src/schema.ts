@@ -706,6 +706,9 @@ export const projectReleases = sqliteTable(
     // The components revision its copies were drawn from; null before this
     // was recorded, and 0 for a project without components.
     componentRevision: integer('component_revision'),
+    // JSON list of the collections whose live items the release shows, which
+    // is rendered again when they change. Null when it shows none.
+    collections: text(),
     size: integer().notNull(),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()

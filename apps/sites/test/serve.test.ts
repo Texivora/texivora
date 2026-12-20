@@ -338,6 +338,23 @@ it('serves each release at its version address while the site is published', asy
   expect((await get(`https://${site.slug}-v2.texivora.app/`)).status).toBe(404);
 });
 
+it('sends visitors of an earlier release with live data to the live site', async () => {
+  const site = await publishedSite({ 'index.html': 'deleted post' });
+  await db
+    .prepare("UPDATE project_releases SET collections = '[]' WHERE id = ?")
+    .bind(site.releaseId)
+    .run();
+  await publishRelease(site.projectId, crypto.randomUUID(), site.userId, {
+    'index.html': 'two',
+  });
+
+  const earlier = await get(`https://${site.slug}-v1.texivora.app/`);
+  expect(earlier.status).toBe(307);
+  expect(earlier.headers.get('Location')).toBe(
+    `https://${site.slug}.texivora.app/`,
+  );
+});
+
 it("never serves another site's release at a version address", async () => {
   const first = await publishedSite({ 'index.html': 'first' });
   const second = await publishedSite({ 'index.html': 'second' });

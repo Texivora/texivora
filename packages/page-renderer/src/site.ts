@@ -1,7 +1,10 @@
+import { sha256 } from '@noble/hashes/sha2.js';
+import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import type {
   BaseSizeClass,
   PageDocument,
   ProjectTheme,
+  ResolvedStates,
 } from '@texivora/kernel';
 import { adaptsToSize, escapeHtml, renderPage } from './html';
 import { themeStylesheet } from './theme';
@@ -10,7 +13,7 @@ import { themeStylesheet } from './theme';
  * Bumped whenever output for the same document changes, so a release
  * records which renderer built it.
  */
-export const rendererVersion = 12;
+export const rendererVersion = 13;
 
 export type SitePage = {
   id: string;
@@ -22,6 +25,13 @@ export type SitePage = {
   title?: string | null;
   /** Overrides the site description for this page. */
   description?: string | null;
+  /**
+   * The state each element is in, for a page drawn with its data. Such a
+   * page is rendered again when its data changes.
+   */
+  states?: ResolvedStates | undefined;
+  /** Left out of the site, which answers its address as not found. */
+  missing?: boolean | undefined;
 };
 
 export type SiteFile = { path: string; contentType: string; body: string };
@@ -52,8 +62,17 @@ function pagePath(slug: string) {
 // take the theme's path.
 const themePath = '_site/_theme.css';
 
-function stylesheetPath(slug: string) {
-  return `_site/${slug || 'index'}.css`;
+/**
+ * Where a page's stylesheet is served. A page drawn with data names it by
+ * its contents, so when the page is rendered again its old and new markup
+ * each load the rules they were made with.
+ */
+function stylesheetPath(page: SitePage, css: string) {
+  const name = page.slug || 'index';
+
+  return page.states
+    ? `_site/${name}.${bytesToHex(sha256(utf8ToBytes(css))).slice(0, 16)}.css`
+    : `_site/${name}.css`;
 }
 
 // Pages fill the window. Phones lay out a page that doesn't adapt to size
@@ -126,11 +145,15 @@ export function renderSite(site: {
     ]),
   );
   const files = site.pages.flatMap((page) => {
-    const stylesheet = stylesheetPath(page.slug);
+    if (page.missing) {
+      return [];
+    }
+
     const { html, css } = renderPage(page.document, {
       fillWindow: true,
       theme,
       base,
+      states: page.states,
       imageSrc: (assetId) => images.get(assetId),
       pageHref: (pageId) => {
         const slug = paths.get(pageId);
@@ -138,6 +161,7 @@ export function renderSite(site: {
         return slug === undefined ? undefined : pagePath(slug);
       },
     });
+    const stylesheet = stylesheetPath(page, css);
 
     return [
       {

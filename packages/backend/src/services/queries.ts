@@ -4,8 +4,10 @@ import {
   type CompiledQuery,
   compileQuery,
   parseQuery,
+  type Query,
   type QueryCollection,
   type QueryColumn,
+  type QueryDescription,
   type QueryProblem,
 } from '@texivora/queries';
 import { type SQL, sql } from 'drizzle-orm';
@@ -15,6 +17,8 @@ import { Database } from './database';
 
 /** The most rows a preview returns. */
 export const maximumPreviewRows = 1000;
+/** The most rows a published page's query returns. */
+export const maximumPublishedRows = 1000;
 /** The most steps of a visual query a preview counts the rows of. */
 export const maximumPreviewSteps = 12;
 const previewTime = '5 seconds';
@@ -49,6 +53,16 @@ export type QueryPreview =
  */
 export type QueryCell = string | number | boolean | null;
 
+/** What a published page's query returns, or why it cannot run. */
+export type PublishedRows =
+  | { status: 'failed'; message: string }
+  | {
+      status: 'ready';
+      columns: QueryColumn[];
+      shape: QueryDescription['shape'];
+      rows: QueryCell[][];
+    };
+
 type Row = Record<string, unknown>;
 
 const yes = new Set(['true', '1', 'yes']);
@@ -66,6 +80,15 @@ function previewItems(
   authorized: SQL,
 ) {
   return sql`SELECT item.id, item.collection_id, item.slug, item.created_at, item.updated_at, item.draft AS "values" FROM collection_items AS item WHERE item.application_id = ${projectId} AND item.environment = ${environment} AND item.deleted_at IS NULL AND EXISTS (SELECT 1 FROM project_collections AS collection WHERE collection.id = item.collection_id AND collection.application_id = ${projectId} AND collection.part_id = ${partId} AND collection.deleted_at IS NULL) AND ${authorized}`;
+}
+
+/**
+ * Published values of this project's live items, and nothing else: no draft,
+ * no development item and no item that was deleted or taken back. A draft
+ * saved since does not change when an item says it was updated.
+ */
+function publishedItems(projectId: string, partId: string) {
+  return sql`SELECT item.id, item.collection_id, item.slug, item.created_at, coalesce(item.published_at, item.updated_at) AS updated_at, item.published AS "values" FROM collection_items AS item WHERE item.application_id = ${projectId} AND item.environment = 'live' AND item.deleted_at IS NULL AND item.published IS NOT NULL AND EXISTS (SELECT 1 FROM project_collections AS collection WHERE collection.id = item.collection_id AND collection.application_id = ${projectId} AND collection.part_id = ${partId} AND collection.deleted_at IS NULL)`;
 }
 
 function statement(
@@ -126,6 +149,12 @@ function presentValue(value: unknown, type: ColumnType): QueryCell {
   }
 
   return String(value);
+}
+
+function presentRow(row: Row, columns: readonly QueryColumn[]) {
+  return columns.map((column, index) =>
+    presentValue(row[`c${index}`] ?? null, column.type),
+  );
 }
 
 // SQLite says why a query failed; D1 wraps it in its own words.
@@ -290,17 +319,89 @@ const makeQueries = Effect.gen(function* () {
       columns,
       rows: rows
         .slice(0, maximumPreviewRows)
-        .map((row) =>
-          columns.map((column, index) =>
-            presentValue(row[`c${index}`] ?? null, column.type),
-          ),
-        ),
+        .map((row) => presentRow(row, columns)),
       truncated: rows.length > maximumPreviewRows,
       counts,
     } satisfies QueryPreview;
   });
 
-  return { previewQuery };
+  /**
+   * What a stored query returns from the project's published live items, or
+   * why it cannot run. It checks no permission: callers run only queries
+   * that a release holds or is being published with, for the project that
+   * release belongs to.
+   */
+  const publishedRows = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+    query: Query,
+    schema: readonly QueryCollection[],
+    inputs: Readonly<Record<string, string>>,
+  ) {
+    const compiled = yield* Effect.try({
+      try: () =>
+        compileQuery(query, schema, { maximumRows: maximumPublishedRows + 1 }),
+      catch: () => null,
+    }).pipe(Effect.catch(() => Effect.succeed(null)));
+
+    if (!compiled) {
+      return {
+        status: 'failed',
+        message: 'Its query uses a collection or field that is gone.',
+      } satisfies PublishedRows;
+    }
+
+    const types = new Map(
+      compiled.description.parameters.map((parameter) => [
+        parameter.name,
+        parameter.type,
+      ]),
+    );
+    const result = yield* rowsOf(
+      statement(
+        compiled,
+        publishedItems(projectId, partId),
+        compiled.parameters.map((name) =>
+          parameterValue(inputs[name], types.get(name) ?? 'text'),
+        ),
+      ),
+    ).pipe(
+      Effect.map((rows) => ({ rows, message: '' })),
+      Effect.catchTag('DatabaseError', (error) =>
+        Effect.succeed({
+          rows: Option.none<Row[]>(),
+          message: failure(error.cause),
+        }),
+      ),
+    );
+
+    if (Option.isNone(result.rows)) {
+      return {
+        status: 'failed',
+        message: result.message || 'The query took longer than 5 seconds.',
+      } satisfies PublishedRows;
+    }
+
+    const rows = result.rows.value;
+
+    if (rows.length > maximumPublishedRows) {
+      return {
+        status: 'failed',
+        message: 'The query returns more than 1,000 rows. Limit them.',
+      } satisfies PublishedRows;
+    }
+
+    const { columns, shape } = compiled.description;
+
+    return {
+      status: 'ready',
+      columns,
+      shape,
+      rows: rows.map((row) => presentRow(row, columns)),
+    } satisfies PublishedRows;
+  });
+
+  return { previewQuery, publishedRows };
 });
 
 export class Queries extends Context.Service<Queries>()(

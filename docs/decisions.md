@@ -1,5 +1,16 @@
 # Decision register
 
+## 2026-12-20 — A release is rendered again in place when its live data changes
+
+Publishing now draws pages with their data: lists repeat their component once for each row, linked values are written into the elements, and each element shows the state its data puts it in. Queries read only the published values of the project's live items, through a statement that is separate from the one previews use, so drafts and development items cannot reach a page.
+
+A release that shows live data keeps what it was made from (pages, components, theme, variables and the collections' fields) in the sites bucket under `release-sources/`, which the sites Worker never serves. When an item is published, taken back, deleted or given a new address, or a field or collection changes, the live releases that read the collection are rendered again from that source. The pages are a cache, so they are replaced in place instead of making a new release. Each such page names its stylesheet by its contents, and the one it replaces is kept for one more render, so a visitor never gets markup without its rules. After writing, the data is read once more, so the last of two renders at once leaves the newest data.
+
+- **Rendered within the request that changed the item**, not in a queue. The person who published it sees at once if the site could not follow, and the item is saved either way. A queue can come when sites grow.
+- **Earlier releases are rendered again when they go live or are opened in Studio**, not on every change. Their version addresses send visitors to the live site, because they could otherwise keep showing an item that was deleted.
+- **Publishing refuses** a page that uses a value its variable no longer returns, a query that fails or returns more than 1,000 rows, and a page whose lists draw more than 5,000 elements. Cutting lists short without saying so was rejected.
+- **Variables that read the page's address have no value yet.** Their elements keep their own content, as before, and their samples are never published. Pages with path parameters and loading on each request come next.
+
 ## 2026-12-20 — Lists are components filled from a variable
 
 Step 5 of the [components plan](../plans/components.md) and step 1 of the [static site essentials plan](../plans/static-site-essentials.md). **Fill from** in a copy's action bar picks a variable. Props match columns of the same name; an image, link or show/hide prop also takes the only column that fits it. Anything else keeps the copy's own value, because a wrong guess is harder to notice than a missing one. Text props can format their column as linked text does.

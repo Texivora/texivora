@@ -1,11 +1,13 @@
 import {
   adapts,
   adaptTheme,
+  applyStateOverrides,
   type BaseSizeClass,
   type PageAction,
   type PageDocument,
   type PageNode,
   type ProjectTheme,
+  type ResolvedStates,
   readyPageDocument,
   resolveDocument,
   type SizeClass,
@@ -82,6 +84,36 @@ function declarations(style: Style) {
       return `${name}:${text}`;
     })
     .join(';');
+}
+
+/** A selector of one element and its declarations. */
+type CssRule = [selector: string, declarations: string];
+
+/**
+ * Rules as CSS lines. `shared` writes the same declarations once for every
+ * selector that has them; each element matches one rule of a kind, so their
+ * order does not matter.
+ */
+function ruleLines(rules: CssRule[], shared: boolean) {
+  if (!shared) {
+    return rules.map(([selector, text]) => `${selector}{${text}}`).join('\n');
+  }
+
+  const selectors = new Map<string, string[]>();
+
+  for (const [selector, text] of rules) {
+    const known = selectors.get(text);
+
+    if (known) {
+      known.push(selector);
+    } else {
+      selectors.set(text, [selector]);
+    }
+  }
+
+  return [...selectors]
+    .map(([text, matching]) => `${matching.join(',')}{${text}}`)
+    .join('\n');
 }
 
 /** The window widths of one size class, as a media query. */
@@ -201,6 +233,23 @@ export function actionHref(
   }
 }
 
+/** A page in one size class with the overrides of the states it is in. */
+function stated(
+  document: PageDocument,
+  states: ResolvedStates | undefined,
+): PageDocument {
+  if (!states) {
+    return document;
+  }
+
+  return {
+    ...document,
+    nodes: document.nodes.map((node) =>
+      node.stateOverrides ? applyStateOverrides(document, node, states) : node,
+    ),
+  };
+}
+
 /**
  * Renders a page document to static markup and a stylesheet. Output is
  * deterministic for a given document, so a release can be rebuilt and
@@ -227,24 +276,39 @@ export function renderPage(
      * box and shows nothing.
      */
     imageSrc?: (assetId: string) => string | undefined;
+    /**
+     * The state each element is in, for a page drawn with its data. Without
+     * them every element shows its Ready design.
+     */
+    states?: ResolvedStates | undefined;
   } = {},
 ) {
-  const { theme } = options;
+  const { theme, states } = options;
   const base = options.base ?? 'expanded';
-  // Until published pages resolve states, they show the Ready design.
-  const document = readyPageDocument(saved);
-  const rules = [...baseCss];
+  const document = states ? saved : readyPageDocument(saved);
+  const indexes = new Map(document.nodes.map((node, index) => [node, index]));
+  const children = new Map<string, PageNode[]>();
+
+  for (const node of document.nodes) {
+    children.set(node.id, []);
+  }
+
+  for (const node of document.nodes) {
+    children.get(node.parentId ?? '')?.push(node);
+  }
+
+  const rules: CssRule[] = [];
   const anchors = sectionAnchors(document);
   // Every size class when the page has overrides, so each rule can differ.
   const views: SizeView[] = (
     adaptsToSize(document, base) ? sizeClassOrder(base) : [base]
   ).map((size) => ({
     size,
-    document: resolveDocument(document, size, base, theme),
+    document: stated(resolveDocument(document, size, base, theme), states),
     theme:
       theme && adapts(document, size, base) ? adaptTheme(theme, size) : theme,
   }));
-  const scoped = new Map<SizeClass, string[]>(
+  const scoped = new Map<SizeClass, CssRule[]>(
     views.map((view) => [view.size, []]),
   );
 
@@ -263,18 +327,18 @@ export function renderPage(
     );
 
     if (texts.every((text) => text === texts[0])) {
-      rules.push(`${selector}{${texts[0]}}`);
+      rules.push([selector, texts[0]!]);
 
       return;
     }
 
     views.forEach((view, at) => {
-      scoped.get(view.size)!.push(`${selector}{${texts[at]}}`);
+      scoped.get(view.size)!.push([selector, texts[at]!]);
     });
   }
 
   function render(node: PageNode, insideAction: boolean): string {
-    const index = document.nodes.indexOf(node);
+    const index = indexes.get(node)!;
     const isRoot = node.parentId === null;
     const link = node.action
       ? actionHref(node.action, anchors, options.pageHref)
@@ -348,13 +412,12 @@ export function renderPage(
           options.fillWindow && { height: undefined, flex: '1 0 auto' }),
       }));
 
-      const children = document.nodes
-        .filter((child) => child.parentId === node.id)
+      const contents = (children.get(node.id) ?? [])
         .map((child) => render(child, insideAction || Boolean(link)))
         .join('');
 
       parts.push(
-        `<div class="c${index}${link ? ' through' : ''}">${node.text ? `<span class="label">${escapeHtml(node.text)}</span>` : ''}${children}</div>`,
+        `<div class="c${index}${link ? ' through' : ''}">${node.text ? `<span class="label">${escapeHtml(node.text)}</span>` : ''}${contents}</div>`,
       );
     } else if (node.type === 'text') {
       const tag = node.variant === 'heading' ? 'h2' : 'p';
@@ -378,13 +441,18 @@ export function renderPage(
 
   const root = document.nodes.find((node) => node.parentId === null)!;
   const html = render(root, false);
+  // The rows of a list mostly look the same, so they share their rules.
+  const shared = states !== undefined;
   const queries = views.flatMap((view) => {
     const scopedRules = scoped.get(view.size)!;
 
     return scopedRules.length > 0
-      ? [`${sizeQuery(view.size)}{${scopedRules.join('\n')}}`]
+      ? [`${sizeQuery(view.size)}{${ruleLines(scopedRules, shared)}}`]
       : [];
   });
 
-  return { html, css: [...rules, ...queries].join('\n') };
+  return {
+    html,
+    css: [...baseCss, ruleLines(rules, shared), ...queries].join('\n'),
+  };
 }
