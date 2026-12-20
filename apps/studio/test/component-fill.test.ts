@@ -127,6 +127,24 @@ it('fills a copy from a list as a stack, and gives it its size back', () => {
   expect(unfillCopy(across, 'copy', card)).toEqual(copied());
 });
 
+it('keeps a list’s stack for another list, and drops it for a single row', () => {
+  const filled = fillCopy(copied(), 'copy', card, posts('list'));
+  const across = setCopyList(filled, 'copy', card, {
+    direction: 'horizontal',
+    gap: 8,
+  });
+
+  expect(fillCopy(across, 'copy', card, posts('list')).nodes[1]).toMatchObject({
+    width: { mode: 'fill' },
+    fill: { list: { direction: 'horizontal', gap: 8 } },
+  });
+
+  const single = fillCopy(across, 'copy', card, posts('one'));
+
+  expect(single.nodes[1]).toMatchObject(size);
+  expect(single.nodes[1]).not.toHaveProperty('fill.list');
+});
+
 it('fills one copy from a single row at its own size', () => {
   const filled = fillCopy(copied(), 'copy', card, posts('one'));
 

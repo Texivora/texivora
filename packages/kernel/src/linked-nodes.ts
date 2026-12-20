@@ -99,6 +99,16 @@ export function linkedNode(node: PageNode, read: ReadLink): PageNode {
     shown = { ...rest, ...(action && { action }) } as PageNode;
   }
 
+  if (!visible) {
+    return shown;
+  }
+
   // Left empty, yes or no means no.
-  return visible && visible.value !== true ? { ...shown, hidden: true } : shown;
+  if (visible.value !== true) {
+    return { ...shown, hidden: true };
+  }
+
+  // The row's yes replaces the copy's own choice to hide the element, but
+  // not a size class's or state's.
+  return filled?.hidden ? { ...shown, hidden: false } : shown;
 }

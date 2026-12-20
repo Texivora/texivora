@@ -191,8 +191,10 @@ function CanvasShape({
     (props.selectedIds.includes(node.id) ||
       (props.selectedIds.length === 0 && selectedId === node.id));
   const placeholders = usePlaceholders();
-  // Chosen on its own, a text shows its linked values as chips to set up.
+  // Chosen on its own, a text shows its linked values as chips to set up. A
+  // copy's come from its fill, which is set in its action bar.
   const chips =
+    !sealed &&
     selected &&
     !copy &&
     !skeleton &&

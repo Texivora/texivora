@@ -114,7 +114,11 @@ function designRoot(component: Pick<Component, 'design'>) {
   return component.design.nodes.find((node) => node.parentId === null)!;
 }
 
-/** A copy filled from a variable, with its props matched to the columns. */
+/**
+ * A copy filled from a variable, with its props matched to the columns. One
+ * already filled from a list keeps its stack for another list, and returns
+ * to its main design's size for a single row.
+ */
 export function fillCopy(
   document: PageDocument,
   id: string,
@@ -122,16 +126,18 @@ export function fillCopy(
   { variable, columns, shape }: LinkableVariable,
 ) {
   const props = matchedColumns(component, columns);
+  const current = document.nodes.find((node) => node.id === id);
+  const list = current?.type === 'component' ? current.fill?.list : undefined;
   const filled = withCopy(document, id, (copy) => ({
     ...copy,
-    fill: { variable: variable.id, props },
+    fill: { variable: variable.id, props, ...(list && { list }) },
   }));
 
   return setCopyList(
     filled,
     id,
     component,
-    shape === 'list' ? newList : undefined,
+    shape === 'list' ? (list ?? newList) : undefined,
   );
 }
 

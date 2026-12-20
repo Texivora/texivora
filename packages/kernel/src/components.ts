@@ -389,15 +389,10 @@ function linkProps(design: PageDocument, fill: ComponentFill): PageDocument {
         next = { ...next, links: { ...next.links, image: link } };
       }
 
-      if (visible) {
-        // The column decides, so the copy's own choice no longer hides it.
-        const { hidden: _, ...rest } = next;
-        next = rest as PageNode;
-      }
-
       return withFilled(next, {
         ...(link && next.type !== 'image' && { action: link }),
         ...(visible && { visible }),
+        ...(visible && next.hidden && { hidden: true }),
       });
     }),
   };

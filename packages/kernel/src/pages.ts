@@ -634,6 +634,8 @@ export type FilledValues = {
   action?: ValueLink;
   /** Whether the element shows. */
   visible?: ValueLink;
+  /** Set when the copy's own value hides it, until `visible` is read. */
+  hidden?: true;
 };
 
 /** What a filled copy gives a drawn element; undefined for stored ones. */

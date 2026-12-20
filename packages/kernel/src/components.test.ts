@@ -341,7 +341,7 @@ describe('a filled copy', () => {
 
     expect(currentPageDocument.safeParse(document).success).toBe(true);
     expect(linkedNode(title, readRow(0))).toMatchObject({ text: 'FIRST' });
-    expect(linkedNode(title, readRow(0)).hidden).toBeUndefined();
+    expect(linkedNode(title, readRow(0)).hidden).toBe(false);
     expect(linkedNode(title, readRow(1))).toMatchObject({
       text: 'SECOND',
       hidden: true,
@@ -356,6 +356,23 @@ describe('a filled copy', () => {
     expect(linkedNode(photo, readRow(1))).toMatchObject({ assetId: asset });
     expect(nodeVariables(shown(expanded, 'posts')!)).toEqual([posts]);
     expect(repeatedVariable(shown(expanded, 'posts')!)).toBeUndefined();
+  });
+
+  it('stays hidden by its own choice until a row says otherwise', () => {
+    const { component } = cardComponent();
+    const expanded = expandCopies(
+      page({
+        ...copy('posts', { new: false }),
+        fill: { variable: posts, props: { new: { column: 'fresh' } } },
+      }),
+      [component],
+    );
+    const title = shown(expanded, 'posts-title')!;
+
+    expect(title.hidden).toBe(true);
+    expect(linkedNode(title, readRow(2)).hidden).toBe(true);
+    expect(linkedNode(title, readRow(0)).hidden).toBe(false);
+    expect(linkedNode(title, readRow(1)).hidden).toBe(true);
   });
 
   it('goes where each row’s link leads, and nowhere for a row without one', () => {
