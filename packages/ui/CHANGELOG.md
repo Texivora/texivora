@@ -1,5 +1,33 @@
 # @texivora/ui
 
+## 0.8.2
+
+### Patch Changes
+
+- 7d6efe9: Persist AI sample jobs and notification progress on the server, execute batches with Cloudflare Workflows and retry pending dispatches from a scheduled outbox. Close the dialog immediately, show a toast and expose durable progress from the global notification bell. Refresh the active development collection as rows arrive; accepted jobs survive navigation, reloads and closing Studio. Add migration 0030 and Workflow bindings for Studio environments.
+
+  Organize project navigation as independently collapsible app, Backend and Resources explorer groups, with search, Pages, Components, collections and a pinned Add to project action. Preserve collapse choices per project.
+
+## 0.8.1
+
+### Patch Changes
+
+- 40ba0ab: Move Query into a shadcn sidebar footer with open and close indicators, keep dock height in local state, and expand selected graph nodes into animated inline editors. Center table empty and error states in the available content area.
+
+  Keep dock actions in the query header and node actions together, align the sidebar and table footers, and place Result below suggested steps. Use a single Data environment switch and add Ctrl/Cmd+J to toggle the query panel, including from the SQL editor. Animate panel layouts and graph bounds toward stable targets with reduced-motion support.
+
+  Choose 1–100 sample items in a dialog. A labeled Live/Development switch controls collection browsing and read-only Data query previews together; page canvases continue using development data. Preview caches retain successful rows only within the same project, backend and environment. Existing query-preview callers default to development data, with unchanged authorization and project isolation. No migration is required.
+
+  Show sample-generation failures inside the dialog while preserving the entered count for retry. Bind the requested slugs as one JSON value so larger batches, including 35 and 100 items, stay within the database parameter limit while retaining atomic authorization, capacity, field-revision and address checks.
+
+  Start visual queries with a single collection node. Contextual plus controls open circular icon choosers to their right with hover/focus tooltips, clockwise reveals and reverse closing. Query nodes poof in and out using the existing Motion dependency. Automatic overview fitting stays at or below 100% while manual zoom remains available, and join node identities remain stable when earlier joins are removed. These graph interactions add no document or database migration.
+
+## 0.8.0
+
+### Minor Changes
+
+- 0105edf: Manage a project's collections in Studio. The new Data screen lists the Backend's collections and shows a collection's items in a table that the server searches, sorts and pages, with the search, sort and page in the URL. Select and delete items together, drag and hide columns, edit text, numbers and dates in place, and open an item in a form docked beside the table. Each collection has its own address under Data. Start a collection from a preset, rename, open or delete it from its context menu, and edit its fields. Collections now need at least one field. Editors choose the pages an item links to through the new `pages.targets` operation, which lists only page names and apps. The UI package adds Checkbox, Calendar, Table and PopoverAnchor.
+
 ## 0.7.0
 
 ### Minor Changes

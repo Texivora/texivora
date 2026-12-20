@@ -1,5 +1,32 @@
 # @texivora/website
 
+## 0.1.14
+
+### Patch Changes
+
+- Updated dependencies [7d6efe9]
+  - @texivora/ui@0.8.2
+
+## 0.1.13
+
+### Patch Changes
+
+- 24a4162: Reset a forgotten password from the sign-in page. Studio emails a link that works once, for an hour, and signs the account out everywhere when it is used. The answer and its timing are the same whether or not an address has an account. In development, Studio and Website run through portless at `https://studio.texivora.localhost` and `https://texivora.localhost`, so a password manager can keep one saved address.
+
+## 0.1.12
+
+### Patch Changes
+
+- Updated dependencies [40ba0ab]
+  - @texivora/ui@0.8.1
+
+## 0.1.11
+
+### Patch Changes
+
+- Updated dependencies [0105edf]
+  - @texivora/ui@0.8.0
+
 ## 0.1.10
 
 ### Patch Changes
