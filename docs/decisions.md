@@ -1,5 +1,9 @@
 # Decision register
 
+## 2026-12-20 — A collection is shown by dragging its fields
+
+Showing a list of items took a query, a component with props, a copy and a fill. That is too much to ask before a page shows anything. The [static site essentials plan](../plans/static-site-essentials.md) now has a step before page-per-item pages: a collection is added to a page as a list whose first item already shows some fields, and its other fields are dragged where they should show, as elements of their own or inside text with other fields and words. Which items show is chosen without SQL. An item is anything built in it, not a fixed card. Components and fills keep working and use the same expansion. Steps after it move down by one.
+
 ## 2026-12-20 — CI deploys the sites Worker
 
 The sites Worker was deployed by hand, so a merged change to how sites are served could sit undeployed. CI now deploys it like Studio and the website, whenever a change reaches it since its `deployed/sites` tag. It goes after Studio, whose deploy applies migrations, and applies any pending ones itself first, so it never reads release tables that are not there yet. Its smoke test asks for an address no site can have and expects the platform 404. It has no browser tests of its own.
