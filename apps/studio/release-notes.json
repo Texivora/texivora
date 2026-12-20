@@ -1,5 +1,270 @@
 [
   {
+    "version": "0.35.4",
+    "changes": [
+      "Double-clicking a linked value on the canvas now always starts editing its text.",
+      "Its settings no longer open over it and take the second click."
+    ]
+  },
+  {
+    "version": "0.35.3",
+    "changes": [
+      "Restoring a settings overlay no longer closes your open resources or switches away from your current tab.",
+      "Your resources and tab are now preserved whether the overlay is restored before or after the settings redirect."
+    ]
+  },
+  {
+    "version": "0.35.2",
+    "changes": [
+      "Project header controls now fit the space beside the explorer.",
+      "Component prop panels stay aligned as the canvas moves.",
+      "Studio now preloads notifications during navigation, avoiding a duplicate hydration request.",
+      "Long state labels no longer squeeze the editable page name.",
+      "Notification preload failures are kept local to the notification query."
+    ]
+  },
+  {
+    "version": "0.35.1",
+    "changes": [
+      "A shared budget now reserves rolling‑minute and daily quota atomically and won’t fail pending items.",
+      "Individual completions stream in real time while replay safety is preserved.",
+      "The per‑job concurrency limit is removed and the project explorer is widened.",
+      "Pause, resume, stop and notification dismissal are durable and persist across sessions.",
+      "Notifications appear in a compact list with colored status icons, workspace icons, filters and capacity‑wait messages.",
+      "Database work is bound to each generation step, terminal background failures are reconciled, and unfinished notifications survive beyond the history limit.",
+      "Development query previews refresh automatically as samples arrive.",
+      "Explorer searches stay in the URL and collection creation is limited to project designers."
+    ]
+  },
+  {
+    "version": "0.35.0",
+    "changes": [
+      "AI sample jobs and notification progress are now saved on the server.",
+      "Batches are executed with Cloudflare Workflows, and pending dispatches can be retried from a scheduled outbox.",
+      "The dialog closes immediately, a toast is shown, and durable progress is available from the global notification bell.",
+      "The active development collection refreshes as rows arrive, and accepted jobs survive navigation, reloads and closing Studio.",
+      "Project navigation is organized into independently collapsible app, Backend and Resources explorer groups, with search, Pages, Components, collections and a pinned `Add to project` action.",
+      "Collapse choices are preserved per project."
+    ]
+  },
+  {
+    "version": "0.34.0",
+    "changes": [
+      "Page tools are organized beneath their pages and collection data is placed under Backend.",
+      "Saved component designs can be opened from the sidebar, and dragging or rotating them preserves component copies.",
+      "Element controls stay inside the canvas instead of being moved outside.",
+      "Props can be created from a list, render targets chosen, defaults edited, and temporary test values previewed in connected panels.",
+      "Development collection samples can be generated with AI, and basic samples are also available as an alternative.",
+      "The AI panel has been added to Studio's development tools."
+    ]
+  },
+  {
+    "version": "0.33.0",
+    "changes": [
+      "Pages and components now save themselves as you edit them.",
+      "The Save button is gone and the project bar shows whether everything is saved.",
+      "Autosaved changes only become active when you publish, even with auto‑publish enabled.",
+      "You can turn autosave off in Appearance settings to save by hand."
+    ]
+  },
+  {
+    "version": "0.32.0",
+    "changes": [
+      "You can now make a component from any element in its action bar, and a copy takes its place.",
+      "Edit the component's main design in the page editor.",
+      "Turn texts, images, links, and visibility into props.",
+      "Choose which apps can use the component.",
+      "Place copies from the toolbar, each with its own prop values.",
+      "Editing the main design updates every copy.",
+      "Published sites render each copy using its component's design."
+    ]
+  },
+  {
+    "version": "0.31.0",
+    "changes": [
+      "The selected element's action bar lists built-in and custom states; choosing one displays it on the canvas, and the first edit applies a design.",
+      "Loading now shows a skeleton or loading icon (set per element) before displaying the element's contents.",
+      "The inspector's States section has been removed.",
+      "Page documents now use loader version 12 for icon and content choices."
+    ]
+  },
+  {
+    "version": "0.30.0",
+    "changes": [
+      "You can choose Live or Development data from a menu at the start of the project bar.",
+      "Each option shows when that data was last published and last edited.",
+      "Items now record when they were published."
+    ]
+  },
+  {
+    "version": "0.29.0",
+    "changes": [
+      "Values can now be linked from a small action bar to the right of the selected element.",
+      "The `Insert value` button puts a variable's column into a text at the caret.",
+      "Images can link their picture and description there.",
+      "Linked values show as chips in the text.",
+      "Click a chip to change it, format it with choices that fit its type, or remove it.",
+      "The inspector's `Data links` section is removed."
+    ]
+  },
+  {
+    "version": "0.28.0",
+    "changes": [
+      "Variables can be named in plain words such as \"All posts\" and templates use the derived key.",
+      "Edit query opens the variable's query in a dock below the canvas, sharing space with the inspector as tabs on narrow screens.",
+      "Dragging a variable onto the canvas is removed."
+    ]
+  },
+  {
+    "version": "0.27.0",
+    "changes": [
+      "You can now add Loading, Error, Not found, Empty, and custom states to any element.",
+      "Add states from the inspector's `States` section.",
+      "Design each state using the state switcher in the editor bar.",
+      "Limit which states an element shows with the `Show in` setting.",
+      "The canvas in `Automatic` mode draws a skeleton while data loads and a dimmed row for empty lists.",
+      "Published pages show each element's Ready design until data resolves its state."
+    ]
+  },
+  {
+    "version": "0.26.0",
+    "changes": [
+      "You can filter a collection's items on the server from a `Filter` panel or a column heading's menu.",
+      "Each filter is kept in the URL and shown as a removable chip.",
+      "A column heading's right-click menu can also sort, move, and hide the column.",
+      "`Clear query` empties the docked query.",
+      "An empty query no longer shows the last query's rows."
+    ]
+  },
+  {
+    "version": "0.25.0",
+    "changes": [
+      "You can now reset a forgotten password directly from the sign‑in page, receiving a one‑time link that expires after an hour and logs you out everywhere.",
+      "The same reset works whether or not the email address is associated with an account, and in development both Studio and the website use the same address so a password manager can save one entry."
+    ]
+  },
+  {
+    "version": "0.24.4",
+    "changes": [
+      "The query panel now lives in a shadcn sidebar footer with open/close indicators and can be toggled with `Ctrl/Cmd+J` from the SQL editor.",
+      "Selected graph nodes expand into animated inline editors, and panel layouts animate toward stable targets with reduced‑motion support.",
+      "Table empty and error states are centered in the content area, and the Result section appears below suggested steps.",
+      "A single Data environment switch controls collection browsing and read‑only query previews, with a `Live/Development` toggle.",
+      "Sample items (1–100) can be chosen in a dialog, and sample‑generation failures are shown while keeping the entered count for retry.",
+      "Slugs are bound as one JSON value, allowing larger batches (35 or 100) within the database parameter limit.",
+      "Visual queries start from a single collection node, and contextual plus controls open circular choosers with hover/focus tooltips.",
+      "Overview fitting stays at or below 100% with manual zoom available, and join node identities stay stable when earlier joins are removed."
+    ]
+  },
+  {
+    "version": "0.24.3",
+    "changes": [
+      "Saved queries can be repaired after schema changes",
+      "Discarding a query now resets its visual and applied state",
+      "Successful canvas data is retained even when query errors occur",
+      "Edits made during saves are now preserved",
+      "Stale variable drafts are now rejected",
+      "Joined text columns are now disambiguated",
+      "Query previews refresh after data writes",
+      "Nested list expansion is now limited"
+    ]
+  },
+  {
+    "version": "0.24.2",
+    "changes": [
+      "Studio now asks for confirmation before the first change to live items in a browser tab session.",
+      "This includes table edits, item forms, publishing, unpublishing, and bulk deletion.",
+      "Cancelling sends no write.",
+      "Development edits need no acknowledgement.",
+      "Account cleanup clears the confirmation."
+    ]
+  },
+  {
+    "version": "0.24.1",
+    "changes": [
+      "Queries can now be opened in a resizable bottom dock, which reduces the data area above it.",
+      "The editor and results can be shown side-by-side.",
+      "The content area can be maximized and restored.",
+      "Step controls remain in the graph.",
+      "React Flow attribution has been removed.",
+      "The redundant Data heading has been removed from the shared layout."
+    ]
+  },
+  {
+    "version": "0.24.0",
+    "changes": [
+      "You can create scoped project variables from queries, fixed values, or address parameters.",
+      "Text and images can be linked using display formats while editing a page.",
+      "List templates can be repeated for dynamic content layouts.",
+      "While editing a variable’s query beside the page, you can design against development data.",
+      "Page documents version 10 add stable variable references, and older pages auto-convert on read without rewriting history.",
+      "Rollback retains the version 10 reader for converted pages.",
+      "Migration 0025 adds project variable documents and immutable revisions.",
+      "Published live-data resolution now works in the published-data slice, and existing static output keeps element placeholder values."
+    ]
+  },
+  {
+    "version": "0.23.0",
+    "changes": [
+      "The Data screen now includes a query editor with Visual and SQL tabs to build queries against your project's collections.",
+      "Visual mode constructs a flow chart of steps—collection, joins, filters, group, sort, columns, and limit—with live feedback and strike-through for steps that no longer apply.",
+      "SQL mode lets you type a `SELECT` statement that is checked and completed as you type.",
+      "Results come from development data and update automatically after a pause, or wait for Apply when live edits are turned off.",
+      "Clicking any step highlights the rows reaching that point and displays how many rows make it through.",
+      "A preview mode limits results to 1,000 rows from development data, ensuring quick feedback without affecting live data."
+    ]
+  },
+  {
+    "version": "0.22.0",
+    "changes": [
+      "Collections now have a Reference field type that points to an item in another collection or the same collection.",
+      "When looking up an item by its reference, the system searches the referenced collection and displays the item's title.",
+      "References must resolve to an existing item within the same live or development data, and a collection cannot be deleted while other collections still point to it.",
+      "Copying live data into development now keeps each item's ID, so references continue to work correctly after the copy."
+    ]
+  },
+  {
+    "version": "0.21.0",
+    "changes": [
+      "Removing a field from a collection now retires it, keeping item values intact instead of losing them when saving.",
+      "The collection dialog lists retired fields and lets you restore one with its values or erase them from all items permanently.",
+      "Changing a field’s type or removing a choice’s options converts item values such as text 12 to the number 12 and empties values that can’t be converted.",
+      "Before making a field required or applying such changes, the dialog warns how many live values would be emptied and how many items would lack the required value."
+    ]
+  },
+  {
+    "version": "0.20.0",
+    "changes": [
+      "Development data is now kept separate from live data, with each collection item belonging to either mode.",
+      "New collections start with three sample items generated from their fields.",
+      "The Data screen includes a Live/Development switch that owners and designers can toggle.",
+      "Editors and viewers continue to see only live data.",
+      "In development, the Fill option can add more samples or replace development data with copies of live drafts without publishing.",
+      "Accessing development data now requires the design permission."
+    ]
+  },
+  {
+    "version": "0.19.0",
+    "changes": [
+      "The Data screen now shows a collection’s items in a searchable, sortable, paginated table.",
+      "You can select and delete multiple items, drag to hide columns, and edit text, numbers, or dates directly in the table.",
+      "Each collection has its own address, can be created from a preset, renamed, opened, deleted, or edited from its context menu, and must have at least one field.",
+      "Editors can now set which pages an item links to from the item’s settings.",
+      "New UI components—Checkbox, Calendar, Table, and PopoverAnchor—are available for use."
+    ]
+  },
+  {
+    "version": "0.18.0",
+    "changes": [
+      "You can now share projects as a Designer, Editor, or Viewer.",
+      "Designers can edit pages, the theme and assets and publish.",
+      "Viewers can see the project, as people you shared with before.",
+      "When inviting someone, you choose their role and can change it later in sharing.",
+      "If someone already has access, inviting them asks you to change their role instead.",
+      "Only the owner can move a site to a new address or restore an archived app."
+    ]
+  },
+  {
     "version": "0.17.1",
     "changes": [
       "Owners can now publish their sites from Studio.",

@@ -1,5 +1,117 @@
 # @texivora/sites
 
+## 0.2.22
+
+### Patch Changes
+
+- Updated dependencies [a540ff9]
+  - @texivora/kernel@0.26.2
+
+## 0.2.21
+
+### Patch Changes
+
+- Updated dependencies [f281a99]
+  - @texivora/kernel@0.26.1
+
+## 0.2.20
+
+### Patch Changes
+
+- Updated dependencies [b8f6b5d]
+  - @texivora/kernel@0.26.0
+
+## 0.2.19
+
+### Patch Changes
+
+- Updated dependencies [5a362f7]
+  - @texivora/kernel@0.25.0
+
+## 0.2.18
+
+### Patch Changes
+
+- Updated dependencies [4640292]
+  - @texivora/kernel@0.24.0
+
+## 0.2.17
+
+### Patch Changes
+
+- Updated dependencies [7d893ec]
+  - @texivora/kernel@0.23.0
+
+## 0.2.16
+
+### Patch Changes
+
+- Updated dependencies [0d112d5]
+  - @texivora/kernel@0.22.0
+
+## 0.2.15
+
+### Patch Changes
+
+- Updated dependencies [385cb7f]
+  - @texivora/kernel@0.21.0
+
+## 0.2.14
+
+### Patch Changes
+
+- Updated dependencies [40ba0ab]
+  - @texivora/kernel@0.20.1
+
+## 0.2.13
+
+### Patch Changes
+
+- Updated dependencies [24e4478]
+  - @texivora/kernel@0.20.0
+
+## 0.2.12
+
+### Patch Changes
+
+- Updated dependencies [7492660]
+  - @texivora/kernel@0.19.0
+
+## 0.2.11
+
+### Patch Changes
+
+- Updated dependencies [2e95f18]
+  - @texivora/kernel@0.18.0
+
+## 0.2.10
+
+### Patch Changes
+
+- Updated dependencies [a724756]
+  - @texivora/kernel@0.17.0
+
+## 0.2.9
+
+### Patch Changes
+
+- Updated dependencies [0105edf]
+  - @texivora/kernel@0.16.1
+
+## 0.2.8
+
+### Patch Changes
+
+- Updated dependencies [d3307c3]
+  - @texivora/kernel@0.16.0
+
+## 0.2.7
+
+### Patch Changes
+
+- Updated dependencies [74095d1]
+  - @texivora/kernel@0.15.0
+
 ## 0.2.6
 
 ### Patch Changes

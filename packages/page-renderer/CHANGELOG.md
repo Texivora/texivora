@@ -1,5 +1,122 @@
 # @texivora/page-renderer
 
+## 0.6.6
+
+### Patch Changes
+
+- Updated dependencies [a540ff9]
+  - @texivora/kernel@0.26.2
+
+## 0.6.5
+
+### Patch Changes
+
+- Updated dependencies [f281a99]
+  - @texivora/kernel@0.26.1
+
+## 0.6.4
+
+### Patch Changes
+
+- Updated dependencies [b8f6b5d]
+  - @texivora/kernel@0.26.0
+
+## 0.6.3
+
+### Patch Changes
+
+- 5a362f7: Components. Make a component from any element in its action bar, and a copy takes its place. Edit its main design in the page editor, turn its texts, images, links and visibility into props, choose the apps that can use it, and place copies from the toolbar, each with its own prop values. Editing the main design changes every copy. Page documents move to version 13 for copies and prop bindings, and published sites draw each copy as its component's design.
+- Updated dependencies [5a362f7]
+  - @texivora/kernel@0.25.0
+
+## 0.6.2
+
+### Patch Changes
+
+- Updated dependencies [4640292]
+  - @texivora/kernel@0.24.0
+
+## 0.6.1
+
+### Patch Changes
+
+- Updated dependencies [7d893ec]
+  - @texivora/kernel@0.23.0
+
+## 0.6.0
+
+### Minor Changes
+
+- 0d112d5: Give any element Loading, Error, Not found, Empty and custom states. Add them from the inspector's **States** section, design each from the state switcher in the editor bar, and limit an element to some states with **Show in**. The canvas follows development data in Automatic, drawing a skeleton while data loads and a dimmed row for an empty list. Published pages show each element's Ready design until they resolve states from data.
+
+### Patch Changes
+
+- Updated dependencies [0d112d5]
+  - @texivora/kernel@0.22.0
+
+## 0.5.9
+
+### Patch Changes
+
+- Updated dependencies [385cb7f]
+  - @texivora/kernel@0.21.0
+
+## 0.5.8
+
+### Patch Changes
+
+- Updated dependencies [40ba0ab]
+  - @texivora/kernel@0.20.1
+
+## 0.5.7
+
+### Patch Changes
+
+- Updated dependencies [24e4478]
+  - @texivora/kernel@0.20.0
+
+## 0.5.6
+
+### Patch Changes
+
+- Updated dependencies [7492660]
+  - @texivora/kernel@0.19.0
+
+## 0.5.5
+
+### Patch Changes
+
+- Updated dependencies [2e95f18]
+  - @texivora/kernel@0.18.0
+
+## 0.5.4
+
+### Patch Changes
+
+- Updated dependencies [a724756]
+  - @texivora/kernel@0.17.0
+
+## 0.5.3
+
+### Patch Changes
+
+- Updated dependencies [0105edf]
+  - @texivora/kernel@0.16.1
+
+## 0.5.2
+
+### Patch Changes
+
+- Updated dependencies [d3307c3]
+  - @texivora/kernel@0.16.0
+
+## 0.5.1
+
+### Patch Changes
+
+- Updated dependencies [74095d1]
+  - @texivora/kernel@0.15.0
+
 ## 0.5.0
 
 ### Minor Changes
