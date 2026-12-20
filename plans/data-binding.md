@@ -21,7 +21,7 @@ An owner adds a Backend part, creates a collection such as Posts with a few fiel
 ## Out of scope
 
 - **Writes from a published site**, such as a form or a button that creates a todo. They need code running on the site, end-user identity, spam and abuse limits, and a change to the script-free security model. They get their own plan, which builds on these collections.
-- **A headless content API** for other sites (stage 6, SW Mirsky). The storage here is designed so a read-only API of published items can be added without migrating data.
+- **A headless content API** for other sites (stage 6). The storage here is designed so a read-only API of published items can be added without migrating data.
 - Relations between collections, rich text, per-item permissions, localization, scheduled publishing and item history beyond audit.
 - Mobile app runtime data. Mobile pages can be bound in the editor, but they resolve like web pages only once mobile builds exist.
 

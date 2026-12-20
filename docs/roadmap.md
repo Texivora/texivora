@@ -66,7 +66,7 @@ OpenRouter/BYOK, scoped discovery, read and approved write, audit, budgets. Acce
 
 ## 6. CMS and connections
 
-Dynamic data models minimal, headless collections and publish, scoped external API/service identities and revocation. SW Mirsky proof. Acceptance: published content consumed externally, drafts private, connection revocation enforced. Decide storage model via spike.
+Dynamic data models minimal, headless collections and publish, scoped external API/service identities and revocation. Acceptance: published content consumed externally, drafts private, connection revocation enforced. Decide storage model via spike.
 
 ## 7. Application runtime and forms
 
@@ -74,7 +74,7 @@ Versioned manifests, page/layout composition, data sources, forms and preview/pu
 
 ## 8. Booking and business operations
 
-Contacts/services/locations/scheduling/booking, then payments, notifications, templates, calendar, workflows, documents, reviews, waitlist and exports as needed. Acceptance: configurable booking flow, capacity concurrency tests, payment ledger reconciliation, no hardcoded client-specific logic. Migrate Arielie and Dvora incrementally after parity and privacy checks.
+Contacts/services/locations/scheduling/booking, then payments, notifications, templates, calendar, workflows, documents, reviews, waitlist and exports as needed. Acceptance: configurable booking flow, capacity concurrency tests, payment ledger reconciliation, no hardcoded client-specific logic. Two businesses with different booking flows run on the same plugins. Moving an existing application to the platform is incremental, after parity and privacy checks.
 
 ## 9. Expansion
 

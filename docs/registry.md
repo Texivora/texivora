@@ -14,7 +14,7 @@ Build the private registry/store early, not after business plugins. SDK authors 
 }
 ```
 
-Illustrative manifest; contacts is optional for Support unless a specific integration requires it. Packaging generates metadata, changelog, artifact digest, runtime format, permissions, compatibility and provenance. Releases immutable; distribution tags latest/beta/canary/legacy mutable pointers. Separate platform, SDK, package and installed release versions. Namespaces belong to publishers/workspaces, e.g. @brand/cms, @jfdevelops/custom-pricing. Private by default, explicit sharing, public later.
+Illustrative manifest; contacts is optional for Support unless a specific integration requires it. Packaging generates metadata, changelog, artifact digest, runtime format, permissions, compatibility and provenance. Releases immutable; distribution tags latest/beta/canary/legacy mutable pointers. Separate platform, SDK, package and installed release versions. Namespaces belong to publishers/workspaces, e.g. @brand/cms, @acme/custom-pricing. Private by default, explicit sharing, public later.
 
 ## Resolution and lifecycle
 
