@@ -53,6 +53,12 @@ test('a collection is shown on a page from the toolbar, one item for each row', 
   await expect(canvas.getByText('Title 1', { exact: true })).toBeVisible();
   await expect(canvas.getByText('Title 2', { exact: true })).toBeVisible();
 
+  // The list grows with its items, so none of them spill out of it.
+  // The new list is selected.
+  const box = await canvas.locator('[data-selected]').boundingBox();
+  const last = await canvas.getByText('Title 3', { exact: true }).boundingBox();
+  expect(last!.y + last!.height).toBeLessThanOrEqual(box!.y + box!.height);
+
   await page.getByRole('button', { name: 'Save page', exact: true }).click();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await dismissPublishOffer(page);

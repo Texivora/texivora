@@ -851,11 +851,23 @@ export function addCollectionList(
     height: { mode: 'hug' },
     list: { variable },
   };
-  const placed = insertElement(document, list, {
+  const inserted = insertElement(document, list, {
     ...point,
     width,
     height: 120,
   });
+  // It grows with its rows, wherever it was placed.
+  const placed = {
+    ...inserted,
+    document: {
+      ...inserted.document,
+      nodes: inserted.document.nodes.map((node) =>
+        node.id === inserted.id
+          ? { ...node, height: { mode: 'hug' as const } }
+          : node,
+      ),
+    },
+  };
   const item: PageNode = {
     id: crypto.randomUUID(),
     parentId: placed.id,

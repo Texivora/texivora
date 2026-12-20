@@ -16,6 +16,7 @@ import {
   componentProp,
   createVariable,
   currentPageDocument,
+  maximumPageNodes,
   type PageConversionNote,
   type PageDocument,
   type PropValue,
@@ -158,7 +159,7 @@ import {
   editInElementState,
   previewElementState,
 } from '../../-utils/state-overrides';
-import { allItemsSql } from '../../-utils/variables';
+import { allItemsSql, variableNameFrom } from '../../-utils/variables';
 import { useAssetUpload } from '../assets/library';
 import { VariableQueryView } from '../query/variable-query-view';
 import {
@@ -912,12 +913,23 @@ export function PageEditorForm({
       query: JSON.parse(JSON.stringify(parsed.query)),
       inputs: {},
     };
+
+    // A page that cannot take the list gets no variable for it either.
+    if (!listPlacement(collection, '')) {
+      notify.error(
+        'The list does not fit',
+        `A page holds up to ${maximumPageNodes} elements.`,
+      );
+
+      return;
+    }
+
     let variable = '';
 
     await saveVariables.mutateAsync((current) => {
       const created = createVariable(
         current,
-        collection.slug,
+        variableNameFrom(collection.slug),
         source,
         initialPage.id,
       );
@@ -925,7 +937,14 @@ export function PageEditorForm({
 
       return { ...current, variables: [...current.variables, created] };
     });
+    placeList.current(collection, variable);
+  }
 
+  /**
+   * The page with a list of `collection` in the selected container, or the
+   * page itself; undefined when the page has no room for it.
+   */
+  function listPlacement(collection: QueryCollection, variable: string) {
     const container =
       dropContainer(document, selected.id) ??
       document.nodes.find((node) => node.parentId === null)!;
@@ -937,10 +956,25 @@ export function PageEditorForm({
       { x: 40, y: 40 },
     );
 
-    if (update(placed.document)) {
+    return placed.document.nodes.length > maximumPageNodes ? undefined : placed;
+  }
+
+  /** Puts a list of `collection` reading `variable` on the page as it is. */
+  function addList(collection: QueryCollection, variable: string) {
+    const placed = listPlacement(collection, variable);
+
+    if (placed && update(placed.document)) {
       onSelect(placed.id);
     }
   }
+
+  // Saving the variable finishes after later edits, so the list goes onto
+  // the page as it is then.
+  const placeList = useRef(addList);
+
+  useEffect(() => {
+    placeList.current = addList;
+  });
 
   /** The page or component as saved now. */
   async function loadSaved(): Promise<EditorPage> {
@@ -1902,7 +1936,7 @@ export function PageEditorForm({
                             : (collection) => void placeCollection(collection)
                         }
                         disabled={disabled}
-                        full={document.nodes.length >= 100}
+                        full={document.nodes.length >= maximumPageNodes}
                         preview={previewView}
                         tool={tool}
                         onTool={setTool}

@@ -229,6 +229,7 @@ export {
   linkAction,
   linkValue,
   loaderIcon,
+  maximumPageNodes,
   nodeOverride,
   nodeVariables,
   pageAction,

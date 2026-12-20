@@ -378,6 +378,9 @@ export const pageNode = z.discriminatedUnion('type', [
     .strict(),
 ]);
 
+/** The most elements a page or a main design holds. */
+export const maximumPageNodes = 100;
+
 /** The page document version Studio saves and releases record. */
 export const pageDocumentVersion = 15;
 
@@ -395,7 +398,7 @@ export const pageDocumentVersion = 15;
 export const currentPageDocument = z
   .object({
     version: z.literal(pageDocumentVersion),
-    nodes: z.array(pageNode).min(1).max(100),
+    nodes: z.array(pageNode).min(1).max(maximumPageNodes),
     role: z.enum(['page', 'notFound', 'error']).optional(),
     /**
      * Whether the page adapts to other size classes on its own. Left out,

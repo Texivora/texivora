@@ -46,7 +46,11 @@ describe('a list of a collection placed on a page', () => {
       (node) => node.parentId === item?.id,
     );
 
-    expect(list).toMatchObject({ type: 'rectangle', list: { variable } });
+    expect(list).toMatchObject({
+      type: 'rectangle',
+      list: { variable },
+      height: { mode: 'hug' },
+    });
     expect(fields).toMatchObject([
       { variant: 'heading', links: { text: [{ variable, column: title.id }] } },
       {
@@ -55,6 +59,34 @@ describe('a list of a collection placed on a page', () => {
       },
     ]);
     expect(currentPageDocument.safeParse(placed.document).success).toBe(true);
+  });
+
+  it('grows with its rows in a stack too', () => {
+    const page = createFreePage();
+    const root = page.nodes[0]!;
+    const stacked = {
+      ...page,
+      nodes: [
+        {
+          ...root,
+          layout:
+            root.type === 'rectangle'
+              ? { ...root.layout, direction: 'vertical' as const }
+              : undefined,
+        } as typeof root,
+      ],
+    };
+    const placed = addCollectionList(
+      stacked,
+      'root',
+      collection([title]),
+      variable,
+      { x: 0, y: 0 },
+    );
+
+    expect(
+      placed.document.nodes.find((node) => node.id === placed.id)?.height,
+    ).toEqual({ mode: 'hug' });
   });
 
   it('starts with an empty item when no field reads as words', () => {
