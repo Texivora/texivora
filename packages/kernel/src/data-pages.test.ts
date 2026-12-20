@@ -128,6 +128,47 @@ describe('pages drawn with data', () => {
     expect(currentPageDocument.safeParse(drawn.document).success).toBe(true);
   });
 
+  it('repeats a list’s contents for each row, with several values in one text', () => {
+    const document = page(
+      {
+        id: 'posts',
+        parentId: 'root',
+        type: 'rectangle',
+        text: '',
+        layout: emptyLayout,
+        ...hug,
+        list: { variable: posts },
+      },
+      {
+        id: 'item',
+        parentId: 'posts',
+        type: 'rectangle',
+        text: '',
+        layout: emptyLayout,
+        ...hug,
+      },
+      {
+        ...text('line', 'item', 'Title'),
+        links: {
+          text: [
+            { variable: posts, column: 'title' },
+            ' is new: ',
+            { variable: posts, column: 'new' },
+          ],
+        },
+      } as PageNode,
+      text('after', 'root', 'After'),
+    );
+    const drawn = dataPage(document, rows(['One', true], ['Two', false]));
+
+    expect(words(drawn.document)).toEqual([
+      'One is new: Yes',
+      'Two is new: No',
+      'After',
+    ]);
+    expect(currentPageDocument.safeParse(drawn.document).success).toBe(true);
+  });
+
   it('keeps links to a section inside their own row', () => {
     const { document } = dataPage(cards(), rows(['One', true], ['Two', true]));
     const titles = document.nodes.filter(

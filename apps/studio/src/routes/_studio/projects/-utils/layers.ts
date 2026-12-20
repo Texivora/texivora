@@ -9,6 +9,7 @@ import {
   type PagePosition,
   placedGeometry,
 } from '@texivora/kernel';
+import type { QueryCollection } from '@texivora/queries';
 import { selectionRoots } from './selection';
 
 export type LayerBox = { x: number; y: number; width: number; height: number };
@@ -805,6 +806,87 @@ export function addImage(
   };
 
   return insertElement(document, created, { ...point, ...size }, index);
+}
+
+/** Fields a new list's first item shows as words, at most two. */
+function listedFields(collection: QueryCollection) {
+  const words = collection.fields.filter((field) =>
+    ['text', 'long-text', 'number', 'date', 'choice'].includes(field.type),
+  );
+  const title = words.find((field) => field.type === 'text') ?? words[0];
+
+  return title
+    ? [title, ...words.filter((field) => field !== title).slice(0, 1)]
+    : [];
+}
+
+/**
+ * Places a list of a collection's items at a point of its parent: a stack
+ * that repeats its one item for each row of `variable`, the item showing
+ * the collection's title and one more field to start with.
+ */
+export function addCollectionList(
+  document: PageDocument,
+  parentId: string,
+  collection: QueryCollection,
+  variable: string,
+  point: { x: number; y: number },
+) {
+  const width = 480;
+  const stack = (gap: number, padding: number): PageLayout => ({
+    ...emptyLayout,
+    direction: 'vertical',
+    gap,
+    padding: { top: padding, right: padding, bottom: padding, left: padding },
+    align: 'stretch',
+  });
+  const list: PageNode = {
+    id: crypto.randomUUID(),
+    parentId,
+    type: 'rectangle',
+    name: collection.name,
+    text: '',
+    layout: stack(16, 0),
+    width: { mode: 'fixed', value: width },
+    height: { mode: 'hug' },
+    list: { variable },
+  };
+  const placed = insertElement(document, list, {
+    ...point,
+    width,
+    height: 120,
+  });
+  const item: PageNode = {
+    id: crypto.randomUUID(),
+    parentId: placed.id,
+    type: 'rectangle',
+    name: 'Item',
+    text: '',
+    layout: stack(8, 16),
+    width: { mode: 'fill' },
+    height: { mode: 'hug' },
+  };
+  const fields = listedFields(collection).map(
+    (field, index): PageNode => ({
+      id: crypto.randomUUID(),
+      parentId: item.id,
+      type: 'text',
+      name: field.name,
+      variant: index === 0 ? 'heading' : 'paragraph',
+      text: field.name,
+      width: { mode: 'fill' },
+      height: { mode: 'hug' },
+      links: { text: [{ variable, column: field.id }] },
+    }),
+  );
+
+  return {
+    ...placed,
+    document: {
+      ...placed.document,
+      nodes: [...placed.document.nodes, item, ...fields],
+    },
+  };
 }
 
 /**

@@ -327,6 +327,11 @@ export const pageNode = z.discriminatedUnion('type', [
       operation: shapeOperation.optional(),
       /** Text of its own words and values, shown instead of `text`. */
       links: z.object({ text: textTemplate.optional() }).strict().optional(),
+      /**
+       * Shows its contents once for each row of a variable, such as the
+       * items of a collection. Values inside read their own row.
+       */
+      list: z.object({ variable: variableId }).strict().optional(),
     })
     .strict(),
   z.object({ ...base, type: z.literal('circle') }).strict(),
@@ -374,17 +379,18 @@ export const pageNode = z.discriminatedUnion('type', [
 ]);
 
 /** The page document version Studio saves and releases record. */
-export const pageDocumentVersion = 14;
+export const pageDocumentVersion = 15;
 
 /**
- * A version 14 page document, as Studio saves it. Version 5 added theme
+ * A version 15 page document, as Studio saves it. Version 5 added theme
  * token references, version 6 size-class overrides and hidden elements,
  * version 7 the switch that turns off adapting to other classes, version 8 a
  * container's content width, version 9 images, version 10 links to
  * variables, version 11 element states, version 12 loaders, version 13
- * component copies and prop bindings, and version 14 fills, which replace
- * containers that repeated for a list. Version 4 to 13 pages read unchanged
- * apart from those lists.
+ * component copies and prop bindings, version 14 fills, which replace
+ * containers that repeated for a list, and version 15 lists shown from a
+ * collection. Version 4 to 14 pages read unchanged apart from version 13's
+ * lists.
  */
 export const currentPageDocument = z
   .object({
@@ -652,6 +658,7 @@ export function nodeVariables(node: PageNode) {
       : node.links;
   const others = [
     node.type === 'component' ? node.fill : undefined,
+    node.type === 'rectangle' ? node.list : undefined,
     filled?.from,
     filled?.action,
     filled?.visible,
@@ -669,6 +676,10 @@ export function nodeVariables(node: PageNode) {
 export function repeatedVariable(node: PageNode) {
   if (node.type === 'component') {
     return node.fill?.list && node.fill.variable;
+  }
+
+  if (node.type === 'rectangle' && node.list) {
+    return node.list.variable;
   }
 
   const from = filledValues(node)?.from;
@@ -1018,8 +1029,8 @@ function withoutList(node: unknown) {
   return Object.keys(kept).length > 0 ? { ...rest, links: kept } : rest;
 }
 
-// Versions 4 to 13 lack only newer optional fields and element types, so
-// apart from lists they need only their version raised.
+// Versions 4 to 14 lack only newer optional fields and element types, so
+// apart from version 13's lists they need only their version raised.
 const earlierPageDocument = z
   .looseObject({
     version: z.union([
@@ -1033,6 +1044,7 @@ const earlierPageDocument = z
       z.literal(11),
       z.literal(12),
       z.literal(13),
+      z.literal(14),
     ]),
     nodes: z.array(z.unknown()),
   })

@@ -381,6 +381,44 @@ describe('page documents', () => {
     ).toBe(false);
   });
 
+  it('repeats a container for a list from version 15 and reads version 14 pages unchanged', () => {
+    const document = createPageDocument();
+    const root = document.nodes[0]!;
+    const list = { ...root, id: 'posts', parentId: 'root' };
+
+    expect(
+      readPageDocument({ ...document, version: 14, nodes: [root, list] }),
+    ).toEqual({
+      success: true,
+      document: { ...document, nodes: [root, list] },
+      notes: [],
+    });
+    expect(
+      currentPageDocument.safeParse({
+        ...document,
+        nodes: [root, { ...list, list: { variable: crypto.randomUUID() } }],
+      }).success,
+    ).toBe(true);
+    expect(
+      currentPageDocument.safeParse({
+        ...document,
+        nodes: [
+          root,
+          {
+            id: 'words',
+            parentId: 'root',
+            type: 'text',
+            variant: 'paragraph',
+            text: 'Hi',
+            width: { mode: 'hug' },
+            height: { mode: 'hug' },
+            list: { variable: crypto.randomUUID() },
+          },
+        ],
+      }).success,
+    ).toBe(false);
+  });
+
   it('shows library images from version 9 and reads version 8 pages unchanged', () => {
     const document = createPageDocument();
     const root = document.nodes[0]!;
