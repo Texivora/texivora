@@ -197,6 +197,9 @@ jobs:
     timeout-minutes: 2
     steps:
       - uses: actions/checkout@v7
+        with:
+          # The commit before the merge, to compare versions with.
+          fetch-depth: 2
       - name: Notify Discord of deploy
         env:
           DISCORD_WEBHOOK_URL: ${{ secrets.DISCORD_WEBHOOK_DEPLOYS }}
@@ -212,9 +215,9 @@ jobs:
           fi
 
           PAYLOAD=$(node --input-type=module <<'NODE'
-          import { readFileSync } from 'node:fs';
+          import { execFileSync } from 'node:child_process';
           import { announcedApps } from './scripts/affected.mjs';
-          import { readReleaseNotes } from './scripts/tag-releases.mjs';
+          import { readNotesSince, readProjects } from './scripts/tag-releases.mjs';
 
           const apps = announcedApps(JSON.parse(process.env.APPS), JSON.parse(process.env.PENDING));
 
@@ -224,12 +227,14 @@ jobs:
 
           const projects = apps.map((app) => {
             const directory = `apps/${app}`;
-            const { name, version } = JSON.parse(readFileSync(`${directory}/package.json`, 'utf8'));
-            const notes = readReleaseNotes(readFileSync(`${directory}/CHANGELOG.md`, 'utf8'), version);
+            const project = readProjects().find((item) => item.directory === directory);
+            // The version before this merge, so every version it added is listed.
+            const previous = JSON.parse(execFileSync('git', ['show', `HEAD^1:${directory}/package.json`], { encoding: 'utf8' })).version;
+            const notes = readNotesSince(project, previous);
             const changelogUrl = `${process.env.REPOSITORY_URL}/blob/${process.env.SHA}/${directory}/CHANGELOG.md`;
             const excerpt = notes.length > 1600 ? `${notes.slice(0, 1600)}…` : notes;
 
-            return `**${name}@${version}**\n${excerpt || 'No release notes recorded.'}\n[Full changelog](${changelogUrl})`;
+            return `${excerpt}\n[Full changelog](${changelogUrl})`;
           });
           const description = `${projects.join('\n\n')}\n\n\`${process.env.SHA.slice(0, 7)}\` is live.\n[View run](${process.env.RUN_URL})`;
 
@@ -312,7 +317,7 @@ jobs:
     needs: passed
     if: ${{ !cancelled() && needs.passed.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' }}
     runs-on: ubuntu-latest
-    timeout-minutes: 10
+    timeout-minutes: 30
     permissions:
       contents: write
       pull-requests: write
