@@ -1,5 +1,32 @@
 # @texivora/page-renderer
 
+## 0.6.0
+
+### Minor Changes
+
+- 0d112d5: Give any element Loading, Error, Not found, Empty and custom states. Add them from the inspector's **States** section, design each from the state switcher in the editor bar, and limit an element to some states with **Show in**. The canvas follows development data in Automatic, drawing a skeleton while data loads and a dimmed row for an empty list. Published pages show each element's Ready design until they resolve states from data.
+
+### Patch Changes
+
+- 5a362f7: Components. Make a component from any element in its action bar, and a copy takes its place. Edit its main design in the page editor, turn its texts, images, links and visibility into props, choose the apps that can use it, and place copies from the toolbar, each with its own prop values. Editing the main design changes every copy. Page documents move to version 13 for copies and prop bindings, and published sites draw each copy as its component's design.
+- Updated dependencies [4640292]
+- Updated dependencies [b8f6b5d]
+- Updated dependencies [385cb7f]
+- Updated dependencies [d3307c3]
+- Updated dependencies [f281a99]
+- Updated dependencies [5a362f7]
+- Updated dependencies [a724756]
+- Updated dependencies [0105edf]
+- Updated dependencies [40ba0ab]
+- Updated dependencies [0d112d5]
+- Updated dependencies [2e95f18]
+- Updated dependencies [24e4478]
+- Updated dependencies [a540ff9]
+- Updated dependencies [74095d1]
+- Updated dependencies [7492660]
+- Updated dependencies [7d893ec]
+  - @texivora/kernel@0.15.0
+
 ## 0.5.0
 
 ### Minor Changes

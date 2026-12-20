@@ -1,5 +1,18 @@
 [
   {
+    "version": "0.18.0",
+    "changes": [
+      "Elements now have automatic states; selecting one shows it on the canvas, the first edit creates its design, and loading displays a skeleton with a chosen icon.",
+      "Pages and components auto‑save on edit, removing the Save button; the project bar marks saved status and autosaved changes become live on publish (disable in Appearance).",
+      "Collections can be filtered server‑side via a Filter panel or column header; filters persist in the URL as removable chips, and clearing the query empties the docked results.",
+      "A new Live/Development data switch chooses which data to view, showing last publish/edit dates and adds a `collections.activity` operation.",
+      "Components are made from any element, duplicated, and edited centrally—changing the main design updates every copy—and page docs moved to version 13 for copies.",
+      "Items belong to either development or live data; collections start with three sample items, and the `Fill` operation adds or replaces dev samples without publishing (requires `design` permission).",
+      "Queries run in a resizable bottom dock with a single Data environment switch, a labeled Live/Dev toggle, and support for 1–100 rows; visual flowcharts and SQL generation remain without migration.",
+      "The UI gained checkboxes, calendar, tables, popovers, a sidebar query panel (Ctrl/Cmd+J), AI sample jobs, and project sharing roles (Designer/Editor/Viewer)."
+    ]
+  },
+  {
     "version": "0.17.1",
     "changes": [
       "Owners can now publish their sites from Studio.",

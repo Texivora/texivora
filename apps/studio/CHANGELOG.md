@@ -1,5 +1,80 @@
 # @texivora/studio
 
+## 0.18.0
+
+### Minor Changes
+
+- 4640292: States are automatic. The selected element's action bar lists the built-in states that fit its data and its custom states; choosing one shows it on the canvas, and the first edit in it gives it a design. Loading shows a skeleton or a loading indicator with a choice of icon, set per element and followed by its contents. Page documents move to version 12 for the loader choice, and the inspector's States section is removed.
+- b8f6b5d: Autosave. Pages and components save on their own as you edit them, so the Save button is gone and the project bar shows whether everything is saved. Autosaved changes go live only when you publish, even with auto publish on, which waits while autosaved changes are unpublished. Turn autosave off in Appearance settings to save by hand.
+- 385cb7f: Filter a collection's items on the server from a **Filter** panel or a column heading's menu, with each filter kept in the URL and shown as a removable chip. A column heading's right-click menu also sorts, moves and hides the column. **Clear query** empties the docked query, and an empty query no longer shows the last query's rows.
+- f281a99: Organize page tools beneath their page and collection data beneath Backend, and open saved component designs from the sidebar. Preserve component copies when dragging or rotating them. Keep element controls inside the canvas. Create props from a list, choose their render targets, edit defaults and preview temporary test values in connected panels. Generate development collection samples with AI, with basic samples available as an alternative. Add the AI panel to Studio's development tools.
+- 5a362f7: Components. Make a component from any element in its action bar, and a copy takes its place. Edit its main design in the page editor, turn its texts, images, links and visibility into props, choose the apps that can use it, and place copies from the toolbar, each with its own prop values. Editing the main design changes every copy. Page documents move to version 13 for copies and prop bindings, and published sites draw each copy as its component's design.
+- a724756: Keep development data apart from live data. Every collection item now belongs to development data, which owners and designers design with, or live data, the real content published sites show; existing items are live. A new collection starts its development data with three sample items made from its fields. The Data screen's new Live and Development switch shows one or the other to owners and designers, while editors and viewers see live data only. In development, **Fill** adds more samples or replaces the development data with copies of the live items' drafts, and nothing is published. The new `collection_items.sample` and `collection_items.copy` operations need the `design` permission, as reading or writing development data does; publishing takes live items only.
+- 0105edf: Manage a project's collections in Studio. The new Data screen lists the Backend's collections and shows a collection's items in a table that the server searches, sorts and pages, with the search, sort and page in the URL. Select and delete items together, drag and hide columns, edit text, numbers and dates in place, and open an item in a form docked beside the table. Each collection has its own address under Data. Start a collection from a preset, rename, open or delete it from its context menu, and edit its fields. Collections now need at least one field. Editors choose the pages an item links to through the new `pages.targets` operation, which lists only page names and apps. The UI package adds Checkbox, Calendar, Table and PopoverAnchor.
+- 7d6efe9: Persist AI sample jobs and notification progress on the server, execute batches with Cloudflare Workflows and retry pending dispatches from a scheduled outbox. Close the dialog immediately, show a toast and expose durable progress from the global notification bell. Refresh the active development collection as rows arrive; accepted jobs survive navigation, reloads and closing Studio. Add migration 0030 and Workflow bindings for Studio environments.
+
+  Organize project navigation as independently collapsible app, Backend and Resources explorer groups, with search, Pages, Components, collections and a pinned Add to project action. Preserve collapse choices per project.
+- 1418999: Link values from a small action bar to the right of the selected element: **Insert value** puts a variable's column into a text at the caret, and images link their picture and description there. Linked values show as chips in the text; click one to change it, format it with choices that fit its type, or remove it. The inspector's Data links section is removed.
+- 0d112d5: Give any element Loading, Error, Not found, Empty and custom states. Add them from the inspector's **States** section, design each from the state switcher in the editor bar, and limit an element to some states with **Show in**. The canvas follows development data in Automatic, drawing a skeleton while data loads and a dimmed row for an empty list. Published pages show each element's Ready design until they resolve states from data.
+- 618c331: Choose Live or Development data from a menu at the start of the project bar. Each option shows when that data was last published and last edited, read by the new `collections.activity` operation. Items now record when they were published (`published_at`, migration `0026`).
+- 2e95f18: Removing a field from a collection now retires it instead of losing its values: items keep them, and saving an item no longer drops them. The collection dialog lists removed fields, restores one with its values, or erases its values for good from every item. Changing a field's type, or removing a choice's options, converts each item's value, such as the text `12` to the number 12, and empties values that cannot be converted. Before such a change, or one that makes a field required, the dialog shows how many live values it would empty and how many items it would leave without a required value. The backend adds `collection.preview` and `collection.erase_field`.
+- 24e4478: Create scoped project variables from checked queries, fixed values or address parameters. Link text and images with display formats, repeat list templates, and design against development data while editing a variable’s query beside the page.
+
+  Page document version 10 adds stable variable references. Older pages convert on read without rewriting history; rollback must retain the version 10 reader. Migration 0025 adds project variable documents and immutable revisions. Published live-data resolution follows in the published-data slice; existing static output keeps the element’s placeholder values.
+- 24a4162: Reset a forgotten password from the sign-in page. Studio emails a link that works once, for an hour, and signs the account out everywhere when it is used. The answer and its timing are the same whether or not an address has an account. In development, Studio and Website run through portless at `https://studio.texivora.localhost` and `https://texivora.localhost`, so a password manager can keep one saved address.
+- 74095d1: Share a project as a Designer, Editor or Viewer. Designers edit pages, the theme and assets and publish; Viewers see the project, as people you shared with did before. You choose a role when you invite someone and can change it later in sharing; inviting someone who already has access asks you to change their role instead. Only the owner can move a site to a new address or restore an archived app.
+- 33b83fb: Query a project's collections on the Data screen. **Query** opens an editor with two tabs over one query: Visual builds it as a flow chart of steps (a collection, joins along reference fields, filters, a group, a sort, columns and a limit), offering only the steps and choices that fit and marking steps that no longer do, and SQL writes it as one `SELECT`, completed and checked as it is typed. Results come from development data and follow edits after a pause, or wait for **Apply** when Apply live edits is off; through a mistake the last rows that ran stay. Selecting a step shows the rows at that point, and each step shows how many rows reach it. The new `queries.preview` operation needs the `design` permission, reads only development data, and returns at most 1,000 rows.
+- 7492660: Collections get a Reference field type, which points at an item of another collection of the project, or of the same one. The item form searches that collection for the item, and the table shows its title. A reference must point at an item in the same data, live or development, and a collection cannot be deleted while another collection's fields point at it. Copying live data into development data now keeps each item's ID, so references hold in the copies.
+- 7d893ec: Name variables in plain words such as "All posts"; templates and conditions use the key derived from the name (`all_posts`). **Edit query** opens the variable's query in a dock below the canvas, sharing the space with the inspector as tabs on narrow screens. Dragging a variable onto the canvas is removed.
+
+### Patch Changes
+
+- 35cbc47: Double-clicking a linked value on the canvas now always starts editing its text. Its settings used to open over it and take the second click.
+- 2f886ac: Ask before the first live-item mutation in a project’s browser-tab session, including table edits, item forms, publishing, unpublishing and bulk deletion. Cancelling sends no write, development edits need no acknowledgement, and account cleanup clears the confirmation.
+- 40ba0ab: Move Query into a shadcn sidebar footer with open and close indicators, keep dock height in local state, and expand selected graph nodes into animated inline editors. Center table empty and error states in the available content area.
+
+  Keep dock actions in the query header and node actions together, align the sidebar and table footers, and place Result below suggested steps. Use a single Data environment switch and add Ctrl/Cmd+J to toggle the query panel, including from the SQL editor. Animate panel layouts and graph bounds toward stable targets with reduced-motion support.
+
+  Choose 1–100 sample items in a dialog. A labeled Live/Development switch controls collection browsing and read-only Data query previews together; page canvases continue using development data. Preview caches retain successful rows only within the same project, backend and environment. Existing query-preview callers default to development data, with unchanged authorization and project isolation. No migration is required.
+
+  Show sample-generation failures inside the dialog while preserving the entered count for retry. Bind the requested slugs as one JSON value so larger batches, including 35 and 100 items, stay within the database parameter limit while retaining atomic authorization, capacity, field-revision and address checks.
+
+  Start visual queries with a single collection node. Contextual plus controls open circular icon choosers to their right with hover/focus tooltips, clockwise reveals and reverse closing. Query nodes poof in and out using the existing Motion dependency. Automatic overview fitting stays at or below 100% while manual zoom remains available, and join node identities remain stable when earlier joins are removed. These graph interactions add no document or database migration.
+- a540ff9: Use a shared generation request budget across jobs and direct sample requests. Reserve rolling-minute and actual remaining daily quota atomically, honor shared provider reset feedback, and checkpoint quota waits without failing pending items. Stream individual completions and preserve replay safety with migrations 0031 and 0032. Remove the per-job concurrency ceiling and widen the project explorer.
+
+  Add durable pause, resume, stop and notification dismissal with migration 0033. Show a compact notification list with accessible colored status icons, standard workspace/project icons, scope filters and generic capacity-wait messaging.
+
+  Bound database work per generation step, reconcile terminal background failures, retain unfinished notifications beyond the history limit, and avoid charging quota for unsupported collection schemas. Refresh development query previews as samples arrive. Preserve explorer searches in the URL and show collection creation only to project designers.
+- b8857ea: Keep saved queries repairable after schema changes, reset visual and applied state on discard, and retain successful canvas data through query errors. Preserve edits made during saves, reject stale variable drafts, disambiguate joined text columns, refresh query previews after data writes, and limit nested list expansion.
+- c7652da: Open queries in a resizable bottom dock that reduces the data area above it, with side-by-side editor/results and content-area maximize/restore. Keep step controls in the graph, remove React Flow attribution and remove the redundant Data heading from the shared layout.
+- 14ecf54: Fit project header controls to the space beside the explorer, keep component prop panels aligned as the canvas moves, and preload notifications during Studio navigation to avoid a duplicate hydration request. Keep long state labels from squeezing the editable page name and keep notification preload failures local to the notification query.
+- be2a8ed: Preserve open resources and the current tab when restoring a settings overlay, regardless of whether restoration happens before or after the settings redirect.
+- Updated dependencies [4640292]
+- Updated dependencies [b8f6b5d]
+- Updated dependencies [385cb7f]
+- Updated dependencies [d3307c3]
+- Updated dependencies [f281a99]
+- Updated dependencies [5a362f7]
+- Updated dependencies [a724756]
+- Updated dependencies [0105edf]
+- Updated dependencies [40ba0ab]
+- Updated dependencies [7d6efe9]
+- Updated dependencies [0d112d5]
+- Updated dependencies [618c331]
+- Updated dependencies [2e95f18]
+- Updated dependencies [24e4478]
+- Updated dependencies [a540ff9]
+- Updated dependencies [24a4162]
+- Updated dependencies [74095d1]
+- Updated dependencies [33b83fb]
+- Updated dependencies [7492660]
+- Updated dependencies [7d893ec]
+  - @texivora/kernel@0.15.0
+  - @texivora/backend@0.14.0
+  - @texivora/page-renderer@0.6.0
+  - @texivora/ui@0.8.0
+  - @texivora/queries@0.1.0
+
 ## 0.17.1
 
 ### Patch Changes

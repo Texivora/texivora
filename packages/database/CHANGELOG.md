@@ -1,5 +1,32 @@
 # @texivora/database
 
+## 0.13.0
+
+### Minor Changes
+
+- b8f6b5d: Autosave. Pages and components save on their own as you edit them, so the Save button is gone and the project bar shows whether everything is saved. Autosaved changes go live only when you publish, even with auto publish on, which waits while autosaved changes are unpublished. Turn autosave off in Appearance settings to save by hand.
+- d3307c3: Store collections and their items in a project's Backend. Owners and designers define a collection's typed fields; owners, designers and editors write, publish and reorder its items; everyone a project is shared with reads its published items. Studio screens for them come next.
+- 5a362f7: Components. Make a component from any element in its action bar, and a copy takes its place. Edit its main design in the page editor, turn its texts, images, links and visibility into props, choose the apps that can use it, and place copies from the toolbar, each with its own prop values. Editing the main design changes every copy. Page documents move to version 13 for copies and prop bindings, and published sites draw each copy as its component's design.
+- a724756: Keep development data apart from live data. Every collection item now belongs to development data, which owners and designers design with, or live data, the real content published sites show; existing items are live. A new collection starts its development data with three sample items made from its fields. The Data screen's new Live and Development switch shows one or the other to owners and designers, while editors and viewers see live data only. In development, **Fill** adds more samples or replaces the development data with copies of the live items' drafts, and nothing is published. The new `collection_items.sample` and `collection_items.copy` operations need the `design` permission, as reading or writing development data does; publishing takes live items only.
+- 7d6efe9: Persist AI sample jobs and notification progress on the server, execute batches with Cloudflare Workflows and retry pending dispatches from a scheduled outbox. Close the dialog immediately, show a toast and expose durable progress from the global notification bell. Refresh the active development collection as rows arrive; accepted jobs survive navigation, reloads and closing Studio. Add migration 0030 and Workflow bindings for Studio environments.
+
+  Organize project navigation as independently collapsible app, Backend and Resources explorer groups, with search, Pages, Components, collections and a pinned Add to project action. Preserve collapse choices per project.
+- 618c331: Choose Live or Development data from a menu at the start of the project bar. Each option shows when that data was last published and last edited, read by the new `collections.activity` operation. Items now record when they were published (`published_at`, migration `0026`).
+- 2e95f18: Removing a field from a collection now retires it instead of losing its values: items keep them, and saving an item no longer drops them. The collection dialog lists removed fields, restores one with its values, or erases its values for good from every item. Changing a field's type, or removing a choice's options, converts each item's value, such as the text `12` to the number 12, and empties values that cannot be converted. Before such a change, or one that makes a field required, the dialog shows how many live values it would empty and how many items it would leave without a required value. The backend adds `collection.preview` and `collection.erase_field`.
+- 24e4478: Create scoped project variables from checked queries, fixed values or address parameters. Link text and images with display formats, repeat list templates, and design against development data while editing a variable’s query beside the page.
+
+  Page document version 10 adds stable variable references. Older pages convert on read without rewriting history; rollback must retain the version 10 reader. Migration 0025 adds project variable documents and immutable revisions. Published live-data resolution follows in the published-data slice; existing static output keeps the element’s placeholder values.
+- 74095d1: Share a project as a Designer, Editor or Viewer. Designers edit pages, the theme and assets and publish; Viewers see the project, as people you shared with did before. You choose a role when you invite someone and can change it later in sharing; inviting someone who already has access asks you to change their role instead. Only the owner can move a site to a new address or restore an archived app.
+- 7492660: Collections get a Reference field type, which points at an item of another collection of the project, or of the same one. The item form searches that collection for the item, and the table shows its title. A reference must point at an item in the same data, live or development, and a collection cannot be deleted while another collection's fields point at it. Copying live data into development data now keeps each item's ID, so references hold in the copies.
+
+### Patch Changes
+
+- a540ff9: Use a shared generation request budget across jobs and direct sample requests. Reserve rolling-minute and actual remaining daily quota atomically, honor shared provider reset feedback, and checkpoint quota waits without failing pending items. Stream individual completions and preserve replay safety with migrations 0031 and 0032. Remove the per-job concurrency ceiling and widen the project explorer.
+
+  Add durable pause, resume, stop and notification dismissal with migration 0033. Show a compact notification list with accessible colored status icons, standard workspace/project icons, scope filters and generic capacity-wait messaging.
+
+  Bound database work per generation step, reconcile terminal background failures, retain unfinished notifications beyond the history limit, and avoid charging quota for unsupported collection schemas. Refresh development query previews as samples arrive. Preserve explorer searches in the URL and show collection creation only to project designers.
+
 ## 0.12.0
 
 ### Minor Changes
