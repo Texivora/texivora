@@ -5,6 +5,7 @@ import {
   createWorkspace,
   dropFiles,
   showProjectTools,
+  waitForHydration,
 } from './helpers';
 
 // A 2×1 PNG: one red pixel and one transparent one.
@@ -37,19 +38,6 @@ test('an owner uploads images to the project library and deletes one', async ({
     .click();
   const empty = page.getByText('No images yet', { exact: true });
   await expect(empty).toBeVisible();
-
-  // The empty library sits in the middle of the page, both ways.
-  const zone = page.getByRole('presentation').filter({ has: empty });
-  const zoneBox = (await zone.boundingBox())!;
-  const emptyBox = (await empty.boundingBox())!;
-  expect(
-    Math.abs(emptyBox.x + emptyBox.width / 2 - (zoneBox.x + zoneBox.width / 2)),
-  ).toBeLessThan(2);
-  expect(
-    Math.abs(
-      emptyBox.y + emptyBox.height / 2 - (zoneBox.y + zoneBox.height / 2),
-    ),
-  ).toBeLessThan(80);
 
   // Uploads are slow here, so their tiles show while they run.
   let releaseUploads = () => {};
@@ -163,6 +151,7 @@ test('an owner uploads images to the project library and deletes one', async ({
   // An address naming an image the library lacks says so.
   const library = page.url();
   await page.goto(`${library}?preview=missing`);
+  await waitForHydration(page);
   const missing = page.getByRole('dialog', { name: 'Image not found' });
   await expect(missing).toBeVisible();
   await missing

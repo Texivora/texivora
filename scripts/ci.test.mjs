@@ -2,7 +2,13 @@ import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { test } from 'node:test';
 import { runInNewContext } from 'node:vm';
-import { browserCommand, checkCommands, runCommands } from './ci.mjs';
+import {
+  browserCommand,
+  checkCommands,
+  commitCommands,
+  policyCommands,
+  runCommands,
+} from './ci.mjs';
 
 const workflow = readFileSync(
   new URL('../.github/workflows/ci.yml', import.meta.url),
@@ -253,6 +259,29 @@ test('pre-commit requires formatting and the complete local validation gate', ()
   assert.doesNotMatch(hook, /\npnpm check:commit/);
   assert.equal(
     manifest.scripts['check:commit'],
-    'node scripts/check-browser.mjs && pnpm typecheck && pnpm test && pnpm test:integration && pnpm test:e2e --grep-invert @polish',
+    'node scripts/check-browser.mjs && node scripts/ci.mjs commit',
+  );
+});
+
+test('the commit hook runs every command CI does', () => {
+  const names = projects.map(({ name }) => name);
+  const commands = commitCommands(projects);
+
+  assert.deepEqual(commands, [
+    ...policyCommands,
+    ...checkCommands(names, projects),
+    browserCommand(['studio', 'website']),
+  ]);
+  // A check added to the workflow itself would be missing from the hook.
+  assert.deepEqual(
+    [...workflow.matchAll(/run: (pnpm (?!release:|exec ).*)/g)].map(
+      ([, command]) => command,
+    ),
+    [
+      'pnpm ci:policy',
+      'pnpm changeset:check',
+      'pnpm ci:check',
+      'pnpm ci:browser',
+    ],
   );
 });

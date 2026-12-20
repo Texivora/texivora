@@ -6,14 +6,16 @@
   "packageManager": "pnpm@10.12.1",
   "scripts": {
     "build": "vp run -r build",
-    "check:commit": "node scripts/check-browser.mjs && pnpm typecheck && pnpm test && pnpm test:integration && pnpm test:e2e --grep-invert @polish",
+    "check:commit": "node scripts/check-browser.mjs && node scripts/ci.mjs commit",
     "typecheck": "vp run -r typecheck",
-    "test": "vp run -r test && node --test scripts/browser.test.mjs scripts/commit-gate.test.mjs scripts/affected.test.mjs scripts/ci.test.mjs scripts/releases.test.mjs",
+    "test": "vp run -r test && pnpm test:scripts",
+    "test:scripts": "node --test scripts/browser.test.mjs scripts/commit-gate.test.mjs scripts/affected.test.mjs scripts/ci.test.mjs scripts/releases.test.mjs",
     "format": "biome check --write --linter-enabled=false . && eslint --fix .",
     "format:check": "biome check --linter-enabled=false . && eslint .",
     "dev": "pnpm --parallel --filter @texivora/studio --filter @texivora/website --filter @texivora/sites dev",
     "setup:local": "node scripts/setup-local.mjs",
     "test:integration": "node scripts/test-integration.mjs",
+    "ci:policy": "node scripts/ci.mjs policy",
     "ci:check": "node scripts/ci.mjs check",
     "ci:browser": "node scripts/ci.mjs browser",
     "test:e2e": "node scripts/browser.mjs",
@@ -23,8 +25,7 @@
     "changeset": "changeset",
     "changeset:check": "node scripts/check-changesets.mjs",
     "version:packages": "changeset version && node scripts/format-changelogs.mjs && tsx apps/studio/scripts/release-notes.ts && pnpm install --lockfile-only --ignore-scripts",
-    "release:tag": "node scripts/tag-releases.mjs",
-    "test:releases": "node --test scripts/releases.test.mjs"
+    "release:tag": "node scripts/tag-releases.mjs"
   },
   "devDependencies": {
     "@biomejs/biome": "2.6.4",

@@ -79,7 +79,13 @@ function ValueChip({
           {text ?? column?.name ?? 'Missing value'}
         </Button>
       </PopoverTrigger>
-      <PopoverContent align='start' className='w-56 gap-2 p-3 text-xs'>
+      <PopoverContent
+        align='start'
+        // It slides in by 8px, and must not cover the chip meanwhile, or the
+        // second click of a double-click lands on it instead.
+        sideOffset={12}
+        className='w-56 gap-2 p-3 text-xs'
+      >
         <PopoverHeader className='flex-row items-center justify-between'>
           <PopoverTitle className='text-xs'>Linked value</PopoverTitle>
           <Button

@@ -2,6 +2,32 @@ import { spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import { readProjects } from './tag-releases.mjs';
 
+/** Checks of the repository itself, before any package's. */
+export const policyCommands = [['test:scripts'], ['format:check']];
+
+/**
+ * What the commit hook runs: everything CI may run, with the same commands,
+ * for every package rather than only the affected ones.
+ */
+export function commitCommands(projects) {
+  return [
+    ...policyCommands,
+    ...checkCommands(
+      projects.map(({ name }) => name),
+      projects,
+    ),
+    browserCommand(['studio', 'website']),
+  ];
+}
+
+/** The environment CI's jobs set, so local runs behave the same. */
+const ciEnvironment = {
+  CI: 'true',
+  BROWSER_REUSE_BUILD: 'true',
+  VITE_STUDIO_URL: 'http://localhost:3100',
+  VITE_WEBSITE_URL: 'http://localhost:3101',
+};
+
 export function checkCommands(names, projects) {
   if (
     !Array.isArray(names) ||
@@ -69,25 +95,30 @@ function main() {
   const pnpm = process.env.npm_execpath;
 
   if (!pnpm) {
-    throw new Error('Run pnpm ci:check or pnpm ci:browser.');
+    throw new Error('Run this through pnpm, such as pnpm check:commit.');
   }
 
   const mode = process.argv[2];
-  const commands =
-    mode === 'check'
-      ? checkCommands(JSON.parse(process.env.PACKAGES ?? '[]'), readProjects())
-      : mode === 'browser'
-        ? [browserCommand(JSON.parse(process.env.APPS ?? '[]'))]
-        : null;
+  const modes = {
+    policy: () => policyCommands,
+    check: () =>
+      checkCommands(JSON.parse(process.env.PACKAGES ?? '[]'), readProjects()),
+    browser: () => [browserCommand(JSON.parse(process.env.APPS ?? '[]'))],
+    commit: () => commitCommands(readProjects()),
+  };
 
-  if (!commands) {
-    throw new Error('Usage: ci.mjs <check|browser>');
+  if (!Object.hasOwn(modes, mode)) {
+    throw new Error(`Usage: ci.mjs <${Object.keys(modes).join('|')}>`);
   }
+
+  const commands = modes[mode]();
+  const env =
+    mode === 'commit' ? { ...process.env, ...ciEnvironment } : process.env;
 
   process.exitCode = runCommands(
     commands,
     (command) =>
-      spawnSync(process.execPath, [pnpm, ...command], { stdio: 'inherit' })
+      spawnSync(process.execPath, [pnpm, ...command], { stdio: 'inherit', env })
         .status,
   );
 }

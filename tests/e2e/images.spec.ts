@@ -5,6 +5,7 @@ import {
   createApplication,
   createWorkspace,
   showProjectTools,
+  waitForHydration,
 } from './helpers';
 
 test('application icons default to a monogram and can be uploaded and switched', async ({
@@ -23,6 +24,7 @@ test('application icons default to a monogram and can be uploaded and switched',
   const applicationId = applicationUrl.split('/').at(-1);
   const endpoint = `/api/applications/${applicationId}/icon`;
   await page.goto(`/settings/applications/${applicationId}`);
+  await waitForHydration(page);
   const picker = page.getByRole('dialog', { name: 'Application icon' });
   const inUse = picker.getByRole('button', { name: 'In use', exact: true });
 
@@ -104,6 +106,7 @@ test('application icons default to a monogram and can be uploaded and switched',
     new RegExp(`/settings/applications/${applicationId}$`),
   );
   await page.goto(applicationUrl);
+  await waitForHydration(page);
   await showProjectTools(page);
   await expect(
     page.locator(
@@ -117,6 +120,7 @@ test('application icons default to a monogram and can be uploaded and switched',
   ).toHaveCSS('background-color', 'rgb(250, 204, 22)');
   await page.setViewportSize({ width: 390, height: 844 });
   await page.goto(`/settings/applications/${applicationId}?icon=upload`);
+  await waitForHydration(page);
   await expect(picker).toHaveAttribute('data-slot', 'drawer-content');
   await page.route(/_serverFn/, async (requestRoute) => {
     if (requestRoute.request().method() === 'POST') {
@@ -211,6 +215,7 @@ test('workspace images persist privately and fall back to initials', async ({
   const image = switcher.locator('img');
   await expect(image).toBeVisible();
   await page.reload();
+  await waitForHydration(page);
   await expect(image).toBeVisible();
   const read = await page.request.get(endpoint);
   expect(read.status()).toBe(200);
@@ -273,16 +278,21 @@ test('workspace images persist privately and fall back to initials', async ({
   ).toBe(400);
   // Use the browser transport: Workers can reject the upload before consuming
   // its body, which aborts Playwright's Node request-body reader after the 413.
-  const oversizedStatus = await page.evaluate(async (url) => {
-    const response = await fetch(url, {
-      method: 'PUT',
-      headers: { 'content-type': 'image/png' },
-      body: new Uint8Array(1024 * 1024 + 1),
-    });
+  // Wrangler's local proxy can also drop that connection and answer 500 itself,
+  // so ask again until Studio's own answer arrives.
+  await expect
+    .poll(() =>
+      page.evaluate(async (url) => {
+        const response = await fetch(url, {
+          method: 'PUT',
+          headers: { 'content-type': 'image/png' },
+          body: new Uint8Array(1024 * 1024 + 1),
+        });
 
-    return response.status;
-  }, endpoint);
-  expect(oversizedStatus).toBe(413);
+        return response.status;
+      }, endpoint),
+    )
+    .toBe(413);
   const remove = page.waitForResponse(
     (response) =>
       new URL(response.url()).pathname === endpoint &&

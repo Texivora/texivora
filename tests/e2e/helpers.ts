@@ -20,6 +20,18 @@ export async function addQueryStep(
   await expect(chooser).toHaveCount(0);
 }
 
+/**
+ * Replaces the text of a SQL editor by typing. The editor reads the selection
+ * a moment after it changes, so `fill` can insert beside the old text.
+ */
+export async function writeSql(editor: Locator, text: string) {
+  const { keyboard } = editor.page();
+  await editor.click();
+  await keyboard.press('ControlOrMeta+A');
+  await keyboard.type(text);
+  await keyboard.press('Escape');
+}
+
 // Wait for Studio itself, independently of optional lazy development tools.
 export async function waitForHydration(page: Page) {
   await expect(page.locator('html')).toHaveAttribute('data-hydrated', 'true', {

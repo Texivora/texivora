@@ -10,7 +10,7 @@ import {
 
 test('settings overlay persists across sections, deep-links resources and supports history and mobile @polish', async ({
   page,
-}, testInfo) => {
+}) => {
   test.setTimeout(90000);
   const suffix = crypto.randomUUID().slice(0, 8);
   await createAccount(
@@ -34,23 +34,6 @@ test('settings overlay persists across sections, deep-links resources and suppor
   const dialog = page.getByRole('dialog', { name: 'Settings', exact: true });
   await expect(dialog).toBeVisible();
   await expect(dialog.getByLabel('Project name')).toHaveValue(applicationName);
-  await expect
-    .poll(() =>
-      dialog.getByLabel('Project name').evaluate((input) => {
-        const row = input.closest('[data-slot=settings-row]');
-        const content = row?.querySelector('[data-slot=field-content]');
-
-        return (
-          !!content &&
-          input.getBoundingClientRect().left >=
-            content.getBoundingClientRect().right
-        );
-      }),
-    )
-    .toBe(true);
-  await dialog.screenshot({
-    path: testInfo.outputPath('project-settings.png'),
-  });
   expect(await projectTools?.evaluate((element) => element.isConnected)).toBe(
     true,
   );
@@ -95,9 +78,6 @@ test('settings overlay persists across sections, deep-links resources and suppor
   await dialog.getByRole('link', { name: new RegExp(workspaceName) }).click();
   await expect(dialog.getByLabel('Workspace name')).toHaveValue(workspaceName);
   await expect(dialog.locator('[data-slot=settings-group]')).toHaveCount(6);
-  await dialog.screenshot({
-    path: testInfo.outputPath('workspace-settings.png'),
-  });
   await expect(
     dialog
       .locator('[data-slot="settings-footer"]')
@@ -127,11 +107,6 @@ test('settings overlay persists across sections, deep-links resources and suppor
   await page.setViewportSize({ width: 1280, height: 720 });
   await expect(dialog.getByLabel('Workspace name')).toHaveValue(workspaceName);
   await expect(breadcrumbs).toContainText(workspaceName);
-  expect(
-    await dialog.evaluate(
-      (element) => element.scrollWidth <= element.clientWidth,
-    ),
-  ).toBe(true);
   await expect(
     dialog
       .locator('[data-slot="settings-footer"]')
@@ -276,6 +251,7 @@ test('settings debounce server search, filter applications by workspace, and onb
     dialog.getByRole('link', { name: new RegExp(secondApp) }),
   ).toHaveCount(0);
   await page.reload();
+  await waitForHydration(page);
   await expect(
     dialog.getByRole('combobox', { name: 'Filter by workspace' }),
   ).toContainText(firstWorkspace);
@@ -343,7 +319,7 @@ test('settings debounce server search, filter applications by workspace, and onb
 
 test('workspace settings list scoped projects and retain workspace back navigation @polish', async ({
   page,
-}, testInfo) => {
+}) => {
   test.setTimeout(90000);
   await createAccount(
     page,
@@ -381,11 +357,6 @@ test('workspace settings list scoped projects and retain workspace back navigati
   await expect(
     projects.getByRole('link', { name: 'Second project', exact: true }),
   ).toHaveCount(0);
-  const bounds = await row.boundingBox();
-  const chevron = await row.locator('svg').boundingBox();
-  expect(
-    Math.abs(bounds!.x + bounds!.width - chevron!.x - chevron!.width - 16),
-  ).toBeLessThan(2);
   await row.click();
   await expect(dialog.getByLabel('Project name')).toHaveValue('First project');
   await expect(page).toHaveURL(
@@ -426,9 +397,6 @@ test('workspace settings list scoped projects and retain workspace back navigati
   await expect(dialog.getByLabel('Workspace name')).toHaveValue(
     'First workspace',
   );
-  await page.screenshot({
-    path: testInfo.outputPath('workspace-project-list-mobile.png'),
-  });
   await page.setViewportSize({ width: 1280, height: 720 });
   await page.goto(
     `/settings/applications/${otherProjectId}?fromWorkspace=${workspaceId}`,

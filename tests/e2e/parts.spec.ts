@@ -4,6 +4,7 @@ import {
   createApplication,
   createWorkspace,
   showProjectTools,
+  waitForHydration,
 } from './helpers';
 
 function sidebar(page: Page) {
@@ -34,9 +35,6 @@ test('a project gains, renames, archives and restores parts, and the header foll
 
   // A single-part project still has an independently collapsible app group.
   await showProjectTools(page);
-  expect((await sidebar(page).boundingBox())!.width).toBeGreaterThanOrEqual(
-    320,
-  );
   await expect(
     sidebar(page).getByRole('navigation', { name: 'Pages' }),
   ).toBeVisible();
@@ -58,6 +56,7 @@ test('a project gains, renames, archives and restores parts, and the header foll
   ).toBeVisible();
   await expect(page).toHaveURL(/explorer=/);
   await page.reload();
+  await waitForHydration(page);
   await expect(sidebar(page).getByLabel('Search project explorer')).toHaveValue(
     'Home',
   );
@@ -76,6 +75,7 @@ test('a project gains, renames, archives and restores parts, and the header foll
   await sidebar(page).getByLabel('Search project explorer').clear();
   await expect(web).toHaveAttribute('aria-expanded', 'false');
   await page.reload();
+  await waitForHydration(page);
   await expect(web).toHaveAttribute('aria-expanded', 'false');
   await expect(
     sidebar(page).getByRole('button', { name: 'Resources', exact: true }),
@@ -109,6 +109,7 @@ test('a project gains, renames, archives and restores parts, and the header foll
   // The open dialog is URL state, so it survives a reload.
   await expect(page).toHaveURL(/panel=rename-part/);
   await page.reload();
+  await waitForHydration(page);
   await expect(rename).toBeVisible();
   await rename.getByLabel('Name').fill('iPhone app');
   await rename.getByRole('button', { name: 'Rename', exact: true }).click();

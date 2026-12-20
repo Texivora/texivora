@@ -7,6 +7,7 @@ import {
   freePage,
   pageWidth,
   placeElement,
+  waitForHydration,
 } from './helpers';
 
 async function center(locator: Locator) {
@@ -163,6 +164,7 @@ test('adds and edits text in place, aligns, pins and switches frames', async ({
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await dismissPublishOffer(page);
   await page.reload();
+  await waitForHydration(page);
   await expect.poll(() => pageWidth(root)).toBe(393);
   await expect(text).toHaveText('Hi');
 });

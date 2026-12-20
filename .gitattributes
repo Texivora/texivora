@@ -1,1 +1,2 @@
-.githooks/* text eol=lf
+# Every checkout uses LF, as CI does, so checks agree on every machine.
+* text=auto eol=lf

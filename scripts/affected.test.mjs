@@ -11,6 +11,7 @@ import {
   isStackedLayer,
   resolveAffected,
   reusesTestedMerge,
+  testedApps,
 } from './affected.mjs';
 
 const workspace = [
@@ -394,13 +395,16 @@ test('a merge reuses browser tests only for the exact tested PR head', () => {
     headTree: 'tree-a',
     needed: ['studio'],
     tested: ['studio', 'website'],
-    browserTests: ['failure', 'success'],
   };
 
   assert.equal(reusesTestedMerge(merge), true);
-  // An earlier failure left main needing a project this PR never ran.
+  // Main still needs an app this PR never ran.
   assert.equal(
-    reusesTestedMerge({ ...merge, needed: ['studio'], tested: ['website'] }),
+    reusesTestedMerge({
+      ...merge,
+      needed: ['studio', 'website'],
+      tested: ['studio'],
+    }),
     false,
   );
   assert.equal(reusesTestedMerge({ ...merge, tested: [] }), false);
@@ -408,10 +412,30 @@ test('a merge reuses browser tests only for the exact tested PR head', () => {
   assert.equal(reusesTestedMerge({ ...merge, headTree: 'tree-b' }), false);
   // A direct push or squash merge has one parent.
   assert.equal(reusesTestedMerge({ ...merge, parents: ['pr-head'] }), false);
-  // A skipped, failed or missing browser run proves nothing.
-  assert.equal(
-    reusesTestedMerge({ ...merge, browserTests: ['skipped', 'failure'] }),
-    false,
+});
+
+test('only successful browser checks count, for the apps they name', () => {
+  assert.deepEqual(
+    testedApps([
+      { name: 'Browser tests (studio)', conclusion: 'failure' },
+      { name: 'Browser tests (studio)', conclusion: 'success' },
+      { name: 'Browser tests (website)', conclusion: 'skipped' },
+      { name: 'CI passed', conclusion: 'success' },
+    ]),
+    ['studio'],
   );
-  assert.equal(reusesTestedMerge({ ...merge, browserTests: [] }), false);
+  assert.deepEqual(
+    testedApps([
+      { name: 'Browser tests (studio, website)', conclusion: 'success' },
+    ]),
+    ['studio', 'website'],
+  );
+  // A check that does not name its apps proves nothing.
+  assert.deepEqual(
+    testedApps([
+      { name: 'Browser tests', conclusion: 'success' },
+      { name: 'Browser tests ()', conclusion: 'success' },
+    ]),
+    [],
+  );
 });
