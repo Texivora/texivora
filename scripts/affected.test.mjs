@@ -26,6 +26,11 @@ const workspace = [
     dependencies: ['@texivora/ui'],
   },
   {
+    directory: 'apps/sites',
+    name: '@texivora/sites',
+    dependencies: ['@texivora/database'],
+  },
+  {
     directory: 'packages/database',
     name: '@texivora/database',
     dependencies: [],
@@ -53,9 +58,9 @@ const cases = [
   [
     'package used by one app',
     ['packages/database/src/schema.ts'],
-    ['@texivora/studio', '@texivora/database'],
+    ['@texivora/studio', '@texivora/sites', '@texivora/database'],
     ['studio'],
-    ['studio'],
+    ['studio', 'sites'],
   ],
   [
     'package used by both apps',
@@ -79,14 +84,14 @@ const cases = [
     ['pnpm-lock.yaml'],
     all,
     ['studio', 'website'],
-    ['studio', 'website'],
+    ['studio', 'sites', 'website'],
   ],
   [
     'unknown base',
     undefined,
     all,
     ['studio', 'website'],
-    ['studio', 'website'],
+    ['studio', 'sites', 'website'],
   ],
 ];
 

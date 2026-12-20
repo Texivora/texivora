@@ -5,6 +5,8 @@ const checks = {
     ['https://studio.texivora.com/api/auth/get-session', 200],
     ['https://studio.texivora.com/applications', 307],
   ],
+  // No site can have this address: new ones are at most 52 characters.
+  sites: [[`https://${'smoke-check-'.padEnd(60, 'x')}.texivora.app/`, 404]],
   website: [
     ['https://texivora.com/', 200],
     ['https://texivora.com/api/auth/get-session', 404],
@@ -13,7 +15,7 @@ const checks = {
 const app = checks[process.argv[2]];
 
 if (!app) {
-  throw new Error('Usage: smoke.mjs <studio|website>');
+  throw new Error('Usage: smoke.mjs <studio|sites|website>');
 }
 
 async function readStatus(url) {

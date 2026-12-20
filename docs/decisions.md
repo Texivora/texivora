@@ -1,5 +1,9 @@
 # Decision register
 
+## 2026-12-20 — CI deploys the sites Worker
+
+The sites Worker was deployed by hand, so a merged change to how sites are served could sit undeployed. CI now deploys it like Studio and the website, whenever a change reaches it since its `deployed/sites` tag. It goes after Studio, whose deploy applies migrations, and applies any pending ones itself first, so it never reads release tables that are not there yet. Its smoke test asks for an address no site can have and expects the platform 404. It has no browser tests of its own.
+
 ## 2026-12-20 — A release is rendered again in place when its live data changes
 
 Publishing now draws pages with their data: lists repeat their component once for each row, linked values are written into the elements, and each element shows the state its data puts it in. Queries read only the published values of the project's live items, through a statement that is separate from the one previews use, so drafts and development items cannot reach a page.

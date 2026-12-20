@@ -163,7 +163,8 @@ jobs:
       contents: write
     strategy:
       fail-fast: false
-      # Studio first, so Website never links to a page that does not exist yet.
+      # Studio first, so its migrations apply before the sites Worker reads
+      # them and Website never links to a page that does not exist yet.
       max-parallel: 1
       matrix:
         app: ${{ fromJSON(needs.affected.outputs.deploy) }}
