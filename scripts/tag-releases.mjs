@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import { setTimeout } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 
 export function readProjects(root = new URL('../', import.meta.url)) {
@@ -13,10 +14,28 @@ export function readProjects(root = new URL('../', import.meta.url)) {
           const manifest = JSON.parse(
             readFileSync(new URL(`${directory}/package.json`, root), 'utf8'),
           );
+          const changelog = new URL(`${directory}/CHANGELOG.md`, root);
 
-          return { directory, ...manifest };
+          return {
+            directory,
+            changelog: existsSync(changelog)
+              ? readFileSync(changelog, 'utf8')
+              : '',
+            ...manifest,
+          };
         }),
     );
+}
+
+// The versions above the newest known one in a changelog, oldest first. One
+// release can hold several, because each changeset gets its own version.
+export function versionsSince(changelog, isKnown) {
+  const versions = [...changelog.matchAll(/^## (\d+\.\d+\.\d+)\r?$/gm)].map(
+    ([, version]) => version,
+  );
+  const known = versions.findIndex(isKnown);
+
+  return versions.slice(0, known === -1 ? undefined : known).reverse();
 }
 
 export function planReleaseTags(projects, existingTags) {
@@ -26,10 +45,19 @@ export function planReleaseTags(projects, existingTags) {
     );
   }
 
+  const existing = new Set(existingTags);
+
   return projects
     .filter((project) => project.version !== '0.0.0')
-    .map((project) => `${project.name}@${project.version}`)
-    .filter((tag) => !existingTags.includes(tag));
+    .flatMap((project) =>
+      versionsSince(project.changelog, (version) =>
+        existing.has(`${project.name}@${version}`),
+      ).map((version) => ({
+        project,
+        version,
+        tag: `${project.name}@${version}`,
+      })),
+    );
 }
 
 // The notes of one version, from the changelog that Changesets generated.
@@ -50,8 +78,29 @@ export function readReleaseNotes(changelog, version) {
     .trim();
 }
 
+// The notes of every version released since `previous`, newest first, or of the
+// current version when there is no newer one. Several versions are listed first,
+// so cutting long notes short never hides one.
+export function readNotesSince({ name, version, changelog }, previous) {
+  const added = previous
+    ? versionsSince(changelog, (item) => item === previous).reverse()
+    : [];
+
+  const notes = (added.length > 0 ? added : [version]).map((item) => {
+    const text = readReleaseNotes(changelog, item);
+
+    return `**${name}@${item}**\n${text || 'No release notes recorded.'}`;
+  });
+
+  if (added.length > 1) {
+    notes.unshift(`${added.length} new versions: ${added.join(', ')}`);
+  }
+
+  return notes.join('\n\n');
+}
+
 // Runs apart from tagging, so a release that failed is retried by the next run.
-function publishReleases(projects) {
+async function publishReleases(projects) {
   const published = execFileSync(
     'gh',
     [
@@ -66,15 +115,11 @@ function publishReleases(projects) {
     .trim()
     .split('\n');
 
-  for (const tag of planReleaseTags(projects, published)) {
-    const project = projects.find(({ name, version }) => {
-      return tag === `${name}@${version}`;
-    });
-    const changelog = new URL(
-      `../${project.directory}/CHANGELOG.md`,
-      import.meta.url,
-    );
-
+  // Oldest first, so a run that stops halfway is continued by the next one.
+  for (const { project, version, tag } of planReleaseTags(
+    projects,
+    published,
+  )) {
     execFileSync(
       'gh',
       [
@@ -89,17 +134,16 @@ function publishReleases(projects) {
         `--latest=${project.name === '@texivora/studio'}`,
       ],
       {
-        input: readReleaseNotes(
-          readFileSync(changelog, 'utf8'),
-          project.version,
-        ),
+        input: readReleaseNotes(project.changelog, version),
         stdio: ['pipe', 'inherit', 'inherit'],
       },
     );
+    // GitHub limits how fast releases can be created.
+    await setTimeout(1000);
   }
 }
 
-function main() {
+async function main() {
   const projects = readProjects();
   const existing = execFileSync('git', ['ls-remote', '--tags', 'origin'], {
     encoding: 'utf8',
@@ -111,24 +155,29 @@ function main() {
   const localTags = execFileSync('git', ['tag', '--list'], { encoding: 'utf8' })
     .trim()
     .split('\n');
-  const tags = planReleaseTags(projects, existing);
+  const tags = planReleaseTags(projects, existing).map(({ tag }) => tag);
 
   for (const tag of tags) {
     if (!localTags.includes(tag)) {
       execFileSync('git', ['tag', tag], { stdio: 'inherit' });
     }
-
-    execFileSync('git', ['push', 'origin', `refs/tags/${tag}`], {
-      stdio: 'inherit',
-    });
   }
 
-  publishReleases(projects);
+  if (tags.length > 0) {
+    // All or none, so a version is never skipped by a later run.
+    execFileSync(
+      'git',
+      ['push', '--atomic', 'origin', ...tags.map((tag) => `refs/tags/${tag}`)],
+      { stdio: 'inherit' },
+    );
+  }
+
+  await publishReleases(projects);
 }
 
 if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
-  main();
+  await main();
 }

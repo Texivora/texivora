@@ -24,7 +24,7 @@
     "prepare": "node scripts/setup-git-hooks.mjs",
     "changeset": "changeset",
     "changeset:check": "node scripts/check-changesets.mjs",
-    "version:packages": "changeset version && node scripts/format-changelogs.mjs && tsx apps/studio/scripts/release-notes.ts && pnpm install --lockfile-only --ignore-scripts",
+    "version:packages": "node scripts/version-packages.mjs && node scripts/format-changelogs.mjs && tsx apps/studio/scripts/release-notes.ts && pnpm install --lockfile-only --ignore-scripts",
     "release:tag": "node scripts/tag-releases.mjs"
   },
   "devDependencies": {

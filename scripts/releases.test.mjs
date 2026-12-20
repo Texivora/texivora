@@ -16,9 +16,11 @@ import { checkCoverage } from './check-changesets.mjs';
 import { formatChangelogs } from './format-changelogs.mjs';
 import {
   planReleaseTags,
+  readNotesSince,
   readProjects,
   readReleaseNotes,
 } from './tag-releases.mjs';
+import { orderChangesets, versionPackages } from './version-packages.mjs';
 
 test('discovers plugin packages for release coverage and tags', () => {
   assert.ok(
@@ -35,18 +37,21 @@ const projects = [
     name: '@texivora/studio',
     directory: 'apps/studio',
     version: '0.1.0',
+    changelog: '## 0.1.0\n',
     private: true,
   },
   {
     name: '@texivora/website',
     directory: 'apps/website',
     version: '0.2.0',
+    changelog: '## 0.2.0\n\n## 0.1.1\n\n## 0.1.0\n',
     private: true,
   },
   {
     name: '@texivora/ui',
     directory: 'packages/ui',
     version: '0.1.0',
+    changelog: '## 0.1.0\n',
     private: true,
   },
 ];
@@ -90,10 +95,18 @@ test('checks each changed project and allows an explicit no-release changeset', 
 });
 
 test('plans independent, immutable tags and refuses public publishing', () => {
-  assert.deepEqual(planReleaseTags(projects, ['@texivora/studio@0.1.0']), [
-    '@texivora/website@0.2.0',
-    '@texivora/ui@0.1.0',
-  ]);
+  assert.deepEqual(
+    planReleaseTags(projects, [
+      '@texivora/studio@0.1.0',
+      '@texivora/website@0.1.0',
+    ]).map(({ tag }) => tag),
+    // Every version since the last tag, oldest first.
+    [
+      '@texivora/website@0.1.1',
+      '@texivora/website@0.2.0',
+      '@texivora/ui@0.1.0',
+    ],
+  );
   assert.deepEqual(
     planReleaseTags([{ ...projects[0], version: '0.0.0' }], []),
     [],
@@ -111,6 +124,30 @@ test('release notes hold one version only', () => {
   assert.equal(readReleaseNotes(changelog, '0.10.0'), '- Newer');
   assert.equal(readReleaseNotes(changelog, '0.1.0'), '### Minor\n\n- First');
   assert.equal(readReleaseNotes(changelog, '9.0.0'), '');
+});
+
+test('deploy notes list every version added since the previous one', () => {
+  const project = {
+    name: 'studio',
+    version: '0.3.0',
+    changelog: '## 0.3.0\n\n- C\n\n## 0.2.0\n\n- B\n\n## 0.1.0\n\n- A\n',
+  };
+
+  assert.equal(
+    readNotesSince(project, '0.1.0'),
+    '2 new versions: 0.3.0, 0.2.0\n\n**studio@0.3.0**\n- C\n\n**studio@0.2.0**\n- B',
+  );
+  assert.equal(readNotesSince(project, '0.3.0'), '**studio@0.3.0**\n- C');
+});
+
+test('changesets are applied in commit order, uncommitted ones last', () => {
+  assert.deepEqual(
+    orderChangesets(
+      ['a.md', 'b.md', 'new.md', 'c.md'],
+      ['c.md', 'a.md', 'b.md'],
+    ),
+    ['c.md', 'a.md', 'b.md', 'new.md'],
+  );
 });
 
 test('Changesets versions private apps independently, generates changelogs and consumes entries', () => {
@@ -168,6 +205,10 @@ test('Changesets versions private apps independently, generates changelogs and c
       '---\n"@texivora/ui": patch\n---\n\nFix keyboard hints.\n',
     );
     write('.changeset/tooling.md', '---\n{}\n\n---\n\n\n');
+    write(
+      '.changeset/another-feature.md',
+      '---\n"@texivora/studio": minor\n---\n\nAdd a second feature.\n',
+    );
     execFileSync('git', ['init', '--initial-branch=main'], {
       cwd: directory,
       stdio: 'pipe',
@@ -188,11 +229,7 @@ test('Changesets versions private apps independently, generates changelogs and c
       ],
       { cwd: directory, stdio: 'pipe' },
     );
-    execFileSync(
-      process.execPath,
-      [fileURLToPath(import.meta.resolve('@changesets/cli/bin.js')), 'version'],
-      { cwd: directory, stdio: 'pipe' },
-    );
+    versionPackages(directory);
 
     const changelog = join(directory, 'apps/studio/CHANGELOG.md');
     const biome = fileURLToPath(
@@ -215,7 +252,10 @@ test('Changesets versions private apps independently, generates changelogs and c
       return JSON.parse(readFileSync(join(directory, path), 'utf8'));
     }
 
-    assert.equal(manifest('apps/studio/package.json').version, '0.2.0');
+    // Two minor changes make two minor versions, each with its own notes.
+    assert.match(manifest('apps/studio/package.json').version, /^0\.3\./);
+    assert.match(readReleaseNotes(formatted, '0.2.0'), /Add a second feature/);
+    assert.match(readReleaseNotes(formatted, '0.3.0'), /Add feedback capture/);
     assert.equal(manifest('apps/website/package.json').version, '0.2.0');
     assert.equal(manifest('packages/ui/package.json').version, '0.1.1');
     assert.equal(manifest('package.json').version, '0.0.0');

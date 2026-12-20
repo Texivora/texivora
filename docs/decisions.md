@@ -1,5 +1,11 @@
 # Decision register
 
+## 2026-12-20 — Every changeset gets its own version
+
+Changesets gives a package one bump for everything pending, by the largest change. After `main` had been failing for days, 22 features would have become a single Studio 0.18.0, so the version log no longer said what came when. `pnpm version:packages` now applies the pending changesets one at a time, in the order they were committed. Each gives the packages it names a version and a changelog section of their own, all in the one release PR. One release per changeset was rejected because each would need its own PR, CI run and deploy.
+
+Versions released together share a commit, so their tags point at the same one: a version records a change, not a separate deploy. Packages that depend on a changed package get a patch version each time, so they count up faster. Every version still gets a tag and a GitHub release, and the deploy message lists all versions the merge added.
+
 ## 2026-12-19 — A merge reuses its PR's browser run even when main was failing
 
 A merge to `main` reused its PR's browser run only on top of a validated `main`. Once one `main` run failed, `validated/main` stopped moving, so every later merge repeated all the browser tests on code that had just passed them, and one intermittent failure blocked deploys again. The merged tree being exactly the tested PR head is enough proof, whatever `main` did before, so the previous commit no longer has to be validated. The PR's run must instead have covered every app `main` still needs tested, which the check's name records, such as `Browser tests (studio, website)`. Squash merges and PRs behind `main` are still tested again.

@@ -4,6 +4,7 @@ import {
   openRouterSummary,
   pendingVersions,
   readChangelog,
+  retrySummary,
   updateReleaseNotes,
 } from '../scripts/release-notes';
 
@@ -105,4 +106,13 @@ describe('Studio release notes generation', () => {
 
     expect(warn).toHaveBeenCalledTimes(3);
   });
+});
+
+it('tries a failed summary once more', async () => {
+  const replies = [undefined, ['Added sharing']];
+  const summarize = retrySummary(async () => replies.shift(), 0);
+
+  expect(await summarize({ version: '0.2.0', entries: ['Sharing'] })).toEqual([
+    'Added sharing',
+  ]);
 });

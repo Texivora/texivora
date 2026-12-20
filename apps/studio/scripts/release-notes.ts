@@ -1,5 +1,6 @@
 import { execFileSync } from 'node:child_process';
 import { readFileSync, writeFileSync } from 'node:fs';
+import { setTimeout } from 'node:timers/promises';
 import { fileURLToPath, pathToFileURL } from 'node:url';
 import { z } from 'zod';
 import {
@@ -174,16 +175,33 @@ export async function updateReleaseNotes({
   );
 }
 
+/** Tries a failed summary once more, after a wait that outlasts rate limits. */
+export function retrySummary(summarize: Summarize, wait = 30_000): Summarize {
+  return async (version) => {
+    const changes = await summarize(version);
+
+    if (changes) {
+      return changes;
+    }
+
+    await setTimeout(wait);
+
+    return summarize(version);
+  };
+}
+
 async function main() {
   const root = new URL('../', import.meta.url);
   const notesFile = fileURLToPath(new URL('release-notes.json', root));
+  const apiKey = process.env.OPENROUTER_API_KEY;
+  const summarize = openRouterSummary({
+    apiKey,
+    model: process.env.OPENROUTER_MODEL || undefined,
+  });
   const next = await updateReleaseNotes({
     changelog: readFileSync(new URL('CHANGELOG.md', root), 'utf8'),
     notes: releaseNotes.parse(JSON.parse(readFileSync(notesFile, 'utf8'))),
-    summarize: openRouterSummary({
-      apiKey: process.env.OPENROUTER_API_KEY,
-      model: process.env.OPENROUTER_MODEL || undefined,
-    }),
+    summarize: apiKey ? retrySummary(summarize) : summarize,
     // A GitHub Actions annotation, shown on the release run.
     warn: (message) => console.log(`::warning::${message}`),
   });
