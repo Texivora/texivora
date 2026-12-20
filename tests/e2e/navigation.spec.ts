@@ -133,6 +133,8 @@ test('loader data is rendered on the server, hydrates once, and is cleared betwe
   // The new project opened its own tab, whose label loads its data. Start
   // from the workspace alone so only its own loader data is checked.
   await page.evaluate(() => sessionStorage.removeItem('texivora-studio-tabs'));
+  // Leave first, so a late request of the page before is not counted.
+  await page.goto('about:blank');
   const hydrationRequests: string[] = [];
   page.on('request', (request) => {
     if (
@@ -162,10 +164,12 @@ test('loader data is rendered on the server, hydrates once, and is cleared betwe
   );
   await page.keyboard.press('Escape');
   await page.goto(workspaceUrl);
+  await waitForHydration(page);
   await expect(
     page.getByRole('heading', { name: 'Workspace unavailable' }),
   ).toBeVisible();
   await page.goto(applicationUrl);
+  await waitForHydration(page);
   await expect(
     page.getByRole('heading', { name: 'Project unavailable' }),
   ).toBeVisible();
@@ -242,6 +246,7 @@ test('dialogs become drawers on phones and keep their actions on screen @polish'
     ],
   ] as const) {
     await page.goto(path);
+    await waitForHydration(page);
     const drawer = page.locator('[data-vaul-drawer]');
     await expect(drawer).toBeVisible();
     await expect(page.locator('[data-slot="dialog-content"]')).toHaveCount(0);
@@ -254,6 +259,7 @@ test('dialogs become drawers on phones and keep their actions on screen @polish'
   await page.goto(
     `${workspaceUrl}?panel=create-project&start=web-app-with-backend&creationStep=details`,
   );
+  await waitForHydration(page);
   await expect(page.locator('[data-slot="dialog-content"]')).toBeVisible();
   await expect(page.locator('[data-vaul-drawer]')).toHaveCount(0);
 });

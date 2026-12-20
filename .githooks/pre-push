@@ -1,0 +1,11 @@
+#!/bin/sh
+# A changeset covers a whole PR, so it is checked here rather than per commit.
+set -e
+branch=$(git rev-parse --abbrev-ref HEAD)
+
+case "$branch" in
+  main | HEAD | changeset-release/main) exit 0 ;;
+esac
+
+# Git already sends its own hook input here; nothing below reads it.
+pnpm changeset:check </dev/null

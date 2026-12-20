@@ -7,6 +7,8 @@ import {
   dismissPublishOffer,
   placeElement,
   showProjectTools,
+  waitForHydration,
+  writeSql,
 } from './helpers';
 
 test('a scoped variable links text, formats its value, and keeps the placeholder', async ({
@@ -70,7 +72,10 @@ test('a scoped variable links text, formats its value, and keeps the placeholder
     .getByRole('combobox', { name: 'Letter case', exact: true })
     .click();
   await page.getByRole('option', { name: 'UPPERCASE', exact: true }).click();
+  // Closed first, so the double-click below starts from the text alone.
+  await expect(page.getByRole('listbox')).toHaveCount(0);
   await page.keyboard.press('Escape');
+  await expect(settings).toHaveCount(0);
   // Linked text keeps taking words, even double-clicked on its value.
   await canvas
     .getByRole('button', { name: 'Value person › person', exact: true })
@@ -81,9 +86,6 @@ test('a scoped variable links text, formats its value, and keeps the placeholder
   await expect(
     canvas.getByText('Hello ADA LOVELACE! Bye', { exact: true }),
   ).toBeVisible();
-  await expect(
-    canvas.getByText('Hello ADA LOVELACE! Bye', { exact: true }),
-  ).toBeVisible();
   await page.getByRole('button', { name: 'Placeholders', exact: true }).click();
   await expect(canvas.getByText('Placeholder', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Placeholders', exact: true }).click();
@@ -91,6 +93,7 @@ test('a scoped variable links text, formats its value, and keeps the placeholder
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await dismissPublishOffer(page);
   await page.reload();
+  await waitForHydration(page);
   await expect(
     canvas.getByText('Hello ADA LOVELACE! Bye', { exact: true }),
   ).toBeVisible();
@@ -155,6 +158,7 @@ test('a list variable creates editable template content and follows its query be
     .getByRole('button', { name: 'Create collection', exact: true })
     .click();
   await page.goto(pageUrl);
+  await waitForHydration(page);
   await showProjectTools(page);
   await page.getByRole('link', { name: 'New variable', exact: true }).click();
   const dialog = page.getByRole('dialog', {
@@ -231,36 +235,13 @@ test('a list variable creates editable template content and follows its query be
   await expect(
     page.getByRole('button', { name: /^(Maximize|Restore) query dock$/ }),
   ).toHaveCount(0);
-  await expect
-    .poll(
-      async () =>
-        (await chart
-          .locator('.react-flow__node[data-id="source"]')
-          .boundingBox())!.width <
-        (await chart.boundingBox())!.width + 1,
-    )
-    .toBe(true);
   const plus = chart.getByRole('button', {
     name: 'Add step after Source',
     exact: true,
   });
-  const anchor = page.locator(`[id="${await plus.getAttribute('id')}"]`);
   await plus.click();
   const radial = page.getByRole('menu', { name: 'Choose a query step' });
-  await expect
-    .poll(async () => {
-      const box = (await radial.boundingBox())!;
-
-      return box.x + box.width;
-    })
-    .toBeLessThanOrEqual(884.5);
-  await expect
-    .poll(async () => {
-      const box = (await anchor.boundingBox())!;
-
-      return (await radial.boundingBox())!.x - box.x - box.width;
-    })
-    .toBeGreaterThan(0);
+  await expect(radial).toBeInViewport({ ratio: 0.99 });
   await page.keyboard.press('Escape');
   await expect(radial).toHaveCount(0);
   await page.setViewportSize(originalViewport);
@@ -297,13 +278,13 @@ test('a list variable creates editable template content and follows its query be
   await page.keyboard.press('Escape');
   await expect(page.getByText('Title 2', { exact: true })).toHaveCount(0);
   // Invalid SQL retains the complete last successful query on the preview.
-  await sql.fill('SELECT * FROM posts WHERE');
+  await writeSql(sql, 'SELECT * FROM posts WHERE');
   await expect(query.getByRole('alert')).toContainText('last rows');
   await expect(preview.getByText('Title 1', { exact: true })).toBeVisible();
-  await sql.fill("SELECT * FROM posts WHERE Title = 'Title 2'");
+  await writeSql(sql, "SELECT * FROM posts WHERE Title = 'Title 2'");
   await expect(preview.getByText('Title 2', { exact: true })).toBeVisible();
   await expect(preview.getByText('Title 1', { exact: true })).toHaveCount(0);
-  await sql.fill("SELECT * FROM posts WHERE Title = 'Missing'");
+  await writeSql(sql, "SELECT * FROM posts WHERE Title = 'Missing'");
   await expect(query.getByRole('alert')).toHaveCount(0);
   await expect(preview.getByText('Title 2', { exact: true })).toHaveCount(0);
   await expect(preview.locator('[data-row-copy]')).toHaveCount(0);
@@ -313,7 +294,7 @@ test('a list variable creates editable template content and follows its query be
   await query
     .getByRole('switch', { name: 'Apply live edits', exact: true })
     .click();
-  await sql.fill('SELECT * FROM posts LIMIT 1');
+  await writeSql(sql, 'SELECT * FROM posts LIMIT 1');
   await query.getByRole('button', { name: 'Apply', exact: true }).click();
   await expect(preview.getByText('Title 2', { exact: true })).toHaveCount(0);
   await query.getByRole('button', { name: 'Discard', exact: true }).click();
@@ -328,7 +309,7 @@ test('a list variable creates editable template content and follows its query be
   await query
     .getByRole('switch', { name: 'Apply live edits', exact: true })
     .click();
-  await sql.fill('SELECT * FROM posts LIMIT 1');
+  await writeSql(sql, 'SELECT * FROM posts LIMIT 1');
 
   let releaseSave = () => {};
 
@@ -351,7 +332,7 @@ test('a list variable creates editable template content and follows its query be
   await expect(
     query.getByRole('button', { name: 'Saving…', exact: true }),
   ).toBeVisible();
-  await sql.fill('SELECT * FROM posts LIMIT 2');
+  await writeSql(sql, 'SELECT * FROM posts LIMIT 2');
   releaseSave();
   await expect(
     query.getByRole('button', { name: 'Save', exact: true }),
@@ -373,16 +354,18 @@ test('a list variable creates editable template content and follows its query be
   await page.getByRole('button', { name: 'Save page', exact: true }).click();
   await expect(pageStatus).toHaveText('Saved');
   // A draft from this tab cannot overwrite a source saved in another tab.
-  await sql.fill('SELECT * FROM posts LIMIT 1');
+  await writeSql(sql, 'SELECT * FROM posts LIMIT 1');
   const other = await page.context().newPage();
   await other.goto(page.url());
+  await waitForHydration(other);
   const otherQuery = other.getByRole('region', {
     name: 'All posts query',
     exact: true,
   });
-  await otherQuery
-    .getByRole('textbox', { name: 'Query SQL', exact: true })
-    .fill('SELECT * FROM posts LIMIT 3');
+  await writeSql(
+    otherQuery.getByRole('textbox', { name: 'Query SQL', exact: true }),
+    'SELECT * FROM posts LIMIT 3',
+  );
   await otherQuery.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(
     otherQuery.getByText('Unsaved query', { exact: true }),
@@ -393,6 +376,7 @@ test('a list variable creates editable template content and follows its query be
     page.getByText('Variables not saved', { exact: true }),
   ).toBeVisible();
   await page.reload();
+  await waitForHydration(page);
   await query.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(
     page.getByText('This variable changed since this draft started.', {

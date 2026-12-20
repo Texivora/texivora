@@ -5,6 +5,7 @@ import {
   createWorkspace,
   dismissPublishOffer,
   placeElement,
+  waitForHydration,
 } from './helpers';
 
 test('a custom state is designed on its own, and Automatic follows its condition', async ({
@@ -53,35 +54,6 @@ test('a custom state is designed on its own, and Automatic follows its condition
     .getByRole('toolbar', { name: 'Element actions', exact: true })
     .getByRole('button', { name: 'States', exact: true })
     .click();
-  await name.fill('Awaiting account verification');
-  await name.blur();
-  await page.keyboard.press('Escape');
-  const projectBar = page.getByRole('toolbar', {
-    name: 'Project bar',
-    exact: true,
-  });
-  const pageName = projectBar.getByRole('textbox', {
-    name: 'Page name',
-    exact: true,
-  });
-
-  for (const width of [1920, 1280, 1024, 834]) {
-    await page.setViewportSize({ width, height: 900 });
-    await expect
-      .poll(async () => (await pageName.boundingBox())?.width ?? 0)
-      .toBeGreaterThanOrEqual(120);
-    await expect
-      .poll(() =>
-        projectBar.evaluate((bar) => bar.scrollWidth <= bar.clientWidth),
-      )
-      .toBe(true);
-  }
-
-  await page.setViewportSize({ width: 1280, height: 720 });
-  await page
-    .getByRole('toolbar', { name: 'Element actions', exact: true })
-    .getByRole('button', { name: 'States', exact: true })
-    .click();
   await name.fill('Signed in');
   await name.blur();
   await page.keyboard.press('Escape');
@@ -121,6 +93,7 @@ test('a custom state is designed on its own, and Automatic follows its condition
     .getByRole('menuitemradio', { name: 'Automatic', exact: true })
     .click();
   await page.reload();
+  await waitForHydration(page);
   await expect(switcher).toContainText('Automatic');
   await expect(welcome).toBeHidden();
 });

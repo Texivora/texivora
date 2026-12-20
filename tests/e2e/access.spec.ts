@@ -7,6 +7,7 @@ import {
   emailLink,
   pageAction,
   showProjectTools,
+  waitForHydration,
 } from './helpers';
 
 test('dedicated application routes enforce invitation scope, direct denial and revocation', async ({
@@ -21,6 +22,7 @@ test('dedicated application routes enforce invitation scope, direct denial and r
   const firstName = `Application ${suffix}`;
   const firstUrl = await createApplication(page, workspaceUrl, firstName);
   await page.reload();
+  await waitForHydration(page);
   await expect(
     page.getByRole('heading', { name: firstName, level: 1, exact: true }),
   ).toBeVisible();
@@ -92,6 +94,7 @@ test('dedicated application routes enforce invitation scope, direct denial and r
     'An application has been shared with you',
   );
   await clientPage.goto(invitationLink);
+  await waitForHydration(clientPage);
   await clientPage.getByRole('button', { name: 'Accept invitation' }).click();
   await expect(
     clientPage.getByRole('heading', { name: updatedName, exact: true }),
@@ -127,12 +130,15 @@ test('dedicated application routes enforce invitation scope, direct denial and r
   // An app's address sends them back to the project, without a word about
   // the editor they cannot open.
   await clientPage.goto(firstUrl.split('/pages/')[0]!);
+  await waitForHydration(clientPage);
   await expect(clientPage).not.toHaveURL(/\/apps\//);
   await clientPage.goto(firstUrl);
+  await waitForHydration(clientPage);
   await expect(clientPage).not.toHaveURL(/\/apps\//);
   await clientPage.goto(
     firstProjectUrl.replace('/projects/', '/settings/applications/'),
   );
+  await waitForHydration(clientPage);
   const clientSettings = clientPage.getByRole('dialog', {
     name: 'Settings',
     exact: true,
@@ -177,6 +183,7 @@ test('dedicated application routes enforce invitation scope, direct denial and r
     'You do not have access to this resource.',
   );
   await clientPage.goto(siblingUrl);
+  await waitForHydration(clientPage);
   await expect(
     clientPage.getByRole('heading', { name: 'Project unavailable' }),
   ).toBeVisible();
@@ -184,6 +191,7 @@ test('dedicated application routes enforce invitation scope, direct denial and r
     clientPage.getByRole('navigation', { name: 'Project navigation' }),
   ).not.toContainText(privateName);
   await clientPage.goto(workspaceUrl);
+  await waitForHydration(clientPage);
   await expect(
     clientPage.getByRole('heading', { name: 'Workspace unavailable' }),
   ).toBeVisible();
@@ -195,10 +203,12 @@ test('dedicated application routes enforce invitation scope, direct denial and r
     .click();
   await expect(page.getByRole('status')).toHaveText('Access revoked.');
   await clientPage.goto(firstUrl);
+  await waitForHydration(clientPage);
   await expect(
     clientPage.getByRole('heading', { name: 'Project unavailable' }),
   ).toBeVisible();
   await clientPage.goto(invitationLink);
+  await waitForHydration(clientPage);
   await expect(clientPage.getByRole('alert')).toContainText('already used');
   await expect(
     clientPage.getByRole('button', { name: 'Accept invitation' }),
@@ -222,6 +232,7 @@ test('an invited person opens the link, creates an account and accepts', async (
   const name = `Shared ${suffix}`;
   const applicationUrl = await createApplication(page, workspaceUrl, name);
   await page.goto(`${applicationUrl}?panel=sharing`);
+  await waitForHydration(page);
   await page.getByLabel('Invite by email').fill(email);
   await page.getByRole('button', { name: 'Send invitation' }).click();
   await expect(page.getByRole('status')).toHaveText(
@@ -235,10 +246,12 @@ test('an invited person opens the link, creates an account and accepts', async (
   expect(new URL(link).pathname).toMatch(/^\/invitations\/[0-9a-f-]{36}$/);
   expect(new URL(link).hash).toBe('');
   await page.goto(link);
+  await waitForHydration(page);
   await expect(page.getByText('a different email address')).toBeVisible();
   const context = await browser.newContext();
   const invited = await context.newPage();
   await invited.goto(link);
+  await waitForHydration(invited);
   await invited.getByRole('link', { name: 'Create account' }).click();
   await invited.getByRole('link', { name: 'Already have an account?' }).click();
   await invited.getByRole('link', { name: 'New here?' }).click();
@@ -268,6 +281,7 @@ test('a designer edits pages but not sharing, until the owner makes them a viewe
   const pageUrl = await createApplication(page, workspaceUrl, name);
   const projectUrl = pageUrl.split('/apps/')[0]!;
   await page.goto(`${projectUrl}?panel=sharing`);
+  await waitForHydration(page);
   await page.getByLabel('Invite by email').fill(email);
   await page.getByRole('combobox', { name: 'Invitation role' }).click();
   await page.getByRole('option', { name: /^Designer/ }).click();
@@ -286,6 +300,7 @@ test('a designer edits pages but not sharing, until the owner makes them a viewe
   const designer = await context.newPage();
   await createAccount(designer, email, 'Designer');
   await designer.goto(link);
+  await waitForHydration(designer);
   await designer.getByRole('button', { name: 'Accept invitation' }).click();
   await expect(
     designer.getByRole('heading', { name, exact: true, level: 1 }),
@@ -294,6 +309,7 @@ test('a designer edits pages but not sharing, until the owner makes them a viewe
   // A designer edits the page and can publish, but the project's actions,
   // sharing and parts stay with the owner.
   await designer.goto(pageUrl);
+  await waitForHydration(designer);
   await expect(
     designer.getByRole('form', { name: 'Page editor', exact: true }),
   ).toBeVisible({ timeout: 20000 });
@@ -308,10 +324,12 @@ test('a designer edits pages but not sharing, until the owner makes them a viewe
 
   // The owner lowers the role, and the designer loses the editor.
   await page.reload();
+  await waitForHydration(page);
   await page.getByRole('combobox', { name: `Role of ${email}` }).click();
   await page.getByRole('option', { name: /^Viewer/ }).click();
   await expect(page.getByRole('status')).toHaveText('Role changed.');
   await designer.goto(pageUrl.split('/pages/')[0]!);
+  await waitForHydration(designer);
   await expect(designer).not.toHaveURL(/\/apps\//);
   await context.close();
 });
@@ -334,6 +352,7 @@ test("an editor writes items and links them to the project's pages", async ({
 
   // The owner starts a Team members collection, whose Profile is a link.
   await page.goto(`${projectUrl}/data?fields=new`);
+  await waitForHydration(page);
   const dialog = page.getByRole('dialog', { name: 'New collection' });
   await dialog.getByRole('combobox', { name: 'Start from' }).click();
   await page.getByRole('option', { name: 'Team members' }).click();
@@ -341,6 +360,7 @@ test("an editor writes items and links them to the project's pages", async ({
   await expect(dialog).toHaveCount(0);
 
   await page.goto(`${projectUrl}?panel=sharing`);
+  await waitForHydration(page);
   await page.getByLabel('Invite by email').fill(email);
   await page.getByRole('combobox', { name: 'Invitation role' }).click();
   await page.getByRole('option', { name: /^Editor/ }).click();
@@ -356,6 +376,7 @@ test("an editor writes items and links them to the project's pages", async ({
   const editor = await context.newPage();
   await createAccount(editor, email, 'Editor');
   await editor.goto(link);
+  await waitForHydration(editor);
   await editor.getByRole('button', { name: 'Accept invitation' }).click();
   await expect(
     editor.getByRole('heading', { name: `Content ${suffix}`, level: 1 }),
@@ -364,6 +385,7 @@ test("an editor writes items and links them to the project's pages", async ({
   // An editor sees live data only, even when the URL asks for development
   // data.
   await editor.goto(`${projectUrl}/data?env=development`);
+  await waitForHydration(editor);
   const members = editor.getByRole('region', { name: 'Team members' });
   await expect(members.getByText(/^No items yet/)).toBeVisible();
   await expect(
@@ -373,6 +395,7 @@ test("an editor writes items and links them to the project's pages", async ({
   // Queries are for designers, and an editor sees no sign of them, even when
   // the URL asks for the query dock.
   await editor.goto(`${projectUrl}/data?queryDock=open`);
+  await waitForHydration(editor);
   await expect(members.getByText(/^No items yet/)).toBeVisible();
   await expect(
     editor.getByRole('region', { name: 'Query workbench' }),
@@ -383,6 +406,7 @@ test("an editor writes items and links them to the project's pages", async ({
   // An editor cannot open the page editor, but lists the project's pages to
   // link an item to one.
   await editor.goto(`${projectUrl}/data`);
+  await waitForHydration(editor);
   await members.getByRole('link', { name: 'New item' }).click();
   let item = editor.getByRole('complementary', {
     name: 'New Team members item',
@@ -409,6 +433,7 @@ test("an editor writes items and links them to the project's pages", async ({
   await expect(item.getByText('Draft', { exact: true })).toBeVisible();
 
   await editor.reload();
+  await waitForHydration(editor);
   await expect(
     editor
       .getByRole('complementary', { name: 'Ada' })

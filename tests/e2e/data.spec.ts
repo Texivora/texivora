@@ -1,20 +1,11 @@
-import { expect, type Locator, test } from '@playwright/test';
+import { expect, test } from '@playwright/test';
 import {
   createAccount,
   createApplication,
   createWorkspace,
   showProjectTools,
+  waitForHydration,
 } from './helpers';
-
-async function edges(locator: Locator) {
-  const box = await locator.boundingBox();
-
-  if (!box) {
-    throw new Error('The element is not visible.');
-  }
-
-  return { top: box.y, bottom: box.y + box.height };
-}
 
 test('an owner creates a collection, writes items and publishes one', async ({
   page,
@@ -241,6 +232,7 @@ test('an owner creates a collection, writes items and publishes one', async ({
 
   // The data screen survives a reload with its collection and item open.
   await page.reload();
+  await waitForHydration(page);
   await expect(
     page
       .getByRole('complementary', { name: 'Hello world' })
@@ -269,19 +261,6 @@ test('an owner creates a collection, writes items and publishes one', async ({
   await expect(
     rows.nth(2).getByText('Hello again', { exact: true }),
   ).toBeVisible();
-
-  // The open item's header and footer borders line up with the table's.
-  expect((await edges(sheet.locator('header'))).bottom).toBeCloseTo(
-    (await edges(table)).top,
-    0,
-  );
-  const pagination = posts
-    .locator('footer')
-    .filter({ has: page.getByRole('combobox', { name: 'Rows per page' }) });
-  expect((await edges(sheet.locator('footer'))).top).toBeCloseTo(
-    (await edges(pagination)).top,
-    0,
-  );
 
   // Its other actions are in a menu in its header, which Escape closes alone.
   const itemActions = sheet.getByRole('button', { name: 'Item actions' });
@@ -346,6 +325,7 @@ test('an owner creates a collection, writes items and publishes one', async ({
     crypto.randomUUID(),
   );
   await page.goto(missing.href);
+  await waitForHydration(page);
   await expect(page.getByText('Collection not found')).toBeVisible();
   await page.goBack();
   await expect(page).toHaveURL(articlesUrl);

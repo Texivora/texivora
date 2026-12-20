@@ -13,7 +13,7 @@ import {
 
 test('application pages edit, reorder, reload and preserve data across profiles', async ({
   page,
-}, testInfo) => {
+}) => {
   test.setTimeout(90000);
   await createAccount(
     page,
@@ -73,7 +73,6 @@ test('application pages edit, reorder, reload and preserve data across profiles'
   await expect(canvas.getByText('Get started', { exact: true })).toHaveCount(0);
   await page.getByRole('button', { name: 'Save page', exact: true }).click();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
-  await page.screenshot({ path: testInfo.outputPath('page-editor.png') });
   await expect(
     canvas.getByRole('heading', { name: 'Welcome to our app' }),
   ).toBeVisible();
@@ -85,7 +84,7 @@ test('application pages edit, reorder, reload and preserve data across profiles'
 test('page drafts survive settings and reject stale saves from another tab', async ({
   page,
   browser,
-}, testInfo) => {
+}) => {
   test.setTimeout(90000);
   await createAccount(
     page,
@@ -190,7 +189,4 @@ test('page drafts survive settings and reject stale saves from another tab', asy
   await expect(
     page.getByRole('main', { name: 'Builder unavailable on mobile' }),
   ).toBeVisible();
-  await page.screenshot({
-    path: testInfo.outputPath('page-editor-mobile.png'),
-  });
 });

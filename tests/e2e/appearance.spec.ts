@@ -10,7 +10,7 @@ import {
 test('appearance defaults to circular, updates every app icon, and syncs after a new login @polish', async ({
   page,
   browser,
-}, testInfo) => {
+}) => {
   test.setTimeout(90000);
   const email = `appearance-${crypto.randomUUID()}@example.test`;
   await createAccount(page, email, 'Appearance owner');
@@ -27,9 +27,6 @@ test('appearance defaults to circular, updates every app icon, and syncs after a
   await expect(dialog.locator('[data-slot=settings-section]')).toHaveCount(4);
   await expect(dialog.locator('[data-slot=settings-group]')).toHaveCount(4);
   await expect(dialog.locator('[data-slot=settings-row]')).toHaveCount(4);
-  await dialog.screenshot({
-    path: testInfo.outputPath('appearance-settings.png'),
-  });
   await expect(
     dialog.getByRole('combobox', { name: 'Icon shape' }),
   ).toContainText('Circular');
@@ -63,6 +60,7 @@ test('appearance defaults to circular, updates every app icon, and syncs after a
   await page.keyboard.press('Enter');
   await expect(dialog.getByRole('status')).toHaveText('Appearance saved.');
   await page.goto('/settings/applications');
+  await waitForHydration(page);
   await expect(dialog.locator('[data-icon-shape="square"]')).toHaveCount(1);
   await expect(dialog.locator('[data-icon-shape="square"]')).toHaveCSS(
     'border-radius',
@@ -101,6 +99,7 @@ test('appearance defaults to circular, updates every app icon, and syncs after a
     await device.getByRole('link', { name: 'Back', exact: true }).click();
     await expect(device).toHaveURL(/\/settings$/);
     await page.reload();
+    await waitForHydration(page);
     await expect(dialog.locator('[data-icon-shape="circle"]')).toHaveCount(1);
   } finally {
     await other.close();

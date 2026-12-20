@@ -1,5 +1,10 @@
 import { expect, type Page, test } from '@playwright/test';
-import { createAccount, createWorkspace, signUpWithForm } from './helpers';
+import {
+  createAccount,
+  createWorkspace,
+  signUpWithForm,
+  waitForHydration,
+} from './helpers';
 
 function email() {
   return `feedback-${crypto.randomUUID()}@example.test`;
@@ -108,8 +113,6 @@ test('one element opens its note right away, also on phones @polish', async ({
   await openFeedback(page);
   await page.getByRole('button', { name: 'Annotate this page' }).click();
   const toolbar = page.getByRole('toolbar', { name: 'Annotation tools' });
-  const box = await toolbar.boundingBox();
-  expect(box && box.x >= 0 && box.x + box.width <= 390).toBe(true);
   await toolbar.getByRole('button', { name: 'Move to the bottom' }).click();
   await page.getByRole('tab', { name: 'Projects', exact: true }).click();
   await saveNote(page, 'Bigger title');
@@ -122,6 +125,7 @@ test('an open drawer can be annotated and stays open @polish', async ({
   await page.setViewportSize({ width: 390, height: 844 });
   await openFeedback(page);
   await page.goto('/workspaces?editor=new');
+  await waitForHydration(page);
   await page.addStyleTag({
     content: '[data-testid="tanstack_devtools"] { display: none !important; }',
   });

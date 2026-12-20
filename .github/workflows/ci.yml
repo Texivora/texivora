@@ -38,7 +38,8 @@ jobs:
         with:
           node-version: "24"
           cache: true
-      - run: node --test scripts/affected.test.mjs scripts/ci.test.mjs scripts/browser.test.mjs
+      # The commit hook runs these commands too; see scripts/ci.mjs.
+      - run: pnpm ci:policy
       # gh stack opens each PR against main and moves it onto the branch below
       # a moment later. The event still names main, so the base is read now.
       - id: base
@@ -57,8 +58,6 @@ jobs:
           GH_TOKEN: ${{ github.token }}
         run: node scripts/affected.mjs | tee -a "$GITHUB_OUTPUT" "$GITHUB_STEP_SUMMARY"
 
-      - run: pnpm format:check
-      - run: pnpm test:releases
       - run: pnpm changeset:check
         if: github.event_name == 'pull_request' && github.head_ref != 'changeset-release/main'
         env:
@@ -80,7 +79,8 @@ jobs:
           retention-days: 1
 
   e2e:
-    name: Browser tests
+    # affected.mjs reads the tested apps from this name.
+    name: Browser tests (${{ join(fromJSON(needs.affected.outputs.e2e || '[]'), ', ') }})
     needs: affected
     if: needs.affected.outputs.e2e != '[]'
     # Browser tests are about half of CI's minutes, so they use Blacksmith's

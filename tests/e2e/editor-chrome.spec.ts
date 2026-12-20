@@ -8,13 +8,12 @@ import {
   pageAction,
   placeElement,
   selectedNodeId,
-  showProjectTools,
   waitForHydration,
 } from './helpers';
 
 test('draw, drag and resize positioned shapes with units, hotkeys and quick properties @polish', async ({
   page,
-}, testInfo) => {
+}) => {
   test.setTimeout(90000);
   await createAccount(
     page,
@@ -181,7 +180,6 @@ test('draw, drag and resize positioned shapes with units, hotkeys and quick prop
   await expect(
     page.getByRole('combobox', { name: 'Canvas zoom', exact: true }),
   ).toContainText('75%');
-  await page.screenshot({ path: testInfo.outputPath('positioned-canvas.png') });
   // The builder is not offered on phones.
   await page.setViewportSize({ width: 390, height: 844 });
   await expect(
@@ -203,6 +201,7 @@ test('draw, drag and resize positioned shapes with units, hotkeys and quick prop
   await page.keyboard.press('Control+k');
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.reload();
+  await waitForHydration(page);
   await expect(mobileNotice).toBeVisible();
   await expect(page.getByRole('banner', { name: 'Studio header' })).toHaveCount(
     0,

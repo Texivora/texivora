@@ -54,7 +54,8 @@ test('a designer changes, removes, restores and erases a field', async ({
     .getByRole('button', { name: 'Create collection' })
     .click();
 
-  await addItem(page, 'First', '12', true);
+  // A number that cannot be part of the date each row also shows.
+  await addItem(page, 'First', '777', true);
   await addItem(page, 'Second', 'about 5');
   const posts = page.getByRole('region', { name: 'Posts' });
   const table = posts.getByRole('table', { name: 'Posts items' });
@@ -72,7 +73,7 @@ test('a designer changes, removes, restores and erases a field', async ({
   );
   await dialog.getByRole('button', { name: 'Save anyway' }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(rows.nth(1)).toContainText('12');
+  await expect(rows.nth(1)).toContainText('777');
   await expect(rows.nth(2)).not.toContainText('about 5');
 
   // A removed field keeps its values and can be restored with them.
@@ -91,7 +92,7 @@ test('a designer changes, removes, restores and erases a field', async ({
   await expect(removed).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Save', exact: true }).click();
   await expect(dialog).toHaveCount(0);
-  await expect(rows.nth(1)).toContainText('12');
+  await expect(rows.nth(1)).toContainText('777');
 
   // Erasing a removed field's values is for good.
   await posts.getByRole('link', { name: 'Fields' }).click();
@@ -110,5 +111,5 @@ test('a designer changes, removes, restores and erases a field', async ({
   await expect(
     table.getByRole('columnheader', { name: 'Summary' }),
   ).toBeVisible();
-  await expect(rows.nth(1)).not.toContainText('12');
+  await expect(rows.nth(1)).not.toContainText('777');
 });

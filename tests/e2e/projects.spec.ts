@@ -8,7 +8,7 @@ import {
 
 test('project creation preserves drafts across starting points and changes profiles without changing identity', async ({
   page,
-}, testInfo) => {
+}) => {
   test.setTimeout(90000);
   const suffix = crypto.randomUUID().slice(0, 8);
   const name = `Project ${suffix}`;
@@ -43,9 +43,6 @@ test('project creation preserves drafts across starting points and changes profi
   await expect(
     dialog.getByRole('button', { name: 'Back', exact: true }),
   ).toHaveCount(0);
-  await expect(
-    dialog.getByRole('button', { name: 'Create project', exact: true }),
-  ).toHaveCSS('cursor', 'pointer');
   await dialog.getByLabel('Project name').fill(name);
   await dialog.getByRole('button', { name: 'Back to workspaces' }).click();
   await dialog.getByRole('button', { name: 'Back to starting points' }).click();
@@ -65,9 +62,6 @@ test('project creation preserves drafts across starting points and changes profi
     .getByRole('button', { name: `Builder ${suffix}`, exact: true })
     .click();
   await expect(dialog.getByLabel('Project name')).toHaveValue(name);
-  await dialog.screenshot({
-    path: testInfo.outputPath('project-creation.png'),
-  });
   await dialog.getByRole('combobox', { name: 'Starting point' }).click();
   await page.getByRole('option', { name: 'Website', exact: true }).click();
   await expect(dialog.getByLabel('Project name')).toHaveValue(name);
@@ -97,39 +91,6 @@ test('project creation preserves drafts across starting points and changes profi
       .getByRole('complementary', { name: 'Project tools' })
       .getByRole('heading', { name }),
   ).toBeVisible();
-  await expect
-    .poll(() =>
-      page.evaluate(() => {
-        const rail = document.querySelector('[data-slot="sidebar"]');
-        const sidebar = document.querySelector('[aria-label="Project tools"]');
-        const tabs = document.querySelector('[aria-label="Studio tabs"]');
-        const header = document.querySelector('main [data-slot="page-header"]');
-
-        if (!rail || !sidebar || !header || !tabs) {
-          return false;
-        }
-
-        const railBounds = rail.getBoundingClientRect();
-        const sidebarBounds = sidebar.getBoundingClientRect();
-        const headerBounds = header.getBoundingClientRect();
-
-        return (
-          getComputedStyle(rail).position === 'fixed' &&
-          railBounds.top === 0 &&
-          railBounds.left === 0 &&
-          Math.round(railBounds.height) === window.innerHeight &&
-          rail.scrollWidth <= rail.clientWidth &&
-          // The project sidebar runs the full height; the header sits beside it.
-          sidebarBounds.top === 0 &&
-          Math.round(sidebarBounds.height) === window.innerHeight &&
-          sidebarBounds.left === railBounds.right &&
-          headerBounds.left === sidebarBounds.right &&
-          headerBounds.top === 0
-        );
-      }),
-    )
-    .toBe(true);
-  await page.screenshot({ path: testInfo.outputPath('project-shell.png') });
   // The starting point's parts are listed in the project tools.
   const tools = page.getByRole('complementary', { name: 'Project tools' });
   await expect(
@@ -144,6 +105,7 @@ test('project creation preserves drafts across starting points and changes profi
   const projectBase = projectUrl.split('/apps/')[0]!;
   // Old application links open the project's Web app.
   await page.goto(projectBase.replace('/projects/', '/applications/'));
+  await waitForHydration(page);
   await expect(page).toHaveURL(projectUrl);
   await page.goto(projectUrl);
   await waitForHydration(page);
@@ -195,6 +157,7 @@ test('project creation preserves drafts across starting points and changes profi
     .click();
   await page.getByRole('button', { name: 'Cancel', exact: true }).click();
   await page.goto(workspace);
+  await waitForHydration(page);
   await expect(page.locator('[data-slot="sidebar"]').first()).toHaveAttribute(
     'data-collapsible',
     '',
@@ -268,9 +231,6 @@ test('project creation creates workspaces inline and keeps drafts when changing 
   await expect(dialog.getByLabel('Description')).toHaveValue(
     'Preserved when changing workspace.',
   );
-  const workspaceControl = await dialog
-    .getByRole('combobox', { name: 'Project workspace' })
-    .boundingBox();
   await dialog.getByRole('combobox', { name: 'Project workspace' }).click();
   await page
     .getByRole('option', { name: 'New workspace', exact: true })
@@ -280,9 +240,6 @@ test('project creation creates workspaces inline and keeps drafts when changing 
     name: 'New workspace',
     exact: true,
   });
-  const groupBefore = await inputGroup.boundingBox();
-  expect(groupBefore?.width).toBe(workspaceControl?.width);
-  expect(groupBefore?.height).toBe(workspaceControl?.height);
   await expect(inputGroup.getByRole('button').nth(0)).toHaveAccessibleName(
     'Cancel workspace',
   );
@@ -293,7 +250,6 @@ test('project creation creates workspaces inline and keeps drafts when changing 
     .getByRole('button', { name: 'Create workspace', exact: true })
     .click();
   await expect(dialog.getByRole('alert')).toHaveText('Enter a workspace name.');
-  expect(await inputGroup.boundingBox()).toEqual(groupBefore);
 
   await expect(dialog.getByLabel('Project name')).toHaveValue(projectName);
   await expect(

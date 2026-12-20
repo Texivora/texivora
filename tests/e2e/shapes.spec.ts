@@ -8,6 +8,7 @@ import {
   pageWidth,
   placeElement,
   showProjectTools,
+  waitForHydration,
 } from './helpers';
 
 test('combines shapes into one outline and splits them again', async ({
@@ -204,6 +205,7 @@ test('combines shapes into one outline and splits them again', async ({
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await dismissPublishOffer(page);
   await page.reload();
+  await waitForHydration(page);
   await expect(canvas.locator('[data-element-shape="union"]')).toHaveCount(1);
   await expect
     .poll(() =>

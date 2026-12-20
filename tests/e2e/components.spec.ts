@@ -6,6 +6,7 @@ import {
   dismissPublishOffer,
   freePage,
   placeElement,
+  waitForHydration,
 } from './helpers';
 
 test('a component’s main design reaches every copy, and each copy keeps its props', async ({
@@ -182,6 +183,7 @@ test('a component’s main design reaches every copy, and each copy keeps its pr
   // Both stay after reloading.
   await page.getByRole('link', { name: 'Page', exact: true }).click();
   await page.reload();
+  await waitForHydration(page);
   await expect(copies).toHaveCount(2);
   await expect(copies.nth(1).getByText('World', { exact: true })).toHaveCount(
     2,

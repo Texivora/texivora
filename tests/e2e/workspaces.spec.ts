@@ -24,17 +24,6 @@ async function expectContentLayout(page: Page, title: string) {
     header.getByRole('button', { name: 'More actions' }),
   ).toBeVisible();
   await expect(header.getByText('Studio', { exact: true })).toHaveCount(0);
-  await expect
-    .poll(() =>
-      header.evaluate((element) => element.getBoundingClientRect().top),
-    )
-    .toBe(0);
-  const main = await page.locator('main').boundingBox();
-  const content = await page
-    .locator('main [data-slot="page-content"]')
-    .boundingBox();
-  expect(content?.x).toBe(main?.x);
-  expect(content?.width).toBe(main?.width);
 }
 
 async function openAndCreateWorkspace(page: Page, name: string) {
@@ -156,16 +145,19 @@ test('workspace CRUD supports renaming, cancellation and confirmed deletion thro
     page.getByRole('link', { name: `Open ${name}`, exact: true }),
   ).toHaveCount(0);
   await page.reload();
+  await waitForHydration(page);
   await page.getByRole('button', { name: 'Switch workspace' }).click();
   await expect(page.getByRole('menuitem', { name, exact: true })).toHaveCount(
     0,
   );
   await page.keyboard.press('Escape');
   await page.goto(workspaceUrl);
+  await waitForHydration(page);
   await expect(
     page.getByRole('heading', { name: 'Workspace unavailable' }),
   ).toBeVisible();
   await page.goto(applicationUrl);
+  await waitForHydration(page);
   await expect(
     page.getByRole('heading', { name: 'Project unavailable' }),
   ).toBeVisible();

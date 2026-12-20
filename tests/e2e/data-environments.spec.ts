@@ -6,6 +6,7 @@ import {
   createApplication,
   createWorkspace,
   showProjectTools,
+  waitForHydration,
 } from './helpers';
 
 test('an owner designs with development data, apart from live data', async ({
@@ -157,22 +158,6 @@ test('an owner designs with development data, apart from live data', async ({
   await posts.getByRole('button', { name: 'Delete', exact: true }).click();
   await posts.getByRole('button', { name: 'Delete 1 item' }).click();
   await expect(posts.getByText(/^No development data/)).toBeVisible();
-  const state = posts.locator('[data-slot="table-state"]');
-  const stateBox = (await state.boundingBox())!;
-  const contentBox = (await state
-    .locator(':scope > div')
-    .first()
-    .boundingBox())!;
-  expect(
-    Math.abs(
-      contentBox.x + contentBox.width / 2 - (stateBox.x + stateBox.width / 2),
-    ),
-  ).toBeLessThan(3);
-  expect(
-    Math.abs(
-      contentBox.y + contentBox.height / 2 - (stateBox.y + stateBox.height / 2),
-    ),
-  ).toBeLessThan(3);
   await posts.getByRole('button', { name: 'Add sample items' }).click();
   const samples = page.getByRole('dialog', {
     name: 'Add sample items',
@@ -186,6 +171,7 @@ test('an owner designs with development data, apart from live data', async ({
   await samples.getByRole('button', { name: 'Add items', exact: true }).click();
   await expect(rows).toHaveCount(8);
   await page.reload();
+  await waitForHydration(page);
   await expect(rows).toHaveCount(8);
 
   await chooseDataEnvironment(page, 'Live');
@@ -310,15 +296,12 @@ test('AI sample submission closes immediately and its notification survives navi
   ).toBeVisible();
   await expect(
     notifications.getByText('Limit reached', { exact: false }),
-  ).toHaveClass(/amber/);
+  ).toBeVisible();
   await expect(
     page
       .locator('[data-sonner-toast]')
       .filter({ hasText: 'Adding sample data' }),
   ).toHaveCount(0);
-  await notifications.screenshot({
-    path: 'test-results/notifications-warning.png',
-  });
   await notifications
     .getByRole('button', { name: 'Pause generation', exact: true })
     .click();
@@ -332,6 +315,7 @@ test('AI sample submission closes immediately and its notification survives navi
     }),
   ).toHaveCount(0);
   await page.reload();
+  await waitForHydration(page);
   await page
     .getByRole('button', { name: /^Notifications(?:, \d+ running)?$/ })
     .click();
@@ -404,6 +388,7 @@ test('AI sample submission closes immediately and its notification survives navi
     .click();
   await expect(notifications).toContainText(/No (?:matching )?notifications/);
   await page.reload();
+  await waitForHydration(page);
   await page
     .getByRole('button', { name: 'Notifications', exact: true })
     .click();

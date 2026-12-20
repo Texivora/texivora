@@ -5,7 +5,7 @@
 // BASE_SHA scopes PR validation; otherwise validated/main is the baseline.
 // Browser tests run once per change: a PR stacked on another branch skips them
 // until it targets main, and a merge to main reuses its PR's browser run when
-// the merged tree is exactly the tested PR head.
+// the merged tree is exactly the tested PR head, even after a failed main run.
 // Deployments independently compare each app with its deployed/<app> tag.
 // `affected.mjs pending <from> <to>` prints the apps a version PR will redeploy.
 import { execFileSync } from 'node:child_process';
@@ -115,23 +115,27 @@ export function isStackedLayer(baseRef) {
   return Boolean(baseRef) && baseRef !== 'main';
 }
 
+/** The apps whose browser tests passed, which each check names. */
+export function testedApps(checks) {
+  return checks
+    .filter(({ conclusion }) => conclusion === 'success')
+    .flatMap(
+      ({ name }) =>
+        name.match(/^Browser tests \((.+)\)$/)?.[1].split(', ') ?? [],
+    );
+}
+
 /**
- * A merge to main needs no second browser run when main was validated just
- * before it, the merge changed nothing beyond the PR head, and that head
- * passed browser tests.
+ * A merge to main needs no second browser run when the merge changed nothing
+ * beyond the PR head, and that head passed browser tests for every app main
+ * still needs tested. Main itself may have failed before: its tree was never
+ * better tested than this one.
  */
-export function reusesTestedMerge({
-  parents,
-  tree,
-  headTree,
-  validated,
-  browserTests,
-}) {
+export function reusesTestedMerge({ parents, tree, headTree, needed, tested }) {
   return (
     parents.length === 2 &&
-    parents[0] === validated &&
     tree === headTree &&
-    browserTests.includes('success')
+    needed.every((app) => tested.includes(app))
   );
 }
 
@@ -213,14 +217,14 @@ function readGit(...args) {
 }
 
 // Fails closed: anything unreadable means the merge is tested again.
-function mergeAlreadyTested() {
+function mergeAlreadyTested(needed) {
   const parents = readGit('rev-parse', 'HEAD^@').split('\n').filter(Boolean);
   const merge = {
     parents,
     tree: readGit('rev-parse', 'HEAD^{tree}'),
     headTree: parents[1] ? readGit('rev-parse', `${parents[1]}^{tree}`) : '',
-    validated: readGit('rev-parse', `${validatedRef}^{commit}`),
-    browserTests: ['success'],
+    needed,
+    tested: needed,
   };
 
   // Ask GitHub only once the commits themselves qualify.
@@ -229,16 +233,18 @@ function mergeAlreadyTested() {
   }
 
   try {
-    merge.browserTests = JSON.parse(
-      execFileSync(
-        'gh',
-        [
-          'api',
-          `repos/${process.env.GITHUB_REPOSITORY}/commits/${parents[1]}/check-runs?check_name=Browser%20tests`,
-          '--jq',
-          '[.check_runs[].conclusion]',
-        ],
-        { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+    merge.tested = testedApps(
+      JSON.parse(
+        execFileSync(
+          'gh',
+          [
+            'api',
+            `repos/${process.env.GITHUB_REPOSITORY}/commits/${parents[1]}/check-runs?per_page=100`,
+            '--jq',
+            '[.check_runs[] | {name, conclusion}]',
+          ],
+          { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
+        ),
       ),
     );
   } catch {
@@ -318,7 +324,7 @@ function main() {
   } else if (
     process.env.GITHUB_EVENT_NAME === 'push' &&
     result.e2e.length > 0 &&
-    mergeAlreadyTested()
+    mergeAlreadyTested(result.e2e)
   ) {
     console.error('The merged PR head already passed browser tests.');
     result.e2e = [];
