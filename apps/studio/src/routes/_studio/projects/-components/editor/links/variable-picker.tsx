@@ -1,7 +1,5 @@
-import { Link } from '@tanstack/react-router';
 import type { ValueLink } from '@texivora/kernel';
 import type { ColumnType } from '@texivora/queries';
-import { Button } from '@texivora/ui/components/button';
 import {
   Command,
   CommandEmpty,
@@ -16,9 +14,10 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from '@texivora/ui/components/popover';
-import { Plus, Unlink } from 'lucide-react';
+import { Unlink } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useLinkableVariables } from '../../../-hooks/linkable-variables';
+import { NewVariableLink } from './new-variable';
 
 /**
  * Picks a variable's column for a value, or makes a new variable. Only
@@ -94,22 +93,7 @@ export function VariablePicker({
           </CommandList>
         </Command>
         <div className='border-t p-1'>
-          <Button
-            asChild
-            variant='ghost'
-            size='sm'
-            className='h-7 w-full justify-start px-2 text-xs'
-          >
-            <Link
-              to='.'
-              resetScroll={false}
-              search={(previous) => ({ ...previous, variable: 'new' })}
-              onClick={() => setOpen(false)}
-            >
-              <Plus />
-              New variable
-            </Link>
-          </Button>
+          <NewVariableLink onClick={() => setOpen(false)} />
         </div>
       </PopoverContent>
     </Popover>

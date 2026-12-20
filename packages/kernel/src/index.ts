@@ -143,6 +143,12 @@ export {
   retiredValues,
   retireFields,
 } from './field-changes';
+export {
+  type LinkedCell,
+  linkedNode,
+  linkedText,
+  type ReadLink,
+} from './linked-nodes';
 export type { PageAppearance } from './page-appearance';
 export {
   pageAppearance,
@@ -152,9 +158,6 @@ export {
   positionedPageAppearance,
 } from './page-appearance';
 export {
-  type ListLink,
-  linkedVariables,
-  listLink,
   type TextTemplate,
   templateText,
   textTemplate,
@@ -179,6 +182,7 @@ export {
   stateValue,
 } from './page-states';
 export type {
+  ComponentFill,
   CopyNode,
   ImageFit,
   ImageNode,
@@ -214,8 +218,8 @@ export {
   linkAction,
   linkValue,
   loaderIcon,
-  nodeLinks,
   nodeOverride,
+  nodeVariables,
   pageAction,
   pageAssetIds,
   pageDocument,
@@ -232,6 +236,7 @@ export {
   propId,
   propValue,
   readPageDocument,
+  repeatedVariable,
   type StateOverride,
   shapeOperation,
   stateId,

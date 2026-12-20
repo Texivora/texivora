@@ -5,6 +5,7 @@ import {
   emptyLayout,
   type PageNode,
   pageDocument,
+  pageDocumentVersion,
 } from './pages';
 import {
   baseSizeClass,
@@ -37,7 +38,8 @@ function row(overrides: PageNode['overrides']): PageNode {
 }
 
 function valid(nodes: unknown[]) {
-  return currentPageDocument.safeParse({ version: 13, nodes }).success;
+  return currentPageDocument.safeParse({ version: pageDocumentVersion, nodes })
+    .success;
 }
 
 describe('size classes', () => {

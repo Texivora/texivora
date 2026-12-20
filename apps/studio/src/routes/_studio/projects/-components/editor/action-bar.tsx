@@ -9,29 +9,14 @@ import {
   PopoverTrigger,
 } from '@texivora/ui/components/popover';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@texivora/ui/components/select';
-import {
-  Tooltip,
-  TooltipContent,
-  TooltipTrigger,
-} from '@texivora/ui/components/tooltip';
-import { cn } from '@texivora/ui/lib/utils';
-import {
   Braces,
   Image,
-  Repeat,
   SlidersHorizontal,
   TextQuote,
   Unlink,
 } from 'lucide-react';
 import { z } from 'zod';
 import { notify } from '../../../-utils/notify';
-import { useLinkableVariables } from '../../-hooks/linkable-variables';
 import {
   insertValue,
   templateParts,
@@ -52,8 +37,8 @@ type Measurable = { getBoundingClientRect: () => DOMRect };
 
 /**
  * A narrow bar to the right of the selected element on the canvas, for what it shows
- * from data: values in a text, an image and its description, the rows a
- * container repeats for, and its states. It follows the element as the canvas scrolls,
+ * from data: values in a text, an image and its description, what fills a
+ * copy of a component, and its states. It follows the element as the canvas scrolls,
  * zooms and the element moves, and never takes focus from the canvas.
  */
 export function ElementActionBar({
@@ -145,9 +130,6 @@ export function ElementActionBar({
               <Braces />
             </BarButton>
           </VariablePicker>
-        )}
-        {worded && node.type === 'rectangle' && (
-          <ListSelect node={node} onChange={onChange} />
         )}
         {image && node.type === 'image' && (
           <>
@@ -252,61 +234,3 @@ function DescriptionFormat({
 
 /** The ID an image's linked value holds, kept when it is unlinked. */
 const assetId = z.uuid();
-
-/** Until components can be filled, a container repeats for a list's rows. */
-function ListSelect({
-  node,
-  onChange,
-}: {
-  node: Extract<PageNode, { type: 'rectangle' }>;
-  onChange: (node: PageNode) => void;
-}) {
-  const variables = useLinkableVariables();
-  const lists = variables.filter((item) => item.shape === 'list');
-  const current = node.links?.list?.variable;
-
-  return (
-    <Select
-      value={current ?? 'none'}
-      onValueChange={(next) =>
-        onChange({
-          ...node,
-          links: {
-            ...node.links,
-            list: next === 'none' ? undefined : { variable: next },
-          },
-        })
-      }
-    >
-      <Tooltip>
-        <TooltipTrigger asChild>
-          <SelectTrigger
-            size='sm'
-            aria-label='Repeat contents for'
-            className={cn(
-              'size-6 justify-center border-0 p-0 shadow-none data-[size=sm]:h-6 [&>svg:last-child]:hidden',
-              current && 'bg-secondary',
-            )}
-          >
-            <Repeat className='size-3.5' />
-            <span className='sr-only'>
-              <SelectValue />
-            </span>
-          </SelectTrigger>
-        </TooltipTrigger>
-        <TooltipContent side='right'>Repeat contents for</TooltipContent>
-      </Tooltip>
-      <SelectContent>
-        <SelectItem value='none'>Do not repeat</SelectItem>
-        {current && !lists.some(({ variable }) => variable.id === current) && (
-          <SelectItem value={current}>Missing variable</SelectItem>
-        )}
-        {lists.map(({ variable }) => (
-          <SelectItem key={variable.id} value={variable.id}>
-            {variable.name}
-          </SelectItem>
-        ))}
-      </SelectContent>
-    </Select>
-  );
-}

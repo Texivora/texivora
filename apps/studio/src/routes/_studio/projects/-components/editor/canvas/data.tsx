@@ -4,13 +4,13 @@ import {
   type ActiveState,
   conditionReferences,
   createPageDocument,
-  formatValue,
-  type ListLink,
-  linkedVariables,
-  nodeLinks,
+  linkedNode,
+  linkedText,
+  nodeVariables,
   type PageDocument,
   type PageNode,
   pageVariables,
+  type ReadLink,
   type ResolvedStates,
   requiredVariable,
   resolvePageStates,
@@ -18,12 +18,10 @@ import {
   type ScopedPage,
   type StateData,
   type StatePreview,
-  type TextTemplate,
   type ValueLink,
 } from '@texivora/kernel';
 import { describeQuery, parseQuery } from '@texivora/queries';
 import { createContext, type ReactNode, use, useMemo, useState } from 'react';
-import { z } from 'zod';
 import { useProjectSession } from '../../../../-utils/studio-session';
 import { useBackendPart } from '../../../-hooks/backend-part';
 import { useCollections } from '../../../-hooks/collections';
@@ -42,8 +40,8 @@ import {
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
-/** The most rows of a list the canvas draws. */
-export const canvasRows = 12;
+/** The most rows of a list the canvas draws, and of one inside another. */
+const rowLimits = [12, 6];
 
 type CanvasData = {
   /** The page the canvas draws. */
@@ -74,11 +72,9 @@ const CanvasRowsContext = createContext<CanvasRows>({});
 const CanvasStatesContext = createContext<ResolvedStates>(noStates);
 /** Whether an element is drawn inside one still loading without a design. */
 const CanvasLoadingContext = createContext(false);
-// An image field holds the ID of an image in the project's library.
-const assetId = z.uuid();
 
-/** The variables an element's links and its states' conditions name. */
-function nodeVariables(node: PageNode) {
+/** The variables an element's data and its states' conditions name. */
+function canvasVariables(node: PageNode) {
   const conditions = (node.states ?? []).flatMap((state) =>
     state.kind === 'custom'
       ? conditionReferences(state.condition).map(
@@ -87,7 +83,7 @@ function nodeVariables(node: PageNode) {
       : [],
   );
 
-  return [...linkedVariables(nodeLinks(node)), ...conditions];
+  return [...nodeVariables(node), ...conditions];
 }
 
 /** The state the URL asks the canvas to show, if any. */
@@ -132,7 +128,7 @@ export function CanvasDataProvider({
   const collections = useCollections();
   const drafts = useProjectSession(projectId).variables;
   const linked = useMemo(
-    () => [...new Set(document.nodes.flatMap(nodeVariables))],
+    () => [...new Set(document.nodes.flatMap(canvasVariables))],
     [document],
   );
   const requests = useMemo(
@@ -390,101 +386,48 @@ export function CanvasLoading({
   );
 }
 
-/**
- * A link's value as its display options show it, or undefined when it has
- * none to show: its variable or column is gone, its data has not loaded, or
- * its row is missing.
- */
-function linkedValue(data: CanvasData, rows: CanvasRows, link: ValueLink) {
-  const variable = data.variables.get(link.variable);
-  const index =
-    variable?.columns.findIndex((column) => column.key === link.column) ?? -1;
-  const column = variable?.columns[index];
-  const row = variable?.rows[rows[link.variable] ?? 0];
+/** Reads linked values from the rows an element is drawn in. */
+function readRows(data: CanvasData, rows: CanvasRows): ReadLink {
+  return (link) => {
+    const variable = data.variables.get(link.variable);
+    const index =
+      variable?.columns.findIndex((column) => column.key === link.column) ?? -1;
+    const column = variable?.columns[index];
+    const row = variable?.rows[rows[link.variable] ?? 0];
 
-  if (!column || !row) {
-    return undefined;
-  }
-
-  return { value: row[index] ?? null, type: column.type };
-}
-
-function linkedText(data: CanvasData, rows: CanvasRows, link: ValueLink) {
-  const found = linkedValue(data, rows, link);
-
-  return found && formatValue(found.value, found.type, link.display);
-}
-
-/** A template's words, when every value in it can be shown. */
-function templateWords(
-  data: CanvasData,
-  rows: CanvasRows,
-  template: TextTemplate,
-) {
-  const words: string[] = [];
-
-  for (const part of template) {
-    const text = typeof part === 'string' ? part : linkedText(data, rows, part);
-
-    if (text === undefined) {
-      return undefined;
-    }
-
-    words.push(text);
-  }
-
-  return words.join('');
+    return column && row
+      ? { value: row[index] ?? null, type: column.type }
+      : undefined;
+  };
 }
 
 /**
- * An element as the canvas shows it: its linked text, image and
- * description from data where they can be shown, otherwise, and in the
- * Placeholders view, its own values.
+ * An element as the canvas shows it: its linked values from data where they
+ * can be shown, otherwise, and in the Placeholders view, its own.
  */
 export function useShownNode(node: PageNode): PageNode {
   const data = use(CanvasDataContext);
   const rows = use(CanvasRowsContext);
 
-  if (
-    data.placeholders ||
-    node.type === 'circle' ||
-    node.type === 'component' ||
-    !node.links
-  ) {
-    return node;
-  }
-
-  if (node.type === 'image') {
-    const image = node.links.image && linkedValue(data, rows, node.links.image);
-    const linkedImage = assetId.safeParse(image?.value);
-    const alt = node.links.alt && linkedText(data, rows, node.links.alt);
-
-    return {
-      ...node,
-      ...(linkedImage.success && { assetId: linkedImage.data }),
-      ...(alt !== undefined && { alt }),
-    };
-  }
-
-  const text = node.links.text && templateWords(data, rows, node.links.text);
-
-  return text === undefined ? node : { ...node, text };
+  return data.placeholders ? node : linkedNode(node, readRows(data, rows));
 }
 
 /**
- * How many rows a list draws: its data's rows, up to `canvasRows`, and at
- * least the one its contents are edited in.
+ * How many rows of a list the canvas draws: up to 12, fewer in a
+ * list inside another, and one deeper than that, so lists of lists stay
+ * quick to draw. At least one, which shows the design itself.
  */
-export function useListRows(list: ListLink | undefined) {
+export function useListRows(variable: string | undefined) {
   const data = use(CanvasDataContext);
+  const depth = Object.keys(use(CanvasRowsContext)).length;
 
-  if (!list || data.placeholders) {
+  if (!variable || data.placeholders) {
     return 1;
   }
 
-  const rows = data.variables.get(list.variable)?.rows.length ?? 1;
+  const rows = data.variables.get(variable)?.rows.length ?? 1;
 
-  return Math.max(1, Math.min(rows, canvasRows));
+  return Math.max(1, Math.min(rows, rowLimits[depth] ?? 1));
 }
 
 /**
@@ -500,7 +443,9 @@ export function useLinkedValue(link: ValueLink) {
 
   return {
     column,
-    text: data.placeholders ? undefined : linkedText(data, rows, link),
+    text: data.placeholders
+      ? undefined
+      : linkedText(link, readRows(data, rows)),
   };
 }
 
@@ -518,5 +463,5 @@ export function useValueWords() {
   const rows = use(CanvasRowsContext);
 
   return (link: ValueLink) =>
-    data.placeholders ? undefined : linkedText(data, rows, link);
+    data.placeholders ? undefined : linkedText(link, readRows(data, rows));
 }

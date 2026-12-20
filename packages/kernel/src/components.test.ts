@@ -9,13 +9,16 @@ import {
   keepComponentScopes,
   makeComponent,
 } from './components';
+import { linkedNode, type ReadLink } from './linked-nodes';
 import {
   type CopyNode,
   createPageDocument,
   currentPageDocument,
+  nodeVariables,
   type PageDocument,
   type PageNode,
   pageAssetIds,
+  repeatedVariable,
 } from './pages';
 
 const app = '00000000-0000-4000-8000-000000000001';
@@ -288,6 +291,171 @@ describe('copies', () => {
       ),
     ).toEqual([otherAsset]);
     expect(copiedComponents(page(copy('one', {})))).toEqual([cardId]);
+  });
+});
+
+const posts = '00000000-0000-4000-8000-0000000000b1';
+
+/** The posts a filled card shows, as a page reads them row by row. */
+const columns = ['title', 'photo', 'fresh', 'address'];
+const types = ['text', 'image', 'boolean', 'link'];
+const rows = [
+  [
+    'First',
+    otherAsset,
+    true,
+    JSON.stringify({ type: 'openUrl', url: 'https://example.com/first' }),
+  ],
+  ['Second', null, false, null],
+];
+
+function readRow(row: number): ReadLink {
+  return ({ variable, column }) => {
+    const index = columns.indexOf(column);
+    const value = variable === posts ? rows[row]?.[index] : undefined;
+
+    return value === undefined ? undefined : { value, type: types[index]! };
+  };
+}
+
+function filledCard(list?: NonNullable<CopyNode['fill']>['list']) {
+  const { component } = cardComponent();
+  const fill: CopyNode['fill'] = {
+    variable: posts,
+    props: {
+      title: { column: 'title', display: { case: 'upper' } },
+      photo: { column: 'photo' },
+      new: { column: 'fresh' },
+    },
+    ...(list && { list }),
+  };
+  const document = page({ ...copy('posts', { title: 'Mine' }), fill });
+
+  return { document, expanded: expandCopies(document, [component]) };
+}
+
+describe('a filled copy', () => {
+  it('reads its props from a row, and keeps its own values without one', () => {
+    const { document, expanded } = filledCard();
+    const title = shown(expanded, 'posts-title')!;
+
+    expect(currentPageDocument.safeParse(document).success).toBe(true);
+    expect(linkedNode(title, readRow(0))).toMatchObject({ text: 'FIRST' });
+    expect(linkedNode(title, readRow(0)).hidden).toBeUndefined();
+    expect(linkedNode(title, readRow(1))).toMatchObject({
+      text: 'SECOND',
+      hidden: true,
+    });
+    expect(linkedNode(title, readRow(2))).toMatchObject({ text: 'Mine' });
+
+    const photo = shown(expanded, 'posts-photo')!;
+
+    expect(linkedNode(photo, readRow(0))).toMatchObject({
+      assetId: otherAsset,
+    });
+    expect(linkedNode(photo, readRow(1))).toMatchObject({ assetId: asset });
+    expect(nodeVariables(shown(expanded, 'posts')!)).toEqual([posts]);
+    expect(repeatedVariable(shown(expanded, 'posts')!)).toBeUndefined();
+  });
+
+  it('goes where each row’s link leads, and nowhere for a row without one', () => {
+    const { component } = cardComponent();
+    const linked: Component = {
+      ...component,
+      props: [{ id: 'open', name: 'Open', kind: 'link', default: null }],
+      design: {
+        ...component.design,
+        nodes: component.design.nodes.map((node) => {
+          const { bind: _, ...rest } = node;
+
+          return node.id === 'title'
+            ? {
+                ...node,
+                bind: { link: 'open' },
+                action: { type: 'openUrl', url: 'https://example.com' },
+              }
+            : rest;
+        }) as PageNode[],
+      },
+    };
+    const expanded = expandCopies(
+      page({
+        ...copy('posts', {}),
+        fill: { variable: posts, props: { open: { column: 'address' } } },
+      }),
+      [linked],
+    );
+    const title = shown(expanded, 'posts-title')!;
+
+    expect(linkedNode(title, readRow(0)).action).toEqual({
+      type: 'openUrl',
+      url: 'https://example.com/first',
+    });
+    expect(linkedNode(title, readRow(1)).action).toBeUndefined();
+    expect(linkedNode(title, readRow(2)).action).toEqual(title.action);
+  });
+
+  it('is a stack of its main design for a list', () => {
+    const { expanded } = filledCard({ direction: 'vertical', gap: 24 });
+    const stack = shown(expanded, 'posts')!;
+
+    expect(stack).toMatchObject({
+      type: 'rectangle',
+      width: { mode: 'fixed', value: 240 },
+      layout: { direction: 'vertical', gap: 24 },
+    });
+    expect(repeatedVariable(stack)).toBe(posts);
+    // Its one item is the design's root, which repeats for every row.
+    expect(
+      expanded.nodes.filter((node) => node.parentId === 'posts'),
+    ).toMatchObject([
+      { id: 'posts-card', width: { mode: 'fill' }, height: { mode: 'hug' } },
+    ]);
+    expect(shown(expanded, 'posts-title')?.parentId).toBe('posts-card');
+  });
+
+  it('can hold another filled copy, each reading its own list', () => {
+    const { component } = cardComponent();
+    const tags = '00000000-0000-4000-8000-0000000000b2';
+    const outer: Component = {
+      ...component,
+      id: '00000000-0000-4000-8000-0000000000c2',
+      name: 'Section',
+      props: [],
+      design: {
+        ...component.design,
+        nodes: [
+          { ...component.design.nodes[0]!, id: 'box' },
+          {
+            ...copy('tags', {}),
+            parentId: 'box',
+            fill: {
+              variable: tags,
+              props: { title: { column: 'name' } },
+              list: { direction: 'horizontal', gap: 4 },
+            },
+          },
+        ],
+      },
+    };
+    const expanded = expandCopies(
+      page({
+        ...copy('sections', {}),
+        component: outer.id,
+        fill: {
+          variable: posts,
+          props: {},
+          list: { direction: 'vertical', gap: 0 },
+        },
+      }),
+      [outer, component],
+    );
+
+    expect(repeatedVariable(shown(expanded, 'sections')!)).toBe(posts);
+    expect(repeatedVariable(shown(expanded, 'sections-tags')!)).toBe(tags);
+    expect(nodeVariables(shown(expanded, 'sections-tags-title')!)).toEqual([
+      tags,
+    ]);
   });
 });
 

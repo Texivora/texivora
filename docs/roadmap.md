@@ -15,7 +15,7 @@ The milestones below are proposed sequencing, not calendar estimates. Ship verti
 
 Make it possible to build, publish and host a complete static site in Studio, following the [static site essentials plan](../plans/static-site-essentials.md). In order:
 
-1. Fill a component from a variable.
+1. Fill a component from a variable. Done.
 2. Publish real collection data.
 3. Sticky elements that stay in view while the rest of the page scrolls.
 4. Theme import from a file and from a website address.

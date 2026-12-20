@@ -284,6 +284,42 @@ describe('project components', () => {
     ).rejects.toMatchObject({ code: 'component_unavailable' });
   });
 
+  it('refuse copies filled from variables the project does not have', async () => {
+    const { own, as, ids } = await fixture();
+    const pages = createPages(db, ids.owner);
+    const home = await pages.getPage(own.id, own.app, own.page);
+    const made = card(home.document, own.app);
+    await as.owner.saveComponents(own.id, 0, components(made.component));
+    const filled: PageDocument = {
+      ...made.page,
+      nodes: made.page.nodes.map((node) =>
+        node.type === 'component'
+          ? { ...node, fill: { variable: crypto.randomUUID(), props: {} } }
+          : node,
+      ),
+    };
+
+    await expect(
+      pages.savePage(own.id, own.app, own.page, home.revision, {
+        name: home.name,
+        document: filled,
+      }),
+    ).rejects.toMatchObject({ code: 'invalid_page_link' });
+    // A main design holding the filled copy is refused the same way.
+    await expect(
+      as.owner.saveComponents(
+        own.id,
+        1,
+        components(made.component, {
+          ...made.component,
+          id: crypto.randomUUID(),
+          name: 'Section',
+          design: filled,
+        }),
+      ),
+    ).rejects.toMatchObject({ code: 'invalid_page_link' });
+  });
+
   it('refuse copies of components of an app the page is not in', async () => {
     const { own, as, ids } = await fixture();
     const pages = createPages(db, ids.owner);

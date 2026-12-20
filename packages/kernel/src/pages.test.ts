@@ -10,6 +10,7 @@ import {
   type PageDocument,
   pageAssetIds,
   pageDocument,
+  pageDocumentVersion,
   pageFrame,
   placedGeometry,
   readPageDocument,
@@ -178,7 +179,7 @@ describe('page documents', () => {
 
     expect(converted.success && converted.notes).toHaveLength(3);
     expect(current).toMatchObject({ success: true, notes: [] });
-    expect(pageDocument.parse(positioned).version).toBe(13);
+    expect(pageDocument.parse(positioned).version).toBe(pageDocumentVersion);
     expect(readPageDocument({ version: 9, nodes: [] }).success).toBe(false);
   });
 
@@ -206,7 +207,8 @@ describe('page documents', () => {
       ...placedGeometry({ x: 10, y: 20, width: 100, height: 50 }),
     };
     const valid = (nodes: unknown[]) =>
-      currentPageDocument.safeParse({ version: 13, nodes }).success;
+      currentPageDocument.safeParse({ version: pageDocumentVersion, nodes })
+        .success;
 
     expect(valid([root, child])).toBe(true);
 
@@ -276,7 +278,10 @@ describe('page documents', () => {
       },
     };
     const valid = (node: unknown) =>
-      currentPageDocument.safeParse({ version: 13, nodes: [node] }).success;
+      currentPageDocument.safeParse({
+        version: pageDocumentVersion,
+        nodes: [node],
+      }).success;
 
     expect(valid(themed)).toBe(true);
     expect(
@@ -312,12 +317,13 @@ describe('page documents', () => {
       ...placedGeometry({ x: 0, y: 0, width: 200, height: 40 }),
     };
     const valid = (nodes: unknown[]) =>
-      currentPageDocument.safeParse({ version: 13, nodes }).success;
+      currentPageDocument.safeParse({ version: pageDocumentVersion, nodes })
+        .success;
 
     expect(
       valid([
         root,
-        { ...card, links: { list: { variable: posts } } },
+        card,
         {
           ...heading,
           links: {
@@ -329,13 +335,6 @@ describe('page documents', () => {
         },
       ]),
     ).toBe(true);
-    // The page itself is never a list, and only containers are.
-    expect(
-      valid([{ ...root, links: { list: { variable: posts } } }, card]),
-    ).toBe(false);
-    expect(
-      valid([root, card, { ...heading, links: { list: { variable: posts } } }]),
-    ).toBe(false);
     expect(
       valid([
         root,
@@ -343,7 +342,43 @@ describe('page documents', () => {
         { ...heading, links: { text: [{ variable: 'posts', column: title }] } },
       ]),
     ).toBe(false);
-    expect(pageDocument.parse({ ...document, version: 9 }).version).toBe(13);
+    expect(pageDocument.parse({ ...document, version: 9 }).version).toBe(
+      pageDocumentVersion,
+    );
+  });
+
+  it('drops the lists containers repeated for from version 13 pages, and says so', () => {
+    const document = createPageDocument();
+    const root = document.nodes[0]!;
+    const variable = crypto.randomUUID();
+    const text = [{ variable, column: 'title' }];
+    const card = { ...root, id: 'card', parentId: 'root' };
+    const stored = {
+      version: 13,
+      nodes: [
+        root,
+        { ...card, links: { list: { variable } } },
+        { ...card, id: 'words', links: { text, list: { variable } } },
+      ],
+    };
+
+    expect(readPageDocument(stored)).toEqual({
+      success: true,
+      document: {
+        ...document,
+        nodes: [root, card, { ...card, id: 'words', links: { text } }],
+      },
+      notes: [
+        { nodeId: 'card', kind: 'droppedList' },
+        { nodeId: 'words', kind: 'droppedList' },
+      ],
+    });
+    expect(
+      currentPageDocument.safeParse({
+        ...stored,
+        version: pageDocumentVersion,
+      }).success,
+    ).toBe(false);
   });
 
   it('shows library images from version 9 and reads version 8 pages unchanged', () => {
@@ -360,7 +395,8 @@ describe('page documents', () => {
       ...placedGeometry({ x: 0, y: 0, width: 300, height: 200 }),
     };
     const valid = (nodes: unknown[]) =>
-      currentPageDocument.safeParse({ version: 13, nodes }).success;
+      currentPageDocument.safeParse({ version: pageDocumentVersion, nodes })
+        .success;
 
     expect(valid([root, image])).toBe(true);
     expect(valid([root, { ...image, alt: '' }])).toBe(true);

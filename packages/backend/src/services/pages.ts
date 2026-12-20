@@ -12,8 +12,7 @@ import {
   createPageDocument,
   InvalidPageLinkError,
   isAppPart,
-  linkedVariables,
-  nodeLinks,
+  nodeVariables,
   PageSlugTakenError,
   pageDescription,
   pageDocument,
@@ -281,13 +280,10 @@ const makePages = Effect.gen(function* () {
     const document = yield* parseInput(pageDocument, input.document);
     const savedVariables = yield* variablesService.currentVariables(projectId);
     const previousLinks = new Map(
-      current.document.nodes.map((node) => [
-        node.id,
-        linkedVariables(nodeLinks(node)),
-      ]),
+      current.document.nodes.map((node) => [node.id, nodeVariables(node)]),
     );
     const variablesValid = document.nodes.every((node) =>
-      linkedVariables(nodeLinks(node)).every(
+      nodeVariables(node).every(
         (id) =>
           previousLinks.get(node.id)?.includes(id) ||
           savedVariables.variables.variables.some(

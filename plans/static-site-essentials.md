@@ -4,16 +4,16 @@ What Studio still needs before someone can build, publish and host a complete st
 
 ## Where things are today
 
-| A static site needs                                | Today                                                                            | Step |
-| -------------------------------------------------- | -------------------------------------------------------------------------------- | ---- |
-| Lists of cards from a collection                   | Components and variables exist, but a component cannot be filled from a variable | 1    |
-| Real content on published pages                    | Published pages show placeholders                                                | 2    |
-| A column that stays in view while the rest scrolls | An element flows or is placed freely                                             | 3    |
-| An existing brand's colors and type                | Tokens are entered one by one in the theme editor                                | 4    |
-| Icons                                              | Only the loading indicator has icons, and the asset library refuses SVG files    | 5    |
-| A link inside a sentence                           | A whole text element links, not some of its words                                | 6    |
-| Cards that change on hover                         | No hover design                                                                  | 6    |
-| The owner's own domain                             | Sites are served on `*.texivora.app`                                             | 7    |
+| A static site needs                                | Today                                                                         | Step |
+| -------------------------------------------------- | ----------------------------------------------------------------------------- | ---- |
+| Lists of cards from a collection                   | A component can be filled from a variable                                     | Done |
+| Real content on published pages                    | Published pages show placeholders                                             | 2    |
+| A column that stays in view while the rest scrolls | An element flows or is placed freely                                          | 3    |
+| An existing brand's colors and type                | Tokens are entered one by one in the theme editor                             | 4    |
+| Icons                                              | Only the loading indicator has icons, and the asset library refuses SVG files | 5    |
+| A link inside a sentence                           | A whole text element links, not some of its words                             | 6    |
+| Cards that change on hover                         | No hover design                                                               | 6    |
+| The owner's own domain                             | Sites are served on `*.texivora.app`                                          | 7    |
 
 A light and dark switch and tooltips need script on published pages, which they do not run. They wait. Until then a theme can follow the visitor's setting, and icons get an accessible name.
 
@@ -21,7 +21,7 @@ A light and dark switch and tooltips need script on published pages, which they 
 
 Each step is one or more stacked pull requests, each with tests, docs and a changeset.
 
-1. **Fill a component from a variable.** Step 5 of the [components plan](components.md): **Fill from**, matching props to columns, and one copy per row.
+1. **Fill a component from a variable.** Done. Step 5 of the [components plan](components.md): **Fill from**, matching props to columns, and one copy per row.
 2. **Publish real data.** Step 7 of the [page data plan](page-data.md), starting with variables, links and filled components rendered from published live items, and rendered again when those change. Pages with path parameters and per-request loading follow. Development samples must never reach a published page.
 3. **Sticky elements.**
 4. **Theme import** from a file and from a website address.
@@ -36,7 +36,7 @@ Steps 3 to 6 do not depend on each other. Step 8 uses step 4's import and valida
 
 An element can **stay in view** while its container scrolls past, at a set distance from the top.
 
-- It is a third placement beside flowing and free: `{ mode: 'sticky', top }`. The element keeps its place in the stack, so nothing around it moves. This is document version 14; version 13 pages read unchanged.
+- It is a third placement beside flowing and free: `{ mode: 'sticky', top }`. The element keeps its place in the stack, so nothing around it moves. This is document version 15; version 14 pages read unchanged.
 - Placement can already differ by size class, so an element can stick on desktops and flow on phones. A size class also needs a way to return to flowing, which overrides cannot say today.
 - In a row, an element as tall as the row has no room to move. A sticky element therefore hugs its content and aligns to the row's start.
 - An element taller than the window would hide its own end. It is limited to the window's height and scrolls inside.

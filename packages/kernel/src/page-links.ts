@@ -23,9 +23,9 @@ export const valueDisplay = z
 
 /**
  * A value from a variable: one of its columns, by the key links name
- * columns by, such as a field's ID or a name given with AS. Inside a list
- * linked to the same variable it is the row's value; elsewhere, the first
- * row's.
+ * columns by, such as a field's ID or a name given with AS. Inside a
+ * component filled from the same list it is the copy's own row; elsewhere,
+ * the first row's.
  */
 export const valueLink = z
   .object({
@@ -41,20 +41,15 @@ export const textTemplate = z
   .min(1)
   .max(40);
 
-/** A list: the container's contents repeated once for each of its rows. */
-export const listLink = z.object({ variable: variableId }).strict();
-
 export type ValueDisplay = z.infer<typeof valueDisplay>;
 export type ValueLink = z.infer<typeof valueLink>;
 export type TextTemplate = z.infer<typeof textTemplate>;
-export type ListLink = z.infer<typeof listLink>;
 
 /** The variables an element's links name, in order, each once. */
 export function linkedVariables(links: {
   text?: TextTemplate | undefined;
   image?: ValueLink | undefined;
   alt?: ValueLink | undefined;
-  list?: ListLink | undefined;
 }) {
   const values = [
     ...(links.text ?? []).flatMap((part) =>
@@ -62,7 +57,6 @@ export function linkedVariables(links: {
     ),
     links.image,
     links.alt,
-    links.list,
   ];
 
   return [

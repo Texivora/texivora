@@ -1,12 +1,12 @@
-import { linkedVariables } from './page-links';
 import {
   type BuiltinState,
   builtinState,
   type ElementLoader,
   type ElementState,
-  nodeLinks,
+  nodeVariables,
   type PageDocument,
   type PageNode,
+  repeatedVariable,
   treeOrder,
 } from './pages';
 import { applyNodeOverride } from './size-classes';
@@ -92,7 +92,7 @@ function activeState(
 /** The variables an element's own links and custom conditions name. */
 function nodeReferences(node: PageNode) {
   return new Set([
-    ...linkedVariables(nodeLinks(node)),
+    ...nodeVariables(node),
     ...(node.states ?? []).flatMap((state) =>
       state.kind === 'custom'
         ? conditionReferences(state.condition).map(
@@ -141,6 +141,7 @@ export function resolvePageStates(
         ? [...(inside.get(node.id) ?? [])].map((id) => data.get(id))
         : values;
     const parent = active.get(node.parentId ?? '');
+    const list = data.get(repeatedVariable(node) ?? '');
 
     if (
       covered.has(node.parentId ?? '') ||
@@ -160,11 +161,7 @@ export function resolvePageStates(
           value.shape === 'one' &&
           value.rows.length === 0,
       ),
-      empty:
-        node.type === 'rectangle' &&
-        !!node.links?.list &&
-        data.get(node.links.list.variable)?.status === 'ready' &&
-        data.get(node.links.list.variable)?.rows.length === 0,
+      empty: list?.status === 'ready' && list.rows.length === 0,
     };
     const kind = builtinOrder.find((candidate) => conditions[candidate]);
     const designed = kind && node.states?.find((state) => state.kind === kind);
@@ -268,7 +265,7 @@ export function nodeLoader(
 /**
  * The built-in states that fit an element's data, in the order they win:
  * Loading and Error when it or its contents show data, Not found when that
- * data is one row, and Empty when it repeats a list. States it has a design
+ * data is one row, and Empty when it is filled from a list. States it has a design
  * for always fit. `shape` says whether a variable holds one row or a list.
  */
 export function elementStateKinds(
@@ -286,7 +283,7 @@ export function elementStateKinds(
 
     inside.add(item.id);
 
-    for (const variable of linkedVariables(nodeLinks(item))) {
+    for (const variable of nodeVariables(item)) {
       linked.add(variable);
     }
   }
@@ -295,7 +292,7 @@ export function elementStateKinds(
     loading: linked.size > 0,
     error: linked.size > 0,
     notFound: [...linked].some((variable) => shape(variable) === 'one'),
-    empty: node.type === 'rectangle' && !!node.links?.list,
+    empty: repeatedVariable(node) !== undefined,
   };
 
   return builtinOrder.filter(

@@ -14,8 +14,7 @@ import {
   expandCopies,
   InvalidPageLinkError,
   keepComponentScopes,
-  linkedVariables,
-  nodeLinks,
+  nodeVariables,
   type PageDocument,
 } from '@texivora/kernel';
 import { and, eq, not, sql } from 'drizzle-orm';
@@ -37,7 +36,7 @@ const appKinds = new Set(['web', 'mobile', 'extension']);
 function designVariables(document: PageDocument) {
   return new Set(
     document.nodes.flatMap((node) => [
-      ...linkedVariables(nodeLinks(node)),
+      ...nodeVariables(node),
       ...(node.states ?? []).flatMap((state) =>
         state.kind === 'custom'
           ? conditionReferences(state.condition).map(

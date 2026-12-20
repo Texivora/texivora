@@ -1,6 +1,11 @@
 import { z } from 'zod';
 import { pageAppearance } from './page-appearance';
-import { listLink, textTemplate, valueLink } from './page-links';
+import {
+  linkedVariables,
+  textTemplate,
+  type ValueLink,
+  valueLink,
+} from './page-links';
 import {
   type PageLength,
   type PositionedPageDocument,
@@ -10,6 +15,7 @@ import {
 import { sectionId } from './sections';
 import { stateCondition } from './state-condition';
 import { tokenRef } from './tokens';
+import { variableId } from './variables';
 
 const nodeId = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/);
 const sizeLimit = z.number().finite().min(0).max(100000);
@@ -253,6 +259,26 @@ export const propBindings = z
   })
   .strict();
 
+/**
+ * A copy filled from a variable: which column gives each prop its value, and
+ * for a list, the stack that holds one copy for each of its rows. Without
+ * `list`, the first row fills a single copy. A prop left out keeps the
+ * copy's own value.
+ */
+export const componentFill = z
+  .object({
+    variable: variableId,
+    props: z.record(propId, valueLink.omit({ variable: true })),
+    list: z
+      .object({
+        direction: z.enum(['vertical', 'horizontal']),
+        gap: themeSpacing,
+      })
+      .strict()
+      .optional(),
+  })
+  .strict();
+
 const base = {
   id: nodeId,
   parentId: nodeId.nullable(),
@@ -299,14 +325,8 @@ export const pageNode = z.discriminatedUnion('type', [
       isGroup: z.boolean().optional(),
       /** Makes a group a combined shape: one outline from its shapes. */
       operation: shapeOperation.optional(),
-      /**
-       * Data shown instead of the element's own values: its text, and a
-       * list that repeats its contents for each row.
-       */
-      links: z
-        .object({ text: textTemplate.optional(), list: listLink.optional() })
-        .strict()
-        .optional(),
+      /** Text of its own words and values, shown instead of `text`. */
+      links: z.object({ text: textTemplate.optional() }).strict().optional(),
     })
     .strict(),
   z.object({ ...base, type: z.literal('circle') }).strict(),
@@ -347,21 +367,24 @@ export const pageNode = z.discriminatedUnion('type', [
       component: z.uuid(),
       /** Values for the component's props, by ID; left out, the default. */
       props: z.record(propId, propValue).optional(),
+      /** Data that gives props their values, over the copy's own. */
+      fill: componentFill.optional(),
     })
     .strict(),
 ]);
 
 /** The page document version Studio saves and releases record. */
-export const pageDocumentVersion = 13;
+export const pageDocumentVersion = 14;
 
 /**
- * A version 13 page document, as Studio saves it. Version 5 added theme
+ * A version 14 page document, as Studio saves it. Version 5 added theme
  * token references, version 6 size-class overrides and hidden elements,
  * version 7 the switch that turns off adapting to other classes, version 8 a
  * container's content width, version 9 images, version 10 links to
- * variables, version 11 element states, version 12 loaders and version 13
- * component copies and prop bindings, so version 4 to 12 pages read
- * unchanged.
+ * variables, version 11 element states, version 12 loaders, version 13
+ * component copies and prop bindings, and version 14 fills, which replace
+ * containers that repeated for a list. Version 4 to 13 pages read unchanged
+ * apart from those lists.
  */
 export const currentPageDocument = z
   .object({
@@ -478,17 +501,6 @@ export const currentPageDocument = z
     }
 
     for (const node of document.nodes) {
-      if (
-        node.type === 'rectangle' &&
-        node.links?.list &&
-        (node.parentId === null || node.isGroup || node.operation)
-      ) {
-        context.addIssue({
-          code: 'custom',
-          message: 'Only a container inside the page can be a list.',
-        });
-      }
-
       if (node.type === 'rectangle' && node.operation) {
         const children = document.nodes.filter(
           (child) => child.parentId === node.id,
@@ -604,17 +616,62 @@ export type CopyNode = Extract<PageNode, { type: 'component' }>;
 export type LinkValue = z.infer<typeof linkValue>;
 export type PropValue = z.infer<typeof propValue>;
 export type PropBindings = z.infer<typeof propBindings>;
+export type ComponentFill = z.infer<typeof componentFill>;
 export type ElementState = z.infer<typeof elementState>;
 export type StateOverride = z.infer<typeof stateOverride>;
 export type BuiltinState = z.infer<typeof builtinState>;
 export type ElementLoader = z.infer<typeof elementLoader>;
 export type LoaderIcon = z.infer<typeof loaderIcon>;
 
-/** An element's links to variables; circles and copies have none. */
-export function nodeLinks(node: PageNode) {
-  return node.type === 'circle' || node.type === 'component'
-    ? {}
-    : (node.links ?? {});
+/**
+ * What filling a copy adds to the elements it is drawn as. It is worked out
+ * when copies are drawn, never stored.
+ */
+export type FilledValues = {
+  /** On the copy's box: the data it shows, and whether it repeats for it. */
+  from?: { variable: string; list: boolean };
+  /** Where the element goes when clicked. */
+  action?: ValueLink;
+  /** Whether the element shows. */
+  visible?: ValueLink;
+};
+
+/** What a filled copy gives a drawn element; undefined for stored ones. */
+export function filledValues(node: PageNode) {
+  return (node as PageNode & { filled?: FilledValues }).filled;
+}
+
+/** The variables an element shows data from, each once. */
+export function nodeVariables(node: PageNode) {
+  const filled = filledValues(node);
+  const links =
+    node.type === 'circle' || node.type === 'component'
+      ? undefined
+      : node.links;
+  const others = [
+    node.type === 'component' ? node.fill : undefined,
+    filled?.from,
+    filled?.action,
+    filled?.visible,
+  ];
+
+  return [
+    ...new Set([
+      ...linkedVariables(links ?? {}),
+      ...others.flatMap((item) => (item ? [item.variable] : [])),
+    ]),
+  ];
+}
+
+/** The list a copy shows one of itself for each row of, if any. */
+export function repeatedVariable(node: PageNode) {
+  if (node.type === 'component') {
+    return node.fill?.list && node.fill.variable;
+  }
+
+  const from = filledValues(node)?.from;
+
+  return from?.list ? from.variable : undefined;
 }
 
 /** The library images a page shows, each once. */
@@ -643,10 +700,11 @@ export function pageAssetIds(document: Pick<PageDocument, 'nodes'>) {
  * Something a conversion could not keep exactly. Viewport lengths become
  * pixels at the 1200 by 800 design board, percentage spacing resolves against
  * the element's width, and links that no longer fit an action are dropped.
+ * Containers no longer repeat for a list, so each shows its contents once.
  */
 export type PageConversionNote = {
   nodeId: string;
-  kind: 'viewportLength' | 'relativeSpacing' | 'droppedLink';
+  kind: 'viewportLength' | 'relativeSpacing' | 'droppedLink' | 'droppedList';
 };
 
 const board = { width: 1200, height: 800 };
@@ -927,8 +985,39 @@ export function convertPositionedPage(document: PositionedPageDocument) {
   };
 }
 
-// Versions 4 to 12 lack only newer optional fields and element types, so they
-// need only their version raised.
+/** An older page's element as far as its list link needs reading. */
+const listedNode = z.looseObject({
+  id: z.string(),
+  links: z.looseObject({ list: z.unknown() }),
+});
+
+/** The elements of an older page that repeated their contents for a list. */
+function listNotes(nodes: readonly unknown[]): PageConversionNote[] {
+  return nodes.flatMap((node) => {
+    const listed = listedNode.safeParse(node);
+
+    return listed.success && listed.data.links.list !== undefined
+      ? [{ nodeId: listed.data.id, kind: 'droppedList' as const }]
+      : [];
+  });
+}
+
+/** An older page's element without the list its contents repeated for. */
+function withoutList(node: unknown) {
+  const listed = listedNode.safeParse(node);
+
+  if (!listed.success) {
+    return node;
+  }
+
+  const { links, ...rest } = listed.data;
+  const { list: _, ...kept } = links;
+
+  return Object.keys(kept).length > 0 ? { ...rest, links: kept } : rest;
+}
+
+// Versions 4 to 13 lack only newer optional fields and element types, so
+// apart from lists they need only their version raised.
 const earlierPageDocument = z
   .looseObject({
     version: z.union([
@@ -941,9 +1030,15 @@ const earlierPageDocument = z
       z.literal(10),
       z.literal(11),
       z.literal(12),
+      z.literal(13),
     ]),
+    nodes: z.array(z.unknown()),
   })
-  .transform((document) => ({ ...document, version: pageDocumentVersion }))
+  .transform((document) => ({
+    ...document,
+    version: pageDocumentVersion,
+    nodes: document.nodes.map(withoutList),
+  }))
   .pipe(currentPageDocument);
 
 /** Reads any stored page version as the current one. */
@@ -957,7 +1052,7 @@ export const pageDocument = z.union([
 
 /**
  * Reads a stored page with the notes from converting it, so Studio can tell
- * the owner what an older page lost. Version 4 and 5 pages have no notes.
+ * the owner what an older page lost.
  */
 export function readPageDocument(value: unknown) {
   const current = currentPageDocument.safeParse(value);
@@ -969,7 +1064,11 @@ export function readPageDocument(value: unknown) {
   const earlier = earlierPageDocument.safeParse(value);
 
   if (earlier.success) {
-    return { success: true as const, document: earlier.data, notes: [] };
+    return {
+      success: true as const,
+      document: earlier.data,
+      notes: listNotes((value as { nodes: unknown[] }).nodes),
+    };
   }
 
   const positioned = positionedPageDocument.safeParse(value);
