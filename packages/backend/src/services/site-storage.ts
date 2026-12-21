@@ -20,6 +20,10 @@ function makeSiteStorage(bucket: R2Bucket | undefined) {
       attempt((sites) =>
         sites.put(key, body, { httpMetadata: { contentType } }),
       ),
+    remove: (keys: string[]) =>
+      keys.length > 0
+        ? attempt((sites) => sites.delete(keys))
+        : Effect.succeed(undefined),
     get: (key: string) => attempt((sites) => sites.get(key)),
     /** Every key under a prefix, following R2's pages. */
     list: (prefix: string) =>

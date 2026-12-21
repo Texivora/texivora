@@ -1,0 +1,202 @@
+import { describe, expect, it } from 'vite-plus/test';
+import { type Component, expandCopies } from './components';
+import {
+  dataPage,
+  hasBrokenData,
+  maximumDataNodes,
+  type PageData,
+} from './data-pages';
+import {
+  createPageDocument,
+  currentPageDocument,
+  emptyLayout,
+  type PageDocument,
+  type PageNode,
+} from './pages';
+
+const posts = '00000000-0000-4000-8000-000000000001';
+const site = '00000000-0000-4000-8000-000000000002';
+const cardId = '00000000-0000-4000-8000-0000000000c1';
+const hug = { width: { mode: 'hug' }, height: { mode: 'hug' } } as const;
+
+function page(...nodes: PageNode[]): PageDocument {
+  const empty = createPageDocument();
+
+  return { ...empty, nodes: [...empty.nodes, ...nodes] };
+}
+
+function text(id: string, parentId: string, words: string): PageNode {
+  return {
+    id,
+    parentId,
+    type: 'text',
+    variant: 'paragraph',
+    text: words,
+    ...hug,
+  };
+}
+
+const card: Component = {
+  id: cardId,
+  name: 'Post card',
+  scope: { apps: [] },
+  props: [
+    { id: 'title', name: 'Title', kind: 'text', default: 'Placeholder' },
+    { id: 'new', name: 'Is new', kind: 'visibility', default: true },
+  ],
+  design: {
+    ...createPageDocument(),
+    nodes: [
+      {
+        id: 'card',
+        parentId: null,
+        type: 'rectangle',
+        text: '',
+        layout: emptyLayout,
+        ...hug,
+      },
+      { ...text('title', 'card', 'Placeholder'), bind: { text: 'title' } },
+      { ...text('badge', 'card', 'New'), bind: { visible: 'new' } },
+      {
+        ...text('jump', 'card', 'Up'),
+        action: { type: 'scrollTo', nodeId: 'title' },
+      },
+    ],
+  },
+};
+
+function cards(list = true) {
+  return expandCopies(
+    page(
+      {
+        id: 'cards',
+        parentId: 'root',
+        type: 'component',
+        component: cardId,
+        ...hug,
+        fill: {
+          variable: posts,
+          props: { title: { column: 'title' }, new: { column: 'new' } },
+          ...(list && { list: { direction: 'vertical', gap: 8 } }),
+        },
+      },
+      text('after', 'root', 'After'),
+    ),
+    [card],
+  );
+}
+
+function rows(...values: [string, boolean][]): Map<string, PageData> {
+  return new Map([
+    [
+      posts,
+      {
+        status: 'ready',
+        shape: 'list',
+        columns: [
+          { key: 'title', type: 'text' },
+          { key: 'new', type: 'boolean' },
+        ],
+        rows: values,
+      },
+    ],
+  ]);
+}
+
+function words(document: PageDocument) {
+  return document.nodes.flatMap((node) =>
+    node.type === 'text' ? [node.text] : [],
+  );
+}
+
+describe('pages drawn with data', () => {
+  it('draws a list’s design once for each row, in order', () => {
+    const drawn = dataPage(cards(), rows(['One', true], ['Two', false]));
+
+    expect(words(drawn.document)).toEqual([
+      'One',
+      'New',
+      'Up',
+      'Two',
+      'Up',
+      'After',
+    ]);
+    // Every element has its own ID and nothing left to resolve.
+    expect(new Set(drawn.document.nodes.map((node) => node.id)).size).toBe(
+      drawn.document.nodes.length,
+    );
+    expect(currentPageDocument.safeParse(drawn.document).success).toBe(true);
+  });
+
+  it('keeps links to a section inside their own row', () => {
+    const { document } = dataPage(cards(), rows(['One', true], ['Two', true]));
+    const titles = document.nodes.filter(
+      (node) => node.type === 'text' && ['One', 'Two'].includes(node.text),
+    );
+    const targets = document.nodes.flatMap((node) =>
+      node.action?.type === 'scrollTo' ? [node.action.nodeId] : [],
+    );
+
+    expect(targets).toEqual(titles.map((node) => node.id));
+  });
+
+  it('shows nothing for a list without rows, unless it has an Empty design', () => {
+    expect(words(dataPage(cards(), rows()).document)).toEqual(['After']);
+
+    const designed = cards();
+    const box = designed.nodes.find((node) => node.id === 'cards')!;
+    box.states = [{ id: 'none', kind: 'empty', name: 'Empty' }];
+    const drawn = dataPage(designed, rows());
+
+    expect(drawn.states.active.get('cards')).toMatchObject({ id: 'none' });
+    expect(words(drawn.document)).toContain('After');
+    expect(words(drawn.document).length).toBeGreaterThan(1);
+  });
+
+  it('shows no words of the design for a row that does not exist', () => {
+    const document = page({
+      ...text('tagline', 'root', 'Your tagline'),
+      links: { text: ['Hi ', { variable: site, column: 'tagline' }] },
+    } as PageNode);
+    const none: PageData = {
+      status: 'ready',
+      shape: 'one',
+      columns: [{ key: 'tagline', type: 'text' }],
+      rows: [],
+    };
+    const optional = dataPage(document, new Map([[site, none]]));
+
+    expect(words(optional.document)).toEqual(['Hi ']);
+    expect(optional.missing).toBe(false);
+    expect(
+      dataPage(document, new Map([[site, { ...none, required: true }]]))
+        .missing,
+    ).toBe(true);
+    // Without its data, the element keeps its own words.
+    expect(words(dataPage(document, new Map()).document)).toEqual([
+      'Your tagline',
+    ]);
+  });
+
+  it('finds links to values a variable does not have', () => {
+    const columns = new Map([[posts, new Set(['title', 'new'])]]);
+
+    expect(hasBrokenData(cards(), columns)).toBe(false);
+    expect(hasBrokenData(cards(), new Map())).toBe(true);
+    expect(hasBrokenData(cards(), new Map([[posts, new Set(['title'])]]))).toBe(
+      true,
+    );
+  });
+
+  it('says when lists draw more than a page may hold', () => {
+    const many = Array.from(
+      { length: maximumDataNodes / 2 },
+      (_, index): [string, boolean] => [`Post ${index}`, true],
+    );
+    const drawn = dataPage(cards(), rows(...many));
+
+    expect(drawn.tooLarge).toBe(true);
+    expect(drawn.document.nodes.length).toBe(maximumDataNodes);
+    expect(dataPage(cards(), rows(['One', true])).tooLarge).toBe(false);
+  });
+});

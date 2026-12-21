@@ -1,0 +1,311 @@
+import { linkedNode, type ReadLink } from './linked-nodes';
+import type { ValueLink } from './page-links';
+import {
+  type ActiveState,
+  type ResolvedStates,
+  resolvePageStates,
+  type StateData,
+} from './page-states';
+import {
+  filledValues,
+  nodeVariables,
+  type PageDocument,
+  type PageNode,
+  repeatedVariable,
+} from './pages';
+import { conditionReferences } from './state-condition';
+
+/**
+ * Pages drawn with their data, as published sites show them. Copies must be
+ * expanded first; see `expandCopies`.
+ */
+
+/** What a variable holds on a published page. */
+export type PageData = Omit<StateData, 'columns'> & {
+  columns: readonly { key: string; type: string }[];
+};
+
+/** The most elements a page has once its lists are drawn. */
+export const maximumDataNodes = 5000;
+
+/** The index of a row a list does not have, which shows no values. */
+const noRow = -1;
+
+/** One row of a list an element is drawn in. */
+type RowScope = {
+  /** The elements drawn once for each row. */
+  inside: ReadonlySet<string>;
+  /** What sets this row's elements apart from other rows'. */
+  suffix: string;
+};
+
+type Drawn = {
+  rows: Readonly<Record<string, number>>;
+  scopes: readonly RowScope[];
+  states: ResolvedStates;
+};
+
+/** Every link and condition of an element, as the values they read. */
+function nodeLinks(node: PageNode): Pick<ValueLink, 'variable' | 'column'>[] {
+  const filled = filledValues(node);
+  const links =
+    node.type === 'circle' || node.type === 'component' ? {} : node.links;
+  const text = links && 'text' in links ? (links.text ?? []) : [];
+  const values = [
+    ...text.flatMap((part) => (typeof part === 'string' ? [] : [part])),
+    links && 'image' in links ? links.image : undefined,
+    links && 'alt' in links ? links.alt : undefined,
+    filled?.action,
+    filled?.visible,
+  ];
+
+  return [
+    ...values.flatMap((value) => (value ? [value] : [])),
+    ...(node.states ?? []).flatMap((state) =>
+      state.kind === 'custom' ? conditionReferences(state.condition) : [],
+    ),
+  ];
+}
+
+/** The variables a page shows data from or has conditions on, each once. */
+export function pageDataVariables(document: PageDocument) {
+  return [
+    ...new Set(
+      document.nodes.flatMap((node) => [
+        ...nodeVariables(node),
+        ...nodeLinks(node).map((link) => link.variable),
+      ]),
+    ),
+  ];
+}
+
+/**
+ * Whether a page shows or checks a value its variables do not have:
+ * `columns` lists the column keys of each variable the page can use.
+ */
+export function hasBrokenData(
+  document: PageDocument,
+  columns: ReadonlyMap<string, ReadonlySet<string>>,
+) {
+  return (
+    pageDataVariables(document).some((variable) => !columns.has(variable)) ||
+    document.nodes
+      .flatMap(nodeLinks)
+      .some((link) => !columns.get(link.variable)?.has(link.column))
+  );
+}
+
+/**
+ * A page as its data shows it: each list's design once for every row, with
+ * the linked values written into the elements, and the state each one is in.
+ * A variable missing from `data` has nothing to read yet, so its elements
+ * keep their own values. `missing` says the page shows a required row that
+ * does not exist, and `tooLarge` that its lists did not fit.
+ */
+export function dataPage(
+  document: PageDocument,
+  data: ReadonlyMap<string, PageData>,
+  now?: Date,
+): {
+  document: PageDocument;
+  states: ResolvedStates;
+  missing: boolean;
+  tooLarge: boolean;
+} {
+  const children = new Map<string | null, PageNode[]>();
+
+  for (const node of document.nodes) {
+    const siblings = children.get(node.parentId);
+
+    if (siblings) {
+      siblings.push(node);
+    } else {
+      children.set(node.parentId, [node]);
+    }
+  }
+
+  const nodes: PageNode[] = [];
+  const active = new Map<string, ActiveState>();
+  // Where a link into a list leads from outside it: the first row.
+  const first = new Map<string, string>();
+  const drawnIds = new Set<string>();
+  const jumps: { index: number; target: string; scoped: string }[] = [];
+  let tooLarge = false;
+
+  function reader(rows: Drawn['rows']): ReadLink {
+    return (link) => {
+      const variable = data.get(link.variable);
+      const index =
+        variable?.columns.findIndex((column) => column.key === link.column) ??
+        -1;
+      const column = variable?.columns[index];
+      const row = rows[link.variable] ?? 0;
+
+      if (!variable || !column || row === noRow) {
+        return undefined;
+      }
+
+      // A row that does not exist has no value, never the design's words.
+      return { value: variable.rows[row]?.[index] ?? null, type: column.type };
+    };
+  }
+
+  function subtree(node: PageNode): PageNode[] {
+    return [node, ...(children.get(node.id) ?? []).flatMap(subtree)];
+  }
+
+  function scopedId(id: string, scopes: Drawn['scopes']) {
+    const scope = scopes.findLast((item) => item.inside.has(id));
+
+    return scope ? `${id}${scope.suffix}` : id;
+  }
+
+  function drawList(node: PageNode, variable: string, drawn: Drawn) {
+    const state = drawn.states.active.get(node.id);
+    const contents = (children.get(node.id) ?? []).flatMap(subtree);
+    const inside = new Set(contents.map((item) => item.id));
+    // Only custom states differ between rows.
+    const varies = contents.some((item) =>
+      item.states?.some((item) => item.kind === 'custom'),
+    );
+    const outer = drawn.scopes.at(-1)?.suffix ?? '';
+
+    function drawRow(index: number, position: number) {
+      const rows = { ...drawn.rows, [variable]: index };
+      const row: Drawn = {
+        rows,
+        scopes: [...drawn.scopes, { inside, suffix: `${outer}-r${position}` }],
+        states: varies
+          ? resolvePageStates(document, data, rows, undefined, now)
+          : drawn.states,
+      };
+
+      for (const child of children.get(node.id) ?? []) {
+        draw(child, row);
+      }
+    }
+
+    if (state?.kind === 'empty') {
+      // An Empty design shows once, without a row's values; a list without
+      // one shows nothing.
+      if (state.designed) {
+        drawRow(noRow, 0);
+      }
+
+      return;
+    }
+
+    const count = data.get(variable)?.rows.length;
+
+    if (count === undefined) {
+      drawRow(noRow, 0);
+
+      return;
+    }
+
+    for (let index = 0; index < count && !tooLarge; index += 1) {
+      drawRow(index, index);
+    }
+  }
+
+  function draw(node: PageNode, drawn: Drawn) {
+    if (
+      node.showIn &&
+      !node.showIn.states.includes(
+        drawn.states.active.get(node.showIn.owner)?.id ?? 'ready',
+      )
+    ) {
+      return;
+    }
+
+    const read = reader(drawn.rows);
+    const visible = filledValues(node)?.visible;
+    const cell = visible && read(visible);
+
+    // An element its data hides takes no space in any size.
+    if (cell && cell.value !== true) {
+      return;
+    }
+
+    if (nodes.length >= maximumDataNodes) {
+      tooLarge = true;
+
+      return;
+    }
+
+    const id = scopedId(node.id, drawn.scopes);
+    const {
+      showIn: _,
+      states: __,
+      filled: ___,
+      links: ____,
+      ...shown
+    } = linkedNode(node, read) as PageNode & {
+      filled?: unknown;
+      links?: unknown;
+    };
+
+    if (shown.action?.type === 'scrollTo') {
+      const target = shown.action.nodeId;
+
+      jumps.push({
+        index: nodes.length,
+        target,
+        scoped: scopedId(target, drawn.scopes),
+      });
+    }
+
+    nodes.push({
+      ...shown,
+      id,
+      parentId: node.parentId && scopedId(node.parentId, drawn.scopes),
+    } as PageNode);
+    drawnIds.add(id);
+
+    if (!first.has(node.id)) {
+      first.set(node.id, id);
+    }
+
+    const state = drawn.states.active.get(node.id);
+
+    if (state) {
+      active.set(id, state);
+    }
+
+    const list = repeatedVariable(node);
+
+    if (list) {
+      drawList(node, list, drawn);
+
+      return;
+    }
+
+    for (const child of children.get(node.id) ?? []) {
+      draw(child, drawn);
+    }
+  }
+
+  const states = resolvePageStates(document, data, {}, undefined, now);
+
+  for (const root of children.get(null) ?? []) {
+    draw(root, { rows: {}, scopes: [], states });
+  }
+
+  for (const { index, target, scoped } of jumps) {
+    const nodeId = drawnIds.has(scoped) ? scoped : first.get(target);
+
+    if (nodeId) {
+      nodes[index] = {
+        ...nodes[index]!,
+        action: { type: 'scrollTo', nodeId },
+      };
+    }
+  }
+
+  return {
+    document: { ...document, nodes },
+    states: { active, fallback: states.fallback },
+    missing: states.fallback === 'notFound',
+    tooLarge,
+  };
+}

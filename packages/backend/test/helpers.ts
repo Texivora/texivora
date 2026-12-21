@@ -15,6 +15,7 @@ import { Pages } from '../src/services/pages';
 import { Projects } from '../src/services/projects';
 import { Queries } from '../src/services/queries';
 import { Sharing } from '../src/services/sharing';
+import { SiteData } from '../src/services/site-data';
 import { SiteStorage } from '../src/services/site-storage';
 import { Sites } from '../src/services/sites';
 import { Storage } from '../src/services/storage';
@@ -67,8 +68,10 @@ function servicesFor(
     Pages.layer,
     Sites.layer,
     Assets.layer,
-    Queries.layer,
   ).pipe(
+    // Publishing and item changes render sites with their live data.
+    Layer.provideMerge(SiteData.layer),
+    Layer.provideMerge(Queries.layer),
     Layer.provideMerge(Components.layer),
     Layer.provideMerge(Variables.layer),
     Layer.provideMerge(Collections.layer),
@@ -171,6 +174,22 @@ export function createSites(
     db,
     { id: actorId },
     executionId,
+    sites,
+    images,
+  );
+}
+
+export function createSiteData(
+  db: DatabaseClient,
+  actorId: string,
+  sites: R2Bucket,
+  images: R2Bucket,
+) {
+  return promised(
+    SiteData.use(Effect.succeed),
+    db,
+    { id: actorId },
+    crypto.randomUUID(),
     sites,
     images,
   );

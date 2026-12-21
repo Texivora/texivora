@@ -10,7 +10,12 @@ import {
 import { Download, ExternalLink, RotateCcw } from 'lucide-react';
 import { restoreRelease } from '../../../../server/functions';
 import { notify } from '../../-utils/notify';
-import { releasesKey, releaseUrl, siteUrl } from '../-utils/releases';
+import {
+  type ReleaseSummary,
+  releasesKey,
+  releaseUrl,
+  siteUrl,
+} from '../-utils/releases';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
@@ -27,7 +32,7 @@ export function ReleaseActions({
   sitesUrl,
 }: {
   partId: string;
-  release: { id: string; number: number };
+  release: Pick<ReleaseSummary, 'id' | 'number' | 'liveData'>;
   live: boolean;
   /** Version addresses only serve while the site is published. */
   published: boolean;
@@ -48,9 +53,10 @@ export function ReleaseActions({
     },
     onError: (cause) => notify.error('Rollback failed', cause.message),
   });
-  // Only earlier releases carry a version in their address.
+  // Only earlier releases carry a version in their address, and one that
+  // shows live data has none, as only the live release follows its data.
   const address =
-    published && siteSlug
+    published && siteSlug && (live || !release.liveData)
       ? live
         ? siteUrl(sitesUrl, siteSlug)
         : releaseUrl(sitesUrl, siteSlug, release.number)

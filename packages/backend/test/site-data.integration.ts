@@ -1,0 +1,551 @@
+import { readdir, readFile } from 'node:fs/promises';
+import { createDatabase } from '@texivora/database';
+import {
+  collectionItems,
+  partTargets,
+  projectParts,
+  user,
+} from '@texivora/database/schema';
+import {
+  createPageDocument,
+  createVariablesDocument,
+  emptyLayout,
+  type PageNode,
+  releaseKey,
+  type Variable,
+  type VariableInput,
+} from '@texivora/kernel';
+import { parseQuery } from '@texivora/queries';
+import { and, eq } from 'drizzle-orm';
+import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
+import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import {
+  createAssets,
+  createCollections,
+  createComponents,
+  createManagement,
+  createPages,
+  createProjects,
+  createSiteData,
+  createSites,
+  createVariables,
+} from './helpers';
+
+const runtime = new Miniflare(
+  convertV4MiniflareOptions({
+    modules: true,
+    script: 'export default { fetch() { return new Response("test"); } }',
+    compatibilityDate: '2026-11-30',
+    d1Databases: ['DB'],
+    r2Buckets: ['SITES', 'IMAGES'],
+  }),
+);
+const binding = await runtime.getD1Database('DB');
+const bucket = (await runtime.getR2Bucket('SITES')) as unknown as R2Bucket;
+const images = (await runtime.getR2Bucket('IMAGES')) as unknown as R2Bucket;
+const { db } = createDatabase(binding);
+
+beforeAll(async () => {
+  const directory = new URL('../../database/d1-migrations/', import.meta.url);
+
+  for (const filename of (await readdir(directory))
+    .filter((name) => name.endsWith('.sql'))
+    .sort()) {
+    for (const statement of (
+      await readFile(new URL(filename, directory), 'utf8')
+    )
+      .split('--> statement-breakpoint')
+      .map((value) => value.trim())
+      .filter(Boolean)) {
+      await binding.prepare(statement).run();
+    }
+  }
+});
+afterAll(() => runtime.dispose());
+
+const titleField = crypto.randomUUID();
+const photoField = crypto.randomUUID();
+const hug = { width: { mode: 'hug' }, height: { mode: 'hug' } } as const;
+
+// A 2×1 PNG.
+const png = Uint8Array.from(
+  atob(
+    'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP4z8DAwMDAwAAADQEB/pVY9iEAAAAASUVORK5CYII=',
+  ),
+  (character) => character.charCodeAt(0),
+);
+
+/**
+ * A project whose home page lists its Posts in cards filled from a variable,
+ * with one published post, one draft and one development post.
+ */
+async function fixture(
+  sql = 'SELECT title FROM posts ORDER BY title',
+  inputs: Record<string, VariableInput> = {},
+) {
+  const ownerId = crypto.randomUUID();
+  await db.insert(user).values({
+    id: ownerId,
+    email: `${ownerId}@example.test`,
+    name: 'Site data test',
+  });
+  const workspace = await createManagement(db, ownerId).saveWorkspace({
+    name: 'Content',
+  });
+  const project = await createProjects(db, ownerId).createProject(
+    workspace.id,
+    { name: 'Blog', description: '', start: 'web-app-with-backend' },
+  );
+  const [backend] = await db
+    .select({ id: projectParts.id })
+    .from(projectParts)
+    .where(
+      and(
+        eq(projectParts.applicationId, project.id),
+        eq(projectParts.kind, 'backend'),
+      ),
+    );
+  const partId = backend!.id;
+  const collections = createCollections(db, ownerId);
+  const posts = await collections.createCollection(project.id, partId, {
+    name: 'Posts',
+    fields: [
+      { id: titleField, name: 'Title', type: 'text' },
+      { id: photoField, name: 'Photo', type: 'image' },
+    ],
+  });
+  await db
+    .update(collectionItems)
+    .set({ deletedAt: new Date() })
+    .where(eq(collectionItems.applicationId, project.id));
+
+  function add(
+    title: string,
+    environment: 'development' | 'live' = 'live',
+    photo?: string,
+  ) {
+    return collections.createItem(project.id, partId, posts.id, environment, {
+      values: {
+        [titleField]: title,
+        ...(photo && { [photoField]: photo }),
+      },
+    });
+  }
+
+  function publishPost(item: { id: string; revision: number }) {
+    return collections.publishItem(
+      project.id,
+      partId,
+      posts.id,
+      item.id,
+      item.revision,
+    );
+  }
+
+  const hello = await add('Hello world');
+  await publishPost(hello);
+  const draft = await add('Secret draft');
+  await add('Development sample', 'development');
+
+  const parsed = parseQuery(sql, [posts]);
+
+  if (!parsed.query) {
+    throw new Error(parsed.problem.message);
+  }
+
+  const variable: Variable = {
+    id: crypto.randomUUID(),
+    name: 'All posts',
+    source: {
+      type: 'query',
+      query: JSON.parse(JSON.stringify(parsed.query)),
+      inputs,
+    },
+    scope: { project: true, apps: [], pages: [] },
+    loading: 'automatic',
+  };
+  const variables = createVariables(db, ownerId);
+  await variables.saveVariables(project.id, 0, {
+    ...createVariablesDocument(),
+    variables: [variable],
+  });
+
+  const component = crypto.randomUUID();
+  await createComponents(db, ownerId).saveComponents(project.id, 0, {
+    version: 1,
+    components: [
+      {
+        id: component,
+        name: 'Post card',
+        scope: { apps: [project.id] },
+        props: [
+          { id: 'title', name: 'Title', kind: 'text', default: 'Placeholder' },
+        ],
+        design: {
+          ...createPageDocument(),
+          nodes: [
+            {
+              id: 'card',
+              parentId: null,
+              type: 'rectangle',
+              text: '',
+              layout: emptyLayout,
+              ...hug,
+            },
+            {
+              id: 'title',
+              parentId: 'card',
+              type: 'text',
+              variant: 'heading',
+              text: 'Placeholder',
+              ...hug,
+              bind: { text: 'title' },
+            },
+          ],
+        },
+      },
+    ],
+  });
+
+  const pages = createPages(db, ownerId);
+
+  async function savePage(revision: number, ...nodes: PageNode[]) {
+    const empty = createPageDocument();
+
+    return pages.savePage(project.id, project.id, project.id, revision, {
+      name: 'Home',
+      document: { ...empty, nodes: [...empty.nodes, ...nodes] },
+    });
+  }
+
+  await savePage(1, {
+    id: 'cards',
+    parentId: 'root',
+    type: 'component',
+    component,
+    ...hug,
+    fill: {
+      variable: variable.id,
+      props: { title: { column: titleField } },
+      list: { direction: 'vertical', gap: 8 },
+    },
+  });
+
+  const sites = createSites(db, ownerId, bucket, undefined, images);
+
+  async function publish() {
+    const { release } = await sites.publish(project.id, project.id, {
+      siteSlug: `site-${project.id.slice(0, 8)}`,
+    });
+
+    return release;
+  }
+
+  /** The titles a release's home page shows, checking its stylesheet exists. */
+  async function titles(releaseId: string) {
+    const key = (path: string) => releaseKey(project.id, releaseId, path);
+    const html = await (await bucket.get(key('index.html')))!.text();
+    const sheet = /href="\/(_site\/index\.[^"]+)"/.exec(html)![1]!;
+
+    expect(await bucket.head(key(sheet))).not.toBeNull();
+
+    return [...html.matchAll(/<h2 class="text">([^<]*)<\/h2>/g)].map(
+      (match) => match[1],
+    );
+  }
+
+  function follow() {
+    return createSiteData(db, ownerId, bucket, images).renderAfterChange(
+      project.id,
+      posts.id,
+    );
+  }
+
+  async function upload(name: string) {
+    const image = await createAssets(db, ownerId, images).uploadAsset(
+      project.id,
+      { name, bytes: png, contentType: 'image/png', width: 2, height: 1 },
+    );
+
+    return image.id;
+  }
+
+  return {
+    ownerId,
+    project,
+    upload,
+    partId,
+    posts,
+    collections,
+    variables,
+    variable,
+    savePage,
+    sites,
+    draft,
+    hello,
+    add,
+    publishPost,
+    publish,
+    titles,
+    follow,
+  };
+}
+
+describe('published pages with live data', () => {
+  it('show published live items only', async () => {
+    const { publish, titles, project } = await fixture();
+    const release = await publish();
+
+    expect(await titles(release.id)).toEqual(['Hello world']);
+
+    // Nothing a visitor can fetch says anything about the others.
+    const { objects } = await bucket.list({ prefix: `sites/${project.id}/` });
+    const files = await Promise.all(
+      objects.map(async (object) => (await bucket.get(object.key))!.text()),
+    );
+    expect(files.join()).not.toMatch(/Secret draft|Development sample/);
+  });
+
+  it('follow items as they are published, taken back and deleted', async () => {
+    const site = await fixture();
+    const { collections, project, partId, posts } = site;
+    const release = await site.publish();
+
+    await site.publishPost(site.draft);
+    expect(await site.follow()).toEqual({ updated: true });
+    expect(await site.titles(release.id)).toEqual([
+      'Hello world',
+      'Secret draft',
+    ]);
+
+    // Saving a draft shows nothing until it is published.
+    const changed = await collections.saveItem(
+      project.id,
+      partId,
+      posts.id,
+      'live',
+      site.hello.id,
+      1,
+      { values: { [titleField]: 'Hello again' } },
+    );
+    await site.follow();
+    expect(await site.titles(release.id)).toContain('Hello world');
+    await site.publishPost(changed);
+    await site.follow();
+    expect(await site.titles(release.id)).toEqual([
+      'Hello again',
+      'Secret draft',
+    ]);
+
+    await collections.unpublishItem(
+      project.id,
+      partId,
+      posts.id,
+      site.draft.id,
+    );
+    await site.follow();
+    expect(await site.titles(release.id)).toEqual(['Hello again']);
+
+    await collections.deleteItem(
+      project.id,
+      partId,
+      posts.id,
+      'live',
+      changed.id,
+      changed.revision,
+    );
+    await site.follow();
+    expect(await site.titles(release.id)).toEqual([]);
+  });
+
+  it('keep a release’s pages, and go live again with the data of now', async () => {
+    const site = await fixture();
+    const first = await site.publish();
+    await site.savePage(2);
+    const second = await site.publish();
+    expect(second.number).toBe(2);
+
+    // Only the live release follows its data, and this one shows none.
+    await site.publishPost(site.draft);
+    expect(await site.follow()).toBeNull();
+    expect(await site.titles(first.id)).toEqual(['Hello world']);
+
+    await site.sites.restoreRelease(site.project.id, site.project.id, first.id);
+    expect(await site.titles(first.id)).toEqual([
+      'Hello world',
+      'Secret draft',
+    ]);
+    expect(
+      (await site.sites.listReleases(site.project.id, site.project.id))
+        .releases,
+    ).toMatchObject([
+      { number: 2, liveData: false },
+      { number: 1, liveData: true },
+    ]);
+  });
+
+  it('take the images of withdrawn items off the site', async () => {
+    const site = await fixture('SELECT title, photo FROM posts ORDER BY title');
+    const [own, withdrawn] = [
+      await site.upload('Own'),
+      await site.upload('Withdrawn'),
+    ];
+    const item = await site.add('A photo', 'live', withdrawn);
+    await site.publishPost(item);
+    const picture = {
+      type: 'image',
+      alt: '',
+      fit: 'cover',
+      width: { mode: 'fixed', value: 20 },
+      height: { mode: 'fixed', value: 10 },
+    } as const;
+    await site.savePage(
+      2,
+      { ...picture, id: 'own', parentId: 'root', assetId: own },
+      {
+        ...picture,
+        id: 'photo',
+        parentId: 'root',
+        assetId: own,
+        links: { image: { variable: site.variable.id, column: photoField } },
+      },
+    );
+    const release = await site.publish();
+
+    const served = async () => {
+      const { objects } = await bucket.list({
+        prefix: releaseKey(site.project.id, release.id, '_site/images/'),
+      });
+
+      return objects.map((object) =>
+        object.key.split('/').at(-1)!.replace('.png', ''),
+      );
+    };
+
+    expect((await served()).sort()).toEqual([own, withdrawn].sort());
+
+    await site.collections.unpublishItem(
+      site.project.id,
+      site.partId,
+      site.posts.id,
+      item.id,
+    );
+    expect(await site.follow()).toEqual({ updated: true });
+    expect(await served()).toEqual([own]);
+  });
+
+  it('go live again only while their collections exist', async () => {
+    const site = await fixture();
+    const first = await site.publish();
+    await site.savePage(2);
+    const second = await site.publish();
+    await site.collections.deleteCollection(
+      site.project.id,
+      site.partId,
+      site.posts.id,
+      site.posts.revision,
+    );
+
+    await expect(
+      site.sites.restoreRelease(site.project.id, site.project.id, first.id),
+    ).rejects.toMatchObject({
+      code: 'release_collection_missing',
+      message: expect.stringContaining('Posts'),
+    });
+    expect(
+      await site.sites.listReleases(site.project.id, site.project.id),
+    ).toMatchObject({ liveReleaseId: second.id });
+  });
+
+  it('say when a variable they show was changed since', async () => {
+    const site = await fixture();
+    await site.publish();
+    const changed = async () =>
+      (await site.sites.listReleases(site.project.id, site.project.id))
+        .variablesChanged;
+
+    async function save(revision: number, ...variables: Variable[]) {
+      await site.variables.saveVariables(site.project.id, revision, {
+        ...createVariablesDocument(),
+        variables,
+      });
+    }
+
+    expect(await changed()).toBe(false);
+    // A new name shows nowhere on the site, and one no page uses neither.
+    await save(
+      1,
+      { ...site.variable, name: 'Renamed' },
+      {
+        ...site.variable,
+        id: crypto.randomUUID(),
+        name: 'Other',
+      },
+    );
+    expect(await changed()).toBe(false);
+
+    const parsed = parseQuery('SELECT title FROM posts ORDER BY title DESC', [
+      site.posts,
+    ]);
+    await save(2, {
+      ...site.variable,
+      source: {
+        type: 'query',
+        query: JSON.parse(JSON.stringify(parsed.query)),
+        inputs: {},
+      },
+    });
+    expect(await changed()).toBe(true);
+    await site.publish();
+    expect(await changed()).toBe(false);
+  });
+
+  it('never read another project’s items', async () => {
+    const first = await fixture();
+    const second = await fixture();
+    await second.publishPost(second.draft);
+    const release = await first.publish();
+
+    expect(await first.titles(release.id)).toEqual(['Hello world']);
+    // A change in one project never touches the other's sites.
+    expect(
+      await createSiteData(
+        db,
+        crypto.randomUUID(),
+        bucket,
+        images,
+      ).renderAfterChange(second.project.id, first.posts.id),
+    ).toBeNull();
+  });
+
+  it('never publish a sample of the page’s address', async () => {
+    const site = await fixture('SELECT title FROM posts WHERE title = :title', {
+      title: { type: 'search', name: 'title', sample: 'Hello world' },
+    });
+    const release = await site.publish();
+    const html = await (await bucket.get(
+      releaseKey(site.project.id, release.id, 'index.html'),
+    ))!.text();
+
+    expect(html).not.toContain('Hello world');
+    expect(
+      await db
+        .select({ live: partTargets.liveReleaseId })
+        .from(partTargets)
+        .where(eq(partTargets.id, site.project.id)),
+    ).toEqual([{ live: release.id }]);
+  });
+
+  it('refuse to publish a page whose data is gone', async () => {
+    const site = await fixture();
+    await site.variables.saveVariables(site.project.id, 1, {
+      ...createVariablesDocument(),
+      variables: [],
+    });
+
+    await expect(site.publish()).rejects.toMatchObject({
+      code: 'page_data_broken',
+      message: expect.stringContaining('Home'),
+    });
+  });
+});

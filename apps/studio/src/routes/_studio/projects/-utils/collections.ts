@@ -29,6 +29,7 @@ import {
   unpublishItem,
 } from '../../../../server/functions';
 import { withLiveEdit } from './live-edit';
+import { withSiteNotice } from './site-notice';
 
 export type ProjectCollection = Awaited<
   ReturnType<typeof listCollections>
@@ -155,8 +156,10 @@ export function createCollectionMutationOptions(projectId: string) {
 }
 
 export function saveCollectionMutationOptions(projectId: string) {
+  const mutationFn = withSiteNotice(saveCollection);
+
   return mutationOptions({
-    mutationFn: saveCollection,
+    mutationFn,
     onSettled: (_data, _error, _variables, _result, { client }) =>
       reloadCollections(client, projectId),
   });
@@ -167,16 +170,20 @@ export function previewFieldsMutationOptions() {
 }
 
 export function eraseFieldMutationOptions(projectId: string) {
+  const mutationFn = withSiteNotice(eraseCollectionField);
+
   return mutationOptions({
-    mutationFn: eraseCollectionField,
+    mutationFn,
     onSettled: (_data, _error, _variables, _result, { client }) =>
       reloadCollections(client, projectId),
   });
 }
 
 export function deleteCollectionMutationOptions(projectId: string) {
+  const mutationFn = withSiteNotice(deleteCollection);
+
   return mutationOptions({
-    mutationFn: deleteCollection,
+    mutationFn,
     onSettled: (_data, _error, _variables, _result, { client }) =>
       reloadCollections(client, projectId),
   });
@@ -199,7 +206,7 @@ export function createItemMutationOptions(projectId: string) {
 export function saveItemMutationOptions(projectId: string) {
   const mutationFn = withLiveEdit(
     projectId,
-    saveItem,
+    withSiteNotice(saveItem),
     (input) => input.data.environment ?? 'live',
   );
 
@@ -211,7 +218,11 @@ export function saveItemMutationOptions(projectId: string) {
 }
 
 export function publishItemMutationOptions(projectId: string) {
-  const mutationFn = withLiveEdit(projectId, publishItem, () => 'live');
+  const mutationFn = withLiveEdit(
+    projectId,
+    withSiteNotice(publishItem),
+    () => 'live',
+  );
 
   return mutationOptions({
     mutationFn,
@@ -221,7 +232,11 @@ export function publishItemMutationOptions(projectId: string) {
 }
 
 export function unpublishItemMutationOptions(projectId: string) {
-  const mutationFn = withLiveEdit(projectId, unpublishItem, () => 'live');
+  const mutationFn = withLiveEdit(
+    projectId,
+    withSiteNotice(unpublishItem),
+    () => 'live',
+  );
 
   return mutationOptions({
     mutationFn,
@@ -233,7 +248,7 @@ export function unpublishItemMutationOptions(projectId: string) {
 export function deleteItemMutationOptions(projectId: string) {
   const mutationFn = withLiveEdit(
     projectId,
-    deleteItem,
+    withSiteNotice(deleteItem),
     (input) => input.data.environment ?? 'live',
   );
 
@@ -247,7 +262,7 @@ export function deleteItemMutationOptions(projectId: string) {
 export function deleteItemsMutationOptions(projectId: string) {
   const mutationFn = withLiveEdit(
     projectId,
-    deleteItems,
+    withSiteNotice(deleteItems),
     (input) => input.data.environment ?? 'live',
   );
 

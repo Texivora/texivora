@@ -1,4 +1,4 @@
-import type { Expression, ResultColumn, Select, Source } from './tree';
+import type { Expression, Query, ResultColumn, Select, Source } from './tree';
 
 /** The expressions a result column holds. */
 function columnExpressions(column: ResultColumn): Expression[] {
@@ -89,4 +89,17 @@ export function allSelects(select: Select): Select[] {
   ];
 
   return [select, ...inside.flatMap(allSelects)];
+}
+
+/** The collections a query reads, by ID, each once. */
+export function queryCollections(query: Query) {
+  return [
+    ...new Set(
+      allSelects(query)
+        .flatMap(selectSources)
+        .flatMap((source) =>
+          source.type === 'collection' ? [source.collectionId] : [],
+        ),
+    ),
+  ];
 }

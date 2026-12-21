@@ -12,6 +12,8 @@ type ServedRelease = {
   releaseId: string;
   /** 1 when the release is the site's live one, as SQLite returns it. */
   live: number;
+  /** 1 when it shows live data, which only the live release follows. */
+  liveData: number;
 };
 
 // Published pages contain no scripts, forms or frames, so the policy allows
@@ -53,7 +55,8 @@ function findRelease(
       ? db
           .prepare(
             `SELECT part_targets.application_id AS projectId,
-              project_releases.id AS releaseId, 1 AS live
+              project_releases.id AS releaseId, 1 AS live,
+              project_releases.collections IS NOT NULL AS liveData
        FROM ${sites}
        JOIN project_releases
          ON project_releases.id = part_targets.live_release_id
@@ -65,7 +68,8 @@ function findRelease(
           .prepare(
             `SELECT part_targets.application_id AS projectId,
               project_releases.id AS releaseId,
-              project_releases.id = part_targets.live_release_id AS live
+              project_releases.id = part_targets.live_release_id AS live,
+              project_releases.collections IS NOT NULL AS liveData
        FROM ${sites}
        JOIN project_releases
          ON project_releases.target_id = part_targets.id
@@ -146,8 +150,10 @@ export async function serveSite(request: Request, env: SitesEnv) {
   }
 
   // The live release has no version in its address. Its version address
-  // sends visitors to the main one, until another release goes live.
-  if (version && site.release && live.live) {
+  // sends visitors to the main one, until another release goes live. So does
+  // an earlier release that shows live data: it is not rendered again when
+  // an item is taken back, and must not keep showing it.
+  if (version && site.release && (live.live || live.liveData)) {
     const main = new URL(url);
     main.hostname = `${site.release.slug}.${env.SITES_DOMAIN}`;
 

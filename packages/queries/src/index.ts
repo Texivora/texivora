@@ -80,3 +80,4 @@ export {
 } from './state-conditions';
 export { readStoredQuery } from './stored';
 export type * from './tree';
+export { queryCollections } from './walk';

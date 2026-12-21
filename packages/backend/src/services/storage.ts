@@ -11,6 +11,12 @@ function makeStorage(bucket: R2Bucket) {
 
   return {
     get: (key: string) => attempt(() => bucket.get(key)),
+    bytes: (key: string) =>
+      attempt(async () => {
+        const object = await bucket.get(key);
+
+        return object ? new Uint8Array(await object.arrayBuffer()) : null;
+      }),
     put: (key: string, bytes: Uint8Array, contentType: string) =>
       attempt(() => bucket.put(key, bytes, { httpMetadata: { contentType } })),
     remove: (key: string) => attempt(() => bucket.delete(key)),

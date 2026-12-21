@@ -335,6 +335,7 @@ function PublishPanel({
     publish.isPending || unpublish.isPending || autoPublish.isPending;
   const changed =
     !live ||
+    releases.data.variablesChanged ||
     hasUnpublishedChanges(
       { pages: pages.data, themeRevision: theme.data.revision },
       live,

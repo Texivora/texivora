@@ -1837,7 +1837,7 @@ const makeCollections = Effect.gen(function* () {
     return presentItem(collection.fields, records[0]!, true);
   });
 
-  // Takes a live item off the site at its next publish; its draft stays.
+  // Takes a live item off the sites that show it; its draft stays.
   const unpublishItem = Effect.fnUntraced(function* (
     projectId: string,
     partId: string,

@@ -227,6 +227,50 @@ export class ImageMissingError extends createPlatformError({
       `A page shows an image that is no longer in the library: ${pageList(pages)}. Pick another image, then publish.`,
   ) {}
 
+/** A page shows or checks a value its variable does not return. */
+export class PageDataBrokenError extends createPlatformError({
+  code: 'page_data_broken',
+  status: 422,
+})
+  .defineContext(affectedPages)
+  .implement(
+    ({ pages }) =>
+      `A page uses data it can no longer read: ${pageList(pages)}. Link it to another value, then publish.`,
+  ) {}
+
+/** A page's lists draw more elements than a published page may have. */
+export class PageDataLimitError extends createPlatformError({
+  code: 'page_data_limit',
+  status: 422,
+})
+  .defineContext(affectedPages)
+  .implement(
+    ({ pages }) =>
+      `A page shows too much data at once: ${pageList(pages)}. Limit how many rows its query returns, then publish.`,
+  ) {}
+
+/** A variable's query could not give a published page its data. */
+export class PublishedDataError extends createPlatformError({
+  code: 'published_data',
+  status: 422,
+})
+  .defineContext(z.object({ variable: z.string(), problem: z.string() }))
+  .implement(
+    ({ variable, problem }) =>
+      `The data of ${variable} could not be published: ${problem}`,
+  ) {}
+
+/** An earlier release shows collections the project no longer has. */
+export class ReleaseCollectionMissingError extends createPlatformError({
+  code: 'release_collection_missing',
+  status: 409,
+})
+  .defineContext(z.object({ collections: z.array(z.string()).min(1) }))
+  .implement(
+    ({ collections }) =>
+      `This release shows items of a collection that was deleted: ${collections.join(', ')}. It cannot go live without it.`,
+  ) {}
+
 /** A project holds a bounded number of images. */
 export class AssetLimitError extends createPlatformError({
   code: 'asset_limit',

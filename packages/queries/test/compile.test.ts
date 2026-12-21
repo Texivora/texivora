@@ -191,8 +191,8 @@ describe('compileQuery', () => {
     expect(Object.values(direct)).toEqual([2, 2.5, 3.5, 2.5, 2]);
   });
 
-  it('reads values only as the types their fields hold', () => {
-    add(ids.posts, 'odd', { [ids.title]: 7, [ids.price]: 'cheap' });
+  it('reads values as the types their fields hold, or as empty', () => {
+    add(ids.posts, 'odd', { [ids.title]: ['no'], [ids.price]: 'cheap' });
 
     expect(
       run(
@@ -210,6 +210,39 @@ describe('compileQuery', () => {
       expect.objectContaining({ [ids.title]: 'C' }),
       expect.objectContaining({ [ids.title]: null, [ids.price]: null }),
     ]);
+  });
+
+  it('converts values stored before a field changed its type', () => {
+    const read = (column: string, value: unknown) => {
+      const id = ids[column as keyof typeof ids];
+      database.exec("DELETE FROM item_rows WHERE id = 'changed'");
+      add(ids.posts, 'changed', { [id]: value });
+      const name = posts.fields.find((field) => field.id === id)!.name;
+
+      return run(`SELECT \`${name}\` FROM posts WHERE slug = 'changed'`)[0]![
+        id
+      ];
+    };
+
+    const url = 'https://example.com';
+
+    expect(read('title', 7)).toBe('7');
+    expect(read('title', 2.5)).toBe('2.5');
+    expect(read('title', true)).toBe('Yes');
+    expect(read('title', { type: 'openUrl', url })).toBe(url);
+    expect(read('price', ' 12.5 ')).toBe(12.5);
+    expect(read('price', true)).toBe(1);
+    expect(read('price', '12 euros')).toBeNull();
+    expect(read('price', '2026-01-10')).toBeNull();
+    expect(read('published', 'Yes')).toBe(1);
+    expect(read('published', 'off')).toBe(0);
+    expect(read('published', 3)).toBe(1);
+    expect(read('published', 'maybe')).toBeNull();
+    expect(read('publishedOn', '2026-01-10T09:30:00Z')).toBe('2026-01-10');
+    expect(read('publishedOn', '2026-02-31')).toBeNull();
+    expect(read('publishedOn', 'now')).toBeNull();
+    expect(read('link', url)).toBe(url);
+    expect(read('author', 7)).toBeNull();
   });
 
   it('never writes what a query says into its SQL', () => {

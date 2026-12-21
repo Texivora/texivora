@@ -15,6 +15,7 @@ import { Pages } from '../services/pages';
 import { Projects } from '../services/projects';
 import { Queries } from '../services/queries';
 import { Sharing } from '../services/sharing';
+import { SiteData } from '../services/site-data';
 import { SiteStorage } from '../services/site-storage';
 import { Sites } from '../services/sites';
 import { Storage } from '../services/storage';
@@ -55,8 +56,10 @@ export function createServices(
     Pages.layer,
     Sites.layer,
     Assets.layer,
-    Queries.layer,
   ).pipe(
+    // Publishing and item changes render sites with their live data.
+    Layer.provideMerge(SiteData.layer),
+    Layer.provideMerge(Queries.layer),
     // Pages and publishing read the components their copies name.
     Layer.provideMerge(Components.layer),
     Layer.provideMerge(Variables.layer),

@@ -11,7 +11,6 @@ import {
 import {
   AccessDeniedError,
   AutosavesPendingError,
-  baseSizeClass,
   expandCopies,
   ImageMissingError,
   InvalidPageLinkError,
@@ -27,12 +26,9 @@ import {
   slugFromName,
   ThemeConflictError,
   ThemeTokenMissingError,
+  variablesDocumentVersion,
 } from '@texivora/kernel';
-import {
-  rendererVersion,
-  renderSite,
-  siteImagePath,
-} from '@texivora/page-renderer';
+import { rendererVersion, siteImagePath } from '@texivora/page-renderer';
 import { and, asc, desc, eq, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { strToU8, zipSync } from 'fflate';
@@ -45,9 +41,19 @@ import { Database } from './database';
 import { Execution } from './execution';
 import { parseInput } from './input';
 import { hasProjectPermission } from './ownership';
+import {
+  dataKey,
+  liveCollections,
+  type ReleaseSource,
+  SiteData,
+  shownImages,
+  siteFiles,
+  variableHashes,
+} from './site-data';
 import { SiteStorage } from './site-storage';
 import { Storage } from './storage';
 import { Themes } from './themes';
+import { Variables } from './variables';
 
 // Gives each page without a pinned slug a unique one derived from its name.
 function assignSlugs<
@@ -87,6 +93,8 @@ const makeSites = Effect.gen(function* () {
   const images = yield* Storage;
   const themes = yield* Themes;
   const componentsService = yield* Components;
+  const siteData = yield* SiteData;
+  const variablesService = yield* Variables;
   const { db } = database;
   const { logger } = execution;
 
@@ -154,6 +162,23 @@ const makeSites = Effect.gen(function* () {
           ),
       )
       .pipe(Effect.map((rows) => rows.length > 0));
+
+  /**
+   * Checks a release that just went live against its data, which shows as
+   * `shown`. It is live either way, so a failure is only logged.
+   */
+  const followData = (
+    projectId: string,
+    releaseId: string,
+    shown: string | undefined,
+  ) =>
+    siteData.renderRelease(projectId, releaseId, shown).pipe(
+      Effect.catch(() => {
+        logger.diagnostic('site.data_update_failed');
+
+        return Effect.succeed(undefined);
+      }),
+    );
 
   const publishOnce = Effect.fnUntraced(function* (
     projectId: string,
@@ -247,12 +272,11 @@ const makeSites = Effect.gen(function* () {
     const pages = assignSlugs(rows, homeId);
     // Copies publish as their components' main designs, as saved now.
     const saved = yield* componentsService.currentComponents(projectId);
-    const documents = yield* Effect.forEach(pages, (page) =>
-      parseInput(pageDocument, JSON.parse(page.document)).pipe(
-        Effect.map((document) =>
-          expandCopies(document, saved.components.components),
-        ),
-      ),
+    const savedDocuments = yield* Effect.forEach(pages, (page) =>
+      parseInput(pageDocument, JSON.parse(page.document)),
+    );
+    const documents = savedDocuments.map((document) =>
+      expandCopies(document, saved.components.components),
     );
     const ids = new Set(pages.map((page) => page.id));
     const deadLink = documents.some((document) =>
@@ -282,6 +306,20 @@ const makeSites = Effect.gen(function* () {
       );
     }
 
+    // What the pages show from the project's published live items now.
+    const dataPages = pages.map((page, index) => ({
+      id: page.id,
+      name: page.name,
+      document: documents[index]!,
+    }));
+    const siteVariables = yield* siteData.pagesVariables(
+      projectId,
+      target.partId,
+      dataPages,
+    );
+    const data = yield* siteData.readData(projectId, siteVariables);
+    const drawn = yield* siteData.drawPages(dataPages, data);
+
     // The library images the pages show. A page can still show one deleted
     // while it was open, and publishing names it instead of dropping it.
     const library = yield* database.query(() =>
@@ -299,28 +337,24 @@ const makeSites = Effect.gen(function* () {
           ),
         ),
     );
-    const used = new Set(documents.flatMap(pageAssetIds));
+    const used = new Set(shownImages(drawn));
     const shown = library.filter((asset) => used.has(asset.id));
     const imageBytes = yield* Effect.forEach(
       shown,
-      (asset) =>
-        images.get(asset.key).pipe(
-          Effect.flatMap((object) =>
-            Effect.tryPromise({
-              try: async () =>
-                object ? new Uint8Array(await object.arrayBuffer()) : null,
-              catch: (cause) => new StorageError(undefined, { cause }),
-            }),
-          ),
-        ),
+      (asset) => images.bytes(asset.key),
       { concurrency: 4 },
     );
     const published = new Set(
       shown.flatMap((asset, index) => (imageBytes[index] ? [asset.id] : [])),
     );
-    const imageless = pages.filter((_, index) =>
-      pageAssetIds(documents[index]!).some((id) => !published.has(id)),
-    );
+    // One only an item names is left out instead: the page is not at fault.
+    const imageless = pages.filter((_, index) => {
+      const own = new Set(pageAssetIds(documents[index]!));
+
+      return shownImages([drawn[index]!]).some(
+        (id) => own.has(id) && !published.has(id),
+      );
+    });
 
     if (imageless.length > 0) {
       return yield* Effect.fail(
@@ -328,36 +362,58 @@ const makeSites = Effect.gen(function* () {
       );
     }
 
-    const files = renderSite({
+    const site = {
       name: project.name,
       description: project.description,
       pages: pages.map((page, index) => ({
         id: page.id,
         name: page.name,
         slug: page.assigned,
-        document: documents[index]!,
+        document: savedDocuments[index]!,
         title: page.title,
         description: page.description,
       })),
       theme: theme.theme,
-      // Sites publish web apps, which are designed desktop-first.
-      base: baseSizeClass('web'),
-      images: shown.map((asset) => ({
-        assetId: asset.id,
-        contentType: asset.contentType,
-      })),
-    });
+    };
+    const siteImages = shown.filter((asset) => published.has(asset.id));
+    const files = siteFiles(site, drawn, siteImages);
+    const collections = liveCollections(
+      siteVariables.variables,
+      siteVariables.collections,
+    );
+    const source: ReleaseSource | null =
+      siteVariables.backendId && collections.length > 0
+        ? {
+            version: 1,
+            ...site,
+            backendId: siteVariables.backendId,
+            components: saved.components,
+            variables: {
+              version: variablesDocumentVersion,
+              variables: siteVariables.variables,
+            },
+            collections: siteVariables.collections,
+          }
+        : null;
     const releaseId = crypto.randomUUID();
     // Each release carries its own copy of every image it shows, so deleting
     // an image from the library never breaks a published site.
-    const imageFiles = shown.map((asset, index) => ({
-      path: siteImagePath({
-        assetId: asset.id,
-        contentType: asset.contentType,
-      }),
-      contentType: asset.contentType,
-      body: imageBytes[index]!,
-    }));
+    const imageFiles = shown.flatMap((asset, index) => {
+      const body = imageBytes[index];
+
+      return body
+        ? [
+            {
+              path: siteImagePath({
+                assetId: asset.id,
+                contentType: asset.contentType,
+              }),
+              contentType: asset.contentType,
+              body,
+            },
+          ]
+        : [];
+    });
     const size =
       files.reduce(
         (total, file) => total + new TextEncoder().encode(file.body).byteLength,
@@ -375,6 +431,10 @@ const makeSites = Effect.gen(function* () {
         ),
       { concurrency: 4 },
     );
+
+    if (source) {
+      yield* siteData.keepSource(projectId, releaseId, source, documents);
+    }
 
     const contents = JSON.stringify(
       pages.map((page) => ({
@@ -415,6 +475,13 @@ const makeSites = Effect.gen(function* () {
               pages: contents,
               themeRevision: theme.revision,
               componentRevision: saved.revision,
+              collections: source && JSON.stringify(collections),
+              variables:
+                siteVariables.variables.length > 0
+                  ? JSON.stringify(
+                      yield* variableHashes(siteVariables.variables),
+                    )
+                  : null,
               size,
             })
             .returning(),
@@ -492,6 +559,12 @@ const makeSites = Effect.gen(function* () {
             }),
         ),
       );
+
+    // An item that changed while this was uploading updated the release that
+    // was live then, so this one checks its data once more.
+    if (source) {
+      yield* followData(projectId, releaseId, dataKey(data));
+    }
 
     return { siteSlug: slug, release: release[0]! };
   });
@@ -669,6 +742,8 @@ const makeSites = Effect.gen(function* () {
     size: projectReleases.size,
     pages: projectReleases.pages,
     themeRevision: projectReleases.themeRevision,
+    collections: projectReleases.collections,
+    variables: projectReleases.variables,
     createdAt: projectReleases.createdAt,
   };
 
@@ -676,9 +751,13 @@ const makeSites = Effect.gen(function* () {
   // when saved pages differ from the live site.
   function presentRelease({
     pages,
+    collections,
+    variables: _,
     ...release
   }: {
     pages: string;
+    collections: string | null;
+    variables: string | null;
     id: string;
     number: number;
     actorId: string;
@@ -693,8 +772,31 @@ const makeSites = Effect.gen(function* () {
       slug: string;
     }[];
 
-    return { ...release, pages: contents, pageCount: contents.length };
+    return {
+      ...release,
+      pages: contents,
+      pageCount: contents.length,
+      /** Whether it shows live data, as it is now rather than as published. */
+      liveData: collections !== null,
+    };
   }
+
+  const variablesChanged = Effect.fnUntraced(function* (
+    projectId: string,
+    recorded: string | null,
+  ) {
+    if (!recorded) {
+      return false;
+    }
+
+    const published = JSON.parse(recorded) as Record<string, string>;
+    const { variables } = yield* variablesService.currentVariables(projectId);
+    const current = yield* variableHashes(
+      variables.variables.filter((item) => Object.hasOwn(published, item.id)),
+    );
+
+    return Object.entries(published).some(([id, hash]) => current[id] !== hash);
+  });
 
   /** The newest releases, up to `limit`, with the total and the live one. */
   const listReleases = Effect.fnUntraced(function* (
@@ -742,6 +844,11 @@ const makeSites = Effect.gen(function* () {
       liveReleaseId: target.liveReleaseId,
       autoPublish: target.autoPublish,
       total: counts[0]?.total ?? 0,
+      /** Whether a variable the live release shows was changed since. */
+      variablesChanged: yield* variablesChanged(
+        projectId,
+        live[0]?.variables ?? null,
+      ),
       live: live[0] ? presentRelease(live[0]) : null,
       releases: releases.map(presentRelease),
     };
@@ -754,7 +861,10 @@ const makeSites = Effect.gen(function* () {
   ) {
     const [release] = yield* database.query(() =>
       db
-        .select({ number: projectReleases.number })
+        .select({
+          number: projectReleases.number,
+          collections: projectReleases.collections,
+        })
         .from(projectReleases)
         .where(
           and(
@@ -792,6 +902,18 @@ const makeSites = Effect.gen(function* () {
       return yield* Effect.fail(new AccessDeniedError(undefined));
     }
 
+    // A release that shows live data goes live with what it is now.
+    let shown: string | undefined;
+
+    if (release.collections) {
+      yield* siteData.requireCollections(
+        projectId,
+        releaseId,
+        release.collections,
+      );
+      shown = yield* siteData.renderRelease(projectId, releaseId);
+    }
+
     yield* database.commit(
       sql`${authorized} AND EXISTS (SELECT 1 FROM project_releases WHERE id = ${releaseId} AND target_id = ${target.id})`,
       [
@@ -810,6 +932,12 @@ const makeSites = Effect.gen(function* () {
       ],
     );
 
+    // An item changed before this release was live updated only the one that
+    // was, so the data is checked once more.
+    if (release.collections) {
+      yield* followData(projectId, releaseId, shown);
+    }
+
     return { liveReleaseId: releaseId, releaseNumber: release.number };
   });
 
@@ -821,6 +949,11 @@ const makeSites = Effect.gen(function* () {
   ) {
     const { target, authorized } = yield* scope(projectId, partId);
     const release = yield* requireRelease(target.id, releaseId, authorized);
+
+    if (release.collections) {
+      yield* siteData.renderRelease(projectId, releaseId);
+    }
+
     const prefix = releaseKey(projectId, releaseId, '');
     const keys = yield* storage.list(prefix);
     const decoder = new TextDecoder();
@@ -869,6 +1002,11 @@ const makeSites = Effect.gen(function* () {
   ) {
     const { project, target, authorized } = yield* scope(projectId, partId);
     const release = yield* requireRelease(target.id, releaseId, authorized);
+
+    if (release.collections) {
+      yield* siteData.renderRelease(projectId, releaseId);
+    }
+
     const prefix = releaseKey(projectId, releaseId, '');
     const keys = yield* storage.list(prefix);
     const files: Record<string, Uint8Array> = {

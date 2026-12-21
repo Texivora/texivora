@@ -145,7 +145,7 @@ const makeVariables = Effect.gen(function* () {
     );
 
     if (!backend) {
-      return [];
+      return { backendId: null, collections: [] };
     }
 
     const { collections } = yield* collectionsService.queryableCollections(
@@ -153,7 +153,7 @@ const makeVariables = Effect.gen(function* () {
       backend.id,
     );
 
-    return collections.map(
+    const schema = collections.map(
       (collection): QueryCollection => ({
         id: collection.id,
         name: collection.name,
@@ -161,6 +161,8 @@ const makeVariables = Effect.gen(function* () {
         fields: collection.fields,
       }),
     );
+
+    return { backendId: backend.id, collections: schema };
   });
 
   /**
@@ -194,7 +196,7 @@ const makeVariables = Effect.gen(function* () {
     );
 
     if (changed.length > 0) {
-      const collections = yield* backendCollections(projectId);
+      const { collections } = yield* backendCollections(projectId);
 
       for (const item of changed) {
         const checked =
@@ -263,7 +265,7 @@ const makeVariables = Effect.gen(function* () {
     document: VariablesDocument,
     page: ScopedPage,
   ) {
-    const collections = yield* backendCollections(projectId);
+    const { collections } = yield* backendCollections(projectId);
 
     return stateConditionVariables(
       pageVariables(document, page).map((variable) => {
@@ -290,7 +292,13 @@ const makeVariables = Effect.gen(function* () {
     );
   });
 
-  return { currentVariables, getVariables, saveVariables, conditionSchemas };
+  return {
+    currentVariables,
+    getVariables,
+    saveVariables,
+    conditionSchemas,
+    backendCollections,
+  };
 });
 
 export class Variables extends Context.Service<Variables>()(

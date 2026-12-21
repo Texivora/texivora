@@ -186,16 +186,55 @@ function checkQuery(query: Query) {
   }
 }
 
-// A field's stored value, read only when it has the type the field holds.
+/**
+ * A field's stored value as the type the query knows the field by. The two
+ * differ only when the field's type changed after a site was published with
+ * the query: a value is converted where that is plain, such as a number to
+ * text or "12" to a number, and otherwise reads as empty.
+ */
 function fieldValue(field: CollectionField) {
   const path = quoteText(`$."${field.id}"`);
-  const tests: Partial<Record<CollectionField['type'], string>> = {
-    number: `IN ('integer', 'real')`,
-    boolean: `IN ('true', 'false')`,
-    link: `= 'object'`,
+  const value = `"values"->>${path}`;
+  const words = `trim(${value})`;
+  const day = `substr(${words}, 1, 10)`;
+  const part = (name: string) =>
+    `"values"->>${quoteText(`$."${field.id}".${name}`)}`;
+  const text = {
+    text: value,
+    integer: `"values"->${path}`,
+    real: `"values"->${path}`,
+    true: `'Yes'`,
+    false: `'No'`,
+    object: `coalesce(${part('url')}, ${part('address')}, ${part('phone')})`,
   };
+  const conversions: Partial<
+    Record<CollectionField['type'], Record<string, string>>
+  > = {
+    text,
+    'long-text': text,
+    number: {
+      integer: value,
+      real: value,
+      true: '1',
+      false: '0',
+      // The outer CASE keeps text that is not JSON from being read as it.
+      text: `CASE WHEN json_valid(${words}) THEN CASE WHEN json_type(${words}) IN ('integer', 'real') THEN ${words}->>'$' END END`,
+    },
+    boolean: {
+      true: '1',
+      false: '0',
+      integer: `${value} <> 0`,
+      real: `${value} <> 0`,
+      text: `CASE WHEN lower(${words}) IN ('yes', 'true', '1', 'on') THEN 1 WHEN lower(${words}) IN ('no', 'false', '0', 'off') THEN 0 END`,
+    },
+    date: { text: `CASE WHEN date(${day}) = ${day} THEN ${day} END` },
+    link: { object: value, text: value },
+  };
+  const cases = Object.entries(conversions[field.type] ?? { text: value }).map(
+    ([type, result]) => `WHEN '${type}' THEN ${result}`,
+  );
 
-  return `CASE WHEN json_type("values", ${path}) ${tests[field.type] ?? `= 'text'`} THEN json_extract("values", ${path}) END`;
+  return `CASE json_type("values", ${path}) ${cases.join(' ')} END`;
 }
 
 function moment(column: string) {
