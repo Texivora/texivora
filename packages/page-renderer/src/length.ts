@@ -22,6 +22,28 @@ function baseHeight(size: PageSize, parentHeight: number) {
 }
 
 /**
+ * The height of a row's children: the tallest of them, or for a grid the
+ * tallest of each line, with the gap between lines.
+ */
+function gridHeight(
+  heights: number[],
+  columns: number | undefined,
+  gap: number,
+) {
+  if (columns === undefined) {
+    return Math.max(0, ...heights);
+  }
+
+  let total = 0;
+
+  for (let start = 0; start < heights.length; start += columns) {
+    total += Math.max(...heights.slice(start, start + columns));
+  }
+
+  return total + Math.max(0, Math.ceil(heights.length / columns) - 1) * gap;
+}
+
+/**
  * The height an element needs to contain its descendants, for a root or free
  * container that hugs its content. Absolutely placed children never stretch
  * their parent in CSS, so the renderer sets this height explicitly.
@@ -66,7 +88,7 @@ export function contentHeight(
       layout.direction === 'vertical'
         ? flowing.reduce((sum, child) => sum + extent(child), 0) +
           Math.max(0, flowing.length - 1) * gap
-        : Math.max(0, ...flowing.map(extent));
+        : gridHeight(flowing.map(extent), layout.columns, gap);
 
     return Math.max(
       height,

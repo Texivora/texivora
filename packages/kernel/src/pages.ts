@@ -87,6 +87,12 @@ export const pageLayout = z
      * whole width. 0 or left out, the content spans the whole width.
      */
     contentWidth: z.number().int().min(0).max(10000).optional(),
+    /**
+     * A row with columns is a grid: its children take equal columns, as
+     * many to a line as this says, and continue on the next line. Left out,
+     * a row keeps its children on one line, sized as they are.
+     */
+    columns: z.number().int().min(1).max(12).optional(),
   })
   .strict();
 
@@ -382,18 +388,18 @@ export const pageNode = z.discriminatedUnion('type', [
 export const maximumPageNodes = 100;
 
 /** The page document version Studio saves and releases record. */
-export const pageDocumentVersion = 15;
+export const pageDocumentVersion = 16;
 
 /**
- * A version 15 page document, as Studio saves it. Version 5 added theme
+ * A version 16 page document, as Studio saves it. Version 5 added theme
  * token references, version 6 size-class overrides and hidden elements,
  * version 7 the switch that turns off adapting to other classes, version 8 a
  * container's content width, version 9 images, version 10 links to
  * variables, version 11 element states, version 12 loaders, version 13
  * component copies and prop bindings, version 14 fills, which replace
- * containers that repeated for a list, and version 15 lists shown from a
- * collection. Version 4 to 14 pages read unchanged apart from version 13's
- * lists.
+ * containers that repeated for a list, version 15 lists shown from a
+ * collection and version 16 grids. Version 4 to 15 pages read unchanged
+ * apart from version 13's lists.
  */
 export const currentPageDocument = z
   .object({
@@ -1032,7 +1038,7 @@ function withoutList(node: unknown) {
   return Object.keys(kept).length > 0 ? { ...rest, links: kept } : rest;
 }
 
-// Versions 4 to 14 lack only newer optional fields and element types, so
+// Versions 4 to 15 lack only newer optional fields and element types, so
 // apart from version 13's lists they need only their version raised.
 const earlierPageDocument = z
   .looseObject({
@@ -1048,6 +1054,7 @@ const earlierPageDocument = z
       z.literal(12),
       z.literal(13),
       z.literal(14),
+      z.literal(15),
     ]),
     nodes: z.array(z.unknown()),
   })

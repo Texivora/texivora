@@ -419,6 +419,39 @@ describe('page documents', () => {
     ).toBe(false);
   });
 
+  it('lays a row out as a grid from version 16 and reads version 15 pages unchanged', () => {
+    const document = createPageDocument();
+    const root = document.nodes[0]!;
+    const row = {
+      ...root,
+      id: 'posts',
+      parentId: 'root',
+      layout: { ...emptyLayout, direction: 'horizontal' as const },
+    };
+
+    expect(
+      readPageDocument({ ...document, version: 15, nodes: [root, row] }),
+    ).toEqual({
+      success: true,
+      document: { ...document, nodes: [root, row] },
+      notes: [],
+    });
+
+    for (const [columns, valid] of [
+      [3, true],
+      [0, false],
+      [13, false],
+      [1.5, false],
+    ] as const) {
+      expect(
+        currentPageDocument.safeParse({
+          ...document,
+          nodes: [root, { ...row, layout: { ...row.layout, columns } }],
+        }).success,
+      ).toBe(valid);
+    }
+  });
+
   it('shows library images from version 9 and reads version 8 pages unchanged', () => {
     const document = createPageDocument();
     const root = document.nodes[0]!;

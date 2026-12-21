@@ -98,6 +98,49 @@ describe('size-class overrides', () => {
     expect(viewport(document)).toBe('width=device-width');
   });
 
+  it('lays a grid out in columns, fewer on tablets and one on phones', () => {
+    const plain = page({});
+    const document = {
+      ...plain,
+      nodes: [
+        ...plain.nodes.map((node) =>
+          node.id === 'row' && node.type === 'rectangle'
+            ? { ...node, layout: { ...node.layout, columns: 3 } }
+            : node,
+        ),
+        {
+          ...plain.nodes.find((node) => node.id === 'first')!,
+          id: 'third',
+        },
+      ],
+    };
+    const { css } = renderPage(document, { fillWindow: true });
+
+    expect(queryRules(css, expanded)).toContain('display:grid');
+    expect(queryRules(css, expanded)).toContain(
+      'grid-template-columns:repeat(3, minmax(0, 1fr))',
+    );
+    expect(queryRules(css, medium)).toContain(
+      'grid-template-columns:repeat(2, minmax(0, 1fr))',
+    );
+    expect(queryRules(css, compact)).toContain('flex-direction:column');
+    expect(queryRules(css, compact)).not.toContain('grid-template-columns');
+    // Three cards in two columns take two lines, with the gap between.
+    expect(
+      contentHeight(
+        {
+          ...document,
+          nodes: document.nodes.map((node) =>
+            node.id === 'row' && node.type === 'rectangle'
+              ? { ...node, layout: { ...node.layout, columns: 2 } }
+              : node,
+          ),
+        },
+        'row',
+      ),
+    ).toBe(424);
+  });
+
   it('gives an overridden element one rule per size class', () => {
     const document = page({
       row: { compact: { layout: { direction: 'vertical', gap: 8 } } },

@@ -112,6 +112,7 @@ function scaledFontSize(value: number, size: SizeClass) {
 
 /**
  * A row's layout as a class shows it: wrapping on tablets, a column on phones.
+ * A grid keeps at most two columns on tablets and is a column on phones.
  * `theme` is the theme as the class draws it, to tell how wide a token gap is.
  */
 function adaptedLayout(
@@ -128,6 +129,15 @@ function adaptedLayout(
 
   if (layout.direction !== 'horizontal') {
     return { ...layout, gap: scaledSpacing(layout.gap, size), padding };
+  }
+
+  if (size !== 'compact' && layout.columns !== undefined) {
+    return {
+      ...layout,
+      gap: scaledSpacing(layout.gap, size),
+      padding,
+      columns: Math.min(layout.columns, 2),
+    };
   }
 
   if (size !== 'compact') {
@@ -149,9 +159,10 @@ function adaptedLayout(
     (typeof scaled === 'number' || theme) &&
     spacingValue(scaled, theme) < stackedGap;
   const gap = narrow ? stackedGap : scaled;
+  const { columns: _columns, ...row } = layout;
 
   return {
-    ...layout,
+    ...row,
     direction: 'vertical',
     justify: spread ? 'start' : layout.justify,
     gap,

@@ -140,6 +140,26 @@ describe('adapting to narrower size classes', () => {
     });
   });
 
+  it('keeps at most two grid columns on tablets and one column on phones', () => {
+    const base = page();
+    const grid = {
+      ...base,
+      nodes: base.nodes.map((item) =>
+        item.id === 'row' && item.type === 'rectangle'
+          ? { ...item, layout: { ...item.layout, columns: 4 } }
+          : item,
+      ),
+    };
+    const tablet = node(adaptDocument(grid, 'medium', 'expanded'), 'row');
+    const phone = node(adaptDocument(grid, 'compact', 'expanded'), 'row');
+
+    expect(tablet).toMatchObject({
+      layout: { direction: 'horizontal', columns: 2, wrap: false },
+    });
+    expect(phone).toMatchObject({ layout: { direction: 'vertical' } });
+    expect(phone.type === 'rectangle' && phone.layout.columns).toBeUndefined();
+  });
+
   it('keeps the proportions of an image too wide for the class', () => {
     const document = page();
     const image = (id: string, width: number): PageNode => ({

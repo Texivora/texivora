@@ -227,6 +227,9 @@ export function childrenStyle(
 ) {
   const { layout } = node;
   const stack = layout.direction !== 'free';
+  // A row with columns places its children in equal columns, line by line.
+  const grid =
+    layout.direction === 'horizontal' && layout.columns !== undefined;
   const { top, right, bottom, left } = paddingValue(layout.padding, theme);
   // A content width keeps the children in a centered column.
   const column = layout.contentWidth ? layout.contentWidth : undefined;
@@ -237,15 +240,19 @@ export function childrenStyle(
     maxWidth: column === undefined ? undefined : `${column}px`,
     marginInline: column === undefined ? undefined : 'auto',
     height: '100%',
-    display: stack ? 'flex' : undefined,
-    flexDirection: stack
-      ? layout.direction === 'vertical'
-        ? ('column' as const)
-        : ('row' as const)
+    display: grid ? 'grid' : stack ? 'flex' : undefined,
+    gridTemplateColumns: grid
+      ? `repeat(${layout.columns}, minmax(0, 1fr))`
       : undefined,
-    flexWrap: stack && layout.wrap ? ('wrap' as const) : undefined,
+    flexDirection:
+      stack && !grid
+        ? layout.direction === 'vertical'
+          ? ('column' as const)
+          : ('row' as const)
+        : undefined,
+    flexWrap: stack && !grid && layout.wrap ? ('wrap' as const) : undefined,
     alignItems: stack ? flexAlign[layout.align] : undefined,
-    justifyContent: stack ? flexAlign[layout.justify] : undefined,
+    justifyContent: stack && !grid ? flexAlign[layout.justify] : undefined,
     gap: `${spacingValue(layout.gap, theme)}px`,
     padding:
       top === right && right === bottom && bottom === left
