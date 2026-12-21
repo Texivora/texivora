@@ -6,6 +6,7 @@ import {
   RadioGroupItem,
 } from '@texivora/ui/components/radio-group';
 import { Textarea } from '@texivora/ui/components/textarea';
+import { ImageIcon } from 'lucide-react';
 import { useState } from 'react';
 import { assetUrl } from '../../-utils/asset-files';
 import { AssetPicker } from '../assets/picker';
@@ -42,11 +43,15 @@ export function ImageInspector({
       <InspectorSectionTitle>Image</InspectorSectionTitle>
       <div className='flex items-center gap-2'>
         <div className='flex size-12 shrink-0 items-center justify-center overflow-hidden rounded-md border bg-[repeating-conic-gradient(var(--color-muted)_0_25%,transparent_0_50%)] bg-size-[8px_8px]'>
-          <img
-            src={assetUrl(projectId, node.assetId)}
-            alt=''
-            className='max-h-full max-w-full object-contain'
-          />
+          {node.assetId ? (
+            <img
+              src={assetUrl(projectId, node.assetId)}
+              alt=''
+              className='max-h-full max-w-full object-contain'
+            />
+          ) : (
+            <ImageIcon className='size-5 text-muted-foreground' />
+          )}
         </div>
         <AssetPicker
           open={picking}
@@ -57,7 +62,7 @@ export function ImageInspector({
           }}
         >
           <Button type='button' size='sm' variant='outline' disabled={disabled}>
-            Replace image
+            {node.assetId ? 'Replace image' : 'Choose image'}
           </Button>
         </AssetPicker>
       </div>

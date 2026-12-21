@@ -176,12 +176,16 @@ export function ElementActionBar({
               const { image, alt, ...links } = node.links ?? {};
               const asset = assetId.safeParse(image && words(image));
               const description = alt && words(alt);
+              // An image with no library image of its own, and no row to
+              // take one from, stays linked so it still has one to show.
+              const kept =
+                image && !asset.success && !node.assetId ? { image } : {};
 
               onChange({
                 ...node,
                 ...(asset.success && { assetId: asset.data }),
                 ...(description !== undefined && { alt: description }),
-                links,
+                links: { ...links, ...kept },
               });
             }}
           >

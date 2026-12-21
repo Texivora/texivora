@@ -424,7 +424,8 @@ export function renderPage(
 
       parts.push(`<${tag} class="text">${escapeHtml(node.text)}</${tag}>`);
     } else if (node.type === 'image') {
-      const src = options.imageSrc?.(node.assetId);
+      // A linked image without data shows nothing.
+      const src = node.assetId && options.imageSrc?.(node.assetId);
 
       if (src) {
         rule(`.i${index}`, index, (_, resolved) =>

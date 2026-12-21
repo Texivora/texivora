@@ -355,8 +355,11 @@ export const pageNode = z.discriminatedUnion('type', [
     .object({
       ...base,
       type: z.literal('image'),
-      /** An image in the project's asset library. */
-      assetId: z.uuid(),
+      /**
+       * An image in the project's asset library. An image linked to an
+       * image field may leave it out and show nothing until its data does.
+       */
+      assetId: z.uuid().optional(),
       /** Describes the image for people who cannot see it; empty if decorative. */
       alt: z.string().trim().max(500),
       fit: imageFit,
@@ -398,7 +401,8 @@ export const pageDocumentVersion = 16;
  * variables, version 11 element states, version 12 loaders, version 13
  * component copies and prop bindings, version 14 fills, which replace
  * containers that repeated for a list, version 15 lists shown from a
- * collection and version 16 grids. Version 4 to 15 pages read unchanged
+ * collection and version 16 grids and images that come only from their
+ * data. Version 4 to 15 pages read unchanged
  * apart from version 13's lists.
  */
 export const currentPageDocument = z
@@ -436,6 +440,13 @@ export const currentPageDocument = z
 
         states.set(state.id, node.id);
         kinds.add(state.kind);
+      }
+
+      if (node.type === 'image' && !node.assetId && !node.links?.image) {
+        context.addIssue({
+          code: 'custom',
+          message: 'Choose an image, or link the element to an image field.',
+        });
       }
     }
 
@@ -702,7 +713,7 @@ export function pageAssetIds(document: Pick<PageDocument, 'nodes'>) {
     ...new Set(
       document.nodes.flatMap((node) => {
         if (node.type === 'image') {
-          return [node.assetId];
+          return node.assetId ? [node.assetId] : [];
         }
 
         // A copy's image props name library images too.

@@ -419,6 +419,35 @@ describe('page documents', () => {
     ).toBe(false);
   });
 
+  it('takes an image only from its data from version 16', () => {
+    const document = createPageDocument();
+    const root = document.nodes[0]!;
+    const image = {
+      id: 'cover',
+      parentId: 'root',
+      type: 'image' as const,
+      alt: '',
+      fit: 'cover' as const,
+      width: { mode: 'fill' as const },
+      height: { mode: 'fixed' as const, value: 200 },
+    };
+    const link = { variable: crypto.randomUUID(), column: 'cover' };
+
+    expect(
+      currentPageDocument.safeParse({
+        ...document,
+        nodes: [root, { ...image, links: { image: link } }],
+      }).success,
+    ).toBe(true);
+    expect(
+      currentPageDocument.safeParse({ ...document, nodes: [root, image] })
+        .success,
+    ).toBe(false);
+    expect(
+      pageAssetIds({ nodes: [root, { ...image, links: { image: link } }] }),
+    ).toEqual([]);
+  });
+
   it('lays a row out as a grid from version 16 and reads version 15 pages unchanged', () => {
     const document = createPageDocument();
     const root = document.nodes[0]!;

@@ -39,7 +39,7 @@ export function bindingSlots(node: PageNode): BindingSlot[] {
 /** The link an element shows now: its image, or where its action goes. */
 function ownLink(node: PageNode): LinkValue | null {
   if (node.type === 'image') {
-    return { type: 'asset', assetId: node.assetId };
+    return node.assetId ? { type: 'asset', assetId: node.assetId } : null;
   }
 
   return node.action?.type === 'openUrl'
