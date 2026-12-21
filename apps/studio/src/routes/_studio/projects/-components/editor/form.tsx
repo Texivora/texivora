@@ -14,7 +14,9 @@ import {
   type ComponentsDocument,
   cascadesFrom,
   componentProp,
+  createVariable,
   currentPageDocument,
+  maximumPageNodes,
   type PageConversionNote,
   type PageDocument,
   type PropValue,
@@ -24,7 +26,9 @@ import {
   pageSlug,
   pageTitle,
   slugFromName,
+  type VariableSource,
 } from '@texivora/kernel';
+import { parseQuery, type QueryCollection } from '@texivora/queries';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import {
   AlertDialog,
@@ -81,8 +85,10 @@ import { appearanceQueryOptions } from '../../../-utils/appearance';
 import { hasOpenDialog, studioKeys } from '../../../-utils/keybindings';
 import { notify } from '../../../-utils/notify';
 import { usePageSession } from '../../../-utils/studio-session';
+import { useCollections } from '../../-hooks/collections';
 import { useNarrowPane } from '../../-hooks/narrow-pane';
 import { useDockedVariable, useQueryDock } from '../../-hooks/query-dock';
+import { useSaveVariables } from '../../-hooks/variables';
 import {
   arrangeableCount,
   arrangeLayers,
@@ -106,6 +112,7 @@ import {
   undoChange,
 } from '../../-utils/history';
 import {
+  addCollectionList,
   addCopy,
   addElement,
   addImage,
@@ -152,6 +159,7 @@ import {
   editInElementState,
   previewElementState,
 } from '../../-utils/state-overrides';
+import { allItemsSql, variableNameFrom } from '../../-utils/variables';
 import { useAssetUpload } from '../assets/library';
 import { VariableQueryView } from '../query/variable-query-view';
 import {
@@ -336,6 +344,8 @@ export function PageEditorForm({
   );
   const selectedId = selectedIds.at(-1);
   const queryClient = useQueryClient();
+  const collections = useCollections();
+  const saveVariables = useSaveVariables();
   const router = useRouter();
   const navigate = useNavigate();
   const [visibleInspector, setVisibleInspector] = useOptimistic(inspector);
@@ -886,6 +896,85 @@ export function PageEditorForm({
       onSelect(placed.id);
     }
   }
+
+  /**
+   * Places a list of a collection's items in the selected container, or the
+   * page, with a new variable of all its items for the page to read.
+   */
+  async function placeCollection(collection: QueryCollection) {
+    const parsed = parseQuery(allItemsSql(collection), collections);
+
+    if (!parsed.query) {
+      return;
+    }
+
+    const source: VariableSource = {
+      type: 'query',
+      query: JSON.parse(JSON.stringify(parsed.query)),
+      inputs: {},
+    };
+
+    // A page that cannot take the list gets no variable for it either.
+    if (!listPlacement(collection, '')) {
+      notify.error(
+        'The list does not fit',
+        `A page holds up to ${maximumPageNodes} elements.`,
+      );
+
+      return;
+    }
+
+    let variable = '';
+
+    await saveVariables.mutateAsync((current) => {
+      const created = createVariable(
+        current,
+        variableNameFrom(collection.slug),
+        source,
+        initialPage.id,
+      );
+      variable = created.id;
+
+      return { ...current, variables: [...current.variables, created] };
+    });
+    placeList.current(collection, variable);
+  }
+
+  /**
+   * The page with a list of `collection` in the selected container, or the
+   * page itself; undefined when the page has no room for it.
+   */
+  function listPlacement(collection: QueryCollection, variable: string) {
+    const container =
+      dropContainer(document, selected.id) ??
+      document.nodes.find((node) => node.parentId === null)!;
+    const placed = addCollectionList(
+      document,
+      container.id,
+      collection,
+      variable,
+      { x: 40, y: 40 },
+    );
+
+    return placed.document.nodes.length > maximumPageNodes ? undefined : placed;
+  }
+
+  /** Puts a list of `collection` reading `variable` on the page as it is. */
+  function addList(collection: QueryCollection, variable: string) {
+    const placed = listPlacement(collection, variable);
+
+    if (placed && update(placed.document)) {
+      onSelect(placed.id);
+    }
+  }
+
+  // Saving the variable finishes after later edits, so the list goes onto
+  // the page as it is then.
+  const placeList = useRef(addList);
+
+  useEffect(() => {
+    placeList.current = addList;
+  });
 
   /** The page or component as saved now. */
   async function loadSaved(): Promise<EditorPage> {
@@ -1841,8 +1930,13 @@ export function PageEditorForm({
                       <EditorToolbar
                         onImage={placeImage}
                         onComponent={placeComponent}
+                        onCollection={
+                          kind === 'component'
+                            ? undefined
+                            : (collection) => void placeCollection(collection)
+                        }
                         disabled={disabled}
-                        full={document.nodes.length >= 100}
+                        full={document.nodes.length >= maximumPageNodes}
                         preview={previewView}
                         tool={tool}
                         onTool={setTool}

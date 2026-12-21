@@ -384,6 +384,40 @@ describe('published pages with live data', () => {
     ]);
   });
 
+  it('show a list made from a collection, without a component', async () => {
+    const site = await fixture();
+    await site.publishPost(site.draft);
+    await site.savePage(
+      2,
+      {
+        id: 'posts',
+        parentId: 'root',
+        type: 'rectangle',
+        text: '',
+        layout: emptyLayout,
+        ...hug,
+        list: { variable: site.variable.id },
+      },
+      {
+        id: 'title',
+        parentId: 'posts',
+        type: 'text',
+        variant: 'heading',
+        text: 'Title',
+        ...hug,
+        links: {
+          text: [{ variable: site.variable.id, column: titleField }, ' (post)'],
+        },
+      },
+    );
+    const release = await site.publish();
+
+    expect(await site.titles(release.id)).toEqual([
+      'Hello world (post)',
+      'Secret draft (post)',
+    ]);
+  });
+
   it('take the images of withdrawn items off the site', async () => {
     const site = await fixture('SELECT title, photo FROM posts ORDER BY title');
     const [own, withdrawn] = [

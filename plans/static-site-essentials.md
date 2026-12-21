@@ -52,7 +52,7 @@ Underneath, a list is a container that repeats its first child for each row, wit
 
 Containers repeating their contents was removed in version 14 because choosing a variable for a container and then linking rows was hard to follow. The difference here is that the list is made from the collection, with its first item already built, and fields are dragged rather than picked from a variable's columns.
 
-This is one PR per part: the list element and its expansion, then the Insert and Data entries with the panel, then dragging fields and fields inside text.
+This is one PR per part: the list element and its expansion, then the Insert and Data entries with the panel, then dragging fields and fields inside text. The list element and the toolbar's **Collection** button are done; a list repeats all its contents, which start as one item.
 
 ## Sticky elements
 

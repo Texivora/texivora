@@ -1,5 +1,11 @@
 # Decision register
 
+## 2026-12-20 — A container can be a list again, made from a collection
+
+First part of step 2 of the [static site essentials plan](../plans/static-site-essentials.md). A container with `list` (page document version 15) repeats its contents for each row of a variable. The canvas toolbar's **Collection** button picks a collection and adds such a list in one step, with a variable of all the collection's items scoped to the page and a first item showing its title field and one more. Version 14 pages read unchanged; version 13's container lists stay dropped, because they named a variable on a container without a collection or a first item.
+
+A list repeats everything inside it rather than only its first child, so an item is just the container Studio starts it with, which can be restyled or replaced. Image fields are not added yet, because an image element still needs a library image of its own; dragging fields comes with that.
+
 ## 2026-12-20 — A collection is shown by dragging its fields
 
 Showing a list of items took a query, a component with props, a copy and a fill. That is too much to ask before a page shows anything. The [static site essentials plan](../plans/static-site-essentials.md) now has a step before page-per-item pages: a collection is added to a page as a list whose first item already shows some fields, and its other fields are dragged where they should show, as elements of their own or inside text with other fields and words. Which items show is chosen without SQL. An item is anything built in it, not a fixed card. Components and fills keep working and use the same expansion. Steps after it move down by one.

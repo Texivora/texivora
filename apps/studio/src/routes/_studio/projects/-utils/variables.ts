@@ -69,6 +69,16 @@ export function variableSql(
 }
 
 /** The query that lists every item of a collection. */
+/** A name a variable can have, made from `text`, such as `blog_posts`. */
+export function variableNameFrom(text: string) {
+  const name = text
+    .replaceAll(/[^A-Za-z0-9_]+/g, '_')
+    .replace(/^[^A-Za-z]+/, '')
+    .slice(0, 36);
+
+  return name || 'data';
+}
+
 export function allItemsSql(collection: QueryCollection) {
   return `SELECT * FROM ${quoteName(collection.slug)}`;
 }

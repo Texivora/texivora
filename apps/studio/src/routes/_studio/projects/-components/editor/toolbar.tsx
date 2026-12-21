@@ -1,5 +1,6 @@
 import { useHotkey } from '@tanstack/react-hotkeys';
 import type { Component } from '@texivora/kernel';
+import type { QueryCollection } from '@texivora/queries';
 import {
   Tooltip,
   TooltipContent,
@@ -13,6 +14,7 @@ import {
   ImageIcon,
   MousePointer2,
   Pencil,
+  Rows3,
   Square,
   Type,
 } from 'lucide-react';
@@ -20,6 +22,7 @@ import { useState } from 'react';
 import type { DraggedAsset } from '../../-utils/asset-files';
 import type { CanvasTool } from '../../-utils/layers';
 import { AssetPicker } from '../assets/picker';
+import { CollectionPicker } from './collections/picker';
 import { ComponentPicker } from './components/picker';
 import { Shortcut } from './shortcut';
 import { ToolButton } from './tool-button';
@@ -32,6 +35,7 @@ export function EditorToolbar({
   onTool,
   onImage,
   onComponent,
+  onCollection,
   onPreview,
   onInspector,
 }: {
@@ -44,6 +48,8 @@ export function EditorToolbar({
   onImage: (image: DraggedAsset) => void;
   /** Places a copy of a component on the page. */
   onComponent: (component: Component) => void;
+  /** Places a list of a collection's items, or undefined where none can go. */
+  onCollection: ((collection: QueryCollection) => void) | undefined;
   onPreview: () => void;
   onInspector: () => void;
 }) {
@@ -221,6 +227,29 @@ export function EditorToolbar({
               </ComponentPicker>
               <TooltipContent>Components</TooltipContent>
             </Tooltip>
+            {onCollection && (
+              <Tooltip>
+                <CollectionPicker
+                  onPick={(collection) => {
+                    onTool('select');
+                    onCollection(collection);
+                  }}
+                >
+                  <TooltipTrigger asChild>
+                    <ToolButton
+                      size='icon'
+                      variant='ghost'
+                      aria-label='Collection'
+                      disabled={!drawable}
+                      className='rounded-xl'
+                    >
+                      <Rows3 className='size-4' />
+                    </ToolButton>
+                  </TooltipTrigger>
+                </CollectionPicker>
+                <TooltipContent>Show a collection</TooltipContent>
+              </Tooltip>
+            )}
             <hr className='mx-1 h-5 w-px bg-border pane-narrow:mx-0 pane-narrow:my-1 pane-narrow:h-px pane-narrow:w-5' />
           </>
         )}

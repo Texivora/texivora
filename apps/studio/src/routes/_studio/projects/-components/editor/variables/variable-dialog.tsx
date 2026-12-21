@@ -43,7 +43,7 @@ import { useStudioTabs } from '../../../../-components/tabs/state';
 import { useCollections } from '../../../-hooks/collections';
 import { useEditedPage } from '../../../-hooks/edited-page';
 import { useSaveVariables, useVariables } from '../../../-hooks/variables';
-import { allItemsSql } from '../../../-utils/variables';
+import { allItemsSql, variableNameFrom } from '../../../-utils/variables';
 import { ScopeSelect } from './scope-select';
 
 const pageRoute = getRouteApi(
@@ -73,16 +73,6 @@ const parameterName = /^[A-Za-z_][A-Za-z0-9_]{0,63}$/;
 
 function isSourceKind(value: string): value is SourceKind {
   return value === 'collection' || value === 'value' || value === 'parameter';
-}
-
-/** A name a variable can have, made from `text`, such as `blog_posts`. */
-function nameFrom(text: string) {
-  const name = text
-    .replaceAll(/[^A-Za-z0-9_]+/g, '_')
-    .replace(/^[^A-Za-z]+/, '')
-    .slice(0, 36);
-
-  return name || 'data';
 }
 
 function valuesOf(
@@ -235,7 +225,7 @@ function VariableForm() {
       await save.mutateAsync((current) => {
         const created = createVariable(
           current,
-          value.name || nameFrom(made.name),
+          value.name || variableNameFrom(made.name),
           made.source,
           page.id,
         );
