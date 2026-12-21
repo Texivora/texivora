@@ -1,6 +1,13 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
-import { readWorkspace, resolveAffected } from './affected.mjs';
+import {
+  readSuites,
+  readWorkspace,
+  resolveAffected,
+  runsRelatedTests,
+  selectSpecs,
+  specApps,
+} from './affected.mjs';
 import { readProjects } from './tag-releases.mjs';
 
 /** Checks of the repository itself, before any package's. */
@@ -14,8 +21,14 @@ export const policyCommands = [['test:scripts'], ['format:check']];
 export function commitCommands(projects, affected) {
   return [
     ...policyCommands,
-    ...checkCommands(affected.packages, projects),
-    ...(affected.e2e.length ? [browserCommand(affected.e2e)] : []),
+    ...checkCommands(
+      affected.packages,
+      projects,
+      affected.related ? 'staged' : undefined,
+    ),
+    ...(affected.e2e.length
+      ? [browserCommand(affected.e2e, affected.specs)]
+      : []),
   ];
 }
 
@@ -50,7 +63,12 @@ const ciEnvironment = {
   VITE_WEBSITE_URL: 'http://localhost:3101',
 };
 
-export function checkCommands(names, projects) {
+/**
+ * Package checks. With `changed`, unit and integration tests run only when
+ * they import a changed file: 'staged' compares with the index, as the commit
+ * hook does, and a commit compares with where the branch left it, as CI does.
+ */
+export function checkCommands(names, projects, changed) {
   if (
     !Array.isArray(names) ||
     names.some((name) => !projects.some((project) => project.name === name))
@@ -76,6 +94,13 @@ export function checkCommands(names, projects) {
         'run',
         '--if-present',
         script,
+        ...(changed && script.startsWith('test')
+          ? [
+              '--changed',
+              ...(changed === 'staged' ? [] : [changed]),
+              '--passWithNoTests',
+            ]
+          : []),
       ]);
     }
   }
@@ -83,7 +108,7 @@ export function checkCommands(names, projects) {
   return commands;
 }
 
-export function browserCommand(apps) {
+export function browserCommand(apps, specs = []) {
   if (
     !Array.isArray(apps) ||
     !apps.length ||
@@ -93,8 +118,11 @@ export function browserCommand(apps) {
   }
 
   // Polish tests cover interface details and run locally with pnpm test:e2e.
+  // Paths, not names: a name also matches longer ones, such as editor.spec.ts
+  // matching workspace-editor.spec.ts. Playwright reads them before options.
   return [
     'test:e2e',
+    ...specs.map((spec) => `tests/e2e/${spec}`),
     '--grep-invert',
     '@polish',
     ...[...new Set(apps)].flatMap((app) => ['--project', app]),
@@ -114,7 +142,17 @@ export function runCommands(commands, run) {
 }
 
 function readCommitAffected() {
-  return resolveAffected(readStagedFiles(), readWorkspace());
+  const files = readStagedFiles();
+  const workspace = readWorkspace();
+  const suites = readSuites();
+  const specs = selectSpecs(files, workspace, suites);
+
+  return {
+    ...resolveAffected(files, workspace),
+    e2e: specApps(specs, suites),
+    specs,
+    related: runsRelatedTests(files, workspace),
+  };
 }
 
 function main() {
@@ -128,8 +166,17 @@ function main() {
   const modes = {
     policy: () => policyCommands,
     check: () =>
-      checkCommands(JSON.parse(process.env.PACKAGES ?? '[]'), readProjects()),
-    browser: () => [browserCommand(JSON.parse(process.env.APPS ?? '[]'))],
+      checkCommands(
+        JSON.parse(process.env.PACKAGES ?? '[]'),
+        readProjects(),
+        process.env.CHANGED_SINCE || undefined,
+      ),
+    browser: () => [
+      browserCommand(
+        JSON.parse(process.env.APPS ?? '[]'),
+        JSON.parse(process.env.SPECS ?? '[]'),
+      ),
+    ],
     commit: () => commitCommands(readProjects(), readCommitAffected()),
   };
 

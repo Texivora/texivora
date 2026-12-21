@@ -11,6 +11,9 @@ import {
   isStackedLayer,
   resolveAffected,
   reusesTestedMerge,
+  runsRelatedTests,
+  selectSpecs,
+  specApps,
   testedApps,
 } from './affected.mjs';
 
@@ -59,7 +62,7 @@ const cases = [
     'package used by one app',
     ['packages/database/src/schema.ts'],
     ['@texivora/studio', '@texivora/sites', '@texivora/database'],
-    ['studio', 'website'],
+    ['studio'],
     ['studio', 'sites'],
   ],
   [
@@ -73,14 +76,14 @@ const cases = [
     'app tests never deploy',
     ['apps/studio/test/a.test.ts'],
     ['@texivora/studio'],
-    ['studio', 'website'],
+    ['studio'],
     [],
   ],
   [
-    'sites worker, tested through Studio and the website',
+    'sites worker, tested through Studio',
     ['apps/sites/src/serve.ts'],
     ['@texivora/sites'],
-    ['studio', 'website'],
+    ['studio'],
     ['sites'],
   ],
   ['browser test', ['tests/e2e/website.spec.ts'], [], ['website'], []],
@@ -201,7 +204,7 @@ test('plugin changes check the plugin and its consumers', () => {
       '@texivora/backend',
       '@texivora/studio',
     ],
-    e2e: ['studio', 'website'],
+    e2e: ['studio'],
     deploy: ['studio'],
   });
 });
@@ -269,6 +272,8 @@ test('real Git baselines preserve validation and independent failed-deploy retri
       'packages/backend/package.json',
       JSON.stringify({ name: '@texivora/backend', version: '0.1.0' }),
     );
+    write('tests/e2e/editor.spec.ts', '');
+    write('tests/e2e/website.spec.ts', '');
     commit('Initial validated runtime');
     assert.deepEqual(plan().e2e, ['studio', 'website']);
     git('tag', 'validated/main');
@@ -279,13 +284,23 @@ test('real Git baselines preserve validation and independent failed-deploy retri
       JSON.stringify({ ...studio, version: '0.2.0' }),
     );
     commit('Version only');
-    assert.deepEqual(plan(), { packages: [], e2e: [], deploy: ['studio'] });
+    // A manifest is not imported by tests, so every test would run.
+    assert.deepEqual(plan(), {
+      packages: [],
+      e2e: [],
+      deploy: ['studio'],
+      specs: [],
+      since: '',
+    });
     write('apps/studio/src/runtime.ts', 'export const changed = true;');
     commit('Runtime change');
     assert.deepEqual(plan(), {
       packages: ['@texivora/studio'],
-      e2e: ['studio', 'website'],
+      e2e: ['studio'],
       deploy: ['studio'],
+      specs: ['editor.spec.ts'],
+      // The version change since validation is a manifest, so every test runs.
+      since: '',
     });
     git('tag', '--force', 'validated/main');
     write(
@@ -293,7 +308,13 @@ test('real Git baselines preserve validation and independent failed-deploy retri
       'Documentation after validation but before a successful deploy.',
     );
     commit('Documentation');
-    assert.deepEqual(plan(), { packages: [], e2e: [], deploy: ['studio'] });
+    assert.deepEqual(plan(), {
+      packages: [],
+      e2e: [],
+      deploy: ['studio'],
+      specs: [],
+      since: git('rev-parse', 'validated/main'),
+    });
     git('tag', '--delete', 'validated/main');
     assert.deepEqual(plan().e2e, ['studio', 'website']);
   } finally {
@@ -450,4 +471,67 @@ test('only successful browser checks count, for the apps they name', () => {
     ]),
     [],
   );
+});
+
+const suites = {
+  studio: ['editor.spec.ts', 'lists.spec.ts', 'workspace-editor.spec.ts'],
+  website: ['website.spec.ts'],
+};
+const claims = {
+  'lists.spec.ts': ['apps/studio/src/lists/**'],
+  'website.spec.ts': ['apps/studio/src/login.tsx'],
+};
+
+test('browser specs are chosen file by file', () => {
+  const pick = (files) => selectSpecs(files, workspace, suites, claims);
+
+  // A file one spec of its own app claims runs only that spec.
+  assert.deepEqual(pick(['apps/studio/src/lists/panel.tsx']), [
+    'lists.spec.ts',
+  ]);
+  // A claim from another app's spec adds it to the file's own app's suite.
+  assert.deepEqual(pick(['apps/studio/src/login.tsx']), [
+    ...suites.studio,
+    'website.spec.ts',
+  ]);
+  // A file nothing claims runs the whole suite of each app it affects.
+  assert.deepEqual(pick(['apps/studio/src/editor.tsx']), suites.studio);
+  assert.deepEqual(pick(['packages/ui/src/button.tsx']), [
+    ...suites.studio,
+    'website.spec.ts',
+  ]);
+  // A spec runs alone when it changes, and not at all once it is deleted.
+  assert.deepEqual(pick(['tests/e2e/editor.spec.ts']), ['editor.spec.ts']);
+  assert.deepEqual(pick(['tests/e2e/removed.spec.ts']), []);
+  // Shared browser test code runs everything.
+  assert.deepEqual(pick(['tests/e2e/helpers.ts']), [
+    ...suites.studio,
+    'website.spec.ts',
+  ]);
+  // Unit tests and docs run no browser specs.
+  assert.deepEqual(pick(['apps/studio/test/lists.test.ts', 'README.md']), []);
+  assert.deepEqual(specApps(['lists.spec.ts'], suites), ['studio']);
+});
+
+test('unit and integration tests are chosen by imports only for modules', () => {
+  assert.equal(
+    runsRelatedTests(
+      ['apps/studio/src/a.tsx', 'packages/database/src/b.ts', 'docs/c.md'],
+      workspace,
+    ),
+    true,
+  );
+
+  for (const file of [
+    'packages/database/d1-migrations/0036_change.sql',
+    'apps/studio/package.json',
+    'apps/studio/vitest.config.ts',
+    'apps/studio/src/styles.css',
+    'pnpm-lock.yaml',
+    'scripts/ci.mjs',
+  ]) {
+    assert.equal(runsRelatedTests([file], workspace), false, file);
+  }
+
+  assert.equal(runsRelatedTests(undefined, workspace), false);
 });

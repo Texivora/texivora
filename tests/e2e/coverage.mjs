@@ -1,0 +1,16 @@
+// Which source files each browser spec covers, for choosing the specs a change
+// needs (selectSpecs in scripts/affected.mjs). A changed file runs every spec
+// that claims it. When no spec of the app it belongs to claims it, that app's
+// whole suite runs, so a missing entry costs time, never coverage.
+//
+// Claim a file only for every spec that exercises it. A claim from a spec of
+// the file's own app replaces that app's whole suite, so a claim that misses a
+// spec skips it. A claim from another app's spec only adds that spec.
+export const coverage = {
+  'collection-lists.spec.ts': [
+    'apps/studio/src/routes/_studio/projects/-components/editor/collections/**',
+  ],
+  'feedback.spec.ts': ['apps/studio/src/routes/_studio/-feedback/annotation-*'],
+  // Opens Studio's sign-in from the website and follows its link back.
+  'website.spec.ts': ['apps/studio/src/routes/_auth/login.tsx'],
+};

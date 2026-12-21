@@ -292,6 +292,36 @@ test('the commit hook runs the commands CI does for what it affects', () => {
     commitEnvironment({ packages: [], e2e: ['website'] }).BROWSER_REUSE_BUILD,
     'false',
   );
+  // Only modules changed: tests run when they import one, and the browser
+  // runs the chosen specs by path.
+  const related = commitCommands(projects, {
+    packages: names,
+    e2e: ['studio'],
+    specs: ['editor.spec.ts'],
+    related: true,
+  });
+  assert.deepEqual(related, [
+    ...policyCommands,
+    ...checkCommands(names, projects, 'staged'),
+    browserCommand(['studio'], ['editor.spec.ts']),
+  ]);
+  assert.ok(
+    related.some(
+      (command) =>
+        command.includes('test') &&
+        command.at(-2) === '--changed' &&
+        command.at(-1) === '--passWithNoTests',
+    ),
+  );
+  assert.deepEqual(browserCommand(['studio'], ['editor.spec.ts']).slice(0, 2), [
+    'test:e2e',
+    'tests/e2e/editor.spec.ts',
+  ]);
+  assert.ok(
+    checkCommands(names, projects, 'abc123').some((command) =>
+      command.join(' ').includes('--changed abc123'),
+    ),
+  );
   // Docs alone run only the repository's own checks.
   assert.deepEqual(commitCommands(projects, { packages: [], e2e: [] }), [
     ...policyCommands,
