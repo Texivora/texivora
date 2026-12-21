@@ -1,23 +1,33 @@
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import { readWorkspace, resolveAffected } from './affected.mjs';
 import { readProjects } from './tag-releases.mjs';
 
 /** Checks of the repository itself, before any package's. */
 export const policyCommands = [['test:scripts'], ['format:check']];
 
 /**
- * What the commit hook runs: everything CI may run, with the same commands,
- * for every package rather than only the affected ones.
+ * What the commit hook runs: the commands CI runs for what the commit
+ * affects, chosen by the same rules. Browser tests run here even for a
+ * stacked PR, whose CI run skips them until it targets main.
  */
-export function commitCommands(projects) {
+export function commitCommands(projects, affected) {
   return [
     ...policyCommands,
-    ...checkCommands(
-      projects.map(({ name }) => name),
-      projects,
-    ),
-    browserCommand(['studio', 'website']),
+    ...checkCommands(affected.packages, projects),
+    ...(affected.e2e.length ? [browserCommand(affected.e2e)] : []),
   ];
+}
+
+/** Every path the commit adds, changes or removes, both sides of a rename. */
+function readStagedFiles() {
+  return execFileSync(
+    'git',
+    ['diff', '--cached', '--name-only', '--no-renames', '-z'],
+    { encoding: 'utf8' },
+  )
+    .split('\0')
+    .filter(Boolean);
 }
 
 /** The environment CI's jobs set, so local runs behave the same. */
@@ -104,7 +114,11 @@ function main() {
     check: () =>
       checkCommands(JSON.parse(process.env.PACKAGES ?? '[]'), readProjects()),
     browser: () => [browserCommand(JSON.parse(process.env.APPS ?? '[]'))],
-    commit: () => commitCommands(readProjects()),
+    commit: () =>
+      commitCommands(
+        readProjects(),
+        resolveAffected(readStagedFiles(), readWorkspace()),
+      ),
   };
 
   if (!Object.hasOwn(modes, mode)) {

@@ -1,5 +1,9 @@
 # Decision register
 
+## 2026-12-21 — The commit hook checks what the commit affects
+
+The commit hook ran every package's checks and every browser test on every commit, so a commit of only plans took as long as one that changed the editor. It now passes the staged files to `resolveAffected`, which CI uses to choose what a pull request affects, and runs the same commands for that selection. Docs, plans and changesets run only the script tests and the formatting check. Each commit is checked against the whole tree, so what earlier commits on a branch affected was already checked when they were made. The hook still runs browser tests for a stacked branch, which CI skips until it targets main.
+
 ## 2026-12-21 — Plans say where to continue
 
 `plans/README.md` lists every plan with where it stands and names the next pull request under **Continue here**, so an agent with no other context can pick up the work. Each plan keeps a Status section, and every pull request that finishes a step updates both. Work that a plan described but moved elsewhere, such as the Not found pages moving from the components plan to step 3 of the static site essentials plan, is recorded where it moved, so no step is left orphaned.

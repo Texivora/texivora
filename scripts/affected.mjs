@@ -19,7 +19,7 @@ const apps = ['studio', 'website'];
 const deployable = ['studio', 'sites', 'website'];
 const validatedRef = 'refs/tags/validated/main';
 
-function readWorkspace() {
+export function readWorkspace() {
   const directories = ['apps', 'packages', 'plugins']
     .filter((root) => existsSync(root))
     .flatMap((root) => readdirSync(root).map((name) => `${root}/${name}`));

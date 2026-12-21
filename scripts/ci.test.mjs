@@ -263,14 +263,23 @@ test('pre-commit requires formatting and the complete local validation gate', ()
   );
 });
 
-test('the commit hook runs every command CI does', () => {
+test('the commit hook runs the commands CI does for what it affects', () => {
   const names = projects.map(({ name }) => name);
-  const commands = commitCommands(projects);
 
-  assert.deepEqual(commands, [
+  assert.deepEqual(
+    commitCommands(projects, {
+      packages: names,
+      e2e: ['studio', 'website'],
+    }),
+    [
+      ...policyCommands,
+      ...checkCommands(names, projects),
+      browserCommand(['studio', 'website']),
+    ],
+  );
+  // Docs alone run only the repository's own checks.
+  assert.deepEqual(commitCommands(projects, { packages: [], e2e: [] }), [
     ...policyCommands,
-    ...checkCommands(names, projects),
-    browserCommand(['studio', 'website']),
   ]);
   // A check added to the workflow itself would be missing from the hook.
   assert.deepEqual(
