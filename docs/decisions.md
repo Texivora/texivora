@@ -1,5 +1,9 @@
 # Decision register
 
+## Pull requests show what changed on screen
+
+A pull request that changes something a person can see carries screenshots of each step a reviewer would try, so the change can be judged before it is run. Agents capture them with Playwright through the browser test servers and push them to the `pr-screenshots` branch, one folder per pull request. That branch shares no history with `main`, so the images never enter the source tree, and CI only runs for `main` and pull requests, so pushing to it runs nothing. AGENTS.md, CLAUDE.md and the pull request template say the same.
+
 ## 2026-12-20 — A container can be a list again, made from a collection
 
 First part of step 2 of the [static site essentials plan](../plans/static-site-essentials.md). A container with `list` (page document version 15) repeats its contents for each row of a variable. The canvas toolbar's **Collection** button picks a collection and adds such a list in one step, with a variable of all the collection's items scoped to the page and a first item showing its title field and one more. Version 14 pages read unchanged; version 13's container lists stay dropped, because they named a variable on a container without a collection or a first item.

@@ -55,3 +55,8 @@ Lay route files out in nested folders, one folder per path segment, never flat d
 3. Run repository lint, typecheck, unit/integration tests and relevant browser tests. Record failures and what was not run; never claim unverified success.
 4. Update relevant docs and decision register, including compatibility and migration implications. Use release changesets for published packages.
 5. Report changed files, test results, blockers and next slice. Do not deploy, publish, migrate production or change client repositories without authorization.
+6. Add screenshots to every pull request that changes something a person can see, under a Screenshots heading in its description, one image per step a reviewer would try. Follow `.github/pull_request_template.md`.
+   - Capture them with Playwright through `pnpm test:e2e`, from a throwaway spec beside the change's browser test, at a 1440×900 viewport. Delete the spec afterwards, and never commit screenshots to the source tree.
+   - Push the images to the `pr-screenshots` branch, in a folder named after the pull request number. That branch shares no history with `main` and is never merged or deleted. Add a commit to it rather than rewriting it.
+   - Embed each image as `https://github.com/Texivora/texivora/blob/pr-screenshots/<number>/<file>.png?raw=true`, with alt text that says what it shows.
+   - Replace the screenshots when a later push changes what they show. A pull request with nothing visible says so under the heading instead.
