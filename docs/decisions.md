@@ -1,5 +1,13 @@
 # Decision register
 
+## 2026-12-20 — Complete static sites come next, and icon packs are the first plugins
+
+Building and hosting a complete static site comes before other builder work. The [static site essentials plan](../plans/static-site-essentials.md) lists what is missing and adds theme import, sticky elements and icons.
+
+Icons come as installable packs rather than a built-in set, so people choose the ones they want. That makes icon packs the first real use of the plugin system, ahead of Notes: a pack is only data, so installing, pinning and removing plugins can be built before running other people's code has to be solved.
+
+Every theme import, including one from an agent over MCP, ends as a draft that a person saves. An agent uses the same operations and permissions as Studio. Control of the whole builder by an agent is a later project.
+
 ## 2026-12-20 — Every changeset gets its own version
 
 Changesets gives a package one bump for everything pending, by the largest change. After `main` had been failing for days, 22 features would have become a single Studio 0.18.0, so the version log no longer said what came when. `pnpm version:packages` now applies the pending changesets one at a time, in the order they were committed. Each gives the packages it names a version and a changelog section of their own, all in the one release PR. One release per changeset was rejected because each would need its own PR, CI run and deploy.
