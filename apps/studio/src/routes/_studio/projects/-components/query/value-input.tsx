@@ -1,5 +1,5 @@
 import type { CollectionField } from '@texivora/kernel';
-import type { ColumnType, FlowValue } from '@texivora/queries';
+import { type ColumnType, type FlowValue, isDateType } from '@texivora/queries';
 import { Input } from '@texivora/ui/components/input';
 import {
   Select,
@@ -22,6 +22,10 @@ export function valueText(value: FlowValue | null) {
     return `:${value.name}`;
   }
 
+  if (value.type === 'today') {
+    return 'today';
+  }
+
   if (typeof value.value === 'boolean') {
     return value.value ? 'yes' : 'no';
   }
@@ -29,7 +33,10 @@ export function valueText(value: FlowValue | null) {
   return value.value === null ? '' : String(value.value);
 }
 
-/** What typed text stands for, read as the column's type. */
+/**
+ * What typed text stands for, read as the column's type. A date can be
+ * `today`, which moves with the day the page is read.
+ */
 export function readValue(text: string, type: ColumnType): FlowValue | null {
   const trimmed = text.trim();
   const parameter = parameterName.exec(trimmed)?.[1];
@@ -40,6 +47,10 @@ export function readValue(text: string, type: ColumnType): FlowValue | null {
 
   if (parameter) {
     return { type: 'parameter', name: parameter };
+  }
+
+  if (isDateType(type) && trimmed.toLowerCase() === 'today') {
+    return { type: 'today' };
   }
 
   if (type === 'number') {
@@ -122,7 +133,9 @@ export function ValueInput({
     <Input
       aria-label={label}
       value={draft.text}
-      placeholder={type === 'date' ? 'YYYY-MM-DD or :name' : 'Value or :name'}
+      placeholder={
+        isDateType(type) ? 'YYYY-MM-DD, today or :name' : 'Value or :name'
+      }
       className='h-8 min-w-0 flex-1'
       onChange={(event) => {
         const text = event.currentTarget.value;

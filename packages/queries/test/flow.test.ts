@@ -15,6 +15,13 @@ import {
   removeSummary,
   startFlow,
 } from '../src/flow/edit';
+import {
+  filterList,
+  isListFlow,
+  limitList,
+  listLimit,
+  sortList,
+} from '../src/flow/list';
 import { flowOf } from '../src/flow/read';
 import { flowSql, stepSql } from '../src/flow/sql';
 import type { Flow } from '../src/flow/types';
@@ -115,6 +122,7 @@ describe('flows and SQL', () => {
     'SELECT status FROM posts GROUP BY status HAVING count(*) > 2',
     'SELECT title FROM posts WHERE "Published on" > :since LIMIT :size OFFSET :skip',
     'SELECT title AS headline FROM posts ORDER BY created_at DESC LIMIT 1',
+    'SELECT * FROM posts WHERE "Published on" > CURRENT_DATE',
   ])('opens %s as a flow that writes it again', (sql) => {
     const query = parse(sql);
     const flow = flowOf(query, collections);
@@ -591,5 +599,58 @@ describe('words', () => {
       'First 10 rows after :skip',
     );
     expect(resultWords(full, collections)).toBe('List of Posts, 2 columns');
+  });
+});
+
+describe('list flows', () => {
+  it('sorts, filters and limits a list, and clears each again', () => {
+    const published = {
+      reference: column('s1', ids.published),
+      operator: '=' as const,
+      value: { type: 'value' as const, value: true },
+    };
+    const upcoming = {
+      reference: column('s1', ids.publishedOn),
+      operator: '>' as const,
+      value: { type: 'today' as const },
+    };
+    const edited = limitList(
+      filterList(
+        sortList(posts, {
+          reference: column('s1', ids.publishedOn),
+          direction: 'desc',
+        }),
+        [published, upcoming],
+      ),
+      3,
+    );
+
+    expect(isListFlow(edited)).toBe(true);
+    expect(listLimit(edited)).toBe(3);
+    expect(flowSql(edited, collections)).toBe(
+      'SELECT * FROM posts WHERE Published = TRUE AND "Published on" > CURRENT_DATE ORDER BY "Published on" DESC LIMIT 3',
+    );
+    expect(stepWords(edited, collections, { kind: 'filter' })).toBe(
+      'Published is yes and Published on is after today',
+    );
+
+    const cleared = limitList(filterList(sortList(edited, null), []), null);
+
+    expect(cleared).toEqual(posts);
+    expect(listLimit(cleared)).toBeNull();
+  });
+
+  it('leaves flows with joins, groups or skipped rows to the Data page', () => {
+    expect(isListFlow(posts)).toBe(true);
+    expect(isListFlow(full)).toBe(false);
+    expect(isListFlow(flowOfSql('SELECT * FROM posts LIMIT 5 OFFSET 5')!)).toBe(
+      false,
+    );
+    expect(isListFlow(flowOfSql('SELECT title FROM posts')!)).toBe(false);
+    expect(
+      isListFlow(
+        flowOfSql('SELECT * FROM posts WHERE price > 1 OR price < 0')!,
+      ),
+    ).toBe(false);
   });
 });
