@@ -147,10 +147,8 @@ test('a list shows chosen fields of chosen items, in order, as a grid', async ({
     })
     .toBe(true);
 
+  // Save immediately so the page has to wait for the list query write.
   await list.getByLabel('Show at most').fill('1');
-  await expect(canvas.getByText('Title 1', { exact: true })).toHaveCount(0);
-  await expect(canvas.getByText('Title 3', { exact: true })).toBeVisible();
-
   await page.getByRole('button', { name: 'Save page', exact: true }).click();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await dismissPublishOffer(page);

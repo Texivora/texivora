@@ -1,4 +1,3 @@
-import { useDebouncedCallback } from '@tanstack/react-pacer';
 import { Link } from '@tanstack/react-router';
 import type {
   CollectionField,
@@ -52,7 +51,7 @@ import {
 } from 'lucide-react';
 import { useMemo, useState } from 'react';
 import { useCollections } from '../../../-hooks/collections';
-import { useSaveVariables, useVariables } from '../../../-hooks/variables';
+import { useVariables } from '../../../-hooks/variables';
 import { addListField, listFieldKinds } from '../../../-utils/layers';
 import { inputNumber } from '../../../-utils/number-input';
 import { referenceKey } from '../../query/column-select';
@@ -263,18 +262,19 @@ export function ListSection({
   document: page,
   onChange,
   onPageChange,
+  onQueryChange,
 }: {
   node: Rectangle;
   /** The page the list belongs to. */
   document: PageDocument;
   onChange: (node: PageNode) => void;
+  onQueryChange: (id: string, query: Query, onSaved: () => void) => void;
   /** Replaces the page, as adding a field to the list's item does. */
   onPageChange?: ((document: PageDocument) => void) | undefined;
 }) {
   const collections = useCollections();
   const listVariable = node.list?.variable ?? '';
   const { document: variables } = useVariables();
-  const saveVariables = useSaveVariables();
   const variable = variables.variables.find((item) => item.id === listVariable);
   const saved = useMemo(
     () => variableFlow(variable, collections),
@@ -287,39 +287,20 @@ export function ListSection({
   const collection = collections.find(
     (item) => item.id === flow?.source.collectionId,
   );
-  const persist = useDebouncedCallback(
-    (next: Flow) => {
-      const parsed = parseQuery(flowSql(next, collections), collections);
-
-      if (!parsed.query || !variable) {
-        return;
-      }
-
-      const query = JSON.parse(JSON.stringify(parsed.query));
-
-      saveVariables.mutate(
-        (current) => ({
-          ...current,
-          variables: current.variables.map((item) =>
-            item.id === variable.id && item.source.type === 'query'
-              ? { ...item, source: { ...item.source, query } }
-              : item,
-          ),
-        }),
-        {
-          onSuccess: () =>
-            setDraft((editing) => (editing === next ? null : editing)),
-        },
-      );
-    },
-    { wait: 400, onUnmount: (debouncer) => debouncer.flush() },
-  );
 
   function edit(next: Flow) {
     setDraft(next);
 
-    if (checkFlow(next, collections).length === 0) {
-      persist(next);
+    if (!variable || checkFlow(next, collections).length > 0) {
+      return;
+    }
+
+    const parsed = parseQuery(flowSql(next, collections), collections);
+
+    if (parsed.query) {
+      onQueryChange(variable.id, parsed.query, () =>
+        setDraft((editing) => (editing === next ? null : editing)),
+      );
     }
   }
 
@@ -504,6 +485,13 @@ export function ListSection({
               </ul>
             )}
           </div>
+          {conditions.some(
+            (condition) => condition.value?.type === 'today',
+          ) && (
+            <p className='text-xs text-muted-foreground'>
+              Published pages use the UTC date from the last render.
+            </p>
+          )}
           <InspectorRow>
             <InspectorRowLabel>Show at most</InspectorRowLabel>
             <InspectorRowControl>

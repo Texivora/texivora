@@ -1,5 +1,6 @@
 import { useForm, useStore } from '@tanstack/react-form';
 import { useHotkey } from '@tanstack/react-hotkeys';
+import { useDebouncer } from '@tanstack/react-pacer';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Link,
@@ -28,7 +29,11 @@ import {
   slugFromName,
   type VariableSource,
 } from '@texivora/kernel';
-import { parseQuery, type QueryCollection } from '@texivora/queries';
+import {
+  parseQuery,
+  type Query,
+  type QueryCollection,
+} from '@texivora/queries';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import {
   AlertDialog,
@@ -346,6 +351,75 @@ export function PageEditorForm({
   const queryClient = useQueryClient();
   const collections = useCollections();
   const saveVariables = useSaveVariables();
+  const listQueries = useRef(
+    new Map<string, { query: Query; onSaved: () => void }>(),
+  );
+  const listSave = useRef<Promise<unknown> | undefined>(undefined);
+  const saveListQueries = useDebouncer(
+    () => {
+      void startListSave()?.catch(() => undefined);
+    },
+    { wait: 400, onUnmount: (debouncer) => debouncer.flush() },
+  );
+
+  async function persistListQueries() {
+    while (listQueries.current.size > 0) {
+      const changes = new Map(listQueries.current);
+      listQueries.current.clear();
+
+      try {
+        await saveVariables.mutateAsync((current) => ({
+          ...current,
+          variables: current.variables.map((item) => {
+            const update = changes.get(item.id);
+
+            return update && item.source.type === 'query'
+              ? {
+                  ...item,
+                  source: {
+                    ...item.source,
+                    query: JSON.parse(JSON.stringify(update.query)),
+                  },
+                }
+              : item;
+          }),
+        }));
+      } catch (cause) {
+        for (const [id, change] of changes) {
+          if (!listQueries.current.has(id)) {
+            listQueries.current.set(id, change);
+          }
+        }
+
+        throw cause;
+      }
+
+      for (const change of changes.values()) {
+        change.onSaved();
+      }
+    }
+  }
+
+  function startListSave() {
+    if (!listSave.current && listQueries.current.size > 0) {
+      listSave.current = persistListQueries().finally(() => {
+        listSave.current = undefined;
+      });
+    }
+
+    return listSave.current;
+  }
+
+  function queueListQuery(id: string, query: Query, onSaved: () => void) {
+    listQueries.current.set(id, { query, onSaved });
+    saveListQueries.maybeExecute();
+  }
+
+  async function flushListQueries() {
+    saveListQueries.cancel();
+    await startListSave();
+  }
+
   const router = useRouter();
   const navigate = useNavigate();
   const [visibleInspector, setVisibleInspector] = useOptimistic(inspector);
@@ -469,6 +543,8 @@ export function PageEditorForm({
         autoPublish: null,
       };
     }
+
+    await flushListQueries();
 
     const { autoPublish, ...page } = await savePage({
       data: {
@@ -1520,6 +1596,7 @@ export function PageEditorForm({
     arrangeable,
     onAction: action,
     onPageChange: (next) => update(next),
+    onListQueryChange: queueListQuery,
     onChange: (node) => update(resizeCombinedShape(document, node)),
     onLayoutDirection: (direction) =>
       update(

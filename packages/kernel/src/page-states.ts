@@ -132,16 +132,16 @@ export function resolvePageStates(
   const covered = new Set<string>();
 
   for (const node of ordered) {
-    const values = [...(own.get(node.id) ?? [])].map((id) => data.get(id));
+    const ownVariables = [...(own.get(node.id) ?? [])];
+    const values = ownVariables.map((id) => data.get(id));
     const designs = new Set(node.states?.map((state) => state.kind));
     // A Loading or Not found design shows for what the element's contents
     // show too, as the states menu offers it.
     const watched = (kind: BuiltinState) =>
-      designs.has(kind)
-        ? [...(inside.get(node.id) ?? [])].map((id) => data.get(id))
-        : values;
+      designs.has(kind) ? [...(inside.get(node.id) ?? [])] : ownVariables;
     const parent = active.get(node.parentId ?? '');
-    const list = data.get(repeatedVariable(node) ?? '');
+    const repeated = repeatedVariable(node);
+    const list = repeated ? data.get(repeated) : undefined;
 
     if (
       covered.has(node.parentId ?? '') ||
@@ -153,14 +153,18 @@ export function resolvePageStates(
     const conditions: Record<BuiltinState, boolean> = {
       loading:
         (designs.has('loading') || !covered.has(node.id)) &&
-        watched('loading').some((value) => value?.status === 'loading'),
+        watched('loading').some((id) => data.get(id)?.status === 'loading'),
       error: values.some((value) => value?.status === 'error'),
-      notFound: watched('notFound').some(
-        (value) =>
+      notFound: watched('notFound').some((id) => {
+        const value = data.get(id);
+
+        return (
+          id !== repeated &&
           value?.status === 'ready' &&
           value.shape === 'one' &&
-          value.rows.length === 0,
-      ),
+          value.rows.length === 0
+        );
+      }),
       empty: list?.status === 'ready' && list.rows.length === 0,
     };
     const kind = builtinOrder.find((candidate) => conditions[candidate]);
@@ -288,11 +292,14 @@ export function elementStateKinds(
     }
   }
 
+  const repeated = repeatedVariable(node);
   const fits: Record<BuiltinState, boolean> = {
     loading: linked.size > 0,
     error: linked.size > 0,
-    notFound: [...linked].some((variable) => shape(variable) === 'one'),
-    empty: repeatedVariable(node) !== undefined,
+    notFound: [...linked].some(
+      (variable) => variable !== repeated && shape(variable) === 'one',
+    ),
+    empty: repeated !== undefined,
   };
 
   return builtinOrder.filter(

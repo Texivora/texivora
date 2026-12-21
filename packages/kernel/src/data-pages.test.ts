@@ -230,36 +230,40 @@ describe('pages drawn with data', () => {
   });
 
   it.each([
-    ['empty', 'ready'],
-    ['loading', 'loading'],
-    ['error', 'error'],
-  ] as const)('shows the %s design of a collection list', (kind, status) => {
-    const document = page(
-      {
-        id: 'posts',
-        parentId: 'root',
-        type: 'rectangle',
-        text: '',
-        layout: emptyLayout,
-        ...hug,
-        list: { variable: posts },
-        states: [{ id: 'fallback', kind, name: 'Fallback' }],
-      },
-      {
-        ...text('message', 'posts', 'List fallback'),
-        showIn: { owner: 'posts', states: ['fallback'] },
-      },
-    );
-    const data = rows();
-    const empty = data.get(posts)!;
+    ['empty', 'ready', 'list'],
+    ['empty', 'ready', 'one'],
+    ['loading', 'loading', 'list'],
+    ['error', 'error', 'list'],
+  ] as const)(
+    'shows the %s design of a collection list with %s %s data',
+    (kind, status, shape) => {
+      const document = page(
+        {
+          id: 'posts',
+          parentId: 'root',
+          type: 'rectangle',
+          text: '',
+          layout: emptyLayout,
+          ...hug,
+          list: { variable: posts },
+          states: [{ id: 'fallback', kind, name: 'Fallback' }],
+        },
+        {
+          ...text('message', 'posts', 'List fallback'),
+          showIn: { owner: 'posts', states: ['fallback'] },
+        },
+      );
+      const data = rows();
+      const empty = data.get(posts)!;
 
-    data.set(posts, { ...empty, status });
+      data.set(posts, { ...empty, status, shape });
 
-    const drawn = dataPage(document, data);
+      const drawn = dataPage(document, data);
 
-    expect(drawn.states.active.get('posts')?.id).toBe('fallback');
-    expect(words(drawn.document)).toEqual(['List fallback']);
-  });
+      expect(drawn.states.active.get('posts')?.id).toBe('fallback');
+      expect(words(drawn.document)).toEqual(['List fallback']);
+    },
+  );
 
   it('shows no words of the design for a row that does not exist', () => {
     const document = page({

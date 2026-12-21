@@ -1,5 +1,5 @@
 import type { CollectionField } from '@texivora/kernel';
-import { type ColumnType, type FlowValue, isDateType } from '@texivora/queries';
+import { type ColumnType, type FlowValue } from '@texivora/queries';
 import { Input } from '@texivora/ui/components/input';
 import {
   Select,
@@ -35,7 +35,7 @@ export function valueText(value: FlowValue | null) {
 
 /**
  * What typed text stands for, read as the column's type. A date can be
- * `today`, which moves with the day the page is read.
+ * `today`, which uses the UTC date when the query runs.
  */
 export function readValue(text: string, type: ColumnType): FlowValue | null {
   const trimmed = text.trim();
@@ -49,8 +49,14 @@ export function readValue(text: string, type: ColumnType): FlowValue | null {
     return { type: 'parameter', name: parameter };
   }
 
-  if (isDateType(type) && trimmed.toLowerCase() === 'today') {
-    return { type: 'today' };
+  if (trimmed.toLowerCase() === 'today') {
+    if (type === 'date') {
+      return { type: 'today' };
+    }
+
+    if (type === 'datetime') {
+      return null;
+    }
   }
 
   if (type === 'number') {
@@ -134,7 +140,7 @@ export function ValueInput({
       aria-label={label}
       value={draft.text}
       placeholder={
-        isDateType(type) ? 'YYYY-MM-DD, today or :name' : 'Value or :name'
+        type === 'date' ? 'YYYY-MM-DD, today or :name' : 'Value or :name'
       }
       className='h-8 min-w-0 flex-1'
       onChange={(event) => {

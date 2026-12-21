@@ -13,6 +13,7 @@ import {
   shapeOperation,
   withPageFrame,
 } from '@texivora/kernel';
+import type { Query } from '@texivora/queries';
 import { Button } from '@texivora/ui/components/button';
 import { Input } from '@texivora/ui/components/input';
 import {
@@ -173,6 +174,7 @@ export function ElementInspector({
   onAction,
   onChange,
   onPageChange,
+  onListQueryChange,
   onLayoutDirection,
   onStretch,
   onMove,
@@ -193,6 +195,7 @@ export function ElementInspector({
   onChange: (node: PageNode) => void;
   /** Replaces the whole page, as switching its frame does. */
   onPageChange?: (document: PageDocument) => void;
+  onListQueryChange: (id: string, query: Query, onSaved: () => void) => void;
   /** Changes a rectangle's layout direction, placing or freeing its children. */
   onLayoutDirection?: (direction: PageLayout['direction']) => void;
   onStretch?: (stretch: boolean) => void;
@@ -660,6 +663,7 @@ export function ElementInspector({
               document={page}
               onChange={onChange}
               onPageChange={onPageChange}
+              onQueryChange={onListQueryChange}
             />
           )}
           {node.type === 'rectangle' && !operation && (
