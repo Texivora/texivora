@@ -1,5 +1,39 @@
 [
   {
+    "version": "0.38.0",
+    "changes": [
+      "The canvas toolbar now includes a `Collection` button that shows a collection on any page by adding a list with one item per entry, displaying each entry’s title.",
+      "It works automatically—no query needs to be written and no extra component is required."
+    ]
+  },
+  {
+    "version": "0.37.0",
+    "changes": [
+      "Published pages now show real content.",
+      "Variables, links, and components filled from a list are rendered from a collection's published live items.",
+      "The live site follows when an item is published, changed, taken back, or deleted, without publishing the site again.",
+      "Development samples and drafts never reach a published page.",
+      "Publishing now names any page whose data is gone.",
+      "Images that were only shown by withdrawn items are removed from the site.",
+      "A release cannot go live again without the collections it shows.",
+      "The publish dialog says when a variable was changed since the site was published."
+    ]
+  },
+  {
+    "version": "0.36.1",
+    "changes": [
+      "Links in release previews now respond to clicks even while the page is loading."
+    ]
+  },
+  {
+    "version": "0.36.0",
+    "changes": [
+      "Add a \"Fill from\" option in a copy's action bar that lets you pick a variable and maps the component's props to its columns by name.",
+      "Lists created with this feature show one copy per item, stacked down or across with a chosen gap or just the first item, and each copy uses its own item's text, image, link, and visibility.",
+      "This replaces containers that previously duplicated the same content for every list entry, now displaying the content only once and noting that when the page opens."
+    ]
+  },
+  {
     "version": "0.35.4",
     "changes": [
       "Double-clicking a linked value on the canvas now always starts editing its text.",

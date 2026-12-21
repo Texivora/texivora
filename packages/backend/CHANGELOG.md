@@ -1,5 +1,38 @@
 # @texivora/backend
 
+## 0.29.1
+
+### Patch Changes
+
+- Updated dependencies [d34e9da]
+  - @texivora/kernel@0.29.0
+  - @texivora/page-renderer@0.7.1
+  - @texivora/queries@0.5.1
+
+## 0.29.0
+
+### Minor Changes
+
+- 773370d: Published pages show real content. Variables, links and components filled from a list are rendered from a collection's published live items, and the live site follows when an item is published, changed, taken back or deleted, without publishing the site again. Development samples and drafts never reach a published page, and publishing names any page whose data is gone. Images that only withdrawn items showed leave the site with them, a release cannot go live again without the collections it shows, and the publish dialog says when a variable was changed since the site was published.
+
+### Patch Changes
+
+- Updated dependencies [773370d]
+  - @texivora/database@0.23.0
+  - @texivora/kernel@0.28.0
+  - @texivora/page-renderer@0.7.0
+  - @texivora/queries@0.5.0
+
+## 0.28.2
+
+### Patch Changes
+
+- 590f48a: Fill a component from a variable. **Fill from** in a copy's action bar picks a variable and matches the component's props to its columns by name. A list shows one copy per item, stacked down or across with a gap you choose, or only its first item. Each copy takes its text, image, link and visibility from its own item. This replaces containers that repeated their contents for a list: pages that used one show the contents once and say so when opened.
+- Updated dependencies [590f48a]
+  - @texivora/kernel@0.27.0
+  - @texivora/page-renderer@0.6.7
+  - @texivora/queries@0.4.6
+
 ## 0.28.1
 
 ### Patch Changes
