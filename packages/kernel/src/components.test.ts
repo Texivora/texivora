@@ -507,6 +507,40 @@ describe('components document', () => {
     ).toBe(true);
   });
 
+  it('accepts a named placeholder for an image and keeps the styled fallback', () => {
+    const { component } = cardComponent();
+    const item: Component = {
+      ...component,
+      props: [{ id: 'title', name: 'Title', default: null }],
+      design: {
+        ...component.design,
+        nodes: component.design.nodes.map((node) =>
+          node.type === 'image'
+            ? { ...node, bind: { link: 'title' } }
+            : { ...node, bind: undefined },
+        ),
+      },
+    };
+    expect(
+      componentsDocument.parse({
+        ...createComponentsDocument(),
+        components: [item],
+      }).components[0]?.props,
+    ).toEqual([{ id: 'title', name: 'Title', default: null }]);
+
+    const rendered = expandCopies(
+      page(
+        copy('fallback', {}),
+        copy('mapped', { title: { type: 'asset', assetId: otherAsset } }),
+      ),
+      [item],
+    );
+    expect(rendered.nodes.filter((node) => node.type === 'image')).toEqual([
+      expect.objectContaining({ assetId: asset, fit: 'cover' }),
+      expect.objectContaining({ assetId: otherAsset, fit: 'cover' }),
+    ]);
+  });
+
   it('refuses text bound to a prop of another kind', () => {
     const { component } = cardComponent();
     const wrong: Component = {

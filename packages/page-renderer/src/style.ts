@@ -240,6 +240,8 @@ export function childrenStyle(
     maxWidth: column === undefined ? undefined : `${column}px`,
     marginInline: column === undefined ? undefined : 'auto',
     height: '100%',
+    overflowY: layout.scroll ? ('auto' as const) : undefined,
+    overscrollBehaviorY: layout.scroll ? ('contain' as const) : undefined,
     display: grid ? 'grid' : stack ? 'flex' : undefined,
     gridTemplateColumns: grid
       ? `repeat(${layout.columns}, minmax(0, 1fr))`

@@ -14,6 +14,7 @@ import {
   pageDocument,
   pageDocumentVersion,
   propId,
+  propValue,
 } from './pages';
 
 /**
@@ -56,7 +57,15 @@ export const componentScope = z
  * A value each copy gives the component: text, a link that an image draws
  * or an action opens, or whether part of the design shows.
  */
-export const componentProp = z.discriminatedUnion('kind', [
+export const componentProp = z.union([
+  z
+    .object({
+      id: propId,
+      name: componentName,
+      kind: z.undefined().optional(),
+      default: propValue.nullable(),
+    })
+    .strict(),
   z
     .object({
       id: propId,
@@ -116,23 +125,31 @@ function bindingIssue(item: Component) {
   for (const node of item.design.nodes) {
     const { text, link, visible } = node.bind ?? {};
 
-    if (
-      text !== undefined &&
-      (props.get(text)?.kind !== 'text' ||
-        (node.type !== 'text' && node.type !== 'rectangle'))
-    ) {
-      return `Text in ${item.name} must come from a text prop.`;
+    function accepts(id: string, kind: 'text' | 'link' | 'visibility') {
+      const prop = props.get(id);
+
+      return (
+        prop !== undefined && (prop.kind === undefined || prop.kind === kind)
+      );
     }
 
-    if (link !== undefined && props.get(link)?.kind !== 'link') {
-      return `Images and actions in ${item.name} must come from a link prop.`;
+    if (
+      text !== undefined &&
+      (!accepts(text, 'text') ||
+        (node.type !== 'text' && node.type !== 'rectangle'))
+    ) {
+      return `Text in ${item.name} must use a valid prop for the text placement.`;
+    }
+
+    if (link !== undefined && !accepts(link, 'link')) {
+      return `Images and actions in ${item.name} must use a valid prop for the link placement.`;
     }
 
     if (
       visible !== undefined &&
-      (props.get(visible)?.kind !== 'visibility' || node.parentId === null)
+      (!accepts(visible, 'visibility') || node.parentId === null)
     ) {
-      return `Showing part of ${item.name} must come from a show or hide prop.`;
+      return `Visibility in ${item.name} must use a valid prop for that placement.`;
     }
   }
 
@@ -331,9 +348,12 @@ export function applyProps(
 
       if (text !== undefined && 'text' in next) {
         const value = values.get(text);
-        const { links: _, ...rest } = next;
 
-        next = { ...rest, text: typeof value === 'string' ? value : '' };
+        if (typeof value === 'string' || typeof value === 'boolean') {
+          const { links: _, ...rest } = next;
+
+          next = { ...rest, text: String(value) };
+        }
       }
 
       if (link !== undefined) {
@@ -459,6 +479,7 @@ function listBox(
       gap: list.gap,
       align: list.direction === 'vertical' ? 'stretch' : 'start',
       wrap: list.direction === 'horizontal',
+      ...(list.scroll && { scroll: true }),
     },
   };
 }

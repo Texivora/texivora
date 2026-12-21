@@ -1,10 +1,14 @@
+import { Link } from '@tanstack/react-router';
 import {
   type Component,
   type ComponentFill,
   type ComponentProp,
   type CopyNode,
+  createVariable,
   spacingValue,
 } from '@texivora/kernel';
+import { parseQuery } from '@texivora/queries';
+import { Button } from '@texivora/ui/components/button';
 import {
   Popover,
   PopoverContent,
@@ -19,7 +23,9 @@ import {
 import {
   Select,
   SelectContent,
+  SelectGroup,
   SelectItem,
+  SelectLabel,
   SelectTrigger,
   SelectValue,
 } from '@texivora/ui/components/select';
@@ -31,8 +37,11 @@ import {
   SlidersHorizontal,
 } from 'lucide-react';
 import { useState } from 'react';
+import { useCollections } from '../../../-hooks/collections';
 import { useComponents } from '../../../-hooks/components';
+import { useEditedPage } from '../../../-hooks/edited-page';
 import { useLinkableVariables } from '../../../-hooks/linkable-variables';
+import { useSaveVariables } from '../../../-hooks/variables';
 import {
   fillCopy,
   fittingColumns,
@@ -40,7 +49,13 @@ import {
   setFilledProp,
   unfillCopy,
 } from '../../../-utils/component-fill';
-import type { LinkableVariable } from '../../../-utils/variables';
+import { propBindingSlots } from '../../../-utils/component-props';
+import {
+  allItemsSql,
+  type LinkableVariable,
+  variableColumns,
+  variableNameFrom,
+} from '../../../-utils/variables';
 import { BarButton } from '../bar-button';
 import { useCanvasViewport } from '../canvas/overlay';
 import { useCanvasTheme } from '../canvas/theme';
@@ -64,6 +79,9 @@ export function CopyFill({ node }: { node: CopyNode }) {
   const viewport = useCanvasViewport();
   const source = usePageSource();
   const variables = useLinkableVariables();
+  const collections = useCollections();
+  const page = useEditedPage();
+  const saveVariables = useSaveVariables();
   const { document: components } = useComponents();
   const component = components.components.find(
     (item) => item.id === node.component,
@@ -79,7 +97,71 @@ export function CopyFill({ node }: { node: CopyNode }) {
     (item) => item.variable.id === fill?.variable,
   );
 
+  async function connectCollection(id: string) {
+    const collection = collections.find((item) => item.id === id);
+
+    if (!collection || !source || !component) {
+      return;
+    }
+
+    const sql = allItemsSql(collection);
+    const { query } = parseQuery(sql, collections);
+
+    if (!query) {
+      return;
+    }
+
+    let createdId = '';
+
+    try {
+      const saved = await saveVariables.mutateAsync((current) => {
+        const created = createVariable(
+          current,
+          variableNameFrom(collection.slug),
+          {
+            type: 'query',
+            query: JSON.parse(JSON.stringify(query)),
+            inputs: {},
+          },
+          page.id,
+        );
+        createdId = created.id;
+
+        return { ...current, variables: [...current.variables, created] };
+      });
+      const created = saved.variables.variables.find(
+        (item) => item.id === createdId,
+      );
+      const latest = source.latest();
+
+      if (
+        created &&
+        latest.document.nodes.some(
+          (item) =>
+            item.id === node.id &&
+            item.type === 'component' &&
+            item.component === component.id,
+        )
+      ) {
+        latest.commit(
+          fillCopy(latest.document, node.id, component, {
+            variable: created,
+            ...variableColumns(created, sql, collections),
+          }),
+        );
+      }
+    } catch {
+      // The variable mutation reports the failure and leaves the copy as it was.
+    }
+  }
+
   function choose(id: string) {
+    if (id.startsWith('collection:')) {
+      void connectCollection(id.slice('collection:'.length));
+
+      return;
+    }
+
     const next = variables.find((item) => item.variable.id === id);
 
     if (!component || id === fill?.variable) {
@@ -96,7 +178,7 @@ export function CopyFill({ node }: { node: CopyNode }) {
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>
-        <BarButton label='Fill from' active={fill !== undefined}>
+        <BarButton label='Connect data' active={fill !== undefined}>
           <DatabaseZap />
         </BarButton>
       </PopoverTrigger>
@@ -109,12 +191,16 @@ export function CopyFill({ node }: { node: CopyNode }) {
         className='w-72 gap-2 p-3 text-xs'
       >
         <PopoverHeader>
-          <PopoverTitle className='text-xs'>Fill from</PopoverTitle>
+          <PopoverTitle className='text-xs'>Connect data</PopoverTitle>
         </PopoverHeader>
-        <Select value={fill?.variable ?? 'none'} onValueChange={choose}>
+        <Select
+          value={fill?.variable ?? 'none'}
+          onValueChange={choose}
+          disabled={saveVariables.isPending}
+        >
           <SelectTrigger
             size='sm'
-            aria-label='Fill from variable'
+            aria-label='Data source'
             className='w-full text-xs'
           >
             <SelectValue />
@@ -124,34 +210,72 @@ export function CopyFill({ node }: { node: CopyNode }) {
             {fill && !variable && (
               <SelectItem value={fill.variable}>Missing variable</SelectItem>
             )}
-            {variables.map((item) => (
-              <SelectItem key={item.variable.id} value={item.variable.id}>
-                {item.variable.name}
-              </SelectItem>
-            ))}
+            {collections.length > 0 && (
+              <SelectGroup>
+                <SelectLabel>Collections</SelectLabel>
+                {collections.map((item) => (
+                  <SelectItem key={item.id} value={`collection:${item.id}`}>
+                    {item.name}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            )}
+            {variables.length > 0 && (
+              <SelectGroup>
+                <SelectLabel>Variables</SelectLabel>
+                {variables.map((item) => (
+                  <SelectItem key={item.variable.id} value={item.variable.id}>
+                    {item.variable.name}
+                  </SelectItem>
+                ))}
+              </SelectGroup>
+            )}
           </SelectContent>
         </Select>
         {fill && variable && (
           <>
+            {variable.variable.source.type === 'query' && (
+              <Button
+                asChild
+                size='sm'
+                variant='outline'
+                onClick={() => setOpen(false)}
+              >
+                <Link
+                  to='.'
+                  resetScroll={false}
+                  search={(previous) => ({
+                    ...previous,
+                    queryVariable: variable.variable.id,
+                  })}
+                >
+                  Filter, sort, or edit query
+                </Link>
+              </Button>
+            )}
             <FillList
               list={fill.list}
-              shape={variable.shape}
               onChange={(list) =>
                 commit(setCopyList(document, node.id, component, list))
               }
             />
-            {component.props.map((prop) => (
-              <FilledProp
-                key={prop.id}
-                component={component}
-                prop={prop}
-                variable={variable}
-                value={fill.props[prop.id]}
-                onChange={(column) =>
-                  commit(setFilledProp(document, node.id, prop.id, column))
-                }
-              />
-            ))}
+            {component.props.length > 0 && (
+              <fieldset className='grid gap-2 border-t pt-2'>
+                <legend className='pr-2 font-medium'>Field mapping</legend>
+                {component.props.map((prop) => (
+                  <FilledProp
+                    key={prop.id}
+                    component={component}
+                    prop={prop}
+                    variable={variable}
+                    value={fill.props[prop.id]}
+                    onChange={(column) =>
+                      commit(setFilledProp(document, node.id, prop.id, column))
+                    }
+                  />
+                ))}
+              </fieldset>
+            )}
           </>
         )}
         <NewVariableLink onClick={() => setOpen(false)} />
@@ -163,31 +287,27 @@ export function CopyFill({ node }: { node: CopyNode }) {
 /** Whether a list shows one copy per item, and how they are stacked. */
 function FillList({
   list,
-  shape,
   onChange,
 }: {
   list: ListFill | undefined;
-  shape: LinkableVariable['shape'];
   onChange: (list: ListFill | undefined) => void;
 }) {
   const { theme } = useCanvasTheme();
 
   return (
     <>
-      {(shape === 'list' || list) && (
-        <InspectorRow>
-          <InspectorRowLabel className='w-auto'>
-            One copy per item
-          </InspectorRowLabel>
-          <Switch
-            aria-label='One copy per item'
-            checked={list !== undefined}
-            onCheckedChange={(checked) =>
-              onChange(checked ? { direction: 'vertical', gap: 16 } : undefined)
-            }
-          />
-        </InspectorRow>
-      )}
+      <InspectorRow>
+        <InspectorRowLabel className='w-auto'>
+          One copy per item
+        </InspectorRowLabel>
+        <Switch
+          aria-label='One copy per item'
+          checked={list !== undefined}
+          onCheckedChange={(checked) =>
+            onChange(checked ? { direction: 'vertical', gap: 16 } : undefined)
+          }
+        />
+      </InspectorRow>
       {list && (
         <>
           <InspectorRow>
@@ -210,6 +330,21 @@ function FillList({
               </SegmentedControlItem>
             </SegmentedControl>
           </InspectorRow>
+          <InspectorRow>
+            <InspectorRowLabel className='w-auto'>
+              Scroll inside frame
+            </InspectorRowLabel>
+            <Switch
+              aria-label='Scroll inside frame'
+              checked={list.scroll === true}
+              onCheckedChange={(scroll) => onChange({ ...list, scroll })}
+            />
+          </InspectorRow>
+          {list.scroll && (
+            <p className='text-muted-foreground'>
+              Set the copy’s height to bound the scrolling area.
+            </p>
+          )}
           <InspectorRow>
             <InspectorRowLabel>Gap</InspectorRowLabel>
             <InspectorRowControl>
@@ -296,7 +431,7 @@ function FilledProp({
             ))}
           </SelectContent>
         </Select>
-        {prop.kind === 'text' && value && (
+        {propBindingSlots(component.design, prop).includes('text') && value && (
           <Popover>
             <PopoverTrigger asChild>
               <BarButton label={`Format ${prop.name}`}>

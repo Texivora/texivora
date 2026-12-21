@@ -7,6 +7,7 @@ import {
   type PageDocument,
 } from '@texivora/kernel';
 import type { ColumnType, QueryColumn } from '@texivora/queries';
+import { propBindingSlots } from './component-props';
 import type { LinkableVariable } from './variables';
 
 type ListFill = NonNullable<ComponentFill['list']>;
@@ -23,12 +24,18 @@ function fits(
   prop: ComponentProp,
   type: ColumnType,
 ) {
-  if (prop.kind === 'text') {
-    return !wordless.has(type);
+  const placements = propBindingSlots(component.design, prop);
+
+  if (
+    (placements.length === 0 && prop.kind === undefined) ||
+    (placements.includes('text') && !wordless.has(type)) ||
+    (placements.includes('visible') && type === 'boolean')
+  ) {
+    return true;
   }
 
-  if (prop.kind === 'visibility') {
-    return type === 'boolean';
+  if (!placements.includes('link')) {
+    return false;
   }
 
   const users = component.design.nodes.filter(
@@ -76,9 +83,13 @@ export function matchedColumns(
     }
   }
 
-  const left = component.props.filter(
-    (prop) => prop.kind !== 'text' && !matched[prop.id],
-  );
+  const left = component.props.filter((prop) => {
+    const slots = propBindingSlots(component.design, prop);
+
+    return (
+      (slots.includes('link') || slots.includes('visible')) && !matched[prop.id]
+    );
+  });
 
   for (const prop of left) {
     const [only, ...more] = fittingColumns(component, prop, columns).filter(
@@ -198,7 +209,7 @@ export function setCopyList(
     return {
       ...copy,
       fill: { ...fill, list },
-      height: { mode: 'hug' },
+      height: previous ? copy.height : { mode: 'hug' },
       ...(turned && {
         width: list.direction === 'horizontal' ? across : root.width,
       }),

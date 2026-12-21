@@ -454,6 +454,11 @@ export function useLinkedValue(link: ValueLink) {
   };
 }
 
+/** Whether the current element is already inside a repeated design. */
+export function useInsideList() {
+  return use(CanvasDepthContext) > 0;
+}
+
 /** Whether the canvas shows elements' own content instead of their data. */
 export function usePlaceholders() {
   return use(CanvasDataContext).placeholders;

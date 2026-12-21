@@ -11,12 +11,21 @@ import { Checkbox } from '@texivora/ui/components/checkbox';
 import { Input } from '@texivora/ui/components/input';
 import { Label } from '@texivora/ui/components/label';
 import { useId, useState } from 'react';
-import { bindingSlots } from '../../../-utils/component-props';
+import {
+  type BindingSlot,
+  bindingSlots,
+  defaultBindingSlot,
+  slotKinds,
+} from '../../../-utils/component-props';
 import { usePageSource } from '../states/source';
 import { useComponentDesign } from './design';
 import { PropInput } from './value-input';
 
-const slots = { text: 'text', link: 'link', visibility: 'visible' } as const;
+const placementLabels = {
+  text: 'Text',
+  link: 'Image or link',
+  visible: 'Visibility',
+} as const;
 
 /** Values and explicit render targets for one prop of the main design. */
 export function PropDetails({
@@ -35,10 +44,16 @@ export function PropDetails({
     return null;
   }
 
-  const slot = slots[prop.kind];
-  const targets = source.document.nodes.filter((item) =>
-    bindingSlots(item).includes(slot),
+  const targets = source.document.nodes.flatMap((item) =>
+    bindingSlots(item)
+      .filter((slot) => !prop.kind || slotKinds[slot] === prop.kind)
+      .map((slot) => ({ item, slot })),
   );
+  const selectedSlot = defaultBindingSlot(node);
+  const selected =
+    targets.find(
+      ({ item, slot }) => item.id === node.id && slot === selectedSlot,
+    ) ?? targets.find(({ item }) => item.id === node.id);
   const validName = componentName.safeParse(name);
   const unique = !design.props.some(
     (item) =>
@@ -46,7 +61,7 @@ export function PropDetails({
   );
   const testing = Object.hasOwn(design.testValues, prop.id);
 
-  function target(id: string, checked: boolean) {
+  function target(id: string, slot: BindingSlot, checked: boolean) {
     if (!source) {
       return;
     }
@@ -63,7 +78,7 @@ export function PropDetails({
 
         if (checked) {
           bind[slot] = prop.id;
-        } else {
+        } else if (bind[slot] === prop.id) {
           delete bind[slot];
         }
 
@@ -159,28 +174,36 @@ export function PropDetails({
       <fieldset className='grid gap-2 border-t pt-3'>
         <legend className='px-1 font-semibold'>Render on</legend>
         <p className='text-muted-foreground'>
-          Choose which elements use this prop
-          {prop.kind === 'link' ? ' as their image or click destination' : ''}.
+          Choose where this placeholder gets rendered.
         </p>
-        {targets.some((item) => item.id === node.id) && (
+        {selected && (
           <Button
             type='button'
             variant='outline'
             size='sm'
-            onClick={() => target(node.id, true)}
+            onClick={() => target(node.id, selected.slot, true)}
           >
             Use on selected element
           </Button>
         )}
-        {targets.map((item) => (
-          <Label key={item.id} className='flex items-center gap-2 text-xs'>
+        {targets.map(({ item, slot }) => (
+          <Label
+            key={`${item.id}:${slot}`}
+            className='flex items-center gap-2 text-xs'
+          >
             <Checkbox
               checked={item.bind?.[slot] === prop.id}
-              onCheckedChange={(checked) => target(item.id, checked === true)}
+              onCheckedChange={(checked) =>
+                target(item.id, slot, checked === true)
+              }
             />
             <span className='truncate'>
               {item.name ??
-                (item.parentId === null ? 'Component root' : item.type)}
+                (item.parentId === null ? 'Component root' : item.type)}{' '}
+              ·{' '}
+              {item.type === 'image' && slot === 'link'
+                ? 'Image'
+                : placementLabels[slot]}
             </span>
           </Label>
         ))}

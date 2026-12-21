@@ -7,6 +7,8 @@ Trying steps 5 and 6 showed that linking and states asked too much of the builde
 - They link values from the selected element on the canvas.
 - They change a state only when they want it to look different.
 
+The [component-first workflow](static-site-essentials.md#build-a-dynamic-component) supersedes the typed prop creation and fill setup below. They describe the existing contract and its compatibility behavior. New props are named placeholders owned by one component, with presentation chosen by their placement. A copy connects and shapes its data in the floating action bar and maps the query output to those placeholders.
+
 ## Goal
 
 A builder designs a card once, places it, picks **Fill from → posts**, and gets one card per post. Text, images and links take their values from a variable picker on the selected element. The page shows sensible loading, empty and error designs without setup. A state needs attention only when the builder wants to change how it looks.

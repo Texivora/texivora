@@ -93,6 +93,7 @@ export const pageLayout = z
      * a row keeps its children on one line, sized as they are.
      */
     columns: z.number().int().min(1).max(12).optional(),
+    scroll: z.boolean().optional(),
   })
   .strict();
 
@@ -279,6 +280,7 @@ export const componentFill = z
       .object({
         direction: z.enum(['vertical', 'horizontal']),
         gap: themeSpacing,
+        scroll: z.boolean().optional(),
       })
       .strict()
       .optional(),
@@ -397,10 +399,10 @@ export const pageNode = z.discriminatedUnion('type', [
 export const maximumPageNodes = 100;
 
 /** The page document version Studio saves and releases record. */
-export const pageDocumentVersion = 16;
+export const pageDocumentVersion = 17;
 
 /**
- * A version 16 page document, as Studio saves it. Version 5 added theme
+ * A version 17 page document, as Studio saves it. Version 5 added theme
  * token references, version 6 size-class overrides and hidden elements,
  * version 7 the switch that turns off adapting to other classes, version 8 a
  * container's content width, version 9 images, version 10 links to
@@ -408,7 +410,7 @@ export const pageDocumentVersion = 16;
  * component copies and prop bindings, version 14 fills, which replace
  * containers that repeated for a list, version 15 lists shown from a
  * collection and version 16 grids, images that come only from their
- * data and buttons that open a link field. Version 4 to 15 pages read unchanged
+ * data and buttons that open a link field. Version 17 adds scrolling frames. Version 4 to 16 pages read unchanged
  * apart from version 13's lists.
  */
 export const currentPageDocument = z
@@ -1055,7 +1057,7 @@ function withoutList(node: unknown) {
   return Object.keys(kept).length > 0 ? { ...rest, links: kept } : rest;
 }
 
-// Versions 4 to 15 lack only newer optional fields and element types, so
+// Versions 4 to 16 lack only newer optional fields and element types, so
 // apart from version 13's lists they need only their version raised.
 const earlierPageDocument = z
   .looseObject({
@@ -1072,6 +1074,7 @@ const earlierPageDocument = z
       z.literal(13),
       z.literal(14),
       z.literal(15),
+      z.literal(16),
     ]),
     nodes: z.array(z.unknown()),
   })

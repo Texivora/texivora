@@ -211,10 +211,12 @@ test('a component filled from a list shows one copy per item and follows its que
   // Filled from the list, its copy shows one of itself per post, with the
   // prop matched to the column of the same name.
   await canvas.locator('[data-element-type="component"]').click();
-  await actions.getByRole('button', { name: 'Fill from', exact: true }).click();
-  const fill = page.getByRole('dialog', { name: 'Fill from', exact: true });
+  await actions
+    .getByRole('button', { name: 'Connect data', exact: true })
+    .click();
+  const fill = page.getByRole('dialog', { name: 'Connect data', exact: true });
   await fill
-    .getByRole('combobox', { name: 'Fill from variable', exact: true })
+    .getByRole('combobox', { name: 'Data source', exact: true })
     .click();
   await page.getByRole('option', { name: 'All posts', exact: true }).click();
   await expect(

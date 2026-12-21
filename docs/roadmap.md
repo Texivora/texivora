@@ -16,7 +16,7 @@ The milestones below are proposed sequencing, not calendar estimates. Ship verti
 This is the current milestone. Make it possible to build, publish and host a complete static site in Studio, following the [static site essentials plan](../plans/static-site-essentials.md). In order:
 
 1. Fill a component from a variable. Done.
-2. Show a collection on a page by dragging its fields. In progress. The list element and inspector are implemented. Dragging fields is next.
+2. Build dynamic components from canvas designs, with named placeholders, configurable queries and field mapping. In progress.
 3. Publish real collection data: a page for each item, loading on request, and Not found and Error pages.
 4. Sticky elements that stay in view while the rest of the page scrolls.
 5. Theme import from a file and from a website address.

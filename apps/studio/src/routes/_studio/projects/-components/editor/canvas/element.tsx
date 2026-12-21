@@ -3,6 +3,7 @@ import {
   type CopyNode,
   type LoaderIcon,
   nodeLoader,
+  nodeVariables,
   type PageDocument,
   type PageNode,
   repeatedVariable,
@@ -17,7 +18,8 @@ import {
 } from '@texivora/page-renderer';
 import { Button } from '@texivora/ui/components/button';
 import { cn } from '@texivora/ui/lib/utils';
-import { type CSSProperties, useMemo } from 'react';
+import { Database } from 'lucide-react';
+import { type CSSProperties, use, useMemo } from 'react';
 import { useComponents } from '../../../-hooks/components';
 import type { CanvasTool } from '../../../-utils/layers';
 import { clickTarget } from '../../../-utils/shapes';
@@ -28,6 +30,7 @@ import {
   CanvasRow,
   useElementState,
   useInLoading,
+  useInsideList,
   useListRows,
   usePlaceholders,
   useShownNode,
@@ -39,6 +42,7 @@ import { CanvasImage } from './image';
 import { LinkedWords } from './linked-words';
 import { loaderIcons } from './loader-icons';
 import { RotateHandle } from './rotate-handle';
+import { CanvasScaleContext } from './scale';
 import { SpacingOverlay } from './spacing-overlay';
 import { TextEditor } from './text-editor';
 import { useCanvasTheme } from './theme';
@@ -167,6 +171,14 @@ function CanvasShape({
       clickTarget(model, node.id, props.selectedIds) === node.id,
   });
   const isRoot = node.parentId === null;
+  const scale = use(CanvasScaleContext);
+  const insideList = useInsideList();
+  const dynamic =
+    !preview &&
+    !copy &&
+    !isRoot &&
+    nodeVariables(interaction?.node ?? node).length > 0 &&
+    (interaction?.node.type === 'component' || list || !insideList);
   const children = model.nodes.filter((item) => item.parentId === node.id);
   const following = preview && props.interactive !== false;
   const box = draft?.id === node.id && !draft.creating ? draft.box : null;
@@ -305,6 +317,15 @@ function CanvasShape({
           (shown.action ? 'pointer-events-auto' : 'pointer-events-none'),
       )}
     >
+      {dynamic && !hiddenPart && (
+        <span
+          className='pointer-events-none absolute top-0 left-0 z-10 flex -translate-y-full items-center gap-1 rounded-t bg-primary px-1.5 py-0.5 text-xs leading-tight whitespace-nowrap text-primary-foreground'
+          style={{ zoom: 1 / scale }}
+        >
+          <Database aria-hidden className='size-3' />
+          {list ? 'Repeating data' : 'Dynamic data'}
+        </span>
+      )}
       {/* Painted beneath children so the deepest action under the pointer wins. */}
       {following &&
         shown.action &&
@@ -365,8 +386,10 @@ function CanvasShape({
         <div
           ref={copy || sealed ? undefined : targetRef}
           data-node-children={copy || sealed ? undefined : node.id}
+          tabIndex={preview && node.layout.scroll ? 0 : undefined}
           className={cn(
-            following && 'pointer-events-none',
+            following && !node.layout.scroll && 'pointer-events-none',
+            following && node.layout.scroll && 'pointer-events-auto',
             // An empty list without a design shows its template row dimmed.
             empty && 'opacity-50',
             indicator && 'invisible',

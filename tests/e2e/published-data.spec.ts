@@ -9,6 +9,7 @@ import {
   placeElement,
   showProjectTools,
   waitForHydration,
+  writeSql,
 } from './helpers';
 
 test('a published site shows published items, never samples, and follows them', async ({
@@ -44,20 +45,6 @@ test('a published site shows published items, never samples, and follows them', 
   await page.goto(pageUrl);
   await waitForHydration(page);
   await showProjectTools(page);
-  await page.getByRole('link', { name: 'New variable', exact: true }).click();
-  const dialog = page.getByRole('dialog', {
-    name: 'New variable',
-    exact: true,
-  });
-  await dialog
-    .getByRole('combobox', { name: 'Collection', exact: true })
-    .click();
-  await page.getByRole('option', { name: 'Posts', exact: true }).click();
-  await dialog.getByLabel('Name', { exact: true }).fill('All posts');
-  await dialog
-    .getByRole('button', { name: 'Create variable', exact: true })
-    .click();
-  await expect(dialog).toHaveCount(0);
   const canvas = page.getByLabel('Page canvas', { exact: true });
   const actions = page.getByRole('toolbar', {
     name: 'Element actions',
@@ -91,14 +78,45 @@ test('a published site shows published items, never samples, and follows them', 
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Page', exact: true }).click();
   await canvas.locator('[data-element-type="component"]').click();
-  await actions.getByRole('button', { name: 'Fill from', exact: true }).click();
-  await page
-    .getByRole('dialog', { name: 'Fill from', exact: true })
-    .getByRole('combobox', { name: 'Fill from variable', exact: true })
+  await actions
+    .getByRole('button', { name: 'Connect data', exact: true })
     .click();
-  await page.getByRole('option', { name: 'All posts', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'Connect data', exact: true })
+    .getByRole('combobox', { name: 'Data source', exact: true })
+    .click();
+  await page.getByRole('option', { name: 'Posts', exact: true }).click();
   await expect(canvas.getByText('Title 1', { exact: true })).toBeVisible();
-  await page.keyboard.press('Escape');
+  await expect(
+    canvas.getByText('Repeating data', { exact: true }),
+  ).toBeVisible();
+  const connection = page.getByRole('dialog', {
+    name: 'Connect data',
+    exact: true,
+  });
+  const titleSource = connection.getByRole('combobox', { name: 'Title from' });
+  await titleSource.click();
+  await page.getByRole('option', { name: 'Summary', exact: true }).click();
+  await expect(
+    canvas.getByText('Sample summary for item 1.', { exact: true }),
+  ).toBeVisible();
+  await titleSource.click();
+  await page.getByRole('option', { name: 'Title', exact: true }).click();
+  await expect(canvas.getByText('Title 1', { exact: true })).toBeVisible();
+  await connection
+    .getByRole('link', { name: 'Filter, sort, or edit query' })
+    .click();
+  const query = page.getByRole('region', { name: /^posts query$/i });
+  await expect(query).toBeVisible();
+  await query.getByRole('tab', { name: 'SQL', exact: true }).click();
+  await writeSql(
+    query.getByRole('textbox', { name: 'Query SQL', exact: true }),
+    "SELECT * FROM posts WHERE Title != 'Title 2' ORDER BY Title DESC",
+  );
+  await expect(canvas.getByText('Title 2', { exact: true })).toHaveCount(0);
+  await expect(canvas.getByText('Title 3', { exact: true })).toBeVisible();
+  await query.getByRole('button', { name: 'Save', exact: true }).click();
+  await page.getByRole('button', { name: 'Close query dock' }).click();
   await page.getByRole('button', { name: 'Save page', exact: true }).click();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await dismissPublishOffer(page);

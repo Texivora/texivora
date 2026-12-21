@@ -1,9 +1,4 @@
-import {
-  type ComponentProp,
-  componentKey,
-  componentName,
-  type PageNode,
-} from '@texivora/kernel';
+import { componentKey, componentName, type PageNode } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import { Input } from '@texivora/ui/components/input';
 import {
@@ -13,22 +8,14 @@ import {
   PopoverTrigger,
 } from '@texivora/ui/components/popover';
 import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@texivora/ui/components/select';
-import {
   Handle,
   type Node,
   type NodeProps,
   Position,
   ReactFlow,
 } from '@xyflow/react';
-import { Eye, Link2, Plus, SlidersHorizontal, Type, X } from 'lucide-react';
+import { Braces, Plus, SlidersHorizontal, X } from 'lucide-react';
 import { type ReactNode, useRef, useState } from 'react';
-import { type BindingSlot, newProp } from '../../../-utils/component-props';
 import { BarButton } from '../bar-button';
 import { useCanvasViewport } from '../canvas/overlay';
 import { useComponentDesign } from './design';
@@ -57,12 +44,6 @@ function PropPanel({ data }: NodeProps<PanelNode>) {
 }
 
 const nodeTypes = { panel: PropPanel };
-const propIcons = { text: Type, link: Link2, visibility: Eye };
-const propSlots = {
-  text: 'text',
-  link: 'link',
-  visibility: 'visible',
-} as const;
 
 /** A prop library and a connected editor, laid out inside the visible canvas. */
 export function PropsEditor({ node }: { node: PageNode }) {
@@ -72,7 +53,6 @@ export function PropsEditor({ node }: { node: PageNode }) {
   const [selected, setSelected] = useState<string>();
   const [creating, setCreating] = useState(false);
   const [name, setName] = useState('');
-  const [kind, setKind] = useState<ComponentProp['kind']>('text');
 
   if (!design) {
     return null;
@@ -132,8 +112,9 @@ export function PropsEditor({ node }: { node: PageNode }) {
     }
 
     const made = {
-      ...newProp(design.props, node, propSlots[kind] satisfies BindingSlot),
+      id: crypto.randomUUID(),
       name: validName.data,
+      default: null,
     };
     design.setProps([...design.props, made]);
     setName('');
@@ -176,8 +157,6 @@ export function PropsEditor({ node }: { node: PageNode }) {
           </div>
         )}
         {design.props.map((item) => {
-          const Icon = propIcons[item.kind];
-
           return (
             <Button
               key={item.id}
@@ -187,38 +166,13 @@ export function PropsEditor({ node }: { node: PageNode }) {
               className='w-full justify-start text-xs'
               onClick={() => setSelected(item.id)}
             >
-              <Icon className='size-3.5 shrink-0' />
+              <Braces className='size-3.5 shrink-0' />
               <span className='truncate'>{item.name}</span>
             </Button>
           );
         })}
         {creating && (
           <div className='mt-2 grid gap-2 border-t pt-2'>
-            <Select
-              value={kind}
-              onValueChange={(value) => {
-                if (
-                  value === 'text' ||
-                  value === 'link' ||
-                  value === 'visibility'
-                ) {
-                  setKind(value);
-                }
-              }}
-            >
-              <SelectTrigger
-                aria-label='Prop type'
-                size='sm'
-                className='w-full'
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value='text'>Text</SelectItem>
-                <SelectItem value='link'>Image or link</SelectItem>
-                <SelectItem value='visibility'>Show/hide</SelectItem>
-              </SelectContent>
-            </Select>
             <Input
               autoFocus
               aria-label='New prop name'

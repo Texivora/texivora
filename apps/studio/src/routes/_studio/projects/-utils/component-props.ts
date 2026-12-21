@@ -1,11 +1,9 @@
 import type {
   ComponentProp,
-  LinkValue,
   PageDocument,
   PageNode,
   PropBindings,
 } from '@texivora/kernel';
-import { componentName, freeName } from '@texivora/kernel';
 
 /** What an element can take from a prop. */
 export type BindingSlot = keyof PropBindings;
@@ -36,46 +34,20 @@ export function bindingSlots(node: PageNode): BindingSlot[] {
   return slots;
 }
 
-/** The link an element shows now: its image, or where its action goes. */
-function ownLink(node: PageNode): LinkValue | null {
-  if (node.type === 'image') {
-    return node.assetId ? { type: 'asset', assetId: node.assetId } : null;
-  }
-
-  return node.action?.type === 'openUrl'
-    ? { type: 'url', url: node.action.url }
-    : null;
+/** The default placement for the selected element. */
+export function defaultBindingSlot(node: PageNode): BindingSlot | undefined {
+  return bindingSlots(node)[0];
 }
 
-/** What a new prop for an element is called. */
-const slotNames: Record<BindingSlot, (node: PageNode) => string> = {
-  text: (node) => node.name ?? 'Text',
-  link: (node) => node.name ?? (node.type === 'image' ? 'Image' : 'Link'),
-  visible: (node) => `Show ${node.name ?? node.type}`,
-};
+/** What an existing prop is used for in its component's design. */
+export function propBindingSlots(design: PageDocument, prop: ComponentProp) {
+  const slots = ['text', 'link', 'visible'] as const;
 
-/** A new prop for an element's text, link or visibility, named freely. */
-export function newProp(
-  props: readonly ComponentProp[],
-  node: PageNode,
-  slot: BindingSlot,
-): ComponentProp {
-  const wanted = slotNames[slot](node);
-  const name = freeName(
-    props.map((prop) => prop.name),
-    componentName.safeParse(wanted).success ? wanted : 'Prop',
+  return slots.filter((slot) =>
+    prop.kind
+      ? slotKinds[slot] === prop.kind
+      : design.nodes.some((node) => node.bind?.[slot] === prop.id),
   );
-  const id = crypto.randomUUID();
-
-  if (slot === 'text') {
-    return { id, name, kind: 'text', default: 'text' in node ? node.text : '' };
-  }
-
-  if (slot === 'link') {
-    return { id, name, kind: 'link', default: ownLink(node) };
-  }
-
-  return { id, name, kind: 'visibility', default: true };
 }
 
 /**

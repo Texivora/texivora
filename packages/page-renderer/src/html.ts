@@ -417,7 +417,7 @@ export function renderPage(
         .join('');
 
       parts.push(
-        `<div class="c${index}${link ? ' through' : ''}">${node.text ? `<span class="label">${escapeHtml(node.text)}</span>` : ''}${contents}</div>`,
+        `<div class="c${index}${link ? ' through' : ''}"${node.layout.scroll ? ' tabindex="0"' : ''}>${node.text ? `<span class="label">${escapeHtml(node.text)}</span>` : ''}${contents}</div>`,
       );
     } else if (node.type === 'text') {
       const tag = node.variant === 'heading' ? 'h2' : 'p';
