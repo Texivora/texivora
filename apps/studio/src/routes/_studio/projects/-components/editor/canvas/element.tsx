@@ -158,7 +158,7 @@ function CanvasShape({
     (state?.kind === 'empty' ||
       (state?.designed &&
         (state.kind === 'loading' || state.kind === 'error')));
-  const rows = useListRows(fallback ? undefined : list);
+  const rows = useListRows(fallback ? undefined : list, node.id);
   const copy = props.copy === true;
   const { sourceRef, targetRef, dragging, over, line } = useElementDrag({
     ...props,
@@ -255,6 +255,7 @@ function CanvasShape({
     <div
       ref={copy ? undefined : sourceRef}
       data-element-id={copy ? undefined : node.id}
+      data-prop-target={node.id}
       data-row-copy={copy ? '' : undefined}
       inert={copy && props.interactive === false}
       data-hidden-part={hiddenPart ? '' : undefined}
@@ -386,7 +387,11 @@ function CanvasShape({
         <div
           ref={copy || sealed ? undefined : targetRef}
           data-node-children={copy || sealed ? undefined : node.id}
-          tabIndex={preview && node.layout.scroll ? 0 : undefined}
+          tabIndex={
+            preview && stated.type === 'rectangle' && stated.layout.scroll
+              ? 0
+              : undefined
+          }
           className={cn(
             following && !node.layout.scroll && 'pointer-events-none',
             following && node.layout.scroll && 'pointer-events-auto',

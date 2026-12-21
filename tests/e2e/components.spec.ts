@@ -78,6 +78,7 @@ test('a component’s main design reaches every copy, and each copy keeps its pr
     .getByRole('textbox', { name: 'New prop name', exact: true })
     .fill('Title');
   await props.getByRole('button', { name: 'Add prop', exact: true }).click();
+  await props.getByText('Prop settings', { exact: true }).click();
   await expect(props.getByLabel('Prop name', { exact: true })).toHaveValue(
     'Title',
   );
@@ -88,7 +89,7 @@ test('a component’s main design reaches every copy, and each copy keeps its pr
   await expect(canvas).toContainText('Mock headline');
   await props.getByRole('button', { name: 'Reset test value' }).click();
   await expect(canvas).toContainText('Hello');
-  await page.keyboard.press('Escape');
+  await props.getByRole('button', { name: 'Close props', exact: true }).click();
   await page
     .getByRole('button', { name: 'Save component', exact: true })
     .click();
@@ -110,11 +111,12 @@ test('a component’s main design reaches every copy, and each copy keeps its pr
     .click();
   await expect(copies).toHaveCount(2);
   await bar.getByRole('button', { name: 'Props', exact: true }).click();
-  await page
-    .getByRole('dialog', { name: 'Component', exact: true })
+  await props.getByRole('button', { name: 'Title', exact: true }).click();
+  await props
+    .getByRole('region', { name: 'This copy', exact: true })
     .getByLabel('Title', { exact: true })
     .fill('World');
-  await page.keyboard.press('Escape');
+  await props.getByRole('button', { name: 'Close props', exact: true }).click();
   await expect(copies.nth(0)).toContainText('Hello');
   await expect(copies.nth(1)).toContainText('World');
   await page.getByRole('button', { name: 'Save page', exact: true }).click();
@@ -139,8 +141,7 @@ test('a component’s main design reaches every copy, and each copy keeps its pr
     2,
   );
 
-  // Designs open directly from the sidebar. At high zoom, connected prop
-  // panels stay inside the scrolled canvas rather than covering Studio.
+  // The props dock keeps its own space even when the canvas is zoomed and panned.
   await page
     .getByRole('region', { name: 'Components', exact: true })
     .getByRole('link', { name: 'Component', exact: true })
@@ -164,6 +165,7 @@ test('a component’s main design reaches every copy, and each copy keeps its pr
   await page.mouse.wheel(300, 300);
   await bar.getByRole('button', { name: 'Props', exact: true }).click();
   await props.getByRole('button', { name: 'Title', exact: true }).click();
+  await props.getByText('Prop settings', { exact: true }).click();
   await expect(props.getByLabel('Prop name', { exact: true })).toBeVisible();
   await expect
     .poll(async () => {
@@ -171,14 +173,12 @@ test('a component’s main design reaches every copy, and each copy keeps its pr
       const visible = (await viewport.boundingBox())!;
 
       return (
-        panel.x >= visible.x &&
-        panel.y >= visible.y &&
-        panel.x + panel.width <= visible.x + visible.width &&
-        panel.y + panel.height <= visible.y + visible.height
+        panel.x >= visible.x + visible.width ||
+        panel.y >= visible.y + visible.height
       );
     })
     .toBe(true);
-  await page.keyboard.press('Escape');
+  await props.getByRole('button', { name: 'Close props', exact: true }).click();
 
   // Both stay after reloading.
   await page.getByRole('link', { name: 'Page', exact: true }).click();

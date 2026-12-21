@@ -15,6 +15,9 @@ export const coverage = {
     canvasContentDrop,
   ],
   'page-images.spec.ts': [canvasContentDrop],
+  'published-data.spec.ts': [
+    'apps/studio/src/routes/_studio/projects/-components/editor/components/copy-props-editor.tsx',
+  ],
   'feedback.spec.ts': ['apps/studio/src/routes/_studio/-feedback/annotation-*'],
   // Opens Studio's sign-in from the website and follows its link back.
   'website.spec.ts': ['apps/studio/src/routes/_auth/login.tsx'],

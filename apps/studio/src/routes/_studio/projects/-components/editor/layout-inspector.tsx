@@ -181,6 +181,25 @@ export function LayoutInspector({
           </RadioGroup>
         </InspectorRowControl>
       </InspectorRow>
+      {node.parentId !== null && (
+        <InspectorRow>
+          <InspectorRowLabel>Scroll contents</InspectorRowLabel>
+          <InspectorRowControl>
+            <Switch
+              aria-label='Scroll contents'
+              checked={layout.scroll === true}
+              disabled={disabled}
+              onCheckedChange={(scroll) => change({ scroll })}
+            />
+          </InspectorRowControl>
+        </InspectorRow>
+      )}
+      {layout.scroll && node.height.mode === 'hug' && (
+        <p className='text-xs text-muted-foreground'>
+          Set a fixed height or fill a bounded parent to create a scrolling
+          area.
+        </p>
+      )}
       {stack && (
         <>
           <InspectorRow className='items-start py-1'>

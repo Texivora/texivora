@@ -7,6 +7,7 @@ import {
   useBlocker,
   useNavigate,
   useRouter,
+  useSearch,
 } from '@tanstack/react-router';
 import {
   adapts,
@@ -20,6 +21,7 @@ import {
   maximumPageNodes,
   type PageConversionNote,
   type PageDocument,
+  type PageNode,
   type PropValue,
   pageDescription,
   pageDocument,
@@ -91,6 +93,8 @@ import { hasOpenDialog, studioKeys } from '../../../-utils/keybindings';
 import { notify } from '../../../-utils/notify';
 import { usePageSession } from '../../../-utils/studio-session';
 import { useCollections } from '../../-hooks/collections';
+import { useComponents } from '../../-hooks/components';
+import { useLinkableVariables } from '../../-hooks/linkable-variables';
 import { useNarrowPane } from '../../-hooks/narrow-pane';
 import { useDockedVariable, useQueryDock } from '../../-hooks/query-dock';
 import { useSaveVariables } from '../../-hooks/variables';
@@ -100,6 +104,7 @@ import {
   isArrangeAction,
 } from '../../-utils/alignment';
 import type { DraggedAsset } from '../../-utils/asset-files';
+import { fillCopy } from '../../-utils/component-fill';
 import { syncProps } from '../../-utils/component-props';
 import {
   componentPage,
@@ -164,6 +169,7 @@ import {
   editInElementState,
   previewElementState,
 } from '../../-utils/state-overrides';
+import { insertValue } from '../../-utils/text-template';
 import { allItemsSql, variableNameFrom } from '../../-utils/variables';
 import { useAssetUpload } from '../assets/library';
 import { VariableQueryView } from '../query/variable-query-view';
@@ -184,8 +190,10 @@ import { CanvasDragPreview } from './canvas/preview';
 import { useSizePreview } from './canvas/size';
 import { PageCanvas } from './canvas/surface';
 import { SizeClassCanvasTheme } from './canvas/theme';
+import { CopyPropsEditor } from './components/copy-props-editor';
 import { ComponentDesignContext } from './components/design';
 import { ComponentDetails } from './components/details';
+import { PropsEditor } from './components/props-editor';
 import { ElementInspector, type ElementVisibility } from './inspector';
 import { EditorLayers } from './layers';
 import {
@@ -350,6 +358,7 @@ export function PageEditorForm({
   const selectedId = selectedIds.at(-1);
   const queryClient = useQueryClient();
   const collections = useCollections();
+  const linkableVariables = useLinkableVariables();
   const saveVariables = useSaveVariables();
   const listQueries = useRef(
     new Map<string, { query: Query; onSaved: () => void }>(),
@@ -421,6 +430,20 @@ export function PageEditorForm({
   }
 
   const router = useRouter();
+  const propsPanel = useSearch({
+    strict: false,
+    select: (search) => search.propsPanel,
+  });
+  const { document: savedComponents } = useComponents();
+
+  function closeProps() {
+    void navigate({
+      to: '.',
+      resetScroll: false,
+      search: (previous) => ({ ...previous, propsPanel: undefined }),
+    });
+  }
+
   const navigate = useNavigate();
   const [visibleInspector, setVisibleInspector] = useOptimistic(inspector);
   const sizes = useSizePreview(initialPage.applicationId, initialPage.partId);
@@ -503,6 +526,70 @@ export function PageEditorForm({
       }
     },
   });
+
+  function dropVariable(targetId: string, variableId: string) {
+    const target = document.nodes.find((item) => item.id === targetId);
+    const variable = linkableVariables.find(
+      (item) => item.variable.id === variableId,
+    );
+
+    if (!target || !variable || target.parentId === null) {
+      return;
+    }
+
+    if (target.type === 'component') {
+      const component = savedComponents.components.find(
+        (item) => item.id === target.component,
+      );
+
+      if (
+        component &&
+        update(fillCopy(document, target.id, component, variable))
+      ) {
+        select(target.id);
+      }
+
+      return;
+    }
+
+    const columns = variable.columns.filter((item) =>
+      target.type === 'image'
+        ? item.type === 'image'
+        : !['image', 'link', 'reference'].includes(item.type),
+    );
+    const column = columns.find((item) => item.field) ?? columns[0];
+
+    if (!column) {
+      return;
+    }
+
+    const link = { variable: variableId, column: column.key };
+    let next: PageNode | undefined;
+
+    if (target.type === 'image') {
+      next = { ...target, links: { ...target.links, image: link } };
+    } else if (
+      target.type === 'text' ||
+      (target.type === 'rectangle' &&
+        !target.list &&
+        !target.isGroup &&
+        !target.operation)
+    ) {
+      next = insertValue(target, link, null);
+    }
+
+    if (
+      next &&
+      update({
+        ...document,
+        nodes: document.nodes.map((item) =>
+          item.id === target.id ? next : item,
+        ),
+      })
+    ) {
+      select(target.id);
+    }
+  }
 
   function markSaved(next: SavedPage) {
     latestSaved.current = next;
@@ -696,7 +783,11 @@ export function PageEditorForm({
   const dock = useQueryDock();
   const { variableId: dockedVariable } = useDockedVariable();
   // Stacked under the canvas, a docked query and the inspector take turns.
-  const tabbed = narrow && dock.open && visibleInspector === 'open' && !preview;
+  const tabbed =
+    narrow &&
+    dock.open &&
+    (visibleInspector === 'open' || propsPanel) &&
+    !preview;
   const values = useStore(form.store, (state) => state.values);
   const dirty = isUnsaved(values, saved);
   const submitting = useStore(form.store, (state) => state.isSubmitting);
@@ -719,6 +810,14 @@ export function PageEditorForm({
   const selected =
     document.nodes.find((node) => node.id === selectedId) ??
     document.nodes.find((node) => node.parentId === null)!;
+  const selectedComponent =
+    selected.type === 'component'
+      ? savedComponents.components.find(
+          (item) => item.id === selected.component,
+        )
+      : undefined;
+  const showProps =
+    propsPanel && !preview && (kind === 'component' || selectedComponent);
   const blocker = useBlocker({
     shouldBlockFn: async ({ current, next }) => {
       const leaving = current.pathname !== next.pathname;
@@ -1644,6 +1743,23 @@ export function PageEditorForm({
     </Button>
   );
 
+  const designContext =
+    kind === 'component'
+      ? {
+          props: values.props,
+          setProps: (props: typeof values.props) =>
+            form.setFieldValue('props', props),
+          testValues,
+          setTestValues,
+        }
+      : null;
+  const pageSource = {
+    document: source,
+    commit,
+    latest: () => latestSource.current,
+  };
+  const inspectorOpen = visibleInspector === 'open' || Boolean(showProps);
+
   // The inspector column, or its tab when a query shares the stacked area.
   const inspectorColumn = (
     <Sidebar
@@ -1651,21 +1767,63 @@ export function PageEditorForm({
       collapsible='none'
       className='min-h-0 w-full bg-card pane-wide:absolute pane-wide:inset-y-0 pane-wide:right-0 pane-wide:h-full pane-wide:w-68'
     >
-      {selection.length > 1 ? (
-        <SelectionInspector
-          count={selection.length}
-          arrangeable={arrangeable}
-          combinable={canCombine(document, selection)}
-          disabled={disabled}
-          onAction={action}
-        >
-          {collapse}
-        </SelectionInspector>
-      ) : (
-        <ElementInspector {...controls} className='h-full'>
-          {collapse}
-        </ElementInspector>
-      )}
+      <div
+        key={showProps ? 'props' : 'inspector'}
+        className='h-full min-h-0 animate-in fade-in slide-in-from-right-2 duration-200 motion-reduce:animate-none'
+      >
+        {showProps ? (
+          <ComponentDesignContext value={designContext}>
+            <PageSourceContext value={pageSource}>
+              <aside
+                role='dialog'
+                aria-label='Props'
+                className='h-full min-h-0 overflow-y-auto'
+                onKeyDown={(event) => {
+                  if (event.key === 'Escape') {
+                    event.stopPropagation();
+                    closeProps();
+                  }
+                }}
+              >
+                {selectedComponent && selected.type === 'component' ? (
+                  <CopyPropsEditor
+                    key={selected.id}
+                    copy={selected}
+                    component={selectedComponent}
+                    projectId={initialPage.applicationId}
+                    onClose={closeProps}
+                  />
+                ) : (
+                  <PropsEditor
+                    node={selected}
+                    onClose={closeProps}
+                    componentName={values.name}
+                  />
+                )}
+              </aside>
+            </PageSourceContext>
+          </ComponentDesignContext>
+        ) : (
+          <>
+            {' '}
+            {selection.length > 1 ? (
+              <SelectionInspector
+                count={selection.length}
+                arrangeable={arrangeable}
+                combinable={canCombine(document, selection)}
+                disabled={disabled}
+                onAction={action}
+              >
+                {collapse}
+              </SelectionInspector>
+            ) : (
+              <ElementInspector {...controls} className='h-full'>
+                {collapse}
+              </ElementInspector>
+            )}
+          </>
+        )}
+      </div>
     </Sidebar>
   );
 
@@ -1925,42 +2083,25 @@ export function PageEditorForm({
             <SidebarProvider
               ref={setLayout}
               keyboardShortcut={false}
-              open={visibleInspector === 'open'}
+              open={inspectorOpen}
               // Phones and tablets stack the inspector under the canvas; wide
               // screens animate it in as a side column.
               className={cn(
                 'grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden pane-wide:grid-cols-[minmax(0,1fr)_var(--inspector-width)] pane-wide:transition-[grid-template-columns] pane-wide:duration-150 pane-wide:ease-out motion-reduce:transition-none',
-                visibleInspector === 'open' &&
+                inspectorOpen &&
                   !preview &&
                   'pane-narrow:grid-rows-[minmax(0,1fr)_minmax(0,1fr)]',
               )}
               style={
                 {
                   '--inspector-width':
-                    visibleInspector === 'open' && !preview ? '17rem' : '0rem',
+                    inspectorOpen && !preview ? '17rem' : '0rem',
                 } as CSSProperties
               }
             >
               {/* States and loaders change the saved page directly. */}
-              <ComponentDesignContext
-                value={
-                  kind === 'component'
-                    ? {
-                        props: values.props,
-                        setProps: (props) => form.setFieldValue('props', props),
-                        testValues,
-                        setTestValues,
-                      }
-                    : null
-                }
-              >
-                <PageSourceContext
-                  value={{
-                    document: source,
-                    commit,
-                    latest: () => latestSource.current,
-                  }}
-                >
+              <ComponentDesignContext value={designContext}>
+                <PageSourceContext value={pageSource}>
                   <VariableQueryWorkbench docked={!tabbed}>
                     <CanvasBoundary
                       document={document}
@@ -1995,6 +2136,7 @@ export function PageEditorForm({
                               ? (drop, images) => void dropImages(drop, images)
                               : undefined
                           }
+                          onDropVariable={dropVariable}
                           onDropCollection={
                             kind === 'component'
                               ? undefined
@@ -2045,7 +2187,7 @@ export function PageEditorForm({
                         onPreview={onPreview}
                         onInspector={toggleInspector}
                       />
-                      {!preview && visibleInspector !== 'open' && (
+                      {!preview && !inspectorOpen && (
                         <InspectorWidget
                           {...controls}
                           selectionCount={selection.length}
@@ -2061,19 +2203,18 @@ export function PageEditorForm({
                 </PageSourceContext>
               </ComponentDesignContext>
               <div
-                aria-hidden={visibleInspector !== 'open' || preview}
-                inert={visibleInspector !== 'open' || preview}
+                aria-hidden={!inspectorOpen || preview}
+                inert={!inspectorOpen || preview}
                 className={cn(
                   'relative min-h-0 overflow-hidden transition-opacity duration-150 motion-reduce:transition-none',
-                  (visibleInspector !== 'open' || preview) &&
-                    'opacity-0 pane-narrow:hidden',
+                  (!inspectorOpen || preview) && 'opacity-0 pane-narrow:hidden',
                 )}
               >
                 {tabbed ? (
                   <Tabs
                     // Each opened query starts on its own tab.
-                    key={dockedVariable}
-                    defaultValue='query'
+                    key={`${dockedVariable}:${showProps ? 'props' : 'query'}`}
+                    defaultValue={showProps ? 'inspector' : 'query'}
                     className='flex h-full min-h-0 flex-col gap-0 bg-card'
                   >
                     <TabsList className='m-2 shrink-0 self-start'>

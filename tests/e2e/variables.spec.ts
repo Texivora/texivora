@@ -133,6 +133,13 @@ test('a scoped variable links text, formats its value, and keeps the placeholder
   await expect(
     canvas.getByText('Hello ADA LOVELACE! Bye', { exact: true }),
   ).toBeVisible();
+  await showProjectTools(page);
+  await page
+    .getByRole('link', { name: 'person settings', exact: true })
+    .dragTo(canvas.locator('[data-element-type="text"]'));
+  await expect(
+    canvas.getByRole('button', { name: 'Value person › person', exact: true }),
+  ).toBeVisible();
 });
 
 test('a component filled from a list shows one copy per item and follows its query beside the page', async ({
@@ -202,7 +209,7 @@ test('a component filled from a list shows one copy per item and follows its que
     .fill('Title');
   await props.getByRole('button', { name: 'Add prop', exact: true }).click();
   await props.getByRole('button', { name: 'Use on selected element' }).click();
-  await page.keyboard.press('Escape');
+  await props.getByRole('button', { name: 'Close props', exact: true }).click();
   await page
     .getByRole('button', { name: 'Save component', exact: true })
     .click();

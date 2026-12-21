@@ -54,14 +54,22 @@ test('a published site shows published items, never samples, and follows them', 
   await actions
     .getByRole('button', { name: 'Make component', exact: true })
     .click();
-  await actions
-    .getByRole('link', { name: 'Edit component', exact: true })
-    .click();
-  await expect(
-    page.getByRole('button', { name: 'Save component', exact: true }),
-  ).toBeVisible();
-  await canvas.locator('[data-element-type="text"]').click();
+  const inspectorName = page.getByRole('textbox', {
+    name: 'Layer name',
+    exact: true,
+  });
+  await expect(inspectorName).toBeVisible();
+  const widthBeforeProps = (await page
+    .locator('[data-canvas-viewport]')
+    .boundingBox())!.width;
   await actions.getByRole('button', { name: 'Props', exact: true }).click();
+  await expect(inspectorName).toHaveCount(0);
+  await expect
+    .poll(
+      async () =>
+        (await page.locator('[data-canvas-viewport]').boundingBox())?.width,
+    )
+    .toBeCloseTo(widthBeforeProps, 0);
   const props = page.getByRole('dialog', { name: 'Props', exact: true });
   await props
     .getByRole('button', { name: 'Create a prop', exact: true })
@@ -70,14 +78,43 @@ test('a published site shows published items, never samples, and follows them', 
     .getByRole('textbox', { name: 'New prop name', exact: true })
     .fill('Title');
   await props.getByRole('button', { name: 'Add prop', exact: true }).click();
-  await props.getByRole('button', { name: 'Use on selected element' }).click();
-  await page.keyboard.press('Escape');
-  await page
-    .getByRole('button', { name: 'Save component', exact: true })
+  const breadcrumbs = props.getByRole('navigation', {
+    name: 'Component props navigation',
+  });
+  await expect(
+    breadcrumbs.getByRole('link', { name: 'Title' }),
+  ).toHaveAttribute('aria-current', 'page');
+  await breadcrumbs
+    .getByRole('button', { name: 'Component', exact: true })
     .click();
-  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
-  await page.getByRole('link', { name: 'Page', exact: true }).click();
-  await canvas.locator('[data-element-type="component"]').click();
+  await props.getByRole('button', { name: 'Title', exact: true }).click();
+  await props.getByRole('button', { name: 'Place on canvas' }).click();
+  const text = canvas
+    .locator('[data-prop-target][data-element-type="text"]')
+    .first();
+  const box = (await text.boundingBox())!;
+  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
+  await expect(
+    props.getByRole('button', { name: 'Place on canvas' }),
+  ).toHaveAttribute('aria-pressed', 'false');
+  await expect
+    .poll(async () => {
+      const dock = await props.boundingBox();
+      const viewport = await page
+        .locator('[data-canvas-viewport]')
+        .boundingBox();
+
+      return !!(
+        dock &&
+        viewport &&
+        (dock.x >= viewport.x + viewport.width ||
+          dock.y >= viewport.y + viewport.height)
+      );
+    })
+    .toBe(true);
+  await props.getByRole('button', { name: 'Save props', exact: true }).click();
+  await expect(props).toHaveCount(0);
+  await expect(inspectorName).toBeVisible();
   await actions
     .getByRole('button', { name: 'Connect data', exact: true })
     .click();
@@ -90,6 +127,18 @@ test('a published site shows published items, never samples, and follows them', 
   await expect(
     canvas.getByText('Repeating data', { exact: true }),
   ).toBeVisible();
+  await page.keyboard.press('Escape');
+  await actions
+    .getByRole('link', { name: 'Hide repeated items', exact: true })
+    .click();
+  await expect(canvas.getByText('Title 2', { exact: true })).toHaveCount(0);
+  await actions
+    .getByRole('link', { name: 'Show repeated items', exact: true })
+    .click();
+  await expect(canvas.getByText('Title 2', { exact: true })).toBeVisible();
+  await actions
+    .getByRole('button', { name: 'Connect data', exact: true })
+    .click();
   const connection = page.getByRole('dialog', {
     name: 'Connect data',
     exact: true,

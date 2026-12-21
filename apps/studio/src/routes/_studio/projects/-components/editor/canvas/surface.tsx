@@ -45,6 +45,7 @@ export function PageCanvas({
   onChange,
   onDropImages,
   onDropCollection,
+  onDropVariable,
   label = 'Page canvas',
   scope = 'page',
   selectedIds = [],
@@ -88,6 +89,7 @@ export function PageCanvas({
   onDropImages?:
     | ((drop: CanvasDrop, images: DroppedImages) => void)
     | undefined;
+  onDropVariable?: ((targetId: string, variableId: string) => void) | undefined;
   onDropCollection?: ((drop: CanvasDrop, id: string) => void) | undefined;
   label?: string;
 }) {
@@ -148,6 +150,7 @@ export function PageCanvas({
     enabled: !preview,
     onDropImages,
     onDropCollection,
+    onDropVariable,
   });
   const marquee = useMarquee({
     enabled: !preview && tool === 'select',
@@ -323,7 +326,11 @@ export function PageCanvas({
             }
           }}
         >
-          <CanvasDataProvider document={expanded} page={dataPage}>
+          <CanvasDataProvider
+            document={expanded}
+            page={dataPage}
+            editing={!preview}
+          >
             <TextCaretContext value={caret}>
               <CanvasElement
                 node={root}

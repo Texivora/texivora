@@ -1,4 +1,5 @@
-import type { PageNode } from '@texivora/kernel';
+import { Link, useSearch } from '@tanstack/react-router';
+import { type PageNode, repeatedVariable } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
   Popover,
@@ -11,6 +12,7 @@ import {
 import {
   Braces,
   Image,
+  Rows3,
   SlidersHorizontal,
   TextQuote,
   Unlink,
@@ -51,6 +53,10 @@ export function ElementActionBar({
   onChange: (node: PageNode) => void;
 }) {
   const caret = useTextCaret();
+  const collapsed = useSearch({
+    strict: false,
+    select: (search) => search.collapsedLists?.includes(node.id) === true,
+  });
   const viewport = useCanvasViewport();
   const boundedAnchor = {
     getBoundingClientRect: () => {
@@ -190,6 +196,26 @@ export function ElementActionBar({
             }}
           >
             <Unlink />
+          </BarButton>
+        )}
+        {repeatedVariable(node) && (
+          <BarButton
+            label={collapsed ? 'Show repeated items' : 'Hide repeated items'}
+            active={collapsed}
+            asChild
+          >
+            <Link
+              to='.'
+              resetScroll={false}
+              search={(previous) => ({
+                ...previous,
+                collapsedLists: collapsed
+                  ? previous.collapsedLists?.filter((id) => id !== node.id)
+                  : [...(previous.collapsedLists ?? []), node.id],
+              })}
+            >
+              <Rows3 />
+            </Link>
           </BarButton>
         )}
         <ComponentActions node={node} />

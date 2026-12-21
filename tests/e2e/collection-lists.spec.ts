@@ -4,6 +4,8 @@ import {
   createApplication,
   createWorkspace,
   dismissPublishOffer,
+  freePage,
+  placeElement,
   showProjectTools,
   waitForHydration,
 } from './helpers';
@@ -39,6 +41,14 @@ test('a collection is shown on a page from the toolbar, one item for each row', 
 
   await page.goto(pageUrl);
   await waitForHydration(page);
+  await freePage(page);
+  await placeElement(page, 'Rectangle', 60, 65, 420, 110);
+  const frameId = await page
+    .locator('[data-selected][data-element-id]')
+    .getAttribute('data-element-id');
+  await page
+    .getByRole('switch', { name: 'Scroll contents', exact: true })
+    .click();
   await page
     .getByRole('toolbar', { name: 'Canvas tools', exact: true })
     .getByRole('button', { name: 'Collection', exact: true })
@@ -58,6 +68,22 @@ test('a collection is shown on a page from the toolbar, one item for each row', 
   const box = await canvas.locator('[data-selected]').boundingBox();
   const last = await canvas.getByText('Title 3', { exact: true }).boundingBox();
   expect(last!.y + last!.height).toBeLessThanOrEqual(box!.y + box!.height);
+
+  const content = canvas.locator(`[data-node-children="${frameId}"]`);
+  await expect(content).toHaveCSS('overflow-y', 'auto');
+  await expect
+    .poll(() =>
+      content.evaluate(
+        (element) => element.scrollHeight > element.clientHeight,
+      ),
+    )
+    .toBe(true);
+  await content.evaluate((element) => {
+    element.scrollTop = element.scrollHeight;
+  });
+  await expect
+    .poll(() => content.evaluate((element) => element.scrollTop))
+    .toBeGreaterThan(0);
 
   await page.getByRole('button', { name: 'Save page', exact: true }).click();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();

@@ -54,6 +54,7 @@ type CanvasData = {
   preview: StatePreview | undefined;
   /** Whether elements show their own values instead of data. */
   placeholders: boolean;
+  collapsedLists?: readonly string[] | undefined;
 };
 
 /** The row each list an element is drawn in shows, by its variable's ID. */
@@ -109,10 +110,12 @@ export function CanvasDataProvider({
   document,
   children,
   page,
+  editing,
 }: {
   document: PageDocument;
   children: ReactNode;
   page?: ScopedPage | undefined;
+  editing: boolean;
 }) {
   const { projectId } = projectRoute.useParams();
   const search = useSearch({ strict: false });
@@ -295,8 +298,17 @@ export function CanvasDataProvider({
       states,
       preview,
       placeholders: search.placeholders === true,
+      collapsedLists: editing ? search.collapsedLists : undefined,
     }),
-    [document, data, states, preview, search.placeholders],
+    [
+      document,
+      data,
+      states,
+      preview,
+      search.placeholders,
+      search.collapsedLists,
+      editing,
+    ],
   );
   const resolved = useMemo(() => pageStates(value, {}), [value]);
 
@@ -422,11 +434,11 @@ export function useShownNode(node: PageNode): PageNode {
  * list inside another, and one deeper than that, so lists of lists stay
  * quick to draw. At least one, which shows the design itself.
  */
-export function useListRows(variable: string | undefined) {
+export function useListRows(variable: string | undefined, nodeId: string) {
   const data = use(CanvasDataContext);
   const depth = use(CanvasDepthContext);
 
-  if (!variable || data.placeholders) {
+  if (!variable || data.placeholders || data.collapsedLists?.includes(nodeId)) {
     return 1;
   }
 

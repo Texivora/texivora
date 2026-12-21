@@ -20,6 +20,7 @@ export type CanvasDrop = {
   index: number | undefined;
 };
 
+export const variableDragType = 'application/x-texivora-variable';
 export const collectionDragType = 'application/x-texivora-collection';
 
 function carriesImages(event: DragEvent<HTMLElement>) {
@@ -36,7 +37,8 @@ function carriesImages(event: DragEvent<HTMLElement>) {
 function keepFromLayers(event: DragEvent<HTMLElement>) {
   if (
     event.dataTransfer.types.includes(assetDragType) ||
-    event.dataTransfer.types.includes(collectionDragType)
+    event.dataTransfer.types.includes(collectionDragType) ||
+    event.dataTransfer.types.includes(variableDragType)
   ) {
     event.stopPropagation();
   }
@@ -82,10 +84,12 @@ export function useContentDrop({
   enabled,
   onDropImages,
   onDropCollection,
+  onDropVariable,
 }: {
   model: PageDocument;
   enabled: boolean;
   onDropImages: ((drop: CanvasDrop, images: DroppedImages) => void) | undefined;
+  onDropVariable: ((targetId: string, variableId: string) => void) | undefined;
   onDropCollection: ((drop: CanvasDrop, id: string) => void) | undefined;
 }) {
   const [over, setOver] = useState(false);
@@ -96,6 +100,8 @@ export function useContentDrop({
     return (
       enabled &&
       ((onDropImages !== undefined && carriesImages(event)) ||
+        (onDropVariable !== undefined &&
+          event.dataTransfer.types.includes(variableDragType)) ||
         (onDropCollection !== undefined &&
           event.dataTransfer.types.includes(collectionDragType)))
     );
@@ -147,6 +153,16 @@ export function useContentDrop({
           event.target instanceof Element
             ? event.target.closest<HTMLElement>('[data-element-id]')
             : null;
+        const variable = event.dataTransfer.getData(variableDragType);
+
+        if (variable) {
+          if (element?.dataset.elementId) {
+            onDropVariable?.(element.dataset.elementId, variable);
+          }
+
+          return;
+        }
+
         const container = dropContainer(
           model,
           element?.dataset.elementId ??
