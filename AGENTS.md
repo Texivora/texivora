@@ -52,7 +52,7 @@ Lay route files out in nested folders, one folder per path segment, never flat d
 
 1. Start from **Continue here** in plans/README.md, which names the active plan and its next pull request. Without one, select the smallest unfinished milestone from docs/roadmap.md. Identify acceptance tests and affected decisions.
 2. Implement a vertical slice with migrations, authorization, UI/API and tests as applicable. Avoid speculative abstractions and unnecessary packages.
-3. Run repository lint, typecheck, unit/integration tests and relevant browser tests. Record failures and what was not run; never claim unverified success.
+3. Run repository lint, typecheck, unit/integration tests and relevant browser tests. Record failures and what was not run; never claim unverified success. A new browser spec for a feature with its own files claims them in `tests/e2e/coverage.mjs`, for every spec that exercises them, so changes to them run only those specs.
 4. Update relevant docs and decision register, including compatibility and migration implications. Update the plan's Status section and plans/README.md, moving **Continue here** to the next pull request, so the next agent can continue without other context. Use release changesets for published packages.
 5. Report changed files, test results, blockers and next slice. Do not deploy, publish, migrate production or change client repositories without authorization.
 6. Add screenshots to every pull request that changes something a person can see, under a Screenshots heading in its description, one image per step a reviewer would try. Follow `.github/pull_request_template.md`.
