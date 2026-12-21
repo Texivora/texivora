@@ -8,11 +8,11 @@ Install contributes customer-facing support widget/form, ticket history and repl
 
 ## CMS and pages
 
-Headless collections, fields, relationships, entries, drafts/publish, authorized public/private APIs; SW Mirsky books as initial model. Later visual page builder, layouts, components, data binding, preview, versioned publish. Forms uses existing multi-step library, conditional steps and validation. External app consumes scoped API; platform app uses explicit connection.
+Headless collections, fields, relationships, entries, drafts/publish, authorized public/private APIs; a book catalog as initial model. Later visual page builder, layouts, components, data binding, preview, versioned publish. Forms uses existing multi-step library, conditional steps and validation. External app consumes scoped API; platform app uses explicit connection.
 
 ## Booking ecosystem
 
-Contacts, Services, Locations, Scheduling provide reusable capabilities; Booking orchestrates them. Configurable participant labels/counts, service selection/dependencies, fixed/custom locations, travel pricing, capacity, time zone, cancellation/reschedule policies, booking steps and deposit rules. Payments independent: obligations, claims, ledger, refunds, waivers, adjustments, idempotency. Notifications/templates/calendar/documents/reviews/waitlist/exports optional. Example flows: Arielie participants/services/location/date/deposit/confirm; Dvora consultation/intake/time/review/submit. Illustrative, validate actual behavior before migration. Extension points for steps, pricing, validation, confirmation, appointment actions/tabs. Custom flow uses same backend actions; no client-specific kernel logic.
+Contacts, Services, Locations, Scheduling provide reusable capabilities; Booking orchestrates them. Configurable participant labels/counts, service selection/dependencies, fixed/custom locations, travel pricing, capacity, time zone, cancellation/reschedule policies, booking steps and deposit rules. Payments independent: obligations, claims, ledger, refunds, waivers, adjustments, idempotency. Notifications/templates/calendar/documents/reviews/waitlist/exports optional. Example flows: participants/services/location/date/deposit/confirm for group bookings; consultation/intake/time/review/submit for consultations. Extension points for steps, pricing, validation, confirmation, appointment actions/tabs. Custom flow uses same backend actions; no client-specific kernel logic.
 
 ## Live updates
 

@@ -12,12 +12,12 @@ Project creation is a multistep dialog using the shared Multi-step Form library.
 
 The platform is an ecosystem, not a booking tool or CMS. First-party and customer-created plugins provide functionality. A marketplace distributes releases; users configure and compose installed functionality, extend supported behavior and build private or shared plugins. AI is an opt-in interface with broad authorized control, not a required dependency. Users can supply their own API keys; managed OpenRouter is the proposed default provider route.
 
-## Initial customers and use cases
+## Use cases
 
-- jfdevelops: centralized portfolio of client applications, access management, support, operations and observability.
-- Glammed by Arielie: customizable service booking, deposits, appointments, admin and customer-facing experience.
-- Nutrition with Dvora: consultation scheduling, intake, service management and customer-facing site; sensitive data requires separate assessment.
-- SW Mirsky: headless CMS with content API consumed by an external site or another platform application.
+- Agency: centralized portfolio of client applications, access management, support, operations and observability.
+- Service business: customizable service booking, deposits, appointments, admin and customer-facing experience.
+- Consulting practice: consultation scheduling, intake, service management and customer-facing site; sensitive data requires separate assessment.
+- Content publisher: headless CMS with content API consumed by an external site or another platform application.
 - Future: freelancer operations, teacher workspace, service-business workflows, API observability, inventory and arbitrary composable business apps.
 
 ## Vocabulary

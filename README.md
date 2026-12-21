@@ -15,7 +15,6 @@ An AI-optional app and service builder for creating, operating and sharing proje
 - [AI harness](docs/ai.md)
 - [Observability, events and changesets](docs/operations.md)
 - [First-party plugins and integrations](docs/plugins.md)
-- [Client migration](docs/migrations.md)
 - [Development and release instructions](docs/development.md)
 - [Decision register](docs/decisions.md)
 - [Agent instructions](AGENTS.md)
