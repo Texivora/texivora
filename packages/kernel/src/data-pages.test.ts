@@ -229,6 +229,38 @@ describe('pages drawn with data', () => {
     expect(words(drawn.document).length).toBeGreaterThan(1);
   });
 
+  it.each([
+    ['empty', 'ready'],
+    ['loading', 'loading'],
+    ['error', 'error'],
+  ] as const)('shows the %s design of a collection list', (kind, status) => {
+    const document = page(
+      {
+        id: 'posts',
+        parentId: 'root',
+        type: 'rectangle',
+        text: '',
+        layout: emptyLayout,
+        ...hug,
+        list: { variable: posts },
+        states: [{ id: 'fallback', kind, name: 'Fallback' }],
+      },
+      {
+        ...text('message', 'posts', 'List fallback'),
+        showIn: { owner: 'posts', states: ['fallback'] },
+      },
+    );
+    const data = rows();
+    const empty = data.get(posts)!;
+
+    data.set(posts, { ...empty, status });
+
+    const drawn = dataPage(document, data);
+
+    expect(drawn.states.active.get('posts')?.id).toBe('fallback');
+    expect(words(drawn.document)).toEqual(['List fallback']);
+  });
+
   it('shows no words of the design for a row that does not exist', () => {
     const document = page({
       ...text('tagline', 'root', 'Your tagline'),

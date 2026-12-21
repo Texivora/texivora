@@ -4,7 +4,7 @@ Each plan describes one area of work: what it is for, the decisions behind it, t
 
 ## Continue here
 
-The active plan is [static site essentials](static-site-essentials.md). Its next pull request is **the list panel**, part 2 of step 2, [Show a collection on a page](static-site-essentials.md#show-a-collection-on-a-page). That section says what already exists, what the panel does, where the code lives and how it is tested. After it come part 3, dragging fields, and then steps 3 to 9 of the same plan in order.
+The active plan is [static site essentials](static-site-essentials.md). Its next pull request is **dragging fields**, part 3 of step 2, [Show a collection on a page](static-site-essentials.md#show-a-collection-on-a-page). It builds on the list inspector and adds field drops and editing of linked text. After it come steps 3 to 9 of the same plan in order.
 
 How to deliver each step is in [AGENTS.md](../AGENTS.md): one stacked pull request per part, with tests, docs, a changeset and screenshots, watched until its checks and review are done.
 
@@ -12,7 +12,7 @@ How to deliver each step is in [AGENTS.md](../AGENTS.md): one stacked pull reque
 
 | Plan                                                        | Stands                                                                                                                                                        |
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Static site essentials](static-site-essentials.md)         | **Active.** Step 1 done; step 2 part 1 done; parts 2 and 3 and steps 3 to 9 left.                                                                             |
+| [Static site essentials](static-site-essentials.md)         | **Active.** Step 1 done; step 2 parts 1 and 2 implemented; part 3 and steps 3 to 9 left.                                                                      |
 | [Page data](page-data.md)                                   | Steps 1 to 5 done. Step 6 done apart from each app's Not found and Error pages. Step 7 partly done. What is left of both is step 3 of static site essentials. |
 | [Components](components.md)                                 | Steps 1 to 5 done. Step 6, variants and slots, waits until static sites are done. Step 7's Not found and Error pages are step 3 of static site essentials.    |
 | [Static site publishing](static-site-publishing.md)         | Done. Deploying into an owner's own Cloudflare account is a later slice.                                                                                      |

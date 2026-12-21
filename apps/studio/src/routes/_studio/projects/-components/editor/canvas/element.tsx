@@ -147,10 +147,14 @@ function CanvasShape({
   const text =
     shown.type === 'rectangle' || shown.type === 'text' ? shown.text : '';
   const list = repeatedVariable(node);
-  // In its Empty state, designed or not, a list shows its design once,
-  // without a row's values, as when its query returns none.
-  const emptied = list !== undefined && state?.kind === 'empty';
-  const rows = useListRows(emptied ? undefined : list);
+  // A fallback design shows once without a row's values, even when
+  // previewing it with development items.
+  const fallback =
+    list !== undefined &&
+    (state?.kind === 'empty' ||
+      (state?.designed &&
+        (state.kind === 'loading' || state.kind === 'error')));
+  const rows = useListRows(fallback ? undefined : list);
   const copy = props.copy === true;
   const { sourceRef, targetRef, dragging, over, line } = useElementDrag({
     ...props,
@@ -384,7 +388,7 @@ function CanvasShape({
                     // biome-ignore lint/suspicious/noArrayIndexKey: rows are drawn in order.
                     key={row}
                     variable={list}
-                    index={emptied ? -1 : row}
+                    index={fallback ? -1 : row}
                   >
                     {children.map((child) => (
                       <CanvasElement

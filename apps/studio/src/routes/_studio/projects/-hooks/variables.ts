@@ -35,6 +35,7 @@ export function useSaveVariables() {
   const options = variablesQueryOptions(projectId);
 
   return useMutation({
+    scope: { id: `project-variables:${projectId}` },
     mutationFn: async (
       change: (document: VariablesDocument) => VariablesDocument,
     ) => {

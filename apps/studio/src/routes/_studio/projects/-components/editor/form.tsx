@@ -170,10 +170,10 @@ import { InvalidEditError, useAutosave } from './autosave';
 import { AutosaveStatus } from './autosave-status';
 import { CanvasBoundary } from './canvas/boundary';
 import {
+  type CanvasDrop,
   type DroppedImages,
   dropContainer,
-  type ImageDrop,
-} from './canvas/image-drop';
+} from './canvas/content-drop';
 import type { SelectionAction } from './canvas/menu';
 import { CanvasDragPreview } from './canvas/preview';
 import { useSizePreview } from './canvas/size';
@@ -813,7 +813,7 @@ export function PageEditorForm({
    * Adds library images where they were dropped, each a little below and to
    * the right of the one before, and selects the last.
    */
-  function addImages(drop: ImageDrop, images: DraggedAsset[]) {
+  function addImages(drop: CanvasDrop, images: DraggedAsset[]) {
     let next = document;
     let last: string | undefined;
     const available = measuredContentWidth(drop.parentId);
@@ -850,7 +850,7 @@ export function PageEditorForm({
   const { uploadFiles } = useAssetUpload();
 
   /** Places a dropped library image, or uploads dropped files first. */
-  async function dropImages(drop: ImageDrop, dropped: DroppedImages) {
+  async function dropImages(drop: CanvasDrop, dropped: DroppedImages) {
     if ('asset' in dropped) {
       addImages(drop, [dropped.asset]);
 
@@ -901,7 +901,10 @@ export function PageEditorForm({
    * Places a list of a collection's items in the selected container, or the
    * page, with a new variable of all its items for the page to read.
    */
-  async function placeCollection(collection: QueryCollection) {
+  async function placeCollection(
+    collection: QueryCollection,
+    drop?: CanvasDrop,
+  ) {
     const parsed = parseQuery(allItemsSql(collection), collections);
 
     if (!parsed.query) {
@@ -915,7 +918,7 @@ export function PageEditorForm({
     };
 
     // A page that cannot take the list gets no variable for it either.
-    if (!listPlacement(collection, '')) {
+    if (!listPlacement(collection, '', drop)) {
       notify.error(
         'The list does not fit',
         `A page holds up to ${maximumPageNodes} elements.`,
@@ -937,31 +940,40 @@ export function PageEditorForm({
 
       return { ...current, variables: [...current.variables, created] };
     });
-    placeList.current(collection, variable);
+    placeList.current(collection, variable, drop);
   }
 
   /**
    * The page with a list of `collection` in the selected container, or the
    * page itself; undefined when the page has no room for it.
    */
-  function listPlacement(collection: QueryCollection, variable: string) {
+  function listPlacement(
+    collection: QueryCollection,
+    variable: string,
+    drop?: CanvasDrop,
+  ) {
     const container =
-      dropContainer(document, selected.id) ??
+      dropContainer(document, drop?.parentId ?? selected.id) ??
       document.nodes.find((node) => node.parentId === null)!;
     const placed = addCollectionList(
       document,
       container.id,
       collection,
       variable,
-      { x: 40, y: 40 },
+      drop?.point ?? { x: 40, y: 40 },
+      drop?.index,
     );
 
     return placed.document.nodes.length > maximumPageNodes ? undefined : placed;
   }
 
   /** Puts a list of `collection` reading `variable` on the page as it is. */
-  function addList(collection: QueryCollection, variable: string) {
-    const placed = listPlacement(collection, variable);
+  function addList(
+    collection: QueryCollection,
+    variable: string,
+    drop?: CanvasDrop,
+  ) {
+    const placed = listPlacement(collection, variable, drop);
 
     if (placed && update(placed.document)) {
       onSelect(placed.id);
@@ -1905,6 +1917,19 @@ export function PageEditorForm({
                             document.nodes.length < 100
                               ? (drop, images) => void dropImages(drop, images)
                               : undefined
+                          }
+                          onDropCollection={
+                            kind === 'component'
+                              ? undefined
+                              : (drop, id) => {
+                                  const collection = collections.find(
+                                    (item) => item.id === id,
+                                  );
+
+                                  if (collection) {
+                                    void placeCollection(collection, drop);
+                                  }
+                                }
                           }
                           onChange={(node) => controls.onChange(node)}
                           onSelect={disabled ? () => undefined : select}

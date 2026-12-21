@@ -20,13 +20,17 @@ import {
 import type { TemplateCaret } from '../../../-utils/text-template';
 import { ElementActionBar } from '../action-bar';
 import { TextCaretContext } from './caret';
+import {
+  type CanvasDrop,
+  type DroppedImages,
+  useContentDrop,
+} from './content-drop';
 import { useExpandedPage } from './copies';
 import { CanvasDataProvider } from './data';
 import { flowingBoxes } from './drag';
 import { CanvasElement } from './element';
 import { type drawBox, insertionIndex } from './geometry';
 import { useCanvasGestures } from './gestures';
-import { type DroppedImages, type ImageDrop, useImageDrop } from './image-drop';
 import { useMarquee } from './marquee';
 import { CanvasMenu, type SelectionAction } from './menu';
 import { themeVariables, useCanvasTheme } from './theme';
@@ -40,6 +44,7 @@ export function PageCanvas({
   onCreate,
   onChange,
   onDropImages,
+  onDropCollection,
   label = 'Page canvas',
   scope = 'page',
   selectedIds = [],
@@ -80,7 +85,10 @@ export function PageCanvas({
   ) => string | undefined;
   onChange?: (node: PageNode) => void;
   /** Places image files or a library image dropped on the page. */
-  onDropImages?: ((drop: ImageDrop, images: DroppedImages) => void) | undefined;
+  onDropImages?:
+    | ((drop: CanvasDrop, images: DroppedImages) => void)
+    | undefined;
+  onDropCollection?: ((drop: CanvasDrop, id: string) => void) | undefined;
   label?: string;
 }) {
   const { draft, begin, moving, finish, cancel, consumeClick } =
@@ -135,10 +143,11 @@ export function PageCanvas({
     !preview && tool === 'select' && !draft && single
       ? model.nodes.find((node) => node.id === single)
       : undefined;
-  const imageDrop = useImageDrop({
+  const contentDrop = useContentDrop({
     model,
     enabled: !preview,
-    onDrop: onDropImages,
+    onDropImages,
+    onDropCollection,
   });
   const marquee = useMarquee({
     enabled: !preview && tool === 'select',
@@ -173,14 +182,14 @@ export function PageCanvas({
           aria-label={label}
           tabIndex={preview ? undefined : 0}
           data-page-surface
-          data-image-drop={imageDrop.over ? '' : undefined}
+          data-image-drop={contentDrop.over ? '' : undefined}
           data-scheme={scheme}
-          {...imageDrop.handlers}
+          {...contentDrop.handlers}
           style={themeVariables(theme, scheme)}
           className={cn(
             'relative w-max touch-none select-none',
             tool !== 'select' && !preview && 'cursor-crosshair',
-            imageDrop.over &&
+            contentDrop.over &&
               'outline-2 outline-offset-8 outline-primary outline-dashed',
           )}
           onClickCapture={(event) => {

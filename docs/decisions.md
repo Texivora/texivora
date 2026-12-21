@@ -1,5 +1,9 @@
 # Decision register
 
+## 2026-12-21 — Collection lists use the page query and layout contracts
+
+The list inspector writes sort, filter and limit through the query flow. The same variable feeds the editor and published site, and advanced queries open in the query editor. The `today` operand is evaluated as a UTC date when the query runs. Page document version 16 stores grid columns on a horizontal layout and lets list item images and buttons read their source or destination from the current row. Version 15 documents remain readable and no database migration is required. A list shows its configured Empty, Loading or Error design once when that state applies.
+
 ## 2026-12-21 — The commit hook checks what the commit affects
 
 The commit hook ran every package's checks and every browser test on every commit, so a commit of only plans took as long as one that changed the editor. It now passes the staged files to `resolveAffected`, which CI uses to choose what a pull request affects, and runs the same commands for that selection. Docs, plans and changesets run only the script tests and the formatting check. Each commit is checked against the whole tree, so what earlier commits on a branch affected was already checked when they were made. The hook still runs browser tests for a stacked branch, which CI skips until it targets main.

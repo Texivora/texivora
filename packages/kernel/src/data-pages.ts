@@ -186,9 +186,12 @@ export function dataPage(
       }
     }
 
-    if (state?.kind === 'empty') {
-      // An Empty design shows once, without a row's values; a list without
-      // one shows nothing.
+    if (
+      state?.kind === 'empty' ||
+      state?.kind === 'loading' ||
+      state?.kind === 'error'
+    ) {
+      // A fallback design shows once, without a row's values.
       if (state.designed) {
         drawRow(noRow, 0);
       }

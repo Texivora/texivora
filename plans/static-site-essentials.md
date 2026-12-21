@@ -4,18 +4,18 @@ What Studio still needs before someone can build, publish and host a complete st
 
 ## Where things are today
 
-| A static site needs                                | Today                                                                         | Step |
-| -------------------------------------------------- | ----------------------------------------------------------------------------- | ---- |
-| Lists of cards from a collection                   | A component can be filled from a variable                                     | Done |
-| Showing a collection without queries or components | **Collection** adds a list of a collection's items; fields are not yet chosen | 2    |
-| Real content on published pages                    | Variables, links, states and lists show published live items and follow them  | Done |
-| A page for each item, such as a post               | A page that reads its address shows its own content                           | 3    |
-| A column that stays in view while the rest scrolls | An element flows or is placed freely                                          | 4    |
-| An existing brand's colors and type                | Tokens are entered one by one in the theme editor                             | 5    |
-| Icons                                              | Only the loading indicator has icons, and the asset library refuses SVG files | 6    |
-| A link inside a sentence                           | A whole text element links, not some of its words                             | 7    |
-| Cards that change on hover                         | No hover design                                                               | 7    |
-| The owner's own domain                             | Sites are served on `*.texivora.app`                                          | 8    |
+| A static site needs                                | Today                                                                           | Step |
+| -------------------------------------------------- | ------------------------------------------------------------------------------- | ---- |
+| Lists of cards from a collection                   | A component can be filled from a variable                                       | Done |
+| Showing a collection without queries or components | **Collection** adds a list whose fields and rows can be chosen in the inspector | 2    |
+| Real content on published pages                    | Variables, links, states and lists show published live items and follow them    | Done |
+| A page for each item, such as a post               | A page that reads its address shows its own content                             | 3    |
+| A column that stays in view while the rest scrolls | An element flows or is placed freely                                            | 4    |
+| An existing brand's colors and type                | Tokens are entered one by one in the theme editor                               | 5    |
+| Icons                                              | Only the loading indicator has icons, and the asset library refuses SVG files   | 6    |
+| A link inside a sentence                           | A whole text element links, not some of its words                               | 7    |
+| Cards that change on hover                         | No hover design                                                                 | 7    |
+| The owner's own domain                             | Sites are served on `*.texivora.app`                                            | 8    |
 
 A light and dark switch and tooltips need script on published pages, which they do not run. They wait. Until then a theme can follow the visitor's setting, and icons get an accessible name.
 
@@ -24,7 +24,7 @@ A light and dark switch and tooltips need script on published pages, which they 
 Each step is one or more stacked pull requests, each with tests, docs and a changeset.
 
 1. **Fill a component from a variable.** Done. Step 5 of the [components plan](components.md): **Fill from**, matching props to columns, and one copy per row.
-2. **Show a collection on a page,** below. In progress: part 1 is done, parts 2 and 3 are left. Variables, links, filled components and lists already publish from live items, and follow them when they change.
+2. **Show a collection on a page,** below. In progress: parts 1 and 2 are implemented, and part 3 is next. Variables, links, filled components and lists already publish from live items, and follow them when they change.
 3. **Publish real data,** the rest of steps 6 and 7 of the [page data plan](page-data.md), whose decisions apply: pages with path parameters, such as `/posts/:slug`, filled from the item they name; loading on each request for variables that need it, in the sites Worker; required variables, so an item page with no item is Not found; each app's Not found and Error pages, served for unknown addresses and failures; and listing the releases that read a field before its values are erased. Development samples must never reach a published page.
 4. **Sticky elements.**
 5. **Theme import** from a file and from a website address.
@@ -63,18 +63,17 @@ One pull request per part.
 
 Paths above under `-components` and `-utils` are in `apps/studio/src/routes/_studio/projects/`.
 
-**Part 2, the list panel: next.**
+**Part 2, the list panel: implemented.**
 - **The panel.** Selecting a list shows a List section in the inspector, above Layout. It names the collection and shows its fields as chips, each with its type's icon. In this part a chip can be clicked to add the field to the first item, as text (text, long text, number, date, choice), an image (image) or a button (link); part 3 makes them draggable.
-- **Which items.** Sort by a field, ascending or descending; filters with plain conditions built from the field's type (`operatorsFor` in `packages/queries/src/flow/choices.ts`), such as "Featured is on" or "Date is after today"; and how many to show. These edit the list's variable through the query flow (`packages/queries/src/flow`, with `flowSql` writing the SQL) and save it with the page's variables. A variable whose query the flow cannot show keeps working, and the panel says it was written by hand and offers to open it on the Data page instead.
+- **Which items.** Sort by a field, ascending or descending; filters with plain conditions built from the field's type (`operatorsFor` in `packages/queries/src/flow/choices.ts`), such as "Featured is on" or "Date is after today"; and how many to show. These edit the list's variable through the query flow (`packages/queries/src/flow`, with `flowSql` writing the SQL) and save it with the page's variables. A variable whose query the flow cannot show keeps working, and the panel says it was written by hand and offers to open it in the query editor.
 - **Layout.** Stack, row or grid. Stack and row are the rectangle's vertical and horizontal layout; grid is a new layout in the next page document version, with a number of columns, rendered as a CSS grid by the page renderer and collapsing to fewer columns in smaller size classes. Gap applies to all three.
 - **States.** The list's Empty, Loading and Error states come from the action bar's states, as for any element with data; check they apply to a list and cover it in a test.
 - **Sidebar.** Each collection under Data in the project sidebar can be dragged onto the canvas, which does what **Collection** does at the drop point.
-- Tests: unit tests for the flow edits and grid layout, a renderer test for the grid, an integration test that a sorted, filtered and limited list publishes only those items in that order, and a browser test that picks fields, sorts, filters, limits, switches to a grid, saves, reloads and publishes.
+- Tests: unit tests for the flow edits and grid layout, a renderer test for the grid, an integration test that a sorted, filtered and limited list publishes only those items in that order, and a browser test that picks fields, sorts, filters, limits, switches to a grid, saves and reloads. The publishing integration uses live items because browser fixtures start with development samples.
 
 **Part 3, dragging fields.**
 - Chips can be dragged from the panel. Dropping one on the canvas inside an item adds the element for its type there. Dropping it on a text, a button's label or an image puts the field where it lands: inside text at the caret position, on an image as its source, on a button as its label or its link.
 - Text holds fields with words around them. Linked text already stores parts (`links.text` and `canvas/linked-words.tsx`); a text may now have several field parts. A field is one unit while editing: Backspace removes it whole, and clicking it opens its display options, such as a date's format. **+ Field** in the text's action bar and typing `/` while editing open the same chips.
-- Image elements no longer need an asset when their image is linked to a field. This changes the image schema in the next page document version.
 - Fields dropped outside any list read the first item, as linked values do.
 - Tests: unit tests for inserting, removing and formatting field parts, and the browser journey in **Done when** below.
 
@@ -143,6 +142,10 @@ Pages, components and collections can be added to the same server later.
 - An installed pack's icon shows on the published page, and still does after the pack is upgraded.
 - A site is served on a custom domain.
 - Someone without access to the project is refused every import, installation and agent tool.
+
+## Status
+
+Step 1 and step 2 parts 1 and 2 are implemented. Continue with step 2 part 3, dragging fields into list items and editing linked text.
 
 ## Open questions
 

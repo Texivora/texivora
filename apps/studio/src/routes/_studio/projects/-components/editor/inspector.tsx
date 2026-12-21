@@ -53,6 +53,7 @@ import { shapeLabels } from '../../-utils/shapes';
 import { AlignmentBar } from './alignment';
 import { AppearanceInspector } from './appearance';
 import type { SelectionAction } from './canvas/menu';
+import { ListSection } from './collections/list-section';
 import { ImageInspector } from './image-inspector';
 import {
   InspectorRow,
@@ -651,6 +652,15 @@ export function ElementInspector({
                 </InspectorRowControl>
               </InspectorRow>
             </InspectorSection>
+          )}
+          {node.type === 'rectangle' && node.list && (
+            <ListSection
+              key={`list-${node.id}`}
+              node={node}
+              document={page}
+              onChange={onChange}
+              onPageChange={onPageChange}
+            />
           )}
           {node.type === 'rectangle' && !operation && (
             <LayoutInspector
