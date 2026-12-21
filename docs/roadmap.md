@@ -13,20 +13,23 @@ The milestones below are proposed sequencing, not calendar estimates. Ship verti
 
 ## Next milestone: complete static sites
 
-Make it possible to build, publish and host a complete static site in Studio, following the [static site essentials plan](../plans/static-site-essentials.md). In order:
+This is the current milestone. Make it possible to build, publish and host a complete static site in Studio, following the [static site essentials plan](../plans/static-site-essentials.md). In order:
 
 1. Fill a component from a variable. Done.
-2. Publish real collection data.
-3. Sticky elements that stay in view while the rest of the page scrolls.
-4. Theme import from a file and from a website address.
-5. Icon packs, as the first installable plugins.
-6. Links inside text and hover designs.
-7. Custom domains.
-8. Let an agent create and edit themes over MCP.
+2. Show a collection on a page by dragging its fields. In progress: the list element is done; the list panel is next, then dragging fields.
+3. Publish real collection data: a page for each item, loading on request, and Not found and Error pages.
+4. Sticky elements that stay in view while the rest of the page scrolls.
+5. Theme import from a file and from a website address.
+6. Icon packs, as the first installable plugins.
+7. Links inside text and hover designs.
+8. Custom domains.
+9. Let an agent create and edit themes over MCP.
+
+[Plans](../plans/README.md) lists every plan, where each stands, and where to continue.
 
 Acceptance: a multi-column page with cards from a collection, built only in Studio, is served on a custom domain.
 
-## Current priority: project foundation and application builder
+## Done: project foundation and application builder
 
 The builder direction in [product](product.md) supersedes the earlier dashboard-first sequencing. PR #42's plugin management UI was closed; the persisted Notes backend remains available as a runtime proof.
 
@@ -36,9 +39,9 @@ The application editor foundation persists a starter Home page and scoped versio
 
 Publishing is implemented, following the [static site publishing plan](../plans/static-site-publishing.md): owners publish saved pages as an immutable release served by a separate sites Worker on `*.texivora.app`, can publish on every save, and can download any release as a zip to host elsewhere. Production publishing is on, with sites on `*.texivora.app` ([setup](operations.md#published-sites)).
 
-Next unfinished slice: page documents move to a platform-neutral version 4 following the [platform-neutral documents plan](../plans/platform-neutral-documents.md), because iOS and Android are confirmed build targets: logical-pixel sizing modes, auto layout by default, project theme tokens, size-class overrides and actions as intents. That plan replaces responsive breakpoints. Alongside it, the [composable projects plan](../plans/composable-projects.md) replaces fixed project types with parts added over time (web app, backend, mobile app, extension), so web and mobile versions can differ while sharing one backend, theme and security boundary. Data binding moves earlier, because adding a backend is only useful once elements can bind to it. The [data binding plan](../plans/data-binding.md) added collections in the Backend part and the Data screen. The [page data plan](../plans/page-data.md) takes over from its step 4: development data to design with apart from live content, then queries, variables and states, with published sites following live data. Form inputs and writes from published sites follow it in their own plan.
+Page documents moved to the platform-neutral format of the [platform-neutral documents plan](../plans/platform-neutral-documents.md), with auto layout, project theme tokens, size-class overrides and adaptive layouts. The [composable projects plan](../plans/composable-projects.md) replaced fixed project types with parts (web app, backend, mobile app, extension). The [data binding plan](../plans/data-binding.md) added collections in the Backend part and the Data screen, and the [page data plan](../plans/page-data.md) and [components plan](../plans/components.md) added development and live data, queries, variables, automatic states, components and lists filled from data, with published sites following live data. What is left of them is in the static sites milestone above. Form inputs and writes from published sites follow in their own plan.
 
-After those, define SDK `targets` and editor plugin contributions on top of the publishing build model, before adding compatible plugin discovery, installation and placement into pages. Start with icon packs, which contain only data, and then the existing Notes contract. Do not infer compatibility from display names or expose plugin operations implicitly.
+Plugins start inside the static sites milestone: icon packs, which contain only data, bring the first editor plugin contributions, installation and pinning. After it, define SDK `targets` on top of the publishing build model, then bring the existing Notes contract into pages. Do not infer compatibility from display names or expose plugin operations implicitly.
 
 ## 2. Cross-cutting infrastructure
 

@@ -95,6 +95,10 @@ Each step is one pull request in the stack:
 
 Published data resolution (the page data plan's step 7) follows. It renders components, fills and states in the sites Worker.
 
+## Status
+
+Steps 1 to 5 are done, recorded in the [decision register](../docs/decisions.md). Step 6, variants and slots, is not started and waits until the [static site essentials plan](static-site-essentials.md) is done. Step 7 moved to that plan's step 3. The component editing corrections below are done.
+
 ## Completion evidence
 
 ### Component editing corrections

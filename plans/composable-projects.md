@@ -173,6 +173,10 @@ Each slice is one stacked pull request with its own changeset, tests and docs.
 
 Data binding, the backend editor, device preview and native store builds each need their own plan. Data binding moves earlier on the roadmap, because steps 2 and 3 of the flow depend on it.
 
+## Status
+
+Slices 1 to 3 are done; their differences from this plan are in the decision register entries of 2026-12-11, 2026-12-12 and 2026-12-14. The Backend part holds collections, as the [data binding plan](data-binding.md) describes. Device preview, native store builds, delivery into the owner's own accounts and the Content part are not started, and each needs its own plan.
+
 ## Relation to other plans
 
 - **Publishing:** the [static site publishing plan](static-site-publishing.md) continues on the project. Slice 1 here moves its slug and live release to the Web app's `site` target with a copying migration.

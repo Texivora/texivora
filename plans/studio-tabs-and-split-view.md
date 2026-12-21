@@ -145,7 +145,7 @@ Each slice is one branch, which may hold several commits, with its own changeset
 4. **Pages start in their app's frame**, so Mobile app pages open at phone width, with the base size class in format slice 4.
 5. **Linked panes**, after composable projects slice 3.
 
-Order against the other plans, confirmed on 2026-12-13:
+Order against the other plans, confirmed on 2026-12-13 and since carried out:
 1. Format slice 2, auto-layout editing, is next. It is the main remaining editor change and the path to mobile apps.
 2. Slice 1 here can run alongside it, because it changes the shell and tab state but not the editor.
 3. Slice 2 here waits until format slice 2 has merged. It replaces the editor's split and moves the drag provider, which would collide with the auto-layout drag work.
@@ -153,7 +153,7 @@ Order against the other plans, confirmed on 2026-12-13:
 
 ## Status
 
-Slice 1 was implemented on 2026-12-13 and recorded in the [decision register](../docs/decisions.md). Closing follows decision 8 per project: a project's drafts are kept while any tab shows the project. The first part of slice 2, project split view with templates, Open in split view and resizable panes, was implemented on 2026-12-13 on top of format slice 2's branch. The layout picker on resting over a sidebar row and dragging rows into the split remain.
+Slice 1 was implemented on 2026-12-13 and recorded in the [decision register](../docs/decisions.md). Closing follows decision 8 per project: a project's drafts are kept while any tab shows the project. The first part of slice 2, project split view with templates, Open in split view and resizable panes, was implemented on 2026-12-13 on top of format slice 2's branch. The layout picker on resting over a sidebar row and dragging rows into the split remain. Slice 4 is done: pages start in their app's frame. Slices 3 and 5 are not started. None of what is left is scheduled; the [static site essentials plan](static-site-essentials.md) comes first.
 
 ## Open questions
 

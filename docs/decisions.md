@@ -1,6 +1,10 @@
 # Decision register
 
-## Pull requests show what changed on screen
+## 2026-12-21 — Plans say where to continue
+
+`plans/README.md` lists every plan with where it stands and names the next pull request under **Continue here**, so an agent with no other context can pick up the work. Each plan keeps a Status section, and every pull request that finishes a step updates both. Work that a plan described but moved elsewhere, such as the Not found pages moving from the components plan to step 3 of the static site essentials plan, is recorded where it moved, so no step is left orphaned.
+
+## 2026-12-20 — Pull requests show what changed on screen
 
 A pull request that changes something a person can see carries screenshots of each step a reviewer would try, so the change can be judged before it is run. Agents capture them with Playwright through the browser test servers and push them to the `pr-screenshots` branch, one folder per pull request. That branch shares no history with `main`, so the images never enter the source tree, and CI only runs for `main` and pull requests, so pushing to it runs nothing. AGENTS.md, CLAUDE.md and the pull request template say the same.
 

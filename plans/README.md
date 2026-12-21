@@ -1,0 +1,29 @@
+# Plans
+
+Each plan describes one area of work: what it is for, the decisions behind it, the steps in order and where each step stands. The [roadmap](../docs/roadmap.md) orders the milestones, and the [decision register](../docs/decisions.md) records what changed from a plan and why.
+
+## Continue here
+
+The active plan is [static site essentials](static-site-essentials.md). Its next pull request is **the list panel**, part 2 of step 2, [Show a collection on a page](static-site-essentials.md#show-a-collection-on-a-page). That section says what already exists, what the panel does, where the code lives and how it is tested. After it come part 3, dragging fields, and then steps 3 to 9 of the same plan in order.
+
+How to deliver each step is in [AGENTS.md](../AGENTS.md): one stacked pull request per part, with tests, docs, a changeset and screenshots, watched until its checks and review are done.
+
+## Every plan
+
+| Plan                                                        | Stands                                                                                                                                                        |
+| ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [Static site essentials](static-site-essentials.md)         | **Active.** Step 1 done; step 2 part 1 done; parts 2 and 3 and steps 3 to 9 left.                                                                             |
+| [Page data](page-data.md)                                   | Steps 1 to 5 done. Step 6 done apart from each app's Not found and Error pages. Step 7 partly done. What is left of both is step 3 of static site essentials. |
+| [Components](components.md)                                 | Steps 1 to 5 done. Step 6, variants and slots, waits until static sites are done. Step 7's Not found and Error pages are step 3 of static site essentials.    |
+| [Static site publishing](static-site-publishing.md)         | Done. Deploying into an owner's own Cloudflare account is a later slice.                                                                                      |
+| [Platform-neutral documents](platform-neutral-documents.md) | Slices 1 to 4 done. Slice 5, target capabilities, waits for a second build target.                                                                            |
+| [Auto-layout editing](auto-layout-editing.md)               | Done, apart from dragging padding and gaps on the canvas.                                                                                                     |
+| [Theme and tokens](theme-and-tokens.md)                     | Done. Theme import is step 5 of static site essentials.                                                                                                       |
+| [Size-class overrides](size-class-overrides.md)             | Done.                                                                                                                                                         |
+| [Adaptive layouts](adaptive-layouts.md)                     | Done, apart from vertical pins.                                                                                                                               |
+| [Composable projects](composable-projects.md)               | Slices 1 to 3 done. The backend editor, device preview and native builds each need their own plan.                                                            |
+| [Studio tabs and split view](studio-tabs-and-split-view.md) | Slice 1 and most of slice 2 done. The row layout picker, dragging rows into panes, more templates and linked panes are left, none of them scheduled.          |
+| [Data binding](data-binding.md)                             | Steps 1 to 3 done. Steps 4 to 6 were replaced by the page data plan.                                                                                          |
+| [Notes runtime](notes-runtime.md)                           | The backend proof is done. Its Studio screens were superseded; Notes returns through plugin contributions after icon packs, step 6 of static site essentials. |
+
+Writing a new plan: start with where things are today, then the goal, the decisions, the steps as pull requests, how each is tested, and a Status section kept current as steps land. Add it to the table above and link it from the roadmap.

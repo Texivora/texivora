@@ -1,6 +1,8 @@
 # Persisted Notes implementation plan
 
-This is the implementation plan for the bounded first Notes proof in docs/plugin-design.md. SDK 0.1.0 is released. CI and release-pipeline changes are outside this workstream. The existing uncommitted planning documents are preserved.
+This is the implementation plan for the bounded first Notes proof in docs/plugin-design.md. SDK 0.1.0 is released. CI and release-pipeline changes are outside this workstream.
+
+Status: the backend proof is done, and its Studio screens were superseded, as **Backend implementation status** below says. Notes comes back through plugin contributions, after icon packs (step 6 of the [static site essentials plan](static-site-essentials.md)) add the first ones.
 
 ## First implementation boundary
 
