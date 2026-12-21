@@ -59,7 +59,7 @@ const cases = [
     'package used by one app',
     ['packages/database/src/schema.ts'],
     ['@texivora/studio', '@texivora/sites', '@texivora/database'],
-    ['studio'],
+    ['studio', 'website'],
     ['studio', 'sites'],
   ],
   [
@@ -73,14 +73,14 @@ const cases = [
     'app tests never deploy',
     ['apps/studio/test/a.test.ts'],
     ['@texivora/studio'],
-    ['studio'],
+    ['studio', 'website'],
     [],
   ],
   [
-    'sites worker, tested through Studio',
+    'sites worker, tested through Studio and the website',
     ['apps/sites/src/serve.ts'],
     ['@texivora/sites'],
-    ['studio'],
+    ['studio', 'website'],
     ['sites'],
   ],
   ['browser test', ['tests/e2e/website.spec.ts'], [], ['website'], []],
@@ -201,7 +201,7 @@ test('plugin changes check the plugin and its consumers', () => {
       '@texivora/backend',
       '@texivora/studio',
     ],
-    e2e: ['studio'],
+    e2e: ['studio', 'website'],
     deploy: ['studio'],
   });
 });
@@ -284,7 +284,7 @@ test('real Git baselines preserve validation and independent failed-deploy retri
     commit('Runtime change');
     assert.deepEqual(plan(), {
       packages: ['@texivora/studio'],
-      e2e: ['studio'],
+      e2e: ['studio', 'website'],
       deploy: ['studio'],
     });
     git('tag', '--force', 'validated/main');

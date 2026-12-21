@@ -111,6 +111,11 @@ export function resolveAffected(files, workspace) {
     e2e.add('studio');
   }
 
+  // The website's browser tests open Studio's sign-in and follow its link back.
+  if (e2e.has('studio')) {
+    e2e.add('website');
+  }
+
   return {
     packages: everything.filter((name) => checked.has(name)),
     e2e: apps.filter((app) => e2e.has(app)),

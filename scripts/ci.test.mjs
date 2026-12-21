@@ -6,6 +6,7 @@ import {
   browserCommand,
   checkCommands,
   commitCommands,
+  commitEnvironment,
   policyCommands,
   runCommands,
 } from './ci.mjs';
@@ -256,7 +257,12 @@ test('pre-commit requires formatting and the complete local validation gate', ()
     hook,
     /--config scripts\/commit-tasks\.mjs --concurrent false --hide-all/,
   );
-  assert.doesNotMatch(hook, /\npnpm check:commit/);
+  // Validation runs inside lint-staged, except for a commit of only
+  // deletions, which lint-staged skips.
+  assert.match(
+    hook,
+    /git diff --cached --quiet --diff-filter=ACMR; then\n.*\n  pnpm check:commit\nelse\n  pnpm exec lint-staged/,
+  );
   assert.equal(
     manifest.scripts['check:commit'],
     'node scripts/check-browser.mjs && node scripts/ci.mjs commit',
@@ -276,6 +282,15 @@ test('the commit hook runs the commands CI does for what it affects', () => {
       ...checkCommands(names, projects),
       browserCommand(['studio', 'website']),
     ],
+  );
+  // A browser run reuses only builds this commit's checks made.
+  assert.equal(
+    commitEnvironment({ packages: names, e2e: ['studio'] }).BROWSER_REUSE_BUILD,
+    'true',
+  );
+  assert.equal(
+    commitEnvironment({ packages: [], e2e: ['website'] }).BROWSER_REUSE_BUILD,
+    'false',
   );
   // Docs alone run only the repository's own checks.
   assert.deepEqual(commitCommands(projects, { packages: [], e2e: [] }), [

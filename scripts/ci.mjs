@@ -19,6 +19,18 @@ export function commitCommands(projects, affected) {
   ];
 }
 
+/**
+ * The hook's environment. A browser run reuses an app's build only when this
+ * commit's checks built it; otherwise the build could be another branch's.
+ */
+export function commitEnvironment(affected) {
+  const built = affected.e2e.every((app) =>
+    affected.packages.includes(`@texivora/${app}`),
+  );
+
+  return { ...ciEnvironment, BROWSER_REUSE_BUILD: built ? 'true' : 'false' };
+}
+
 /** Every path the commit adds, changes or removes, both sides of a rename. */
 function readStagedFiles() {
   return execFileSync(
@@ -101,6 +113,10 @@ export function runCommands(commands, run) {
   return 0;
 }
 
+function readCommitAffected() {
+  return resolveAffected(readStagedFiles(), readWorkspace());
+}
+
 function main() {
   const pnpm = process.env.npm_execpath;
 
@@ -114,11 +130,7 @@ function main() {
     check: () =>
       checkCommands(JSON.parse(process.env.PACKAGES ?? '[]'), readProjects()),
     browser: () => [browserCommand(JSON.parse(process.env.APPS ?? '[]'))],
-    commit: () =>
-      commitCommands(
-        readProjects(),
-        resolveAffected(readStagedFiles(), readWorkspace()),
-      ),
+    commit: () => commitCommands(readProjects(), readCommitAffected()),
   };
 
   if (!Object.hasOwn(modes, mode)) {
@@ -127,7 +139,9 @@ function main() {
 
   const commands = modes[mode]();
   const env =
-    mode === 'commit' ? { ...process.env, ...ciEnvironment } : process.env;
+    mode === 'commit'
+      ? { ...process.env, ...commitEnvironment(readCommitAffected()) }
+      : process.env;
 
   process.exitCode = runCommands(
     commands,
