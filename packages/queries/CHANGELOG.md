@@ -1,5 +1,30 @@
 # @texivora/queries
 
+## 0.5.1
+
+### Patch Changes
+
+- Updated dependencies [d34e9da]
+  - @texivora/kernel@0.29.0
+
+## 0.5.0
+
+### Minor Changes
+
+- 773370d: Published pages show real content. Variables, links and components filled from a list are rendered from a collection's published live items, and the live site follows when an item is published, changed, taken back or deleted, without publishing the site again. Development samples and drafts never reach a published page, and publishing names any page whose data is gone. Images that only withdrawn items showed leave the site with them, a release cannot go live again without the collections it shows, and the publish dialog says when a variable was changed since the site was published.
+
+### Patch Changes
+
+- Updated dependencies [773370d]
+  - @texivora/kernel@0.28.0
+
+## 0.4.6
+
+### Patch Changes
+
+- Updated dependencies [590f48a]
+  - @texivora/kernel@0.27.0
+
 ## 0.4.5
 
 ### Patch Changes
