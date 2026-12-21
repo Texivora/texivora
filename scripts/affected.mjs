@@ -14,6 +14,9 @@ import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 
 const apps = ['studio', 'website'];
+// Deployed in this order: Studio applies migrations first, and the website
+// links to Studio. The sites Worker has no browser tests of its own.
+const deployable = ['studio', 'sites', 'website'];
 const validatedRef = 'refs/tags/validated/main';
 
 function readWorkspace() {
@@ -103,10 +106,15 @@ export function resolveAffected(files, workspace) {
     }
   }
 
+  // Studio's browser tests publish sites and open them through the Worker.
+  if (checked.has('@texivora/sites')) {
+    e2e.add('studio');
+  }
+
   return {
     packages: everything.filter((name) => checked.has(name)),
     e2e: apps.filter((app) => e2e.has(app)),
-    deploy: apps.filter((app) => shipped.has(`@texivora/${app}`)),
+    deploy: deployable.filter((app) => shipped.has(`@texivora/${app}`)),
   };
 }
 
@@ -331,7 +339,7 @@ function main() {
   }
 
   // Deployment retries use their own baselines, independently of validation.
-  result.deploy = apps.filter((app) =>
+  result.deploy = deployable.filter((app) =>
     resolveAffected(
       readChangedFiles(`refs/tags/deployed/${app}`, '..'),
       workspace,

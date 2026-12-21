@@ -5,6 +5,15 @@ const checks = {
     ['https://studio.texivora.com/api/auth/get-session', 200],
     ['https://studio.texivora.com/applications', 307],
   ],
+  // No site can have this address: new ones are at most 52 characters. Its
+  // page proves the Worker answered, not another origin's 404.
+  sites: [
+    [
+      `https://${'smoke-check-'.padEnd(60, 'x')}.texivora.app/`,
+      404,
+      'No published site lives at this address.',
+    ],
+  ],
   website: [
     ['https://texivora.com/', 200],
     ['https://texivora.com/api/auth/get-session', 404],
@@ -13,28 +22,30 @@ const checks = {
 const app = checks[process.argv[2]];
 
 if (!app) {
-  throw new Error('Usage: smoke.mjs <studio|website>');
+  throw new Error('Usage: smoke.mjs <studio|sites|website>');
 }
 
-async function readStatus(url) {
+/** The response's status, and whether it says `text` when that is given. */
+async function readOutcome(url, text) {
   try {
     const response = await fetch(url, {
       redirect: 'manual',
       signal: AbortSignal.timeout(15000),
     });
+    const said = !text || (await response.text()).includes(text);
 
-    return response.status;
+    return said ? response.status : `${response.status} from elsewhere`;
   } catch (error) {
     return error.name;
   }
 }
 
-for (const [url, expected] of app) {
-  let status = await readStatus(url);
+for (const [url, expected, text] of app) {
+  let status = await readOutcome(url, text);
 
   for (let attempt = 0; attempt < 5 && status !== expected; attempt += 1) {
     await new Promise((resolve) => setTimeout(resolve, 5000));
-    status = await readStatus(url);
+    status = await readOutcome(url, text);
   }
 
   console.log(`${status === expected ? 'ok' : 'FAILED'} ${url}: ${status}`);

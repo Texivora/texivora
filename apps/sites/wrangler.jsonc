@@ -27,8 +27,8 @@
     "traces": { "enabled": false }
   },
   "env": {
-    // Not deployed by CI. An operator creates the bucket and the
-    // texivora.app zone before deploying; see docs/operations.md.
+    // CI deploys it after Studio. The bucket and the texivora.app zone
+    // were created by an operator; see docs/operations.md.
     "production": {
       "name": "texivora-sites",
       "workers_dev": false,

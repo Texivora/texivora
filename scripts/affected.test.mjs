@@ -26,6 +26,11 @@ const workspace = [
     dependencies: ['@texivora/ui'],
   },
   {
+    directory: 'apps/sites',
+    name: '@texivora/sites',
+    dependencies: ['@texivora/database'],
+  },
+  {
     directory: 'packages/database',
     name: '@texivora/database',
     dependencies: [],
@@ -53,9 +58,9 @@ const cases = [
   [
     'package used by one app',
     ['packages/database/src/schema.ts'],
-    ['@texivora/studio', '@texivora/database'],
+    ['@texivora/studio', '@texivora/sites', '@texivora/database'],
     ['studio'],
-    ['studio'],
+    ['studio', 'sites'],
   ],
   [
     'package used by both apps',
@@ -71,6 +76,13 @@ const cases = [
     ['studio'],
     [],
   ],
+  [
+    'sites worker, tested through Studio',
+    ['apps/sites/src/serve.ts'],
+    ['@texivora/sites'],
+    ['studio'],
+    ['sites'],
+  ],
   ['browser test', ['tests/e2e/website.spec.ts'], [], ['website'], []],
   ['workflow', ['.github/workflows/ci.yml'], all, ['studio', 'website'], []],
   ['unrelated workflow', ['.github/workflows/pullfrog.yml'], [], [], []],
@@ -79,14 +91,14 @@ const cases = [
     ['pnpm-lock.yaml'],
     all,
     ['studio', 'website'],
-    ['studio', 'website'],
+    ['studio', 'sites', 'website'],
   ],
   [
     'unknown base',
     undefined,
     all,
     ['studio', 'website'],
-    ['studio', 'website'],
+    ['studio', 'sites', 'website'],
   ],
 ];
 

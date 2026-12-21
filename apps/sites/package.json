@@ -5,6 +5,7 @@
   "type": "module",
   "scripts": {
     "dev": "wrangler dev --port 3002 --persist-to ../studio/.wrangler/state",
+    "deploy:production": "node ../../scripts/deploy.mjs sites",
     "typecheck": "tsc",
     "test": "vp test run"
   },
