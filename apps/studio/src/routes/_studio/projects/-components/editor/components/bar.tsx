@@ -27,6 +27,7 @@ import { BarButton } from '../bar-button';
 import { useCanvasViewport } from '../canvas/overlay';
 import { usePageSource } from '../states/source';
 import { useComponentDesign } from './design';
+import { CopyFill } from './fill';
 import { PropsEditor } from './props-editor';
 import { PropInput } from './value-input';
 
@@ -35,31 +36,24 @@ const pageRoute = getRouteApi(
 );
 
 /**
- * The selected element's component actions in its action bar: on a page,
- * making a component from it, or a copy's props and its main design; in a
- * main design, the props it shows.
+ * The selected element's component actions in its action bar: a copy's
+ * props, what fills it and its main design; for anything else, making a
+ * component from it on a page, or in a main design, the props it shows.
  */
 export function ComponentActions({ node }: { node: PageNode }) {
   const design = useComponentDesign();
-
-  if (design) {
-    return node.type === 'component' ? (
-      <EditComponent node={node} />
-    ) : (
-      <PropsEditor node={node} />
-    );
-  }
 
   if (node.type === 'component') {
     return (
       <>
         <CopyProps node={node} />
+        <CopyFill node={node} />
         <EditComponent node={node} />
       </>
     );
   }
 
-  return <MakeComponent node={node} />;
+  return design ? <PropsEditor node={node} /> : <MakeComponent node={node} />;
 }
 
 /** Makes a component of the element; a copy takes its place. */
@@ -163,7 +157,7 @@ function EditComponent({ node }: { node: CopyNode }) {
   );
 }
 
-/** The values a copy gives its component's props. */
+/** The values a copy itself gives its component's props. */
 function CopyProps({ node }: { node: CopyNode }) {
   const viewport = useCanvasViewport();
   const source = usePageSource();
@@ -172,7 +166,10 @@ function CopyProps({ node }: { node: CopyNode }) {
     (item) => item.id === node.component,
   );
 
-  if (!source || !component || component.props.length === 0) {
+  // A filled prop's value comes from its column, set under Fill from.
+  const own = component?.props.filter((prop) => !node.fill?.props[prop.id]);
+
+  if (!source || !component || !own?.length) {
     return null;
   }
 
@@ -212,7 +209,7 @@ function CopyProps({ node }: { node: CopyNode }) {
         <PopoverHeader>
           <PopoverTitle className='text-xs'>{component.name}</PopoverTitle>
         </PopoverHeader>
-        {component.props.map((prop) => (
+        {own.map((prop) => (
           <PropInput
             key={prop.id}
             component={component}

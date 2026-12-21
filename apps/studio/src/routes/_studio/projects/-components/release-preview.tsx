@@ -9,6 +9,8 @@ import {
   SelectValue,
 } from '@texivora/ui/components/select';
 import { Spinner } from '@texivora/ui/components/spinner';
+import { cn } from '@texivora/ui/lib/utils';
+import { useState } from 'react';
 import {
   releaseLink,
   releasePages,
@@ -61,6 +63,8 @@ export function ReleasePreview({
 }) {
   const { projectId } = projectRoute.useParams();
   const navigate = useNavigate();
+  // The page whose links Studio follows, once the frame has loaded it.
+  const [followed, setFollowed] = useState<string>();
   const files = useQuery(
     releaseFilesQueryOptions(projectId, partId, release.id),
   );
@@ -171,8 +175,17 @@ export function ReleasePreview({
             title={`Release #${release.number} preview`}
             sandbox='allow-same-origin'
             srcDoc={html}
-            onLoad={(event) => followLinks(event.currentTarget)}
-            className='size-full rounded-md border bg-white'
+            onLoad={(event) => {
+              followLinks(event.currentTarget);
+              setFollowed(html);
+            }}
+            // A page shows before it has loaded. Until then a click on a link
+            // would be lost, so the frame takes none.
+            aria-busy={followed !== html}
+            className={cn(
+              'size-full rounded-md border bg-white',
+              followed !== html && 'pointer-events-none',
+            )}
           />
         )}
       </div>

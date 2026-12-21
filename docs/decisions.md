@@ -1,5 +1,19 @@
 # Decision register
 
+## 2026-12-20 — Lists are components filled from a variable
+
+Step 5 of the [components plan](../plans/components.md) and step 1 of the [static site essentials plan](../plans/static-site-essentials.md). **Fill from** in a copy's action bar picks a variable. Props match columns of the same name; an image, link or show/hide prop also takes the only column that fits it. Anything else keeps the copy's own value, because a wrong guess is harder to notice than a missing one. Text props can format their column as linked text does.
+
+A list shows one copy per item in a stack. The copy's size, place, look and states belong to the stack, and each item looks like the main design, so the Empty state covers the whole list. Turning **One copy per item** off shows only the first item, for a featured post.
+
+The fill stores whether it repeats instead of reading that from the query, so a page draws the same way everywhere without first describing its queries. A variable that later returns one row shows one item.
+
+When copies are drawn, a fill becomes the linked text and images pages already have, plus links and visibility that only filled copies use. Rows, states and formatting then work one way, and publishing can read the same result.
+
+Containers no longer repeat their contents. Page document version 14 drops those lists on read, and Studio says so. Nothing had been published with data, so no site changes.
+
+A copy inside a main design can be filled too, so lists can hold lists. Both read their whole variable: a list of only the current item's tags needs queries that take values from the row around them, which they cannot do yet.
+
 ## 2026-12-20 — Complete static sites come next, and icon packs are the first plugins
 
 Building and hosting a complete static site comes before other builder work. The [static site essentials plan](../plans/static-site-essentials.md) lists what is missing and adds theme import, sticky elements and icons.

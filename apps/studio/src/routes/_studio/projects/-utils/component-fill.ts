@@ -1,0 +1,231 @@
+import {
+  type Component,
+  type ComponentFill,
+  type ComponentProp,
+  type CopyNode,
+  componentKey,
+  type PageDocument,
+} from '@texivora/kernel';
+import type { ColumnType, QueryColumn } from '@texivora/queries';
+import type { LinkableVariable } from './variables';
+
+type ListFill = NonNullable<ComponentFill['list']>;
+
+/** How a list is stacked when a copy is first filled from one. */
+const newList: ListFill = { direction: 'vertical', gap: 16 };
+
+/** Columns whose stored value is not words to show. */
+const wordless = new Set<ColumnType>(['image', 'link', 'reference']);
+
+/** Whether a column's values can give a prop of the component its value. */
+function fits(
+  component: Pick<Component, 'design'>,
+  prop: ComponentProp,
+  type: ColumnType,
+) {
+  if (prop.kind === 'text') {
+    return !wordless.has(type);
+  }
+
+  if (prop.kind === 'visibility') {
+    return type === 'boolean';
+  }
+
+  const users = component.design.nodes.filter(
+    (node) => node.bind?.link === prop.id,
+  );
+  const draws = users.some((node) => node.type === 'image');
+  const opens = users.some((node) => node.type !== 'image');
+
+  // An address can be a link field or plain text, such as a fixed value.
+  return (
+    (type === 'image' && (draws || !opens)) ||
+    ((type === 'link' || type === 'text') && (opens || !draws))
+  );
+}
+
+/** The columns that can give a prop its value. */
+export function fittingColumns(
+  component: Pick<Component, 'design'>,
+  prop: ComponentProp,
+  columns: readonly QueryColumn[],
+) {
+  return columns.filter((column) => fits(component, prop, column.type));
+}
+
+/**
+ * A column for each prop that has an obvious one: the fitting column of the
+ * same name, or for an image, link or yes or no, the only one that fits when
+ * no other prop could take it. Other props keep the copy's own value.
+ */
+export function matchedColumns(
+  component: Pick<Component, 'design' | 'props'>,
+  columns: readonly QueryColumn[],
+): ComponentFill['props'] {
+  const matched: ComponentFill['props'] = {};
+  const taken = new Set<string>();
+
+  for (const prop of component.props) {
+    const column = fittingColumns(component, prop, columns).find(
+      (item) => componentKey(item.name) === componentKey(prop.name),
+    );
+
+    if (column) {
+      matched[prop.id] = { column: column.key };
+      taken.add(column.key);
+    }
+  }
+
+  const left = component.props.filter(
+    (prop) => prop.kind !== 'text' && !matched[prop.id],
+  );
+
+  for (const prop of left) {
+    const [only, ...more] = fittingColumns(component, prop, columns).filter(
+      // Text is only an address when the builder says so.
+      (column) => !taken.has(column.key) && column.type !== 'text',
+    );
+    const contested = left.some(
+      (other) => other !== prop && only && fits(component, other, only.type),
+    );
+
+    if (only && more.length === 0 && !contested) {
+      matched[prop.id] = { column: only.key };
+    }
+  }
+
+  return matched;
+}
+
+function withCopy(
+  document: PageDocument,
+  id: string,
+  change: (copy: CopyNode) => CopyNode,
+): PageDocument {
+  return {
+    ...document,
+    nodes: document.nodes.map((node) =>
+      node.id === id && node.type === 'component' ? change(node) : node,
+    ),
+  };
+}
+
+function designRoot(component: Pick<Component, 'design'>) {
+  return component.design.nodes.find((node) => node.parentId === null)!;
+}
+
+/**
+ * A copy filled from a variable, with its props matched to the columns. One
+ * already filled from a list keeps its stack for another list, and returns
+ * to its main design's size for a single row.
+ */
+export function fillCopy(
+  document: PageDocument,
+  id: string,
+  component: Component,
+  { variable, columns, shape }: LinkableVariable,
+) {
+  const props = matchedColumns(component, columns);
+  const current = document.nodes.find((node) => node.id === id);
+  const list = current?.type === 'component' ? current.fill?.list : undefined;
+  const filled = withCopy(document, id, (copy) => ({
+    ...copy,
+    fill: { variable: variable.id, props, ...(list && { list }) },
+  }));
+
+  return setCopyList(
+    filled,
+    id,
+    component,
+    shape === 'list' ? (list ?? newList) : undefined,
+  );
+}
+
+/** A copy that shows its own values again. */
+export function unfillCopy(
+  document: PageDocument,
+  id: string,
+  component: Component,
+) {
+  return withCopy(
+    setCopyList(document, id, component, undefined),
+    id,
+    (copy) => {
+      const { fill: _, ...rest } = copy;
+
+      return rest;
+    },
+  );
+}
+
+/**
+ * Shows one copy per row in a stack, or without `list` only the first row.
+ * A stack grows with its rows, and one going across spans its parent's stack
+ * so its items wrap; a single copy returns to its main design's size.
+ */
+export function setCopyList(
+  document: PageDocument,
+  id: string,
+  component: Component,
+  list: ListFill | undefined,
+) {
+  const root = designRoot(component);
+
+  return withCopy(document, id, (copy) => {
+    if (!copy.fill) {
+      return copy;
+    }
+
+    const { list: previous, ...fill } = copy.fill;
+
+    if (!list) {
+      return {
+        ...copy,
+        fill,
+        ...(previous && { height: root.height }),
+        ...(previous?.direction === 'horizontal' && { width: root.width }),
+      };
+    }
+
+    const parent = document.nodes.find((node) => node.id === copy.parentId);
+    const flows =
+      !copy.position &&
+      parent?.type === 'rectangle' &&
+      parent.layout.direction !== 'free';
+    const turned = (previous?.direction ?? 'vertical') !== list.direction;
+    const across = flows ? { mode: 'fill' as const } : { mode: 'hug' as const };
+
+    return {
+      ...copy,
+      fill: { ...fill, list },
+      height: { mode: 'hug' },
+      ...(turned && {
+        width: list.direction === 'horizontal' ? across : root.width,
+      }),
+    };
+  });
+}
+
+/** Gives a prop its value from a column, or the copy's own without one. */
+export function setFilledProp(
+  document: PageDocument,
+  id: string,
+  prop: string,
+  column: ComponentFill['props'][string] | undefined,
+) {
+  return withCopy(document, id, (copy) => {
+    if (!copy.fill) {
+      return copy;
+    }
+
+    const { [prop]: _, ...others } = copy.fill.props;
+
+    return {
+      ...copy,
+      fill: {
+        ...copy.fill,
+        props: column ? { ...others, [prop]: column } : others,
+      },
+    };
+  });
+}

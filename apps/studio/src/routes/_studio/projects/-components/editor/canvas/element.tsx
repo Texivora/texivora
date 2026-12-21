@@ -5,6 +5,7 @@ import {
   nodeLoader,
   type PageDocument,
   type PageNode,
+  repeatedVariable,
 } from '@texivora/kernel';
 import {
   actionHref,
@@ -20,7 +21,6 @@ import { type CSSProperties, useMemo } from 'react';
 import { useComponents } from '../../../-hooks/components';
 import type { CanvasTool } from '../../../-utils/layers';
 import { clickTarget } from '../../../-utils/shapes';
-import { canRepeatList } from '../../../-utils/variable-list';
 import { useComponentDesign } from '../components/design';
 import { useExpandedPage } from './copies';
 import {
@@ -64,8 +64,8 @@ type CanvasElementProps = {
   editingId?: string | null;
   onEditDone?: ((node: PageNode, next: PageNode) => void) | undefined;
   /**
-   * Draws one of a list's later rows: inert, outside selection, and left
-   * out of the elements the canvas measures and drops onto.
+   * Draws inside a copy, or one of a list's later rows: outside selection,
+   * and left out of the elements the canvas measures and drops onto.
    */
   copy?: boolean;
 };
@@ -146,11 +146,8 @@ function CanvasShape({
   const empty = state?.kind === 'empty' && !state.designed;
   const text =
     shown.type === 'rectangle' || shown.type === 'text' ? shown.text : '';
-  const list =
-    node.type === 'rectangle' && canRepeatList(model, node)
-      ? node.links?.list
-      : undefined;
-  // In its Empty state, designed or not, a list shows its template once,
+  const list = repeatedVariable(node);
+  // In its Empty state, designed or not, a list shows its design once,
   // without a row's values, as when its query returns none.
   const emptied = list !== undefined && state?.kind === 'empty';
   const rows = useListRows(emptied ? undefined : list);
@@ -194,8 +191,10 @@ function CanvasShape({
     (props.selectedIds.includes(node.id) ||
       (props.selectedIds.length === 0 && selectedId === node.id));
   const placeholders = usePlaceholders();
-  // Chosen on its own, a text shows its linked values as chips to set up.
+  // Chosen on its own, a text shows its linked values as chips to set up. A
+  // copy's come from its fill, which is set in its action bar.
   const chips =
+    !sealed &&
     selected &&
     !copy &&
     !skeleton &&
@@ -223,6 +222,16 @@ function CanvasShape({
     node.type === 'rectangle' &&
     node.layout.direction !== 'free';
 
+  // While editing, a copy's contents are drawn but not there to choose.
+  const inside = sealed &&
+    !preview && {
+      copy: true,
+      preview: true,
+      interactive: false,
+      draft: null,
+      editingId: null,
+    };
+
   // Parts of a closed combined shape are not there to select.
   const hiddenPart = part && !entered && !selected;
 
@@ -231,7 +240,7 @@ function CanvasShape({
       ref={copy ? undefined : sourceRef}
       data-element-id={copy ? undefined : node.id}
       data-row-copy={copy ? '' : undefined}
-      inert={copy}
+      inert={copy && props.interactive === false}
       data-hidden-part={hiddenPart ? '' : undefined}
       data-element-type={sealed ? 'component' : node.type}
       data-element-state={state && state.id !== 'ready' ? state.id : undefined}
@@ -289,18 +298,18 @@ function CanvasShape({
         over && 'ring-2 ring-primary',
         // Elements without an action let clicks reach an ancestor's action.
         following &&
-          (node.action ? 'pointer-events-auto' : 'pointer-events-none'),
+          (shown.action ? 'pointer-events-auto' : 'pointer-events-none'),
       )}
     >
       {/* Painted beneath children so the deepest action under the pointer wins. */}
       {following &&
-        node.action &&
-        (node.action.type !== 'navigate' ? (
+        shown.action &&
+        (shown.action.type !== 'navigate' ? (
           <a
-            href={actionHref(node.action, sectionAnchors(model))}
+            href={actionHref(shown.action, sectionAnchors(model))}
             className='absolute inset-0 cursor-pointer'
             onClick={(event) => {
-              const action = node.action;
+              const action = shown.action;
 
               if (action?.type === 'scrollTo') {
                 // Section links scroll the canvas instead of changing the Studio URL.
@@ -325,7 +334,7 @@ function CanvasShape({
             onClick={(event) => {
               event.stopPropagation();
               props.onFollow?.(
-                node.action?.type === 'navigate' ? node.action.pageId : '',
+                shown.action?.type === 'navigate' ? shown.action.pageId : '',
               );
             }}
           />
@@ -369,53 +378,34 @@ function CanvasShape({
             </span>
           )}
           <CanvasLoading loading={loading}>
-            {emptied ? (
-              <CanvasRow variable={list.variable} index={-1}>
-                {children.map((child) => (
-                  <CanvasElement key={child.id} {...props} node={child} />
-                ))}
-              </CanvasRow>
-            ) : (
-              children.map((child) => (
-                <CanvasElement
-                  key={child.id}
-                  {...props}
-                  node={child}
-                  {...(sealed &&
-                    !preview && {
-                      copy: true,
-                      preview: true,
-                      interactive: false,
-                      draft: null,
-                      editingId: null,
-                    })}
-                />
-              ))
-            )}
-          </CanvasLoading>
-          {/* A list's contents are its first row; each later row is a copy. */}
-          {list &&
-            Array.from({ length: rows - 1 }, (_, offset) => (
-              <CanvasRow
-                // biome-ignore lint/suspicious/noArrayIndexKey: rows are drawn in order.
-                key={offset}
-                variable={list.variable}
-                index={offset + 1}
-              >
-                {children.map((child) => (
+            {list
+              ? Array.from({ length: rows }, (_, row) => (
+                  <CanvasRow
+                    // biome-ignore lint/suspicious/noArrayIndexKey: rows are drawn in order.
+                    key={row}
+                    variable={list}
+                    index={emptied ? -1 : row}
+                  >
+                    {children.map((child) => (
+                      <CanvasElement
+                        key={child.id}
+                        {...props}
+                        {...inside}
+                        {...(row > 0 && { copy: true })}
+                        node={child}
+                      />
+                    ))}
+                  </CanvasRow>
+                ))
+              : children.map((child) => (
                   <CanvasElement
                     key={child.id}
                     {...props}
+                    {...inside}
                     node={child}
-                    copy
-                    preview
-                    interactive={false}
-                    draft={null}
-                    editingId={null}
                   />
                 ))}
-              </CanvasRow>
-            ))}
+          </CanvasLoading>
           {spacing && <SpacingOverlay node={node} model={model} />}
           {line && (
             <div

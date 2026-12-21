@@ -196,6 +196,8 @@ type AutoPublishResult = Awaited<ReturnType<typeof savePage>>['autoPublish'];
 
 const conversionMessages: Record<PageConversionNote['kind'], string> = {
   droppedLink: 'Links to layers that no longer exist were removed.',
+  droppedList:
+    'Containers no longer repeat for a list. Make a component of their contents and fill it from the variable.',
   viewportLength: 'Sizes in vw or vh are now fixed pixels.',
   relativeSpacing: 'Percentage spacing is now fixed pixels.',
 };

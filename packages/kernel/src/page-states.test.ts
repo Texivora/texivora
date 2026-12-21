@@ -11,7 +11,9 @@ import {
   createPageDocument,
   currentPageDocument,
   type PageDocument,
+  type PageNode,
   pageDocument,
+  pageDocumentVersion,
 } from './pages';
 import {
   conditionTruth,
@@ -30,6 +32,20 @@ function checked(expression: unknown) {
   }
 
   return parsed.data;
+}
+
+/** A copy of a component filled from the list variable. */
+function listCopy(states: NonNullable<PageNode['states']>): PageNode {
+  return {
+    id: 'card',
+    parentId: 'root',
+    type: 'component',
+    component: '00000000-0000-4000-8000-0000000000c1',
+    width: { mode: 'fill' },
+    height: { mode: 'hug' },
+    states,
+    fill: { variable, props: {}, list: { direction: 'vertical', gap: 0 } },
+  };
 }
 
 function design(): PageDocument {
@@ -109,11 +125,7 @@ describe('page states', () => {
 
   it('finds loading before empty, and marks built-in states without a design', () => {
     const page = design();
-    page.nodes[1] = {
-      ...page.nodes[1]!,
-      states: [],
-      links: { list: { variable } },
-    } as PageDocument['nodes'][number];
+    page.nodes[1] = listCopy([]);
     const empty = new Map<string, StateData>([
       [
         variable,
@@ -159,11 +171,9 @@ describe('page states', () => {
       elementStateKinds(design(), design().nodes[1]!, () => 'one'),
     ).toEqual([]);
 
-    page.nodes[1] = {
-      ...page.nodes[1]!,
-      links: { list: { variable } },
-      states: [{ id: 'gone', kind: 'notFound', name: 'Not found' }],
-    } as PageDocument['nodes'][number];
+    page.nodes[1] = listCopy([
+      { id: 'gone', kind: 'notFound', name: 'Not found' },
+    ]);
     expect(elementStateKinds(page, page.nodes[1]!, () => 'list')).toEqual([
       'loading',
       'error',
@@ -247,7 +257,9 @@ describe('page states', () => {
     page.nodes[1] = { ...page.nodes[1]!, loader: { type: 'skeleton' } };
     expect(nodeLoader(page, page.nodes[2]!)).toEqual({ type: 'skeleton' });
     expect(currentPageDocument.safeParse(page).success).toBe(true);
-    expect(pageDocument.parse({ ...page, version: 11 }).version).toBe(13);
+    expect(pageDocument.parse({ ...page, version: 11 }).version).toBe(
+      pageDocumentVersion,
+    );
   });
 
   it('removes a state with its overrides and leaves no empty fields behind', () => {
@@ -357,7 +369,7 @@ describe('page states', () => {
     };
     expect(currentPageDocument.safeParse(duplicate).success).toBe(false);
     const old = { ...createPageDocument(), version: 10 };
-    expect(pageDocument.parse(old).version).toBe(13);
+    expect(pageDocument.parse(old).version).toBe(pageDocumentVersion);
   });
 
   it('keeps missing links as placeholders and gives error boundaries stable priority', () => {

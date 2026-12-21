@@ -1,6 +1,11 @@
 import { z } from 'zod';
+import type { ValueLink } from './page-links';
 import {
+  type ComponentFill,
   type CopyNode,
+  emptyLayout,
+  type FilledValues,
+  filledValues,
   type LinkValue,
   linkValue,
   type PageDocument,
@@ -326,15 +331,9 @@ export function applyProps(
 
       if (text !== undefined && 'text' in next) {
         const value = values.get(text);
-        const { links, ...rest } = next;
+        const { links: _, ...rest } = next;
 
-        const list = links && 'list' in links ? links.list : undefined;
-
-        next = {
-          ...rest,
-          text: typeof value === 'string' ? value : '',
-          ...(list && { links: { list } }),
-        } as PageNode;
+        next = { ...rest, text: typeof value === 'string' ? value : '' };
       }
 
       if (link !== undefined) {
@@ -363,22 +362,130 @@ export function applyProps(
 }
 
 /**
+ * A main design with the props a fill maps read from their columns: texts
+ * and images as linked values, and where elements go and whether they show
+ * as filled values.
+ */
+function linkProps(design: PageDocument, fill: ComponentFill): PageDocument {
+  function columnOf(prop: string | undefined): ValueLink | undefined {
+    const column = prop === undefined ? undefined : fill.props[prop];
+
+    return column && { variable: fill.variable, ...column };
+  }
+
+  return {
+    ...design,
+    nodes: design.nodes.map((node) => {
+      const text = columnOf(node.bind?.text);
+      const link = columnOf(node.bind?.link);
+      const visible = columnOf(node.bind?.visible);
+      let next = node;
+
+      if (text && 'text' in next) {
+        next = { ...next, links: { text: [text] } };
+      }
+
+      if (link && next.type === 'image') {
+        next = { ...next, links: { ...next.links, image: link } };
+      }
+
+      return withFilled(next, {
+        ...(link && next.type !== 'image' && { action: link }),
+        ...(visible && { visible }),
+        ...(visible && next.hidden && { hidden: true }),
+      });
+    }),
+  };
+}
+
+function withFilled(node: PageNode, added: FilledValues): PageNode {
+  const filled = { ...filledValues(node), ...added };
+
+  return Object.keys(filled).length > 0
+    ? Object.assign({ ...node }, { filled })
+    : node;
+}
+
+/**
+ * The main design's root as one item of a filled list: as wide as a
+ * vertical stack that has a width, and otherwise its own size.
+ */
+function listItem(
+  root: PageNode,
+  copy: CopyNode,
+  direction: 'vertical' | 'horizontal',
+): PageNode {
+  const item = { ...root, parentId: copy.id };
+
+  if (direction === 'horizontal' || copy.width.mode === 'hug') {
+    return item;
+  }
+
+  return {
+    ...item,
+    width: { mode: 'fill' },
+    overrides:
+      item.overrides &&
+      Object.fromEntries(
+        Object.entries(item.overrides).map(([size, change]) => {
+          const { width: _, ...kept } = change ?? {};
+
+          return [size, kept];
+        }),
+      ),
+  };
+}
+
+/**
+ * The stack a copy filled from a list is drawn as. It takes the copy's
+ * size, place, look and states; each row's item has the main design's own.
+ */
+function listBox(
+  copy: CopyNode,
+  item: Component,
+  list: NonNullable<ComponentFill['list']>,
+): PageNode {
+  const { component: _, props: __, fill: ___, ...own } = copy;
+
+  return {
+    ...own,
+    type: 'rectangle',
+    name: copy.name ?? item.name,
+    text: '',
+    appearance: { fill: 'transparent', ...copy.appearance },
+    layout: {
+      ...emptyLayout,
+      direction: list.direction,
+      gap: list.gap,
+      align: list.direction === 'vertical' ? 'stretch' : 'start',
+      wrap: list.direction === 'horizontal',
+    },
+  };
+}
+
+/**
  * A copy as the rectangle that shows it, and the elements of its main
- * design inside it, with IDs of their own on the page.
+ * design inside it, with IDs of their own on the page. A copy filled from a
+ * list is a stack holding its main design once, which repeats for each row.
  */
 export function expandCopy(
   copy: CopyNode,
   item: Component,
 ): { box: PageNode; nodes: PageNode[] } {
-  const design = applyProps(item, copyValues(item, copy));
+  const own = applyProps(item, copyValues(item, copy));
+  const design = copy.fill ? linkProps(own, copy.fill) : own;
+  const list = copy.fill?.list;
   const root = design.nodes.find((node) => node.parentId === null)!;
   const prefix = `${copy.id}-`;
 
   function inner(id: string) {
-    return id === root.id ? copy.id : `${prefix}${id}`;
+    return id === root.id && !list ? copy.id : `${prefix}${id}`;
   }
 
-  function moved(node: PageNode): PageNode {
+  function moved(stored: PageNode): PageNode {
+    // Bindings name this component's props, so they end with its design.
+    const { bind: _, ...node } = stored;
+
     return {
       ...node,
       id: inner(node.id),
@@ -408,10 +515,24 @@ export function expandCopy(
       ...(node.action?.type === 'scrollTo' && {
         action: { type: 'scrollTo', nodeId: inner(node.action.nodeId) },
       }),
-    };
+    } as PageNode;
   }
 
   const shownRoot = moved(root);
+  const inside = design.nodes
+    .filter((node) => node.parentId !== null)
+    .map((node) => moved(node));
+  const from = copy.fill && {
+    from: { variable: copy.fill.variable, list: list !== undefined },
+  };
+
+  if (list) {
+    return {
+      box: withFilled(listBox(copy, item, list), { ...from }),
+      nodes: [listItem(shownRoot, copy, list.direction), ...inside],
+    };
+  }
+
   const box = {
     ...shownRoot,
     parentId: copy.parentId,
@@ -434,10 +555,8 @@ export function expandCopy(
   } as PageNode;
 
   return {
-    box,
-    nodes: design.nodes
-      .filter((node) => node.parentId !== null)
-      .map((node) => moved(node)),
+    box: withFilled(box, { ...filledValues(copy), ...from }),
+    nodes: inside,
   };
 }
 
@@ -510,21 +629,9 @@ export function expandCopies(
 
 /** An empty box in a copy's place, for a component that is gone. */
 function emptyBox(copy: CopyNode): PageNode {
-  const { component: _, props: __, ...rest } = copy;
+  const { component: _, props: __, fill: ___, ...rest } = copy;
 
-  return {
-    ...rest,
-    type: 'rectangle',
-    text: '',
-    layout: {
-      direction: 'free',
-      gap: 0,
-      padding: { top: 0, right: 0, bottom: 0, left: 0 },
-      align: 'start',
-      justify: 'start',
-      wrap: false,
-    },
-  };
+  return { ...rest, type: 'rectangle', text: '', layout: emptyLayout };
 }
 
 /** The element and everything inside it. */

@@ -89,7 +89,7 @@ Each step is one pull request in the stack:
    - The components document, scopes, and authorization and audit.
    - Making a component and editing its main design.
    - Props and their bindings, and placing copies.
-5. **Filling components from variables.** Fill from, prop-to-column matching, lists of copies, nested fills, and list links removed.
+5. **Filling components from variables.** Done. Fill from, prop-to-column matching, lists of copies, nested fills, and list links removed.
 6. **Variants and slots.** Variant props with their designed options, choice fields filling them, and slots filled per copy.
 7. **The rest of the page data plan's step 6.** Required variables, and each app's Not found and Error pages served by published sites for unknown addresses.
 

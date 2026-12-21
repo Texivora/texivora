@@ -135,7 +135,7 @@ test('a scoped variable links text, formats its value, and keeps the placeholder
   ).toBeVisible();
 });
 
-test('a list variable creates editable template content and follows its query beside the page', async ({
+test('a component filled from a list shows one copy per item and follows its query beside the page', async ({
   page,
 }) => {
   test.setTimeout(180000);
@@ -176,30 +176,62 @@ test('a list variable creates editable template content and follows its query be
     .click();
   await expect(dialog).toHaveCount(0);
   const canvas = page.getByLabel('Page canvas', { exact: true });
-  // Variables are not dragged onto the canvas; a container repeats for one.
-  await placeElement(page, 'Rectangle', 40, 40, 400, 320);
+  // A text becomes a component with a prop for its words.
+  await placeElement(page, 'Text', 60, 60, 200, 40);
   const actions = page.getByRole('toolbar', {
     name: 'Element actions',
     exact: true,
   });
   await actions
-    .getByRole('combobox', { name: 'Repeat contents for', exact: true })
+    .getByRole('button', { name: 'Make component', exact: true })
+    .click();
+  await actions
+    .getByRole('link', { name: 'Edit component', exact: true })
+    .click();
+  await expect(
+    page.getByRole('button', { name: 'Save component', exact: true }),
+  ).toBeVisible();
+  await canvas.locator('[data-element-type="text"]').click();
+  await actions.getByRole('button', { name: 'Props', exact: true }).click();
+  const props = page.getByRole('dialog', { name: 'Props', exact: true });
+  await props
+    .getByRole('button', { name: 'Create a prop', exact: true })
+    .click();
+  await props
+    .getByRole('textbox', { name: 'New prop name', exact: true })
+    .fill('Title');
+  await props.getByRole('button', { name: 'Add prop', exact: true }).click();
+  await props.getByRole('button', { name: 'Use on selected element' }).click();
+  await page.keyboard.press('Escape');
+  await page
+    .getByRole('button', { name: 'Save component', exact: true })
+    .click();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await page.getByRole('link', { name: 'Page', exact: true }).click();
+  // Filled from the list, its copy shows one of itself per post, with the
+  // prop matched to the column of the same name.
+  await canvas.locator('[data-element-type="component"]').click();
+  await actions.getByRole('button', { name: 'Fill from', exact: true }).click();
+  const fill = page.getByRole('dialog', { name: 'Fill from', exact: true });
+  await fill
+    .getByRole('combobox', { name: 'Fill from variable', exact: true })
     .click();
   await page.getByRole('option', { name: 'All posts', exact: true }).click();
-  await placeElement(page, 'Text', 60, 60, 200, 40);
-  await canvas
-    .locator('[data-element-type="text"]:not([data-row-copy] *)')
-    .first()
-    .dblclick();
-  await page.keyboard.press('Delete');
-  await actions
-    .getByRole('button', { name: 'Insert value', exact: true })
-    .click();
-  await page.getByRole('option', { name: 'Title', exact: true }).click();
+  await expect(
+    fill.getByRole('combobox', { name: 'Title from', exact: true }),
+  ).toContainText('Title');
   await expect(canvas.getByText('Title 1', { exact: true })).toBeVisible();
   await expect(canvas.getByText('Title 2', { exact: true })).toBeVisible();
   await expect(canvas.getByText('Title 3', { exact: true })).toBeVisible();
-  expect(await canvas.locator('[data-row-copy]').count()).toBeGreaterThan(0);
+  await fill
+    .getByRole('switch', { name: 'One copy per item', exact: true })
+    .click();
+  await expect(canvas.getByText('Title 2', { exact: true })).toHaveCount(0);
+  await fill
+    .getByRole('switch', { name: 'One copy per item', exact: true })
+    .click();
+  await expect(canvas.getByText('Title 2', { exact: true })).toBeVisible();
+  await page.keyboard.press('Escape');
   await page.getByRole('button', { name: 'Save page', exact: true }).click();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await dismissPublishOffer(page);
@@ -287,7 +319,7 @@ test('a list variable creates editable template content and follows its query be
   await writeSql(sql, "SELECT * FROM posts WHERE Title = 'Missing'");
   await expect(query.getByRole('alert')).toHaveCount(0);
   await expect(preview.getByText('Title 2', { exact: true })).toHaveCount(0);
-  await expect(preview.locator('[data-row-copy]')).toHaveCount(0);
+  await expect(preview.locator('[data-empty-message]')).toBeVisible();
   // Manual Apply followed by Discard must forget both local and applied edits.
   await query.getByRole('button', { name: 'Discard', exact: true }).click();
   await expect(preview.getByText('Title 3', { exact: true })).toBeVisible();
