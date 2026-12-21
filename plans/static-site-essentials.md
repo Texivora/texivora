@@ -7,14 +7,15 @@ What Studio still needs before someone can build, publish and host a complete st
 | A static site needs                                | Today                                                                         | Step |
 | -------------------------------------------------- | ----------------------------------------------------------------------------- | ---- |
 | Lists of cards from a collection                   | A component can be filled from a variable                                     | Done |
+| Showing a collection without queries or components | A list needs a query, a component with props and a fill                       | 2    |
 | Real content on published pages                    | Variables, links, states and lists show published live items and follow them  | Done |
-| A page for each item, such as a post               | A page that reads its address shows its own content                           | 2    |
-| A column that stays in view while the rest scrolls | An element flows or is placed freely                                          | 3    |
-| An existing brand's colors and type                | Tokens are entered one by one in the theme editor                             | 4    |
-| Icons                                              | Only the loading indicator has icons, and the asset library refuses SVG files | 5    |
-| A link inside a sentence                           | A whole text element links, not some of its words                             | 6    |
-| Cards that change on hover                         | No hover design                                                               | 6    |
-| The owner's own domain                             | Sites are served on `*.texivora.app`                                          | 7    |
+| A page for each item, such as a post               | A page that reads its address shows its own content                           | 3    |
+| A column that stays in view while the rest scrolls | An element flows or is placed freely                                          | 4    |
+| An existing brand's colors and type                | Tokens are entered one by one in the theme editor                             | 5    |
+| Icons                                              | Only the loading indicator has icons, and the asset library refuses SVG files | 6    |
+| A link inside a sentence                           | A whole text element links, not some of its words                             | 7    |
+| Cards that change on hover                         | No hover design                                                               | 7    |
+| The owner's own domain                             | Sites are served on `*.texivora.app`                                          | 8    |
 
 A light and dark switch and tooltips need script on published pages, which they do not run. They wait. Until then a theme can follow the visitor's setting, and icons get an accessible name.
 
@@ -23,21 +24,41 @@ A light and dark switch and tooltips need script on published pages, which they 
 Each step is one or more stacked pull requests, each with tests, docs and a changeset.
 
 1. **Fill a component from a variable.** Done. Step 5 of the [components plan](components.md): **Fill from**, matching props to columns, and one copy per row.
-2. **Publish real data.** Step 7 of the [page data plan](page-data.md), starting with variables, links and filled components rendered from published live items, and rendered again when those change. That first part is done. Pages with path parameters, per-request loading and listing the releases that read a field before its values are erased follow. Development samples must never reach a published page.
-3. **Sticky elements.**
-4. **Theme import** from a file and from a website address.
-5. **Icon packs**, the first installable plugins.
-6. **Links inside text and hover designs.**
-7. **Custom domains.**
-8. **Themes through an agent (MCP).**
+2. **Show a collection on a page,** below. Variables, links and filled components already publish from live items, and follow them when they change.
+3. **Publish real data,** the rest of step 7 of the [page data plan](page-data.md): pages with path parameters, per-request loading and listing the releases that read a field before its values are erased. Development samples must never reach a published page.
+4. **Sticky elements.**
+5. **Theme import** from a file and from a website address.
+6. **Icon packs**, the first installable plugins.
+7. **Links inside text and hover designs.**
+8. **Custom domains.**
+9. **Themes through an agent (MCP).**
 
-Steps 3 to 6 do not depend on each other. Step 8 uses step 4's import and validation. Building a static site does not need it, so it can move up without changing the rest.
+Step 3's page for each item uses step 2's fields. Steps 4 to 7 do not depend on each other. Step 9 uses step 5's import and validation. Building a static site does not need it, so it can move up without changing the rest.
+
+## Show a collection on a page
+
+Showing a collection must take no knowledge of queries, components or props. The rule is one sentence: **drag a field where you want it to show.**
+
+1. **Add it.** **Insert → Collection**, or dragging a collection from the Data section of the sidebar, puts a list of its items on the page. Its first item shows the collection's title field and image field, if it has them, so it is never empty.
+2. **Choose what each item shows.** With the list selected, the panel shows the collection's fields as chips. Dropping a chip on the canvas inside an item adds it as an element: text for text, numbers and dates, an image for an image, a button for a link. Dropping it into a text, a button's label or an image puts it where it lands. A text can hold several fields with words around them, so "By `Author` on `Date`" is one text.
+3. **Choose how.** A field is part of an ordinary element, styled like any other. Clicking a field's chip in a text chooses how it reads, such as a date's format. Backspace removes it whole; a field cannot be half deleted or misspelled.
+4. **Choose where.** Everything inside the first item can be moved, grouped and mixed with elements of its own, and every item follows. An item is whatever is built in it, from one line of text to a whole section. A copy of a component is one more element it can hold.
+5. **Choose which items.** The panel sorts them, filters them with plain conditions such as "Featured is on", and limits how many show, without SQL. It writes an ordinary query that the Data page can open and change. A query written by hand can be shown the same way.
+6. **Lay the list out** as a stack, a row or a grid, with a gap and, for a grid, a number of columns. It has the Empty, Loading and Error states lists already have.
+
+Inside text, **+ Field** and typing `/` open the same chips as dragging does. The canvas shows real values while editing, never codes. Fields outside any list read the first item, as linked values do now.
+
+Underneath, a list is a container that repeats its first child for each row, with links to columns. Expanding it gives the stack filled copies already become, so drawing, publishing and following live data stay one path. The query a list writes is a variable like any other, named after its collection and scoped to the page. It is a new optional field of the next page document version; older pages read unchanged.
+
+Containers repeating their contents was removed in version 14 because choosing a variable for a container and then linking rows was hard to follow. The difference here is that the list is made from the collection, with its first item already built, and fields are dragged rather than picked from a variable's columns.
+
+This is one PR per part: the list element and its expansion, then the Insert and Data entries with the panel, then dragging fields and fields inside text.
 
 ## Sticky elements
 
 An element can **stay in view** while its container scrolls past, at a set distance from the top.
 
-- It is a third placement beside flowing and free: `{ mode: 'sticky', top }`. The element keeps its place in the stack, so nothing around it moves. This is document version 15; version 14 pages read unchanged.
+- It is a third placement beside flowing and free: `{ mode: 'sticky', top }`. The element keeps its place in the stack, so nothing around it moves. This is a new page document version; older pages read unchanged.
 - Placement can already differ by size class, so an element can stick on desktops and flow on phones. A size class also needs a way to return to flowing, which overrides cannot say today.
 - In a row, an element as tall as the row has no room to move. A sticky element therefore hugs its content and aligns to the row's start.
 - An element taller than the window would hide its own end. It is limited to the window's height and scrolls inside.
@@ -90,6 +111,7 @@ Pages, components and collections can be added to the same server later.
 
 ## Done when
 
+- A browser journey adds a collection to a page, puts two of its fields in one text and one on its own, publishes it, and finds every item's values on the published page.
 - A browser journey builds a page with a sticky column and cards filled from a collection, publishes it, and finds the real content on the published page.
 - Publishing a changed item updates its card without touching the page.
 - The sticky column stays in view on a desktop and flows on a phone.
