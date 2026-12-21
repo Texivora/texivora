@@ -55,6 +55,7 @@ function nodeLinks(node: PageNode): Pick<ValueLink, 'variable' | 'column'>[] {
     ...text.flatMap((part) => (typeof part === 'string' ? [] : [part])),
     links && 'image' in links ? links.image : undefined,
     links && 'alt' in links ? links.alt : undefined,
+    node.type === 'rectangle' ? node.links?.action : undefined,
     filled?.action,
     filled?.visible,
   ];

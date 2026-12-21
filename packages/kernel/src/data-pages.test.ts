@@ -169,6 +169,41 @@ describe('pages drawn with data', () => {
     expect(currentPageDocument.safeParse(drawn.document).success).toBe(true);
   });
 
+  it('opens the link of each row from a button in a list', () => {
+    const document = page(
+      {
+        id: 'posts',
+        parentId: 'root',
+        type: 'rectangle',
+        text: '',
+        layout: emptyLayout,
+        ...hug,
+        list: { variable: posts },
+      },
+      {
+        id: 'button',
+        parentId: 'posts',
+        type: 'rectangle',
+        text: 'Read',
+        layout: emptyLayout,
+        ...hug,
+        links: { action: { variable: posts, column: 'title' } },
+      },
+    );
+    const drawn = dataPage(
+      document,
+      rows(['https://example.com/one', true], ['not a link', false]),
+    );
+    const buttons = drawn.document.nodes.filter(
+      (node) => node.type === 'rectangle' && node.text === 'Read',
+    );
+
+    expect(buttons.map((node) => node.action)).toEqual([
+      { type: 'openUrl', url: 'https://example.com/one' },
+      undefined,
+    ]);
+  });
+
   it('keeps links to a section inside their own row', () => {
     const { document } = dataPage(cards(), rows(['One', true], ['Two', true]));
     const titles = document.nodes.filter(

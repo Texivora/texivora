@@ -50,6 +50,7 @@ export function linkedVariables(links: {
   text?: TextTemplate | undefined;
   image?: ValueLink | undefined;
   alt?: ValueLink | undefined;
+  action?: ValueLink | undefined;
 }) {
   const values = [
     ...(links.text ?? []).flatMap((part) =>
@@ -57,6 +58,7 @@ export function linkedVariables(links: {
     ),
     links.image,
     links.alt,
+    links.action,
   ];
 
   return [

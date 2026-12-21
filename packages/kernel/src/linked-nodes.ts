@@ -90,7 +90,9 @@ export function linkedNode(node: PageNode, read: ReadLink): PageNode {
   }
 
   const filled = filledValues(node);
-  const target = filled?.action && read(filled.action);
+  const ownAction = node.type === 'rectangle' ? node.links?.action : undefined;
+  const actionLink = filled?.action ?? ownAction;
+  const target = actionLink && read(actionLink);
   const visible = filled?.visible && read(filled.visible);
 
   if (target) {

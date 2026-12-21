@@ -331,8 +331,14 @@ export const pageNode = z.discriminatedUnion('type', [
       isGroup: z.boolean().optional(),
       /** Makes a group a combined shape: one outline from its shapes. */
       operation: shapeOperation.optional(),
-      /** Text of its own words and values, shown instead of `text`. */
-      links: z.object({ text: textTemplate.optional() }).strict().optional(),
+      /**
+       * Text of its own words and values, shown instead of `text`, and a
+       * link field's value that it opens when pressed, over `action`.
+       */
+      links: z
+        .object({ text: textTemplate.optional(), action: valueLink.optional() })
+        .strict()
+        .optional(),
       /**
        * Shows its contents once for each row of a variable, such as the
        * items of a collection. Values inside read their own row.
@@ -401,8 +407,8 @@ export const pageDocumentVersion = 16;
  * variables, version 11 element states, version 12 loaders, version 13
  * component copies and prop bindings, version 14 fills, which replace
  * containers that repeated for a list, version 15 lists shown from a
- * collection and version 16 grids and images that come only from their
- * data. Version 4 to 15 pages read unchanged
+ * collection and version 16 grids, images that come only from their
+ * data and buttons that open a link field. Version 4 to 15 pages read unchanged
  * apart from version 13's lists.
  */
 export const currentPageDocument = z
