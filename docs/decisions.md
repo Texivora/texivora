@@ -1,5 +1,11 @@
 # Decision register
 
+## 2026-12-21 — The commit hook checks what the commit affects
+
+The commit hook ran every package's checks and every browser test on every commit, so a commit of only plans took as long as one that changed the editor. It now passes the staged files to `resolveAffected`, which CI uses to choose what a pull request affects, and runs the same commands for that selection. Docs, plans and changesets run only the script tests and the formatting check. Each commit is checked against the whole tree, so what earlier commits on a branch affected was already checked when they were made. The hook still runs browser tests for a stacked branch, which CI skips until it targets main.
+
+Only the tests a change affects run, in the hook and in CI. Unit and integration tests run when they import a changed file, through Vitest's `--changed`, which follows the import graph across packages; a changed migration, stylesheet, manifest, config or root file is not imported by tests, so it runs every test of the affected packages. Browser specs cannot be traced through imports, because they drive the app in a browser, so `tests/e2e/coverage.mjs` lists the source files a spec covers. A changed file runs every spec that claims it, and a file that no spec of its own app claims runs that app's whole browser suite, so a missing entry costs time and never coverage. A changed spec runs alone. The website's spec claims Studio's sign-in page, which it opens, instead of running with every Studio change. A browser run in the hook reuses an app's build only when that commit's checks built it, so a commit that changes only a browser test builds the apps again rather than testing another branch's build. A commit of only deletions, which lint-staged skips, runs the same check directly.
+
 ## 2026-12-21 — Plans say where to continue
 
 `plans/README.md` lists every plan with where it stands and names the next pull request under **Continue here**, so an agent with no other context can pick up the work. Each plan keeps a Status section, and every pull request that finishes a step updates both. Work that a plan described but moved elsewhere, such as the Not found pages moving from the components plan to step 3 of the static site essentials plan, is recorded where it moved, so no step is left orphaned.

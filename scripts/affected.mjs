@@ -1,6 +1,9 @@
 // Prints, as GitHub Actions outputs, what a change affects:
 //   packages  packages to check (changed ones and the packages that depend on them)
 //   e2e       browser projects to run together on one machine
+//   specs     browser spec files to run, chosen file by file (see selectSpecs)
+//   since     the commit unit and integration tests compare with to run only
+//             the tests that import a changed file; empty runs them all
 //   deploy    apps to deploy
 // BASE_SHA scopes PR validation; otherwise validated/main is the baseline.
 // Browser tests run once per change: a PR stacked on another branch skips them
@@ -10,8 +13,10 @@
 // `affected.mjs pending <from> <to>` prints the apps a version PR will redeploy.
 import { execFileSync } from 'node:child_process';
 import { existsSync, readdirSync, readFileSync } from 'node:fs';
+import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
+import { coverage } from '../tests/e2e/coverage.mjs';
 
 const apps = ['studio', 'website'];
 // Deployed in this order: Studio applies migrations first, and the website
@@ -19,7 +24,7 @@ const apps = ['studio', 'website'];
 const deployable = ['studio', 'sites', 'website'];
 const validatedRef = 'refs/tags/validated/main';
 
-function readWorkspace() {
+export function readWorkspace() {
   const directories = ['apps', 'packages', 'plugins']
     .filter((root) => existsSync(root))
     .flatMap((root) => readdirSync(root).map((name) => `${root}/${name}`));
@@ -66,10 +71,7 @@ export function resolveAffected(files, workspace) {
     const owner = workspace.find(({ directory }) =>
       file.startsWith(`${directory}/`),
     );
-    const isInert =
-      /^\.changeset\/|\.md$|^docs\/|^\.github\/workflows\/(?!ci\.yml$)|^\.agents\/|^\.claude\/|^\.vscode\/|^(jfdevelops|biome)\.json$|^eslint\.config\.js$|^\.env\.example$|^\.gitignore$/.test(
-        file,
-      );
+    const isInert = inertFile.test(file);
 
     if (isInert) {
       continue;
@@ -116,6 +118,104 @@ export function resolveAffected(files, workspace) {
     e2e: apps.filter((app) => e2e.has(app)),
     deploy: deployable.filter((app) => shipped.has(`@texivora/${app}`)),
   };
+}
+
+const inertFile =
+  /^\.changeset\/|\.md$|^docs\/|^\.github\/workflows\/(?!ci\.yml$)|^\.agents\/|^\.claude\/|^\.vscode\/|^(jfdevelops|biome)\.json$|^eslint\.config\.js$|^\.env\.example$|^\.gitignore$/;
+
+/**
+ * Whether unit and integration tests can be chosen from their imports: every
+ * changed file that matters is a script module inside a package, which a
+ * test's import graph can reach. Migrations, styles, manifests and root files
+ * are read in other ways, so any of them runs every test.
+ */
+export function runsRelatedTests(files, workspace) {
+  return (
+    files !== undefined &&
+    files.every(
+      (file) =>
+        inertFile.test(file) ||
+        /^tests\/e2e\//.test(file) ||
+        (/\.[cm]?[jt]sx?$/.test(file) &&
+          !/(^|\/)(vite|vitest)\.[^/]*config\.ts$/.test(file) &&
+          workspace.some(({ directory }) => file.startsWith(`${directory}/`))),
+    )
+  );
+}
+
+/** The spec files of each browser project, as playwright.config.ts splits them. */
+export function readSuites() {
+  const specs = readdirSync('tests/e2e')
+    .filter((file) => file.endsWith('.spec.ts'))
+    .sort();
+
+  return {
+    studio: specs.filter((spec) => spec !== 'website.spec.ts'),
+    website: specs.filter((spec) => spec === 'website.spec.ts'),
+  };
+}
+
+/**
+ * The browser specs a change needs, file by file. A spec file runs when it
+ * changes. A source file runs every spec that claims it in coverage.mjs; when
+ * no spec of the app it affects claims it, that app's whole suite runs. Unit
+ * tests never run browser specs.
+ */
+export function selectSpecs(files, workspace, suites, claims = coverage) {
+  const selected = new Set();
+  const appOf = (spec) =>
+    Object.keys(suites).find((app) => suites[app].includes(spec));
+
+  for (const file of files ?? ['unknown']) {
+    const spec = /^tests\/e2e\/([^/]+\.spec\.ts)$/.exec(file)?.[1];
+
+    if (spec) {
+      if (appOf(spec)) {
+        selected.add(spec);
+      }
+
+      continue;
+    }
+
+    if (
+      workspace.some(({ directory }) => file.startsWith(`${directory}/`)) &&
+      /\/tests?\/|\.test\.[cm]?[jt]sx?$|\/vitest\.[^/]*config\.ts$/.test(file)
+    ) {
+      continue;
+    }
+
+    const apps = /^tests\/e2e\//.test(file)
+      ? Object.keys(suites)
+      : resolveAffected([file], workspace).e2e;
+    const claimed = Object.keys(claims).filter((candidate) =>
+      claims[candidate].some((pattern) => path.matchesGlob(file, pattern)),
+    );
+
+    for (const candidate of claimed) {
+      if (appOf(candidate)) {
+        selected.add(candidate);
+      }
+    }
+
+    for (const app of apps) {
+      if (!claimed.some((candidate) => appOf(candidate) === app)) {
+        for (const candidate of suites[app]) {
+          selected.add(candidate);
+        }
+      }
+    }
+  }
+
+  return Object.values(suites)
+    .flat()
+    .filter((spec) => selected.has(spec));
+}
+
+/** The apps whose browser projects hold the chosen specs. */
+export function specApps(specs, suites) {
+  return Object.keys(suites).filter((app) =>
+    suites[app].some((spec) => specs.includes(spec)),
+  );
 }
 
 /** A PR stacked on another PR runs browser tests once it targets main. */
@@ -262,6 +362,18 @@ function mergeAlreadyTested(needed) {
   return reusesTestedMerge(merge);
 }
 
+// Where a branch left its base; empty when it cannot be read, so every test runs.
+function readMergeBase(base) {
+  try {
+    return execFileSync('git', ['merge-base', base, 'HEAD'], {
+      encoding: 'utf8',
+      stdio: ['ignore', 'pipe', 'ignore'],
+    }).trim();
+  } catch {
+    return '';
+  }
+}
+
 // Undefined means the base cannot be compared, so everything is affected.
 function readChangedFiles(base, separator, head = 'HEAD') {
   if (!base || /^0+$/.test(base)) {
@@ -304,6 +416,10 @@ function main() {
   const files = readChangedFiles(base, separator);
   const validatedFiles = readChangedFiles(validatedRef, '..');
   const result = resolveAffected(files, workspace);
+  const suites = readSuites();
+  result.specs = selectSpecs(files, workspace, suites);
+  result.e2e = specApps(result.specs, suites);
+  result.since = runsRelatedTests(files, workspace) ? readMergeBase(base) : '';
   const releaseOnly = isReleaseMetadataOnly(
     validatedFiles,
     workspace,
@@ -324,11 +440,13 @@ function main() {
   ) {
     result.packages = [];
     result.e2e = [];
+    result.specs = [];
   }
 
   if (isStackedLayer(process.env.PR_BASE_REF)) {
     console.error('Stacked PR: browser tests run once it targets main.');
     result.e2e = [];
+    result.specs = [];
   } else if (
     process.env.GITHUB_EVENT_NAME === 'push' &&
     result.e2e.length > 0 &&
@@ -336,6 +454,7 @@ function main() {
   ) {
     console.error('The merged PR head already passed browser tests.');
     result.e2e = [];
+    result.specs = [];
   }
 
   // Deployment retries use their own baselines, independently of validation.

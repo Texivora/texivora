@@ -6,6 +6,7 @@ import {
   browserCommand,
   checkCommands,
   commitCommands,
+  commitEnvironment,
   policyCommands,
   runCommands,
 } from './ci.mjs';
@@ -256,21 +257,74 @@ test('pre-commit requires formatting and the complete local validation gate', ()
     hook,
     /--config scripts\/commit-tasks\.mjs --concurrent false --hide-all/,
   );
-  assert.doesNotMatch(hook, /\npnpm check:commit/);
+  // Validation runs inside lint-staged, except for a commit of only
+  // deletions, which lint-staged skips.
+  assert.match(
+    hook,
+    /git diff --cached --quiet --diff-filter=ACMR; then\n.*\n  pnpm check:commit\nelse\n  pnpm exec lint-staged/,
+  );
   assert.equal(
     manifest.scripts['check:commit'],
     'node scripts/check-browser.mjs && node scripts/ci.mjs commit',
   );
 });
 
-test('the commit hook runs every command CI does', () => {
+test('the commit hook runs the commands CI does for what it affects', () => {
   const names = projects.map(({ name }) => name);
-  const commands = commitCommands(projects);
 
-  assert.deepEqual(commands, [
+  assert.deepEqual(
+    commitCommands(projects, {
+      packages: names,
+      e2e: ['studio', 'website'],
+    }),
+    [
+      ...policyCommands,
+      ...checkCommands(names, projects),
+      browserCommand(['studio', 'website']),
+    ],
+  );
+  // A browser run reuses only builds this commit's checks made.
+  assert.equal(
+    commitEnvironment({ packages: names, e2e: ['studio'] }).BROWSER_REUSE_BUILD,
+    'true',
+  );
+  assert.equal(
+    commitEnvironment({ packages: [], e2e: ['website'] }).BROWSER_REUSE_BUILD,
+    'false',
+  );
+  // Only modules changed: tests run when they import one, and the browser
+  // runs the chosen specs by path.
+  const related = commitCommands(projects, {
+    packages: names,
+    e2e: ['studio'],
+    specs: ['editor.spec.ts'],
+    related: true,
+  });
+  assert.deepEqual(related, [
     ...policyCommands,
-    ...checkCommands(names, projects),
-    browserCommand(['studio', 'website']),
+    ...checkCommands(names, projects, 'staged'),
+    browserCommand(['studio'], ['editor.spec.ts']),
+  ]);
+  assert.ok(
+    related.some(
+      (command) =>
+        command.includes('test') &&
+        command.at(-2) === '--changed' &&
+        command.at(-1) === '--passWithNoTests',
+    ),
+  );
+  assert.deepEqual(browserCommand(['studio'], ['editor.spec.ts']).slice(0, 2), [
+    'test:e2e',
+    'tests/e2e/editor.spec.ts',
+  ]);
+  assert.ok(
+    checkCommands(names, projects, 'abc123').some((command) =>
+      command.join(' ').includes('--changed abc123'),
+    ),
+  );
+  // Docs alone run only the repository's own checks.
+  assert.deepEqual(commitCommands(projects, { packages: [], e2e: [] }), [
+    ...policyCommands,
   ]);
   // A check added to the workflow itself would be missing from the hook.
   assert.deepEqual(

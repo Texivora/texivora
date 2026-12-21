@@ -1,23 +1,58 @@
-import { spawnSync } from 'node:child_process';
+import { execFileSync, spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
+import {
+  readSuites,
+  readWorkspace,
+  resolveAffected,
+  runsRelatedTests,
+  selectSpecs,
+  specApps,
+} from './affected.mjs';
 import { readProjects } from './tag-releases.mjs';
 
 /** Checks of the repository itself, before any package's. */
 export const policyCommands = [['test:scripts'], ['format:check']];
 
 /**
- * What the commit hook runs: everything CI may run, with the same commands,
- * for every package rather than only the affected ones.
+ * What the commit hook runs: the commands CI runs for what the commit
+ * affects, chosen by the same rules. Browser tests run here even for a
+ * stacked PR, whose CI run skips them until it targets main.
  */
-export function commitCommands(projects) {
+export function commitCommands(projects, affected) {
   return [
     ...policyCommands,
     ...checkCommands(
-      projects.map(({ name }) => name),
+      affected.packages,
       projects,
+      affected.related ? 'staged' : undefined,
     ),
-    browserCommand(['studio', 'website']),
+    ...(affected.e2e.length
+      ? [browserCommand(affected.e2e, affected.specs)]
+      : []),
   ];
+}
+
+/**
+ * The hook's environment. A browser run reuses an app's build only when this
+ * commit's checks built it; otherwise the build could be another branch's.
+ */
+export function commitEnvironment(affected) {
+  const built = affected.e2e.every((app) =>
+    affected.packages.includes(`@texivora/${app}`),
+  );
+
+  return { ...ciEnvironment, BROWSER_REUSE_BUILD: built ? 'true' : 'false' };
+}
+
+/** Every path the commit adds, changes or removes, both sides of a rename. */
+function readStagedFiles() {
+  return execFileSync(
+    'git',
+    ['diff', '--cached', '--name-only', '--no-renames', '-z'],
+    { encoding: 'utf8' },
+  )
+    .split('\0')
+    .filter(Boolean);
 }
 
 /** The environment CI's jobs set, so local runs behave the same. */
@@ -28,7 +63,12 @@ const ciEnvironment = {
   VITE_WEBSITE_URL: 'http://localhost:3101',
 };
 
-export function checkCommands(names, projects) {
+/**
+ * Package checks. With `changed`, unit and integration tests run only when
+ * they import a changed file: 'staged' compares with the index, as the commit
+ * hook does, and a commit compares with where the branch left it, as CI does.
+ */
+export function checkCommands(names, projects, changed) {
   if (
     !Array.isArray(names) ||
     names.some((name) => !projects.some((project) => project.name === name))
@@ -54,6 +94,13 @@ export function checkCommands(names, projects) {
         'run',
         '--if-present',
         script,
+        ...(changed && script.startsWith('test')
+          ? [
+              '--changed',
+              ...(changed === 'staged' ? [] : [changed]),
+              '--passWithNoTests',
+            ]
+          : []),
       ]);
     }
   }
@@ -61,7 +108,7 @@ export function checkCommands(names, projects) {
   return commands;
 }
 
-export function browserCommand(apps) {
+export function browserCommand(apps, specs = []) {
   if (
     !Array.isArray(apps) ||
     !apps.length ||
@@ -71,8 +118,11 @@ export function browserCommand(apps) {
   }
 
   // Polish tests cover interface details and run locally with pnpm test:e2e.
+  // Paths, not names: a name also matches longer ones, such as editor.spec.ts
+  // matching workspace-editor.spec.ts. Playwright reads them before options.
   return [
     'test:e2e',
+    ...specs.map((spec) => `tests/e2e/${spec}`),
     '--grep-invert',
     '@polish',
     ...[...new Set(apps)].flatMap((app) => ['--project', app]),
@@ -91,6 +141,20 @@ export function runCommands(commands, run) {
   return 0;
 }
 
+function readCommitAffected() {
+  const files = readStagedFiles();
+  const workspace = readWorkspace();
+  const suites = readSuites();
+  const specs = selectSpecs(files, workspace, suites);
+
+  return {
+    ...resolveAffected(files, workspace),
+    e2e: specApps(specs, suites),
+    specs,
+    related: runsRelatedTests(files, workspace),
+  };
+}
+
 function main() {
   const pnpm = process.env.npm_execpath;
 
@@ -102,9 +166,18 @@ function main() {
   const modes = {
     policy: () => policyCommands,
     check: () =>
-      checkCommands(JSON.parse(process.env.PACKAGES ?? '[]'), readProjects()),
-    browser: () => [browserCommand(JSON.parse(process.env.APPS ?? '[]'))],
-    commit: () => commitCommands(readProjects()),
+      checkCommands(
+        JSON.parse(process.env.PACKAGES ?? '[]'),
+        readProjects(),
+        process.env.CHANGED_SINCE || undefined,
+      ),
+    browser: () => [
+      browserCommand(
+        JSON.parse(process.env.APPS ?? '[]'),
+        JSON.parse(process.env.SPECS ?? '[]'),
+      ),
+    ],
+    commit: () => commitCommands(readProjects(), readCommitAffected()),
   };
 
   if (!Object.hasOwn(modes, mode)) {
@@ -113,7 +186,9 @@ function main() {
 
   const commands = modes[mode]();
   const env =
-    mode === 'commit' ? { ...process.env, ...ciEnvironment } : process.env;
+    mode === 'commit'
+      ? { ...process.env, ...commitEnvironment(readCommitAffected()) }
+      : process.env;
 
   process.exitCode = runCommands(
     commands,
