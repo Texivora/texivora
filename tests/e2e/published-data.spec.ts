@@ -54,7 +54,7 @@ test('a published site shows published items, never samples, and follows them', 
   await actions
     .getByRole('button', { name: 'Make component', exact: true })
     .click();
-  await actions.getByRole('button', { name: 'Props', exact: true }).click();
+  await actions.getByRole('tab', { name: 'Props', exact: true }).click();
   const props = page.getByRole('dialog', { name: 'Props', exact: true });
   await props
     .getByRole('button', { name: 'Create a prop', exact: true })
@@ -70,9 +70,7 @@ test('a published site shows published items, never samples, and follows them', 
   const copy = canvas.locator('[data-element-type="component"]').first();
   const copyBox = (await copy.boundingBox())!;
   const popoverBox = (await props.boundingBox())!;
-  await props
-    .getByRole('group', { name: 'Drag Title onto the canvas' })
-    .hover();
+  await props.getByRole('button', { name: 'Title', exact: true }).hover();
   await page.mouse.down();
   const overlapLeft = Math.max(copyBox.x, popoverBox.x);
   const overlapRight = Math.min(
@@ -94,11 +92,8 @@ test('a published site shows published items, never samples, and follows them', 
   await expect
     .poll(async () => (await text.boundingBox())?.y)
     .toBeCloseTo(y, -1);
-  await props.getByRole('button', { name: 'Save props', exact: true }).click();
-  await expect(props).toHaveCount(0);
-  await actions
-    .getByRole('button', { name: 'Connect data', exact: true })
-    .click();
+  // Opening another tab keeps the placed prop.
+  await actions.getByRole('tab', { name: 'Connect data', exact: true }).click();
   await page
     .getByRole('dialog', { name: 'Connect data', exact: true })
     .getByRole('combobox', { name: 'Data source', exact: true })
@@ -117,9 +112,7 @@ test('a published site shows published items, never samples, and follows them', 
     .getByRole('link', { name: 'Show repeated items', exact: true })
     .click();
   await expect(canvas.getByText('Title 2', { exact: true })).toBeVisible();
-  await actions
-    .getByRole('button', { name: 'Connect data', exact: true })
-    .click();
+  await actions.getByRole('tab', { name: 'Connect data', exact: true }).click();
   const connection = page.getByRole('dialog', {
     name: 'Connect data',
     exact: true,

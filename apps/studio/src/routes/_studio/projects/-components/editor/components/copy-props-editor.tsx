@@ -7,7 +7,16 @@ import type {
   PropValue,
 } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
-import { useEffect, useState } from 'react';
+import { dequal } from 'dequal';
+import {
+  type Dispatch,
+  type SetStateAction,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from 'react';
+import { notify } from '../../../../-utils/notify';
 import { syncProps } from '../../../-utils/component-props';
 import { saveComponentDesign } from '../../../-utils/components';
 import { PageSourceContext, usePageSource } from '../states/source';
@@ -27,7 +36,7 @@ export function CopyPropsEditor({
   copy: CopyNode;
   projectId: string;
   onClose: () => void;
-  onDraftChange: (component: Component | undefined) => void;
+  onDraftChange: Dispatch<SetStateAction<Component | undefined>>;
 }) {
   const client = useQueryClient();
   const page = usePageSource();
@@ -39,13 +48,49 @@ export function CopyPropsEditor({
   >({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
+  const saved = useRef(false);
   const root = document.nodes.find((node) => node.parentId === null);
 
+  const draft = useRef<Component>(undefined);
+
   useEffect(() => {
-    onDraftChange({ ...loaded, design: document, props });
+    draft.current = { ...loaded, design: document, props };
+    onDraftChange(draft.current);
   }, [document, loaded, onDraftChange, props]);
 
-  useEffect(() => () => onDraftChange(undefined), [onDraftChange]);
+  // Closing the panel or opening another tab keeps what was changed. The
+  // canvas shows the draft until the saved component replaces it.
+  const leave = useEffectEvent(() => {
+    const left = draft.current;
+
+    function clear() {
+      onDraftChange((current) => (current === left ? undefined : current));
+    }
+
+    if (
+      !left ||
+      saved.current ||
+      dequal(
+        { design: left.design, props: left.props },
+        { design: loaded.design, props: loaded.props },
+      )
+    ) {
+      clear();
+
+      return;
+    }
+
+    void saveDraft(left)
+      .catch((cause) =>
+        notify.error(
+          'Props not saved',
+          cause instanceof Error ? cause.message : 'Try the change again.',
+        ),
+      )
+      .finally(clear);
+  });
+
+  useEffect(() => () => leave(), []);
 
   function commit(next: PageDocument) {
     setDocument(next);
@@ -83,29 +128,29 @@ export function CopyPropsEditor({
 
   function renderCopyValue(prop: ComponentProp) {
     const persisted = loaded.props.find((item) => item.id === prop.id);
-    const mapping = copy.fill?.props[prop.id];
 
-    if (!persisted) {
+    // Connect data shows and changes a mapped prop's value instead.
+    if (!persisted || copy.fill?.props[prop.id]) {
       return null;
     }
 
     return (
-      <section
-        aria-label='This copy'
-        className='grid gap-2 border-b px-3 pb-3 text-xs'
-      >
-        <h2 className='font-semibold'>This copy</h2>
-        {mapping ? (
-          <p className='text-muted-foreground'>Mapped from {mapping.column}.</p>
-        ) : (
-          <PropInput
-            component={{ design: document }}
-            prop={prop}
-            value={copy.props?.[prop.id] ?? persisted.default}
-            onChange={(value) => setCopyValue(prop, value)}
-          />
-        )}
-      </section>
+      <PropInput
+        component={{ design: document }}
+        prop={{ ...prop, name: 'Value in this copy' }}
+        value={copy.props?.[prop.id] ?? persisted.default}
+        onChange={(value) => setCopyValue(prop, value)}
+      />
+    );
+  }
+
+  function saveDraft(next: Component) {
+    return saveComponentDesign(
+      client,
+      projectId,
+      loaded.id,
+      { name: loaded.name, ...syncProps(next.design, next.props) },
+      { name: loaded.name, design: loaded.design, props: loaded.props },
     );
   }
 
@@ -114,16 +159,8 @@ export function CopyPropsEditor({
     setError('');
 
     try {
-      await saveComponentDesign(
-        client,
-        projectId,
-        loaded.id,
-        {
-          name: loaded.name,
-          ...syncProps(document, props),
-        },
-        { name: loaded.name, design: loaded.design, props: loaded.props },
-      );
+      await saveDraft({ ...loaded, design: document, props });
+      saved.current = true;
       onClose();
     } catch (cause) {
       setError(

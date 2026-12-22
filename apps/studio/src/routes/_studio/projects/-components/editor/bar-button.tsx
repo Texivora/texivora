@@ -5,23 +5,20 @@ import {
   TooltipContent,
   TooltipTrigger,
 } from '@texivora/ui/components/tooltip';
-import {
-  type ComponentProps,
-  createContext,
-  type RefObject,
-  use,
-  useRef,
-} from 'react';
+import { type ComponentProps, type RefObject, use, useRef } from 'react';
+import { ElementBarContext } from './bar-context';
 import { useCanvasViewport } from './canvas/overlay';
 
-export const ElementBarContext = createContext<{
-  toolbar: RefObject<HTMLDivElement | null>;
-  instance: string;
-} | null>(null);
-
-export function BarPopoverContent(
-  props: ComponentProps<typeof PopoverContent>,
-) {
+/**
+ * A popover beside the action bar, its top in line with the bar's. One opened
+ * from another panel names it as `beside`, and goes to that panel's right.
+ */
+export function BarPopoverContent({
+  beside,
+  ...props
+}: ComponentProps<typeof PopoverContent> & {
+  beside?: RefObject<HTMLElement | null>;
+}) {
   const bar = use(ElementBarContext);
   const viewport = useCanvasViewport();
   const panel = useRef<HTMLDivElement>(null);
@@ -40,7 +37,12 @@ export function BarPopoverContent(
         `${Math.max(0, bottom - box.top - 8)}px`,
       );
 
-      return box;
+      const right = Math.max(
+        box.right,
+        beside?.current?.getBoundingClientRect().right ?? box.right,
+      );
+
+      return new DOMRect(box.x, box.y, right - box.x, box.height);
     },
   };
 
@@ -67,20 +69,19 @@ export function BarPopoverContent(
   );
 }
 
-/** One icon of the bar, named by its tooltip; filled while it links data. */
+/** One icon of the bar, named by its tooltip. */
 export function BarButton({
   label,
-  active = false,
   children,
   ...props
-}: ComponentProps<typeof Button> & { label: string; active?: boolean }) {
+}: ComponentProps<typeof Button> & { label: string }) {
   return (
     <Tooltip>
       <TooltipTrigger asChild>
         <Button
           type='button'
           size='icon-xs'
-          variant={active ? 'secondary' : 'ghost'}
+          variant='ghost'
           aria-label={label}
           {...props}
         >

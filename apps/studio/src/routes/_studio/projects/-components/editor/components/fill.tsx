@@ -30,13 +30,7 @@ import {
   SelectValue,
 } from '@texivora/ui/components/select';
 import { Switch } from '@texivora/ui/components/switch';
-import {
-  ArrowDown,
-  ArrowRight,
-  DatabaseZap,
-  SlidersHorizontal,
-} from 'lucide-react';
-import { useState } from 'react';
+import { ArrowDown, ArrowRight, SlidersHorizontal } from 'lucide-react';
 import { useCollections } from '../../../-hooks/collections';
 import { useComponents } from '../../../-hooks/components';
 import { useEditedPage } from '../../../-hooks/edited-page';
@@ -56,8 +50,7 @@ import {
   variableColumns,
   variableNameFrom,
 } from '../../../-utils/variables';
-import { BarButton, BarPopoverContent } from '../bar-button';
-import { useCanvasViewport } from '../canvas/overlay';
+import { BarButton } from '../bar-button';
 import { useCanvasTheme } from '../canvas/theme';
 import {
   InspectorRow,
@@ -74,9 +67,13 @@ import { TokenMenuValue } from '../token-menu';
 type ListFill = NonNullable<ComponentFill['list']>;
 
 /** Chooses the variable that fills a copy, and how its data is shown. */
-export function CopyFill({ node }: { node: CopyNode }) {
-  const [open, setOpen] = useState(false);
-  const viewport = useCanvasViewport();
+export function CopyFill({
+  node,
+  onClose,
+}: {
+  node: CopyNode;
+  onClose: () => void;
+}) {
   const source = usePageSource();
   const variables = useLinkableVariables();
   const collections = useCollections();
@@ -176,111 +173,92 @@ export function CopyFill({ node }: { node: CopyNode }) {
   }
 
   return (
-    <Popover open={open} onOpenChange={setOpen}>
-      <PopoverTrigger asChild>
-        <BarButton label='Connect data' active={fill !== undefined}>
-          <DatabaseZap />
-        </BarButton>
-      </PopoverTrigger>
-      <BarPopoverContent
-        side='right'
-        align='start'
-        collisionBoundary={viewport}
-        collisionPadding={8}
-        sticky='always'
-        className='w-72 gap-2 p-3 text-xs'
+    <>
+      <PopoverHeader>
+        <PopoverTitle className='text-xs'>Connect data</PopoverTitle>
+      </PopoverHeader>
+      <Select
+        value={fill?.variable ?? 'none'}
+        onValueChange={choose}
+        disabled={saveVariables.isPending}
       >
-        <PopoverHeader>
-          <PopoverTitle className='text-xs'>Connect data</PopoverTitle>
-        </PopoverHeader>
-        <Select
-          value={fill?.variable ?? 'none'}
-          onValueChange={choose}
-          disabled={saveVariables.isPending}
+        <SelectTrigger
+          size='sm'
+          aria-label='Data source'
+          className='w-full text-xs'
         >
-          <SelectTrigger
-            size='sm'
-            aria-label='Data source'
-            className='w-full text-xs'
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value='none'>Nothing</SelectItem>
-            {fill && !variable && (
-              <SelectItem value={fill.variable}>Missing variable</SelectItem>
-            )}
-            {collections.length > 0 && (
-              <SelectGroup>
-                <SelectLabel>Collections</SelectLabel>
-                {collections.map((item) => (
-                  <SelectItem key={item.id} value={`collection:${item.id}`}>
-                    {item.name}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            )}
-            {variables.length > 0 && (
-              <SelectGroup>
-                <SelectLabel>Variables</SelectLabel>
-                {variables.map((item) => (
-                  <SelectItem key={item.variable.id} value={item.variable.id}>
-                    {item.variable.name}
-                  </SelectItem>
-                ))}
-              </SelectGroup>
-            )}
-          </SelectContent>
-        </Select>
-        {fill && variable && (
-          <>
-            {variable.variable.source.type === 'query' && (
-              <Button
-                asChild
-                size='sm'
-                variant='outline'
-                onClick={() => setOpen(false)}
+          <SelectValue />
+        </SelectTrigger>
+        <SelectContent>
+          <SelectItem value='none'>Nothing</SelectItem>
+          {fill && !variable && (
+            <SelectItem value={fill.variable}>Missing variable</SelectItem>
+          )}
+          {collections.length > 0 && (
+            <SelectGroup>
+              <SelectLabel>Collections</SelectLabel>
+              {collections.map((item) => (
+                <SelectItem key={item.id} value={`collection:${item.id}`}>
+                  {item.name}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          )}
+          {variables.length > 0 && (
+            <SelectGroup>
+              <SelectLabel>Variables</SelectLabel>
+              {variables.map((item) => (
+                <SelectItem key={item.variable.id} value={item.variable.id}>
+                  {item.variable.name}
+                </SelectItem>
+              ))}
+            </SelectGroup>
+          )}
+        </SelectContent>
+      </Select>
+      {fill && variable && (
+        <>
+          {variable.variable.source.type === 'query' && (
+            <Button asChild size='sm' variant='outline' onClick={onClose}>
+              <Link
+                to='.'
+                resetScroll={false}
+                search={(previous) => ({
+                  ...previous,
+                  queryVariable: variable.variable.id,
+                })}
               >
-                <Link
-                  to='.'
-                  resetScroll={false}
-                  search={(previous) => ({
-                    ...previous,
-                    queryVariable: variable.variable.id,
-                  })}
-                >
-                  Filter, sort, or edit query
-                </Link>
-              </Button>
-            )}
-            <FillList
-              list={fill.list}
-              onChange={(list) =>
-                commit(setCopyList(document, node.id, component, list))
-              }
-            />
-            {component.props.length > 0 && (
-              <fieldset className='grid gap-2 border-t pt-2'>
-                <legend className='pr-2 font-medium'>Field mapping</legend>
-                {component.props.map((prop) => (
-                  <FilledProp
-                    key={prop.id}
-                    component={component}
-                    prop={prop}
-                    variable={variable}
-                    value={fill.props[prop.id]}
-                    onChange={(column) =>
-                      commit(setFilledProp(document, node.id, prop.id, column))
-                    }
-                  />
-                ))}
-              </fieldset>
-            )}
-          </>
-        )}
-        <NewVariableLink onClick={() => setOpen(false)} />
-      </BarPopoverContent>
-    </Popover>
+                Filter, sort, or edit query
+              </Link>
+            </Button>
+          )}
+          <FillList
+            list={fill.list}
+            onChange={(list) =>
+              commit(setCopyList(document, node.id, component, list))
+            }
+          />
+          {component.props.length > 0 && (
+            <fieldset className='grid gap-2 border-t pt-2'>
+              <legend className='pr-2 font-medium'>Field mapping</legend>
+              {component.props.map((prop) => (
+                <FilledProp
+                  key={prop.id}
+                  component={component}
+                  prop={prop}
+                  variable={variable}
+                  value={fill.props[prop.id]}
+                  onChange={(column) =>
+                    commit(setFilledProp(document, node.id, prop.id, column))
+                  }
+                />
+              ))}
+            </fieldset>
+          )}
+        </>
+      )}
+      <NewVariableLink onClick={onClose} />
+    </>
   );
 }
 

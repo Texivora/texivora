@@ -60,7 +60,7 @@ export function PageCanvas({
   propsEditor,
 }: {
   document: PageDocument;
-  propsEditor?: { open: boolean; content: ReactNode } | undefined;
+  propsEditor?: ReactNode;
   dataPage?: ScopedPage | undefined;
   selectedId: string;
   preview: boolean;

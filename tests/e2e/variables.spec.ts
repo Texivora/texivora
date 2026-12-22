@@ -48,9 +48,7 @@ test('a scoped variable links text, formats its value, and keeps the placeholder
     name: 'Element actions',
     exact: true,
   });
-  await actions
-    .getByRole('button', { name: 'Insert value', exact: true })
-    .click();
+  await actions.getByRole('tab', { name: 'Insert value', exact: true }).click();
   await page.getByRole('option', { name: 'person', exact: true }).click();
   await expect(
     canvas.getByText('Hello Ada Lovelace!', { exact: true }),
@@ -100,7 +98,7 @@ test('a scoped variable links text, formats its value, and keeps the placeholder
   // Linked, the text has a Loading state with no setup: a skeleton, or an
   // indicator with an icon of its choice.
   await canvas.locator('[data-element-type="text"]').click();
-  await actions.getByRole('button', { name: 'States', exact: true }).click();
+  await actions.getByRole('tab', { name: 'States', exact: true }).click();
   const states = page.getByRole('dialog', { name: 'States', exact: true });
   await states.getByRole('option', { name: /^Loading/ }).click();
   await expect(
@@ -199,7 +197,7 @@ test('a component filled from a list shows one copy per item and follows its que
     page.getByRole('button', { name: 'Save component', exact: true }),
   ).toBeVisible();
   await canvas.locator('[data-element-type="text"]').click();
-  await actions.getByRole('button', { name: 'Props', exact: true }).click();
+  await actions.getByRole('tab', { name: 'Props', exact: true }).click();
   const props = page.getByRole('dialog', { name: 'Props', exact: true });
   await props
     .getByRole('button', { name: 'Create a prop', exact: true })
@@ -208,7 +206,11 @@ test('a component filled from a list shows one copy per item and follows its que
     .getByRole('textbox', { name: 'New prop name', exact: true })
     .fill('Title');
   await props.getByRole('button', { name: 'Add prop', exact: true }).click();
-  await props.getByRole('button', { name: 'Use on selected element' }).click();
+  await props.getByRole('button', { name: 'Title', exact: true }).click();
+  await page
+    .getByRole('dialog', { name: 'Title', exact: true })
+    .getByRole('button', { name: 'Use on selected element' })
+    .click();
   await props.getByRole('button', { name: 'Close props', exact: true }).click();
   await page
     .getByRole('button', { name: 'Save component', exact: true })
@@ -218,9 +220,7 @@ test('a component filled from a list shows one copy per item and follows its que
   // Filled from the list, its copy shows one of itself per post, with the
   // prop matched to the column of the same name.
   await canvas.locator('[data-element-type="component"]').click();
-  await actions
-    .getByRole('button', { name: 'Connect data', exact: true })
-    .click();
+  await actions.getByRole('tab', { name: 'Connect data', exact: true }).click();
   const fill = page.getByRole('dialog', { name: 'Connect data', exact: true });
   await fill
     .getByRole('combobox', { name: 'Data source', exact: true })

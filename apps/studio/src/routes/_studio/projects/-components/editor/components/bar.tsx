@@ -13,27 +13,20 @@ import { useComponents, useSaveComponents } from '../../../-hooks/components';
 import { BarButton } from '../bar-button';
 import { usePageSource } from '../states/source';
 import { useComponentDesign } from './design';
-import { CopyFill } from './fill';
 
 const pageRoute = getRouteApi(
   '/_studio/projects/$projectId/apps/$partId/pages/$pageId',
 );
 
 /**
- * The selected element's component actions in its action bar: a copy's
- * props, what fills it and its main design; for anything else, making a
- * component from it on a page, or in a main design, the props it shows.
+ * The selected element's component action in its action bar: opening a copy's
+ * main design, or on a page, making a component from anything else.
  */
 export function ComponentActions({ node }: { node: PageNode }) {
   const design = useComponentDesign();
 
   if (node.type === 'component') {
-    return (
-      <>
-        <CopyFill node={node} />
-        <EditComponent node={node} />
-      </>
-    );
+    return <EditComponent node={node} />;
   }
 
   return design ? null : <MakeComponent node={node} />;

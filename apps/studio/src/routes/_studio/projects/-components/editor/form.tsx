@@ -431,9 +431,9 @@ export function PageEditorForm({
   }
 
   const router = useRouter();
-  const propsPanel = useSearch({
+  const elementPanel = useSearch({
     strict: false,
-    select: (search) => search.propsPanel,
+    select: (search) => search.elementPanel,
   });
   const { document: savedComponents } = useComponents();
   const [copyPropsDraft, setCopyPropsDraft] = useState<Component>();
@@ -442,7 +442,7 @@ export function PageEditorForm({
     void navigate({
       to: '.',
       resetScroll: false,
-      search: (previous) => ({ ...previous, propsPanel: undefined }),
+      search: (previous) => ({ ...previous, elementPanel: undefined }),
     });
   }
 
@@ -815,7 +815,9 @@ export function PageEditorForm({
         )
       : undefined;
   const showProps =
-    propsPanel && !preview && (kind === 'component' || selectedComponent);
+    elementPanel === 'props' &&
+    !preview &&
+    (kind === 'component' || selectedComponent);
   const blocker = useBlocker({
     shouldBlockFn: async ({ current, next }) => {
       const leaving = current.pathname !== next.pathname;
@@ -2093,17 +2095,12 @@ export function PageEditorForm({
                         onZoom={onZoom}
                         tool={tool}
                       >
-                        <CopyPropsDraftContext
-                          value={showProps ? copyPropsDraft : undefined}
-                        >
+                        <CopyPropsDraftContext value={copyPropsDraft}>
                           <PageCanvas
                             document={document}
                             propsEditor={
                               kind === 'component' || selectedComponent
-                                ? {
-                                    open: Boolean(showProps),
-                                    content: propsEditor,
-                                  }
+                                ? (propsEditor ?? <></>)
                                 : undefined
                             }
                             contextMenu={canvasMode !== 'overview'}

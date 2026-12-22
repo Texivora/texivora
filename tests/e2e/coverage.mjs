@@ -11,6 +11,8 @@ const canvasContentDrop =
 const componentPropEditor = [
   'apps/studio/src/routes/_studio/projects/-components/editor/components/props-editor.tsx',
   'apps/studio/src/routes/_studio/projects/-components/editor/components/prop-details.tsx',
+  'apps/studio/src/routes/_studio/projects/-components/editor/components/prop-drag.tsx',
+  'apps/studio/src/routes/_studio/projects/-components/editor/components/prop-placement.ts',
 ];
 
 export const coverage = {
