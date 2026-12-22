@@ -66,12 +66,17 @@ test('a spread out row adapts to phones on its own and on the published site', a
   await inspector
     .getByRole('button', { name: 'Layout adapted for Phone' })
     .click();
-  await page.getByRole('menuitem', { name: 'Keep Desktop values' }).click();
+  // The feedback button can cover the menu's lower edge.
+  await page
+    .getByRole('menuitem', { name: 'Keep Desktop values' })
+    .press('Enter');
   await expect(row).toHaveCSS('flex-direction', 'row');
   await inspector
     .getByRole('button', { name: 'Layout changed on Phone' })
     .click();
-  await page.getByRole('menuitem', { name: 'Reset to automatic' }).click();
+  await page
+    .getByRole('menuitem', { name: 'Reset to automatic' })
+    .press('Enter');
   await expect(row).toHaveCSS('flex-direction', 'column');
 
   await sizes.getByRole('radio', { name: 'Desktop (designed for)' }).click();

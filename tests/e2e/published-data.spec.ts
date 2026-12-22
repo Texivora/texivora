@@ -88,30 +88,19 @@ test('a published site shows published items, never samples, and follows them', 
     .getByRole('button', { name: 'Component', exact: true })
     .click();
   await props.getByRole('button', { name: 'Title', exact: true }).click();
-  await props.getByRole('button', { name: 'Place on canvas' }).click();
   const text = canvas
     .locator('[data-prop-target][data-element-type="text"]')
     .first();
-  const box = (await text.boundingBox())!;
-  await page.mouse.click(box.x + box.width / 2, box.y + box.height / 2);
-  await expect(
-    props.getByRole('button', { name: 'Place on canvas' }),
-  ).toHaveAttribute('aria-pressed', 'false');
-  await expect
-    .poll(async () => {
-      const dock = await props.boundingBox();
-      const viewport = await page
-        .locator('[data-canvas-viewport]')
-        .boundingBox();
-
-      return !!(
-        dock &&
-        viewport &&
-        (dock.x >= viewport.x + viewport.width ||
-          dock.y >= viewport.y + viewport.height)
-      );
-    })
-    .toBe(true);
+  const textBox = (await text.boundingBox())!;
+  await props
+    .getByRole('group', { name: 'Drag Title onto the canvas' })
+    .hover();
+  await page.mouse.down();
+  const x = textBox.x + textBox.width / 2;
+  const y = textBox.y + textBox.height / 2;
+  await page.mouse.move(x, y, { steps: 10 });
+  await page.mouse.move(x, y);
+  await page.mouse.up();
   await props.getByRole('button', { name: 'Save props', exact: true }).click();
   await expect(props).toHaveCount(0);
   await expect(inspectorName).toBeVisible();

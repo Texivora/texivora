@@ -8,6 +8,10 @@
 // spec skips it. A claim from another app's spec only adds that spec.
 const canvasContentDrop =
   'apps/studio/src/routes/_studio/projects/-components/editor/canvas/content-drop.ts';
+const componentPropEditor = [
+  'apps/studio/src/routes/_studio/projects/-components/editor/components/props-editor.tsx',
+  'apps/studio/src/routes/_studio/projects/-components/editor/components/prop-details.tsx',
+];
 
 export const coverage = {
   'collection-lists.spec.ts': [
@@ -15,9 +19,12 @@ export const coverage = {
     canvasContentDrop,
   ],
   'page-images.spec.ts': [canvasContentDrop],
+  'components.spec.ts': componentPropEditor,
   'published-data.spec.ts': [
+    ...componentPropEditor,
     'apps/studio/src/routes/_studio/projects/-components/editor/components/copy-props-editor.tsx',
   ],
+  'variables.spec.ts': componentPropEditor,
   'feedback.spec.ts': ['apps/studio/src/routes/_studio/-feedback/annotation-*'],
   // Opens Studio's sign-in from the website and follows its link back.
   'website.spec.ts': ['apps/studio/src/routes/_auth/login.tsx'],

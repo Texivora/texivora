@@ -10,7 +10,7 @@ import { Button } from '@texivora/ui/components/button';
 import { Checkbox } from '@texivora/ui/components/checkbox';
 import { Input } from '@texivora/ui/components/input';
 import { Label } from '@texivora/ui/components/label';
-import { useEffect, useEffectEvent, useId, useRef, useState } from 'react';
+import { useId, useState } from 'react';
 import {
   type BindingSlot,
   bindingSlots,
@@ -32,109 +32,15 @@ export function PropDetails({
   prop,
   node,
   editingCopy = false,
-  copyId,
 }: {
   prop: ComponentProp;
   node: PageNode;
   editingCopy?: boolean;
-  copyId?: string | undefined;
 }) {
   const design = useComponentDesign();
   const source = usePageSource();
   const nameId = useId();
   const [name, setName] = useState(prop.name);
-  const [placing, setPlacing] = useState(false);
-  const placementButton = useRef<HTMLButtonElement>(null);
-
-  const place = useEffectEvent((event: MouseEvent) => {
-    const canvas =
-      event.target instanceof Element
-        ? event.target.closest('[data-page-surface]')
-        : null;
-
-    if (
-      !canvas ||
-      canvas.closest('form') !== placementButton.current?.closest('form') ||
-      !source
-    ) {
-      return;
-    }
-
-    const clicked = (event.target as Element).closest<HTMLElement>(
-      '[data-element-id]',
-    );
-
-    if (!clicked || (copyId && clicked.dataset.elementId !== copyId)) {
-      return;
-    }
-
-    const design = source.latest().document;
-    const elements = copyId
-      ? [...clicked.querySelectorAll<HTMLElement>('[data-prop-target]')]
-          .reverse()
-          .filter((item) => {
-            const box = item.getBoundingClientRect();
-
-            return (
-              box.width > 0 &&
-              box.height > 0 &&
-              event.clientX >= box.left &&
-              event.clientX <= box.right &&
-              event.clientY >= box.top &&
-              event.clientY <= box.bottom
-            );
-          })
-      : [];
-    elements.push(clicked);
-
-    for (const element of elements) {
-      const id = element.dataset.propTarget;
-      const targetId = copyId
-        ? id === copyId
-          ? design.nodes.find((item) => item.parentId === null)?.id
-          : id?.startsWith(`${copyId}-`)
-            ? id.slice(copyId.length + 1)
-            : undefined
-        : id;
-      const candidate = design.nodes.find((item) => item.id === targetId);
-      const slot =
-        candidate &&
-        bindingSlots(candidate).find(
-          (field) => !prop.kind || slotKinds[field] === prop.kind,
-        );
-
-      if (candidate && slot) {
-        event.preventDefault();
-        event.stopPropagation();
-        target(candidate.id, slot, true);
-        setPlacing(false);
-
-        return;
-      }
-    }
-  });
-
-  useEffect(() => {
-    if (!placing) {
-      return;
-    }
-
-    function cancel(event: KeyboardEvent) {
-      if (event.key === 'Escape') {
-        event.stopPropagation();
-        setPlacing(false);
-        placementButton.current?.focus();
-      }
-    }
-
-    document.addEventListener('click', place, true);
-    document.addEventListener('keydown', cancel, true);
-
-    return () => {
-      document.removeEventListener('click', place, true);
-      document.removeEventListener('keydown', cancel, true);
-    };
-  }, [placing]);
 
   if (!design || !source) {
     return null;
@@ -196,16 +102,6 @@ export function PropDetails({
   return (
     <div className='grid gap-4 p-3 text-xs'>
       <div className='grid gap-2'>
-        <Button
-          ref={placementButton}
-          type='button'
-          size='sm'
-          variant={placing ? 'secondary' : 'outline'}
-          aria-pressed={placing}
-          onClick={() => setPlacing(!placing)}
-        >
-          {placing ? 'Click an element to place' : 'Place on canvas'}
-        </Button>
         {selected && !editingCopy && (
           <Button
             type='button'
