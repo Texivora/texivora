@@ -28,6 +28,7 @@ export function PropsEditor({
   componentName: componentLabel,
   renderCopyValue,
   copyId,
+  onPlaced,
 }: {
   node: PageNode;
   onClose: () => void;
@@ -35,6 +36,8 @@ export function PropsEditor({
   componentName: string;
   renderCopyValue?: (prop: ComponentProp) => ReactNode;
   copyId?: string | undefined;
+  /** Hears which element of the design shows a prop that was dropped. */
+  onPlaced: (id: string) => void;
 }) {
   const design = useComponentDesign();
   const source = usePageSource();
@@ -42,7 +45,13 @@ export function PropsEditor({
   const { canPlace, place } = usePropPlacement(copyId);
   const { dragHandlers, preview } = usePropDrag({
     canDrop: canPlace,
-    onDrop: place,
+    onDrop: (prop, point) => {
+      const placed = place(prop, point);
+
+      if (placed) {
+        onPlaced(placed);
+      }
+    },
   });
   const [selected, setSelected] = useState<string>();
   const [creating, setCreating] = useState(false);

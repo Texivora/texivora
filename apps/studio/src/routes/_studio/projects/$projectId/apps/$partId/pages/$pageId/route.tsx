@@ -38,7 +38,6 @@ import {
   componentPage,
   componentsQueryOptions,
 } from '../../../../../-utils/components';
-import { elementPanel } from '../../../../../-utils/element-panel';
 import {
   pageQueryOptions,
   pagesQueryOptions,
@@ -58,7 +57,6 @@ const editorSearch = z.object({
   inspector: z.enum(['open', 'closed', 'floating']).optional().catch(undefined),
   /** Shows each element's own values instead of its linked data. */
   placeholders: z.boolean().optional().catch(undefined),
-  elementPanel: elementPanel.optional().catch(undefined),
   collapsedLists: z
     .array(z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/))
     .max(100)

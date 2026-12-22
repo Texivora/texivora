@@ -92,6 +92,36 @@ test('a published site shows published items, never samples, and follows them', 
   await expect
     .poll(async () => (await text.boundingBox())?.y)
     .toBeCloseTo(y, -1);
+  // The placed prop is an element like any other: it is selected, and moves,
+  // resizes and takes styles without opening the component.
+  await expect(text).toHaveAttribute('data-selected');
+  await page.keyboard.press('Escape');
+  await expect(props).toHaveCount(0);
+  const placed = (await text.boundingBox())!;
+  await text.hover();
+  await page.mouse.down();
+  await page.mouse.move(
+    placed.x + placed.width / 2 - 30,
+    placed.y + placed.height / 2 + 40,
+    { steps: 10 },
+  );
+  await page.mouse.up();
+  await expect
+    .poll(async () => (await text.boundingBox())!.y)
+    .toBeGreaterThan(placed.y + 20);
+  const handle = (await text.locator('[data-resize="e"]').boundingBox())!;
+  await page.mouse.move(
+    handle.x + handle.width / 2,
+    handle.y + handle.height / 2,
+  );
+  await page.mouse.down();
+  await page.mouse.move(handle.x + 24, handle.y, { steps: 5 });
+  await page.mouse.up();
+  await expect
+    .poll(async () => (await text.boundingBox())!.width)
+    .toBeGreaterThan(placed.width + 8);
+  await page.getByLabel('Font size', { exact: true }).fill('24');
+  await expect(text).toHaveCSS('font-size', '24px');
   // Opening another tab keeps the placed prop.
   await actions.getByRole('tab', { name: 'Connect data', exact: true }).click();
   await page

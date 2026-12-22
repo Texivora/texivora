@@ -14,6 +14,7 @@ import {
   builtinState,
   type Component,
   type ComponentsDocument,
+  type CopyNode,
   cascadesFrom,
   componentProp,
   createVariable,
@@ -64,6 +65,7 @@ import {
   TooltipTrigger,
 } from '@texivora/ui/components/tooltip';
 import { cn } from '@texivora/ui/lib/utils';
+import { dequal } from 'dequal';
 import {
   ArrowLeft,
   Component as ComponentIcon,
@@ -137,6 +139,12 @@ import {
   ungroupLayers,
 } from '../../-utils/layers';
 import {
+  editOpenCopy,
+  type OpenCopy,
+  openCopy,
+  selectedInside,
+} from '../../-utils/open-copy';
+import {
   moveElement,
   pageFormValues,
   pageQueryOptions,
@@ -185,12 +193,12 @@ import {
   type DroppedImages,
   dropContainer,
 } from './canvas/content-drop';
-import { CopyPropsDraftContext } from './canvas/copies';
 import type { SelectionAction } from './canvas/menu';
 import { CanvasDragPreview } from './canvas/preview';
 import { useSizePreview } from './canvas/size';
 import { PageCanvas } from './canvas/surface';
 import { SizeClassCanvasTheme } from './canvas/theme';
+import { CopyDesignContext, useCopyDesign } from './components/copy-design';
 import { CopyPropsEditor } from './components/copy-props-editor';
 import { ComponentDesignContext } from './components/design';
 import { ComponentDetails } from './components/details';
@@ -431,19 +439,11 @@ export function PageEditorForm({
   }
 
   const router = useRouter();
-  const elementPanel = useSearch({
-    strict: false,
-    select: (search) => search.elementPanel,
-  });
+  const [elementPanel, setElementPanel] = useState<string>();
   const { document: savedComponents } = useComponents();
-  const [copyPropsDraft, setCopyPropsDraft] = useState<Component>();
 
   function closeProps() {
-    void navigate({
-      to: '.',
-      resetScroll: false,
-      search: (previous) => ({ ...previous, elementPanel: undefined }),
-    });
+    setElementPanel(undefined);
   }
 
   const navigate = useNavigate();
@@ -634,6 +634,8 @@ export function PageEditorForm({
     }
 
     await flushListQueries();
+    // The page can name props that its component does not have yet.
+    await copyDesign.save();
 
     const { autoPublish, ...page } = await savePage({
       data: {
@@ -774,8 +776,7 @@ export function PageEditorForm({
       ? { owner: stateOwner, kind: automatic.data }
       : undefined;
   // The page as it looks in the size class and state being edited.
-  // Everything edits this, and update writes the changes back to the source.
-  const document = useMemo(
+  const shownPage = useMemo(
     () => previewElementState(sized, designing),
     [sized, designing],
   );
@@ -805,19 +806,58 @@ export function PageEditorForm({
     (dirty && autosave.failure && autosave.failure.kind !== 'offline'
       ? autosave.failure.message
       : '');
+  // The copy that is selected, or that holds what is. The elements inside a
+  // copy are part of its component, whose changes are kept apart.
+  const entered = preview ? undefined : selectedInside(shownPage, selectedIds);
+  const activeCopy =
+    entered ??
+    shownPage.nodes.find(
+      (node): node is CopyNode =>
+        node.type === 'component' && node.id === selectedId,
+    );
+  const copyDesign = useCopyDesign({
+    projectId: initialPage.applicationId,
+    saved: savedComponents.components.find(
+      (item) => item.id === activeCopy?.component,
+    ),
+    autosaves,
+  });
+  const selectedComponent = copyDesign.component;
+  const open = useMemo(
+    () =>
+      entered &&
+      selectedComponent?.design.nodes.some((node) =>
+        selectedIds.includes(`${entered.id}-${node.id}`),
+      )
+        ? openCopy(
+            shownPage,
+            entered,
+            selectedComponent,
+            sizes.size,
+            sizes.base,
+          )
+        : undefined,
+    [
+      entered,
+      selectedComponent,
+      selectedIds,
+      shownPage,
+      sizes.size,
+      sizes.base,
+    ],
+  );
+  // Everything edits this, and update writes the changes back to the source,
+  // or to the component of the copy that is open.
+  const document = open?.document ?? shownPage;
   const selected =
     document.nodes.find((node) => node.id === selectedId) ??
     document.nodes.find((node) => node.parentId === null)!;
-  const selectedComponent =
-    selected.type === 'component'
-      ? savedComponents.components.find(
-          (item) => item.id === selected.component,
-        )
-      : undefined;
   const showProps =
     elementPanel === 'props' &&
     !preview &&
     (kind === 'component' || selectedComponent);
+  /** What elements added inside the open copy are called on the page. */
+  const addedIds = useRef<ReadonlyMap<string, string>>(new Map());
   const blocker = useBlocker({
     shouldBlockFn: async ({ current, next }) => {
       const leaving = current.pathname !== next.pathname;
@@ -830,6 +870,7 @@ export function PageEditorForm({
         editedComponent(current.search) !== editedComponent(next.search) ||
         opensPublishing(next.search)
       ) {
+        await copyDesign.flush();
         await autosave.flush();
       }
 
@@ -860,7 +901,7 @@ export function PageEditorForm({
       return editInAutomaticState(
         source,
         sized,
-        document,
+        shownPage,
         edited,
         undesigned.owner,
         undesigned.kind,
@@ -868,12 +909,12 @@ export function PageEditorForm({
     }
 
     if (designing) {
-      return editInElementState(source, sized, document, edited, designing);
+      return editInElementState(source, sized, shownPage, edited, designing);
     }
 
     return editInSizeClass(
       source,
-      document,
+      shownPage,
       edited,
       sizes.size,
       sizes.base,
@@ -883,7 +924,48 @@ export function PageEditorForm({
 
   /** Applies a change made to the page as this size class shows it. */
   function update(value: PageDocument) {
-    const written = writeEdit(fitCombinedShapes(value));
+    const edited = fitCombinedShapes(value);
+
+    return open ? updateInside(open, edited) : updatePage(edited);
+  }
+
+  /** Applies a change made with a copy open to its component and the page. */
+  function updateInside(open: OpenCopy, edited: PageDocument) {
+    const change = editOpenCopy(open, edited, sizes.size, sizes.base);
+
+    if (typeof change === 'string') {
+      setError(change);
+
+      return false;
+    }
+
+    addedIds.current = change.ids;
+
+    if (change.design) {
+      const parsed = pageDocument.safeParse(change.design);
+
+      if (!parsed.success) {
+        setError(
+          parsed.error.issues[0]?.message ?? 'This component is invalid.',
+        );
+
+        return false;
+      }
+
+      setError('');
+      copyDesign.commit(parsed.data);
+    }
+
+    return dequal(change.page, shownPage) || updatePage(change.page);
+  }
+
+  /** Selects what an edit just added, wherever it went. */
+  function selectAdded(ids: string[]) {
+    onSelection(ids.map((id) => addedIds.current.get(id) ?? id));
+  }
+
+  function updatePage(edited: PageDocument) {
+    const written = writeEdit(edited);
 
     if (!written.document) {
       setError(written.error);
@@ -947,6 +1029,21 @@ export function PageEditorForm({
       return;
     }
 
+    const design = copyDesign.travel(direction);
+
+    if (design) {
+      if (
+        open &&
+        !design.nodes.some((node) =>
+          selectedIds.includes(`${open.copy.id}-${node.id}`),
+        )
+      ) {
+        onSelection([open.copy.id]);
+      }
+
+      return;
+    }
+
     const result =
       direction === 'undo'
         ? undoChange(history, source)
@@ -979,9 +1076,9 @@ export function PageEditorForm({
     }
 
     setTool('select');
-    onSelect(result.id);
+    selectAdded([result.id]);
 
-    return result.id;
+    return addedIds.current.get(result.id) ?? result.id;
   }
 
   /**
@@ -1011,7 +1108,7 @@ export function PageEditorForm({
     }
 
     setTool('select');
-    onSelect(last);
+    selectAdded([last]);
   }
 
   // Uploads finish after later edits, so they place images on the page as
@@ -1068,7 +1165,7 @@ export function PageEditorForm({
     });
 
     if (update(placed.document)) {
-      onSelect(placed.id);
+      selectAdded([placed.id]);
     }
   }
 
@@ -1151,7 +1248,7 @@ export function PageEditorForm({
     const placed = listPlacement(collection, variable, drop);
 
     if (placed && update(placed.document)) {
-      onSelect(placed.id);
+      selectAdded([placed.id]);
     }
   }
 
@@ -1258,7 +1355,7 @@ export function PageEditorForm({
             : ungroupLayers(document, selection, measureLayers(surface));
 
         if (update(result.document)) {
-          onSelection(result.ids);
+          selectAdded(result.ids);
         }
       }
 
@@ -1277,7 +1374,7 @@ export function PageEditorForm({
         );
 
         if (update(result.document)) {
-          onSelection(result.ids);
+          selectAdded(result.ids);
         }
       }
 
@@ -1323,7 +1420,7 @@ export function PageEditorForm({
       const result = duplicateSelection(document, selection);
 
       if (update(result.document)) {
-        onSelection(result.ids);
+        selectAdded(result.ids);
       }
 
       return;
@@ -1369,6 +1466,24 @@ export function PageEditorForm({
       return;
     }
 
+    // Inside a copy, they leave its component.
+    if (
+      open &&
+      !ids.some((id) => source.nodes.some((node) => node.id === id))
+    ) {
+      let next = open.document;
+
+      for (const id of ids) {
+        next = removeElement(next, id);
+      }
+
+      if (update(next)) {
+        onSelection([open.copy.id]);
+      }
+
+      return;
+    }
+
     let next = source;
 
     for (const id of ids) {
@@ -1402,9 +1517,15 @@ export function PageEditorForm({
   }
 
   // Matches the Save button, which is disabled with nothing to save.
-  const canSave = !disabled && dirty;
+  const unsaved = dirty || copyDesign.dirty;
+  const canSave = !disabled && unsaved;
 
-  function saveNow() {
+  async function saveNow() {
+    // What was changed inside a copy saves first, as the page names it.
+    if (!(await copyDesign.flush()) || !(dirty || autosaves)) {
+      return;
+    }
+
     if (autosaves) {
       void autosave.flush();
     } else {
@@ -1416,7 +1537,7 @@ export function PageEditorForm({
     studioKeys.save,
     () => {
       if (canSave && !hasOpenDialog()) {
-        saveNow();
+        void saveNow();
       }
     },
     { ignoreInputs: false, preventDefault: true },
@@ -1631,39 +1752,43 @@ export function PageEditorForm({
       </section>
     );
 
-  const visibility: ElementVisibility = designedState
-    ? {
-        hidden: !!selected.hidden,
-        label: `${selected.hidden ? 'Show' : 'Hide'} in ${designedState.name}`,
-        sizeClass: sizes.previewing,
-        // In a state, visibility is one of the state's overrides.
-        onToggle: () =>
-          update({
-            ...document,
-            nodes: document.nodes.map((node) =>
-              node.id === selected.id
-                ? { ...node, hidden: !selected.hidden }
-                : node,
+  const visibility: ElementVisibility =
+    designedState || open
+      ? {
+          hidden: !!selected.hidden,
+          label: `${selected.hidden ? 'Show' : 'Hide'} ${
+            designedState && !open ? `in ${designedState.name}` : 'element'
+          }`,
+          sizeClass: sizes.previewing,
+          // In a state, visibility is one of the state's overrides, and in a
+          // copy it is the component's.
+          onToggle: () =>
+            update({
+              ...document,
+              nodes: document.nodes.map((node) =>
+                node.id === selected.id
+                  ? { ...node, hidden: !selected.hidden }
+                  : node,
+              ),
+            }),
+        }
+      : {
+          hidden: !!selected.hidden,
+          label: `${selected.hidden ? 'Show' : 'Hide'} ${
+            sizes.previewing ? `on ${sizeLabel}` : 'element'
+          }`,
+          sizeClass: sizes.previewing,
+          onToggle: () =>
+            commit(
+              setHidden(
+                source,
+                selected.id,
+                !selected.hidden,
+                sizes.size,
+                sizes.base,
+              ),
             ),
-          }),
-      }
-    : {
-        hidden: !!selected.hidden,
-        label: `${selected.hidden ? 'Show' : 'Hide'} ${
-          sizes.previewing ? `on ${sizeLabel}` : 'element'
-        }`,
-        sizeClass: sizes.previewing,
-        onToggle: () =>
-          commit(
-            setHidden(
-              source,
-              selected.id,
-              !selected.hidden,
-              sizes.size,
-              sizes.base,
-            ),
-          ),
-      };
+        };
   const sourceSelected = source.nodes.find((node) => node.id === selected.id);
   const from = cascadesFrom(sizes.size, sizes.base);
   const inspectorSizeClass: InspectorSizeClass | undefined =
@@ -1760,20 +1885,19 @@ export function PageEditorForm({
     latest: () => latestSource.current,
   };
   const propsEditor = showProps ? (
-    selectedComponent && selected.type === 'component' ? (
+    selectedComponent && activeCopy ? (
       <CopyPropsEditor
-        key={selected.id}
-        copy={selected}
-        component={selectedComponent}
-        projectId={initialPage.applicationId}
+        key={activeCopy.id}
+        copy={activeCopy}
         onClose={closeProps}
-        onDraftChange={setCopyPropsDraft}
+        onSelect={(id) => onSelection([id])}
       />
     ) : (
       <PropsEditor
         node={selected}
         onClose={closeProps}
         componentName={values.name}
+        onPlaced={(id) => onSelection([id])}
       />
     )
   ) : null;
@@ -1874,7 +1998,7 @@ export function PageEditorForm({
             return;
           }
 
-          saveNow();
+          void saveNow();
         }}
       >
         <StudioHeaderSlot name='heading'>
@@ -1929,7 +2053,10 @@ export function PageEditorForm({
                     <ToolButton
                       size='icon-sm'
                       aria-label='Undo'
-                      disabled={disabled || history.past.length === 0}
+                      disabled={
+                        disabled ||
+                        !(history.past.length > 0 || copyDesign.canUndo)
+                      }
                       onClick={() => travel('undo')}
                     >
                       <Undo2 />
@@ -1945,7 +2072,10 @@ export function PageEditorForm({
                     <ToolButton
                       size='icon-sm'
                       aria-label='Redo'
-                      disabled={disabled || history.future.length === 0}
+                      disabled={
+                        disabled ||
+                        !(history.future.length > 0 || copyDesign.canRedo)
+                      }
                       onClick={() => travel('redo')}
                     >
                       <Redo2 />
@@ -1960,7 +2090,7 @@ export function PageEditorForm({
             )}
             {autosaves ? (
               <AutosaveStatus
-                pending={dirty || autosave.saving}
+                pending={unsaved || autosave.saving}
                 failure={autosave.failure}
                 onRetry={() => void autosave.flush()}
               />
@@ -1968,7 +2098,11 @@ export function PageEditorForm({
               <>
                 {/* Announced to screen readers; the button shows the state. */}
                 <span role='status' className='sr-only'>
-                  {submitting ? 'Saving…' : dirty ? 'Unsaved changes' : 'Saved'}
+                  {submitting
+                    ? 'Saving…'
+                    : unsaved
+                      ? 'Unsaved changes'
+                      : 'Saved'}
                 </span>
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -1986,7 +2120,7 @@ export function PageEditorForm({
                     </Button>
                   </TooltipTrigger>
                   <TooltipContent className='flex items-center gap-2'>
-                    {submitting ? 'Saving…' : dirty ? 'Save' : 'Saved'}
+                    {submitting ? 'Saving…' : unsaved ? 'Save' : 'Saved'}
                     <Shortcut hotkey={studioKeys.save} />
                   </TooltipContent>
                 </Tooltip>
@@ -2095,9 +2229,12 @@ export function PageEditorForm({
                         onZoom={onZoom}
                         tool={tool}
                       >
-                        <CopyPropsDraftContext value={copyPropsDraft}>
+                        <CopyDesignContext value={copyDesign}>
                           <PageCanvas
                             document={document}
+                            openCopy={open?.copy}
+                            elementPanel={elementPanel}
+                            onElementPanel={setElementPanel}
                             propsEditor={
                               kind === 'component' || selectedComponent
                                 ? (propsEditor ?? <></>)
@@ -2154,7 +2291,7 @@ export function PageEditorForm({
                               )
                             }
                           />
-                        </CopyPropsDraftContext>
+                        </CopyDesignContext>
                       </EditorViews>
                       <EditorToolbar
                         onImage={placeImage}

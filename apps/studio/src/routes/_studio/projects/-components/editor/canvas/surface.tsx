@@ -1,4 +1,9 @@
-import type { PageDocument, PageNode, ScopedPage } from '@texivora/kernel';
+import type {
+  CopyNode,
+  PageDocument,
+  PageNode,
+  ScopedPage,
+} from '@texivora/kernel';
 import {
   ContextMenu,
   ContextMenuTrigger,
@@ -58,9 +63,17 @@ export function PageCanvas({
   surfaceRef,
   dataPage,
   propsEditor,
+  elementPanel,
+  onElementPanel,
+  openCopy,
 }: {
   document: PageDocument;
   propsEditor?: ReactNode;
+  /** The panel open beside the selected element's action bar. */
+  elementPanel?: string | undefined;
+  onElementPanel?: ((panel: string | undefined) => void) | undefined;
+  /** The copy whose elements are being edited, which keeps the action bar. */
+  openCopy?: CopyNode | undefined;
   dataPage?: ScopedPage | undefined;
   selectedId: string;
   preview: boolean;
@@ -145,7 +158,7 @@ export function PageCanvas({
       : undefined;
   const acted =
     !preview && tool === 'select' && !draft && single
-      ? model.nodes.find((node) => node.id === single)
+      ? (openCopy ?? model.nodes.find((node) => node.id === single))
       : undefined;
   const contentDrop = useContentDrop({
     model,
@@ -250,7 +263,11 @@ export function PageCanvas({
 
             if (node?.type === 'text') {
               choose(node.id);
-              setEditingId(node.id);
+
+              // Data fills a mapped prop, so there are no words to type.
+              if (!(node.bind?.text && node.links?.text)) {
+                setEditingId(node.id);
+              }
 
               return;
             }
@@ -363,6 +380,8 @@ export function PageCanvas({
                   node={acted}
                   instance={instance}
                   propsEditor={propsEditor}
+                  panel={elementPanel}
+                  onPanel={onElementPanel}
                   anchor={{
                     getBoundingClientRect: () =>
                       globalThis.document

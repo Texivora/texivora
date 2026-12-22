@@ -76,13 +76,14 @@ export function usePropPlacement(copyId: string | undefined) {
     return elementAt(point) !== null;
   }
 
-  function place(prop: ComponentProp, point: DropPoint) {
+  /** Places a prop, returning the design's element that shows it now. */
+  function place(prop: ComponentProp, point: DropPoint): string | undefined {
     const hit = elementAt(point);
     const latest = source?.latest();
     const root = latest?.document.nodes.find((node) => node.parentId === null);
 
     if (!hit || !latest || !root) {
-      return;
+      return undefined;
     }
 
     const { nodes } = latest.document;
@@ -137,7 +138,7 @@ export function usePropPlacement(copyId: string | undefined) {
           ),
         });
 
-        return;
+        return target.id;
       }
 
       if (
@@ -154,12 +155,14 @@ export function usePropPlacement(copyId: string | undefined) {
         const x = Math.max(0, (point.x - box.left) / scale);
         const y = Math.max(0, (point.y - box.top) / scale);
 
+        const id = crypto.randomUUID();
+
         latest.commit({
           ...latest.document,
           nodes: [
             ...nodes,
             {
-              id: crypto.randomUUID(),
+              id,
               parentId: target.id,
               type: 'text',
               name: prop.name,
@@ -184,9 +187,11 @@ export function usePropPlacement(copyId: string | undefined) {
           ],
         });
 
-        return;
+        return id;
       }
     }
+
+    return undefined;
   }
 
   return { canPlace, place };

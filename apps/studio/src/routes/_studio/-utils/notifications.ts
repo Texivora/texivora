@@ -27,8 +27,9 @@ export function useNotifications() {
   const client = useQueryClient();
   const location = useLocation();
   const seen = useRef(new Map<string, string>());
+  const notificationsQuery =notificationsQueryOptions(user.id)
   const result = useQuery({
-    ...notificationsQueryOptions(user.id),
+    ...notificationsQuery,
     refetchInterval: (query) =>
       query.state.data?.some(
         (job) =>
@@ -71,7 +72,7 @@ export function useNotifications() {
               return;
             }
 
-            client.setQueryData(['notifications', user.id], snapshot);
+            client.setQueryData(notificationsQuery.queryKey, snapshot);
 
             if (
               !snapshot.some(
@@ -86,7 +87,7 @@ export function useNotifications() {
         } catch {
           if (!controller.signal.aborted) {
             await client.invalidateQueries({
-              queryKey: ['notifications', user.id],
+              queryKey: notificationsQuery.queryKey,
             });
             await new Promise((resolve) => setTimeout(resolve, 1000));
           }
@@ -97,7 +98,7 @@ export function useNotifications() {
     void observe();
 
     return () => controller.abort();
-  }, [streaming, location.pathname, client, user.id]);
+  }, []);
 
   useEffect(() => {
     for (const job of rows) {

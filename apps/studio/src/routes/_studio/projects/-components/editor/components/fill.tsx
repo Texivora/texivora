@@ -31,6 +31,7 @@ import {
 } from '@texivora/ui/components/select';
 import { Switch } from '@texivora/ui/components/switch';
 import { ArrowDown, ArrowRight, SlidersHorizontal } from 'lucide-react';
+import { use } from 'react';
 import { useCollections } from '../../../-hooks/collections';
 import { useComponents } from '../../../-hooks/components';
 import { useEditedPage } from '../../../-hooks/edited-page';
@@ -63,6 +64,7 @@ import { SpacingInput } from '../size';
 import { usePageSource } from '../states/source';
 import { TokenField } from '../token-field';
 import { TokenMenuValue } from '../token-menu';
+import { CopyDesignContext } from './copy-design';
 
 type ListFill = NonNullable<ComponentFill['list']>;
 
@@ -80,9 +82,12 @@ export function CopyFill({
   const page = useEditedPage();
   const saveVariables = useSaveVariables();
   const { document: components } = useComponents();
-  const component = components.components.find(
-    (item) => item.id === node.component,
-  );
+  const design = use(CopyDesignContext);
+  // Props just created can be mapped before they are saved.
+  const component =
+    design?.component?.id === node.component
+      ? design.component
+      : components.components.find((item) => item.id === node.component);
 
   if (!source || !component) {
     return null;

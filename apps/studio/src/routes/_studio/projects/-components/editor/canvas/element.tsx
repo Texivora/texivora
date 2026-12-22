@@ -19,10 +19,11 @@ import {
 import { Button } from '@texivora/ui/components/button';
 import { cn } from '@texivora/ui/lib/utils';
 import { Database } from 'lucide-react';
-import { type CSSProperties, use, useMemo } from 'react';
+import { type CSSProperties, type MouseEvent, use, useMemo } from 'react';
 import { useComponents } from '../../../-hooks/components';
 import type { CanvasTool } from '../../../-utils/layers';
 import { clickTarget } from '../../../-utils/shapes';
+import { CopyDesignContext } from '../components/copy-design';
 import { useComponentDesign } from '../components/design';
 import { useExpandedPage } from './copies';
 import {
@@ -84,27 +85,53 @@ export function CanvasElement(props: CanvasElementProps) {
 
 /**
  * A copy of a component: its main design with the copy's prop values, at
- * the copy's size and place. Its contents are drawn, not edited, here; the
- * main design is edited on its own.
+ * the copy's size and place. Double-clicking it selects the element under
+ * the pointer, which opens the copy's contents for editing.
  */
 function CanvasCopy(props: CanvasElementProps & { node: CopyNode }) {
   const { document: components } = useComponents();
-  const missing = !components.components.some(
+  const draft = use(CopyDesignContext)?.draft;
+  const saved = components.components.find(
     (item) => item.id === props.node.component,
   );
+  const component = draft?.id === saved?.id ? draft : saved;
   // Every copy in the page drawn as its design, copies inside designs too.
   const expanded = useExpandedPage(props.model, props.preview);
   const box =
     expanded.nodes.find((node) => node.id === props.node.id) ?? props.node;
 
+  /** The topmost element of the design under the pointer. */
+  function elementAt(event: MouseEvent<HTMLElement>) {
+    const own = new Set(
+      component?.design.nodes.map((node) => `${props.node.id}-${node.id}`),
+    );
+
+    return [
+      ...event.currentTarget.querySelectorAll<HTMLElement>(
+        '[data-prop-target]',
+      ),
+    ].findLast((element) => {
+      const bounds = element.getBoundingClientRect();
+
+      return (
+        own.has(element.dataset.propTarget!) &&
+        event.clientX >= bounds.left &&
+        event.clientX <= bounds.right &&
+        event.clientY >= bounds.top &&
+        event.clientY <= bounds.bottom
+      );
+    })?.dataset.propTarget;
+  }
+
   return (
     <CanvasShape
       {...props}
+      elementAt={elementAt}
       model={expanded}
       node={box}
       interaction={{ node: props.node, model: props.model }}
       sealed
-      missing={missing}
+      missing={!saved}
     />
   );
 }
@@ -112,6 +139,7 @@ function CanvasCopy(props: CanvasElementProps & { node: CopyNode }) {
 function CanvasShape({
   sealed = false,
   missing = false,
+  elementAt,
   interaction,
   ...props
 }: CanvasElementProps & {
@@ -119,6 +147,8 @@ function CanvasShape({
   sealed?: boolean;
   /** A copy of a component the project no longer has. */
   missing?: boolean;
+  /** What double-clicking a copy selects inside it. */
+  elementAt?: (event: MouseEvent<HTMLElement>) => string | undefined;
   /** Editing always uses the stored copy, never its expanded design. */
   interaction?: { node: PageNode; model: PageDocument };
 }) {
@@ -136,8 +166,11 @@ function CanvasShape({
             prop.id,
             Object.hasOwn(design.testValues, prop.id)
               ? design.testValues[prop.id]!
-              : (prop.default ??
-                (design.showPropNames && !preview ? `{${prop.name}}` : null)),
+              : design.showPropNames &&
+                  !preview &&
+                  (prop.default === null || prop.default === '')
+                ? `{${prop.name}}`
+                : prop.default,
           ]),
         ),
       ).nodes[0]!
@@ -209,7 +242,8 @@ function CanvasShape({
       (props.selectedIds.length === 0 && selectedId === node.id));
   const placeholders = usePlaceholders();
   // Chosen on its own, a text shows its linked values as chips to set up. A
-  // copy's come from its fill, which is set in its action bar.
+  // copy's come from its fill, which is set in its action bar, and so do
+  // those of the texts inside it.
   const chips =
     !sealed &&
     selected &&
@@ -219,6 +253,7 @@ function CanvasShape({
     props.selectedIds.length === 1 &&
     props.onChange !== undefined &&
     (node.type === 'text' || node.type === 'rectangle') &&
+    node.bind?.text === undefined &&
     node.links?.text !== undefined;
   const words =
     chips &&
@@ -284,6 +319,15 @@ function CanvasShape({
               : clickTarget(model, node.id, props.selectedIds),
             event.shiftKey,
           );
+        }
+      }}
+      onDoubleClick={(event) => {
+        const inner =
+          !preview && tool === 'select' ? elementAt?.(event) : undefined;
+
+        if (inner) {
+          event.stopPropagation();
+          onSelect(inner);
         }
       }}
       onKeyDown={(event) => {

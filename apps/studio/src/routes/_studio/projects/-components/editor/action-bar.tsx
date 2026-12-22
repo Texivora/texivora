@@ -1,4 +1,4 @@
-import { Link, useNavigate, useSearch } from '@tanstack/react-router';
+import { Link, useSearch } from '@tanstack/react-router';
 import { type PageNode, repeatedVariable } from '@texivora/kernel';
 import {
   Popover,
@@ -22,7 +22,6 @@ import {
 import { type ReactNode, useRef } from 'react';
 import { z } from 'zod';
 import { notify } from '../../../-utils/notify';
-import { type ElementPanel, elementPanel } from '../../-utils/element-panel';
 import {
   insertValue,
   templateParts,
@@ -49,7 +48,7 @@ type Measurable = { getBoundingClientRect: () => DOMRect };
  * switching tabs never moves them to the bar's other side.
  */
 type BarPanel = {
-  value: ElementPanel;
+  value: string;
   label: string;
   icon: ReactNode;
   className?: string;
@@ -70,6 +69,8 @@ export function ElementActionBar({
   anchor,
   instance,
   propsEditor,
+  panel,
+  onPanel,
   onChange,
 }: {
   node: PageNode;
@@ -77,14 +78,12 @@ export function ElementActionBar({
   instance: string;
   /** The component's props, for the elements that show them. */
   propsEditor?: ReactNode;
+  /** The open panel's tab. */
+  panel?: string | undefined;
+  onPanel?: ((panel: string | undefined) => void) | undefined;
   onChange: (node: PageNode) => void;
 }) {
   const toolbar = useRef<HTMLDivElement>(null);
-  const navigate = useNavigate();
-  const panel = useSearch({
-    strict: false,
-    select: (search) => search.elementPanel,
-  });
   const caret = useTextCaret();
   const collapsed = useSearch({
     strict: false,
@@ -125,16 +124,8 @@ export function ElementActionBar({
     return null;
   }
 
-  function open(next: ElementPanel | undefined) {
-    void navigate({
-      to: '.',
-      resetScroll: false,
-      search: (previous) => ({ ...previous, elementPanel: next }),
-    });
-  }
-
   function close() {
-    open(undefined);
+    onPanel?.(undefined);
   }
 
   const tabs: BarPanel[] = [];
@@ -256,7 +247,7 @@ export function ElementActionBar({
         activationMode='manual'
         className='contents'
         value={shown?.value ?? ''}
-        onValueChange={(value) => open(elementPanel.parse(value))}
+        onValueChange={(value) => onPanel?.(value)}
       >
         <Popover open>
           <PopoverAnchor virtualRef={{ current: boundedAnchor }} />

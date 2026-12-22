@@ -335,6 +335,10 @@ test('a component filled from a list shows one copy per item and follows its que
   await query
     .getByRole('switch', { name: 'Apply live edits', exact: true })
     .click();
+  // Shown once edits wait for it; typing sooner would still apply live.
+  await expect(
+    query.getByRole('button', { name: 'Apply', exact: true }),
+  ).toBeVisible();
   await writeSql(sql, 'SELECT * FROM posts LIMIT 1');
   await query.getByRole('button', { name: 'Apply', exact: true }).click();
   await expect(preview.getByText('Title 2', { exact: true })).toHaveCount(0);

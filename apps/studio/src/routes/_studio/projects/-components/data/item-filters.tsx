@@ -111,15 +111,35 @@ export function useItemFilters(fields: CollectionFields) {
     );
   }
 
-  function change(next: ItemFilter[]) {
+  // The URL's filters as they are when it runs, so that changes made before
+  // the list draws again build on each other.
+  function change(update: (current: ItemFilter[]) => ItemFilter[]) {
     void navigate({
       to: '.',
       resetScroll: false,
-      search: (previous) => ({
-        ...previous,
-        filters: next.length > 0 ? next : undefined,
-        page: undefined,
-      }),
+      search: (previous) => {
+        const next = update(known(previous.filters));
+
+        return {
+          ...previous,
+          filters: next.length > 0 ? next : undefined,
+          page: undefined,
+        };
+      },
+    });
+  }
+
+  /** Removes a filter by what it is: its place may have changed by then. */
+  function remove(filter: ItemFilter) {
+    change((current) => {
+      const index = current.findIndex(
+        (item) =>
+          item.field === filter.field &&
+          item.operator === filter.operator &&
+          item.value === filter.value,
+      );
+
+      return current.filter((_, at) => at !== index);
     });
   }
 
@@ -147,7 +167,7 @@ export function useItemFilters(fields: CollectionFields) {
     });
   }
 
-  return { filters: known(filters), change, type };
+  return { filters: known(filters), change, remove, type };
 }
 
 /** A filter in words, such as `Title contains “an”`. */
@@ -384,7 +404,7 @@ export function ItemFilterButton({
 }: {
   collection: ProjectCollection;
 }) {
-  const { filters, change, type } = useItemFilters(collection.fields);
+  const { filters, change, remove, type } = useItemFilters(collection.fields);
   const panel = useFilterPanel();
   const [first] = collection.fields;
 
@@ -419,10 +439,12 @@ export function ItemFilterButton({
             filter={filter}
             number={index + 1}
             onChange={(next) =>
-              change(filters.map((old, at) => (at === index ? next : old)))
+              change((current) =>
+                current.map((old, at) => (at === index ? next : old)),
+              )
             }
             onType={(value) => type(index, value)}
-            onRemove={() => change(filters.filter((_, at) => at !== index))}
+            onRemove={() => remove(filter)}
           />
         ))}
         <div className='flex items-center gap-2'>
@@ -433,7 +455,7 @@ export function ItemFilterButton({
             disabled={!first || filters.length >= maximumItemFilters}
             onClick={() => {
               if (first) {
-                change([...filters, newFilter(first)]);
+                change((current) => [...current, newFilter(first)]);
               }
             }}
           >
@@ -445,7 +467,7 @@ export function ItemFilterButton({
               size='sm'
               variant='ghost'
               className='ml-auto cursor-pointer'
-              onClick={() => change([])}
+              onClick={() => change(() => [])}
             >
               Clear filters
             </Button>
@@ -462,7 +484,7 @@ export function ItemFilterChips({
 }: {
   collection: ProjectCollection;
 }) {
-  const { filters, change } = useItemFilters(collection.fields);
+  const { filters, remove } = useItemFilters(collection.fields);
   const panel = useFilterPanel();
 
   return filters.map((filter, index) => {
@@ -495,7 +517,7 @@ export function ItemFilterChips({
           variant='ghost'
           className='cursor-pointer'
           aria-label={`Remove filter: ${words}`}
-          onClick={() => change(filters.filter((_, at) => at !== index))}
+          onClick={() => remove(filter)}
         >
           <X />
         </Button>
