@@ -93,7 +93,7 @@ function CanvasCopy(props: CanvasElementProps & { node: CopyNode }) {
     (item) => item.id === props.node.component,
   );
   // Every copy in the page drawn as its design, copies inside designs too.
-  const expanded = useExpandedPage(props.model);
+  const expanded = useExpandedPage(props.model, props.preview);
   const box =
     expanded.nodes.find((node) => node.id === props.node.id) ?? props.node;
 
@@ -136,7 +136,8 @@ function CanvasShape({
             prop.id,
             Object.hasOwn(design.testValues, prop.id)
               ? design.testValues[prop.id]!
-              : prop.default,
+              : (prop.default ??
+                (design.showPropNames && !preview ? `{${prop.name}}` : null)),
           ]),
         ),
       ).nodes[0]!

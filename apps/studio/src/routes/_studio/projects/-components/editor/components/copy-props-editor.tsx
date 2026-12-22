@@ -7,7 +7,7 @@ import type {
   PropValue,
 } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { syncProps } from '../../../-utils/component-props';
 import { saveComponentDesign } from '../../../-utils/components';
 import { PageSourceContext, usePageSource } from '../states/source';
@@ -21,11 +21,13 @@ export function CopyPropsEditor({
   copy,
   projectId,
   onClose,
+  onDraftChange,
 }: {
   component: Component;
   copy: CopyNode;
   projectId: string;
   onClose: () => void;
+  onDraftChange: (component: Component | undefined) => void;
 }) {
   const client = useQueryClient();
   const page = usePageSource();
@@ -38,6 +40,12 @@ export function CopyPropsEditor({
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const root = document.nodes.find((node) => node.parentId === null);
+
+  useEffect(() => {
+    onDraftChange({ ...loaded, design: document, props });
+  }, [document, loaded, onDraftChange, props]);
+
+  useEffect(() => () => onDraftChange(undefined), [onDraftChange]);
 
   function commit(next: PageDocument) {
     setDocument(next);

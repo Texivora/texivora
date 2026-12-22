@@ -101,6 +101,7 @@ test('a published site shows published items, never samples, and follows them', 
   await page.mouse.move(x, y, { steps: 10 });
   await page.mouse.move(x, y);
   await page.mouse.up();
+  await expect(text).toHaveText('{Title}');
   await props.getByRole('button', { name: 'Save props', exact: true }).click();
   await expect(props).toHaveCount(0);
   await expect(inspectorName).toBeVisible();

@@ -185,6 +185,7 @@ import {
   type DroppedImages,
   dropContainer,
 } from './canvas/content-drop';
+import { CopyPropsDraftContext } from './canvas/copies';
 import type { SelectionAction } from './canvas/menu';
 import { CanvasDragPreview } from './canvas/preview';
 import { useSizePreview } from './canvas/size';
@@ -435,6 +436,7 @@ export function PageEditorForm({
     select: (search) => search.propsPanel,
   });
   const { document: savedComponents } = useComponents();
+  const [copyPropsDraft, setCopyPropsDraft] = useState<Component>();
 
   function closeProps() {
     void navigate({
@@ -1747,6 +1749,7 @@ export function PageEditorForm({
     kind === 'component'
       ? {
           props: values.props,
+          showPropNames: Boolean(showProps),
           setProps: (props: typeof values.props) =>
             form.setFieldValue('props', props),
           testValues,
@@ -1792,6 +1795,7 @@ export function PageEditorForm({
                     component={selectedComponent}
                     projectId={initialPage.applicationId}
                     onClose={closeProps}
+                    onDraftChange={setCopyPropsDraft}
                   />
                 ) : (
                   <PropsEditor
@@ -2118,58 +2122,63 @@ export function PageEditorForm({
                         onZoom={onZoom}
                         tool={tool}
                       >
-                        <PageCanvas
-                          document={document}
-                          contextMenu={canvasMode !== 'overview'}
-                          scope={formId}
-                          surfaceRef={surfaceRef}
-                          selectedId={selected.id}
-                          selectedIds={selection}
-                          onSelection={onSelection}
-                          onAction={action}
-                          onChangeDocument={(next) => update(next)}
-                          preview={preview || disabled}
-                          tool={tool}
-                          onCreate={add}
-                          onDropImages={
-                            document.nodes.length < 100
-                              ? (drop, images) => void dropImages(drop, images)
-                              : undefined
-                          }
-                          onDropVariable={dropVariable}
-                          onDropCollection={
-                            kind === 'component'
-                              ? undefined
-                              : (drop, id) => {
-                                  const collection = collections.find(
-                                    (item) => item.id === id,
-                                  );
+                        <CopyPropsDraftContext
+                          value={showProps ? copyPropsDraft : undefined}
+                        >
+                          <PageCanvas
+                            document={document}
+                            contextMenu={canvasMode !== 'overview'}
+                            scope={formId}
+                            surfaceRef={surfaceRef}
+                            selectedId={selected.id}
+                            selectedIds={selection}
+                            onSelection={onSelection}
+                            onAction={action}
+                            onChangeDocument={(next) => update(next)}
+                            preview={preview || disabled}
+                            tool={tool}
+                            onCreate={add}
+                            onDropImages={
+                              document.nodes.length < 100
+                                ? (drop, images) =>
+                                    void dropImages(drop, images)
+                                : undefined
+                            }
+                            onDropVariable={dropVariable}
+                            onDropCollection={
+                              kind === 'component'
+                                ? undefined
+                                : (drop, id) => {
+                                    const collection = collections.find(
+                                      (item) => item.id === id,
+                                    );
 
-                                  if (collection) {
-                                    void placeCollection(collection, drop);
+                                    if (collection) {
+                                      void placeCollection(collection, drop);
+                                    }
                                   }
-                                }
-                          }
-                          onChange={(node) => controls.onChange(node)}
-                          onSelect={disabled ? () => undefined : select}
-                          onFollow={(pageId) =>
-                            void tabs.navigate(
-                              router.buildLocation({
-                                to: '/projects/$projectId/apps/$partId/pages/$pageId',
-                                params: {
-                                  projectId: initialPage.applicationId,
-                                  partId: initialPage.partId,
-                                  pageId,
-                                },
-                                // The link opens in this pane, so a split stays.
-                                search: (previous) => ({
-                                  ...splitSearch.parse(previous),
-                                  view: 'preview',
-                                }),
-                              }).href,
-                            )
-                          }
-                        />
+                            }
+                            onChange={(node) => controls.onChange(node)}
+                            onSelect={disabled ? () => undefined : select}
+                            onFollow={(pageId) =>
+                              void tabs.navigate(
+                                router.buildLocation({
+                                  to: '/projects/$projectId/apps/$partId/pages/$pageId',
+                                  params: {
+                                    projectId: initialPage.applicationId,
+                                    partId: initialPage.partId,
+                                    pageId,
+                                  },
+                                  // The link opens in this pane, so a split stays.
+                                  search: (previous) => ({
+                                    ...splitSearch.parse(previous),
+                                    view: 'preview',
+                                  }),
+                                }).href,
+                              )
+                            }
+                          />
+                        </CopyPropsDraftContext>
                       </EditorViews>
                       <EditorToolbar
                         onImage={placeImage}

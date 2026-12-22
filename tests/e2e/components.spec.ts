@@ -88,8 +88,9 @@ test('a component’s main design reaches every copy, and each copy keeps its pr
     .fill('Mock headline');
   await expect(canvas).toContainText('Mock headline');
   await props.getByRole('button', { name: 'Reset test value' }).click();
-  await expect(canvas).toContainText('Hello');
+  await expect(canvas).toContainText('{Title}');
   await props.getByRole('button', { name: 'Close props', exact: true }).click();
+  await expect(canvas).toContainText('Hello');
   await page
     .getByRole('button', { name: 'Save component', exact: true })
     .click();

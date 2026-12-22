@@ -120,7 +120,7 @@ export function PageCanvas({
       : model;
   const root = displayed.nodes.find((node) => node.parentId === null)!;
   // Data and states reach into copies, whose contents the page lacks.
-  const expanded = useExpandedPage(displayed);
+  const expanded = useExpandedPage(displayed, preview);
   const instance = useId();
   const { theme, scheme } = useCanvasTheme();
   const [editingId, setEditingId] = useState<string | null>(null);
