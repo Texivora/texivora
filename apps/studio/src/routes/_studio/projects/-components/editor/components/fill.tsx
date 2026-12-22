@@ -56,7 +56,7 @@ import {
   variableColumns,
   variableNameFrom,
 } from '../../../-utils/variables';
-import { BarButton } from '../bar-button';
+import { BarButton, BarPopoverContent } from '../bar-button';
 import { useCanvasViewport } from '../canvas/overlay';
 import { useCanvasTheme } from '../canvas/theme';
 import {
@@ -182,7 +182,7 @@ export function CopyFill({ node }: { node: CopyNode }) {
           <DatabaseZap />
         </BarButton>
       </PopoverTrigger>
-      <PopoverContent
+      <BarPopoverContent
         side='right'
         align='start'
         collisionBoundary={viewport}
@@ -279,7 +279,7 @@ export function CopyFill({ node }: { node: CopyNode }) {
           </>
         )}
         <NewVariableLink onClick={() => setOpen(false)} />
-      </PopoverContent>
+      </BarPopoverContent>
     </Popover>
   );
 }

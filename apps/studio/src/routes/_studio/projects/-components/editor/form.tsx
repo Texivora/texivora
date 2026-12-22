@@ -785,11 +785,7 @@ export function PageEditorForm({
   const dock = useQueryDock();
   const { variableId: dockedVariable } = useDockedVariable();
   // Stacked under the canvas, a docked query and the inspector take turns.
-  const tabbed =
-    narrow &&
-    dock.open &&
-    (visibleInspector === 'open' || propsPanel) &&
-    !preview;
+  const tabbed = narrow && dock.open && visibleInspector === 'open' && !preview;
   const values = useStore(form.store, (state) => state.values);
   const dirty = isUnsaved(values, saved);
   const submitting = useStore(form.store, (state) => state.isSubmitting);
@@ -1761,7 +1757,25 @@ export function PageEditorForm({
     commit,
     latest: () => latestSource.current,
   };
-  const inspectorOpen = visibleInspector === 'open' || Boolean(showProps);
+  const propsEditor = showProps ? (
+    selectedComponent && selected.type === 'component' ? (
+      <CopyPropsEditor
+        key={selected.id}
+        copy={selected}
+        component={selectedComponent}
+        projectId={initialPage.applicationId}
+        onClose={closeProps}
+        onDraftChange={setCopyPropsDraft}
+      />
+    ) : (
+      <PropsEditor
+        node={selected}
+        onClose={closeProps}
+        componentName={values.name}
+      />
+    )
+  ) : null;
+  const inspectorOpen = visibleInspector === 'open';
 
   // The inspector column, or its tab when a query shares the stacked area.
   const inspectorColumn = (
@@ -1770,64 +1784,21 @@ export function PageEditorForm({
       collapsible='none'
       className='min-h-0 w-full bg-card pane-wide:absolute pane-wide:inset-y-0 pane-wide:right-0 pane-wide:h-full pane-wide:w-68'
     >
-      <div
-        key={showProps ? 'props' : 'inspector'}
-        className='h-full min-h-0 animate-in fade-in slide-in-from-right-2 duration-200 motion-reduce:animate-none'
-      >
-        {showProps ? (
-          <ComponentDesignContext value={designContext}>
-            <PageSourceContext value={pageSource}>
-              <aside
-                role='dialog'
-                aria-label='Props'
-                className='h-full min-h-0 overflow-y-auto'
-                onKeyDown={(event) => {
-                  if (event.key === 'Escape') {
-                    event.stopPropagation();
-                    closeProps();
-                  }
-                }}
-              >
-                {selectedComponent && selected.type === 'component' ? (
-                  <CopyPropsEditor
-                    key={selected.id}
-                    copy={selected}
-                    component={selectedComponent}
-                    projectId={initialPage.applicationId}
-                    onClose={closeProps}
-                    onDraftChange={setCopyPropsDraft}
-                  />
-                ) : (
-                  <PropsEditor
-                    node={selected}
-                    onClose={closeProps}
-                    componentName={values.name}
-                  />
-                )}
-              </aside>
-            </PageSourceContext>
-          </ComponentDesignContext>
-        ) : (
-          <>
-            {' '}
-            {selection.length > 1 ? (
-              <SelectionInspector
-                count={selection.length}
-                arrangeable={arrangeable}
-                combinable={canCombine(document, selection)}
-                disabled={disabled}
-                onAction={action}
-              >
-                {collapse}
-              </SelectionInspector>
-            ) : (
-              <ElementInspector {...controls} className='h-full'>
-                {collapse}
-              </ElementInspector>
-            )}
-          </>
-        )}
-      </div>
+      {selection.length > 1 ? (
+        <SelectionInspector
+          count={selection.length}
+          arrangeable={arrangeable}
+          combinable={canCombine(document, selection)}
+          disabled={disabled}
+          onAction={action}
+        >
+          {collapse}
+        </SelectionInspector>
+      ) : (
+        <ElementInspector {...controls} className='h-full'>
+          {collapse}
+        </ElementInspector>
+      )}
     </Sidebar>
   );
 
@@ -2127,6 +2098,14 @@ export function PageEditorForm({
                         >
                           <PageCanvas
                             document={document}
+                            propsEditor={
+                              kind === 'component' || selectedComponent
+                                ? {
+                                    open: Boolean(showProps),
+                                    content: propsEditor,
+                                  }
+                                : undefined
+                            }
                             contextMenu={canvasMode !== 'overview'}
                             scope={formId}
                             surfaceRef={surfaceRef}

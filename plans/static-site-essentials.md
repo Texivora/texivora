@@ -46,7 +46,7 @@ Scroll and sizing belong to the enclosing frame. A bounded frame can show its co
 ### Delivery
 
 1. **Component placeholders and data mapping.** Add props by name, choose their placement on the component design and connect a copy to a collection or variable. Expose the query editor and field mapping in the floating action bar. Keep saved typed props, existing fills and collection lists readable.
-2. **Canvas usability.** Switch the right sidebar to props while the canvas stays visible, use one Props action for shared definitions and copy values, with breadcrumbs and direct canvas placement in the sidebar, and let the designer hide extra rows on the editing canvas. Any bounded container can scroll its contents. Derive the expanded preview from available space in the follow-up.
+2. **Canvas usability.** Use one **Props** popover for shared definitions and copy values. Align the popovers with the top of the canvas action bar, support dropping a prop onto open space within the component, and let the designer hide extra rows on the editing canvas. Any bounded container can scroll its contents. Derive the expanded preview from available space in the follow-up.
 
 Acceptance: design an event card, turn it into a component, place a named placeholder on an image, connect a collection from the floating action bar, filter and sort the query, and map the output. The same design and placement styles apply to every repeated result. Save, reload and publish the page with live rows.
 
@@ -118,7 +118,7 @@ Pages, components and collections can be added to the same server later.
 
 ## Status
 
-Step 1 is implemented. Draft PR #183 contains the component-first workflow, field mapping and scrolling frames. The editor adds an animated sidebar for props, canvas-only row collapsing and container scrolling. The remaining part of step 2 is sizing the expanded preview to the frame.
+Step 1 is implemented. Draft PR #183 contains the component-first workflow, field mapping and scrolling frames. The editor adds a canvas action bar popover for props, canvas-only row collapsing and container scrolling. The remaining part of step 2 is sizing the expanded preview to the frame.
 
 ## Open questions
 

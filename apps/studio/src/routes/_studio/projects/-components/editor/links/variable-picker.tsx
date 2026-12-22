@@ -10,13 +10,13 @@ import {
 } from '@texivora/ui/components/command';
 import {
   Popover,
-  PopoverContent,
   PopoverTitle,
   PopoverTrigger,
 } from '@texivora/ui/components/popover';
 import { Unlink } from 'lucide-react';
 import { type ReactNode, useState } from 'react';
 import { useLinkableVariables } from '../../../-hooks/linkable-variables';
+import { BarPopoverContent } from '../bar-button';
 import { NewVariableLink } from './new-variable';
 
 /**
@@ -48,7 +48,7 @@ export function VariablePicker({
   return (
     <Popover open={open} onOpenChange={setOpen}>
       <PopoverTrigger asChild>{children}</PopoverTrigger>
-      <PopoverContent
+      <BarPopoverContent
         align='start'
         className='w-56 gap-0 p-0 text-xs'
         // Focus stays off the opening button, so its tooltip stays shut.
@@ -95,7 +95,7 @@ export function VariablePicker({
         <div className='border-t p-1'>
           <NewVariableLink onClick={() => setOpen(false)} />
         </div>
-      </PopoverContent>
+      </BarPopoverContent>
     </Popover>
   );
 }

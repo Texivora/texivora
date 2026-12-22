@@ -2,7 +2,9 @@ import {
   type ComponentProp,
   componentKey,
   componentName,
+  maximumPageNodes,
   type PageNode,
+  placedGeometry,
 } from '@texivora/kernel';
 import {
   Breadcrumb,
@@ -18,17 +20,19 @@ import { GripVertical, Plus, X } from 'lucide-react';
 import {
   type DragEvent,
   type ReactNode,
+  use,
   useEffect,
   useEffectEvent,
   useRef,
   useState,
 } from 'react';
 import { bindingSlots, slotKinds } from '../../../-utils/component-props';
+import { ElementBarContext } from '../bar-button';
 import { usePageSource } from '../states/source';
 import { useComponentDesign } from './design';
 import { PropDetails } from './prop-details';
 
-/** Edits a component's props in a dock beside the canvas. */
+/** Edits a component's props in the selected element's action bar. */
 export function PropsEditor({
   node,
   onClose,
@@ -46,7 +50,7 @@ export function PropsEditor({
 }) {
   const design = useComponentDesign();
   const source = usePageSource();
-  const panel = useRef<HTMLDivElement>(null);
+  const bar = use(ElementBarContext);
   const dragging = useRef<string | undefined>(undefined);
 
   function startDrag(event: DragEvent<HTMLElement>, prop: ComponentProp) {
@@ -66,13 +70,14 @@ export function PropsEditor({
       return;
     }
 
-    const canvas = event.target.closest('[data-page-surface]');
+    const canvas = event.target.closest<HTMLElement>('[data-page-surface]');
     const clicked = event.target.closest<HTMLElement>('[data-element-id]');
 
     if (
       canvas &&
+      bar &&
       clicked &&
-      canvas.closest('form') === panel.current?.closest('form') &&
+      canvas.dataset.canvasInstance === bar.instance &&
       (!copyId || clicked.dataset.elementId === copyId)
     ) {
       return clicked;
@@ -138,6 +143,55 @@ export function PropsEditor({
       }
 
       const target = latest.document.nodes.find((item) => item.id === id);
+
+      if (
+        target?.type === 'rectangle' &&
+        !target.isGroup &&
+        !target.operation &&
+        !target.text &&
+        (!prop.kind || prop.kind === 'text') &&
+        latest.document.nodes.length < maximumPageNodes
+      ) {
+        const content =
+          element.querySelector<HTMLElement>(':scope > [data-prop-content]') ??
+          element;
+        const box = content.getBoundingClientRect();
+        const scale = box.width / content.offsetWidth || 1;
+        const x = Math.max(
+          0,
+          (event.clientX - box.left) / scale + content.scrollLeft,
+        );
+        const y = Math.max(
+          0,
+          (event.clientY - box.top) / scale + content.scrollTop,
+        );
+
+        latest.commit({
+          ...latest.document,
+          nodes: [
+            ...latest.document.nodes,
+            {
+              id: crypto.randomUUID(),
+              parentId: target.id,
+              type: 'text',
+              name: prop.name,
+              text: '',
+              variant: 'paragraph',
+              bind: { text: prop.id },
+              ...placedGeometry({
+                x,
+                y,
+                width: Math.min(160, Math.max(1, content.clientWidth - x)),
+                height: 24,
+              }),
+              height: { mode: 'hug' },
+            },
+          ],
+        });
+
+        return;
+      }
+
       const slot =
         target &&
         bindingSlots(target).find(
@@ -201,23 +255,10 @@ export function PropsEditor({
   }
 
   return (
-    <div ref={panel} className='grid min-h-0 gap-2'>
+    <div className='grid min-h-0 gap-2'>
       <div className='sticky top-0 z-10 flex items-center justify-between border-b bg-background px-3 py-2'>
         <Breadcrumb aria-label='Component props navigation' className='min-w-0'>
           <BreadcrumbList className='gap-1 text-xs sm:gap-1'>
-            <BreadcrumbItem>
-              <BreadcrumbLink asChild>
-                <Button
-                  type='button'
-                  variant='link'
-                  className='h-auto p-0 text-xs'
-                  onClick={onClose}
-                >
-                  Inspector
-                </Button>
-              </BreadcrumbLink>
-            </BreadcrumbItem>
-            <BreadcrumbSeparator />
             <BreadcrumbItem>
               {prop ? (
                 <BreadcrumbLink asChild>

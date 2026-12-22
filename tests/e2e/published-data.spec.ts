@@ -50,7 +50,7 @@ test('a published site shows published items, never samples, and follows them', 
     name: 'Element actions',
     exact: true,
   });
-  await placeElement(page, 'Text', 60, 60, 200, 40);
+  await placeElement(page, 'Rectangle', 60, 60, 300, 180);
   await actions
     .getByRole('button', { name: 'Make component', exact: true })
     .click();
@@ -63,7 +63,7 @@ test('a published site shows published items, never samples, and follows them', 
     .locator('[data-canvas-viewport]')
     .boundingBox())!.width;
   await actions.getByRole('button', { name: 'Props', exact: true }).click();
-  await expect(inspectorName).toHaveCount(0);
+  await expect(inspectorName).toBeVisible();
   await expect
     .poll(
       async () =>
@@ -71,6 +71,13 @@ test('a published site shows published items, never samples, and follows them', 
     )
     .toBeCloseTo(widthBeforeProps, 0);
   const props = page.getByRole('dialog', { name: 'Props', exact: true });
+  await expect
+    .poll(async () =>
+      Math.abs(
+        (await props.boundingBox())!.y - (await actions.boundingBox())!.y,
+      ),
+    )
+    .toBeLessThan(2);
   await props
     .getByRole('button', { name: 'Create a prop', exact: true })
     .click();
@@ -91,23 +98,52 @@ test('a published site shows published items, never samples, and follows them', 
   const text = canvas
     .locator('[data-prop-target][data-element-type="text"]')
     .first();
-  const textBox = (await text.boundingBox())!;
+  await expect(text).toHaveCount(0);
+  const copy = canvas.locator('[data-element-type="component"]').first();
+  const copyBox = (await copy.boundingBox())!;
   await props
     .getByRole('group', { name: 'Drag Title onto the canvas' })
     .hover();
   await page.mouse.down();
-  const x = textBox.x + textBox.width / 2;
-  const y = textBox.y + textBox.height / 2;
+  const x = copyBox.x + copyBox.width / 4;
+  const y = copyBox.y + copyBox.height / 3;
   await page.mouse.move(x, y, { steps: 10 });
   await page.mouse.move(x, y);
   await page.mouse.up();
   await expect(text).toHaveText('{Title}');
+  await expect
+    .poll(async () => (await text.boundingBox())?.x)
+    .toBeCloseTo(x, -1);
+  await expect
+    .poll(async () => (await text.boundingBox())?.y)
+    .toBeCloseTo(y, -1);
   await props.getByRole('button', { name: 'Save props', exact: true }).click();
   await expect(props).toHaveCount(0);
   await expect(inspectorName).toBeVisible();
+  await actions.getByRole('button', { name: 'States', exact: true }).click();
+  const states = page.getByRole('dialog', { name: 'States', exact: true });
+  await expect
+    .poll(async () =>
+      Math.abs(
+        (await states.boundingBox())!.y - (await actions.boundingBox())!.y,
+      ),
+    )
+    .toBeLessThan(2);
+  await page.keyboard.press('Escape');
   await actions
     .getByRole('button', { name: 'Connect data', exact: true })
     .click();
+  const connect = page.getByRole('dialog', {
+    name: 'Connect data',
+    exact: true,
+  });
+  await expect
+    .poll(async () =>
+      Math.abs(
+        (await connect.boundingBox())!.y - (await actions.boundingBox())!.y,
+      ),
+    )
+    .toBeLessThan(2);
   await page
     .getByRole('dialog', { name: 'Connect data', exact: true })
     .getByRole('combobox', { name: 'Data source', exact: true })

@@ -4,7 +4,7 @@ import {
   ContextMenuTrigger,
 } from '@texivora/ui/components/context-menu';
 import { cn } from '@texivora/ui/lib/utils';
-import { type Ref, useId, useRef, useState } from 'react';
+import { type ReactNode, type Ref, useId, useRef, useState } from 'react';
 import {
   type CanvasTool,
   type DrawnType,
@@ -57,8 +57,10 @@ export function PageCanvas({
   interactive = true,
   surfaceRef,
   dataPage,
+  propsEditor,
 }: {
   document: PageDocument;
+  propsEditor?: { open: boolean; content: ReactNode } | undefined;
   dataPage?: ScopedPage | undefined;
   selectedId: string;
   preview: boolean;
@@ -359,6 +361,8 @@ export function PageCanvas({
               {acted && onChange && (
                 <ElementActionBar
                   node={acted}
+                  instance={instance}
+                  propsEditor={propsEditor}
                   anchor={{
                     getBoundingClientRect: () =>
                       globalThis.document

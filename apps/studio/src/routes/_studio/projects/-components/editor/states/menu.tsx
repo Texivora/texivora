@@ -16,7 +16,6 @@ import { Button } from '@texivora/ui/components/button';
 import { Input } from '@texivora/ui/components/input';
 import {
   Popover,
-  PopoverContent,
   PopoverHeader,
   PopoverTitle,
   PopoverTrigger,
@@ -45,7 +44,7 @@ import {
   stateChoiceKey,
   stateLabels,
 } from '../../../-utils/state-overrides';
-import { BarButton } from '../bar-button';
+import { BarButton, BarPopoverContent } from '../bar-button';
 import { loaderIcons } from '../canvas/loader-icons';
 import { groupLabels } from '../override-marker';
 import { StateConditionInput } from './condition';
@@ -140,7 +139,7 @@ export function ElementStatesMenu({ node }: { node: PageNode }) {
           <Layers2 />
         </BarButton>
       </PopoverTrigger>
-      <PopoverContent
+      <BarPopoverContent
         side='right'
         align='start'
         className='max-h-[70vh] w-64 gap-2 overflow-y-auto p-3 text-xs'
@@ -230,7 +229,7 @@ export function ElementStatesMenu({ node }: { node: PageNode }) {
           Add state…
         </Button>
         <ShowIn node={saved} document={document} onChange={commit} />
-      </PopoverContent>
+      </BarPopoverContent>
     </Popover>
   );
 }

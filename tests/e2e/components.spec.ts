@@ -142,7 +142,7 @@ test('a component’s main design reaches every copy, and each copy keeps its pr
     2,
   );
 
-  // The props dock keeps its own space even when the canvas is zoomed and panned.
+  // The props popover follows the action bar as the canvas is zoomed and panned.
   await page
     .getByRole('region', { name: 'Components', exact: true })
     .getByRole('link', { name: 'Component', exact: true })
@@ -168,17 +168,7 @@ test('a component’s main design reaches every copy, and each copy keeps its pr
   await props.getByRole('button', { name: 'Title', exact: true }).click();
   await props.getByText('Prop settings', { exact: true }).click();
   await expect(props.getByLabel('Prop name', { exact: true })).toBeVisible();
-  await expect
-    .poll(async () => {
-      const panel = (await props.boundingBox())!;
-      const visible = (await viewport.boundingBox())!;
-
-      return (
-        panel.x >= visible.x + visible.width ||
-        panel.y >= visible.y + visible.height
-      );
-    })
-    .toBe(true);
+  await expect(props).toBeInViewport();
   await props.getByRole('button', { name: 'Close props', exact: true }).click();
 
   // Both stay after reloading.

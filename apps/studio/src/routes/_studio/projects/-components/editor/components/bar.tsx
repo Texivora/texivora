@@ -1,4 +1,4 @@
-import { getRouteApi, Link, useNavigate } from '@tanstack/react-router';
+import { getRouteApi, Link } from '@tanstack/react-router';
 import {
   type CopyNode,
   componentName,
@@ -7,7 +7,7 @@ import {
   type PageNode,
 } from '@texivora/kernel';
 import { dequal } from 'dequal';
-import { Braces, Component as ComponentIcon, PencilRuler } from 'lucide-react';
+import { Component as ComponentIcon, PencilRuler } from 'lucide-react';
 import { notify } from '../../../../-utils/notify';
 import { useComponents, useSaveComponents } from '../../../-hooks/components';
 import { BarButton } from '../bar-button';
@@ -30,39 +30,13 @@ export function ComponentActions({ node }: { node: PageNode }) {
   if (node.type === 'component') {
     return (
       <>
-        <EditPropsButton />
         <CopyFill node={node} />
         <EditComponent node={node} />
       </>
     );
   }
 
-  return design ? <EditPropsButton /> : <MakeComponent node={node} />;
-}
-
-function EditPropsButton() {
-  const open = pageRoute.useSearch({ select: (search) => search.propsPanel });
-  const navigate = useNavigate();
-
-  return (
-    <BarButton
-      label='Props'
-      active={open === true}
-      aria-expanded={open === true}
-      onClick={() =>
-        void navigate({
-          to: '.',
-          resetScroll: false,
-          search: (previous) => ({
-            ...previous,
-            propsPanel: previous.propsPanel ? undefined : true,
-          }),
-        })
-      }
-    >
-      <Braces />
-    </BarButton>
-  );
+  return design ? null : <MakeComponent node={node} />;
 }
 
 /** Makes a component of the element; a copy takes its place. */

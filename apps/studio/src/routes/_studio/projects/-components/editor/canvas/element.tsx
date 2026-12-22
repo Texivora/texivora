@@ -388,6 +388,7 @@ function CanvasShape({
         <div
           ref={copy || sealed ? undefined : targetRef}
           data-node-children={copy || sealed ? undefined : node.id}
+          data-prop-content=''
           tabIndex={
             preview && stated.type === 'rectangle' && stated.layout.scroll
               ? 0

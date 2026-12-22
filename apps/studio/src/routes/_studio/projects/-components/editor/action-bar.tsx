@@ -1,4 +1,4 @@
-import { Link, useSearch } from '@tanstack/react-router';
+import { Link, useNavigate, useSearch } from '@tanstack/react-router';
 import { type PageNode, repeatedVariable } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -17,6 +17,7 @@ import {
   TextQuote,
   Unlink,
 } from 'lucide-react';
+import { type ReactNode, useRef } from 'react';
 import { z } from 'zod';
 import { notify } from '../../../-utils/notify';
 import {
@@ -24,7 +25,7 @@ import {
   templateParts,
   unlinkTemplate,
 } from '../../-utils/text-template';
-import { BarButton } from './bar-button';
+import { BarButton, BarPopoverContent, ElementBarContext } from './bar-button';
 import { useTextCaret } from './canvas/caret';
 import { useLinkedValue, useValueWords } from './canvas/data';
 import { useCanvasViewport } from './canvas/overlay';
@@ -46,12 +47,18 @@ type Measurable = { getBoundingClientRect: () => DOMRect };
 export function ElementActionBar({
   node,
   anchor,
+  instance,
+  propsEditor,
   onChange,
 }: {
   node: PageNode;
   anchor: Measurable;
+  instance: string;
+  propsEditor?: { open: boolean; content: ReactNode } | undefined;
   onChange: (node: PageNode) => void;
 }) {
+  const toolbar = useRef<HTMLDivElement>(null);
+  const navigate = useNavigate();
   const caret = useTextCaret();
   const collapsed = useSearch({
     strict: false,
@@ -96,6 +103,7 @@ export function ElementActionBar({
     <Popover open>
       <PopoverAnchor virtualRef={{ current: boundedAnchor }} />
       <PopoverContent
+        ref={toolbar}
         role='toolbar'
         aria-label='Element actions'
         aria-labelledby={undefined}
@@ -112,114 +120,144 @@ export function ElementActionBar({
         onInteractOutside={(event) => event.preventDefault()}
         onEscapeKeyDown={(event) => event.preventDefault()}
       >
-        {worded && (
-          <VariablePicker
-            label='Insert value'
-            onPick={(link) => {
-              if (!link) {
-                return;
-              }
+        <ElementBarContext value={{ toolbar, instance }}>
+          {worded && (
+            <VariablePicker
+              label='Insert value'
+              onPick={(link) => {
+                if (!link) {
+                  return;
+                }
 
-              const next = insertValue(node, link, caret.current);
+                const next = insertValue(node, link, caret.current);
 
-              if (next) {
-                onChange(next);
-              } else {
-                notify.error(
-                  'Value not added',
-                  `A text holds at most ${templateParts} words and values.`,
-                );
-              }
-            }}
-          >
-            <BarButton label='Insert value'>
-              <Braces />
+                if (next) {
+                  onChange(next);
+                } else {
+                  notify.error(
+                    'Value not added',
+                    `A text holds at most ${templateParts} words and values.`,
+                  );
+                }
+              }}
+            >
+              <BarButton label='Insert value'>
+                <Braces />
+              </BarButton>
+            </VariablePicker>
+          )}
+          {image && node.type === 'image' && (
+            <>
+              <VariablePicker
+                label='Link image'
+                types={['image']}
+                value={node.links?.image}
+                onPick={(image) =>
+                  onChange({ ...node, links: { ...node.links, image } })
+                }
+              >
+                <BarButton label='Link image' active={!!node.links?.image}>
+                  <Image />
+                </BarButton>
+              </VariablePicker>
+              <VariablePicker
+                label='Link description'
+                value={node.links?.alt}
+                onPick={(alt) =>
+                  onChange({ ...node, links: { ...node.links, alt } })
+                }
+              >
+                <BarButton label='Link description' active={!!node.links?.alt}>
+                  <TextQuote />
+                </BarButton>
+              </VariablePicker>
+            </>
+          )}
+          {worded && node.links?.text && (
+            <BarButton
+              label='Unlink values'
+              onClick={() => onChange(unlinkTemplate(node, words))}
+            >
+              <Unlink />
             </BarButton>
-          </VariablePicker>
-        )}
-        {image && node.type === 'image' && (
-          <>
-            <VariablePicker
-              label='Link image'
-              types={['image']}
-              value={node.links?.image}
-              onPick={(image) =>
-                onChange({ ...node, links: { ...node.links, image } })
-              }
-            >
-              <BarButton label='Link image' active={!!node.links?.image}>
-                <Image />
-              </BarButton>
-            </VariablePicker>
-            <VariablePicker
-              label='Link description'
-              value={node.links?.alt}
-              onPick={(alt) =>
-                onChange({ ...node, links: { ...node.links, alt } })
-              }
-            >
-              <BarButton label='Link description' active={!!node.links?.alt}>
-                <TextQuote />
-              </BarButton>
-            </VariablePicker>
-          </>
-        )}
-        {worded && node.links?.text && (
-          <BarButton
-            label='Unlink values'
-            onClick={() => onChange(unlinkTemplate(node, words))}
-          >
-            <Unlink />
-          </BarButton>
-        )}
-        {node.type === 'image' && node.links?.alt && (
-          <DescriptionFormat node={node} onChange={onChange} />
-        )}
-        {node.type === 'image' && (node.links?.image || node.links?.alt) && (
-          <BarButton
-            label='Unlink image'
-            onClick={() => {
-              const { image, alt, ...links } = node.links ?? {};
-              const asset = assetId.safeParse(image && words(image));
-              const description = alt && words(alt);
-              // An image with no library image of its own, and no row to
-              // take one from, stays linked so it still has one to show.
-              const kept =
-                image && !asset.success && !node.assetId ? { image } : {};
+          )}
+          {node.type === 'image' && node.links?.alt && (
+            <DescriptionFormat node={node} onChange={onChange} />
+          )}
+          {node.type === 'image' && (node.links?.image || node.links?.alt) && (
+            <BarButton
+              label='Unlink image'
+              onClick={() => {
+                const { image, alt, ...links } = node.links ?? {};
+                const asset = assetId.safeParse(image && words(image));
+                const description = alt && words(alt);
+                // An image with no library image of its own, and no row to
+                // take one from, stays linked so it still has one to show.
+                const kept =
+                  image && !asset.success && !node.assetId ? { image } : {};
 
-              onChange({
-                ...node,
-                ...(asset.success && { assetId: asset.data }),
-                ...(description !== undefined && { alt: description }),
-                links: { ...links, ...kept },
-              });
-            }}
-          >
-            <Unlink />
-          </BarButton>
-        )}
-        {repeatedVariable(node) && (
-          <BarButton
-            label={collapsed ? 'Show repeated items' : 'Hide repeated items'}
-            active={collapsed}
-            asChild
-          >
-            <Link
-              to='.'
-              resetScroll={false}
-              search={(previous) => ({
-                ...previous,
-                collapsedLists: collapsed
-                  ? previous.collapsedLists?.filter((id) => id !== node.id)
-                  : [...(previous.collapsedLists ?? []), node.id],
-              })}
+                onChange({
+                  ...node,
+                  ...(asset.success && { assetId: asset.data }),
+                  ...(description !== undefined && { alt: description }),
+                  links: { ...links, ...kept },
+                });
+              }}
             >
-              <Rows3 />
-            </Link>
-          </BarButton>
-        )}
-        <ComponentActions node={node} />
-        <ElementStatesMenu node={node} />
+              <Unlink />
+            </BarButton>
+          )}
+          {repeatedVariable(node) && (
+            <BarButton
+              label={collapsed ? 'Show repeated items' : 'Hide repeated items'}
+              active={collapsed}
+              asChild
+            >
+              <Link
+                to='.'
+                resetScroll={false}
+                search={(previous) => ({
+                  ...previous,
+                  collapsedLists: collapsed
+                    ? previous.collapsedLists?.filter((id) => id !== node.id)
+                    : [...(previous.collapsedLists ?? []), node.id],
+                })}
+              >
+                <Rows3 />
+              </Link>
+            </BarButton>
+          )}
+          {propsEditor && (
+            <Popover
+              open={propsEditor.open}
+              onOpenChange={(open) =>
+                void navigate({
+                  to: '.',
+                  resetScroll: false,
+                  search: (previous) => ({
+                    ...previous,
+                    propsPanel: open ? true : undefined,
+                  }),
+                })
+              }
+            >
+              <PopoverTrigger asChild>
+                <BarButton label='Props' active={propsEditor.open}>
+                  <Braces />
+                </BarButton>
+              </PopoverTrigger>
+              <BarPopoverContent
+                className='w-72 gap-0 p-0'
+                onOpenAutoFocus={(event) => event.preventDefault()}
+              >
+                <PopoverTitle className='sr-only'>Props</PopoverTitle>
+                {propsEditor.content}
+              </BarPopoverContent>
+            </Popover>
+          )}
+          <ComponentActions node={node} />
+          <ElementStatesMenu node={node} />
+        </ElementBarContext>
       </PopoverContent>
     </Popover>
   );
@@ -243,7 +281,7 @@ function DescriptionFormat({
           <SlidersHorizontal />
         </BarButton>
       </PopoverTrigger>
-      <PopoverContent side='right' align='start' className='w-56 gap-2 p-3'>
+      <BarPopoverContent className='w-56 gap-2 p-3'>
         <PopoverHeader>
           <PopoverTitle className='text-xs'>Description</PopoverTitle>
         </PopoverHeader>
@@ -257,7 +295,7 @@ function DescriptionFormat({
             })
           }
         />
-      </PopoverContent>
+      </BarPopoverContent>
     </Popover>
   );
 }

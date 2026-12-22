@@ -24,20 +24,29 @@ export function useExpandedPage(document: PageDocument, preview: boolean) {
 
   const designs = useMemo(
     () =>
-      !draft || preview
+      preview
         ? components.components
-        : components.components.map((saved) =>
-            saved.id === draft.id
-              ? {
-                  ...draft,
-                  props: draft.props.map((prop) =>
-                    prop.kind === undefined && prop.default === null
-                      ? { ...prop, default: `{${prop.name}}` }
-                      : prop,
-                  ),
-                }
-              : saved,
-          ),
+        : components.components.map((saved) => {
+            const editing = saved.id === draft?.id;
+            const component = editing ? draft : saved;
+            const names = new Map(
+              component.props.map((prop) => [prop.id, prop.name]),
+            );
+
+            return {
+              ...component,
+              design: {
+                ...component.design,
+                nodes: component.design.nodes.map((node) => {
+                  const name = node.bind?.text && names.get(node.bind.text);
+
+                  return name && 'text' in node && (editing || !node.text)
+                    ? { ...node, text: `{${name}}` }
+                    : node;
+                }),
+              },
+            };
+          }),
     [components, draft, preview],
   );
 
