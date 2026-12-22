@@ -12,8 +12,10 @@ import {
   createPageDocument,
   InvalidPageLinkError,
   isAppPart,
+  itemPageAddress,
   nodeVariables,
   PageSlugTakenError,
+  pageAddressSlug,
   pageDescription,
   pageDocument,
   pageName,
@@ -208,6 +210,7 @@ const makePages = Effect.gen(function* () {
 
     return {
       ...record.page,
+      slug: record.page.slug && pageAddressSlug(record.page.slug),
       // The trigger requires the part, which the stored column cannot say.
       partId,
       document,
@@ -355,10 +358,12 @@ const makePages = Effect.gen(function* () {
         ? sql`NOT EXISTS (SELECT 1 FROM project_variables WHERE application_id = ${projectId})`
         : sql`EXISTS (SELECT 1 FROM project_variables WHERE application_id = ${projectId} AND revision = ${savedVariables.revision})`;
     // An empty slug clears it, so publishing derives one from the name again.
-    const slug =
+    const own =
       input.slug === undefined
         ? current.slug
         : (yield* parseInput(pageSlug.or(z.literal('')), input.slug)) || null;
+    // A page made for each item is served under its slug, not at it.
+    const slug = own && document.itemsOf ? itemPageAddress(own) : own;
     const title = yield* parseInput(pageTitle, input.title ?? current.title);
     const description = yield* parseInput(
       pageDescription,
@@ -479,6 +484,7 @@ const makePages = Effect.gen(function* () {
     // Saving writes the current format, so the saved page has no conversion notes.
     return {
       ...records[0]!,
+      slug: own,
       partId,
       document,
       title,

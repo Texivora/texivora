@@ -1,4 +1,4 @@
-import type { ItemEnvironment } from '@texivora/kernel';
+import { type ItemEnvironment, itemTitle } from '@texivora/kernel';
 import {
   type ColumnType,
   type CompiledQuery,
@@ -19,6 +19,10 @@ import { Database } from './database';
 export const maximumPreviewRows = 1000;
 /** The most rows a published page's query returns. */
 export const maximumPublishedRows = 1000;
+/** The most items of a collection that get pages of their own. */
+export const maximumItemPages = 1000;
+/** How many items one statement reads a query for. */
+const itemsPerStatement = 100;
 /** The most steps of a visual query a preview counts the rows of. */
 export const maximumPreviewSteps = 12;
 const previewTime = '5 seconds';
@@ -94,6 +98,7 @@ function publishedItems(projectId: string, partId: string) {
 function statement(
   compiled: CompiledQuery,
   items: SQL,
+  /** The parameters' values; SQL stands for itself, others are bound. */
   values: unknown[],
   around: (body: SQL) => SQL = (body) => body,
 ) {
@@ -401,7 +406,129 @@ const makeQueries = Effect.gen(function* () {
     } satisfies PublishedRows;
   });
 
-  return { previewQuery, publishedRows };
+  /** The published live items of a collection that get their own pages. */
+  const publishedAddresses = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+    collection: QueryCollection,
+  ) {
+    const rows = yield* run(() =>
+      db.all<{ slug: string; values: string }>(
+        sql`WITH "items" AS (${publishedItems(projectId, partId)}) SELECT "slug", "values" FROM "items" WHERE "collection_id" = ${collection.id} ORDER BY "slug" LIMIT ${maximumItemPages + 1}`,
+      ),
+    );
+
+    return rows.map((row) => ({
+      slug: row.slug,
+      title: itemTitle([...collection.fields], JSON.parse(row.values)),
+    }));
+  });
+
+  /**
+   * What a stored query returns for each of these item addresses, which the
+   * parameters of `addressed` stand for. One statement reads many items, so
+   * a collection of any size takes few. Like `publishedRows`, it checks no
+   * permission.
+   */
+  const publishedRowsForItems = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+    query: Query,
+    schema: readonly QueryCollection[],
+    inputs: Readonly<Record<string, string>>,
+    addressed: ReadonlySet<string>,
+    addresses: readonly string[],
+  ) {
+    const compiled = yield* Effect.try({
+      try: () =>
+        compileQuery(query, schema, { maximumRows: maximumPublishedRows + 1 }),
+      catch: () => null,
+    }).pipe(Effect.catch(() => Effect.succeed(null)));
+
+    if (!compiled) {
+      return {
+        status: 'failed' as const,
+        message: 'Its query uses a collection or field that is gone.',
+      };
+    }
+
+    const { columns, shape, parameters } = compiled.description;
+    const types = new Map(parameters.map((item) => [item.name, item.type]));
+    const values = compiled.parameters.map((name) =>
+      addressed.has(name)
+        ? sql.raw('"address"."value"')
+        : parameterValue(inputs[name], types.get(name) ?? 'text'),
+    );
+    const cells = sql.raw(columns.map((_, index) => `"c${index}"`).join(', '));
+    const found = new Map<string, QueryCell[][]>();
+
+    for (let start = 0; start < addresses.length; start += itemsPerStatement) {
+      const chunk = JSON.stringify(
+        addresses.slice(start, start + itemsPerStatement),
+      );
+      const result = yield* rowsOf(
+        statement(
+          compiled,
+          publishedItems(projectId, partId),
+          values,
+          (body) =>
+            sql`SELECT "address"."value" AS "slug", (SELECT json_group_array(json_array(${cells})) FROM (${body})) AS "rows" FROM json_each(${chunk}) AS "address"`,
+        ),
+      ).pipe(
+        Effect.map((rows) => ({ rows, message: '' })),
+        Effect.catchTag('DatabaseError', (error) =>
+          Effect.succeed({
+            rows: Option.none<Row[]>(),
+            message: failure(error.cause),
+          }),
+        ),
+      );
+
+      if (Option.isNone(result.rows)) {
+        return {
+          status: 'failed' as const,
+          message: result.message || 'The query took longer than 5 seconds.',
+        };
+      }
+
+      for (const row of result.rows.value) {
+        const list = JSON.parse(String(row.rows)) as unknown[][];
+
+        if (list.length > maximumPublishedRows) {
+          return {
+            status: 'failed' as const,
+            message: 'The query returns more than 1,000 rows. Limit them.',
+          };
+        }
+
+        found.set(
+          String(row.slug),
+          list.map((cellsOfRow) =>
+            columns.map((column, index) => {
+              const value = cellsOfRow[index] ?? null;
+
+              // SQLite nests a value that is JSON itself, such as a link.
+              return presentValue(
+                typeof value === 'object' && value !== null
+                  ? JSON.stringify(value)
+                  : value,
+                column.type,
+              );
+            }),
+          ),
+        );
+      }
+    }
+
+    return { status: 'ready' as const, columns, shape, rows: found };
+  });
+
+  return {
+    previewQuery,
+    publishedRows,
+    publishedAddresses,
+    publishedRowsForItems,
+  };
 });
 
 export class Queries extends Context.Service<Queries>()(

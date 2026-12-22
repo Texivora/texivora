@@ -101,6 +101,7 @@ export {
 export {
   dataPage,
   hasBrokenData,
+  type ItemLinks,
   maximumDataNodes,
   type PageData,
   pageDataVariables,
@@ -293,6 +294,8 @@ export type {
 export { positionedPageDocument } from './positioned-pages';
 export { sectionId } from './sections';
 export {
+  itemPageAddress,
+  pageAddressSlug,
   pageDescription,
   pageSlug,
   pageTitle,

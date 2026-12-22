@@ -347,4 +347,4 @@ Step 6 is done apart from each app's Not found and Error pages. States are autom
 
 Step 7 is partly done. Variables, links, states and lists whose inputs are known ahead are rendered at publish from published live items, and rendered again in place when those change. A release keeps its source privately, restoring a release renders it again with current data, and restoring is refused when a collection it reads is gone. The sites Worker is deployed by CI.
 
-What is left of steps 6 and 7 is step 3 of the [static site essentials plan](static-site-essentials.md): pages with path parameters, loading on each request, the Not found and Error pages, and the warning before erasing a field that a release reads. Step 8's browser journey is that plan's **Done when**.
+What is left of steps 6 and 7 is step 3 of the [static site essentials plan](static-site-essentials.md). Pages made for each item, with the item in their path, are done; left are loading on each request, the Not found and Error pages, and the warning before erasing a field that a release reads. Step 8's browser journey is that plan's **Done when**.

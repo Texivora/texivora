@@ -207,6 +207,7 @@ import { ComponentDesignContext } from './components/design';
 import { ComponentDetails } from './components/details';
 import { PropsEditor } from './components/props-editor';
 import { ElementInspector, type ElementVisibility } from './inspector';
+import { ItemPageControls } from './item-page';
 import { EditorLayers } from './layers';
 import {
   type InspectorSizeClass,
@@ -1744,6 +1745,7 @@ export function PageEditorForm({
 
   // The project's first page is the site's home, served at its root.
   const isHome = initialPage.id === initialPage.applicationId;
+  const itemCollection = collections.find(({ id }) => id === source.itemsOf);
   const pageDetails =
     kind === 'component' ? (
       <ComponentDetails />
@@ -1755,6 +1757,18 @@ export function PageEditorForm({
             The home page is published at your site's address.
           </p>
         ) : (
+          <ItemPageControls
+            itemsOf={source.itemsOf}
+            onChange={(itemsOf) => {
+              // Choosing a collection saves a variable first.
+              const { document: latest, commit: commitLatest } =
+                latestSource.current;
+              const { itemsOf: _, ...rest } = latest;
+              commitLatest(itemsOf ? { ...rest, itemsOf } : rest);
+            }}
+          />
+        )}
+        {!isHome && (
           <form.Field name='slug'>
             {(field) => (
               <Field className='gap-1'>
@@ -1768,10 +1782,18 @@ export function PageEditorForm({
                     id={`${formId}-slug`}
                     value={field.state.value}
                     maxLength={64}
-                    placeholder={initialPage.slug ?? slugFromName(values.name)}
+                    placeholder={
+                      initialPage.slug ??
+                      slugFromName(itemCollection?.slug ?? values.name)
+                    }
                     onChange={(event) => field.handleChange(event.target.value)}
                     onBlur={field.handleBlur}
                   />
+                  {source.itemsOf && (
+                    <span className='shrink-0 text-muted-foreground'>
+                      /item
+                    </span>
+                  )}
                 </div>
                 <FieldError errors={field.state.meta.errors} />
               </Field>

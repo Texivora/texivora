@@ -232,6 +232,32 @@ export function createTypes(
   return { display, typeOf, parameterTypes };
 }
 
+/**
+ * The collection a query's rows are items of and the column that holds their
+ * addresses, or undefined when it groups rows or leaves the address out.
+ */
+export function itemAddressColumn(
+  query: Query,
+  collections: readonly QueryCollection[],
+) {
+  const source = query.from?.source;
+
+  if (source?.type !== 'collection' || query.groupBy.length > 0) {
+    return undefined;
+  }
+
+  const column = createTypes(collections, query)
+    .display.outputs(query)
+    .find(
+      ({ expression }) =>
+        expression.type === 'column' &&
+        expression.source === source.key &&
+        expression.column === 'slug',
+    );
+
+  return column && { collection: source.collectionId, column: column.key };
+}
+
 /** What a query returns and the parameters it needs. */
 export function describeQuery(
   query: Query,

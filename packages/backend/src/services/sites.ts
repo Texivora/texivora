@@ -14,7 +14,9 @@ import {
   expandCopies,
   ImageMissingError,
   InvalidPageLinkError,
+  itemPageAddress,
   missingTokens,
+  type PageDocument,
   PlatformError,
   PublishConflictError,
   pageAssetIds,
@@ -57,7 +59,13 @@ import { Variables } from './variables';
 
 // Gives each page without a pinned slug a unique one derived from its name.
 function assignSlugs<
-  Page extends { id: string; name: string; slug: string | null },
+  Page extends {
+    id: string;
+    name: string;
+    slug: string | null;
+    /** For a page made for each item, what its address is made from. */
+    itemsName: string | undefined;
+  },
 >(pages: Page[], homeId: string) {
   const used = new Set(pages.flatMap((page) => (page.slug ? [page.slug] : [])));
 
@@ -72,11 +80,16 @@ function assignSlugs<
       return { ...page, assigned: page.slug, isNew: false, unpin: false };
     }
 
-    const base = slugFromName(page.name);
-    let candidate = base;
+    const base = slugFromName(page.itemsName ?? page.name);
+
+    function address(slug: string) {
+      return page.itemsName === undefined ? slug : itemPageAddress(slug);
+    }
+
+    let candidate = address(base);
 
     for (let suffix = 2; used.has(candidate); suffix += 1) {
-      candidate = `${base.slice(0, 60).replace(/-+$/, '')}-${suffix}`;
+      candidate = address(`${base.slice(0, 60).replace(/-+$/, '')}-${suffix}`);
     }
 
     used.add(candidate);
@@ -269,12 +282,34 @@ const makeSites = Effect.gen(function* () {
       return yield* Effect.fail(new AccessDeniedError(undefined));
     }
 
-    const pages = assignSlugs(rows, homeId);
+    const parsed = yield* Effect.forEach(rows, (row) =>
+      parseInput(pageDocument, JSON.parse(row.document)),
+    );
+    // Home is served at the site's own address, so it is one page.
+    const savedDocuments = parsed.map((document, index): PageDocument => {
+      const { itemsOf: _, ...single } = document;
+
+      return rows[index]!.id === homeId ? single : document;
+    });
+    const itemCollections = savedDocuments.some(({ itemsOf }) => itemsOf)
+      ? (yield* variablesService.backendCollections(projectId)).collections
+      : [];
+    const pages = assignSlugs(
+      rows.map((row, index) => {
+        const { itemsOf } = savedDocuments[index]!;
+
+        return {
+          ...row,
+          itemsName:
+            itemsOf &&
+            (itemCollections.find(({ id }) => id === itemsOf)?.slug ??
+              row.name),
+        };
+      }),
+      homeId,
+    );
     // Copies publish as their components' main designs, as saved now.
     const saved = yield* componentsService.currentComponents(projectId);
-    const savedDocuments = yield* Effect.forEach(pages, (page) =>
-      parseInput(pageDocument, JSON.parse(page.document)),
-    );
     const documents = savedDocuments.map((document) =>
       expandCopies(document, saved.components.components),
     );
@@ -317,8 +352,12 @@ const makeSites = Effect.gen(function* () {
       target.partId,
       dataPages,
     );
-    const data = yield* siteData.readData(projectId, siteVariables);
-    const drawn = yield* siteData.drawPages(dataPages, data);
+    const content = yield* siteData.readData(
+      projectId,
+      siteVariables,
+      dataPages,
+    );
+    const drawn = yield* siteData.drawPages(dataPages, siteVariables, content);
 
     // The library images the pages show. A page can still show one deleted
     // while it was open, and publishing names it instead of dropping it.
@@ -348,10 +387,10 @@ const makeSites = Effect.gen(function* () {
       shown.flatMap((asset, index) => (imageBytes[index] ? [asset.id] : [])),
     );
     // One only an item names is left out instead: the page is not at fault.
-    const imageless = pages.filter((_, index) => {
+    const imageless = pages.filter((page, index) => {
       const own = new Set(pageAssetIds(documents[index]!));
 
-      return shownImages([drawn[index]!]).some(
+      return shownImages(drawn.filter(({ pageId }) => pageId === page.id)).some(
         (id) => own.has(id) && !published.has(id),
       );
     });
@@ -380,6 +419,7 @@ const makeSites = Effect.gen(function* () {
     const collections = liveCollections(
       siteVariables.variables,
       siteVariables.collections,
+      dataPages,
     );
     const source: ReleaseSource | null =
       siteVariables.backendId && collections.length > 0
@@ -563,7 +603,7 @@ const makeSites = Effect.gen(function* () {
     // An item that changed while this was uploading updated the release that
     // was live then, so this one checks its data once more.
     if (source) {
-      yield* followData(projectId, releaseId, dataKey(data));
+      yield* followData(projectId, releaseId, dataKey(content));
     }
 
     return { siteSlug: slug, release: release[0]! };
@@ -955,7 +995,7 @@ const makeSites = Effect.gen(function* () {
     }
 
     const prefix = releaseKey(projectId, releaseId, '');
-    const keys = yield* storage.list(prefix);
+    const keys = [...(yield* storage.list(prefix)).keys()];
     const decoder = new TextDecoder();
     const files = yield* Effect.forEach(
       keys.filter((key) => /\.(html|css)$/.test(key)),
@@ -1008,7 +1048,7 @@ const makeSites = Effect.gen(function* () {
     }
 
     const prefix = releaseKey(projectId, releaseId, '');
-    const keys = yield* storage.list(prefix);
+    const keys = [...(yield* storage.list(prefix)).keys()];
     const files: Record<string, Uint8Array> = {
       'README.md': strToU8(exportReadme(project.name, release.number)),
     };

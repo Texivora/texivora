@@ -92,6 +92,22 @@ export const pageSlug = z
     'Use up to 64 lowercase letters, numbers or hyphens, starting and ending with a letter or number.',
   );
 
+// What follows the slug of a page made for each item, where the item's own
+// address goes. Slugs hold neither character, so no other page has it.
+const itemParameter = '/:slug';
+
+/** Where a page made for each item is served, as in `posts/:slug`. */
+export function itemPageAddress(slug: string) {
+  return `${slug}${itemParameter}`;
+}
+
+/** The slug people give a page, without the part each item fills in. */
+export function pageAddressSlug(address: string) {
+  return address.endsWith(itemParameter)
+    ? address.slice(0, -itemParameter.length)
+    : address;
+}
+
 /** A page's title in search results and browser tabs. Empty uses the default. */
 export const pageTitle = z.string().trim().max(100);
 

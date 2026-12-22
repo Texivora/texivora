@@ -18,8 +18,10 @@ export const rendererVersion = 13;
 export type SitePage = {
   id: string;
   name: string;
-  /** Empty for the home page. */
+  /** Empty for the home page. An item's page has its own after a slash. */
   slug: string;
+  /** The item this is the page of, for a page made for each item. */
+  item?: string | undefined;
   document: PageDocument;
   /** Overrides the page's default title. */
   title?: string | null;
@@ -62,13 +64,18 @@ function pagePath(slug: string) {
 // take the theme's path.
 const themePath = '_site/_theme.css';
 
+function pageKey(id: string, item: string | undefined) {
+  return `${id}/${item ?? ''}`;
+}
+
 /**
  * Where a page's stylesheet is served. A page drawn with data names it by
  * its contents, so when the page is rendered again its old and new markup
  * each load the rules they were made with.
  */
 function stylesheetPath(page: SitePage, css: string) {
-  const name = page.slug || 'index';
+  // Pages of one design share their rules, so they share the file.
+  const name = page.slug.split('/')[0] || 'index';
 
   return page.states
     ? `_site/${name}.${bytesToHex(sha256(utf8ToBytes(css))).slice(0, 16)}.css`
@@ -137,7 +144,9 @@ export function renderSite(site: {
 }): SiteFile[] {
   const { theme } = site;
   const base = site.base ?? 'expanded';
-  const paths = new Map(site.pages.map((page) => [page.id, page.slug]));
+  const paths = new Map(
+    site.pages.map((page) => [pageKey(page.id, page.item), page.slug]),
+  );
   const images = new Map(
     (site.images ?? []).map((image) => [
       image.assetId,
@@ -155,8 +164,8 @@ export function renderSite(site: {
       base,
       states: page.states,
       imageSrc: (assetId) => images.get(assetId),
-      pageHref: (pageId) => {
-        const slug = paths.get(pageId);
+      pageHref: (pageId, item) => {
+        const slug = paths.get(pageKey(pageId, item));
 
         return slug === undefined ? undefined : pagePath(slug);
       },
@@ -187,7 +196,7 @@ export function renderSite(site: {
   });
 
   return [
-    ...files,
+    ...new Map(files.map((file) => [file.path, file])).values(),
     ...(theme
       ? [
           {

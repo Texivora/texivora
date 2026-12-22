@@ -1,5 +1,13 @@
 # Decision register
 
+## 2026-12-22 — A page can be made for each item of a collection
+
+First part of step 3 of the [static site essentials plan](../plans/static-site-essentials.md). **Publish as** in the page's details publishes a page once, or once for each published item of a collection, at an address such as `/posts/hello-world`. Choosing a collection makes an ordinary variable for the page's item, so its values are inserted, linked and queried like any others, and **Showing** picks the development item the canvas shows. The sample is never published.
+
+- **Rendered ahead, for up to 1,000 items.** Sites stay static, and pages come and go with their items through the same update that lists follow. An item without a published page is Not found. More items than that are refused when publishing, naming the collection, instead of leaving some out.
+- **A link needs no setting of its own.** **Go to page** opens the page of the item the clicked element shows. A list that has the link hands it to each row, because the list has no item. A row whose query leaves the item's address out has nothing to open, so it has no link.
+- **Home stays one page**, because it is the site's own address.
+
 ## 2026-12-21 — Dynamic UI starts with the component design
 
 Draw and style the design on the canvas, turn it into a component and create placeholders owned by that component. A new placeholder has a name without a declared type. Its placement chooses how a value is drawn or used. A copy's floating action bar connects a data source, opens its query for filtering and sorting, and maps result fields to placeholders. One copy can show the first result or repeat for each result. Existing typed props and collection lists remain readable. Frame sizing and overflow determine how the design fits and scrolls.

@@ -172,6 +172,51 @@ describe('pages drawn with data', () => {
     expect(currentPageDocument.safeParse(drawn.document).success).toBe(true);
   });
 
+  it('leads from each row of a list to the page of its item', () => {
+    const itemPage = '00000000-0000-4000-8000-0000000000a1';
+    const drawn = dataPage(
+      page(
+        {
+          id: 'posts',
+          parentId: 'root',
+          type: 'rectangle',
+          text: '',
+          layout: emptyLayout,
+          ...hug,
+          list: { variable: posts },
+          action: { type: 'navigate', pageId: itemPage },
+        },
+        text('item', 'posts', 'Read'),
+      ),
+      new Map([
+        [
+          posts,
+          {
+            status: 'ready',
+            shape: 'list',
+            columns: [{ key: 'slug', type: 'text' }],
+            rows: [['one'], ['two']],
+          },
+        ],
+      ]),
+      undefined,
+      {
+        pages: new Map([[itemPage, 'collection']]),
+        variables: new Map([
+          [posts, { collection: 'collection', column: 'slug' }],
+        ]),
+      },
+    );
+
+    // The list itself has no item to open.
+    expect(drawn.document.nodes.map((node) => node.action)).toEqual([
+      undefined,
+      undefined,
+      { type: 'navigate', pageId: itemPage, item: 'one' },
+      { type: 'navigate', pageId: itemPage, item: 'two' },
+    ]);
+  });
+
   it('opens the link of each row from a button in a list', () => {
     const document = page(
       {
