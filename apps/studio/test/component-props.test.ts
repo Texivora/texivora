@@ -1,6 +1,13 @@
-import { type ComponentProp, createPageDocument } from '@texivora/kernel';
+import {
+  type ComponentProp,
+  createPageDocument,
+  type PageNode,
+} from '@texivora/kernel';
 import { expect, it } from 'vite-plus/test';
-import { syncProps } from '../src/routes/_studio/projects/-utils/component-props';
+import {
+  syncProps,
+  withSample,
+} from '../src/routes/_studio/projects/-utils/component-props';
 
 it('keeps unbound props and explicit defaults when a component saves', () => {
   const document = createPageDocument();
@@ -21,9 +28,22 @@ it('keeps unbound props and explicit defaults when a component saves', () => {
   const root = document.nodes[0]!;
   const design = {
     ...document,
-    nodes: [{ ...root, bind: { text: props[0]!.id } }],
+    nodes: [
+      {
+        ...root,
+        links: { text: ['Hi ', { prop: props[0]!.id }] },
+      } as PageNode,
+    ],
   };
 
   expect(syncProps(design, props).props).toEqual(props);
   expect(syncProps(design, props).design).toEqual(design);
+});
+
+it('a cleared sample leaves the prop as it was saved', () => {
+  const prop = { id: 'title', name: 'Title', default: null };
+
+  expect(Object.keys(withSample({ ...prop, sample: 'Ada' }, ''))).toEqual(
+    Object.keys(prop),
+  );
 });

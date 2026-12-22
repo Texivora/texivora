@@ -1,4 +1,4 @@
-import type { ComponentProp, PropValue } from '@texivora/kernel';
+import type { ComponentProp } from '@texivora/kernel';
 import { createContext, use } from 'react';
 
 /**
@@ -7,10 +7,7 @@ import { createContext, use } from 'react';
  */
 type ComponentDesign = {
   props: ComponentProp[];
-  showPropNames?: boolean;
   setProps: (props: ComponentProp[]) => void;
-  testValues: Record<string, PropValue | null>;
-  setTestValues: (values: Record<string, PropValue | null>) => void;
 };
 
 export const ComponentDesignContext = createContext<ComponentDesign | null>(

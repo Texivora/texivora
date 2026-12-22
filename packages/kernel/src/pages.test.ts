@@ -688,3 +688,29 @@ describe('combined shapes', () => {
     expect(currentPageDocument.safeParse(hugging).success).toBe(false);
   });
 });
+
+it('reads a text that was bound to a prop as a text of that prop', () => {
+  const document = createPageDocument();
+  const text = {
+    id: 'title',
+    parentId: 'root',
+    type: 'text',
+    text: 'Fallback',
+    variant: 'paragraph',
+    ...placedGeometry({ x: 0, y: 0, width: 100, height: 40 }),
+  };
+  const read = pageDocument.parse({
+    ...document,
+    version: 17,
+    nodes: [
+      ...document.nodes,
+      { ...text, bind: { text: 'title', visible: 'shown' } },
+    ],
+  });
+
+  expect(read.nodes.at(-1)).toEqual({
+    ...text,
+    links: { text: [{ prop: 'title' }] },
+    bind: { visible: 'shown' },
+  });
+});

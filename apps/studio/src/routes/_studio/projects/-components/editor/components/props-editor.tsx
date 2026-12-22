@@ -8,9 +8,20 @@ import { Button } from '@texivora/ui/components/button';
 import { Input } from '@texivora/ui/components/input';
 import { Popover, PopoverTitle } from '@texivora/ui/components/popover';
 import { cn } from '@texivora/ui/lib/utils';
-import { GripVertical, PanelRightOpen, Plus, Trash2, X } from 'lucide-react';
+import {
+  Braces,
+  Eye,
+  GripVertical,
+  PanelRightOpen,
+  Plus,
+  Trash2,
+  X,
+} from 'lucide-react';
 import { type ReactNode, useRef, useState } from 'react';
+import { showsProp } from '../../../-utils/component-props';
+import { withoutProp } from '../../../-utils/text-template';
 import { BarButton, BarPopoverContent } from '../bar-button';
+import { useTokenViews } from '../canvas/token-view';
 import { usePageSource } from '../states/source';
 import { useComponentDesign } from './design';
 import { PropDetails } from './prop-details';
@@ -41,6 +52,7 @@ export function PropsEditor({
 }) {
   const design = useComponentDesign();
   const source = usePageSource();
+  const { viewOf, setView } = useTokenViews();
   const panel = useRef<HTMLDivElement>(null);
   const { canPlace, place } = usePropPlacement(copyId);
   const { dragHandlers, preview } = usePropDrag({
@@ -75,13 +87,15 @@ export function PropsEditor({
     }
 
     const { document } = latest;
-    const bound = document.nodes.some((item) =>
-      Object.values(item.bind ?? {}).includes(id),
+    const bound = document.nodes.some(
+      (item) =>
+        Object.values(item.bind ?? {}).includes(id) ||
+        showsProp(item, 'text', id),
     );
     const next = {
       ...document,
       nodes: document.nodes.map((item) => ({
-        ...item,
+        ...withoutProp(item, id),
         bind: Object.fromEntries(
           Object.entries(item.bind ?? {}).filter(([, prop]) => prop !== id),
         ),
@@ -180,6 +194,21 @@ export function PropsEditor({
                 selected === item.id && 'opacity-100',
               )}
             >
+              <BarButton
+                label={
+                  viewOf({ prop: item.id }) === 'name'
+                    ? `Show a sample for ${item.name}`
+                    : `Show the name of ${item.name}`
+                }
+                onClick={() =>
+                  setView(
+                    { prop: item.id },
+                    viewOf({ prop: item.id }) === 'name' ? 'sample' : 'name',
+                  )
+                }
+              >
+                {viewOf({ prop: item.id }) === 'name' ? <Eye /> : <Braces />}
+              </BarButton>
               <BarButton
                 label={`Edit ${item.name}`}
                 onClick={() => setSelected(item.id)}

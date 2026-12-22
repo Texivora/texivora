@@ -68,6 +68,7 @@ import { nodeIcon, shapeIcons } from './node-icons';
 import { NumberInput } from './number-input';
 import { OverrideMarker } from './override-marker';
 import { SizeInput } from './size';
+import { TextContent } from './text-content';
 
 const frameLabels: Record<PageFrame, string> = {
   desktop: 'Desktop',
@@ -725,17 +726,7 @@ export function ElementInspector({
                     </InspectorRowControl>
                   </InspectorRow>
                 )}
-                <Textarea
-                  aria-label={
-                    node.type === 'text' ? 'Text content' : 'Shape text'
-                  }
-                  value={node.text}
-                  maxLength={2000}
-                  className='mt-1 min-h-20 text-sm'
-                  onChange={(event) =>
-                    onChange({ ...node, text: event.target.value })
-                  }
-                />
+                <TextContent node={node} onChange={onChange} />
               </InspectorSection>
             )}
           <AppearanceInspector

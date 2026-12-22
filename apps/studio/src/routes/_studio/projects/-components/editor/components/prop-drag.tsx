@@ -8,6 +8,7 @@ import {
   useState,
 } from 'react';
 import { createPortal } from 'react-dom';
+import { PropBadge } from '../canvas/prop-badge';
 
 /** How far the pointer moves before a press becomes a drag. */
 const dragDistance = 4;
@@ -128,14 +129,12 @@ export function usePropDrag({
         aria-hidden
         data-prop-preview={drag.allowed ? 'allowed' : 'blocked'}
         className={cn(
-          'pointer-events-none fixed z-50 rounded border bg-popover px-2 py-1 text-xs whitespace-nowrap shadow-md',
-          drag.allowed
-            ? 'border-primary text-foreground'
-            : 'text-muted-foreground opacity-70',
+          'pointer-events-none fixed z-50 rounded bg-popover text-sm whitespace-nowrap shadow-md',
+          !drag.allowed && 'text-muted-foreground opacity-70',
         )}
         style={{ left: drag.x, top: drag.y }}
       >
-        {`{${drag.prop.name}}`}
+        <PropBadge name={drag.prop.name} />
       </div>,
       document.body,
     );

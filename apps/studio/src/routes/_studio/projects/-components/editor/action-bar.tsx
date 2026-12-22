@@ -1,5 +1,11 @@
 import { Link, useSearch } from '@tanstack/react-router';
-import { type PageNode, repeatedVariable } from '@texivora/kernel';
+import {
+  isPropLink,
+  nodeTemplate,
+  type PageNode,
+  repeatedVariable,
+  textProps,
+} from '@texivora/kernel';
 import {
   Popover,
   PopoverAnchor,
@@ -26,6 +32,7 @@ import {
   insertValue,
   templateParts,
   unlinkTemplate,
+  type WordedNode,
 } from '../../-utils/text-template';
 import { BarButton, BarPopoverContent } from './bar-button';
 import { ElementBarContext } from './bar-context';
@@ -66,6 +73,7 @@ type BarPanel = {
  */
 export function ElementActionBar({
   node,
+  inner,
   anchor,
   instance,
   propsEditor,
@@ -74,6 +82,8 @@ export function ElementActionBar({
   onChange,
 }: {
   node: PageNode;
+  /** The element chosen inside the copy the bar is for. */
+  inner?: PageNode | undefined;
   anchor: Measurable;
   instance: string;
   /** The component's props, for the elements that show them. */
@@ -114,10 +124,11 @@ export function ElementActionBar({
   const words = useValueWords();
   const stated = usePageSource() !== null;
   const root = node.parentId === null;
+  const written = inner ?? node;
   const worded =
-    !root &&
-    (node.type === 'text' ||
-      (node.type === 'rectangle' && !node.isGroup && !node.operation));
+    written.parentId !== null &&
+    (written.type === 'text' ||
+      (written.type === 'rectangle' && !written.isGroup && !written.operation));
   const image = !root && node.type === 'image';
 
   if (!worded && !image && !stated) {
@@ -130,13 +141,16 @@ export function ElementActionBar({
 
   const tabs: BarPanel[] = [];
 
-  if (worded) {
+  if (worded && (!inner || inner.type === 'text')) {
     tabs.push({
       value: 'value',
       label: 'Insert value',
       icon: <Braces />,
       content: (
         <VariableList
+          props
+          // A component's design has no variables of the page a copy is on.
+          variables={!inner}
           onClose={close}
           onPick={(link) => {
             close();
@@ -145,7 +159,7 @@ export function ElementActionBar({
               return;
             }
 
-            const next = insertValue(node, link, caret.current);
+            const next = insertValue(written, link, caret.current);
 
             if (next) {
               onChange(next);
@@ -284,14 +298,24 @@ export function ElementActionBar({
                 </BarTab>
               ))}
             </TabsList>
-            {worded && node.links?.text && (
-              <BarButton
-                label='Unlink values'
-                onClick={() => onChange(unlinkTemplate(node, words))}
-              >
-                <Unlink />
-              </BarButton>
-            )}
+            {worded &&
+              !inner &&
+              nodeTemplate(node) &&
+              'links' in node &&
+              textProps(node).length === 0 && (
+                <BarButton
+                  label='Unlink values'
+                  onClick={() =>
+                    onChange(
+                      unlinkTemplate(node as WordedNode, (link) =>
+                        isPropLink(link) ? undefined : words(link),
+                      ),
+                    )
+                  }
+                >
+                  <Unlink />
+                </BarButton>
+              )}
             {node.type === 'image' &&
               (node.links?.image || node.links?.alt) && (
                 <BarButton

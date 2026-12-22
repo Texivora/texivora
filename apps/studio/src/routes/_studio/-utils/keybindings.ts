@@ -166,11 +166,16 @@ function createKeybindings<
   return { keys, scopes, list };
 }
 
+/**
+ * Whether a dialog has the keyboard. Panels that stay open beside the canvas
+ * leave Studio's keys alone.
+ */
 export function hasOpenDialog() {
   return [
     ...document.querySelectorAll('[role="dialog"], [role="alertdialog"]'),
   ].some(
     (element) =>
+      !element.hasAttribute('data-beside-canvas') &&
       element.getAttribute('data-state') !== 'closed' &&
       element.getClientRects().length > 0,
   );

@@ -20,9 +20,6 @@ export function CopyPropsEditor({
 }) {
   const page = usePageSource();
   const design = use(CopyDesignContext);
-  const [testValues, setTestValues] = useState<
-    Record<string, PropValue | null>
-  >({});
   const [saving, setSaving] = useState(false);
   const [error, setError] = useState('');
   const component = design?.component;
@@ -94,8 +91,6 @@ export function CopyPropsEditor({
       value={{
         props: component.props,
         setProps: (props) => design.edit({ props }),
-        testValues,
-        setTestValues,
       }}
     >
       <PageSourceContext

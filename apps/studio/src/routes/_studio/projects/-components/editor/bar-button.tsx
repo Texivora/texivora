@@ -59,6 +59,7 @@ export function BarPopoverContent({
         })}
         {...props}
         ref={panel}
+        data-beside-canvas=''
         style={
           bar
             ? { ...props.style, maxHeight: 'var(--action-panel-height)' }

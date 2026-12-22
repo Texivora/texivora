@@ -55,7 +55,10 @@ const card: Component = {
         layout: emptyLayout,
         ...hug,
       },
-      { ...text('title', 'card', 'Placeholder'), bind: { text: 'title' } },
+      {
+        ...text('title', 'card', 'Placeholder'),
+        links: { text: [{ prop: 'title' }] },
+      } as PageNode,
       { ...text('badge', 'card', 'New'), bind: { visible: 'new' } },
       {
         ...text('jump', 'card', 'Up'),

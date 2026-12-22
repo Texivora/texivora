@@ -2,6 +2,8 @@ import type { PageNode, ValueLink } from '@texivora/kernel';
 import { describe, expect, it } from 'vite-plus/test';
 import {
   insertValue,
+  readProps,
+  templateSource,
   tidyTemplate,
   unlinkTemplate,
   withTemplate,
@@ -87,10 +89,23 @@ describe('linked text', () => {
   it('keeps the words values show when it is unlinked', () => {
     const node = text('Placeholder', { text: ['By ', author, ' on ', title] });
     const unlinked = unlinkTemplate(node, (link) =>
-      link.column === 'author' ? 'Ada' : undefined,
+      'column' in link && link.column === 'author' ? 'Ada' : undefined,
     );
 
     expect(unlinked.text).toBe('By Ada on ');
     expect(unlinked.links).toBeUndefined();
+  });
+
+  it('reads a prop typed by name and keeps how it was shown', () => {
+    const props = [{ id: 'first', name: 'First Name', default: null }];
+    const shown = { prop: 'first', display: { case: 'upper' as const } };
+    const parts = ["user's first name is ", shown];
+
+    expect(templateSource(parts, props)).toBe(
+      "user's first name is {First Name}",
+    );
+    expect(
+      tidyTemplate(readProps('Hi {First Name}, {Other}', props, parts)),
+    ).toEqual(['Hi ', shown, ', {Other}']);
   });
 });

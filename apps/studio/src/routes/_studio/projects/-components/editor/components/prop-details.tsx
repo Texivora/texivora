@@ -4,7 +4,6 @@ import {
   componentName,
   componentProp,
   type PageNode,
-  type PropValue,
 } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import { Input } from '@texivora/ui/components/input';
@@ -14,8 +13,11 @@ import {
   type BindingSlot,
   bindingSlots,
   defaultBindingSlot,
+  showsProp,
   slotKinds,
+  withSample,
 } from '../../../-utils/component-props';
+import { withoutProp, withTextProp } from '../../../-utils/text-template';
 import { usePageSource } from '../states/source';
 import { useComponentDesign } from './design';
 import { PropInput } from './value-input';
@@ -44,13 +46,12 @@ export function PropDetails({
   const selected = prop.kind
     ? bindingSlots(node).find((slot) => slotKinds[slot] === prop.kind)
     : defaultBindingSlot(node);
-  const bound = selected && node.bind?.[selected] === prop.id;
+  const bound = selected && showsProp(node, selected, prop.id);
   const validName = componentName.safeParse(name);
   const unique = !design.props.some(
     (item) =>
       item.id !== prop.id && componentKey(item.name) === componentKey(name),
   );
-  const testing = Object.hasOwn(design.testValues, prop.id);
 
   function toggleBinding(slot: BindingSlot) {
     if (!source) {
@@ -63,6 +64,12 @@ export function PropDetails({
       nodes: latest.document.nodes.map((item) => {
         if (item.id !== node.id) {
           return item;
+        }
+
+        if (slot === 'text') {
+          return bound
+            ? withoutProp(item, prop.id)
+            : withTextProp(item, prop.id);
         }
 
         const bind = { ...item.bind };
@@ -78,8 +85,8 @@ export function PropDetails({
     });
   }
 
-  function changeDefault(value: PropValue | null) {
-    const parsed = componentProp.safeParse({ ...prop, default: value });
+  function change(next: ComponentProp) {
+    const parsed = componentProp.safeParse(next);
 
     if (parsed.success && design) {
       design.setProps(
@@ -140,32 +147,17 @@ export function PropDetails({
         component={{ design: source.document }}
         prop={{ ...prop, name: 'Default value' }}
         value={prop.default}
-        onChange={changeDefault}
+        onChange={(value) =>
+          change({ ...prop, default: value } as ComponentProp)
+        }
       />
       {children}
-      {!editingCopy && (
-        <PropInput
-          component={{ design: source.document }}
-          prop={{ ...prop, name: 'Test value' }}
-          value={testing ? design.testValues[prop.id]! : prop.default}
-          onChange={(value) =>
-            design.setTestValues({ ...design.testValues, [prop.id]: value })
-          }
-        />
-      )}
-      {testing && !editingCopy && (
-        <Button
-          type='button'
-          size='sm'
-          variant='outline'
-          onClick={() => {
-            const { [prop.id]: _, ...others } = design.testValues;
-            design.setTestValues(others);
-          }}
-        >
-          Reset test value
-        </Button>
-      )}
+      <PropInput
+        component={{ design: source.document }}
+        prop={{ ...prop, name: 'Sample' }}
+        value={prop.sample ?? (typeof prop.default === 'object' ? null : '')}
+        onChange={(value) => change(withSample(prop, value))}
+      />
     </div>
   );
 }

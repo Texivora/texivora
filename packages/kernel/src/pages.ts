@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { pageAppearance } from './page-appearance';
 import {
   linkedVariables,
+  propId,
   textTemplate,
   type ValueLink,
   valueLink,
@@ -235,7 +236,7 @@ export const elementLoader = z.discriminatedUnion('type', [
 ]);
 
 /** A component prop's ID, which bindings and copies name it by. */
-export const propId = nodeId;
+export { propId };
 
 /**
  * A link prop's value: an address, or an image in the project's library.
@@ -255,12 +256,11 @@ export const propValue = z.union([
 
 /**
  * Where an element of a component's main design takes values from the
- * component's props: its text, its image or where it goes, and whether it
+ * component's props: its image or where it goes, and whether it
  * shows. Elements of pages have none.
  */
 export const propBindings = z
   .object({
-    text: propId.optional(),
     link: propId.optional(),
     visible: propId.optional(),
   })
@@ -399,10 +399,10 @@ export const pageNode = z.discriminatedUnion('type', [
 export const maximumPageNodes = 100;
 
 /** The page document version Studio saves and releases record. */
-export const pageDocumentVersion = 17;
+export const pageDocumentVersion = 18;
 
 /**
- * A version 17 page document, as Studio saves it. Version 5 added theme
+ * A version 18 page document, as Studio saves it. Version 5 added theme
  * token references, version 6 size-class overrides and hidden elements,
  * version 7 the switch that turns off adapting to other classes, version 8 a
  * container's content width, version 9 images, version 10 links to
@@ -410,8 +410,9 @@ export const pageDocumentVersion = 17;
  * component copies and prop bindings, version 14 fills, which replace
  * containers that repeated for a list, version 15 lists shown from a
  * collection and version 16 grids, images that come only from their
- * data and buttons that open a link field. Version 17 adds scrolling frames. Version 4 to 16 pages read unchanged
- * apart from version 13's lists.
+ * data and buttons that open a link field. Version 17 adds scrolling frames and version 18 props
+ * inside texts, which replace binding a whole text to one. Version 4 to 17
+ * pages read unchanged apart from version 13's lists and those bindings.
  */
 export const currentPageDocument = z
   .object({
@@ -657,6 +658,16 @@ export type BuiltinState = z.infer<typeof builtinState>;
 export type ElementLoader = z.infer<typeof elementLoader>;
 export type LoaderIcon = z.infer<typeof loaderIcon>;
 
+/** A prop in a drawn text: its value, if it has one, and what tests it. */
+export type FilledProp = {
+  prop: string;
+  name: string;
+  value?: string | ValueLink;
+  sample?: string;
+};
+
+export type FilledPart = string | ValueLink | FilledProp;
+
 /**
  * What filling a copy adds to the elements it is drawn as. It is worked out
  * when copies are drawn, never stored.
@@ -668,6 +679,11 @@ export type FilledValues = {
   action?: ValueLink;
   /** Whether the element shows. */
   visible?: ValueLink;
+  /**
+   * A text with props as its copy draws it, piece by piece, so an editor can
+   * still tell a prop from the words around it.
+   */
+  text?: FilledPart[];
   /** Set when the copy's own value hides it, until `visible` is read. */
   hidden?: true;
 };
@@ -1057,8 +1073,32 @@ function withoutList(node: unknown) {
   return Object.keys(kept).length > 0 ? { ...rest, links: kept } : rest;
 }
 
-// Versions 4 to 16 lack only newer optional fields and element types, so
-// apart from version 13's lists they need only their version raised.
+const boundNode = z.looseObject({
+  links: z.looseObject({}).optional(),
+  bind: z.looseObject({ text: z.string() }),
+});
+
+/** An older design's element whose whole text showed a prop, as a template. */
+function withPropText(node: unknown) {
+  const bound = boundNode.safeParse(node);
+
+  if (!bound.success) {
+    return node;
+  }
+
+  const { bind, links, ...rest } = bound.data;
+  const { text, ...kept } = bind;
+
+  return {
+    ...rest,
+    links: { ...links, text: [{ prop: text }] },
+    ...(Object.keys(kept).length > 0 && { bind: kept }),
+  };
+}
+
+// Versions 4 to 17 lack only newer optional fields and element types, so
+// apart from version 13's lists and texts bound to props, they need only
+// their version raised.
 const earlierPageDocument = z
   .looseObject({
     version: z.union([
@@ -1075,13 +1115,14 @@ const earlierPageDocument = z
       z.literal(14),
       z.literal(15),
       z.literal(16),
+      z.literal(17),
     ]),
     nodes: z.array(z.unknown()),
   })
   .transform((document) => ({
     ...document,
     version: pageDocumentVersion,
-    nodes: document.nodes.map(withoutList),
+    nodes: document.nodes.map((node) => withPropText(withoutList(node))),
   }))
   .pipe(currentPageDocument);
 

@@ -1,5 +1,5 @@
 import { linkedNode, type ReadLink } from './linked-nodes';
-import type { ValueLink } from './page-links';
+import { isPropLink, type ValueLink } from './page-links';
 import {
   type ActiveState,
   type ResolvedStates,
@@ -52,7 +52,9 @@ function nodeLinks(node: PageNode): Pick<ValueLink, 'variable' | 'column'>[] {
     node.type === 'circle' || node.type === 'component' ? {} : node.links;
   const text = links && 'text' in links ? (links.text ?? []) : [];
   const values = [
-    ...text.flatMap((part) => (typeof part === 'string' ? [] : [part])),
+    ...text.flatMap((part) =>
+      typeof part === 'string' || isPropLink(part) ? [] : [part],
+    ),
     links && 'image' in links ? links.image : undefined,
     links && 'alt' in links ? links.alt : undefined,
     node.type === 'rectangle' ? node.links?.action : undefined,

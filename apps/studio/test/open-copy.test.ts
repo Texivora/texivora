@@ -49,7 +49,7 @@ const component: Component = {
         type: 'text',
         variant: 'paragraph',
         text: '',
-        bind: { text: 'title' },
+        links: { text: [{ prop: 'title' }] },
         position: at(10, 10),
         ...size,
       },
@@ -132,16 +132,17 @@ test.each([
   });
 });
 
-test('words typed into a placed prop are the copy’s own value', () => {
+test('words typed around a placed prop change the component, not its value', () => {
+  const text = ['Hello ', { prop: 'title' }];
   const { design, page } = edit(
     opened(),
-    (node) => ({ ...node, text: 'Hello' }) as PageNode,
+    (node) => ({ ...node, links: { text } }) as PageNode,
   );
 
-  expect(design).toBeUndefined();
-  expect(page.nodes.at(-1)).toMatchObject({
-    type: 'component',
-    props: { title: 'Hello' },
+  expect(page).toEqual(opened().page);
+  expect(design?.nodes[1]).toEqual({
+    ...component.design.nodes[1],
+    links: { text },
   });
 });
 
@@ -155,7 +156,7 @@ test('an element added inside a copy joins its component', () => {
     id: 'new',
     parentId: 'box',
     text: '',
-    bind: { text: 'title' },
+    links: { text: [{ prop: 'title' }] },
   });
   expect(ids.get('new')).toBe('copy-new');
 });

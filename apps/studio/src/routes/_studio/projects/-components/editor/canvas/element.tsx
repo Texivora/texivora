@@ -1,8 +1,11 @@
 import {
   applyProps,
   type CopyNode,
+  filledValues,
+  isPropLink,
   type LoaderIcon,
   nodeLoader,
+  nodeTemplate,
   nodeVariables,
   type PageDocument,
   type PageNode,
@@ -29,6 +32,7 @@ import { useExpandedPage } from './copies';
 import {
   CanvasLoading,
   CanvasRow,
+  useCanvasEditing,
   useElementState,
   useInLoading,
   useInsideList,
@@ -47,6 +51,7 @@ import { CanvasScaleContext } from './scale';
 import { SpacingOverlay } from './spacing-overlay';
 import { TextEditor } from './text-editor';
 import { useCanvasTheme } from './theme';
+import { useTokenViews } from './token-view';
 
 type CanvasElementProps = {
   node: PageNode;
@@ -96,7 +101,7 @@ function CanvasCopy(props: CanvasElementProps & { node: CopyNode }) {
   );
   const component = draft?.id === saved?.id ? draft : saved;
   // Every copy in the page drawn as its design, copies inside designs too.
-  const expanded = useExpandedPage(props.model, props.preview);
+  const expanded = useExpandedPage(props.model);
   const box =
     expanded.nodes.find((node) => node.id === props.node.id) ?? props.node;
 
@@ -160,18 +165,9 @@ function CanvasShape({
   const linked = useShownNode(stated);
   const shown = design
     ? applyProps(
-        { design: { ...model, nodes: [linked] } },
+        { design: { ...model, nodes: [linked] }, props: design.props },
         new Map(
-          design.props.map((prop) => [
-            prop.id,
-            Object.hasOwn(design.testValues, prop.id)
-              ? design.testValues[prop.id]!
-              : design.showPropNames &&
-                  !preview &&
-                  (prop.default === null || prop.default === '')
-                ? `{${prop.name}}`
-                : prop.default,
-          ]),
+          design.props.map((prop) => [prop.id, prop.sample ?? prop.default]),
         ),
       ).nodes[0]!
     : linked;
@@ -241,6 +237,8 @@ function CanvasShape({
     (props.selectedIds.includes(node.id) ||
       (props.selectedIds.length === 0 && selectedId === node.id));
   const placeholders = usePlaceholders();
+  const editing = useCanvasEditing();
+  const { viewOf } = useTokenViews();
   // Chosen on its own, a text shows its linked values as chips to set up. A
   // copy's come from its fill, which is set in its action bar, and so do
   // those of the texts inside it.
@@ -249,17 +247,36 @@ function CanvasShape({
     selected &&
     !copy &&
     !skeleton &&
-    !placeholders &&
     props.selectedIds.length === 1 &&
     props.onChange !== undefined &&
     (node.type === 'text' || node.type === 'rectangle') &&
-    node.bind?.text === undefined &&
     node.links?.text !== undefined;
+  const template = nodeTemplate(node);
+  // Inside copies, props come with the copy's values.
+  const drawn =
+    filledValues(shown)?.text ??
+    template?.map((part) =>
+      isPropLink(part) ? { prop: part.prop, name: 'Missing prop' } : part,
+    );
+  const hasProps = drawn?.some(
+    (part) => typeof part === 'object' && 'prop' in part,
+  );
+  const named = drawn?.some(
+    (part) => typeof part === 'object' && viewOf(part) === 'name',
+  );
+  // Props always show as props. Linked values are words until their text is
+  // selected or one shows its name; the Placeholders view has the element's
+  // own words instead.
   const words =
-    chips &&
-    props.onChange &&
-    (node.type === 'text' || node.type === 'rectangle') ? (
-      <LinkedWords node={node} onChange={props.onChange} />
+    editing &&
+    drawn &&
+    (node.type === 'text' || node.type === 'rectangle') &&
+    (hasProps || (!placeholders && (chips || named))) ? (
+      <LinkedWords
+        node={node}
+        drawn={drawn}
+        onChange={chips ? props.onChange : undefined}
+      />
     ) : (
       text
     );
@@ -450,7 +467,7 @@ function CanvasShape({
             theme,
           )}
         >
-          {(text || chips) && (
+          {(text || chips || hasProps) && (
             <span className='pointer-events-none whitespace-pre-wrap'>
               {skeleton ? <SkeletonText /> : words}
             </span>

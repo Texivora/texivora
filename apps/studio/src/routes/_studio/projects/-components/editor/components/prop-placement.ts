@@ -13,6 +13,7 @@ import {
 import { ElementBarContext } from '../bar-context';
 import { usePageSource } from '../states/source';
 import type { DropPoint } from './prop-drag';
+import { insertAt } from './text-drop';
 
 /** The size a dropped prop's text starts at, unless its container is narrower. */
 const placedText = { width: 160, height: 24 };
@@ -26,8 +27,7 @@ function droppedSlot(
     return bindingSlots(node).find((slot) => slotKinds[slot] === prop.kind);
   }
 
-  // A text that already shows a prop keeps it; the new one goes beside it.
-  if (node.type === 'text' && !node.bind?.text) {
+  if (node.type === 'text') {
     return 'text';
   }
 
@@ -44,8 +44,8 @@ function holdsText(node: PageNode) {
 }
 
 /**
- * Places props in the component on the canvas: on the text or image at a
- * point, or as a new text there. `copyId` limits it to one copy, whose
+ * Places props in the component on the canvas: between the words of the text
+ * at a point, on the image there, or as a new text. `copyId` limits it to one copy, whose
  * elements stand for those of its main design.
  */
 export function usePropPlacement(copyId: string | undefined) {
@@ -128,7 +128,22 @@ export function usePropPlacement(copyId: string | undefined) {
       const target = nodes.find((node) => node.id === designId(element));
       const slot = target && droppedSlot(target, prop);
 
-      if (slot) {
+      if (target?.type === 'text' && slot === 'text') {
+        const next = insertAt(target, { prop: prop.id }, element, point);
+
+        if (!next) {
+          return undefined;
+        }
+
+        latest.commit({
+          ...latest.document,
+          nodes: nodes.map((node) => (node.id === target.id ? next : node)),
+        });
+
+        return target.id;
+      }
+
+      if (target && slot && slot !== 'text') {
         latest.commit({
           ...latest.document,
           nodes: nodes.map((node) =>
@@ -168,7 +183,7 @@ export function usePropPlacement(copyId: string | undefined) {
               name: prop.name,
               text: '',
               variant: 'paragraph',
-              bind: { text: prop.id },
+              links: { text: [{ prop: prop.id }] },
               ...placedGeometry({
                 x: x + content.scrollLeft,
                 y:

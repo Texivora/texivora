@@ -85,7 +85,7 @@ test('a published site shows published items, never samples, and follows them', 
   await page.mouse.move(x, y, { steps: 10 });
   await page.mouse.move(x, y);
   await page.mouse.up();
-  await expect(text).toHaveText('{Title}');
+  await expect(text).toHaveText('Title');
   await expect
     .poll(async () => (await text.boundingBox())?.x)
     .toBeCloseTo(x, -1);
@@ -122,6 +122,11 @@ test('a published site shows published items, never samples, and follows them', 
     .toBeGreaterThan(placed.width + 8);
   await page.getByLabel('Font size', { exact: true }).fill('24');
   await expect(text).toHaveCSS('font-size', '24px');
+  // A prop goes between words, where its name cannot be edited as text.
+  await page.getByLabel('Text content', { exact: true }).fill('Post: {Title}');
+  await expect(text).toHaveText('Post: Title');
+  const badge = text.getByRole('button', { name: 'Prop Title', exact: true });
+  await expect(badge).toHaveText('Title');
   // Opening another tab keeps the placed prop.
   await actions.getByRole('tab', { name: 'Connect data', exact: true }).click();
   await page
@@ -142,6 +147,14 @@ test('a published site shows published items, never samples, and follows them', 
     .getByRole('link', { name: 'Show repeated items', exact: true })
     .click();
   await expect(canvas.getByText('Title 2', { exact: true })).toBeVisible();
+  // Each prop shows its name or a sample, whatever the others show.
+  await badge.click();
+  const shown = page.getByRole('radiogroup', { name: 'Show as', exact: true });
+  await shown.getByRole('radio', { name: 'Name', exact: true }).click();
+  await expect(text).toHaveText('Post: Title');
+  await shown.getByRole('radio', { name: 'Sample', exact: true }).click();
+  await expect(text).toHaveText('Post: Title 1');
+  await page.keyboard.press('Escape');
   await actions.getByRole('tab', { name: 'Connect data', exact: true }).click();
   const connection = page.getByRole('dialog', {
     name: 'Connect data',
@@ -184,7 +197,7 @@ test('a published site shows published items, never samples, and follows them', 
   const site = await context.newPage();
   await site.goto(`http://${slug}.localhost:${new URL(sitesOrigin).port}`);
   await expect(site.locator('.page')).toBeVisible();
-  await expect(site.getByText(/^Title/)).toHaveCount(0);
+  await expect(site.getByText(/Title \d/)).toHaveCount(0);
 
   // Publishing an item updates the site without publishing it again.
   await page.goto(dataUrl);
@@ -209,5 +222,7 @@ test('a published site shows published items, never samples, and follows them', 
       .getByText('Published', { exact: true }),
   ).toBeVisible();
   await site.reload();
-  await expect(site.getByText('Real post', { exact: true })).toBeVisible();
+  await expect(
+    site.getByText('Post: Real post', { exact: true }),
+  ).toBeVisible();
 });

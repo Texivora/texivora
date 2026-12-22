@@ -48,11 +48,13 @@ function isChanged({ loaded, current }: CopyDesignDraft) {
 export function useCopyDesign({
   projectId,
   saved,
+  copyId,
   autosaves,
 }: {
   projectId: string;
   /** The selected copy's component, as saved. */
   saved: Component | undefined;
+  copyId: string | undefined;
   autosaves: boolean;
 }) {
   const client = useQueryClient();
@@ -211,6 +213,8 @@ export function useCopyDesign({
   }, [autosaves, draft]);
 
   return {
+    /** The copy it is edited through. */
+    copyId,
     /** The component with its unsaved changes. */
     component,
     /** The component as saved. */

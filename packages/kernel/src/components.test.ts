@@ -92,7 +92,11 @@ function cardComponent(): { page: PageDocument; component: Component } {
       ...made.component.design,
       nodes: made.component.design.nodes.map((node) => {
         if (node.id === 'title') {
-          return { ...node, bind: { text: 'title', visible: 'new' } };
+          return {
+            ...node,
+            links: { text: [{ prop: 'title' }] },
+            bind: { visible: 'new' },
+          } as PageNode;
         }
 
         return node.id === 'photo'
@@ -548,7 +552,9 @@ describe('components document', () => {
       design: {
         ...component.design,
         nodes: component.design.nodes.map((node) =>
-          node.id === 'title' ? { ...node, bind: { text: 'new' } } : node,
+          node.id === 'title'
+            ? ({ ...node, links: { text: [{ prop: 'new' }] } } as PageNode)
+            : node,
         ),
       },
     };

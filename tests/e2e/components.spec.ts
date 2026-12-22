@@ -87,11 +87,11 @@ test('a component’s main design reaches every copy, and each copy keeps its pr
     .getByRole('button', { name: 'Use on selected element' })
     .click();
   await settings
-    .getByRole('textbox', { name: 'Test value', exact: true })
+    .getByRole('textbox', { name: 'Sample', exact: true })
     .fill('Mock headline');
   await expect(canvas).toContainText('Mock headline');
-  await settings.getByRole('button', { name: 'Reset test value' }).click();
-  await expect(canvas).toContainText('{Title}');
+  await settings.getByRole('textbox', { name: 'Sample', exact: true }).fill('');
+  await expect(canvas).toContainText('Hello');
   await props.getByRole('button', { name: 'Close props', exact: true }).click();
   await expect(canvas).toContainText('Hello');
   await page

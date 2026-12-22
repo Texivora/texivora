@@ -86,6 +86,8 @@ export {
   keepComponentScopes,
   makeComponent,
   maximumComponents,
+  nodeTemplate,
+  textProps,
 } from './components';
 export {
   type AppPage,
@@ -169,6 +171,9 @@ export {
   positionedPageAppearance,
 } from './page-appearance';
 export {
+  isPropLink,
+  type PropLink,
+  propLink,
   type TextTemplate,
   templateText,
   textTemplate,
@@ -223,6 +228,9 @@ export {
   elementLoader,
   elementState,
   emptyLayout,
+  type FilledPart,
+  type FilledProp,
+  filledValues,
   imageFit,
   isShape,
   type LoaderIcon,

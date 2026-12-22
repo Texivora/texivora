@@ -54,6 +54,8 @@ type CanvasData = {
   preview: StatePreview | undefined;
   /** Whether elements show their own values instead of data. */
   placeholders: boolean;
+  /** Whether the canvas is edited, not previewed. */
+  editing: boolean;
   collapsedLists?: readonly string[] | undefined;
 };
 
@@ -67,6 +69,7 @@ const CanvasDataContext = createContext<CanvasData>({
   states: new Map(),
   preview: undefined,
   placeholders: false,
+  editing: false,
 });
 const CanvasRowsContext = createContext<CanvasRows>({});
 /** How many lists an element is drawn in, counting one inside itself. */
@@ -298,6 +301,7 @@ export function CanvasDataProvider({
       states,
       preview,
       placeholders: search.placeholders === true,
+      editing,
       collapsedLists: editing ? search.collapsedLists : undefined,
     }),
     [
@@ -460,15 +464,18 @@ export function useLinkedValue(link: ValueLink) {
 
   return {
     column,
-    text: data.placeholders
-      ? undefined
-      : linkedText(link, readRows(data, rows)),
+    text: linkedText(link, readRows(data, rows)),
   };
 }
 
 /** Whether the current element is already inside a repeated design. */
 export function useInsideList() {
   return use(CanvasDepthContext) > 0;
+}
+
+/** Whether the canvas is edited, inside copies and repeated rows too. */
+export function useCanvasEditing() {
+  return use(CanvasDataContext).editing;
 }
 
 /** Whether the canvas shows elements' own content instead of their data. */

@@ -1,4 +1,11 @@
-import type { PageNode, ValueLink } from '@texivora/kernel';
+import {
+  type FilledPart,
+  isPropLink,
+  type PageNode,
+  type PropLink,
+  type ValueLink,
+} from '@texivora/kernel';
+import { Badge } from '@texivora/ui/components/badge';
 import { Button } from '@texivora/ui/components/button';
 import {
   Popover,
@@ -17,39 +24,57 @@ import {
 import { ValueDisplayInput } from '../links/display';
 import { VariablePicker } from '../links/variable-picker';
 import { useLinkedValue } from './data';
+import { PropToken } from './prop-token';
+import { useTokenViews } from './token-view';
+import { TokenViewControl } from './token-view-control';
 
 /**
- * A selected text's words with each linked value as a chip. Clicking a chip
- * opens its settings: which value it shows and how.
+ * A text's words with each linked value and prop as a piece of its own. In a
+ * selected text, clicking a piece opens its settings.
  */
 export function LinkedWords({
   node,
+  drawn,
   onChange,
 }: {
   node: WordedNode;
-  onChange: (node: PageNode) => void;
+  /** The pieces as they are drawn, one for each of the text's own. */
+  drawn: FilledPart[];
+  /** Left out, the pieces are only shown. */
+  onChange?: ((node: PageNode) => void) | undefined;
 }) {
   const template = editedTemplate(node);
 
-  return template.map((part, index) =>
-    typeof part === 'string' ? (
-      part
-    ) : (
-      <ValueChip
-        // Parts keep their place while the text is the same.
-        key={index}
-        link={part}
-        onChange={(link) =>
-          onChange(
-            withTemplate(
-              node,
-              template.map((item, at) => (at === index ? (link ?? '') : item)),
-            ),
-          )
-        }
-      />
-    ),
-  );
+  function change(index: number) {
+    return (part: ValueLink | PropLink | string | undefined) =>
+      onChange?.(
+        withTemplate(
+          node,
+          template.map((item, at) => (at === index ? (part ?? '') : item)),
+        ),
+      );
+  }
+
+  // Parts keep their place while the text is the same.
+  return drawn.map((part, index) => {
+    const own = template[index];
+
+    return (
+      <span key={index} data-text-part={index}>
+        {typeof part === 'string' ? (
+          part
+        ) : 'prop' in part ? (
+          <PropToken
+            drawn={part}
+            link={isPropLink(own) ? own : undefined}
+            onChange={onChange && change(index)}
+          />
+        ) : (
+          <ValueChip link={part} onChange={onChange && change(index)} />
+        )}
+      </span>
+    );
+  });
 }
 
 function ValueChip({
@@ -57,13 +82,32 @@ function ValueChip({
   onChange,
 }: {
   link: ValueLink;
-  /** A value, words in its place, or nothing. */
-  onChange: (part: ValueLink | string | undefined) => void;
+  /** Takes a value, words in its place, or nothing. */
+  onChange: ((part: ValueLink | string | undefined) => void) | undefined;
 }) {
+  const { viewOf } = useTokenViews();
   const { column, text } = useLinkedValue(link);
   const variables = useLinkableVariables();
   const variable = variables.find((item) => item.variable.id === link.variable);
   const name = `${variable?.variable.name ?? 'Missing variable'} › ${column?.name ?? link.column}`;
+
+  const label = column?.name ?? 'Missing value';
+  const named = viewOf(link) === 'name';
+  const words = named ? (
+    <Badge
+      variant='outline'
+      title={name}
+      className='inline rounded-[0.3em] border-dashed border-primary/40 px-[0.3em] py-0 font-[inherit] text-[length:inherit] leading-[inherit] whitespace-pre-wrap text-inherit'
+    >
+      {label}
+    </Badge>
+  ) : (
+    (text ?? label)
+  );
+
+  if (!onChange) {
+    return words;
+  }
 
   return (
     <Popover>
@@ -76,7 +120,7 @@ function ValueChip({
           className='pointer-events-auto inline h-auto rounded-sm bg-primary/10 px-0.5 py-0 align-baseline font-[inherit] text-[length:inherit] leading-[inherit] text-inherit underline decoration-primary/60 decoration-dotted underline-offset-2 hover:bg-primary/20'
           onPointerDown={(event) => event.stopPropagation()}
         >
-          {text ?? column?.name ?? 'Missing value'}
+          {words}
         </Button>
       </PopoverTrigger>
       <PopoverContent
@@ -99,6 +143,7 @@ function ValueChip({
             <Unlink />
           </Button>
         </PopoverHeader>
+        <TokenViewControl token={link} />
         <VariablePicker
           label='Change value'
           value={link}

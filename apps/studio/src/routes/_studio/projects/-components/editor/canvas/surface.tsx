@@ -135,7 +135,7 @@ export function PageCanvas({
       : model;
   const root = displayed.nodes.find((node) => node.parentId === null)!;
   // Data and states reach into copies, whose contents the page lacks.
-  const expanded = useExpandedPage(displayed, preview);
+  const expanded = useExpandedPage(displayed);
   const instance = useId();
   const { theme, scheme } = useCanvasTheme();
   const [editingId, setEditingId] = useState<string | null>(null);
@@ -263,11 +263,7 @@ export function PageCanvas({
 
             if (node?.type === 'text') {
               choose(node.id);
-
-              // Data fills a mapped prop, so there are no words to type.
-              if (!(node.bind?.text && node.links?.text)) {
-                setEditingId(node.id);
-              }
+              setEditingId(node.id);
 
               return;
             }
@@ -378,6 +374,9 @@ export function PageCanvas({
               {acted && onChange && (
                 <ElementActionBar
                   node={acted}
+                  inner={
+                    openCopy && model.nodes.find((node) => node.id === single)
+                  }
                   instance={instance}
                   propsEditor={propsEditor}
                   panel={elementPanel}

@@ -1,5 +1,5 @@
 import { z } from 'zod';
-import type { TextTemplate, ValueLink } from './page-links';
+import { isPropLink, type TextTemplate, type ValueLink } from './page-links';
 import {
   filledValues,
   linkAction,
@@ -29,10 +29,17 @@ export function linkedText(link: ValueLink, read: ReadLink) {
   return cell && formatValue(cell.value, cell.type, link.display);
 }
 
-/** A template's words, when every value in it can be shown. */
+/**
+ * A template's words, when every value in it can be shown. One with a prop
+ * cannot: its copy, or the main design being edited, gives the value.
+ */
 function templateWords(template: TextTemplate, read: ReadLink) {
   const words = template.map((part) =>
-    typeof part === 'string' ? part : linkedText(part, read),
+    typeof part === 'string'
+      ? part
+      : isPropLink(part)
+        ? undefined
+        : linkedText(part, read),
   );
 
   return words.includes(undefined) ? undefined : words.join('');

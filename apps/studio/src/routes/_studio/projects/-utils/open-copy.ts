@@ -9,9 +9,9 @@ import {
   type PropValue,
   resolveNode,
   type SizeClass,
+  textProps,
 } from '@texivora/kernel';
 import { dequal } from 'dequal';
-import { showPropNames } from './prop-names';
 import { editInSizeClass } from './size-overrides';
 
 /** A copy whose elements are edited in place, as part of its page. */
@@ -65,26 +65,25 @@ export function openCopy(
   size: SizeClass,
   base: BaseSizeClass,
 ): OpenCopy {
-  const named = showPropNames(
-    { ...page, nodes: [copy] },
-    [component],
-    component,
-  );
-  const { box, nodes } = expandCopy(
-    named.document.nodes[0] as CopyNode,
-    named.components[0]!,
-  );
-  const bindings = new Map(
+  const { box, nodes } = expandCopy(copy, component);
+  const stored = new Map(
     component.design.nodes.map((node) => [
       copyElementId(copy, component.design, node.id),
-      node.bind,
+      node,
     ]),
   );
-  // Bindings tell values from the design's own words when edits come back.
+  // Texts keep their props, which their values replace only when drawn, and
+  // bindings tell values from the design's own when edits come back.
   const inside = nodes.map((node) => {
-    const bind = bindings.get(node.id);
+    const own = stored.get(node.id);
 
-    return { ...resolveNode(node, size, base), ...(bind && { bind }) };
+    return {
+      ...resolveNode(node, size, base),
+      ...(own?.bind && { bind: own.bind }),
+      ...(own &&
+        textProps(own).length > 0 &&
+        'text' in own && { text: own.text, links: own.links }),
+    } as PageNode;
   });
 
   return {
@@ -140,7 +139,7 @@ function insideOf(nodes: readonly PageNode[], id: string) {
 
 /**
  * Takes an edit made to a page with a copy open apart: changes to the copy's
- * elements go to its component's design, values typed into its props go to
+ * elements go to its component's design, values that its props give go to
  * the copy, and everything else stays on the page. Returns why not when an
  * edit cannot be made there.
  */
@@ -203,14 +202,12 @@ export function editOpenCopy(
         continue;
       }
 
-      if (key === 'text' && bind?.text) {
-        setValue(bind.text, String(value));
-      } else if (key === 'hidden' && bind?.visible) {
+      if (key === 'hidden' && bind?.visible) {
         setValue(bind.visible, !value);
       } else if (key === 'assetId' && bind?.link) {
         setValue(bind.link, { type: 'asset', assetId: String(value) });
       } else if (
-        (key === 'links' && (bind?.text || bind?.link)) ||
+        (key === 'links' && bind?.link && node.type === 'image') ||
         (key === 'action' && bind?.link)
       ) {
       } else if (value === undefined) {
@@ -223,19 +220,13 @@ export function editOpenCopy(
     return next as PageNode;
   }
 
-  /** An element new to the design. A bound text's words are its prop's. */
+  /** An element new to the design. */
   function added(node: PageNode) {
     const { filled: _, ...own } = restore(node) as PageNode & {
       filled?: unknown;
     };
 
     ids.set(node.id, `${prefix}${own.id}`);
-
-    if (own.bind?.text && 'text' in own) {
-      const { links: __, ...text } = own;
-
-      return { ...text, text: '' } as PageNode;
-    }
 
     return own as PageNode;
   }

@@ -199,7 +199,7 @@ async function fixture(
               variant: 'heading',
               text: 'Placeholder',
               ...hug,
-              bind: { text: 'title' },
+              links: { text: [{ prop: 'title' }] },
             },
           ],
         },
