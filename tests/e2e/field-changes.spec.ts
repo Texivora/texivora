@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import {
+  chooseDataEnvironment,
   createAccount,
   createApplication,
   createWorkspace,
@@ -53,6 +54,8 @@ test('a designer changes, removes, restores and erases a field', async ({
     .getByRole('dialog', { name: 'New collection' })
     .getByRole('button', { name: 'Create collection' })
     .click();
+  await expect(page.getByRole('dialog')).toHaveCount(0);
+  await chooseDataEnvironment(page, 'Live');
 
   // A number that cannot be part of the date each row also shows.
   await addItem(page, 'First', '777', true);

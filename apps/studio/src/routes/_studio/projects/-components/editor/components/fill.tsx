@@ -45,6 +45,7 @@ import {
   unfillCopy,
 } from '../../../-utils/component-fill';
 import { propBindingSlots } from '../../../-utils/component-props';
+import { writeProp } from '../../../-utils/prop-elements';
 import {
   allItemsSql,
   type LinkableVariable,
@@ -157,6 +158,27 @@ export function CopyFill({
     }
   }
 
+  function fillProp(
+    prop: ComponentProp,
+    value: ComponentFill['props'][string] | undefined,
+  ) {
+    const type = variable?.columns.find(
+      (item) => item.key === value?.column,
+    )?.type;
+    const main = design?.latest()?.design;
+
+    commit(setFilledProp(document, node.id, prop.id, value));
+
+    // Images take image columns by themselves; words need a text again.
+    if (main && type && type !== 'image') {
+      const next = writeProp(main, prop);
+
+      if (next !== main) {
+        design.commit(next);
+      }
+    }
+  }
+
   function choose(id: string) {
     if (id.startsWith('collection:')) {
       void connectCollection(id.slice('collection:'.length));
@@ -253,9 +275,7 @@ export function CopyFill({
                   prop={prop}
                   variable={variable}
                   value={fill.props[prop.id]}
-                  onChange={(column) =>
-                    commit(setFilledProp(document, node.id, prop.id, column))
-                  }
+                  onChange={(column) => fillProp(prop, column)}
                 />
               ))}
             </fieldset>

@@ -68,8 +68,8 @@ const environments: {
   name: string;
   icon: LucideIcon;
 }[] = [
-  { value: 'live', name: 'Live', icon: Globe },
   { value: 'development', name: 'Development', icon: FlaskConical },
+  { value: 'live', name: 'Live', icon: Globe },
 ];
 
 const relative = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
@@ -95,8 +95,8 @@ function ago(at: number) {
 }
 
 /**
- * Chooses the Data screen's data: live data, the real content published
- * sites show, or development data to design with. Each choice says when it
+ * Chooses the Data screen's data: development data to design with, or live
+ * data, the real content published sites show. Each choice says when it
  * was last published and edited. Only roles that design see development
  * data, so only they get the choice.
  */
@@ -134,7 +134,7 @@ export function DataEnvironmentMenu() {
               // The open item and page belong to the other data.
               search: (previous) => ({
                 ...previous,
-                env: next === 'development' ? 'development' : undefined,
+                env: next === 'live' ? 'live' : undefined,
                 item: undefined,
                 page: undefined,
               }),

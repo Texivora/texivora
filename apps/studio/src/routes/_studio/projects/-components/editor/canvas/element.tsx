@@ -14,6 +14,8 @@ import {
 import {
   actionHref,
   childrenStyle,
+  fillWindowChildrenStyle,
+  fillWindowStyle,
   nodeStyle,
   sectionAnchors,
   shapePaint,
@@ -52,6 +54,7 @@ import { SpacingOverlay } from './spacing-overlay';
 import { TextEditor } from './text-editor';
 import { useCanvasTheme } from './theme';
 import { useTokenViews } from './token-view';
+import { PreviewWindowContext } from './window';
 
 type CanvasElementProps = {
   node: PageNode;
@@ -202,6 +205,8 @@ function CanvasShape({
   });
   const isRoot = node.parentId === null;
   const scale = use(CanvasScaleContext);
+  const previewed = use(PreviewWindowContext);
+  const fills = isRoot && previewed;
   const insideList = useInsideList();
   const dynamic =
     !preview &&
@@ -222,6 +227,8 @@ function CanvasShape({
     part && clickTarget(model, node.id, props.selectedIds) === node.id;
   const style: CSSProperties = {
     ...nodeStyle(model, stated, { box, theme }),
+    ...(fills &&
+      fillWindowStyle(model, stated, { height: `${fills.height}px`, theme })),
     ...(part && { background: 'transparent', border: 'none', opacity: 1 }),
     // Hidden in this size class or state: it takes no space, as on the
     // published page.
@@ -361,7 +368,10 @@ function CanvasShape({
       className={cn(
         'box-border',
         isRoot
-          ? 'bg-background shadow-sm'
+          ? fills
+            ? // What published pages start from, whatever Studio's theme is.
+              'bg-white font-[ui-sans-serif,system-ui,sans-serif] text-base leading-[normal] text-slate-900'
+            : 'bg-background shadow-sm'
           : node.type === 'text' || node.type === 'image' || combined || part
             ? 'bg-transparent'
             : 'bg-slate-200',
@@ -462,10 +472,13 @@ function CanvasShape({
             empty && 'opacity-50',
             indicator && 'invisible',
           )}
-          style={childrenStyle(
-            stated.type === 'rectangle' ? stated : node,
-            theme,
-          )}
+          style={{
+            ...childrenStyle(
+              stated.type === 'rectangle' ? stated : node,
+              theme,
+            ),
+            ...(fills && fillWindowChildrenStyle),
+          }}
         >
           {(text || chips || hasProps) && (
             <span className='pointer-events-none whitespace-pre-wrap'>

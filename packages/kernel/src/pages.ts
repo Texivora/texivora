@@ -365,7 +365,8 @@ export const pageNode = z.discriminatedUnion('type', [
       type: z.literal('image'),
       /**
        * An image in the project's asset library. An image linked to an
-       * image field may leave it out and show nothing until its data does.
+       * image field, or bound to a prop, may leave it out and show nothing
+       * until its data or copy does.
        */
       assetId: z.uuid().optional(),
       /** Describes the image for people who cannot see it; empty if decorative. */
@@ -411,7 +412,8 @@ export const pageDocumentVersion = 18;
  * containers that repeated for a list, version 15 lists shown from a
  * collection and version 16 grids, images that come only from their
  * data and buttons that open a link field. Version 17 adds scrolling frames and version 18 props
- * inside texts, which replace binding a whole text to one. Version 4 to 17
+ * inside texts, which replace binding a whole text to one, and images that
+ * come only from a prop. Version 4 to 17
  * pages read unchanged apart from version 13's lists and those bindings.
  */
 export const currentPageDocument = z
@@ -451,7 +453,12 @@ export const currentPageDocument = z
         kinds.add(state.kind);
       }
 
-      if (node.type === 'image' && !node.assetId && !node.links?.image) {
+      if (
+        node.type === 'image' &&
+        !node.assetId &&
+        !node.links?.image &&
+        !node.bind?.link
+      ) {
         context.addIssue({
           code: 'custom',
           message: 'Choose an image, or link the element to an image field.',

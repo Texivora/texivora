@@ -382,9 +382,9 @@ test("an editor writes items and links them to the project's pages", async ({
     editor.getByRole('heading', { name: `Content ${suffix}`, level: 1 }),
   ).toBeVisible();
 
-  // An editor sees live data only, even when the URL asks for development
+  // An editor sees live data only, though designers start with development
   // data.
-  await editor.goto(`${projectUrl}/data?env=development`);
+  await editor.goto(`${projectUrl}/data`);
   await waitForHydration(editor);
   const members = editor.getByRole('region', { name: 'Team members' });
   await expect(members.getByText(/^No items yet/)).toBeVisible();

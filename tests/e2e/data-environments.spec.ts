@@ -31,14 +31,19 @@ test('an owner designs with development data, apart from live data', async ({
   await dialog.getByRole('button', { name: 'Create collection' }).click();
   await expect(dialog).toHaveCount(0);
 
-  // Live data, the default, starts empty.
+  // Development data is the default, and live data starts empty.
   const posts = page.getByRole('region', { name: 'Posts' });
   const rows = posts
     .getByRole('table', { name: 'Posts items' })
     .getByRole('row');
   await expect(
-    page.getByRole('button', { name: 'Data environment: Live', exact: true }),
+    page.getByRole('button', {
+      name: 'Data environment: Development',
+      exact: true,
+    }),
   ).toBeVisible();
+  await chooseDataEnvironment(page, 'Live');
+  await expect(page).toHaveURL(/env=live/);
   await expect(posts.getByText(/^No items yet/)).toBeVisible();
 
   // Development data starts with samples, which are never published.
@@ -56,7 +61,7 @@ test('an owner designs with development data, apart from live data', async ({
     page.getByRole('menuitemradio', { name: /^Live/ }),
   ).toContainText('Nothing published yet');
   await page.keyboard.press('Escape');
-  await expect(page).toHaveURL(/env=development/);
+  await expect(page).not.toHaveURL(/env=/);
   await expect(rows).toHaveCount(4);
   await expect(rows.nth(2)).toContainText('Title 2');
   await expect(posts.getByRole('columnheader', { name: 'Status' })).toHaveCount(
@@ -218,19 +223,19 @@ test('an owner designs with development data, apart from live data', async ({
           exact: true,
         }),
       ).toBeVisible();
-      expect(new URL(page.url()).searchParams.get('env') ?? 'live').toBe(
+      expect(new URL(page.url()).searchParams.get('env') ?? 'development').toBe(
         environment.toLowerCase(),
       );
     }
 
     await explorer.getByRole('link', { name: 'Data', exact: true }).click();
-    expect(new URL(page.url()).searchParams.get('env') ?? 'live').toBe(
+    expect(new URL(page.url()).searchParams.get('env') ?? 'development').toBe(
       environment.toLowerCase(),
     );
     await explorer
       .getByRole('link', { name: 'Add collection', exact: true })
       .click();
-    expect(new URL(page.url()).searchParams.get('env') ?? 'live').toBe(
+    expect(new URL(page.url()).searchParams.get('env') ?? 'development').toBe(
       environment.toLowerCase(),
     );
     await page.keyboard.press('Escape');

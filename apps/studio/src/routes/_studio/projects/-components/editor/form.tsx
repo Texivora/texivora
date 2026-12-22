@@ -204,6 +204,7 @@ import { CopyPropsEditor } from './components/copy-props-editor';
 import { ComponentDesignContext } from './components/design';
 import { ComponentDetails } from './components/details';
 import { PropsEditor } from './components/props-editor';
+import { useDrawnProps } from './components/use-drawn-props';
 import { ElementInspector, type ElementVisibility } from './inspector';
 import { EditorLayers } from './layers';
 import {
@@ -820,6 +821,12 @@ export function PageEditorForm({
     ),
     copyId: activeCopy?.id,
     autosaves,
+  });
+  useDrawnProps({
+    copy: activeCopy,
+    design: copyDesign,
+    variables: linkableVariables,
+    enabled: !preview && !disabled,
   });
   const [tokenViews, setTokenViews] = useState(noTokenViews);
   const selectedComponent = copyDesign.component;
@@ -2147,7 +2154,7 @@ export function PageEditorForm({
             </AlertDescription>
           </Alert>
         )}
-        {sizes.previewing && (
+        {sizes.previewing && !preview && (
           <Alert aria-label='Size class' className='shrink-0 rounded-none'>
             <AlertDescription className='flex flex-wrap items-center gap-2'>
               <span>
@@ -2225,6 +2232,11 @@ export function PageEditorForm({
                             pageId={initialPage.id}
                             mode={canvasMode}
                             zoom={zoom}
+                            previewSize={
+                              preview && kind === 'page'
+                                ? sizes.size
+                                : undefined
+                            }
                             onFocusPage={onFocusPage}
                             onMode={onCanvasMode}
                             onZoom={onZoom}

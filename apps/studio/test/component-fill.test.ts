@@ -8,11 +8,16 @@ import type { QueryColumn } from '@texivora/queries';
 import { expect, it } from 'vite-plus/test';
 import {
   fillCopy,
+  fittingColumns,
   matchedColumns,
   setCopyList,
   setFilledProp,
   unfillCopy,
 } from '../src/routes/_studio/projects/-utils/component-fill';
+import {
+  drawProps,
+  writeProp,
+} from '../src/routes/_studio/projects/-utils/prop-elements';
 import type { LinkableVariable } from '../src/routes/_studio/projects/-utils/variables';
 
 const app = crypto.randomUUID();
@@ -154,4 +159,53 @@ it('fills one copy from a single row at its own size', () => {
   const own = setFilledProp(filled, 'copy', 'title', undefined);
 
   expect(own.nodes[1]).not.toHaveProperty('fill.props.title');
+});
+
+it('draws a prop placed as a text with an image once it can show one', () => {
+  const photo = { id: 'photo', name: 'Cover', default: null };
+  const placed: PageNode = {
+    ...size,
+    id: 'placed',
+    parentId: 'root',
+    type: 'text',
+    text: '',
+    variant: 'paragraph',
+    links: { text: [{ prop: 'photo' }] },
+  };
+  const design = { ...createPageDocument(), nodes: [root, placed] };
+  const names = (from: typeof design) =>
+    fittingColumns({ design: from }, photo, columns).map((item) => item.name);
+
+  expect(names(design)).toContain('Cover');
+  expect(matchedColumns({ design, props: [photo] }, columns)).toEqual({
+    photo: { column: 'Cover' },
+  });
+
+  const drawn = drawProps(design, [photo]);
+
+  expect(currentPageDocument.safeParse(drawn).success).toBe(true);
+  expect(drawn.nodes[1]).toMatchObject({
+    ...size,
+    id: 'placed',
+    type: 'image',
+    bind: { link: 'photo' },
+  });
+  // Mapped to words again, it is a text again.
+  expect(names(drawn as typeof design)).toContain('title');
+  expect(writeProp(drawn, photo).nodes[1]).toMatchObject({
+    type: 'text',
+    links: { text: [{ prop: 'photo' }] },
+  });
+
+  // Between words, a picture has no place.
+  const worded = {
+    ...design,
+    nodes: [
+      root,
+      { ...placed, links: { text: ['By ', { prop: 'photo' }] } },
+    ] satisfies PageNode[],
+  };
+
+  expect(names(worded)).not.toContain('Cover');
+  expect(drawProps(worded, [photo])).toBe(worded);
 });

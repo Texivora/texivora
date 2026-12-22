@@ -68,6 +68,25 @@ test('the size class switcher previews the page at each class width', async ({
   await expect.poll(() => pageWidth(root)).toBe(1440);
   await expect(page.getByText(/^Editing the/)).toBeHidden();
 
+  // A preview fills its pane, as the published page fills its window.
+  await page.getByRole('button', { name: 'Preview page', exact: true }).click();
+  await expect
+    .poll(() =>
+      root.evaluate((element) => {
+        const pane = element.closest('[data-canvas-viewport]')!;
+
+        return Math.abs(
+          element.getBoundingClientRect().width - pane.clientWidth,
+        );
+      }),
+    )
+    .toBeLessThan(2);
+  await sizes.getByRole('radio', { name: 'Phone' }).click();
+  await expect.poll(() => pageWidth(root)).toBe(393);
+  await sizes.getByRole('radio', { name: /^Desktop/ }).click();
+  await page.getByRole('button', { name: 'Edit page', exact: true }).click();
+  await expect.poll(() => pageWidth(root)).toBe(1440);
+
   // Narrow windows keep one button with a menu, so the header still fits.
   await page.setViewportSize({ width: 834, height: 1194 });
   await expect(sizes).toBeHidden();

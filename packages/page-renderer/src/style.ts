@@ -208,6 +208,33 @@ export function nodeStyle(
 }
 
 /**
+ * What the page's CSS changes so it fills the window it is shown in, `height`
+ * tall, rather than its frame. Free elements then follow the window: centered
+ * ones stay centered and right-anchored ones stay at the right edge.
+ */
+export function fillWindowStyle(
+  document: PageDocument,
+  root: PageNode,
+  options: { height: string; theme?: ProjectTheme | undefined },
+) {
+  return {
+    width: '100%',
+    minWidth: undefined,
+    maxWidth: undefined,
+    height: undefined,
+    maxHeight: undefined,
+    minHeight: `max(${contentHeight(document, root.id, options.theme)}px, ${options.height})`,
+    // The children's box grows to the page's height, so elements pinned to
+    // the bottom or center follow the window.
+    display: 'flex',
+    flexDirection: 'column' as const,
+  };
+}
+
+/** What the children's box of a page that fills its window changes. */
+export const fillWindowChildrenStyle = { height: undefined, flex: '1 0 auto' };
+
+/**
  * The CSS for an image inside its element's box. It fills the box, or keeps
  * its own proportions when the box hugs it.
  */

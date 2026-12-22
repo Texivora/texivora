@@ -226,3 +226,103 @@ test('a published site shows published items, never samples, and follows them', 
     site.getByText('Post: Real post', { exact: true }),
   ).toBeVisible();
 });
+
+test('a prop mapped to an image field shows its image', async ({ page }) => {
+  await createAccount(
+    page,
+    `image-props-${crypto.randomUUID()}@example.test`,
+    'Image props owner',
+  );
+  const workspace = await createWorkspace(page, 'Image props workspace');
+  const pageUrl = await createApplication(page, workspace, 'Gallery');
+  await showProjectTools(page);
+  await page
+    .getByRole('complementary', { name: 'Project tools', exact: true })
+    .getByRole('link', { name: 'Data', exact: true })
+    .click();
+  await page.getByRole('link', { name: 'New collection', exact: true }).click();
+  const dialog = page.getByRole('dialog', { name: 'New collection' });
+  await dialog.getByRole('button', { name: 'Create collection' }).click();
+  await expect(dialog).toHaveCount(0);
+
+  // The first development item gets a cover.
+  const row = page
+    .getByRole('region', { name: 'Posts', exact: true })
+    .getByRole('row')
+    .nth(1);
+  await row.hover();
+  await row.getByText('Open', { exact: true }).click();
+  await page.getByText('Choose image', { exact: true }).click();
+  const chooser = page.waitForEvent('filechooser');
+  await page
+    .getByRole('dialog', { name: 'Image library' })
+    .getByRole('button', { name: /upload/i })
+    .click();
+  await (await chooser).setFiles({
+    name: 'Cover.png',
+    mimeType: 'image/png',
+    // A 2×1 PNG.
+    buffer: Buffer.from(
+      'iVBORw0KGgoAAAANSUhEUgAAAAIAAAABCAYAAAD0In+KAAAAEUlEQVR4nGP4z8DAwMDAwAAADQEB/pVY9iEAAAAASUVORK5CYII=',
+      'base64',
+    ),
+  });
+  await expect(page.getByText('Replace image', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(row.locator('img')).toBeVisible();
+
+  await page.goto(pageUrl);
+  await waitForHydration(page);
+  const canvas = page.getByLabel('Page canvas', { exact: true });
+  const actions = page.getByRole('toolbar', {
+    name: 'Element actions',
+    exact: true,
+  });
+  await placeElement(page, 'Rectangle', 60, 60, 300, 260);
+  await actions
+    .getByRole('button', { name: 'Make component', exact: true })
+    .click();
+  await actions.getByRole('tab', { name: 'Props', exact: true }).click();
+  const props = page.getByRole('dialog', { name: 'Props', exact: true });
+  await props
+    .getByRole('button', { name: 'Create a prop', exact: true })
+    .click();
+  await props
+    .getByRole('textbox', { name: 'New prop name', exact: true })
+    .fill('Picture');
+  await props.getByRole('button', { name: 'Add prop', exact: true }).click();
+  const copy = canvas.locator('[data-element-type="component"]').first();
+  const box = (await copy.boundingBox())!;
+  await props.getByRole('button', { name: 'Picture', exact: true }).hover();
+  await page.mouse.down();
+  await page.mouse.move(box.x + 20, box.y + 20, { steps: 10 });
+  await page.mouse.move(box.x + 20, box.y + 20);
+  await page.mouse.up();
+  await expect(
+    canvas.locator('[data-prop-target][data-element-type="text"]'),
+  ).toHaveText('Picture');
+
+  await page.keyboard.press('Escape');
+  await actions.getByRole('tab', { name: 'Connect data', exact: true }).click();
+  const connection = page.getByRole('dialog', {
+    name: 'Connect data',
+    exact: true,
+  });
+  await connection.getByRole('combobox', { name: 'Data source' }).click();
+  await page.getByRole('option', { name: 'Posts', exact: true }).click();
+  const source = connection.getByRole('combobox', { name: 'Picture from' });
+  await source.click();
+  await page.getByRole('option', { name: 'Cover', exact: true }).click();
+  const image = canvas.locator('[data-element-type="image"] img');
+  await expect
+    .poll(() =>
+      image.evaluate((element: HTMLImageElement) => element.naturalWidth),
+    )
+    .toBe(2);
+
+  // Mapped to words, it is a text again.
+  await source.click();
+  await page.getByRole('option', { name: 'Title', exact: true }).click();
+  await expect(canvas.getByText('Title 1', { exact: true })).toBeVisible();
+  await expect(image).toHaveCount(0);
+});

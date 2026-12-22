@@ -1,14 +1,18 @@
+import type { SizeClass } from '@texivora/kernel';
 import { cn } from '@texivora/ui/lib/utils';
 import {
   type ReactNode,
   useCallback,
   useEffect,
   useLayoutEffect,
+  useMemo,
   useRef,
   useState,
 } from 'react';
+import { previewWindow } from '../../../-utils/size-preview';
 import { CanvasViewportContext } from './overlay';
 import { CanvasScaleContext } from './scale';
+import { PreviewWindowContext } from './window';
 
 export function CanvasViewport({
   children,
@@ -16,12 +20,18 @@ export function CanvasViewport({
   onZoom,
   label,
   centered = true,
+  previewSize,
 }: {
   children: ReactNode;
   zoom?: number | undefined;
   onZoom: (zoom: number | undefined) => void;
   label: string;
   centered?: boolean;
+  /**
+   * Shows the page as its published site does in this size class: filling the
+   * window, at its real size.
+   */
+  previewSize?: SizeClass | undefined;
 }) {
   const viewport = useRef<HTMLDivElement>(null);
   const [boundary, setBoundary] = useState<HTMLDivElement | null>(null);
@@ -44,7 +54,15 @@ export function CanvasViewport({
     left: number;
     top: number;
   } | null>(null);
-  const scale = zoom ?? fit;
+  const [pane, setPane] = useState({ width: 0, height: 0 });
+  const shown = useMemo(
+    () =>
+      previewSize && pane.width > 0
+        ? previewWindow(previewSize, pane)
+        : undefined,
+    [previewSize, pane],
+  );
+  const scale = shown?.scale ?? zoom ?? fit;
 
   useLayoutEffect(() => {
     const box = viewport.current!;
@@ -64,6 +82,12 @@ export function CanvasViewport({
         ),
       );
       setFit(next);
+      setPane((previous) =>
+        previous.width === box.clientWidth &&
+        previous.height === box.clientHeight
+          ? previous
+          : { width: box.clientWidth, height: box.clientHeight },
+      );
     }
 
     measure();
@@ -96,6 +120,12 @@ export function CanvasViewport({
       }
 
       event.preventDefault();
+
+      // A preview is always as large as the published page.
+      if (previewSize) {
+        return;
+      }
+
       const bounds = content.current!.getBoundingClientRect();
       anchor.current = {
         x: (event.clientX - bounds.left) / scale,
@@ -120,7 +150,7 @@ export function CanvasViewport({
     box.addEventListener('wheel', wheel, { passive: false });
 
     return () => box.removeEventListener('wheel', wheel);
-  }, [scale, onZoom]);
+  }, [scale, onZoom, previewSize]);
 
   return (
     <div
@@ -171,8 +201,9 @@ export function CanvasViewport({
     >
       <div
         className={cn(
-          'flex min-h-full min-w-full w-max p-8 pt-14 pb-24',
-          centered && 'items-center justify-center',
+          'flex min-h-full min-w-full w-max',
+          shown ? 'justify-center' : 'p-8 pt-14 pb-24',
+          centered && !shown && 'items-center justify-center',
         )}
       >
         <div
@@ -181,7 +212,11 @@ export function CanvasViewport({
           style={{ zoom: scale }}
         >
           <CanvasViewportContext value={boundary}>
-            <CanvasScaleContext value={scale}>{children}</CanvasScaleContext>
+            <CanvasScaleContext value={scale}>
+              <PreviewWindowContext value={shown ?? null}>
+                {children}
+              </PreviewWindowContext>
+            </CanvasScaleContext>
           </CanvasViewportContext>
         </div>
       </div>

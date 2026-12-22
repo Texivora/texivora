@@ -9,7 +9,7 @@ import {
   ContextMenuTrigger,
 } from '@texivora/ui/components/context-menu';
 import { cn } from '@texivora/ui/lib/utils';
-import { type ReactNode, type Ref, useId, useRef, useState } from 'react';
+import { type ReactNode, type Ref, use, useId, useRef, useState } from 'react';
 import {
   type CanvasTool,
   type DrawnType,
@@ -39,6 +39,7 @@ import { useCanvasGestures } from './gestures';
 import { useMarquee } from './marquee';
 import { CanvasMenu, type SelectionAction } from './menu';
 import { themeVariables, useCanvasTheme } from './theme';
+import { PreviewWindowContext } from './window';
 
 export function PageCanvas({
   document: model,
@@ -138,6 +139,7 @@ export function PageCanvas({
   const expanded = useExpandedPage(displayed);
   const instance = useId();
   const { theme, scheme } = useCanvasTheme();
+  const previewed = use(PreviewWindowContext);
   const [editingId, setEditingId] = useState<string | null>(null);
   const caret = useRef<TemplateCaret | null>(null);
   // Whether the page itself was last clicked. With nothing chosen the page
@@ -203,9 +205,13 @@ export function PageCanvas({
           data-image-drop={contentDrop.over ? '' : undefined}
           data-scheme={scheme}
           {...contentDrop.handlers}
-          style={themeVariables(theme, scheme)}
+          style={{
+            ...themeVariables(theme, scheme),
+            ...(previewed && { width: previewed.width }),
+          }}
           className={cn(
-            'relative w-max touch-none select-none',
+            'relative',
+            !previewed && 'w-max touch-none select-none',
             tool !== 'select' && !preview && 'cursor-crosshair',
             contentDrop.over &&
               'outline-2 outline-offset-8 outline-primary outline-dashed',

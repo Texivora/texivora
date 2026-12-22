@@ -19,6 +19,8 @@ export {
 export {
   type Box,
   childrenStyle,
+  fillWindowChildrenStyle,
+  fillWindowStyle,
   imageStyle,
   nodeStyle,
   shapePaint,
