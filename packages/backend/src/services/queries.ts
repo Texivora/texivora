@@ -23,6 +23,9 @@ export const maximumPublishedRows = 1000;
 export const maximumItemPages = 1000;
 /** How many items one statement reads a query for. */
 const itemsPerStatement = 100;
+
+/** The most data a query returns for all item pages together, as JSON. */
+const maximumItemRowCharacters = 10_000_000;
 /** The most steps of a visual query a preview counts the rows of. */
 export const maximumPreviewSteps = 12;
 const previewTime = '5 seconds';
@@ -461,6 +464,7 @@ const makeQueries = Effect.gen(function* () {
     );
     const cells = sql.raw(columns.map((_, index) => `"c${index}"`).join(', '));
     const found = new Map<string, QueryCell[][]>();
+    let characters = 0;
 
     for (let start = 0; start < addresses.length; start += itemsPerStatement) {
       const chunk = JSON.stringify(
@@ -492,7 +496,19 @@ const makeQueries = Effect.gen(function* () {
       }
 
       for (const row of result.rows.value) {
-        const list = JSON.parse(String(row.rows)) as unknown[][];
+        const text = String(row.rows);
+        characters += text.length;
+
+        // Every item's rows are held at once until the pages are written.
+        if (characters > maximumItemRowCharacters) {
+          return {
+            status: 'failed' as const,
+            message:
+              'Its rows for every item are too much data together. Limit them.',
+          };
+        }
+
+        const list = JSON.parse(text) as unknown[][];
 
         if (list.length > maximumPublishedRows) {
           return {

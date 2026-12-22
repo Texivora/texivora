@@ -27,13 +27,18 @@ export type PageData = Omit<StateData, 'columns'> & {
 };
 
 /**
- * What leads from a list's row to its item's own page: the collection each
- * such page is made for, and the column of each variable that holds its
- * items' addresses.
+ * What leads from an element to its item's own page: the collection each such
+ * page is made for, and the collection each variable's rows are items of,
+ * with the column that holds their addresses if the query returns it.
  */
 export type ItemLinks = {
   pages: ReadonlyMap<string, string>;
-  variables: ReadonlyMap<string, { collection: string; column: string }>;
+  variables: ReadonlyMap<
+    string,
+    { collection: string; column: string | undefined }
+  >;
+  /** The item the drawn page is the page of, if it is made for items. */
+  item?: { collection: string; slug: string } | undefined;
 };
 
 /** The most elements a page has once its lists are drawn. */
@@ -167,29 +172,28 @@ export function dataPage(
 
   /**
    * The address of the item an element shows, for a page made for items of
-   * `collection`: its innermost list's row, or else the page's own item.
+   * `collection`: its innermost list's row, or the one item its own contents
+   * show, or else the page's own item. An item whose query leaves its address
+   * out has none, rather than another item's.
    */
-  function shownItem(collection: string, rows: Drawn['rows']) {
-    const listed = Object.keys(rows).reverse();
-    const single = [...data.keys()].filter(
-      (id) => !listed.includes(id) && data.get(id)?.shape === 'one',
-    );
+  function shownItem(node: PageNode, collection: string, rows: Drawn['rows']) {
+    const variable = [
+      ...Object.keys(rows).reverse(),
+      ...subtree(node)
+        .flatMap(nodeVariables)
+        .filter((id) => data.get(id)?.shape === 'one'),
+    ].find((id) => itemLinks?.variables.get(id)?.collection === collection);
 
-    for (const variable of [...listed, ...single]) {
-      const address = itemLinks?.variables.get(variable);
-
-      if (address?.collection !== collection) {
-        continue;
-      }
-
-      const value = reader(rows)({ variable, column: address.column })?.value;
-
-      if (typeof value === 'string' && value) {
-        return value;
-      }
+    if (variable === undefined) {
+      return itemLinks?.item?.collection === collection
+        ? itemLinks.item.slug
+        : undefined;
     }
 
-    return undefined;
+    const column = itemLinks?.variables.get(variable)?.column;
+    const value = column && reader(rows)({ variable, column })?.value;
+
+    return typeof value === 'string' && value ? value : undefined;
   }
 
   function subtree(node: PageNode): PageNode[] {
@@ -325,7 +329,7 @@ export function dataPage(
         rowAction = shown.action;
         delete shown.action;
       } else {
-        const item = collection && shownItem(collection, drawn.rows);
+        const item = collection && shownItem(node, collection, drawn.rows);
 
         if (item) {
           shown.action = { ...shown.action, item };

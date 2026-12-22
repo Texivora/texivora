@@ -19,6 +19,7 @@ import {
   componentProp,
   createVariable,
   currentPageDocument,
+  homePageId,
   maximumPageNodes,
   type PageConversionNote,
   type PageDocument,
@@ -371,6 +372,10 @@ export function PageEditorForm({
   const selectedId = selectedIds.at(-1);
   const queryClient = useQueryClient();
   const collections = useCollections();
+  const { data: pages } = useQuery({
+    ...pagesQueryOptions(initialPage.applicationId, initialPage.partId),
+    enabled: kind === 'page',
+  });
   const linkableVariables = useLinkableVariables();
   const saveVariables = useSaveVariables();
   const listQueries = useRef(
@@ -1743,8 +1748,10 @@ export function PageEditorForm({
 
   const arrangeable = arrangeableCount(document, selection);
 
-  // The project's first page is the site's home, served at its root.
-  const isHome = initialPage.id === initialPage.applicationId;
+  // The same page publishing serves at the site's root.
+  const isHome =
+    initialPage.id ===
+    homePageId(pages ?? [{ id: initialPage.partId }], initialPage.partId);
   const itemCollection = collections.find(({ id }) => id === source.itemsOf);
   const pageDetails =
     kind === 'component' ? (

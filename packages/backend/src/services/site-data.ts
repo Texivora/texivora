@@ -101,6 +101,13 @@ export type ReleaseSource = Omit<
   'collections'
 > & { collections: QueryCollection[] };
 
+/**
+ * The most all item pages of a site hold together. They are drawn and
+ * rendered in one Worker, whose memory is limited.
+ */
+const maximumItemElements = 40_000;
+const maximumItemCharacters = 20_000_000;
+
 /** A page about to be drawn, with its copies expanded. */
 type DataPage = { id: string; name: string; document: PageDocument };
 
@@ -605,19 +612,38 @@ const makeSiteData = Effect.gen(function* () {
         }),
       ),
     };
+    // What item pages hold together, since they are all rendered at once.
+    let elements = 0;
+    let characters = 0;
     const drawn = pages.flatMap(
       ({ id: pageId, document }): (DrawnPage & { tooLarge: boolean })[] => {
-        if (document.itemsOf) {
-          return (items.get(document.itemsOf) ?? []).map((item) => ({
-            pageId,
-            item,
-            ...dataPage(
+        const { itemsOf } = document;
+
+        if (itemsOf) {
+          const itemPages: (DrawnPage & { tooLarge: boolean })[] = [];
+
+          for (const item of items.get(itemsOf) ?? []) {
+            const page = dataPage(
               document,
               new Map([...data, ...item.data]),
               undefined,
-              links,
-            ),
-          }));
+              { ...links, item: { collection: itemsOf, slug: item.slug } },
+            );
+            elements += page.document.nodes.length;
+            characters += JSON.stringify(page.document).length;
+            const tooLarge =
+              page.tooLarge ||
+              elements > maximumItemElements ||
+              characters > maximumItemCharacters;
+            itemPages.push({ pageId, item, ...page, tooLarge });
+
+            // Publishing is refused, so the rest are not drawn.
+            if (tooLarge) {
+              break;
+            }
+          }
+
+          return itemPages;
         }
 
         return [

@@ -4,6 +4,7 @@ import {
   type VariableSource,
 } from '@texivora/kernel';
 import {
+  itemLookupParameter,
   parseQuery,
   type Query,
   type QueryCollection,
@@ -48,10 +49,16 @@ export function currentItemVariable(
 
     const from = (source.query as Query).from?.source;
 
+    const parameter = itemLookupParameter(source.query as Query);
+    const input = parameter && source.inputs[parameter];
+
+    // Others, such as related items, can read the address too.
     return (
       from?.type === 'collection' &&
       from.collectionId === collectionId &&
-      itemSample(source) !== undefined
+      input &&
+      input.type === 'path' &&
+      input.name === itemParameter
     );
   });
 }

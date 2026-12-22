@@ -294,6 +294,7 @@ export type {
 export { positionedPageDocument } from './positioned-pages';
 export { sectionId } from './sections';
 export {
+  homePageId,
   itemPageAddress,
   pageAddressSlug,
   pageDescription,

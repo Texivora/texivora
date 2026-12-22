@@ -12,6 +12,7 @@ import {
   AccessDeniedError,
   AutosavesPendingError,
   expandCopies,
+  homePageId,
   ImageMissingError,
   InvalidPageLinkError,
   itemPageAddress,
@@ -272,11 +273,7 @@ const makeSites = Effect.gen(function* () {
         )
         .orderBy(asc(projectPages.createdAt), asc(projectPages.id)),
     );
-    // An app's starter page has the app's ID; the default Web app's is the
-    // project's Home page.
-    const homeId = rows.some((row) => row.id === target.partId)
-      ? target.partId
-      : rows[0]?.id;
+    const homeId = homePageId(rows, target.partId);
 
     if (!homeId) {
       return yield* Effect.fail(new AccessDeniedError(undefined));

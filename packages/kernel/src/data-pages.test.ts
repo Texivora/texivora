@@ -217,6 +217,76 @@ describe('pages drawn with data', () => {
     ]);
   });
 
+  it('never opens another item than the one an element shows', () => {
+    const itemPage = '00000000-0000-4000-8000-0000000000a1';
+    const featured = '00000000-0000-4000-8000-0000000000f1';
+    const action = { type: 'navigate', pageId: itemPage } as const;
+    const document = page(
+      {
+        id: 'posts',
+        parentId: 'root',
+        type: 'rectangle',
+        text: '',
+        layout: emptyLayout,
+        ...hug,
+        list: { variable: posts },
+        action,
+      },
+      text('row', 'posts', 'Read'),
+      {
+        ...text('featured', 'root', 'Featured'),
+        links: { text: [{ variable: featured, column: 'slug' }] },
+        action,
+      } as PageNode,
+      { ...text('own', 'root', 'Permalink'), action },
+    );
+
+    function opened(column: string | undefined) {
+      const drawn = dataPage(
+        document,
+        new Map<string, PageData>([
+          [
+            featured,
+            {
+              status: 'ready',
+              shape: 'one',
+              columns: [{ key: 'slug', type: 'text' }],
+              rows: [['first']],
+            },
+          ],
+          [
+            posts,
+            {
+              status: 'ready',
+              shape: 'list',
+              columns: [{ key: 'slug', type: 'text' }],
+              rows: [['second']],
+            },
+          ],
+        ]),
+        undefined,
+        {
+          pages: new Map([[itemPage, 'collection']]),
+          variables: new Map([
+            [posts, { collection: 'collection', column }],
+            [featured, { collection: 'collection', column: 'slug' }],
+          ]),
+          item: { collection: 'collection', slug: 'current' },
+        },
+      );
+
+      return drawn.document.nodes
+        .slice(2)
+        .map(({ action }) =>
+          action?.type === 'navigate' ? action.item : undefined,
+        );
+    }
+
+    expect(opened('slug')).toEqual(['second', 'first', 'current']);
+    // A list whose query leaves the address out has no item to open.
+    expect(opened(undefined)).toEqual([undefined, 'first', 'current']);
+  });
+
   it('opens the link of each row from a button in a list', () => {
     const document = page(
       {

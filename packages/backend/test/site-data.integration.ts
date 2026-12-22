@@ -16,7 +16,7 @@ import {
   type VariableInput,
 } from '@texivora/kernel';
 import { parseQuery } from '@texivora/queries';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, getTableColumns } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import {
@@ -692,6 +692,55 @@ describe('published pages with live data', () => {
         releaseKey(project.id, moved.id, 'blog/secret-draft/index.html'),
       ),
     ).not.toBeNull();
+  });
+
+  it('refuse item pages that hold too much together', async () => {
+    const site = await fixture('SELECT * FROM posts');
+    const { project, posts } = site;
+    const columns = Object.values(getTableColumns(collectionItems)).map(
+      ({ name }) => name,
+    );
+    const copied = columns.map((name) =>
+      ['id', 'slug'].includes(name) ? `"${name}" || '-' || value` : `"${name}"`,
+    );
+
+    // 300 published posts, each with a page that lists them all.
+    await binding
+      .prepare(
+        `WITH RECURSIVE counter(value) AS (SELECT 1 UNION ALL SELECT value + 1 FROM counter WHERE value < 299)
+         INSERT INTO collection_items (${columns.map((name) => `"${name}"`).join(', ')})
+         SELECT ${copied.join(', ')} FROM collection_items, counter WHERE id = ?`,
+      )
+      .bind(site.hello.id)
+      .run();
+    const post = await site.pages.createPage(project.id, project.id, 'Post');
+    const empty = createPageDocument();
+    await site.pages.savePage(project.id, project.id, post.id, post.revision, {
+      name: 'Post',
+      document: {
+        ...empty,
+        itemsOf: posts.id,
+        nodes: [
+          ...empty.nodes,
+          {
+            id: 'cards',
+            parentId: 'root',
+            type: 'component',
+            component: site.component,
+            ...hug,
+            fill: {
+              variable: site.variable.id,
+              props: { title: { column: titleField } },
+              list: { direction: 'vertical', gap: 8 },
+            },
+          },
+        ],
+      },
+    });
+
+    await expect(site.publish()).rejects.toMatchObject({
+      code: 'page_data_limit',
+    });
   });
 
   it('refuse to publish a page whose data is gone', async () => {

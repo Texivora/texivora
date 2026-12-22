@@ -234,7 +234,7 @@ export function createTypes(
 
 /**
  * The collection a query's rows are items of and the column that holds their
- * addresses, or undefined when it groups rows or leaves the address out.
+ * addresses, if it returns them; undefined when it groups rows.
  */
 export function itemAddressColumn(
   query: Query,
@@ -255,7 +255,43 @@ export function itemAddressColumn(
         expression.column === 'slug',
     );
 
-  return column && { collection: source.collectionId, column: column.key };
+  return { collection: source.collectionId, column: column?.key };
+}
+
+/**
+ * The parameter a query finds one item by, as `WHERE slug = :slug` does, or
+ * undefined when it does not look an item up by its address.
+ */
+export function itemLookupParameter(query: Query) {
+  const source = query.from?.source;
+
+  function lookup(expression: Expression | null): string | undefined {
+    if (expression?.type !== 'binary') {
+      return undefined;
+    }
+
+    const { operator, left, right } = expression;
+
+    if (operator === 'and') {
+      return lookup(left) ?? lookup(right);
+    }
+
+    if (operator !== '=') {
+      return undefined;
+    }
+
+    const [column, parameter] =
+      left.type === 'parameter' ? [right, left] : [left, right];
+
+    return column.type === 'column' &&
+      column.source === source?.key &&
+      column.column === 'slug' &&
+      parameter.type === 'parameter'
+      ? parameter.name
+      : undefined;
+  }
+
+  return source?.type === 'collection' ? lookup(query.where) : undefined;
 }
 
 /** What a query returns and the parameters it needs. */
