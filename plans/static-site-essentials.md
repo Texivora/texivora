@@ -7,7 +7,7 @@ What Studio still needs before someone can build, publish and host a complete st
 | A static site needs                                | Today                                                                         | Step |
 | -------------------------------------------------- | ----------------------------------------------------------------------------- | ---- |
 | Lists of cards from a collection                   | A component can be filled from a variable                                     | Done |
-| Connecting a styled component to collection data   | Named placeholders, query editing and field mapping are in draft PR #183.     | 2    |
+| Connecting a styled component to collection data   | Named placeholders, query editing and field mapping                           | Done |
 | Real content on published pages                    | Variables, links, states and lists show published live items and follow them  | Done |
 | A page for each item, such as a post               | A page that reads its address shows its own content                           | 3    |
 | A column that stays in view while the rest scrolls | An element flows or is placed freely                                          | 4    |
@@ -24,7 +24,7 @@ A light and dark switch and tooltips need script on published pages, which they 
 Each step is one or more stacked pull requests, each with tests, docs and a changeset.
 
 1. **Fill a component from a variable.** Done. Step 5 of the [components plan](components.md): **Fill from**, matching props to columns, and one copy per row.
-2. **Build a dynamic component,** below. In progress. Variables, links, filled components and lists already publish from live items, and follow them when they change.
+2. **Build a dynamic component,** below. Done. Variables, links, filled components and lists already publish from live items, and follow them when they change.
 3. **Publish real data,** the rest of steps 6 and 7 of the [page data plan](page-data.md), whose decisions apply: pages with path parameters, such as `/posts/:slug`, filled from the item they name; loading on each request for variables that need it, in the sites Worker; required variables, so an item page with no item is Not found; each app's Not found and Error pages, served for unknown addresses and failures; and listing the releases that read a field before its values are erased. Development samples must never reach a published page.
 4. **Sticky elements.**
 5. **Theme import** from a file and from a website address.
@@ -118,7 +118,7 @@ Pages, components and collections can be added to the same server later.
 
 ## Status
 
-Step 1 is implemented. Draft PR #183 contains the component-first workflow, field mapping and scrolling frames. The editor adds a canvas action bar popover for props, canvas-only row collapsing and container scrolling. The remaining part of step 2 is sizing the expanded preview to the frame.
+Steps 1 and 2 are done. PR #183 contains the component-first workflow, field mapping and scrolling frames. The editor has a canvas action bar panel for props, canvas-only row collapsing and container scrolling, and Preview fills the window as the published page does, with enough rows to fill a tall frame. Step 3 is next, starting with a page for each item.
 
 ## Open questions
 

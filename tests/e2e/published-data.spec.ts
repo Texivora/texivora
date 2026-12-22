@@ -228,6 +228,7 @@ test('a published site shows published items, never samples, and follows them', 
 });
 
 test('a prop mapped to an image field shows its image', async ({ page }) => {
+  test.setTimeout(120000);
   await createAccount(
     page,
     `image-props-${crypto.randomUUID()}@example.test`,

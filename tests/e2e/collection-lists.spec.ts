@@ -38,6 +38,25 @@ test('a collection is shown on a page from the toolbar, one item for each row', 
       .getByRole('region', { name: 'Posts', exact: true })
       .getByRole('link', { name: 'New item' }),
   ).toBeVisible();
+  // More items than the canvas draws while editing.
+  await page
+    .getByRole('region', { name: 'Posts', exact: true })
+    .getByRole('button', { name: 'Fill' })
+    .click();
+  await page
+    .getByRole('menuitem', { name: 'Add sample items', exact: true })
+    .click();
+  const samples = page.getByRole('dialog', {
+    name: 'Add sample items',
+    exact: true,
+  });
+  await samples.getByRole('combobox', { name: 'Generate with' }).click();
+  await page
+    .getByRole('option', { name: 'Basic samples', exact: true })
+    .click();
+  await samples.getByLabel('Number of items').fill('12');
+  await samples.getByRole('button', { name: 'Add items', exact: true }).click();
+  await expect(samples).toHaveCount(0);
 
   await page.goto(pageUrl);
   await waitForHydration(page);
@@ -60,13 +79,20 @@ test('a collection is shown on a page from the toolbar, one item for each row', 
 
   // Each sample shows its title, with no query or component made by hand.
   const canvas = page.getByLabel('Page canvas', { exact: true });
-  await expect(canvas.getByText('Title 1', { exact: true })).toBeVisible();
-  await expect(canvas.getByText('Title 2', { exact: true })).toBeVisible();
+  await expect(
+    canvas.getByText('Title 1', { exact: true }).first(),
+  ).toBeVisible();
+  await expect(
+    canvas.getByText('Title 2', { exact: true }).first(),
+  ).toBeVisible();
 
   // The list grows with its items, so none of them spill out of it.
   // The new list is selected.
   const box = await canvas.locator('[data-selected]').boundingBox();
-  const last = await canvas.getByText('Title 3', { exact: true }).boundingBox();
+  const last = await canvas
+    .getByText('Title 3', { exact: true })
+    .first()
+    .boundingBox();
   expect(last!.y + last!.height).toBeLessThanOrEqual(box!.y + box!.height);
 
   const content = canvas.locator(`[data-node-children="${frameId}"]`);
@@ -90,7 +116,14 @@ test('a collection is shown on a page from the toolbar, one item for each row', 
   await dismissPublishOffer(page);
   await page.reload();
   await waitForHydration(page);
-  await expect(canvas.getByText('Title 2', { exact: true })).toBeVisible();
+  await expect(
+    canvas.getByText('Title 2', { exact: true }).first(),
+  ).toBeVisible();
+  await expect(canvas.getByText(/^Title \d+$/)).toHaveCount(12);
+
+  // Preview shows every item, as the published page does.
+  await page.getByRole('button', { name: 'Preview page', exact: true }).click();
+  await expect(canvas.getByText(/^Title \d+$/)).toHaveCount(15);
 });
 
 test('a list shows chosen fields of chosen items, in order, as a grid', async ({

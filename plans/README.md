@@ -4,7 +4,7 @@ Each plan describes one area of work: what it is for, the decisions behind it, t
 
 ## Continue here
 
-The active plan is [static site essentials](static-site-essentials.md). Continue at [Build a dynamic component](static-site-essentials.md#build-a-dynamic-component). Draft PR #183 contains component-owned placeholders, query editing, result mapping and scrolling frames. Continue with frame-aware canvas preview.
+The active plan is [static site essentials](static-site-essentials.md). Continue at step 3 of its [order](static-site-essentials.md#order), publishing real data, with a page for each item: a page whose address holds a path parameter, such as `/posts/:slug`, published once for every live item.
 
 How to deliver each step is in [AGENTS.md](../AGENTS.md): one stacked pull request per part, with tests, docs, a changeset and screenshots, watched until its checks and review are done.
 
@@ -12,7 +12,7 @@ How to deliver each step is in [AGENTS.md](../AGENTS.md): one stacked pull reque
 
 | Plan                                                        | Stands                                                                                                                                                        |
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Static site essentials](static-site-essentials.md)         | **Active.** Step 1 done; step 2 component-first workflow in progress; steps 3 to 9 left.                                                                      |
+| [Static site essentials](static-site-essentials.md)         | **Active.** Steps 1 and 2 done; steps 3 to 9 left.                                                                                                            |
 | [Page data](page-data.md)                                   | Steps 1 to 5 done. Step 6 done apart from each app's Not found and Error pages. Step 7 partly done. What is left of both is step 3 of static site essentials. |
 | [Components](components.md)                                 | Steps 1 to 5 done. Step 6, variants and slots, waits until static sites are done. Step 7's Not found and Error pages are step 3 of static site essentials.    |
 | [Static site publishing](static-site-publishing.md)         | Done. Deploying into an owner's own Cloudflare account is a later slice.                                                                                      |

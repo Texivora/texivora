@@ -37,11 +37,14 @@ import {
   variableInputs,
   variableSql,
 } from '../../../-utils/variables';
+import { PreviewWindowContext } from './window';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
 /** The most rows of a list the canvas draws, and of one inside another. */
 const rowLimits = [12, 6];
+/** The same in Preview, enough to fill a tall frame and scroll it. */
+const previewRowLimits = [100, 24];
 
 type CanvasData = {
   /** The page the canvas draws. */
@@ -434,13 +437,14 @@ export function useShownNode(node: PageNode): PageNode {
 }
 
 /**
- * How many rows of a list the canvas draws: up to 12, fewer in a
- * list inside another, and one deeper than that, so lists of lists stay
- * quick to draw. At least one, which shows the design itself.
+ * How many rows of a list the canvas draws: up to 12, or 100 in Preview,
+ * fewer in a list inside another, and one deeper than that, so lists of lists
+ * stay quick to draw. At least one, which shows the design itself.
  */
 export function useListRows(variable: string | undefined, nodeId: string) {
   const data = use(CanvasDataContext);
   const depth = use(CanvasDepthContext);
+  const limits = use(PreviewWindowContext) ? previewRowLimits : rowLimits;
 
   if (!variable || data.placeholders || data.collapsedLists?.includes(nodeId)) {
     return 1;
@@ -448,7 +452,7 @@ export function useListRows(variable: string | undefined, nodeId: string) {
 
   const rows = data.variables.get(variable)?.rows.length ?? 1;
 
-  return Math.max(1, Math.min(rows, rowLimits[depth] ?? 1));
+  return Math.max(1, Math.min(rows, limits[depth] ?? 1));
 }
 
 /**
