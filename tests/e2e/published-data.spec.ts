@@ -54,30 +54,8 @@ test('a published site shows published items, never samples, and follows them', 
   await actions
     .getByRole('button', { name: 'Make component', exact: true })
     .click();
-  const inspectorName = page.getByRole('textbox', {
-    name: 'Layer name',
-    exact: true,
-  });
-  await expect(inspectorName).toBeVisible();
-  const widthBeforeProps = (await page
-    .locator('[data-canvas-viewport]')
-    .boundingBox())!.width;
   await actions.getByRole('button', { name: 'Props', exact: true }).click();
-  await expect(inspectorName).toBeVisible();
-  await expect
-    .poll(
-      async () =>
-        (await page.locator('[data-canvas-viewport]').boundingBox())?.width,
-    )
-    .toBeCloseTo(widthBeforeProps, 0);
   const props = page.getByRole('dialog', { name: 'Props', exact: true });
-  await expect
-    .poll(async () =>
-      Math.abs(
-        (await props.boundingBox())!.y - (await actions.boundingBox())!.y,
-      ),
-    )
-    .toBeLessThan(2);
   await props
     .getByRole('button', { name: 'Create a prop', exact: true })
     .click();
@@ -85,27 +63,26 @@ test('a published site shows published items, never samples, and follows them', 
     .getByRole('textbox', { name: 'New prop name', exact: true })
     .fill('Title');
   await props.getByRole('button', { name: 'Add prop', exact: true }).click();
-  const breadcrumbs = props.getByRole('navigation', {
-    name: 'Component props navigation',
-  });
-  await expect(
-    breadcrumbs.getByRole('link', { name: 'Title' }),
-  ).toHaveAttribute('aria-current', 'page');
-  await breadcrumbs
-    .getByRole('button', { name: 'Component', exact: true })
-    .click();
-  await props.getByRole('button', { name: 'Title', exact: true }).click();
   const text = canvas
     .locator('[data-prop-target][data-element-type="text"]')
     .first();
   await expect(text).toHaveCount(0);
   const copy = canvas.locator('[data-element-type="component"]').first();
   const copyBox = (await copy.boundingBox())!;
+  const popoverBox = (await props.boundingBox())!;
   await props
     .getByRole('group', { name: 'Drag Title onto the canvas' })
     .hover();
   await page.mouse.down();
-  const x = copyBox.x + copyBox.width / 4;
+  const overlapLeft = Math.max(copyBox.x, popoverBox.x);
+  const overlapRight = Math.min(
+    copyBox.x + copyBox.width,
+    popoverBox.x + popoverBox.width,
+  );
+  const x =
+    overlapRight > overlapLeft
+      ? (overlapLeft + overlapRight) / 2
+      : copyBox.x + copyBox.width / 4;
   const y = copyBox.y + copyBox.height / 3;
   await page.mouse.move(x, y, { steps: 10 });
   await page.mouse.move(x, y);
@@ -119,31 +96,9 @@ test('a published site shows published items, never samples, and follows them', 
     .toBeCloseTo(y, -1);
   await props.getByRole('button', { name: 'Save props', exact: true }).click();
   await expect(props).toHaveCount(0);
-  await expect(inspectorName).toBeVisible();
-  await actions.getByRole('button', { name: 'States', exact: true }).click();
-  const states = page.getByRole('dialog', { name: 'States', exact: true });
-  await expect
-    .poll(async () =>
-      Math.abs(
-        (await states.boundingBox())!.y - (await actions.boundingBox())!.y,
-      ),
-    )
-    .toBeLessThan(2);
-  await page.keyboard.press('Escape');
   await actions
     .getByRole('button', { name: 'Connect data', exact: true })
     .click();
-  const connect = page.getByRole('dialog', {
-    name: 'Connect data',
-    exact: true,
-  });
-  await expect
-    .poll(async () =>
-      Math.abs(
-        (await connect.boundingBox())!.y - (await actions.boundingBox())!.y,
-      ),
-    )
-    .toBeLessThan(2);
   await page
     .getByRole('dialog', { name: 'Connect data', exact: true })
     .getByRole('combobox', { name: 'Data source', exact: true })

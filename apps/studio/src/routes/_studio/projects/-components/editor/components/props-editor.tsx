@@ -52,6 +52,7 @@ export function PropsEditor({
   const source = usePageSource();
   const bar = use(ElementBarContext);
   const dragging = useRef<string | undefined>(undefined);
+  const dragPopover = useRef<HTMLElement | null>(null);
 
   function startDrag(event: DragEvent<HTMLElement>, prop: ComponentProp) {
     // The layer drag backend cancels native drags for unregistered MIME types.
@@ -59,9 +60,27 @@ export function PropsEditor({
     dragging.current = prop.id;
     event.dataTransfer.setData('application/x-texivora-prop', prop.id);
     event.dataTransfer.effectAllowed = 'copy';
+    const popover = event.currentTarget.closest<HTMLElement>(
+      '[data-radix-popper-content-wrapper]',
+    );
+    dragPopover.current = popover;
+
+    // Keep the source mounted for native drag and clear the component below it.
+    if (popover) {
+      popover.style.pointerEvents = 'none';
+    }
+
+    requestAnimationFrame(() => {
+      if (popover && dragPopover.current === popover && dragging.current) {
+        popover.style.opacity = '0';
+      }
+    });
   }
 
   function stopDrag() {
+    dragPopover.current?.style.removeProperty('opacity');
+    dragPopover.current?.style.removeProperty('pointer-events');
+    dragPopover.current = null;
     dragging.current = undefined;
   }
 
@@ -70,8 +89,13 @@ export function PropsEditor({
       return;
     }
 
-    const canvas = event.target.closest<HTMLElement>('[data-page-surface]');
-    const clicked = event.target.closest<HTMLElement>('[data-element-id]');
+    const hit = dragPopover.current?.contains(event.target)
+      ? document
+          .elementsFromPoint(event.clientX, event.clientY)
+          .find((element) => !dragPopover.current?.contains(element))
+      : event.target;
+    const canvas = hit?.closest<HTMLElement>('[data-page-surface]');
+    const clicked = hit?.closest<HTMLElement>('[data-element-id]');
 
     if (
       canvas &&

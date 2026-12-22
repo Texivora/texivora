@@ -7,7 +7,6 @@ import {
   type PropValue,
 } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
-import { Checkbox } from '@texivora/ui/components/checkbox';
 import { Input } from '@texivora/ui/components/input';
 import { Label } from '@texivora/ui/components/label';
 import { useId, useState } from 'react';
@@ -21,13 +20,7 @@ import { usePageSource } from '../states/source';
 import { useComponentDesign } from './design';
 import { PropInput } from './value-input';
 
-const placementLabels = {
-  text: 'Text',
-  link: 'Image or link',
-  visible: 'Visibility',
-} as const;
-
-/** Values and explicit render targets for one prop of the main design. */
+/** Settings for one component prop. */
 export function PropDetails({
   prop,
   node,
@@ -46,16 +39,10 @@ export function PropDetails({
     return null;
   }
 
-  const targets = source.document.nodes.flatMap((item) =>
-    bindingSlots(item)
-      .filter((slot) => !prop.kind || slotKinds[slot] === prop.kind)
-      .map((slot) => ({ item, slot })),
-  );
-  const selectedSlot = defaultBindingSlot(node);
-  const selected =
-    targets.find(
-      ({ item, slot }) => item.id === node.id && slot === selectedSlot,
-    ) ?? targets.find(({ item }) => item.id === node.id);
+  const selected = prop.kind
+    ? bindingSlots(node).find((slot) => slotKinds[slot] === prop.kind)
+    : defaultBindingSlot(node);
+  const bound = selected && node.bind?.[selected] === prop.id;
   const validName = componentName.safeParse(name);
   const unique = !design.props.some(
     (item) =>
@@ -63,7 +50,7 @@ export function PropDetails({
   );
   const testing = Object.hasOwn(design.testValues, prop.id);
 
-  function target(id: string, slot: BindingSlot, checked: boolean) {
+  function toggleBinding(slot: BindingSlot) {
     if (!source) {
       return;
     }
@@ -72,16 +59,16 @@ export function PropDetails({
     latest.commit({
       ...latest.document,
       nodes: latest.document.nodes.map((item) => {
-        if (item.id !== id) {
+        if (item.id !== node.id) {
           return item;
         }
 
         const bind = { ...item.bind };
 
-        if (checked) {
-          bind[slot] = prop.id;
-        } else if (bind[slot] === prop.id) {
+        if (bind[slot] === prop.id) {
           delete bind[slot];
+        } else {
+          bind[slot] = prop.id;
         }
 
         return { ...item, bind };
@@ -101,48 +88,17 @@ export function PropDetails({
 
   return (
     <div className='grid gap-4 p-3 text-xs'>
-      <div className='grid gap-2'>
-        {selected && !editingCopy && (
-          <Button
-            type='button'
-            variant='outline'
-            size='sm'
-            onClick={() => target(node.id, selected.slot, true)}
-          >
-            Use on selected element
-          </Button>
-        )}
-        <details className='grid gap-2'>
-          <summary className='cursor-pointer py-1'>Choose a layer</summary>
-          {targets.map(({ item, slot }) => (
-            <Label
-              key={`${item.id}:${slot}`}
-              className='flex items-center gap-2 text-xs'
-            >
-              <Checkbox
-                checked={item.bind?.[slot] === prop.id}
-                onCheckedChange={(checked) =>
-                  target(item.id, slot, checked === true)
-                }
-              />
-              <span className='truncate'>
-                {item.name ??
-                  (item.parentId === null ? 'Component root' : item.type)}{' '}
-                ·{' '}
-                {item.type === 'image' && slot === 'link'
-                  ? 'Image'
-                  : placementLabels[slot]}
-              </span>
-            </Label>
-          ))}
-          {targets.length === 0 && (
-            <p className='text-muted-foreground'>
-              Add a compatible element to the design first.
-            </p>
-          )}
-        </details>
-      </div>
-      <details className='space-y-3 border-t pt-2'>
+      {selected && !editingCopy && (
+        <Button
+          type='button'
+          variant='outline'
+          size='sm'
+          onClick={() => toggleBinding(selected)}
+        >
+          {bound ? 'Remove from selected element' : 'Use on selected element'}
+        </Button>
+      )}
+      <details className='space-y-3'>
         <summary className='cursor-pointer py-1 font-medium'>
           Prop settings
         </summary>
