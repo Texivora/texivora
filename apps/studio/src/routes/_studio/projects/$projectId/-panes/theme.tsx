@@ -11,6 +11,8 @@ import {
   ThemeFormProvider,
   useThemeFormContext,
 } from '../../-components/theme/editor';
+import { ThemeExportButton } from '../../-components/theme/export-button';
+import { ThemeImportButton } from '../../-components/theme/import-button';
 import { ThemePreview } from '../../-components/theme/preview';
 import { useProjectPermission } from '../../-hooks/project-access';
 import { themeQueryOptions } from '../../-utils/theme';
@@ -24,12 +26,14 @@ import {
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 const themeFormId = 'project-theme';
 
-/** Randomize, Discard and Save, which submit the form from the toolbar. */
+/** What changes the whole theme, and Save, which submits the form. */
 function ThemeActions() {
   const { form, discard, randomize, saved, saving } = useThemeFormContext();
 
   return (
     <>
+      <ThemeImportButton />
+      <ThemeExportButton />
       <Button
         type='button'
         variant='outline'

@@ -1,5 +1,17 @@
 # Decision register
 
+## 2026-12-23 — A theme can be imported from a file
+
+The theme editor imports a theme exported from Texivora, design tokens in the W3C format, or a CSS file's custom properties. It compares the values to the theme, puts the chosen ones in the draft, and only a save changes the project.
+
+- **Compared by token, not by value.** A file can hold dozens of values, but a theme has a few roles. The comparison lists the roles with a suggested value for each, and one switch adds the rest as new tokens.
+- **Suggestions follow names,** such as `foreground` for text, since that is all most files say. A theme from Texivora says which role each value has.
+- **No token is ever removed,** and tokens keep their IDs and names, so pages follow the new values.
+- **Without a dark version, dark colors stay.** Using the light ones for both would make a dark site light.
+- **Fonts become the closest one Texivora offers,** and the comparison names it.
+- **What a theme has no place for is listed,** such as shadows, instead of being guessed at.
+- **Read in the browser, in a package of its own,** `@texivora/theme-import`. The file is only parsed as text: no style is applied and nothing in it is fetched. The website import will use the same package on the server, so work per file is limited. `css-tree` parses stylesheets and `@csstools/css-calc` works out lengths; both load only when a file is chosen.
+
 ## 2026-12-23 — Elements of a stack can stay in view
 
 **Stay in view** keeps an element in the window while what holds it scrolls past, at a set distance from the top (page document version 21, renderer version 16).

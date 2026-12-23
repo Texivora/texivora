@@ -36,6 +36,11 @@ export const coverage = {
     'apps/studio/src/routes/_studio/projects/-components/editor/sticky-rows.tsx',
     'apps/studio/src/routes/_studio/projects/-components/editor/canvas/section-scroll.ts',
   ],
+  'theme-import.spec.ts': [
+    'packages/theme-import/**',
+    'apps/studio/src/routes/_studio/projects/-components/theme/import-*',
+    'apps/studio/src/routes/_studio/projects/-components/theme/export-button.tsx',
+  ],
   'variables.spec.ts': componentPropEditor,
   'feedback.spec.ts': ['apps/studio/src/routes/_studio/-feedback/annotation-*'],
   // Opens Studio's sign-in from the website and follows its link back.
