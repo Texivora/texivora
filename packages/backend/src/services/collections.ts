@@ -1639,6 +1639,12 @@ const makeCollections = Effect.gen(function* () {
       'created',
       dateOfToday(today),
     );
+
+    // The dates filled in count too.
+    if (JSON.stringify(values).length > maximumItemValuesSize) {
+      return yield* Effect.fail(new PayloadTooLargeError(undefined));
+    }
+
     const slug = yield* itemAddress(
       collectionId,
       environment,
@@ -1799,12 +1805,17 @@ const makeCollections = Effect.gen(function* () {
 
     const stored = JSON.parse(current.draft);
     const written = readItemValues(collection.fields, stored);
-    const values = autofilledValues(
-      collection.fields,
-      written,
-      'published',
-      dateOfToday(today),
-    );
+    // Only a first publish fills dates in: on a published item, an empty date
+    // is one that someone cleared.
+    const values =
+      current.published === null
+        ? autofilledValues(
+            collection.fields,
+            written,
+            'published',
+            dateOfToday(today),
+          )
+        : written;
     const filled = values !== written;
     const revision = filled ? expectedRevision + 1 : expectedRevision;
     const draft = filled

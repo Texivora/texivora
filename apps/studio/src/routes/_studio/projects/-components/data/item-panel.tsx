@@ -7,6 +7,7 @@ import {
 } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import {
+  type CollectionField,
   type CollectionFields,
   collectionSlug,
   fieldValueSchema,
@@ -63,6 +64,28 @@ import {
 } from './layout';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
+
+/** What an empty date says when creating or publishing can still fill it in. */
+function autofillHint(
+  field: CollectionField,
+  item: CollectionItem | undefined,
+  live: boolean,
+) {
+  if (field.type !== 'date') {
+    return undefined;
+  }
+
+  if (field.autofill === 'created' && !item) {
+    return 'Fills in when created';
+  }
+
+  const unpublished = !item || itemStatus(item) === 'draft';
+
+  return field.autofill === 'published' && live && unpublished
+    ? 'Fills in when published'
+    : undefined;
+}
+
 const dataRoute = getRouteApi('/_studio/projects/$projectId/data');
 
 // Empty: the address follows the title until the item is published.
@@ -466,6 +489,7 @@ function ItemForm({
                     field={field}
                     value={valuesField.state.value[field.id]}
                     disabled={!canEdit}
+                    dateHint={autofillHint(field, item, live)}
                     onChange={(next) => {
                       const { [field.id]: _previous, ...rest } =
                         valuesField.state.value;

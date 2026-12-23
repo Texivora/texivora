@@ -880,6 +880,7 @@ describe('items', () => {
     const editor = as('editor');
     const madeOn = crypto.randomUUID();
     const publishedOn = crypto.randomUUID();
+    const announcedOn = crypto.randomUUID();
     await as('owner').saveCollection(
       project.id,
       partId,
@@ -896,6 +897,12 @@ describe('items', () => {
             type: 'date',
             // Publishing fills it in before it asks for required fields.
             required: true,
+            autofill: 'published',
+          },
+          {
+            id: announcedOn,
+            name: 'Announced on',
+            type: 'date',
             autofill: 'published',
           },
         ],
@@ -920,15 +927,29 @@ describe('items', () => {
     expect(published.draft).toEqual(published.published);
     expect(published.publishedRevision).toBe(published.revision);
 
+    // Later publishes keep the first date, and leave a cleared one empty.
+    expect(published.published).toMatchObject({ [announcedOn]: '2026-03-05' });
+    const cleared = await editor.saveItem(
+      project.id,
+      partId,
+      posts.id,
+      'live',
+      item.id,
+      published.revision,
+      {
+        values: { [titleField]: 'First', [publishedOn]: '2026-03-05' },
+      },
+    );
     const again = await editor.publishItem(
       project.id,
       partId,
       posts.id,
       item.id,
-      published.revision,
+      cleared.revision,
       '2026-04-01',
     );
     expect(again.published).toMatchObject({ [publishedOn]: '2026-03-05' });
+    expect(again.published).not.toHaveProperty(announcedOn);
 
     const picked = await editor.createItem(
       project.id,

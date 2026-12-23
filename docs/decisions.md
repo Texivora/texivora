@@ -2,7 +2,7 @@
 
 ## 2026-12-23 — Date fields can fill themselves in
 
-A date field's settings say whether it is filled in by hand, when an item is created or when it is first published. **Published on** in the Posts starting point uses the last. The date is an ordinary value: it shows in the form, can be changed, and is not touched again once it is there, so publishing an edit keeps the first date. The browser sends the day where the person is, because the server's UTC day is already tomorrow on an American evening. Samples keep their made-up dates, and collections made before this keep their dates by hand until someone changes the field. A Worker from before this change cannot read a collection with the setting, so once one is saved, the release that added it is the oldest supported rollback target.
+A date field's settings say whether it is filled in by hand, when an item is created or when it is first published. **Published on** in the Posts starting point uses the last. The date is an ordinary value: it shows in the form, can be changed, and is not touched again once it is there, so publishing an edit keeps the first date. On a published item an empty date is one someone cleared, so it stays empty; an item taken off the site fills it in when it is published again. The browser sends the day where the person is, because the server's UTC day is already tomorrow on an American evening. Samples keep their made-up dates, and collections made before this keep their dates by hand until someone changes the field. A Worker from before this change cannot read a collection with the setting, so once one is saved, the release that added it is the oldest supported rollback target.
 
 ## 2026-12-22 — A page can be made for each item of a collection
 
