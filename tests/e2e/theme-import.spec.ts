@@ -65,6 +65,12 @@ test('a stylesheet becomes a theme draft, and an export brings it back', async (
     dialog.getByText('Enter the address of a public website'),
   ).toBeVisible();
 
+  // Closing returns to the button that opened it.
+  await page.keyboard.press('Escape');
+  await expect(
+    page.getByRole('button', { name: 'Import', exact: true }),
+  ).toBeFocused();
+
   // Values arrive in the right roles, and a choice can be changed.
   await chooseFile(page, 'theme.css', stylesheet);
   await expect(

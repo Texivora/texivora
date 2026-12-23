@@ -69,7 +69,7 @@ test('an owner edits, keeps, saves and publishes the project theme', async ({
   await expect(primary).toHaveValue('#ff0000');
   await expect(save).toBeDisabled();
 
-  // A token moves by dragging its handle, or with the arrow keys on it.
+  // A token moves by dragging its handle, with the arrow keys or by clicks.
   await page
     .getByRole('button', { name: 'Reorder Color 5', exact: true })
     .dragTo(page.getByLabel('Color 2 name'));
@@ -81,6 +81,11 @@ test('an owner edits, keeps, saves and publishes the project theme', async ({
   });
   await handle.press('ArrowUp');
   await expect(page.getByLabel('Color 1 name')).toHaveValue('Primary');
+  await page
+    .getByRole('button', { name: 'Reorder Color 1', exact: true })
+    .click();
+  await page.getByRole('button', { name: 'Move down' }).click();
+  await expect(page.getByLabel('Color 2 name')).toHaveValue('Primary');
   await page.getByRole('button', { name: 'Discard' }).click();
   await expect(page.getByLabel('Color 5 name')).toHaveValue('Primary');
 

@@ -1,4 +1,9 @@
 import { Button } from '@texivora/ui/components/button';
+import {
+  ResponsiveDialog,
+  ResponsiveDialogContent,
+  ResponsiveDialogTrigger,
+} from '@texivora/ui/components/responsive-dialog';
 import { Upload } from 'lucide-react';
 import { useState } from 'react';
 import { useThemeFormContext } from './editor';
@@ -10,19 +15,22 @@ export function ThemeImportButton() {
   const [open, setOpen] = useState(false);
 
   return (
-    <>
-      <Button
-        type='button'
-        variant='outline'
-        size='sm'
-        disabled={saving}
-        className='cursor-pointer'
-        onClick={() => setOpen(true)}
-      >
-        <Upload />
-        Import
-      </Button>
-      {open && <ThemeImportWizard onClose={() => setOpen(false)} />}
-    </>
+    <ResponsiveDialog open={open} onOpenChange={setOpen}>
+      <ResponsiveDialogTrigger asChild>
+        <Button
+          type='button'
+          variant='outline'
+          size='sm'
+          disabled={saving}
+          className='cursor-pointer'
+        >
+          <Upload />
+          Import
+        </Button>
+      </ResponsiveDialogTrigger>
+      <ResponsiveDialogContent className={{ dialog: 'sm:max-w-xl' }}>
+        <ThemeImportWizard onClose={() => setOpen(false)} />
+      </ResponsiveDialogContent>
+    </ResponsiveDialog>
   );
 }

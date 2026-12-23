@@ -1,9 +1,6 @@
 import type { ImportedTheme } from '@texivora/theme-import';
-import {
-  ResponsiveDialog,
-  ResponsiveDialogContent,
-} from '@texivora/ui/components/responsive-dialog';
-import { useState } from 'react';
+import { useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import { ThemeImportMatch } from './import-match';
 import { ThemeImportSource } from './import-source';
 
@@ -14,32 +11,41 @@ export type ThemeSource = {
 };
 
 /**
- * Imports a theme in two steps: where it comes from, then what it replaces.
- * One dialog stays open for both.
+ * The two steps of an import, inside its dialog: where the theme comes from,
+ * then what it replaces.
  */
 export function ThemeImportWizard({ onClose }: { onClose: () => void }) {
   const [source, setSource] = useState<ThemeSource>();
   const [matching, setMatching] = useState(false);
+  const title = useRef<HTMLHeadingElement>(null);
+
+  /** Shows a step, and tells people who use a keyboard or screen reader. */
+  function show(change: () => void) {
+    flushSync(change);
+    title.current?.focus();
+  }
+
+  if (source && matching) {
+    return (
+      <ThemeImportMatch
+        source={source}
+        titleRef={title}
+        onBack={() => show(() => setMatching(false))}
+        onClose={onClose}
+      />
+    );
+  }
 
   return (
-    <ResponsiveDialog open onOpenChange={(open) => !open && onClose()}>
-      <ResponsiveDialogContent className={{ dialog: 'sm:max-w-xl' }}>
-        {source && matching ? (
-          <ThemeImportMatch
-            source={source}
-            onBack={() => setMatching(false)}
-            onClose={onClose}
-          />
-        ) : (
-          <ThemeImportSource
-            address={source?.website?.address ?? ''}
-            onRead={(next) => {
-              setSource(next);
-              setMatching(true);
-            }}
-          />
-        )}
-      </ResponsiveDialogContent>
-    </ResponsiveDialog>
+    <ThemeImportSource
+      address={source?.website?.address ?? ''}
+      titleRef={title}
+      onRead={(next) =>
+        show(() => {
+          setSource(next);
+          setMatching(true);
+        })
+      }
+    />
   );
 }

@@ -19,7 +19,7 @@ import {
 import { Spinner } from '@texivora/ui/components/spinner';
 import { cn } from '@texivora/ui/lib/utils';
 import { FileUp } from 'lucide-react';
-import { useId } from 'react';
+import { type Ref, useId } from 'react';
 import { useDropzone } from 'react-dropzone';
 import { readWebsiteTheme } from '../../../../../server/functions';
 import type { ThemeSource } from './import-wizard';
@@ -27,7 +27,11 @@ import type { ThemeSource } from './import-wizard';
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
 /** Reads a theme file in the browser. The reader loads when first needed. */
-async function readFile(file: File): Promise<ThemeSource> {
+async function readFile([file, ...others]: File[]): Promise<ThemeSource> {
+  if (!file || others.length > 0) {
+    throw new Error('Choose one file at a time.');
+  }
+
   const { maximumThemeFile, readThemeFile, ThemeFileError } = await import(
     '@texivora/theme-import/file'
   );
@@ -42,10 +46,12 @@ async function readFile(file: File): Promise<ThemeSource> {
 /** The first step: a theme file, or the address of a website. */
 export function ThemeImportSource({
   address,
+  titleRef,
   onRead,
 }: {
   /** The address read before, when coming back to this step. */
   address: string;
+  titleRef: Ref<HTMLHeadingElement>;
   onRead: (source: ThemeSource) => void;
 }) {
   const { projectId } = projectRoute.useParams();
@@ -66,10 +72,13 @@ export function ThemeImportSource({
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     multiple: false,
     disabled: pending,
-    onDrop: ([chosen]) => {
-      if (chosen) {
+    onDrop: (accepted, rejected) => {
+      // Several files at once are all rejected.
+      const files = [...accepted, ...rejected.map((item) => item.file)];
+
+      if (files.length > 0) {
         website.reset();
-        file.mutate(chosen);
+        file.mutate(files);
       }
     },
   });
@@ -84,7 +93,13 @@ export function ThemeImportSource({
   return (
     <>
       <ResponsiveDialogHeader>
-        <ResponsiveDialogTitle>Import theme</ResponsiveDialogTitle>
+        <ResponsiveDialogTitle
+          ref={titleRef}
+          tabIndex={-1}
+          className='outline-none'
+        >
+          Import theme
+        </ResponsiveDialogTitle>
         <ResponsiveDialogDescription>
           Step 1 of 2: choose where the theme comes from.
         </ResponsiveDialogDescription>

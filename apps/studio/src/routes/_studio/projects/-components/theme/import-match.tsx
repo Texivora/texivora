@@ -23,7 +23,7 @@ import {
 } from '@texivora/ui/components/select';
 import { Switch } from '@texivora/ui/components/switch';
 import { ArrowRight } from 'lucide-react';
-import { useId } from 'react';
+import { type Ref, useId } from 'react';
 import { newTokenId } from '../../-utils/theme';
 import { colorSchemes, useThemeFormContext } from './editor';
 import { ImportValue } from './import-value';
@@ -54,10 +54,12 @@ const listed = 8;
  */
 export function ThemeImportMatch({
   source,
+  titleRef,
   onBack,
   onClose,
 }: {
   source: ThemeSource;
+  titleRef: Ref<HTMLHeadingElement>;
   onBack: () => void;
   onClose: () => void;
 }) {
@@ -110,7 +112,13 @@ export function ThemeImportMatch({
   return (
     <>
       <ResponsiveDialogHeader>
-        <ResponsiveDialogTitle>Import theme</ResponsiveDialogTitle>
+        <ResponsiveDialogTitle
+          ref={titleRef}
+          tabIndex={-1}
+          className='outline-none'
+        >
+          Import theme
+        </ResponsiveDialogTitle>
         <ResponsiveDialogDescription>
           {`Step 2 of 2: choose what to take from ${website?.site ?? 'the file'}.`}
           {imported.colors.length > 0 &&
