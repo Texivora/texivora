@@ -24,12 +24,17 @@ export const Route = createRootRoute({
     links: [
       { rel: 'stylesheet', href: stylesheet },
       ...faviconLinks,
-      {
-        rel: 'icon',
-        href: '/favicon.ico',
-        type: 'image/x-icon',
-        sizes: '96x96',
-      },
+      // A local copy only offers its labeled icon.
+      ...(import.meta.env.DEV
+        ? []
+        : [
+            {
+              rel: 'icon',
+              href: '/favicon.ico',
+              type: 'image/x-icon',
+              sizes: '96x96',
+            },
+          ]),
     ],
   }),
   component: Root,
