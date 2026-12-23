@@ -13,7 +13,7 @@ import {
   spacingValue,
   typography,
 } from '@texivora/kernel';
-import { contentHeight } from './length';
+import { contentHeight, contentReach } from './length';
 
 export type Box = { x: number; y: number; width: number; height: number };
 
@@ -208,9 +208,12 @@ export function nodeStyle(
 }
 
 /**
- * What the page's CSS changes so it fills the window it is shown in, `height`
- * tall, rather than its frame. Free elements then follow the window: centered
- * ones stay centered and right-anchored ones stay at the right edge.
+ * What the page's CSS changes so it is as tall as the window it is shown in,
+ * `height`, rather than its frame, and taller only for content that needs it.
+ * Content in the page's flow stretches it on its own; placed elements do not,
+ * so the page is told how far down they reach. Free elements then follow the
+ * window: centered ones stay centered and right-anchored ones stay at the
+ * right edge.
  */
 export function fillWindowStyle(
   document: PageDocument,
@@ -223,7 +226,7 @@ export function fillWindowStyle(
     maxWidth: undefined,
     height: undefined,
     maxHeight: undefined,
-    minHeight: `max(${contentHeight(document, root.id, options.theme)}px, ${options.height})`,
+    minHeight: `max(${contentReach(document, root.id, options.theme)}px, ${options.height})`,
     // The children's box grows to the page's height, so elements pinned to
     // the bottom or center follow the window.
     display: 'flex',
@@ -257,6 +260,11 @@ export function childrenStyle(
   // A row with columns places its children in equal columns, line by line.
   const grid =
     layout.direction === 'horizontal' && layout.columns !== undefined;
+  // A column with rows fills each column before starting the next.
+  const columns = layout.direction === 'vertical' && layout.rows !== undefined;
+  const lines = grid || columns;
+  const line = grid && layout.oneLine === true;
+  const gap = spacingValue(layout.gap, theme);
   const { top, right, bottom, left } = paddingValue(layout.padding, theme);
   // A content width keeps the children in a centered column.
   const column = layout.contentWidth ? layout.contentWidth : undefined;
@@ -267,22 +275,35 @@ export function childrenStyle(
     maxWidth: column === undefined ? undefined : `${column}px`,
     marginInline: column === undefined ? undefined : 'auto',
     height: '100%',
-    overflowY: layout.scroll ? ('auto' as const) : undefined,
-    overscrollBehaviorY: layout.scroll ? ('contain' as const) : undefined,
-    display: grid ? 'grid' : stack ? 'flex' : undefined,
-    gridTemplateColumns: grid
-      ? `repeat(${layout.columns}, minmax(0, 1fr))`
-      : undefined,
+    overflow: layout.scroll
+      ? ('auto' as const)
+      : layout.clip
+        ? ('hidden' as const)
+        : undefined,
+    overscrollBehavior: layout.scroll ? ('contain' as const) : undefined,
+    display: lines ? 'grid' : stack ? 'flex' : undefined,
+    gridTemplateColumns:
+      grid && !line ? `repeat(${layout.columns}, minmax(0, 1fr))` : undefined,
+    gridTemplateRows: columns ? `repeat(${layout.rows}, auto)` : undefined,
+    gridAutoFlow: columns || line ? ('column' as const) : undefined,
+    // One line divides the width by how many fit it. Columns are as wide as
+    // their children, and share what is left.
+    gridAutoColumns: line
+      ? `calc((100% - ${(layout.columns! - 1) * gap}px) / ${layout.columns})`
+      : columns
+        ? 'minmax(max-content, 1fr)'
+        : undefined,
     flexDirection:
-      stack && !grid
+      stack && !lines
         ? layout.direction === 'vertical'
           ? ('column' as const)
           : ('row' as const)
         : undefined,
-    flexWrap: stack && !grid && layout.wrap ? ('wrap' as const) : undefined,
+    flexWrap: stack && !lines && layout.wrap ? ('wrap' as const) : undefined,
     alignItems: stack ? flexAlign[layout.align] : undefined,
     justifyContent: stack && !grid ? flexAlign[layout.justify] : undefined,
-    gap: `${spacingValue(layout.gap, theme)}px`,
+    alignContent: columns ? 'start' : undefined,
+    gap: `${gap}px`,
     padding:
       top === right && right === bottom && bottom === left
         ? `${top}px`

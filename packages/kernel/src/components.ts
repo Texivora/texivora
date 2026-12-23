@@ -544,18 +544,24 @@ function withFilled(node: PageNode, added: FilledValues): PageNode {
     : node;
 }
 
+type ListFill = NonNullable<ComponentFill['list']>;
+
 /**
- * The main design's root as one item of a filled list: as wide as a
- * vertical stack that has a width, and otherwise its own size.
+ * The main design's root as one item of a filled list: as wide as a single
+ * column, or its share of a line with columns, when the list has a width, and
+ * otherwise its own size.
  */
 function listItem(
   root: PageNode,
   copy: CopyNode,
-  direction: 'vertical' | 'horizontal',
+  { direction, columns, rows }: ListFill,
 ): PageNode {
   const item = { ...root, parentId: copy.id };
 
-  if (direction === 'horizontal' || copy.width.mode === 'hug') {
+  const fills =
+    direction === 'horizontal' ? columns !== undefined : rows === undefined;
+
+  if (!fills || copy.width.mode === 'hug') {
     return item;
   }
 
@@ -578,11 +584,10 @@ function listItem(
  * The stack a copy filled from a list is drawn as. It takes the copy's
  * size, place, look and states; each row's item has the main design's own.
  */
-function listBox(
-  copy: CopyNode,
-  item: Component,
-  list: NonNullable<ComponentFill['list']>,
-): PageNode {
+function listBox(copy: CopyNode, item: Component, list: ListFill): PageNode {
+  const across = list.direction === 'horizontal';
+  const grid = across && list.columns !== undefined;
+
   const { component: _, props: __, fill: ___, ...own } = copy;
 
   return {
@@ -595,9 +600,14 @@ function listBox(
       ...emptyLayout,
       direction: list.direction,
       gap: list.gap,
-      align: list.direction === 'vertical' ? 'stretch' : 'start',
-      wrap: list.direction === 'horizontal',
+      // Cards that share a line are as tall as each other.
+      align: grid || (!across && !list.rows) ? 'stretch' : 'start',
+      wrap: across && list.wrap !== false,
+      ...(grid && { columns: list.columns }),
+      ...(grid && list.wrap === false && { oneLine: true }),
+      ...(!across && list.rows && { rows: list.rows }),
       ...(list.scroll && { scroll: true }),
+      ...(list.clip && { clip: true }),
     },
   };
 }
@@ -662,13 +672,17 @@ export function expandCopy(
     .filter((node) => node.parentId !== null)
     .map((node) => moved(node));
   const from = copy.fill && {
-    from: { variable: copy.fill.variable, list: list !== undefined },
+    from: {
+      variable: copy.fill.variable,
+      list: list !== undefined,
+      ...(list?.limit && { limit: list.limit }),
+    },
   };
 
   if (list) {
     return {
       box: withFilled(listBox(copy, item, list), { ...from }),
-      nodes: [listItem(shownRoot, copy, list.direction), ...inside],
+      nodes: [listItem(shownRoot, copy, list), ...inside],
     };
   }
 

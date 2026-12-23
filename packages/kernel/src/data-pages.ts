@@ -13,6 +13,7 @@ import {
   type PageDocument,
   type PageNode,
   repeatedVariable,
+  shownRows,
 } from './pages';
 import { conditionReferences } from './state-condition';
 
@@ -249,7 +250,8 @@ export function dataPage(
       return;
     }
 
-    const count = data.get(variable)?.rows.length;
+    const found = data.get(variable)?.rows.length;
+    const count = found && shownRows(node, found);
 
     if (count === undefined) {
       drawRow(noRow, 0);

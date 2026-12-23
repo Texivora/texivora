@@ -141,6 +141,37 @@ describe('size-class overrides', () => {
     ).toBe(424);
   });
 
+  it('keeps a list that scrolls sideways on one line, showing fewer copies', () => {
+    const list = page({});
+    const { css } = renderPage(
+      {
+        ...list,
+        nodes: list.nodes.map((node) =>
+          node.id === 'row' && node.type === 'rectangle'
+            ? {
+                ...node,
+                list: { variable: '00000000-0000-4000-8000-000000000001' },
+                layout: {
+                  ...node.layout,
+                  wrap: false,
+                  columns: 3,
+                  oneLine: true,
+                  scroll: true,
+                },
+              }
+            : node,
+        ),
+      },
+      { fillWindow: true },
+    );
+
+    expect(queryRules(css, expanded)).toMatch(/grid-auto-columns:calc\(.* 3\)/);
+    expect(queryRules(css, medium)).toMatch(/grid-auto-columns:calc\(.* 2\)/);
+    expect(queryRules(css, compact)).toMatch(/grid-auto-columns:calc\(.* 1\)/);
+    expect(queryRules(css, compact)).toContain('overflow:auto');
+    expect(queryRules(css, compact)).not.toContain('flex-direction:column');
+  });
+
   it('gives an overridden element one rule per size class', () => {
     const document = page({
       row: { compact: { layout: { direction: 'vertical', gap: 8 } } },
@@ -149,7 +180,7 @@ describe('size-class overrides', () => {
     const row = document.nodes.findIndex((node) => node.id === 'row');
 
     // The row's children box differs by class; the cards don't.
-    expect(css).not.toMatch(new RegExp(`^\\.c${row}\\{`, 'm'));
+    expect(css.slice(0, css.indexOf('@media'))).not.toContain(`.c${row}{`);
     expect(queryRules(css, expanded)).toContain(`.c${row}{`);
     expect(queryRules(css, expanded)).toContain('flex-direction:row');
     expect(queryRules(css, medium)).toContain('flex-direction:row');

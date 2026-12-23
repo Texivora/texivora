@@ -5,6 +5,8 @@ import {
   type CopyNode,
   componentKey,
   type PageDocument,
+  type PageNode,
+  type PageSize,
 } from '@texivora/kernel';
 import type { ColumnType, QueryColumn } from '@texivora/queries';
 import { propBindingSlots } from './component-props';
@@ -15,6 +17,27 @@ type ListFill = NonNullable<ComponentFill['list']>;
 
 /** How a list is stacked when a copy is first filled from one. */
 const newList: ListFill = { direction: 'vertical', gap: 16 };
+
+/** Whether a list needs room beside its first copy for more of them. */
+function spreads(list: ListFill | undefined) {
+  return (
+    list !== undefined &&
+    (list.direction === 'horizontal' || list.rows !== undefined)
+  );
+}
+
+/**
+ * The width a list with columns starts at when it had none of its own to
+ * divide: room for every copy of a line at the size it was drawn.
+ */
+function gridWidth(root: PageNode, list: ListFill): PageSize {
+  const columns = list.columns ?? 1;
+  const gap = typeof list.gap === 'number' ? list.gap : 16;
+
+  return root.width.mode === 'fixed'
+    ? { mode: 'fixed', value: root.width.value * columns + gap * (columns - 1) }
+    : { mode: 'fill' };
+}
 
 /** Columns whose stored value is not words to show. */
 const wordless = new Set<ColumnType>(['image', 'link', 'reference']);
@@ -210,7 +233,7 @@ export function setCopyList(
         ...copy,
         fill,
         ...(previous && { height: root.height }),
-        ...(previous?.direction === 'horizontal' && { width: root.width }),
+        ...(spreads(previous) && { width: root.width }),
       };
     }
 
@@ -219,16 +242,20 @@ export function setCopyList(
       !copy.position &&
       parent?.type === 'rectangle' &&
       parent.layout.direction !== 'free';
-    const turned = (previous?.direction ?? 'vertical') !== list.direction;
-    const across = flows ? { mode: 'fill' as const } : { mode: 'hug' as const };
+    const turned = spreads(previous) !== spreads(list);
+    // Columns of copies with a width of their own take just that room.
+    const roomy = list.direction === 'horizontal' || root.width.mode === 'fill';
+    const across =
+      flows && roomy ? { mode: 'fill' as const } : { mode: 'hug' as const };
+
+    const width = !turned ? copy.width : spreads(list) ? across : root.width;
+    const divided = list.columns !== undefined && width.mode === 'hug';
 
     return {
       ...copy,
       fill: { ...fill, list },
       height: previous ? copy.height : { mode: 'hug' },
-      ...(turned && {
-        width: list.direction === 'horizontal' ? across : root.width,
-      }),
+      width: divided ? gridWidth(root, list) : width,
     };
   });
 }

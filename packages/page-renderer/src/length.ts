@@ -44,6 +44,25 @@ function gridHeight(
 }
 
 /**
+ * The height of a column's children, or of the columns it splits into: each
+ * line is as tall as the tallest child on it in any column.
+ */
+function columnHeight(
+  heights: number[],
+  rows: number | undefined,
+  gap: number,
+) {
+  const count = Math.min(heights.length, rows ?? heights.length);
+  let total = Math.max(0, count - 1) * gap;
+
+  for (let line = 0; line < count; line += 1) {
+    total += Math.max(...heights.filter((_, index) => index % count === line));
+  }
+
+  return total;
+}
+
+/**
  * The height an element needs to contain its descendants, for a root or free
  * container that hugs its content. Absolutely placed children never stretch
  * their parent in CSS, so the renderer sets this height explicitly.
@@ -60,6 +79,30 @@ export function contentHeight(
     return base;
   }
 
+  return Math.min(110000, contentBottom(document, node, base, theme));
+}
+
+/**
+ * How far down an element's contents reach, whatever height it was drawn at.
+ * Children sized by their parent count only for what they hold.
+ */
+export function contentReach(
+  document: PageDocument,
+  nodeId: string,
+  theme?: ProjectTheme,
+) {
+  const node = document.nodes.find((item) => item.id === nodeId)!;
+
+  return Math.min(110000, contentBottom(document, node, 0, theme));
+}
+
+/** How far down an element at least `start` tall reaches with its contents. */
+function contentBottom(
+  document: PageDocument,
+  node: PageNode,
+  start: number,
+  theme: ProjectTheme | undefined,
+) {
   function bottom(parent: PageNode, height: number): number {
     if (parent.type !== 'rectangle') {
       return height;
@@ -86,9 +129,12 @@ export function contentHeight(
     const gap = spacingValue(layout.gap, theme);
     const flow =
       layout.direction === 'vertical'
-        ? flowing.reduce((sum, child) => sum + extent(child), 0) +
-          Math.max(0, flowing.length - 1) * gap
-        : gridHeight(flowing.map(extent), layout.columns, gap);
+        ? columnHeight(flowing.map(extent), layout.rows, gap)
+        : gridHeight(
+            flowing.map(extent),
+            layout.oneLine ? undefined : layout.columns,
+            gap,
+          );
 
     return Math.max(
       height,
@@ -97,5 +143,5 @@ export function contentHeight(
     );
   }
 
-  return Math.min(110000, bottom(node, base));
+  return bottom(node, start);
 }

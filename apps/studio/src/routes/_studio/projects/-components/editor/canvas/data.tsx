@@ -18,6 +18,7 @@ import {
   type ScopedPage,
   type StateData,
   type StatePreview,
+  shownRows,
   type ValueLink,
 } from '@texivora/kernel';
 import { describeQuery, parseQuery } from '@texivora/queries';
@@ -441,16 +442,20 @@ export function useShownNode(node: PageNode): PageNode {
  * fewer in a list inside another, and one deeper than that, so lists of lists
  * stay quick to draw. At least one, which shows the design itself.
  */
-export function useListRows(variable: string | undefined, nodeId: string) {
+export function useListRows(variable: string | undefined, node: PageNode) {
   const data = use(CanvasDataContext);
   const depth = use(CanvasDepthContext);
   const limits = use(PreviewWindowContext) ? previewRowLimits : rowLimits;
 
-  if (!variable || data.placeholders || data.collapsedLists?.includes(nodeId)) {
+  if (
+    !variable ||
+    data.placeholders ||
+    data.collapsedLists?.includes(node.id)
+  ) {
     return 1;
   }
 
-  const rows = data.variables.get(variable)?.rows.length ?? 1;
+  const rows = shownRows(node, data.variables.get(variable)?.rows.length ?? 1);
 
   return Math.max(1, Math.min(rows, limits[depth] ?? 1));
 }

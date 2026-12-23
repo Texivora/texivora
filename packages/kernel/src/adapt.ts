@@ -1,4 +1,4 @@
-import type { PageDocument, PageNode } from './pages';
+import { type PageDocument, type PageNode, scrollsSideways } from './pages';
 import type { BaseSizeClass, SizeClass } from './size-classes';
 import { type ProjectTheme, spacingValue } from './theme';
 
@@ -114,11 +114,13 @@ function scaledFontSize(value: number, size: SizeClass) {
  * A row's layout as a class shows it: wrapping on tablets, a column on phones.
  * A grid keeps at most two columns on tablets and is a column on phones.
  * `theme` is the theme as the class draws it, to tell how wide a token gap is.
+ * A list that scrolls `sideways` keeps its lines.
  */
 function adaptedLayout(
   layout: Rectangle['layout'],
   size: SizeClass,
   theme: ProjectTheme | undefined,
+  sideways: boolean,
 ): Rectangle['layout'] {
   const padding = {
     top: scaledSpacing(layout.padding.top, size),
@@ -127,8 +129,30 @@ function adaptedLayout(
     left: scaledSpacing(layout.padding.left, size),
   };
 
+  if (sideways) {
+    // Fewer copies share a narrower line, so each stays readable.
+    const most = size === 'compact' ? 1 : 2;
+
+    return {
+      ...layout,
+      gap: scaledSpacing(layout.gap, size),
+      padding,
+      ...(layout.columns !== undefined && {
+        columns: Math.min(layout.columns, most),
+      }),
+    };
+  }
+
   if (layout.direction !== 'horizontal') {
-    return { ...layout, gap: scaledSpacing(layout.gap, size), padding };
+    const { rows, ...column } = layout;
+
+    return {
+      ...column,
+      // Phones have room for one column.
+      ...(rows !== undefined && size !== 'compact' && { rows }),
+      gap: scaledSpacing(layout.gap, size),
+      padding,
+    };
   }
 
   if (size !== 'compact' && layout.columns !== undefined) {
@@ -209,7 +233,8 @@ function adaptNode(
   const stacked =
     size === 'compact' &&
     parent?.type === 'rectangle' &&
-    parent.layout.direction === 'horizontal';
+    parent.layout.direction === 'horizontal' &&
+    !scrollsSideways(parent);
   let next: PageNode = node;
 
   // Nothing is wider than the class allows: it fills its parent instead,
@@ -223,7 +248,10 @@ function adaptNode(
   ) {
     next = {
       ...next,
-      width: { mode: 'fill', max: node.width.value },
+      // Filling a line that scrolls would squeeze every copy into view.
+      width: scrollsSideways(parent)
+        ? { mode: 'fixed', value: limit }
+        : { mode: 'fill', max: node.width.value },
       // An image that fills the width keeps its own proportions.
       ...(next.type === 'image' && { height: { mode: 'hug' } }),
       ...(next.position &&
@@ -256,7 +284,7 @@ function adaptNode(
     return next;
   }
 
-  const layout = adaptedLayout(next.layout, size, theme);
+  const layout = adaptedLayout(next.layout, size, theme, scrollsSideways(next));
   // A column holds what the row held side by side, so a fixed height that
   // fitted the row gives way to the column's content.
   const flipped =

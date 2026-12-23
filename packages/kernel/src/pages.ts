@@ -94,7 +94,19 @@ export const pageLayout = z
      * a row keeps its children on one line, sized as they are.
      */
     columns: z.number().int().min(1).max(12).optional(),
+    /**
+     * With columns, keeps every child on one line: `columns` of them fit the
+     * width, and the rest go past its edge.
+     */
+    oneLine: z.boolean().optional(),
+    /**
+     * A column with rows starts another beside it after this many children,
+     * each as wide as its widest child. Left out, a column is one line.
+     */
+    rows: z.number().int().min(1).max(100).optional(),
     scroll: z.boolean().optional(),
+    /** Hides what does not fit, unless it scrolls. */
+    clip: z.boolean().optional(),
   })
   .strict();
 
@@ -294,7 +306,19 @@ export const componentFill = z
       .object({
         direction: z.enum(['vertical', 'horizontal']),
         gap: themeSpacing,
+        /** Going across: false keeps one line; left out, copies wrap. */
+        wrap: z.boolean().optional(),
+        /**
+         * Going across: how many copies share the width equally. The rest go
+         * on the next line, or past the edge when they do not wrap.
+         */
+        columns: pageLayout.shape.columns,
+        /** Going down: how many copies a column holds before the next. */
+        rows: pageLayout.shape.rows,
+        /** The most copies shown, whatever the data has. */
+        limit: z.number().int().min(1).max(1000).optional(),
         scroll: z.boolean().optional(),
+        clip: z.boolean().optional(),
       })
       .strict()
       .optional(),
@@ -414,10 +438,10 @@ export const pageNode = z.discriminatedUnion('type', [
 export const maximumPageNodes = 100;
 
 /** The page document version Studio saves and releases record. */
-export const pageDocumentVersion = 19;
+export const pageDocumentVersion = 20;
 
 /**
- * A version 19 page document, as Studio saves it. Version 5 added theme
+ * A version 20 page document, as Studio saves it. Version 5 added theme
  * token references, version 6 size-class overrides and hidden elements,
  * version 7 the switch that turns off adapting to other classes, version 8 a
  * container's content width, version 9 images, version 10 links to
@@ -428,7 +452,8 @@ export const pageDocumentVersion = 19;
  * data and buttons that open a link field. Version 17 adds scrolling frames and version 18 props
  * inside texts, which replace binding a whole text to one, and images that
  * come only from a prop. Version 19 adds
- * pages made for each item of a collection. Version 4 to 18
+ * pages made for each item of a collection. Version 20 adds how a list's
+ * copies share lines, how many show and hiding what overflows. Version 4 to 19
  * pages read unchanged apart from version 13's lists and those bindings.
  */
 export const currentPageDocument = z
@@ -700,8 +725,8 @@ export type FilledPart = string | ValueLink | FilledProp;
  * when copies are drawn, never stored.
  */
 export type FilledValues = {
-  /** On the copy's box: the data it shows, and whether it repeats for it. */
-  from?: { variable: string; list: boolean };
+  /** On the copy's box: the data it shows, and whether and how far it repeats. */
+  from?: { variable: string; list: boolean; limit?: number };
   /** Where the element goes when clicked. */
   action?: ValueLink;
   /** Whether the element shows. */
@@ -756,6 +781,36 @@ export function repeatedVariable(node: PageNode) {
   const from = filledValues(node)?.from;
 
   return from?.list ? from.variable : undefined;
+}
+
+/** How many of a list's `count` rows it shows: all, unless it has a limit. */
+export function shownRows(node: PageNode, count: number) {
+  const limit =
+    node.type === 'component'
+      ? node.fill?.list?.limit
+      : filledValues(node)?.from?.limit;
+
+  return Math.min(count, limit ?? count);
+}
+
+/**
+ * Whether a list keeps its shape on small screens: one that scrolls along a
+ * line, or through columns, instead of stacking its copies.
+ */
+export function scrollsSideways(node: PageNode | undefined) {
+  if (
+    node?.type !== 'rectangle' ||
+    !node.layout.scroll ||
+    repeatedVariable(node) === undefined
+  ) {
+    return false;
+  }
+
+  const { direction, wrap, columns, oneLine, rows } = node.layout;
+
+  return direction === 'horizontal'
+    ? !wrap && (columns === undefined || oneLine === true)
+    : direction === 'vertical' && rows !== undefined;
 }
 
 /** The library images a page shows, each once. */
@@ -1123,7 +1178,7 @@ function withPropText(node: unknown) {
   };
 }
 
-// Versions 4 to 18 lack only newer optional fields and element types, so
+// Versions 4 to 19 lack only newer optional fields and element types, so
 // apart from version 13's lists and texts bound to props, they need only
 // their version raised.
 const earlierPageDocument = z
@@ -1144,6 +1199,7 @@ const earlierPageDocument = z
       z.literal(16),
       z.literal(17),
       z.literal(18),
+      z.literal(19),
     ]),
     nodes: z.array(z.unknown()),
   })
