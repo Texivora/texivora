@@ -168,7 +168,11 @@ const rotation = z.number().min(-360).max(360);
 const layoutOverride = pageLayout
   .omit({ padding: true })
   .partial()
-  .extend({ padding: pageLayout.shape.padding.partial().optional() })
+  .extend({
+    padding: pageLayout.shape.padding.partial().optional(),
+    /** 0 makes a grid from a wider class a row again. */
+    columns: z.number().int().min(0).max(12).optional(),
+  })
   .strict();
 
 /**

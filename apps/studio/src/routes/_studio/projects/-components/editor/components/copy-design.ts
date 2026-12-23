@@ -1,39 +1,33 @@
 import { useQueryClient } from '@tanstack/react-query';
 import type { Component, PageDocument } from '@texivora/kernel';
 import { dequal } from 'dequal';
-import {
-  createContext,
-  useEffect,
-  useEffectEvent,
-  useRef,
-  useState,
-} from 'react';
+import { createContext, useEffect, useEffectEvent } from 'react';
+import { useStudioTabs } from '../../../../-components/tabs/state';
 import { notify } from '../../../../-utils/notify';
+import {
+  type ComponentDraft,
+  readProjectSession,
+  useProjectSession,
+} from '../../../../-utils/studio-session';
 import { syncProps } from '../../../-utils/component-props';
 import {
   StaleComponentError,
   saveComponentDesign,
 } from '../../../-utils/components';
-import {
-  emptyHistory,
-  type PageHistory,
-  recordChange,
-  redoChange,
-  undoChange,
-} from '../../../-utils/history';
-
-type CopyDesignDraft = {
-  /** The component as it was loaded, which saving checks against. */
-  loaded: Component;
-  current: Component;
-};
+import type { ComponentVersion } from '../../../-utils/history';
+import { onFlushAutosave } from '../autosave';
 
 type CopyDesign = ReturnType<typeof useCopyDesign>;
 
 /** The component edited through one of its copies on the page. */
 export const CopyDesignContext = createContext<CopyDesign | null>(null);
 
-function isChanged({ loaded, current }: CopyDesignDraft) {
+const noDrafts: Readonly<Record<string, ComponentDraft>> = {};
+
+// Saves that are running, by draft, so split panes never save one twice.
+const saving = new Map<string, Promise<void>>();
+
+function isChanged({ loaded, current }: ComponentDraft) {
   return (
     !dequal(loaded.design, current.design) ||
     !dequal(loaded.props, current.props)
@@ -41,176 +35,189 @@ function isChanged({ loaded, current }: CopyDesignDraft) {
 }
 
 /**
- * Edits a component through a copy of it on a page. Changes show in every
+ * Edits components through copies of them on a page. Changes show in every
  * copy at once. They save when another element is chosen or the page closes,
- * and with the page; with autosave on, also shortly after they pause.
+ * and with the page; with autosave on, also shortly after they pause. Until
+ * then they are drafts of this browser tab, so a reload keeps them.
  */
 export function useCopyDesign({
   projectId,
-  saved,
+  components,
+  componentId,
   copyId,
   autosaves,
+  record,
 }: {
   projectId: string;
-  /** The selected copy's component, as saved. */
-  saved: Component | undefined;
+  /** The project's components, as saved. */
+  components: readonly Component[];
+  /** The selected copy's component. */
+  componentId: string | undefined;
   copyId: string | undefined;
   autosaves: boolean;
+  /** Hears what each change replaces, as a step to undo. */
+  record: (replaced: ComponentVersion) => void;
 }) {
   const client = useQueryClient();
-  const [draft, setDraft] = useState<CopyDesignDraft>();
-  const [history, setHistory] = useState<{ id: string } & PageHistory>();
-  const latest = useRef(draft);
-  const running = useRef<Promise<void>>(undefined);
-  const lastChange = useRef(0);
-  const held = draft && draft.loaded.id === saved?.id ? draft : undefined;
+  const tabs = useStudioTabs();
+  const drafts = useProjectSession(projectId).components ?? noDrafts;
+  const saved = components.find((item) => item.id === componentId);
+  const held = saved && drafts[saved.id];
   const component = held?.current ?? saved;
-  const dirty = draft !== undefined && isChanged(draft);
-  const steps = history && history.id === saved?.id ? history : emptyHistory;
 
-  function put(next: CopyDesignDraft | undefined) {
-    latest.current = next;
-    setDraft(next);
+  function readDrafts() {
+    return readProjectSession(projectId).components ?? noDrafts;
   }
 
-  function edit(change: Partial<Pick<Component, 'design' | 'props'>>) {
-    if (!saved) {
-      return;
+  /** A component as it is now, with its unsaved changes. */
+  function latest(id: string | undefined) {
+    return (
+      (id && readDrafts()[id]?.current) ||
+      components.find((item) => item.id === id)
+    );
+  }
+
+  function put(id: string, next: ComponentDraft) {
+    // While a save runs, going back to what was loaded is itself a change.
+    const kept = isChanged(next) || saving.has(`${projectId}/${id}`);
+
+    tabs.setComponentDraft(projectId, id, kept ? next : undefined);
+  }
+
+  function change(
+    id: string | undefined,
+    next: Partial<Pick<Component, 'design' | 'props'>>,
+  ) {
+    const from = components.find((item) => item.id === id);
+    const draft =
+      (id && readDrafts()[id]) || (from && { loaded: from, current: from });
+
+    if (id && draft) {
+      put(id, { ...draft, current: { ...draft.current, ...next } });
     }
-
-    const from =
-      latest.current?.loaded.id === saved.id
-        ? latest.current
-        : { loaded: saved, current: saved };
-
-    put({ ...from, current: { ...from.current, ...change } });
   }
 
-  function keep(next: PageHistory) {
-    if (saved) {
-      setHistory({ id: saved.id, ...next });
+  /** Changes the component, as one step to undo. */
+  function edit(next: Partial<Pick<Component, 'design' | 'props'>>) {
+    const replaced = latest(componentId);
+
+    if (replaced && !dequal({ ...replaced, ...next }, replaced)) {
+      record(replaced);
+      change(componentId, next);
     }
   }
 
-  /** Changes the design, as one step to undo. */
   function commit(design: PageDocument) {
-    const now = Date.now();
-
-    if (component && now - lastChange.current > 500) {
-      keep(recordChange(steps, component.design));
-    }
-
-    lastChange.current = now;
     edit({ design });
 
     return true;
   }
 
-  /** Steps through the design's changes, or returns undefined with none. */
-  function travel(direction: 'undo' | 'redo') {
-    const result =
-      component &&
-      (direction === 'undo'
-        ? undoChange(steps, component.design)
-        : redoChange(steps, component.design));
-
-    if (!result) {
-      return undefined;
-    }
-
-    lastChange.current = 0;
-    keep(result.history);
-    edit({ design: result.document });
-
-    return result.document;
-  }
-
-  async function persist(left: CopyDesignDraft, quiet: boolean) {
+  async function persist(id: string, left: ComponentDraft, quiet: boolean) {
     const { loaded, current } = left;
     const { components } = await saveComponentDesign(
       client,
       projectId,
-      loaded.id,
+      id,
       { name: loaded.name, ...syncProps(current.design, current.props) },
       { name: loaded.name, design: loaded.design, props: loaded.props },
       quiet,
     );
-    const stored = components.components.find((item) => item.id === loaded.id);
-    const now = latest.current;
+    const stored = components.components.find((item) => item.id === id);
+    const now = readDrafts()[id];
 
-    if (now?.loaded.id === loaded.id) {
-      // Edits made meanwhile stay, over what is saved now.
-      put(
-        !stored || now.current === current
-          ? undefined
-          : { loaded: stored, current: now.current },
-      );
+    // Edits made meanwhile stay, over what is saved now.
+    tabs.setComponentDraft(
+      projectId,
+      id,
+      stored && now && now.current !== current
+        ? { loaded: stored, current: now.current }
+        : undefined,
+    );
+  }
+
+  async function saveOne(id: string, quiet: boolean) {
+    const key = `${projectId}/${id}`;
+
+    while (saving.has(key)) {
+      await saving.get(key)?.catch(() => undefined);
     }
+
+    const left = readDrafts()[id];
+
+    if (!left) {
+      return;
+    }
+
+    if (!isChanged(left)) {
+      tabs.setComponentDraft(projectId, id, undefined);
+
+      return;
+    }
+
+    const work = persist(id, left, quiet).finally(() => saving.delete(key));
+    saving.set(key, work);
+    await work;
   }
 
   /** Saves what is not saved yet. Throws when it cannot. */
   async function save(quiet = false) {
-    if (running.current) {
-      await running.current.catch(() => undefined);
-    }
-
-    const left = latest.current;
-
-    if (!left || !isChanged(left)) {
-      return;
-    }
-
-    const work = persist(left, quiet);
-    running.current = work;
-
-    try {
-      await work;
-    } finally {
-      running.current = undefined;
+    // One at a time, as they are saved in one document.
+    for (const id of Object.keys(readDrafts())) {
+      await saveOne(id, quiet);
     }
   }
 
   /** Saves, saying so when it cannot. Resolves to whether all is saved. */
   async function flush(quiet = false) {
-    try {
-      await save(quiet);
+    let complete = true;
 
-      return true;
-    } catch (cause) {
-      // A component changed elsewhere never takes these edits.
-      if (cause instanceof StaleComponentError) {
-        put(undefined);
+    for (const id of Object.keys(readDrafts())) {
+      try {
+        await saveOne(id, quiet);
+      } catch (cause) {
+        complete = false;
+
+        // A component changed elsewhere never takes these edits.
+        if (cause instanceof StaleComponentError) {
+          tabs.setComponentDraft(projectId, id, undefined);
+        }
+
+        notify.error(
+          'Component not saved',
+          cause instanceof Error ? cause.message : 'Try the change again.',
+        );
       }
-
-      notify.error(
-        'Component not saved',
-        cause instanceof Error ? cause.message : 'Try the change again.',
-      );
-
-      return false;
     }
+
+    return complete;
   }
 
-  const leave = useEffectEvent((quiet: boolean) => void flush(quiet));
+  const leave = useEffectEvent((quiet: boolean) => flush(quiet));
   const id = saved?.id;
 
   useEffect(() => {
     if (id) {
-      return () => leave(false);
+      return () => void leave(false);
     }
 
     return undefined;
   }, [id]);
 
   useEffect(() => {
-    if (!autosaves || !draft) {
+    if (!autosaves || drafts === noDrafts) {
       return;
     }
 
-    const timer = setTimeout(() => leave(true), 1000);
+    const timer = setTimeout(() => void leave(true), 1000);
 
     return () => clearTimeout(timer);
-  }, [autosaves, draft]);
+  }, [autosaves, drafts]);
+
+  useEffect(
+    () => (autosaves ? onFlushAutosave(() => leave(true)) : undefined),
+    [autosaves],
+  );
 
   return {
     /** The copy it is edited through. */
@@ -219,19 +226,18 @@ export function useCopyDesign({
     component,
     /** The component as saved. */
     saved: held?.loaded ?? saved,
-    /** The component with unsaved changes, selected or not. */
-    draft: draft?.current,
+    /** Every component with unsaved changes, by ID. */
+    drafts,
     /** The component now, for work between renders. */
-    latest: () =>
-      latest.current && latest.current.loaded.id === saved?.id
-        ? latest.current.current
-        : saved,
-    dirty,
-    canUndo: steps.past.length > 0,
-    canRedo: steps.future.length > 0,
+    latest: () => latest(componentId),
+    dirty: Object.values(drafts).some(isChanged),
     edit,
     commit,
-    travel,
+    /** A component's design and props now, to come back to. */
+    version: (id: string): ComponentVersion | undefined => latest(id),
+    /** Puts a component back as it was, selected or not. */
+    restore: ({ id, design, props }: ComponentVersion) =>
+      change(id, { design, props }),
     save,
     flush,
   };

@@ -45,7 +45,6 @@ import {
   unfillCopy,
 } from '../../../-utils/component-fill';
 import { propBindingSlots } from '../../../-utils/component-props';
-import { writeProp } from '../../../-utils/prop-elements';
 import {
   allItemsSql,
   type LinkableVariable,
@@ -158,27 +157,6 @@ export function CopyFill({
     }
   }
 
-  function fillProp(
-    prop: ComponentProp,
-    value: ComponentFill['props'][string] | undefined,
-  ) {
-    const type = variable?.columns.find(
-      (item) => item.key === value?.column,
-    )?.type;
-    const main = design?.latest()?.design;
-
-    commit(setFilledProp(document, node.id, prop.id, value));
-
-    // Images take image columns by themselves; words need a text again.
-    if (main && type && type !== 'image') {
-      const next = writeProp(main, prop);
-
-      if (next !== main) {
-        design.commit(next);
-      }
-    }
-  }
-
   function choose(id: string) {
     if (id.startsWith('collection:')) {
       void connectCollection(id.slice('collection:'.length));
@@ -275,7 +253,9 @@ export function CopyFill({
                   prop={prop}
                   variable={variable}
                   value={fill.props[prop.id]}
-                  onChange={(column) => fillProp(prop, column)}
+                  onChange={(column) =>
+                    commit(setFilledProp(document, node.id, prop.id, column))
+                  }
                 />
               ))}
             </fieldset>
@@ -434,29 +414,31 @@ function FilledProp({
             ))}
           </SelectContent>
         </Select>
-        {propBindingSlots(component.design, prop).includes('text') && value && (
-          <Popover>
-            <PopoverTrigger asChild>
-              <BarButton label={`Format ${prop.name}`}>
-                <SlidersHorizontal />
-              </BarButton>
-            </PopoverTrigger>
-            <PopoverContent
-              side='right'
-              align='start'
-              className='w-56 gap-2 p-3'
-            >
-              <PopoverHeader>
-                <PopoverTitle className='text-xs'>{prop.name}</PopoverTitle>
-              </PopoverHeader>
-              <ValueDisplayInput
-                value={value.display}
-                type={column?.type}
-                onChange={(display) => onChange({ ...value, display })}
-              />
-            </PopoverContent>
-          </Popover>
-        )}
+        {propBindingSlots(component.design, prop).includes('text') &&
+          value &&
+          column?.type !== 'image' && (
+            <Popover>
+              <PopoverTrigger asChild>
+                <BarButton label={`Format ${prop.name}`}>
+                  <SlidersHorizontal />
+                </BarButton>
+              </PopoverTrigger>
+              <PopoverContent
+                side='right'
+                align='start'
+                className='w-56 gap-2 p-3'
+              >
+                <PopoverHeader>
+                  <PopoverTitle className='text-xs'>{prop.name}</PopoverTitle>
+                </PopoverHeader>
+                <ValueDisplayInput
+                  value={value.display}
+                  type={column?.type}
+                  onChange={(display) => onChange({ ...value, display })}
+                />
+              </PopoverContent>
+            </Popover>
+          )}
       </InspectorRowControl>
     </InspectorRow>
   );

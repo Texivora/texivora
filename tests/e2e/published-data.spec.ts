@@ -227,7 +227,9 @@ test('a published site shows published items, never samples, and follows them', 
   ).toBeVisible();
 });
 
-test('a prop mapped to an image field shows its image', async ({ page }) => {
+test('a prop mapped to an image field shows its image, in that copy only', async ({
+  page,
+}) => {
   test.setTimeout(120000);
   await createAccount(
     page,
@@ -321,9 +323,34 @@ test('a prop mapped to an image field shows its image', async ({ page }) => {
     )
     .toBe(2);
 
-  // Mapped to words, it is a text again.
+  // A second copy mapped to words leaves the first one's image alone.
+  await actions.getByRole('tab', { name: 'Connect data', exact: true }).click();
+  await expect(connection).toHaveCount(0);
+  await canvas
+    .locator('[data-element-id="root"]')
+    .click({ position: { x: 10, y: 380 } });
+  await copy.click({ position: { x: 5, y: 5 } });
+  await page.keyboard.press('ControlOrMeta+d');
+  await expect(image).toHaveCount(2);
+  await actions.getByRole('tab', { name: 'Connect data', exact: true }).click();
   await source.click();
   await page.getByRole('option', { name: 'Title', exact: true }).click();
-  await expect(canvas.getByText('Title 1', { exact: true })).toBeVisible();
+  const words = canvas.getByText('Title 1', { exact: true });
+  await expect(words).toBeVisible();
+  await expect(image).toHaveCount(1);
+
+  // Both stay that way once saved, and the first can go back to words.
+  await page.getByRole('button', { name: 'Save page', exact: true }).click();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await dismissPublishOffer(page);
+  await page.reload();
+  await waitForHydration(page);
+  await expect(words).toBeVisible();
+  await expect(image).toHaveCount(1);
+  await copy.click({ position: { x: 5, y: 5 } });
+  await actions.getByRole('tab', { name: 'Connect data', exact: true }).click();
+  await source.click();
+  await page.getByRole('option', { name: 'Title', exact: true }).click();
+  await expect(words).toHaveCount(2);
   await expect(image).toHaveCount(0);
 });

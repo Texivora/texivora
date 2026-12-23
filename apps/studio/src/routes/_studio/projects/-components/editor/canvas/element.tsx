@@ -98,11 +98,11 @@ export function CanvasElement(props: CanvasElementProps) {
  */
 function CanvasCopy(props: CanvasElementProps & { node: CopyNode }) {
   const { document: components } = useComponents();
-  const draft = use(CopyDesignContext)?.draft;
+  const drafts = use(CopyDesignContext)?.drafts;
   const saved = components.components.find(
     (item) => item.id === props.node.component,
   );
-  const component = draft?.id === saved?.id ? draft : saved;
+  const component = (saved && drafts?.[saved.id]?.current) ?? saved;
   // Every copy in the page drawn as its design, copies inside designs too.
   const expanded = useExpandedPage(props.model);
   const box =
@@ -225,15 +225,6 @@ function CanvasShape({
   // only the combined outline is there to select.
   const entered =
     part && clickTarget(model, node.id, props.selectedIds) === node.id;
-  const style: CSSProperties = {
-    ...nodeStyle(model, stated, { box, theme }),
-    ...(fills &&
-      fillWindowStyle(model, stated, { height: `${fills.height}px`, theme })),
-    ...(part && { background: 'transparent', border: 'none', opacity: 1 }),
-    // Hidden in this size class or state: it takes no space, as on the
-    // published page.
-    ...(shown.hidden && { display: 'none' }),
-  };
   const outline = useMemo(
     () => (combined && !part ? shapePath(model, node.id, theme) : ''),
     [combined, part, model, node.id, theme],
@@ -271,6 +262,20 @@ function CanvasShape({
   const named = drawn?.some(
     (part) => typeof part === 'object' && viewOf(part) === 'name',
   );
+  // A text whose one value is an image shows it, until its name is asked for.
+  const pictured =
+    node.type === 'text' && shown.type === 'image' && !named
+      ? shown
+      : undefined;
+  const style: CSSProperties = {
+    ...nodeStyle(model, pictured ?? stated, { box, theme }),
+    ...(fills &&
+      fillWindowStyle(model, stated, { height: `${fills.height}px`, theme })),
+    ...(part && { background: 'transparent', border: 'none', opacity: 1 }),
+    // Hidden in this size class or state: it takes no space, as on the
+    // published page.
+    ...(shown.hidden && { display: 'none' }),
+  };
   // Props always show as props. Linked values are words until their text is
   // selected or one shows its name; the Placeholders view has the element's
   // own words instead.
@@ -319,7 +324,7 @@ function CanvasShape({
       data-row-copy={copy ? '' : undefined}
       inert={copy && props.interactive === false}
       data-hidden-part={hiddenPart ? '' : undefined}
-      data-element-type={sealed ? 'component' : node.type}
+      data-element-type={sealed ? 'component' : pictured ? 'image' : node.type}
       data-element-state={state && state.id !== 'ready' ? state.id : undefined}
       data-element-group={
         node.type === 'rectangle' && node.isGroup ? true : undefined
@@ -555,6 +560,8 @@ function CanvasShape({
         />
       ) : node.type === 'text' && skeleton ? (
         <SkeletonText hidden={indicator !== undefined} />
+      ) : pictured ? (
+        <CanvasImage node={pictured} />
       ) : (
         node.type === 'text' &&
         (node.variant === 'heading' ? (

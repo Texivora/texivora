@@ -93,13 +93,16 @@ export function applyNodeOverride(
     return next;
   }
 
-  const { padding, ...rest } = layout;
+  const { padding, columns = next.layout.columns, ...rest } = layout;
+  const { columns: _, ...own } = next.layout;
 
   return {
     ...next,
     layout: {
-      ...next.layout,
+      ...own,
       ...defined(rest),
+      // No columns is a row, whatever a wider class has.
+      ...(columns && { columns }),
       padding: { ...next.layout.padding, ...defined(padding ?? {}) },
     },
   };

@@ -116,12 +116,14 @@ import {
 } from '../../-utils/components';
 import {
   emptyHistory,
+  type HistoryStep,
+  joinChange,
   type PageHistory,
+  type PageVersion,
   pageHistory,
   recordChange,
-  redoChange,
   setPageHistory,
-  undoChange,
+  travelHistory,
 } from '../../-utils/history';
 import {
   addCollectionList,
@@ -204,7 +206,6 @@ import { CopyPropsEditor } from './components/copy-props-editor';
 import { ComponentDesignContext } from './components/design';
 import { ComponentDetails } from './components/details';
 import { PropsEditor } from './components/props-editor';
-import { useDrawnProps } from './components/use-drawn-props';
 import { ElementInspector, type ElementVisibility } from './inspector';
 import { EditorLayers } from './layers';
 import {
@@ -488,7 +489,7 @@ export function PageEditorForm({
   );
   // When the last change was recorded, so a burst of edits, such as typing a
   // number, undoes as one step.
-  const lastChange = useRef(0);
+  const lastChange = useRef({ at: 0, target: '' });
   const [conversion, setConversion] = useState(() =>
     conversionSummary(initialPage.conversionNotes),
   );
@@ -816,19 +817,20 @@ export function PageEditorForm({
     );
   const copyDesign = useCopyDesign({
     projectId: initialPage.applicationId,
-    saved: savedComponents.components.find(
-      (item) => item.id === activeCopy?.component,
-    ),
+    components: savedComponents.components,
+    componentId: activeCopy?.component,
     copyId: activeCopy?.id,
     autosaves,
+    record: (component) => record(component.id, { component }),
   });
-  useDrawnProps({
-    copy: activeCopy,
-    design: copyDesign,
-    variables: linkableVariables,
-    enabled: !preview && !disabled,
-  });
+  const placeholders = useSearch({ strict: false }).placeholders === true;
   const [tokenViews, setTokenViews] = useState(noTokenViews);
+
+  // The header's button sets every prop and value, over earlier choices.
+  if (tokenViews.placeholders !== placeholders) {
+    setTokenViews({ placeholders, views: {} });
+  }
+
   const selectedComponent = copyDesign.component;
   const open = useMemo(
     () =>
@@ -870,12 +872,10 @@ export function PageEditorForm({
       const leaving = current.pathname !== next.pathname;
       const switching = leaving && tabs.isSwitching(next.pathname);
 
-      // What is edited is saved before something else takes its place, and
-      // before publishing, which uses saved pages.
+      // What is edited is saved before something else takes its place.
       if (
         leaving ||
-        editedComponent(current.search) !== editedComponent(next.search) ||
-        opensPublishing(next.search)
+        editedComponent(current.search) !== editedComponent(next.search)
       ) {
         await copyDesign.flush();
         await autosave.flush();
@@ -893,10 +893,49 @@ export function PageEditorForm({
     enableBeforeUnload: false,
     withResolver: true,
   });
+  // Publishing uses what is saved, so it opens once everything is. What could
+  // not be saved says so itself.
+  useBlocker({
+    shouldBlockFn: async ({ current, next }) => {
+      if (opensPublishing(current.search) || !opensPublishing(next.search)) {
+        return false;
+      }
+
+      const complete = await copyDesign.flush();
+      const listsSaved = await flushListQueries().then(
+        () => true,
+        () => false,
+      );
+      await autosave.flush();
+
+      return !complete || !listsSaved;
+    },
+    enableBeforeUnload: false,
+  });
 
   function setHistory(next: PageHistory) {
     setLocalHistory(next);
     setPageHistory(draftKey, next);
+  }
+
+  /**
+   * Records what a change replaces. Changes to one thing that follow each
+   * other closely, such as typing a number, undo as one step.
+   */
+  function record(target: string, replaced: HistoryStep) {
+    const now = Date.now();
+    const last = lastChange.current;
+
+    if (now - last.at > 500 || last.target !== target) {
+      setHistory(recordChange(pageHistory(draftKey), replaced));
+    }
+
+    lastChange.current = { at: now, target };
+  }
+
+  /** The page being edited, with a component's props, as it is now. */
+  function pageVersion(): PageVersion {
+    return { document: source, props: form.state.values.props };
   }
 
   /**
@@ -963,7 +1002,10 @@ export function PageEditorForm({
       copyDesign.commit(parsed.data);
     }
 
-    return dequal(change.page, shownPage) || updatePage(change.page);
+    return (
+      dequal(change.page, shownPage) ||
+      updatePage(change.page, change.design !== undefined)
+    );
   }
 
   /** Selects what an edit just added, wherever it went. */
@@ -971,7 +1013,7 @@ export function PageEditorForm({
     onSelection(ids.map((id) => addedIds.current.get(id) ?? id));
   }
 
-  function updatePage(edited: PageDocument) {
+  function updatePage(edited: PageDocument, joined = false) {
     const written = writeEdit(edited);
 
     if (!written.document) {
@@ -980,11 +1022,14 @@ export function PageEditorForm({
       return false;
     }
 
-    return commit(written.document);
+    return commit(written.document, joined);
   }
 
-  /** Keeps a new version of the page, with every size class. */
-  function commit(value: PageDocument) {
+  /**
+   * Keeps a new version of the page, with every size class. `joined` makes
+   * it one step to undo with the change to a component just before it.
+   */
+  function commit(value: PageDocument, joined = false) {
     const parsed = pageDocument.safeParse(value);
 
     if (!parsed.success) {
@@ -999,13 +1044,12 @@ export function PageEditorForm({
       return true;
     }
 
-    const now = Date.now();
-
-    if (now - lastChange.current > 500) {
-      setHistory(recordChange(history, source));
+    if (joined) {
+      setHistory(joinChange(pageHistory(draftKey), { page: pageVersion() }));
+    } else {
+      record('page', { page: pageVersion() });
     }
 
-    lastChange.current = now;
     show(parsed.data);
 
     return true;
@@ -1029,45 +1073,65 @@ export function PageEditorForm({
     });
   }
 
-  /** Steps through the page's history, keeping what is still selected. */
+  /** What is still there of the selection; a copy in place of its contents. */
+  function remaining(document: PageDocument) {
+    const ids = selectedIds.flatMap((id) => {
+      if (document.nodes.some((node) => node.id === id)) {
+        return [id];
+      }
+
+      const copy = selectedInside(document, [id]);
+      const design = copy && copyDesign.version(copy.component)?.design;
+
+      if (!copy || !design) {
+        return [];
+      }
+
+      return design.nodes.some((node) => `${copy.id}-${node.id}` === id)
+        ? [id]
+        : [copy.id];
+    });
+
+    return [...new Set(ids)];
+  }
+
+  /**
+   * Steps through changes in the order they were made, to the page or to the
+   * components edited on it, keeping what is still selected.
+   */
   function travel(direction: 'undo' | 'redo') {
     // Dialogs keep their keys; the page behind them stays as it is.
     if (hasOpenDialog()) {
       return;
     }
 
-    const design = copyDesign.travel(direction);
-
-    if (design) {
-      if (
-        open &&
-        !design.nodes.some((node) =>
-          selectedIds.includes(`${open.copy.id}-${node.id}`),
-        )
-      ) {
-        onSelection([open.copy.id]);
-      }
-
-      return;
-    }
-
-    const result =
-      direction === 'undo'
-        ? undoChange(history, source)
-        : redoChange(history, source);
+    const result = travelHistory(pageHistory(draftKey), direction, (step) => ({
+      page: step.page && pageVersion(),
+      component: step.component && copyDesign.version(step.component.id),
+    }));
 
     if (!result) {
       return;
     }
 
-    lastChange.current = 0;
+    const { page, component } = result.step;
+    lastChange.current = { at: 0, target: '' };
     setHistory(result.history);
-    show(result.document);
-    onSelection(
-      selectedIds.filter((id) =>
-        result.document.nodes.some((node) => node.id === id),
-      ),
-    );
+
+    if (component) {
+      copyDesign.restore(component);
+    }
+
+    if (page) {
+      form.setFieldValue('props', page.props);
+      show(page.document);
+    }
+
+    const ids = remaining(page?.document ?? source);
+
+    if (!dequal(ids, selectedIds)) {
+      onSelection(ids);
+    }
   }
 
   function add(
@@ -1879,8 +1943,10 @@ export function PageEditorForm({
     kind === 'component'
       ? {
           props: values.props,
-          setProps: (props: typeof values.props) =>
-            form.setFieldValue('props', props),
+          setProps: (props: typeof values.props) => {
+            record('page', { page: pageVersion() });
+            form.setFieldValue('props', props);
+          },
         }
       : null;
   const pageSource = {
@@ -2057,10 +2123,7 @@ export function PageEditorForm({
                     <ToolButton
                       size='icon-sm'
                       aria-label='Undo'
-                      disabled={
-                        disabled ||
-                        !(history.past.length > 0 || copyDesign.canUndo)
-                      }
+                      disabled={disabled || history.past.length === 0}
                       onClick={() => travel('undo')}
                     >
                       <Undo2 />
@@ -2076,10 +2139,7 @@ export function PageEditorForm({
                     <ToolButton
                       size='icon-sm'
                       aria-label='Redo'
-                      disabled={
-                        disabled ||
-                        !(history.future.length > 0 || copyDesign.canRedo)
-                      }
+                      disabled={disabled || history.future.length === 0}
                       onClick={() => travel('redo')}
                     >
                       <Redo2 />

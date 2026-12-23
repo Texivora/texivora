@@ -150,6 +150,15 @@ export function layoutChange(
     }
   }
 
+  // A row has no columns, so leaving the grid is written as none.
+  if (shown.columns !== undefined && next.columns === undefined) {
+    if (from.columns === undefined) {
+      delete result.columns;
+    } else {
+      result.columns = 0;
+    }
+  }
+
   return { ...result, padding } as LayoutOverride;
 }
 

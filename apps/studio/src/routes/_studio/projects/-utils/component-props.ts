@@ -76,6 +76,48 @@ export function propBindingSlots(design: PageDocument, prop: ComponentProp) {
 }
 
 /**
+ * A design that no longer shows some props. A text keeps the words beside
+ * them. An image goes with its prop, unless it has an image of its own.
+ */
+export function withoutProps(
+  design: PageDocument,
+  isGone: (id: string) => boolean,
+): PageDocument {
+  const nodes = design.nodes.flatMap((stored): PageNode[] => {
+    const node = textProps(stored)
+      .filter((part) => isGone(part.prop))
+      .reduce((next, part) => withoutProp(next, part.prop), stored);
+
+    if (!node.bind) {
+      return [node];
+    }
+
+    const { bind, ...rest } = node;
+    const kept = Object.fromEntries(
+      Object.entries(bind).filter(([, id]) => id && !isGone(id)),
+    );
+
+    if (
+      rest.type === 'image' &&
+      bind.link &&
+      !kept.link &&
+      !rest.assetId &&
+      !rest.links?.image
+    ) {
+      return [];
+    }
+
+    return [
+      (Object.keys(kept).length > 0
+        ? { ...rest, bind: kept }
+        : rest) as PageNode,
+    ];
+  });
+
+  return { ...design, nodes };
+}
+
+/**
  * Keep explicitly created props and their defaults, including props not yet
  * assigned to an element. Only uses of deleted props are removed.
  */
@@ -83,25 +125,10 @@ export function syncProps(
   design: PageDocument,
   props: readonly ComponentProp[],
 ): { design: PageDocument; props: ComponentProp[] } {
-  const byId = new Map(props.map((prop) => [prop.id, prop]));
-  const nodes = design.nodes.map((stored) => {
-    const node = textProps(stored)
-      .filter((part) => !byId.has(part.prop))
-      .reduce((next, part) => withoutProp(next, part.prop), stored);
+  const kept = new Set(props.map((prop) => prop.id));
 
-    if (!node.bind) {
-      return node;
-    }
-
-    const kept = Object.fromEntries(
-      Object.entries(node.bind).filter(([, id]) => id && byId.has(id)),
-    );
-    const { bind: _, ...rest } = node;
-
-    return (
-      Object.keys(kept).length > 0 ? { ...rest, bind: kept } : rest
-    ) as PageNode;
-  });
-
-  return { design: { ...design, nodes }, props: [...props] };
+  return {
+    design: withoutProps(design, (id) => !kept.has(id)),
+    props: [...props],
+  };
 }

@@ -6,7 +6,7 @@ import { usePlaceholders } from './data';
 export type TokenView = 'name' | 'sample';
 
 type TokenViews = {
-  /** The header's choice these were made over, which resets them. */
+  /** The header's choice these were made over. Changing it clears them. */
   placeholders: boolean;
   views: Readonly<Record<string, TokenView>>;
 };
@@ -32,7 +32,7 @@ export function tokenKey(token: PropLink | ValueLink) {
 export function useTokenViews() {
   const { chosen, setChosen } = use(TokenViewContext);
   const placeholders = usePlaceholders();
-  const views = chosen.placeholders === placeholders ? chosen.views : {};
+  const { views } = chosen;
 
   return {
     viewOf: (token: PropLink | ValueLink): TokenView =>

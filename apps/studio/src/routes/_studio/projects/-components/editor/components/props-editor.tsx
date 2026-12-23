@@ -18,8 +18,7 @@ import {
   X,
 } from 'lucide-react';
 import { type ReactNode, useRef, useState } from 'react';
-import { showsProp } from '../../../-utils/component-props';
-import { withoutProp } from '../../../-utils/text-template';
+import { showsProp, withoutProps } from '../../../-utils/component-props';
 import { BarButton, BarPopoverContent } from '../bar-button';
 import { useTokenViews } from '../canvas/token-view';
 import { usePageSource } from '../states/source';
@@ -92,15 +91,7 @@ export function PropsEditor({
         Object.values(item.bind ?? {}).includes(id) ||
         showsProp(item, 'text', id),
     );
-    const next = {
-      ...document,
-      nodes: document.nodes.map((item) => ({
-        ...withoutProp(item, id),
-        bind: Object.fromEntries(
-          Object.entries(item.bind ?? {}).filter(([, prop]) => prop !== id),
-        ),
-      })),
-    };
+    const next = withoutProps(document, (prop) => prop === id);
 
     if (!bound || latest.commit(next)) {
       design.setProps(design.props.filter((item) => item.id !== id));

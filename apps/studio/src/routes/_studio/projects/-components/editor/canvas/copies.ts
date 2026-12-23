@@ -17,18 +17,18 @@ export function useExpandedPage(document: PageDocument) {
   const { partId } = useParams({ strict: false });
   const { size, base } = useSizePreview(projectId, partId ?? '');
   const { document: components } = useComponents();
-  const draft = use(CopyDesignContext)?.draft;
+  const drafts = use(CopyDesignContext)?.drafts;
 
   return useMemo(
     () =>
       sizedCopies(
         document,
-        components.components.map((saved) =>
-          saved.id === draft?.id ? draft : saved,
+        components.components.map(
+          (saved) => drafts?.[saved.id]?.current ?? saved,
         ),
         size,
         base,
       ),
-    [document, components, draft, size, base],
+    [document, components, drafts, size, base],
   );
 }

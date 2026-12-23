@@ -1,4 +1,5 @@
 import {
+  component,
   type ProjectTheme,
   pageDocument,
   variableInput,
@@ -9,7 +10,15 @@ import { onAccountCleared } from '../../../lib/account';
 
 // The `texivora-` prefix lets account cleanup remove it on sign-out.
 const storageKey = 'texivora-studio-session';
-const nodeId = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/);
+/**
+ * The selected elements. One inside a copy has both their IDs, joined. A
+ * selection that cannot be read is forgotten, never the drafts beside it.
+ */
+const selection = z
+  .array(z.string().regex(/^[a-zA-Z0-9_-]{1,200}$/))
+  .max(100)
+  .optional()
+  .catch(undefined);
 const zoom = z.number().min(0.05).max(4);
 const pageValues = z.object({
   name: z.string(),
@@ -22,11 +31,11 @@ const pageDraft = z.object({
   values: pageValues,
   baseline: pageValues,
   revision: z.number(),
-  selection: z.array(nodeId).max(100).optional(),
+  selection,
 });
 const pageSession = z.object({
   /** The selected elements, the last one being the one inspected. */
-  selection: z.array(nodeId).max(100).optional(),
+  selection,
   zoom: zoom.optional(),
   /** Unsaved changes, kept while switching tabs and across reloads. */
   draft: pageDraft.optional(),
@@ -90,6 +99,12 @@ const variableDraft = z.object({
   /** Where each parameter of the query gets its value, by name. */
   inputs: z.record(z.string(), variableInput).optional(),
 });
+/** A component edited through its copies on a page, not saved yet. */
+const componentDraft = z.object({
+  /** The component as it was loaded, which saving checks against. */
+  loaded: component,
+  current: component,
+});
 const projectSession = z.object({
   explorer: z.record(z.string(), z.boolean()).optional(),
   liveEditing: z.boolean().optional(),
@@ -101,6 +116,8 @@ const projectSession = z.object({
   theme: themeDraft.optional().catch(undefined),
   /** Unsaved variable queries, by variable ID. */
   variables: z.record(z.string(), variableDraft).optional().catch(undefined),
+  /** Components with unsaved changes made through their copies, by ID. */
+  components: z.record(z.string(), componentDraft).optional().catch(undefined),
   pages: z.record(z.string(), pageSession).default({}),
   /** The zoom of each split pane, by Studio tab and pane position. */
   paneZoom: z.record(z.string(), zoom).optional(),
@@ -112,6 +129,7 @@ const studioSession = z.object({
 export type PageDraft = z.infer<typeof pageDraft>;
 export type ThemeDraft = z.infer<typeof themeDraft>;
 export type VariableDraft = z.infer<typeof variableDraft>;
+export type ComponentDraft = z.infer<typeof componentDraft>;
 export type PageSession = z.infer<typeof pageSession>;
 export type ProjectSession = z.infer<typeof projectSession>;
 type StudioSession = z.infer<typeof studioSession>;
@@ -273,6 +291,23 @@ export function updateVariableDraft(
   });
 }
 
+/** Keeps or, with undefined, forgets a component's unsaved changes. */
+export function updateComponentDraft(
+  projectId: string,
+  componentId: string,
+  draft: ComponentDraft | undefined,
+) {
+  updateProjectSession(projectId, (project) => {
+    const { [componentId]: _previous, ...components } =
+      project.components ?? {};
+
+    return {
+      ...project,
+      components: draft ? { ...components, [componentId]: draft } : components,
+    };
+  });
+}
+
 /** Forgets a project's unsaved drafts and selections, as closing it does. */
 export function forgetProject(projectId: string) {
   const session = read();
@@ -288,8 +323,9 @@ export function forgetAllProjects() {
 
 /**
  * Every page of every project with unsaved changes, as `project/page`,
- * every unsaved theme, as `project/theme`, and every unsaved variable
- * query, as `project/variables/variable`.
+ * every unsaved theme, as `project/theme`, every unsaved variable query, as
+ * `project/variables/variable`, and every component changed through a copy,
+ * as `project/components/component`.
  */
 export function draftKeys() {
   return Object.entries(read().projects).flatMap(([projectId, project]) => [
@@ -300,12 +336,20 @@ export function draftKeys() {
     ...Object.keys(project.variables ?? {}).map((variableId) =>
       variableDraftKey(projectId, variableId),
     ),
+    ...Object.keys(project.components ?? {}).map((componentId) =>
+      componentDraftKey(projectId, componentId),
+    ),
   ]);
 }
 
 /** The draft key of a variable's unsaved query. */
 export function variableDraftKey(projectId: string, variableId: string) {
   return `${projectId}/variables/${variableId}`;
+}
+
+/** The draft key of a component's unsaved changes. */
+export function componentDraftKey(projectId: string, componentId: string) {
+  return `${projectId}/components/${componentId}`;
 }
 
 /** The draft key of a project's unsaved theme. */

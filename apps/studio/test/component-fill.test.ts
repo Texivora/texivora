@@ -14,10 +14,6 @@ import {
   setFilledProp,
   unfillCopy,
 } from '../src/routes/_studio/projects/-utils/component-fill';
-import {
-  drawProps,
-  writeProp,
-} from '../src/routes/_studio/projects/-utils/prop-elements';
 import type { LinkableVariable } from '../src/routes/_studio/projects/-utils/variables';
 
 const app = crypto.randomUUID();
@@ -161,7 +157,7 @@ it('fills one copy from a single row at its own size', () => {
   expect(own.nodes[1]).not.toHaveProperty('fill.props.title');
 });
 
-it('draws a prop placed as a text with an image once it can show one', () => {
+it('offers image fields to a prop that a text shows alone', () => {
   const photo = { id: 'photo', name: 'Cover', default: null };
   const placed: PageNode = {
     ...size,
@@ -181,22 +177,6 @@ it('draws a prop placed as a text with an image once it can show one', () => {
     photo: { column: 'Cover' },
   });
 
-  const drawn = drawProps(design, [photo]);
-
-  expect(currentPageDocument.safeParse(drawn).success).toBe(true);
-  expect(drawn.nodes[1]).toMatchObject({
-    ...size,
-    id: 'placed',
-    type: 'image',
-    bind: { link: 'photo' },
-  });
-  // Mapped to words again, it is a text again.
-  expect(names(drawn as typeof design)).toContain('title');
-  expect(writeProp(drawn, photo).nodes[1]).toMatchObject({
-    type: 'text',
-    links: { text: [{ prop: 'photo' }] },
-  });
-
   // Between words, a picture has no place.
   const worded = {
     ...design,
@@ -207,5 +187,4 @@ it('draws a prop placed as a text with an image once it can show one', () => {
   };
 
   expect(names(worded)).not.toContain('Cover');
-  expect(drawProps(worded, [photo])).toBe(worded);
 });

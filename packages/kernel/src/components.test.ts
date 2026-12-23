@@ -9,6 +9,7 @@ import {
   keepComponentScopes,
   makeComponent,
 } from './components';
+import { dataPage } from './data-pages';
 import { linkedNode, type ReadLink } from './linked-nodes';
 import {
   type CopyNode,
@@ -360,6 +361,63 @@ describe('a filled copy', () => {
     expect(linkedNode(photo, readRow(1))).toMatchObject({ assetId: asset });
     expect(nodeVariables(shown(expanded, 'posts')!)).toEqual([posts]);
     expect(repeatedVariable(shown(expanded, 'posts')!)).toBeUndefined();
+  });
+
+  it('shows a prop as each copy maps it, an image in one and words in another', () => {
+    const { component } = cardComponent();
+    const placed: PageNode = {
+      id: 'placed',
+      parentId: component.design.nodes[0]!.id,
+      type: 'text',
+      text: '',
+      variant: 'heading',
+      width: { mode: 'fill' },
+      height: { mode: 'hug' },
+      links: { text: [{ prop: 'any' }] },
+    };
+    const card: Component = {
+      ...component,
+      props: [{ id: 'any', name: 'Any', default: null }],
+      design: {
+        ...component.design,
+        nodes: [component.design.nodes[0]!, placed],
+      },
+    };
+    const filled = (id: string, column: string): PageNode => ({
+      ...copy(id, {}),
+      fill: { variable: posts, props: { any: { column } } },
+    });
+    const { document } = dataPage(
+      expandCopies(page(filled('one', 'photo'), filled('two', 'title')), [
+        card,
+      ]),
+      new Map([
+        [
+          posts,
+          {
+            status: 'ready',
+            shape: 'one',
+            columns: columns.map((key, index) => ({
+              key,
+              type: types[index]!,
+            })),
+            rows,
+          },
+        ],
+      ]),
+    );
+
+    expect(shown(document, 'one-placed')).toMatchObject({
+      type: 'image',
+      assetId: otherAsset,
+      height: { mode: 'fixed' },
+    });
+    expect(shown(document, 'two-placed')).toMatchObject({
+      type: 'text',
+      variant: 'heading',
+      text: 'First',
+      height: { mode: 'hug' },
+    });
   });
 
   it('stays hidden by its own choice until a row says otherwise', () => {

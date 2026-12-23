@@ -181,3 +181,77 @@ test('a component’s main design reaches every copy, and each copy keeps its pr
     2,
   );
 });
+
+test('edits to a component and its page undo in order, and unsaved ones survive a reload', async ({
+  page,
+}) => {
+  test.setTimeout(120000);
+  page.setDefaultTimeout(15000);
+  await createAccount(
+    page,
+    `component-undo-${crypto.randomUUID()}@example.test`,
+    'Undo owner',
+  );
+  const workspace = await createWorkspace(page, 'Undo workspace');
+  await createApplication(page, workspace, 'Undo page');
+  const canvas = page.getByLabel('Page canvas', { exact: true });
+  const bar = page.getByRole('toolbar', {
+    name: 'Element actions',
+    exact: true,
+  });
+  const props = page.getByRole('dialog', { name: 'Props', exact: true });
+  await placeElement(page, 'Rectangle', 60, 60, 300, 260);
+  await bar
+    .getByRole('button', { name: 'Make component', exact: true })
+    .click();
+  await bar.getByRole('tab', { name: 'Props', exact: true }).click();
+  await props
+    .getByRole('button', { name: 'Create a prop', exact: true })
+    .click();
+  await props
+    .getByRole('textbox', { name: 'New prop name', exact: true })
+    .fill('Title');
+  await props.getByRole('button', { name: 'Add prop', exact: true }).click();
+  await props.getByRole('button', { name: 'Save props', exact: true }).click();
+  await expect(props).toHaveCount(0);
+  await page.getByRole('button', { name: 'Save page', exact: true }).click();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await dismissPublishOffer(page);
+
+  // Placing the prop changes the component; its value changes the page.
+  const copy = canvas.locator('[data-element-type="component"]').first();
+  await copy.click();
+  await bar.getByRole('tab', { name: 'Props', exact: true }).click();
+  const title = props.getByRole('button', { name: 'Title', exact: true });
+  const box = (await copy.boundingBox())!;
+  await title.hover();
+  await page.mouse.down();
+  await page.mouse.move(box.x + 20, box.y + 20, { steps: 10 });
+  await page.mouse.up();
+  const placed = canvas.locator('[data-prop-target][data-element-type="text"]');
+  await expect(placed).toHaveText('Title');
+
+  // Not saved yet, the placed prop is still there after a reload.
+  await page.reload();
+  await waitForHydration(page);
+  await expect(placed).toHaveText('Title');
+
+  await bar.getByRole('tab', { name: 'Props', exact: true }).click();
+  await title.click();
+  const settings = page.getByRole('dialog', { name: 'Title', exact: true });
+  await settings.getByLabel('Prop name', { exact: true }).fill('Heading');
+  await page.getByLabel('Value in this copy', { exact: true }).fill('World');
+  await expect(placed).toHaveText('World');
+  await props.getByRole('button', { name: 'Close props', exact: true }).click();
+
+  const undo = page.getByRole('button', { name: 'Undo', exact: true });
+  const redo = page.getByRole('button', { name: 'Redo', exact: true });
+  await undo.click();
+  await expect(placed).toHaveText('Heading');
+  await undo.click();
+  await expect(placed).toHaveText('Title');
+  await redo.click();
+  await expect(placed).toHaveText('Heading');
+  await redo.click();
+  await expect(placed).toHaveText('World');
+});

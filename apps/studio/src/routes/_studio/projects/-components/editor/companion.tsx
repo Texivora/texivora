@@ -153,7 +153,12 @@ function CompanionEditor({
 
     if (parsed?.success) {
       // Edits here can be undone once this page is the one being edited.
-      setPageHistory(key, recordChange(pageHistory(key), source));
+      setPageHistory(
+        key,
+        recordChange(pageHistory(key), {
+          page: { document: source, props: [] },
+        }),
+      );
       tabs.setDraft(key, {
         values: { ...values, document: parsed.data },
         baseline,

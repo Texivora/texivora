@@ -184,8 +184,14 @@ export function useContentDrop({
         const drop: CanvasDrop = {
           parentId: container.id,
           point: {
-            x: Math.max(0, (pointer.x - bounds.left) / scale),
-            y: Math.max(0, (pointer.y - bounds.top) / scale),
+            x: Math.max(
+              0,
+              (pointer.x - bounds.left) / scale + children.scrollLeft,
+            ),
+            y: Math.max(
+              0,
+              (pointer.y - bounds.top) / scale + children.scrollTop,
+            ),
           },
           index: isFree(container)
             ? undefined

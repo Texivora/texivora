@@ -4,6 +4,7 @@ import type { VariableInput } from '@texivora/kernel';
 import { useMemo } from 'react';
 import { useStudioTabs } from '../../-components/tabs/state';
 import {
+  readProjectSession,
   useProjectSession,
   type VariableDraft,
 } from '../../-utils/studio-session';
@@ -42,11 +43,21 @@ export function useVariableDraft(variableId: string | undefined) {
   const current: VariableDraft = draft ?? { sql: saved, applied: saved };
   const inputs = current.inputs ?? savedInputs;
 
-  /** Keeps the draft, or forgets it once it matches the saved query. */
-  function keep(next: VariableDraft) {
+  /**
+   * Changes the draft, or forgets it once it matches the saved query. It
+   * changes the draft as it is now: an edit can land between a render and
+   * the effects that follow it, which must not write back what it replaced.
+   */
+  function keep(change: Partial<VariableDraft>) {
     if (!variableId) {
       return;
     }
+
+    const latest = readProjectSession(projectId).variables?.[variableId];
+    const next: VariableDraft = {
+      ...(latest ?? { sql: saved, applied: saved }),
+      ...change,
+    };
 
     const unchanged =
       next.sql === saved &&
@@ -61,7 +72,9 @@ export function useVariableDraft(variableId: string | undefined) {
         ? undefined
         : {
             ...next,
-            baseline: draft ? draft.baseline : JSON.stringify(variable?.source),
+            baseline: latest
+              ? latest.baseline
+              : JSON.stringify(variable?.source),
           },
     );
   }
@@ -76,14 +89,21 @@ export function useVariableDraft(variableId: string | undefined) {
     applied: current.applied,
     inputs,
     baseline: current.baseline,
-    setSql: (sql: string) => keep({ ...current, sql }),
+    setSql: (sql: string) => keep({ sql }),
     setApplied: (applied: string) => {
       if (applied !== current.applied) {
-        keep({ ...current, applied });
+        keep({ applied });
       }
     },
     setInput: (name: string, input: VariableInput) =>
-      keep({ ...current, inputs: { ...inputs, [name]: input } }),
+      keep({
+        inputs: {
+          ...savedInputs,
+          ...readProjectSession(projectId).variables?.[variableId ?? '']
+            ?.inputs,
+          [name]: input,
+        },
+      }),
     discard: () => {
       if (variableId) {
         tabs.setVariableDraft(projectId, variableId, undefined);

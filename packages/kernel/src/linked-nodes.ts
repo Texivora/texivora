@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { isPropLink, type TextTemplate, type ValueLink } from './page-links';
 import {
+  type FilledPart,
   filledValues,
   linkAction,
   type PageAction,
@@ -69,13 +70,108 @@ function linkedAction(value: LinkedValue): PageAction | undefined {
     : undefined;
 }
 
+/** The one value a text shows, with no words beside it. */
+function soleLink(node: PageNode): ValueLink | undefined {
+  if (node.type !== 'text') {
+    return undefined;
+  }
+
+  const parts: readonly FilledPart[] | TextTemplate | undefined =
+    filledValues(node)?.text ?? node.links?.text;
+  const [part] = parts ?? [];
+
+  if (parts?.length !== 1 || typeof part !== 'object') {
+    return undefined;
+  }
+
+  if ('variable' in part) {
+    return part;
+  }
+
+  return 'value' in part && typeof part.value === 'object'
+    ? part.value
+    : undefined;
+}
+
+/** Changes the height an element has in each of its size classes. */
+function withHeights(
+  overrides: PageNode['overrides'],
+  change: (height: PageNode['height']) => PageNode['height'],
+): PageNode['overrides'] {
+  if (!overrides) {
+    return undefined;
+  }
+
+  return Object.fromEntries(
+    Object.entries(overrides).map(([size, override]) => [
+      size,
+      override?.height
+        ? { ...override, height: change(override.height) }
+        : override,
+    ]),
+  );
+}
+
+/** An image has no words to be as tall as, so it gets a height to show at. */
+function pictureHeight(height: PageNode['height']): PageNode['height'] {
+  return height.mode === 'hug' ? { mode: 'fixed', value: 120 } : height;
+}
+
+/**
+ * An element as the kind of its value draws it. A text of one image field is
+ * an image in its place, and an image with only a field of words is a text.
+ * Each copy decides by its own data, so the component's design stays as it is.
+ */
+function presentedNode(node: PageNode, read: ReadLink): PageNode {
+  const sole = soleLink(node);
+
+  if (node.type === 'text' && sole && read(sole)?.type === 'image') {
+    const { text: _, variant: _v, links: _l, ...place } = node;
+
+    return {
+      ...place,
+      type: 'image',
+      alt: '',
+      fit: 'cover',
+      links: { image: sole },
+      height: pictureHeight(node.height),
+      overrides: withHeights(node.overrides, pictureHeight),
+    };
+  }
+
+  if (node.type === 'image' && !node.assetId && node.links?.image) {
+    const cell = read(node.links.image);
+
+    if (
+      cell &&
+      cell.type !== 'image' &&
+      cell.value !== null &&
+      !assetId.safeParse(cell.value).success
+    ) {
+      const { alt: _, fit: _f, links, ...place } = node;
+
+      return {
+        ...place,
+        type: 'text',
+        text: '',
+        variant: 'paragraph',
+        links: { text: [links!.image!] },
+        height: { mode: 'hug' },
+        overrides: withHeights(node.overrides, () => ({ mode: 'hug' })),
+      };
+    }
+  }
+
+  return node;
+}
+
 /**
  * An element as its data shows it: linked text, image and description, and
  * in a filled copy, where it goes and whether it shows. Anything whose data
  * cannot be read keeps the element's own value.
  */
 export function linkedNode(node: PageNode, read: ReadLink): PageNode {
-  let shown = node;
+  let shown = presentedNode(node, read);
 
   if (shown.type === 'image' && shown.links) {
     const { image, alt } = shown.links;
