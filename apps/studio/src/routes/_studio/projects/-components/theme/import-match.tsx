@@ -1,33 +1,22 @@
-import { useForm } from '@tanstack/react-form';
 import {
   applyImport,
   fontTargets,
-  newTokens,
+  type ImportedTheme,
   suggestMatches,
 } from '@texivora/theme-import';
 import { Button } from '@texivora/ui/components/button';
-import { Label } from '@texivora/ui/components/label';
 import {
   ResponsiveDialogBody,
-  ResponsiveDialogDescription,
   ResponsiveDialogFooter,
-  ResponsiveDialogHeader,
-  ResponsiveDialogTitle,
 } from '@texivora/ui/components/responsive-dialog';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@texivora/ui/components/select';
-import { Switch } from '@texivora/ui/components/switch';
 import { ArrowRight } from 'lucide-react';
-import { type Ref, useId } from 'react';
 import { newTokenId } from '../../-utils/theme';
 import { colorSchemes, useThemeFormContext } from './editor';
+import { ThemeImportChoice } from './import-choice';
+import type { ThemeImportForm } from './import-form';
+import { ThemeImportRest } from './import-rest';
+import { ThemeImportSwitch } from './import-switch';
 import { ImportValue } from './import-value';
-import type { ThemeSource } from './import-wizard';
 import {
   TokenList,
   TokenRow,
@@ -43,8 +32,6 @@ const kinds = {
   radii: 'Radii',
   spacing: 'Spacing',
 } as const;
-/** The choice that leaves a token as it is. */
-const keep = 'keep';
 /** How many names of values left out are listed. */
 const listed = 8;
 
@@ -53,34 +40,19 @@ const listed = 8;
  * token, and puts the chosen ones in the draft. Nothing is saved here.
  */
 export function ThemeImportMatch({
-  source,
-  titleRef,
+  form,
+  imported,
   onBack,
   onClose,
 }: {
-  source: ThemeSource;
-  titleRef: Ref<HTMLHeadingElement>;
+  form: ThemeImportForm;
+  imported: ImportedTheme;
   onBack: () => void;
   onClose: () => void;
 }) {
-  const { imported, website } = source;
   const { form: themeForm, replace } = useThemeFormContext();
   const theme = themeForm.state.values;
   const suggested = suggestMatches(theme, imported);
-  const restId = useId();
-  const schemeId = useId();
-  const form = useForm({
-    defaultValues: {
-      matches: suggested,
-      // A website names plenty that is not part of its design.
-      addRest: website === undefined,
-      useScheme: true,
-    },
-    onSubmit: ({ value }) => {
-      replace(applyImport(theme, imported, { ...value, newId: newTokenId }));
-      onClose();
-    },
-  });
   const body = theme.textStyles.find((token) => token.role === 'body');
   const heading = theme.textStyles.find((token) => token.role === 'heading1');
   const font = (id: string, name: string, family = 'sans-serif') => ({
@@ -97,6 +69,20 @@ export function ThemeImportMatch({
     ] as const,
   };
 
+  function apply() {
+    const { matches, addRest, useScheme } = form.stepSchema.value.step2.fields;
+
+    replace(
+      applyImport(theme, imported, {
+        matches: matches.defaultValue,
+        addRest: addRest.defaultValue,
+        useScheme: useScheme.defaultValue,
+        newId: newTokenId,
+      }),
+    );
+    onClose();
+  }
+
   /** The tokens with a set purpose, and those the file has a value for. */
   function rows(kind: keyof typeof kinds) {
     return imported[kind].length === 0
@@ -111,21 +97,6 @@ export function ThemeImportMatch({
 
   return (
     <>
-      <ResponsiveDialogHeader>
-        <ResponsiveDialogTitle
-          ref={titleRef}
-          tabIndex={-1}
-          className='outline-none'
-        >
-          Import theme
-        </ResponsiveDialogTitle>
-        <ResponsiveDialogDescription>
-          {`Step 2 of 2: choose what to take from ${website?.site ?? 'the file'}.`}
-          {imported.colors.length > 0 &&
-            !imported.hasDark &&
-            ` The ${website ? 'site' : 'file'} has no dark version, so your dark colors stay.`}
-        </ResponsiveDialogDescription>
-      </ResponsiveDialogHeader>
       <ResponsiveDialogBody>
         <form
           id={importFormId}
@@ -135,7 +106,7 @@ export function ThemeImportMatch({
             event.preventDefault();
             // The dialog is drawn inside the theme's own form.
             event.stopPropagation();
-            void form.handleSubmit();
+            apply();
           }}
         >
           {(Object.keys(kinds) as (keyof typeof kinds)[]).map((kind) => {
@@ -171,49 +142,12 @@ export function ThemeImportMatch({
                           aria-hidden
                           className='size-3.5 shrink-0 text-muted-foreground'
                         />
-                        <form.Field name={`matches.${token.id}`}>
-                          {(field) => (
-                            <Select
-                              value={field.state.value ?? keep}
-                              onValueChange={(value) =>
-                                field.handleChange(
-                                  value === keep ? undefined : value,
-                                )
-                              }
-                            >
-                              <SelectTrigger
-                                aria-label={`${token.name} becomes`}
-                                size='sm'
-                                className='min-w-0 flex-1 cursor-pointer text-xs'
-                              >
-                                <SelectValue />
-                              </SelectTrigger>
-                              <SelectContent>
-                                <SelectItem
-                                  value={keep}
-                                  className='cursor-pointer'
-                                >
-                                  Keep as it is
-                                </SelectItem>
-                                {imported[kind].map((value) => (
-                                  <SelectItem
-                                    key={value.key}
-                                    value={value.key}
-                                    className='cursor-pointer'
-                                  >
-                                    <ImportValue
-                                      value={value}
-                                      dark={imported.hasDark}
-                                    />
-                                    {'original' in value
-                                      ? value.original
-                                      : value.name}
-                                  </SelectItem>
-                                ))}
-                              </SelectContent>
-                            </Select>
-                          )}
-                        </form.Field>
+                        <ThemeImportChoice
+                          form={form}
+                          token={token}
+                          values={imported[kind]}
+                          hasDark={imported.hasDark}
+                        />
                       </TokenRow>
                     ))}
                   </TokenList>
@@ -221,50 +155,14 @@ export function ThemeImportMatch({
               )
             );
           })}
-          <form.Subscribe selector={(state) => state.values.matches}>
-            {(matches) => {
-              const rest = Object.values(
-                newTokens(theme, imported, matches),
-              ).flat();
-
-              return (
-                rest.length > 0 && (
-                  <form.Field name='addRest'>
-                    {(field) => (
-                      <div className='flex items-center justify-between gap-4'>
-                        <Label htmlFor={restId}>
-                          {rest.length === 1
-                            ? 'Add the other value as a new token'
-                            : `Add the other ${rest.length} values as new tokens`}
-                        </Label>
-                        <Switch
-                          id={restId}
-                          checked={field.state.value}
-                          onCheckedChange={field.handleChange}
-                        />
-                      </div>
-                    )}
-                  </form.Field>
-                )
-              );
-            }}
-          </form.Subscribe>
+          <ThemeImportRest form={form} imported={imported} />
           {imported.colorScheme &&
             imported.colorScheme !== theme.colorScheme && (
-              <form.Field name='useScheme'>
-                {(field) => (
-                  <div className='flex items-center justify-between gap-4'>
-                    <Label htmlFor={schemeId}>
-                      {`Change published colors to “${colorSchemes[imported.colorScheme!]}”`}
-                    </Label>
-                    <Switch
-                      id={schemeId}
-                      checked={field.state.value}
-                      onCheckedChange={field.handleChange}
-                    />
-                  </div>
-                )}
-              </form.Field>
+              <ThemeImportSwitch
+                instance={form}
+                field='useScheme'
+                label={`Change published colors to “${colorSchemes[imported.colorScheme]}”`}
+              />
             )}
           {imported.leftOut.length > 0 && (
             <p className='text-xs text-muted-foreground'>

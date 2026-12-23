@@ -77,6 +77,10 @@ test('a stylesheet becomes a theme draft, and an export brings it back', async (
     dialog.getByRole('combobox', { name: 'Primary becomes', exact: true }),
   ).toContainText('Primary');
   await expect(dialog.getByText('Not imported: shadow-sm.')).toBeVisible();
+  // Only the tokens scroll, so the buttons stay in reach.
+  expect(
+    await dialog.evaluate((node) => node.scrollHeight - node.clientHeight),
+  ).toBe(0);
   await dialog
     .getByRole('combobox', { name: 'Border becomes', exact: true })
     .click();
