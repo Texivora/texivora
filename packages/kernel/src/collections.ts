@@ -71,13 +71,22 @@ const fieldBase = {
   required: z.boolean().default(false),
 };
 
+/** When a date field left empty takes the day's date on its own. */
+export const dateAutofill = z.enum(['created', 'published']);
+
 /** One typed field of a collection. */
 export const collectionField = z.discriminatedUnion('type', [
   z.object({ ...fieldBase, type: z.literal('text') }).strict(),
   z.object({ ...fieldBase, type: z.literal('long-text') }).strict(),
   z.object({ ...fieldBase, type: z.literal('number') }).strict(),
   z.object({ ...fieldBase, type: z.literal('boolean') }).strict(),
-  z.object({ ...fieldBase, type: z.literal('date') }).strict(),
+  z
+    .object({
+      ...fieldBase,
+      type: z.literal('date'),
+      autofill: dateAutofill.optional(),
+    })
+    .strict(),
   z.object({ ...fieldBase, type: z.literal('image') }).strict(),
   z.object({ ...fieldBase, type: z.literal('link') }).strict(),
   z
@@ -150,6 +159,7 @@ export const collectionFields = storedCollectionFields.min(
 );
 
 export type CollectionFieldType = z.infer<typeof collectionFieldType>;
+export type DateAutofill = z.infer<typeof dateAutofill>;
 export type ItemEnvironment = z.infer<typeof itemEnvironment>;
 export type CollectionField = z.infer<typeof collectionField>;
 export type CollectionFields = z.infer<typeof collectionFields>;
@@ -323,6 +333,32 @@ export function itemSlugBase(fields: CollectionFields, values: ItemValues) {
   const title = itemTitle(fields, values).trim();
 
   return title ? slugFromName(title) : 'item';
+}
+
+/**
+ * An item's values with `today` in each empty date field that fills in at
+ * this moment. A date already there stays, so publishing again keeps the
+ * first one. Returns the same object when nothing was filled in.
+ */
+export function autofilledValues(
+  fields: CollectionFields,
+  values: ItemValues,
+  moment: DateAutofill,
+  today: string,
+): ItemValues {
+  const filled = fields.filter(
+    (field) =>
+      field.type === 'date' &&
+      field.autofill === moment &&
+      isEmpty(values[field.id]),
+  );
+
+  return filled.length > 0
+    ? {
+        ...values,
+        ...Object.fromEntries(filled.map((field) => [field.id, today])),
+      }
+    : values;
 }
 
 /** Required fields an item leaves empty, by name, so publishing can say which. */

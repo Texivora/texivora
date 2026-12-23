@@ -1,5 +1,9 @@
 # Decision register
 
+## 2026-12-23 — Date fields can fill themselves in
+
+A date field's settings say whether it is filled in by hand, when an item is created or when it is first published. **Published on** in the Posts starting point uses the last. The date is an ordinary value: it shows in the form, can be changed, and is not touched again once it is there, so publishing an edit keeps the first date. The browser sends the day where the person is, because the server's UTC day is already tomorrow on an American evening. Samples keep their made-up dates, and collections made before this keep their dates by hand until someone changes the field. A Worker from before this change cannot read a collection with the setting, so once one is saved, the release that added it is the oldest supported rollback target.
+
 ## 2026-12-22 — A page can be made for each item of a collection
 
 First part of step 3 of the [static site essentials plan](../plans/static-site-essentials.md). **Publish as** in the page's details publishes a page once, or once for each published item of a collection, at an address such as `/posts/hello-world`. Choosing a collection makes an ordinary variable for the page's item, so its values are inserted, linked and queried like any others, and **Showing** picks the development item the canvas shows. The sample is never published.

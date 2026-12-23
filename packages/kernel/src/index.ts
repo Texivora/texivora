@@ -21,6 +21,7 @@ export {
   rolesWith,
 } from './authorization';
 export {
+  autofilledValues,
   type CollectionField,
   type CollectionFields,
   type CollectionFieldType,
@@ -29,6 +30,8 @@ export {
   collectionFieldType,
   collectionName,
   collectionSlug,
+  type DateAutofill,
+  dateAutofill,
   fieldValueSchema,
   filterTakesValue,
   freeSlug,

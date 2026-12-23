@@ -51,6 +51,7 @@ import {
   saveItemMutationOptions,
   unpublishItemMutationOptions,
 } from '../../-utils/collections';
+import { storedDate } from '../../-utils/dates';
 import { FieldInput } from './field-input';
 import {
   ItemPanelBody,
@@ -351,7 +352,13 @@ function ItemForm({
 
     if (!item) {
       const created = await create.mutateAsync({
-        data: { ...scope, environment, values: value.values, ...slug },
+        data: {
+          ...scope,
+          environment,
+          values: value.values,
+          today: storedDate(new Date()),
+          ...slug,
+        },
       });
       // The panel opens the new item without loading it again.
       client.setQueryData(
@@ -390,7 +397,12 @@ function ItemForm({
     const saved =
       !item || form.state.isDirty ? await saveValues(form.state.values) : item;
     await publish.mutateAsync({
-      data: { ...scope, itemId: saved.id, expectedRevision: saved.revision },
+      data: {
+        ...scope,
+        itemId: saved.id,
+        expectedRevision: saved.revision,
+        today: storedDate(new Date()),
+      },
     });
   }
 

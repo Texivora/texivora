@@ -56,6 +56,7 @@ import {
   previewFieldsMutationOptions,
   saveCollectionMutationOptions,
 } from '../../-utils/collections';
+import { DateAutofillSelect } from './date-autofill-select';
 import { FieldChangesReview, RemovedFields } from './field-changes';
 import { ReferenceTarget } from './reference-target';
 
@@ -477,6 +478,19 @@ function CollectionForm({
                                   </Field>
                                 )}
                               </form.Field>
+                            )}
+                            {row.state.value.type === 'date' && (
+                              <DateAutofillSelect
+                                label={`Field ${index + 1} autofill`}
+                                value={row.state.value.autofill}
+                                onChange={(autofill) =>
+                                  row.handleChange({
+                                    ...row.state.value,
+                                    type: 'date',
+                                    autofill,
+                                  })
+                                }
+                              />
                             )}
                             {row.state.value.type === 'choice' && (
                               <Input

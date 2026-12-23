@@ -28,6 +28,13 @@ const projectRoute = getRouteApi('/_studio/projects/$projectId');
 const noValue = '__none';
 const webAddress = '__url';
 
+/** What an empty date says about filling itself in. */
+const autofillHints = {
+  never: undefined,
+  created: 'Fills in when created',
+  published: 'Fills in when published',
+};
+
 type FieldInputProps = {
   id: string;
   field: CollectionField;
@@ -64,6 +71,7 @@ export function FieldInput({
           name={field.name}
           value={typeof value === 'string' ? value : undefined}
           required={field.required}
+          placeholder={autofillHints[field.autofill ?? 'never']}
           disabled={disabled}
           onChange={onChange}
         />

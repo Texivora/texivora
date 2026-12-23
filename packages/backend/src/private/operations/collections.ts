@@ -44,6 +44,9 @@ const itemValues = {
   slug: collectionSlug.optional(),
 };
 
+// The date where the person is, for dates that fill in on their own.
+const today = z.iso.date().optional();
+
 // A page of items, found by a search over their readable values and sorted
 // by one of their own columns or a field's ID.
 const maximumItemsPage = 100;
@@ -260,7 +263,7 @@ export const items = {
     ),
   create: define
     .member('collection_item.create')
-    .input(dataInput.extend(itemValues))
+    .input(dataInput.extend({ ...itemValues, today }))
     .run(({ projectId, partId, collectionId, environment, ...input }) =>
       Collections.use((service) =>
         service.createItem(projectId, partId, collectionId, environment, input),
@@ -298,21 +301,23 @@ export const items = {
     ),
   publish: define
     .member('collection_item.publish')
-    .input(liveItemInput.extend({ expectedRevision }))
-    .run(({ projectId, partId, collectionId, itemId, expectedRevision }) =>
-      withSiteUpdate(
-        Collections.use((service) =>
-          service.publishItem(
-            projectId,
-            partId,
-            collectionId,
-            itemId,
-            expectedRevision,
+    .input(liveItemInput.extend({ expectedRevision, today }))
+    .run(
+      ({ projectId, partId, collectionId, itemId, expectedRevision, today }) =>
+        withSiteUpdate(
+          Collections.use((service) =>
+            service.publishItem(
+              projectId,
+              partId,
+              collectionId,
+              itemId,
+              expectedRevision,
+              today,
+            ),
           ),
+          projectId,
+          collectionId,
         ),
-        projectId,
-        collectionId,
-      ),
     ),
   unpublish: define
     .member('collection_item.unpublish')
