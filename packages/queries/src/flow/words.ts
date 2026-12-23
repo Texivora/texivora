@@ -62,6 +62,10 @@ export function valueWords(value: FlowValue | null, type: ColumnType) {
     return `:${value.name}`;
   }
 
+  if (value.type === 'today') {
+    return 'today';
+  }
+
   const written = value.value;
 
   if (written === null) {
@@ -205,6 +209,10 @@ function columnWords(
 function countWords(value: FlowValue) {
   if (value.type === 'parameter') {
     return `:${value.name}`;
+  }
+
+  if (value.type === 'today') {
+    return 'today';
   }
 
   return String(value.value);

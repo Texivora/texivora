@@ -1,10 +1,18 @@
-import type { PageNode, TextTemplate, ValueLink } from '@texivora/kernel';
+import {
+  type ComponentProp,
+  componentKey,
+  isPropLink,
+  type PageNode,
+  type PropLink,
+  type TextTemplate,
+  type ValueLink,
+} from '@texivora/kernel';
 
 /** The most words and values one text holds. */
 export const templateParts = 40;
 
-/** Words or one linked value of a text. */
-export type TemplatePart = string | ValueLink;
+/** Words, one linked value or one prop of a text. */
+export type TemplatePart = string | ValueLink | PropLink;
 
 /** An element whose words can link values. */
 export type WordedNode = Extract<PageNode, { type: 'text' | 'rectangle' }>;
@@ -56,7 +64,7 @@ export function editedTemplate(node: WordedNode): TemplatePart[] {
  */
 export function insertValue(
   node: WordedNode,
-  link: ValueLink,
+  link: ValueLink | PropLink,
   caret: TemplateCaret | null,
 ) {
   const current = editedTemplate(node);
@@ -104,7 +112,7 @@ export function withTemplate<Node extends WordedNode>(
 /** Keeps each linked value as the words it shows now, and links nothing. */
 export function unlinkTemplate<Node extends WordedNode>(
   node: Node,
-  words: (link: ValueLink) => string | undefined,
+  words: (link: ValueLink | PropLink) => string | undefined,
 ) {
   return withTemplate(
     node,
@@ -112,4 +120,84 @@ export function unlinkTemplate<Node extends WordedNode>(
       typeof part === 'string' ? part : (words(part) ?? ''),
     ),
   );
+}
+
+/** A text as typed: its words, with each prop as `{Name}`. */
+export function templateSource(
+  parts: TemplatePart[],
+  props: readonly ComponentProp[],
+) {
+  return parts
+    .map((part) =>
+      typeof part === 'string'
+        ? part
+        : isPropLink(part)
+          ? `{${props.find((prop) => prop.id === part.prop)?.name ?? 'Missing prop'}}`
+          : '',
+    )
+    .join('');
+}
+
+/** Words with each `{Name}` of a prop that can be text as that prop. */
+export function readProps(
+  words: string,
+  props: readonly ComponentProp[],
+  previous: TemplatePart[] = [],
+): TemplatePart[] {
+  const known = previous.filter(isPropLink);
+
+  return words.split(/(\{[^{}]+\})/).map((piece) => {
+    const prop =
+      piece.startsWith('{') &&
+      piece.endsWith('}') &&
+      props.find(
+        (item) =>
+          (item.kind === undefined || item.kind === 'text') &&
+          componentKey(item.name) === componentKey(piece.slice(1, -1)),
+      );
+
+    if (!prop) {
+      return piece;
+    }
+
+    const at = known.findIndex((part) => part.prop === prop.id);
+
+    // A prop that was there keeps how it is shown.
+    return at === -1 ? { prop: prop.id } : known.splice(at, 1)[0]!;
+  });
+}
+
+/** An element without a prop in its text. Emptied, it has its own words. */
+export function withoutProp<Node extends PageNode>(
+  node: Node,
+  id: string,
+): Node {
+  if (
+    (node.type !== 'text' && node.type !== 'rectangle') ||
+    !node.links?.text?.some((part) => isPropLink(part) && part.prop === id)
+  ) {
+    return node;
+  }
+
+  const parts = node.links.text.filter(
+    (part) => !isPropLink(part) || part.prop !== id,
+  );
+  const next = withTemplate<WordedNode>(node, parts);
+
+  return (parts.length > 0 ? next : { ...next, text: node.text }) as Node;
+}
+
+/**
+ * An element that shows a prop in its text: after the props already there, or
+ * in place of its own words, which stay for when the prop has no value.
+ */
+export function withTextProp(node: PageNode, id: string): PageNode {
+  if (node.type !== 'text' && node.type !== 'rectangle') {
+    return node;
+  }
+
+  return withTemplate<WordedNode>(node, [
+    ...(node.links?.text ?? []),
+    { prop: id },
+  ]);
 }

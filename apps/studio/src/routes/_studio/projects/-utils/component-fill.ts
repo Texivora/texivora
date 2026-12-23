@@ -7,6 +7,8 @@ import {
   type PageDocument,
 } from '@texivora/kernel';
 import type { ColumnType, QueryColumn } from '@texivora/queries';
+import { propBindingSlots } from './component-props';
+import { canDraw, canWrite } from './prop-elements';
 import type { LinkableVariable } from './variables';
 
 type ListFill = NonNullable<ComponentFill['list']>;
@@ -23,12 +25,19 @@ function fits(
   prop: ComponentProp,
   type: ColumnType,
 ) {
-  if (prop.kind === 'text') {
-    return !wordless.has(type);
+  const placements = propBindingSlots(component.design, prop);
+
+  if (
+    (placements.length === 0 && prop.kind === undefined) ||
+    (placements.includes('text') && !wordless.has(type)) ||
+    (type === 'image' && canDraw(component.design, prop)) ||
+    (placements.includes('visible') && type === 'boolean')
+  ) {
+    return true;
   }
 
-  if (prop.kind === 'visibility') {
-    return type === 'boolean';
+  if (!placements.includes('link')) {
+    return false;
   }
 
   const users = component.design.nodes.filter(
@@ -44,13 +53,22 @@ function fits(
   );
 }
 
-/** The columns that can give a prop its value. */
+/**
+ * The columns that can give a prop its value. An image that shows only the
+ * prop can go back to being a text, so it also takes columns of words.
+ */
 export function fittingColumns(
   component: Pick<Component, 'design'>,
   prop: ComponentProp,
   columns: readonly QueryColumn[],
 ) {
-  return columns.filter((column) => fits(component, prop, column.type));
+  const writes = canWrite(component.design, prop);
+
+  return columns.filter(
+    (column) =>
+      fits(component, prop, column.type) ||
+      (writes && !wordless.has(column.type)),
+  );
 }
 
 /**
@@ -66,8 +84,10 @@ export function matchedColumns(
   const taken = new Set<string>();
 
   for (const prop of component.props) {
-    const column = fittingColumns(component, prop, columns).find(
-      (item) => componentKey(item.name) === componentKey(prop.name),
+    const column = columns.find(
+      (item) =>
+        componentKey(item.name) === componentKey(prop.name) &&
+        fits(component, prop, item.type),
     );
 
     if (column) {
@@ -76,14 +96,21 @@ export function matchedColumns(
     }
   }
 
-  const left = component.props.filter(
-    (prop) => prop.kind !== 'text' && !matched[prop.id],
-  );
+  const left = component.props.filter((prop) => {
+    const slots = propBindingSlots(component.design, prop);
+
+    return (
+      (slots.includes('link') || slots.includes('visible')) && !matched[prop.id]
+    );
+  });
 
   for (const prop of left) {
-    const [only, ...more] = fittingColumns(component, prop, columns).filter(
-      // Text is only an address when the builder says so.
-      (column) => !taken.has(column.key) && column.type !== 'text',
+    const [only, ...more] = columns.filter(
+      (column) =>
+        !taken.has(column.key) &&
+        // Text is only an address when the builder says so.
+        column.type !== 'text' &&
+        fits(component, prop, column.type),
     );
     const contested = left.some(
       (other) => other !== prop && only && fits(component, other, only.type),
@@ -198,7 +225,7 @@ export function setCopyList(
     return {
       ...copy,
       fill: { ...fill, list },
-      height: { mode: 'hug' },
+      height: previous ? copy.height : { mode: 'hug' },
       ...(turned && {
         width: list.direction === 'horizontal' ? across : root.width,
       }),

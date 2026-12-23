@@ -14,13 +14,7 @@ import {
 } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import { Input } from '@texivora/ui/components/input';
-import {
-  Popover,
-  PopoverContent,
-  PopoverHeader,
-  PopoverTitle,
-  PopoverTrigger,
-} from '@texivora/ui/components/popover';
+import { PopoverHeader, PopoverTitle } from '@texivora/ui/components/popover';
 import {
   Select,
   SelectContent,
@@ -33,7 +27,6 @@ import {
   ArrowDown,
   ArrowUp,
   Check,
-  Layers2,
   Plus,
   RotateCcw,
   Trash2,
@@ -45,7 +38,6 @@ import {
   stateChoiceKey,
   stateLabels,
 } from '../../../-utils/state-overrides';
-import { BarButton } from '../bar-button';
 import { loaderIcons } from '../canvas/loader-icons';
 import { groupLabels } from '../override-marker';
 import { StateConditionInput } from './condition';
@@ -134,104 +126,92 @@ export function ElementStatesMenu({ node }: { node: PageNode }) {
   }
 
   return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <BarButton label='States' active={chosen !== undefined}>
-          <Layers2 />
-        </BarButton>
-      </PopoverTrigger>
-      <PopoverContent
-        side='right'
-        align='start'
-        className='max-h-[70vh] w-64 gap-2 overflow-y-auto p-3 text-xs'
-        onCloseAutoFocus={(event) => event.preventDefault()}
-      >
-        <PopoverHeader className='flex-row items-center justify-between'>
-          <PopoverTitle className='text-xs'>States</PopoverTitle>
-          {chosen && (
-            <Button
-              type='button'
-              size='xs'
-              variant='ghost'
-              onClick={() => choose(undefined)}
-            >
-              Follow data
-            </Button>
-          )}
-        </PopoverHeader>
-        <div role='listbox' aria-label='States' className='grid gap-0.5'>
-          {choices.map((choice) => (
-            <Button
-              key={choice.key}
-              type='button'
-              size='xs'
-              variant={chosen === choice.key ? 'secondary' : 'ghost'}
-              role='option'
-              aria-selected={chosen === choice.key}
-              className='w-full cursor-pointer justify-start'
-              onClick={() => choose(choice.key)}
-            >
-              <Check
-                className={cn(
-                  'size-3.5 shrink-0',
-                  chosen !== choice.key && 'invisible',
-                )}
-              />
-              <span className='truncate font-medium'>{choice.label}</span>
-              <span className='ml-auto shrink-0 text-muted-foreground'>
-                {choice.note}
-              </span>
-            </Button>
-          ))}
-        </div>
+    <>
+      <PopoverHeader className='flex-row items-center justify-between'>
+        <PopoverTitle className='text-xs'>States</PopoverTitle>
         {chosen && (
-          <ChosenState
-            node={saved}
-            document={document}
-            chosen={chosen}
-            onChange={commit}
-            onStates={update}
-            onRemoved={() => choose(undefined)}
-          />
+          <Button
+            type='button'
+            size='xs'
+            variant='ghost'
+            onClick={() => choose(undefined)}
+          >
+            Follow data
+          </Button>
         )}
-        <EnclosingStateChanges
+      </PopoverHeader>
+      <div role='listbox' aria-label='States' className='grid gap-0.5'>
+        {choices.map((choice) => (
+          <Button
+            key={choice.key}
+            type='button'
+            size='xs'
+            variant={chosen === choice.key ? 'secondary' : 'ghost'}
+            role='option'
+            aria-selected={chosen === choice.key}
+            className='w-full cursor-pointer justify-start'
+            onClick={() => choose(choice.key)}
+          >
+            <Check
+              className={cn(
+                'size-3.5 shrink-0',
+                chosen !== choice.key && 'invisible',
+              )}
+            />
+            <span className='truncate font-medium'>{choice.label}</span>
+            <span className='ml-auto shrink-0 text-muted-foreground'>
+              {choice.note}
+            </span>
+          </Button>
+        ))}
+      </div>
+      {chosen && (
+        <ChosenState
           node={saved}
           document={document}
+          chosen={chosen}
           onChange={commit}
+          onStates={update}
+          onRemoved={() => choose(undefined)}
         />
-        <Button
-          type='button'
-          size='xs'
-          variant='outline'
-          disabled={states.length >= 16}
-          onClick={() => {
-            const condition = stateConditionFromTree({
-              type: 'value',
-              value: false,
-            });
+      )}
+      <EnclosingStateChanges
+        node={saved}
+        document={document}
+        onChange={commit}
+      />
+      <Button
+        type='button'
+        size='xs'
+        variant='outline'
+        disabled={states.length >= 16}
+        onClick={() => {
+          const condition = stateConditionFromTree({
+            type: 'value',
+            value: false,
+          });
 
-            if (condition.success) {
-              const id = crypto.randomUUID();
+          if (condition.success) {
+            const id = crypto.randomUUID();
 
-              update([
-                ...states,
-                {
-                  id,
-                  kind: 'custom',
-                  name: 'Custom state',
-                  condition: condition.data,
-                },
-              ]);
-              choose(id);
-            }
-          }}
-        >
-          <Plus />
-          Add state…
-        </Button>
-        <ShowIn node={saved} document={document} onChange={commit} />
-      </PopoverContent>
-    </Popover>
+            update([
+              ...states,
+              {
+                id,
+                kind: 'custom',
+                name: 'Custom state',
+                condition: condition.data,
+              },
+            ]);
+            choose(id);
+          }
+        }}
+      >
+        <Plus />
+        Add state…
+      </Button>
+      <ShowIn node={saved} document={document} onChange={commit} />
+    </>
   );
 }
 

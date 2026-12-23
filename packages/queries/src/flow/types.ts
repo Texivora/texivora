@@ -6,10 +6,11 @@ import type { ColumnReference, QueryValue } from '../tree';
  * are `null` are not in the flow.
  */
 
-/** A value a step compares with: written out, or a parameter. */
+/** A value a step compares with: written out, a parameter, or today's date. */
 export type FlowValue =
   | { type: 'value'; value: QueryValue }
-  | { type: 'parameter'; name: string };
+  | { type: 'parameter'; name: string }
+  | { type: 'today' };
 
 /** A column a step reads: a source's, or a summary of the group step. */
 export type FlowReference =

@@ -13,8 +13,8 @@ const renderData = renderProjectPane.forResource('data');
 const dataSearch = z.object({
   ...querySearch.shape,
   queryDock: z.enum(['open', 'full']).optional().catch(undefined),
-  /** Development data, which only owners and designers see; live otherwise. */
-  env: z.enum(['development']).optional().catch(undefined),
+  /** Live data, for owners and designers, who see development data otherwise. */
+  env: z.enum(['live']).optional().catch(undefined),
   /** The item open in its form, or `new` while one is being added. */
   item: z.string().max(100).optional().catch(undefined),
   /** The collection dialog: a new collection, or the shown one's fields. */

@@ -4,6 +4,7 @@ import { Button } from '@texivora/ui/components/button';
 import { Plus, Table2 } from 'lucide-react';
 import { use } from 'react';
 import { collectionsQueryOptions, freshView } from '../../-utils/collections';
+import { collectionDragType } from '../editor/canvas/content-drop';
 import {
   ExplorerGroup,
   ExplorerGroupContent,
@@ -82,6 +83,13 @@ export function BackendNavigation({
               params={{ projectId, collectionId: collection.id }}
               search={{ ...freshView, env }}
               activeProps={{ className: 'bg-accent' }}
+              draggable={canCreate}
+              onDragStart={(event) => {
+                if (canCreate) {
+                  event.dataTransfer.setData(collectionDragType, collection.id);
+                  event.dataTransfer.effectAllowed = 'copy';
+                }
+              }}
             >
               <Table2 className='size-3.5 shrink-0' />
               <span className='truncate'>{collection.name}</span>

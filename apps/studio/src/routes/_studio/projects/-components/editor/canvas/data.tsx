@@ -37,11 +37,14 @@ import {
   variableInputs,
   variableSql,
 } from '../../../-utils/variables';
+import { PreviewWindowContext } from './window';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
 /** The most rows of a list the canvas draws, and of one inside another. */
 const rowLimits = [12, 6];
+/** The same in Preview, enough to fill a tall frame and scroll it. */
+const previewRowLimits = [100, 24];
 
 type CanvasData = {
   /** The page the canvas draws. */
@@ -54,6 +57,9 @@ type CanvasData = {
   preview: StatePreview | undefined;
   /** Whether elements show their own values instead of data. */
   placeholders: boolean;
+  /** Whether the canvas is edited, not previewed. */
+  editing: boolean;
+  collapsedLists?: readonly string[] | undefined;
 };
 
 /** The row each list an element is drawn in shows, by its variable's ID. */
@@ -66,6 +72,7 @@ const CanvasDataContext = createContext<CanvasData>({
   states: new Map(),
   preview: undefined,
   placeholders: false,
+  editing: false,
 });
 const CanvasRowsContext = createContext<CanvasRows>({});
 /** How many lists an element is drawn in, counting one inside itself. */
@@ -109,10 +116,12 @@ export function CanvasDataProvider({
   document,
   children,
   page,
+  editing,
 }: {
   document: PageDocument;
   children: ReactNode;
   page?: ScopedPage | undefined;
+  editing: boolean;
 }) {
   const { projectId } = projectRoute.useParams();
   const search = useSearch({ strict: false });
@@ -295,8 +304,18 @@ export function CanvasDataProvider({
       states,
       preview,
       placeholders: search.placeholders === true,
+      editing,
+      collapsedLists: editing ? search.collapsedLists : undefined,
     }),
-    [document, data, states, preview, search.placeholders],
+    [
+      document,
+      data,
+      states,
+      preview,
+      search.placeholders,
+      search.collapsedLists,
+      editing,
+    ],
   );
   const resolved = useMemo(() => pageStates(value, {}), [value]);
 
@@ -418,21 +437,22 @@ export function useShownNode(node: PageNode): PageNode {
 }
 
 /**
- * How many rows of a list the canvas draws: up to 12, fewer in a
- * list inside another, and one deeper than that, so lists of lists stay
- * quick to draw. At least one, which shows the design itself.
+ * How many rows of a list the canvas draws: up to 12, or 100 in Preview,
+ * fewer in a list inside another, and one deeper than that, so lists of lists
+ * stay quick to draw. At least one, which shows the design itself.
  */
-export function useListRows(variable: string | undefined) {
+export function useListRows(variable: string | undefined, nodeId: string) {
   const data = use(CanvasDataContext);
   const depth = use(CanvasDepthContext);
+  const limits = use(PreviewWindowContext) ? previewRowLimits : rowLimits;
 
-  if (!variable || data.placeholders) {
+  if (!variable || data.placeholders || data.collapsedLists?.includes(nodeId)) {
     return 1;
   }
 
   const rows = data.variables.get(variable)?.rows.length ?? 1;
 
-  return Math.max(1, Math.min(rows, rowLimits[depth] ?? 1));
+  return Math.max(1, Math.min(rows, limits[depth] ?? 1));
 }
 
 /**
@@ -448,10 +468,18 @@ export function useLinkedValue(link: ValueLink) {
 
   return {
     column,
-    text: data.placeholders
-      ? undefined
-      : linkedText(link, readRows(data, rows)),
+    text: linkedText(link, readRows(data, rows)),
   };
+}
+
+/** Whether the current element is already inside a repeated design. */
+export function useInsideList() {
+  return use(CanvasDepthContext) > 0;
+}
+
+/** Whether the canvas is edited, inside copies and repeated rows too. */
+export function useCanvasEditing() {
+  return use(CanvasDataContext).editing;
 }
 
 /** Whether the canvas shows elements' own content instead of their data. */

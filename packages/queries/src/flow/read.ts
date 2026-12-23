@@ -58,7 +58,11 @@ function flatten(
 }
 
 function isValue(expression: Expression) {
-  return expression.type === 'value' || expression.type === 'parameter';
+  return (
+    expression.type === 'value' ||
+    expression.type === 'parameter' ||
+    (expression.type === 'current' && expression.value === 'date')
+  );
 }
 
 function readValue(expression: Expression): FlowValue {
@@ -68,6 +72,10 @@ function readValue(expression: Expression): FlowValue {
 
   if (expression.type === 'parameter') {
     return { type: 'parameter', name: expression.name };
+  }
+
+  if (expression.type === 'current' && expression.value === 'date') {
+    return { type: 'today' };
   }
 
   return fail();

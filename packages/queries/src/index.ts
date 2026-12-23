@@ -43,6 +43,13 @@ export {
   removeSummary,
   startFlow,
 } from './flow/edit';
+export {
+  filterList,
+  isListFlow,
+  limitList,
+  listLimit,
+  sortList,
+} from './flow/list';
 export { flowOf } from './flow/read';
 export { flowSql, stepSql } from './flow/sql';
 export {

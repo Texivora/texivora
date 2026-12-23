@@ -1,8 +1,12 @@
 import {
   applyProps,
   type CopyNode,
+  filledValues,
+  isPropLink,
   type LoaderIcon,
   nodeLoader,
+  nodeTemplate,
+  nodeVariables,
   type PageDocument,
   type PageNode,
   repeatedVariable,
@@ -10,6 +14,8 @@ import {
 import {
   actionHref,
   childrenStyle,
+  fillWindowChildrenStyle,
+  fillWindowStyle,
   nodeStyle,
   sectionAnchors,
   shapePaint,
@@ -17,17 +23,21 @@ import {
 } from '@texivora/page-renderer';
 import { Button } from '@texivora/ui/components/button';
 import { cn } from '@texivora/ui/lib/utils';
-import { type CSSProperties, useMemo } from 'react';
+import { Database } from 'lucide-react';
+import { type CSSProperties, type MouseEvent, use, useMemo } from 'react';
 import { useComponents } from '../../../-hooks/components';
 import type { CanvasTool } from '../../../-utils/layers';
 import { clickTarget } from '../../../-utils/shapes';
+import { CopyDesignContext } from '../components/copy-design';
 import { useComponentDesign } from '../components/design';
 import { useExpandedPage } from './copies';
 import {
   CanvasLoading,
   CanvasRow,
+  useCanvasEditing,
   useElementState,
   useInLoading,
+  useInsideList,
   useListRows,
   usePlaceholders,
   useShownNode,
@@ -39,9 +49,12 @@ import { CanvasImage } from './image';
 import { LinkedWords } from './linked-words';
 import { loaderIcons } from './loader-icons';
 import { RotateHandle } from './rotate-handle';
+import { CanvasScaleContext } from './scale';
 import { SpacingOverlay } from './spacing-overlay';
 import { TextEditor } from './text-editor';
 import { useCanvasTheme } from './theme';
+import { useTokenViews } from './token-view';
+import { PreviewWindowContext } from './window';
 
 type CanvasElementProps = {
   node: PageNode;
@@ -80,27 +93,53 @@ export function CanvasElement(props: CanvasElementProps) {
 
 /**
  * A copy of a component: its main design with the copy's prop values, at
- * the copy's size and place. Its contents are drawn, not edited, here; the
- * main design is edited on its own.
+ * the copy's size and place. Double-clicking it selects the element under
+ * the pointer, which opens the copy's contents for editing.
  */
 function CanvasCopy(props: CanvasElementProps & { node: CopyNode }) {
   const { document: components } = useComponents();
-  const missing = !components.components.some(
+  const drafts = use(CopyDesignContext)?.drafts;
+  const saved = components.components.find(
     (item) => item.id === props.node.component,
   );
+  const component = (saved && drafts?.[saved.id]?.current) ?? saved;
   // Every copy in the page drawn as its design, copies inside designs too.
   const expanded = useExpandedPage(props.model);
   const box =
     expanded.nodes.find((node) => node.id === props.node.id) ?? props.node;
 
+  /** The topmost element of the design under the pointer. */
+  function elementAt(event: MouseEvent<HTMLElement>) {
+    const own = new Set(
+      component?.design.nodes.map((node) => `${props.node.id}-${node.id}`),
+    );
+
+    return [
+      ...event.currentTarget.querySelectorAll<HTMLElement>(
+        '[data-prop-target]',
+      ),
+    ].findLast((element) => {
+      const bounds = element.getBoundingClientRect();
+
+      return (
+        own.has(element.dataset.propTarget!) &&
+        event.clientX >= bounds.left &&
+        event.clientX <= bounds.right &&
+        event.clientY >= bounds.top &&
+        event.clientY <= bounds.bottom
+      );
+    })?.dataset.propTarget;
+  }
+
   return (
     <CanvasShape
       {...props}
+      elementAt={elementAt}
       model={expanded}
       node={box}
       interaction={{ node: props.node, model: props.model }}
       sealed
-      missing={missing}
+      missing={!saved}
     />
   );
 }
@@ -108,6 +147,7 @@ function CanvasCopy(props: CanvasElementProps & { node: CopyNode }) {
 function CanvasShape({
   sealed = false,
   missing = false,
+  elementAt,
   interaction,
   ...props
 }: CanvasElementProps & {
@@ -115,6 +155,8 @@ function CanvasShape({
   sealed?: boolean;
   /** A copy of a component the project no longer has. */
   missing?: boolean;
+  /** What double-clicking a copy selects inside it. */
+  elementAt?: (event: MouseEvent<HTMLElement>) => string | undefined;
   /** Editing always uses the stored copy, never its expanded design. */
   interaction?: { node: PageNode; model: PageDocument };
 }) {
@@ -126,14 +168,9 @@ function CanvasShape({
   const linked = useShownNode(stated);
   const shown = design
     ? applyProps(
-        { design: { ...model, nodes: [linked] } },
+        { design: { ...model, nodes: [linked] }, props: design.props },
         new Map(
-          design.props.map((prop) => [
-            prop.id,
-            Object.hasOwn(design.testValues, prop.id)
-              ? design.testValues[prop.id]!
-              : prop.default,
-          ]),
+          design.props.map((prop) => [prop.id, prop.sample ?? prop.default]),
         ),
       ).nodes[0]!
     : linked;
@@ -147,10 +184,14 @@ function CanvasShape({
   const text =
     shown.type === 'rectangle' || shown.type === 'text' ? shown.text : '';
   const list = repeatedVariable(node);
-  // In its Empty state, designed or not, a list shows its design once,
-  // without a row's values, as when its query returns none.
-  const emptied = list !== undefined && state?.kind === 'empty';
-  const rows = useListRows(emptied ? undefined : list);
+  // A fallback design shows once without a row's values, even when
+  // previewing it with development items.
+  const fallback =
+    list !== undefined &&
+    (state?.kind === 'empty' ||
+      (state?.designed &&
+        (state.kind === 'loading' || state.kind === 'error')));
+  const rows = useListRows(fallback ? undefined : list, node.id);
   const copy = props.copy === true;
   const { sourceRef, targetRef, dragging, over, line } = useElementDrag({
     ...props,
@@ -163,6 +204,16 @@ function CanvasShape({
       clickTarget(model, node.id, props.selectedIds) === node.id,
   });
   const isRoot = node.parentId === null;
+  const scale = use(CanvasScaleContext);
+  const previewed = use(PreviewWindowContext);
+  const fills = isRoot && previewed;
+  const insideList = useInsideList();
+  const dynamic =
+    !preview &&
+    !copy &&
+    !isRoot &&
+    nodeVariables(interaction?.node ?? node).length > 0 &&
+    (interaction?.node.type === 'component' || list || !insideList);
   const children = model.nodes.filter((item) => item.parentId === node.id);
   const following = preview && props.interactive !== false;
   const box = draft?.id === node.id && !draft.creating ? draft.box : null;
@@ -174,13 +225,6 @@ function CanvasShape({
   // only the combined outline is there to select.
   const entered =
     part && clickTarget(model, node.id, props.selectedIds) === node.id;
-  const style: CSSProperties = {
-    ...nodeStyle(model, stated, { box, theme }),
-    ...(part && { background: 'transparent', border: 'none', opacity: 1 }),
-    // Hidden in this size class or state: it takes no space, as on the
-    // published page.
-    ...(shown.hidden && { display: 'none' }),
-  };
   const outline = useMemo(
     () => (combined && !part ? shapePath(model, node.id, theme) : ''),
     [combined, part, model, node.id, theme],
@@ -191,23 +235,60 @@ function CanvasShape({
     (props.selectedIds.includes(node.id) ||
       (props.selectedIds.length === 0 && selectedId === node.id));
   const placeholders = usePlaceholders();
+  const editing = useCanvasEditing();
+  const { viewOf } = useTokenViews();
   // Chosen on its own, a text shows its linked values as chips to set up. A
-  // copy's come from its fill, which is set in its action bar.
+  // copy's come from its fill, which is set in its action bar, and so do
+  // those of the texts inside it.
   const chips =
     !sealed &&
     selected &&
     !copy &&
     !skeleton &&
-    !placeholders &&
     props.selectedIds.length === 1 &&
     props.onChange !== undefined &&
     (node.type === 'text' || node.type === 'rectangle') &&
     node.links?.text !== undefined;
+  const template = nodeTemplate(node);
+  // Inside copies, props come with the copy's values.
+  const drawn =
+    filledValues(shown)?.text ??
+    template?.map((part) =>
+      isPropLink(part) ? { prop: part.prop, name: 'Missing prop' } : part,
+    );
+  const hasProps = drawn?.some(
+    (part) => typeof part === 'object' && 'prop' in part,
+  );
+  const named = drawn?.some(
+    (part) => typeof part === 'object' && viewOf(part) === 'name',
+  );
+  // A text whose one value is an image shows it, until its name is asked for.
+  const pictured =
+    node.type === 'text' && shown.type === 'image' && !named
+      ? shown
+      : undefined;
+  const style: CSSProperties = {
+    ...nodeStyle(model, pictured ?? stated, { box, theme }),
+    ...(fills &&
+      fillWindowStyle(model, stated, { height: `${fills.height}px`, theme })),
+    ...(part && { background: 'transparent', border: 'none', opacity: 1 }),
+    // Hidden in this size class or state: it takes no space, as on the
+    // published page.
+    ...(shown.hidden && { display: 'none' }),
+  };
+  // Props always show as props. Linked values are words until their text is
+  // selected or one shows its name; the Placeholders view has the element's
+  // own words instead.
   const words =
-    chips &&
-    props.onChange &&
-    (node.type === 'text' || node.type === 'rectangle') ? (
-      <LinkedWords node={node} onChange={props.onChange} />
+    editing &&
+    drawn &&
+    (node.type === 'text' || node.type === 'rectangle') &&
+    (hasProps || (!placeholders && (chips || named))) ? (
+      <LinkedWords
+        node={node}
+        drawn={drawn}
+        onChange={chips ? props.onChange : undefined}
+      />
     ) : (
       text
     );
@@ -239,10 +320,11 @@ function CanvasShape({
     <div
       ref={copy ? undefined : sourceRef}
       data-element-id={copy ? undefined : node.id}
+      data-prop-target={node.id}
       data-row-copy={copy ? '' : undefined}
       inert={copy && props.interactive === false}
       data-hidden-part={hiddenPart ? '' : undefined}
-      data-element-type={sealed ? 'component' : node.type}
+      data-element-type={sealed ? 'component' : pictured ? 'image' : node.type}
       data-element-state={state && state.id !== 'ready' ? state.id : undefined}
       data-element-group={
         node.type === 'rectangle' && node.isGroup ? true : undefined
@@ -268,6 +350,15 @@ function CanvasShape({
           );
         }
       }}
+      onDoubleClick={(event) => {
+        const inner =
+          !preview && tool === 'select' ? elementAt?.(event) : undefined;
+
+        if (inner) {
+          event.stopPropagation();
+          onSelect(inner);
+        }
+      }}
       onKeyDown={(event) => {
         if (
           !preview &&
@@ -282,7 +373,10 @@ function CanvasShape({
       className={cn(
         'box-border',
         isRoot
-          ? 'bg-background shadow-sm'
+          ? fills
+            ? // What published pages start from, whatever Studio's theme is.
+              'bg-white font-[ui-sans-serif,system-ui,sans-serif] text-base leading-[normal] text-slate-900'
+            : 'bg-background shadow-sm'
           : node.type === 'text' || node.type === 'image' || combined || part
             ? 'bg-transparent'
             : 'bg-slate-200',
@@ -301,6 +395,15 @@ function CanvasShape({
           (shown.action ? 'pointer-events-auto' : 'pointer-events-none'),
       )}
     >
+      {dynamic && !hiddenPart && (
+        <span
+          className='pointer-events-none absolute top-0 left-0 z-10 flex -translate-y-full items-center gap-1 rounded-t bg-primary px-1.5 py-0.5 text-xs leading-tight whitespace-nowrap text-primary-foreground'
+          style={{ zoom: 1 / scale }}
+        >
+          <Database aria-hidden className='size-3' />
+          {list ? 'Repeating data' : 'Dynamic data'}
+        </span>
+      )}
       {/* Painted beneath children so the deepest action under the pointer wins. */}
       {following &&
         shown.action &&
@@ -361,18 +464,28 @@ function CanvasShape({
         <div
           ref={copy || sealed ? undefined : targetRef}
           data-node-children={copy || sealed ? undefined : node.id}
+          data-prop-content=''
+          tabIndex={
+            preview && stated.type === 'rectangle' && stated.layout.scroll
+              ? 0
+              : undefined
+          }
           className={cn(
-            following && 'pointer-events-none',
+            following && !node.layout.scroll && 'pointer-events-none',
+            following && node.layout.scroll && 'pointer-events-auto',
             // An empty list without a design shows its template row dimmed.
             empty && 'opacity-50',
             indicator && 'invisible',
           )}
-          style={childrenStyle(
-            stated.type === 'rectangle' ? stated : node,
-            theme,
-          )}
+          style={{
+            ...childrenStyle(
+              stated.type === 'rectangle' ? stated : node,
+              theme,
+            ),
+            ...(fills && fillWindowChildrenStyle),
+          }}
         >
-          {(text || chips) && (
+          {(text || chips || hasProps) && (
             <span className='pointer-events-none whitespace-pre-wrap'>
               {skeleton ? <SkeletonText /> : words}
             </span>
@@ -384,7 +497,7 @@ function CanvasShape({
                     // biome-ignore lint/suspicious/noArrayIndexKey: rows are drawn in order.
                     key={row}
                     variable={list}
-                    index={emptied ? -1 : row}
+                    index={fallback ? -1 : row}
                   >
                     {children.map((child) => (
                       <CanvasElement
@@ -447,6 +560,8 @@ function CanvasShape({
         />
       ) : node.type === 'text' && skeleton ? (
         <SkeletonText hidden={indicator !== undefined} />
+      ) : pictured ? (
+        <CanvasImage node={pictured} />
       ) : (
         node.type === 'text' &&
         (node.variant === 'heading' ? (

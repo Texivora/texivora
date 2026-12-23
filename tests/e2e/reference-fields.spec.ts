@@ -1,5 +1,6 @@
 import { expect, type Page, test } from '@playwright/test';
 import {
+  chooseDataEnvironment,
   createAccount,
   createApplication,
   createWorkspace,
@@ -35,6 +36,8 @@ test('a post points at a team member, who cannot be deleted while it does', asyn
 
   const team = await newCollection(page, 'Team members');
   await team.getByRole('button', { name: 'Create collection' }).click();
+  await expect(team).toHaveCount(0);
+  await chooseDataEnvironment(page, 'Live');
   const members = page.getByRole('region', { name: 'Team members' });
   await members.getByRole('link', { name: 'New item' }).click();
   const member = page.getByRole('complementary', {

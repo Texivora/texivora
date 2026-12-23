@@ -121,6 +121,20 @@ describe('page renderer', () => {
     expect(cta).toBeGreaterThan(card);
   });
 
+  it('renders a bounded scrolling frame with a keyboard focus target', () => {
+    const document = landingPage();
+    document.nodes = document.nodes.map((node) =>
+      node.id === 'card' && node.type === 'rectangle'
+        ? { ...node, layout: { ...node.layout, scroll: true } }
+        : node,
+    );
+    const { html, css } = renderPage(document);
+
+    expect(html).toContain('tabindex="0"');
+    expect(css).toContain('overflow-y:auto');
+    expect(css).toContain('overscroll-behavior-y:contain');
+  });
+
   it('anchors sections once and drops page links without a destination', () => {
     const document = landingPage();
     document.nodes.push({ ...document.nodes[4]!, id: 'footer-copy' });

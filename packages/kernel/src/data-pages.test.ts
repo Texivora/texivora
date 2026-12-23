@@ -55,7 +55,10 @@ const card: Component = {
         layout: emptyLayout,
         ...hug,
       },
-      { ...text('title', 'card', 'Placeholder'), bind: { text: 'title' } },
+      {
+        ...text('title', 'card', 'Placeholder'),
+        links: { text: [{ prop: 'title' }] },
+      } as PageNode,
       { ...text('badge', 'card', 'New'), bind: { visible: 'new' } },
       {
         ...text('jump', 'card', 'Up'),
@@ -169,6 +172,41 @@ describe('pages drawn with data', () => {
     expect(currentPageDocument.safeParse(drawn.document).success).toBe(true);
   });
 
+  it('opens the link of each row from a button in a list', () => {
+    const document = page(
+      {
+        id: 'posts',
+        parentId: 'root',
+        type: 'rectangle',
+        text: '',
+        layout: emptyLayout,
+        ...hug,
+        list: { variable: posts },
+      },
+      {
+        id: 'button',
+        parentId: 'posts',
+        type: 'rectangle',
+        text: 'Read',
+        layout: emptyLayout,
+        ...hug,
+        links: { action: { variable: posts, column: 'title' } },
+      },
+    );
+    const drawn = dataPage(
+      document,
+      rows(['https://example.com/one', true], ['not a link', false]),
+    );
+    const buttons = drawn.document.nodes.filter(
+      (node) => node.type === 'rectangle' && node.text === 'Read',
+    );
+
+    expect(buttons.map((node) => node.action)).toEqual([
+      { type: 'openUrl', url: 'https://example.com/one' },
+      undefined,
+    ]);
+  });
+
   it('keeps links to a section inside their own row', () => {
     const { document } = dataPage(cards(), rows(['One', true], ['Two', true]));
     const titles = document.nodes.filter(
@@ -193,6 +231,42 @@ describe('pages drawn with data', () => {
     expect(words(drawn.document)).toContain('After');
     expect(words(drawn.document).length).toBeGreaterThan(1);
   });
+
+  it.each([
+    ['empty', 'ready', 'list'],
+    ['empty', 'ready', 'one'],
+    ['loading', 'loading', 'list'],
+    ['error', 'error', 'list'],
+  ] as const)(
+    'shows the %s design of a collection list with %s %s data',
+    (kind, status, shape) => {
+      const document = page(
+        {
+          id: 'posts',
+          parentId: 'root',
+          type: 'rectangle',
+          text: '',
+          layout: emptyLayout,
+          ...hug,
+          list: { variable: posts },
+          states: [{ id: 'fallback', kind, name: 'Fallback' }],
+        },
+        {
+          ...text('message', 'posts', 'List fallback'),
+          showIn: { owner: 'posts', states: ['fallback'] },
+        },
+      );
+      const data = rows();
+      const empty = data.get(posts)!;
+
+      data.set(posts, { ...empty, status, shape });
+
+      const drawn = dataPage(document, data);
+
+      expect(drawn.states.active.get('posts')?.id).toBe('fallback');
+      expect(words(drawn.document)).toEqual(['List fallback']);
+    },
+  );
 
   it('shows no words of the design for a row that does not exist', () => {
     const document = page({

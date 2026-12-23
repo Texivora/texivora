@@ -6,6 +6,7 @@ import {
 import { describe, expect, it } from 'vite-plus/test';
 import {
   previewDocument,
+  previewWindow,
   sizedCopies,
 } from '../src/routes/_studio/projects/-utils/size-preview';
 
@@ -38,6 +39,24 @@ function node(document: PageDocument, id: string) {
 }
 
 describe('size class preview', () => {
+  it('shows Desktop as wide as its pane, and scales what does not fit', () => {
+    expect(previewWindow('expanded', { width: 1600, height: 900 })).toEqual({
+      width: 1600,
+      height: 900,
+      scale: 1,
+    });
+    expect(previewWindow('expanded', { width: 512, height: 400 })).toEqual({
+      width: 1024,
+      height: 800,
+      scale: 0.5,
+    });
+    expect(previewWindow('compact', { width: 1600, height: 900 })).toEqual({
+      width: 393,
+      height: 900,
+      scale: 1,
+    });
+  });
+
   it('leaves the base class as designed', () => {
     const page = adaptedPage();
 

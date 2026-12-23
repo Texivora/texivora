@@ -1,9 +1,15 @@
 import { z } from 'zod';
-import type { ValueLink } from './page-links';
+import {
+  isPropLink,
+  type PropLink,
+  type TextTemplate,
+  type ValueLink,
+} from './page-links';
 import {
   type ComponentFill,
   type CopyNode,
   emptyLayout,
+  type FilledPart,
   type FilledValues,
   filledValues,
   type LinkValue,
@@ -14,7 +20,9 @@ import {
   pageDocument,
   pageDocumentVersion,
   propId,
+  propValue,
 } from './pages';
+import { formatValue } from './value-format';
 
 /**
  * A project's components: reusable designs that pages place copies of. Each
@@ -52,17 +60,30 @@ export const componentScope = z
   .object({ apps: z.array(z.uuid()).min(1).max(50) })
   .strict();
 
+/** A value that stands in for a prop while designing; never published. */
+const propSample = propValue.optional();
+
 /**
  * A value each copy gives the component: text, a link that an image draws
  * or an action opens, or whether part of the design shows.
  */
-export const componentProp = z.discriminatedUnion('kind', [
+export const componentProp = z.union([
+  z
+    .object({
+      id: propId,
+      name: componentName,
+      kind: z.undefined().optional(),
+      default: propValue.nullable(),
+      sample: propSample,
+    })
+    .strict(),
   z
     .object({
       id: propId,
       name: componentName,
       kind: z.literal('text'),
       default: z.string().max(2000),
+      sample: propSample,
     })
     .strict(),
   z
@@ -71,6 +92,7 @@ export const componentProp = z.discriminatedUnion('kind', [
       name: componentName,
       kind: z.literal('link'),
       default: linkValue.nullable(),
+      sample: propSample,
     })
     .strict(),
   z
@@ -79,6 +101,7 @@ export const componentProp = z.discriminatedUnion('kind', [
       name: componentName,
       kind: z.literal('visibility'),
       default: z.boolean(),
+      sample: propSample,
     })
     .strict(),
 ]);
@@ -98,6 +121,18 @@ export type Component = z.infer<typeof component>;
 export type ComponentProp = z.infer<typeof componentProp>;
 export type ComponentScope = z.infer<typeof componentScope>;
 
+/** An element's words, linked values and props, when it has more than words. */
+export function nodeTemplate(node: PageNode): TextTemplate | undefined {
+  return node.type === 'text' || node.type === 'rectangle'
+    ? node.links?.text
+    : undefined;
+}
+
+/** The props an element's text shows. */
+export function textProps(node: PageNode): PropLink[] {
+  return (nodeTemplate(node) ?? []).filter(isPropLink);
+}
+
 /** What is wrong with a component's bindings, if anything. */
 function bindingIssue(item: Component) {
   const props = new Map(item.props.map((prop) => [prop.id, prop]));
@@ -114,25 +149,30 @@ function bindingIssue(item: Component) {
   }
 
   for (const node of item.design.nodes) {
-    const { text, link, visible } = node.bind ?? {};
+    const { link, visible } = node.bind ?? {};
+    const texts = textProps(node);
 
-    if (
-      text !== undefined &&
-      (props.get(text)?.kind !== 'text' ||
-        (node.type !== 'text' && node.type !== 'rectangle'))
-    ) {
-      return `Text in ${item.name} must come from a text prop.`;
+    function accepts(id: string, kind: 'text' | 'link' | 'visibility') {
+      const prop = props.get(id);
+
+      return (
+        prop !== undefined && (prop.kind === undefined || prop.kind === kind)
+      );
     }
 
-    if (link !== undefined && props.get(link)?.kind !== 'link') {
-      return `Images and actions in ${item.name} must come from a link prop.`;
+    if (texts.some(({ prop }) => !accepts(prop, 'text'))) {
+      return `Text in ${item.name} must use a valid prop for the text placement.`;
+    }
+
+    if (link !== undefined && !accepts(link, 'link')) {
+      return `Images and actions in ${item.name} must use a valid prop for the link placement.`;
     }
 
     if (
       visible !== undefined &&
-      (props.get(visible)?.kind !== 'visibility' || node.parentId === null)
+      (!accepts(visible, 'visibility') || node.parentId === null)
     ) {
-      return `Showing part of ${item.name} must come from a show or hide prop.`;
+      return `Visibility in ${item.name} must use a valid prop for that placement.`;
     }
   }
 
@@ -314,27 +354,131 @@ function isLink(value: PropValue | null | undefined): value is LinkValue {
   return typeof value === 'object' && value !== null;
 }
 
+/** Joins neighbouring words and drops empty ones. */
+function joinedWords<Part extends object>(parts: (string | Part)[]) {
+  const joined: (string | Part)[] = [];
+
+  for (const part of parts) {
+    const last = joined.at(-1);
+
+    if (typeof part === 'string' && typeof last === 'string') {
+      joined[joined.length - 1] = `${last}${part}`;
+    } else if (part !== '') {
+      joined.push(part);
+    }
+  }
+
+  return joined;
+}
+
 /**
- * A component's main design with a copy's prop values: bound texts read
- * the values, bound images and actions use the links, and bound elements
- * show or hide.
+ * A text with its props' values in place: words the copy gives, or the
+ * column that fills the prop. A prop on its own without a value leaves the
+ * element's own words; within a text it leaves nothing.
+ */
+function withPropText(
+  node: PageNode,
+  item: Pick<Component, 'design'> & Partial<Pick<Component, 'props'>>,
+  values: ReadonlyMap<string, PropValue | null>,
+  fill?: ComponentFill,
+): PageNode {
+  const template = nodeTemplate(node);
+
+  if (!template?.some(isPropLink) || !('text' in node)) {
+    return node;
+  }
+
+  const props = new Map(item.props?.map((prop) => [prop.id, prop]));
+  const { text, links } = node;
+  const { text: _, ...others } = links ?? {};
+
+  /** What the copy itself gives a prop. */
+  function wordsOf({ prop, display }: PropLink) {
+    const value = values.get(prop);
+
+    if (typeof value === 'string' || typeof value === 'boolean') {
+      return formatValue(String(value), 'text', display);
+    }
+
+    return template!.length === 1 ? text : formatValue(null, 'text', display);
+  }
+
+  function columnOf({ prop, display }: PropLink): ValueLink | undefined {
+    const column = fill?.props[prop];
+
+    return (
+      column && {
+        variable: fill.variable,
+        ...column,
+        ...((display || column.display) && {
+          display: { ...display, ...column.display },
+        }),
+      }
+    );
+  }
+
+  const parts = joinedWords(
+    template.map((part) =>
+      isPropLink(part) ? (columnOf(part) ?? wordsOf(part)) : part,
+    ),
+  );
+  const drawn = template.map((part): FilledPart => {
+    if (!isPropLink(part)) {
+      return part;
+    }
+
+    const prop = props.get(part.prop);
+    const value = columnOf(part) ?? wordsOf(part);
+
+    return {
+      prop: part.prop,
+      name: prop?.name ?? 'Missing prop',
+      ...(value !== '' && { value }),
+      ...(typeof prop?.sample === 'string' && {
+        sample: formatValue(prop.sample, 'text', part.display),
+      }),
+    };
+  });
+  const linked = parts.some((part) => typeof part !== 'string');
+  const kept = {
+    ...others,
+    ...(linked && { text: parts as TextTemplate }),
+  };
+  const { links: __, ...rest } = node;
+
+  return withFilled(
+    {
+      ...rest,
+      text: template
+        .map((part) =>
+          isPropLink(part)
+            ? wordsOf(part)
+            : typeof part === 'string'
+              ? part
+              : '',
+        )
+        .join(''),
+      ...(Object.keys(kept).length > 0 && { links: kept }),
+    } as PageNode,
+    { text: drawn },
+  );
+}
+
+/**
+ * A component's main design with a copy's prop values: texts read the
+ * values, bound images and actions use the links, and bound elements show or
+ * hide. Props that `fill` maps are left to their columns.
  */
 export function applyProps(
-  item: Pick<Component, 'design'>,
+  item: Pick<Component, 'design'> & Partial<Pick<Component, 'props'>>,
   values: ReadonlyMap<string, PropValue | null>,
+  fill?: ComponentFill,
 ): PageDocument {
   return {
     ...item.design,
     nodes: item.design.nodes.map((node) => {
-      const { text, link, visible } = node.bind ?? {};
-      let next = node;
-
-      if (text !== undefined && 'text' in next) {
-        const value = values.get(text);
-        const { links: _, ...rest } = next;
-
-        next = { ...rest, text: typeof value === 'string' ? value : '' };
-      }
+      const { link, visible } = node.bind ?? {};
+      let next = withPropText(node, item, values, fill);
 
       if (link !== undefined) {
         const value = values.get(link);
@@ -362,9 +506,8 @@ export function applyProps(
 }
 
 /**
- * A main design with the props a fill maps read from their columns: texts
- * and images as linked values, and where elements go and whether they show
- * as filled values.
+ * A main design with the images, links and visibility a fill maps read from
+ * their columns, as linked and filled values.
  */
 function linkProps(design: PageDocument, fill: ComponentFill): PageDocument {
   function columnOf(prop: string | undefined): ValueLink | undefined {
@@ -376,14 +519,9 @@ function linkProps(design: PageDocument, fill: ComponentFill): PageDocument {
   return {
     ...design,
     nodes: design.nodes.map((node) => {
-      const text = columnOf(node.bind?.text);
       const link = columnOf(node.bind?.link);
       const visible = columnOf(node.bind?.visible);
       let next = node;
-
-      if (text && 'text' in next) {
-        next = { ...next, links: { text: [text] } };
-      }
 
       if (link && next.type === 'image') {
         next = { ...next, links: { ...next.links, image: link } };
@@ -459,6 +597,7 @@ function listBox(
       gap: list.gap,
       align: list.direction === 'vertical' ? 'stretch' : 'start',
       wrap: list.direction === 'horizontal',
+      ...(list.scroll && { scroll: true }),
     },
   };
 }
@@ -472,7 +611,7 @@ export function expandCopy(
   copy: CopyNode,
   item: Component,
 ): { box: PageNode; nodes: PageNode[] } {
-  const own = applyProps(item, copyValues(item, copy));
+  const own = applyProps(item, copyValues(item, copy), copy.fill);
   const design = copy.fill ? linkProps(own, copy.fill) : own;
   const list = copy.fill?.list;
   const root = design.nodes.find((node) => node.parentId === null)!;

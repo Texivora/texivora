@@ -1,8 +1,9 @@
 import { getRouteApi, useParams } from '@tanstack/react-router';
 import type { PageDocument } from '@texivora/kernel';
-import { useMemo } from 'react';
+import { use, useMemo } from 'react';
 import { useComponents } from '../../../-hooks/components';
 import { sizedCopies } from '../../../-utils/size-preview';
+import { CopyDesignContext } from '../components/copy-design';
 import { useSizePreview } from './size';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
@@ -16,9 +17,18 @@ export function useExpandedPage(document: PageDocument) {
   const { partId } = useParams({ strict: false });
   const { size, base } = useSizePreview(projectId, partId ?? '');
   const { document: components } = useComponents();
+  const drafts = use(CopyDesignContext)?.drafts;
 
   return useMemo(
-    () => sizedCopies(document, components.components, size, base),
-    [document, components, size, base],
+    () =>
+      sizedCopies(
+        document,
+        components.components.map(
+          (saved) => drafts?.[saved.id]?.current ?? saved,
+        ),
+        size,
+        base,
+      ),
+    [document, components, drafts, size, base],
   );
 }

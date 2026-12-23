@@ -8,6 +8,7 @@ import type { QueryColumn } from '@texivora/queries';
 import { expect, it } from 'vite-plus/test';
 import {
   fillCopy,
+  fittingColumns,
   matchedColumns,
   setCopyList,
   setFilledProp,
@@ -154,4 +155,36 @@ it('fills one copy from a single row at its own size', () => {
   const own = setFilledProp(filled, 'copy', 'title', undefined);
 
   expect(own.nodes[1]).not.toHaveProperty('fill.props.title');
+});
+
+it('offers image fields to a prop that a text shows alone', () => {
+  const photo = { id: 'photo', name: 'Cover', default: null };
+  const placed: PageNode = {
+    ...size,
+    id: 'placed',
+    parentId: 'root',
+    type: 'text',
+    text: '',
+    variant: 'paragraph',
+    links: { text: [{ prop: 'photo' }] },
+  };
+  const design = { ...createPageDocument(), nodes: [root, placed] };
+  const names = (from: typeof design) =>
+    fittingColumns({ design: from }, photo, columns).map((item) => item.name);
+
+  expect(names(design)).toContain('Cover');
+  expect(matchedColumns({ design, props: [photo] }, columns)).toEqual({
+    photo: { column: 'Cover' },
+  });
+
+  // Between words, a picture has no place.
+  const worded = {
+    ...design,
+    nodes: [
+      root,
+      { ...placed, links: { text: ['By ', { prop: 'photo' }] } },
+    ] satisfies PageNode[],
+  };
+
+  expect(names(worded)).not.toContain('Cover');
 });

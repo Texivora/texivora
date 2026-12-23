@@ -1,14 +1,15 @@
-import type {
-  ComponentProp,
-  LinkValue,
-  PageDocument,
-  PageNode,
-  PropBindings,
+import {
+  type ComponentProp,
+  type PageDocument,
+  type PageNode,
+  type PropBindings,
+  type PropValue,
+  textProps,
 } from '@texivora/kernel';
-import { componentName, freeName } from '@texivora/kernel';
+import { withoutProp } from './text-template';
 
 /** What an element can take from a prop. */
-export type BindingSlot = keyof PropBindings;
+export type BindingSlot = 'text' | keyof PropBindings;
 
 /** The kind of prop each binding takes. */
 export const slotKinds = {
@@ -36,71 +37,98 @@ export function bindingSlots(node: PageNode): BindingSlot[] {
   return slots;
 }
 
-/** The link an element shows now: its image, or where its action goes. */
-function ownLink(node: PageNode): LinkValue | null {
-  if (node.type === 'image') {
-    return { type: 'asset', assetId: node.assetId };
-  }
+/**
+ * A prop with another sample. Emptied, it has none: the key is left out, as
+ * it is once saved, so the component still matches what was stored.
+ */
+export function withSample(
+  prop: ComponentProp,
+  sample: PropValue | null,
+): ComponentProp {
+  const { sample: _, ...rest } = prop;
 
-  return node.action?.type === 'openUrl'
-    ? { type: 'url', url: node.action.url }
-    : null;
+  return sample === null || sample === ''
+    ? rest
+    : ({ ...rest, sample } as ComponentProp);
 }
 
-/** What a new prop for an element is called. */
-const slotNames: Record<BindingSlot, (node: PageNode) => string> = {
-  text: (node) => node.name ?? 'Text',
-  link: (node) => node.name ?? (node.type === 'image' ? 'Image' : 'Link'),
-  visible: (node) => `Show ${node.name ?? node.type}`,
-};
+/** The default placement for the selected element. */
+export function defaultBindingSlot(node: PageNode): BindingSlot | undefined {
+  return bindingSlots(node)[0];
+}
 
-/** A new prop for an element's text, link or visibility, named freely. */
-export function newProp(
-  props: readonly ComponentProp[],
-  node: PageNode,
-  slot: BindingSlot,
-): ComponentProp {
-  const wanted = slotNames[slot](node);
-  const name = freeName(
-    props.map((prop) => prop.name),
-    componentName.safeParse(wanted).success ? wanted : 'Prop',
+/** Whether an element shows a prop in one of its placements. */
+export function showsProp(node: PageNode, slot: BindingSlot, id: string) {
+  return slot === 'text'
+    ? textProps(node).some((part) => part.prop === id)
+    : node.bind?.[slot] === id;
+}
+
+/** What an existing prop is used for in its component's design. */
+export function propBindingSlots(design: PageDocument, prop: ComponentProp) {
+  const slots = ['text', 'link', 'visible'] as const;
+
+  return slots.filter((slot) =>
+    prop.kind
+      ? slotKinds[slot] === prop.kind
+      : design.nodes.some((node) => showsProp(node, slot, prop.id)),
   );
-  const id = crypto.randomUUID();
+}
 
-  if (slot === 'text') {
-    return { id, name, kind: 'text', default: 'text' in node ? node.text : '' };
-  }
+/**
+ * A design that no longer shows some props. A text keeps the words beside
+ * them. An image goes with its prop, unless it has an image of its own.
+ */
+export function withoutProps(
+  design: PageDocument,
+  isGone: (id: string) => boolean,
+): PageDocument {
+  const nodes = design.nodes.flatMap((stored): PageNode[] => {
+    const node = textProps(stored)
+      .filter((part) => isGone(part.prop))
+      .reduce((next, part) => withoutProp(next, part.prop), stored);
 
-  if (slot === 'link') {
-    return { id, name, kind: 'link', default: ownLink(node) };
-  }
+    if (!node.bind) {
+      return [node];
+    }
 
-  return { id, name, kind: 'visibility', default: true };
+    const { bind, ...rest } = node;
+    const kept = Object.fromEntries(
+      Object.entries(bind).filter(([, id]) => id && !isGone(id)),
+    );
+
+    if (
+      rest.type === 'image' &&
+      bind.link &&
+      !kept.link &&
+      !rest.assetId &&
+      !rest.links?.image
+    ) {
+      return [];
+    }
+
+    return [
+      (Object.keys(kept).length > 0
+        ? { ...rest, bind: kept }
+        : rest) as PageNode,
+    ];
+  });
+
+  return { ...design, nodes };
 }
 
 /**
  * Keep explicitly created props and their defaults, including props not yet
- * assigned to an element. Only bindings to deleted props are removed.
+ * assigned to an element. Only uses of deleted props are removed.
  */
 export function syncProps(
   design: PageDocument,
   props: readonly ComponentProp[],
 ): { design: PageDocument; props: ComponentProp[] } {
-  const byId = new Map(props.map((prop) => [prop.id, prop]));
-  const nodes = design.nodes.map((node) => {
-    if (!node.bind) {
-      return node;
-    }
+  const kept = new Set(props.map((prop) => prop.id));
 
-    const kept = Object.fromEntries(
-      Object.entries(node.bind).filter(([, id]) => id && byId.has(id)),
-    );
-    const { bind: _, ...rest } = node;
-
-    return (
-      Object.keys(kept).length > 0 ? { ...rest, bind: kept } : rest
-    ) as PageNode;
-  });
-
-  return { design: { ...design, nodes }, props: [...props] };
+  return {
+    design: withoutProps(design, (id) => !kept.has(id)),
+    props: [...props],
+  };
 }

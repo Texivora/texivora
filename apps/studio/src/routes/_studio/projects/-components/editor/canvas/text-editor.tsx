@@ -1,13 +1,16 @@
-import type { ValueLink } from '@texivora/kernel';
+import { isPropLink, type ValueLink } from '@texivora/kernel';
 import { Fragment, useEffect, useRef, useState } from 'react';
 import {
   editedTemplate,
+  readProps,
   type TemplatePart,
   type WordedNode,
   withTemplate,
 } from '../../../-utils/text-template';
+import { useComponentProps } from '../components/use-component-props';
 import { useTextCaret } from './caret';
 import { useLinkedValue } from './data';
+import { PropBadge } from './prop-badge';
 
 /**
  * Edits a text element where it sits on the canvas, with its own styles.
@@ -25,6 +28,7 @@ export function TextEditor({
 }) {
   const field = useRef<HTMLDivElement>(null);
   const caret = useTextCaret();
+  const { props } = useComponentProps();
   // What the field started with; its chips stand for these parts.
   const [template] = useState(() => editedTemplate(node));
   const linked = template.some((part) => typeof part !== 'string');
@@ -66,7 +70,15 @@ export function TextEditor({
       caret.current = null;
     }
 
-    onDone(withTemplate(node, parts));
+    // A prop can be typed by name, as `{First name}`.
+    onDone(
+      withTemplate(
+        node,
+        parts.flatMap((part) =>
+          typeof part === 'string' ? readProps(part, props) : [part],
+        ),
+      ),
+    );
   }
 
   return (
@@ -99,7 +111,18 @@ export function TextEditor({
           // Parts keep their place while the text is edited.
           <Fragment key={index}>
             {caretRoom}
-            <EditedValue index={index} link={part} />
+            {isPropLink(part) ? (
+              <span contentEditable={false} data-value-part={index}>
+                <PropBadge
+                  name={
+                    props.find((item) => item.id === part.prop)?.name ??
+                    'Missing prop'
+                  }
+                />
+              </span>
+            ) : (
+              <EditedValue index={index} link={part} />
+            )}
             {caretRoom}
           </Fragment>
         ),

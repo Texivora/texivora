@@ -1,27 +1,15 @@
 import { Button } from '@texivora/ui/components/button';
 import { SidebarTrigger } from '@texivora/ui/components/sidebar';
 import { Search } from 'lucide-react';
-import { createContext, type ReactNode, useContext, useState } from 'react';
+import { type ReactNode, useContext, useState } from 'react';
 import { createPortal } from 'react-dom';
 import { useWorkspace } from '../../-hooks/workspace';
 import { studioKeys } from '../../-utils/keybindings';
 import { Shortcut } from '../../projects/-components/editor/shortcut';
 import { StudioTabs } from '../tabs/bar';
 import { useStudioTabs } from '../tabs/state';
+import { HeaderContext, type HeaderSlot } from './header-context';
 import { Notifications } from './notifications';
-
-type HeaderSlot =
-  | 'sidebar'
-  | 'heading'
-  | 'views'
-  | 'save'
-  | 'actions'
-  | 'layers';
-
-const HeaderContext = createContext<{
-  slots: Partial<Record<HeaderSlot, HTMLElement | null>>;
-  setLayers?: (element: HTMLDivElement | null) => void;
-}>({ slots: {} });
 
 export function StudioHeaderProvider({ children }: { children: ReactNode }) {
   const [sidebar, setSidebar] = useState<HTMLElement | null>(null);

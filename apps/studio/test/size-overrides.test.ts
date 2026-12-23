@@ -1,5 +1,6 @@
 import {
   createPageDocument,
+  currentPageDocument,
   type PageDocument,
   type PageNode,
   resolveDocument,
@@ -117,6 +118,44 @@ describe('editing in a size class', () => {
     expect(node(result, 'row').overrides).toEqual({
       medium: { layout: { direction: 'vertical', padding: { top: 16 } } },
     });
+  });
+
+  it('turns a grid from a wider class into a row', () => {
+    const document = page();
+    const grid = {
+      ...document,
+      nodes: document.nodes.map((item) =>
+        item.id === 'row' && item.type === 'rectangle'
+          ? { ...item, layout: { ...item.layout, columns: 3 } }
+          : item,
+      ),
+    };
+
+    const columns = (from: PageDocument, size: 'medium' | 'expanded') => {
+      const shown = node(resolveDocument(from, size, 'expanded'), 'row');
+
+      return shown.type === 'rectangle' ? shown.layout.columns : null;
+    };
+
+    const setColumns = (from: PageDocument, count: number | undefined) =>
+      edit(from, 'medium', (item) => {
+        if (item.type !== 'rectangle') {
+          return item;
+        }
+
+        const { columns: _, ...layout } = item.layout;
+
+        return {
+          ...item,
+          layout: { ...layout, ...(count && { columns: count }) },
+        };
+      });
+    const result = setColumns(grid, undefined);
+
+    expect(currentPageDocument.safeParse(result).success).toBe(true);
+    expect(columns(result, 'medium')).toBeUndefined();
+    expect(columns(result, 'expanded')).toBe(3);
+    expect(columns(setColumns(result, 2), 'medium')).toBe(2);
   });
 
   it('drops an override once it matches the class it cascades from', () => {

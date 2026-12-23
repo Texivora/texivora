@@ -10,6 +10,7 @@ import { Input } from '@texivora/ui/components/input';
 import { Label } from '@texivora/ui/components/label';
 import { Switch } from '@texivora/ui/components/switch';
 import { useEffect, useId, useState } from 'react';
+import { propBindingSlots } from '../../../-utils/component-props';
 import { AssetPicker } from '../../assets/picker';
 
 /** One prop's value for a copy, as its kind takes it. */
@@ -25,8 +26,12 @@ export function PropInput({
   onChange: (value: PropValue | null) => void;
 }) {
   const id = useId();
+  const placements = propBindingSlots(component.design, prop);
 
-  if (prop.kind === 'visibility') {
+  if (
+    typeof value === 'boolean' ||
+    (value === null && placements[0] === 'visible')
+  ) {
     return (
       <div className='flex items-center justify-between gap-2'>
         <Label htmlFor={id} className='text-xs'>
@@ -41,7 +46,10 @@ export function PropInput({
     );
   }
 
-  if (prop.kind === 'text') {
+  if (
+    typeof value === 'string' ||
+    (value === null && placements[0] !== 'link')
+  ) {
     return (
       <div className='flex flex-col gap-1'>
         <Label htmlFor={id} className='text-xs'>

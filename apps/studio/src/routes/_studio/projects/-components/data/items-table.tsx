@@ -678,7 +678,7 @@ function ColumnHead({
               disabled={filters.length >= maximumItemFilters}
               onSelect={() => {
                 opensFilters.current = true;
-                change([...filters, newFilter(field)]);
+                change((current) => [...current, newFilter(field)]);
               }}
             >
               <ListFilter />

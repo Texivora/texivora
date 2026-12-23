@@ -29,6 +29,7 @@ import { useProjectSession } from '../../../../-utils/studio-session';
 import { useEditedPage } from '../../../-hooks/edited-page';
 import { useSaveVariables, useVariables } from '../../../-hooks/variables';
 import { scopeSummary } from '../../../-utils/variables';
+import { variableDragType } from '../canvas/content-drop';
 import { VariableDialog } from './variable-dialog';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
@@ -58,6 +59,11 @@ function VariableRow({ variable }: { variable: Variable }) {
         resetScroll={false}
         search={(previous) => ({ ...previous, variable: variable.id })}
         aria-label={`${variable.name} settings`}
+        draggable
+        onDragStart={(event) => {
+          event.dataTransfer.setData(variableDragType, variable.id);
+          event.dataTransfer.effectAllowed = 'copy';
+        }}
         className='min-w-0 flex-1 truncate font-mono'
       >
         {variable.name}

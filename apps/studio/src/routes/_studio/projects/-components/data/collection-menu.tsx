@@ -46,6 +46,7 @@ import { Shortcut } from '../editor/shortcut';
 import { CollectionNav } from './layout';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
+const dataRoute = getRouteApi('/_studio/projects/$projectId/data');
 
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : 'Try again.';
@@ -127,6 +128,7 @@ function CollectionEntry({
   const { projectId } = projectRoute.useParams();
   const backend = useBackendPart();
   const navigate = useNavigate();
+  const { env } = dataRoute.useSearch();
   const canDesign = useProjectPermission('design');
   const [confirming, setConfirming] = useState(false);
   // Rename starts once the menu has closed and given focus back.
@@ -177,7 +179,9 @@ function CollectionEntry({
         }}
       >
         <ContextMenuItem asChild className='cursor-pointer'>
-          <NewTabLink href={`/projects/${projectId}/data/${collection.id}`}>
+          <NewTabLink
+            href={`/projects/${projectId}/data/${collection.id}${env ? `?env=${env}` : ''}`}
+          >
             <SquareArrowOutUpRight />
             Open in new tab
           </NewTabLink>

@@ -1,6 +1,7 @@
 import { useHotkey } from '@tanstack/react-hotkeys';
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
+import type { SizeClass } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
   RadioGroup,
@@ -43,6 +44,7 @@ export function EditorViews({
   onFocusPage,
   children,
   tool,
+  previewSize,
 }: {
   partId: string;
   pageId: string;
@@ -53,6 +55,8 @@ export function EditorViews({
   onZoom: (zoom: number | undefined) => void;
   onFocusPage: (id: string, node?: string) => void;
   tool: CanvasTool;
+  /** Previews the page as published in this size class. */
+  previewSize?: SizeClass | undefined;
   children: ReactNode;
 }) {
   const { projectId } = projectRoute.useParams();
@@ -101,7 +105,7 @@ export function EditorViews({
   ].sort((a, b) => a - b);
 
   function changeZoom(factor: number) {
-    if (!hasOpenDialog()) {
+    if (!hasOpenDialog() && !(previewSize && canvas === 'page')) {
       const viewport =
         window.document.querySelector<HTMLElement>(
           `[aria-label="${canvasLabel}"]`,
@@ -209,31 +213,34 @@ export function EditorViews({
             ))}
           </RadioGroup>
           <PlaceholdersToggle />
-          <Select
-            value={activeZoom === undefined ? 'fit' : String(activeZoom)}
-            onValueChange={(value) =>
-              onZoom(value === 'fit' ? undefined : Number(value))
-            }
-          >
-            <SelectTrigger
-              aria-label='Canvas zoom'
-              className='ml-auto hidden h-7 w-16 cursor-pointer border-0 text-xs shadow-none @xl/studio-header:flex @3xl/studio-header:w-24'
+          {/* A preview is always as large as the published page. */}
+          {!(previewSize && canvas === 'page') && (
+            <Select
+              value={activeZoom === undefined ? 'fit' : String(activeZoom)}
+              onValueChange={(value) =>
+                onZoom(value === 'fit' ? undefined : Number(value))
+              }
             >
-              <SelectValue>
-                {activeZoom === undefined
-                  ? 'Fit'
-                  : `${Math.round(activeZoom * 100)}%`}
-              </SelectValue>
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value='fit'>Zoom to fit</SelectItem>
-              {levels.map((level) => (
-                <SelectItem key={level} value={String(level)}>
-                  {Math.round(level * 100)}%
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+              <SelectTrigger
+                aria-label='Canvas zoom'
+                className='ml-auto hidden h-7 w-16 cursor-pointer border-0 text-xs shadow-none @xl/studio-header:flex @3xl/studio-header:w-24'
+              >
+                <SelectValue>
+                  {activeZoom === undefined
+                    ? 'Fit'
+                    : `${Math.round(activeZoom * 100)}%`}
+                </SelectValue>
+              </SelectTrigger>
+              <SelectContent>
+                <SelectItem value='fit'>Zoom to fit</SelectItem>
+                {levels.map((level) => (
+                  <SelectItem key={level} value={String(level)}>
+                    {Math.round(level * 100)}%
+                  </SelectItem>
+                ))}
+              </SelectContent>
+            </Select>
+          )}
         </div>
       </StudioHeaderSlot>
       {canvas === 'overview' ? (
@@ -256,7 +263,12 @@ export function EditorViews({
           )}
         </CanvasViewport>
       ) : (
-        <CanvasViewport label={canvasLabel} zoom={zoom} onZoom={onZoom}>
+        <CanvasViewport
+          label={canvasLabel}
+          zoom={zoom}
+          onZoom={onZoom}
+          previewSize={previewSize}
+        >
           {children}
         </CanvasViewport>
       )}

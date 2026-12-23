@@ -18,6 +18,8 @@ import {
   workspaceQueryOptions,
 } from '../../-utils/queries';
 import {
+  type ComponentDraft,
+  componentDraftKey,
   draftKeys,
   forgetAllProjects,
   forgetProject,
@@ -25,6 +27,7 @@ import {
   readPageSession,
   type ThemeDraft,
   themeDraftKey,
+  updateComponentDraft,
   updatePageSession,
   updateThemeDraft,
   updateVariableDraft,
@@ -69,6 +72,12 @@ const TabsContext = createContext<{
     projectId: string,
     variableId: string,
     draft: VariableDraft | undefined,
+  ) => void;
+  /** Keeps a component's unsaved changes; undefined forgets them. */
+  setComponentDraft: (
+    projectId: string,
+    componentId: string,
+    draft: ComponentDraft | undefined,
   ) => void;
   getSelection: (key: string) => string[] | undefined;
   setSelection: (key: string, selection: string[]) => void;
@@ -506,6 +515,15 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
     markDirty(variableDraftKey(projectId, variableId), !!draft);
   }
 
+  function setComponentDraft(
+    projectId: string,
+    componentId: string,
+    draft: ComponentDraft | undefined,
+  ) {
+    updateComponentDraft(projectId, componentId, draft);
+    markDirty(componentDraftKey(projectId, componentId), !!draft);
+  }
+
   function markDirty(key: string, dirty: boolean) {
     setDirtyKeys((previous) => {
       if (previous.has(key) === dirty) {
@@ -694,6 +712,7 @@ export function StudioTabsProvider({ children }: { children: ReactNode }) {
         setDraft,
         setThemeDraft,
         setVariableDraft,
+        setComponentDraft,
         getSelection: (key) => pageSessionOf(key).selection,
         setSelection: (key, selection) => {
           const [projectId = '', pageId = ''] = key.split('/');

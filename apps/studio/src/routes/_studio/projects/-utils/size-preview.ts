@@ -7,6 +7,7 @@ import {
   resolveDocument,
   resolveNode,
   type SizeClass,
+  sizeClasses,
   sizeClassForWidth,
 } from '@texivora/kernel';
 
@@ -16,6 +17,27 @@ export const previewWidths = {
   medium: 834,
   expanded: 1280,
 } as const satisfies Record<SizeClass, number>;
+
+/**
+ * The window a preview shows a size class in, and how far it scales down to
+ * fit its pane. Desktop is as wide as the pane, as the published page is as
+ * wide as its window, but never so narrow that it would be a tablet.
+ */
+export function previewWindow(
+  size: SizeClass,
+  pane: { width: number; height: number },
+) {
+  const width =
+    size === 'expanded'
+      ? Math.max(pane.width, sizeClasses.expanded.min)
+      : previewWidths[size];
+  const scale = Math.max(
+    0.05,
+    Math.min(1, Math.floor((pane.width / width) * 10000) / 10000),
+  );
+
+  return { width, height: Math.floor(pane.height / scale), scale };
+}
 
 /** Size classes in plain words, as the switcher names them. */
 export const sizeClassLabels = {

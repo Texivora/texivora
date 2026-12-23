@@ -13,6 +13,7 @@ import {
   shapeOperation,
   withPageFrame,
 } from '@texivora/kernel';
+import type { Query } from '@texivora/queries';
 import { Button } from '@texivora/ui/components/button';
 import { Input } from '@texivora/ui/components/input';
 import {
@@ -53,6 +54,7 @@ import { shapeLabels } from '../../-utils/shapes';
 import { AlignmentBar } from './alignment';
 import { AppearanceInspector } from './appearance';
 import type { SelectionAction } from './canvas/menu';
+import { ListSection } from './collections/list-section';
 import { ImageInspector } from './image-inspector';
 import {
   InspectorRow,
@@ -66,6 +68,7 @@ import { nodeIcon, shapeIcons } from './node-icons';
 import { NumberInput } from './number-input';
 import { OverrideMarker } from './override-marker';
 import { SizeInput } from './size';
+import { TextContent } from './text-content';
 
 const frameLabels: Record<PageFrame, string> = {
   desktop: 'Desktop',
@@ -172,6 +175,7 @@ export function ElementInspector({
   onAction,
   onChange,
   onPageChange,
+  onListQueryChange,
   onLayoutDirection,
   onStretch,
   onMove,
@@ -192,6 +196,7 @@ export function ElementInspector({
   onChange: (node: PageNode) => void;
   /** Replaces the whole page, as switching its frame does. */
   onPageChange?: (document: PageDocument) => void;
+  onListQueryChange: (id: string, query: Query, onSaved: () => void) => void;
   /** Changes a rectangle's layout direction, placing or freeing its children. */
   onLayoutDirection?: (direction: PageLayout['direction']) => void;
   onStretch?: (stretch: boolean) => void;
@@ -652,6 +657,16 @@ export function ElementInspector({
               </InspectorRow>
             </InspectorSection>
           )}
+          {node.type === 'rectangle' && node.list && (
+            <ListSection
+              key={`list-${node.id}`}
+              node={node}
+              document={page}
+              onChange={onChange}
+              onPageChange={onPageChange}
+              onQueryChange={onListQueryChange}
+            />
+          )}
           {node.type === 'rectangle' && !operation && (
             <LayoutInspector
               // Each element starts with its own padding mode. Siblings use
@@ -711,17 +726,7 @@ export function ElementInspector({
                     </InspectorRowControl>
                   </InspectorRow>
                 )}
-                <Textarea
-                  aria-label={
-                    node.type === 'text' ? 'Text content' : 'Shape text'
-                  }
-                  value={node.text}
-                  maxLength={2000}
-                  className='mt-1 min-h-20 text-sm'
-                  onChange={(event) =>
-                    onChange({ ...node, text: event.target.value })
-                  }
-                />
+                <TextContent node={node} onChange={onChange} />
               </InspectorSection>
             )}
           <AppearanceInspector

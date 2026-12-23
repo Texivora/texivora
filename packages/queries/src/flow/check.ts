@@ -46,7 +46,8 @@ function missing(
 function isCount(value: FlowValue) {
   return (
     value.type === 'parameter' ||
-    (typeof value.value === 'number' &&
+    (value.type === 'value' &&
+      typeof value.value === 'number' &&
       Number.isInteger(value.value) &&
       value.value >= 0)
   );

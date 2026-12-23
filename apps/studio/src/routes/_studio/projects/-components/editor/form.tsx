@@ -1,17 +1,20 @@
 import { useForm, useStore } from '@tanstack/react-form';
 import { useHotkey } from '@tanstack/react-hotkeys';
+import { useDebouncer } from '@tanstack/react-pacer';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import {
   Link,
   useBlocker,
   useNavigate,
   useRouter,
+  useSearch,
 } from '@tanstack/react-router';
 import {
   adapts,
   builtinState,
   type Component,
   type ComponentsDocument,
+  type CopyNode,
   cascadesFrom,
   componentProp,
   createVariable,
@@ -19,6 +22,7 @@ import {
   maximumPageNodes,
   type PageConversionNote,
   type PageDocument,
+  type PageNode,
   type PropValue,
   pageDescription,
   pageDocument,
@@ -28,7 +32,11 @@ import {
   slugFromName,
   type VariableSource,
 } from '@texivora/kernel';
-import { parseQuery, type QueryCollection } from '@texivora/queries';
+import {
+  parseQuery,
+  type Query,
+  type QueryCollection,
+} from '@texivora/queries';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import {
   AlertDialog,
@@ -57,6 +65,7 @@ import {
   TooltipTrigger,
 } from '@texivora/ui/components/tooltip';
 import { cn } from '@texivora/ui/lib/utils';
+import { dequal } from 'dequal';
 import {
   ArrowLeft,
   Component as ComponentIcon,
@@ -86,6 +95,8 @@ import { hasOpenDialog, studioKeys } from '../../../-utils/keybindings';
 import { notify } from '../../../-utils/notify';
 import { usePageSession } from '../../../-utils/studio-session';
 import { useCollections } from '../../-hooks/collections';
+import { useComponents } from '../../-hooks/components';
+import { useLinkableVariables } from '../../-hooks/linkable-variables';
 import { useNarrowPane } from '../../-hooks/narrow-pane';
 import { useDockedVariable, useQueryDock } from '../../-hooks/query-dock';
 import { useSaveVariables } from '../../-hooks/variables';
@@ -95,6 +106,7 @@ import {
   isArrangeAction,
 } from '../../-utils/alignment';
 import type { DraggedAsset } from '../../-utils/asset-files';
+import { fillCopy } from '../../-utils/component-fill';
 import { syncProps } from '../../-utils/component-props';
 import {
   componentPage,
@@ -104,12 +116,14 @@ import {
 } from '../../-utils/components';
 import {
   emptyHistory,
+  type HistoryStep,
+  joinChange,
   type PageHistory,
+  type PageVersion,
   pageHistory,
   recordChange,
-  redoChange,
   setPageHistory,
-  undoChange,
+  travelHistory,
 } from '../../-utils/history';
 import {
   addCollectionList,
@@ -126,6 +140,12 @@ import {
   stretchChildren,
   ungroupLayers,
 } from '../../-utils/layers';
+import {
+  editOpenCopy,
+  type OpenCopy,
+  openCopy,
+  selectedInside,
+} from '../../-utils/open-copy';
 import {
   moveElement,
   pageFormValues,
@@ -159,6 +179,7 @@ import {
   editInElementState,
   previewElementState,
 } from '../../-utils/state-overrides';
+import { insertValue } from '../../-utils/text-template';
 import { allItemsSql, variableNameFrom } from '../../-utils/variables';
 import { useAssetUpload } from '../assets/library';
 import { VariableQueryView } from '../query/variable-query-view';
@@ -170,17 +191,21 @@ import { InvalidEditError, useAutosave } from './autosave';
 import { AutosaveStatus } from './autosave-status';
 import { CanvasBoundary } from './canvas/boundary';
 import {
+  type CanvasDrop,
   type DroppedImages,
   dropContainer,
-  type ImageDrop,
-} from './canvas/image-drop';
+} from './canvas/content-drop';
 import type { SelectionAction } from './canvas/menu';
 import { CanvasDragPreview } from './canvas/preview';
 import { useSizePreview } from './canvas/size';
 import { PageCanvas } from './canvas/surface';
 import { SizeClassCanvasTheme } from './canvas/theme';
+import { noTokenViews, TokenViewContext } from './canvas/token-view';
+import { CopyDesignContext, useCopyDesign } from './components/copy-design';
+import { CopyPropsEditor } from './components/copy-props-editor';
 import { ComponentDesignContext } from './components/design';
 import { ComponentDetails } from './components/details';
+import { PropsEditor } from './components/props-editor';
 import { ElementInspector, type ElementVisibility } from './inspector';
 import { EditorLayers } from './layers';
 import {
@@ -345,8 +370,85 @@ export function PageEditorForm({
   const selectedId = selectedIds.at(-1);
   const queryClient = useQueryClient();
   const collections = useCollections();
+  const linkableVariables = useLinkableVariables();
   const saveVariables = useSaveVariables();
+  const listQueries = useRef(
+    new Map<string, { query: Query; onSaved: () => void }>(),
+  );
+  const listSave = useRef<Promise<unknown> | undefined>(undefined);
+  const saveListQueries = useDebouncer(
+    () => {
+      void startListSave()?.catch(() => undefined);
+    },
+    { wait: 400, onUnmount: (debouncer) => debouncer.flush() },
+  );
+
+  async function persistListQueries() {
+    while (listQueries.current.size > 0) {
+      const changes = new Map(listQueries.current);
+      listQueries.current.clear();
+
+      try {
+        await saveVariables.mutateAsync((current) => ({
+          ...current,
+          variables: current.variables.map((item) => {
+            const update = changes.get(item.id);
+
+            return update && item.source.type === 'query'
+              ? {
+                  ...item,
+                  source: {
+                    ...item.source,
+                    query: JSON.parse(JSON.stringify(update.query)),
+                  },
+                }
+              : item;
+          }),
+        }));
+      } catch (cause) {
+        for (const [id, change] of changes) {
+          if (!listQueries.current.has(id)) {
+            listQueries.current.set(id, change);
+          }
+        }
+
+        throw cause;
+      }
+
+      for (const change of changes.values()) {
+        change.onSaved();
+      }
+    }
+  }
+
+  function startListSave() {
+    if (!listSave.current && listQueries.current.size > 0) {
+      listSave.current = persistListQueries().finally(() => {
+        listSave.current = undefined;
+      });
+    }
+
+    return listSave.current;
+  }
+
+  function queueListQuery(id: string, query: Query, onSaved: () => void) {
+    listQueries.current.set(id, { query, onSaved });
+    saveListQueries.maybeExecute();
+  }
+
+  async function flushListQueries() {
+    saveListQueries.cancel();
+    await startListSave();
+  }
+
   const router = useRouter();
+  const [elementPanel, setElementPanel] = useState<string>();
+  const { document: savedComponents } = useComponents();
+
+  function closeProps() {
+    setElementPanel(undefined);
+  }
+
   const navigate = useNavigate();
   const [visibleInspector, setVisibleInspector] = useOptimistic(inspector);
   const sizes = useSizePreview(initialPage.applicationId, initialPage.partId);
@@ -387,7 +489,7 @@ export function PageEditorForm({
   );
   // When the last change was recorded, so a burst of edits, such as typing a
   // number, undoes as one step.
-  const lastChange = useRef(0);
+  const lastChange = useRef({ at: 0, target: '' });
   const [conversion, setConversion] = useState(() =>
     conversionSummary(initialPage.conversionNotes),
   );
@@ -430,6 +532,70 @@ export function PageEditorForm({
     },
   });
 
+  function dropVariable(targetId: string, variableId: string) {
+    const target = document.nodes.find((item) => item.id === targetId);
+    const variable = linkableVariables.find(
+      (item) => item.variable.id === variableId,
+    );
+
+    if (!target || !variable || target.parentId === null) {
+      return;
+    }
+
+    if (target.type === 'component') {
+      const component = savedComponents.components.find(
+        (item) => item.id === target.component,
+      );
+
+      if (
+        component &&
+        update(fillCopy(document, target.id, component, variable))
+      ) {
+        select(target.id);
+      }
+
+      return;
+    }
+
+    const columns = variable.columns.filter((item) =>
+      target.type === 'image'
+        ? item.type === 'image'
+        : !['image', 'link', 'reference'].includes(item.type),
+    );
+    const column = columns.find((item) => item.field) ?? columns[0];
+
+    if (!column) {
+      return;
+    }
+
+    const link = { variable: variableId, column: column.key };
+    let next: PageNode | undefined;
+
+    if (target.type === 'image') {
+      next = { ...target, links: { ...target.links, image: link } };
+    } else if (
+      target.type === 'text' ||
+      (target.type === 'rectangle' &&
+        !target.list &&
+        !target.isGroup &&
+        !target.operation)
+    ) {
+      next = insertValue(target, link, null);
+    }
+
+    if (
+      next &&
+      update({
+        ...document,
+        nodes: document.nodes.map((item) =>
+          item.id === target.id ? next : item,
+        ),
+      })
+    ) {
+      select(target.id);
+    }
+  }
+
   function markSaved(next: SavedPage) {
     latestSaved.current = next;
     setSaved(next);
@@ -469,6 +635,10 @@ export function PageEditorForm({
         autoPublish: null,
       };
     }
+
+    await flushListQueries();
+    // The page can name props that its component does not have yet.
+    await copyDesign.save();
 
     const { autoPublish, ...page } = await savePage({
       data: {
@@ -575,9 +745,6 @@ export function PageEditorForm({
 
   // The page as saved in the form, with every size class's overrides.
   const source = useStore(form.store, (state) => state.values.document);
-  const [testValues, setTestValues] = useState<
-    Record<string, PropValue | null>
-  >({});
   // The page as it looks in the size class being edited.
   const sized = useMemo(
     () => previewDocument(source, sizes.size, sizes.base, sizes.theme),
@@ -609,8 +776,7 @@ export function PageEditorForm({
       ? { owner: stateOwner, kind: automatic.data }
       : undefined;
   // The page as it looks in the size class and state being edited.
-  // Everything edits this, and update writes the changes back to the source.
-  const document = useMemo(
+  const shownPage = useMemo(
     () => previewElementState(sized, designing),
     [sized, designing],
   );
@@ -640,21 +806,78 @@ export function PageEditorForm({
     (dirty && autosave.failure && autosave.failure.kind !== 'offline'
       ? autosave.failure.message
       : '');
+  // The copy that is selected, or that holds what is. The elements inside a
+  // copy are part of its component, whose changes are kept apart.
+  const entered = preview ? undefined : selectedInside(shownPage, selectedIds);
+  const activeCopy =
+    entered ??
+    shownPage.nodes.find(
+      (node): node is CopyNode =>
+        node.type === 'component' && node.id === selectedId,
+    );
+  const copyDesign = useCopyDesign({
+    projectId: initialPage.applicationId,
+    components: savedComponents.components,
+    componentId: activeCopy?.component,
+    copyId: activeCopy?.id,
+    autosaves,
+    record: (component) => record(component.id, { component }),
+  });
+  const placeholders = useSearch({ strict: false }).placeholders === true;
+  const [tokenViews, setTokenViews] = useState(noTokenViews);
+
+  // The header's button sets every prop and value, over earlier choices.
+  if (tokenViews.placeholders !== placeholders) {
+    setTokenViews({ placeholders, views: {} });
+  }
+
+  const selectedComponent = copyDesign.component;
+  const open = useMemo(
+    () =>
+      entered &&
+      selectedComponent?.design.nodes.some((node) =>
+        selectedIds.includes(`${entered.id}-${node.id}`),
+      )
+        ? openCopy(
+            shownPage,
+            entered,
+            selectedComponent,
+            sizes.size,
+            sizes.base,
+          )
+        : undefined,
+    [
+      entered,
+      selectedComponent,
+      selectedIds,
+      shownPage,
+      sizes.size,
+      sizes.base,
+    ],
+  );
+  // Everything edits this, and update writes the changes back to the source,
+  // or to the component of the copy that is open.
+  const document = open?.document ?? shownPage;
   const selected =
     document.nodes.find((node) => node.id === selectedId) ??
     document.nodes.find((node) => node.parentId === null)!;
+  const showProps =
+    elementPanel === 'props' &&
+    !preview &&
+    (kind === 'component' || selectedComponent);
+  /** What elements added inside the open copy are called on the page. */
+  const addedIds = useRef<ReadonlyMap<string, string>>(new Map());
   const blocker = useBlocker({
     shouldBlockFn: async ({ current, next }) => {
       const leaving = current.pathname !== next.pathname;
       const switching = leaving && tabs.isSwitching(next.pathname);
 
-      // What is edited is saved before something else takes its place, and
-      // before publishing, which uses saved pages.
+      // What is edited is saved before something else takes its place.
       if (
         leaving ||
-        editedComponent(current.search) !== editedComponent(next.search) ||
-        opensPublishing(next.search)
+        editedComponent(current.search) !== editedComponent(next.search)
       ) {
+        await copyDesign.flush();
         await autosave.flush();
       }
 
@@ -670,10 +893,49 @@ export function PageEditorForm({
     enableBeforeUnload: false,
     withResolver: true,
   });
+  // Publishing uses what is saved, so it opens once everything is. What could
+  // not be saved says so itself.
+  useBlocker({
+    shouldBlockFn: async ({ current, next }) => {
+      if (opensPublishing(current.search) || !opensPublishing(next.search)) {
+        return false;
+      }
+
+      const complete = await copyDesign.flush();
+      const listsSaved = await flushListQueries().then(
+        () => true,
+        () => false,
+      );
+      await autosave.flush();
+
+      return !complete || !listsSaved;
+    },
+    enableBeforeUnload: false,
+  });
 
   function setHistory(next: PageHistory) {
     setLocalHistory(next);
     setPageHistory(draftKey, next);
+  }
+
+  /**
+   * Records what a change replaces. Changes to one thing that follow each
+   * other closely, such as typing a number, undo as one step.
+   */
+  function record(target: string, replaced: HistoryStep) {
+    const now = Date.now();
+    const last = lastChange.current;
+
+    if (now - last.at > 500 || last.target !== target) {
+      setHistory(recordChange(pageHistory(draftKey), replaced));
+    }
+
+    lastChange.current = { at: now, target };
+  }
+
+  /** The page being edited, with a component's props, as it is now. */
+  function pageVersion(): PageVersion {
+    return { document: source, props: form.state.values.props };
   }
 
   /**
@@ -685,7 +947,7 @@ export function PageEditorForm({
       return editInAutomaticState(
         source,
         sized,
-        document,
+        shownPage,
         edited,
         undesigned.owner,
         undesigned.kind,
@@ -693,12 +955,12 @@ export function PageEditorForm({
     }
 
     if (designing) {
-      return editInElementState(source, sized, document, edited, designing);
+      return editInElementState(source, sized, shownPage, edited, designing);
     }
 
     return editInSizeClass(
       source,
-      document,
+      shownPage,
       edited,
       sizes.size,
       sizes.base,
@@ -708,7 +970,51 @@ export function PageEditorForm({
 
   /** Applies a change made to the page as this size class shows it. */
   function update(value: PageDocument) {
-    const written = writeEdit(fitCombinedShapes(value));
+    const edited = fitCombinedShapes(value);
+
+    return open ? updateInside(open, edited) : updatePage(edited);
+  }
+
+  /** Applies a change made with a copy open to its component and the page. */
+  function updateInside(open: OpenCopy, edited: PageDocument) {
+    const change = editOpenCopy(open, edited, sizes.size, sizes.base);
+
+    if (typeof change === 'string') {
+      setError(change);
+
+      return false;
+    }
+
+    addedIds.current = change.ids;
+
+    if (change.design) {
+      const parsed = pageDocument.safeParse(change.design);
+
+      if (!parsed.success) {
+        setError(
+          parsed.error.issues[0]?.message ?? 'This component is invalid.',
+        );
+
+        return false;
+      }
+
+      setError('');
+      copyDesign.commit(parsed.data);
+    }
+
+    return (
+      dequal(change.page, shownPage) ||
+      updatePage(change.page, change.design !== undefined)
+    );
+  }
+
+  /** Selects what an edit just added, wherever it went. */
+  function selectAdded(ids: string[]) {
+    onSelection(ids.map((id) => addedIds.current.get(id) ?? id));
+  }
+
+  function updatePage(edited: PageDocument, joined = false) {
+    const written = writeEdit(edited);
 
     if (!written.document) {
       setError(written.error);
@@ -716,11 +1022,14 @@ export function PageEditorForm({
       return false;
     }
 
-    return commit(written.document);
+    return commit(written.document, joined);
   }
 
-  /** Keeps a new version of the page, with every size class. */
-  function commit(value: PageDocument) {
+  /**
+   * Keeps a new version of the page, with every size class. `joined` makes
+   * it one step to undo with the change to a component just before it.
+   */
+  function commit(value: PageDocument, joined = false) {
     const parsed = pageDocument.safeParse(value);
 
     if (!parsed.success) {
@@ -735,13 +1044,12 @@ export function PageEditorForm({
       return true;
     }
 
-    const now = Date.now();
-
-    if (now - lastChange.current > 500) {
-      setHistory(recordChange(history, source));
+    if (joined) {
+      setHistory(joinChange(pageHistory(draftKey), { page: pageVersion() }));
+    } else {
+      record('page', { page: pageVersion() });
     }
 
-    lastChange.current = now;
     show(parsed.data);
 
     return true;
@@ -765,30 +1073,65 @@ export function PageEditorForm({
     });
   }
 
-  /** Steps through the page's history, keeping what is still selected. */
+  /** What is still there of the selection; a copy in place of its contents. */
+  function remaining(document: PageDocument) {
+    const ids = selectedIds.flatMap((id) => {
+      if (document.nodes.some((node) => node.id === id)) {
+        return [id];
+      }
+
+      const copy = selectedInside(document, [id]);
+      const design = copy && copyDesign.version(copy.component)?.design;
+
+      if (!copy || !design) {
+        return [];
+      }
+
+      return design.nodes.some((node) => `${copy.id}-${node.id}` === id)
+        ? [id]
+        : [copy.id];
+    });
+
+    return [...new Set(ids)];
+  }
+
+  /**
+   * Steps through changes in the order they were made, to the page or to the
+   * components edited on it, keeping what is still selected.
+   */
   function travel(direction: 'undo' | 'redo') {
     // Dialogs keep their keys; the page behind them stays as it is.
     if (hasOpenDialog()) {
       return;
     }
 
-    const result =
-      direction === 'undo'
-        ? undoChange(history, source)
-        : redoChange(history, source);
+    const result = travelHistory(pageHistory(draftKey), direction, (step) => ({
+      page: step.page && pageVersion(),
+      component: step.component && copyDesign.version(step.component.id),
+    }));
 
     if (!result) {
       return;
     }
 
-    lastChange.current = 0;
+    const { page, component } = result.step;
+    lastChange.current = { at: 0, target: '' };
     setHistory(result.history);
-    show(result.document);
-    onSelection(
-      selectedIds.filter((id) =>
-        result.document.nodes.some((node) => node.id === id),
-      ),
-    );
+
+    if (component) {
+      copyDesign.restore(component);
+    }
+
+    if (page) {
+      form.setFieldValue('props', page.props);
+      show(page.document);
+    }
+
+    const ids = remaining(page?.document ?? source);
+
+    if (!dequal(ids, selectedIds)) {
+      onSelection(ids);
+    }
   }
 
   function add(
@@ -804,16 +1147,16 @@ export function PageEditorForm({
     }
 
     setTool('select');
-    onSelect(result.id);
+    selectAdded([result.id]);
 
-    return result.id;
+    return addedIds.current.get(result.id) ?? result.id;
   }
 
   /**
    * Adds library images where they were dropped, each a little below and to
    * the right of the one before, and selects the last.
    */
-  function addImages(drop: ImageDrop, images: DraggedAsset[]) {
+  function addImages(drop: CanvasDrop, images: DraggedAsset[]) {
     let next = document;
     let last: string | undefined;
     const available = measuredContentWidth(drop.parentId);
@@ -836,7 +1179,7 @@ export function PageEditorForm({
     }
 
     setTool('select');
-    onSelect(last);
+    selectAdded([last]);
   }
 
   // Uploads finish after later edits, so they place images on the page as
@@ -850,7 +1193,7 @@ export function PageEditorForm({
   const { uploadFiles } = useAssetUpload();
 
   /** Places a dropped library image, or uploads dropped files first. */
-  async function dropImages(drop: ImageDrop, dropped: DroppedImages) {
+  async function dropImages(drop: CanvasDrop, dropped: DroppedImages) {
     if ('asset' in dropped) {
       addImages(drop, [dropped.asset]);
 
@@ -893,7 +1236,7 @@ export function PageEditorForm({
     });
 
     if (update(placed.document)) {
-      onSelect(placed.id);
+      selectAdded([placed.id]);
     }
   }
 
@@ -901,7 +1244,10 @@ export function PageEditorForm({
    * Places a list of a collection's items in the selected container, or the
    * page, with a new variable of all its items for the page to read.
    */
-  async function placeCollection(collection: QueryCollection) {
+  async function placeCollection(
+    collection: QueryCollection,
+    drop?: CanvasDrop,
+  ) {
     const parsed = parseQuery(allItemsSql(collection), collections);
 
     if (!parsed.query) {
@@ -915,7 +1261,7 @@ export function PageEditorForm({
     };
 
     // A page that cannot take the list gets no variable for it either.
-    if (!listPlacement(collection, '')) {
+    if (!listPlacement(collection, '', drop)) {
       notify.error(
         'The list does not fit',
         `A page holds up to ${maximumPageNodes} elements.`,
@@ -937,34 +1283,43 @@ export function PageEditorForm({
 
       return { ...current, variables: [...current.variables, created] };
     });
-    placeList.current(collection, variable);
+    placeList.current(collection, variable, drop);
   }
 
   /**
    * The page with a list of `collection` in the selected container, or the
    * page itself; undefined when the page has no room for it.
    */
-  function listPlacement(collection: QueryCollection, variable: string) {
+  function listPlacement(
+    collection: QueryCollection,
+    variable: string,
+    drop?: CanvasDrop,
+  ) {
     const container =
-      dropContainer(document, selected.id) ??
+      dropContainer(document, drop?.parentId ?? selected.id) ??
       document.nodes.find((node) => node.parentId === null)!;
     const placed = addCollectionList(
       document,
       container.id,
       collection,
       variable,
-      { x: 40, y: 40 },
+      drop?.point ?? { x: 40, y: 40 },
+      drop?.index,
     );
 
     return placed.document.nodes.length > maximumPageNodes ? undefined : placed;
   }
 
   /** Puts a list of `collection` reading `variable` on the page as it is. */
-  function addList(collection: QueryCollection, variable: string) {
-    const placed = listPlacement(collection, variable);
+  function addList(
+    collection: QueryCollection,
+    variable: string,
+    drop?: CanvasDrop,
+  ) {
+    const placed = listPlacement(collection, variable, drop);
 
     if (placed && update(placed.document)) {
-      onSelect(placed.id);
+      selectAdded([placed.id]);
     }
   }
 
@@ -1071,7 +1426,7 @@ export function PageEditorForm({
             : ungroupLayers(document, selection, measureLayers(surface));
 
         if (update(result.document)) {
-          onSelection(result.ids);
+          selectAdded(result.ids);
         }
       }
 
@@ -1090,7 +1445,7 @@ export function PageEditorForm({
         );
 
         if (update(result.document)) {
-          onSelection(result.ids);
+          selectAdded(result.ids);
         }
       }
 
@@ -1136,7 +1491,7 @@ export function PageEditorForm({
       const result = duplicateSelection(document, selection);
 
       if (update(result.document)) {
-        onSelection(result.ids);
+        selectAdded(result.ids);
       }
 
       return;
@@ -1182,6 +1537,24 @@ export function PageEditorForm({
       return;
     }
 
+    // Inside a copy, they leave its component.
+    if (
+      open &&
+      !ids.some((id) => source.nodes.some((node) => node.id === id))
+    ) {
+      let next = open.document;
+
+      for (const id of ids) {
+        next = removeElement(next, id);
+      }
+
+      if (update(next)) {
+        onSelection([open.copy.id]);
+      }
+
+      return;
+    }
+
     let next = source;
 
     for (const id of ids) {
@@ -1215,9 +1588,15 @@ export function PageEditorForm({
   }
 
   // Matches the Save button, which is disabled with nothing to save.
-  const canSave = !disabled && dirty;
+  const unsaved = dirty || copyDesign.dirty;
+  const canSave = !disabled && unsaved;
 
-  function saveNow() {
+  async function saveNow() {
+    // What was changed inside a copy saves first, as the page names it.
+    if (!(await copyDesign.flush()) || !(dirty || autosaves)) {
+      return;
+    }
+
     if (autosaves) {
       void autosave.flush();
     } else {
@@ -1229,7 +1608,7 @@ export function PageEditorForm({
     studioKeys.save,
     () => {
       if (canSave && !hasOpenDialog()) {
-        saveNow();
+        void saveNow();
       }
     },
     { ignoreInputs: false, preventDefault: true },
@@ -1444,39 +1823,43 @@ export function PageEditorForm({
       </section>
     );
 
-  const visibility: ElementVisibility = designedState
-    ? {
-        hidden: !!selected.hidden,
-        label: `${selected.hidden ? 'Show' : 'Hide'} in ${designedState.name}`,
-        sizeClass: sizes.previewing,
-        // In a state, visibility is one of the state's overrides.
-        onToggle: () =>
-          update({
-            ...document,
-            nodes: document.nodes.map((node) =>
-              node.id === selected.id
-                ? { ...node, hidden: !selected.hidden }
-                : node,
+  const visibility: ElementVisibility =
+    designedState || open
+      ? {
+          hidden: !!selected.hidden,
+          label: `${selected.hidden ? 'Show' : 'Hide'} ${
+            designedState && !open ? `in ${designedState.name}` : 'element'
+          }`,
+          sizeClass: sizes.previewing,
+          // In a state, visibility is one of the state's overrides, and in a
+          // copy it is the component's.
+          onToggle: () =>
+            update({
+              ...document,
+              nodes: document.nodes.map((node) =>
+                node.id === selected.id
+                  ? { ...node, hidden: !selected.hidden }
+                  : node,
+              ),
+            }),
+        }
+      : {
+          hidden: !!selected.hidden,
+          label: `${selected.hidden ? 'Show' : 'Hide'} ${
+            sizes.previewing ? `on ${sizeLabel}` : 'element'
+          }`,
+          sizeClass: sizes.previewing,
+          onToggle: () =>
+            commit(
+              setHidden(
+                source,
+                selected.id,
+                !selected.hidden,
+                sizes.size,
+                sizes.base,
+              ),
             ),
-          }),
-      }
-    : {
-        hidden: !!selected.hidden,
-        label: `${selected.hidden ? 'Show' : 'Hide'} ${
-          sizes.previewing ? `on ${sizeLabel}` : 'element'
-        }`,
-        sizeClass: sizes.previewing,
-        onToggle: () =>
-          commit(
-            setHidden(
-              source,
-              selected.id,
-              !selected.hidden,
-              sizes.size,
-              sizes.base,
-            ),
-          ),
-      };
+        };
   const sourceSelected = source.nodes.find((node) => node.id === selected.id);
   const from = cascadesFrom(sizes.size, sizes.base);
   const inspectorSizeClass: InspectorSizeClass | undefined =
@@ -1508,6 +1891,7 @@ export function PageEditorForm({
     arrangeable,
     onAction: action,
     onPageChange: (next) => update(next),
+    onListQueryChange: queueListQuery,
     onChange: (node) => update(resizeCombinedShape(document, node)),
     onLayoutDirection: (direction) =>
       update(
@@ -1554,6 +1938,40 @@ export function PageEditorForm({
       <PanelRight className='pane-narrow:hidden' />
     </Button>
   );
+
+  const designContext =
+    kind === 'component'
+      ? {
+          props: values.props,
+          setProps: (props: typeof values.props) => {
+            record('page', { page: pageVersion() });
+            form.setFieldValue('props', props);
+          },
+        }
+      : null;
+  const pageSource = {
+    document: source,
+    commit,
+    latest: () => latestSource.current,
+  };
+  const propsEditor = showProps ? (
+    selectedComponent && activeCopy ? (
+      <CopyPropsEditor
+        key={activeCopy.id}
+        copy={activeCopy}
+        onClose={closeProps}
+        onSelect={(id) => onSelection([id])}
+      />
+    ) : (
+      <PropsEditor
+        node={selected}
+        onClose={closeProps}
+        componentName={values.name}
+        onPlaced={(id) => onSelection([id])}
+      />
+    )
+  ) : null;
+  const inspectorOpen = visibleInspector === 'open';
 
   // The inspector column, or its tab when a query shares the stacked area.
   const inspectorColumn = (
@@ -1650,7 +2068,7 @@ export function PageEditorForm({
             return;
           }
 
-          saveNow();
+          void saveNow();
         }}
       >
         <StudioHeaderSlot name='heading'>
@@ -1736,7 +2154,7 @@ export function PageEditorForm({
             )}
             {autosaves ? (
               <AutosaveStatus
-                pending={dirty || autosave.saving}
+                pending={unsaved || autosave.saving}
                 failure={autosave.failure}
                 onRetry={() => void autosave.flush()}
               />
@@ -1744,7 +2162,11 @@ export function PageEditorForm({
               <>
                 {/* Announced to screen readers; the button shows the state. */}
                 <span role='status' className='sr-only'>
-                  {submitting ? 'Saving…' : dirty ? 'Unsaved changes' : 'Saved'}
+                  {submitting
+                    ? 'Saving…'
+                    : unsaved
+                      ? 'Unsaved changes'
+                      : 'Saved'}
                 </span>
                 <Tooltip>
                   <TooltipTrigger asChild>
@@ -1762,7 +2184,7 @@ export function PageEditorForm({
                     </Button>
                   </TooltipTrigger>
                   <TooltipContent className='flex items-center gap-2'>
-                    {submitting ? 'Saving…' : dirty ? 'Save' : 'Saved'}
+                    {submitting ? 'Saving…' : unsaved ? 'Save' : 'Saved'}
                     <Shortcut hotkey={studioKeys.save} />
                   </TooltipContent>
                 </Tooltip>
@@ -1792,7 +2214,7 @@ export function PageEditorForm({
             </AlertDescription>
           </Alert>
         )}
-        {sizes.previewing && (
+        {sizes.previewing && !preview && (
           <Alert aria-label='Size class' className='shrink-0 rounded-none'>
             <AlertDescription className='flex flex-wrap items-center gap-2'>
               <span>
@@ -1833,165 +2255,188 @@ export function PageEditorForm({
           adapting={adapts(source, sizes.size, sizes.base)}
         >
           <InspectorSizeClassProvider value={inspectorSizeClass}>
-            <SidebarProvider
-              ref={setLayout}
-              keyboardShortcut={false}
-              open={visibleInspector === 'open'}
-              // Phones and tablets stack the inspector under the canvas; wide
-              // screens animate it in as a side column.
-              className={cn(
-                'grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden pane-wide:grid-cols-[minmax(0,1fr)_var(--inspector-width)] pane-wide:transition-[grid-template-columns] pane-wide:duration-150 pane-wide:ease-out motion-reduce:transition-none',
-                visibleInspector === 'open' &&
-                  !preview &&
-                  'pane-narrow:grid-rows-[minmax(0,1fr)_minmax(0,1fr)]',
-              )}
-              style={
-                {
-                  '--inspector-width':
-                    visibleInspector === 'open' && !preview ? '17rem' : '0rem',
-                } as CSSProperties
-              }
-            >
-              {/* States and loaders change the saved page directly. */}
-              <ComponentDesignContext
-                value={
-                  kind === 'component'
-                    ? {
-                        props: values.props,
-                        setProps: (props) => form.setFieldValue('props', props),
-                        testValues,
-                        setTestValues,
-                      }
-                    : null
-                }
-              >
-                <PageSourceContext
-                  value={{
-                    document: source,
-                    commit,
-                    latest: () => latestSource.current,
-                  }}
+            <ComponentDesignContext value={designContext}>
+              <CopyDesignContext value={copyDesign}>
+                <TokenViewContext
+                  value={{ chosen: tokenViews, setChosen: setTokenViews }}
                 >
-                  <VariableQueryWorkbench docked={!tabbed}>
-                    <CanvasBoundary
-                      document={document}
-                      scope={formId}
-                      onChangeDocument={(next) => update(next)}
-                    >
-                      <EditorViews
-                        partId={initialPage.partId}
-                        pageId={initialPage.id}
-                        mode={canvasMode}
-                        zoom={zoom}
-                        onFocusPage={onFocusPage}
-                        onMode={onCanvasMode}
-                        onZoom={onZoom}
-                        tool={tool}
-                      >
-                        <PageCanvas
-                          document={document}
-                          contextMenu={canvasMode !== 'overview'}
-                          scope={formId}
-                          surfaceRef={surfaceRef}
-                          selectedId={selected.id}
-                          selectedIds={selection}
-                          onSelection={onSelection}
-                          onAction={action}
-                          onChangeDocument={(next) => update(next)}
-                          preview={preview || disabled}
-                          tool={tool}
-                          onCreate={add}
-                          onDropImages={
-                            document.nodes.length < 100
-                              ? (drop, images) => void dropImages(drop, images)
-                              : undefined
-                          }
-                          onChange={(node) => controls.onChange(node)}
-                          onSelect={disabled ? () => undefined : select}
-                          onFollow={(pageId) =>
-                            void tabs.navigate(
-                              router.buildLocation({
-                                to: '/projects/$projectId/apps/$partId/pages/$pageId',
-                                params: {
-                                  projectId: initialPage.applicationId,
-                                  partId: initialPage.partId,
-                                  pageId,
-                                },
-                                // The link opens in this pane, so a split stays.
-                                search: (previous) => ({
-                                  ...splitSearch.parse(previous),
-                                  view: 'preview',
-                                }),
-                              }).href,
-                            )
-                          }
-                        />
-                      </EditorViews>
-                      <EditorToolbar
-                        onImage={placeImage}
-                        onComponent={placeComponent}
-                        onCollection={
-                          kind === 'component'
-                            ? undefined
-                            : (collection) => void placeCollection(collection)
-                        }
-                        disabled={disabled}
-                        full={document.nodes.length >= maximumPageNodes}
-                        preview={previewView}
-                        tool={tool}
-                        onTool={setTool}
-                        onPreview={onPreview}
-                        onInspector={toggleInspector}
-                      />
-                      {!preview && visibleInspector !== 'open' && (
-                        <InspectorWidget
-                          {...controls}
-                          selectionCount={selection.length}
-                          combinable={canCombine(document, selection)}
-                          onAction={action}
-                          open={visibleInspector === 'floating'}
-                          onOpenChange={onQuickInspector}
-                          onExpand={toggleInspector}
-                        />
-                      )}
-                    </CanvasBoundary>
-                  </VariableQueryWorkbench>
-                </PageSourceContext>
-              </ComponentDesignContext>
-              <div
-                aria-hidden={visibleInspector !== 'open' || preview}
-                inert={visibleInspector !== 'open' || preview}
-                className={cn(
-                  'relative min-h-0 overflow-hidden transition-opacity duration-150 motion-reduce:transition-none',
-                  (visibleInspector !== 'open' || preview) &&
-                    'opacity-0 pane-narrow:hidden',
-                )}
-              >
-                {tabbed ? (
-                  <Tabs
-                    // Each opened query starts on its own tab.
-                    key={dockedVariable}
-                    defaultValue='query'
-                    className='flex h-full min-h-0 flex-col gap-0 bg-card'
+                  <SidebarProvider
+                    ref={setLayout}
+                    keyboardShortcut={false}
+                    open={inspectorOpen}
+                    // Phones and tablets stack the inspector under the canvas; wide
+                    // screens animate it in as a side column.
+                    className={cn(
+                      'grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden pane-wide:grid-cols-[minmax(0,1fr)_var(--inspector-width)] pane-wide:transition-[grid-template-columns] pane-wide:duration-150 pane-wide:ease-out motion-reduce:transition-none',
+                      inspectorOpen &&
+                        !preview &&
+                        'pane-narrow:grid-rows-[minmax(0,1fr)_minmax(0,1fr)]',
+                    )}
+                    style={
+                      {
+                        '--inspector-width':
+                          inspectorOpen && !preview ? '17rem' : '0rem',
+                      } as CSSProperties
+                    }
                   >
-                    <TabsList className='m-2 shrink-0 self-start'>
-                      <TabsTrigger value='query'>Query</TabsTrigger>
-                      <TabsTrigger value='inspector'>Inspector</TabsTrigger>
-                    </TabsList>
-                    <TabsContent value='query' className='min-h-0 flex-1'>
-                      <QueryWorkbenchSection tabbed>
-                        <VariableQueryView />
-                      </QueryWorkbenchSection>
-                    </TabsContent>
-                    <TabsContent value='inspector' className='min-h-0 flex-1'>
-                      {inspectorColumn}
-                    </TabsContent>
-                  </Tabs>
-                ) : (
-                  inspectorColumn
-                )}
-              </div>
-            </SidebarProvider>
+                    {/* States and loaders change the saved page directly. */}
+                    <PageSourceContext value={pageSource}>
+                      <VariableQueryWorkbench docked={!tabbed}>
+                        <CanvasBoundary
+                          document={document}
+                          scope={formId}
+                          onChangeDocument={(next) => update(next)}
+                        >
+                          <EditorViews
+                            partId={initialPage.partId}
+                            pageId={initialPage.id}
+                            mode={canvasMode}
+                            zoom={zoom}
+                            previewSize={
+                              preview && kind === 'page'
+                                ? sizes.size
+                                : undefined
+                            }
+                            onFocusPage={onFocusPage}
+                            onMode={onCanvasMode}
+                            onZoom={onZoom}
+                            tool={tool}
+                          >
+                            <PageCanvas
+                              document={document}
+                              openCopy={open?.copy}
+                              elementPanel={elementPanel}
+                              onElementPanel={setElementPanel}
+                              propsEditor={
+                                kind === 'component' || selectedComponent
+                                  ? (propsEditor ?? <></>)
+                                  : undefined
+                              }
+                              contextMenu={canvasMode !== 'overview'}
+                              scope={formId}
+                              surfaceRef={surfaceRef}
+                              selectedId={selected.id}
+                              selectedIds={selection}
+                              onSelection={onSelection}
+                              onAction={action}
+                              onChangeDocument={(next) => update(next)}
+                              preview={preview || disabled}
+                              tool={tool}
+                              onCreate={add}
+                              onDropImages={
+                                document.nodes.length < 100
+                                  ? (drop, images) =>
+                                      void dropImages(drop, images)
+                                  : undefined
+                              }
+                              onDropVariable={dropVariable}
+                              onDropCollection={
+                                kind === 'component'
+                                  ? undefined
+                                  : (drop, id) => {
+                                      const collection = collections.find(
+                                        (item) => item.id === id,
+                                      );
+
+                                      if (collection) {
+                                        void placeCollection(collection, drop);
+                                      }
+                                    }
+                              }
+                              onChange={(node) => controls.onChange(node)}
+                              onSelect={disabled ? () => undefined : select}
+                              onFollow={(pageId) =>
+                                void tabs.navigate(
+                                  router.buildLocation({
+                                    to: '/projects/$projectId/apps/$partId/pages/$pageId',
+                                    params: {
+                                      projectId: initialPage.applicationId,
+                                      partId: initialPage.partId,
+                                      pageId,
+                                    },
+                                    // The link opens in this pane, so a split stays.
+                                    search: (previous) => ({
+                                      ...splitSearch.parse(previous),
+                                      view: 'preview',
+                                    }),
+                                  }).href,
+                                )
+                              }
+                            />
+                          </EditorViews>
+                          <EditorToolbar
+                            onImage={placeImage}
+                            onComponent={placeComponent}
+                            onCollection={
+                              kind === 'component'
+                                ? undefined
+                                : (collection) =>
+                                    void placeCollection(collection)
+                            }
+                            disabled={disabled}
+                            full={document.nodes.length >= maximumPageNodes}
+                            preview={previewView}
+                            tool={tool}
+                            onTool={setTool}
+                            onPreview={onPreview}
+                            onInspector={toggleInspector}
+                          />
+                          {!preview && !inspectorOpen && (
+                            <InspectorWidget
+                              {...controls}
+                              selectionCount={selection.length}
+                              combinable={canCombine(document, selection)}
+                              onAction={action}
+                              open={visibleInspector === 'floating'}
+                              onOpenChange={onQuickInspector}
+                              onExpand={toggleInspector}
+                            />
+                          )}
+                        </CanvasBoundary>
+                      </VariableQueryWorkbench>
+                    </PageSourceContext>
+                    <div
+                      aria-hidden={!inspectorOpen || preview}
+                      inert={!inspectorOpen || preview}
+                      className={cn(
+                        'relative min-h-0 overflow-hidden transition-opacity duration-150 motion-reduce:transition-none',
+                        (!inspectorOpen || preview) &&
+                          'opacity-0 pane-narrow:hidden',
+                      )}
+                    >
+                      {tabbed ? (
+                        <Tabs
+                          // Each opened query starts on its own tab.
+                          key={`${dockedVariable}:${showProps ? 'props' : 'query'}`}
+                          defaultValue={showProps ? 'inspector' : 'query'}
+                          className='flex h-full min-h-0 flex-col gap-0 bg-card'
+                        >
+                          <TabsList className='m-2 shrink-0 self-start'>
+                            <TabsTrigger value='query'>Query</TabsTrigger>
+                            <TabsTrigger value='inspector'>
+                              Inspector
+                            </TabsTrigger>
+                          </TabsList>
+                          <TabsContent value='query' className='min-h-0 flex-1'>
+                            <QueryWorkbenchSection tabbed>
+                              <VariableQueryView />
+                            </QueryWorkbenchSection>
+                          </TabsContent>
+                          <TabsContent
+                            value='inspector'
+                            className='min-h-0 flex-1'
+                          >
+                            {inspectorColumn}
+                          </TabsContent>
+                        </Tabs>
+                      ) : (
+                        inspectorColumn
+                      )}
+                    </div>
+                  </SidebarProvider>
+                </TokenViewContext>
+              </CopyDesignContext>
+            </ComponentDesignContext>
           </InspectorSizeClassProvider>
         </SizeClassCanvasTheme>
       </form>

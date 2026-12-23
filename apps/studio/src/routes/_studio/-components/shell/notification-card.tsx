@@ -109,7 +109,6 @@ export function NotificationCard({ item }: { item: Notification }) {
             projectId: item.projectId,
             collectionId: item.collectionId,
           }}
-          search={{ env: 'development' }}
           className='flex min-w-0 items-center gap-1.5 hover:text-foreground'
         >
           <Table2 className='size-3.5 shrink-0' />

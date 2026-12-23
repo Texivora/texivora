@@ -16,6 +16,10 @@ type Output = { column: ResultColumn; reference: FlowReference | null };
 const none: Expression = { type: 'value', value: null };
 
 function valueExpression(value: FlowValue): Expression {
+  if (value.type === 'today') {
+    return { type: 'current', value: 'date' };
+  }
+
   return value.type === 'parameter'
     ? { type: 'parameter', name: value.name }
     : { type: 'value', value: value.value };

@@ -1,10 +1,15 @@
-import type { PageDocument, PageNode, ScopedPage } from '@texivora/kernel';
+import type {
+  CopyNode,
+  PageDocument,
+  PageNode,
+  ScopedPage,
+} from '@texivora/kernel';
 import {
   ContextMenu,
   ContextMenuTrigger,
 } from '@texivora/ui/components/context-menu';
 import { cn } from '@texivora/ui/lib/utils';
-import { type Ref, useId, useRef, useState } from 'react';
+import { type ReactNode, type Ref, use, useId, useRef, useState } from 'react';
 import {
   type CanvasTool,
   type DrawnType,
@@ -20,16 +25,21 @@ import {
 import type { TemplateCaret } from '../../../-utils/text-template';
 import { ElementActionBar } from '../action-bar';
 import { TextCaretContext } from './caret';
+import {
+  type CanvasDrop,
+  type DroppedImages,
+  useContentDrop,
+} from './content-drop';
 import { useExpandedPage } from './copies';
 import { CanvasDataProvider } from './data';
 import { flowingBoxes } from './drag';
 import { CanvasElement } from './element';
 import { type drawBox, insertionIndex } from './geometry';
 import { useCanvasGestures } from './gestures';
-import { type DroppedImages, type ImageDrop, useImageDrop } from './image-drop';
 import { useMarquee } from './marquee';
 import { CanvasMenu, type SelectionAction } from './menu';
 import { themeVariables, useCanvasTheme } from './theme';
+import { PreviewWindowContext } from './window';
 
 export function PageCanvas({
   document: model,
@@ -40,6 +50,8 @@ export function PageCanvas({
   onCreate,
   onChange,
   onDropImages,
+  onDropCollection,
+  onDropVariable,
   label = 'Page canvas',
   scope = 'page',
   selectedIds = [],
@@ -51,8 +63,18 @@ export function PageCanvas({
   interactive = true,
   surfaceRef,
   dataPage,
+  propsEditor,
+  elementPanel,
+  onElementPanel,
+  openCopy,
 }: {
   document: PageDocument;
+  propsEditor?: ReactNode;
+  /** The panel open beside the selected element's action bar. */
+  elementPanel?: string | undefined;
+  onElementPanel?: ((panel: string | undefined) => void) | undefined;
+  /** The copy whose elements are being edited, which keeps the action bar. */
+  openCopy?: CopyNode | undefined;
   dataPage?: ScopedPage | undefined;
   selectedId: string;
   preview: boolean;
@@ -80,7 +102,11 @@ export function PageCanvas({
   ) => string | undefined;
   onChange?: (node: PageNode) => void;
   /** Places image files or a library image dropped on the page. */
-  onDropImages?: ((drop: ImageDrop, images: DroppedImages) => void) | undefined;
+  onDropImages?:
+    | ((drop: CanvasDrop, images: DroppedImages) => void)
+    | undefined;
+  onDropVariable?: ((targetId: string, variableId: string) => void) | undefined;
+  onDropCollection?: ((drop: CanvasDrop, id: string) => void) | undefined;
   label?: string;
 }) {
   const { draft, begin, moving, finish, cancel, consumeClick } =
@@ -113,6 +139,7 @@ export function PageCanvas({
   const expanded = useExpandedPage(displayed);
   const instance = useId();
   const { theme, scheme } = useCanvasTheme();
+  const previewed = use(PreviewWindowContext);
   const [editingId, setEditingId] = useState<string | null>(null);
   const caret = useRef<TemplateCaret | null>(null);
   // Whether the page itself was last clicked. With nothing chosen the page
@@ -133,12 +160,14 @@ export function PageCanvas({
       : undefined;
   const acted =
     !preview && tool === 'select' && !draft && single
-      ? model.nodes.find((node) => node.id === single)
+      ? (openCopy ?? model.nodes.find((node) => node.id === single))
       : undefined;
-  const imageDrop = useImageDrop({
+  const contentDrop = useContentDrop({
     model,
     enabled: !preview,
-    onDrop: onDropImages,
+    onDropImages,
+    onDropCollection,
+    onDropVariable,
   });
   const marquee = useMarquee({
     enabled: !preview && tool === 'select',
@@ -173,14 +202,18 @@ export function PageCanvas({
           aria-label={label}
           tabIndex={preview ? undefined : 0}
           data-page-surface
-          data-image-drop={imageDrop.over ? '' : undefined}
+          data-image-drop={contentDrop.over ? '' : undefined}
           data-scheme={scheme}
-          {...imageDrop.handlers}
-          style={themeVariables(theme, scheme)}
+          {...contentDrop.handlers}
+          style={{
+            ...themeVariables(theme, scheme),
+            ...(previewed && { width: previewed.width }),
+          }}
           className={cn(
-            'relative w-max touch-none select-none',
+            'relative',
+            !previewed && 'w-max touch-none select-none',
             tool !== 'select' && !preview && 'cursor-crosshair',
-            imageDrop.over &&
+            contentDrop.over &&
               'outline-2 outline-offset-8 outline-primary outline-dashed',
           )}
           onClickCapture={(event) => {
@@ -314,7 +347,11 @@ export function PageCanvas({
             }
           }}
         >
-          <CanvasDataProvider document={expanded} page={dataPage}>
+          <CanvasDataProvider
+            document={expanded}
+            page={dataPage}
+            editing={!preview}
+          >
             <TextCaretContext value={caret}>
               <CanvasElement
                 node={root}
@@ -343,6 +380,13 @@ export function PageCanvas({
               {acted && onChange && (
                 <ElementActionBar
                   node={acted}
+                  inner={
+                    openCopy && model.nodes.find((node) => node.id === single)
+                  }
+                  instance={instance}
+                  propsEditor={propsEditor}
+                  panel={elementPanel}
+                  onPanel={onElementPanel}
                   anchor={{
                     getBoundingClientRect: () =>
                       globalThis.document

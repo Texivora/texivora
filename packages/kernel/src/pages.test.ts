@@ -419,6 +419,68 @@ describe('page documents', () => {
     ).toBe(false);
   });
 
+  it('takes an image only from its data from version 16', () => {
+    const document = createPageDocument();
+    const root = document.nodes[0]!;
+    const image = {
+      id: 'cover',
+      parentId: 'root',
+      type: 'image' as const,
+      alt: '',
+      fit: 'cover' as const,
+      width: { mode: 'fill' as const },
+      height: { mode: 'fixed' as const, value: 200 },
+    };
+    const link = { variable: crypto.randomUUID(), column: 'cover' };
+
+    expect(
+      currentPageDocument.safeParse({
+        ...document,
+        nodes: [root, { ...image, links: { image: link } }],
+      }).success,
+    ).toBe(true);
+    expect(
+      currentPageDocument.safeParse({ ...document, nodes: [root, image] })
+        .success,
+    ).toBe(false);
+    expect(
+      pageAssetIds({ nodes: [root, { ...image, links: { image: link } }] }),
+    ).toEqual([]);
+  });
+
+  it('lays a row out as a grid from version 16 and reads version 15 pages unchanged', () => {
+    const document = createPageDocument();
+    const root = document.nodes[0]!;
+    const row = {
+      ...root,
+      id: 'posts',
+      parentId: 'root',
+      layout: { ...emptyLayout, direction: 'horizontal' as const },
+    };
+
+    expect(
+      readPageDocument({ ...document, version: 15, nodes: [root, row] }),
+    ).toEqual({
+      success: true,
+      document: { ...document, nodes: [root, row] },
+      notes: [],
+    });
+
+    for (const [columns, valid] of [
+      [3, true],
+      [0, false],
+      [13, false],
+      [1.5, false],
+    ] as const) {
+      expect(
+        currentPageDocument.safeParse({
+          ...document,
+          nodes: [root, { ...row, layout: { ...row.layout, columns } }],
+        }).success,
+      ).toBe(valid);
+    }
+  });
+
   it('shows library images from version 9 and reads version 8 pages unchanged', () => {
     const document = createPageDocument();
     const root = document.nodes[0]!;
@@ -624,5 +686,31 @@ describe('combined shapes', () => {
     expect(currentPageDocument.safeParse(combined([text])).success).toBe(false);
     expect(currentPageDocument.safeParse(combined([])).success).toBe(false);
     expect(currentPageDocument.safeParse(hugging).success).toBe(false);
+  });
+});
+
+it('reads a text that was bound to a prop as a text of that prop', () => {
+  const document = createPageDocument();
+  const text = {
+    id: 'title',
+    parentId: 'root',
+    type: 'text',
+    text: 'Fallback',
+    variant: 'paragraph',
+    ...placedGeometry({ x: 0, y: 0, width: 100, height: 40 }),
+  };
+  const read = pageDocument.parse({
+    ...document,
+    version: 17,
+    nodes: [
+      ...document.nodes,
+      { ...text, bind: { text: 'title', visible: 'shown' } },
+    ],
+  });
+
+  expect(read.nodes.at(-1)).toEqual({
+    ...text,
+    links: { text: [{ prop: 'title' }] },
+    bind: { visible: 'shown' },
   });
 });

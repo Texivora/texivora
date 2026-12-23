@@ -2,6 +2,7 @@ import { z } from 'zod';
 import { pageAppearance } from './page-appearance';
 import {
   linkedVariables,
+  propId,
   textTemplate,
   type ValueLink,
   valueLink,
@@ -87,6 +88,13 @@ export const pageLayout = z
      * whole width. 0 or left out, the content spans the whole width.
      */
     contentWidth: z.number().int().min(0).max(10000).optional(),
+    /**
+     * A row with columns is a grid: its children take equal columns, as
+     * many to a line as this says, and continue on the next line. Left out,
+     * a row keeps its children on one line, sized as they are.
+     */
+    columns: z.number().int().min(1).max(12).optional(),
+    scroll: z.boolean().optional(),
   })
   .strict();
 
@@ -160,7 +168,11 @@ const rotation = z.number().min(-360).max(360);
 const layoutOverride = pageLayout
   .omit({ padding: true })
   .partial()
-  .extend({ padding: pageLayout.shape.padding.partial().optional() })
+  .extend({
+    padding: pageLayout.shape.padding.partial().optional(),
+    /** 0 makes a grid from a wider class a row again. */
+    columns: z.number().int().min(0).max(12).optional(),
+  })
   .strict();
 
 /**
@@ -228,7 +240,7 @@ export const elementLoader = z.discriminatedUnion('type', [
 ]);
 
 /** A component prop's ID, which bindings and copies name it by. */
-export const propId = nodeId;
+export { propId };
 
 /**
  * A link prop's value: an address, or an image in the project's library.
@@ -248,12 +260,11 @@ export const propValue = z.union([
 
 /**
  * Where an element of a component's main design takes values from the
- * component's props: its text, its image or where it goes, and whether it
+ * component's props: its image or where it goes, and whether it
  * shows. Elements of pages have none.
  */
 export const propBindings = z
   .object({
-    text: propId.optional(),
     link: propId.optional(),
     visible: propId.optional(),
   })
@@ -273,6 +284,7 @@ export const componentFill = z
       .object({
         direction: z.enum(['vertical', 'horizontal']),
         gap: themeSpacing,
+        scroll: z.boolean().optional(),
       })
       .strict()
       .optional(),
@@ -325,8 +337,14 @@ export const pageNode = z.discriminatedUnion('type', [
       isGroup: z.boolean().optional(),
       /** Makes a group a combined shape: one outline from its shapes. */
       operation: shapeOperation.optional(),
-      /** Text of its own words and values, shown instead of `text`. */
-      links: z.object({ text: textTemplate.optional() }).strict().optional(),
+      /**
+       * Text of its own words and values, shown instead of `text`, and a
+       * link field's value that it opens when pressed, over `action`.
+       */
+      links: z
+        .object({ text: textTemplate.optional(), action: valueLink.optional() })
+        .strict()
+        .optional(),
       /**
        * Shows its contents once for each row of a variable, such as the
        * items of a collection. Values inside read their own row.
@@ -349,8 +367,12 @@ export const pageNode = z.discriminatedUnion('type', [
     .object({
       ...base,
       type: z.literal('image'),
-      /** An image in the project's asset library. */
-      assetId: z.uuid(),
+      /**
+       * An image in the project's asset library. An image linked to an
+       * image field, or bound to a prop, may leave it out and show nothing
+       * until its data or copy does.
+       */
+      assetId: z.uuid().optional(),
       /** Describes the image for people who cannot see it; empty if decorative. */
       alt: z.string().trim().max(500),
       fit: imageFit,
@@ -382,18 +404,21 @@ export const pageNode = z.discriminatedUnion('type', [
 export const maximumPageNodes = 100;
 
 /** The page document version Studio saves and releases record. */
-export const pageDocumentVersion = 15;
+export const pageDocumentVersion = 18;
 
 /**
- * A version 15 page document, as Studio saves it. Version 5 added theme
+ * A version 18 page document, as Studio saves it. Version 5 added theme
  * token references, version 6 size-class overrides and hidden elements,
  * version 7 the switch that turns off adapting to other classes, version 8 a
  * container's content width, version 9 images, version 10 links to
  * variables, version 11 element states, version 12 loaders, version 13
  * component copies and prop bindings, version 14 fills, which replace
- * containers that repeated for a list, and version 15 lists shown from a
- * collection. Version 4 to 14 pages read unchanged apart from version 13's
- * lists.
+ * containers that repeated for a list, version 15 lists shown from a
+ * collection and version 16 grids, images that come only from their
+ * data and buttons that open a link field. Version 17 adds scrolling frames and version 18 props
+ * inside texts, which replace binding a whole text to one, and images that
+ * come only from a prop. Version 4 to 17
+ * pages read unchanged apart from version 13's lists and those bindings.
  */
 export const currentPageDocument = z
   .object({
@@ -430,6 +455,18 @@ export const currentPageDocument = z
 
         states.set(state.id, node.id);
         kinds.add(state.kind);
+      }
+
+      if (
+        node.type === 'image' &&
+        !node.assetId &&
+        !node.links?.image &&
+        !node.bind?.link
+      ) {
+        context.addIssue({
+          code: 'custom',
+          message: 'Choose an image, or link the element to an image field.',
+        });
       }
     }
 
@@ -632,6 +669,16 @@ export type BuiltinState = z.infer<typeof builtinState>;
 export type ElementLoader = z.infer<typeof elementLoader>;
 export type LoaderIcon = z.infer<typeof loaderIcon>;
 
+/** A prop in a drawn text: its value, if it has one, and what tests it. */
+export type FilledProp = {
+  prop: string;
+  name: string;
+  value?: string | ValueLink;
+  sample?: string;
+};
+
+export type FilledPart = string | ValueLink | FilledProp;
+
 /**
  * What filling a copy adds to the elements it is drawn as. It is worked out
  * when copies are drawn, never stored.
@@ -643,6 +690,11 @@ export type FilledValues = {
   action?: ValueLink;
   /** Whether the element shows. */
   visible?: ValueLink;
+  /**
+   * A text with props as its copy draws it, piece by piece, so an editor can
+   * still tell a prop from the words around it.
+   */
+  text?: FilledPart[];
   /** Set when the copy's own value hides it, until `visible` is read. */
   hidden?: true;
 };
@@ -696,7 +748,7 @@ export function pageAssetIds(document: Pick<PageDocument, 'nodes'>) {
     ...new Set(
       document.nodes.flatMap((node) => {
         if (node.type === 'image') {
-          return [node.assetId];
+          return node.assetId ? [node.assetId] : [];
         }
 
         // A copy's image props name library images too.
@@ -1032,8 +1084,32 @@ function withoutList(node: unknown) {
   return Object.keys(kept).length > 0 ? { ...rest, links: kept } : rest;
 }
 
-// Versions 4 to 14 lack only newer optional fields and element types, so
-// apart from version 13's lists they need only their version raised.
+const boundNode = z.looseObject({
+  links: z.looseObject({}).optional(),
+  bind: z.looseObject({ text: z.string() }),
+});
+
+/** An older design's element whose whole text showed a prop, as a template. */
+function withPropText(node: unknown) {
+  const bound = boundNode.safeParse(node);
+
+  if (!bound.success) {
+    return node;
+  }
+
+  const { bind, links, ...rest } = bound.data;
+  const { text, ...kept } = bind;
+
+  return {
+    ...rest,
+    links: { ...links, text: [{ prop: text }] },
+    ...(Object.keys(kept).length > 0 && { bind: kept }),
+  };
+}
+
+// Versions 4 to 17 lack only newer optional fields and element types, so
+// apart from version 13's lists and texts bound to props, they need only
+// their version raised.
 const earlierPageDocument = z
   .looseObject({
     version: z.union([
@@ -1048,13 +1124,16 @@ const earlierPageDocument = z
       z.literal(12),
       z.literal(13),
       z.literal(14),
+      z.literal(15),
+      z.literal(16),
+      z.literal(17),
     ]),
     nodes: z.array(z.unknown()),
   })
   .transform((document) => ({
     ...document,
     version: pageDocumentVersion,
-    nodes: document.nodes.map(withoutList),
+    nodes: document.nodes.map((node) => withPropText(withoutList(node))),
   }))
   .pipe(currentPageDocument);
 

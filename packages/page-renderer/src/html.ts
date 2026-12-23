@@ -17,9 +17,15 @@ import {
   treeOrder,
   widens,
 } from '@texivora/kernel';
-import { contentHeight } from './length';
 import { shapePath } from './shapes';
-import { childrenStyle, imageStyle, nodeStyle, shapePaint } from './style';
+import {
+  childrenStyle,
+  fillWindowChildrenStyle,
+  fillWindowStyle,
+  imageStyle,
+  nodeStyle,
+  shapePaint,
+} from './style';
 
 type Style = Record<string, string | number | undefined>;
 /** A page as it is in one size class, with the theme it is drawn with there. */
@@ -364,18 +370,13 @@ export function renderPage(
       });
 
       if (isRoot && options.fillWindow) {
-        Object.assign(style, {
-          width: '100%',
-          minWidth: undefined,
-          maxWidth: undefined,
-          height: undefined,
-          maxHeight: undefined,
-          minHeight: `max(${contentHeight(view.document, node.id, view.theme)}px, 100vh)`,
-          // The children's box grows to the page's height, so elements
-          // pinned to the bottom or center follow the window.
-          display: 'flex',
-          flexDirection: 'column',
-        });
+        Object.assign(
+          style,
+          fillWindowStyle(view.document, node, {
+            height: '100vh',
+            theme: view.theme,
+          }),
+        );
       }
 
       // Hidden elements take no space.
@@ -408,8 +409,7 @@ export function renderPage(
     } else if (node.type === 'rectangle') {
       rule(`.c${index}`, index, (view, resolved) => ({
         ...childrenStyle(resolved as typeof node, view.theme),
-        ...(isRoot &&
-          options.fillWindow && { height: undefined, flex: '1 0 auto' }),
+        ...(isRoot && options.fillWindow && fillWindowChildrenStyle),
       }));
 
       const contents = (children.get(node.id) ?? [])
@@ -417,14 +417,15 @@ export function renderPage(
         .join('');
 
       parts.push(
-        `<div class="c${index}${link ? ' through' : ''}">${node.text ? `<span class="label">${escapeHtml(node.text)}</span>` : ''}${contents}</div>`,
+        `<div class="c${index}${link ? ' through' : ''}"${node.layout.scroll ? ' tabindex="0"' : ''}>${node.text ? `<span class="label">${escapeHtml(node.text)}</span>` : ''}${contents}</div>`,
       );
     } else if (node.type === 'text') {
       const tag = node.variant === 'heading' ? 'h2' : 'p';
 
       parts.push(`<${tag} class="text">${escapeHtml(node.text)}</${tag}>`);
     } else if (node.type === 'image') {
-      const src = options.imageSrc?.(node.assetId);
+      // A linked image without data shows nothing.
+      const src = node.assetId && options.imageSrc?.(node.assetId);
 
       if (src) {
         rule(`.i${index}`, index, (_, resolved) =>

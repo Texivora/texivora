@@ -1,5 +1,5 @@
 import { linkedNode, type ReadLink } from './linked-nodes';
-import type { ValueLink } from './page-links';
+import { isPropLink, type ValueLink } from './page-links';
 import {
   type ActiveState,
   type ResolvedStates,
@@ -52,9 +52,12 @@ function nodeLinks(node: PageNode): Pick<ValueLink, 'variable' | 'column'>[] {
     node.type === 'circle' || node.type === 'component' ? {} : node.links;
   const text = links && 'text' in links ? (links.text ?? []) : [];
   const values = [
-    ...text.flatMap((part) => (typeof part === 'string' ? [] : [part])),
+    ...text.flatMap((part) =>
+      typeof part === 'string' || isPropLink(part) ? [] : [part],
+    ),
     links && 'image' in links ? links.image : undefined,
     links && 'alt' in links ? links.alt : undefined,
+    node.type === 'rectangle' ? node.links?.action : undefined,
     filled?.action,
     filled?.visible,
   ];
@@ -185,9 +188,12 @@ export function dataPage(
       }
     }
 
-    if (state?.kind === 'empty') {
-      // An Empty design shows once, without a row's values; a list without
-      // one shows nothing.
+    if (
+      state?.kind === 'empty' ||
+      state?.kind === 'loading' ||
+      state?.kind === 'error'
+    ) {
+      // A fallback design shows once, without a row's values.
       if (state.designed) {
         drawRow(noRow, 0);
       }

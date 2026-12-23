@@ -1,34 +1,49 @@
-import type { PageNode } from '@texivora/kernel';
-import { Button } from '@texivora/ui/components/button';
+import { Link, useSearch } from '@tanstack/react-router';
+import {
+  isPropLink,
+  nodeTemplate,
+  type PageNode,
+  repeatedVariable,
+  textProps,
+} from '@texivora/kernel';
 import {
   Popover,
   PopoverAnchor,
   PopoverContent,
-  PopoverHeader,
   PopoverTitle,
-  PopoverTrigger,
 } from '@texivora/ui/components/popover';
+import { Tabs, TabsContent, TabsList } from '@texivora/ui/components/tabs';
+import { cn } from '@texivora/ui/lib/utils';
 import {
   Braces,
+  DatabaseZap,
   Image,
+  Layers2,
+  Rows3,
   SlidersHorizontal,
+  SquareFunction,
   TextQuote,
   Unlink,
 } from 'lucide-react';
+import { type ReactNode, useRef } from 'react';
 import { z } from 'zod';
 import { notify } from '../../../-utils/notify';
 import {
   insertValue,
   templateParts,
   unlinkTemplate,
+  type WordedNode,
 } from '../../-utils/text-template';
-import { BarButton } from './bar-button';
+import { BarButton, BarPopoverContent } from './bar-button';
+import { ElementBarContext } from './bar-context';
+import { BarTab } from './bar-tab';
 import { useTextCaret } from './canvas/caret';
 import { useLinkedValue, useValueWords } from './canvas/data';
 import { useCanvasViewport } from './canvas/overlay';
 import { ComponentActions } from './components/bar';
+import { CopyFill } from './components/fill';
 import { ValueDisplayInput } from './links/display';
-import { VariablePicker } from './links/variable-picker';
+import { VariableList } from './links/variable-list';
 import { ElementStatesMenu } from './states/menu';
 import { usePageSource } from './states/source';
 
@@ -36,21 +51,54 @@ import { usePageSource } from './states/source';
 type Measurable = { getBoundingClientRect: () => DOMRect };
 
 /**
+ * A tab of the action bar and the panel it opens. Panels are all as wide, so
+ * switching tabs never moves them to the bar's other side.
+ */
+type BarPanel = {
+  value: string;
+  label: string;
+  icon: ReactNode;
+  className?: string;
+  /** Whether the content has a title of its own. */
+  titled?: boolean;
+  content: ReactNode;
+};
+
+/**
  * A narrow bar to the right of the selected element on the canvas, for what it shows
  * from data: values in a text, an image and its description, what fills a
  * copy of a component, and its states. It follows the element as the canvas scrolls,
- * zooms and the element moves, and never takes focus from the canvas.
+ * zooms and the element moves, and never takes focus from the canvas. Its tabs
+ * share one panel beside it; its other buttons act at once.
  */
 export function ElementActionBar({
   node,
+  inner,
   anchor,
+  instance,
+  propsEditor,
+  panel,
+  onPanel,
   onChange,
 }: {
   node: PageNode;
+  /** The element chosen inside the copy the bar is for. */
+  inner?: PageNode | undefined;
   anchor: Measurable;
+  instance: string;
+  /** The component's props, for the elements that show them. */
+  propsEditor?: ReactNode;
+  /** The open panel's tab. */
+  panel?: string | undefined;
+  onPanel?: ((panel: string | undefined) => void) | undefined;
   onChange: (node: PageNode) => void;
 }) {
+  const toolbar = useRef<HTMLDivElement>(null);
   const caret = useTextCaret();
+  const collapsed = useSearch({
+    strict: false,
+    select: (search) => search.collapsedLists?.includes(node.id) === true,
+  });
   const viewport = useCanvasViewport();
   const boundedAnchor = {
     getBoundingClientRect: () => {
@@ -76,122 +124,293 @@ export function ElementActionBar({
   const words = useValueWords();
   const stated = usePageSource() !== null;
   const root = node.parentId === null;
+  const written = inner ?? node;
   const worded =
-    !root &&
-    (node.type === 'text' ||
-      (node.type === 'rectangle' && !node.isGroup && !node.operation));
+    written.parentId !== null &&
+    (written.type === 'text' ||
+      (written.type === 'rectangle' && !written.isGroup && !written.operation));
   const image = !root && node.type === 'image';
 
   if (!worded && !image && !stated) {
     return null;
   }
 
+  function close() {
+    onPanel?.(undefined);
+  }
+
+  const tabs: BarPanel[] = [];
+
+  if (worded && (!inner || inner.type === 'text')) {
+    tabs.push({
+      value: 'value',
+      label: 'Insert value',
+      icon: <Braces />,
+      content: (
+        <VariableList
+          props
+          // A component's design has no variables of the page a copy is on.
+          variables={!inner}
+          onClose={close}
+          onPick={(link) => {
+            close();
+
+            if (!link) {
+              return;
+            }
+
+            const next = insertValue(written, link, caret.current);
+
+            if (next) {
+              onChange(next);
+            } else {
+              notify.error(
+                'Value not added',
+                `A text holds at most ${templateParts} words and values.`,
+              );
+            }
+          }}
+        />
+      ),
+    });
+  }
+
+  if (image && node.type === 'image') {
+    tabs.push(
+      {
+        value: 'image',
+        label: 'Link image',
+        icon: <Image />,
+        content: (
+          <VariableList
+            types={['image']}
+            value={node.links?.image}
+            onClose={close}
+            onPick={(image) => {
+              close();
+              onChange({ ...node, links: { ...node.links, image } });
+            }}
+          />
+        ),
+      },
+      {
+        value: 'description',
+        label: 'Link description',
+        icon: <TextQuote />,
+        content: (
+          <VariableList
+            value={node.links?.alt}
+            onClose={close}
+            onPick={(alt) => {
+              close();
+              onChange({ ...node, links: { ...node.links, alt } });
+            }}
+          />
+        ),
+      },
+    );
+  }
+
+  if (node.type === 'image' && node.links?.alt) {
+    tabs.push({
+      value: 'descriptionFormat',
+      label: 'Format description',
+      icon: <SlidersHorizontal />,
+      className: 'gap-2 p-3',
+      content: <DescriptionFormat node={node} onChange={onChange} />,
+    });
+  }
+
+  if (propsEditor) {
+    tabs.push({
+      value: 'props',
+      label: 'Props',
+      icon: <SquareFunction />,
+      content: propsEditor,
+    });
+  }
+
+  if (node.type === 'component') {
+    tabs.push({
+      value: 'data',
+      label: 'Connect data',
+      icon: <DatabaseZap />,
+      className: 'gap-2 p-3',
+      titled: true,
+      content: <CopyFill node={node} onClose={close} />,
+    });
+  }
+
+  if (stated) {
+    tabs.push({
+      value: 'states',
+      label: 'States',
+      icon: <Layers2 />,
+      className: 'gap-2 p-3',
+      titled: true,
+      content: <ElementStatesMenu node={node} />,
+    });
+  }
+
+  const shown = tabs.find((tab) => tab.value === panel);
+
   return (
-    <Popover open>
-      <PopoverAnchor virtualRef={{ current: boundedAnchor }} />
-      <PopoverContent
-        role='toolbar'
-        aria-label='Element actions'
-        aria-labelledby={undefined}
-        side='right'
-        align='start'
-        sideOffset={8}
-        updatePositionStrategy='always'
-        collisionBoundary={viewport}
-        collisionPadding={8}
-        sticky='always'
-        className='w-auto flex-col items-center gap-0.5 overflow-visible rounded-md p-0.5 data-[state=open]:animate-none'
-        onOpenAutoFocus={(event) => event.preventDefault()}
-        onCloseAutoFocus={(event) => event.preventDefault()}
-        onInteractOutside={(event) => event.preventDefault()}
-        onEscapeKeyDown={(event) => event.preventDefault()}
+    <ElementBarContext value={{ toolbar, instance }}>
+      <Tabs
+        orientation='vertical'
+        activationMode='manual'
+        className='contents'
+        value={shown?.value ?? ''}
+        onValueChange={(value) => onPanel?.(value)}
       >
-        {worded && (
-          <VariablePicker
-            label='Insert value'
-            onPick={(link) => {
-              if (!link) {
-                return;
-              }
+        <Popover open>
+          <PopoverAnchor virtualRef={{ current: boundedAnchor }} />
+          <PopoverContent
+            ref={toolbar}
+            role='toolbar'
+            aria-label='Element actions'
+            aria-labelledby={undefined}
+            side='right'
+            align='start'
+            sideOffset={8}
+            updatePositionStrategy='always'
+            collisionBoundary={viewport}
+            collisionPadding={8}
+            sticky='always'
+            className='w-auto flex-col items-center gap-0.5 overflow-visible rounded-md p-0.5 data-[state=open]:animate-none'
+            onOpenAutoFocus={(event) => event.preventDefault()}
+            onCloseAutoFocus={(event) => event.preventDefault()}
+            onInteractOutside={(event) => event.preventDefault()}
+            onEscapeKeyDown={(event) => event.preventDefault()}
+          >
+            <TabsList
+              aria-label='Element panels'
+              className='h-auto w-auto flex-col gap-0.5 bg-transparent p-0 text-foreground'
+            >
+              {tabs.map((tab) => (
+                <BarTab
+                  key={tab.value}
+                  value={tab.value}
+                  label={tab.label}
+                  onClose={close}
+                >
+                  {tab.icon}
+                </BarTab>
+              ))}
+            </TabsList>
+            {worded &&
+              !inner &&
+              nodeTemplate(node) &&
+              'links' in node &&
+              textProps(node).length === 0 && (
+                <BarButton
+                  label='Unlink values'
+                  onClick={() =>
+                    onChange(
+                      unlinkTemplate(node as WordedNode, (link) =>
+                        isPropLink(link) ? undefined : words(link),
+                      ),
+                    )
+                  }
+                >
+                  <Unlink />
+                </BarButton>
+              )}
+            {node.type === 'image' &&
+              (node.links?.image || node.links?.alt) && (
+                <BarButton
+                  label='Unlink image'
+                  onClick={() => {
+                    const { image, alt, ...links } = node.links ?? {};
+                    const asset = assetId.safeParse(image && words(image));
+                    const description = alt && words(alt);
+                    // An image with no library image of its own, and no row to
+                    // take one from, stays linked so it still has one to show.
+                    const kept =
+                      image && !asset.success && !node.assetId ? { image } : {};
 
-              const next = insertValue(node, link, caret.current);
-
-              if (next) {
-                onChange(next);
-              } else {
-                notify.error(
-                  'Value not added',
-                  `A text holds at most ${templateParts} words and values.`,
-                );
+                    onChange({
+                      ...node,
+                      ...(asset.success && { assetId: asset.data }),
+                      ...(description !== undefined && { alt: description }),
+                      links: { ...links, ...kept },
+                    });
+                  }}
+                >
+                  <Unlink />
+                </BarButton>
+              )}
+            {repeatedVariable(node) && (
+              <BarButton
+                label={
+                  collapsed ? 'Show repeated items' : 'Hide repeated items'
+                }
+                asChild
+              >
+                <Link
+                  to='.'
+                  resetScroll={false}
+                  search={(previous) => ({
+                    ...previous,
+                    collapsedLists: collapsed
+                      ? previous.collapsedLists?.filter((id) => id !== node.id)
+                      : [...(previous.collapsedLists ?? []), node.id],
+                  })}
+                >
+                  <Rows3 />
+                </Link>
+              </BarButton>
+            )}
+            <ComponentActions node={node} />
+          </PopoverContent>
+        </Popover>
+        {shown && (
+          <Popover
+            open
+            onOpenChange={(next) => {
+              if (!next) {
+                close();
               }
             }}
           >
-            <BarButton label='Insert value'>
-              <Braces />
-            </BarButton>
-          </VariablePicker>
-        )}
-        {image && node.type === 'image' && (
-          <>
-            <VariablePicker
-              label='Link image'
-              types={['image']}
-              value={node.links?.image}
-              onPick={(image) =>
-                onChange({ ...node, links: { ...node.links, image } })
-              }
+            <BarPopoverContent
+              key={shown.value}
+              className='w-auto gap-0 p-0 text-xs'
+              onOpenAutoFocus={(event) => {
+                // Props are dragged first, so none of its buttons is focused.
+                if (shown.value === 'props') {
+                  event.preventDefault();
+                }
+              }}
+              onCloseAutoFocus={(event) => event.preventDefault()}
+              // Focus also moves by itself, such as back to a prop whose
+              // settings just closed, so only a press outside closes this.
+              onFocusOutside={(event) => event.preventDefault()}
+              onInteractOutside={(event) => {
+                // The bar's tabs switch or close the panel themselves.
+                if (
+                  event.target instanceof Node &&
+                  toolbar.current?.contains(event.target)
+                ) {
+                  event.preventDefault();
+                }
+              }}
             >
-              <BarButton label='Link image' active={!!node.links?.image}>
-                <Image />
-              </BarButton>
-            </VariablePicker>
-            <VariablePicker
-              label='Link description'
-              value={node.links?.alt}
-              onPick={(alt) =>
-                onChange({ ...node, links: { ...node.links, alt } })
-              }
-            >
-              <BarButton label='Link description' active={!!node.links?.alt}>
-                <TextQuote />
-              </BarButton>
-            </VariablePicker>
-          </>
+              <TabsContent
+                value={shown.value}
+                tabIndex={-1}
+                className={cn('flex w-64 flex-col', shown.className)}
+              >
+                {!shown.titled && (
+                  <PopoverTitle className='sr-only'>{shown.label}</PopoverTitle>
+                )}
+                {shown.content}
+              </TabsContent>
+            </BarPopoverContent>
+          </Popover>
         )}
-        {worded && node.links?.text && (
-          <BarButton
-            label='Unlink values'
-            onClick={() => onChange(unlinkTemplate(node, words))}
-          >
-            <Unlink />
-          </BarButton>
-        )}
-        {node.type === 'image' && node.links?.alt && (
-          <DescriptionFormat node={node} onChange={onChange} />
-        )}
-        {node.type === 'image' && (node.links?.image || node.links?.alt) && (
-          <BarButton
-            label='Unlink image'
-            onClick={() => {
-              const { image, alt, ...links } = node.links ?? {};
-              const asset = assetId.safeParse(image && words(image));
-              const description = alt && words(alt);
-
-              onChange({
-                ...node,
-                ...(asset.success && { assetId: asset.data }),
-                ...(description !== undefined && { alt: description }),
-                links,
-              });
-            }}
-          >
-            <Unlink />
-          </BarButton>
-        )}
-        <ComponentActions node={node} />
-        <ElementStatesMenu node={node} />
-      </PopoverContent>
-    </Popover>
+      </Tabs>
+    </ElementBarContext>
   );
 }
 
@@ -207,28 +426,16 @@ function DescriptionFormat({
   const { column } = useLinkedValue(alt);
 
   return (
-    <Popover>
-      <PopoverTrigger asChild>
-        <BarButton label='Format description'>
-          <SlidersHorizontal />
-        </BarButton>
-      </PopoverTrigger>
-      <PopoverContent side='right' align='start' className='w-56 gap-2 p-3'>
-        <PopoverHeader>
-          <PopoverTitle className='text-xs'>Description</PopoverTitle>
-        </PopoverHeader>
-        <ValueDisplayInput
-          value={alt.display}
-          type={column?.type}
-          onChange={(display) =>
-            onChange({
-              ...node,
-              links: { ...node.links, alt: { ...alt, display } },
-            })
-          }
-        />
-      </PopoverContent>
-    </Popover>
+    <ValueDisplayInput
+      value={alt.display}
+      type={column?.type}
+      onChange={(display) =>
+        onChange({
+          ...node,
+          links: { ...node.links, alt: { ...alt, display } },
+        })
+      }
+    />
   );
 }
 

@@ -1,5 +1,6 @@
 import {
   anchoredPosition,
+  type CollectionField,
   type Component,
   emptyLayout,
   isShape,
@@ -831,6 +832,7 @@ export function addCollectionList(
   collection: QueryCollection,
   variable: string,
   point: { x: number; y: number },
+  index?: number,
 ) {
   const width = 480;
   const stack = (gap: number, padding: number): PageLayout => ({
@@ -851,11 +853,12 @@ export function addCollectionList(
     height: { mode: 'hug' },
     list: { variable },
   };
-  const inserted = insertElement(document, list, {
-    ...point,
-    width,
-    height: 120,
-  });
+  const inserted = insertElement(
+    document,
+    list,
+    { ...point, width, height: 120 },
+    index,
+  );
   // It grows with its rows, wherever it was placed.
   const placed = {
     ...inserted,
@@ -899,6 +902,94 @@ export function addCollectionList(
       nodes: [...placed.document.nodes, item, ...fields],
     },
   };
+}
+
+/** The element each kind of field shows as in a list's item. */
+export const listFieldKinds = {
+  text: 'text',
+  'long-text': 'text',
+  number: 'text',
+  date: 'text',
+  choice: 'text',
+  image: 'image',
+  link: 'button',
+} as const;
+
+/** A new element that shows a field of each row of a list. */
+function listFieldNode(
+  kind: (typeof listFieldKinds)[keyof typeof listFieldKinds],
+  parentId: string,
+  field: CollectionField,
+  link: { variable: string; column: string },
+): PageNode {
+  const base = { id: crypto.randomUUID(), parentId, name: field.name };
+
+  if (kind === 'image') {
+    return {
+      ...base,
+      type: 'image',
+      alt: '',
+      fit: 'cover',
+      width: { mode: 'fill' },
+      height: { mode: 'fixed', value: 200 },
+      links: { image: link },
+    };
+  }
+
+  if (kind === 'button') {
+    return {
+      ...base,
+      type: 'rectangle',
+      text: field.name,
+      layout: {
+        ...emptyLayout,
+        direction: 'horizontal',
+        padding: { top: 8, right: 16, bottom: 8, left: 16 },
+      },
+      width: { mode: 'hug' },
+      height: { mode: 'hug' },
+      appearance: { radius: 6, borderWidth: 1 },
+      links: { action: link },
+    };
+  }
+
+  return {
+    ...base,
+    type: 'text',
+    variant: 'paragraph',
+    text: field.name,
+    width: { mode: 'fill' },
+    height: { mode: 'hug' },
+    links: { text: [link] },
+  };
+}
+
+/**
+ * The page with `field` shown at the end of a list's item, its first
+ * container, or of the list when it has none: as text, an image or a
+ * button that opens the field's link. Other fields add nothing.
+ */
+export function addListField(
+  document: PageDocument,
+  listId: string,
+  field: CollectionField,
+  variable: string,
+): PageDocument {
+  if (!(field.type in listFieldKinds)) {
+    return document;
+  }
+
+  const kind = listFieldKinds[field.type as keyof typeof listFieldKinds];
+  const item = document.nodes.find(
+    (node) =>
+      node.parentId === listId && node.type === 'rectangle' && !node.position,
+  );
+  const node = listFieldNode(kind, item?.id ?? listId, field, {
+    variable,
+    column: field.id,
+  });
+
+  return { ...document, nodes: [...document.nodes, node] };
 }
 
 /**

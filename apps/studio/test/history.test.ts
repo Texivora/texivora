@@ -2,34 +2,54 @@ import { createPageDocument } from '@texivora/kernel';
 import { describe, expect, it } from 'vite-plus/test';
 import {
   emptyHistory,
+  type HistoryStep,
+  joinChange,
   recordChange,
-  redoChange,
-  undoChange,
+  travelHistory,
 } from '../src/routes/_studio/projects/-utils/history';
 
+function pageStep(): HistoryStep {
+  return { page: { document: createPageDocument(), props: [] } };
+}
+
+function componentStep(): HistoryStep {
+  return {
+    component: { id: 'card', design: createPageDocument(), props: [] },
+  };
+}
+
 describe('page history', () => {
-  const first = createPageDocument();
-  const second = { ...first, nodes: [...first.nodes] };
-  const third = { ...first, nodes: [...first.nodes] };
+  it('undoes and redoes page and component changes in the order made', () => {
+    const [moved, valued, now] = [componentStep(), pageStep(), pageStep()];
+    const after = componentStep();
+    const history = recordChange(recordChange(emptyHistory, moved), valued);
+    const first = travelHistory(history, 'undo', () => now)!;
+    const second = travelHistory(first.history, 'undo', () => after)!;
 
-  it('undoes and redoes changes in order', () => {
-    const history = recordChange(recordChange(emptyHistory, first), second);
-    const undone = undoChange(history, third)!;
+    expect(first.step).toBe(valued);
+    expect(second.step).toBe(moved);
+    expect(travelHistory(second.history, 'undo', () => now)).toBeUndefined();
 
-    expect(undone.document).toBe(second);
-    const again = undoChange(undone.history, undone.document)!;
-    expect(again.document).toBe(first);
-    expect(undoChange(again.history, again.document)).toBeUndefined();
+    const again = travelHistory(second.history, 'redo', () => moved)!;
 
-    const redone = redoChange(again.history, again.document)!;
-    expect(redone.document).toBe(second);
-    expect(redoChange(redone.history, redone.document)!.document).toBe(third);
+    expect(again.step).toBe(after);
+    expect(travelHistory(again.history, 'redo', () => valued)!.step).toBe(now);
+  });
+
+  it('undoes a change to a component and its page as one', () => {
+    const [component, page] = [componentStep(), pageStep()];
+    const history = joinChange(recordChange(emptyHistory, component), page);
+
+    expect(history.past).toEqual([{ ...component, ...page }]);
   });
 
   it('forgets undone changes after a new change', () => {
-    const undone = undoChange(recordChange(emptyHistory, first), second)!;
-    const changed = recordChange(undone.history, undone.document);
+    const undone = travelHistory(
+      recordChange(emptyHistory, pageStep()),
+      'undo',
+      pageStep,
+    )!;
 
-    expect(redoChange(changed, third)).toBeUndefined();
+    expect(recordChange(undone.history, pageStep()).future).toEqual([]);
   });
 });

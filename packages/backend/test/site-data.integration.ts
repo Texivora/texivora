@@ -199,7 +199,7 @@ async function fixture(
               variant: 'heading',
               text: 'Placeholder',
               ...hug,
-              bind: { text: 'title' },
+              links: { text: [{ prop: 'title' }] },
             },
           ],
         },
@@ -384,9 +384,13 @@ describe('published pages with live data', () => {
     ]);
   });
 
-  it('show a list made from a collection, without a component', async () => {
-    const site = await fixture();
+  it('publishes only the filtered and limited rows of a list in query order', async () => {
+    const site = await fixture(
+      "SELECT * FROM posts WHERE title != 'Secret draft' ORDER BY title DESC LIMIT 2",
+    );
     await site.publishPost(site.draft);
+    await site.publishPost(await site.add('Another post'));
+    await site.publishPost(await site.add('Latest post'));
     await site.savePage(
       2,
       {
@@ -413,8 +417,8 @@ describe('published pages with live data', () => {
     const release = await site.publish();
 
     expect(await site.titles(release.id)).toEqual([
+      'Latest post (post)',
       'Hello world (post)',
-      'Secret draft (post)',
     ]);
   });
 

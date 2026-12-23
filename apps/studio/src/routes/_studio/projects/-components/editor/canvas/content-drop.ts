@@ -13,12 +13,15 @@ import { insertionIndex } from './geometry';
 /** What was dropped on a page: files from the computer, or a library image. */
 export type DroppedImages = { files: File[] } | { asset: DraggedAsset };
 
-/** Where dropped images go: a container, a point in it and a stack place. */
-export type ImageDrop = {
+/** Where dropped content goes: a container, a point in it and a stack place. */
+export type CanvasDrop = {
   parentId: string;
   point: { x: number; y: number };
   index: number | undefined;
 };
+
+export const variableDragType = 'application/x-texivora-variable';
+export const collectionDragType = 'application/x-texivora-collection';
 
 function carriesImages(event: DragEvent<HTMLElement>) {
   const { types } = event.dataTransfer;
@@ -27,12 +30,16 @@ function carriesImages(event: DragEvent<HTMLElement>) {
 }
 
 /**
- * Keeps a library image's drag from the layer drag and drop, which listens
+ * Keeps a library image or collection drag from the layer drag and drop, which listens
  * on the window and refuses drops of anything it doesn't know. Files are
  * left to it, since it knows them and tracks their drags.
  */
 function keepFromLayers(event: DragEvent<HTMLElement>) {
-  if (event.dataTransfer.types.includes(assetDragType)) {
+  if (
+    event.dataTransfer.types.includes(assetDragType) ||
+    event.dataTransfer.types.includes(collectionDragType) ||
+    event.dataTransfer.types.includes(variableDragType)
+  ) {
     event.stopPropagation();
   }
 }
@@ -68,23 +75,37 @@ export function dropContainer(model: PageDocument, id: string) {
 }
 
 /**
- * Lets image files and library images be dropped on a page canvas. A drop
+ * Lets images and collections be dropped on a page canvas. A drop
  * lands in the container under the pointer: at the pointer in a free one,
  * or at the nearest place among a stack's children.
  */
-export function useImageDrop({
+export function useContentDrop({
   model,
   enabled,
-  onDrop,
+  onDropImages,
+  onDropCollection,
+  onDropVariable,
 }: {
   model: PageDocument;
   enabled: boolean;
-  onDrop: ((drop: ImageDrop, images: DroppedImages) => void) | undefined;
+  onDropImages: ((drop: CanvasDrop, images: DroppedImages) => void) | undefined;
+  onDropVariable: ((targetId: string, variableId: string) => void) | undefined;
+  onDropCollection: ((drop: CanvasDrop, id: string) => void) | undefined;
 }) {
   const [over, setOver] = useState(false);
   // Entering a child leaves its parent first, so count the elements entered.
   const depth = useRef(0);
-  const active = enabled && onDrop !== undefined;
+
+  function accepts(event: DragEvent<HTMLDivElement>) {
+    return (
+      enabled &&
+      ((onDropImages !== undefined && carriesImages(event)) ||
+        (onDropVariable !== undefined &&
+          event.dataTransfer.types.includes(variableDragType)) ||
+        (onDropCollection !== undefined &&
+          event.dataTransfer.types.includes(collectionDragType)))
+    );
+  }
 
   function leave() {
     depth.current = 0;
@@ -95,7 +116,7 @@ export function useImageDrop({
     over,
     handlers: {
       onDragEnter(event: DragEvent<HTMLDivElement>) {
-        if (active && carriesImages(event)) {
+        if (accepts(event)) {
           event.preventDefault();
           keepFromLayers(event);
           depth.current += 1;
@@ -103,14 +124,14 @@ export function useImageDrop({
         }
       },
       onDragOver(event: DragEvent<HTMLDivElement>) {
-        if (active && carriesImages(event)) {
+        if (accepts(event)) {
           event.preventDefault();
           keepFromLayers(event);
           event.dataTransfer.dropEffect = 'copy';
         }
       },
       onDragLeave(event: DragEvent<HTMLDivElement>) {
-        if (active && carriesImages(event)) {
+        if (accepts(event)) {
           keepFromLayers(event);
           depth.current = Math.max(0, depth.current - 1);
 
@@ -120,7 +141,7 @@ export function useImageDrop({
         }
       },
       onDrop(event: DragEvent<HTMLDivElement>) {
-        if (!active || !carriesImages(event)) {
+        if (!accepts(event)) {
           return;
         }
 
@@ -132,6 +153,16 @@ export function useImageDrop({
           event.target instanceof Element
             ? event.target.closest<HTMLElement>('[data-element-id]')
             : null;
+        const variable = event.dataTransfer.getData(variableDragType);
+
+        if (variable) {
+          if (element?.dataset.elementId) {
+            onDropVariable?.(element.dataset.elementId, variable);
+          }
+
+          return;
+        }
+
         const container = dropContainer(
           model,
           element?.dataset.elementId ??
@@ -150,11 +181,17 @@ export function useImageDrop({
         const bounds = children.getBoundingClientRect();
         const scale = bounds.width / children.offsetWidth || 1;
         const pointer = { x: event.clientX, y: event.clientY };
-        const drop: ImageDrop = {
+        const drop: CanvasDrop = {
           parentId: container.id,
           point: {
-            x: Math.max(0, (pointer.x - bounds.left) / scale),
-            y: Math.max(0, (pointer.y - bounds.top) / scale),
+            x: Math.max(
+              0,
+              (pointer.x - bounds.left) / scale + children.scrollLeft,
+            ),
+            y: Math.max(
+              0,
+              (pointer.y - bounds.top) / scale + children.scrollTop,
+            ),
           },
           index: isFree(container)
             ? undefined
@@ -166,15 +203,23 @@ export function useImageDrop({
                 pointer,
               ),
         };
+        const collection = event.dataTransfer.getData(collectionDragType);
+
+        if (collection) {
+          onDropCollection?.(drop, collection);
+
+          return;
+        }
+
         const asset = readDraggedAsset(
           event.dataTransfer.getData(assetDragType),
         );
         const files = [...event.dataTransfer.files];
 
         if (asset) {
-          onDrop!(drop, { asset });
+          onDropImages?.(drop, { asset });
         } else if (files.length > 0) {
-          onDrop!(drop, { files });
+          onDropImages?.(drop, { files });
         }
       },
     },

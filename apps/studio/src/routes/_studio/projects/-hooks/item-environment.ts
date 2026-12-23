@@ -3,9 +3,9 @@ import type { ItemEnvironment } from '@texivora/kernel';
 import { useProjectPermission } from './project-access';
 
 /**
- * The data a query shows. On the Data screen: development data when the URL
- * asks for it and your role designs, live data otherwise. Beside a page:
- * development data, as the canvas shows.
+ * The data a query shows: development data, as the canvas does, unless the
+ * Data screen's URL asks for live data. Roles that do not design only see
+ * live data.
  */
 export function useItemEnvironment(): ItemEnvironment {
   const data = useMatch({
@@ -13,9 +13,8 @@ export function useItemEnvironment(): ItemEnvironment {
     shouldThrow: false,
   });
   const canDesign = useProjectPermission('design');
-  const asked = data ? data.search.env === 'development' : true;
 
-  return asked && canDesign ? 'development' : 'live';
+  return canDesign && data?.search.env !== 'live' ? 'development' : 'live';
 }
 
 /**

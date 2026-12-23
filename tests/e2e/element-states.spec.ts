@@ -34,7 +34,7 @@ test('a custom state is designed on its own, and Automatic follows its condition
   });
   await page
     .getByRole('toolbar', { name: 'Element actions', exact: true })
-    .getByRole('button', { name: 'States', exact: true })
+    .getByRole('tab', { name: 'States', exact: true })
     .click();
   const states = page.getByRole('dialog', { name: 'States', exact: true });
   // Without data, the page has only Ready.
@@ -52,7 +52,7 @@ test('a custom state is designed on its own, and Automatic follows its condition
   // A long state name must not squeeze the editable page name away.
   await page
     .getByRole('toolbar', { name: 'Element actions', exact: true })
-    .getByRole('button', { name: 'States', exact: true })
+    .getByRole('tab', { name: 'States', exact: true })
     .click();
   await name.fill('Signed in');
   await name.blur();
@@ -65,7 +65,7 @@ test('a custom state is designed on its own, and Automatic follows its condition
   await expect(welcome).toBeVisible();
   await page
     .getByRole('toolbar', { name: 'Element actions', exact: true })
-    .getByRole('button', { name: 'States', exact: true })
+    .getByRole('tab', { name: 'States', exact: true })
     .click();
   await expect(states.getByRole('combobox', { name: 'Show in' })).toContainText(
     'Page: Signed in',

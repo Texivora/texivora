@@ -208,6 +208,33 @@ export function nodeStyle(
 }
 
 /**
+ * What the page's CSS changes so it fills the window it is shown in, `height`
+ * tall, rather than its frame. Free elements then follow the window: centered
+ * ones stay centered and right-anchored ones stay at the right edge.
+ */
+export function fillWindowStyle(
+  document: PageDocument,
+  root: PageNode,
+  options: { height: string; theme?: ProjectTheme | undefined },
+) {
+  return {
+    width: '100%',
+    minWidth: undefined,
+    maxWidth: undefined,
+    height: undefined,
+    maxHeight: undefined,
+    minHeight: `max(${contentHeight(document, root.id, options.theme)}px, ${options.height})`,
+    // The children's box grows to the page's height, so elements pinned to
+    // the bottom or center follow the window.
+    display: 'flex',
+    flexDirection: 'column' as const,
+  };
+}
+
+/** What the children's box of a page that fills its window changes. */
+export const fillWindowChildrenStyle = { height: undefined, flex: '1 0 auto' };
+
+/**
  * The CSS for an image inside its element's box. It fills the box, or keeps
  * its own proportions when the box hugs it.
  */
@@ -227,6 +254,9 @@ export function childrenStyle(
 ) {
   const { layout } = node;
   const stack = layout.direction !== 'free';
+  // A row with columns places its children in equal columns, line by line.
+  const grid =
+    layout.direction === 'horizontal' && layout.columns !== undefined;
   const { top, right, bottom, left } = paddingValue(layout.padding, theme);
   // A content width keeps the children in a centered column.
   const column = layout.contentWidth ? layout.contentWidth : undefined;
@@ -237,15 +267,21 @@ export function childrenStyle(
     maxWidth: column === undefined ? undefined : `${column}px`,
     marginInline: column === undefined ? undefined : 'auto',
     height: '100%',
-    display: stack ? 'flex' : undefined,
-    flexDirection: stack
-      ? layout.direction === 'vertical'
-        ? ('column' as const)
-        : ('row' as const)
+    overflowY: layout.scroll ? ('auto' as const) : undefined,
+    overscrollBehaviorY: layout.scroll ? ('contain' as const) : undefined,
+    display: grid ? 'grid' : stack ? 'flex' : undefined,
+    gridTemplateColumns: grid
+      ? `repeat(${layout.columns}, minmax(0, 1fr))`
       : undefined,
-    flexWrap: stack && layout.wrap ? ('wrap' as const) : undefined,
+    flexDirection:
+      stack && !grid
+        ? layout.direction === 'vertical'
+          ? ('column' as const)
+          : ('row' as const)
+        : undefined,
+    flexWrap: stack && !grid && layout.wrap ? ('wrap' as const) : undefined,
     alignItems: stack ? flexAlign[layout.align] : undefined,
-    justifyContent: stack ? flexAlign[layout.justify] : undefined,
+    justifyContent: stack && !grid ? flexAlign[layout.justify] : undefined,
     gap: `${spacingValue(layout.gap, theme)}px`,
     padding:
       top === right && right === bottom && bottom === left

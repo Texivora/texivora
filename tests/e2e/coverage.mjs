@@ -6,10 +6,27 @@
 // Claim a file only for every spec that exercises it. A claim from a spec of
 // the file's own app replaces that app's whole suite, so a claim that misses a
 // spec skips it. A claim from another app's spec only adds that spec.
+const canvasContentDrop =
+  'apps/studio/src/routes/_studio/projects/-components/editor/canvas/content-drop.ts';
+const componentPropEditor = [
+  'apps/studio/src/routes/_studio/projects/-components/editor/components/props-editor.tsx',
+  'apps/studio/src/routes/_studio/projects/-components/editor/components/prop-details.tsx',
+  'apps/studio/src/routes/_studio/projects/-components/editor/components/prop-drag.tsx',
+  'apps/studio/src/routes/_studio/projects/-components/editor/components/prop-placement.ts',
+];
+
 export const coverage = {
   'collection-lists.spec.ts': [
     'apps/studio/src/routes/_studio/projects/-components/editor/collections/**',
+    canvasContentDrop,
   ],
+  'page-images.spec.ts': [canvasContentDrop],
+  'components.spec.ts': componentPropEditor,
+  'published-data.spec.ts': [
+    ...componentPropEditor,
+    'apps/studio/src/routes/_studio/projects/-components/editor/components/copy-props-editor.tsx',
+  ],
+  'variables.spec.ts': componentPropEditor,
   'feedback.spec.ts': ['apps/studio/src/routes/_studio/-feedback/annotation-*'],
   // Opens Studio's sign-in from the website and follows its link back.
   'website.spec.ts': ['apps/studio/src/routes/_auth/login.tsx'],

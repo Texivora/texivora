@@ -9,7 +9,7 @@ import {
   PopoverTrigger,
 } from '@texivora/ui/components/popover';
 import { Component as ComponentIcon } from 'lucide-react';
-import { type ReactNode, useState } from 'react';
+import { type ReactNode, useRef, useState } from 'react';
 import { useComponents } from '../../../-hooks/components';
 
 const pageRoute = getRouteApi(
@@ -29,6 +29,7 @@ export function ComponentPicker({
   children: ReactNode;
 }) {
   const [open, setOpen] = useState(false);
+  const picked = useRef(false);
   const { partId } = pageRoute.useParams();
   const { component: designing } = pageRoute.useSearch();
   const { document } = useComponents();
@@ -43,6 +44,14 @@ export function ComponentPicker({
         aria-label='Components'
         side='top'
         className='flex max-h-80 w-60 flex-col gap-2 p-2'
+        onCloseAutoFocus={(event) => {
+          // The new copy is worked on next. Focus going back to the button
+          // would close a panel of its action bar opened in the meantime.
+          if (picked.current) {
+            event.preventDefault();
+            picked.current = false;
+          }
+        }}
       >
         <PopoverHeader className='px-1'>
           <PopoverTitle className='text-xs'>Components</PopoverTitle>
@@ -61,6 +70,7 @@ export function ComponentPicker({
                   size='sm'
                   className='w-full cursor-pointer justify-start text-xs'
                   onClick={() => {
+                    picked.current = true;
                     setOpen(false);
                     onPick(item);
                   }}

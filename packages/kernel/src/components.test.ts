@@ -9,6 +9,7 @@ import {
   keepComponentScopes,
   makeComponent,
 } from './components';
+import { dataPage } from './data-pages';
 import { linkedNode, type ReadLink } from './linked-nodes';
 import {
   type CopyNode,
@@ -92,7 +93,11 @@ function cardComponent(): { page: PageDocument; component: Component } {
       ...made.component.design,
       nodes: made.component.design.nodes.map((node) => {
         if (node.id === 'title') {
-          return { ...node, bind: { text: 'title', visible: 'new' } };
+          return {
+            ...node,
+            links: { text: [{ prop: 'title' }] },
+            bind: { visible: 'new' },
+          } as PageNode;
         }
 
         return node.id === 'photo'
@@ -358,6 +363,63 @@ describe('a filled copy', () => {
     expect(repeatedVariable(shown(expanded, 'posts')!)).toBeUndefined();
   });
 
+  it('shows a prop as each copy maps it, an image in one and words in another', () => {
+    const { component } = cardComponent();
+    const placed: PageNode = {
+      id: 'placed',
+      parentId: component.design.nodes[0]!.id,
+      type: 'text',
+      text: '',
+      variant: 'heading',
+      width: { mode: 'fill' },
+      height: { mode: 'hug' },
+      links: { text: [{ prop: 'any' }] },
+    };
+    const card: Component = {
+      ...component,
+      props: [{ id: 'any', name: 'Any', default: null }],
+      design: {
+        ...component.design,
+        nodes: [component.design.nodes[0]!, placed],
+      },
+    };
+    const filled = (id: string, column: string): PageNode => ({
+      ...copy(id, {}),
+      fill: { variable: posts, props: { any: { column } } },
+    });
+    const { document } = dataPage(
+      expandCopies(page(filled('one', 'photo'), filled('two', 'title')), [
+        card,
+      ]),
+      new Map([
+        [
+          posts,
+          {
+            status: 'ready',
+            shape: 'one',
+            columns: columns.map((key, index) => ({
+              key,
+              type: types[index]!,
+            })),
+            rows,
+          },
+        ],
+      ]),
+    );
+
+    expect(shown(document, 'one-placed')).toMatchObject({
+      type: 'image',
+      assetId: otherAsset,
+      height: { mode: 'fixed' },
+    });
+    expect(shown(document, 'two-placed')).toMatchObject({
+      type: 'text',
+      variant: 'heading',
+      text: 'First',
+      height: { mode: 'hug' },
+    });
+  });
+
   it('stays hidden by its own choice until a row says otherwise', () => {
     const { component } = cardComponent();
     const expanded = expandCopies(
@@ -507,6 +569,40 @@ describe('components document', () => {
     ).toBe(true);
   });
 
+  it('accepts a named placeholder for an image and keeps the styled fallback', () => {
+    const { component } = cardComponent();
+    const item: Component = {
+      ...component,
+      props: [{ id: 'title', name: 'Title', default: null }],
+      design: {
+        ...component.design,
+        nodes: component.design.nodes.map((node) =>
+          node.type === 'image'
+            ? { ...node, bind: { link: 'title' } }
+            : { ...node, bind: undefined },
+        ),
+      },
+    };
+    expect(
+      componentsDocument.parse({
+        ...createComponentsDocument(),
+        components: [item],
+      }).components[0]?.props,
+    ).toEqual([{ id: 'title', name: 'Title', default: null }]);
+
+    const rendered = expandCopies(
+      page(
+        copy('fallback', {}),
+        copy('mapped', { title: { type: 'asset', assetId: otherAsset } }),
+      ),
+      [item],
+    );
+    expect(rendered.nodes.filter((node) => node.type === 'image')).toEqual([
+      expect.objectContaining({ assetId: asset, fit: 'cover' }),
+      expect.objectContaining({ assetId: otherAsset, fit: 'cover' }),
+    ]);
+  });
+
   it('refuses text bound to a prop of another kind', () => {
     const { component } = cardComponent();
     const wrong: Component = {
@@ -514,7 +610,9 @@ describe('components document', () => {
       design: {
         ...component.design,
         nodes: component.design.nodes.map((node) =>
-          node.id === 'title' ? { ...node, bind: { text: 'new' } } : node,
+          node.id === 'title'
+            ? ({ ...node, links: { text: [{ prop: 'new' }] } } as PageNode)
+            : node,
         ),
       },
     };

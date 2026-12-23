@@ -35,8 +35,9 @@ function failureKind(cause: unknown): Failure['kind'] {
   return 'refused';
 }
 
-// The open editor's flush. Only one page is edited at a time.
-let openFlush: (() => Promise<boolean>) | undefined;
+// What saves the open editor's edits: its page, and the components edited
+// through copies on it.
+const openFlushes = new Set<() => Promise<unknown>>();
 
 // Whether the open editor's unsaved edits are being thrown away.
 let discarding = false;
@@ -54,7 +55,18 @@ export async function discardAutosave(leave: () => Promise<void>) {
 
 /** Saves what the open editor has not autosaved yet, if autosave is on. */
 export async function flushAutosave() {
-  await openFlush?.();
+  for (const flush of openFlushes) {
+    await flush();
+  }
+}
+
+/** Has `flush` run whenever open edits are saved at once, until undone. */
+export function onFlushAutosave(flush: () => Promise<unknown>) {
+  openFlushes.add(flush);
+
+  return () => {
+    openFlushes.delete(flush);
+  };
 }
 
 /**
@@ -173,15 +185,12 @@ export function useAutosave<Values>({
       }
     }
 
-    openFlush = run;
+    const forget = onFlushAutosave(run);
     document.addEventListener('visibilitychange', saveHidden);
     window.addEventListener('online', run);
 
     return () => {
-      if (openFlush === run) {
-        openFlush = undefined;
-      }
-
+      forget();
       document.removeEventListener('visibilitychange', saveHidden);
       window.removeEventListener('online', run);
     };

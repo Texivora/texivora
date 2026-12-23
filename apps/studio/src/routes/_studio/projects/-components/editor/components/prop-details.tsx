@@ -4,27 +4,35 @@ import {
   componentName,
   componentProp,
   type PageNode,
-  type PropValue,
 } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
-import { Checkbox } from '@texivora/ui/components/checkbox';
 import { Input } from '@texivora/ui/components/input';
 import { Label } from '@texivora/ui/components/label';
-import { useId, useState } from 'react';
-import { bindingSlots } from '../../../-utils/component-props';
+import { type ReactNode, useId, useState } from 'react';
+import {
+  type BindingSlot,
+  bindingSlots,
+  defaultBindingSlot,
+  showsProp,
+  slotKinds,
+  withSample,
+} from '../../../-utils/component-props';
+import { withoutProp, withTextProp } from '../../../-utils/text-template';
 import { usePageSource } from '../states/source';
 import { useComponentDesign } from './design';
 import { PropInput } from './value-input';
 
-const slots = { text: 'text', link: 'link', visibility: 'visible' } as const;
-
-/** Values and explicit render targets for one prop of the main design. */
+/** Settings for one component prop. */
 export function PropDetails({
   prop,
   node,
+  editingCopy = false,
+  children,
 }: {
   prop: ComponentProp;
   node: PageNode;
+  editingCopy?: boolean;
+  children?: ReactNode;
 }) {
   const design = useComponentDesign();
   const source = usePageSource();
@@ -35,18 +43,17 @@ export function PropDetails({
     return null;
   }
 
-  const slot = slots[prop.kind];
-  const targets = source.document.nodes.filter((item) =>
-    bindingSlots(item).includes(slot),
-  );
+  const selected = prop.kind
+    ? bindingSlots(node).find((slot) => slotKinds[slot] === prop.kind)
+    : defaultBindingSlot(node);
+  const bound = selected && showsProp(node, selected, prop.id);
   const validName = componentName.safeParse(name);
   const unique = !design.props.some(
     (item) =>
       item.id !== prop.id && componentKey(item.name) === componentKey(name),
   );
-  const testing = Object.hasOwn(design.testValues, prop.id);
 
-  function target(id: string, checked: boolean) {
+  function toggleBinding(slot: BindingSlot) {
     if (!source) {
       return;
     }
@@ -55,16 +62,22 @@ export function PropDetails({
     latest.commit({
       ...latest.document,
       nodes: latest.document.nodes.map((item) => {
-        if (item.id !== id) {
+        if (item.id !== node.id) {
           return item;
+        }
+
+        if (slot === 'text') {
+          return bound
+            ? withoutProp(item, prop.id)
+            : withTextProp(item, prop.id);
         }
 
         const bind = { ...item.bind };
 
-        if (checked) {
-          bind[slot] = prop.id;
-        } else {
+        if (bind[slot] === prop.id) {
           delete bind[slot];
+        } else {
+          bind[slot] = prop.id;
         }
 
         return { ...item, bind };
@@ -72,8 +85,8 @@ export function PropDetails({
     });
   }
 
-  function changeDefault(value: PropValue | null) {
-    const parsed = componentProp.safeParse({ ...prop, default: value });
+  function change(next: ComponentProp) {
+    const parsed = componentProp.safeParse(next);
 
     if (parsed.success && design) {
       design.setProps(
@@ -83,7 +96,17 @@ export function PropDetails({
   }
 
   return (
-    <div className='grid gap-4 p-3 text-xs'>
+    <div className='grid gap-3 p-3 text-xs'>
+      {selected && !editingCopy && (
+        <Button
+          type='button'
+          variant='outline'
+          size='sm'
+          onClick={() => toggleBinding(selected)}
+        >
+          {bound ? 'Remove from selected element' : 'Use on selected element'}
+        </Button>
+      )}
       <div className='grid gap-1'>
         <Label htmlFor={nameId} className='text-xs'>
           Prop name
@@ -120,105 +143,21 @@ export function PropDetails({
           </p>
         )}
       </div>
-      <fieldset className='grid gap-2 border-t pt-3'>
-        <legend className='px-1 font-semibold'>Default value</legend>
-        <PropInput
-          component={{ design: source.document }}
-          prop={{ ...prop, name: 'Default value' }}
-          value={prop.default}
-          onChange={changeDefault}
-        />
-      </fieldset>
-      <fieldset className='grid gap-2 border-t pt-3'>
-        <legend className='px-1 font-semibold'>Test value</legend>
-        <p className='text-muted-foreground'>
-          Preview here without changing defaults or copies.
-        </p>
-        <PropInput
-          component={{ design: source.document }}
-          prop={{ ...prop, name: 'Test value' }}
-          value={testing ? design.testValues[prop.id]! : prop.default}
-          onChange={(value) =>
-            design.setTestValues({ ...design.testValues, [prop.id]: value })
-          }
-        />
-        {testing && (
-          <Button
-            type='button'
-            size='sm'
-            variant='outline'
-            onClick={() => {
-              const { [prop.id]: _, ...others } = design.testValues;
-              design.setTestValues(others);
-            }}
-          >
-            Reset test value
-          </Button>
-        )}
-      </fieldset>
-      <fieldset className='grid gap-2 border-t pt-3'>
-        <legend className='px-1 font-semibold'>Render on</legend>
-        <p className='text-muted-foreground'>
-          Choose which elements use this prop
-          {prop.kind === 'link' ? ' as their image or click destination' : ''}.
-        </p>
-        {targets.some((item) => item.id === node.id) && (
-          <Button
-            type='button'
-            variant='outline'
-            size='sm'
-            onClick={() => target(node.id, true)}
-          >
-            Use on selected element
-          </Button>
-        )}
-        {targets.map((item) => (
-          <Label key={item.id} className='flex items-center gap-2 text-xs'>
-            <Checkbox
-              checked={item.bind?.[slot] === prop.id}
-              onCheckedChange={(checked) => target(item.id, checked === true)}
-            />
-            <span className='truncate'>
-              {item.name ??
-                (item.parentId === null ? 'Component root' : item.type)}
-            </span>
-          </Label>
-        ))}
-        {targets.length === 0 && (
-          <p className='text-muted-foreground'>
-            Add a compatible element to the design first.
-          </p>
-        )}
-      </fieldset>
-      <Button
-        type='button'
-        size='sm'
-        variant='ghost'
-        className='text-destructive'
-        onClick={() => {
-          const latest = source.latest();
-          const bound = latest.document.nodes.some((item) =>
-            Object.values(item.bind ?? {}).includes(prop.id),
-          );
-          const next = {
-            ...latest.document,
-            nodes: latest.document.nodes.map((item) => ({
-              ...item,
-              bind: Object.fromEntries(
-                Object.entries(item.bind ?? {}).filter(
-                  ([, id]) => id !== prop.id,
-                ),
-              ),
-            })),
-          };
-
-          if (!bound || latest.commit(next)) {
-            design.setProps(design.props.filter((item) => item.id !== prop.id));
-          }
-        }}
-      >
-        Delete prop
-      </Button>
+      <PropInput
+        component={{ design: source.document }}
+        prop={{ ...prop, name: 'Default value' }}
+        value={prop.default}
+        onChange={(value) =>
+          change({ ...prop, default: value } as ComponentProp)
+        }
+      />
+      {children}
+      <PropInput
+        component={{ design: source.document }}
+        prop={{ ...prop, name: 'Sample' }}
+        value={prop.sample ?? (typeof prop.default === 'object' ? null : '')}
+        onChange={(value) => change(withSample(prop, value))}
+      />
     </div>
   );
 }

@@ -1,5 +1,6 @@
 import { expect, test } from '@playwright/test';
 import {
+  chooseDataEnvironment,
   createAccount,
   createApplication,
   createWorkspace,
@@ -37,6 +38,7 @@ test('an owner creates a collection, writes items and publishes one', async ({
   await expect(dialog).toHaveCount(0);
   const posts = page.getByRole('region', { name: 'Posts' });
   await expect(posts.getByText('/posts', { exact: true })).toBeVisible();
+  await chooseDataEnvironment(page, 'Live');
   await expect(posts.getByText(/^No items yet/)).toBeVisible();
 
   // An item without its required title saves as a draft but does not publish.
