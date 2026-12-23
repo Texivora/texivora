@@ -1,5 +1,46 @@
 # @texivora/page-renderer
 
+## 0.10.0
+
+### Minor Changes
+
+- 7378114: A page can be published once for each item of a collection, at its own address, and a list's items link to their pages. Menus open above the Feedback button.
+
+### Patch Changes
+
+- Updated dependencies [7378114]
+  - @texivora/kernel@0.32.0
+
+## 0.9.1
+
+### Patch Changes
+
+- 7772493: Preview shows a page as its published site does, filling the window at its real size and showing up to 100 rows of a list. Select lists open above the Feedback button. A component prop mapped to an image field now shows the image, in that copy only. Undo and redo follow the order edits were made, on the page and in components edited through a copy. A reload keeps those component edits, and any page draft beside them. Publishing waits for list settings that are still saving. A grid can become a row on tablets and phones. The Data screen starts with development data.
+- Updated dependencies [7772493]
+  - @texivora/kernel@0.31.1
+
+## 0.9.0
+
+### Minor Changes
+
+- 4360c8c: Create component placeholders by name and choose where their values render. Connect a component copy to a collection or variable, edit its query and map the result fields from the canvas action bar. Edit shared props and copy values from the canvas action bar. Drag a prop from its list onto a component to place it at the pointer, between the words of a text or onto an image, and edit or delete it from its row. Props in text are badges: click one to change how it shows, give it a sample, or switch between its name and the sample. Type `{Name}` or use Insert value to add one to a sentence. A placed prop is an element like any other: move, resize, style or delete it on the page, and double-click a component to reach the elements inside it. Drag variables onto elements, hide extra repeated rows while designing, and make bounded containers scroll their contents. The canvas action bar's panels open as tabs in one place, level with the top of the bar.
+
+### Patch Changes
+
+- Updated dependencies [4360c8c]
+  - @texivora/kernel@0.31.0
+
+## 0.8.0
+
+### Minor Changes
+
+- b83731a: Configure a collection list in Studio with field chips, sorting, filters, a row limit and stack, row or grid layout. Drag a collection from the project sidebar to place its list on the canvas.
+
+### Patch Changes
+
+- Updated dependencies [b83731a]
+  - @texivora/kernel@0.30.0
+
 ## 0.7.1
 
 ### Patch Changes

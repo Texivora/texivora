@@ -1,5 +1,52 @@
 [
   {
+    "version": "0.42.0",
+    "changes": [
+      "You can now publish a separate page for each collection item, each with its own address, and list items link to those pages.",
+      "Menus are displayed above the `Feedback button`."
+    ]
+  },
+  {
+    "version": "0.41.0",
+    "changes": [
+      "Preview now matches the published site, fills the window at real size, and shows up to 100 list rows.",
+      "Select lists open above the `Feedback` button.",
+      "A component prop mapped to an image field now shows the image in that copy.",
+      "Undo and redo follow edit order on pages and in components edited through a copy.",
+      "Reloading keeps component edits and page drafts.",
+      "Publishing waits for list settings that are still saving.",
+      "A grid can become a row on tablets and phones.",
+      "The Data screen starts with development data."
+    ]
+  },
+  {
+    "version": "0.40.1",
+    "changes": [
+      "Removing two collection filters quickly no longer causes the first filter to reappear."
+    ]
+  },
+  {
+    "version": "0.40.0",
+    "changes": [
+      "Create component placeholders by name and choose where their values render.",
+      "Connect a component copy to a collection or variable, edit its query, and map result fields from the canvas action bar.",
+      "Edit shared props and copy values directly from the canvas action bar.",
+      "Drag props onto components to place them in text or on images, then edit or delete them inline.",
+      "Props in text appear as badges: click to change display, add a sample, or toggle between name and sample.",
+      "Type `{Name}` or use Insert value to add a prop into a sentence.",
+      "Placed props behave like any element: move, resize, style, or delete them; double-click a component to edit its inner elements.",
+      "Drag variables onto elements, hide extra repeated rows while designing, and make bounded containers scroll their contents."
+    ]
+  },
+  {
+    "version": "0.39.0",
+    "changes": [
+      "Configure collection lists with `field chips`, sorting, filters, and a `row limit`.",
+      "Choose `stack`, `row`, or `grid layout` for collection lists.",
+      "Drag a collection from the `project sidebar` to place its list on the canvas."
+    ]
+  },
+  {
     "version": "0.38.0",
     "changes": [
       "The canvas toolbar now includes a `Collection` button that shows a collection on any page by adding a list with one item per entry, displaying each entry’s title.",
