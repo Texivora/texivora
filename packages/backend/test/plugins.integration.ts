@@ -18,6 +18,7 @@ import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
 import { catalog } from '../src/plugins/catalog';
 import {
+  createComponents,
   createIcons,
   createManagement,
   createPages,
@@ -299,4 +300,61 @@ it('publishes the icons a page shows, and refuses ones without a pack', async ()
   expect(licenses).toContain('Cole Bemis');
   expect(licenses).not.toContain('Simple Icons');
   expect(strFromU8(exported['README.md']!)).toContain('icon-licenses.txt');
+});
+
+it('keeps a pack while a page or component shows its icons', async () => {
+  const { ownerId, owner, project } = await fixture();
+  const pages = createPages(db, ownerId);
+  const components = createComponents(db, ownerId);
+  const installed = await owner.installPlugin(project.id, lines!.id);
+  const other = await owner.installPlugin(project.id, logos!.id);
+  const document = createPageDocument();
+  const size = { mode: 'fixed' as const, value: 24 };
+  document.nodes.push({
+    id: 'icon',
+    parentId: 'root',
+    type: 'icon',
+    icon: { pack: lines!.id, name: 'house' },
+    label: '',
+    width: size,
+    height: size,
+  });
+  const card = {
+    id: crypto.randomUUID(),
+    name: 'Card',
+    scope: { apps: [project.id] },
+    design: document,
+    props: [],
+  };
+  await pages.savePage(project.id, project.id, project.id, 1, {
+    name: 'Home',
+    document,
+  });
+  await components.saveComponents(project.id, 0, {
+    version: 1,
+    components: [card],
+  });
+
+  await expect(
+    owner.removePlugin(project.id, installed.id),
+  ).rejects.toMatchObject({
+    code: 'plugin_in_use',
+    message:
+      'Its icons are still used: Home, the component Card. Change them there first, then remove it.',
+  });
+  // A pack nothing shows can go.
+  await owner.removePlugin(project.id, other.id);
+
+  await pages.savePage(project.id, project.id, project.id, 2, {
+    name: 'Home',
+    document: createPageDocument(),
+  });
+  await components.saveComponents(project.id, 1, {
+    version: 1,
+    components: [{ ...card, design: createPageDocument() }],
+  });
+  await owner.removePlugin(project.id, installed.id);
+  expect(
+    (await owner.listPlugins(project.id)).some((item) => item.installation),
+  ).toBe(false);
 });

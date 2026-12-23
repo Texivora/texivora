@@ -1,6 +1,11 @@
 import { auditEvents, pluginInstallations } from '@texivora/database/schema';
 import { readIconPack } from '@texivora/icons';
-import { AccessDeniedError } from '@texivora/kernel';
+import {
+  AccessDeniedError,
+  type PageDocument,
+  PluginInUseError,
+  pageIcons,
+} from '@texivora/kernel';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { StorageError } from '../errors';
@@ -12,6 +17,8 @@ import { Execution } from './execution';
 import { packKey } from './icons';
 import { hasProjectPermission } from './ownership';
 import { PluginFiles } from './plugin-files';
+import { savedComponents } from './saved-components';
+import { mentions, pageNames, savedPages } from './saved-pages';
 import { Storage } from './storage';
 
 /** How many icons are stored together, so a few can be read without the rest. */
@@ -191,7 +198,30 @@ const makePlugins = Effect.gen(function* () {
     return { id, version: entry.version };
   });
 
-  /** Removes a plugin from the project. Its stored icons stay for others. */
+  /** The saved pages and components with icons of a pack in their own design. */
+  const usesOf = Effect.fnUntraced(
+    function* (projectId: string, pluginId: string) {
+      function shows(document: PageDocument) {
+        return pageIcons(document).some((icon) => icon.pack === pluginId);
+      }
+
+      const pages = yield* savedPages(projectId, mentions(pluginId));
+      const saved = yield* savedComponents(projectId);
+
+      return {
+        pages: pageNames(pages.filter(({ document }) => shows(document))),
+        components: saved.components.components
+          .filter(({ design }) => shows(design))
+          .map(({ name }) => name),
+      };
+    },
+    Effect.provideService(Database, database),
+  );
+
+  /**
+   * Removes a plugin from the project, unless its icons are still used. Its
+   * stored icons stay for other projects.
+   */
   const removePlugin = Effect.fnUntraced(function* (
     projectId: string,
     installationId: string,
@@ -200,8 +230,16 @@ const makePlugins = Effect.gen(function* () {
     const project = yield* applications.requireApplication(projectId, 'design');
     const installed = yield* installations(projectId);
 
-    if (!installed.some((item) => item.id === installationId)) {
+    const installation = installed.find((item) => item.id === installationId);
+
+    if (!installation) {
       return yield* Effect.fail(new AccessDeniedError(undefined));
+    }
+
+    const uses = yield* usesOf(projectId, installation.pluginId);
+
+    if (uses.pages.length > 0 || uses.components.length > 0) {
+      return yield* Effect.fail(new PluginInUseError(uses));
     }
 
     yield* database.commit(

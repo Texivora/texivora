@@ -20,6 +20,7 @@ import type {
   PageDataBrokenError,
   PageDataLimitError,
   PayloadTooLargeError,
+  PluginInUseError,
   PublishedDataError,
   ReleaseCollectionMissingError,
   RevisionConflictError,
@@ -117,6 +118,7 @@ export type BackendError =
   | ItemReferenceMissingError
   | ItemSlugTakenError
   | PayloadTooLargeError
+  | PluginInUseError
   | RevisionConflictError
   | ThemeConflictError
   | ThemeTokenInUseError

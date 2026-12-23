@@ -7,7 +7,8 @@ An icon element stores its pack and name. Studio draws it from the installed pac
 - **The page has no drawing of its own.** Markup in a saved page would have to be checked on every save; a name only has to be looked up in a pack that was checked when it was installed.
 - **A release keeps the icons it shows,** so it keeps working after a pack is removed or upgraded.
 - **Icons are inline, not a font or a sprite.** A page loads only what it shows, and an icon takes the element's color.
-- **Publishing refuses an icon it cannot find** and names the pages, as it does for images. Refusing to remove a pack that pages use follows.
+- **Publishing refuses an icon it cannot find** and names the pages, as it does for images.
+- **A pack in use cannot be removed.** The refusal names the pages and components whose own designs show its icons, since those are the places to change. A page that only shows one through a component's copy is not named.
 - **A site carries the licenses of its icons,** in one text file. Lucide's asks for its notice with every copy, and a published page is one.
 - **Without a label an icon is decoration.** A linked icon's label names the link.
 

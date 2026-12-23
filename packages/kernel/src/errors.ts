@@ -247,6 +247,23 @@ export class ImageMissingError extends createPlatformError({
       `A page shows an image that is no longer in the library: ${pageList(pages)}. Pick another image, then publish.`,
   ) {}
 
+/** Pages or components still show icons of the pack being removed. */
+export class PluginInUseError extends createPlatformError({
+  code: 'plugin_in_use',
+  status: 409,
+})
+  .defineContext(
+    z.object({ pages: z.array(z.string()), components: z.array(z.string()) }),
+  )
+  .implement(({ pages, components }) => {
+    const uses = [
+      ...pages,
+      ...components.map((name) => `the component ${name}`),
+    ];
+
+    return `Its icons are still used: ${uses.join(', ')}. Change them there first, then remove it.`;
+  }) {}
+
 /** A page shows an icon that no pack installed in the project has. */
 export class IconMissingError extends createPlatformError({
   code: 'icon_missing',

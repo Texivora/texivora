@@ -29,6 +29,7 @@ export const coverage = {
   'page-icons.spec.ts': [
     'packages/icons/**',
     'packages/backend/src/services/icons.ts',
+    'packages/backend/src/services/plugins.ts',
     'apps/studio/src/routes/_studio/projects/-components/icons/**',
     'apps/studio/src/routes/_studio/projects/-components/editor/icon-inspector.tsx',
     'apps/studio/src/routes/_studio/projects/-components/editor/canvas/icon.tsx',

@@ -138,6 +138,7 @@ export {
   PartConflictError,
   PayloadTooLargeError,
   PlatformError,
+  PluginInUseError,
   PublishConflictError,
   PublishedDataError,
   ReleaseCollectionMissingError,

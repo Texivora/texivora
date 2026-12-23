@@ -30,6 +30,8 @@ test('an owner finds an icon in an installed pack, places it and publishes it', 
     page.getByRole('button', { name: 'Remove Lucide' }),
   ).toBeVisible();
 
+  const plugins = page.url();
+
   await page.goto(editor);
   await waitForHydration(page);
   await page.getByRole('button', { name: 'Icon', exact: true }).click();
@@ -48,6 +50,17 @@ test('an owner finds an icon in an installed pack, places it and publishes it', 
   await dialog.getByLabel('Site address').fill(slug);
   await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
   await expect(page.getByText('Site published', { exact: true })).toBeVisible();
+
+  // The page needs the pack now, so it stays.
+  await page.goto(plugins);
+  await waitForHydration(page);
+  await page.getByRole('button', { name: 'Remove Lucide' }).click();
+  await expect(
+    page.getByText('Its icons are still used: Home.', { exact: false }),
+  ).toBeVisible();
+  await expect(
+    page.getByRole('button', { name: 'Remove Lucide' }),
+  ).toBeVisible();
 
   const site = await context.newPage();
   await site.goto(`http://${slug}.localhost:${new URL(sitesOrigin).port}`);
