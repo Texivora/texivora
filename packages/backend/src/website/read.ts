@@ -20,9 +20,8 @@ export const readWebsiteTheme = Effect.fnUntraced(function* (address: URL) {
       new WebsiteThemeError({ reason: 'unreachable' }, { cause }),
   });
   // Only needed here, and too large to load with every request.
-  const { findStylesheets, readImports, readWebsite } = yield* Effect.promise(
-    () => import('@texivora/theme-import/website'),
-  );
+  const { findStylesheets, readImports, readWebsite, wrapStyles } =
+    yield* Effect.promise(() => import('@texivora/theme-import/website'));
   const theme = yield* Effect.tryPromise({
     try: async (): Promise<ImportedTheme | undefined> => {
       const sheets = await Promise.all(
@@ -36,15 +35,21 @@ export const readWebsiteTheme = Effect.fnUntraced(function* (address: URL) {
             return '';
           }
 
-          const imported = await Promise.all(
-            readImports(own.css)
-              .filter((href) => URL.canParse(href, own.address))
-              .map((href) => stylesheet(new URL(href, own.address).href)),
+          const start = await Promise.all(
+            readImports(own.css).map(async (item) => {
+              if ('css' in item) {
+                return item.css;
+              }
+
+              const imported = URL.canParse(item.href, own.address)
+                ? await stylesheet(new URL(item.href, own.address).href)
+                : undefined;
+
+              return wrapStyles(imported?.css ?? '', item.around);
+            }),
           );
 
-          return [...imported.map((item) => item?.css ?? ''), own.css].join(
-            '\n',
-          );
+          return wrapStyles([...start, own.css].join('\n'), sheet.around);
         }),
       );
 

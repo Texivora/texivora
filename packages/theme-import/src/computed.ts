@@ -3,10 +3,14 @@ import { type AnyNode, type Element, isTag } from 'domhandler';
 import * as domutils from 'domutils';
 import { readWeight } from './collection';
 import { resolver, type Variables } from './css';
-import { readingWindow, readRules, type StyleRule } from './stylesheet';
+import {
+  readingWindow,
+  readRules,
+  type Scheme,
+  type StyleRule,
+} from './stylesheet';
 import { readColor, readLength, readNumber } from './values';
 
-export type Scheme = 'light' | 'dark';
 /** How an element is drawn, as far as a theme can hold it. */
 export type Computed = {
   variables: Variables;
@@ -44,6 +48,8 @@ const keywords: Record<string, number> = {
 const maximumDepth = 100;
 /** How many other elements all selectors together may look at. */
 const maximumSteps = 10_000_000;
+/** What each cascade layer adds: more than any selector weighs. */
+const layerWeight = 1e10;
 const never = () => false;
 // How a page looks at rest: nothing is pointed at, pressed or visited.
 const states = Object.fromEntries(
@@ -93,7 +99,14 @@ function opaque(color: string | undefined) {
  * browser would for the few properties a theme has.
  */
 export function pageStyles(css: string) {
-  const rules = [...readRules(browserStyles), ...readRules(css)];
+  const rules = readRules(css);
+  // Whatever a site sets, in any layer, beats what browsers do.
+  const defaults = readRules(browserStyles).map((rule) => ({
+    ...rule,
+    layer: 0,
+  }));
+  const layers = rules.reduce((most, { layer }) => Math.max(most, layer), 1);
+  let styled = false;
   const queries = new Map<string, Query | undefined>();
   let steps = 0;
 
@@ -158,12 +171,16 @@ export function pageStyles(css: string) {
     function declared(element: Element) {
       const own = new Map<string, { value: string; weight: number }>();
 
-      const add = (
-        { declarations }: Pick<StyleRule, 'declarations'>,
-        weight: number,
-      ) => {
+      const add = ({ declarations, layer, weight }: StyleRule) => {
         for (const { property, value, important } of declarations) {
-          const total = weight + (important ? 1e12 : 0);
+          // Important declarations win in the opposite order of layers, except
+          // those on the element itself, which win over every layer.
+          const place =
+            important && layer <= layers ? 2 * layers + 2 - layer : layer;
+          const total =
+            (important ? 4e15 : 0) +
+            place * layerWeight +
+            Math.min(weight, 1e9);
 
           if (total >= (own.get(property)?.weight ?? 0)) {
             // Set again, so later declarations stay last.
@@ -173,12 +190,12 @@ export function pageStyles(css: string) {
         }
       };
 
-      for (const rule of rules) {
+      for (const rule of [...defaults, ...rules]) {
         if (
-          (!rule.dark || scheme === 'dark') &&
+          (!rule.scheme || rule.scheme === scheme) &&
           query(rule.selector)?.(element)
         ) {
-          add(rule, rule.weight);
+          add(rule);
         }
       }
 
@@ -186,7 +203,7 @@ export function pageStyles(css: string) {
 
       if (inline) {
         for (const rule of readRules(`x{${inline.slice(0, 5000)}}`)) {
-          add(rule, 1e9);
+          add({ ...rule, layer: 3 * layers + 3 });
         }
       }
 
@@ -294,6 +311,9 @@ export function pageStyles(css: string) {
           continue;
         }
 
+        // Only the browser's own styles are in the lowest place.
+        styled ||= declaration.weight >= layerWeight;
+
         if (property === 'color') {
           style.color = readColor(value) ?? style.color;
         } else if (property.startsWith('background')) {
@@ -358,11 +378,11 @@ export function pageStyles(css: string) {
 
   return {
     reader,
-    /** Whether the site has styles of its own. */
-    styled: rules.some((rule) => rule.weight > 0) && css.trim() !== '',
+    /** Whether the site itself styled any element read so far. */
+    isStyled: () => styled,
     /** Whether anything in the stylesheets is for a dark version. */
     mentionsDark:
-      rules.some((rule) => rule.dark || /dark/i.test(rule.selector)) ||
+      rules.some((rule) => rule.scheme || /dark/i.test(rule.selector)) ||
       /light-dark\(/i.test(css),
   };
 }

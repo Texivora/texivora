@@ -16,8 +16,15 @@ const kinds = {
   stylesheet: { accept: 'text/css', size: maximumStylesheet },
 };
 
-/** The start of a response as text, without loading more than `size` bytes. */
-async function readText(response: Response, size: number) {
+/**
+ * The start of a response as text, without loading more than `size` bytes, or
+ * than what is left of the bytes it shares with other responses.
+ */
+async function readText(
+  response: Response,
+  size: number,
+  shared: { left: number },
+) {
   const charset = /charset=["']?([\w-]+)/i.exec(
     response.headers.get('content-type') ?? '',
   )?.[1];
@@ -33,15 +40,17 @@ async function readText(response: Response, size: number) {
   let text = '';
   let left = size;
 
-  while (reader && left > 0) {
+  while (reader && left > 0 && shared.left > 0) {
     const { done, value } = await reader.read();
 
     if (done) {
       break;
     }
 
-    text += decoder.decode(value.subarray(0, left), { stream: true });
-    left -= value.byteLength;
+    const bytes = value.subarray(0, Math.min(left, shared.left));
+    text += decoder.decode(bytes, { stream: true });
+    left -= bytes.byteLength;
+    shared.left -= bytes.byteLength;
   }
 
   await reader?.cancel();
@@ -56,7 +65,10 @@ async function readText(response: Response, size: number) {
 export function createDownloader(send: Send) {
   const signal = AbortSignal.timeout(timeLimit);
   const names = new Map<string, Promise<boolean>>();
-  let stylesLeft = maximumStyles;
+  const allowed = {
+    page: { left: maximumPage },
+    stylesheet: { left: maximumStyles },
+  };
   let stylesheetsLeft = maximumStylesheets;
 
   function isPublic(address: URL) {
@@ -102,7 +114,7 @@ export function createDownloader(send: Send) {
         throw new Error('This address has something else.');
       }
 
-      return { address, text: await readText(response, size) };
+      return { address, text: await readText(response, size, allowed[kind]) };
     }
 
     throw new Error('This address redirects too often.');
@@ -110,7 +122,7 @@ export function createDownloader(send: Send) {
 
   /** A stylesheet, or nothing when it cannot be read or is one too many. */
   async function stylesheet(from: string) {
-    if (stylesheetsLeft === 0) {
+    if (stylesheetsLeft === 0 || allowed.stylesheet.left === 0) {
       return undefined;
     }
 
@@ -118,10 +130,8 @@ export function createDownloader(send: Send) {
 
     try {
       const { address, text } = await download(from, 'stylesheet');
-      const css = text.slice(0, stylesLeft);
-      stylesLeft -= css.length;
 
-      return { address, css };
+      return { address, css: text };
     } catch {
       // The rest of the site can still say enough.
       return undefined;

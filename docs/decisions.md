@@ -140,7 +140,7 @@ A copy inside a main design can be filled too, so lists can hold lists. Both rea
 
 Importing a theme from a website works out how the page's own elements are drawn from its HTML and CSS, instead of only collecting the values its stylesheets name. Many sites name hundreds of values, and the names seldom say which one is the background or the main button. A real browser would be more exact, but it would run other people's scripts and add a service to pay for. Sites that add their styles with script therefore give little, and the import says so.
 
-The server does the download, so it only asks for public https addresses and looks each name up first through Cloudflare's public DNS. The address itself is not stored: the audit event says that a website was read, not which one.
+The server does the download, so it only asks for public https addresses and looks each name up first through Cloudflare's public DNS. Studio's Worker sets `global_fetch_strictly_public`, so an address in our own zone gets the same security checks as any other. The address itself is not stored: the audit event says that a website was read, not which one.
 
 ## 2026-12-20 — Complete static sites come next, and icon packs are the first plugins
 

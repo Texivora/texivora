@@ -3,11 +3,12 @@ import { type Element, isTag } from 'domhandler';
 import { findAll, findOne, getChildren, textContent } from 'domutils';
 import { parseDocument } from 'htmlparser2';
 import { themeCollection } from './collection';
-import { type Computed, pageStyles, type Scheme } from './computed';
+import { type Computed, pageStyles } from './computed';
 import { readCss } from './css';
+import { readMedia, type Scheme } from './stylesheet';
 import type { ImportedColor, ImportedTheme } from './types';
 
-export { readImports } from './stylesheet';
+export { readImports, wrapStyles } from './stylesheet';
 
 type Role = NonNullable<ImportedColor['role']>;
 
@@ -25,14 +26,20 @@ const looked = 30;
 
 /** A page's elements. A page may leave out the outer ones. */
 function parsePage(html: string) {
+  if (/<html[\s>]/i.test(html)) {
+    return parseDocument(html);
+  }
+
   return parseDocument(
-    /<html[\s>]/i.test(html) ? html : `<html><body>${html}</body></html>`,
+    /<body[\s>]/i.test(html)
+      ? `<html>${html}</html>`
+      : `<html><body>${html}</body></html>`,
   );
 }
 
 /**
  * The stylesheets a page uses, in order: the address of each it links to, and
- * the text of those written in the page.
+ * the text of those written in the page, with the at-rules it stands in.
  */
 export function findStylesheets(html: string, address: string) {
   const page = parsePage(html);
@@ -46,25 +53,31 @@ export function findStylesheets(html: string, address: string) {
   return findAll(
     (element) => element.name === 'link' || element.name === 'style',
     page.children,
-  ).flatMap((element): ({ href: string } | { css: string })[] => {
-    const { rel = '', href, media = '' } = element.attribs;
-    const kinds = rel.toLowerCase().split(/\s+/);
+  ).flatMap(
+    (
+      element,
+    ): (({ href: string } | { css: string }) & { around: string[] })[] => {
+      const { rel = '', href, media = '' } = element.attribs;
+      const kinds = rel.toLowerCase().split(/\s+/);
 
-    if (/\bprint\b/i.test(media)) {
-      return [];
-    }
+      const around = readMedia(media);
 
-    if (element.name === 'style') {
-      return [{ css: textContent(element) }];
-    }
+      if (!around) {
+        return [];
+      }
 
-    return href &&
-      kinds.includes('stylesheet') &&
-      !kinds.includes('alternate') &&
-      URL.canParse(href, from)
-      ? [{ href: new URL(href, from).href }]
-      : [];
-  });
+      if (element.name === 'style') {
+        return [{ css: textContent(element), around }];
+      }
+
+      return href &&
+        kinds.includes('stylesheet') &&
+        !kinds.includes('alternate') &&
+        URL.canParse(href, from)
+        ? [{ href: new URL(href, from).href, around }]
+        : [];
+    },
+  );
 }
 
 /** The value met most often, and of those the first. */
@@ -113,7 +126,7 @@ export function readWebsite(
   const body =
     findOne((element) => element.name === 'body', document.children) ?? root;
 
-  if (!styles.styled || !body) {
+  if (!body) {
     return undefined;
   }
 
@@ -317,7 +330,7 @@ export function readWebsite(
       after[2] = '#ffffff';
     }
 
-    theme.hasDark = after[0] !== before[0] || after[2] !== before[2];
+    theme.hasDark = after.some((color, index) => color !== before[index]);
   }
 
   colors.forEach(([role, name], index) => {
@@ -401,9 +414,19 @@ export function readWebsite(
     }
   }
 
-  readCss(css, collection);
+  // Nothing but the browser's own look was read, which says nothing about the
+  // site. Its stylesheets can still name its values.
+  const result = readCss(css, styles.isStyled() ? collection : undefined);
   // A site's stylesheets name plenty that is not part of its design.
-  theme.leftOut = [];
+  result.leftOut = [];
 
-  return theme;
+  return [
+    result.colors,
+    result.spacing,
+    result.radii,
+    result.textStyles,
+    result.fonts,
+  ].some((values) => values.length > 0)
+    ? result
+    : undefined;
 }

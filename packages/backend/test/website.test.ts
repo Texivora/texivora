@@ -135,6 +135,24 @@ it('reads only as much as it needs, of the kind it asked for', async () => {
   expect(sent).toBeLessThan(2_500_000);
   await expect(page('https://acme.com/data')).rejects.toThrow('something else');
 
+  // All stylesheets share one allowance, however many are read at once.
+  sent = 0;
+  const big = network(
+    { 'acme.com': ['93.184.215.14'] },
+    {
+      'https://acme.com/big.css': () =>
+        new Response(endless().body, {
+          headers: { 'content-type': 'text/css' },
+        }),
+    },
+  );
+  await Promise.all(
+    Array.from({ length: 12 }, () =>
+      big.stylesheet('https://acme.com/big.css'),
+    ),
+  );
+  expect(sent).toBeLessThan(6_000_000);
+
   const sheets = await Promise.all(
     Array.from({ length: 20 }, () => stylesheet('https://acme.com/site.css')),
   );
