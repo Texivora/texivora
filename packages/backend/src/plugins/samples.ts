@@ -1,6 +1,6 @@
-import type { Icon } from '@texivora/icons';
+import type { IconDrawing } from '@texivora/kernel';
 
-export type IconSample = Icon & { name: string };
+export type IconSample = IconDrawing & { name: string };
 
 /**
  * A few icons of each pack, to tell what it looks like before installing it.

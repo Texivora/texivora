@@ -5,6 +5,7 @@ import { assets } from './assets';
 import { collections, items } from './collections';
 import { components } from './components';
 import { feedback } from './feedback';
+import { icons } from './icons';
 import { invitations } from './invitations';
 import { jobs } from './jobs';
 import { notes } from './notes';
@@ -29,6 +30,7 @@ export const operations = {
   components,
   items,
   feedback,
+  icons,
   invitations,
   notes,
   session,

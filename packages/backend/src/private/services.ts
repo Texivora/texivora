@@ -9,6 +9,7 @@ import { Collections } from '../services/collections';
 import { Components } from '../services/components';
 import { Database } from '../services/database';
 import { Execution } from '../services/execution';
+import { Icons } from '../services/icons';
 import { Jobs, type SampleWorkflow } from '../services/jobs';
 import { Notes } from '../services/notes';
 import { Pages } from '../services/pages';
@@ -66,6 +67,7 @@ export function createServices(
     Plugins.layer,
   ).pipe(
     // Publishing and item changes render sites with their live data.
+    Layer.provideMerge(Icons.layer),
     Layer.provideMerge(SiteData.layer),
     Layer.provideMerge(SitePages.layer),
     Layer.provideMerge(PublishedQueries.layer),

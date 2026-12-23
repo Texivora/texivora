@@ -13,8 +13,10 @@ import {
   AutosavesPendingError,
   expandCopies,
   homePageId,
+  IconMissingError,
   ImageMissingError,
   InvalidPageLinkError,
+  iconKey,
   itemPageAddress,
   missingTokens,
   type PageDocument,
@@ -23,6 +25,7 @@ import {
   pageAssetIds,
   pageDocument,
   pageDocumentVersion,
+  pageIcons,
   pageRoleOf,
   releaseKey,
   SiteSlugTakenError,
@@ -43,6 +46,7 @@ import { autosavesPending } from './autosaves';
 import { Components } from './components';
 import { Database } from './database';
 import { Execution } from './execution';
+import { Icons } from './icons';
 import { parseInput } from './input';
 import { hasProjectPermission } from './ownership';
 import { SiteData, variableHashes } from './site-data';
@@ -112,6 +116,7 @@ const makeSites = Effect.gen(function* () {
   const storage = yield* SiteStorage;
   const images = yield* Storage;
   const themes = yield* Themes;
+  const iconsService = yield* Icons;
   const componentsService = yield* Components;
   const siteData = yield* SiteData;
   const sitePages = yield* SitePages;
@@ -348,6 +353,20 @@ const makeSites = Effect.gen(function* () {
       );
     }
 
+    const icons = yield* iconsService.drawings(
+      projectId,
+      documents.flatMap(pageIcons),
+    );
+    const iconless = pages.filter((_, index) =>
+      pageIcons(documents[index]!).some((icon) => !icons.has(iconKey(icon))),
+    );
+
+    if (iconless.length > 0) {
+      return yield* Effect.fail(
+        new IconMissingError({ pages: iconless.map((page) => page.name) }),
+      );
+    }
+
     // What the pages show from the project's published live items now.
     const dataPages = pages.map((page, index) => ({
       id: page.id,
@@ -420,6 +439,7 @@ const makeSites = Effect.gen(function* () {
         description: page.description,
       })),
       theme: theme.theme,
+      ...(icons.size > 0 && { icons: Object.fromEntries(icons) }),
     };
     const siteImages = shown.filter((asset) => published.has(asset.id));
     const files = siteFiles(site, drawn, siteImages);

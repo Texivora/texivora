@@ -65,8 +65,7 @@ type Drawn = {
 /** Every link and condition of an element, as the values they read. */
 function nodeLinks(node: PageNode): Pick<ValueLink, 'variable' | 'column'>[] {
   const filled = filledValues(node);
-  const links =
-    node.type === 'circle' || node.type === 'component' ? {} : node.links;
+  const links = 'links' in node ? node.links : {};
   const text = links && 'text' in links ? (links.text ?? []) : [];
   const values = [
     ...text.flatMap((part) =>

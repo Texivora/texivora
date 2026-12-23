@@ -4,7 +4,7 @@ Each plan describes one area of work: what it is for, the decisions behind it, t
 
 ## Continue here
 
-The active plan is [static site essentials](static-site-essentials.md). Continue at step 6 of its [order](static-site-essentials.md#order), [icon packs as plugins](static-site-essentials.md#icon-packs-as-plugins): packs can be installed, and the icon element is next.
+The active plan is [static site essentials](static-site-essentials.md). Continue at step 6 of its [order](static-site-essentials.md#order), [icon packs as plugins](static-site-essentials.md#icon-packs-as-plugins): packs can be installed and their icons placed and published. Refusing to remove a pack that pages use, and upgrades, are next.
 
 How to deliver each step is in [AGENTS.md](../AGENTS.md): one stacked pull request per part, with tests, docs, a changeset and screenshots, watched until its checks and review are done.
 

@@ -125,6 +125,7 @@ export {
   ComponentsConflictError,
   ComponentUnavailableError,
   FieldCollectionMissingError,
+  IconMissingError,
   ImageMissingError,
   InvalidPageLinkError,
   ItemIncompleteError,
@@ -162,6 +163,14 @@ export {
   retiredValues,
   retireFields,
 } from './field-changes';
+export {
+  type IconDrawing,
+  type IconRef,
+  iconDrawing,
+  iconKey,
+  iconName,
+  iconRef,
+} from './icons';
 export {
   type LinkedCell,
   linkedNode,
@@ -213,6 +222,7 @@ export {
 export type {
   ComponentFill,
   CopyNode,
+  IconNode,
   ImageFit,
   ImageNode,
   LinkValue,
@@ -259,6 +269,7 @@ export {
   pageDocumentVersion,
   pageFrame,
   pageFrames,
+  pageIcons,
   pageLayout,
   pageName,
   pageNode,

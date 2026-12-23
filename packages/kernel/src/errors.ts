@@ -247,6 +247,17 @@ export class ImageMissingError extends createPlatformError({
       `A page shows an image that is no longer in the library: ${pageList(pages)}. Pick another image, then publish.`,
   ) {}
 
+/** A page shows an icon that no pack installed in the project has. */
+export class IconMissingError extends createPlatformError({
+  code: 'icon_missing',
+  status: 422,
+})
+  .defineContext(affectedPages)
+  .implement(
+    ({ pages }) =>
+      `A page shows an icon whose pack is not installed: ${pageList(pages)}. Install the pack or pick another icon, then publish.`,
+  ) {}
+
 /** A page shows or checks a value its variable does not return. */
 export class PageDataBrokenError extends createPlatformError({
   code: 'page_data_broken',

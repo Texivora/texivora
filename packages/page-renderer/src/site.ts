@@ -2,6 +2,7 @@ import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import {
   type BaseSizeClass,
+  type IconDrawing,
   type PageDocument,
   type ProjectTheme,
   pageRole,
@@ -17,7 +18,7 @@ import { themeStylesheet } from './theme';
  * Bumped whenever output for the same document changes, so a release
  * records which renderer built it.
  */
-export const rendererVersion = 16;
+export const rendererVersion = 17;
 
 export type SitePage = {
   id: string;
@@ -146,6 +147,8 @@ type SiteDetails = {
    * `siteImagePath`; images missing here are left out of the pages.
    */
   images?: SiteImage[] | undefined;
+  /** What each icon the pages show draws, by its `iconKey`. */
+  icons?: ReadonlyMap<string, IconDrawing> | undefined;
 };
 
 /** One page's markup, rules and the document around them. */
@@ -163,6 +166,7 @@ function drawPage(
     base,
     states: page.states,
     imageSrc: (assetId) => images.get(assetId),
+    icons: site.icons,
     pageHref: (pageId, item) => {
       const slug = slugOf(pageId, item);
 

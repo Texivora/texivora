@@ -12,6 +12,7 @@ import {
   ImageIcon,
   MousePointer2,
   PanelRight,
+  Smile,
   Square,
   Trash2,
   Type,
@@ -47,7 +48,9 @@ export function InspectorWidget({
           ? Type
           : props.node.type === 'image'
             ? ImageIcon
-            : MousePointer2;
+            : props.node.type === 'icon'
+              ? Smile
+              : MousePointer2;
 
   return (
     <aside

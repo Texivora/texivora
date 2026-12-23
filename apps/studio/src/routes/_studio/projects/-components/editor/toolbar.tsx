@@ -1,5 +1,5 @@
 import { useHotkey } from '@tanstack/react-hotkeys';
-import type { Component } from '@texivora/kernel';
+import type { Component, IconRef } from '@texivora/kernel';
 import type { QueryCollection } from '@texivora/queries';
 import {
   Tooltip,
@@ -15,6 +15,7 @@ import {
   MousePointer2,
   Pencil,
   Rows3,
+  Smile,
   Square,
   Type,
 } from 'lucide-react';
@@ -22,6 +23,7 @@ import { useState } from 'react';
 import type { DraggedAsset } from '../../-utils/asset-files';
 import type { CanvasTool } from '../../-utils/layers';
 import { AssetPicker } from '../assets/picker';
+import { IconPicker } from '../icons/picker';
 import { CollectionPicker } from './collections/picker';
 import { ComponentPicker } from './components/picker';
 import { Shortcut } from './shortcut';
@@ -34,6 +36,7 @@ export function EditorToolbar({
   tool,
   onTool,
   onImage,
+  onIcon,
   onComponent,
   onCollection,
   onPreview,
@@ -46,6 +49,8 @@ export function EditorToolbar({
   onTool: (tool: CanvasTool) => void;
   /** Places a library image on the page. */
   onImage: (image: DraggedAsset) => void;
+  /** Places an icon of an installed pack on the page. */
+  onIcon: (icon: IconRef) => void;
   /** Places a copy of a component on the page. */
   onComponent: (component: Component) => void;
   /** Places a list of a collection's items, or undefined where none can go. */
@@ -205,6 +210,27 @@ export function EditorToolbar({
                 </TooltipTrigger>
               </AssetPicker>
               <TooltipContent>Image</TooltipContent>
+            </Tooltip>
+            <Tooltip>
+              <IconPicker
+                onPick={(icon) => {
+                  onTool('select');
+                  onIcon(icon);
+                }}
+              >
+                <TooltipTrigger asChild>
+                  <ToolButton
+                    size='icon'
+                    variant='ghost'
+                    aria-label='Icon'
+                    disabled={!drawable}
+                    className='rounded-xl'
+                  >
+                    <Smile className='size-4' />
+                  </ToolButton>
+                </TooltipTrigger>
+              </IconPicker>
+              <TooltipContent>Icon</TooltipContent>
             </Tooltip>
             <Tooltip>
               <ComponentPicker

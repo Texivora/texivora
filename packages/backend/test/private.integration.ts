@@ -303,6 +303,16 @@ const memberCalls = {
         query: 'SELECT 1',
       }),
   },
+  icons: {
+    list: () => operations.icons.list({ projectId: id }),
+    read: () =>
+      operations.icons.read({
+        projectId: id,
+        pack: id,
+        digest: `sha256:${'0'.repeat(64)}`,
+        file: 0,
+      }),
+  },
   plugins: {
     list: () => operations.plugins.list({ projectId: id }),
     install: () => operations.plugins.install({ projectId: id, pluginId: id }),

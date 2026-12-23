@@ -9,6 +9,7 @@ import { cn } from '@texivora/ui/lib/utils';
 import { ChevronDown, ChevronRight, EyeOff, Layers } from 'lucide-react';
 import { useState } from 'react';
 import { useDrag, useDrop } from 'react-dnd';
+import { iconTitle } from '../../-utils/icon-names';
 import { canCombine, shapeLabels } from '../../-utils/shapes';
 import { CanvasMenu, type SelectionAction } from './canvas/menu';
 import { nodeIcon } from './node-icons';
@@ -73,7 +74,9 @@ function LayerRow({
           ? node.text.slice(0, 30) || 'Text'
           : node.type === 'image'
             ? node.alt.slice(0, 30) || 'Image'
-            : node.type);
+            : node.type === 'icon'
+              ? node.label.slice(0, 30) || iconTitle(node.icon.name)
+              : node.type);
   const [{ dragging }, drag] = useDrag(
     () => ({
       type: layerType,

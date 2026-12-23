@@ -100,10 +100,14 @@ export function AppearanceInspector({
   // A bound color shows the value of the scheme the canvases show.
   const fill =
     colorValue(node.appearance?.fill, theme, scheme) ??
-    (node.parentId === null || node.type === 'text' || node.type === 'image'
+    (node.parentId === null ||
+    node.type === 'text' ||
+    node.type === 'image' ||
+    node.type === 'icon'
       ? '#ffffff'
       : '#e2e8f0');
   const color = colorValue(node.appearance?.color, theme, scheme) ?? '#0f172a';
+  const colorLabel = node.type === 'icon' ? 'Icon color' : 'Text color';
   const borderColor =
     colorValue(node.appearance?.borderColor, theme, scheme) ?? '#0f172a';
   const radius = radiusValue(node.appearance?.radius, theme) ?? 0;
@@ -218,10 +222,10 @@ export function AppearanceInspector({
         </InspectorRow>
         {!combined && (
           <InspectorRow>
-            <InspectorRowLabel>Text color</InspectorRowLabel>
+            <InspectorRowLabel>{colorLabel}</InspectorRowLabel>
             <InspectorRowControl>
               <TokenField
-                label='Text color'
+                label={colorLabel}
                 value={node.appearance?.color}
                 tokens={colorTokens}
                 preview={colorSwatch}
@@ -229,14 +233,14 @@ export function AppearanceInspector({
                 onDetach={() => appearance({ color })}
               >
                 <ColorInput beside={inspectorPanel}>
-                  <ColorInputTrigger aria-label='Text color'>
+                  <ColorInputTrigger aria-label={colorLabel}>
                     <ColorInputSwatch style={{ background: color }} />
                     <ColorInputValue>
                       {color === 'transparent' ? 'None' : color}
                     </ColorInputValue>
                   </ColorInputTrigger>
                   <ColorInputContent>
-                    <ColorInputTitle>Text color</ColorInputTitle>
+                    <ColorInputTitle>{colorLabel}</ColorInputTitle>
                     <ColorPicker01
                       value={color === 'transparent' ? '#ffffff' : color}
                       onChange={(color) => appearance({ color })}
@@ -350,7 +354,9 @@ export function AppearanceInspector({
           </InspectorRowControl>
         </InspectorRow>
       </InspectorSection>
-      {node.type !== 'circle' && node.type !== 'image' && !combined && (
+      {(node.type === 'text' ||
+        node.type === 'component' ||
+        (node.type === 'rectangle' && !combined)) && (
         <InspectorSection>
           <InspectorSectionTitle>Typography</InspectorSectionTitle>
           <InspectorRow>

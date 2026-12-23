@@ -3,6 +3,8 @@ import {
   adaptTheme,
   applyStateOverrides,
   type BaseSizeClass,
+  type IconDrawing,
+  iconKey,
   type PageAction,
   type PageDocument,
   type PageNode,
@@ -53,6 +55,7 @@ const baseCss = [
   '.circle{border-radius:9999px}',
   // Images keep inside the element's rounded corners.
   '.image{overflow:hidden}',
+  '.icon{display:block;width:100%;height:100%}',
   '.path{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}',
   // A linked combined shape takes clicks on its outline only.
   '.path a{pointer-events:visiblePainted;cursor:pointer}',
@@ -287,6 +290,8 @@ export function renderPage(
      * box and shows nothing.
      */
     imageSrc?: (assetId: string) => string | undefined;
+    /** What each icon draws, by its `iconKey`. One without shows nothing. */
+    icons?: ReadonlyMap<string, IconDrawing> | undefined;
     /**
      * The state each element is in, for a page drawn with its data. Without
      * them every element shows its Ready design.
@@ -377,7 +382,10 @@ export function renderPage(
       `e${index}`,
       isRoot
         ? 'page'
-        : node.type === 'text' || node.type === 'image' || combined
+        : node.type === 'text' ||
+            node.type === 'image' ||
+            node.type === 'icon' ||
+            combined
           ? undefined
           : 'shape',
       node.type === 'circle' ? 'circle' : undefined,
@@ -412,7 +420,13 @@ export function renderPage(
         node.action.item &&
         firstText(node)) ||
       (node.name ??
-        ((node.type === 'image' ? node.alt : 'text' in node ? node.text : '') ||
+        ((node.type === 'image'
+          ? node.alt
+          : node.type === 'icon'
+            ? node.label
+            : 'text' in node
+              ? node.text
+              : '') ||
           'Open link'));
 
     // A combined shape links from its outline instead, inside its SVG.
@@ -460,6 +474,21 @@ export function renderPage(
         );
         parts.push(
           `<img class="i${index}" src="${escapeHtml(src)}" alt="${escapeHtml(node.alt)}" loading="lazy" decoding="async">`,
+        );
+      }
+    } else if (node.type === 'icon') {
+      const drawing = options.icons?.get(iconKey(node.icon));
+
+      if (drawing) {
+        // A link says what the icon means already.
+        const described =
+          node.label && !link
+            ? `role="img" aria-label="${escapeHtml(node.label)}"`
+            : 'aria-hidden="true"';
+
+        // Its markup was checked when the pack was installed.
+        parts.push(
+          `<svg class="icon" viewBox="0 0 ${drawing.width} ${drawing.height}" ${described}>${drawing.body}</svg>`,
         );
       }
     }

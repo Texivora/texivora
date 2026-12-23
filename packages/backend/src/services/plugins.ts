@@ -9,6 +9,7 @@ import { Actor } from './actor';
 import { Applications } from './applications';
 import { Database } from './database';
 import { Execution } from './execution';
+import { packKey } from './icons';
 import { hasProjectPermission } from './ownership';
 import { PluginFiles } from './plugin-files';
 import { Storage } from './storage';
@@ -69,19 +70,18 @@ const makePlugins = Effect.gen(function* () {
     const digest = yield* Effect.promise(() =>
       fingerprint(encoder.encode(JSON.stringify(pack))),
     );
-    const folder = `plugins/${digest}`;
     const icons = Object.entries(pack.icons);
 
     function put(name: string, content: unknown) {
       return storage.put(
-        `${folder}/${name}.json`,
+        packKey(digest, name),
         encoder.encode(JSON.stringify(content)),
         'application/json',
       );
     }
 
     // The index is written last, so having it means having every icon.
-    if (!(yield* storage.exists(`${folder}/index.json`))) {
+    if (!(yield* storage.exists(packKey(digest, 'index')))) {
       yield* Effect.forEach(
         Array.from(
           { length: Math.ceil(icons.length / iconsPerFile) },

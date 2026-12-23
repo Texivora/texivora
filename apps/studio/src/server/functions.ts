@@ -24,6 +24,7 @@ import {
   getAssetInput,
   getCollectionInput,
   getComponentsInput,
+  getIconInput,
   getInvitationInput,
   getItemInput,
   getPageInput,
@@ -135,6 +136,12 @@ export const installPlugin = createServerFn({ method: 'POST' })
 export const removePlugin = createServerFn({ method: 'POST' })
   .validator(getPluginInput('remove'))
   .handler(({ data }) => getOperations().plugins.remove(data));
+export const listIcons = createServerFn({ method: 'GET' })
+  .validator(getIconInput('list'))
+  .handler(({ data }) => getOperations().icons.list(data));
+export const readIcons = createServerFn({ method: 'GET' })
+  .validator(getIconInput('read'))
+  .handler(({ data }) => getOperations().icons.read(data));
 export const listCollections = createServerFn({ method: 'GET' })
   .validator(getCollectionInput('list'))
   .handler(({ data }) => getOperations().collections.list(data));

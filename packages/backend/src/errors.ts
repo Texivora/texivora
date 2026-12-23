@@ -11,6 +11,7 @@ import type {
   ComponentsConflictError,
   ComponentUnavailableError,
   FieldCollectionMissingError,
+  IconMissingError,
   ImageMissingError,
   InvalidPageLinkError,
   ItemIncompleteError,
@@ -108,6 +109,7 @@ export type BackendError =
   | EmailDeliveryError
   | FieldCollectionMissingError
   | GitHubError
+  | IconMissingError
   | ImageMissingError
   | InvalidInputError
   | InvalidPageLinkError

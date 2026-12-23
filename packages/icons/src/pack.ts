@@ -1,11 +1,6 @@
+import { type IconDrawing, iconName } from '@texivora/kernel';
 import { z } from 'zod';
 import { drawingMarkup } from './markup';
-
-/** An icon's name in its pack. */
-export const iconName = z
-  .string()
-  .max(100)
-  .regex(/^[a-z\d]+(?:-[a-z\d]+)*$/);
 
 const size = z.number().positive().max(10_000);
 /** The largest drawing one icon may have, in characters. */
@@ -32,15 +27,8 @@ const iconSet = z.object({
   height: size.default(16),
 });
 
-export type Icon = {
-  /** What it draws, in SVG elements that can't do anything else. */
-  body: string;
-  width: number;
-  height: number;
-};
-
 export type IconPackContent = {
-  icons: Record<string, Icon>;
+  icons: Record<string, IconDrawing>;
   /** Other names an icon is known by, to find it with. */
   aliases: Record<string, string>;
 };

@@ -46,6 +46,7 @@ import {
 import { useElementDrag } from './drag';
 import type { CanvasDraft } from './gestures';
 import { ResizeHandles } from './handles';
+import { CanvasIcon } from './icon';
 import { CanvasImage } from './image';
 import { LinkedWords } from './linked-words';
 import { loaderIcons } from './loader-icons';
@@ -387,7 +388,11 @@ function CanvasShape({
             ? // What published pages start from, whatever Studio's theme is.
               'bg-white font-[ui-sans-serif,system-ui,sans-serif] text-base leading-[normal] text-slate-900'
             : 'bg-background shadow-sm'
-          : node.type === 'text' || node.type === 'image' || combined || part
+          : node.type === 'text' ||
+              node.type === 'image' ||
+              node.type === 'icon' ||
+              combined ||
+              part
             ? 'bg-transparent'
             : 'bg-slate-200',
         node.type === 'circle' && 'rounded-full',
@@ -445,7 +450,12 @@ function CanvasShape({
             }}
             aria-label={
               node.name ??
-              ((node.type === 'image' ? node.alt : text) || 'Open link')
+              ((node.type === 'image'
+                ? node.alt
+                : node.type === 'icon'
+                  ? node.label
+                  : text) ||
+                'Open link')
             }
           />
         ) : (
@@ -573,6 +583,8 @@ function CanvasShape({
         />
       ) : node.type === 'image' ? (
         <CanvasImage node={shown.type === 'image' ? shown : node} />
+      ) : node.type === 'icon' ? (
+        <CanvasIcon node={node} />
       ) : node.type === 'text' && props.editingId === node.id ? (
         <TextEditor
           node={node}

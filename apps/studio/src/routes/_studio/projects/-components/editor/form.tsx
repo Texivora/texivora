@@ -20,6 +20,7 @@ import {
   createVariable,
   currentPageDocument,
   homePageId,
+  type IconRef,
   maximumPageNodes,
   type PageConversionNote,
   type PageDocument,
@@ -130,6 +131,7 @@ import {
   addCollectionList,
   addCopy,
   addElement,
+  addIcon,
   addImage,
   type CanvasTool,
   changeLayoutDirection,
@@ -1229,6 +1231,18 @@ export function PageEditorForm({
       { parentId: container.id, point: { x: 40, y: 40 }, index: undefined },
       [image],
     );
+  }
+
+  /** Places an icon in the selected container, or the page. */
+  function placeIcon(icon: IconRef) {
+    const container =
+      dropContainer(document, selected.id) ??
+      document.nodes.find((node) => node.parentId === null)!;
+    const placed = addIcon(document, container.id, icon, { x: 40, y: 40 });
+
+    if (update(placed.document)) {
+      selectAdded([placed.id]);
+    }
   }
 
   /** Places a copy of a component in the selected container, or the page. */
@@ -2400,6 +2414,7 @@ export function PageEditorForm({
                           </EditorViews>
                           <EditorToolbar
                             onImage={placeImage}
+                            onIcon={placeIcon}
                             onComponent={placeComponent}
                             onCollection={
                               kind === 'component'

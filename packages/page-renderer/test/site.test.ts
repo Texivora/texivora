@@ -203,6 +203,44 @@ it('shows library images from their published paths, with their alt text', () =>
   expect(css).not.toMatch(/\.e1\{[^}]*background-color/);
 });
 
+it('draws icons into the page, named only when they mean something', () => {
+  const page = createPageDocument();
+  const pack = crypto.randomUUID();
+  const icon = (id: string, name: string, label: string) => ({
+    id,
+    parentId: 'root',
+    type: 'icon' as const,
+    icon: { pack, name },
+    label,
+    width: { mode: 'fixed' as const, value: 24 },
+    height: { mode: 'fixed' as const, value: 24 },
+  });
+  page.nodes.push(
+    icon('named', 'star', 'A "star" <3'),
+    icon('plain', 'star', ''),
+    {
+      ...icon('linked', 'star', 'Favorites'),
+      action: { type: 'openUrl', url: 'https://example.com' },
+    },
+  );
+
+  const html = renderSite({
+    name: 'Icons',
+    description: '',
+    pages: [{ id: 'home', name: 'Home', slug: '', document: page }],
+    icons: new Map([
+      [`${pack}/star`, { body: '<path d="M0 0h24"/>', width: 24, height: 24 }],
+    ]),
+  }).find((file) => file.path === 'index.html')!.body;
+
+  expect(html).toContain(
+    '<svg class="icon" viewBox="0 0 24 24" role="img" aria-label="A &quot;star&quot; &lt;3"><path d="M0 0h24"/></svg>',
+  );
+  // The link says what its icon means, so the icon does not repeat it.
+  expect(html.match(/<svg [^>]*aria-hidden="true"/g)).toHaveLength(2);
+  expect(html).toMatch(/<a [^>]*aria-label="Favorites"/);
+});
+
 it('renders a page drawn with data in its states, under a stylesheet of its own', () => {
   const page = createPageDocument();
   const row = (id: string) => ({

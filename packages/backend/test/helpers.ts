@@ -10,6 +10,7 @@ import { Collections } from '../src/services/collections';
 import { Components } from '../src/services/components';
 import { Database } from '../src/services/database';
 import { Execution } from '../src/services/execution';
+import { Icons } from '../src/services/icons';
 import { Notes } from '../src/services/notes';
 import { Pages } from '../src/services/pages';
 import { PluginFiles } from '../src/services/plugin-files';
@@ -83,6 +84,7 @@ function servicesFor(
     Plugins.layer,
   ).pipe(
     // Publishing and item changes render sites with their live data.
+    Layer.provideMerge(Icons.layer),
     Layer.provideMerge(SiteData.layer),
     Layer.provideMerge(SitePages.layer),
     Layer.provideMerge(PublishedQueries.layer),
@@ -300,6 +302,21 @@ export function createCollections(
 }
 
 /** `files` stands in for the plugin files Studio serves, by their path. */
+export function createIcons(
+  db: DatabaseClient,
+  actorId: string,
+  images: R2Bucket,
+) {
+  return promised(
+    Icons.use(Effect.succeed),
+    db,
+    { id: actorId },
+    crypto.randomUUID(),
+    undefined,
+    images,
+  );
+}
+
 export function createPlugins(
   db: DatabaseClient,
   actorId: string,
