@@ -7,6 +7,7 @@ import {
   Layers,
   LayoutGrid,
   Palette,
+  Puzzle,
   Table2,
   Variable,
   Workflow,
@@ -162,6 +163,14 @@ function getMetaData(options: {
         title: 'Assets',
         description: 'Project images',
         icon: <ImageIcon className='size-3.5 shrink-0' />,
+      };
+    }
+
+    case 'plugins': {
+      return {
+        title: 'Plugins',
+        description: 'Project plugins',
+        icon: <Puzzle className='size-3.5 shrink-0' />,
       };
     }
 

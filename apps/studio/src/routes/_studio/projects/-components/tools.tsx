@@ -13,6 +13,7 @@ import {
   ImageIcon,
   Palette,
   Plus,
+  Puzzle,
   SquareArrowOutUpRight,
 } from 'lucide-react';
 import type { listProjects } from '../../../../server/functions';
@@ -166,6 +167,37 @@ export function ProjectTools({
                       <ContextMenuContent>
                         <ContextMenuItem asChild className='cursor-pointer'>
                           <NewTabLink href={`/projects/${project.id}/assets`}>
+                            <SquareArrowOutUpRight />
+                            Open in new tab
+                          </NewTabLink>
+                        </ContextMenuItem>
+                      </ContextMenuContent>
+                    </ContextMenu>
+                  )}
+                {!preview &&
+                  (!query ||
+                    'plugins'.includes(query.trim().toLocaleLowerCase())) && (
+                    <ContextMenu>
+                      <ContextMenuTrigger asChild>
+                        <Button
+                          variant='ghost'
+                          size='sm'
+                          className='mb-3 w-full justify-start'
+                          asChild
+                        >
+                          <Link
+                            to='/projects/$projectId/plugins'
+                            params={{ projectId: project.id }}
+                            activeProps={{ className: 'bg-accent' }}
+                          >
+                            <Puzzle className='size-4' />
+                            Plugins
+                          </Link>
+                        </Button>
+                      </ContextMenuTrigger>
+                      <ContextMenuContent>
+                        <ContextMenuItem asChild className='cursor-pointer'>
+                          <NewTabLink href={`/projects/${project.id}/plugins`}>
                             <SquareArrowOutUpRight />
                             Open in new tab
                           </NewTabLink>

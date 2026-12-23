@@ -1,0 +1,202 @@
+import { readdir, readFile } from 'node:fs/promises';
+import lucide from '@iconify-json/lucide/icons.json' with { type: 'json' };
+import brands from '@iconify-json/simple-icons/icons.json' with {
+  type: 'json',
+};
+import { createDatabase } from '@texivora/database';
+import {
+  applicationGrants,
+  auditEvents,
+  pluginInstallations,
+  user,
+} from '@texivora/database/schema';
+import { readIconPack } from '@texivora/icons';
+import { eq } from 'drizzle-orm';
+import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
+import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
+import { catalog } from '../src/plugins/catalog';
+import { createManagement, createPlugins, createProjects } from './helpers';
+
+const runtime = new Miniflare(
+  convertV4MiniflareOptions({
+    modules: true,
+    script: 'export default { fetch() { return new Response("test"); } }',
+    compatibilityDate: '2026-11-30',
+    d1Databases: ['DB'],
+    r2Buckets: ['IMAGES'],
+  }),
+);
+const binding = await runtime.getD1Database('DB');
+const bucket = (await runtime.getR2Bucket('IMAGES')) as unknown as R2Bucket;
+const { db } = createDatabase(binding);
+const [lines, logos] = catalog;
+const files: Record<string, unknown> = {
+  [lines!.file]: lucide,
+  [logos!.file]: brands,
+};
+
+beforeAll(async () => {
+  const directory = new URL('../../database/d1-migrations/', import.meta.url);
+
+  for (const filename of (await readdir(directory))
+    .filter((name) => name.endsWith('.sql'))
+    .sort()) {
+    for (const statement of (
+      await readFile(new URL(filename, directory), 'utf8')
+    )
+      .split('--> statement-breakpoint')
+      .map((value) => value.trim())
+      .filter(Boolean)) {
+      await binding.prepare(statement).run();
+    }
+  }
+});
+afterAll(() => runtime.dispose());
+
+async function fixture() {
+  const ownerId = crypto.randomUUID();
+  const viewerId = crypto.randomUUID();
+  const strangerId = crypto.randomUUID();
+  await db.insert(user).values(
+    [ownerId, viewerId, strangerId].map((id) => ({
+      id,
+      email: `${id}@example.test`,
+      name: 'Plugins test',
+    })),
+  );
+  const workspace = await createManagement(db, ownerId).saveWorkspace({
+    name: 'Plugins',
+  });
+  const project = await createProjects(db, ownerId).createProject(
+    workspace!.id,
+    { name: 'Site', description: '', start: 'website' },
+  );
+  await db.insert(applicationGrants).values({
+    applicationId: project.id,
+    userId: viewerId,
+    role: 'viewer',
+  });
+
+  return {
+    ownerId,
+    project,
+    owner: createPlugins(db, ownerId, bucket, files),
+    viewer: createPlugins(db, viewerId, bucket, files),
+    stranger: createPlugins(db, strangerId, bucket, files),
+  };
+}
+
+it('shows samples that are in the packs', () => {
+  for (const { file, samples } of catalog) {
+    const { icons } = readIconPack(files[file]);
+
+    for (const { name, ...icon } of samples) {
+      expect(icons[name]).toEqual(icon);
+    }
+  }
+});
+
+it('installs a pinned version once and removes it', async () => {
+  const { owner, viewer, project } = await fixture();
+  const installed = await owner.installPlugin(project.id, lines!.id);
+
+  expect(await owner.installPlugin(project.id, lines!.id)).toEqual(installed);
+  expect(
+    (await viewer.listPlugins(project.id)).map(({ name, installation }) => [
+      name,
+      installation,
+    ]),
+  ).toEqual([
+    ['Lucide', installed],
+    ['Simple Icons', undefined],
+  ]);
+
+  // The checked icons are kept apart from the catalog's file.
+  const [record] = await db
+    .select()
+    .from(pluginInstallations)
+    .where(eq(pluginInstallations.id, installed.id));
+  const folder = `plugins/${record!.artifactDigest.replace('sha256:', '')}`;
+  const index = await (await bucket.get(`${folder}/index.json`))!.json<{
+    iconsPerFile: number;
+    names: string[];
+  }>();
+  const file = Math.floor(index.names.indexOf('house') / index.iconsPerFile);
+  const icons = await (await bucket.get(`${folder}/icons-${file}.json`))!.json<
+    Record<string, unknown>
+  >();
+  expect(record!.releaseVersion).toBe(lines!.version);
+  expect(icons.house).toEqual(readIconPack(lucide).icons.house);
+
+  await owner.removePlugin(project.id, installed.id);
+  expect(
+    (await owner.listPlugins(project.id)).some((item) => item.installation),
+  ).toBe(false);
+  expect(
+    (
+      await db
+        .select()
+        .from(auditEvents)
+        .where(eq(auditEvents.applicationId, project.id))
+    )
+      .map((event) => event.operation)
+      .filter((operation) => operation.startsWith('plugin.')),
+  ).toEqual(['plugin.installed', 'plugin.removed']);
+});
+
+it('refuses people who cannot design the project', async () => {
+  const { owner, viewer, stranger, project } = await fixture();
+  const other = await fixture();
+  const installed = await owner.installPlugin(project.id, lines!.id);
+  const denied = { code: 'access_denied' };
+
+  await expect(stranger.listPlugins(project.id)).rejects.toMatchObject(denied);
+
+  for (const person of [viewer, stranger]) {
+    await expect(
+      person.installPlugin(project.id, logos!.id),
+    ).rejects.toMatchObject(denied);
+    await expect(
+      person.removePlugin(project.id, installed.id),
+    ).rejects.toMatchObject(denied);
+  }
+
+  // An installation belongs to its own project.
+  await expect(
+    other.owner.removePlugin(other.project.id, installed.id),
+  ).rejects.toMatchObject(denied);
+});
+
+it('leaves plugins from outside the catalog alone', async () => {
+  const { owner, project } = await fixture();
+
+  await expect(
+    owner.installPlugin(project.id, crypto.randomUUID()),
+  ).rejects.toMatchObject({ code: 'access_denied' });
+
+  // Notes is installed another way.
+  const id = crypto.randomUUID();
+  await db.insert(pluginInstallations).values({
+    id,
+    applicationId: project.id,
+    pluginId: crypto.randomUUID(),
+    releaseVersion: '1.0.0',
+    artifactDigest: 'sha256:test',
+  });
+
+  await expect(owner.removePlugin(project.id, id)).rejects.toMatchObject({
+    code: 'access_denied',
+  });
+});
+
+it('installs nothing when a pack does not pass its check', async () => {
+  const { ownerId, project, owner } = await fixture();
+  const unsafe = createPlugins(db, ownerId, bucket, {
+    [lines!.file]: { icons: { bad: { body: '<script/>' } } },
+  });
+
+  await expect(unsafe.installPlugin(project.id, lines!.id)).rejects.toThrow();
+  expect(
+    (await owner.listPlugins(project.id)).some((item) => item.installation),
+  ).toBe(false);
+});

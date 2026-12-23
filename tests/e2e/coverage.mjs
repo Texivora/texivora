@@ -27,6 +27,14 @@ export const coverage = {
   ],
   'page-images.spec.ts': [canvasContentDrop],
   'components.spec.ts': componentPropEditor,
+  'plugins.spec.ts': [
+    'plugins/lucide/**',
+    'plugins/simple-icons/**',
+    'packages/icons/**',
+    'packages/backend/src/plugins/**',
+    'apps/studio/plugin-files.ts',
+    'apps/studio/src/routes/_studio/projects/-components/plugins/**',
+  ],
   'published-data.spec.ts': [
     ...componentPropEditor,
     'apps/studio/src/routes/_studio/projects/-components/editor/components/copy-props-editor.tsx',

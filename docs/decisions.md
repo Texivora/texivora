@@ -1,5 +1,16 @@
 # Decision register
 
+## 2026-12-23 — Icon packs are installed per project and pinned by their contents
+
+A project can install Lucide and Simple Icons from a Plugins screen. The packs are plugins that only contain data, declared through the plugin SDK like anyone else's would be.
+
+- **Catalog files are static files of Studio.** Simple Icons alone is 4.8 MB, too much for the Worker's own code.
+- **An installed pack is a checked copy in R2,** named by the fingerprint of its contents. A later catalog can drop or change a version without changing what a project has, and projects with the same version share the copy.
+- **The whole pack is checked when it is installed.** Markup is rebuilt from an allow-list of drawing elements, and one icon that does not pass refuses the pack, so nothing after it has to ask whether an icon is safe.
+- **Stored in groups of 200,** so showing a few icons does not read a whole pack.
+- **Installing the same plugin again changes nothing.** An upgrade will be its own action, chosen by the owner.
+- **Brand logos carry a note** that they are trademarks of their owners. The license of a pack covers its files, not the brands.
+
 ## 2026-12-23 — A theme can be imported from a file
 
 The theme editor imports a theme exported from Texivora, design tokens in the W3C format, or a CSS file's custom properties. It compares the values to the theme, puts the chosen ones in the draft, and only a save changes the project.

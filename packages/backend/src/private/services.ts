@@ -12,6 +12,8 @@ import { Execution } from '../services/execution';
 import { Jobs, type SampleWorkflow } from '../services/jobs';
 import { Notes } from '../services/notes';
 import { Pages } from '../services/pages';
+import { PluginFiles } from '../services/plugin-files';
+import { Plugins } from '../services/plugins';
 import { Projects } from '../services/projects';
 import { PublishedQueries } from '../services/published-queries';
 import { Queries } from '../services/queries';
@@ -32,6 +34,8 @@ export type BackendEnvironment = {
   WORKSPACE_IMAGES: R2Bucket;
   /** Published site files; absent until an operator creates the bucket. */
   SITES?: R2Bucket | undefined;
+  /** The files Studio serves, which include its plugins' icons. */
+  ASSETS?: Pick<Fetcher, 'fetch'> | undefined;
   LOG_LEVEL?: 'debug' | 'info' | 'warn' | 'error' | undefined;
 };
 
@@ -45,6 +49,7 @@ export function createServices(
     Database.layer(environment.DB),
     Storage.layer(environment.WORKSPACE_IMAGES),
     SiteStorage.layer(environment.SITES),
+    PluginFiles.layer(environment.ASSETS),
     Layer.succeed(Execution, execution),
   );
 
@@ -58,6 +63,7 @@ export function createServices(
     Pages.layer,
     Sites.layer,
     Assets.layer,
+    Plugins.layer,
   ).pipe(
     // Publishing and item changes render sites with their live data.
     Layer.provideMerge(SiteData.layer),

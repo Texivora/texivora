@@ -10,6 +10,7 @@ import { jobs } from './jobs';
 import { notes } from './notes';
 import { pages } from './pages';
 import { parts } from './parts';
+import { plugins } from './plugins';
 import { projects } from './projects';
 import { queries } from './queries';
 import { session } from './session';
@@ -35,6 +36,7 @@ export const operations = {
   projects,
   pages,
   parts,
+  plugins,
   queries,
   sites,
   themes,
