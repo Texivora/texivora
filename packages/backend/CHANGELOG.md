@@ -1,5 +1,45 @@
 # @texivora/backend
 
+## 0.30.0
+
+### Minor Changes
+
+- 7378114: A page can be published once for each item of a collection, at its own address, and a list's items link to their pages. Menus open above the Feedback button.
+
+### Patch Changes
+
+- Updated dependencies [7378114]
+  - @texivora/kernel@0.32.0
+  - @texivora/page-renderer@0.10.0
+  - @texivora/queries@0.7.0
+
+## 0.29.4
+
+### Patch Changes
+
+- Updated dependencies [7772493]
+  - @texivora/kernel@0.31.1
+  - @texivora/page-renderer@0.9.1
+  - @texivora/queries@0.6.2
+
+## 0.29.3
+
+### Patch Changes
+
+- Updated dependencies [4360c8c]
+  - @texivora/kernel@0.31.0
+  - @texivora/page-renderer@0.9.0
+  - @texivora/queries@0.6.1
+
+## 0.29.2
+
+### Patch Changes
+
+- Updated dependencies [b83731a]
+  - @texivora/kernel@0.30.0
+  - @texivora/queries@0.6.0
+  - @texivora/page-renderer@0.8.0
+
 ## 0.29.1
 
 ### Patch Changes

@@ -1,5 +1,41 @@
 # @texivora/queries
 
+## 0.7.0
+
+### Minor Changes
+
+- 7378114: A page can be published once for each item of a collection, at its own address, and a list's items link to their pages. Menus open above the Feedback button.
+
+### Patch Changes
+
+- Updated dependencies [7378114]
+  - @texivora/kernel@0.32.0
+
+## 0.6.2
+
+### Patch Changes
+
+- Updated dependencies [7772493]
+  - @texivora/kernel@0.31.1
+
+## 0.6.1
+
+### Patch Changes
+
+- Updated dependencies [4360c8c]
+  - @texivora/kernel@0.31.0
+
+## 0.6.0
+
+### Minor Changes
+
+- b83731a: Configure a collection list in Studio with field chips, sorting, filters, a row limit and stack, row or grid layout. Drag a collection from the project sidebar to place its list on the canvas.
+
+### Patch Changes
+
+- Updated dependencies [b83731a]
+  - @texivora/kernel@0.30.0
+
 ## 0.5.1
 
 ### Patch Changes
