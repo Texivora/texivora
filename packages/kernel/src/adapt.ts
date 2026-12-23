@@ -1,6 +1,10 @@
 import { type PageDocument, type PageNode, scrollsSideways } from './pages';
-import type { BaseSizeClass, SizeClass } from './size-classes';
-import { type ProjectTheme, spacingValue } from './theme';
+import {
+  type BaseSizeClass,
+  type SizeClass,
+  sizeClasses,
+} from './size-classes';
+import { type ProjectTheme, paddingValue, spacingValue } from './theme';
 
 type Rectangle = Extract<PageNode, { type: 'rectangle' }>;
 type Spacing = Rectangle['layout']['gap'];
@@ -302,18 +306,42 @@ function adaptNode(
 /**
  * Whether a row's children no longer stay side by side in a narrower class, so
  * one that stays in view would cover those below it. A child that fills the
- * row shrinks instead of moving to the next line.
+ * row shrinks instead of moving to the next line, as long as the others leave
+ * it room in the class's narrowest window.
  */
 function splitsRow(
   row: PageNode | undefined,
   adapted: PageNode | undefined,
   children: readonly PageNode[],
+  size: SizeClass,
+  theme: ProjectTheme | undefined,
 ) {
   if (row?.type !== 'rectangle' || adapted?.type !== 'rectangle') {
     return false;
   }
 
   const { direction, columns, wrap } = adapted.layout;
+  const flowing = children.filter((child) => !child.hidden && !child.position);
+  const { left, right } = paddingValue(adapted.layout.padding, theme);
+  const { width } = adapted;
+  const room =
+    Math.min(
+      sizeClasses[size].min,
+      (width.mode === 'fixed' ? width.value : width.max) ?? Infinity,
+      adapted.layout.contentWidth || Infinity,
+    ) -
+    left -
+    right;
+  const needed = flowing.reduce(
+    (total, child) =>
+      total +
+      (child.width.mode === 'fixed'
+        ? child.width.value
+        : child.width.mode === 'relative'
+          ? (child.width.percent * room) / 100
+          : (child.width.min ?? 0)),
+    Math.max(0, flowing.length - 1) * spacingValue(adapted.layout.gap, theme),
+  );
 
   return (
     row.layout.direction === 'horizontal' &&
@@ -321,7 +349,8 @@ function splitsRow(
       columns !== row.layout.columns ||
       (wrap &&
         !row.layout.wrap &&
-        !children.some((child) => child.width.mode === 'fill')))
+        (needed > room ||
+          !flowing.some((child) => child.width.mode === 'fill'))))
   );
 }
 
@@ -329,6 +358,8 @@ function splitsRow(
 function withoutSplitSticky(
   document: PageDocument,
   adapted: PageDocument,
+  size: SizeClass,
+  theme: ProjectTheme | undefined,
 ): PageDocument {
   if (!document.nodes.some((node) => node.sticky)) {
     return adapted;
@@ -342,6 +373,8 @@ function withoutSplitSticky(
         document.nodes.find((item) => item.id === node.parentId),
         adapted.nodes.find((item) => item.id === node.parentId),
         adapted.nodes.filter((item) => item.parentId === node.parentId),
+        size,
+        theme,
       )
         ? { ...node, sticky: false }
         : node,
@@ -376,7 +409,7 @@ export function adaptDocument(
   const nodes = new Map(document.nodes.map((node) => [node.id, node]));
   const drawn = theme && adaptTheme(theme, size);
 
-  return withoutSplitSticky(document, {
+  const adapted = {
     ...document,
     nodes: document.nodes.map((node) =>
       adaptNode(
@@ -386,7 +419,9 @@ export function adaptDocument(
         drawn,
       ),
     ),
-  });
+  };
+
+  return withoutSplitSticky(document, adapted, size, drawn);
 }
 
 /**

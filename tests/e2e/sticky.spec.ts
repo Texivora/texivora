@@ -14,6 +14,13 @@ async function top(element: Locator) {
   return Math.round((await element.boundingBox())!.y);
 }
 
+/** How far an element starts below the end of another. */
+async function below(element: Locator, other: Locator) {
+  const [box, above] = [await element.boundingBox(), await other.boundingBox()];
+
+  return Math.round(box!.y - above!.y - above!.height);
+}
+
 test('a header stays in view in Preview and on the site, except on phones', async ({
   page,
   browser,
@@ -37,12 +44,16 @@ test('a header stays in view in Preview and on the site, except on phones', asyn
   await placeElement(page, 'Rectangle', 60, 60, 300, 80);
   await inspector.getByLabel('Shape text').fill('Header');
   const headerId = await selectedNodeId(page);
+  await placeElement(page, 'Rectangle', 60, 200, 300, 150);
   await placeElement(page, 'Rectangle', 60, 400, 300, 200);
   await inspector.getByLabel('Shape text').fill('Long content');
   const height = inspector.getByRole('spinbutton', {
     name: 'Height',
     exact: true,
   });
+  const contentId = await selectedNodeId(page);
+  await inspector.getByLabel('Layer name', { exact: true }).fill('Details');
+  await inspector.getByLabel('Layer name', { exact: true }).blur();
   await height.fill('3000');
   await height.press('Tab');
   await stay.click();
@@ -58,6 +69,14 @@ test('a header stays in view in Preview and on the site, except on phones', asyn
   await distance.fill('20');
   await distance.press('Tab');
   await expect(canvas.getByLabel('Stays in view')).toBeVisible();
+
+  // It links to the section below it.
+  await inspector
+    .getByRole('combobox', { name: 'Click action', exact: true })
+    .click();
+  await page.getByRole('option', { name: 'Open link', exact: true }).click();
+  await inspector.getByLabel('Link URL', { exact: true }).fill('#details');
+  await inspector.getByLabel('Link URL', { exact: true }).blur();
 
   // Phones let it scroll away.
   await page.getByRole('radio', { name: 'Phone' }).click();
@@ -78,6 +97,12 @@ test('a header stays in view in Preview and on the site, except on phones', asyn
     expect(await top(content)).toBeLessThan(await top(header));
   }).toPass();
   await expect(header).toBeInViewport();
+  const headerBox = canvas.locator(`[data-element-id="${headerId}"]`);
+  const contentBox = canvas.locator(`[data-element-id="${contentId}"]`);
+  await headerBox.getByRole('link').click();
+  await expect
+    .poll(() => below(contentBox, headerBox))
+    .toBeGreaterThanOrEqual(0);
   await page.keyboard.press('Escape');
 
   const slug = `sticky-${crypto.randomUUID().slice(0, 8)}`;
@@ -100,6 +125,10 @@ test('a header stays in view in Preview and on the site, except on phones', asyn
     if (stays) {
       const box = shown.locator('xpath=../..');
       await expect.poll(() => top(box)).toBe(20);
+      await box.getByRole('link').click();
+      await expect
+        .poll(() => below(site.locator('#details'), box))
+        .toBeGreaterThanOrEqual(0);
     } else {
       await expect(shown).not.toBeInViewport();
     }

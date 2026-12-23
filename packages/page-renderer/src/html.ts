@@ -14,11 +14,10 @@ import {
   sectionId,
   sizeClasses,
   sizeClassOrder,
-  stickyTop,
   treeOrder,
   widens,
 } from '@texivora/kernel';
-import { contentHeight } from './length';
+import { headerHeight } from './header';
 import { shapePath } from './shapes';
 import {
   childrenStyle,
@@ -242,25 +241,8 @@ export function actionHref(
   }
 }
 
-/** The tallest a header that stays in view can be, in pixels. */
-const maximumHeader = 320;
-
-/** How much of the window a page's headers that stay in view cover. */
-function headerHeight({ document, theme }: SizeView) {
-  const root = document.nodes.find((node) => node.parentId === null);
-  const covered = document.nodes.flatMap((node) => {
-    const top =
-      node.parentId === root?.id && !node.hidden
-        ? stickyTop(node, root)
-        : undefined;
-
-    return top === undefined
-      ? []
-      : [top + contentHeight(document, node.id, theme)];
-  });
-
-  return Math.max(0, ...covered.filter((height) => height <= maximumHeader));
-}
+/** The narrowest window a page is laid out for, in pixels. */
+const narrowestPhone = 320;
 
 /** A page in one size class with the overrides of the states it is in. */
 function stated(
@@ -488,10 +470,18 @@ export function renderPage(
   const root = document.nodes.find((node) => node.parentId === null)!;
   const html = render(root, false);
 
-  if (options.fillWindow && document.nodes.some((node) => node.sticky)) {
+  if (
+    options.fillWindow &&
+    views.some((view) => view.document.nodes.some((node) => node.sticky))
+  ) {
     // Links to a section stop below the header that stays above it.
     rule('html', indexes.get(root)!, (view) => ({
-      scrollPaddingTop: headerHeight(view) || undefined,
+      scrollPaddingTop:
+        headerHeight(
+          view.document,
+          sizeClasses[view.size].min || narrowestPhone,
+          view.theme,
+        ) || undefined,
     }));
   }
 

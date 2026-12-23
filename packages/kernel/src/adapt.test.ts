@@ -165,6 +165,19 @@ describe('adapting to narrower size classes', () => {
         ),
       }),
     ).toEqual({ top: 24 });
+    // Unless the others already need more than the row has.
+    expect(
+      stickyOn('medium', {
+        ...document,
+        nodes: document.nodes.map((item) =>
+          item.id === 'b'
+            ? { ...item, width: { mode: 'fill' } }
+            : item.id === 'a'
+              ? { ...item, width: { mode: 'fixed', value: 700 } }
+              : item,
+        ),
+      }),
+    ).toBe(false);
     // Outside a row, nothing moves below it.
     expect(
       node(adaptDocument(document, 'compact', 'expanded'), 'title').sticky,

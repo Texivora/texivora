@@ -214,6 +214,70 @@ describe('size-class overrides', () => {
     expect(queryRules(css, compact)).not.toContain('scroll-padding-top:60px');
   });
 
+  it('leaves room above sections for a header sized by its text', () => {
+    const document = page({});
+    const headed: PageDocument = {
+      ...document,
+      nodes: document.nodes.flatMap((node): PageNode[] =>
+        node.id === 'row' && node.type === 'rectangle'
+          ? [
+              {
+                ...node,
+                layout: {
+                  ...node.layout,
+                  direction: 'vertical',
+                  padding: { top: 16, right: 16, bottom: 16, left: 16 },
+                },
+                // In view on phones only, where the text wraps.
+                overrides: { compact: { sticky: { top: 0 } } },
+              },
+              {
+                id: 'title',
+                parentId: 'row',
+                type: 'text',
+                text: 'A title too long for one line on a phone',
+                variant: 'heading',
+                width: { mode: 'fill' },
+                height: { mode: 'hug' },
+              },
+            ]
+          : node.parentId === 'row'
+            ? []
+            : [node],
+      ),
+    };
+    const { css } = renderPage(headed, { fillWindow: true });
+    const room = (query: string) =>
+      Number(/scroll-padding-top:(\d+)px/.exec(queryRules(css, query))?.[1]);
+
+    expect(room(expanded)).toBeNaN();
+    // Two lines of 24 pixel type or more, and the padding.
+    expect(room(compact)).toBeGreaterThan(32 + 2 * 24 * 1.4);
+    expect(room(compact)).toBeLessThanOrEqual(320);
+  });
+
+  it('limits an element in view to the frame it scrolls in', () => {
+    const document = page({});
+    const framed: PageDocument = {
+      ...document,
+      nodes: document.nodes.map((node) =>
+        node.id === 'row' && node.type === 'rectangle'
+          ? {
+              ...node,
+              height: { mode: 'fixed', value: 300 },
+              layout: { ...node.layout, scroll: true },
+            }
+          : node.id === 'first'
+            ? { ...node, height: { mode: 'hug' }, sticky: { top: 10 } }
+            : node,
+      ),
+    };
+
+    expect(renderPage(framed, { fillWindow: true }).css).toContain(
+      'max-height:calc(min(100dvh, 300px) - 10px)',
+    );
+  });
+
   it('gives an overridden element one rule per size class', () => {
     const document = page({
       row: { compact: { layout: { direction: 'vertical', gap: 8 } } },

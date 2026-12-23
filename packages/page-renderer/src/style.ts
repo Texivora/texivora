@@ -117,6 +117,34 @@ const verticalAlign = {
 } as const;
 
 /**
+ * The height of the closest frame an element scrolls in, when it is set in
+ * pixels. The page itself scrolls with the window.
+ */
+function scrollingHeight(document: PageDocument, parent: PageNode | undefined) {
+  let frame = parent;
+
+  while (
+    frame &&
+    frame.parentId !== null &&
+    !(frame.type === 'rectangle' && frame.layout.scroll)
+  ) {
+    const { parentId } = frame;
+    frame = document.nodes.find((node) => node.id === parentId);
+  }
+
+  if (!frame || frame.parentId === null) {
+    return undefined;
+  }
+
+  const height =
+    frame.height.mode === 'fixed' ? frame.height.value : frame.height.max;
+
+  return height === undefined
+    ? undefined
+    : height - 2 * (frame.appearance?.borderWidth ?? 0);
+}
+
+/**
  * The CSS for one element, shared by Studio and published pages so both lay
  * out and style a document identically. Property names follow the DOM style
  * object, so React can use the result directly. A `box` overrides the
@@ -157,7 +185,8 @@ export function nodeStyle(
     sticks &&
     (node.type === 'text' || (node.type === 'rectangle' && !combined)) &&
     node.height.mode !== 'fixed';
-  const limit = `calc(${window} - ${top}px)`;
+  const frame = limited ? scrollingHeight(document, parent) : undefined;
+  const limit = `calc(${frame === undefined ? window : `min(${window}, ${frame}px)`} - ${top}px)`;
   const hugsPlaced =
     node.type === 'rectangle' &&
     node.height.mode === 'hug' &&

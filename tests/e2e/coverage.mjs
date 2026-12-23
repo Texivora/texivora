@@ -31,6 +31,11 @@ export const coverage = {
     ...componentPropEditor,
     'apps/studio/src/routes/_studio/projects/-components/editor/components/copy-props-editor.tsx',
   ],
+  'sticky.spec.ts': [
+    'apps/studio/src/routes/_studio/projects/-components/editor/sticky-room.ts',
+    'apps/studio/src/routes/_studio/projects/-components/editor/sticky-rows.tsx',
+    'apps/studio/src/routes/_studio/projects/-components/editor/canvas/section-scroll.ts',
+  ],
   'variables.spec.ts': componentPropEditor,
   'feedback.spec.ts': ['apps/studio/src/routes/_studio/-feedback/annotation-*'],
   // Opens Studio's sign-in from the website and follows its link back.

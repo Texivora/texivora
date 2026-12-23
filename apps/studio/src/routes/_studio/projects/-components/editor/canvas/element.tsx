@@ -51,6 +51,7 @@ import { LinkedWords } from './linked-words';
 import { loaderIcons } from './loader-icons';
 import { RotateHandle } from './rotate-handle';
 import { CanvasScaleContext } from './scale';
+import { scrollToSection } from './section-scroll';
 import { SpacingOverlay } from './spacing-overlay';
 import { TextEditor } from './text-editor';
 import { useCanvasTheme } from './theme';
@@ -216,6 +217,10 @@ function CanvasShape({
     nodeVariables(interaction?.node ?? node).length > 0 &&
     (interaction?.node.type === 'component' || list || !insideList);
   const children = model.nodes.filter((item) => item.parentId === node.id);
+  const root = model.nodes.find((item) => item.parentId === null);
+  const sections = model.nodes
+    .filter((item) => item.parentId === root?.id)
+    .map((item) => item.id);
   const following = preview && props.interactive !== false;
   const box = draft?.id === node.id && !draft.creating ? draft.box : null;
   const combined = node.type === 'rectangle' && node.operation !== undefined;
@@ -431,10 +436,11 @@ function CanvasShape({
               if (action?.type === 'scrollTo') {
                 // Section links scroll the canvas instead of changing the Studio URL.
                 event.preventDefault();
-                event.currentTarget
-                  .closest('[data-page-surface]')
-                  ?.querySelector(`[data-element-id="${action.nodeId}"]`)
-                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                scrollToSection(
+                  event.currentTarget.closest('[data-page-surface]'),
+                  action.nodeId,
+                  sections,
+                );
               }
             }}
             aria-label={
