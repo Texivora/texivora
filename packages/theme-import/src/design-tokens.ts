@@ -16,8 +16,13 @@ function flatten(file: Json) {
   function visit(group: Json, path: string[], inherited: string | undefined) {
     const type = typeof group.$type === 'string' ? group.$type : inherited;
 
-    if ('$value' in group) {
-      tokens.set(path.join('.'), { path, type, value: group.$value });
+    // References to a group's own token say `$root`, but its name does not.
+    if ('$value' in group || typeof group.$ref === 'string') {
+      tokens.set(path.join('.'), {
+        path: path.filter((part) => part !== '$root'),
+        type,
+        value: '$value' in group ? group.$value : { $ref: group.$ref },
+      });
     }
 
     // Deep enough for any design system.
@@ -28,7 +33,7 @@ function flatten(file: Json) {
     for (const [name, value] of Object.entries(group)) {
       // A group's own token is called `$root`.
       if (isObject(value) && (!name.startsWith('$') || name === '$root')) {
-        visit(value, name === '$root' ? path : [...path, name], type);
+        visit(value, [...path, name], type);
       }
     }
   }
@@ -103,24 +108,69 @@ export function readDesignTokens(file: Json): ImportedTheme {
     themeCollection();
   const tokens = flatten(file);
 
+  // References inside references could multiply without end.
+  let steps = 0;
+
+  /** The token or value a JSON pointer such as `#/color/red` leads to. */
+  function pointed(pointer: string) {
+    const parts = pointer
+      .replace(/^#\/?/, '')
+      .split('/')
+      .map((part) => part.replaceAll('~1', '/').replaceAll('~0', '~'));
+    const at = parts.indexOf('$value');
+    const token = tokens.get((at < 0 ? parts : parts.slice(0, at)).join('.'));
+    let value = token?.value;
+
+    for (const part of at < 0 ? [] : parts.slice(at + 1)) {
+      value =
+        typeof value === 'object' &&
+        value !== null &&
+        Object.hasOwn(value, part)
+          ? (value as Json)[part]
+          : undefined;
+    }
+
+    return { value, type: token?.type };
+  }
+
   /** A value with its references to other tokens followed. */
   function follow(
     value: unknown,
     type?: string,
     depth = 0,
   ): { value: unknown; type: string | undefined } {
-    const reference =
-      typeof value === 'string' && /^\{([^{}]+)\}$/.exec(value)?.[1];
+    steps += 1;
 
-    if (!reference) {
-      return { value, type };
+    if (depth > 20 || steps > 100_000) {
+      return { value: undefined, type };
     }
 
-    const target = tokens.get(reference);
+    const reference =
+      typeof value === 'string' && /^\{([^{}]+)\}$/.exec(value)?.[1];
+    const target = reference
+      ? tokens.get(reference)
+      : isObject(value) && typeof value.$ref === 'string'
+        ? pointed(value.$ref)
+        : undefined;
 
-    return target && depth < 20
-      ? follow(target.value, type ?? target.type, depth + 1)
-      : { value: undefined, type };
+    if (target) {
+      return follow(target.value, type ?? target.type, depth + 1);
+    }
+
+    const inside = (item: unknown) => follow(item, undefined, depth + 1).value;
+
+    return {
+      type,
+      value: reference
+        ? undefined
+        : Array.isArray(value)
+          ? value.map(inside)
+          : isObject(value)
+            ? Object.fromEntries(
+                Object.entries(value).map(([key, item]) => [key, inside(item)]),
+              )
+            : value,
+    };
   }
 
   const colors = new Map<string, { light?: string; dark?: string }>();
@@ -152,7 +202,7 @@ export function readDesignTokens(file: Json): ImportedTheme {
         added = true;
       }
     } else if (type === 'typography' && isObject(value)) {
-      const field = (key: string) => follow(value[key]).value;
+      const field = (key: string) => value[key];
       const size = readLength(dimension(field('fontSize')) ?? '');
       const spacing = readLength(dimension(field('letterSpacing')) ?? '');
       const height = field('lineHeight');

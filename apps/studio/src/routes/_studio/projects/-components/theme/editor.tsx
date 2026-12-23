@@ -59,7 +59,7 @@ export type ThemeFormApi = ReturnType<typeof useThemeForm>['form'];
 type ThemeFormState = ReturnType<typeof useThemeForm>;
 type ColorField = 'light' | 'dark';
 
-const colorSchemes = {
+export const colorSchemes = {
   light: 'Light',
   dark: 'Dark',
   system: "Match the visitor's device",

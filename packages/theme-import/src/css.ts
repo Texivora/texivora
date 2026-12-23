@@ -6,10 +6,9 @@ import {
   type Rule,
   walk,
 } from 'css-tree';
-import { themeCollection } from './collection';
+import { readTextDetails, themeCollection } from './collection';
 import { slug } from './names';
 import type { ImportedTheme } from './types';
-import { readNumber } from './values';
 
 type Scope = 'base' | 'light' | 'dark';
 type Variables = Map<string, string>;
@@ -269,15 +268,20 @@ export function readCss(css: string): ImportedTheme {
     } else if (addColor(name.slice(2), shown, night)) {
       theme.hasDark ||= shown !== night;
     } else if (addLength(name.slice(2), shown)) {
-      const lineHeight = light.get(`${name}--line-height`);
       const style = theme.textStyles.at(-1);
 
-      if (lineHeight && style) {
-        const ratio = readNumber(inLight(lineHeight) ?? '');
+      if (style?.fontSize && light.has(name) && name.startsWith('--text-')) {
+        const own = (field: string) =>
+          inLight(light.get(`${name}--${field}`) ?? '') ?? '';
 
-        if (ratio !== undefined && ratio >= 0.5 && ratio <= 5) {
-          style.lineHeight = Math.round(ratio * 100) / 100;
-        }
+        Object.assign(
+          style,
+          readTextDetails(style.fontSize, {
+            lineHeight: own('line-height'),
+            letterSpacing: own('letter-spacing'),
+            fontWeight: own('font-weight'),
+          }),
+        );
       }
     } else if (
       /^font(?:-family)?(?:-|$)/.test(words) &&

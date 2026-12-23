@@ -5,7 +5,7 @@
 The theme editor imports a theme exported from Texivora, design tokens in the W3C format, or a CSS file's custom properties. It compares the values to the theme, puts the chosen ones in the draft, and only a save changes the project.
 
 - **Compared by token, not by value.** A file can hold dozens of values, but a theme has a few roles. The comparison lists the roles with a suggested value for each, and one switch adds the rest as new tokens.
-- **Suggestions follow names,** such as `foreground` for text, since that is all most files say. A theme from Texivora says which role each value has.
+- **Suggestions follow names,** such as `foreground` for text, since that is all most files say. A theme from Texivora says which role each value has, and which colors its site is published in. A token without a role is found again by its name, so importing an updated theme updates the tokens it added before.
 - **No token is ever removed,** and tokens keep their IDs and names, so pages follow the new values.
 - **Without a dark version, dark colors stay.** Using the light ones for both would make a dark site light.
 - **Fonts become the closest one Texivora offers,** and the comparison names it.

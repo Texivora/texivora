@@ -15,6 +15,7 @@ function importInto(theme: ProjectTheme, file: string, addRest = true) {
   const next = applyImport(theme, imported, {
     matches: suggestMatches(theme, imported),
     addRest,
+    useScheme: true,
     newId: (prefix) => `tok_${prefix}_new${ids++}`,
   });
 
@@ -72,7 +73,9 @@ describe('stylesheets', () => {
         --radius-md: calc(var(--radius) - 2px);
         --radius-lg: var(--radius);
         --text-5xl: 3rem;
-        --text-5xl--line-height: calc(1 / 1);
+        --text-5xl--line-height: 3.6rem;
+        --text-5xl--letter-spacing: -0.02em;
+        --text-5xl--font-weight: 800;
       }
       .card { --background: #ff00ff; color: red }
       @media (min-width: 40rem) { :root { --primary: #0000ff } }
@@ -109,7 +112,9 @@ describe('stylesheets', () => {
     expect(theme.textStyles.at(-1)).toMatchObject({
       name: '5xl',
       fontSize: 48,
-      lineHeight: 1,
+      lineHeight: 1.2,
+      letterSpacing: -0.96,
+      fontWeight: '800',
     });
     expect(imported.leftOut).toEqual(['shadow-sm']);
   });
@@ -172,12 +177,31 @@ describe('design tokens', () => {
             },
           },
           pink: { $value: '#ff8080' },
+          night: { $root: { $value: '#000022' } },
         },
         light: {
-          color: { $type: 'color', primary: { $value: '{palette.red}' } },
+          color: {
+            $type: 'color',
+            primary: { $value: '{palette.red}' },
+            background: { $ref: '#/palette/pink' },
+            border: {
+              $value: {
+                colorSpace: 'srgb',
+                components: [
+                  0,
+                  { $ref: '#/palette/red/$value/components/0' },
+                  0,
+                ],
+              },
+            },
+          },
         },
         dark: {
-          color: { $type: 'color', primary: { $value: '{palette.pink}' } },
+          color: {
+            $type: 'color',
+            primary: { $value: '{palette.pink}' },
+            background: { $value: '{palette.night.$root}' },
+          },
         },
         radius: {
           $type: 'dimension',
@@ -201,6 +225,8 @@ describe('design tokens', () => {
     );
 
     expect(color(theme, 'primary')).toEqual(['#ff0000', '#ff8080']);
+    expect(color(theme, 'background')).toEqual(['#ff8080', '#000022']);
+    expect(color(theme, 'border')).toEqual(['#00ff00', '#00ff00']);
     expect(theme.radii.find((token) => token.role === 'small')?.value).toBe(2);
     expect(named(theme, 'radii', 'Pill')).toMatchObject({ value: 40 });
     expect(theme.spacing.find((token) => token.name === 'MD')?.value).toBe(20);
@@ -221,6 +247,7 @@ describe('exported themes', () => {
     const start = starterTheme();
     const source: ProjectTheme = {
       ...start,
+      colorScheme: 'dark',
       colors: [
         ...start.colors.map((token) =>
           token.role === 'primary'
@@ -244,7 +271,24 @@ describe('exported themes', () => {
       light: '#111111',
       dark: '#222222',
     });
-    expect({ ...theme, colors: [] }).toEqual({ ...start, colors: [] });
+    expect({ ...theme, colors: [] }).toEqual({ ...source, colors: [] });
+
+    // Importing it again after a change updates the token it added.
+    const again = importInto(
+      theme,
+      exportTheme({
+        ...source,
+        colors: source.colors.map((token) =>
+          token.name === 'Extra' ? { ...token, light: '#333333' } : token,
+        ),
+      }),
+    );
+
+    expect(again.theme.colors).toHaveLength(source.colors.length);
+    expect(again.theme.colors.at(-1)).toEqual({
+      ...theme.colors.at(-1),
+      light: '#333333',
+    });
   });
 });
 

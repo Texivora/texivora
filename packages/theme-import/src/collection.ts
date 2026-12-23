@@ -6,7 +6,7 @@ import type {
   ImportedTextStyle,
   ImportedTheme,
 } from './types';
-import { readColor, readFont, readLength } from './values';
+import { readColor, readFont, readLength, readNumber } from './values';
 
 const radiusName = /radius|radii|rounded|corner/;
 const spacingName = /spac(?:e|ing)|gap|padding|margin|gutter/;
@@ -91,6 +91,36 @@ export function themeCollection() {
   }
 
   return { theme, addColor, addLength, addFont, addTextStyle };
+}
+
+/** What a font size's own line height, spacing and weight add to it. */
+export function readTextDetails(
+  fontSize: number,
+  css: { lineHeight: string; letterSpacing: string; fontWeight: string },
+) {
+  // An `em` is the size of this text, not of the page's.
+  const own = (value: string) =>
+    readLength(
+      value.replace(
+        /(-?\d*\.?\d+)em\b/g,
+        (_, amount: string) => `${Number(amount) * fontSize}px`,
+      ),
+    );
+  const height = own(css.lineHeight);
+  const ratio =
+    readNumber(css.lineHeight) ??
+    (height === undefined ? undefined : height / fontSize);
+  const spacing = own(css.letterSpacing);
+  const weight = readWeight(css.fontWeight);
+
+  return {
+    ...(ratio !== undefined &&
+      ratio >= 0.5 &&
+      ratio <= 5 && { lineHeight: Math.round(ratio * 100) / 100 }),
+    ...(spacing !== undefined &&
+      Math.abs(spacing) <= 100 && { letterSpacing: spacing }),
+    ...(weight && { fontWeight: weight }),
+  };
 }
 
 /** A font weight as one of those a theme offers. */

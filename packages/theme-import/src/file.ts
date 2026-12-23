@@ -32,6 +32,7 @@ function readExport(theme: ProjectTheme): ImportedTheme {
     radii: theme.radii.map(keyed),
     textStyles: theme.textStyles.map(keyed),
     hasDark: true,
+    colorScheme: theme.colorScheme,
   };
 }
 

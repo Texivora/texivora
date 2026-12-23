@@ -60,9 +60,15 @@ function styleFields(style: Partial<ImportedTextStyle>) {
 export function applyImport(
   theme: ProjectTheme,
   imported: ImportedTheme,
-  options: { matches: ThemeMatches; addRest: boolean; newId: NewId },
+  options: {
+    matches: ThemeMatches;
+    addRest: boolean;
+    /** Whether to publish in the colors the file does, when it says so. */
+    useScheme: boolean;
+    newId: NewId;
+  },
 ): ProjectTheme {
-  const { matches, addRest, newId } = options;
+  const { matches, addRest, useScheme, newId } = options;
   const chosen = <Value extends { key: string }>(
     values: readonly Value[],
     id: string,
@@ -71,6 +77,7 @@ export function applyImport(
   const body = chosen(imported.fonts, fontTargets.body)?.family;
   const next: ProjectTheme = {
     ...theme,
+    colorScheme: (useScheme && imported.colorScheme) || theme.colorScheme,
     colors: theme.colors.map((token) => {
       const color = chosen(imported.colors, token.id);
 

@@ -29,7 +29,7 @@ import { Switch } from '@texivora/ui/components/switch';
 import { ArrowRight } from 'lucide-react';
 import { useId } from 'react';
 import { newTokenId } from '../../-utils/theme';
-import { useThemeFormContext } from './editor';
+import { colorSchemes, useThemeFormContext } from './editor';
 import { ImportValue } from './import-value';
 import {
   TokenList,
@@ -66,8 +66,9 @@ export function ThemeImportDialog({
   const theme = themeForm.state.values;
   const suggested = suggestMatches(theme, imported);
   const restId = useId();
+  const schemeId = useId();
   const form = useForm({
-    defaultValues: { matches: suggested, addRest: true },
+    defaultValues: { matches: suggested, addRest: true, useScheme: true },
     onSubmit: ({ value }) => {
       replace(applyImport(theme, imported, { ...value, newId: newTokenId }));
       onClose();
@@ -236,6 +237,23 @@ export function ThemeImportDialog({
                 );
               }}
             </form.Subscribe>
+            {imported.colorScheme &&
+              imported.colorScheme !== theme.colorScheme && (
+                <form.Field name='useScheme'>
+                  {(field) => (
+                    <div className='flex items-center justify-between gap-4'>
+                      <Label htmlFor={schemeId}>
+                        {`Change published colors to “${colorSchemes[imported.colorScheme!]}”`}
+                      </Label>
+                      <Switch
+                        id={schemeId}
+                        checked={field.state.value}
+                        onCheckedChange={field.handleChange}
+                      />
+                    </div>
+                  )}
+                </form.Field>
+              )}
             {imported.leftOut.length > 0 && (
               <p className='text-xs text-muted-foreground'>
                 Not imported: {imported.leftOut.slice(0, listed).join(', ')}

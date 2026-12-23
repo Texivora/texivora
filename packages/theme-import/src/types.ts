@@ -40,9 +40,14 @@ export type ImportedTheme = {
   fonts: ImportedFont[];
   /** Without a dark version, a theme keeps its own dark colors. */
   hasDark: boolean;
+  /** The colors a site is published in, in a theme exported from Texivora. */
+  colorScheme?: ProjectTheme['colorScheme'] | undefined;
   /** The names of values a theme has no place for, or that can't be read. */
   leftOut: string[];
 };
-export type ImportedKind = Exclude<keyof ImportedTheme, 'hasDark' | 'leftOut'>;
+export type ImportedKind = Exclude<
+  keyof ImportedTheme,
+  'hasDark' | 'colorScheme' | 'leftOut'
+>;
 /** The imported value each token takes, by the token's ID. */
 export type ThemeMatches = Record<string, string | undefined>;

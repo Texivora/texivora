@@ -63,7 +63,20 @@ function bestMatch(token: Token, values: readonly Named[]) {
     return known;
   }
 
-  const names = values.map((value) => ({ value, name: shortName(value.key) }));
+  const open = values.filter((value) => token.role || !value.role);
+  // Tokens added by an earlier import have IDs of their own but keep the name,
+  // so importing the same theme again updates them.
+  const same = open.find(
+    (value) => value.name.toLowerCase() === token.name.toLowerCase(),
+  );
+
+  if (same) {
+    return same;
+  }
+
+  const names = open
+    .map((value) => ({ value, name: shortName(value.name) }))
+    .filter(({ name }) => name);
   const wanted = [
     shortName(token.name),
     ...(aliases[token.role ?? token.id] ?? []),
