@@ -26,6 +26,7 @@ import {
   type Variable,
   type VariableInput,
   variablesDocument,
+  visitImagesDirectory,
 } from '@texivora/kernel';
 import {
   renderSite,
@@ -119,8 +120,8 @@ export type SiteContent = {
   /** The items that have pages of their own, by their collection. */
   items: ReadonlyMap<string, readonly SiteItem[]>;
   /**
-   * The library images pages may show when they are visited, whatever the
-   * visit asks for, so the release can serve them.
+   * The library images items may bring onto a page when it is visited. They
+   * are kept with the release's source; a visit that shows one publishes it.
    */
   images: readonly string[];
 };
@@ -366,7 +367,6 @@ export function shownImages(pages: readonly DrawnPage[]) {
 /** What every page of a site is rendered with. */
 function siteDetails(
   site: Pick<ReleaseSource, 'name' | 'description' | 'theme'>,
-  images: readonly LibraryImage[],
 ) {
   return {
     name: site.name,
@@ -374,10 +374,6 @@ function siteDetails(
     theme: site.theme,
     // Sites publish web apps, which are designed desktop-first.
     base: baseSizeClass('web'),
-    images: images.map((image) => ({
-      assetId: image.id,
-      contentType: image.contentType,
-    })),
   };
 }
 
@@ -408,7 +404,11 @@ export function siteFiles(
   images: readonly LibraryImage[],
 ) {
   return renderSite({
-    ...siteDetails(site, images),
+    ...siteDetails(site),
+    images: images.map((image) => ({
+      assetId: image.id,
+      contentType: image.contentType,
+    })),
     pages: drawn.map((page) => sitePage(site, page)),
   });
 }
@@ -804,6 +804,64 @@ const makeSitePages = Effect.gen(function* () {
   });
 
   /**
+   * Where a visited page's images are served from, by their IDs. One the
+   * release's files do not hold is published now from those kept with its
+   * source, so visitors can fetch only what some page has shown.
+   */
+  const visitImages = Effect.fnUntraced(function* (
+    projectId: string,
+    releaseId: string,
+    dataName: string,
+    ids: readonly string[],
+  ) {
+    if (ids.length === 0) {
+      return new Map<string, string>();
+    }
+
+    const prefix = releaseKey(projectId, releaseId, '');
+    const directory = `${visitImagesDirectory}${dataName}/`;
+    const assets = yield* libraryImages(projectId, ids);
+    const [files, visited] = yield* Effect.all(
+      [
+        storage.list(`${prefix}${siteImagesDirectory}`),
+        storage.list(`${prefix}${directory}`),
+      ],
+      { concurrency: 2 },
+    );
+    const served = yield* Effect.forEach(
+      assets,
+      ({ id, contentType }) =>
+        Effect.gen(function* () {
+          const image = { assetId: id, contentType };
+          const file = siteImagePath(image);
+
+          if (files.has(`${prefix}${file}`)) {
+            return [[id, `/${file}`] as const];
+          }
+
+          const path = siteImagePath(image, directory);
+
+          if (!visited.has(`${prefix}${path}`)) {
+            const bytes = yield* storage.bytes(
+              releaseSourceKey(projectId, releaseId, `images/${id}`),
+            );
+
+            if (!bytes) {
+              return [];
+            }
+
+            yield* storage.put(`${prefix}${path}`, bytes, contentType);
+          }
+
+          return [[id, `/${path}`] as const];
+        }),
+      { concurrency: 4 },
+    );
+
+    return new Map(served.flat());
+  });
+
+  /**
    * One page of a live release as a visit asks for it. It runs only the
    * queries the release holds, for the project it belongs to, and takes from
    * the visit nothing but the values of parameters those queries name.
@@ -812,6 +870,8 @@ const makeSitePages = Effect.gen(function* () {
     projectId: string,
     releaseId: string,
     visit: PageVisit,
+    /** The name of the data it is rendered from. */
+    dataName: string,
   ) {
     const source = yield* readSource(projectId, releaseId);
     const saved = source.pages.find(({ id }) => id === visit.pageId);
@@ -846,28 +906,19 @@ const makeSitePages = Effect.gen(function* () {
       return { status: 'missing' as const };
     }
 
-    const shown = shownImages([drawn]);
-    const images =
-      shown.length > 0 ? yield* libraryImages(projectId, shown) : [];
-    const prefix = releaseKey(projectId, releaseId, '');
-    // One that was not there when the release was rendered is left out.
-    const held =
-      images.length > 0
-        ? yield* storage.list(`${prefix}${siteImagesDirectory}`)
-        : new Map<string, string>();
+    const images = yield* visitImages(
+      projectId,
+      releaseId,
+      dataName,
+      shownImages([drawn]),
+    );
     const slugs = new Map(source.pages.map(({ id, slug }) => [id, slug]));
 
     return {
       status: 'ready' as const,
       ...renderVisitedPage({
-        ...siteDetails(
-          source,
-          images.filter((image) =>
-            held.has(
-              `${prefix}${siteImagePath({ assetId: image.id, contentType: image.contentType })}`,
-            ),
-          ),
-        ),
+        ...siteDetails(source),
+        images,
         page: sitePage(source, drawn),
         slugOf: (pageId, item) => {
           const slug = slugs.get(pageId);

@@ -4,6 +4,7 @@ import {
   releaseSourceKey,
   requestPages,
   requestPagesFile,
+  visitImagesDirectory,
 } from '@texivora/kernel';
 import type { ServedRelease, SitesEnv } from './serve';
 
@@ -21,6 +22,33 @@ export type VisitCache = {
  */
 const visitSeconds = 60;
 
+/** The release's list of pages that depend on the visit, if it has one. */
+async function visitedPages(env: SitesEnv, live: ServedRelease) {
+  const list = await env.SITES.get(
+    releaseSourceKey(live.projectId, live.releaseId, requestPagesFile),
+  );
+
+  return list ? requestPages.safeParse(await list.json()).data : undefined;
+}
+
+/**
+ * Whether a release file is an image that a visit to older data showed. It
+ * may be of an item taken back since, so it is not served any more.
+ */
+export async function isOldVisitImage(
+  env: SitesEnv,
+  live: ServedRelease,
+  file: string,
+) {
+  if (!file.startsWith(visitImagesDirectory)) {
+    return false;
+  }
+
+  const list = await visitedPages(env, live);
+
+  return !list || !file.startsWith(`${visitImagesDirectory}${list.data}/`);
+}
+
 /**
  * What a visit to a release file asks for beyond the file itself, with the
  * name of the data it is rendered from. Undefined when the file is enough.
@@ -36,13 +64,10 @@ export async function findVisit(
     return undefined;
   }
 
-  const list = await env.SITES.get(
-    releaseSourceKey(live.projectId, live.releaseId, requestPagesFile),
-  );
-  const parsed = list && requestPages.safeParse(await list.json());
-  const visit = parsed?.data && pageVisit(parsed.data, file, search);
+  const list = await visitedPages(env, live);
+  const visit = list && pageVisit(list, file, search);
 
-  return visit && { visit, data: parsed.data.data };
+  return visit && { visit, data: list.data };
 }
 
 /** An address for a rendered visit that no visitor can ask for. */
@@ -94,7 +119,7 @@ export async function renderedVisit(
 
   // Loaded only when it is needed, so serving files stays quick to start.
   const { renderVisit } = await import('@texivora/backend/sites');
-  const page = await renderVisit(env, live, visit);
+  const page = await renderVisit(env, live, visit, data);
 
   if (page.status !== 'ready') {
     return page;

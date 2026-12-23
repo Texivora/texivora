@@ -167,37 +167,55 @@ const makeSiteData = Effect.gen(function* () {
     } satisfies SiteVariables;
   });
 
+  /** Keeps library images with a release's source, where nobody can fetch them. */
+  const keepImages = Effect.fnUntraced(function* (
+    projectId: string,
+    releaseId: string,
+    ids: readonly string[],
+  ) {
+    if (ids.length === 0) {
+      return;
+    }
+
+    const imageKey = (id: string) =>
+      releaseSourceKey(projectId, releaseId, `images/${id}`);
+    const [assets, held] = yield* Effect.all([
+      libraryImages(projectId, ids),
+      storage.list(imageKey('')),
+    ]);
+
+    yield* Effect.forEach(
+      assets.filter(
+        (asset) => !asset.deletedAt && !held.has(imageKey(asset.id)),
+      ),
+      (asset) =>
+        Effect.gen(function* () {
+          const bytes = yield* library.bytes(asset.key);
+
+          if (bytes) {
+            yield* storage.put(imageKey(asset.id), bytes, asset.contentType);
+          }
+        }),
+      { concurrency: 4 },
+    );
+  });
+
   /**
    * Keeps what a release was made from, to render it again later, with the
-   * images its own design uses. Those outlive the library, and one the data
-   * hides for now is not among the files visitors can fetch.
+   * images its own design uses and those a visit may show, `visited`. They
+   * outlive the library, and one no page shows for now is not among the files
+   * visitors can fetch.
    */
   const keepSource = Effect.fnUntraced(function* (
     projectId: string,
     releaseId: string,
     source: ReleaseSource,
     designs: readonly PageDocument[],
+    visited: readonly string[],
   ) {
-    const assets = yield* libraryImages(projectId, [
-      ...new Set(designs.flatMap(pageAssetIds)),
+    yield* keepImages(projectId, releaseId, [
+      ...new Set([...designs.flatMap(pageAssetIds), ...visited]),
     ]);
-
-    yield* Effect.forEach(
-      assets.filter((asset) => !asset.deletedAt),
-      (asset) =>
-        Effect.gen(function* () {
-          const bytes = yield* library.bytes(asset.key);
-
-          if (bytes) {
-            yield* storage.put(
-              releaseSourceKey(projectId, releaseId, `images/${asset.id}`),
-              bytes,
-              asset.contentType,
-            );
-          }
-        }),
-      { concurrency: 4 },
-    );
     yield* storage.put(
       releaseSourceKey(projectId, releaseId),
       JSON.stringify(source),
@@ -285,13 +303,16 @@ const makeSiteData = Effect.gen(function* () {
     releaseId: string,
     source: ReleaseSource,
     drawn: readonly DrawnPage[],
-    visited: readonly string[],
+    visited: RequestPages['pages'],
   ) {
     const prefix = releaseKey(projectId, releaseId, '');
     const keys = yield* storage.list(prefix);
-    const images = yield* releaseImages(projectId, releaseId, keys, [
-      ...new Set([...shownImages(drawn), ...visited]),
-    ]);
+    const images = yield* releaseImages(
+      projectId,
+      releaseId,
+      keys,
+      shownImages(drawn),
+    );
     const files = siteFiles(source, drawn, images);
     const pages = files.filter((file) => file.path.endsWith('.html'));
     const rest = files.filter((file) => !file.path.endsWith('.html'));
@@ -332,6 +353,8 @@ const makeSiteData = Effect.gen(function* () {
         }),
       { concurrency: 4 },
     );
+    // From here on visits use the new data, so what older ones left can go.
+    yield* keepVisitedPages(projectId, releaseId, visited);
     // Nothing an item no longer shows stays where visitors could fetch it:
     // pages whose required row is gone, and images no page shows now. An
     // older stylesheet goes one render after the page that used it.
@@ -369,16 +392,12 @@ const makeSiteData = Effect.gen(function* () {
         return current;
       }
 
+      yield* keepImages(projectId, releaseId, content.images);
       yield* writePages(
         projectId,
         releaseId,
         source,
         yield* drawPages(pages, siteVariables, content),
-        content.images,
-      );
-      yield* keepVisitedPages(
-        projectId,
-        releaseId,
         visitedPages(pages, siteVariables),
       );
       written = current;

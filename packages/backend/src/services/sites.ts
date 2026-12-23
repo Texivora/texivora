@@ -377,7 +377,7 @@ const makeSites = Effect.gen(function* () {
           ),
         ),
     );
-    const used = new Set([...shownImages(drawn), ...content.images]);
+    const used = new Set(shownImages(drawn));
     const shown = library.filter((asset) => used.has(asset.id));
     const imageBytes = yield* Effect.forEach(
       shown,
@@ -481,7 +481,13 @@ const makeSites = Effect.gen(function* () {
     );
 
     if (source) {
-      yield* siteData.keepSource(projectId, releaseId, source, documents);
+      yield* siteData.keepSource(
+        projectId,
+        releaseId,
+        source,
+        documents,
+        content.images,
+      );
       yield* siteData.keepVisitedPages(projectId, releaseId, visited);
     }
 

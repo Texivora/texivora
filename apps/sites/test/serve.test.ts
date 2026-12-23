@@ -571,6 +571,16 @@ it('renders a page for the parameters a visit gives it', async () => {
   await visit('?name=<script>Ada');
   expect(kept.size).toBe(2);
 
+  // An image a visit to older data showed is not served any more.
+  for (const [data, status] of [
+    ['first', 404],
+    ['second', 200],
+  ] as const) {
+    const path = `_site/visits/${data}/photo.png`;
+    await bucket.put(releaseKey(site.projectId, site.releaseId, path), 'image');
+    expect((await visit(path)).status).toBe(status);
+  }
+
   // A page that cannot be rendered is the site's own error, not kept.
   await bucket.delete(releaseSourceKey(site.projectId, site.releaseId));
   expect((await visit('?name=Grace')).status).toBe(500);

@@ -14,6 +14,8 @@ export function renderVisit(
   env: { DB: D1Database; SITES: R2Bucket },
   release: { projectId: string; releaseId: string },
   visit: PageVisit,
+  /** The name of the data to render it from; see `requestPages`. */
+  dataName: string,
 ) {
   const platform = Layer.mergeAll(
     Database.layer(env.DB),
@@ -22,7 +24,7 @@ export function renderVisit(
 
   return Effect.runPromise(
     SitePages.use((pages) =>
-      pages.renderVisit(release.projectId, release.releaseId, visit),
+      pages.renderVisit(release.projectId, release.releaseId, visit, dataName),
     ).pipe(
       Effect.provide(
         SitePages.layer.pipe(

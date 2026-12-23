@@ -311,6 +311,7 @@ export {
   type RequestPages,
   requestPages,
   requestPagesFile,
+  visitImagesDirectory,
 } from './request-pages';
 export { sectionId } from './sections';
 export {

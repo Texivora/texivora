@@ -1,6 +1,11 @@
 import { releaseKey, rolePages } from '@texivora/kernel';
 import { releasePath, siteFromHost } from './paths';
-import { findVisit, renderedVisit, type VisitCache } from './visits';
+import {
+  findVisit,
+  isOldVisitImage,
+  renderedVisit,
+  type VisitCache,
+} from './visits';
 
 export type SitesEnv = {
   DB: D1Database;
@@ -220,7 +225,7 @@ async function serveFile(
 ) {
   const path = releasePath(url.pathname);
 
-  if (!path) {
+  if (!path || (await isOldVisitImage(env, live, path))) {
     return releaseNotFound(request, env, live);
   }
 

@@ -8,7 +8,7 @@ Most pages are files, rendered when the site is published and again when their d
 - **Only the release's own queries run,** with the visitor's values bound as parameters, over published items of the release's project. The Worker reaches the backend through `@texivora/backend/sites`, which exports that and nothing else.
 - **Reused for a minute, until the data changes.** Rendered visits are kept in Cloudflare's cache under the release, the page, the parameters it reads and a name for the data that every update replaces. Other parameters, such as a newsletter's, share the same copy. The minute bounds how far a page that reads the time falls behind. Dates are UTC, as everywhere in queries.
 - **A query that fails for one visit** shows the nearest Error design, or the app's Error page with a 500 status. When publishing, it still refuses the release.
-- **Images** a visit may show are copied into the release ahead: those of every published item in the collections such a page reads, because the Worker cannot read the image library.
+- **Images become public only when a page shows them.** The Worker cannot read the image library, so images a visit may need are kept with the release's source, which nobody can fetch: the design's own and those of published items in the collections such a page reads. A visit that shows one publishes it under the name of the data, and it stops being served when the data changes.
 - **Styles are in the markup** of a visited page, as no file holds them. The content security policy allows them by their hash, so nothing else inline can run.
 
 Sites published before this keep the files they have until they are published again or their data changes.

@@ -59,8 +59,11 @@ export const siteImagesDirectory = '_site/images/';
  * Where a release serves a library image, from the site's root. Page slugs
  * never start with an underscore, so no page can take it.
  */
-export function siteImagePath(image: SiteImage) {
-  return `${siteImagesDirectory}${image.assetId}.${imageExtensions[image.contentType] ?? 'bin'}`;
+export function siteImagePath(
+  image: SiteImage,
+  directory = siteImagesDirectory,
+) {
+  return `${directory}${image.assetId}.${imageExtensions[image.contentType] ?? 'bin'}`;
 }
 
 function pagePath(slug: string) {
@@ -147,7 +150,7 @@ type SiteDetails = {
 
 /** One page's markup, rules and the document around them. */
 function drawPage(
-  site: SiteDetails,
+  site: Omit<SiteDetails, 'images'>,
   page: SitePage,
   images: ReadonlyMap<string, string>,
   slugOf: (pageId: string, item: string | undefined) => string | undefined,
@@ -204,17 +207,14 @@ function imagePaths(images: readonly SiteImage[] = []) {
  * security policy can allow exactly them. `slugOf` says where links lead.
  */
 export function renderVisitedPage(
-  site: SiteDetails & {
+  site: Omit<SiteDetails, 'images'> & {
     page: SitePage;
+    /** Where each image it can show is served from, by its ID. */
+    images: ReadonlyMap<string, string>;
     slugOf: (pageId: string, item: string | undefined) => string | undefined;
   },
 ) {
-  const { css, body } = drawPage(
-    site,
-    site.page,
-    imagePaths(site.images),
-    site.slugOf,
-  );
+  const { css, body } = drawPage(site, site.page, site.images, site.slugOf);
   // Nothing in the rules may end the element they are in.
   const style = css.replaceAll('</', '<\\/');
 

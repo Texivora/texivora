@@ -34,6 +34,12 @@ export type RequestPages = z.infer<typeof requestPages>;
 /** The file beside a release's source that holds its `requestPages`. */
 export const requestPagesFile = 'requests.json';
 
+/**
+ * Where a release serves the images only a visit shows, each set under the
+ * name of its data. Once the data has another name, the old ones are gone.
+ */
+export const visitImagesDirectory = '_site/visits/';
+
 /** The most of a parameter's value a page reads. */
 export const maximumParameterLength = 1000;
 
