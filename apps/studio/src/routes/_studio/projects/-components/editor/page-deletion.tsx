@@ -1,4 +1,5 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { pageRoleOf } from '@texivora/kernel';
 import {
   AlertDialog,
   AlertDialogAction,
@@ -24,7 +25,9 @@ export function PageDeletion({
 }: {
   projectId: string;
   partId: string;
-  page: { id: string; name: string; revision: number } | undefined;
+  page:
+    | { id: string; name: string; revision: number; slug: string | null }
+    | undefined;
   open: boolean;
   onOpenChange: (open: boolean) => void;
   onDeleted: (id: string, remaining: string) => void;
@@ -68,9 +71,9 @@ export function PageDeletion({
         <AlertDialogHeader>
           <AlertDialogTitle>Delete {page?.name}?</AlertDialogTitle>
           <AlertDialogDescription>
-            This removes the page from your project and discards its unsaved
-            draft. Saved revisions are retained. Links to this page will stop
-            working.
+            {pageRoleOf(page?.slug)
+              ? 'Your site goes back to the default design from the next publish. Saved revisions are retained.'
+              : 'This removes the page from your project and discards its unsaved draft. Saved revisions are retained. Links to this page will stop working.'}
           </AlertDialogDescription>
         </AlertDialogHeader>
         {mutation.isError && (

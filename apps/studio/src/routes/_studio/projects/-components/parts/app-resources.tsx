@@ -30,6 +30,7 @@ export function AppResources({
         key={`${project.id}/${app.id}`}
         projectId={project.id}
         partId={app.id}
+        site={app.kind === 'web'}
         preview={preview}
       />
       {!preview && <ComponentNavigation appId={app.id} />}

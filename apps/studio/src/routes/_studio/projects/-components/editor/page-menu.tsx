@@ -1,4 +1,5 @@
 import { getRouteApi, Link } from '@tanstack/react-router';
+import { pageRoleOf } from '@texivora/kernel';
 import {
   ContextMenu,
   ContextMenuContent,
@@ -19,7 +20,13 @@ export function PageMenu({
   children,
 }: {
   partId: string;
-  page?: { id: string; name: string; revision: number };
+  page?: {
+    id: string;
+    name: string;
+    revision: number;
+    slug: string | null;
+  };
+  /** How many pages the app has besides Not found and Error. */
   count: number;
   onDeleted: (id: string, remaining: string) => void;
   children: ReactNode;
@@ -48,7 +55,7 @@ export function PageMenu({
           </ContextMenuItem>
           {page && (
             <ContextMenuItem
-              disabled={count <= 1}
+              disabled={count <= 1 && !pageRoleOf(page.slug)}
               className='text-destructive'
               onSelect={() => setConfirm(true)}
             >

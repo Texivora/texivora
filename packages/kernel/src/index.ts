@@ -187,6 +187,13 @@ export {
   valueLink,
 } from './page-links';
 export {
+  type PageRole,
+  pageRole,
+  pageRoleOf,
+  rolePageDocument,
+  rolePages,
+} from './page-roles';
+export {
   type ActiveState,
   applyStateOverrides,
   elementStateKinds,

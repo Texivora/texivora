@@ -1,4 +1,8 @@
-import { createPageDocument, emptyLayout } from '@texivora/kernel';
+import {
+  createPageDocument,
+  emptyLayout,
+  rolePageDocument,
+} from '@texivora/kernel';
 import { expect, it } from 'vite-plus/test';
 import { renderSite } from '../src/index';
 
@@ -45,7 +49,37 @@ it('renders each page, its stylesheet and a not-found page', () => {
     ['about/index.html', 'text/html; charset=utf-8'],
     ['_site/about.css', 'text/css; charset=utf-8'],
     ['404.html', 'text/html; charset=utf-8'],
+    ['_site/_not-found.css', 'text/css; charset=utf-8'],
+    ['500.html', 'text/html; charset=utf-8'],
+    ['_site/_error.css', 'text/css; charset=utf-8'],
   ]);
+});
+
+it('serves an app’s own Not found page, or the default when it is missing', () => {
+  const home = { id: 'home', name: 'Home', slug: '' };
+  const own = rolePageDocument('notFound', 'home');
+  own.nodes = own.nodes.map((node) =>
+    node.id === 'heading' ? { ...node, text: 'Lost?' } : node,
+  ) as typeof own.nodes;
+  const page = (missing: boolean) =>
+    renderSite({
+      name: 'Launch',
+      description: '',
+      pages: [
+        { ...home, document: createPageDocument() },
+        {
+          id: 'lost',
+          name: 'Not found',
+          slug: '_not-found',
+          document: own,
+          missing,
+        },
+      ],
+    }).find((file) => file.path === '404.html')!.body;
+
+  expect(page(false)).toContain('Lost?');
+  expect(page(false)).toContain('href="/"');
+  expect(page(true)).toContain('This page may have moved');
 });
 
 it('escapes metadata and links pages by slug', () => {
@@ -198,6 +232,9 @@ it('renders a page drawn with data in its states, under a stylesheet of its own'
     'index.html',
     sheet.path,
     '404.html',
+    '_site/_not-found.css',
+    '500.html',
+    '_site/_error.css',
   ]);
   expect(sheet.path).toMatch(/^_site\/index\.[0-9a-f]{16}\.css$/);
   expect(files[0]!.body).toContain(`href="/${sheet.path}"`);

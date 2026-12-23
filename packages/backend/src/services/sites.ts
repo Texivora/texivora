@@ -23,6 +23,7 @@ import {
   pageAssetIds,
   pageDocument,
   pageDocumentVersion,
+  pageRoleOf,
   releaseKey,
   SiteSlugTakenError,
   siteSlug,
@@ -273,7 +274,10 @@ const makeSites = Effect.gen(function* () {
         )
         .orderBy(asc(projectPages.createdAt), asc(projectPages.id)),
     );
-    const homeId = homePageId(rows, target.partId);
+    const homeId = homePageId(
+      rows.filter((row) => !pageRoleOf(row.slug)),
+      target.partId,
+    );
 
     if (!homeId) {
       return yield* Effect.fail(new AccessDeniedError(undefined));
@@ -1091,6 +1095,7 @@ such as Cloudflare Pages, Netlify, GitHub Pages or an S3 bucket.
 - Each other page is a folder with an \`index.html\`, such as \`about/index.html\`
   for \`/about/\`. Hosts that serve folder indexes need no configuration.
 - \`404.html\` is the not-found page. Point your host's error page at it.
+- \`500.html\` is for hosts that can show a page when loading one fails.
 - Links between pages are root-relative, so serve the site from the root of its
   domain rather than a subfolder.
 

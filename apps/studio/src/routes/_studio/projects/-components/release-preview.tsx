@@ -1,5 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
+import { pageRole, rolePages } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
   Select,
@@ -31,8 +32,10 @@ function pageLabel(path: string) {
     return 'Home';
   }
 
-  if (path === '404.html') {
-    return 'Not found';
+  const role = pageRole.options.find((role) => rolePages[role].file === path);
+
+  if (role) {
+    return rolePages[role].name;
   }
 
   return `/${path.replace(/\/index\.html$/, '')}`;

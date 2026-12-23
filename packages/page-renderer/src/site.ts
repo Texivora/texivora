@@ -1,10 +1,14 @@
 import { sha256 } from '@noble/hashes/sha2.js';
 import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
-import type {
-  BaseSizeClass,
-  PageDocument,
-  ProjectTheme,
-  ResolvedStates,
+import {
+  type BaseSizeClass,
+  type PageDocument,
+  type ProjectTheme,
+  pageRole,
+  pageRoleOf,
+  type ResolvedStates,
+  rolePageDocument,
+  rolePages,
 } from '@texivora/kernel';
 import { adaptsToSize, escapeHtml, renderPage } from './html';
 import { themeStylesheet } from './theme';
@@ -13,7 +17,7 @@ import { themeStylesheet } from './theme';
  * Bumped whenever output for the same document changes, so a release
  * records which renderer built it.
  */
-export const rendererVersion = 14;
+export const rendererVersion = 15;
 
 export type SitePage = {
   id: string;
@@ -126,7 +130,8 @@ function shell(options: {
 /**
  * Renders every page of a release to the static files a site serves.
  * Page actions link between these pages by slug; links to pages outside the
- * release are dropped. With a theme, its colors are written once to
+ * release are dropped. Without its own Not found or Error page, a site gets the
+ * default one. With a theme, its colors are written once to
  * `_site/_theme.css`, which every page loads before its own stylesheet.
  */
 export function renderSite(site: {
@@ -153,10 +158,21 @@ export function renderSite(site: {
       `/${siteImagePath(image)}`,
     ]),
   );
-  const files = site.pages.flatMap((page) => {
-    if (page.missing) {
-      return [];
-    }
+  const shown = site.pages.filter((page) => !page.missing);
+  const home = site.pages.find((page) => page.slug === '');
+  // A site always has something to show for an unknown address or a failure.
+  const defaults = pageRole.options
+    .filter((role) => !shown.some((page) => pageRoleOf(page.slug) === role))
+    .map(
+      (role): SitePage => ({
+        id: rolePages[role].slug,
+        name: rolePages[role].name,
+        slug: rolePages[role].slug,
+        document: rolePageDocument(role, home?.id ?? ''),
+      }),
+    );
+  const files = [...shown, ...defaults].flatMap((page) => {
+    const role = pageRoleOf(page.slug);
 
     const { html, css } = renderPage(page.document, {
       fillWindow: true,
@@ -174,12 +190,18 @@ export function renderSite(site: {
 
     return [
       {
-        path: page.slug ? `${page.slug}/index.html` : 'index.html',
+        path: role
+          ? rolePages[role].file
+          : page.slug
+            ? `${page.slug}/index.html`
+            : 'index.html',
         contentType: 'text/html; charset=utf-8',
         body: shell({
           title:
             page.title ||
-            (page.slug ? `${page.name} · ${site.name}` : site.name),
+            (page.slug
+              ? `${role ? rolePages[role].heading : page.name} · ${site.name}`
+              : site.name),
           description: page.description || site.description,
           stylesheet,
           theme: theme !== undefined,
@@ -206,17 +228,5 @@ export function renderSite(site: {
           },
         ]
       : []),
-    {
-      path: '404.html',
-      contentType: 'text/html; charset=utf-8',
-      body: shell({
-        title: `Page not found · ${site.name}`,
-        description: '',
-        stylesheet: undefined,
-        theme: false,
-        width: 1200,
-        body: `<main><h1>Page not found</h1><p><a href="/">Go to ${escapeHtml(site.name)}</a></p></main>`,
-      }),
-    },
   ];
 }
