@@ -6,16 +6,25 @@ import {
 } from '@texivora/ui/components/responsive-dialog';
 import { Upload } from 'lucide-react';
 import { useState } from 'react';
-import { useThemeFormContext } from './editor';
-import { ThemeImportWizard } from './import-wizard';
+import { useThemeFormContext } from '../editor';
+import { resetThemeImport } from './form';
+import { ThemeImportWizard } from './wizard';
 
 /** Opens the steps that bring in a theme from elsewhere. */
 export function ThemeImportButton() {
   const { saving } = useThemeFormContext();
   const [open, setOpen] = useState(false);
 
+  function changeOpen(next: boolean) {
+    if (next) {
+      resetThemeImport();
+    }
+
+    setOpen(next);
+  }
+
   return (
-    <ResponsiveDialog open={open} onOpenChange={setOpen}>
+    <ResponsiveDialog open={open} onOpenChange={changeOpen}>
       <ResponsiveDialogTrigger asChild>
         <Button
           type='button'

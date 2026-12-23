@@ -39,7 +39,7 @@ export const coverage = {
   'theme-import.spec.ts': [
     'packages/theme-import/**',
     'packages/backend/src/website/**',
-    'apps/studio/src/routes/_studio/projects/-components/theme/import-*',
+    'apps/studio/src/routes/_studio/projects/-components/theme/import/**',
     'apps/studio/src/routes/_studio/projects/-components/theme/export-button.tsx',
   ],
   'theme.spec.ts': [

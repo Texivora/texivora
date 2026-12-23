@@ -12,7 +12,7 @@ import {
   useThemeFormContext,
 } from '../../-components/theme/editor';
 import { ThemeExportButton } from '../../-components/theme/export-button';
-import { ThemeImportButton } from '../../-components/theme/import-button';
+import { ThemeImportButton } from '../../-components/theme/import/button';
 import { ThemePreview } from '../../-components/theme/preview';
 import { useProjectPermission } from '../../-hooks/project-access';
 import { themeQueryOptions } from '../../-utils/theme';
