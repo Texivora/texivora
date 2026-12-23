@@ -21,6 +21,20 @@ export async function addQueryStep(
 }
 
 /**
+ * Opens a query node. The chart moves its nodes after each change, so a click
+ * can land beside the node; this clicks until the node opens.
+ */
+export async function selectQueryStep(chart: Locator, id: string) {
+  const node = chart.locator(`.react-flow__node[data-id="${id}"]`);
+  await expect(async () => {
+    await node.click({ timeout: 2000 });
+    await expect(
+      node.getByRole('button', { name: 'Collapse query node' }),
+    ).toBeVisible({ timeout: 2000 });
+  }).toPass({ timeout: 15_000 });
+}
+
+/**
  * Replaces the text of a SQL editor by typing. The editor reads the selection
  * a moment after it changes, so `fill` can insert beside the old text.
  */

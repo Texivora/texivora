@@ -3,7 +3,7 @@ import { type PointerEvent, useRef } from 'react';
 /** How far the pointer moves before a press on a field becomes a drag. */
 const threshold = 4;
 
-type Drag = { x: number; value: number; moving: boolean };
+type Drag = { x: number; value: number; fast: boolean; moving: boolean };
 
 /** The value a drag reaches, on the field's own steps and within its limits. */
 export function draggedValue(
@@ -45,6 +45,7 @@ export function useNumberDrag() {
           value: Number.isFinite(input.valueAsNumber)
             ? input.valueAsNumber
             : Math.max(0, Number(input.min)),
+          fast: event.shiftKey,
           moving: false,
         };
       }
@@ -53,7 +54,10 @@ export function useNumberDrag() {
       const input = event.currentTarget;
       const current = drag.current;
 
-      if (!current) {
+      // A press released outside the field never told it.
+      if (!current || event.buttons === 0) {
+        drag.current = null;
+
         return;
       }
 
@@ -68,6 +72,16 @@ export function useNumberDrag() {
         input.dataset.dragging = '';
         // Otherwise the browser selects the digits the pointer crosses.
         input.blur();
+      }
+
+      // Shift changes the speed from here on, not of what was dragged before.
+      if (current.fast !== event.shiftKey) {
+        current.fast = event.shiftKey;
+        current.x = event.clientX;
+
+        if (Number.isFinite(input.valueAsNumber)) {
+          current.value = input.valueAsNumber;
+        }
       }
 
       const next = draggedValue(
