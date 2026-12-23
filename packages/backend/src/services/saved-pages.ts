@@ -72,14 +72,24 @@ export const savedPages = Effect.fnUntraced(function* (
 
 /**
  * What pages are called in a message. Pages of different apps can share a
- * name, so each names its app when there is more than one.
+ * name, so each names its app when there is more than one. A page of an
+ * archived app says so, since nobody can open it until the app is restored.
  */
 export function pageNames(
-  pages: readonly { page: string; app: string | null; partId: string }[],
+  pages: readonly {
+    page: string;
+    app: string | null;
+    partId: string;
+    archived: boolean;
+  }[],
 ) {
   const apps = new Set(pages.map(({ partId }) => partId));
 
-  return pages.map(({ page, app }) =>
-    apps.size > 1 && app ? `${app} / ${page}` : page,
-  );
+  return pages.map(({ page, app, archived }) => {
+    if (app && archived) {
+      return `${app} / ${page} (archived app)`;
+    }
+
+    return app && apps.size > 1 ? `${app} / ${page}` : page;
+  });
 }
