@@ -1,5 +1,13 @@
 # Decision register
 
+## 2026-12-23 — Erasing a field warns about the releases that use it
+
+Erasing a removed field's values cannot be undone, and an older release that uses the field then reads it as empty. Studio lists those releases before the last click, by app and with the live one marked.
+
+- **Used, not merely read.** Studio writes `SELECT *` for a new variable, so nearly every release reads every field. A release is listed only when its pages show the field, its queries filter, sort, group or join by it, or an item's page is titled with it.
+- **Worked out when asked,** from the source kept with each release, rather than recorded when publishing. Erasing is rare, so this needs no new column and works for releases that already exist. At most 100 releases are read, live ones first. The rest, and any that cannot be read, are counted as not checked instead of being left out.
+- **It warns and does not block,** because erasing exists for data that must go.
+
 ## 2026-12-23 — Pages that depend on the visit are rendered when visited
 
 Most pages are files, rendered when the site is published and again when their data changes. Two things cannot be known then: the search parameters in a visitor's address, as in `/events?type=music`, and the time, which moves a query such as "from today on" while its data stays the same. The sites Worker renders those pages when they are visited.

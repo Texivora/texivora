@@ -99,6 +99,17 @@ export function pageDataVariables(document: PageDocument) {
   ];
 }
 
+/** The columns a page shows or checks, by the variable that holds them. */
+export function pageDataColumns(document: PageDocument) {
+  const columns = new Map<string, Set<string>>();
+
+  for (const { variable, column } of document.nodes.flatMap(nodeLinks)) {
+    columns.set(variable, (columns.get(variable) ?? new Set()).add(column));
+  }
+
+  return columns;
+}
+
 /**
  * Whether a page shows or checks a value its variables do not have:
  * `columns` lists the column keys of each variable the page can use.

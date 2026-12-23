@@ -69,7 +69,7 @@ A builder creates a variable from a data source, shapes it with a query written 
 8. **Fields only move forward; releases move back and forth.**
    - Restoring a release takes its pages, variables and queries live again, but never takes the collections' fields back. Fields added since stay, and editors keep every field they use.
    - Removing a field retires it instead of erasing it. Its values stay stored, so an older release that reads it still shows them; items made after it was removed have no value for it.
-   - Erasing a field's values is a separate, explicit step for data that must go. It first lists the releases that read the field, which then show it as empty.
+   - Erasing a field's values is a separate, explicit step for data that must go. It first lists the releases that use the field, which then show it as empty.
 
    This is how databases change shape without downtime: add first, remove only once nothing reads it.
 9. **Loading is chosen per variable, automatically.**
@@ -348,4 +348,4 @@ Step 6 is done. States are automatic and chosen from the action bar, and variabl
 
 Step 7 is partly done. Variables, links, states and lists whose inputs are known ahead are rendered at publish from published live items, and rendered again in place when those change. A release keeps its source privately, restoring a release renders it again with current data, and restoring is refused when a collection it reads is gone. The sites Worker is deployed by CI.
 
-What is left of steps 6 and 7 is step 3 of the [static site essentials plan](static-site-essentials.md). Pages made for each item, with the item in their path, and each app's Not found and Error pages are done; so is loading on each request; left is the warning before erasing a field that a release reads. Step 8's browser journey is that plan's **Done when**.
+What is left of steps 6 and 7 is step 3 of the [static site essentials plan](static-site-essentials.md). Pages made for each item, with the item in their path, and each app's Not found and Error pages are done; so are loading on each request and the warning before erasing a field that a release uses. Step 8's browser journey is that plan's **Done when**.

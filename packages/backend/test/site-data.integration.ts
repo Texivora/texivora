@@ -390,6 +390,60 @@ describe('published pages with live data', () => {
     ]);
   });
 
+  it('say which of them use a field, which then reads as empty once erased', async () => {
+    const site = await fixture('SELECT * FROM posts ORDER BY title');
+    const first = await site.publish();
+    await site.savePage(2);
+    await site.publish();
+
+    function using(fieldId: string) {
+      return site.sites.releasesUsingField(
+        site.project.id,
+        site.posts.id,
+        fieldId,
+      );
+    }
+
+    expect(await using(titleField)).toMatchObject({
+      apps: [{ partId: site.project.id, live: null, older: [1] }],
+      unchecked: 0,
+    });
+    // Its query reads every field, but its pages show no photo.
+    expect(await using(photoField)).toEqual({ apps: [], unchecked: 0 });
+
+    const saved = await site.collections.saveCollection(
+      site.project.id,
+      site.partId,
+      site.posts.id,
+      site.posts.revision,
+      {
+        name: 'Posts',
+        fields: [
+          { id: photoField, name: 'Photo', type: 'image', required: false },
+        ],
+      },
+    );
+    await site.sites.restoreRelease(site.project.id, site.project.id, first.id);
+    expect(await using(titleField)).toMatchObject({
+      apps: [{ live: 1, older: [] }],
+    });
+    expect(await site.titles(first.id)).toEqual(['Hello world']);
+
+    await site.collections.eraseField(
+      site.project.id,
+      site.partId,
+      site.posts.id,
+      titleField,
+      saved.revision,
+    );
+    await site.follow();
+    expect(await site.titles(first.id)).toEqual(['']);
+
+    // A release whose source is gone is never taken for one that is safe.
+    await bucket.delete(releaseSourceKey(site.project.id, first.id));
+    expect(await using(titleField)).toEqual({ apps: [], unchecked: 1 });
+  });
+
   it('publishes only the filtered and limited rows of a list in query order', async () => {
     const site = await fixture(
       "SELECT * FROM posts WHERE title != 'Secret draft' ORDER BY title DESC LIMIT 2",

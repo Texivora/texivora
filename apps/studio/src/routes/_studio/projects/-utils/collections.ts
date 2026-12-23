@@ -22,6 +22,7 @@ import {
   getItem,
   listCollections,
   listItems,
+  listReleasesUsingField,
   previewCollectionFields,
   publishItem,
   saveCollection,
@@ -167,6 +168,24 @@ export function saveCollectionMutationOptions(projectId: string) {
 
 export function previewFieldsMutationOptions() {
   return mutationOptions({ mutationFn: previewCollectionFields });
+}
+
+/**
+ * The releases that use a removed field, checked again each time, since
+ * someone may have published since.
+ */
+export function releasesUsingFieldQueryOptions(
+  projectId: string,
+  collectionId: string,
+  fieldId: string,
+) {
+  return queryOptions({
+    queryKey: ['releases-using-field', projectId, collectionId, fieldId],
+    queryFn: () =>
+      listReleasesUsingField({ data: { projectId, collectionId, fieldId } }),
+    staleTime: 0,
+    gcTime: 0,
+  });
 }
 
 export function eraseFieldMutationOptions(projectId: string) {

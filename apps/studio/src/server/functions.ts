@@ -101,6 +101,9 @@ export const listReleases = createServerFn({ method: 'GET' })
 
     return { ...result, sitesUrl: getSitesUrl() };
   });
+export const listReleasesUsingField = createServerFn({ method: 'GET' })
+  .validator(getSiteInput('usingField'))
+  .handler(({ data }) => getOperations().sites.usingField(data));
 export const restoreRelease = createServerFn({ method: 'POST' })
   .validator(getSiteInput('restore'))
   .handler(({ data }) => getOperations().sites.restore(data));

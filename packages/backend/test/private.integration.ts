@@ -319,6 +319,12 @@ const memberCalls = {
         autoPublish: true,
       }),
     releases: () => operations.sites.releases({ projectId: id, partId: id }),
+    usingField: () =>
+      operations.sites.usingField({
+        projectId: id,
+        collectionId: id,
+        fieldId: id,
+      }),
     restore: () =>
       operations.sites.restore({ projectId: id, partId: id, releaseId: id }),
     read: () =>
