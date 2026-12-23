@@ -45,15 +45,15 @@ import { Database } from './database';
 import { Execution } from './execution';
 import { parseInput } from './input';
 import { hasProjectPermission } from './ownership';
+import { SiteData, variableHashes } from './site-data';
 import {
   dataKey,
   liveCollections,
   type ReleaseSource,
-  SiteData,
   shownImages,
   siteFiles,
-  variableHashes,
-} from './site-data';
+  visitedPages,
+} from './site-pages';
 import { SiteStorage } from './site-storage';
 import { Storage } from './storage';
 import { Themes } from './themes';
@@ -377,7 +377,7 @@ const makeSites = Effect.gen(function* () {
           ),
         ),
     );
-    const used = new Set(shownImages(drawn));
+    const used = new Set([...shownImages(drawn), ...content.images]);
     const shown = library.filter((asset) => used.has(asset.id));
     const imageBytes = yield* Effect.forEach(
       shown,
@@ -422,8 +422,15 @@ const makeSites = Effect.gen(function* () {
       siteVariables.collections,
       dataPages,
     );
+    const visited = visitedPages(
+      dataPages.map((page, index) => ({
+        ...page,
+        slug: pages[index]!.assigned,
+      })),
+      siteVariables,
+    );
     const source: ReleaseSource | null =
-      siteVariables.backendId && collections.length > 0
+      collections.length > 0 || visited.length > 0
         ? {
             version: 1,
             ...site,
@@ -475,6 +482,7 @@ const makeSites = Effect.gen(function* () {
 
     if (source) {
       yield* siteData.keepSource(projectId, releaseId, source, documents);
+      yield* siteData.keepVisitedPages(projectId, releaseId, visited);
     }
 
     const contents = JSON.stringify(
@@ -1099,7 +1107,9 @@ such as Cloudflare Pages, Netlify, GitHub Pages or an S3 bucket.
 - Links between pages are root-relative, so serve the site from the root of its
   domain rather than a subfolder.
 
-The pages contain no scripts and need no server code.
+The pages contain no scripts and need no server code. A page that reads its
+address, as in \`/events/?type=music\`, or the time shows what it held without
+one when it was exported.
 `;
 }
 

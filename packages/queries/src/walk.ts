@@ -103,3 +103,46 @@ export function queryCollections(query: Query) {
     ),
   ];
 }
+
+const timeFunctions = new Set([
+  'date',
+  'time',
+  'datetime',
+  'julianday',
+  'unixepoch',
+]);
+
+/** Whether an expression itself, not its parts, reads the time. */
+function isClock(expression: Expression) {
+  if (expression.type === 'current') {
+    return true;
+  }
+
+  if (expression.type !== 'function') {
+    return false;
+  }
+
+  const name = expression.name.toLowerCase();
+  // `strftime` takes its format first. Without a time, each means now.
+  const times =
+    name === 'strftime'
+      ? expression.args.slice(1)
+      : timeFunctions.has(name)
+        ? expression.args
+        : null;
+
+  return (
+    times !== null &&
+    (times.length === 0 ||
+      (times[0]?.type === 'value' &&
+        String(times[0].value).trim().toLowerCase() === 'now'))
+  );
+}
+
+/** Whether a query reads the time, so it can change while its data does not. */
+export function queryReadsClock(query: Query) {
+  return allSelects(query)
+    .flatMap(selectExpressions)
+    .flatMap(expressionParts)
+    .some(isClock);
+}

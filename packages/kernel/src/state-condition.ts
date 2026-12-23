@@ -320,6 +320,40 @@ function matchesLike(value: string, pattern: string) {
   return token === tokens.length;
 }
 
+/** Whether a condition reads the time, so it can change by itself. */
+export function conditionReadsClock(
+  input: StateCondition | StateExpression,
+): boolean {
+  const condition = 'nodes' in input ? stateConditionTree(input) : input;
+
+  switch (condition.type) {
+    case 'current':
+      return true;
+
+    case 'call': {
+      const [value] = condition.arguments;
+
+      return (
+        value !== undefined &&
+        ((condition.name === 'date' &&
+          value.type === 'value' &&
+          value.value === 'now') ||
+          conditionReadsClock(value))
+      );
+    }
+
+    case 'unary':
+      return conditionReadsClock(condition.operand);
+    case 'binary':
+      return (
+        conditionReadsClock(condition.left) ||
+        conditionReadsClock(condition.right)
+      );
+    default:
+      return false;
+  }
+}
+
 /** Evaluates only the expression types the state schema permits. */
 export function evaluateCondition(
   input: StateCondition | StateExpression,

@@ -11,10 +11,12 @@ export { shapeBounds, shapeBox, shapePath } from './shapes';
 export {
   rendererVersion,
   renderSite,
+  renderVisitedPage,
   type SiteFile,
   type SiteImage,
   type SitePage,
   siteImagePath,
+  siteImagesDirectory,
 } from './site';
 export {
   type Box,

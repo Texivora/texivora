@@ -185,7 +185,7 @@ test('a published site shows published items, never samples, and follows them', 
   await query.getByRole('tab', { name: 'SQL', exact: true }).click();
   await writeSql(
     query.getByRole('textbox', { name: 'Query SQL', exact: true }),
-    "SELECT * FROM posts WHERE Title != 'Title 2' ORDER BY Title DESC",
+    "SELECT * FROM posts WHERE Title != 'Title 2' AND (:title IS NULL OR Title = :title) ORDER BY Title DESC",
   );
   await expect(canvas.getByText('Title 2', { exact: true })).toHaveCount(0);
   await expect(canvas.getByText('Title 3', { exact: true })).toBeVisible();
@@ -236,9 +236,16 @@ test('a published site shows published items, never samples, and follows them', 
       .getByText('Published', { exact: true }),
   ).toBeVisible();
   await site.reload();
-  await expect(
-    site.getByText('Post: Real post', { exact: true }),
-  ).toBeVisible();
+  const post = site.getByText('Post: Real post', { exact: true });
+  await expect(post).toBeVisible();
+
+  // The address can ask for some of them, and the page keeps its design.
+  const design = await post.evaluate((node) => getComputedStyle(node).fontSize);
+  await site.goto(`${new URL(site.url()).origin}/?title=Other`);
+  await expect(site.locator('.page')).toBeVisible();
+  await expect(post).toHaveCount(0);
+  await site.goto(`${new URL(site.url()).origin}/?title=Real+post`);
+  await expect(post).toHaveCSS('font-size', design);
 });
 
 test('a prop mapped to an image field shows its image, in that copy only', async ({

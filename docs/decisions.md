@@ -1,12 +1,25 @@
 # Decision register
 
+## 2026-12-23 — Pages that depend on the visit are rendered when visited
+
+Most pages are files, rendered when the site is published and again when their data changes. Two things cannot be known then: the search parameters in a visitor's address, as in `/events?type=music`, and the time, which moves a query such as "from today on" while its data stays the same. The sites Worker renders those pages when they are visited.
+
+- **Nothing to set.** Texivora reads it from the variables a page uses, so there is no loading choice to understand. A page is still a file for a visit that gives none of the parameters it reads; that file holds what the page shows with them empty, which an exported site also shows.
+- **Only the release's own queries run,** with the visitor's values bound as parameters, over published items of the release's project. The Worker reaches the backend through `@texivora/backend/sites`, which exports that and nothing else.
+- **Reused for a minute, until the data changes.** Rendered visits are kept in Cloudflare's cache under the release, the page, the parameters it reads and a name for the data that every update replaces. Other parameters, such as a newsletter's, share the same copy. The minute bounds how far a page that reads the time falls behind. Dates are UTC, as everywhere in queries.
+- **A query that fails for one visit** shows the nearest Error design, or the app's Error page with a 500 status. When publishing, it still refuses the release.
+- **Images** a visit may show are copied into the release ahead: those of every published item in the collections such a page reads, because the Worker cannot read the image library.
+- **Styles are in the markup** of a visited page, as no file holds them. The content security policy allows them by their hash, so nothing else inline can run.
+
+Sites published before this keep the files they have until they are published again or their data changes.
+
 ## 2026-12-23 — Every web app has a Not found and an Error page
 
 They are listed under the app's pages from the start, and a site always has both: until someone opens one, it shows a default design. Opening one makes the page with that design, and deleting it brings the default back, so there is nothing to set up and no migration.
 
 - **One of each, kept by the address.** They are stored with the slugs `_not-found` and `_error`, which no person can choose and which are unique in an app. Studio shows no address for them, links cannot lead to them, and neither can become Home.
 - **Not found** answers unknown addresses with a 404 status. That includes an item page whose item is gone.
-- **Error** answers with a 500 status when the sites Worker fails to read a page. Publishing already refuses a page whose data fails, so a published page has no failed query to show. If the Error page cannot be read either, or no release can be found, the platform's plain message shows.
+- **Error** answers with a 500 status when the sites Worker fails to read a page. Publishing already refuses a page whose data fails, so only a page rendered for a visit can have a failed query to show. If the Error page cannot be read either, or no release can be found, the platform's plain message shows.
 
 ## 2026-12-23 — Published pages scroll only when their content needs it
 

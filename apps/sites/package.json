@@ -10,6 +10,7 @@
     "test": "vp test run"
   },
   "dependencies": {
+    "@texivora/backend": "workspace:*",
     "@texivora/kernel": "workspace:*"
   },
   "devDependencies": {

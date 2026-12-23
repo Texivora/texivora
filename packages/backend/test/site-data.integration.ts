@@ -12,6 +12,9 @@ import {
   emptyLayout,
   type PageNode,
   releaseKey,
+  releaseSourceKey,
+  requestPages,
+  requestPagesFile,
   type Variable,
   type VariableInput,
 } from '@texivora/kernel';
@@ -19,6 +22,7 @@ import { parseQuery } from '@texivora/queries';
 import { and, eq, getTableColumns } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import { renderVisit } from '../src/sites';
 import {
   createAssets,
   createCollections,
@@ -574,6 +578,72 @@ describe('published pages with live data', () => {
         .from(partTargets)
         .where(eq(partTargets.id, site.project.id)),
     ).toEqual([{ live: release.id }]);
+  });
+
+  it('answer a visit with the rows its address asks for', async () => {
+    // Without a chosen source, a parameter reads the search by its own name.
+    const site = await fixture(
+      'SELECT title, photo FROM posts WHERE title = :title',
+    );
+    const release = await site.publish();
+    const visit = (title: string) =>
+      renderVisit(
+        { DB: binding as unknown as D1Database, SITES: bucket },
+        { projectId: site.project.id, releaseId: release.id },
+        { pageId: site.project.id, search: new Map([['title', title]]) },
+      );
+    const list = async () =>
+      requestPages.parse(
+        await (await bucket.get(
+          releaseSourceKey(site.project.id, release.id, requestPagesFile),
+        ))!.json(),
+      );
+    const before = await list();
+
+    expect(before.pages).toMatchObject([
+      { id: site.project.id, slug: '', parameters: ['title'], clock: false },
+    ]);
+    expect(await visit('Hello world')).toMatchObject({
+      status: 'ready',
+      body: expect.stringContaining('>Hello world</h2>'),
+    });
+
+    // A draft, a sample and text written as SQL find nothing.
+    for (const title of ['Secret draft', 'Development sample', "' OR 1=1 --"]) {
+      expect(await visit(title)).toMatchObject({
+        status: 'ready',
+        body: expect.not.stringContaining('<h2'),
+      });
+    }
+
+    // A change names the data anew and brings the images a visit may show.
+    const photo = await site.upload('photo.png');
+    await site.publishPost(await site.add('With photo', 'live', photo));
+    await site.follow();
+
+    expect((await list()).data).not.toBe(before.data);
+    expect(
+      await bucket.head(
+        releaseKey(site.project.id, release.id, `_site/images/${photo}.png`),
+      ),
+    ).not.toBeNull();
+    expect(await visit('With photo')).toMatchObject({
+      body: expect.stringContaining('>With photo</h2>'),
+    });
+  });
+
+  it('say which pages read the time', async () => {
+    const site = await fixture(
+      "SELECT title FROM posts WHERE created_at <= datetime('now', '+1 day')",
+    );
+    const release = await site.publish();
+
+    expect(await site.titles(release.id)).toEqual(['Hello world']);
+    expect(
+      await (await bucket.get(
+        releaseSourceKey(site.project.id, release.id, requestPagesFile),
+      ))!.json(),
+    ).toMatchObject({ pages: [{ parameters: [], clock: true }] });
   });
 
   it('publish a page for each item, linked from its card, and follow them', async () => {

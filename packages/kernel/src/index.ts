@@ -304,6 +304,14 @@ export type {
   PositionedPageNode,
 } from './positioned-pages';
 export { positionedPageDocument } from './positioned-pages';
+export {
+  maximumParameterLength,
+  type PageVisit,
+  pageVisit,
+  type RequestPages,
+  requestPages,
+  requestPagesFile,
+} from './request-pages';
 export { sectionId } from './sections';
 export {
   homePageId,
@@ -336,6 +344,7 @@ export {
   sizeClassOrder,
 } from './size-classes';
 export {
+  conditionReadsClock,
   conditionReferences,
   conditionTruth,
   evaluateCondition,

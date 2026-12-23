@@ -15,7 +15,7 @@ A builder creates a variable from a data source, shapes it with a query written 
 - **Scope:** a variable is available to the pages, apps or whole project its scope names.
 - **Data:** the canvas uses development data and follows applied query edits. The Data query editor follows the Data screen's selected Live or Development environment. Published sites show live data and follow it as it changes.
 - **States:** any element can have states, built in or custom, designed on the canvas and shown when their conditions hold.
-- **Loading:** how each variable loads on a published site is chosen automatically, and the builder can change it.
+- **Loading:** how each variable loads on a published site is chosen automatically.
 
 ## Scope
 
@@ -29,7 +29,7 @@ A builder creates a variable from a data source, shapes it with a query written 
 - **States.**
   - Built-in Loading, Error, Not found and Empty states, and custom states with conditions, on any element.
   - Each app's Not found and Error pages.
-- **Loading.** Each variable on a published site loads at publish or on each request, chosen automatically and changeable.
+- **Loading.** Each variable on a published site loads at publish or on each request, chosen automatically.
 
 ## Out of scope
 
@@ -77,7 +77,8 @@ A builder creates a variable from a data source, shapes it with a query written 
    - **On each request:** the page is rendered when visited, then cached until the data changes.
    - **Automatic** picks At publish when the variable's inputs are known ahead, and On each request when they come from the request, such as search parameters.
    - A page with a path parameter, such as `/posts/:slug`, is rendered at publish for each item when its items are known.
-   - The variable shows what Automatic chose and why, and the builder can pick another mode.
+   - A page that reads the time, such as events from today on, also loads on each request.
+   - The choice is made for the person and not shown: a visit that gives no parameter gets the page rendered at publish, so there is nothing to weigh. The stored loading setting stays unused.
 10. **A variable's scope is chosen from a select.**
     - The scope can be this page, chosen pages, chosen apps or the whole project, mixed freely. An app in the scope covers all its pages, including pages added later.
     - New variables start scoped to the page they were made on.
@@ -347,4 +348,4 @@ Step 6 is done. States are automatic and chosen from the action bar, and variabl
 
 Step 7 is partly done. Variables, links, states and lists whose inputs are known ahead are rendered at publish from published live items, and rendered again in place when those change. A release keeps its source privately, restoring a release renders it again with current data, and restoring is refused when a collection it reads is gone. The sites Worker is deployed by CI.
 
-What is left of steps 6 and 7 is step 3 of the [static site essentials plan](static-site-essentials.md). Pages made for each item, with the item in their path, and each app's Not found and Error pages are done; left are loading on each request and the warning before erasing a field that a release reads. Step 8's browser journey is that plan's **Done when**.
+What is left of steps 6 and 7 is step 3 of the [static site essentials plan](static-site-essentials.md). Pages made for each item, with the item in their path, and each app's Not found and Error pages are done; so is loading on each request; left is the warning before erasing a field that a release reads. Step 8's browser journey is that plan's **Done when**.

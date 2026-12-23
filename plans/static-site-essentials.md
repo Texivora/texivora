@@ -10,6 +10,7 @@ What Studio still needs before someone can build, publish and host a complete st
 | Connecting a styled component to collection data   | Named placeholders, query editing and field mapping                           | Done |
 | Real content on published pages                    | Variables, links, states and lists show published live items and follow them  | Done |
 | A page for unknown addresses and failures          | Each app has a Not found and an Error page, with a default design             | Done |
+| A page that follows its address or the time        | Rendered when visited, for the parameters and dates its queries read          | Done |
 | A page for each item, such as a post               | A page can be published once for each item of a collection                    | Done |
 | A column that stays in view while the rest scrolls | An element flows or is placed freely                                          | 4    |
 | An existing brand's colors and type                | Tokens are entered one by one in the theme editor                             | 5    |
@@ -119,7 +120,7 @@ Pages, components and collections can be added to the same server later.
 
 ## Status
 
-Steps 1 and 2 are done. PR #183 contains the component-first workflow, field mapping and scrolling frames. The editor has a canvas action bar panel for props, canvas-only row collapsing and container scrolling, and Preview fills the window as the published page does, with enough rows to fill a tall frame. Step 3 is under way: a page can be published once for each item of a collection, and lists link to those pages. Each app has a Not found and an Error page, and lists of copies set how many share a line, how many lines show and what happens to the rest. Loading on each request is next, then the releases that read a field before its values are erased.
+Steps 1 and 2 are done. PR #183 contains the component-first workflow, field mapping and scrolling frames. The editor has a canvas action bar panel for props, canvas-only row collapsing and container scrolling, and Preview fills the window as the published page does, with enough rows to fill a tall frame. Step 3 is under way: a page can be published once for each item of a collection, and lists link to those pages. Each app has a Not found and an Error page, and lists of copies set how many share a line, how many lines show and what happens to the rest. Pages that read search parameters or the time load on each request. Listing the releases that read a field before its values are erased is next, and ends step 3.
 
 ## Open questions
 

@@ -1,0 +1,901 @@
+import { projectAssets } from '@texivora/database/schema';
+import {
+  baseSizeClass,
+  collectionFields,
+  componentsDocument,
+  conditionReadsClock,
+  dataPage,
+  expandCopies,
+  type ItemLinks,
+  type PageData,
+  PageDataLimitError,
+  type PageDocument,
+  type PageVisit,
+  PublishedDataError,
+  pageAddressSlug,
+  pageAssetIds,
+  pageDataVariables,
+  pageDocument,
+  pageRoleOf,
+  projectTheme,
+  type RequestPages,
+  type ResolvedStates,
+  releaseKey,
+  releaseSourceKey,
+  requiredVariable,
+  type Variable,
+  type VariableInput,
+  variablesDocument,
+} from '@texivora/kernel';
+import {
+  renderSite,
+  renderVisitedPage,
+  siteImagePath,
+  siteImagesDirectory,
+} from '@texivora/page-renderer';
+import {
+  describeQuery,
+  itemAddressColumn,
+  type Query,
+  type QueryCollection,
+  queryCollections,
+  queryReadsClock,
+  readStoredQuery,
+} from '@texivora/queries';
+import { and, eq, sql } from 'drizzle-orm';
+import { Context, Effect, Layer } from 'effect';
+import { z } from 'zod';
+import { StorageError } from '../errors';
+import { Database } from './database';
+import { parseInput } from './input';
+import { maximumItemPages, PublishedQueries } from './published-queries';
+import { SiteStorage } from './site-storage';
+
+/**
+ * What a release that shows live data was made from, so it can be rendered
+ * again with the same pages, queries, fields and theme when only its data
+ * has changed. Pages hold their copies unexpanded, as they are saved.
+ */
+export const releaseSource = z
+  .object({
+    version: z.literal(1),
+    name: z.string(),
+    description: z.string(),
+    /** The Backend part whose collections its queries read, if any. */
+    backendId: z.string().nullable(),
+    pages: z.array(
+      z
+        .object({
+          id: z.string(),
+          name: z.string(),
+          slug: z.string(),
+          title: z.string().nullable(),
+          description: z.string().nullable(),
+          document: pageDocument,
+        })
+        .strict(),
+    ),
+    components: componentsDocument,
+    theme: projectTheme,
+    variables: variablesDocument,
+    collections: z.array(
+      z
+        .object({
+          id: z.uuid(),
+          name: z.string(),
+          slug: z.string(),
+          fields: collectionFields,
+        })
+        .strict(),
+    ),
+  })
+  .strict();
+
+export type ReleaseSource = Omit<
+  z.infer<typeof releaseSource>,
+  'collections'
+> & { collections: QueryCollection[] };
+
+/**
+ * The most all item pages of a site hold together. They are drawn and
+ * rendered in one Worker, whose memory is limited.
+ */
+const maximumItemElements = 40_000;
+const maximumItemCharacters = 20_000_000;
+
+/** A page about to be drawn, with its copies expanded. */
+export type DataPage = { id: string; name: string; document: PageDocument };
+
+/** One published item of a collection, with what its own pages show. */
+export type SiteItem = {
+  slug: string;
+  title: string;
+  data: ReadonlyMap<string, PageData>;
+};
+
+/** What a site shows from live items now. */
+export type SiteContent = {
+  data: ReadonlyMap<string, PageData>;
+  /** The items that have pages of their own, by their collection. */
+  items: ReadonlyMap<string, readonly SiteItem[]>;
+  /**
+   * The library images pages may show when they are visited, whatever the
+   * visit asks for, so the release can serve them.
+   */
+  images: readonly string[];
+};
+
+/** What a visit asks of a page. Publishing has none, so parameters are empty. */
+type Visit = Omit<PageVisit, 'pageId'>;
+
+const noParameters: ReadonlyMap<string, string> = new Map();
+
+/**
+ * A page as its data shows it, one for each item when it is made for them.
+ * Static pages have no states.
+ */
+export type DrawnPage = {
+  pageId: string;
+  item?: Pick<SiteItem, 'slug' | 'title'> | undefined;
+  document: PageDocument;
+  states: ResolvedStates | undefined;
+  /** It shows a required row that does not exist, so it is not served. */
+  missing: boolean;
+};
+
+export type LibraryImage = { id: string; contentType: string };
+
+/** The variables and fields a site's pages show data with. */
+export type SiteVariables = {
+  backendId: string | null;
+  variables: Variable[];
+  collections: QueryCollection[];
+};
+
+/** Whether a page's elements depend on data or on the time it is rendered. */
+function changesWithData(document: PageDocument) {
+  return (
+    pageDataVariables(document).length > 0 ||
+    document.nodes.some((node) =>
+      node.states?.some((state) => state.kind === 'custom'),
+    )
+  );
+}
+
+/**
+ * A variable's query when only the address's search and fixed values fill
+ * its inputs. One that reads the path is for the pages of items. Samples are
+ * for designing and never published.
+ */
+function plainQuery({ source }: Variable) {
+  return source.type === 'query' &&
+    Object.values(source.inputs).every((input) => input.type !== 'path')
+    ? source
+    : undefined;
+}
+
+/**
+ * A variable's query when each item's own page knows its inputs: some read
+ * the item's address from the path, as `:slug`, and none another part of it.
+ */
+function itemQuery({ source }: Variable) {
+  if (source.type !== 'query') {
+    return undefined;
+  }
+
+  const inputs = Object.entries(source.inputs);
+  const addressed = new Set(
+    inputs.flatMap(([name, input]) =>
+      input.type === 'path' && input.name === 'slug' ? [name] : [],
+    ),
+  );
+
+  return addressed.size > 0 &&
+    inputs.every(
+      ([name, input]) => input.type !== 'path' || addressed.has(name),
+    )
+    ? { ...source, addressed }
+    : undefined;
+}
+
+/**
+ * A variable's inputs with those of every parameter its query names. One
+ * nobody chose a source for reads the search parameter of its own name, as
+ * Studio shows it.
+ */
+function queryInputs(
+  inputs: Record<string, VariableInput>,
+  query: Query,
+  collections: readonly QueryCollection[],
+): Record<string, VariableInput> {
+  return {
+    ...Object.fromEntries(
+      describeQuery(query, collections).parameters.map(({ name }) => [
+        name,
+        { type: 'search' as const, name, sample: '' },
+      ]),
+    ),
+    ...inputs,
+  };
+}
+
+/**
+ * A query's inputs by name, except the item's address: fixed values, and
+ * what the search holds, which is empty for a parameter it leaves out.
+ */
+function inputValues(
+  inputs: Record<string, VariableInput>,
+  search: ReadonlyMap<string, string>,
+) {
+  return Object.fromEntries(
+    Object.entries(inputs).flatMap(([name, input]) =>
+      input.type === 'path'
+        ? []
+        : [
+            [
+              name,
+              input.type === 'value'
+                ? String(input.value)
+                : (search.get(input.name) ?? ''),
+            ],
+          ],
+    ),
+  );
+}
+
+/** The collections these pages are made for each item of, each once. */
+export function pagedCollections(pages: readonly { document: PageDocument }[]) {
+  return [
+    ...new Set(
+      pages.flatMap(({ document }) =>
+        document.itemsOf ? [document.itemsOf] : [],
+      ),
+    ),
+  ];
+}
+
+/** The collections whose live items these pages show, by ID. */
+export function liveCollections(
+  variables: readonly Variable[],
+  collections: readonly QueryCollection[],
+  pages: readonly { document: PageDocument }[],
+) {
+  const paged = pagedCollections(pages);
+
+  return [
+    ...new Set([
+      ...paged,
+      ...variables.flatMap((variable) => {
+        const source =
+          plainQuery(variable) ??
+          (paged.length > 0 ? itemQuery(variable) : undefined);
+        const query = readStoredQuery(source?.query ?? null, collections).query;
+
+        return query ? queryCollections(query) : [];
+      }),
+    ]),
+  ];
+}
+
+/** The search parameters a variable reads. */
+function searchParameters(
+  { source }: Variable,
+  collections: readonly QueryCollection[],
+) {
+  if (source.type === 'query') {
+    const { query } = readStoredQuery(source.query, collections);
+
+    return query
+      ? Object.values(queryInputs(source.inputs, query, collections)).flatMap(
+          (input) => (input.type === 'search' ? [input.name] : []),
+        )
+      : [];
+  }
+
+  return source.type === 'parameter' && source.from === 'search'
+    ? [source.name]
+    : [];
+}
+
+/** Whether a variable's rows change with the time alone. */
+function readsClock(
+  { source }: Variable,
+  collections: readonly QueryCollection[],
+) {
+  const query =
+    source.type === 'query' && readStoredQuery(source.query, collections).query;
+
+  return query ? queryReadsClock(query) : false;
+}
+
+/**
+ * The pages that depend on the visit, with their copies expanded, so the
+ * sites Worker renders those when they are visited.
+ */
+export function visitedPages(
+  pages: readonly { id: string; slug: string; document: PageDocument }[],
+  { variables, collections }: SiteVariables,
+): RequestPages['pages'] {
+  return pages.flatMap(({ id, slug, document }) => {
+    // Not found and Error answer for other pages, never a visit of their own.
+    if (pageRoleOf(slug)) {
+      return [];
+    }
+
+    const used = new Set(pageDataVariables(document));
+    const shown = variables.filter((variable) => used.has(variable.id));
+    const parameters = [
+      ...new Set(
+        shown.flatMap((variable) => searchParameters(variable, collections)),
+      ),
+    ];
+    const clock =
+      shown.some((variable) => readsClock(variable, collections)) ||
+      document.nodes.some((node) =>
+        node.states?.some(
+          (state) =>
+            state.kind === 'custom' && conditionReadsClock(state.condition),
+        ),
+      );
+
+    return parameters.length > 0 || clock
+      ? [
+          {
+            id,
+            slug,
+            items: document.itemsOf !== undefined,
+            parameters,
+            clock,
+          },
+        ]
+      : [];
+  });
+}
+
+/** The images visitors can see, each once. A missing page shows none. */
+export function shownImages(pages: readonly DrawnPage[]) {
+  return [
+    ...new Set(
+      pages.flatMap((page) =>
+        page.missing ? [] : pageAssetIds(page.document),
+      ),
+    ),
+  ];
+}
+
+/** What every page of a site is rendered with. */
+function siteDetails(
+  site: Pick<ReleaseSource, 'name' | 'description' | 'theme'>,
+  images: readonly LibraryImage[],
+) {
+  return {
+    name: site.name,
+    description: site.description,
+    theme: site.theme,
+    // Sites publish web apps, which are designed desktop-first.
+    base: baseSizeClass('web'),
+    images: images.map((image) => ({
+      assetId: image.id,
+      contentType: image.contentType,
+    })),
+  };
+}
+
+/** A drawn page with its address and title, which an item has of its own. */
+function sitePage(
+  site: Pick<ReleaseSource, 'name' | 'pages'>,
+  { pageId, item, document, states, missing }: DrawnPage,
+) {
+  const page = site.pages.find(({ id }) => id === pageId)!;
+
+  return {
+    ...page,
+    document,
+    states,
+    missing,
+    ...(item && {
+      item: item.slug,
+      slug: `${pageAddressSlug(page.slug)}/${item.slug}`,
+      title: `${item.title || item.slug} · ${page.title || site.name}`,
+    }),
+  };
+}
+
+/** A release's files, from its pages as their data shows them. */
+export function siteFiles(
+  site: Pick<ReleaseSource, 'name' | 'description' | 'pages' | 'theme'>,
+  drawn: readonly DrawnPage[],
+  images: readonly LibraryImage[],
+) {
+  return renderSite({
+    ...siteDetails(site, images),
+    pages: drawn.map((page) => sitePage(site, page)),
+  });
+}
+
+/**
+ * Reads a site's data and draws its pages with it. Publishing uses it, and
+ * so does the sites Worker for pages that depend on the visitor's request.
+ */
+const makeSitePages = Effect.gen(function* () {
+  const { db, query: run } = yield* Database;
+  const queries = yield* PublishedQueries;
+  const storage = yield* SiteStorage;
+
+  /**
+   * The published items with pages of their own, and what the variables of
+   * those pages hold for each. A variable the page's address does not fill
+   * is left to `readData`.
+   */
+  const readItems = Effect.fnUntraced(function* (
+    projectId: string,
+    { backendId, variables, collections }: SiteVariables,
+    pages: readonly { document: PageDocument }[],
+    { item, search }: Visit,
+  ) {
+    const items = new Map<string, SiteItem[]>();
+
+    if (!backendId) {
+      return items;
+    }
+
+    for (const collectionId of pagedCollections(pages)) {
+      const collection = collections.find(({ id }) => id === collectionId);
+
+      if (!collection) {
+        continue;
+      }
+
+      const published = yield* queries.publishedAddresses(
+        projectId,
+        backendId,
+        collection,
+      );
+
+      if (published.length > maximumItemPages) {
+        return yield* Effect.fail(
+          new PublishedDataError({
+            variable: collection.name,
+            problem: 'A page for each item works for up to 1,000 items.',
+          }),
+        );
+      }
+
+      // A visit is to the page of one item.
+      const listed = published.filter(
+        ({ slug }) => item === undefined || slug === item,
+      );
+      const data = new Map(
+        listed.map(({ slug }) => [slug, new Map<string, PageData>()]),
+      );
+      const used = new Set(
+        pages.flatMap(({ document }) =>
+          document.itemsOf === collectionId ? pageDataVariables(document) : [],
+        ),
+      );
+
+      for (const variable of variables.filter(({ id }) => used.has(id))) {
+        const { source } = variable;
+        const addressed = itemQuery(variable);
+
+        if (
+          source.type === 'parameter' &&
+          source.from === 'path' &&
+          source.name === 'slug'
+        ) {
+          for (const [slug, held] of data) {
+            held.set(variable.id, {
+              status: 'ready',
+              shape: 'one',
+              columns: [{ key: 'value', type: 'text' }],
+              rows: [[slug]],
+            });
+          }
+        }
+
+        if (!addressed || listed.length === 0) {
+          continue;
+        }
+
+        const { query, problem } = readStoredQuery(
+          addressed.query,
+          collections,
+        );
+        const result = query
+          ? yield* queries.publishedRowsForItems(
+              projectId,
+              backendId,
+              query,
+              collections,
+              inputValues(
+                queryInputs(addressed.inputs, query, collections),
+                search,
+              ),
+              addressed.addressed,
+              listed.map(({ slug }) => slug),
+            )
+          : { status: 'failed' as const, message: problem.message };
+
+        if (result.status === 'failed') {
+          return yield* Effect.fail(
+            new PublishedDataError({
+              variable: variable.name,
+              problem: result.message,
+            }),
+          );
+        }
+
+        const required = requiredVariable(variable, result.shape);
+
+        for (const [slug, held] of data) {
+          held.set(variable.id, {
+            status: 'ready',
+            shape: result.shape,
+            columns: result.columns,
+            rows: result.rows.get(slug) ?? [],
+            required,
+          });
+        }
+      }
+
+      items.set(
+        collectionId,
+        listed.map((item) => ({ ...item, data: data.get(item.slug)! })),
+      );
+    }
+
+    return items;
+  });
+
+  /**
+   * The images items hold that a visit may bring onto a page: those of every
+   * collection read by a query that depends on the visit.
+   */
+  const visitedImages = Effect.fnUntraced(function* (
+    projectId: string,
+    { backendId, variables, collections }: SiteVariables,
+  ) {
+    if (!backendId) {
+      return [];
+    }
+
+    const read = new Set(
+      variables.flatMap((variable) => {
+        const query =
+          variable.source.type === 'query' &&
+          readStoredQuery(variable.source.query, collections).query;
+
+        return query &&
+          (searchParameters(variable, collections).length > 0 ||
+            readsClock(variable, collections))
+          ? queryCollections(query)
+          : [];
+      }),
+    );
+
+    return yield* queries.publishedImages(
+      projectId,
+      backendId,
+      collections.flatMap(({ id, fields }) =>
+        read.has(id)
+          ? fields.flatMap((field) => (field.type === 'image' ? field.id : []))
+          : [],
+      ),
+    );
+  });
+
+  /**
+   * What the variables hold on a published site now, for a visit or for
+   * publishing, where the search is empty. One that reads the path is left
+   * out, except on the pages made for each item, whose addresses are known.
+   * A query that fails refuses a release, and is in error for a visit.
+   */
+  const readData = Effect.fnUntraced(function* (
+    projectId: string,
+    siteVariables: SiteVariables,
+    pages: readonly { document: PageDocument }[],
+    visit?: Visit,
+  ) {
+    const search = visit?.search ?? noParameters;
+    const { backendId, variables, collections } = siteVariables;
+    const data = new Map<string, PageData>();
+
+    for (const variable of variables) {
+      const { source } = variable;
+      const known = plainQuery(variable);
+
+      if (source.type === 'value') {
+        data.set(variable.id, {
+          status: 'ready',
+          shape: 'one',
+          columns: [
+            {
+              key: 'value',
+              type:
+                typeof source.value === 'string' ? 'text' : typeof source.value,
+            },
+          ],
+          rows: [[source.value]],
+        });
+      }
+
+      if (source.type === 'parameter' && source.from === 'search') {
+        data.set(variable.id, {
+          status: 'ready',
+          shape: 'one',
+          columns: [{ key: 'value', type: 'text' }],
+          rows: [[search.get(source.name) ?? null]],
+        });
+      }
+
+      if (!known || !backendId) {
+        continue;
+      }
+
+      const { query, problem } = readStoredQuery(known.query, collections);
+      const result = query
+        ? yield* queries.publishedRows(
+            projectId,
+            backendId,
+            query,
+            collections,
+            inputValues(queryInputs(known.inputs, query, collections), search),
+          )
+        : { status: 'failed' as const, message: problem.message };
+
+      if (result.status === 'failed' && visit) {
+        data.set(variable.id, {
+          status: 'error',
+          shape: 'list',
+          columns: [],
+          rows: [],
+        });
+
+        continue;
+      }
+
+      if (result.status === 'failed') {
+        return yield* Effect.fail(
+          new PublishedDataError({
+            variable: variable.name,
+            problem: result.message,
+          }),
+        );
+      }
+
+      data.set(variable.id, {
+        ...result,
+        required: requiredVariable(variable, result.shape),
+      });
+    }
+
+    return {
+      data,
+      items: yield* readItems(
+        projectId,
+        siteVariables,
+        pages,
+        visit ?? { search },
+      ),
+      images: visit ? [] : yield* visitedImages(projectId, siteVariables),
+    } satisfies SiteContent;
+  });
+
+  /**
+   * Every page as the data shows it, those made for items once for each.
+   * `linked` are the pages they can link to, when they are not all drawn.
+   */
+  const drawPages = Effect.fnUntraced(function* (
+    pages: readonly DataPage[],
+    { variables, collections }: SiteVariables,
+    { data, items }: SiteContent,
+    linked: readonly { id: string; document: PageDocument }[] = pages,
+  ) {
+    const links: ItemLinks = {
+      pages: new Map(
+        linked.flatMap(({ id, document }) =>
+          document.itemsOf ? [[id, document.itemsOf] as const] : [],
+        ),
+      ),
+      variables: new Map(
+        variables.flatMap(({ id, source }) => {
+          const query =
+            source.type === 'query'
+              ? readStoredQuery(source.query, collections).query
+              : null;
+          const address = query && itemAddressColumn(query, collections);
+
+          return address ? [[id, address] as const] : [];
+        }),
+      ),
+    };
+    // What item pages hold together, since they are all rendered at once.
+    let elements = 0;
+    let characters = 0;
+    const drawn = pages.flatMap(
+      ({ id: pageId, document }): (DrawnPage & { tooLarge: boolean })[] => {
+        const { itemsOf } = document;
+
+        if (itemsOf) {
+          const itemPages: (DrawnPage & { tooLarge: boolean })[] = [];
+
+          for (const item of items.get(itemsOf) ?? []) {
+            const page = dataPage(
+              document,
+              new Map([...data, ...item.data]),
+              undefined,
+              { ...links, item: { collection: itemsOf, slug: item.slug } },
+            );
+            elements += page.document.nodes.length;
+            characters += JSON.stringify(page.document).length;
+            const tooLarge =
+              page.tooLarge ||
+              elements > maximumItemElements ||
+              characters > maximumItemCharacters;
+            itemPages.push({ pageId, item, ...page, tooLarge });
+
+            // Publishing is refused, so the rest are not drawn.
+            if (tooLarge) {
+              break;
+            }
+          }
+
+          return itemPages;
+        }
+
+        return [
+          changesWithData(document)
+            ? { pageId, ...dataPage(document, data, undefined, links) }
+            : {
+                pageId,
+                document,
+                states: undefined,
+                missing: false,
+                tooLarge: false,
+              },
+        ];
+      },
+    );
+    const large = pages.filter(({ id }) =>
+      drawn.some((page) => page.pageId === id && page.tooLarge),
+    );
+
+    if (large.length > 0) {
+      return yield* Effect.fail(
+        new PageDataLimitError({ pages: large.map((page) => page.name) }),
+      );
+    }
+
+    return drawn satisfies DrawnPage[];
+  });
+
+  const libraryImages = (projectId: string, ids: readonly string[]) =>
+    run(() =>
+      db
+        .select({
+          id: projectAssets.id,
+          key: projectAssets.key,
+          contentType: projectAssets.contentType,
+          deletedAt: projectAssets.deletedAt,
+        })
+        .from(projectAssets)
+        .where(
+          and(
+            eq(projectAssets.applicationId, projectId),
+            sql`${projectAssets.id} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`,
+          ),
+        ),
+    );
+
+  const readSource = Effect.fnUntraced(function* (
+    projectId: string,
+    releaseId: string,
+  ) {
+    const bytes = yield* storage.bytes(releaseSourceKey(projectId, releaseId));
+
+    if (!bytes) {
+      return yield* Effect.fail(new StorageError(undefined));
+    }
+
+    return yield* parseInput(
+      releaseSource,
+      JSON.parse(new TextDecoder().decode(bytes)),
+    );
+  });
+
+  /**
+   * One page of a live release as a visit asks for it. It runs only the
+   * queries the release holds, for the project it belongs to, and takes from
+   * the visit nothing but the values of parameters those queries name.
+   */
+  const renderVisit = Effect.fnUntraced(function* (
+    projectId: string,
+    releaseId: string,
+    visit: PageVisit,
+  ) {
+    const source = yield* readSource(projectId, releaseId);
+    const saved = source.pages.find(({ id }) => id === visit.pageId);
+
+    if (!saved) {
+      return { status: 'missing' as const };
+    }
+
+    const page = {
+      ...saved,
+      document: expandCopies(saved.document, source.components.components),
+    };
+    const used = new Set(pageDataVariables(page.document));
+    const siteVariables = {
+      backendId: source.backendId,
+      variables: source.variables.variables.filter(({ id }) => used.has(id)),
+      collections: source.collections,
+    } satisfies SiteVariables;
+    const content = yield* readData(projectId, siteVariables, [page], visit);
+    const [drawn] = yield* drawPages(
+      [page],
+      siteVariables,
+      content,
+      source.pages,
+    );
+
+    if (drawn?.states?.fallback === 'error') {
+      return { status: 'failed' as const };
+    }
+
+    if (!drawn || drawn.missing) {
+      return { status: 'missing' as const };
+    }
+
+    const shown = shownImages([drawn]);
+    const images =
+      shown.length > 0 ? yield* libraryImages(projectId, shown) : [];
+    const prefix = releaseKey(projectId, releaseId, '');
+    // One that was not there when the release was rendered is left out.
+    const held =
+      images.length > 0
+        ? yield* storage.list(`${prefix}${siteImagesDirectory}`)
+        : new Map<string, string>();
+    const slugs = new Map(source.pages.map(({ id, slug }) => [id, slug]));
+
+    return {
+      status: 'ready' as const,
+      ...renderVisitedPage({
+        ...siteDetails(
+          source,
+          images.filter((image) =>
+            held.has(
+              `${prefix}${siteImagePath({ assetId: image.id, contentType: image.contentType })}`,
+            ),
+          ),
+        ),
+        page: sitePage(source, drawn),
+        slugOf: (pageId, item) => {
+          const slug = slugs.get(pageId);
+
+          return item && slug ? `${pageAddressSlug(slug)}/${item}` : slug;
+        },
+      }),
+    };
+  });
+
+  return { readData, drawPages, libraryImages, readSource, renderVisit };
+});
+
+/** Data as text, to tell whether pages show what it is now. */
+export function dataKey({ data, items, images }: SiteContent) {
+  return JSON.stringify([
+    [...data],
+    images,
+    [...items].map(([collection, list]) => [
+      collection,
+      list.map((item) => [item.slug, item.title, [...item.data]]),
+    ]),
+  ]);
+}
+
+export class SitePages extends Context.Service<SitePages>()(
+  '@texivora/backend/SitePages',
+  { make: makeSitePages },
+) {
+  static layer = Layer.effect(SitePages, SitePages.make);
+}

@@ -1,5 +1,6 @@
 import { releaseKey, rolePages } from '@texivora/kernel';
 import { releasePath, siteFromHost } from './paths';
+import { findVisit, renderedVisit, type VisitCache } from './visits';
 
 export type SitesEnv = {
   DB: D1Database;
@@ -7,7 +8,7 @@ export type SitesEnv = {
   SITES_DOMAIN: string;
 };
 
-type ServedRelease = {
+export type ServedRelease = {
   projectId: string;
   releaseId: string;
   /** 1 when the release is the site's live one, as SQLite returns it. */
@@ -16,11 +17,19 @@ type ServedRelease = {
   liveData: number;
 };
 
-// Published pages contain no scripts, forms or frames, so the policy allows
-// only their own stylesheets and images.
+/**
+ * Published pages contain no scripts, forms or frames, so the policy allows
+ * only their own images and styles: stylesheets, and in a page rendered for
+ * a visit, the styles whose hash is `styleHash`.
+ */
+function contentPolicy(styleHash?: string) {
+  const styles = styleHash ? `'self' 'sha256-${styleHash}'` : "'self'";
+
+  return `default-src 'none'; style-src ${styles}; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'`;
+}
+
 const securityHeaders = {
-  'Content-Security-Policy':
-    "default-src 'none'; style-src 'self'; img-src 'self' data:; base-uri 'none'; form-action 'none'; frame-ancestors 'none'",
+  'Content-Security-Policy': contentPolicy(),
   'X-Content-Type-Options': 'nosniff',
   'Referrer-Policy': 'strict-origin-when-cross-origin',
 };
@@ -146,9 +155,13 @@ function failed(request: Request, body: BodyInit = platformError) {
 /**
  * Serves one request for a published site. Only releases of the site the
  * host names are readable: the live one, or the one a version address names.
- * Responses never set cookies.
+ * Responses never set cookies. `cache` keeps pages rendered for a visit.
  */
-export async function serveSite(request: Request, env: SitesEnv) {
+export async function serveSite(
+  request: Request,
+  env: SitesEnv,
+  cache?: VisitCache,
+) {
   if (request.method !== 'GET' && request.method !== 'HEAD') {
     return respond(request, 405, null, { Allow: 'GET, HEAD' });
   }
@@ -188,7 +201,7 @@ export async function serveSite(request: Request, env: SitesEnv) {
   }
 
   try {
-    return await serveFile(request, env, live, url.pathname);
+    return await serveFile(request, env, live, url, cache);
   } catch (error) {
     // Logged for us; the visitor gets the site's own page.
     console.error(error);
@@ -202,17 +215,25 @@ async function serveFile(
   request: Request,
   env: SitesEnv,
   live: ServedRelease,
-  pathname: string,
+  url: URL,
+  cache: VisitCache | undefined,
 ) {
-  const path = releasePath(pathname);
+  const path = releasePath(url.pathname);
 
   if (!path) {
     return releaseNotFound(request, env, live);
   }
 
-  const file = await env.SITES.get(
-    releaseKey(live.projectId, live.releaseId, path),
-  );
+  const [file, visit] = await Promise.all([
+    env.SITES.get(releaseKey(live.projectId, live.releaseId, path)),
+    findVisit(env, live, path, url.searchParams),
+  ]);
+
+  if (visit) {
+    await file?.body.cancel();
+
+    return servePage(request, env, live, visit, cache);
+  }
 
   if (!file) {
     return releaseNotFound(request, env, live);
@@ -233,4 +254,35 @@ async function serveFile(
   }
 
   return respond(request, 200, file.body, headers);
+}
+
+/** A page rendered for this visit, or the page that says why it is not. */
+async function servePage(
+  request: Request,
+  env: SitesEnv,
+  live: ServedRelease,
+  visit: NonNullable<Awaited<ReturnType<typeof findVisit>>>,
+  cache: VisitCache | undefined,
+) {
+  const page = await renderedVisit(env, live, visit, cache);
+
+  if (page.status === 'missing') {
+    return releaseNotFound(request, env, live);
+  }
+
+  if (page.status === 'failed') {
+    return releaseError(request, env, live);
+  }
+
+  const etag = `"${live.releaseId}-${page.hash}"`;
+  const headers = {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Content-Security-Policy': contentPolicy(page.styleHash),
+    'Cache-Control': 'public, max-age=0, must-revalidate',
+    ETag: etag,
+  };
+
+  return request.headers.get('If-None-Match') === etag
+    ? respond(request, 304, null, headers)
+    : respond(request, 200, page.body, headers);
 }

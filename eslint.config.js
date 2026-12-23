@@ -152,6 +152,28 @@ export default [
     },
   },
   {
+    // The sites Worker answers anyone, so it reaches the backend only through
+    // the entry point made for visits.
+    files: ['apps/sites/src/**/*.ts'],
+    rules: {
+      'no-restricted-imports': [
+        'error',
+        {
+          patterns: [
+            '@texivora/backend',
+            '@texivora/backend/private',
+            '@texivora/backend/public',
+            '@texivora/database',
+            '@texivora/database/*',
+            '@texivora/ui',
+            '@texivora/ui/*',
+            '**/studio/src/**',
+          ],
+        },
+      ],
+    },
+  },
+  {
     files: ['apps/website/src/**/*.{ts,tsx}'],
     rules: {
       'no-restricted-imports': [
