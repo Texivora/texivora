@@ -300,6 +300,56 @@ function adaptNode(
 }
 
 /**
+ * Whether a row's children no longer stay side by side in a narrower class, so
+ * one that stays in view would cover those below it. A child that fills the
+ * row shrinks instead of moving to the next line.
+ */
+function splitsRow(
+  row: PageNode | undefined,
+  adapted: PageNode | undefined,
+  children: readonly PageNode[],
+) {
+  if (row?.type !== 'rectangle' || adapted?.type !== 'rectangle') {
+    return false;
+  }
+
+  const { direction, columns, wrap } = adapted.layout;
+
+  return (
+    row.layout.direction === 'horizontal' &&
+    (direction !== 'horizontal' ||
+      columns !== row.layout.columns ||
+      (wrap &&
+        !row.layout.wrap &&
+        !children.some((child) => child.width.mode === 'fill')))
+  );
+}
+
+/** An adapted page whose elements scroll away where their row was split. */
+function withoutSplitSticky(
+  document: PageDocument,
+  adapted: PageDocument,
+): PageDocument {
+  if (!document.nodes.some((node) => node.sticky)) {
+    return adapted;
+  }
+
+  return {
+    ...adapted,
+    nodes: adapted.nodes.map((node) =>
+      node.sticky &&
+      splitsRow(
+        document.nodes.find((item) => item.id === node.parentId),
+        adapted.nodes.find((item) => item.id === node.parentId),
+        adapted.nodes.filter((item) => item.parentId === node.parentId),
+      )
+        ? { ...node, sticky: false }
+        : node,
+    ),
+  };
+}
+
+/**
  * A page's own values as another class starts from them. A desktop page in
  * a narrower class: rows wrap on tablets and become columns on phones,
  * elements wider than the class fill it instead, and large type and spacing
@@ -326,7 +376,7 @@ export function adaptDocument(
   const nodes = new Map(document.nodes.map((node) => [node.id, node]));
   const drawn = theme && adaptTheme(theme, size);
 
-  return {
+  return withoutSplitSticky(document, {
     ...document,
     nodes: document.nodes.map((node) =>
       adaptNode(
@@ -336,7 +386,7 @@ export function adaptDocument(
         drawn,
       ),
     ),
-  };
+  });
 }
 
 /**

@@ -172,6 +172,48 @@ describe('size-class overrides', () => {
     expect(queryRules(css, compact)).not.toContain('flex-direction:column');
   });
 
+  it('keeps an element in view where its size class says so', () => {
+    const document = page({ note: { height: { mode: 'hug' } } });
+    const sticky: PageDocument = {
+      ...document,
+      nodes: document.nodes.map((node) =>
+        node.id === 'first'
+          ? { ...node, height: { mode: 'fill' }, sticky: { top: 24 } }
+          : node.id === 'note'
+            ? {
+                ...node,
+                height: { mode: 'fixed', value: 60 },
+                sticky: { top: 0 },
+                overrides: { compact: { sticky: false } },
+              }
+            : node.id === 'root' && node.type === 'rectangle'
+              ? { ...node, layout: { ...node.layout, scroll: true } }
+              : node,
+      ),
+    };
+    const { css } = renderPage(sticky, { fillWindow: true });
+    const rules = (query: string, id: string) =>
+      new RegExp(
+        `\\.e${sticky.nodes.findIndex((node) => node.id === id)}\\{([^}]*)`,
+      ).exec(queryRules(css, query))?.[1];
+
+    // Beside others it is as tall as its content, up to the window's height.
+    expect(rules(expanded, 'first')).toContain('position:sticky');
+    expect(rules(expanded, 'first')).toContain('align-self:flex-start');
+    expect(rules(expanded, 'first')).toContain(
+      'max-height:calc(100dvh - 24px)',
+    );
+    expect(rules(compact, 'first')).toContain('position:relative');
+    expect(rules(expanded, 'note')).toContain('position:sticky');
+    expect(rules(compact, 'note')).toContain('position:relative');
+    // The window scrolls the page, and links stop below its header.
+    expect(css).not.toContain('overscroll-behavior');
+    expect(queryRules(css, expanded)).toContain(
+      'html{scroll-padding-top:60px}',
+    );
+    expect(queryRules(css, compact)).not.toContain('scroll-padding-top:60px');
+  });
+
   it('gives an overridden element one rule per size class', () => {
     const document = page({
       row: { compact: { layout: { direction: 'vertical', gap: 8 } } },

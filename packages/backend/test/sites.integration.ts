@@ -125,7 +125,7 @@ it('publishes saved pages to the bucket and records the release', async () => {
     siteSlug: site,
     release: {
       number: 1,
-      rendererVersion: 15,
+      rendererVersion: 16,
       documentVersion: pageDocumentVersion,
     },
   });

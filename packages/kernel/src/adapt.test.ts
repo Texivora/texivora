@@ -140,6 +140,37 @@ describe('adapting to narrower size classes', () => {
     });
   });
 
+  it('lets a child that stays in view scroll away once its row is split', () => {
+    const base = page();
+    const document: PageDocument = {
+      ...base,
+      nodes: base.nodes.map((item) =>
+        item.id === 'a' || item.id === 'title'
+          ? { ...item, sticky: { top: 24 } }
+          : item,
+      ),
+    };
+    const stickyOn = (size: 'medium' | 'compact', source = document) =>
+      node(adaptDocument(source, size, 'expanded'), 'a').sticky;
+
+    expect(stickyOn('compact')).toBe(false);
+    // Both keep their width, so the second may wrap below the first.
+    expect(stickyOn('medium')).toBe(false);
+    // One that fills what is left shrinks instead, so they stay side by side.
+    expect(
+      stickyOn('medium', {
+        ...document,
+        nodes: document.nodes.map((item) =>
+          item.id === 'b' ? { ...item, width: { mode: 'fill' } } : item,
+        ),
+      }),
+    ).toEqual({ top: 24 });
+    // Outside a row, nothing moves below it.
+    expect(
+      node(adaptDocument(document, 'compact', 'expanded'), 'title').sticky,
+    ).toEqual({ top: 24 });
+  });
+
   it('keeps at most two grid columns on tablets and one column on phones', () => {
     const base = page();
     const grid = {

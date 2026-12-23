@@ -275,6 +275,7 @@ export {
   shownRows,
   stateId,
   stateOverride,
+  stickyTop,
   supportsPages,
   treeOrder,
   withPageFrame,

@@ -68,6 +68,7 @@ import { nodeIcon, shapeIcons } from './node-icons';
 import { NumberInput } from './number-input';
 import { OverrideMarker } from './override-marker';
 import { SizeInput } from './size';
+import { StickyRows } from './sticky-rows';
 import { TextContent } from './text-content';
 
 const frameLabels: Record<PageFrame, string> = {
@@ -504,6 +505,9 @@ export function ElementInspector({
                     />
                   </InspectorRowControl>
                 </InspectorRow>
+              )}
+              {inStack && !node.position && (
+                <StickyRows node={node} document={page} onChange={onChange} />
               )}
               {node.position && (
                 <>

@@ -62,6 +62,17 @@ export const pagePosition = z
   })
   .strict();
 
+/**
+ * Keeps an element of a stack in view while what holds it scrolls past, `top`
+ * pixels from the top of the window or of the frame that scrolls. It keeps its
+ * place in the stack. False lets it scroll away where a wider class or the
+ * base design keeps it in view.
+ */
+export const pageSticky = z.union([
+  z.object({ top: z.number().finite().min(0).max(10000) }).strict(),
+  z.literal(false),
+]);
+
 const spacing = z.number().finite().min(0).max(10000);
 // A gap or padding side: pixels, or a spacing token from the theme.
 const themeSpacing = z.union([spacing, tokenRef]);
@@ -207,6 +218,7 @@ export const nodeOverride = z
     width: pageSize.optional(),
     height: pageSize.optional(),
     position: pagePosition.optional(),
+    sticky: pageSticky.optional(),
     rotation: rotation.optional(),
     hidden: z.boolean().optional(),
     layout: layoutOverride.optional(),
@@ -335,6 +347,7 @@ const base = {
   width: pageSize,
   height: pageSize,
   position: pagePosition.optional(),
+  sticky: pageSticky.optional(),
   rotation: rotation.optional(),
   /** Hidden elements take no space. */
   hidden: z.boolean().optional(),
@@ -439,10 +452,10 @@ export const pageNode = z.discriminatedUnion('type', [
 export const maximumPageNodes = 100;
 
 /** The page document version Studio saves and releases record. */
-export const pageDocumentVersion = 20;
+export const pageDocumentVersion = 21;
 
 /**
- * A version 20 page document, as Studio saves it. Version 5 added theme
+ * A version 21 page document, as Studio saves it. Version 5 added theme
  * token references, version 6 size-class overrides and hidden elements,
  * version 7 the switch that turns off adapting to other classes, version 8 a
  * container's content width, version 9 images, version 10 links to
@@ -454,8 +467,8 @@ export const pageDocumentVersion = 20;
  * inside texts, which replace binding a whole text to one, and images that
  * come only from a prop. Version 19 adds
  * pages made for each item of a collection. Version 20 adds how a list's
- * copies share lines, how many show and hiding what overflows. Version 4 to 19
- * pages read unchanged apart from version 13's lists and those bindings.
+ * copies share lines, how many show and hiding what overflows. Version 21
+ * adds elements that stay in view. Version 4 to 20 pages read unchanged apart from version 13's lists and those bindings.
  */
 export const currentPageDocument = z
   .object({
@@ -517,6 +530,7 @@ export const currentPageDocument = z
       roots.length !== 1 ||
       roots[0]?.type !== 'rectangle' ||
       roots[0].position ||
+      roots[0].sticky ||
       roots[0].hidden
     ) {
       context.addIssue({
@@ -655,7 +669,10 @@ function overrideIssue(node: PageNode, override: z.infer<typeof nodeOverride>) {
     return 'Only rectangles have a layout.';
   }
 
-  if (node.parentId === null && (override.position || override.hidden)) {
+  if (
+    node.parentId === null &&
+    (override.position || override.sticky || override.hidden)
+  ) {
     return 'The page cannot be placed or hidden.';
   }
 
@@ -792,6 +809,19 @@ export function shownRows(node: PageNode, count: number) {
       : filledValues(node)?.from?.limit;
 
   return Math.min(count, limit ?? count);
+}
+
+/**
+ * How far from the top an element stays in view, or undefined when it scrolls
+ * away. Only an element that flows in a stack can stay in view.
+ */
+export function stickyTop(node: PageNode, parent: PageNode | undefined) {
+  return node.sticky &&
+    !node.position &&
+    parent?.type === 'rectangle' &&
+    parent.layout.direction !== 'free'
+    ? node.sticky.top
+    : undefined;
 }
 
 /**
@@ -1178,7 +1208,7 @@ function withPropText(node: unknown) {
   };
 }
 
-// Versions 4 to 19 lack only newer optional fields and element types, so
+// Versions 4 to 20 lack only newer optional fields and element types, so
 // apart from version 13's lists and texts bound to props, they need only
 // their version raised.
 const earlierPageDocument = z
@@ -1200,6 +1230,7 @@ const earlierPageDocument = z
       z.literal(17),
       z.literal(18),
       z.literal(19),
+      z.literal(20),
     ]),
     nodes: z.array(z.unknown()),
   })

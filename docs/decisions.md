@@ -1,5 +1,16 @@
 # Decision register
 
+## 2026-12-23 — Elements of a stack can stay in view
+
+**Stay in view** keeps an element in the window while what holds it scrolls past, at a set distance from the top (page document version 21, renderer version 16).
+
+- **A setting of its own,** `sticky: { top }`, not a third kind of `position` as planned. The element still flows in its stack, so everything that asks whether an element is placed keeps the right answer. `false` lets it scroll away in one size class or state, which an override could not say with a missing value.
+- **It scrolls away where its row is split.** Phones turn rows into columns, and tablets may wrap them, so a side column that stayed in view would cover what is now below it. The owner can turn it back on for that size.
+- **Room to move.** In a row it is as tall as its content and starts at the row's top. When its container ends where it does, the inspector says it cannot move yet.
+- **Taller than the window,** it is limited to the window's height and scrolls inside, unless its height is fixed, which is kept as drawn.
+- **The window scrolls the page.** The box around a page's elements no longer scrolls on its own, and frames that hide what overflows use `overflow: clip`. Both would otherwise hold on to elements inside them. A frame that scrolls still does: elements inside stay in view within it.
+- **Links to a section stop below a header that stays in view,** through `scroll-padding-top`, for headers up to 320 pixels.
+
 ## 2026-12-23 — Erasing a field warns about the releases that use it
 
 Erasing a removed field's values cannot be undone, and an older release that uses the field then reads it as empty. Studio lists those releases before the last click, by app and with the live one marked.
