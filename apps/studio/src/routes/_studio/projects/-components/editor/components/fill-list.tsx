@@ -22,6 +22,8 @@ import { CountInput } from './count-input';
 
 type ListFill = NonNullable<ComponentFill['list']>;
 
+/** The most copies a list's limit may ask for. */
+const maximumCopies = 1000;
 const overflows = ['show', 'hide', 'scroll'] as const;
 const overflowLabels = { show: 'Show', hide: 'Hide', scroll: 'Scroll' };
 
@@ -73,7 +75,12 @@ export function FillList({
     }
 
     const lines =
-      list?.limit && perLine ? Math.ceil(list.limit / perLine) : undefined;
+      count && list?.limit && perLine
+        ? Math.min(
+            Math.ceil(list.limit / perLine),
+            Math.floor(maximumCopies / count),
+          )
+        : undefined;
 
     arrange({
       [across ? 'columns' : 'rows']: count,
@@ -143,7 +150,7 @@ export function FillList({
             <CountInput
               label={across ? 'Rows' : 'Columns'}
               placeholder='All'
-              max={Math.floor(1000 / perLine)}
+              max={Math.floor(maximumCopies / perLine)}
               value={list.limit && Math.ceil(list.limit / perLine)}
               onChange={(lines) => {
                 const { limit: _limit, ...kept } = list;

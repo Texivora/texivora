@@ -136,11 +136,20 @@ function contentBottom(
             gap,
           );
 
-    return Math.max(
+    const content = Math.max(
       height,
       layout.direction === 'free' ? 0 : padding + flow,
       ...placed.map((end) => end + paddingBottom),
     );
+
+    // What scrolls or hides inside an element does not reach past it.
+    if (parent !== node && (layout.scroll || layout.clip)) {
+      return parent.height.mode === 'hug'
+        ? Math.min(content, parent.height.max ?? content)
+        : height;
+    }
+
+    return content;
   }
 
   return bottom(node, start);

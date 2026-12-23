@@ -95,8 +95,9 @@ export const pageLayout = z
      */
     columns: z.number().int().min(1).max(12).optional(),
     /**
-     * With columns, keeps every child on one line: `columns` of them fit the
-     * width, and the rest go past its edge.
+     * Keeps a row's children on one line. With columns, `columns` of them fit
+     * the width and the rest go past its edge. One that scrolls stays a line
+     * on small screens, where other rows stack.
      */
     oneLine: z.boolean().optional(),
     /**
@@ -798,18 +799,17 @@ export function shownRows(node: PageNode, count: number) {
  * line, or through columns, instead of stacking its copies.
  */
 export function scrollsSideways(node: PageNode | undefined) {
-  if (
-    node?.type !== 'rectangle' ||
-    !node.layout.scroll ||
-    repeatedVariable(node) === undefined
-  ) {
+  if (node?.type !== 'rectangle' || !node.layout.scroll) {
     return false;
   }
 
+  // A published list's copies no longer say what they repeat, so its layout
+  // has to be enough.
   const { direction, wrap, columns, oneLine, rows } = node.layout;
 
   return direction === 'horizontal'
-    ? !wrap && (columns === undefined || oneLine === true)
+    ? oneLine === true ||
+        (!wrap && columns === undefined && repeatedVariable(node) !== undefined)
     : direction === 'vertical' && rows !== undefined;
 }
 

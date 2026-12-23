@@ -1,4 +1,4 @@
-import { createPageDocument } from '@texivora/kernel';
+import { createPageDocument, emptyLayout } from '@texivora/kernel';
 import { expect, it } from 'vite-plus/test';
 import { renderSite } from '../src/index';
 
@@ -73,6 +73,35 @@ it('fills the browser window with the page', () => {
   // Its frame is 1024 pixels tall, but only its content can make it scroll.
   expect(root).toMatch(/min-height:max\(\d{1,3}px, 100dvh\)/);
   expect(root).not.toMatch(/(^|[;{])height:/);
+});
+
+it('leaves out of the page’s height what scrolls inside an element', () => {
+  const page = createPageDocument();
+  const root = page.nodes[0]!;
+  page.nodes.push(
+    {
+      type: 'rectangle',
+      text: '',
+      width: { mode: 'fill' },
+      id: 'frame',
+      parentId: 'root',
+      height: { mode: 'fixed', value: 200 },
+      layout: { ...emptyLayout, scroll: true },
+    },
+    {
+      ...root,
+      id: 'long',
+      parentId: 'frame',
+      height: { mode: 'fixed', value: 1400 },
+    },
+  );
+  const css = renderSite({
+    name: 'Frame',
+    description: '',
+    pages: [{ id: 'home', name: 'Home', slug: '', document: page }],
+  }).find((file) => file.path === '_site/index.css')!.body;
+
+  expect(css).toContain('min-height:max(200px, 100dvh)');
 });
 
 it('grows a page past the window for what is placed below it', () => {

@@ -604,7 +604,7 @@ function listBox(copy: CopyNode, item: Component, list: ListFill): PageNode {
       align: grid || (!across && !list.rows) ? 'stretch' : 'start',
       wrap: across && list.wrap !== false,
       ...(grid && { columns: list.columns }),
-      ...(grid && list.wrap === false && { oneLine: true }),
+      ...(across && list.wrap === false && { oneLine: true }),
       ...(!across && list.rows && { rows: list.rows }),
       ...(list.scroll && { scroll: true }),
       ...(list.clip && { clip: true }),

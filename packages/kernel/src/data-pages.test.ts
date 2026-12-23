@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
+import { adaptDocument } from './adapt';
 import { type Component, expandCopies } from './components';
 import {
   dataPage,
@@ -144,6 +145,18 @@ describe('pages drawn with data', () => {
     expect(
       drawn.document.nodes.find((node) => node.id === 'cards'),
     ).toMatchObject({ layout: { direction: 'horizontal', columns: 2 } });
+  });
+
+  it('keeps a list that scrolls sideways on its line on phones', () => {
+    const drawn = dataPage(
+      cards({ direction: 'horizontal', wrap: false, scroll: true }),
+      rows(['One', false], ['Two', false]),
+    );
+    const phone = adaptDocument(drawn.document, 'compact', 'expanded');
+
+    expect(phone.nodes.find((node) => node.id === 'cards')).toMatchObject({
+      layout: { direction: 'horizontal', scroll: true },
+    });
   });
 
   it('repeats a list’s contents for each row, with several values in one text', () => {
