@@ -383,6 +383,9 @@ export function ElementActionBar({
                 }
               }}
               onCloseAutoFocus={(event) => event.preventDefault()}
+              // Focus also moves by itself, such as back to a prop whose
+              // settings just closed, so only a press outside closes this.
+              onFocusOutside={(event) => event.preventDefault()}
               onInteractOutside={(event) => {
                 // The bar's tabs switch or close the panel themselves.
                 if (
