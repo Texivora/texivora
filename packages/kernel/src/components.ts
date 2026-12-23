@@ -1,6 +1,9 @@
 import { z } from 'zod';
+import { mapActions } from './node-actions';
 import {
   isPropLink,
+  isWordLink,
+  joinedWords,
   type PropLink,
   type TextTemplate,
   type ValueLink,
@@ -354,23 +357,6 @@ function isLink(value: PropValue | null | undefined): value is LinkValue {
   return typeof value === 'object' && value !== null;
 }
 
-/** Joins neighbouring words and drops empty ones. */
-function joinedWords<Part extends object>(parts: (string | Part)[]) {
-  const joined: (string | Part)[] = [];
-
-  for (const part of parts) {
-    const last = joined.at(-1);
-
-    if (typeof part === 'string' && typeof last === 'string') {
-      joined[joined.length - 1] = `${last}${part}`;
-    } else if (part !== '') {
-      joined.push(part);
-    }
-  }
-
-  return joined;
-}
-
 /**
  * A text with its props' values in place: words the copy gives, or the
  * column that fills the prop. A prop on its own without a value leaves the
@@ -417,6 +403,19 @@ function withPropText(
     );
   }
 
+  /** What a piece says before any data is read. */
+  function ownWords(part: TextTemplate[number]) {
+    if (isPropLink(part)) {
+      return wordsOf(part);
+    }
+
+    if (isWordLink(part)) {
+      return part.words;
+    }
+
+    return typeof part === 'string' ? part : '';
+  }
+
   const parts = joinedWords(
     template.map((part) =>
       isPropLink(part) ? (columnOf(part) ?? wordsOf(part)) : part,
@@ -449,15 +448,7 @@ function withPropText(
   return withFilled(
     {
       ...rest,
-      text: template
-        .map((part) =>
-          isPropLink(part)
-            ? wordsOf(part)
-            : typeof part === 'string'
-              ? part
-              : '',
-        )
-        .join(''),
+      text: template.map(ownWords).join(''),
       ...(Object.keys(kept).length > 0 && { links: kept }),
     } as PageNode,
     { text: drawn },
@@ -633,7 +624,11 @@ export function expandCopy(
 
   function moved(stored: PageNode): PageNode {
     // Bindings name this component's props, so they end with its design.
-    const { bind: _, ...node } = stored;
+    const { bind: _, ...node } = mapActions(stored, (action) =>
+      action.type === 'scrollTo'
+        ? { ...action, nodeId: inner(action.nodeId) }
+        : action,
+    );
 
     return {
       ...node,
@@ -660,9 +655,6 @@ export function expandCopy(
             id === 'ready' ? id : `${prefix}${id}`,
           ),
         },
-      }),
-      ...(node.action?.type === 'scrollTo' && {
-        action: { type: 'scrollTo', nodeId: inner(node.action.nodeId) },
       }),
     } as PageNode;
   }

@@ -1,4 +1,5 @@
 import { adapts, adaptTheme } from './adapt';
+import { mapActions } from './node-actions';
 import type { PageAppearance } from './page-appearance';
 import { type PageDocument, type PageNode, withPageFrame } from './pages';
 import { type AppPartKind, appFrames } from './parts';
@@ -389,20 +390,19 @@ export function copyAppPages(
     const document: PageDocument = {
       ...framed,
       nodes: framed.nodes.map((node) => {
-        if (node.action?.type !== 'navigate') {
-          return node;
-        }
+        return mapActions(node, (action) => {
+          if (action.type !== 'navigate') {
+            return action;
+          }
 
-        const copy = pageIds.get(node.action.pageId);
+          const copy = pageIds.get(action.pageId);
 
-        if (copy) {
-          return { ...node, action: { ...node.action, pageId: copy } };
-        }
+          if (!copy) {
+            notes.push({ nodeId: node.id, kind: 'droppedLink' });
+          }
 
-        notes.push({ nodeId: node.id, kind: 'droppedLink' });
-        const { action: _action, ...rest } = node;
-
-        return rest as PageNode;
+          return copy ? { ...action, pageId: copy } : undefined;
+        });
       }),
     };
 

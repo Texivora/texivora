@@ -1,22 +1,41 @@
-import { isPropLink, type ValueLink } from '@texivora/kernel';
-import { Fragment, useEffect, useRef, useState } from 'react';
+import {
+  isPropLink,
+  isValueLink,
+  isWordLink,
+  type PageAction,
+  type ValueLink,
+} from '@texivora/kernel';
+import { Fragment, useEffect, useEffectEvent, useRef, useState } from 'react';
 import {
   editedTemplate,
   readProps,
+  showsValues,
   type TemplatePart,
+  templateParts,
+  templateSource,
+  tidyTemplate,
   type WordedNode,
   withTemplate,
 } from '../../../-utils/text-template';
 import { useComponentProps } from '../components/use-component-props';
 import { useTextCaret } from './caret';
 import { useLinkedValue } from './data';
+import { LinkSelection } from './link-selection';
 import { PropBadge } from './prop-badge';
+
+/** Words selected in a text being edited, with what is around them. */
+type SelectedWords = {
+  before: TemplatePart[];
+  words: string;
+  after: TemplatePart[];
+  box: DOMRect;
+};
 
 /**
  * Edits a text element where it sits on the canvas, with its own styles.
  * Linked values sit in it as chips that are moved and deleted whole. Plain
  * text starts selected, so typing replaces it; linked text starts with the
- * caret at its end. Leaving the field or pressing Escape finishes, and keys
+ * caret at its end. Selected words can be made a link. Leaving the field or pressing Escape finishes, and keys
  * never reach canvas shortcuts while editing.
  */
 export function TextEditor({
@@ -32,6 +51,64 @@ export function TextEditor({
   // What the field started with; its chips stand for these parts.
   const [template] = useState(() => editedTemplate(node));
   const linked = template.some((part) => typeof part !== 'string');
+  const [selected, setSelected] = useState<SelectedWords | null>(null);
+
+  /** Offers a link for selected words that have no values among them. */
+  const select = useEffectEvent(() => {
+    const element = field.current;
+
+    // Focus in the link form leaves the words as they were chosen.
+    if (!element || document.activeElement !== element) {
+      return;
+    }
+
+    const selection = window.getSelection();
+    const range = selection?.rangeCount ? selection.getRangeAt(0) : undefined;
+
+    if (
+      !range ||
+      range.collapsed ||
+      !element.contains(range.commonAncestorContainer)
+    ) {
+      setSelected(null);
+
+      return;
+    }
+
+    const before = document.createRange();
+    const after = document.createRange();
+    before.selectNodeContents(element);
+    before.setEnd(range.startContainer, range.startOffset);
+    after.selectNodeContents(element);
+    after.setStart(range.endContainer, range.endOffset);
+
+    const parts = readParts(range.cloneContents(), template);
+    const words = templateSource(parts, []);
+    const next = {
+      before: readParts(before.cloneContents(), template),
+      words,
+      after: withoutLastBreak(readParts(after.cloneContents(), template)),
+      box: range.getBoundingClientRect(),
+    };
+    const pieces = tidyTemplate([...next.before, ...next.after]).length;
+
+    setSelected(
+      words.trim() && !showsValues(parts) && pieces < templateParts
+        ? next
+        : null,
+    );
+  });
+
+  // React's own select event leaves out fields of only plain text.
+  useEffect(() => {
+    function changed() {
+      select();
+    }
+
+    document.addEventListener('selectionchange', changed);
+
+    return () => document.removeEventListener('selectionchange', changed);
+  }, []);
 
   useEffect(() => {
     const element = field.current;
@@ -70,6 +147,10 @@ export function TextEditor({
       caret.current = null;
     }
 
+    save(parts);
+  }
+
+  function save(parts: TemplatePart[]) {
     // A prop can be typed by name, as `{First name}`.
     onDone(
       withTemplate(
@@ -81,53 +162,76 @@ export function TextEditor({
     );
   }
 
-  return (
-    <div
-      ref={field}
-      role='textbox'
-      aria-label='Edit text'
-      aria-multiline
-      tabIndex={0}
-      contentEditable='plaintext-only'
-      suppressContentEditableWarning
-      className='cursor-text whitespace-pre-wrap break-words outline-none select-text'
-      onBlur={(event) => finish(event.currentTarget)}
-      onKeyDown={(event) => {
-        event.stopPropagation();
+  function link({ before, words, after }: SelectedWords, action: PageAction) {
+    caret.current = null;
+    save([...before, { words, action }, ...after]);
+  }
 
-        if (event.key === 'Escape') {
-          event.preventDefault();
-          event.currentTarget.blur();
-        }
-      }}
-      onPointerDown={(event) => event.stopPropagation()}
-      onClick={(event) => event.stopPropagation()}
-      onDoubleClick={(event) => event.stopPropagation()}
-    >
-      {template.map((part, index) =>
-        typeof part === 'string' ? (
-          part
-        ) : (
-          // Parts keep their place while the text is edited.
-          <Fragment key={index}>
-            {caretRoom}
-            {isPropLink(part) ? (
-              <span contentEditable={false} data-value-part={index}>
-                <PropBadge
-                  name={
-                    props.find((item) => item.id === part.prop)?.name ??
-                    'Missing prop'
-                  }
-                />
-              </span>
-            ) : (
-              <EditedValue index={index} link={part} />
-            )}
-            {caretRoom}
-          </Fragment>
-        ),
+  return (
+    <>
+      <div
+        ref={field}
+        role='textbox'
+        aria-label='Edit text'
+        aria-multiline
+        tabIndex={0}
+        contentEditable='plaintext-only'
+        suppressContentEditableWarning
+        className='cursor-text whitespace-pre-wrap break-words outline-none select-text'
+        onBlur={(event) => {
+          // The link form is part of the editing.
+          if (!event.relatedTarget?.closest('[data-link-selection]')) {
+            finish(event.currentTarget);
+          }
+        }}
+        onKeyDown={(event) => {
+          event.stopPropagation();
+
+          if (event.key === 'Escape') {
+            event.preventDefault();
+            event.currentTarget.blur();
+          }
+        }}
+        onPointerDown={(event) => event.stopPropagation()}
+        onClick={(event) => event.stopPropagation()}
+        onDoubleClick={(event) => event.stopPropagation()}
+      >
+        {template.map((part, index) =>
+          typeof part === 'string' ? (
+            part
+          ) : (
+            // Parts keep their place while the text is edited.
+            <Fragment key={index}>
+              {caretRoom}
+              {isWordLink(part) && (
+                <span className='underline' data-link-part={index}>
+                  {part.words}
+                </span>
+              )}
+              {isPropLink(part) && (
+                <span contentEditable={false} data-value-part={index}>
+                  <PropBadge
+                    name={
+                      props.find((item) => item.id === part.prop)?.name ??
+                      'Missing prop'
+                    }
+                  />
+                </span>
+              )}
+              {isValueLink(part) && <EditedValue index={index} link={part} />}
+              {caretRoom}
+            </Fragment>
+          ),
+        )}
+      </div>
+      {selected && (
+        <LinkSelection
+          box={selected.box}
+          onLink={(action) => link(selected, action)}
+          onLeave={() => field.current && finish(field.current)}
+        />
       )}
-    </div>
+    </>
   );
 }
 
@@ -162,6 +266,7 @@ function readParts(root: Node, template: TemplatePart[]) {
       parts.push((child.textContent ?? '').replaceAll(caretRoom, ''));
     } else if (child instanceof HTMLElement) {
       const part = child.dataset.valuePart;
+      const linked = template[Number(child.dataset.linkPart)];
 
       if (part !== undefined) {
         const value = template[Number(part)];
@@ -169,6 +274,11 @@ function readParts(root: Node, template: TemplatePart[]) {
         if (value !== undefined) {
           parts.push(value);
         }
+      } else if (isWordLink(linked)) {
+        parts.push({
+          ...linked,
+          words: templateSource(readParts(child, template), []),
+        });
       } else if (child.tagName === 'BR') {
         parts.push('\n');
       } else {

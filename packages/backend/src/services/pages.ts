@@ -13,6 +13,7 @@ import {
   InvalidPageLinkError,
   isAppPart,
   itemPageAddress,
+  nodeActions,
   nodeVariables,
   type PageDocument,
   type PageRole,
@@ -444,9 +445,9 @@ const makePages = Effect.gen(function* () {
     }
 
     // Links inside copies stay inside the app too.
-    const targets = copies.expanded.nodes.flatMap((node) =>
-      node.action?.type === 'navigate' ? [node.action.pageId] : [],
-    );
+    const targets = copies.expanded.nodes
+      .flatMap(nodeActions)
+      .flatMap((action) => (action.type === 'navigate' ? [action.pageId] : []));
     const validTargets = sql`NOT EXISTS (SELECT 1 FROM json_each(${JSON.stringify(targets)}) target WHERE NOT EXISTS (SELECT 1 FROM project_pages WHERE id = target.value AND application_id = ${projectId} AND part_id = ${partId} AND deleted_at IS NULL))`;
     // Links stay inside the app. Other projects' pages read as missing, so
     // the error reveals nothing about them.

@@ -37,6 +37,18 @@ export const coverage = {
     'apps/studio/src/routes/_studio/projects/-utils/icons.ts',
     'apps/studio/src/routes/_studio/projects/-utils/icon-names.ts',
   ],
+  'text-links.spec.ts': [
+    'packages/kernel/src/node-actions.ts',
+    'packages/kernel/src/page-actions.ts',
+    'packages/kernel/src/page-links.ts',
+    'apps/studio/src/routes/_studio/projects/-components/editor/canvas/action-link.tsx',
+    'apps/studio/src/routes/_studio/projects/-components/editor/canvas/link-selection.tsx',
+    'apps/studio/src/routes/_studio/projects/-components/editor/canvas/link-token.tsx',
+    'apps/studio/src/routes/_studio/projects/-components/editor/canvas/text-editor.tsx',
+    'apps/studio/src/routes/_studio/projects/-components/editor/canvas/text-pieces.tsx',
+    'apps/studio/src/routes/_studio/projects/-components/editor/links/action-input.tsx',
+    'apps/studio/src/routes/_studio/projects/-components/editor/text-content.tsx',
+  ],
   'components.spec.ts': componentPropEditor,
   'plugins.spec.ts': [
     'plugins/lucide/**',

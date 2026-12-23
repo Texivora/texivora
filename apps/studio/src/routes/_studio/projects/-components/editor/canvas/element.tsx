@@ -3,27 +3,28 @@ import {
   type CopyNode,
   filledValues,
   isPropLink,
+  isValueLink,
+  isWordLink,
   type LoaderIcon,
   nodeLoader,
   nodeTemplate,
   nodeText,
   nodeVariables,
+  type PageAction,
   type PageDocument,
   type PageNode,
   repeatedVariable,
   stickyTop,
+  textPieces,
 } from '@texivora/kernel';
 import {
-  actionHref,
   childrenStyle,
   fillWindowChildrenStyle,
   fillWindowStyle,
   nodeStyle,
-  sectionAnchors,
   shapePaint,
   shapePath,
 } from '@texivora/page-renderer';
-import { Button } from '@texivora/ui/components/button';
 import { cn } from '@texivora/ui/lib/utils';
 import { Database, Pin } from 'lucide-react';
 import { type CSSProperties, type MouseEvent, use, useMemo } from 'react';
@@ -32,6 +33,7 @@ import type { CanvasTool } from '../../../-utils/layers';
 import { clickTarget } from '../../../-utils/shapes';
 import { CopyDesignContext } from '../components/copy-design';
 import { useComponentDesign } from '../components/design';
+import { ActionLink } from './action-link';
 import { useExpandedPage } from './copies';
 import {
   CanvasLoading,
@@ -53,9 +55,9 @@ import { LinkedWords } from './linked-words';
 import { loaderIcons } from './loader-icons';
 import { RotateHandle } from './rotate-handle';
 import { CanvasScaleContext } from './scale';
-import { scrollToSection } from './section-scroll';
 import { SpacingOverlay } from './spacing-overlay';
 import { TextEditor } from './text-editor';
+import { TextPieces } from './text-pieces';
 import { useCanvasTheme } from './theme';
 import { useTokenViews } from './token-view';
 import { PreviewWindowContext } from './window';
@@ -219,10 +221,6 @@ function CanvasShape({
     nodeVariables(interaction?.node ?? node).length > 0 &&
     (interaction?.node.type === 'component' || list || !insideList);
   const children = model.nodes.filter((item) => item.parentId === node.id);
-  const root = model.nodes.find((item) => item.parentId === null);
-  const sections = model.nodes
-    .filter((item) => item.parentId === root?.id)
-    .map((item) => item.id);
   const following = preview && props.interactive !== false;
   const box = draft?.id === node.id && !draft.creating ? draft.box : null;
   const combined = node.type === 'rectangle' && node.operation !== undefined;
@@ -268,7 +266,8 @@ function CanvasShape({
     (part) => typeof part === 'object' && 'prop' in part,
   );
   const named = drawn?.some(
-    (part) => typeof part === 'object' && viewOf(part) === 'name',
+    (part) =>
+      typeof part === 'object' && !isWordLink(part) && viewOf(part) === 'name',
   );
   // A text whose one value is an image shows it, until its name is asked for.
   const pictured =
@@ -288,6 +287,12 @@ function CanvasShape({
     // published page.
     ...(shown.hidden && { display: 'none' }),
   };
+  const pieces =
+    shown.type === 'rectangle' || shown.type === 'text'
+      ? textPieces(shown.links?.text)
+      : undefined;
+  // Links on words are the element's own; Placeholders only hides values.
+  const ownWords = !placeholders || !drawn?.some(isValueLink);
   // Props always show as props. Linked values are words until their text is
   // selected or one shows its name; the Placeholders view has the element's
   // own words instead.
@@ -295,11 +300,18 @@ function CanvasShape({
     editing &&
     drawn &&
     (node.type === 'text' || node.type === 'rectangle') &&
-    (hasProps || (!placeholders && (chips || named))) ? (
+    (hasProps || (ownWords && (chips || named))) ? (
       <LinkedWords
         node={node}
         drawn={drawn}
         onChange={chips ? props.onChange : undefined}
+      />
+    ) : pieces ? (
+      <TextPieces
+        pieces={pieces}
+        model={model}
+        following={following}
+        onFollow={props.onFollow}
       />
     ) : (
       text
@@ -422,41 +434,15 @@ function CanvasShape({
         </span>
       )}
       {/* Painted beneath children so the deepest action under the pointer wins. */}
-      {following &&
-        shown.action &&
-        (shown.action.type !== 'navigate' ? (
-          <a
-            href={actionHref(shown.action, sectionAnchors(model))}
-            className='absolute inset-0 cursor-pointer'
-            onClick={(event) => {
-              const action = shown.action;
-
-              if (action?.type === 'scrollTo') {
-                // Section links scroll the canvas instead of changing the Studio URL.
-                event.preventDefault();
-                scrollToSection(
-                  event.currentTarget.closest('[data-page-surface]'),
-                  action.nodeId,
-                  sections,
-                );
-              }
-            }}
-            aria-label={node.name ?? (nodeText(shown) || 'Open link')}
-          />
-        ) : (
-          <Button
-            variant='ghost'
-            type='button'
-            className='absolute inset-0 h-full w-full cursor-pointer bg-transparent p-0 hover:bg-transparent'
-            aria-label={node.name ?? 'Open page'}
-            onClick={(event) => {
-              event.stopPropagation();
-              props.onFollow?.(
-                shown.action?.type === 'navigate' ? shown.action.pageId : '',
-              );
-            }}
-          />
-        ))}
+      {following && shown.action && (
+        <ActionLink
+          action={shown.action}
+          model={model}
+          label={actionLabel(shown.action, node, shown)}
+          className='absolute inset-0 h-full w-full cursor-pointer bg-transparent p-0 hover:bg-transparent'
+          onFollow={props.onFollow}
+        />
+      )}
       {/* A combined shape inside another only lends it its outline. */}
       {combined && !part && (
         <svg
@@ -630,6 +616,15 @@ function CanvasShape({
         )}
     </div>
   );
+}
+
+/** What names the action of a whole element. */
+function actionLabel(action: PageAction, node: PageNode, shown: PageNode) {
+  if (action.type === 'navigate') {
+    return node.name ?? 'Open page';
+  }
+
+  return node.name ?? (nodeText(shown) || 'Open link');
 }
 
 /** The background an element has until it is given a fill. */

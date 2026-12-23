@@ -436,6 +436,56 @@ describe('pages drawn with data', () => {
     ]);
   });
 
+  it('keeps links on words beside the values of each row', () => {
+    const pageId = '00000000-0000-4000-8000-0000000000d1';
+    const document = page(
+      {
+        id: 'list',
+        parentId: 'root',
+        type: 'rectangle',
+        text: '',
+        layout: emptyLayout,
+        list: { variable: posts },
+        ...hug,
+      },
+      {
+        ...text('line', 'list', ''),
+        links: {
+          text: [
+            { variable: posts, column: 'title' },
+            ': ',
+            { words: 'read it', action: { type: 'navigate', pageId } },
+            ' or go ',
+            { words: 'up', action: { type: 'scrollTo', nodeId: 'line' } },
+          ],
+        },
+      } as PageNode,
+    );
+    expect(currentPageDocument.safeParse(document).success).toBe(true);
+
+    const drawn = dataPage(
+      document,
+      rows(['One', true], ['Two', true]),
+      undefined,
+      {
+        pages: new Map([[pageId, 'posts']]),
+        variables: new Map([[posts, { collection: 'posts', column: 'title' }]]),
+      },
+    );
+    const lines = drawn.document.nodes.filter((node) => node.type === 'text');
+
+    expect(lines.map((node) => node.text)).toEqual([
+      'One: read it or go up',
+      'Two: read it or go up',
+    ]);
+    expect(lines[1]!.links?.text).toEqual([
+      'Two: ',
+      { words: 'read it', action: { type: 'navigate', pageId, item: 'Two' } },
+      ' or go ',
+      { words: 'up', action: { type: 'scrollTo', nodeId: lines[1]!.id } },
+    ]);
+  });
+
   it('finds links to values a variable does not have', () => {
     const columns = new Map([[posts, new Set(['title', 'new'])]]);
 

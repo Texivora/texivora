@@ -1,8 +1,8 @@
 import {
   type FilledPart,
   isPropLink,
+  isValueLink,
   type PageNode,
-  type PropLink,
   type ValueLink,
 } from '@texivora/kernel';
 import { Badge } from '@texivora/ui/components/badge';
@@ -18,12 +18,14 @@ import { ChevronDown, Trash2, Unlink } from 'lucide-react';
 import { useLinkableVariables } from '../../../-hooks/linkable-variables';
 import {
   editedTemplate,
+  type TemplatePart,
   type WordedNode,
   withTemplate,
 } from '../../../-utils/text-template';
 import { ValueDisplayInput } from '../links/display';
 import { VariablePicker } from '../links/variable-picker';
 import { useLinkedValue } from './data';
+import { LinkToken } from './link-token';
 import { PropToken } from './prop-token';
 import { useTokenViews } from './token-view';
 import { TokenViewControl } from './token-view-control';
@@ -46,7 +48,7 @@ export function LinkedWords({
   const template = editedTemplate(node);
 
   function change(index: number) {
-    return (part: ValueLink | PropLink | string | undefined) =>
+    return (part: TemplatePart | undefined) =>
       onChange?.(
         withTemplate(
           node,
@@ -58,23 +60,49 @@ export function LinkedWords({
   // Parts keep their place while the text is the same.
   return drawn.map((part, index) => {
     const own = template[index];
+    const save = onChange && change(index);
 
     return (
       <span key={index} data-text-part={index}>
-        {typeof part === 'string' ? (
-          part
-        ) : 'prop' in part ? (
-          <PropToken
-            drawn={part}
-            link={isPropLink(own) ? own : undefined}
-            onChange={onChange && change(index)}
-          />
-        ) : (
-          <ValueChip link={part} onChange={onChange && change(index)} />
-        )}
+        <LinkedPart drawn={part} own={own} onChange={save} />
       </span>
     );
   });
+}
+
+function LinkedPart({
+  drawn,
+  own,
+  onChange,
+}: {
+  drawn: FilledPart;
+  /** The text's own piece it is drawn from. */
+  own: TemplatePart | undefined;
+  onChange: ((part: TemplatePart | undefined) => void) | undefined;
+}) {
+  if (typeof drawn === 'string') {
+    return drawn;
+  }
+
+  if ('prop' in drawn) {
+    return (
+      <PropToken
+        drawn={drawn}
+        link={isPropLink(own) ? own : undefined}
+        onChange={onChange}
+      />
+    );
+  }
+
+  if (isValueLink(drawn)) {
+    return <ValueChip link={drawn} onChange={onChange} />;
+  }
+
+  return onChange ? (
+    <LinkToken link={drawn} onChange={onChange} />
+  ) : (
+    <span className='underline'>{drawn.words}</span>
+  );
 }
 
 function ValueChip({

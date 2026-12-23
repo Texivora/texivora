@@ -19,6 +19,7 @@ import {
   iconKey,
   itemPageAddress,
   missingTokens,
+  nodeActions,
   type PageDocument,
   PlatformError,
   PublishConflictError,
@@ -331,10 +332,11 @@ const makeSites = Effect.gen(function* () {
     );
     const ids = new Set(pages.map((page) => page.id));
     const deadLink = documents.some((document) =>
-      document.nodes.some(
-        (node) =>
-          node.action?.type === 'navigate' && !ids.has(node.action.pageId),
-      ),
+      document.nodes
+        .flatMap(nodeActions)
+        .some(
+          (action) => action.type === 'navigate' && !ids.has(action.pageId),
+        ),
     );
 
     if (deadLink) {

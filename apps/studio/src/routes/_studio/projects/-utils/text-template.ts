@@ -2,17 +2,19 @@ import {
   type ComponentProp,
   componentKey,
   isPropLink,
+  isWordLink,
   type PageNode,
   type PropLink,
   type TextTemplate,
   type ValueLink,
+  type WordLink,
 } from '@texivora/kernel';
 
 /** The most words and values one text holds. */
 export const templateParts = 40;
 
-/** Words, one linked value or one prop of a text. */
-export type TemplatePart = string | ValueLink | PropLink;
+/** Words, a link, one linked value or one prop of a text. */
+export type TemplatePart = string | WordLink | ValueLink | PropLink;
 
 /** An element whose words can link values. */
 export type WordedNode = Extract<PageNode, { type: 'text' | 'rectangle' }>;
@@ -24,14 +26,26 @@ export type TemplateCaret = {
   after: TemplatePart[];
 };
 
-/** Joins neighbouring words and drops empty ones, as a template is stored. */
+function sameAction(left: WordLink, right: WordLink) {
+  return JSON.stringify(left.action) === JSON.stringify(right.action);
+}
+
+/**
+ * Joins neighbouring words, and links that lead to the same place, and drops
+ * empty ones, as a template is stored.
+ */
 export function tidyTemplate(parts: TemplatePart[]) {
   const tidy: TemplatePart[] = [];
 
   for (const part of parts) {
     const last = tidy.at(-1);
 
-    if (part === '') {
+    if (part === '' || (isWordLink(part) && part.words === '')) {
+      continue;
+    }
+
+    if (isWordLink(part) && isWordLink(last) && sameAction(part, last)) {
+      tidy[tidy.length - 1] = { ...last, words: `${last.words}${part.words}` };
       continue;
     }
 
@@ -80,31 +94,49 @@ export function insertValue(
     : withTemplate(node, parts);
 }
 
+/** A piece no longer than one may be. */
+function shortened(part: TemplatePart): TemplatePart {
+  if (typeof part === 'string') {
+    return part.slice(0, 2000);
+  }
+
+  return isWordLink(part)
+    ? { ...part, words: part.words.slice(0, 2000) }
+    : part;
+}
+
+/** Whether a text shows values or props, not only words and links. */
+export function showsValues(parts: readonly TemplatePart[]) {
+  return parts.some((part) => typeof part !== 'string' && !isWordLink(part));
+}
+
 /**
  * A text's next content. While it links a value it is a template, and its own
  * words stay as they are for Placeholders; with no value left, its words are
- * its own again.
+ * its own again. Links on its words are part of the template too.
  */
 export function withTemplate<Node extends WordedNode>(
   node: Node,
   parts: TemplatePart[],
 ): Node {
-  const tidy = tidyTemplate(parts).map((part) =>
-    typeof part === 'string' ? part.slice(0, 2000) : part,
-  );
+  const tidy = tidyTemplate(parts).map(shortened);
   const { links: current, ...rest } = node;
   const { text: _, ...links } = current ?? {};
+  const words = showsValues(tidy)
+    ? node.text
+    : templateSource(tidy, []).slice(0, 2000);
 
   if (tidy.some((part) => typeof part !== 'string')) {
     return {
       ...node,
+      text: words,
       links: { ...links, text: tidy as TextTemplate },
     };
   }
 
   return {
     ...rest,
-    text: tidy.join('').slice(0, 2000),
+    text: words,
     ...(Object.keys(links).length > 0 && { links }),
   } as Node;
 }
@@ -117,32 +149,121 @@ export function unlinkTemplate<Node extends WordedNode>(
   return withTemplate(
     node,
     editedTemplate(node).map((part) =>
-      typeof part === 'string' ? part : (words(part) ?? ''),
+      typeof part === 'string' || isWordLink(part) ? part : (words(part) ?? ''),
     ),
   );
 }
 
+/** A piece as typed: words, or a prop as `{Name}`. */
+function partSource(part: TemplatePart, props: readonly ComponentProp[]) {
+  if (typeof part === 'string') {
+    return part;
+  }
+
+  if (isWordLink(part)) {
+    return part.words;
+  }
+
+  return isPropLink(part)
+    ? `{${props.find((prop) => prop.id === part.prop)?.name ?? 'Missing prop'}}`
+    : '';
+}
+
 /** A text as typed: its words, with each prop as `{Name}`. */
 export function templateSource(
-  parts: TemplatePart[],
+  parts: readonly TemplatePart[],
   props: readonly ComponentProp[],
 ) {
-  return parts
-    .map((part) =>
-      typeof part === 'string'
-        ? part
-        : isPropLink(part)
-          ? `{${props.find((prop) => prop.id === part.prop)?.name ?? 'Missing prop'}}`
-          : '',
-    )
-    .join('');
+  return parts.map((part) => partSource(part, props)).join('');
+}
+
+/** How many characters two texts share at their start. */
+function sharedStart(left: string, right: string) {
+  let length = 0;
+
+  while (length < left.length && left[length] === right[length]) {
+    length += 1;
+  }
+
+  return length;
+}
+
+function reversed(text: string) {
+  return text.split('').reverse().join('');
+}
+
+/**
+ * Which part of a text changed, and what was typed there. Repeated letters
+ * can make that ambiguous, as when deleting `the ` from `the then`, so an
+ * edit that ends at the caret is chosen over others as short.
+ */
+function changedPart(source: string, words: string, caret: number) {
+  const shared = sharedStart(reversed(source), reversed(words));
+  const [atCaret, shortest] = [
+    Math.min(shared, words.length - caret),
+    shared,
+  ].map((kept) => {
+    const end = source.length - kept;
+    const next = words.slice(0, words.length - kept);
+    const start = sharedStart(source.slice(0, end), next);
+
+    return { start, end, typed: next.slice(start) };
+  });
+
+  return atCaret!.typed.length <= shortest!.typed.length ? atCaret! : shortest!;
+}
+
+/**
+ * A text retyped as `words`, with the caret where the typing left it. Links
+ * stay on the words that did not change, and a change inside a link stays
+ * inside it.
+ */
+export function retypeTemplate(
+  parts: readonly TemplatePart[],
+  words: string,
+  caret: number,
+  props: readonly ComponentProp[],
+): TemplatePart[] {
+  const { start, end, typed } = changedPart(
+    templateSource(parts, props),
+    words,
+    caret,
+  );
+  const before: TemplatePart[] = [];
+  const after: TemplatePart[] = [];
+  let middle: TemplatePart = typed;
+  let from = 0;
+
+  for (const part of parts) {
+    const text = partSource(part, props);
+    const head = text.slice(0, Math.max(0, start - from));
+    const tail = text.slice(Math.max(0, end - from));
+
+    if (isWordLink(part)) {
+      before.push({ ...part, words: head });
+      after.push({ ...part, words: tail });
+
+      if (head && tail) {
+        middle = { ...part, words: typed };
+      }
+    } else {
+      before.push(head);
+      after.push(tail);
+    }
+
+    from += text.length;
+  }
+
+  return tidyTemplate([...before, middle, ...after]).flatMap((part) =>
+    typeof part === 'string' ? readProps(part, props, parts) : [part],
+  );
 }
 
 /** Words with each `{Name}` of a prop that can be text as that prop. */
 export function readProps(
   words: string,
   props: readonly ComponentProp[],
-  previous: TemplatePart[] = [],
+  previous: readonly TemplatePart[] = [],
 ): TemplatePart[] {
   const known = previous.filter(isPropLink);
 

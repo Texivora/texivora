@@ -487,6 +487,11 @@ export function useCanvasEditing() {
   return use(CanvasDataContext).editing;
 }
 
+/** The page the canvas draws, for links to its sections. */
+export function useCanvasPage() {
+  return use(CanvasDataContext).document;
+}
+
 /** Whether the canvas shows elements' own content instead of their data. */
 export function usePlaceholders() {
   return use(CanvasDataContext).placeholders;

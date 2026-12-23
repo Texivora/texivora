@@ -1,13 +1,8 @@
-import { useQuery } from '@tanstack/react-query';
-import { useParams } from '@tanstack/react-router';
 import {
-  actionLink,
   colorValue,
-  linkAction,
   type PageDocument,
   type PageNode,
   pageAppearance,
-  pageRoleOf,
   radiusValue,
   typography,
 } from '@texivora/kernel';
@@ -48,9 +43,7 @@ import {
   AlignVerticalJustifyEnd,
   AlignVerticalJustifyStart,
 } from 'lucide-react';
-import { useState } from 'react';
 import { inputNumber } from '../../-utils/number-input';
-import { pagesQueryOptions } from '../../-utils/pages';
 import {
   changeTypography,
   detachTokens,
@@ -64,6 +57,7 @@ import {
 } from './inspector-row';
 import { InspectorSection, InspectorSectionTitle } from './inspector-section';
 import { InspectorSelectTrigger } from './inspector-select-trigger';
+import { ActionInput } from './links/action-input';
 import { NumberInput } from './number-input';
 import { OverrideMarker } from './override-marker';
 import { TokenField } from './token-field';
@@ -83,18 +77,6 @@ export function AppearanceInspector({
   document: PageDocument;
   onChange: (node: PageNode) => void;
 }) {
-  const { projectId, partId } = useParams({ strict: false });
-  const pages = useQuery({
-    ...pagesQueryOptions(projectId ?? '', partId ?? ''),
-    enabled: !!projectId && !!partId,
-  });
-  // Nobody goes to a Not found or Error page on purpose.
-  const linkable = pages.data?.filter((page) => !pageRoleOf(page.slug));
-  const [actionType, setActionType] = useState(
-    node.action?.type === 'navigate' ? 'page' : node.action ? 'url' : 'none',
-  );
-  const [error, setError] = useState('');
-
   const { theme, saved, scheme } = useCanvasTheme();
   const combined = node.type === 'rectangle' && node.operation !== undefined;
   // A bound color shows the value of the scheme the canvases show.
@@ -618,93 +600,11 @@ export function AppearanceInspector({
       {node.parentId !== null && (
         <InspectorSection aria-label='Actions'>
           <InspectorSectionTitle>On click</InspectorSectionTitle>
-          <InspectorRow>
-            <InspectorRowLabel>Action</InspectorRowLabel>
-            <InspectorRowControl>
-              <Select
-                value={actionType}
-                onValueChange={(value) => {
-                  if (value === 'none' || value === 'url' || value === 'page') {
-                    setActionType(value);
-                    setError('');
-                    onChange({ ...node, action: undefined });
-                  }
-                }}
-              >
-                <InspectorSelectTrigger aria-label='Click action'>
-                  <SelectValue />
-                </InspectorSelectTrigger>
-                <SelectContent className='z-100'>
-                  <SelectItem value='none'>No action</SelectItem>
-                  <SelectItem value='url'>Open link</SelectItem>
-                  <SelectItem value='page'>Go to page</SelectItem>
-                </SelectContent>
-              </Select>
-            </InspectorRowControl>
-          </InspectorRow>
-          {actionType === 'url' && (
-            <div className='space-y-1 pt-1'>
-              <Input
-                key={`${node.id}-url`}
-                aria-label='Link URL'
-                placeholder='https://example.com'
-                className='h-8 text-xs'
-                defaultValue={
-                  node.action && node.action.type !== 'navigate'
-                    ? actionLink(node.action, document)
-                    : ''
-                }
-                onBlur={(event) => {
-                  const action = linkAction(event.target.value, document.nodes);
-
-                  if (action) {
-                    setError('');
-                    onChange({ ...node, action });
-                  } else {
-                    setError(
-                      event.target.value.trim().startsWith('#')
-                        ? 'No layer has that name.'
-                        : 'Use a valid website, email, telephone or section link.',
-                    );
-                  }
-                }}
-              />
-              <p className='text-xs text-muted-foreground'>
-                Use #name to scroll to the layer with that name.
-              </p>
-            </div>
-          )}
-          {actionType === 'page' && (
-            <InspectorRow>
-              <InspectorRowLabel>Page</InspectorRowLabel>
-              <InspectorRowControl>
-                <Select
-                  value={
-                    node.action?.type === 'navigate' ? node.action.pageId : ''
-                  }
-                  onValueChange={(pageId) =>
-                    onChange({ ...node, action: { type: 'navigate', pageId } })
-                  }
-                >
-                  <InspectorSelectTrigger aria-label='Destination page'>
-                    <SelectValue placeholder='Choose a page' />
-                  </InspectorSelectTrigger>
-                  <SelectContent className='z-100'>
-                    {linkable?.map((page) => (
-                      <SelectItem key={page.id} value={page.id}>
-                        {page.name}
-                      </SelectItem>
-                    ))}
-                  </SelectContent>
-                </Select>
-              </InspectorRowControl>
-            </InspectorRow>
-          )}
-          {error && (
-            <p role='alert' className='text-xs text-destructive'>
-              {error}
-            </p>
-          )}
+          <ActionInput
+            action={node.action}
+            document={document}
+            onChange={(action) => onChange({ ...node, action })}
+          />
         </InspectorSection>
       )}
     </>

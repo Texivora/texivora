@@ -153,6 +153,46 @@ describe('copying an app', () => {
     });
   });
 
+  it('points links on words at the copies, and keeps the words of others', () => {
+    const copyId = '00000000-0000-4000-8000-00000000000b';
+    const document = desktopPage();
+    const title = document.nodes.find((node) => node.id === 'title')!;
+    const outside = '00000000-0000-4000-8000-0000000000ff';
+    Object.assign(title, {
+      action: undefined,
+      links: {
+        text: [
+          'See ',
+          { words: 'about', action: { type: 'navigate', pageId: aboutId } },
+          ' and ',
+          { words: 'more', action: { type: 'navigate', pageId: outside } },
+        ],
+      },
+    });
+    const [home] = copyAppPages(
+      [{ id: homeId, document }],
+      'web',
+      'mobile',
+      new Map([[aboutId, copyId]]),
+    );
+
+    expect(
+      home!.document.nodes.find((node) => node.id === 'title'),
+    ).toMatchObject({
+      links: {
+        text: [
+          'See ',
+          { words: 'about', action: { type: 'navigate', pageId: copyId } },
+          ' and more',
+        ],
+      },
+    });
+    expect(home!.notes).toContainEqual({
+      nodeId: 'title',
+      kind: 'droppedLink',
+    });
+  });
+
   it('copies pages into a phone frame and points links at the copies', () => {
     const copyIds = new Map([
       [homeId, '00000000-0000-4000-8000-00000000000a'],

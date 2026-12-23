@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { pageAction } from './page-actions';
 import { variableId } from './variables';
 
 /**
@@ -43,15 +44,21 @@ export const propLink = z
   .object({ prop: propId, display: valueDisplay.optional() })
   .strict();
 
-/** Text of an element's own words, linked values and props, in order. */
+/** Words of a text that open something when pressed. */
+export const wordLink = z
+  .object({ words: z.string().min(1).max(2000), action: pageAction })
+  .strict();
+
+/** Text of an element's own words, links, linked values and props, in order. */
 export const textTemplate = z
-  .array(z.union([z.string().min(1).max(2000), valueLink, propLink]))
+  .array(z.union([z.string().min(1).max(2000), valueLink, propLink, wordLink]))
   .min(1)
   .max(40);
 
 export type ValueDisplay = z.infer<typeof valueDisplay>;
 export type ValueLink = z.infer<typeof valueLink>;
 export type PropLink = z.infer<typeof propLink>;
+export type WordLink = z.infer<typeof wordLink>;
 export type TextTemplate = z.infer<typeof textTemplate>;
 
 /** Whether a piece of a text is a prop, not words or a linked value. */
@@ -59,6 +66,50 @@ export function isPropLink(
   part: TextTemplate[number] | undefined,
 ): part is PropLink {
   return typeof part === 'object' && 'prop' in part;
+}
+
+/** Whether a piece of a text is words that open something. */
+export function isWordLink(part: unknown): part is WordLink {
+  return typeof part === 'object' && part !== null && 'words' in part;
+}
+
+/** Whether a piece of a text is a value from a variable. */
+export function isValueLink(part: unknown): part is ValueLink {
+  return typeof part === 'object' && part !== null && 'variable' in part;
+}
+
+/** Joins neighbouring words and drops empty ones. */
+export function joinedWords<Part extends object>(parts: (string | Part)[]) {
+  const joined: (string | Part)[] = [];
+
+  for (const part of parts) {
+    const last = joined.at(-1);
+
+    if (typeof part === 'string' && typeof last === 'string') {
+      joined[joined.length - 1] = `${last}${part}`;
+    } else if (part !== '') {
+      joined.push(part);
+    }
+  }
+
+  return joined;
+}
+
+/**
+ * A text's words and links, when that is all it holds: a text without data,
+ * or one whose values are already in place. Undefined for other texts and
+ * those of only words.
+ */
+export function textPieces(
+  template: TextTemplate | undefined,
+): (string | WordLink)[] | undefined {
+  const pieces = template?.flatMap((part) =>
+    typeof part === 'string' || isWordLink(part) ? [part] : [],
+  );
+
+  return pieces?.length === template?.length && pieces?.some(isWordLink)
+    ? pieces
+    : undefined;
 }
 
 /** The variables an element's links name, in order, each once. */
@@ -69,9 +120,7 @@ export function linkedVariables(links: {
   action?: ValueLink | undefined;
 }) {
   const values = [
-    ...(links.text ?? []).flatMap((part) =>
-      typeof part === 'string' || isPropLink(part) ? [] : [part],
-    ),
+    ...(links.text ?? []).filter(isValueLink),
     links.image,
     links.alt,
     links.action,
@@ -88,6 +137,12 @@ export function templateText(
   show: (value: ValueLink | PropLink) => string,
 ) {
   return template
-    .map((part) => (typeof part === 'string' ? part : show(part)))
+    .map((part) => {
+      if (typeof part === 'string') {
+        return part;
+      }
+
+      return isWordLink(part) ? part.words : show(part);
+    })
     .join('');
 }

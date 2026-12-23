@@ -1,5 +1,12 @@
 import { linkedNode, type ReadLink } from './linked-nodes';
-import { isPropLink, type ValueLink } from './page-links';
+import { mapActions } from './node-actions';
+import {
+  isValueLink,
+  type TextTemplate,
+  textPieces,
+  type ValueLink,
+  type WordLink,
+} from './page-links';
 import {
   type ActiveState,
   type ResolvedStates,
@@ -68,9 +75,7 @@ function nodeLinks(node: PageNode): Pick<ValueLink, 'variable' | 'column'>[] {
   const links = 'links' in node ? node.links : {};
   const text = links && 'text' in links ? (links.text ?? []) : [];
   const values = [
-    ...text.flatMap((part) =>
-      typeof part === 'string' || isPropLink(part) ? [] : [part],
-    ),
+    ...text.filter(isValueLink),
     links && 'image' in links ? links.image : undefined,
     links && 'alt' in links ? links.alt : undefined,
     node.type === 'rectangle' ? node.links?.action : undefined,
@@ -160,7 +165,7 @@ export function dataPage(
   // Where a link into a list leads from outside it: the first row.
   const first = new Map<string, string>();
   const drawnIds = new Set<string>();
-  const jumps: { index: number; target: string; scoped: string }[] = [];
+  const scopesOf: Drawn['scopes'][] = [];
   let tooLarge = false;
 
   function reader(rows: Drawn['rows']): ReadLink {
@@ -305,21 +310,27 @@ export function dataPage(
       showIn: _,
       states: __,
       filled: ___,
-      links: ____,
+      links,
       ...shown
     } = linkedNode(node, read) as PageNode & {
       filled?: unknown;
-      links?: unknown;
+      links?: { text?: TextTemplate };
     };
+    // Only links on words are left to draw; the rest is in place.
+    const pieces = textPieces(links?.text);
 
-    if (shown.action?.type === 'scrollTo') {
-      const target = shown.action.nodeId;
+    scopesOf.push(drawn.scopes);
 
-      jumps.push({
-        index: nodes.length,
-        target,
-        scoped: scopedId(target, drawn.scopes),
-      });
+    /** Words that lead to an item's page, with the item they are shown for. */
+    function itemLink(piece: string | WordLink) {
+      if (typeof piece === 'string' || piece.action.type !== 'navigate') {
+        return piece;
+      }
+
+      const collection = itemLinks?.pages.get(piece.action.pageId);
+      const item = collection && shownItem(node, collection, drawn.rows);
+
+      return item ? { ...piece, action: { ...piece.action, item } } : piece;
     }
 
     const list = repeatedVariable(node);
@@ -351,6 +362,7 @@ export function dataPage(
 
     nodes.push({
       ...shown,
+      ...(pieces && { links: { text: pieces.map(itemLink) } }),
       id,
       parentId: node.parentId && scopedId(node.parentId, drawn.scopes),
     } as PageNode);
@@ -383,19 +395,22 @@ export function dataPage(
     draw(root, { rows: {}, scopes: [], states });
   }
 
-  for (const { index, target, scoped } of jumps) {
-    const nodeId = drawnIds.has(scoped) ? scoped : first.get(target);
+  // A link to a section leads to the one drawn beside it, in the same row.
+  const linked = nodes.map((node, index) =>
+    mapActions(node, (action) => {
+      if (action.type !== 'scrollTo') {
+        return action;
+      }
 
-    if (nodeId) {
-      nodes[index] = {
-        ...nodes[index]!,
-        action: { type: 'scrollTo', nodeId },
-      };
-    }
-  }
+      const scoped = scopedId(action.nodeId, scopesOf[index]!);
+      const nodeId = drawnIds.has(scoped) ? scoped : first.get(action.nodeId);
+
+      return nodeId ? { ...action, nodeId } : action;
+    }),
+  );
 
   return {
-    document: { ...document, nodes },
+    document: { ...document, nodes: linked },
     states: { active, fallback: states.fallback },
     missing: states.fallback === 'notFound',
     tooLarge,
