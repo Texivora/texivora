@@ -14,6 +14,9 @@ const saveInput = projectInput.extend({
     .max(Number.MAX_SAFE_INTEGER - 1),
   theme: projectTheme,
 });
+const websiteInput = projectInput.extend({
+  address: z.string().trim().min(1).max(2048),
+});
 
 export const themes = {
   get: define
@@ -37,5 +40,11 @@ export const themes = {
 
         return { ...saved, autoPublish };
       }),
+    ),
+  readWebsite: define
+    .member('project_theme.read_website')
+    .input(websiteInput)
+    .run(({ projectId, address }) =>
+      Themes.use((service) => service.readWebsite(projectId, address)),
     ),
 };

@@ -14,7 +14,7 @@ import {
 } from '@texivora/kernel';
 import { and, eq } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
-import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
+import { afterAll, beforeAll, expect, it, vi } from 'vite-plus/test';
 import {
   createManagement,
   createPages,
@@ -155,6 +155,63 @@ it('saves new revisions for owners only, refusing stale and invalid ones', async
         ),
       ),
   ).toEqual([{ executionId }]);
+});
+
+it('reads a website for designers only, up to a limit, and records it', async () => {
+  const { owner, client, project, ownerId } = await fixture();
+  const send = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async (address) =>
+      String(address).includes('dns-query')
+        ? Response.json({ Answer: [{ type: 1, data: '93.184.215.14' }] })
+        : new Response('<style>body { background: #fffaf0 }</style><p>Hi</p>', {
+            headers: { 'content-type': 'text/html' },
+          }),
+    );
+
+  try {
+    await expect(
+      client.readWebsite(project.id, 'acme.com'),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+    await expect(
+      owner.readWebsite(project.id, 'localhost'),
+    ).rejects.toMatchObject({ details: { reason: 'address' } });
+    expect(send).not.toHaveBeenCalled();
+
+    expect(await owner.readWebsite(project.id, 'acme.com')).toMatchObject({
+      site: 'acme.com',
+      theme: { colors: [{ role: 'background', light: '#fffaf0' }, {}] },
+    });
+    const read = and(
+      eq(auditEvents.applicationId, project.id),
+      eq(auditEvents.operation, 'project_theme.website_read'),
+    );
+    const [event] = await db.select().from(auditEvents).where(read);
+    expect(event).toMatchObject({ actorId: ownerId });
+
+    // Another workspace of the same owner has the same limit.
+    for (let index = 1; index < 30; index += 1) {
+      await db
+        .insert(auditEvents)
+        .values({ ...event!, id: crypto.randomUUID() });
+    }
+
+    const other = await createManagement(db, ownerId).saveWorkspace({
+      name: 'Other',
+    });
+    const second = await createProjects(db, ownerId).createProject(other.id, {
+      name: 'Second',
+      description: '',
+      start: 'web-app-with-backend',
+    });
+    send.mockClear();
+    await expect(
+      owner.readWebsite(second.id, 'acme.com'),
+    ).rejects.toMatchObject({ details: { reason: 'limit' } });
+    expect(send).not.toHaveBeenCalled();
+  } finally {
+    send.mockRestore();
+  }
 });
 
 it('refuses to delete a token a saved page uses, and deletes unused ones', async () => {

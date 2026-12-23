@@ -136,6 +136,12 @@ Containers no longer repeat their contents. Page document version 14 drops those
 
 A copy inside a main design can be filled too, so lists can hold lists. Both read their whole variable: a list of only the current item's tags needs queries that take values from the row around them, which they cannot do yet.
 
+## 2026-12-23 — A website's theme is read from what its page draws
+
+Importing a theme from a website works out how the page's own elements are drawn from its HTML and CSS, instead of only collecting the values its stylesheets name. Many sites name hundreds of values, and the names seldom say which one is the background or the main button. A real browser would be more exact, but it would run other people's scripts and add a service to pay for. Sites that add their styles with script therefore give little, and the import says so.
+
+The server does the download, so it only asks for public https addresses and looks each name up first through Cloudflare's public DNS. The address itself is not stored: the audit event says that a website was read, not which one.
+
 ## 2026-12-20 — Complete static sites come next, and icon packs are the first plugins
 
 Building and hosting a complete static site comes before other builder work. The [static site essentials plan](../plans/static-site-essentials.md) lists what is missing and adds theme import, sticky elements and icons.

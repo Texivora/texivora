@@ -338,6 +338,8 @@ const memberCalls = {
         expectedRevision: 1,
         theme: starterTheme(),
       }),
+    readWebsite: () =>
+      operations.themes.readWebsite({ projectId: id, address: 'acme.com' }),
   },
   variables: {
     get: () => operations.variables.get({ projectId: id }),

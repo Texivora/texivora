@@ -23,11 +23,13 @@
     "@texivora/notes-plugin": "workspace:*",
     "@texivora/page-renderer": "workspace:*",
     "@texivora/queries": "workspace:*",
+    "@texivora/theme-import": "workspace:*",
     "better-auth": "^1.7.29",
     "drizzle-orm": "^0.45.4",
     "effect": "^4.2.0",
     "fflate": "^0.8.3",
     "image-size": "^2.3.0",
+    "ipaddr.js": "^2.5.0",
     "zod": "^4.6.7"
   },
   "devDependencies": {

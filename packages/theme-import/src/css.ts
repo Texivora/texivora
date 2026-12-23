@@ -1,17 +1,11 @@
-import {
-  type Atrule,
-  type CssNode,
-  generate,
-  parse,
-  type Rule,
-  walk,
-} from 'css-tree';
+import type { Atrule, CssNode, Rule } from 'css-tree';
 import { readTextDetails, themeCollection } from './collection';
+import { generate, parse, walk } from './css-tree';
 import { slug } from './names';
 import type { ImportedTheme } from './types';
 
 type Scope = 'base' | 'light' | 'dark';
-type Variables = Map<string, string>;
+export type Variables = Map<string, string>;
 
 /** At-rules that keep applying what is inside them. */
 const passing = new Set(['layer', 'supports', 'theme']);
@@ -150,7 +144,7 @@ function closing(text: string, start: number) {
  * Fills in the variables of values, for one version of the theme. A variable
  * that is missing or refers to itself gives undefined.
  */
-function resolver(variables: Variables, scheme: 'light' | 'dark') {
+export function resolver(variables: Variables, scheme: 'light' | 'dark') {
   // Each variable is worked out once, however often a file refers to it.
   const known = new Map<string, string | undefined>();
 
@@ -229,8 +223,11 @@ function repeats(name: string, value: string, variables: Variables) {
  * Reads the custom properties a stylesheet sets on the whole page, with those
  * of its dark version. The stylesheet is only ever read as text.
  */
-export function readCss(css: string): ImportedTheme {
-  const { theme, addColor, addLength, addFont } = themeCollection();
+export function readCss(
+  css: string,
+  collection = themeCollection(),
+): ImportedTheme {
+  const { theme, addColor, addLength, addFont } = collection;
   const found = readVariables(css);
   const light = new Map([...found.base, ...found.light]);
   const dark = new Map([...found.base, ...found.dark]);
@@ -244,6 +241,8 @@ export function readCss(css: string): ImportedTheme {
     // Tailwind clears its own values this way.
     if (
       value === 'initial' ||
+      // Tailwind's own workings.
+      name.startsWith('--tw-') ||
       name.includes('*') ||
       repeats(name, value, light)
     ) {

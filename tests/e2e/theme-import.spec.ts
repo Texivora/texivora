@@ -52,6 +52,17 @@ test('a stylesheet becomes a theme draft, and an export brings it back', async (
   await chooseFile(page, 'broken.json', '{');
   await expect(page.getByText('This file is not valid JSON.')).toBeVisible();
 
+  // Only public websites are read.
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await page.getByRole('menuitem', { name: 'From a website' }).click();
+  const website = page.getByRole('dialog', { name: 'Import from a website' });
+  await website.getByLabel('Website address').fill('localhost');
+  await website.getByRole('button', { name: 'Read website' }).click();
+  await expect(
+    website.getByText('Enter the address of a public website'),
+  ).toBeVisible();
+  await website.getByRole('button', { name: 'Cancel' }).click();
+
   // Values arrive in the right roles, and a choice can be changed.
   await chooseFile(page, 'theme.css', stylesheet);
   await expect(

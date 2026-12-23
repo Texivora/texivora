@@ -148,6 +148,7 @@ export {
   ThemeTokenMissingError,
   VariableQueryError,
   VariablesConflictError,
+  WebsiteThemeError,
 } from './errors';
 export {
   changedFields,

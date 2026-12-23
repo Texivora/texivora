@@ -19,7 +19,7 @@ This is the current milestone. Make it possible to build, publish and host a com
 2. Build dynamic components from canvas designs, with named placeholders, configurable queries and field mapping. In progress.
 3. Publish real collection data: a page for each item, loading on request, and Not found and Error pages.
 4. Sticky elements that stay in view while the rest of the page scrolls.
-5. Theme import from a file and from a website address.
+5. Theme import from a file and from a website address. Done.
 6. Icon packs, as the first installable plugins.
 7. Links inside text and hover designs.
 8. Custom domains.

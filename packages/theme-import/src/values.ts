@@ -83,6 +83,10 @@ export function readFont(value: string) {
   const [first = '', ...others] = value
     .split(',')
     .map((family) => family.trim().replace(/^["']|["']$/g, ''))
+    // Next.js gives the fonts it serves names such as `__Inter_f367f3`.
+    .map((family) =>
+      family.replace(/^__(.+)_[\da-f]{6}$/, '$1').replaceAll('_', ' '),
+    )
     .filter(Boolean);
   const known = pageFontFamily.options.find(
     (family) => family.toLowerCase() === first.toLowerCase(),
