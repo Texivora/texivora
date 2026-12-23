@@ -31,19 +31,19 @@ export function FieldReleases({
   field: CollectionField;
 }) {
   const { projectId } = projectRoute.useParams();
-  const { data, isError } = useQuery(
+  const { data, isError, isFetching } = useQuery(
     releasesUsingFieldQueryOptions(projectId, collectionId, field.id),
   );
-
   const list = useRef<HTMLDivElement>(null);
-  const settled = data !== undefined || isError;
+  // An earlier list may miss a release that went live since.
+  const releases = isFetching || isError ? undefined : data;
 
   // The fields scroll, and what erasing does must be seen before it is done.
   useEffect(() => {
-    if (settled) {
+    if (!isFetching) {
       list.current?.scrollIntoView({ block: 'nearest' });
     }
-  }, [settled]);
+  }, [isFetching]);
 
   return (
     <div
@@ -51,20 +51,20 @@ export function FieldReleases({
       role='status'
       className='mt-1.5 space-y-1 border-t pt-2 pb-1 text-muted-foreground'
     >
-      {!settled && (
+      {isFetching && (
         <p className='flex items-center gap-2'>
           <Spinner />
           Looking for releases that use it…
         </p>
       )}
-      {isError && <p>Couldn’t check which releases use it.</p>}
-      {data && data.apps.length > 0 && (
+      {isError && !isFetching && <p>Couldn’t check which releases use it.</p>}
+      {releases && releases.apps.length > 0 && (
         <>
           <p className='text-foreground'>
             These releases use {field.name} and will read it as empty:
           </p>
           <ul className='space-y-0.5'>
-            {data.apps.map(({ partId, name, live, older }) => (
+            {releases.apps.map(({ partId, name, live, older }) => (
               <li key={partId}>
                 {name}: release {releaseNumbers(live, older)}
               </li>
@@ -72,14 +72,14 @@ export function FieldReleases({
           </ul>
         </>
       )}
-      {data && data.apps.length === 0 && data.unchecked === 0 && (
+      {releases && releases.apps.length === 0 && releases.unchecked === 0 && (
         <p>No release uses it.</p>
       )}
-      {data && data.unchecked > 0 && (
+      {releases && releases.unchecked > 0 && (
         <p>
-          {data.unchecked === 1
+          {releases.unchecked === 1
             ? '1 other release couldn’t be checked.'
-            : `${data.unchecked} other releases couldn’t be checked.`}
+            : `${releases.unchecked} other releases couldn’t be checked.`}
         </p>
       )}
     </div>

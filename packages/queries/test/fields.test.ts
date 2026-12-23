@@ -20,6 +20,13 @@ it('tells which queries need a field for what is shown', () => {
     ['SELECT title FROM posts WHERE price > 5', ids.title],
     ['SELECT title, price FROM posts ORDER BY 2', ids.title],
     ['SELECT DISTINCT title, price FROM posts', ids.title],
+    // The highest price chooses whose title it is.
+    ['SELECT title, MAX(price) AS highest FROM posts', ids.title],
+    ['SELECT t.price FROM (SELECT * FROM posts) AS t', ids.price],
+    [
+      'SELECT t.title FROM (SELECT * FROM posts ORDER BY price LIMIT 3) AS t',
+      ids.title,
+    ],
     [
       'SELECT title FROM posts WHERE id IN (SELECT id FROM posts WHERE price > 5)',
       ids.title,
@@ -29,5 +36,8 @@ it('tells which queries need a field for what is shown', () => {
   }
 
   expect(needsPrice('SELECT * FROM posts', ids.title)).toBe(false);
+  expect(
+    needsPrice('SELECT t.title FROM (SELECT * FROM posts) AS t', ids.title),
+  ).toBe(false);
   expect(needsPrice('SELECT title, price FROM posts ORDER BY 1')).toBe(false);
 });

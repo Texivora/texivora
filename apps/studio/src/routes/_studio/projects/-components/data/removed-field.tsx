@@ -42,7 +42,7 @@ export function RemovedField({
   const [asked, setAsked] = useState(false);
   const confirming = asked && !erased && !editing;
   // Erasing waits until the releases it affects are listed.
-  const { isLoading: checking } = useQuery({
+  const { isFetching: checking } = useQuery({
     ...releasesUsingFieldQueryOptions(projectId, collection.id, field.id),
     enabled: confirming,
   });

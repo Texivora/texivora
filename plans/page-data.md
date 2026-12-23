@@ -346,6 +346,6 @@ Steps 1 to 5 are done. Step 4 chose `node-sql-parser` and dagre; see the [decisi
 
 Step 6 is done. States are automatic and chosen from the action bar, and variables have a `required` setting that the Not found state reads (`requiredVariable` in `packages/kernel/src/page-states.ts`).
 
-Step 7 is partly done. Variables, links, states and lists whose inputs are known ahead are rendered at publish from published live items, and rendered again in place when those change. A release keeps its source privately, restoring a release renders it again with current data, and restoring is refused when a collection it reads is gone. The sites Worker is deployed by CI.
+Step 7 is done. Variables, links, states and lists whose inputs are known ahead are rendered at publish from published live items, and rendered again in place when those change. A release keeps its source privately, restoring a release renders it again with current data, and restoring is refused when a collection it reads is gone. The sites Worker is deployed by CI.
 
-What is left of steps 6 and 7 is step 3 of the [static site essentials plan](static-site-essentials.md). Pages made for each item, with the item in their path, and each app's Not found and Error pages are done; so are loading on each request and the warning before erasing a field that a release uses. Step 8's browser journey is that plan's **Done when**.
+The last parts of steps 6 and 7 were step 3 of the [static site essentials plan](static-site-essentials.md): pages made for each item, with the item in their path, each app's Not found and Error pages, loading on each request and the warning before erasing a field that a release uses. Step 8's browser journey is that plan's **Done when**.

@@ -411,6 +411,23 @@ describe('published pages with live data', () => {
     // Its query reads every field, but its pages show no photo.
     expect(await using(photoField)).toEqual({ apps: [], unchecked: 0 });
 
+    // Someone from another workspace learns nothing about them.
+    const outsider = await fixture();
+    await expect(
+      outsider.sites.releasesUsingField(
+        site.project.id,
+        site.posts.id,
+        titleField,
+      ),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+    expect(
+      await outsider.sites.releasesUsingField(
+        outsider.project.id,
+        site.posts.id,
+        titleField,
+      ),
+    ).toEqual({ apps: [], unchecked: 0 });
+
     const saved = await site.collections.saveCollection(
       site.project.id,
       site.partId,

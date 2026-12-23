@@ -50,7 +50,7 @@ export function expressionChildren(expression: Expression): Expression[] {
 }
 
 /** The select an expression holds directly, as `IN (SELECT …)` does. */
-function nestedSelect(expression: Expression) {
+export function nestedSelect(expression: Expression) {
   return expression.type === 'in-query' ||
     expression.type === 'exists' ||
     expression.type === 'subquery'
