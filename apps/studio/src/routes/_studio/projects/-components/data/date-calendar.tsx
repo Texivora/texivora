@@ -13,13 +13,17 @@ export function DateCalendar({
   onPick: (value: string | undefined) => void;
 }) {
   const date = value ? parseDate(value) : undefined;
+  const thisYear = new Date().getFullYear();
+  const year = date?.getFullYear() ?? thisYear;
 
   return (
     <>
       <Calendar
         mode='single'
         captionLayout='dropdown'
-        endMonth={new Date(new Date().getFullYear() + 20, 11)}
+        // The years offered always reach the date that is already there.
+        startMonth={new Date(Math.min(1900, year), 0)}
+        endMonth={new Date(Math.max(thisYear + 100, year), 11)}
         selected={date}
         {...(date && { defaultMonth: date })}
         onSelect={(next) => {
@@ -27,7 +31,7 @@ export function DateCalendar({
           onPick(next ? storedDate(next) : value);
         }}
       />
-      {date && !required && (
+      {value && !required && (
         <Button
           type='button'
           size='sm'

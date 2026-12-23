@@ -1,10 +1,16 @@
 const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 
-/** A stored calendar date, such as `2026-12-15`, as a local date. */
+/**
+ * A stored calendar date, such as `2026-12-15`, as a local date; undefined for
+ * anything else, such as a filter typed into the address bar.
+ */
 export function parseDate(value: string) {
-  const [year, month, day] = value.split('-').map(Number);
+  const [year = 0, month = 1, day = 1] = value.split('-').map(Number);
+  const date = new Date(2000, 0, 1);
+  // The constructor reads years below 100 as 19xx.
+  date.setFullYear(year, month - 1, day);
 
-  return new Date(year ?? 0, (month ?? 1) - 1, day ?? 1);
+  return storedDate(date) === value ? date : undefined;
 }
 
 /** A local date as it is stored, such as `2026-12-15`. */
@@ -18,5 +24,7 @@ export function storedDate(date: Date) {
 
 /** A stored calendar date in the reader's own words. */
 export function dateLabel(value: string) {
-  return dateFormat.format(parseDate(value));
+  const date = parseDate(value);
+
+  return date ? dateFormat.format(date) : value;
 }
