@@ -111,7 +111,8 @@ const makePlugins = Effect.gen(function* () {
     yield* applications.requireApplication(projectId, 'read');
     const installed = yield* installations(projectId);
 
-    return catalog.map(({ id, version, description, plugin, samples }) => {
+    return catalog.map((entry) => {
+      const { id, version, description, plugin, samples } = entry;
       const installation = installed.find((item) => item.pluginId === id);
 
       return {
@@ -120,7 +121,10 @@ const makePlugins = Effect.gen(function* () {
         description,
         version,
         iconPack: plugin.contributions?.iconPack && {
-          license: plugin.contributions.iconPack.license,
+          license: {
+            name: plugin.contributions.iconPack.license.name,
+            url: entry.licenseFile,
+          },
           brands: plugin.contributions.iconPack.brands ?? false,
           samples,
         },

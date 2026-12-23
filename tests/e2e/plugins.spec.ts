@@ -21,6 +21,13 @@ test('an owner installs an icon pack and removes it', async ({ page }) => {
   await expect(page).toHaveURL(/\/plugins$/);
 
   const lucide = page.getByRole('listitem', { name: 'Lucide', exact: true });
+  // The icons have to come with the text of both their licenses.
+  const license = await lucide
+    .getByRole('link', { name: 'ISC and MIT' })
+    .getAttribute('href');
+  const text = await (await page.request.get(license ?? '')).text();
+  expect(text).toContain('Lucide Icons and Contributors');
+  expect(text).toContain('Cole Bemis');
   await lucide.getByRole('button', { name: 'Install Lucide' }).click();
   await expect(lucide.getByText('Installed', { exact: true })).toBeVisible();
 

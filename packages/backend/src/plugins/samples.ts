@@ -2,7 +2,11 @@ import type { Icon } from '@texivora/icons';
 
 export type IconSample = Icon & { name: string };
 
-/** A few icons of each pack, to tell what it looks like before installing it. */
+/**
+ * A few icons of each pack, to tell what it looks like before installing it.
+ * They are shown beside a link to the license in the pack's plugin, which has
+ * to come with them.
+ */
 export const lucideSamples: IconSample[] = [
   {
     name: 'house',
