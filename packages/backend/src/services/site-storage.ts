@@ -15,6 +15,9 @@ function makeSiteStorage(bucket: R2Bucket | undefined) {
     });
   }
 
+  /** How many objects one delete takes. */
+  const deletedAtOnce = 1000;
+
   return {
     put: (key: string, body: string | Uint8Array, contentType: string) =>
       attempt((sites) =>
@@ -22,13 +25,17 @@ function makeSiteStorage(bucket: R2Bucket | undefined) {
       ),
     remove: (keys: string[]) =>
       keys.length > 0
-        ? attempt((sites) => sites.delete(keys))
+        ? attempt(async (sites) => {
+            for (let start = 0; start < keys.length; start += deletedAtOnce) {
+              await sites.delete(keys.slice(start, start + deletedAtOnce));
+            }
+          })
         : Effect.succeed(undefined),
     get: (key: string) => attempt((sites) => sites.get(key)),
-    /** Every key under a prefix, following R2's pages. */
+    /** Every key under a prefix with its body's MD5, following R2's pages. */
     list: (prefix: string) =>
       attempt(async (sites) => {
-        const keys: string[] = [];
+        const keys = new Map<string, string>();
         let cursor: string | undefined;
 
         do {
@@ -36,7 +43,11 @@ function makeSiteStorage(bucket: R2Bucket | undefined) {
             prefix,
             ...(cursor ? { cursor } : {}),
           });
-          keys.push(...page.objects.map((object) => object.key));
+
+          for (const object of page.objects) {
+            keys.set(object.key, object.etag);
+          }
+
           cursor = page.truncated ? page.cursor : undefined;
         } while (cursor);
 

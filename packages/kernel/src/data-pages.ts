@@ -9,6 +9,7 @@ import {
 import {
   filledValues,
   nodeVariables,
+  type PageAction,
   type PageDocument,
   type PageNode,
   repeatedVariable,
@@ -23,6 +24,21 @@ import { conditionReferences } from './state-condition';
 /** What a variable holds on a published page. */
 export type PageData = Omit<StateData, 'columns'> & {
   columns: readonly { key: string; type: string }[];
+};
+
+/**
+ * What leads from an element to its item's own page: the collection each such
+ * page is made for, and the collection each variable's rows are items of,
+ * with the column that holds their addresses if the query returns it.
+ */
+export type ItemLinks = {
+  pages: ReadonlyMap<string, string>;
+  variables: ReadonlyMap<
+    string,
+    { collection: string; column: string | undefined }
+  >;
+  /** The item the drawn page is the page of, if it is made for items. */
+  item?: { collection: string; slug: string } | undefined;
 };
 
 /** The most elements a page has once its lists are drawn. */
@@ -109,6 +125,7 @@ export function dataPage(
   document: PageDocument,
   data: ReadonlyMap<string, PageData>,
   now?: Date,
+  itemLinks?: ItemLinks,
 ): {
   document: PageDocument;
   states: ResolvedStates;
@@ -153,6 +170,32 @@ export function dataPage(
     };
   }
 
+  /**
+   * The address of the item an element shows, for a page made for items of
+   * `collection`: its innermost list's row, or the one item its own contents
+   * show, or else the page's own item. An item whose query leaves its address
+   * out has none, rather than another item's.
+   */
+  function shownItem(node: PageNode, collection: string, rows: Drawn['rows']) {
+    const variable = [
+      ...Object.keys(rows).reverse(),
+      ...subtree(node)
+        .flatMap(nodeVariables)
+        .filter((id) => data.get(id)?.shape === 'one'),
+    ].find((id) => itemLinks?.variables.get(id)?.collection === collection);
+
+    if (variable === undefined) {
+      return itemLinks?.item?.collection === collection
+        ? itemLinks.item.slug
+        : undefined;
+    }
+
+    const column = itemLinks?.variables.get(variable)?.column;
+    const value = column && reader(rows)({ variable, column })?.value;
+
+    return typeof value === 'string' && value ? value : undefined;
+  }
+
   function subtree(node: PageNode): PageNode[] {
     return [node, ...(children.get(node.id) ?? []).flatMap(subtree)];
   }
@@ -163,7 +206,12 @@ export function dataPage(
     return scope ? `${id}${scope.suffix}` : id;
   }
 
-  function drawList(node: PageNode, variable: string, drawn: Drawn) {
+  function drawList(
+    node: PageNode,
+    variable: string,
+    drawn: Drawn,
+    passed?: PageAction,
+  ) {
     const state = drawn.states.active.get(node.id);
     const contents = (children.get(node.id) ?? []).flatMap(subtree);
     const inside = new Set(contents.map((item) => item.id));
@@ -184,7 +232,7 @@ export function dataPage(
       };
 
       for (const child of children.get(node.id) ?? []) {
-        draw(child, row);
+        draw(child, row, passed);
       }
     }
 
@@ -214,7 +262,8 @@ export function dataPage(
     }
   }
 
-  function draw(node: PageNode, drawn: Drawn) {
+  /** `passed` is the link a list hands to each of its rows. */
+  function draw(node: PageNode, drawn: Drawn, passed?: PageAction) {
     if (
       node.showIn &&
       !node.showIn.states.includes(
@@ -261,6 +310,33 @@ export function dataPage(
       });
     }
 
+    const list = repeatedVariable(node);
+    let rowAction: PageAction | undefined;
+
+    if (passed && !shown.action) {
+      shown.action = passed;
+    }
+
+    if (shown.action?.type === 'navigate') {
+      const collection = itemLinks?.pages.get(shown.action.pageId);
+
+      // A list has no item of its own, so each of its rows takes the link.
+      if (
+        collection &&
+        list &&
+        itemLinks?.variables.get(list)?.collection === collection
+      ) {
+        rowAction = shown.action;
+        delete shown.action;
+      } else {
+        const item = collection && shownItem(node, collection, drawn.rows);
+
+        if (item) {
+          shown.action = { ...shown.action, item };
+        }
+      }
+    }
+
     nodes.push({
       ...shown,
       id,
@@ -278,10 +354,8 @@ export function dataPage(
       active.set(id, state);
     }
 
-    const list = repeatedVariable(node);
-
     if (list) {
-      drawList(node, list, drawn);
+      drawList(node, list, drawn, rowAction);
 
       return;
     }

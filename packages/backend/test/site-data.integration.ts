@@ -16,7 +16,7 @@ import {
   type VariableInput,
 } from '@texivora/kernel';
 import { parseQuery } from '@texivora/queries';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, getTableColumns } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
 import {
@@ -279,6 +279,8 @@ async function fixture(
     collections,
     variables,
     variable,
+    component,
+    pages,
     savePage,
     sites,
     draft,
@@ -572,6 +574,173 @@ describe('published pages with live data', () => {
         .from(partTargets)
         .where(eq(partTargets.id, site.project.id)),
     ).toEqual([{ live: release.id }]);
+  });
+
+  it('publish a page for each item, linked from its card, and follow them', async () => {
+    const site = await fixture('SELECT * FROM posts ORDER BY title');
+    const { project, posts } = site;
+    const parsed = parseQuery(
+      'SELECT * FROM posts WHERE slug = :slug LIMIT 1',
+      [posts],
+    );
+    const current: Variable = {
+      ...site.variable,
+      id: crypto.randomUUID(),
+      name: 'Current post',
+      source: {
+        type: 'query',
+        query: JSON.parse(JSON.stringify(parsed.query)),
+        inputs: {
+          slug: { type: 'path', name: 'slug', sample: 'development-sample' },
+        },
+      },
+    };
+    await site.variables.saveVariables(project.id, 1, {
+      ...createVariablesDocument(),
+      variables: [site.variable, current],
+    });
+
+    const post = await site.pages.createPage(project.id, project.id, 'Post');
+    const empty = createPageDocument();
+    const card = {
+      id: 'cards',
+      parentId: 'root',
+      type: 'component',
+      component: site.component,
+      ...hug,
+    } as const;
+    const saved = await site.pages.savePage(
+      project.id,
+      project.id,
+      post.id,
+      post.revision,
+      {
+        name: 'Post',
+        document: {
+          ...empty,
+          itemsOf: posts.id,
+          nodes: [
+            ...empty.nodes,
+            {
+              ...card,
+              fill: {
+                variable: current.id,
+                props: { title: { column: titleField } },
+              },
+            },
+          ],
+        },
+      },
+    );
+    await site.savePage(2, {
+      ...card,
+      action: { type: 'navigate', pageId: post.id },
+      fill: {
+        variable: site.variable.id,
+        props: { title: { column: titleField } },
+        list: { direction: 'vertical', gap: 8 },
+      },
+    });
+
+    const release = await site.publish();
+
+    async function page(path: string) {
+      const file = await bucket.get(releaseKey(project.id, release.id, path));
+
+      return file && file.text();
+    }
+
+    expect(await page('index.html')).toContain(
+      'href="/posts/hello-world/" aria-label="Hello world"',
+    );
+
+    const hello = await page('posts/hello-world/index.html');
+    expect(hello).toContain('>Hello world</h2>');
+    expect(hello).toContain('<title>Hello world · ');
+    expect(await page('posts/secret-draft/index.html')).toBeNull();
+    expect(await page('posts/development-sample/index.html')).toBeNull();
+
+    // Publishing an item adds its page; taking one back removes it.
+    await site.publishPost(site.draft);
+    expect(await site.follow()).toEqual({ updated: true });
+    expect(await page('posts/secret-draft/index.html')).toContain(
+      '>Secret draft</h2>',
+    );
+    expect(await page('index.html')).toContain('href="/posts/secret-draft/"');
+
+    await site.collections.unpublishItem(
+      project.id,
+      site.partId,
+      posts.id,
+      site.hello.id,
+    );
+    expect(await site.follow()).toEqual({ updated: true });
+    expect(await page('posts/hello-world/index.html')).toBeNull();
+
+    // People edit the part before the item.
+    const renamed = await site.pages.savePage(
+      project.id,
+      project.id,
+      post.id,
+      saved.revision,
+      { name: 'Post', slug: 'blog', document: saved.document },
+    );
+    expect(renamed.slug).toBe('blog');
+    const moved = await site.publish();
+    expect(
+      await bucket.head(
+        releaseKey(project.id, moved.id, 'blog/secret-draft/index.html'),
+      ),
+    ).not.toBeNull();
+  });
+
+  it('refuse item pages that hold too much together', async () => {
+    const site = await fixture('SELECT * FROM posts');
+    const { project, posts } = site;
+    const columns = Object.values(getTableColumns(collectionItems)).map(
+      ({ name }) => name,
+    );
+    const copied = columns.map((name) =>
+      ['id', 'slug'].includes(name) ? `"${name}" || '-' || value` : `"${name}"`,
+    );
+
+    // 300 published posts, each with a page that lists them all.
+    await binding
+      .prepare(
+        `WITH RECURSIVE counter(value) AS (SELECT 1 UNION ALL SELECT value + 1 FROM counter WHERE value < 299)
+         INSERT INTO collection_items (${columns.map((name) => `"${name}"`).join(', ')})
+         SELECT ${copied.join(', ')} FROM collection_items, counter WHERE id = ?`,
+      )
+      .bind(site.hello.id)
+      .run();
+    const post = await site.pages.createPage(project.id, project.id, 'Post');
+    const empty = createPageDocument();
+    await site.pages.savePage(project.id, project.id, post.id, post.revision, {
+      name: 'Post',
+      document: {
+        ...empty,
+        itemsOf: posts.id,
+        nodes: [
+          ...empty.nodes,
+          {
+            id: 'cards',
+            parentId: 'root',
+            type: 'component',
+            component: site.component,
+            ...hug,
+            fill: {
+              variable: site.variable.id,
+              props: { title: { column: titleField } },
+              list: { direction: 'vertical', gap: 8 },
+            },
+          },
+        ],
+      },
+    });
+
+    await expect(site.publish()).rejects.toMatchObject({
+      code: 'page_data_limit',
+    });
   });
 
   it('refuse to publish a page whose data is gone', async () => {

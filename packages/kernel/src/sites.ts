@@ -92,11 +92,36 @@ export const pageSlug = z
     'Use up to 64 lowercase letters, numbers or hyphens, starting and ending with a letter or number.',
   );
 
+// What follows the slug of a page made for each item, where the item's own
+// address goes. Slugs hold neither character, so no other page has it.
+const itemParameter = '/:slug';
+
+/** Where a page made for each item is served, as in `posts/:slug`. */
+export function itemPageAddress(slug: string) {
+  return `${slug}${itemParameter}`;
+}
+
+/** The slug people give a page, without the part each item fills in. */
+export function pageAddressSlug(address: string) {
+  return address.endsWith(itemParameter)
+    ? address.slice(0, -itemParameter.length)
+    : address;
+}
+
 /** A page's title in search results and browser tabs. Empty uses the default. */
 export const pageTitle = z.string().trim().max(100);
 
 /** A page's summary in search results. Empty uses the project description. */
 export const pageDescription = z.string().trim().max(300);
+
+/**
+ * The page served at a site's own address: the one its app started with,
+ * which has the app's ID, or the oldest page left once that is deleted.
+ * `pages` are in the order they were made.
+ */
+export function homePageId(pages: readonly { id: string }[], partId: string) {
+  return (pages.find(({ id }) => id === partId) ?? pages[0])?.id;
+}
 
 /** A page slug derived from a page name, used until an owner sets one. */
 export function slugFromName(name: string) {

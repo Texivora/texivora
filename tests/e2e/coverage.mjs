@@ -20,6 +20,11 @@ export const coverage = {
     'apps/studio/src/routes/_studio/projects/-components/editor/collections/**',
     canvasContentDrop,
   ],
+  'item-pages.spec.ts': [
+    'apps/studio/src/routes/_studio/projects/-components/editor/item-page.tsx',
+    'apps/studio/src/routes/_studio/projects/-hooks/collection-samples.ts',
+    'apps/studio/src/routes/_studio/projects/-utils/item-pages.ts',
+  ],
   'page-images.spec.ts': [canvasContentDrop],
   'components.spec.ts': componentPropEditor,
   'published-data.spec.ts': [

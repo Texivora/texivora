@@ -232,6 +232,68 @@ export function createTypes(
   return { display, typeOf, parameterTypes };
 }
 
+/**
+ * The collection a query's rows are items of and the column that holds their
+ * addresses, if it returns them; undefined when it groups rows.
+ */
+export function itemAddressColumn(
+  query: Query,
+  collections: readonly QueryCollection[],
+) {
+  const source = query.from?.source;
+
+  if (source?.type !== 'collection' || query.groupBy.length > 0) {
+    return undefined;
+  }
+
+  const column = createTypes(collections, query)
+    .display.outputs(query)
+    .find(
+      ({ expression }) =>
+        expression.type === 'column' &&
+        expression.source === source.key &&
+        expression.column === 'slug',
+    );
+
+  return { collection: source.collectionId, column: column?.key };
+}
+
+/**
+ * The parameter a query finds one item by, as `WHERE slug = :slug` does, or
+ * undefined when it does not look an item up by its address.
+ */
+export function itemLookupParameter(query: Query) {
+  const source = query.from?.source;
+
+  function lookup(expression: Expression | null): string | undefined {
+    if (expression?.type !== 'binary') {
+      return undefined;
+    }
+
+    const { operator, left, right } = expression;
+
+    if (operator === 'and') {
+      return lookup(left) ?? lookup(right);
+    }
+
+    if (operator !== '=') {
+      return undefined;
+    }
+
+    const [column, parameter] =
+      left.type === 'parameter' ? [right, left] : [left, right];
+
+    return column.type === 'column' &&
+      column.source === source?.key &&
+      column.column === 'slug' &&
+      parameter.type === 'parameter'
+      ? parameter.name
+      : undefined;
+  }
+
+  return source?.type === 'collection' ? lookup(query.where) : undefined;
+}
+
 /** What a query returns and the parameters it needs. */
 export function describeQuery(
   query: Query,

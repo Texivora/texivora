@@ -4,7 +4,7 @@ Each plan describes one area of work: what it is for, the decisions behind it, t
 
 ## Continue here
 
-The active plan is [static site essentials](static-site-essentials.md). Continue at step 3 of its [order](static-site-essentials.md#order), publishing real data, with a page for each item: a page whose address holds a path parameter, such as `/posts/:slug`, published once for every live item.
+The active plan is [static site essentials](static-site-essentials.md). Continue at step 3 of its [order](static-site-essentials.md#order), publishing real data. A page for each item is done; next are each app's Not found and Error pages.
 
 How to deliver each step is in [AGENTS.md](../AGENTS.md): one stacked pull request per part, with tests, docs, a changeset and screenshots, watched until its checks and review are done.
 

@@ -124,7 +124,17 @@ const webUrl = z
 
 /** What clicking an element does, as an intent each target translates. */
 export const pageAction = z.discriminatedUnion('type', [
-  z.object({ type: z.literal('navigate'), pageId: z.uuid() }).strict(),
+  z
+    .object({
+      type: z.literal('navigate'),
+      pageId: z.uuid(),
+      /**
+       * Which item's page, for a page made for each item. Data fills it in
+       * as the page is drawn, from the row the element shows.
+       */
+      item: z.string().min(1).max(64).optional(),
+    })
+    .strict(),
   z
     .object({
       type: z.literal('openUrl'),
@@ -404,10 +414,10 @@ export const pageNode = z.discriminatedUnion('type', [
 export const maximumPageNodes = 100;
 
 /** The page document version Studio saves and releases record. */
-export const pageDocumentVersion = 18;
+export const pageDocumentVersion = 19;
 
 /**
- * A version 18 page document, as Studio saves it. Version 5 added theme
+ * A version 19 page document, as Studio saves it. Version 5 added theme
  * token references, version 6 size-class overrides and hidden elements,
  * version 7 the switch that turns off adapting to other classes, version 8 a
  * container's content width, version 9 images, version 10 links to
@@ -417,7 +427,8 @@ export const pageDocumentVersion = 18;
  * collection and version 16 grids, images that come only from their
  * data and buttons that open a link field. Version 17 adds scrolling frames and version 18 props
  * inside texts, which replace binding a whole text to one, and images that
- * come only from a prop. Version 4 to 17
+ * come only from a prop. Version 19 adds
+ * pages made for each item of a collection. Version 4 to 18
  * pages read unchanged apart from version 13's lists and those bindings.
  */
 export const currentPageDocument = z
@@ -425,6 +436,11 @@ export const currentPageDocument = z
     version: z.literal(pageDocumentVersion),
     nodes: z.array(pageNode).min(1).max(maximumPageNodes),
     role: z.enum(['page', 'notFound', 'error']).optional(),
+    /**
+     * The collection this page is made for each item of. Sites serve it
+     * once per live item, at the item's own address.
+     */
+    itemsOf: z.uuid().optional(),
     /**
      * Whether the page adapts to other size classes on its own. Left out,
      * it does; false shows its own values and overrides only.
@@ -1107,7 +1123,7 @@ function withPropText(node: unknown) {
   };
 }
 
-// Versions 4 to 17 lack only newer optional fields and element types, so
+// Versions 4 to 18 lack only newer optional fields and element types, so
 // apart from version 13's lists and texts bound to props, they need only
 // their version raised.
 const earlierPageDocument = z
@@ -1127,6 +1143,7 @@ const earlierPageDocument = z
       z.literal(15),
       z.literal(16),
       z.literal(17),
+      z.literal(18),
     ]),
     nodes: z.array(z.unknown()),
   })

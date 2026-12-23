@@ -219,11 +219,11 @@ export function sectionAnchors(document: PageDocument) {
 export function actionHref(
   action: PageAction,
   anchors: Map<string, string>,
-  pageHref?: (pageId: string) => string | undefined,
+  pageHref?: (pageId: string, item?: string) => string | undefined,
 ) {
   switch (action.type) {
     case 'navigate':
-      return pageHref?.(action.pageId);
+      return pageHref?.(action.pageId, action.item);
     case 'openUrl':
       return action.url;
     case 'email':
@@ -265,7 +265,7 @@ function stated(
 export function renderPage(
   saved: PageDocument,
   options: {
-    pageHref?: (pageId: string) => string | undefined;
+    pageHref?: (pageId: string, item?: string) => string | undefined;
     /**
      * Whether the page fills the browser window, as published sites do,
      * instead of keeping the width of the frame it was designed in. Anchored
@@ -343,6 +343,23 @@ export function renderPage(
     });
   }
 
+  /** The first words an element shows. */
+  function firstText(node: PageNode): string {
+    if (node.type === 'text' && node.text.trim() && !node.hidden) {
+      return node.text;
+    }
+
+    for (const child of children.get(node.id) ?? []) {
+      const text = firstText(child);
+
+      if (text) {
+        return text;
+      }
+    }
+
+    return '';
+  }
+
   function render(node: PageNode, insideAction: boolean): string {
     const index = indexes.get(node)!;
     const isRoot = node.parentId === null;
@@ -383,10 +400,14 @@ export function renderPage(
       return resolved.hidden ? { ...style, display: 'none' } : style;
     });
 
+    // Each item's link is named by the item, not by the card they share.
     const label =
-      node.name ??
-      ((node.type === 'image' ? node.alt : 'text' in node ? node.text : '') ||
-        'Open link');
+      (node.action?.type === 'navigate' &&
+        node.action.item &&
+        firstText(node)) ||
+      (node.name ??
+        ((node.type === 'image' ? node.alt : 'text' in node ? node.text : '') ||
+          'Open link'));
 
     // A combined shape links from its outline instead, inside its SVG.
     if (link && !combined) {

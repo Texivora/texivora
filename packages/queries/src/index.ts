@@ -13,6 +13,8 @@ export {
 } from './compile';
 export {
   describeQuery,
+  itemAddressColumn,
+  itemLookupParameter,
   type QueryColumn,
   type QueryDescription,
   type QueryParameter,

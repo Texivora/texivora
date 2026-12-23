@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { describeQuery } from '../src/describe';
+import { describeQuery, itemLookupParameter } from '../src/describe';
 import { parseQuery } from '../src/parse';
-import { collections, ids } from './fixtures';
+import { collections, ids, posts } from './fixtures';
 
 function described(text: string) {
   const result = parseQuery(text, collections);
@@ -69,6 +69,24 @@ describe('describeQuery', () => {
     expect(described('SELECT title FROM posts LIMIT 1').shape).toBe('one');
     expect(described('SELECT title FROM posts LIMIT 2').shape).toBe('list');
     expect(described('SELECT title FROM posts').shape).toBe('list');
+  });
+
+  it('finds the parameter an item is looked up by', () => {
+    function lookup(sql: string) {
+      return itemLookupParameter(parseQuery(sql, [posts]).query!);
+    }
+
+    expect(lookup('SELECT * FROM posts WHERE slug = :slug LIMIT 1')).toBe(
+      'slug',
+    );
+    expect(lookup('SELECT * FROM posts WHERE price > 1 AND :post = slug')).toBe(
+      'post',
+    );
+    // A related list reads the same address to leave its item out.
+    expect(lookup('SELECT * FROM posts WHERE slug <> :slug')).toBeUndefined();
+    expect(
+      lookup('SELECT * FROM posts WHERE slug = :slug OR price > 1'),
+    ).toBeUndefined();
   });
 
   it('types parameters by what they are compared with', () => {

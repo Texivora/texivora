@@ -1,3 +1,4 @@
+import { createHash } from 'node:crypto';
 import {
   partTargets,
   projectAssets,
@@ -10,12 +11,14 @@ import {
   dataPage,
   expandCopies,
   hasBrokenData,
+  type ItemLinks,
   type PageData,
   PageDataBrokenError,
   PageDataLimitError,
   type PageDocument,
   PlatformError,
   PublishedDataError,
+  pageAddressSlug,
   pageAssetIds,
   pageDataVariables,
   pageDocument,
@@ -27,11 +30,13 @@ import {
   releaseSourceKey,
   requiredVariable,
   type Variable,
+  type VariableInput,
   variablesDocument,
 } from '@texivora/kernel';
 import { renderSite, siteImagePath } from '@texivora/page-renderer';
 import {
   describeQuery,
+  itemAddressColumn,
   type QueryCollection,
   queryCollections,
   readStoredQuery,
@@ -43,7 +48,7 @@ import { StorageError } from '../errors';
 import { Database } from './database';
 import { Execution } from './execution';
 import { parseInput } from './input';
-import { Queries } from './queries';
+import { maximumItemPages, Queries } from './queries';
 import { SiteStorage } from './site-storage';
 import { Storage } from './storage';
 import { Variables } from './variables';
@@ -96,11 +101,37 @@ export type ReleaseSource = Omit<
   'collections'
 > & { collections: QueryCollection[] };
 
+/**
+ * The most all item pages of a site hold together. They are drawn and
+ * rendered in one Worker, whose memory is limited.
+ */
+const maximumItemElements = 40_000;
+const maximumItemCharacters = 20_000_000;
+
 /** A page about to be drawn, with its copies expanded. */
 type DataPage = { id: string; name: string; document: PageDocument };
 
-/** A page as its data shows it. Static pages have no states. */
+/** One published item of a collection, with what its own pages show. */
+export type SiteItem = {
+  slug: string;
+  title: string;
+  data: ReadonlyMap<string, PageData>;
+};
+
+/** What a site shows from live items now. */
+export type SiteContent = {
+  data: ReadonlyMap<string, PageData>;
+  /** The items that have pages of their own, by their collection. */
+  items: ReadonlyMap<string, readonly SiteItem[]>;
+};
+
+/**
+ * A page as its data shows it, one for each item when it is made for them.
+ * Static pages have no states.
+ */
 export type DrawnPage = {
+  pageId: string;
+  item?: Pick<SiteItem, 'slug' | 'title'> | undefined;
   document: PageDocument;
   states: ResolvedStates | undefined;
   /** It shows a required row that does not exist, so it is not served. */
@@ -138,22 +169,70 @@ function knownQuery({ source }: Variable) {
     : undefined;
 }
 
-/** The collections whose live items these variables show, by ID. */
+/**
+ * A variable's query when each item's own page knows its inputs: some read
+ * the item's address from the path, as `:slug`, and the rest are fixed.
+ */
+function itemQuery({ source }: Variable) {
+  if (source.type !== 'query') {
+    return undefined;
+  }
+
+  const inputs = Object.entries(source.inputs);
+  const addressed = new Set(
+    inputs.flatMap(([name, input]) =>
+      input.type === 'path' && input.name === 'slug' ? [name] : [],
+    ),
+  );
+
+  return addressed.size > 0 &&
+    inputs.every(
+      ([name, input]) => input.type === 'value' || addressed.has(name),
+    )
+    ? { ...source, addressed }
+    : undefined;
+}
+
+/** A query's fixed inputs, by name. */
+function fixedInputs(inputs: Record<string, VariableInput>) {
+  return Object.fromEntries(
+    Object.entries(inputs).flatMap(([name, input]) =>
+      input.type === 'value' ? [[name, String(input.value)]] : [],
+    ),
+  );
+}
+
+/** The collections these pages are made for each item of, each once. */
+function pagedCollections(pages: readonly { document: PageDocument }[]) {
+  return [
+    ...new Set(
+      pages.flatMap(({ document }) =>
+        document.itemsOf ? [document.itemsOf] : [],
+      ),
+    ),
+  ];
+}
+
+/** The collections whose live items these pages show, by ID. */
 export function liveCollections(
   variables: readonly Variable[],
   collections: readonly QueryCollection[],
+  pages: readonly { document: PageDocument }[],
 ) {
+  const paged = pagedCollections(pages);
+
   return [
-    ...new Set(
-      variables.flatMap((variable) => {
-        const query = readStoredQuery(
-          knownQuery(variable)?.query ?? null,
-          collections,
-        ).query;
+    ...new Set([
+      ...paged,
+      ...variables.flatMap((variable) => {
+        const source =
+          knownQuery(variable) ??
+          (paged.length > 0 ? itemQuery(variable) : undefined);
+        const query = readStoredQuery(source?.query ?? null, collections).query;
 
         return query ? queryCollections(query) : [];
       }),
-    ),
+    ]),
   ];
 }
 
@@ -220,12 +299,21 @@ export function siteFiles(
   return renderSite({
     name: site.name,
     description: site.description,
-    pages: site.pages.map((page, index) => ({
-      ...page,
-      document: drawn[index]!.document,
-      states: drawn[index]!.states,
-      missing: drawn[index]!.missing,
-    })),
+    pages: drawn.map(({ pageId, item, document, states, missing }) => {
+      const page = site.pages.find(({ id }) => id === pageId)!;
+
+      return {
+        ...page,
+        document,
+        states,
+        missing,
+        ...(item && {
+          item: item.slug,
+          slug: `${pageAddressSlug(page.slug)}/${item.slug}`,
+          title: `${item.title || item.slug} · ${page.title || site.name}`,
+        }),
+      };
+    }),
     theme: site.theme,
     // Sites publish web apps, which are designed desktop-first.
     base: baseSizeClass('web'),
@@ -234,6 +322,11 @@ export function siteFiles(
       contentType: image.contentType,
     })),
   });
+}
+
+/** A file's MD5, which storage reports for what it holds. */
+function md5(body: string) {
+  return createHash('md5').update(body).digest('hex');
 }
 
 /** The stylesheets a page's markup loads, by their release paths. */
@@ -265,7 +358,7 @@ const makeSiteData = Effect.gen(function* () {
       pages.flatMap((page) => pageDataVariables(page.document)),
     );
 
-    if (used.size === 0) {
+    if (used.size === 0 && pagedCollections(pages).length === 0) {
       return {
         backendId: null,
         variables: [],
@@ -288,7 +381,13 @@ const makeSiteData = Effect.gen(function* () {
         }),
       );
 
-      return hasBrokenData(page.document, columns);
+      const { itemsOf } = page.document;
+
+      return (
+        hasBrokenData(page.document, columns) ||
+        (itemsOf !== undefined &&
+          !collections.some((collection) => collection.id === itemsOf))
+      );
     });
 
     if (broken.length > 0) {
@@ -305,13 +404,133 @@ const makeSiteData = Effect.gen(function* () {
   });
 
   /**
+   * The published items with pages of their own, and what the variables of
+   * those pages hold for each. A variable the page's address does not fill
+   * is left to `readData`.
+   */
+  const readItems = Effect.fnUntraced(function* (
+    projectId: string,
+    { backendId, variables, collections }: SiteVariables,
+    pages: readonly { document: PageDocument }[],
+  ) {
+    const items = new Map<string, SiteItem[]>();
+
+    if (!backendId) {
+      return items;
+    }
+
+    for (const collectionId of pagedCollections(pages)) {
+      const collection = collections.find(({ id }) => id === collectionId);
+
+      if (!collection) {
+        continue;
+      }
+
+      const listed = yield* queries.publishedAddresses(
+        projectId,
+        backendId,
+        collection,
+      );
+
+      if (listed.length > maximumItemPages) {
+        return yield* Effect.fail(
+          new PublishedDataError({
+            variable: collection.name,
+            problem: 'A page for each item works for up to 1,000 items.',
+          }),
+        );
+      }
+
+      const data = new Map(
+        listed.map(({ slug }) => [slug, new Map<string, PageData>()]),
+      );
+      const used = new Set(
+        pages.flatMap(({ document }) =>
+          document.itemsOf === collectionId ? pageDataVariables(document) : [],
+        ),
+      );
+
+      for (const variable of variables.filter(({ id }) => used.has(id))) {
+        const { source } = variable;
+        const addressed = itemQuery(variable);
+
+        if (
+          source.type === 'parameter' &&
+          source.from === 'path' &&
+          source.name === 'slug'
+        ) {
+          for (const [slug, held] of data) {
+            held.set(variable.id, {
+              status: 'ready',
+              shape: 'one',
+              columns: [{ key: 'value', type: 'text' }],
+              rows: [[slug]],
+            });
+          }
+        }
+
+        if (!addressed || listed.length === 0) {
+          continue;
+        }
+
+        const { query, problem } = readStoredQuery(
+          addressed.query,
+          collections,
+        );
+        const result = query
+          ? yield* queries.publishedRowsForItems(
+              projectId,
+              backendId,
+              query,
+              collections,
+              fixedInputs(addressed.inputs),
+              addressed.addressed,
+              listed.map(({ slug }) => slug),
+            )
+          : { status: 'failed' as const, message: problem.message };
+
+        if (result.status === 'failed') {
+          return yield* Effect.fail(
+            new PublishedDataError({
+              variable: variable.name,
+              problem: result.message,
+            }),
+          );
+        }
+
+        const required = requiredVariable(variable, result.shape);
+
+        for (const [slug, held] of data) {
+          held.set(variable.id, {
+            status: 'ready',
+            shape: result.shape,
+            columns: result.columns,
+            rows: result.rows.get(slug) ?? [],
+            required,
+          });
+        }
+      }
+
+      items.set(
+        collectionId,
+        listed.map((item) => ({ ...item, data: data.get(item.slug)! })),
+      );
+    }
+
+    return items;
+  });
+
+  /**
    * What the variables hold on a published site now. One whose inputs come
-   * from the page's address has nothing yet and is left out.
+   * from the page's address has nothing yet and is left out, except on the
+   * pages made for each item, whose addresses are known.
    */
   const readData = Effect.fnUntraced(function* (
     projectId: string,
-    { backendId, variables, collections }: SiteVariables,
+    siteVariables: SiteVariables,
+    pages: readonly { document: PageDocument }[],
   ) {
+    const { backendId, variables, collections } = siteVariables;
     const data = new Map<string, PageData>();
 
     for (const variable of variables) {
@@ -344,11 +563,7 @@ const makeSiteData = Effect.gen(function* () {
             backendId,
             query,
             collections,
-            Object.fromEntries(
-              Object.entries(known.inputs).flatMap(([name, input]) =>
-                input.type === 'value' ? [[name, String(input.value)]] : [],
-              ),
-            ),
+            fixedInputs(known.inputs),
           )
         : { status: 'failed' as const, message: problem.message };
 
@@ -367,20 +582,86 @@ const makeSiteData = Effect.gen(function* () {
       });
     }
 
-    return data;
+    return {
+      data,
+      items: yield* readItems(projectId, siteVariables, pages),
+    } satisfies SiteContent;
   });
 
-  /** Every page as the data shows it. */
+  /** Every page as the data shows it, those made for items once for each. */
   const drawPages = Effect.fnUntraced(function* (
     pages: readonly DataPage[],
-    data: ReadonlyMap<string, PageData>,
+    { variables, collections }: SiteVariables,
+    { data, items }: SiteContent,
   ) {
-    const drawn = pages.map(({ document }) =>
-      changesWithData(document)
-        ? dataPage(document, data)
-        : { document, states: undefined, missing: false, tooLarge: false },
+    const links: ItemLinks = {
+      pages: new Map(
+        pages.flatMap(({ id, document }) =>
+          document.itemsOf ? [[id, document.itemsOf] as const] : [],
+        ),
+      ),
+      variables: new Map(
+        variables.flatMap(({ id, source }) => {
+          const query =
+            source.type === 'query'
+              ? readStoredQuery(source.query, collections).query
+              : null;
+          const address = query && itemAddressColumn(query, collections);
+
+          return address ? [[id, address] as const] : [];
+        }),
+      ),
+    };
+    // What item pages hold together, since they are all rendered at once.
+    let elements = 0;
+    let characters = 0;
+    const drawn = pages.flatMap(
+      ({ id: pageId, document }): (DrawnPage & { tooLarge: boolean })[] => {
+        const { itemsOf } = document;
+
+        if (itemsOf) {
+          const itemPages: (DrawnPage & { tooLarge: boolean })[] = [];
+
+          for (const item of items.get(itemsOf) ?? []) {
+            const page = dataPage(
+              document,
+              new Map([...data, ...item.data]),
+              undefined,
+              { ...links, item: { collection: itemsOf, slug: item.slug } },
+            );
+            elements += page.document.nodes.length;
+            characters += JSON.stringify(page.document).length;
+            const tooLarge =
+              page.tooLarge ||
+              elements > maximumItemElements ||
+              characters > maximumItemCharacters;
+            itemPages.push({ pageId, item, ...page, tooLarge });
+
+            // Publishing is refused, so the rest are not drawn.
+            if (tooLarge) {
+              break;
+            }
+          }
+
+          return itemPages;
+        }
+
+        return [
+          changesWithData(document)
+            ? { pageId, ...dataPage(document, data, undefined, links) }
+            : {
+                pageId,
+                document,
+                states: undefined,
+                missing: false,
+                tooLarge: false,
+              },
+        ];
+      },
     );
-    const large = pages.filter((_, index) => drawn[index]!.tooLarge);
+    const large = pages.filter(({ id }) =>
+      drawn.some((page) => page.pageId === id && page.tooLarge),
+    );
 
     if (large.length > 0) {
       return yield* Effect.fail(
@@ -455,7 +736,7 @@ const makeSiteData = Effect.gen(function* () {
   const releaseImages = Effect.fnUntraced(function* (
     projectId: string,
     releaseId: string,
-    keys: ReadonlySet<string>,
+    keys: ReadonlyMap<string, string>,
     pages: readonly DrawnPage[],
   ) {
     const assets = yield* libraryImages(projectId, shownImages(pages));
@@ -508,7 +789,7 @@ const makeSiteData = Effect.gen(function* () {
     drawn: readonly DrawnPage[],
   ) {
     const prefix = releaseKey(projectId, releaseId, '');
-    const keys = new Set(yield* storage.list(prefix));
+    const keys = yield* storage.list(prefix);
     const images = yield* releaseImages(projectId, releaseId, keys, drawn);
     const files = siteFiles(source, drawn, images);
     const pages = files.filter((file) => file.path.endsWith('.html'));
@@ -532,12 +813,15 @@ const makeSiteData = Effect.gen(function* () {
       (file) =>
         Effect.gen(function* () {
           const key = `${prefix}${file.path}`;
-          const bytes = keys.has(key) ? yield* storage.bytes(key) : null;
-          const previous = bytes && new TextDecoder().decode(bytes);
 
-          if (previous === file.body) {
+          // Most pages of a large site do not change, so they are told
+          // apart without reading them.
+          if (keys.get(key) === md5(file.body)) {
             return;
           }
+
+          const bytes = keys.has(key) ? yield* storage.bytes(key) : null;
+          const previous = bytes && new TextDecoder().decode(bytes);
 
           for (const path of stylesheets(previous ?? '')) {
             kept.add(`${prefix}${path}`);
@@ -550,7 +834,7 @@ const makeSiteData = Effect.gen(function* () {
     // Nothing an item no longer shows stays where visitors could fetch it:
     // pages whose required row is gone, and images no page shows now. An
     // older stylesheet goes one render after the page that used it.
-    yield* storage.remove([...keys].filter((key) => !kept.has(key)));
+    yield* storage.remove([...keys.keys()].filter((key) => !kept.has(key)));
   });
 
   const readSource = Effect.fnUntraced(function* (
@@ -585,15 +869,16 @@ const makeSiteData = Effect.gen(function* () {
       ...page,
       document: expandCopies(page.document, source.components.components),
     }));
+    const siteVariables = {
+      backendId: source.backendId,
+      variables: source.variables.variables,
+      collections: source.collections,
+    } satisfies SiteVariables;
     let written = shown;
 
     for (let count = 0; count < maximumRenders; count += 1) {
-      const data = yield* readData(projectId, {
-        backendId: source.backendId,
-        variables: source.variables.variables,
-        collections: source.collections,
-      });
-      const current = dataKey(data);
+      const content = yield* readData(projectId, siteVariables, pages);
+      const current = dataKey(content);
 
       if (current === written) {
         return current;
@@ -603,7 +888,7 @@ const makeSiteData = Effect.gen(function* () {
         projectId,
         releaseId,
         source,
-        yield* drawPages(pages, data),
+        yield* drawPages(pages, siteVariables, content),
       );
       written = current;
     }
@@ -706,8 +991,14 @@ const makeSiteData = Effect.gen(function* () {
 });
 
 /** Data as text, to tell whether pages show what it is now. */
-export function dataKey(data: ReadonlyMap<string, PageData>) {
-  return JSON.stringify([...data]);
+export function dataKey({ data, items }: SiteContent) {
+  return JSON.stringify([
+    [...data],
+    [...items].map(([collection, list]) => [
+      collection,
+      list.map((item) => [item.slug, item.title, [...item.data]]),
+    ]),
+  ]);
 }
 
 export class SiteData extends Context.Service<SiteData>()(
