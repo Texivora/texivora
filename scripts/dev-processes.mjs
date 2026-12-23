@@ -6,6 +6,8 @@ const devCommands = [
   /\/vite-plus\/bin\/vp dev\b/,
   /\/wrangler\/(?:bin\/wrangler|wrangler-dist\/cli)\.js dev --port\b/,
 ];
+// Every project shares the proxy, which the first app to need it starts.
+const proxy = /\/portless\/dist\/cli\.js proxy start\b/;
 const helpers = /^(?:workerd|esbuild)(?:\.exe)?$/i;
 
 function normalize(command) {
@@ -48,7 +50,11 @@ export function findDevProcesses(processes, root) {
   for (const parent of found) {
     for (const entry of processes) {
       // Windows reuses process IDs, so a child must be newer than its parent.
-      if (entry.ppid === parent.pid && entry.started >= parent.started) {
+      if (
+        entry.ppid === parent.pid &&
+        entry.started >= parent.started &&
+        !proxy.test(normalize(entry.command))
+      ) {
         found.add(entry);
       }
     }
@@ -72,6 +78,11 @@ export function findStaleRoutes(routes, processes) {
 
     if (!owner) {
       return false;
+    }
+
+    // An owner exists before its address does, so a newer one took its ID.
+    if (owner.started > (route.registeredAt ?? Number.POSITIVE_INFINITY)) {
+      return true;
     }
 
     return owner.command

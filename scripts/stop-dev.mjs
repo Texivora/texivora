@@ -100,14 +100,25 @@ if (running.length > 0) {
   );
 }
 
-const routes = new RouteStore(
-  process.env.PORTLESS_STATE_DIR ?? path.join(homedir(), '.portless'),
-);
+function releaseRoutes() {
+  const routes = new RouteStore(
+    process.env.PORTLESS_STATE_DIR ?? path.join(homedir(), '.portless'),
+  );
 
-for (const { hostname, pid } of findStaleRoutes(
-  routes.loadRoutes(),
-  processes,
-)) {
-  routes.remove([hostname], pid);
-  console.log(`Released ${hostname}, left from an earlier pnpm dev.`);
+  for (const { hostname, pid } of findStaleRoutes(
+    routes.loadRoutes(),
+    processes,
+  )) {
+    routes.remove([hostname], pid);
+    console.log(`Released ${hostname}, left from an earlier pnpm dev.`);
+  }
+}
+
+if (!['0', 'false', 'skip'].includes(process.env.PORTLESS ?? '')) {
+  try {
+    releaseRoutes();
+  } catch (error) {
+    // Portless repairs its own files as it starts, so the apps still can.
+    console.warn(`Portless addresses were not checked: ${error.message}`);
+  }
 }

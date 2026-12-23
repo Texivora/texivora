@@ -102,6 +102,41 @@ test('does not take an older process for a child after its ID is reused', () => 
   );
 });
 
+test('leaves the shared proxy that an app is starting alone', () => {
+  assert.deepEqual(
+    pids([
+      entry(
+        10,
+        1,
+        'node.exe',
+        `node ${modules}\\portless\\dist\\cli.js run vp dev`,
+      ),
+      entry(
+        11,
+        10,
+        'node.exe',
+        `node ${modules}\\portless\\dist\\cli.js proxy start --port 443`,
+      ),
+      entry(12, 11, 'node.exe', 'node daemon.js'),
+    ]),
+    [10],
+  );
+});
+
+test('releases an address whose owner started after it was taken', () => {
+  const route = { hostname: 'texivora.localhost', pid: 2, registeredAt: 100 };
+  const command = 'node portless/dist/cli.js run';
+
+  assert.deepEqual(
+    findStaleRoutes([route], [entry(2, 0, 'node.exe', command, 200)]),
+    [route],
+  );
+  assert.deepEqual(
+    findStaleRoutes([route], [entry(2, 0, 'node.exe', command, 50)]),
+    [],
+  );
+});
+
 test('releases only addresses whose owner is another program', () => {
   const processes = [
     entry(1, 0, 'pg_ctl.exe', ''),
