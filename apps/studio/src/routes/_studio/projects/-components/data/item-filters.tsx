@@ -28,6 +28,8 @@ import {
 import { ListFilter, Plus, X } from 'lucide-react';
 import { createContext, type ReactNode, use, useMemo, useState } from 'react';
 import type { ProjectCollection } from '../../-utils/collections';
+import { dateLabel } from '../../-utils/dates';
+import { DateInput } from './date-input';
 
 const dataRoute = getRouteApi('/_studio/projects/$projectId/data');
 
@@ -190,15 +192,15 @@ function describeFilter(field: CollectionField, filter: ItemFilter) {
     return `${words} “${filter.value}”`;
   }
 
+  if (field.type === 'date' && filter.value) {
+    return `${words} ${dateLabel(filter.value)}`;
+  }
+
   return `${words} ${filter.value}`;
 }
 
 function inputType(type: CollectionFieldType) {
-  if (type === 'number') {
-    return 'number';
-  }
-
-  return type === 'date' ? 'date' : 'text';
+  return type === 'number' ? 'number' : 'text';
 }
 
 /**
@@ -279,6 +281,19 @@ function FilterValue({
           ))}
         </SelectContent>
       </Select>
+    );
+  }
+
+  if (field.type === 'date') {
+    return (
+      <DateInput
+        name={field.name}
+        aria-label={label}
+        value={filter.value}
+        size='sm'
+        className='w-40'
+        onChange={onChange}
+      />
     );
   }
 

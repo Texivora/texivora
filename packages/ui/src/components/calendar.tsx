@@ -1,6 +1,13 @@
 'use client';
 
 import { buttonVariants } from '@texivora/ui/components/button';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@texivora/ui/components/select';
 import { cn } from '@texivora/ui/lib/utils';
 import {
   ChevronDownIcon,
@@ -8,7 +15,11 @@ import {
   ChevronRightIcon,
 } from 'lucide-react';
 import type * as React from 'react';
-import { DayPicker, getDefaultClassNames } from 'react-day-picker';
+import {
+  DayPicker,
+  type DropdownProps,
+  getDefaultClassNames,
+} from 'react-day-picker';
 
 function CalendarChevron({
   className,
@@ -29,6 +40,43 @@ function CalendarChevron({
   }
 
   return <ChevronDownIcon className={cn('size-4', className)} {...props} />;
+}
+
+/** The month or year menu, when `captionLayout` asks for one. */
+function CalendarDropdown({
+  options = [],
+  value,
+  onChange,
+  disabled,
+  'aria-label': label,
+}: DropdownProps) {
+  return (
+    <Select
+      value={String(value)}
+      disabled={disabled ?? false}
+      onValueChange={(next) => {
+        // The day picker reads only the value of a native select's event.
+        onChange?.({
+          target: { value: next },
+        } as React.ChangeEvent<HTMLSelectElement>);
+      }}
+    >
+      <SelectTrigger size='sm' aria-label={label} className='gap-1 px-2'>
+        <SelectValue />
+      </SelectTrigger>
+      <SelectContent>
+        {options.map((option) => (
+          <SelectItem
+            key={option.value}
+            value={String(option.value)}
+            disabled={option.disabled}
+          >
+            {option.label}
+          </SelectItem>
+        ))}
+      </SelectContent>
+    </Select>
+  );
 }
 
 function Calendar({
@@ -67,6 +115,11 @@ function Calendar({
           'flex h-(--cell-size) w-full items-center justify-center px-(--cell-size)',
           defaults.month_caption,
         ),
+        // Above the arrows' row, which spans the caption.
+        dropdowns: cn(
+          'relative z-10 flex items-center justify-center gap-1',
+          defaults.dropdowns,
+        ),
         caption_label: cn(
           'text-sm font-medium select-none',
           defaults.caption_label,
@@ -97,7 +150,11 @@ function Calendar({
         hidden: cn('invisible', defaults.hidden),
         ...classNames,
       }}
-      components={{ Chevron: CalendarChevron, ...components }}
+      components={{
+        Chevron: CalendarChevron,
+        Dropdown: CalendarDropdown,
+        ...components,
+      }}
       {...props}
     />
   );

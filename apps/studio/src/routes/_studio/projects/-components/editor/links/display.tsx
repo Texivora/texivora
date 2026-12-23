@@ -43,7 +43,10 @@ export function ValueDisplayInput({
         <Label className='grid gap-1 text-xs font-normal'>
           Date format
           <Select
-            value={value.date ?? 'stored'}
+            value={
+              // Moments read as a date unless told otherwise.
+              value.date ?? (type === 'datetime' ? 'medium' : 'stored')
+            }
             onValueChange={(next) =>
               onChange({
                 ...value,
@@ -62,7 +65,9 @@ export function ValueDisplayInput({
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              <SelectItem value='stored'>As stored</SelectItem>
+              {type === 'date' && (
+                <SelectItem value='stored'>As stored</SelectItem>
+              )}
               <SelectItem value='medium'>Mar 4, 2026</SelectItem>
               <SelectItem value='long'>March 4, 2026</SelectItem>
               <SelectItem value='short'>3/4/26</SelectItem>
