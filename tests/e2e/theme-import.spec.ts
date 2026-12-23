@@ -23,6 +23,12 @@ const stylesheet = `
 `;
 
 async function chooseFile(page: Page, name: string, text: string) {
+  const importing = page.getByRole('dialog', { name: 'Import theme' });
+
+  if (!(await importing.isVisible())) {
+    await page.getByRole('button', { name: 'Import', exact: true }).click();
+  }
+
   await page.getByLabel('Theme file', { exact: true }).setInputFiles({
     name,
     mimeType: name.endsWith('.css') ? 'text/css' : 'application/json',
@@ -53,15 +59,11 @@ test('a stylesheet becomes a theme draft, and an export brings it back', async (
   await expect(page.getByText('This file is not valid JSON.')).toBeVisible();
 
   // Only public websites are read.
-  await page.getByRole('button', { name: 'Import', exact: true }).click();
-  await page.getByRole('menuitem', { name: 'From a website' }).click();
-  const website = page.getByRole('dialog', { name: 'Import from a website' });
-  await website.getByLabel('Website address').fill('localhost');
-  await website.getByRole('button', { name: 'Read website' }).click();
+  await dialog.getByLabel('Website address').fill('localhost');
+  await dialog.getByRole('button', { name: 'Read website' }).click();
   await expect(
-    website.getByText('Enter the address of a public website'),
+    dialog.getByText('Enter the address of a public website'),
   ).toBeVisible();
-  await website.getByRole('button', { name: 'Cancel' }).click();
 
   // Values arrive in the right roles, and a choice can be changed.
   await chooseFile(page, 'theme.css', stylesheet);

@@ -1,0 +1,5 @@
+---
+"@texivora/studio": minor
+---
+
+**Import** in the theme editor opens one dialog with two steps: drop a file or enter a website address, then choose what replaces each part of your theme. Colors, spacing, radii and text styles are reordered by dragging them, or with the arrow keys on their handle, instead of with arrow buttons.

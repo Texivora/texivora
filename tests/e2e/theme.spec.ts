@@ -69,6 +69,21 @@ test('an owner edits, keeps, saves and publishes the project theme', async ({
   await expect(primary).toHaveValue('#ff0000');
   await expect(save).toBeDisabled();
 
+  // A token moves by dragging its handle, or with the arrow keys on it.
+  await page
+    .getByRole('button', { name: 'Reorder Color 5', exact: true })
+    .dragTo(page.getByLabel('Color 2 name'));
+  await expect(page.getByLabel('Color 2 name')).toHaveValue('Primary');
+  await expect(page.getByLabel('Color 3 name')).toHaveValue('Surface');
+  const handle = page.getByRole('button', {
+    name: 'Reorder Color 2',
+    exact: true,
+  });
+  await handle.press('ArrowUp');
+  await expect(page.getByLabel('Color 1 name')).toHaveValue('Primary');
+  await page.getByRole('button', { name: 'Discard' }).click();
+  await expect(page.getByLabel('Color 5 name')).toHaveValue('Primary');
+
   // The canvases show dark colors from the header, and the choice is kept
   // in the address.
   await page.getByRole('link', { name: 'Show dark colors' }).click();

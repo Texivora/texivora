@@ -42,6 +42,9 @@ export const coverage = {
     'apps/studio/src/routes/_studio/projects/-components/theme/import-*',
     'apps/studio/src/routes/_studio/projects/-components/theme/export-button.tsx',
   ],
+  'theme.spec.ts': [
+    'apps/studio/src/routes/_studio/projects/-components/theme/sortable-row.tsx',
+  ],
   'variables.spec.ts': componentPropEditor,
   'feedback.spec.ts': ['apps/studio/src/routes/_studio/-feedback/annotation-*'],
   // Opens Studio's sign-in from the website and follows its link back.
