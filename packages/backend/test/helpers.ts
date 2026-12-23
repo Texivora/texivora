@@ -63,7 +63,9 @@ function servicesFor(
       fetch: async (input) => {
         const file = pluginFiles[new URL(String(input)).pathname];
 
-        return file ? Response.json(file) : new Response(null, { status: 404 });
+        return file
+          ? new Response(typeof file === 'string' ? file : JSON.stringify(file))
+          : new Response(null, { status: 404 });
       },
     } as Pick<Fetcher, 'fetch'>),
     Layer.succeed(Execution, {
@@ -301,7 +303,6 @@ export function createCollections(
   );
 }
 
-/** `files` stands in for the plugin files Studio serves, by their path. */
 export function createIcons(
   db: DatabaseClient,
   actorId: string,
@@ -317,6 +318,7 @@ export function createIcons(
   );
 }
 
+/** `files` stands in for the plugin files Studio serves, by their path. */
 export function createPlugins(
   db: DatabaseClient,
   actorId: string,

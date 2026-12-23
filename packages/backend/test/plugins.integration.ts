@@ -13,6 +13,7 @@ import {
 import { readIconPack } from '@texivora/icons';
 import { createPageDocument, releaseKey } from '@texivora/kernel';
 import { eq } from 'drizzle-orm';
+import { strFromU8, unzipSync } from 'fflate';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
 import { catalog } from '../src/plugins/catalog';
@@ -39,9 +40,19 @@ const bucket = (await runtime.getR2Bucket('IMAGES')) as unknown as R2Bucket;
 const sites = (await runtime.getR2Bucket('SITES')) as unknown as R2Bucket;
 const { db } = createDatabase(binding);
 const [lines, logos] = catalog;
+
+function licenseText(name: string) {
+  return readFile(
+    new URL(`../../../plugins/${name}/LICENSE`, import.meta.url),
+    'utf8',
+  );
+}
+
 const files: Record<string, unknown> = {
   [lines!.file]: lucide,
+  [lines!.licenseFile]: await licenseText('lucide'),
   [logos!.file]: brands,
+  [logos!.licenseFile]: await licenseText('simple-icons'),
 };
 
 beforeAll(async () => {
@@ -201,6 +212,7 @@ it('leaves plugins from outside the catalog alone', async () => {
 it('installs nothing when a pack does not pass its check', async () => {
   const { ownerId, project, owner } = await fixture();
   const unsafe = createPlugins(db, ownerId, bucket, {
+    ...files,
     [lines!.file]: { icons: { bad: { body: '<script/>' } } },
   });
 
@@ -273,4 +285,18 @@ it('publishes the icons a page shows, and refuses ones without a pack', async ()
   expect(html).toContain(
     `<svg class="icon" viewBox="0 0 24 24" role="img" aria-label="Home">${house!.body}</svg>`,
   );
+  // The licenses of the packs it uses, and no others, come with it.
+  expect(html).toContain(
+    '<link rel="license" href="/_site/icon-licenses.txt">',
+  );
+  const { bytes } = await site.exportRelease(
+    project.id,
+    project.id,
+    release.id,
+  );
+  const exported = unzipSync(bytes);
+  const licenses = strFromU8(exported['_site/icon-licenses.txt']!);
+  expect(licenses).toContain('Cole Bemis');
+  expect(licenses).not.toContain('Simple Icons');
+  expect(strFromU8(exported['README.md']!)).toContain('icon-licenses.txt');
 });

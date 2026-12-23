@@ -35,7 +35,11 @@ import {
   ThemeTokenMissingError,
   variablesDocumentVersion,
 } from '@texivora/kernel';
-import { rendererVersion, siteImagePath } from '@texivora/page-renderer';
+import {
+  iconLicensesPath,
+  rendererVersion,
+  siteImagePath,
+} from '@texivora/page-renderer';
 import { and, asc, desc, eq, isNotNull, isNull, ne, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { strToU8, zipSync } from 'fflate';
@@ -353,7 +357,7 @@ const makeSites = Effect.gen(function* () {
       );
     }
 
-    const icons = yield* iconsService.drawings(
+    const { icons, licenses } = yield* iconsService.drawings(
       projectId,
       documents.flatMap(pageIcons),
     );
@@ -439,7 +443,10 @@ const makeSites = Effect.gen(function* () {
         description: page.description,
       })),
       theme: theme.theme,
-      ...(icons.size > 0 && { icons: Object.fromEntries(icons) }),
+      ...(icons.size > 0 && {
+        icons: Object.fromEntries(icons),
+        iconLicenses: licenses,
+      }),
     };
     const siteImages = shown.filter((asset) => published.has(asset.id));
     const files = siteFiles(site, drawn, siteImages);
@@ -1162,9 +1169,7 @@ const makeSites = Effect.gen(function* () {
 
     const prefix = releaseKey(projectId, releaseId, '');
     const keys = [...(yield* storage.list(prefix)).keys()];
-    const files: Record<string, Uint8Array> = {
-      'README.md': strToU8(exportReadme(project.name, release.number)),
-    };
+    const files: Record<string, Uint8Array> = {};
 
     for (const key of keys) {
       const bytes = yield* storage.bytes(key);
@@ -1175,6 +1180,10 @@ const makeSites = Effect.gen(function* () {
 
       files[key.slice(prefix.length)] = bytes;
     }
+
+    files['README.md'] = strToU8(
+      exportReadme(project.name, release.number, iconLicensesPath in files),
+    );
 
     return {
       filename: `${target.siteSlug ?? slugFromName(project.name)}-release-${release.number}.zip`,
@@ -1198,7 +1207,7 @@ const makeSites = Effect.gen(function* () {
 });
 
 /** Instructions shipped beside an exported release. */
-function exportReadme(name: string, number: number) {
+function exportReadme(name: string, number: number, licensed: boolean) {
   return `# ${name}, release #${number}
 
 A static website exported from Texivora. Upload these files to any static host,
@@ -1210,7 +1219,11 @@ such as Cloudflare Pages, Netlify, GitHub Pages or an S3 bucket.
 - \`404.html\` is the not-found page. Point your host's error page at it.
 - \`500.html\` is for hosts that can show a page when loading one fails.
 - Links between pages are root-relative, so serve the site from the root of its
-  domain rather than a subfolder.
+  domain rather than a subfolder.${
+    licensed
+      ? `\n- \`${iconLicensesPath}\` has the licenses of the icons. Keep it with the site.`
+      : ''
+  }
 
 The pages contain no scripts and need no server code. A page that reads its
 address, as in \`/events/?type=music\`, or the time shows what it held without

@@ -3,8 +3,10 @@ import { bytesToHex, utf8ToBytes } from '@noble/hashes/utils.js';
 import {
   type BaseSizeClass,
   type IconDrawing,
+  type PackLicense,
   type PageDocument,
   type ProjectTheme,
+  pageIcons,
   pageRole,
   pageRoleOf,
   type ResolvedStates,
@@ -75,6 +77,9 @@ function pagePath(slug: string) {
 // take the theme's path.
 const themePath = '_site/_theme.css';
 
+/** Where a site with icons has the licenses they have to come with. */
+export const iconLicensesPath = '_site/icon-licenses.txt';
+
 function pageKey(id: string, item: string | undefined) {
   return `${id}/${item ?? ''}`;
 }
@@ -110,6 +115,8 @@ function shell(options: {
   /** The page's own rules, when no file holds them. */
   style?: string | undefined;
   theme: boolean;
+  /** Whether it says where its icons' licenses are. */
+  licensed: boolean;
   /** The layout width phones use: a frame's width, or `device-width`. */
   width: number | 'device-width';
   body: string;
@@ -128,6 +135,7 @@ function shell(options: {
     options.style === undefined
       ? `<link rel="stylesheet" href="/${options.stylesheet}">`
       : `<style>${options.style}</style>`,
+    options.licensed ? `<link rel="license" href="/${iconLicensesPath}">` : '',
     '</head>',
     `<body>${options.body}</body>`,
     '</html>',
@@ -149,6 +157,8 @@ type SiteDetails = {
   images?: SiteImage[] | undefined;
   /** What each icon the pages show draws, by its `iconKey`. */
   icons?: ReadonlyMap<string, IconDrawing> | undefined;
+  /** The licenses of the packs those icons come from. */
+  iconLicenses?: readonly PackLicense[] | undefined;
 };
 
 /** One page's markup, rules and the document around them. */
@@ -189,6 +199,8 @@ function drawPage(
         stylesheet,
         style,
         theme: site.theme !== undefined,
+        licensed:
+          !!site.iconLicenses?.length && pageIcons(page.document).length > 0,
         // Pages laid out for phones use the phone's own width.
         width:
           base === 'compact' || adaptsToSize(page.document, base)
@@ -235,7 +247,7 @@ export function renderVisitedPage(
 export function renderSite(
   site: SiteDetails & { pages: SitePage[] },
 ): SiteFile[] {
-  const { theme } = site;
+  const { theme, iconLicenses } = site;
   const paths = new Map(
     site.pages.map((page) => [pageKey(page.id, page.item), page.slug]),
   );
@@ -281,6 +293,17 @@ export function renderSite(
             path: themePath,
             contentType: 'text/css; charset=utf-8',
             body: themeStylesheet(theme),
+          },
+        ]
+      : []),
+    ...(iconLicenses?.length
+      ? [
+          {
+            path: iconLicensesPath,
+            contentType: 'text/plain; charset=utf-8',
+            body: iconLicenses
+              .map(({ pack, text }) => `Icons from ${pack}\n\n${text.trim()}\n`)
+              .join('\n\n'),
           },
         ]
       : []),

@@ -874,6 +874,21 @@ export function pageAssetIds(document: Pick<PageDocument, 'nodes'>) {
   ];
 }
 
+/** What an element says: its own words, or those that describe what it draws. */
+export function nodeText(node: PageNode) {
+  switch (node.type) {
+    case 'text':
+    case 'rectangle':
+      return node.text;
+    case 'image':
+      return node.alt;
+    case 'icon':
+      return node.label;
+    default:
+      return '';
+  }
+}
+
 /** The icons a page shows. One it shows twice is listed twice. */
 export function pageIcons(document: Pick<PageDocument, 'nodes'>) {
   return document.nodes.flatMap((node) =>

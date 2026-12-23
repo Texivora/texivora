@@ -5,6 +5,7 @@ import {
   type BaseSizeClass,
   type IconDrawing,
   iconKey,
+  nodeText,
   type PageAction,
   type PageDocument,
   type PageNode,
@@ -264,6 +265,19 @@ function stated(
   };
 }
 
+/** The class an element's box takes its base look from, if it draws one. */
+function boxClass(node: PageNode) {
+  if (node.parentId === null) {
+    return 'page';
+  }
+
+  const bare =
+    ['text', 'image', 'icon'].includes(node.type) ||
+    (node.type === 'rectangle' && node.operation !== undefined);
+
+  return bare ? undefined : 'shape';
+}
+
 /**
  * Renders a page document to static markup and a stylesheet. Output is
  * deterministic for a given document, so a release can be rebuilt and
@@ -380,14 +394,7 @@ export function renderPage(
     const combined = node.type === 'rectangle' && node.operation;
     const classes = [
       `e${index}`,
-      isRoot
-        ? 'page'
-        : node.type === 'text' ||
-            node.type === 'image' ||
-            node.type === 'icon' ||
-            combined
-          ? undefined
-          : 'shape',
+      boxClass(node),
       node.type === 'circle' ? 'circle' : undefined,
       node.type === 'image' ? 'image' : undefined,
       insideAction ? (link ? 'target' : 'through') : undefined,
@@ -415,19 +422,9 @@ export function renderPage(
     });
 
     // Each item's link is named by the item, not by the card they share.
-    const label =
-      (node.action?.type === 'navigate' &&
-        node.action.item &&
-        firstText(node)) ||
-      (node.name ??
-        ((node.type === 'image'
-          ? node.alt
-          : node.type === 'icon'
-            ? node.label
-            : 'text' in node
-              ? node.text
-              : '') ||
-          'Open link'));
+    const itemText =
+      node.action?.type === 'navigate' && node.action.item && firstText(node);
+    const label = itemText || (node.name ?? (nodeText(node) || 'Open link'));
 
     // A combined shape links from its outline instead, inside its SVG.
     if (link && !combined) {

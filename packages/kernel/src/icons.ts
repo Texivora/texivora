@@ -17,8 +17,14 @@ export const iconDrawing = z
   .object({ body: z.string(), width: z.number(), height: z.number() })
   .strict();
 
+/** The license a pack's icons have to come with wherever they are copied. */
+export const packLicense = z
+  .object({ pack: z.string(), text: z.string() })
+  .strict();
+
 export type IconRef = z.infer<typeof iconRef>;
 export type IconDrawing = z.infer<typeof iconDrawing>;
+export type PackLicense = z.infer<typeof packLicense>;
 
 /** Names an icon of any pack, to look its drawing up by. */
 export function iconKey({ pack, name }: IconRef) {

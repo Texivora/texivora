@@ -54,4 +54,9 @@ test('an owner finds an icon in an installed pack, places it and publishes it', 
   const published = site.getByRole('img', { name: 'Launch' });
   await expect(published).toBeVisible();
   await expect(published.locator('path').first()).toBeAttached();
+  // The site carries the license its icons have to come with.
+  const license = await site.goto(
+    new URL('/_site/icon-licenses.txt', site.url()).href,
+  );
+  expect(await license?.text()).toContain('Lucide Icons and Contributors');
 });

@@ -9,6 +9,7 @@ export {
 export { contentHeight, designBoard } from './length';
 export { shapeBounds, shapeBox, shapePath } from './shapes';
 export {
+  iconLicensesPath,
   rendererVersion,
   renderSite,
   renderVisitedPage,

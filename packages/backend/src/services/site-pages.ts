@@ -13,6 +13,7 @@ import {
   type PageDocument,
   type PageVisit,
   PublishedDataError,
+  packLicense,
   pageAddressSlug,
   pageAssetIds,
   pageDataColumns,
@@ -82,6 +83,7 @@ export const releaseSource = z
     components: componentsDocument,
     /** What its icons draw, so a release keeps them when a pack is removed. */
     icons: z.record(z.string(), iconDrawing).optional(),
+    iconLicenses: z.array(packLicense).optional(),
     theme: projectTheme,
     variables: variablesDocument,
     collections: z.array(
@@ -407,13 +409,17 @@ export function shownImages(pages: readonly DrawnPage[]) {
 
 /** What every page of a site is rendered with. */
 function siteDetails(
-  site: Pick<ReleaseSource, 'name' | 'description' | 'theme' | 'icons'>,
+  site: Pick<
+    ReleaseSource,
+    'name' | 'description' | 'theme' | 'icons' | 'iconLicenses'
+  >,
 ) {
   return {
     name: site.name,
     description: site.description,
     theme: site.theme,
     icons: new Map(Object.entries(site.icons ?? {})),
+    iconLicenses: site.iconLicenses,
     // Sites publish web apps, which are designed desktop-first.
     base: baseSizeClass('web'),
   };

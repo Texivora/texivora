@@ -4,6 +4,7 @@ import {
   type IconRef,
   iconDrawing,
   iconKey,
+  type PackLicense,
 } from '@texivora/kernel';
 import { and, eq, inArray } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
@@ -19,12 +20,18 @@ export const packIndex = z.object({
   iconsPerFile: z.number().int().positive(),
   names: z.array(z.string()),
   aliases: z.record(z.string(), z.string()),
+  /** The license text its icons have to come with wherever they are copied. */
+  license: z.string(),
 });
 const packFile = z.record(z.string(), iconDrawing);
 
 /** Where the checked icons of an installed pack are kept. */
 export function packKey(digest: string, name: string) {
   return `plugins/${digest.replace('sha256:', '')}/${name}.json`;
+}
+
+function packName(id: string) {
+  return catalog.find((entry) => entry.id === id)!.plugin.name;
 }
 
 const makeIcons = Effect.gen(function* () {
@@ -76,11 +83,13 @@ const makeIcons = Effect.gen(function* () {
       yield* installedPacks(projectId),
       ({ id, digest }) =>
         read(packKey(digest, 'index'), packIndex).pipe(
-          Effect.map((index) => ({
+          Effect.map(({ iconsPerFile, names, aliases }) => ({
             id,
             digest,
-            name: catalog.find((entry) => entry.id === id)!.plugin.name,
-            ...index,
+            name: packName(id),
+            iconsPerFile,
+            names,
+            aliases,
           })),
         ),
       { concurrency: 4 },
@@ -104,17 +113,19 @@ const makeIcons = Effect.gen(function* () {
   });
 
   /**
-   * What each of these icons draws, by its `iconKey`. One whose pack is not
-   * installed, or does not have it, is left out.
+   * What each of these icons draws, by its `iconKey`, and the licenses of
+   * their packs. One whose pack is not installed, or does not have it, is
+   * left out.
    */
   const drawings = Effect.fnUntraced(function* (
     projectId: string,
     icons: readonly IconRef[],
   ) {
     const found = new Map<string, IconDrawing>();
+    const licenses: PackLicense[] = [];
 
     if (icons.length === 0) {
-      return found;
+      return { icons: found, licenses };
     }
 
     for (const { id, digest } of yield* installedPacks(projectId)) {
@@ -124,10 +135,11 @@ const makeIcons = Effect.gen(function* () {
         continue;
       }
 
-      const { names, iconsPerFile } = yield* read(
+      const { names, iconsPerFile, license } = yield* read(
         packKey(digest, 'index'),
         packIndex,
       );
+      licenses.push({ pack: packName(id), text: license });
       const files = new Set(
         wanted.flatMap(({ name }) => {
           const at = names.indexOf(name);
@@ -152,7 +164,7 @@ const makeIcons = Effect.gen(function* () {
       }
     }
 
-    return found;
+    return { icons: found, licenses };
   });
 
   return { listIcons, readIcons, drawings };
