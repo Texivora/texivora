@@ -65,7 +65,7 @@ Complete basic extension points, settings composition, dependency/lifecycle beha
 
 ## 5. Opt-in AI harness
 
-OpenRouter/BYOK, scoped discovery, read and approved write, audit, budgets. Acceptance: AI off leaves UI fully usable; agent cannot access sibling app, reveal key or bypass approval; approved config change uses same capability as UI. More autonomy later. The goal is a builder that a person's own agent can control fully, over MCP or from a chat in Studio with their own OpenRouter account. The [agents and chat plan](../plans/agents-and-chat.md) has the steps, and its theme tools come first.
+OpenRouter/BYOK, scoped discovery, read and approved write, audit, budgets. Acceptance: AI off leaves UI fully usable; agent cannot access sibling app, reveal key or bypass approval; approved config change uses same capability as UI. More autonomy later. The goal is a builder that a person's own agent can control fully, over MCP or from a chat in Studio with their own OpenRouter account. The [agents and chat plan](../plans/agents-and-chat.md) has the steps, and its theme tools come first, then building pages from the person's own agent, then the chat.
 
 ## 6. CMS and connections
 

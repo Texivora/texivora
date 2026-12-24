@@ -2,11 +2,13 @@
 
 ## 2026-12-24 — Subscriptions stay in people's own agents
 
-People can use Texivora by asking for it, from their own agent over MCP and later from a chat in Studio. Both get the same tools, themes first. The [agents and chat plan](../plans/agents-and-chat.md) has the steps.
+People can use Texivora by asking for it, from their own agent over MCP and later from a chat in Studio. Both use the same tools, themes first. The [agents and chat plan](../plans/agents-and-chat.md) has the steps.
 
 - **A Claude, ChatGPT or Grok plan stays between the person and the provider's own agent,** which calls Texivora's tools. Texivora never sees that login or carries its model requests. Offering those logins inside Studio was rejected: Anthropic does not allow it, and OpenAI limits it to selected partners.
 - **The chat uses OpenRouter:** free models with a daily limit per person, then the person's own OpenRouter account.
 - **Only approved agents can connect at first,** Claude Code and Codex, then Grok. Letting any agent ask for access would make a convincing fake easier.
+- **Building pages from an agent comes before the chat.** Moving an existing website into a new app is a real job that needs no chat, and it shows which tools are missing.
+- **Agent work has a draft of its own,** which can span the theme, pages, components and data. Saving into the real pages was rejected: it can auto publish the site and conflicts with anyone editing.
 - **Fine-tuning waits** for test tasks that show whether better tools and instructions are enough.
 
 ## 2026-12-24 — Publishing is a popover, and a site has its own pages
