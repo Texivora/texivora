@@ -14,7 +14,7 @@ const projectRoute = getRouteApi('/_studio/projects/$projectId');
 type Proof = Awaited<ReturnType<typeof checkDomain>>['proof'];
 
 /** What to do next for a domain, in plain words. */
-function nextStep({ status, keptUntil }: SiteDomain) {
+function nextStep({ status, keptUntil }: SiteDomain, published: boolean) {
   switch (status) {
     case 'unproven':
       return 'Add both records where you manage this domain, then check it.';
@@ -25,7 +25,9 @@ function nextStep({ status, keptUntil }: SiteDomain) {
         ? `Put the TXT record back by ${keptUntil.toLocaleString()}, or your site stops opening here.`
         : 'Put the TXT record back, or your site stops opening here.';
     case 'live':
-      return 'Keep both records, so your site stays at this domain.';
+      return published
+        ? 'Keep both records, so your site stays at this domain.'
+        : 'This domain is connected. Publish your site to open it here.';
   }
 }
 
@@ -58,8 +60,29 @@ function pointing(status: SiteDomain['status']) {
   }
 }
 
-function proving(status: SiteDomain['status']) {
-  return status === 'live' || status === 'connecting' ? 'Found' : 'Not found';
+/** How the TXT record stands: as last checked here, or as its status says. */
+function proving({ status, checkedAt }: SiteDomain, proof?: Proof) {
+  switch (proof) {
+    case 'found':
+    case 'held':
+      return 'Found';
+    case 'missing':
+      return 'Not found';
+    case 'unknown':
+      return 'Not confirmed';
+    case undefined:
+      break;
+  }
+
+  switch (status) {
+    case 'live':
+    case 'connecting':
+      return 'Found';
+    case 'failing':
+      return 'Not found';
+    case 'unproven':
+      return checkedAt ? 'Not confirmed' : 'Not checked yet';
+  }
 }
 
 /** The records a domain needs, how far it is, and what can be done with it. */
@@ -67,10 +90,13 @@ export function DomainSetup({
   partId,
   domain,
   pointsTo,
+  published,
 }: {
   partId: string;
   domain: SiteDomain;
   pointsTo: string;
+  /** A domain shows its site only while the site is published. */
+  published: boolean;
 }) {
   const { projectId } = projectRoute.useParams();
   const queryClient = useQueryClient();
@@ -83,17 +109,22 @@ export function DomainSetup({
     onError: (cause) =>
       notify.error('Domain could not be checked', cause.message),
   });
-  const result = check.data && checkResult(check.data.proof, domain.status);
+  // Once the domain's status changes, the check before it says nothing more.
+  const proof =
+    check.data?.status === domain.status ? check.data.proof : undefined;
+  const result = proof && checkResult(proof, domain.status);
 
   return (
     <div className='space-y-2 pb-3'>
-      <p className='text-xs text-muted-foreground'>{nextStep(domain)}</p>
+      <p className='text-xs text-muted-foreground'>
+        {nextStep(domain, published)}
+      </p>
       <DnsRecord
         type='TXT'
         name={domain.record.name}
         value={domain.record.value}
       >
-        {proving(domain.status)}
+        {proving(domain, proof)}
       </DnsRecord>
       <DnsRecord type='CNAME' name={domain.domain} value={pointsTo}>
         {pointing(domain.status)}
@@ -123,7 +154,7 @@ export function DomainSetup({
             Check now
           </Button>
         )}
-        {(domain.status === 'live' || domain.status === 'failing') && (
+        {published && ['live', 'failing'].includes(domain.status) && (
           <Button size='sm' variant='outline' asChild>
             <a
               href={`https://${domain.domain}`}

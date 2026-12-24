@@ -423,7 +423,7 @@ function PublishPanel({
         Only saved pages and the saved theme are published. Unsaved edits stay
         in Studio.
       </p>
-      {address && <SiteDomains partId={partId} />}
+      {address && <SiteDomains partId={partId} published={!!liveReleaseId} />}
       {releases.data.releases.length > 0 && (
         <section aria-labelledby='releases-heading' className='space-y-2'>
           <div className='flex items-center justify-between gap-2'>

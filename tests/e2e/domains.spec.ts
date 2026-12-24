@@ -46,6 +46,7 @@ test('an owner adds a domain, follows it until it is live, and removes it', asyn
   await expect(domains.getByText('Not connected')).toBeVisible();
 
   const text = domains.getByRole('region', { name: 'TXT record' });
+  await expect(text).toContainText('Not checked yet');
   await expect(text).toContainText(domain.replace('www.', '_texivora.'));
   await expect(
     domains.getByRole('region', { name: 'CNAME record' }),
@@ -68,6 +69,14 @@ test('an owner adds a domain, follows it until it is live, and removes it', asyn
   const row = domains.getByRole('button', { name: domain });
   await expect(row).toContainText('Live');
   await expect(text).toHaveCount(0);
+
+  // Unpublishing keeps the domain, but there is no site to open at it.
+  await row.click();
+  const open = domains.getByRole('link', { name: 'Open site' });
+  await expect(open).toHaveAttribute('href', `https://${domain}`);
+  await dialog.getByRole('button', { name: 'Unpublish', exact: true }).click();
+  await expect(row).toContainText('Site not published');
+  await expect(open).toHaveCount(0);
 
   await browserDomain(domain, 'failing', Date.now());
   await page.reload();

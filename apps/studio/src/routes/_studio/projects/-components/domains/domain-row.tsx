@@ -13,10 +13,13 @@ export function DomainRow({
   partId,
   domain,
   pointsTo,
+  published,
 }: {
   partId: string;
   domain: SiteDomain;
   pointsTo: string;
+  /** A domain shows its site only while the site is published. */
+  published: boolean;
 }) {
   return (
     <Collapsible defaultOpen={domain.status !== 'live'}>
@@ -25,10 +28,15 @@ export function DomainRow({
         <span className='min-w-0 flex-1 truncate font-medium'>
           {domain.domain}
         </span>
-        <DomainStatus status={domain.status} />
+        <DomainStatus status={domain.status} published={published} />
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <DomainSetup partId={partId} domain={domain} pointsTo={pointsTo} />
+        <DomainSetup
+          partId={partId}
+          domain={domain}
+          pointsTo={pointsTo}
+          published={published}
+        />
       </CollapsibleContent>
     </Collapsible>
   );

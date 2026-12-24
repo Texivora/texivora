@@ -8,8 +8,6 @@ const reservedSiteSlugs = new Set([
   'assets',
   'cdn',
   'docs',
-  // Where people's own domains point.
-  'domains',
   'help',
   'mail',
   'static',
@@ -18,6 +16,10 @@ const reservedSiteSlugs = new Set([
   'support',
   'www',
 ]);
+
+// Reserved later than the others, where people's own domains point. A site that
+// already has it keeps being served.
+const domainsSlug = 'domains';
 
 // `<slug>-v<number>` names one release of a site, so site slugs cannot end so.
 const versionSuffix = /-v[0-9]+$/;
@@ -43,6 +45,7 @@ const servedSiteSlug = z
  * room for every release's version address within DNS's 63 characters.
  */
 export const siteSlug = servedSiteSlug
+  .refine((value) => value !== domainsSlug, 'That address is reserved.')
   .refine(
     (value) => value.length <= 52,
     'Use 52 characters or fewer, so every release has its own address.',

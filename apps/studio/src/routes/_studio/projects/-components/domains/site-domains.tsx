@@ -21,7 +21,13 @@ function DomainsSection({ children }: { children: ReactNode }) {
 }
 
 /** The owner's own domains for a site, for people who manage the project. */
-export function SiteDomains({ partId }: { partId: string }) {
+export function SiteDomains({
+  partId,
+  published,
+}: {
+  partId: string;
+  published: boolean;
+}) {
   const { projectId } = projectRoute.useParams();
   const canManage = useProjectPermission('manage');
   const domains = useQuery({
@@ -69,7 +75,12 @@ export function SiteDomains({ partId }: { partId: string }) {
         <ul className='divide-y rounded-md border px-3'>
           {domains.data.domains.map((domain) => (
             <li key={domain.id}>
-              <DomainRow partId={partId} domain={domain} pointsTo={pointsTo} />
+              <DomainRow
+                partId={partId}
+                domain={domain}
+                pointsTo={pointsTo}
+                published={published}
+              />
             </li>
           ))}
         </ul>
