@@ -79,7 +79,7 @@ Built only as far as a real site needs it, and useful without an agent too:
 
 ## 5. The add command and plugins
 
-- `npx @texivora/studio add <claude|codex|grok>` connects that agent to Texivora. The package has to be published first. The shorter `npx texivora/studio` would download a GitHub repository instead.
+- `npx texivora add <claude|codex|grok>` connects that agent to Texivora. It needs an npm package named `texivora`, without a scope. Nobody had published one on 2026-12-24, so claim the name early.
 - Each agent gets a small plugin with the connection and instructions on how Texivora works, so "connect to Texivora" is enough. What a plugin can hold differs per agent.
 - The command shows what it will change in the agent's settings, keeps what is already there, and never handles a login or a key.
 
