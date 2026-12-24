@@ -1,9 +1,9 @@
-import { type ProjectTheme, projectTheme } from '@texivora/kernel';
+import { projectTheme } from '@texivora/kernel';
 import { z } from 'zod';
-import { themeCollection } from './collection';
 import { readCss } from './css';
 import { readDesignTokens } from './design-tokens';
 import { themeFileFormat } from './export';
+import { readTheme } from './read-theme';
 import type { ImportedTheme } from './types';
 
 /** The largest file that is read, in bytes. */
@@ -17,23 +17,6 @@ const exported = z.object({
 /** Why a file could not be imported, in words for the person. */
 export class ThemeFileError extends Error {
   override name = 'ThemeFileError';
-}
-
-function readExport(theme: ProjectTheme): ImportedTheme {
-  const keyed = <Token extends { id: string }>(token: Token) => ({
-    ...token,
-    key: token.id,
-  });
-
-  return {
-    ...themeCollection().theme,
-    colors: theme.colors.map(keyed),
-    spacing: theme.spacing.map(keyed),
-    radii: theme.radii.map(keyed),
-    textStyles: theme.textStyles.map(keyed),
-    hasDark: true,
-    colorScheme: theme.colorScheme,
-  };
 }
 
 function readJson(text: string) {
@@ -58,7 +41,7 @@ function readJson(text: string) {
       );
     }
 
-    return readExport(theme.data.theme);
+    return readTheme(theme.data.theme);
   }
 
   return readDesignTokens(file as Record<string, unknown>);

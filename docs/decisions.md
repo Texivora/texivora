@@ -1,5 +1,17 @@
 # Decision register
 
+## 2026-12-24 — An agent proposes a theme, and a person saves it
+
+A connected agent can read a project's theme, check one and propose one. A proposal is a draft: it is kept apart from the saved theme, and opens in the import steps that files and websites already use.
+
+- **Drafts are general, though only themes use them now.** A draft holds one row for each document it changes, with the revision it started from, so pages, components and data can join later without a second system.
+- **The review shows only what the agent changed.** An agent sends the whole theme back, because that is simpler to get right than a list of edits. Taking all of it would also put back values the person has changed but not saved.
+- **An outdated proposal is refused, not merged.** Once the theme is saved again, the proposal no longer opens and the agent has to start from the new one. Merging would have to guess whose value wins.
+- **Tokens are never renamed or removed,** as with any import, because pages use them. The agent is told when its theme does either.
+- **Checking is a tool of its own,** and says when text would be hard to read. An agent cannot see the theme, so it needs this before it proposes.
+- **One permission covers every proposal,** `drafts:write`, since none of them changes anything by itself. Saving directly will be a separate one.
+- **Proposals end by themselves:** after seven days, or when the person has twenty newer ones in that project.
+
 ## 2026-12-24 — A person connects an agent by signing in
 
 An agent gets access through OAuth: the browser opens Studio, the person signs in to their own Texivora account and chooses whether to allow the agent. It then acts as that person. Better Auth's MCP plugins do the sign-in, and [security](security.md#agents) has the rules.

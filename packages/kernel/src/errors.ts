@@ -154,6 +154,27 @@ export class WebsiteThemeError extends createPlatformError({
       })[reason],
   ) {}
 
+/** A theme an agent proposes could not be kept, or not be opened. */
+export class ThemeProposalError extends createPlatformError({
+  code: 'theme_proposal_failed',
+  status: 422,
+})
+  .defineContext(
+    z.object({ reason: z.enum(['stale', 'same', 'missing', 'outdated']) }),
+  )
+  .implement(
+    ({ reason }) =>
+      ({
+        stale:
+          'The theme changed since you read it. Read it again, and make your changes to that one.',
+        same: 'This theme has the same values as the saved one, so there is nothing to propose.',
+        missing:
+          'This proposal is no longer there. Ask your agent to propose the theme again.',
+        outdated:
+          'The theme changed after this was proposed. Ask your agent to propose it again.',
+      })[reason],
+  ) {}
+
 /** A domain could not be added or looked up. */
 export class SiteDomainError extends createPlatformError({
   code: 'site_domain_failed',

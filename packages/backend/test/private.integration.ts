@@ -51,6 +51,17 @@ const memberCalls = {
     get: () => operations.appearance.get(),
     save: () => operations.appearance.save({ iconShape: 'square' }),
   },
+  drafts: {
+    checkTheme: () =>
+      operations.drafts.checkTheme({ projectId: id, theme: starterTheme() }),
+    proposeTheme: () =>
+      operations.drafts.proposeTheme({
+        projectId: id,
+        revision: 1,
+        theme: starterTheme(),
+      }),
+    readTheme: () => operations.drafts.readTheme({ projectId: id, id }),
+  },
   applicationAccess: {
     list: () => operations.applicationAccess.list({ applicationId: id }),
     revoke: () =>

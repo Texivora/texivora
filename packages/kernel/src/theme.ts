@@ -1,4 +1,4 @@
-import { clampChroma, formatHex, wcagContrast } from 'culori';
+import { clampChroma, formatHex, parse, wcagContrast } from 'culori';
 import { z } from 'zod';
 import {
   type PageAppearance,
@@ -398,6 +398,55 @@ export function missingTokens(
 
 /** The contrast text needs against its background: WCAG AA. */
 export const minimumContrast = 4.5;
+
+/** What text in a role's color is read on, for each role that text has. */
+const readOn = [
+  ['text', 'background'],
+  ['text', 'surface'],
+  ['mutedText', 'background'],
+  ['mutedText', 'surface'],
+  ['onPrimary', 'primary'],
+] as const;
+
+/** Whether nothing behind a color shows through it. */
+function isOpaque(value: string) {
+  return (parse(value)?.alpha ?? 1) === 1;
+}
+
+/**
+ * The theme's text colors that are hard to read, by the names of the color and
+ * of what is behind it. Colors that let something show through are left out,
+ * because their contrast depends on it.
+ */
+export function lowContrast(theme: ProjectTheme) {
+  const byRole = new Map(
+    theme.colors.flatMap((token) =>
+      token.role ? [[token.role, token] as const] : [],
+    ),
+  );
+
+  return (['light', 'dark'] as const).flatMap((scheme) =>
+    readOn.flatMap(([textRole, behindRole]) => {
+      const text = byRole.get(textRole);
+      const behind = byRole.get(behindRole);
+
+      if (
+        !text ||
+        !behind ||
+        !isOpaque(text[scheme]) ||
+        !isOpaque(behind[scheme])
+      ) {
+        return [];
+      }
+
+      const contrast = wcagContrast(text[scheme], behind[scheme]);
+
+      return contrast < minimumContrast
+        ? [{ scheme, text: text.name, behind: behind.name, contrast }]
+        : [];
+    }),
+  );
+}
 
 function hex(color: Oklch) {
   return formatHex(clampChroma({ mode: 'oklch', ...color }, 'oklch'));

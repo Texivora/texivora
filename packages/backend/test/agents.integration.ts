@@ -4,10 +4,13 @@ import { createDatabase } from '@texivora/database';
 import {
   agentEvents,
   applicationGrants,
+  auditEvents,
+  drafts,
   oauthClient,
   oauthRefreshToken,
   user,
 } from '@texivora/database/schema';
+import { type ProjectTheme, starterTheme } from '@texivora/kernel';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it, vi } from 'vite-plus/test';
@@ -118,7 +121,7 @@ async function authorize({
     response_type: 'code',
     client_id: agent,
     redirect_uri: callback,
-    scope: 'projects:read offline_access',
+    scope: 'projects:read drafts:write offline_access',
     state: 'agent-state',
     code_challenge: createHash('sha256').update(verifier).digest('base64url'),
     code_challenge_method: 'S256',
@@ -160,9 +163,13 @@ function requestIn(url: URL) {
 }
 
 /** Has a person allow an agent, up to the code that the agent gets. */
-async function allow(cookie: string, agent = claudeCode) {
+async function allow(
+  cookie: string,
+  agent = claudeCode,
+  changes: { scope?: string } = {},
+) {
   const verifier = randomBytes(32).toString('base64url');
-  const { url } = await authorize({ agent, cookie, verifier });
+  const { url } = await authorize({ agent, cookie, verifier, ...changes });
   expect(url.pathname).toBe('/connect-agent');
   const answer = await post(
     'oauth2/consent',
@@ -184,14 +191,23 @@ async function allow(cookie: string, agent = claudeCode) {
 }
 
 /** Goes through the whole sign-in as an agent and a person who allows it. */
-async function connect(cookie: string, agent = claudeCode) {
-  const response = await token(await allow(cookie, agent));
+async function connect(
+  cookie: string,
+  agent = claudeCode,
+  changes: { scope?: string } = {},
+) {
+  const response = await token(await allow(cookie, agent, changes));
   expect(response.status).toBe(200);
 
   return (await response.json()) as Tokens;
 }
 
-function callTool(headers: Record<string, string>, name = 'list_projects') {
+/** An agent's message to the MCP server. */
+function message(
+  headers: Record<string, string>,
+  method: string,
+  params: object,
+) {
   return backend.handleAgent(
     deliver('/mcp', {
       method: 'POST',
@@ -201,14 +217,37 @@ function callTool(headers: Record<string, string>, name = 'list_projects') {
         'mcp-protocol-version': '2025-06-18',
         ...headers,
       },
-      body: JSON.stringify({
-        jsonrpc: '2.0',
-        id: 1,
-        method: 'tools/call',
-        params: { name, arguments: {} },
-      }),
+      body: JSON.stringify({ jsonrpc: '2.0', id: 1, method, params }),
     }),
   );
+}
+
+function callTool(
+  headers: Record<string, string>,
+  name = 'list_projects',
+  input: object = {},
+) {
+  return message(headers, 'tools/call', { name, arguments: input });
+}
+
+async function readMessage(response: Response) {
+  expect(response.status).toBe(200);
+  const text = await response.text();
+
+  return JSON.parse(/^data: (\{.*)$/m.exec(text)?.[1] ?? text);
+}
+
+/** What a tool answers, or the message of what went wrong. */
+async function useTool(tokens: Tokens, name: string, input: object = {}) {
+  const { result, error } = await readMessage(
+    await callTool(bearer(tokens), name, input),
+  );
+
+  if (error || result.isError) {
+    return { error: String(error?.message ?? result.content[0].text) };
+  }
+
+  return { value: JSON.parse(result.content[0].text) };
 }
 
 function bearer({ access_token }: Tokens) {
@@ -216,14 +255,24 @@ function bearer({ access_token }: Tokens) {
 }
 
 async function listedProjects(tokens: Tokens) {
-  const response = await callTool(bearer(tokens));
-  expect(response.status).toBe(200);
-  const text = await response.text();
-  const message = JSON.parse(/^data: (\{.*)$/m.exec(text)?.[1] ?? text);
+  const { value } = await useTool(tokens, 'list_projects');
 
-  return (JSON.parse(message.result.content[0].text) as { name: string }[]).map(
-    ({ name }) => name,
-  );
+  return (value as { name: string }[]).map(({ name }) => name);
+}
+
+/** A theme with another primary color, as an agent would propose it. */
+function withPrimary(light: string, theme = starterTheme()): ProjectTheme {
+  return {
+    ...theme,
+    colors: theme.colors.map((item) =>
+      item.role === 'primary' ? { ...item, light } : item,
+    ),
+  };
+}
+
+/** The ID in the address that an agent passes on to its person. */
+function proposalIn(answer: { value?: { reviewAt: string } }) {
+  return new URL(answer.value!.reviewAt).searchParams.get('proposal')!;
 }
 
 async function project(ownerId: string, name: string) {
@@ -274,12 +323,16 @@ it('tells an agent where to sign in', async () => {
   expect(refused.status).toBe(401);
   const metadataUrl = `${origin}/.well-known/oauth-protected-resource/mcp`;
   expect(refused.headers.get('www-authenticate')).toContain(metadataUrl);
+  // Agents ask for the permissions named here.
+  expect(refused.headers.get('www-authenticate')).toContain(
+    'scope="projects:read drafts:write"',
+  );
 
   const resource = await backend.handleAuth(deliver(metadataUrl));
   expect(await resource.json()).toMatchObject({
     resource: `${origin}/mcp`,
     authorization_servers: [`${origin}/api/auth`],
-    scopes_supported: ['projects:read'],
+    scopes_supported: ['projects:read', 'drafts:write'],
   });
 
   const server = await backend.handleAuth(
@@ -694,4 +747,226 @@ it('describes only approved agents to the person who is asked', async () => {
   await expect(
     agents.describe({ id: 'some-agent', scope: 'projects:read' }),
   ).rejects.toThrow('You do not have access to this resource.');
+});
+
+it('reads, checks and proposes a theme, which changes nothing by itself', async () => {
+  const person = await signUp();
+  const { id: projectId } = await project(person.id, 'Mine');
+  const tokens = await connect(person.cookie, codex);
+  const operations = operationsOf(person.cookie);
+  const { value: read } = await useTool(tokens, 'read_theme', { projectId });
+  expect(read).toEqual({ revision: 1, theme: starterTheme() });
+
+  const theme = withPrimary('#ffff00', read.theme);
+  const check = await useTool(tokens, 'check_theme', { projectId, theme });
+  expect(check.value).toEqual({
+    changes: true,
+    warnings: [expect.stringContaining('On primary on Primary')],
+  });
+
+  const proposed = await useTool(tokens, 'propose_theme', {
+    projectId,
+    revision: 1,
+    theme,
+  });
+  expect(proposed.value).toEqual({
+    reviewAt: expect.stringContaining(`${origin}/projects/${projectId}/theme?`),
+    expiresAt: expect.any(String),
+    warnings: check.value.warnings,
+  });
+  expect(await operations.themes.get({ projectId })).toMatchObject({
+    revision: 1,
+    theme: starterTheme(),
+  });
+  expect(
+    await operations.drafts.readTheme({ projectId, id: proposalIn(proposed) }),
+  ).toMatchObject({
+    agent: 'Codex',
+    theme: { colors: [{ role: 'primary', light: '#ffff00' }], spacing: [] },
+  });
+
+  // Only the proposal is recorded, with the agent and the person it was for.
+  expect(
+    await db
+      .select({
+        actorId: auditEvents.actorId,
+        agentId: auditEvents.agentId,
+      })
+      .from(auditEvents)
+      .where(
+        and(
+          eq(auditEvents.applicationId, projectId),
+          eq(auditEvents.operation, 'project_theme.proposed'),
+        ),
+      ),
+  ).toEqual([{ actorId: person.id, agentId: codex }]);
+});
+
+it('keeps an outdated proposal from replacing newer work', async () => {
+  const person = await signUp();
+  const { id: projectId } = await project(person.id, 'Mine');
+  const tokens = await connect(person.cookie);
+  const operations = operationsOf(person.cookie);
+  const proposal = { projectId, revision: 1, theme: withPrimary('#0f766e') };
+  const id = proposalIn(await useTool(tokens, 'propose_theme', proposal));
+
+  await operations.themes.save({
+    projectId,
+    expectedRevision: 1,
+    theme: withPrimary('#b91c1c'),
+  });
+  await expect(operations.drafts.readTheme({ projectId, id })).rejects.toThrow(
+    'The theme changed after this was proposed.',
+  );
+  expect((await useTool(tokens, 'propose_theme', proposal)).error).toContain(
+    'The theme changed since you read it.',
+  );
+  expect(
+    (
+      await useTool(tokens, 'propose_theme', {
+        projectId,
+        revision: 2,
+        theme: withPrimary('#b91c1c'),
+      })
+    ).error,
+  ).toContain('nothing to propose');
+  expect(
+    (
+      await useTool(tokens, 'propose_theme', {
+        projectId,
+        revision: 2,
+        theme: withPrimary('red'),
+      })
+    ).error,
+  ).toContain('Invalid');
+});
+
+it('opens a proposal only for its person, while they can design', async () => {
+  const owner = await signUp();
+  const guest = await signUp();
+  const { id: projectId } = await project(owner.id, 'Shared');
+  const { id: elsewhere } = await project(guest.id, 'Own');
+  const grant = and(
+    eq(applicationGrants.applicationId, projectId),
+    eq(applicationGrants.userId, guest.id),
+  );
+  await db.insert(applicationGrants).values({
+    applicationId: projectId,
+    userId: guest.id,
+    role: 'designer',
+  });
+  const tokens = await connect(guest.cookie);
+  const theme = withPrimary('#0f766e');
+  const id = proposalIn(
+    await useTool(tokens, 'propose_theme', { projectId, revision: 1, theme }),
+  );
+  const { drafts: own } = operationsOf(guest.cookie);
+  expect(await own.readTheme({ projectId, id })).toMatchObject({
+    agent: 'Claude Code',
+  });
+
+  const gone = 'This proposal is no longer there.';
+  await expect(
+    operationsOf(owner.cookie).drafts.readTheme({ projectId, id }),
+  ).rejects.toThrow(gone);
+  await expect(own.readTheme({ projectId: elsewhere, id })).rejects.toThrow(
+    gone,
+  );
+
+  // A person proposes nothing. They change the theme itself.
+  await expect(
+    own.proposeTheme({ projectId, revision: 1, theme }),
+  ).rejects.toThrow('You do not have access');
+
+  // The role counts on each call, for the agent and for the person.
+  await db.update(applicationGrants).set({ role: 'viewer' }).where(grant);
+  const refused = 'You do not have access to this resource.';
+  await expect(own.readTheme({ projectId, id })).rejects.toThrow(refused);
+  expect(await useTool(tokens, 'check_theme', { projectId, theme })).toEqual({
+    error: refused,
+  });
+  expect(
+    await useTool(tokens, 'propose_theme', { projectId, revision: 1, theme }),
+  ).toEqual({ error: refused });
+
+  await db.delete(applicationGrants).where(grant);
+  expect(await useTool(tokens, 'read_theme', { projectId })).toEqual({
+    error: refused,
+  });
+});
+
+it('proposes nothing without the permission for it', async () => {
+  const person = await signUp();
+  const { id: projectId } = await project(person.id, 'Mine');
+  const tokens = await connect(person.cookie, claudeCode, {
+    scope: 'projects:read offline_access',
+  });
+  const { result } = await readMessage(
+    await message(bearer(tokens), 'tools/list', {}),
+  );
+  expect(result.tools.map(({ name }: { name: string }) => name)).toEqual([
+    'list_projects',
+    'read_theme',
+    'check_theme',
+  ]);
+
+  const answer = await useTool(tokens, 'propose_theme', {
+    projectId,
+    revision: 1,
+    theme: withPrimary('#0f766e'),
+  });
+  expect(answer.error).toContain('propose_theme');
+  expect(
+    await db.select().from(drafts).where(eq(drafts.ownerId, person.id)),
+  ).toEqual([]);
+});
+
+it('forgets proposals that are old, or too many', async () => {
+  const person = await signUp();
+  const { id: projectId } = await project(person.id, 'Mine');
+  const tokens = await connect(person.cookie);
+  const operations = operationsOf(person.cookie);
+  const propose = async () =>
+    proposalIn(
+      await useTool(tokens, 'propose_theme', {
+        projectId,
+        revision: 1,
+        theme: withPrimary('#0f766e'),
+      }),
+    );
+  const kept = async () =>
+    (
+      await db
+        .select({ id: drafts.id })
+        .from(drafts)
+        .where(eq(drafts.ownerId, person.id))
+    ).map(({ id }) => id);
+  const expired = await propose();
+  await db
+    .update(drafts)
+    .set({ expiresAt: new Date(Date.now() - 1) })
+    .where(eq(drafts.id, expired));
+  await expect(
+    operations.drafts.readTheme({ projectId, id: expired }),
+  ).rejects.toThrow('This proposal is no longer there.');
+
+  const first = await propose();
+  expect(await kept()).toEqual([first]);
+
+  // Nineteen more, so the first has to make room for the last.
+  for (let index = 0; index < 19; index += 1) {
+    await db.insert(drafts).values({
+      id: crypto.randomUUID(),
+      applicationId: projectId,
+      ownerId: person.id,
+      agentId: claudeCode,
+      createdAt: new Date(),
+      expiresAt: new Date(Date.now() + 60_000),
+    });
+  }
+
+  const last = await propose();
+  expect(await kept()).toHaveLength(20);
+  expect(await kept()).toContain(last);
+  expect(await kept()).not.toContain(first);
 });

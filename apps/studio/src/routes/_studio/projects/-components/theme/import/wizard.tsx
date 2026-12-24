@@ -1,3 +1,4 @@
+import { useSearch } from '@tanstack/react-router';
 import { type ImportedTheme, suggestMatches } from '@texivora/theme-import';
 import {
   ResponsiveDialogDescription,
@@ -8,6 +9,7 @@ import { useRef, useState } from 'react';
 import { useThemeFormContext } from '../editor';
 import { type ThemeImportStep, themeImport } from './form';
 import { ThemeMatchStep } from './match-step';
+import { ThemeProposal } from './proposal';
 import { ThemeSourceStep } from './source-step';
 
 const { useCurrentStepData, useMultiStepFormData, useProgress } =
@@ -15,11 +17,17 @@ const { useCurrentStepData, useMultiStepFormData, useProgress } =
 
 /**
  * The two steps of an import, inside its dialog: where the theme comes from,
- * then what it replaces. The form keeps the answers, and this keeps what was
+ * then what it replaces. An agent's proposal starts at the second. The form keeps the answers, and this keeps what was
  * read and which step is shown.
  */
 export function ThemeImportWizard({ onClose }: { onClose: () => void }) {
   const { form: themeForm } = useThemeFormContext();
+  const linked = useSearch({
+    strict: false,
+    select: (search) => search.proposal,
+  });
+  // Kept, because closing takes it out of the address while this still shows.
+  const [proposal] = useState(linked);
   const [step, setStep] = useState<ThemeImportStep>('step1');
   const [imported, setImported] = useState<ImportedTheme>();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -42,12 +50,15 @@ export function ThemeImportWizard({ onClose }: { onClose: () => void }) {
   }
 
   /** Answers the first step, and suggests a match for each token. */
-  function showMatches(theme: ImportedTheme, site?: string) {
+  function showMatches(
+    theme: ImportedTheme,
+    { from, addRest }: { from: string; addRest: boolean },
+  ) {
     const { step1, step2 } = themeImport.stepSchema.value;
 
     step1.update({
       fields: ['fields.readFrom.defaultValue'],
-      updater: site ?? 'the file',
+      updater: from,
     });
     step2.reset();
     step2.update({
@@ -56,16 +67,50 @@ export function ThemeImportWizard({ onClose }: { onClose: () => void }) {
       strict: false,
       updater: suggestMatches(themeForm.state.values, theme),
     });
-    // A website names plenty that is not part of its design.
     step2.update({
       fields: ['fields.addRest.defaultValue'],
-      updater: site === undefined,
+      updater: addRest,
     });
     setImported(theme);
 
     if (themeImport.stepSchema.isStepComplete('step1')) {
       show('step2');
     }
+  }
+
+  function renderStep() {
+    if (step === 'step2' && imported) {
+      return (
+        <ThemeMatchStep
+          imported={imported}
+          onBack={proposal ? undefined : () => show('step1')}
+          onApply={onClose}
+        />
+      );
+    }
+
+    if (proposal) {
+      return (
+        <ThemeProposal
+          id={proposal}
+          onRead={(theme, agent) =>
+            showMatches(theme, { from: agent, addRest: true })
+          }
+        />
+      );
+    }
+
+    return (
+      <ThemeSourceStep
+        onRead={(theme, site) =>
+          showMatches(theme, {
+            from: site ?? 'the file',
+            // A website names plenty that is not part of its design.
+            addRest: site === undefined,
+          })
+        }
+      />
+    );
   }
 
   return (
@@ -88,15 +133,7 @@ export function ThemeImportWizard({ onClose }: { onClose: () => void }) {
             ' It has no dark version, so your dark colors stay.'}
         </ResponsiveDialogDescription>
       </ResponsiveDialogHeader>
-      {step === 'step2' && imported ? (
-        <ThemeMatchStep
-          imported={imported}
-          onBack={() => show('step1')}
-          onApply={onClose}
-        />
-      ) : (
-        <ThemeSourceStep onRead={showMatches} />
-      )}
+      {renderStep()}
     </>
   );
 }

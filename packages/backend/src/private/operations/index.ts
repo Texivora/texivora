@@ -6,6 +6,7 @@ import { assets } from './assets';
 import { collections, items } from './collections';
 import { components } from './components';
 import { domains } from './domains';
+import { drafts } from './drafts';
 import { feedback } from './feedback';
 import { icons } from './icons';
 import { invitations } from './invitations';
@@ -33,6 +34,7 @@ export const operations = {
   components,
   items,
   domains,
+  drafts,
   feedback,
   icons,
   invitations,

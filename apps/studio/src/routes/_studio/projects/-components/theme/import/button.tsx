@@ -1,3 +1,4 @@
+import { useNavigate, useSearch } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import {
   ResponsiveDialog,
@@ -10,21 +11,41 @@ import { useThemeFormContext } from '../editor';
 import { resetThemeImport } from './form';
 import { ThemeImportWizard } from './wizard';
 
-/** Opens the steps that bring in a theme from elsewhere. */
+/**
+ * Opens the steps that bring in a theme from elsewhere. The address of an
+ * agent's proposal opens them too.
+ */
 export function ThemeImportButton() {
   const { saving } = useThemeFormContext();
-  const [open, setOpen] = useState(false);
+  const proposal = useSearch({
+    strict: false,
+    select: (search) => search.proposal,
+  });
+  const navigate = useNavigate();
+  const [choosing, setChoosing] = useState(false);
 
   function changeOpen(next: boolean) {
     if (next) {
       resetThemeImport();
     }
 
-    setOpen(next);
+    setChoosing(next);
+
+    if (!next && proposal) {
+      void navigate({
+        to: '.',
+        replace: true,
+        resetScroll: false,
+        search: (previous) => ({ ...previous, proposal: undefined }),
+      });
+    }
   }
 
   return (
-    <ResponsiveDialog open={open} onOpenChange={changeOpen}>
+    <ResponsiveDialog
+      open={choosing || proposal !== undefined}
+      onOpenChange={changeOpen}
+    >
       <ResponsiveDialogTrigger asChild>
         <Button
           type='button'
@@ -38,7 +59,7 @@ export function ThemeImportButton() {
         </Button>
       </ResponsiveDialogTrigger>
       <ResponsiveDialogContent className={{ dialog: 'sm:max-w-xl' }}>
-        <ThemeImportWizard onClose={() => setOpen(false)} />
+        <ThemeImportWizard onClose={() => changeOpen(false)} />
       </ResponsiveDialogContent>
     </ResponsiveDialog>
   );
