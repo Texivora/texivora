@@ -1,0 +1,95 @@
+import {
+  pageRevisions,
+  projectPages,
+  projectParts,
+} from '@texivora/database/schema';
+import { pageDocument } from '@texivora/kernel';
+import { and, eq, isNull, type SQL, sql } from 'drizzle-orm';
+import { Effect } from 'effect';
+import { Database } from './database';
+import { parseInput } from './input';
+
+/** Matches pages whose saved document has this text anywhere in it. */
+export function mentions(text: string) {
+  return sql`instr(${pageRevisions.document}, ${text}) > 0`;
+}
+
+/**
+ * The saved pages of a project, in any of its apps, that match `filter`,
+ * without checking who asks. Deleting something that pages use reads it to
+ * find them.
+ */
+export const savedPages = Effect.fnUntraced(function* (
+  projectId: string,
+  filter: SQL,
+) {
+  const { db, query } = yield* Database;
+  const rows = yield* query(() =>
+    db
+      .select({
+        pageId: projectPages.id,
+        page: projectPages.name,
+        app: projectParts.name,
+        partId: projectPages.partId,
+        // An archived app's pages still count, but their editor is closed.
+        archived: sql<boolean>`${projectParts.archivedAt} IS NOT NULL`.mapWith(
+          Boolean,
+        ),
+        document: pageRevisions.document,
+      })
+      .from(projectPages)
+      .leftJoin(projectParts, eq(projectParts.id, projectPages.partId))
+      .innerJoin(
+        pageRevisions,
+        and(
+          eq(pageRevisions.pageId, projectPages.id),
+          eq(pageRevisions.applicationId, projectPages.applicationId),
+          eq(pageRevisions.revision, projectPages.revision),
+        ),
+      )
+      .where(
+        and(
+          eq(projectPages.applicationId, projectId),
+          isNull(projectPages.deletedAt),
+          filter,
+        ),
+      )
+      .orderBy(projectParts.name, projectPages.name),
+  );
+
+  return yield* Effect.forEach(rows, ({ document, partId, ...row }) =>
+    parseInput(pageDocument, JSON.parse(document)).pipe(
+      Effect.map((parsed) => ({
+        ...row,
+        // Pages from before projects had apps belong to its first Web app,
+        // which shares the project's ID.
+        partId: partId ?? projectId,
+        document: parsed,
+      })),
+    ),
+  );
+});
+
+/**
+ * What pages are called in a message. Pages of different apps can share a
+ * name, so each names its app when there is more than one. A page of an
+ * archived app says so, since nobody can open it until the app is restored.
+ */
+export function pageNames(
+  pages: readonly {
+    page: string;
+    app: string | null;
+    partId: string;
+    archived: boolean;
+  }[],
+) {
+  const apps = new Set(pages.map(({ partId }) => partId));
+
+  return pages.map(({ page, app, archived }) => {
+    if (app && archived) {
+      return `${app} / ${page} (archived app)`;
+    }
+
+    return app && apps.size > 1 ? `${app} / ${page}` : page;
+  });
+}

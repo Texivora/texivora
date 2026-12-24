@@ -1,17 +1,10 @@
-import {
-  auditEvents,
-  pageRevisions,
-  projectAssets,
-  projectPages,
-  projectParts,
-} from '@texivora/database/schema';
+import { auditEvents, projectAssets } from '@texivora/database/schema';
 import {
   AccessDeniedError,
   AssetInUseError,
   AssetLimitError,
   expandCopies,
   pageAssetIds,
-  pageDocument,
 } from '@texivora/kernel';
 import { and, count, desc, eq, isNull, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
@@ -19,9 +12,9 @@ import { Actor } from './actor';
 import { Applications } from './applications';
 import { Database } from './database';
 import { Execution } from './execution';
-import { parseInput } from './input';
 import { hasProjectPermission } from './ownership';
 import { savedComponents } from './saved-components';
+import { mentions, pageNames, savedPages } from './saved-pages';
 import { Storage } from './storage';
 
 /** The most images one project keeps in its library. */
@@ -99,58 +92,21 @@ const makeAssets = Effect.gen(function* () {
     projectId: string,
     assetId?: string,
   ) {
-    const rows = yield* database.query(() =>
-      db
-        .select({
-          pageId: projectPages.id,
-          page: projectPages.name,
-          app: projectParts.name,
-          partId: projectPages.partId,
-          // An archived app's pages still count, but their editor is closed.
-          archived:
-            sql<boolean>`${projectParts.archivedAt} IS NOT NULL`.mapWith(
-              Boolean,
-            ),
-          document: pageRevisions.document,
-        })
-        .from(projectPages)
-        .leftJoin(projectParts, eq(projectParts.id, projectPages.partId))
-        .innerJoin(
-          pageRevisions,
-          and(
-            eq(pageRevisions.pageId, projectPages.id),
-            eq(pageRevisions.applicationId, projectPages.applicationId),
-            eq(pageRevisions.revision, projectPages.revision),
-          ),
-        )
-        .where(
-          and(
-            eq(projectPages.applicationId, projectId),
-            isNull(projectPages.deletedAt),
-            // Copies show the images of their components' designs too.
-            sql`(instr(${pageRevisions.document}, ${assetId ?? '"assetId"'}) > 0 OR instr(${pageRevisions.document}, '"type":"component"') > 0)`,
-          ),
-        )
-        .orderBy(projectParts.name, projectPages.name),
-    );
-
+    const pages = yield* savedPages(
+      projectId,
+      // Copies show the images of their components' designs too.
+      sql`(${mentions(assetId ?? '"assetId"')} OR ${mentions('"type":"component"')})`,
+    ).pipe(Effect.provideService(Database, database));
     const saved = yield* savedComponents(projectId).pipe(
       Effect.provideService(Database, database),
     );
 
-    return yield* Effect.forEach(rows, ({ document, partId, ...row }) =>
-      parseInput(pageDocument, JSON.parse(document)).pipe(
-        Effect.map((parsed) => ({
-          ...row,
-          // Pages from before projects had apps belong to its first Web
-          // app, which shares the project's ID.
-          partId: partId ?? projectId,
-          assetIds: pageAssetIds(
-            expandCopies(parsed, saved.components.components),
-          ),
-        })),
+    return pages.map(({ document, ...page }) => ({
+      ...page,
+      assetIds: pageAssetIds(
+        expandCopies(document, saved.components.components),
       ),
-    );
+    }));
   });
 
   // The names of the saved pages that show an image, for refusing its delete.
@@ -161,13 +117,8 @@ const makeAssets = Effect.gen(function* () {
     const pages = (yield* pageImages(projectId, assetId)).filter((page) =>
       page.assetIds.includes(assetId),
     );
-    // Pages of different apps can share a name, so name the app when the
-    // project has more than one.
-    const apps = new Set(pages.map((page) => page.partId));
 
-    return pages.map((page) =>
-      apps.size > 1 && page.app ? `${page.app} / ${page.page}` : page.page,
-    );
+    return pageNames(pages);
   });
 
   /**

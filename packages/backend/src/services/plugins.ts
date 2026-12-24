@@ -1,6 +1,11 @@
 import { auditEvents, pluginInstallations } from '@texivora/database/schema';
 import { readIconPack } from '@texivora/icons';
-import { AccessDeniedError } from '@texivora/kernel';
+import {
+  AccessDeniedError,
+  type PageDocument,
+  PluginInUseError,
+  pageIcons,
+} from '@texivora/kernel';
 import { and, eq, inArray, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { StorageError } from '../errors';
@@ -12,6 +17,8 @@ import { Execution } from './execution';
 import { packKey } from './icons';
 import { hasProjectPermission } from './ownership';
 import { PluginFiles } from './plugin-files';
+import { savedComponents } from './saved-components';
+import { mentions, pageNames, savedPages } from './saved-pages';
 import { Storage } from './storage';
 
 /** How many icons are stored together, so a few can be read without the rest. */
@@ -23,6 +30,11 @@ async function fingerprint(bytes: Uint8Array<ArrayBuffer>) {
   return Array.from(hash, (byte) => byte.toString(16).padStart(2, '0')).join(
     '',
   );
+}
+
+/** Whether a saved page or component of a project shows a pack's icons now. */
+function packInUse(projectId: string, pluginId: string) {
+  return sql`(EXISTS (SELECT 1 FROM project_pages JOIN page_revisions ON page_revisions.page_id = project_pages.id AND page_revisions.revision = project_pages.revision, json_each(page_revisions.document, '$.nodes') node WHERE project_pages.application_id = ${projectId} AND project_pages.deleted_at IS NULL AND json_extract(node.value, '$.icon.pack') = ${pluginId}) OR EXISTS (SELECT 1 FROM project_components JOIN component_revisions ON component_revisions.application_id = project_components.application_id AND component_revisions.revision = project_components.revision, json_each(component_revisions.document, '$.components') component, json_each(component.value, '$.design.nodes') node WHERE project_components.application_id = ${projectId} AND json_extract(node.value, '$.icon.pack') = ${pluginId}))`;
 }
 
 const makePlugins = Effect.gen(function* () {
@@ -191,7 +203,30 @@ const makePlugins = Effect.gen(function* () {
     return { id, version: entry.version };
   });
 
-  /** Removes a plugin from the project. Its stored icons stay for others. */
+  /** The saved pages and components with icons of a pack in their own design. */
+  const usesOf = Effect.fnUntraced(
+    function* (projectId: string, pluginId: string) {
+      function shows(document: PageDocument) {
+        return pageIcons(document).some((icon) => icon.pack === pluginId);
+      }
+
+      const pages = yield* savedPages(projectId, mentions(pluginId));
+      const saved = yield* savedComponents(projectId);
+
+      return {
+        pages: pageNames(pages.filter(({ document }) => shows(document))),
+        components: saved.components.components
+          .filter(({ design }) => shows(design))
+          .map(({ name }) => name),
+      };
+    },
+    Effect.provideService(Database, database),
+  );
+
+  /**
+   * Removes a plugin from the project, unless its icons are still used. Its
+   * stored icons stay for other projects.
+   */
   const removePlugin = Effect.fnUntraced(function* (
     projectId: string,
     installationId: string,
@@ -199,13 +234,24 @@ const makePlugins = Effect.gen(function* () {
     const actor = yield* Actor;
     const project = yield* applications.requireApplication(projectId, 'design');
     const installed = yield* installations(projectId);
+    const installation = installed.find((item) => item.id === installationId);
 
-    if (!installed.some((item) => item.id === installationId)) {
+    if (!installation) {
       return yield* Effect.fail(new AccessDeniedError(undefined));
     }
 
-    yield* database.commit(
-      sql`${hasProjectPermission(actor.id, projectId, 'design')} AND EXISTS (SELECT 1 FROM plugin_installations WHERE application_id = ${projectId} AND id = ${installationId})`,
+    const { pluginId } = installation;
+    const refuseUsed = Effect.gen(function* () {
+      const uses = yield* usesOf(projectId, pluginId);
+
+      if (uses.pages.length > 0 || uses.components.length > 0) {
+        return yield* Effect.fail(new PluginInUseError(uses));
+      }
+    });
+
+    yield* refuseUsed;
+    const removal = database.commit(
+      sql`${hasProjectPermission(actor.id, projectId, 'design')} AND EXISTS (SELECT 1 FROM plugin_installations WHERE application_id = ${projectId} AND id = ${installationId}) AND NOT ${packInUse(projectId, pluginId)}`,
       [
         db
           .delete(pluginInstallations)
@@ -224,6 +270,14 @@ const makePlugins = Effect.gen(function* () {
           executionId: execution.id,
         }),
       ],
+    );
+
+    // A page saved since the check above can have started to use it.
+    yield* removal.pipe(
+      Effect.catchIf(
+        (error) => error instanceof AccessDeniedError,
+        (denied) => refuseUsed.pipe(Effect.andThen(Effect.fail(denied))),
+      ),
     );
 
     return { removed: true };
