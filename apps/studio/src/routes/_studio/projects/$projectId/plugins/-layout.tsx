@@ -15,13 +15,6 @@ import {
 const { defineResourceLayout, createRenderState } = defineResourceSurface({
   resources: ['plugin'],
   host: { resources: ['projects'] },
-  options: {
-    title: z.string().optional(),
-    badges: reactNode().optional(),
-    description: reactNode().optional(),
-    version: z.string().optional(),
-    actions: reactNode().optional(),
-  },
   composables: (create) => ({
     Detail: create({
       name: ({ capitalize, resource }) => `${capitalize(resource)}Detail`,
@@ -50,12 +43,12 @@ const { defineResourceLayout, createRenderState } = defineResourceSurface({
 const detailState = createRenderState({
   state: 'Detail',
   props: {
-    include: {
-      title: 'optional',
-      badges: 'optional',
-      description: 'optional',
-      version: 'optional',
-      actions: 'optional',
+    custom: {
+      title: z.string().optional(),
+      badges: reactNode().optional(),
+      description: reactNode().optional(),
+      version: z.string().optional(),
+      actions: reactNode().optional(),
     },
   },
   render: function DetailRender(
