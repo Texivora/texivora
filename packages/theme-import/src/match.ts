@@ -51,7 +51,12 @@ const aliases: Record<string, readonly string[]> = {
 };
 
 /** The imported value that fits a token best, if any does. */
-function bestMatch(token: Token, values: readonly Named[]) {
+function bestMatch(
+  token: Token,
+  values: readonly Named[],
+  /** Whether every value that has a role says so. */
+  complete = false,
+) {
   const known = values.find(
     (value) =>
       (token.role !== undefined && value.role === token.role) ||
@@ -59,11 +64,11 @@ function bestMatch(token: Token, values: readonly Named[]) {
   );
 
   // A theme from Texivora says what each value is for.
-  if (known || values.some((value) => value.role !== undefined && token.role)) {
+  if (known || (complete && token.role)) {
     return known;
   }
 
-  const open = values.filter((value) => token.role || !value.role);
+  const open = values.filter((value) => complete || !value.role);
   // Tokens added by an earlier import have IDs of their own but keep the name,
   // so importing the same theme again updates them.
   const same = open.find(
@@ -111,7 +116,11 @@ export function suggestMatches(
 
   for (const kind of ['colors', 'spacing', 'radii', 'textStyles'] as const) {
     for (const token of theme[kind]) {
-      const match = bestMatch(token, imported[kind]);
+      const match = bestMatch(
+        token,
+        imported[kind],
+        imported.colorScheme !== undefined,
+      );
 
       if (match) {
         matches[token.id] = match.key;

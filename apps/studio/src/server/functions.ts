@@ -116,6 +116,9 @@ export const getTheme = createServerFn({ method: 'GET' })
 export const saveTheme = createServerFn({ method: 'POST' })
   .validator(getThemeInput('save'))
   .handler(({ data }) => getOperations().themes.save(data));
+export const readWebsiteTheme = createServerFn({ method: 'POST' })
+  .validator(getThemeInput('readWebsite'))
+  .handler(({ data }) => getOperations().themes.readWebsite(data));
 export const listAssets = createServerFn({ method: 'GET' })
   .validator(getAssetInput('list'))
   .handler(({ data }) => getOperations().assets.list(data));

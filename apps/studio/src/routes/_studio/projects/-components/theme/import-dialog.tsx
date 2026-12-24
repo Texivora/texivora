@@ -52,14 +52,17 @@ const keep = 'keep';
 const listed = 8;
 
 /**
- * Compares the values read from a file to the theme, token by token, and puts
+ * Compares the values read from a file or a website to the theme, token by token, and puts
  * the chosen ones in the draft. Nothing is saved here.
  */
 export function ThemeImportDialog({
   imported,
+  site,
   onClose,
 }: {
   imported: ImportedTheme;
+  /** The website the values were read from, when not from a file. */
+  site?: string | undefined;
   onClose: () => void;
 }) {
   const { form: themeForm, replace } = useThemeFormContext();
@@ -68,7 +71,12 @@ export function ThemeImportDialog({
   const restId = useId();
   const schemeId = useId();
   const form = useForm({
-    defaultValues: { matches: suggested, addRest: true, useScheme: true },
+    defaultValues: {
+      matches: suggested,
+      // A website names plenty that is not part of its design.
+      addRest: site === undefined,
+      useScheme: true,
+    },
     onSubmit: ({ value }) => {
       replace(applyImport(theme, imported, { ...value, newId: newTokenId }));
       onClose();
@@ -108,10 +116,11 @@ export function ThemeImportDialog({
         <ResponsiveDialogHeader>
           <ResponsiveDialogTitle>Import theme</ResponsiveDialogTitle>
           <ResponsiveDialogDescription>
+            {site && `Read from ${site}. `}
             Choose what replaces each part of your theme.
             {imported.colors.length > 0 &&
               !imported.hasDark &&
-              ' The file has no dark version, so your dark colors stay.'}
+              ` The ${site ? 'site' : 'file'} has no dark version, so your dark colors stay.`}
           </ResponsiveDialogDescription>
         </ResponsiveDialogHeader>
         <ResponsiveDialogBody>

@@ -74,7 +74,7 @@ Imported values fill the starter tokens by role (background, text, primary and s
    - design tokens in the W3C Design Tokens format;
    - a CSS file with custom properties, including shadcn and Tailwind themes with a dark version.
 2. **Website address:**
-   - The server fetches the page and its stylesheets and reads custom properties, then the most used colors, radii, spacing and text sizes.
+   - The server fetches the page and its stylesheets and reads how the page's own text, headings, buttons and cards are drawn, then the custom properties its styles name.
    - It copies design values only: no content, images, logos or font files. Fonts map to the closest one Texivora offers, and the comparison says so.
    - A site that builds its styles with script may give little. The import says what it could not find instead of guessing.
    - The address comes from a person, so the fetch is restricted: https only, no private or internal addresses, redirects checked again, and limits on size, number of stylesheets and time. It needs design permission, is rate limited and audited, and fetched text is only ever parsed as data.
@@ -120,7 +120,7 @@ Pages, components and collections can be added to the same server later.
 
 ## Status
 
-Steps 1 and 2 are done. PR #183 contains the component-first workflow, field mapping and scrolling frames. The editor has a canvas action bar panel for props, canvas-only row collapsing and container scrolling, and Preview fills the window as the published page does, with enough rows to fill a tall frame. Step 3 is done: a page can be published once for each item of a collection, and lists link to those pages. Each app has a Not found and an Error page, and lists of copies set how many share a line, how many lines show and what happens to the rest. Pages that read search parameters or the time load on each request. Erasing a removed field's values first lists the releases that use it. Step 4 is done: an element in a stack can stay in view. Step 5 has begun: a theme can be exported, and imported from each kind of file. Importing from a website address is next.
+Steps 1 and 2 are done. PR #183 contains the component-first workflow, field mapping and scrolling frames. The editor has a canvas action bar panel for props, canvas-only row collapsing and container scrolling, and Preview fills the window as the published page does, with enough rows to fill a tall frame. Step 3 is done: a page can be published once for each item of a collection, and lists link to those pages. Each app has a Not found and an Error page, and lists of copies set how many share a line, how many lines show and what happens to the rest. Pages that read search parameters or the time load on each request. Erasing a removed field's values first lists the releases that use it. Step 4 is done: an element in a stack can stay in view. Step 5 is done: a theme can be exported, and imported from each kind of file or from a website address. Icon packs, step 6, are next.
 
 ## Open questions
 

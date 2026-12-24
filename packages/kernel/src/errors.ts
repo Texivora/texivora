@@ -134,6 +134,26 @@ export class ThemeConflictError extends createPlatformError({
   .defineContext(z.undefined())
   .implement(() => 'The theme changed. Reload it before saving again.') {}
 
+/** A theme could not be read from a website address. */
+export class WebsiteThemeError extends createPlatformError({
+  code: 'website_theme_failed',
+  status: 422,
+})
+  .defineContext(
+    z.object({ reason: z.enum(['address', 'unreachable', 'empty', 'limit']) }),
+  )
+  .implement(
+    ({ reason }) =>
+      ({
+        address: 'Enter the address of a public website, such as acme.com.',
+        unreachable:
+          'This website could not be read. Check the address, or try another of its pages.',
+        empty:
+          'This page has no styles to read. Some sites only add them with script.',
+        limit: 'Too many websites were read in the last hour. Try again later.',
+      })[reason],
+  ) {}
+
 /** The project's variables were saved by someone else since they were loaded. */
 export class VariablesConflictError extends createPlatformError({
   code: 'variables_conflict',
