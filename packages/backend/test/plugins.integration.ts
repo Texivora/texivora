@@ -159,10 +159,9 @@ it('lists what plugins say about themselves, with the icons they show', async ()
     ...files,
     [lines!.previewFile]: { icons: { house: { body: '<script/>' } } },
   });
-  expect((await unsafe.listPlugins(project.id))[0]).toMatchObject({
-    name: 'Lucide',
-    drawings: {},
-  });
+  const [listed] = await unsafe.listPlugins(project.id);
+  expect(listed!.name).toBe('Lucide');
+  expect(listed!.drawings).toEqual({});
 });
 
 it('installs a pinned version once and removes it', async () => {

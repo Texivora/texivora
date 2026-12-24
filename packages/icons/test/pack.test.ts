@@ -3,7 +3,7 @@ import brands from '@iconify-json/simple-icons/icons.json' with {
   type: 'json',
 };
 import { expect, it } from 'vite-plus/test';
-import { IconPackError, readIconPack } from '../src/index';
+import { IconPackError, iconSubset, readIconPack } from '../src/index';
 
 function pack(body: string) {
   return { icons: { test: { body } }, width: 24, height: 24 };
@@ -16,6 +16,14 @@ it('reads the packs Texivora offers', () => {
   expect(icons.house!.body).toContain('stroke="currentColor"');
   expect(icons[aliases.home!]).toBe(icons.house);
   expect(Object.keys(readIconPack(brands).icons)).toContain('github');
+});
+
+it('keeps the named icons of a pack, by any plain name', () => {
+  const { icons } = readIconPack(lucide);
+  const subset = readIconPack(iconSubset(lucide, ['home', 'search']));
+
+  expect(subset.icons).toEqual({ home: icons.house, search: icons.search });
+  expect(() => iconSubset(lucide, ['no-such-icon'])).toThrow('no-such-icon');
 });
 
 it('keeps a drawing', () => {
