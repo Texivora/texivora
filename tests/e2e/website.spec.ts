@@ -77,6 +77,8 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
   test(`the demo's steps can be opened and tried with motion set to ${reducedMotion}`, async ({
     page,
   }) => {
+    // A short laptop screen leaves the demo's page the least room.
+    await page.setViewportSize({ width: 1366, height: 768 });
     await page.emulateMedia({ reducedMotion });
     await page.goto(website);
     const demo = page.getByRole('region', {
@@ -95,7 +97,10 @@ for (const reducedMotion of ['no-preference', 'reduce'] as const) {
       .getByRole('button', { name: 'Fill it with your content' })
       .click();
     await demo.getByLabel('Title of class 1').fill('Raku night');
-    await expect(demo.getByText('Raku night', { exact: true })).toBeVisible();
+    // In view, not only visible: the canvas can clip the card being renamed.
+    await expect(demo.getByText('Raku night', { exact: true })).toBeInViewport({
+      ratio: 1,
+    });
 
     await demo.getByRole('button', { name: 'Publish it' }).click();
     const width = demo.getByRole('slider', { name: 'Page width' });

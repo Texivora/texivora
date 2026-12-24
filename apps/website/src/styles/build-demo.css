@@ -15,7 +15,14 @@
   --corner: calc(var(--theme) * var(--to-corner));
 
   container-type: inline-size;
-  width: calc(100% - var(--publish) * (100% - 19rem));
+  width: calc(100% - var(--publish) * (100% - var(--narrowest)));
+  /*
+   * The content step needs its cards in view, so the page moves up until its
+   * end meets the canvas's, and returns to its top to be published.
+   */
+  --scrolled: calc(min(var(--content) * 4, 1) * (1 - var(--publish)));
+  top: calc(var(--scrolled) * 100%);
+  transform: translateY(calc(var(--scrolled) * -100%));
   background: var(--page);
   color: var(--ink);
 }
@@ -24,6 +31,12 @@
 @media (width < 40rem) {
   .demo-page {
     zoom: 0.56;
+  }
+}
+
+@media (width < 23rem) {
+  .demo-page {
+    zoom: 0.46;
   }
 }
 

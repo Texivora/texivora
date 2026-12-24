@@ -5,7 +5,10 @@ import type { ComponentProps } from 'react';
 export function Dock({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
-      className={cn('grid border-t bg-card *:[grid-area:1/1]', className)}
+      className={cn(
+        'grid grid-cols-[minmax(0,1fr)] border-t bg-card *:[grid-area:1/1]',
+        className,
+      )}
       {...props}
     />
   );

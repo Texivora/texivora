@@ -40,12 +40,12 @@ export function commitCommands(projects, affected) {
 }
 
 /**
- * The hook's environment. A browser run reuses an app's build only when this
- * commit's checks built it; otherwise the build could be another branch's.
- * The builds contain the test servers' addresses, so both share one port.
+ * The hook's environment. A browser run always starts Studio and the website,
+ * whose builds contain each other's test address. It reuses builds only when
+ * this commit's checks made both; an older one points at another run's port.
  */
 export function commitEnvironment(affected, port) {
-  const built = affected.e2e.every((app) =>
+  const built = ['studio', 'website'].every((app) =>
     affected.packages.includes(`@texivora/${app}`),
   );
 

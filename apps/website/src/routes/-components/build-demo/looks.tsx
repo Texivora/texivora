@@ -26,7 +26,7 @@ export function LookPicker({
       aria-label='Theme'
       value={value}
       onValueChange={onValueChange}
-      className='flex-nowrap gap-2 sm:gap-3'
+      className='flex-wrap justify-center gap-2 sm:gap-3'
     >
       {looks.map((look) => (
         <RadioGroupItem

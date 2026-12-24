@@ -287,13 +287,26 @@ test('the commit hook runs the commands CI does for what it affects', () => {
   );
   // A browser run reuses only builds this commit's checks made.
   assert.equal(
-    commitEnvironment({ packages: names, e2e: ['studio'] }, 20000)
-      .BROWSER_REUSE_BUILD,
+    commitEnvironment(
+      {
+        packages: ['@texivora/studio', '@texivora/website'],
+        e2e: ['studio'],
+      },
+      20000,
+    ).BROWSER_REUSE_BUILD,
     'true',
   );
   assert.equal(
     commitEnvironment({ packages: [], e2e: ['website'] }, 20000)
       .BROWSER_REUSE_BUILD,
+    'false',
+  );
+  // The other app's build on disk would point at an earlier run's servers.
+  assert.equal(
+    commitEnvironment(
+      { packages: ['@texivora/website'], e2e: ['website'] },
+      20000,
+    ).BROWSER_REUSE_BUILD,
     'false',
   );
   // The builds point at the servers the browser tests start.

@@ -23,14 +23,15 @@ import { potteryClasses } from './classes';
 import { Dock, DockPanel } from './dock';
 import { LookPicker } from './looks';
 import { DemoPage } from './page';
+import { narrowest, widest } from './page-width';
 import { ResizablePage } from './resizable-page';
 import { steps } from './steps';
 
 const tools: LucideIcon[] = [MousePointer2, Square, Circle, Type, Image];
 const screens = [
-  { name: 'Phone', width: '35' },
+  { name: 'Phone', width: String(narrowest) },
   { name: 'Tablet', width: '65' },
-  { name: 'Desktop', width: '100' },
+  { name: 'Desktop', width: String(widest) },
 ];
 
 /** One step's own progress. It ends early, so the result holds for a moment. */
@@ -127,14 +128,14 @@ export function DemoStage({
         <DockPanel active={step === 3}>
           <SegmentedControl
             aria-label='Screen size'
-            value={width === null ? '35' : String(width)}
+            value={String(width ?? narrowest)}
             onValueChange={(value) => setWidth(Number(value))}
           >
             {screens.map((screen) => (
               <SegmentedControlItem
                 key={screen.name}
                 value={screen.width}
-                className='h-9 w-22 flex-none'
+                className='h-9 w-20 flex-none sm:w-22'
               >
                 {screen.name}
               </SegmentedControlItem>

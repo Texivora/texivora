@@ -1,8 +1,6 @@
 import { cn } from '@texivora/ui/lib/utils';
-import { type ComponentProps, useRef } from 'react';
-
-const narrowest = 35;
-const widest = 100;
+import { type ComponentProps, type CSSProperties, useRef } from 'react';
+import { narrowest, widest } from './page-width';
 
 function limited(width: number) {
   return Math.round(Math.min(widest, Math.max(narrowest, width)));
@@ -70,7 +68,12 @@ export function ResizablePage({
         'demo-page relative mx-auto rounded-t-lg shadow-lg shadow-primary/10',
         className,
       )}
-      style={resizable && width !== null ? { width: `${width}%` } : undefined}
+      style={
+        {
+          '--narrowest': `${narrowest}%`,
+          ...(resizable && width !== null ? { width: `${width}%` } : {}),
+        } as CSSProperties
+      }
       {...props}
     >
       {children}

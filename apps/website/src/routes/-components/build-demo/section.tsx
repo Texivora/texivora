@@ -76,7 +76,7 @@ export function BuildDemo() {
       className='border-t bg-card'
     >
       <div ref={track} className='h-[560svh] motion-reduce:h-auto'>
-        <div className='sticky top-0 mx-auto flex h-svh max-w-7xl flex-col gap-4 px-4 py-5 motion-reduce:static sm:px-6 lg:grid lg:grid-cols-[1fr_2fr] lg:items-center lg:gap-12 lg:py-10'>
+        <div className='sticky top-0 mx-auto flex h-svh max-w-7xl flex-col gap-4 px-4 py-5 motion-reduce:static motion-reduce:h-auto sm:px-6 lg:grid lg:grid-cols-[1fr_2fr] lg:items-center lg:gap-12 lg:py-10'>
           <div className='space-y-3 lg:space-y-8'>
             <h2
               id='how-it-works-heading'
@@ -132,7 +132,7 @@ export function BuildDemo() {
           <DemoStage
             progress={progress}
             step={step}
-            className='min-h-0 flex-1 motion-reduce:min-h-[36rem] lg:h-[min(44rem,82svh)] lg:flex-none'
+            className='min-h-0 flex-1 motion-reduce:max-lg:h-[36rem] motion-reduce:max-lg:flex-none lg:h-[min(44rem,82svh)] lg:flex-none'
           />
         </div>
       </div>
