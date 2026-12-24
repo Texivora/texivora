@@ -8,6 +8,8 @@ const reservedSiteSlugs = new Set([
   'assets',
   'cdn',
   'docs',
+  // Where people's own domains point.
+  'domains',
   'help',
   'mail',
   'static',

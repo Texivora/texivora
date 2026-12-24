@@ -6,15 +6,20 @@ import {
   siteDomains,
 } from '@texivora/database/schema';
 import { AccessDeniedError, SiteDomainError } from '@texivora/kernel';
-import { customDomain, domainProof } from '@texivora/kernel/domains';
+import {
+  customDomain,
+  domainProof,
+  isBareDomain,
+} from '@texivora/kernel/domains';
 import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { Actor } from './actor';
 import { Applications } from './applications';
 import { Database } from './database';
 import { readDomainProof } from './domain-proof';
+import { grace } from './domain-upkeep';
 import { Execution } from './execution';
-import { parseInput } from './input';
+import { Hostnames } from './hostnames';
 import { hasProjectPermission } from './ownership';
 import { activeAppPart } from './parts';
 
@@ -22,6 +27,23 @@ const hour = 60 * 60 * 1000;
 const domainsPerProject = 10;
 /** How often a project's domains can be looked up in an hour. */
 const checksPerHour = 60;
+
+/** The domain someone entered, or why it can't be connected. */
+function readDomain(input: unknown) {
+  const result = customDomain.safeParse(input);
+
+  if (result.success) {
+    return Effect.succeed(result.data);
+  }
+
+  const ours = result.error.issues.some(
+    (issue) => issue.code === 'custom' && issue.params?.['reason'] === 'ours',
+  );
+
+  return Effect.fail(
+    new SiteDomainError({ reason: ours ? 'ours' : 'invalid' }),
+  );
+}
 
 /** A claim as its project sees it, with the record that proves it. */
 function shown(claim: typeof siteDomains.$inferSelect) {
@@ -31,6 +53,11 @@ function shown(claim: typeof siteDomains.$inferSelect) {
     status: claim.status,
     checkedAt: claim.checkedAt,
     record: domainProof(claim.domain, claim.code),
+    bare: isBareDomain(claim.domain),
+    /** When its site loses it, while its code is gone from DNS. */
+    keptUntil: claim.missingSince
+      ? new Date(claim.missingSince.getTime() + grace)
+      : null,
   };
 }
 
@@ -38,6 +65,7 @@ const makeDomains = Effect.gen(function* () {
   const database = yield* Database;
   const applications = yield* Applications;
   const execution = yield* Execution;
+  const { target: pointsTo } = yield* Hostnames;
   const { db } = database;
 
   /** One audited step in a project, as a statement to commit. */
@@ -96,7 +124,10 @@ const makeDomains = Effect.gen(function* () {
     return claim;
   });
 
-  /** The domains of one of the project's sites, oldest first. */
+  /**
+   * The domains of one of the project's sites, oldest first, and the host they
+   * point at. Without one, this Studio can't connect domains.
+   */
   const listDomains = Effect.fnUntraced(function* (
     projectId: string,
     partId: string,
@@ -116,7 +147,7 @@ const makeDomains = Effect.gen(function* () {
         .orderBy(asc(siteDomains.createdAt), asc(siteDomains.id)),
     );
 
-    return claims.map(({ claim }) => shown(claim));
+    return { pointsTo, domains: claims.map(({ claim }) => shown(claim)) };
   });
 
   /**
@@ -130,7 +161,7 @@ const makeDomains = Effect.gen(function* () {
   ) {
     const actor = yield* Actor;
     const project = yield* applications.requireApplication(projectId, 'manage');
-    const domain = yield* parseInput(customDomain, input);
+    const domain = yield* readDomain(input);
     const [target] = yield* database.query(() =>
       db
         .select({ id: partTargets.id })

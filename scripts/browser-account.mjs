@@ -134,6 +134,18 @@ export async function browserAccount(email, name, { autosave = false } = {}) {
   return encodeURIComponent(`${token}.${signature}`);
 }
 
+/** Puts a claimed domain in a state only the scheduled checks can give it. */
+export async function browserDomain(domain, status, missingSince = null) {
+  await writeDatabase((db) =>
+    db
+      .prepare(
+        'UPDATE site_domains SET status = ?, missing_since = ? WHERE domain = ?',
+      )
+      .bind(status, missingSince, domain)
+      .run(),
+  );
+}
+
 /** Seed only the disposable test runtime so the waiting UI can be verified. */
 export async function browserQuotaPause() {
   const now = Date.now();

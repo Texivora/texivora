@@ -82,6 +82,10 @@ export function browserWorkerConfig(
             EMAIL_DELIVERY: 'cloudflare',
             EMAIL_FROM: 'studio@example.test',
             LOG_LEVEL: 'warn',
+            // Only offers domains; nothing in these tests reaches Cloudflare.
+            CUSTOM_HOSTNAMES_ZONE_ID: '0'.repeat(32),
+            CUSTOM_HOSTNAMES_API_TOKEN: 'browser-tests',
+            CUSTOM_HOSTNAMES_TARGET: 'domains.example.test',
             SITES_URL: `http://{slug}.localhost:${new URL(origins.sites).port}`,
           },
           send_email: [{ name: 'EMAIL' }],

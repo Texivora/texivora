@@ -24,6 +24,7 @@ import {
   getAssetInput,
   getCollectionInput,
   getComponentsInput,
+  getDomainInput,
   getIconInput,
   getInvitationInput,
   getItemInput,
@@ -112,6 +113,18 @@ export const restoreRelease = createServerFn({ method: 'POST' })
 export const readRelease = createServerFn({ method: 'GET' })
   .validator(getSiteInput('read'))
   .handler(({ data }) => getOperations().sites.read(data));
+export const listDomains = createServerFn({ method: 'GET' })
+  .validator(getDomainInput('list'))
+  .handler(({ data }) => getOperations().domains.list(data));
+export const addDomain = createServerFn({ method: 'POST' })
+  .validator(getDomainInput('add'))
+  .handler(({ data }) => getOperations().domains.add(data));
+export const checkDomain = createServerFn({ method: 'POST' })
+  .validator(getDomainInput('check'))
+  .handler(({ data }) => getOperations().domains.check(data));
+export const removeDomain = createServerFn({ method: 'POST' })
+  .validator(getDomainInput('remove'))
+  .handler(({ data }) => getOperations().domains.remove(data));
 export const getTheme = createServerFn({ method: 'GET' })
   .validator(getThemeInput('get'))
   .handler(({ data }) => getOperations().themes.get(data));

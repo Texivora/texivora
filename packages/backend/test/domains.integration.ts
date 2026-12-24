@@ -276,9 +276,21 @@ it('gives a domain to the site whose own code is in its DNS', async () => {
     status: 'connecting',
     proof: 'found',
   });
-  expect(await owner.listDomains(project.id, project.id)).toMatchObject([
-    { id: claim.id, status: 'connecting' },
-  ]);
+  expect(await owner.listDomains(project.id, project.id)).toMatchObject({
+    pointsTo: 'domains.example.test',
+    domains: [{ id: claim.id, status: 'connecting', keptUntil: null }],
+  });
+});
+
+it('says why a domain is refused', async () => {
+  const { owner, project } = await fixture();
+
+  await expect(
+    owner.addDomain(project.id, project.id, 'localhost'),
+  ).rejects.toMatchObject({ details: { reason: 'invalid' } });
+  await expect(
+    owner.addDomain(project.id, project.id, 'www.texivora.app'),
+  ).rejects.toMatchObject({ details: { reason: 'ours' } });
 });
 
 it('needs both resolvers, and takes silence for neither answer', async () => {
@@ -335,7 +347,7 @@ it('moves a domain only once the code of the site that has it is gone', async ()
   ).toMatchObject({ status: 'connecting', proof: 'found' });
   expect(
     await first.owner.listDomains(first.project.id, first.project.id),
-  ).toMatchObject([{ status: 'unproven' }]);
+  ).toMatchObject({ domains: [{ status: 'unproven' }] });
   // Both projects' histories have the move.
   expect(await domainEvents(first.project.id)).toContain(
     'site_domain.released',
@@ -421,7 +433,9 @@ it('lets only people who manage the project change its domains', async () => {
   const claim = await owner.addDomain(project.id, project.id, domain);
   const denied = { code: 'access_denied' };
 
-  expect(await designer.listDomains(project.id, project.id)).toHaveLength(1);
+  expect(
+    (await designer.listDomains(project.id, project.id)).domains,
+  ).toHaveLength(1);
   await expect(
     designer.addDomain(project.id, project.id, freshDomain()),
   ).rejects.toMatchObject(denied);
@@ -440,7 +454,9 @@ it('lets only people who manage the project change its domains', async () => {
   ).rejects.toMatchObject(denied);
 
   await owner.removeDomain(project.id, claim.id);
-  expect(await owner.listDomains(project.id, project.id)).toEqual([]);
+  expect(await owner.listDomains(project.id, project.id)).toMatchObject({
+    domains: [],
+  });
   expect(await domainEvents(project.id)).toEqual([
     'site_domain.added',
     'site_domain.removed',
@@ -538,9 +554,9 @@ async function statusOf({
   owner,
   project,
 }: Awaited<ReturnType<typeof fixture>>) {
-  const [domain] = await owner.listDomains(project.id, project.id);
+  const { domains } = await owner.listDomains(project.id, project.id);
 
-  return domain?.status;
+  return domains[0]?.status;
 }
 
 it('connects a proven domain once Cloudflare has its certificate', async () => {
