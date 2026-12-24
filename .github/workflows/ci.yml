@@ -80,6 +80,12 @@ jobs:
           name: browser-builds
           path: apps/*/dist
           retention-days: 1
+      # After sharing the builds, because it replaces them.
+      - name: Try out changed production configs
+        if: steps.affected.outputs.configs != '[]'
+        env:
+          CONFIGS: ${{ steps.affected.outputs.configs }}
+        run: pnpm ci:config
 
   e2e:
     # affected.mjs reads the tested apps from this name.

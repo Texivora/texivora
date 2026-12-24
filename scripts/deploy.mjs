@@ -1,13 +1,21 @@
 import { execSync } from 'node:child_process';
+import { parseArgs } from 'node:util';
 
-const [app, environment = 'production'] = process.argv.slice(2);
+const {
+  positionals: [app, environment = 'production'],
+  // Does everything but touch Cloudflare, to try out a changed config.
+  values: { 'dry-run': dryRun },
+} = parseArgs({
+  allowPositionals: true,
+  options: { 'dry-run': { type: 'boolean', default: false } },
+});
 const isKnown =
   (app === 'studio' && ['production', 'alpha'].includes(environment)) ||
   (['sites', 'website'].includes(app) && environment === 'production');
 
 if (!isKnown) {
   throw new Error(
-    'Usage: deploy.mjs <studio|sites|website> [production|alpha]',
+    'Usage: deploy.mjs <studio|sites|website> [production|alpha] [--dry-run]',
   );
 }
 
@@ -16,33 +24,37 @@ const options = {
   stdio: 'inherit',
 };
 
+function applyMigrations() {
+  if (dryRun) {
+    return;
+  }
+
+  execSync(
+    `pnpm exec wrangler d1 migrations apply DB --env ${environment} --remote`,
+    { ...options, env: { ...process.env, CI: '1' } },
+  );
+}
+
 if (app === 'studio') {
   execSync('pnpm build', {
     ...options,
     env: { ...process.env, CLOUDFLARE_ENV: environment },
   });
-  execSync(
-    `pnpm exec wrangler d1 migrations apply DB --env ${environment} --remote`,
-    { ...options, env: { ...process.env, CI: '1' } },
-  );
+  applyMigrations();
 } else if (app === 'sites') {
   // The Worker reads the release tables, so it never runs ahead of them,
   // even if Studio's deploy failed before it applied the migrations.
-  execSync(
-    'pnpm exec wrangler d1 migrations apply DB --env production --remote',
-    {
-      ...options,
-      env: { ...process.env, CI: '1' },
-    },
-  );
+  applyMigrations();
 } else {
   execSync('pnpm build', options);
 }
 
 // Studio and the website build their environment in; the sites Worker names it.
 execSync(
-  app === 'sites'
-    ? 'pnpm exec wrangler deploy --env production'
-    : 'pnpm exec wrangler deploy',
+  [
+    'pnpm exec wrangler deploy',
+    ...(app === 'sites' ? ['--env production'] : []),
+    ...(dryRun ? ['--dry-run'] : []),
+  ].join(' '),
   options,
 );
