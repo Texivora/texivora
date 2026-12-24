@@ -238,7 +238,9 @@ test('an owner designs with development data, apart from live data', async ({
     expect(new URL(page.url()).searchParams.get('env') ?? 'development').toBe(
       environment.toLowerCase(),
     );
+    await expect(collection).toBeVisible();
     await page.keyboard.press('Escape');
+    await expect(collection).toBeHidden();
   }
 });
 

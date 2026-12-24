@@ -467,8 +467,11 @@ test('global Studio tabs preserve drafts and confirm closing dirty projects', as
   await page
     .getByRole('button', { name: 'Discard and close', exact: true })
     .click();
+  // The closing dialog hides the tabs from roles, so look for hidden ones too.
   await expect(
-    page.getByRole('tab').filter({ hasText: 'Project Beta' }),
+    page
+      .getByRole('tab', { includeHidden: true })
+      .filter({ hasText: 'Project Beta' }),
   ).toHaveCount(0);
   // With Beta's Home closed, the remaining Home tab no longer names its project.
   await page.getByRole('tab', { name: /^Home/ }).click();

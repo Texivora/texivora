@@ -72,6 +72,29 @@ describe('inspector tokens', () => {
     });
   });
 
+  it('detaches missing tokens from every size class and state', () => {
+    const gone = { token: 'tok_color_gone' };
+    const node = {
+      ...root,
+      overrides: { compact: { appearance: { fill: gone, opacity: 0.5 } } },
+      stateOverrides: {
+        loading: { appearance: { hover: { color: gone } }, hidden: true },
+        empty: { layout: { padding: { top: { token: 'tok_space_gone' } } } },
+      },
+    };
+    const document = { ...createPageDocument(), nodes: [node] };
+    const missing = missingNodeTokens(document, node, theme);
+    const detached = detachTokens(node, missing);
+
+    expect(missing.sort()).toEqual(['tok_color_gone', 'tok_space_gone']);
+    expect(missingNodeTokens(document, detached, theme)).toEqual([]);
+    expect(detached.overrides).toEqual({
+      compact: { appearance: { opacity: 0.5 } },
+    });
+    expect(detached.stateOverrides?.loading).toMatchObject({ hidden: true });
+    expect(detached.stateOverrides).not.toHaveProperty('empty');
+  });
+
   it('tells tokens gone from both themes from ones only the draft changes', () => {
     const node = {
       ...root,

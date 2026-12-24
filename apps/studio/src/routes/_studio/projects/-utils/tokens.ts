@@ -1,12 +1,14 @@
 import {
   isTokenRef,
   missingTokens,
+  type NodeOverride,
   type PageAppearance,
   type PageDocument,
   type PageNode,
   type ProjectTheme,
   typography,
 } from '@texivora/kernel';
+import { compactOverride } from './size-overrides';
 
 type TypographyField =
   | 'fontFamily'
@@ -14,14 +16,6 @@ type TypographyField =
   | 'fontWeight'
   | 'lineHeight'
   | 'letterSpacing';
-
-const appearanceTokens = [
-  'fill',
-  'color',
-  'borderColor',
-  'radius',
-  'textStyle',
-] as const;
 
 /** The theme tokens an element refers to that the theme does not have. */
 export function missingNodeTokens(
@@ -79,42 +73,91 @@ export function changeTypography(
   return { ...rest, ...own, ...change };
 }
 
+/** Whether a value refers to one of the given tokens. */
+function refersTo(value: unknown, tokens: string[]) {
+  return isTokenRef(value) && tokens.includes(value.token);
+}
+
+/** Fields without the ones that refer to the given tokens. */
+function withoutTokens<Fields extends object>(
+  fields: Fields,
+  tokens: string[],
+) {
+  return Object.fromEntries(
+    Object.entries(fields).filter(([, value]) => !refersTo(value, tokens)),
+  ) as Fields;
+}
+
+function detachAppearance(
+  { hover, ...look }: PageAppearance,
+  tokens: string[],
+): PageAppearance {
+  return {
+    ...withoutTokens(look, tokens),
+    ...(hover && { hover: withoutTokens(hover, tokens) }),
+  };
+}
+
+/** What a size class or state changes, falling back to the element's own. */
+function detachOverrides<Override extends NodeOverride>(
+  overrides: Record<string, Override | undefined>,
+  tokens: string[],
+) {
+  return Object.fromEntries(
+    Object.entries(overrides).flatMap(([id, override]) => {
+      const { appearance, layout, ...rest } = override ?? {};
+      const { padding, ...spacing } = layout ?? {};
+      const kept = compactOverride({
+        ...rest,
+        ...(appearance && { appearance: detachAppearance(appearance, tokens) }),
+        ...(layout && {
+          layout: {
+            ...withoutTokens(spacing, tokens),
+            ...(padding && { padding: withoutTokens(padding, tokens) }),
+          },
+        }),
+      });
+
+      return kept ? [[id, kept]] : [];
+    }),
+  );
+}
+
 /**
  * Replaces every reference to the given tokens: appearance fields go back to
- * their defaults, and spacing becomes zero.
+ * their defaults, and spacing becomes zero. Size classes and states go back
+ * to the element's own values.
  */
 export function detachTokens(node: PageNode, tokens: string[]): PageNode {
-  const missing = (value: unknown) =>
-    isTokenRef(value) && tokens.includes(value.token);
-  const kept = <Look extends object>(look: Look) =>
-    Object.fromEntries(
-      Object.entries(look).filter(
-        ([key, value]) =>
-          !(appearanceTokens as readonly string[]).includes(key) ||
-          !missing(value),
-      ),
-    ) as Look;
-  const { hover, ...look } = node.appearance ?? {};
-  const appearance: PageAppearance = {
-    ...kept(look),
-    ...(hover && { hover: kept(hover) }),
+  const detached = {
+    ...node,
+    appearance: detachAppearance(node.appearance ?? {}, tokens),
+    ...(node.overrides && {
+      overrides: detachOverrides(node.overrides, tokens),
+    }),
+    ...(node.stateOverrides && {
+      stateOverrides: detachOverrides(node.stateOverrides, tokens),
+    }),
   };
 
-  if (node.type !== 'rectangle') {
-    return { ...node, appearance };
+  if (detached.type !== 'rectangle') {
+    return detached;
   }
 
-  const { layout } = node;
+  const { layout } = detached;
   const padding = Object.fromEntries(
     Object.entries(layout.padding).map(([side, value]) => [
       side,
-      missing(value) ? 0 : value,
+      refersTo(value, tokens) ? 0 : value,
     ]),
   ) as typeof layout.padding;
 
   return {
-    ...node,
-    appearance,
-    layout: { ...layout, gap: missing(layout.gap) ? 0 : layout.gap, padding },
+    ...detached,
+    layout: {
+      ...layout,
+      gap: refersTo(layout.gap, tokens) ? 0 : layout.gap,
+      padding,
+    },
   };
 }
