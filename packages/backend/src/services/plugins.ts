@@ -219,7 +219,7 @@ const makePlugins = Effect.gen(function* () {
         return {
           ...describePlugin(plugin, {
             licenseUrl: licenseFile,
-            iconUrl: iconFile,
+            ...(iconFile && { iconUrl: iconFile }),
           }),
           id,
           version,

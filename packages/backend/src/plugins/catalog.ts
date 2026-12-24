@@ -16,31 +16,48 @@ export type CatalogEntry = {
   file: string;
   /** Where Studio serves the license text those icons have to come with. */
   licenseFile: string;
-  /** Where Studio serves the plugin's own icon. */
-  iconFile: string;
+  /** Where Studio serves the plugin's own icon, if it has one. */
+  iconFile?: string;
   /** Where Studio serves only the icons the plugin's page shows. */
   previewFile: string;
   plugin: Plugin<'assets'>;
 };
 
+/** A plugin with the files Studio serves for it, named after its folder. */
+function entry(
+  id: string,
+  folder: string,
+  version: string,
+  plugin: Plugin<'assets'>,
+): CatalogEntry {
+  const path = `/plugins/${folder}-${version}`;
+  const icon = plugin.about?.icon;
+
+  return {
+    id,
+    version,
+    file: `${path}.json`,
+    licenseFile: `${path}.license.txt`,
+    ...(icon && {
+      iconFile: `${path}.icon${icon.slice(icon.lastIndexOf('.'))}`,
+    }),
+    previewFile: `${path}.preview.json`,
+    plugin,
+  };
+}
+
 /** The plugins that can be installed. They come with Texivora. */
 export const catalog: CatalogEntry[] = [
-  {
-    id: '83a4a6cf-1069-4214-90ba-68e89505aff6',
-    version: lucidePackage.version,
-    file: `/plugins/lucide-${lucidePackage.version}.json`,
-    licenseFile: `/plugins/lucide-${lucidePackage.version}.license.txt`,
-    iconFile: `/plugins/lucide-${lucidePackage.version}.icon.svg`,
-    previewFile: `/plugins/lucide-${lucidePackage.version}.preview.json`,
-    plugin: lucide,
-  },
-  {
-    id: '0bbe3563-91e6-4680-b38d-94b5b7ce701c',
-    version: simpleIconsPackage.version,
-    file: `/plugins/simple-icons-${simpleIconsPackage.version}.json`,
-    licenseFile: `/plugins/simple-icons-${simpleIconsPackage.version}.license.txt`,
-    iconFile: `/plugins/simple-icons-${simpleIconsPackage.version}.icon.svg`,
-    previewFile: `/plugins/simple-icons-${simpleIconsPackage.version}.preview.json`,
-    plugin: simpleIcons,
-  },
+  entry(
+    '83a4a6cf-1069-4214-90ba-68e89505aff6',
+    'lucide',
+    lucidePackage.version,
+    lucide,
+  ),
+  entry(
+    '0bbe3563-91e6-4680-b38d-94b5b7ce701c',
+    'simple-icons',
+    simpleIconsPackage.version,
+    simpleIcons,
+  ),
 ];

@@ -6,6 +6,7 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { createRequire } from 'node:module';
+import { extname } from 'node:path';
 import { fileURLToPath } from 'node:url';
 import {
   describePlugin,
@@ -30,7 +31,10 @@ function shownIcons(plugin: StudioPlugin) {
 }
 
 /** The files Studio serves for a pack, by name, under the plugin's version. */
-function packFiles(name: string, plugin: StudioPlugin) {
+function packFiles(
+  name: string,
+  plugin: StudioPlugin,
+): [string, string | Buffer][] {
   const manifest = new URL(
     `../../plugins/${name}/package.json`,
     import.meta.url,
@@ -42,6 +46,7 @@ function packFiles(name: string, plugin: StudioPlugin) {
     'utf8',
   );
   const preview = iconSubset(JSON.parse(icons), shownIcons(plugin));
+  const icon = plugin.about?.icon;
 
   return [
     [`${name}-${version}.json`, icons],
@@ -50,11 +55,16 @@ function packFiles(name: string, plugin: StudioPlugin) {
       `${name}-${version}.license.txt`,
       readFileSync(new URL('LICENSE', manifest), 'utf8'),
     ],
-    [
-      `${name}-${version}.icon.svg`,
-      readFileSync(resolve(plugin.about?.icon ?? './icon.svg'), 'utf8'),
-    ],
-  ] as const;
+    ...(icon
+      ? [
+          // Its bytes as they are, since it can be a PNG or WebP image.
+          [
+            `${name}-${version}.icon${extname(icon)}`,
+            readFileSync(resolve(icon)),
+          ] satisfies [string, Buffer],
+        ]
+      : []),
+  ];
 }
 
 /**
@@ -64,7 +74,7 @@ function packFiles(name: string, plugin: StudioPlugin) {
  * dev server, whose asset binding only finds pages.
  */
 export function pluginFiles(): Plugin {
-  let files = new Map<string, string>();
+  let files = new Map<string, string | Buffer>();
   let serving = false;
 
   return {
@@ -85,8 +95,8 @@ export function pluginFiles(): Plugin {
         }
       }
 
-      for (const [name, text] of files) {
-        writeFileSync(new URL(name, directory), text);
+      for (const [name, content] of files) {
+        writeFileSync(new URL(name, directory), content);
       }
     },
     resolveId(id) {
@@ -97,17 +107,20 @@ export function pluginFiles(): Plugin {
         return;
       }
 
-      const text = [...files.values()][
-        Number(id.slice(`\0${moduleId}/`.length) || Number.NaN)
-      ];
+      // The Worker reads text; a plugin's own icon is only for the browser.
+      const texts = [...files].filter(
+        ([, content]) => typeof content === 'string',
+      );
+      const text =
+        texts[Number(id.slice(`\0${moduleId}/`.length) || Number.NaN)]?.[1];
 
       if (text !== undefined) {
         return `export default ${JSON.stringify(text)};`;
       }
 
-      const readers = [...files.keys()].map(
+      const readers = texts.map(
         // By number: a file's extension would decide how it is loaded.
-        (name, index) =>
+        ([name], index) =>
           `${JSON.stringify(`/plugins/${name}`)}: () => import(${JSON.stringify(`${moduleId}/${index}`)}).then((file) => file.default)`,
       );
 
