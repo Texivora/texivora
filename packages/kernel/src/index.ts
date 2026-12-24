@@ -107,6 +107,7 @@ export {
   type ItemLinks,
   maximumDataNodes,
   type PageData,
+  pageDataColumns,
   pageDataVariables,
 } from './data-pages';
 export {

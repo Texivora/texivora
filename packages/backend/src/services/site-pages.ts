@@ -14,6 +14,7 @@ import {
   PublishedDataError,
   pageAddressSlug,
   pageAssetIds,
+  pageDataColumns,
   pageDataVariables,
   pageDocument,
   pageRoleOf,
@@ -40,6 +41,7 @@ import {
   type Query,
   type QueryCollection,
   queryCollections,
+  queryNeedsField,
   queryReadsClock,
   readStoredQuery,
 } from '@texivora/queries';
@@ -350,6 +352,42 @@ export function visitedPages(
           },
         ]
       : [];
+  });
+}
+
+/**
+ * Whether a release's pages use a field of a collection: to show it, to check
+ * it, to choose or order their rows, or as the title of an item's own page.
+ */
+export function releaseUsesField(
+  { pages, components, variables: { variables }, collections }: ReleaseSource,
+  collectionId: string,
+  fieldId: string,
+) {
+  const titled = collections
+    .find(({ id }) => id === collectionId)
+    ?.fields.find(({ type }) => type === 'text');
+
+  return pages.some((page) => {
+    if (page.document.itemsOf === collectionId && titled?.id === fieldId) {
+      return true;
+    }
+
+    const document = expandCopies(page.document, components.components);
+    const used = new Set(pageDataVariables(document));
+    const shown = pageDataColumns(document);
+
+    return variables.some(({ id, source }) => {
+      const query =
+        used.has(id) &&
+        source.type === 'query' &&
+        readStoredQuery(source.query, collections).query;
+
+      return (
+        query &&
+        queryNeedsField(query, collections, fieldId, shown.get(id) ?? new Set())
+      );
+    });
   });
 }
 

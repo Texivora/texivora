@@ -20,6 +20,7 @@ export {
   type QueryParameter,
 } from './describe';
 export { type OutputColumn, printQuery } from './display';
+export { queryNeedsField } from './fields';
 export { checkFlow, type FlowProblem } from './flow/check';
 export {
   type FlowJoinChoice,

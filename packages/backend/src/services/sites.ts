@@ -50,6 +50,8 @@ import {
   dataKey,
   liveCollections,
   type ReleaseSource,
+  releaseUsesField,
+  SitePages,
   shownImages,
   siteFiles,
   visitedPages,
@@ -100,6 +102,9 @@ function assignSlugs<
   });
 }
 
+/** How many releases are read to tell which use a field. */
+const maximumCheckedReleases = 100;
+
 const makeSites = Effect.gen(function* () {
   const database = yield* Database;
   const applicationsService = yield* Applications;
@@ -109,6 +114,7 @@ const makeSites = Effect.gen(function* () {
   const themes = yield* Themes;
   const componentsService = yield* Components;
   const siteData = yield* SiteData;
+  const sitePages = yield* SitePages;
   const variablesService = yield* Variables;
   const { db } = database;
   const { logger } = execution;
@@ -909,6 +915,78 @@ const makeSites = Effect.gen(function* () {
     };
   });
 
+  /**
+   * The releases that use a field, by the app they belong to, so erasing its
+   * values can warn about them first. It reads the live releases and the
+   * newest others; `unchecked` counts those it could not tell about.
+   */
+  const releasesUsingField = Effect.fnUntraced(function* (
+    projectId: string,
+    collectionId: string,
+    fieldId: string,
+  ) {
+    const { id: actorId } = yield* Actor;
+    yield* applicationsService.requireApplication(projectId, 'design');
+    const releases = yield* database.query(() =>
+      db
+        .select({
+          id: projectReleases.id,
+          number: projectReleases.number,
+          partId: projectParts.id,
+          app: projectParts.name,
+          live: sql<number>`${partTargets.liveReleaseId} IS ${projectReleases.id}`,
+        })
+        .from(projectReleases)
+        .innerJoin(partTargets, eq(partTargets.id, projectReleases.targetId))
+        .innerJoin(projectParts, eq(projectParts.id, partTargets.partId))
+        .where(
+          and(
+            eq(projectReleases.applicationId, projectId),
+            sql`EXISTS (SELECT 1 FROM json_each(${projectReleases.collections}) WHERE value = ${collectionId})`,
+            hasProjectPermission(actorId, projectId, 'design'),
+          ),
+        )
+        .orderBy(
+          desc(sql`${partTargets.liveReleaseId} IS ${projectReleases.id}`),
+          desc(projectReleases.createdAt),
+          desc(projectReleases.number),
+        ),
+    );
+    const checked = yield* Effect.forEach(
+      releases.slice(0, maximumCheckedReleases),
+      (release) =>
+        sitePages.readSource(projectId, release.id).pipe(
+          Effect.map((source) => ({
+            ...release,
+            uses: releaseUsesField(source, collectionId, fieldId),
+          })),
+          Effect.catch(() => Effect.succeed({ ...release, uses: null })),
+        ),
+      { concurrency: 6 },
+    );
+    const using = checked.filter(({ uses }) => uses);
+    const apps = [...new Set(using.map(({ partId }) => partId))].map(
+      (partId) => {
+        const own = using.filter((release) => release.partId === partId);
+
+        return {
+          partId,
+          name: own[0]!.app,
+          live: own.find(({ live }) => live)?.number ?? null,
+          older: own.flatMap(({ live, number }) => (live ? [] : [number])),
+        };
+      },
+    );
+
+    return {
+      apps,
+      unchecked:
+        releases.length -
+        checked.length +
+        checked.filter(({ uses }) => uses === null).length,
+    };
+  });
+
   const requireRelease = Effect.fnUntraced(function* (
     targetId: string,
     releaseId: string,
@@ -1091,6 +1169,7 @@ const makeSites = Effect.gen(function* () {
     publishAfterSave,
     publishProjectAfterSave,
     listReleases,
+    releasesUsingField,
     restoreRelease,
     readRelease,
     readReleaseImage,

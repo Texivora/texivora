@@ -44,6 +44,22 @@ export const sites = {
     .run(({ projectId, partId, limit }) =>
       Sites.use((service) => service.listReleases(projectId, partId, limit)),
     ),
+  usingField: define
+    .member('project_releases.using_field')
+    .input(
+      z
+        .object({
+          projectId: z.uuid(),
+          collectionId: z.uuid(),
+          fieldId: z.uuid(),
+        })
+        .strict(),
+    )
+    .run(({ projectId, collectionId, fieldId }) =>
+      Sites.use((service) =>
+        service.releasesUsingField(projectId, collectionId, fieldId),
+      ),
+    ),
   restore: define
     .member('project_release.restore')
     .input(releaseInput)

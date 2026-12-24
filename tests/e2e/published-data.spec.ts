@@ -246,6 +246,26 @@ test('a published site shows published items, never samples, and follows them', 
   await expect(post).toHaveCount(0);
   await site.goto(`${new URL(site.url()).origin}/?title=Real+post`);
   await expect(post).toHaveCSS('font-size', design);
+
+  // Erasing a removed field first names the releases that show it.
+  await site.goto(new URL(site.url()).origin);
+  await expect(post).toBeVisible();
+  await page.getByRole('button', { name: 'Close item' }).click();
+  const fields = page.getByRole('dialog', { name: 'Edit Posts' });
+  await posts.getByRole('link', { name: 'Fields' }).click();
+  await fields.getByRole('button', { name: 'Remove field 1' }).click();
+  await fields.getByRole('button', { name: 'Save', exact: true }).click();
+  await expect(fields).toHaveCount(0);
+  await posts.getByRole('link', { name: 'Fields' }).click();
+  await fields
+    .getByRole('button', { name: 'Erase the values of Title' })
+    .click();
+  await expect(fields.getByText(/release 1 \(live\)$/)).toBeInViewport();
+  await fields.getByRole('button', { name: 'Erase Title for good' }).click();
+  await expect(fields.getByText(/Values erased/)).toBeVisible();
+  await site.reload();
+  await expect(site.locator('.page')).toBeVisible();
+  await expect(post).toHaveCount(0);
 });
 
 test('a prop mapped to an image field shows its image, in that copy only', async ({
