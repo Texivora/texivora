@@ -1,5 +1,11 @@
 # Decision register
 
+## 2026-12-24 — Plugins install in the background
+
+Installing a plugin starts work that goes on after the response, so a large one does not hold the screen. Progress and failures belong to one place at a time: the plugin itself while the project's Plugins screen is open, and the notifications otherwise. There are no toasts for either, or for removing.
+
+Installs have their own table instead of using `background_jobs`, whose rows need a collection, a field selection and an AI quota. They run in the Worker's `waitUntil` rather than a Workflow: the work takes seconds, every stored file can be written again safely, and the scheduled handler goes on with one that was cut short. A project keeps one row per plugin, which a retry replaces.
+
 ## 2026-12-23 — A custom domain is proven before it is served
 
 Not built yet. The [custom domains design](../plans/static-site-essentials.md#custom-domains) has the details.

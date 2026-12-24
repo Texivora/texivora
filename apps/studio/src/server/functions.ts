@@ -133,6 +133,9 @@ export const listPlugins = createServerFn({ method: 'GET' })
 export const installPlugin = createServerFn({ method: 'POST' })
   .validator(getPluginInput('install'))
   .handler(({ data }) => getOperations().plugins.install(data));
+export const dismissPluginInstall = createServerFn({ method: 'POST' })
+  .validator(getPluginInput('dismiss'))
+  .handler(({ data }) => getOperations().plugins.dismiss(data));
 export const removePlugin = createServerFn({ method: 'POST' })
   .validator(getPluginInput('remove'))
   .handler(({ data }) => getOperations().plugins.remove(data));

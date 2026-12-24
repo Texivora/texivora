@@ -26,6 +26,9 @@ test('an owner finds an icon in an installed pack, places it and publishes it', 
   const picker = page.getByRole('dialog', { name: 'Icons' });
   await picker.getByRole('link', { name: 'Install a pack' }).click();
   await page.getByRole('button', { name: 'Install Lucide' }).click();
+  const lucide = page.getByRole('listitem', { name: 'Lucide', exact: true });
+  await expect(lucide.getByText('Installed', { exact: true })).toBeVisible();
+  await lucide.getByRole('link', { name: 'Lucide' }).click();
   await expect(
     page.getByRole('button', { name: 'Remove Lucide' }),
   ).toBeVisible();

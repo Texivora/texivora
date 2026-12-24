@@ -21,6 +21,7 @@ export * from './kbd';
 export * from './label';
 export * from './page';
 export * from './popover';
+export * from './progress';
 export * from './radio-group';
 export * from './resizable';
 export * from './segmented-control';

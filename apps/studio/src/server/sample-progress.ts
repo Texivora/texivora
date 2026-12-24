@@ -33,7 +33,9 @@ export function sampleProgressResponse() {
         const finished =
           ++checks >= maxChecks ||
           !rows.some(
-            (job) => job.status === 'queued' || job.status === 'running',
+            (job) =>
+              job.kind === 'sample' &&
+              (job.status === 'queued' || job.status === 'running'),
           );
 
         // The browser may have left while the rows were loading.

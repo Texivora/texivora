@@ -856,6 +856,45 @@ export const pluginInstallations = sqliteTable(
   ],
 );
 
+/**
+ * A plugin being installed in the background, and how the last one ended.
+ * A retry replaces it, so a project has one for each plugin.
+ */
+export const pluginInstalls = sqliteTable(
+  'plugin_installs',
+  {
+    id: text().primaryKey(),
+    actorId: text('actor_id')
+      .notNull()
+      .references(() => user.id),
+    projectId: text('project_id')
+      .notNull()
+      .references(() => applications.id),
+    pluginId: text('plugin_id').notNull(),
+    status: text({ enum: ['running', 'completed', 'failed'] })
+      .notNull()
+      .default('running'),
+    /** Files to store, or 0 until the plugin has been read. */
+    total: integer().notNull().default(0),
+    completed: integer().notNull().default(0),
+    dismissedAt: integer('dismissed_at'),
+    createdAt: integer('created_at').notNull(),
+    updatedAt: integer('updated_at').notNull(),
+  },
+  (table) => [
+    uniqueIndex('plugin_installs_plugin_unique').on(
+      table.projectId,
+      table.pluginId,
+    ),
+    index('plugin_installs_actor').on(table.actorId, table.createdAt),
+    index('plugin_installs_pending').on(table.status, table.updatedAt),
+    check(
+      'plugin_installs_status',
+      sql`${table.status} IN ('running', 'completed', 'failed')`,
+    ),
+  ],
+);
+
 export const notes = sqliteTable(
   'notes',
   {

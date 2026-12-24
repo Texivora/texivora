@@ -1,12 +1,14 @@
 import { Link } from '@tanstack/react-router';
 import { cn } from '@texivora/ui/lib/utils';
-import { Pause, Play, Square, Table2, X } from 'lucide-react';
+import { Pause, Play, Square, Table2 } from 'lucide-react';
 import { useNotificationControl } from '../../-hooks/notification-control';
-import { useWorkspace } from '../../-hooks/workspace';
-import type { Notification } from '../../-utils/notifications';
-import { WorkspaceAvatar } from '../navigation/workspace-avatar';
-import { ApplicationIcon } from '../projects/icon';
+import {
+  isUnfinished,
+  type SampleNotification,
+} from '../../-utils/notifications';
+import { ClearNotification } from './clear-notification';
 import { NotificationAction } from './notification-action';
+import { NotificationPlace } from './notification-place';
 import {
   type NotificationState,
   NotificationStatus,
@@ -14,19 +16,27 @@ import {
   notificationStates,
 } from './notification-status';
 
-export function NotificationCard({ item }: { item: Notification }) {
-  const { workspaces, applications } = useWorkspace();
+/** How each of the job's items is shown. */
+const itemStates: Record<
+  SampleNotification['items'][number],
+  NotificationState
+> = {
+  added: 'completed',
+  generating: 'running',
+  failed: 'failed',
+  paused: 'paused',
+  stopped: 'stopped',
+  waiting: 'waiting',
+  'not added': 'queued',
+  queued: 'queued',
+};
+
+/** Sample data being generated, or how it ended. */
+export function SampleNotificationCard({ item }: { item: SampleNotification }) {
   const action = useNotificationControl();
   const state = notificationState(item);
   const theme = notificationStates[state];
-  const active =
-    ['queued', 'running'].includes(item.status) && item.command !== 'stopped';
-  const project = applications.data?.find(
-    (project) => project.id === item.projectId,
-  );
-  const workspace = workspaces.data?.find(
-    (workspace) => workspace.id === item.workspaceId,
-  );
+  const active = isUnfinished(item);
 
   return (
     <li
@@ -70,39 +80,10 @@ export function NotificationCard({ item }: { item: Notification }) {
               </NotificationAction>
             </>
           )}
-          {!active && (
-            <NotificationAction
-              label='Clear notification'
-              disabled={action.isPending}
-              onClick={() =>
-                action.mutate({ data: { id: item.id, action: 'clear' } })
-              }
-            >
-              <X />
-            </NotificationAction>
-          )}
+          {!active && <ClearNotification item={item} />}
         </div>
       </div>
-      <div className='flex min-w-0 items-center gap-1.5 overflow-hidden text-muted-foreground'>
-        {(workspaces.data?.length ?? 0) > 1 && (
-          <>
-            <WorkspaceAvatar
-              name={item.workspace}
-              imageUrl={workspace?.imageUrl}
-              className='size-4 shrink-0 text-[8px]'
-            />
-            <span className='truncate'>{item.workspace}</span>
-            <span aria-hidden='true'>/</span>
-          </>
-        )}
-        <ApplicationIcon
-          name={item.project}
-          url={project?.icon.url ?? null}
-          monogramColor={project?.icon.monogramColor ?? null}
-          className='size-4 shrink-0 text-[8px]'
-        />
-        <span className='truncate'>{item.project}</span>
-        <span aria-hidden='true'>/</span>
+      <NotificationPlace item={item}>
         <Link
           to='/projects/$projectId/data/$collectionId'
           params={{
@@ -115,7 +96,7 @@ export function NotificationCard({ item }: { item: Notification }) {
           <span className='truncate'>{item.collection}</span>
           <span className='sr-only'>Open collection</span>
         </Link>
-      </div>
+      </NotificationPlace>
       {active && (
         <div
           role='progressbar'
@@ -176,34 +157,17 @@ export function NotificationCard({ item }: { item: Notification }) {
           Item statuses
         </summary>
         <ol className='mt-2 grid max-h-32 grid-cols-2 gap-x-4 gap-y-1 overflow-y-auto'>
-          {item.items.map((status, index) => {
-            const itemState: NotificationState =
-              status === 'added'
-                ? 'completed'
-                : status === 'generating'
-                  ? 'running'
-                  : status === 'failed'
-                    ? 'failed'
-                    : status === 'paused'
-                      ? 'paused'
-                      : status === 'stopped'
-                        ? 'stopped'
-                        : status === 'waiting'
-                          ? 'waiting'
-                          : 'queued';
-
-            return (
-              <li
-                key={index}
-                className='flex items-center justify-between gap-2 py-0.5'
-              >
-                <span className='tabular-nums text-muted-foreground'>
-                  Item {index + 1}
-                </span>
-                <NotificationStatus state={itemState} />
-              </li>
-            );
-          })}
+          {item.items.map((status, index) => (
+            <li
+              key={index}
+              className='flex items-center justify-between gap-2 py-0.5'
+            >
+              <span className='tabular-nums text-muted-foreground'>
+                Item {index + 1}
+              </span>
+              <NotificationStatus state={itemStates[status]} />
+            </li>
+          ))}
         </ol>
       </details>
     </li>

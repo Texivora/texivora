@@ -7,37 +7,32 @@ import {
   PopoverTrigger,
 } from '@texivora/ui/components/popover';
 import { Bell, ListX } from 'lucide-react';
-import { useNotificationControl } from '../../-hooks/notification-control';
-import { useNotifications } from '../../-utils/notifications';
+import { useClearNotification } from '../../-hooks/clear-notification';
+import {
+  isRunning,
+  isUnfinished,
+  useNotifications,
+} from '../../-utils/notifications';
 import { NotificationAction } from './notification-action';
-import { NotificationCard } from './notification-card';
 import { NotificationFilters } from './notification-filters';
+import { PluginNotificationCard } from './plugin-notification-card';
+import { SampleNotificationCard } from './sample-notification-card';
 
 const route = getRouteApi('/_studio');
 
 export function Notifications() {
   const notifications = useNotifications().filter(
-    (item) =>
-      !item.dismissedAt ||
-      (['queued', 'running'].includes(item.status) &&
-        item.command !== 'stopped'),
+    (item) => item.kind === 'plugin' || !item.dismissedAt || isUnfinished(item),
   );
-  const control = useNotificationControl();
+  const clear = useClearNotification();
   const { notificationWorkspace, notificationProject } = route.useSearch();
   const shown = notifications.filter(
     (item) =>
       (!notificationWorkspace || item.workspaceId === notificationWorkspace) &&
       (!notificationProject || item.projectId === notificationProject),
   );
-  const running = notifications.filter(
-    (item) =>
-      ['queued', 'running'].includes(item.status) && item.command === 'active',
-  ).length;
-  const finished = shown.filter(
-    (item) =>
-      ['completed', 'failed'].includes(item.status) ||
-      item.command === 'stopped',
-  );
+  const running = notifications.filter(isRunning).length;
+  const finished = shown.filter((item) => !isUnfinished(item));
 
   return (
     <Popover>
@@ -66,11 +61,11 @@ export function Notifications() {
           <div className='flex items-center gap-1'>
             <NotificationAction
               label='Clear finished notifications'
-              disabled={!finished.length || control.isPending}
+              disabled={!finished.length || clear.isPending}
               onClick={() =>
-                finished.forEach((item) =>
-                  control.mutate({ data: { id: item.id, action: 'clear' } }),
-                )
+                finished.forEach((item) => {
+                  clear.mutate(item);
+                })
               }
             >
               <ListX />
@@ -82,9 +77,13 @@ export function Notifications() {
           aria-label='Notifications'
           className='max-h-[min(34rem,70vh)] divide-y overflow-y-auto'
         >
-          {shown.map((item) => (
-            <NotificationCard key={item.id} item={item} />
-          ))}
+          {shown.map((item) =>
+            item.kind === 'plugin' ? (
+              <PluginNotificationCard key={item.id} item={item} />
+            ) : (
+              <SampleNotificationCard key={item.id} item={item} />
+            ),
+          )}
         </ul>
         {!shown.length && (
           <p className='py-8 text-center text-sm text-muted-foreground'>

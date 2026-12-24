@@ -56,6 +56,7 @@ export const coverage = {
     'packages/backend/src/plugins/**',
     'apps/studio/plugin-files.ts',
     'apps/studio/src/routes/_studio/projects/-components/plugins/**',
+    'apps/studio/src/routes/_studio/-hooks/plugin-installs.ts',
   ],
   'published-data.spec.ts': [
     ...componentPropEditor,
