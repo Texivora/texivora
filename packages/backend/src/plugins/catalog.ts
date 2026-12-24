@@ -18,7 +18,7 @@ export type CatalogEntry = {
   /** Where Studio serves the license text those icons have to come with. */
   licenseFile: string;
   description: string;
-  plugin: Plugin;
+  plugin: Plugin<'assets'>;
   samples: IconSample[];
 };
 

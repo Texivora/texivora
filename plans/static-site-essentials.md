@@ -86,7 +86,7 @@ Tests use stylesheets written for them, with light and dark colors that should a
 
 Icons bring back the plugin system, with the simplest useful kind of plugin: one that only contains data. An icon pack runs no code, so it needs discovery, installation, versions and permissions without first solving how to isolate other people's code.
 
-- **The plugin SDK gains contributions.** A plugin can declare what it adds to the builder, starting with `iconPack`. Our own packs use the same public contract as anyone else's.
+- **The plugin SDK gains plugin types.** A plugin is either `assets`, content for the builder, or a `feature`, something an app can do. Icons are the first kind of asset. Our own packs use the same public contract as anyone else's.
 - **The packs** use [Iconify](https://iconify.design)'s open format, which publishes icon sets as versioned packages with their license. Start with **Lucide** for interface icons and **Simple Icons** for brands. Check each license and its brand rules before offering a pack.
 - **Installing** is per project, pins an exact version, and is an audited operation. An upgrade is always the owner's choice.
 - **The builder** gains an icon element and a picker that searches the installed packs. An icon takes a size, a color or theme token, an action and an accessible name. Component props and data can fill it later.

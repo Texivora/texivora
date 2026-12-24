@@ -24,7 +24,7 @@
     "@texivora/lucide-plugin": "workspace:*",
     "@texivora/notes-plugin": "workspace:*",
     "@texivora/page-renderer": "workspace:*",
-    "@texivora/plugin-sdk": "0.3.0",
+    "@texivora/plugin-sdk": "0.4.0",
     "@texivora/queries": "workspace:*",
     "@texivora/simple-icons-plugin": "workspace:*",
     "@texivora/theme-import": "workspace:*",

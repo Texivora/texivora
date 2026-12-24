@@ -136,12 +136,12 @@ const makePlugins = Effect.gen(function* () {
         name: plugin.name,
         description,
         version,
-        iconPack: plugin.contributions?.iconPack && {
+        iconPack: plugin.icons && {
           license: {
-            name: plugin.contributions.iconPack.license.name,
+            name: plugin.icons.license.name,
             url: entry.licenseFile,
           },
-          brands: plugin.contributions.iconPack.brands ?? false,
+          brands: plugin.icons.brands ?? false,
           samples,
         },
         installation: installation && {

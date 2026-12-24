@@ -348,8 +348,8 @@ importers:
         specifier: workspace:*
         version: link:../page-renderer
       '@texivora/plugin-sdk':
-        specifier: 0.3.0
-        version: 0.3.0
+        specifier: 0.4.0
+        version: 0.4.0
       '@texivora/queries':
         specifier: workspace:*
         version: link:../queries
@@ -629,8 +629,8 @@ importers:
         specifier: 1.2.169
         version: 1.2.169
       '@texivora/plugin-sdk':
-        specifier: 0.3.0
-        version: 0.3.0
+        specifier: 0.4.0
+        version: 0.4.0
     devDependencies:
       typescript:
         specifier: ^6.0.3
@@ -658,8 +658,8 @@ importers:
         specifier: 1.2.107
         version: 1.2.107
       '@texivora/plugin-sdk':
-        specifier: 0.3.0
-        version: 0.3.0
+        specifier: 0.4.0
+        version: 0.4.0
     devDependencies:
       typescript:
         specifier: ^6.0.3
@@ -3794,8 +3794,8 @@ packages:
   '@texivora/plugin-sdk@0.1.0':
     resolution: {integrity: sha512-WQQoeTtCp9U40AR2+SDymz1v33ZHyQwzS0X1hqXarSTZLDoBHxdnD3Pfk3k1kIQ56vgrc0nKDtTdOA9z1HZP+g==}
 
-  '@texivora/plugin-sdk@0.3.0':
-    resolution: {integrity: sha512-sdmLR0uRjxZQ/I8zSGKMvYLxMLR/uBpqv7Y41oGmB2ETPuZuggXtO4nBnr43FPYEXwFRVeh3Qan9GlO780MmiA==}
+  '@texivora/plugin-sdk@0.4.0':
+    resolution: {integrity: sha512-RXBWT2Pt45MyJ4DILQ6ZS37J7UUF2dN2hYjRLxLdSIfdMWa9btpIz7528BXAGEVPg74T9zdAfVViJKzrIJc7dw==}
 
   '@tsrs/darwin-arm64@7.1.0-beta.tsrs4':
     resolution: {integrity: sha512-Be1McQGyHipWIjnkvytZmh7Wi4YVATvTfiEuPX34kfk+W7QCtTdUUHnuLZ7bzwy8LgL9VDCmyvQtWiF3MENxBQ==}
@@ -9098,7 +9098,7 @@ snapshots:
       '@standard-schema/spec': 1.1.0
       zod: 4.6.7
 
-  '@texivora/plugin-sdk@0.3.0':
+  '@texivora/plugin-sdk@0.4.0':
     dependencies:
       '@jfdevelops/create-error': 0.2.3
       '@jfdevelops/multi-step-form-core': 1.0.0
