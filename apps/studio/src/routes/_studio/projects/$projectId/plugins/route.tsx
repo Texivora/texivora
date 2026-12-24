@@ -2,7 +2,7 @@ import { createFileRoute } from '@tanstack/react-router';
 import { pluginsQueryOptions, pluginsSearch } from '../../-utils/plugins';
 import { renderProjectPane } from '../-layout';
 
-const renderPlugins = renderProjectPane.forResource('plugins');
+export const renderPlugins = renderProjectPane.forResource('plugins');
 
 /**
  * The plugins the project has, and those it can install. The one at

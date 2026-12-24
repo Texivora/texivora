@@ -1,82 +1,28 @@
-import { useMutation } from '@tanstack/react-query';
-import { createFileRoute } from '@tanstack/react-router';
-import {
-  Alert,
-  AlertDescription,
-  AlertTitle,
-} from '@texivora/ui/components/alert';
-import { Badge } from '@texivora/ui/components/badge';
-import { TriangleAlert } from 'lucide-react';
-import { useProjectPermission } from '../../-hooks/project-access';
-import { removePluginMutationOptions } from '../../-utils/plugins';
-import { PluginInstallButton } from './-components/install-button';
-import { PluginInstallState } from './-components/install-state';
-import { PluginRemoveButton } from './-components/remove-button';
-import { PluginPage } from './-components/renderer';
-import { useProjectPlugins } from './-hooks/project-plugins';
-import { PluginLayout } from './-layout';
+import { createFileRoute, notFound } from '@tanstack/react-router';
+import { roleAllows } from '@texivora/kernel';
+import { applicationQueryOptions } from '../../../-utils/queries';
+import { offeredPlugins, pluginsQueryOptions } from '../../-utils/plugins';
+import { renderPlugins } from './route';
 
+const renderPlugin = renderPlugins.forResource('detail');
+
+/** One plugin in full, beside the others. */
 export const Route = createFileRoute(
   '/_studio/projects/$projectId/plugins/$pluginId',
 )({
   // A failed removal is about the plugin it was for, not the next one opened.
   remountDeps: ({ params }) => params,
-  component: PluginRoute,
-  errorComponent: () => <PluginLayout.Error />,
+  loader: async ({ context, params: { projectId, pluginId } }) => {
+    const [projects, plugins] = await Promise.all([
+      context.queryClient.ensureQueryData(applicationQueryOptions()),
+      context.queryClient.ensureQueryData(pluginsQueryOptions(projectId)),
+    ]);
+    const project = projects.find(({ id }) => id === projectId);
+    const canDesign = project ? roleAllows(project.role, 'design') : false;
+
+    if (!offeredPlugins(plugins, canDesign).some(({ id }) => id === pluginId)) {
+      throw notFound();
+    }
+  },
+  ...renderPlugin({ component: '*' }),
 });
-
-/** Everything about one plugin, with the way to install or remove it. */
-function PluginRoute() {
-  const { projectId, pluginId } = Route.useParams();
-  const canDesign = useProjectPermission('design');
-  const plugin = useProjectPlugins().find(({ id }) => id === pluginId);
-  const remove = useMutation(removePluginMutationOptions(projectId));
-
-  if (!plugin) {
-    return <PluginLayout.NotFound />;
-  }
-
-  const { name, description, category, version, installation } = plugin;
-
-  return (
-    <PluginLayout
-      title={name}
-      badges={
-        <>
-          <Badge variant='outline'>{category}</Badge>
-          {installation && <Badge variant='secondary'>Installed</Badge>}
-        </>
-      }
-      description={description}
-      version={installation?.version ?? version}
-      actions={
-        <>
-          {canDesign && !installation && (
-            <PluginInstallButton plugin={plugin} />
-          )}
-          {canDesign && installation && (
-            <PluginRemoveButton
-              name={name}
-              pending={remove.isPending}
-              onClick={() =>
-                remove.mutate({
-                  data: { projectId, installationId: installation.id },
-                })
-              }
-            />
-          )}
-        </>
-      }
-    >
-      <PluginInstallState plugin={plugin} />
-      {remove.isError && (
-        <Alert variant='destructive'>
-          <TriangleAlert />
-          <AlertTitle>{name} was not removed</AlertTitle>
-          <AlertDescription>{remove.error.message}</AlertDescription>
-        </Alert>
-      )}
-      <PluginPage plugin={plugin} />
-    </PluginLayout>
-  );
-}

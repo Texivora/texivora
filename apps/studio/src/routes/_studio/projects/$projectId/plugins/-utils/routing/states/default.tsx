@@ -3,18 +3,12 @@ import { cn } from '@texivora/ui/lib/utils';
 import { Puzzle } from 'lucide-react';
 import { MotionConfig, motion } from 'motion/react';
 import { useState } from 'react';
-import { viewPlugins } from '../../-utils/plugins';
-import {
-  defineResourceLayout,
-  errorState,
-  loadingState,
-  PaneEmpty,
-  paneState,
-} from '../-layout';
-import { PluginCard } from './-components/card';
-import { PluginSearch } from './-components/search';
-import { PluginViewOptions } from './-components/view-options';
-import { useProjectPlugins } from './-hooks/project-plugins';
+import { viewPlugins } from '../../../../../-utils/plugins';
+import { PaneEmpty, paneState } from '../../../../-layout';
+import { PluginCard } from '../../../-components/card';
+import { PluginSearch } from '../../../-components/search';
+import { PluginViewOptions } from '../../../-components/view-options';
+import { useProjectPlugins } from '../../../-hooks/project-plugins';
 
 const pluginsRoute = getRouteApi('/_studio/projects/$projectId/plugins');
 
@@ -107,7 +101,7 @@ function Plugins() {
   );
 }
 
-const pluginsState = paneState.createRenderState({
+export const defaultState = paneState.createRenderState({
   state: 'default',
   render: function PluginsPage(props, { composables }) {
     return (
@@ -116,20 +110,4 @@ const pluginsState = paneState.createRenderState({
       </composables.Ref>
     );
   },
-});
-
-const { createResourceLayout } = defineResourceLayout({
-  render: {
-    ...pluginsState,
-    ...loadingState,
-    ...errorState,
-  },
-});
-
-export const PluginsPane = createResourceLayout({
-  hostedBy: 'projects',
-  resource: 'plugins',
-  name: 'PluginsPane',
-  title: 'Plugins',
-  subject: 'the plugins',
 });

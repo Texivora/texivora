@@ -68,6 +68,13 @@ export function installProgress({
   return total > 0 ? Math.round((completed / total) * 100) : null;
 }
 
+/** The catalog for designers; others see only what the project has. */
+export function offeredPlugins(plugins: ProjectPlugin[], canDesign: boolean) {
+  return canDesign
+    ? plugins
+    : plugins.filter(({ installation }) => installation !== undefined);
+}
+
 /** The plugins that match the search and filter, in the chosen order. */
 export function viewPlugins(
   plugins: ProjectPlugin[],

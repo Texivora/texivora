@@ -9,10 +9,7 @@ export function PluginDetail({
 }: ComponentProps<'article'>) {
   return (
     <article
-      className={cn(
-        'mx-auto flex w-full max-w-4xl flex-col gap-6 p-6',
-        className,
-      )}
+      className={cn('flex w-full flex-col gap-6 p-6', className)}
       {...props}
     />
   );
