@@ -14,20 +14,20 @@ function elementSelector(id: string) {
 /**
  * An element's hover design in Preview, as the CSS its published page has.
  * `id` names this drawing of it, since a list's rows can each be in another
- * state. `linked` is the closest element around it that opens something.
+ * state. `trigger` is the drawing whose hover shows it.
  */
 export function HoverRules({
   id,
   node,
-  linked,
+  trigger,
 }: {
   id: string;
   node: PageNode;
-  linked: string | undefined;
+  trigger: string;
 }) {
   const { pointer, keyboard } = hoverSelectors(
     elementSelector(id),
-    linked === undefined ? undefined : elementSelector(linked),
+    elementSelector(trigger),
   );
   const combined = node.type === 'rectangle' && node.operation !== undefined;
 

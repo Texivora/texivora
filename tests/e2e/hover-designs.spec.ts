@@ -63,12 +63,24 @@ test('an owner designs how a linked card changes on hover and publishes it', asy
   // A border the card did not have yet starts thin, and shows at once.
   await expect(inspector.getByLabel('Border width')).toHaveValue('1');
   await expect(card.locator('[data-hover-border]')).toBeVisible();
+  await hoverColor('Text color', '#0000ff');
 
   await placeElement(page, 'Text', 110, 110, 200, 60);
   await expect(card.locator('[data-hover-border]')).toHaveCount(0);
   await inspector.getByLabel('Text content').fill('A post');
   const title = canvas.locator('[data-element-type="text"]');
-  await hoverColor('Text color', '#0000ff');
+  // A title with a color of its own takes the card's on hover.
+  await inspector
+    .getByRole('button', { name: 'Text color', exact: true })
+    .click();
+  await page.getByLabel('Hex value', { exact: true }).fill('#00ff00');
+  await page.keyboard.press('Escape');
+  await inspector.getByRole('radio', { name: 'Hover' }).click();
+  await inspector.getByRole('button', { name: 'Text color token' }).click();
+  await page.getByRole('menuitem', { name: 'Inherit from parent' }).click();
+  await expect(
+    inspector.getByRole('button', { name: 'Text color', exact: true }),
+  ).toHaveText('Inherited');
   await expect(title).toHaveCSS('color', blue);
   await inspector.getByRole('radio', { name: 'Normal' }).click();
   await expect(title).not.toHaveCSS('color', blue);

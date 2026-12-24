@@ -57,6 +57,7 @@ const wholeDefaults: Partial<Record<(typeof wholeFields)[number], unknown>> = {
  */
 export const clearedAppearance: Partial<Record<AppearanceKey, unknown>> = {
   fill: 'transparent',
+  color: 'inherit',
   borderColor: 'transparent',
   borderWidth: 0,
   radius: 0,

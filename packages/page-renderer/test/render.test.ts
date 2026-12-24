@@ -274,6 +274,39 @@ describe('page renderer', () => {
     expect(css).toContain('@media (max-width:599.98px){.e1:hover{}}');
   });
 
+  it('gives a text its card’s color while the card is hovered', () => {
+    const document = createPageDocument();
+    document.nodes.push(
+      {
+        id: 'card',
+        parentId: 'root',
+        type: 'rectangle',
+        text: '',
+        layout: emptyLayout,
+        width: { mode: 'hug' },
+        height: { mode: 'hug' },
+        appearance: { hover: { color: '#ff0000' } },
+      },
+      {
+        id: 'title',
+        parentId: 'card',
+        type: 'text',
+        variant: 'heading',
+        text: 'Title',
+        width: { mode: 'hug' },
+        height: { mode: 'hug' },
+        appearance: { color: '#0000ff', hover: { color: 'inherit' } },
+      },
+    );
+
+    const { css } = renderPage(document);
+
+    // The card opens nothing, but its title still follows it.
+    expect(css).toContain('.e1:hover{color:#ff0000}');
+    expect(css).toContain('.e1:hover .e2{color:inherit}');
+    expect(css).toContain('.e1:has(:focus-visible) .e2{color:inherit}');
+  });
+
   it('takes the border off a combined shape on hover', () => {
     expect(
       hoverPaint({

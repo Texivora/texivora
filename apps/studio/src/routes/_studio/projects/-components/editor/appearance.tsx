@@ -72,6 +72,32 @@ function inspectorPanel(trigger: HTMLElement) {
   return trigger.closest<HTMLElement>('aside, [role="dialog"]');
 }
 
+/** The text color an element shows, its own or the closest one around it. */
+function textColor(
+  document: PageDocument,
+  node: PageNode,
+  hovering: boolean,
+): NonNullable<PageNode['appearance']>['color'] {
+  // Everything around an element is under the pointer with it.
+  const { appearance } = hovering ? hoveredNode(node) : node;
+  const parent = document.nodes.find((item) => item.id === node.parentId);
+
+  if (appearance?.color && appearance.color !== 'inherit') {
+    return appearance.color;
+  }
+
+  return parent && textColor(document, parent, hovering);
+}
+
+/** What a text color field shows for its value. */
+function colorName(color: string, inherits: boolean) {
+  if (inherits) {
+    return 'Inherited';
+  }
+
+  return color === 'transparent' ? 'None' : color;
+}
+
 export function AppearanceInspector({
   node,
   document,
@@ -97,7 +123,12 @@ export function AppearanceInspector({
     node.type === 'icon'
       ? '#ffffff'
       : '#e2e8f0');
-  const color = colorValue(look?.color, theme, scheme) ?? '#0f172a';
+  const parent = document.nodes.find((item) => item.id === node.parentId);
+  const inherits =
+    parent !== undefined &&
+    (look?.color === undefined || look.color === 'inherit');
+  const color =
+    colorValue(textColor(document, node, hovering), theme, scheme) ?? '#0f172a';
   const colorLabel = node.type === 'icon' ? 'Icon color' : 'Text color';
   const borderColor = colorValue(look?.borderColor, theme, scheme) ?? '#0f172a';
   const radius = radiusValue(node.appearance?.radius, theme) ?? 0;
@@ -269,12 +300,20 @@ export function AppearanceInspector({
                 preview={colorSwatch}
                 onBind={(color) => paint({ color })}
                 onDetach={() => paint({ color })}
+                actions={
+                  parent &&
+                  !inherits && (
+                    <TokenMenuItem onSelect={() => paint({ color: 'inherit' })}>
+                      Inherit from parent
+                    </TokenMenuItem>
+                  )
+                }
               >
                 <ColorInput beside={inspectorPanel}>
                   <ColorInputTrigger aria-label={colorLabel}>
                     <ColorInputSwatch style={{ background: color }} />
                     <ColorInputValue>
-                      {color === 'transparent' ? 'None' : color}
+                      {colorName(color, inherits)}
                     </ColorInputValue>
                   </ColorInputTrigger>
                   <ColorInputContent>

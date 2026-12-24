@@ -25,11 +25,14 @@ import {
 import { declarations, type Style } from './css';
 import { headerHeight } from './header';
 import {
+  type HoverScope,
   hasHover,
   hoverPaint,
   hoverQuery,
+  hoverScope,
   hoverSelectors,
   hoverStyle,
+  inheritsOnHover,
 } from './hover';
 import { shapePath } from './shapes';
 import {
@@ -368,20 +371,26 @@ export function renderPage(
   }
 
   /**
-   * Adds the hover design of an element, if it has one in any size class.
-   * `linked` is the closest element around it that opens something.
+   * Adds the hover design of an element, if it has one in any size class, and
+   * gives the scope of the elements inside it.
    */
-  function hoverRules(index: number, linked: number | undefined) {
+  function hoverRules(
+    index: number,
+    opens: boolean,
+    around: HoverScope<number>,
+  ) {
     const nodes = views.map((view) => view.document.nodes[index]!);
+    const hovers = nodes.some(hasHover);
+    const { trigger, inside } = hoverScope(
+      { id: index, opens, hovers, inherits: nodes.some(inheritsOnHover) },
+      around,
+    );
 
-    if (!nodes.some(hasHover)) {
-      return;
+    if (!hovers) {
+      return inside;
     }
 
-    const { pointer, keyboard } = hoverSelectors(
-      `.e${index}`,
-      `.e${linked ?? index}`,
-    );
+    const { pointer, keyboard } = hoverSelectors(`.e${index}`, `.e${trigger}`);
 
     for (const [selector, sheet] of [
       [pointer, pointed],
@@ -398,6 +407,8 @@ export function renderPage(
         );
       }
     }
+
+    return inside;
   }
 
   /** The first words an element shows. */
@@ -437,8 +448,7 @@ export function renderPage(
       .join('');
   }
 
-  /** `inside` is the closest element around it that opens something. */
-  function render(node: PageNode, inside?: number): string {
+  function render(node: PageNode, around: HoverScope<number> = {}): string {
     const index = indexes.get(node)!;
     const isRoot = node.parentId === null;
     const link = node.action
@@ -451,8 +461,8 @@ export function renderPage(
       boxClass(node),
       node.type === 'circle' ? 'circle' : undefined,
       node.type === 'image' ? 'image' : undefined,
-      inside !== undefined && link ? 'target' : undefined,
-      inside !== undefined && !link ? 'through' : undefined,
+      around.linked !== undefined && link ? 'target' : undefined,
+      around.linked !== undefined && !link ? 'through' : undefined,
     ].filter(Boolean);
     const parts: string[] = [];
 
@@ -476,7 +486,7 @@ export function renderPage(
       return resolved.hidden ? { ...style, display: 'none' } : style;
     });
 
-    hoverRules(index, link ? undefined : inside);
+    const inside = hoverRules(index, Boolean(link), around);
 
     // Each item's link is named by the item, not by the card they share.
     const itemText =
@@ -508,7 +518,7 @@ export function renderPage(
       }));
 
       const contents = (children.get(node.id) ?? [])
-        .map((child) => render(child, link ? index : inside))
+        .map((child) => render(child, inside))
         .join('');
 
       parts.push(

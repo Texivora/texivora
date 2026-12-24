@@ -63,11 +63,45 @@ export function hoverPaint(node: PageNode) {
     : paint;
 }
 
+/** Whether an element takes its parent's text color on hover. */
+export function inheritsOnHover(node: PageNode) {
+  return node.appearance?.hover?.color === 'inherit';
+}
+
+/** What the elements around an element decide about its hover design. */
+export type HoverScope<Id> = {
+  /** The closest element around it that opens something. */
+  linked?: Id | undefined;
+  /** What the closest hover design around it is shown for. */
+  follows?: Id | undefined;
+};
+
 /**
- * The selectors that match an element's hover design: under the pointer, and
- * while the keyboard is on it or on something inside it. Inside an element
- * that opens something, `trigger` is that element, because it takes the
- * pointer for everything in it.
+ * The element whose hover shows another's hover design, and the scope of what
+ * is inside that one. An element that opens something takes the pointer for
+ * everything in it. One that inherits its color on hover changes along with
+ * the hover design around it, or its color would lag behind its parent's.
+ */
+export function hoverScope<Id>(
+  element: { id: Id; opens: boolean; hovers: boolean; inherits: boolean },
+  around: HoverScope<Id> = {},
+): { trigger: Id; inside: HoverScope<Id> } {
+  const { id, opens, hovers, inherits } = element;
+  const own = opens ? id : (around.linked ?? id);
+  const trigger = inherits ? (around.follows ?? own) : own;
+
+  return {
+    trigger,
+    inside: {
+      linked: opens ? id : around.linked,
+      follows: hovers ? trigger : (around.follows ?? (opens ? id : undefined)),
+    },
+  };
+}
+
+/**
+ * The selectors that match an element's hover design: while the pointer is on
+ * its `trigger`, and while the keyboard is on it or on something inside it.
  */
 export function hoverSelectors(target: string, trigger = target) {
   const inside = trigger === target ? '' : ` ${target}`;

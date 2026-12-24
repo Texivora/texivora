@@ -7,6 +7,7 @@ Choose **Hover** beside **Appearance** in the inspector to change an element's f
 - **Not one of its states.** A state follows data and only one shows at a time, chosen when the page is drawn. Hover happens in the browser and combines with any of them. As a part of the appearance it follows size classes, states and component copies like every other look. Each of them replaces the hover design as a whole.
 - **Only looks that move nothing.** Size, spacing, type and corners stay out, so a page never shifts under the pointer. A border of another width is drawn over the element's own instead of taking room.
 - **Inside something that opens, elements change with it.** A linked card takes the pointer for everything in it, so its title can change when the card is hovered.
+- **A text color can be inherited.** **Inherit from parent**, in the menu beside a text color, takes the color of the element around it, in the normal look or on hover only. An element that inherits on hover changes when the hover design around it shows, linked or not, or a title with a color of its own would keep it while its card is hovered.
 - **Plain CSS.** Published pages still run no script. Reaching an element with the keyboard shows the same design, and touch screens, which keep the last touched element hovered, leave it out.
 - **Web only.** Other targets have no pointer to follow and can ignore the field.
 - **A page has none,** since the pointer is always on it. A component's outermost element does.
