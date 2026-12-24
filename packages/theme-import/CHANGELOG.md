@@ -1,0 +1,136 @@
+# @texivora/theme-import
+
+## 0.2.9
+
+### Patch Changes
+
+- Updated dependencies [f6a23ac]
+  - @texivora/kernel@0.47.0
+
+## 0.2.8
+
+### Patch Changes
+
+- Updated dependencies [11b13b7]
+  - @texivora/kernel@0.46.0
+
+## 0.2.7
+
+### Patch Changes
+
+- Updated dependencies [2ac68fd]
+  - @texivora/kernel@0.45.0
+
+## 0.2.6
+
+### Patch Changes
+
+- Updated dependencies [89450d3]
+  - @texivora/kernel@0.44.1
+
+## 0.2.5
+
+### Patch Changes
+
+- Updated dependencies [23210f7]
+  - @texivora/kernel@0.44.0
+
+## 0.2.4
+
+### Patch Changes
+
+- Updated dependencies [4c83c75]
+  - @texivora/kernel@0.43.0
+
+## 0.2.3
+
+### Patch Changes
+
+- Updated dependencies [1e70cd1]
+  - @texivora/kernel@0.42.0
+
+## 0.2.2
+
+### Patch Changes
+
+- Updated dependencies [a2424b3]
+  - @texivora/kernel@0.41.0
+
+## 0.2.1
+
+### Patch Changes
+
+- a32c996: **Import** in the theme editor opens one dialog with two steps: drop a file or enter a website address, then choose what replaces each part of your theme. Colors, spacing, radii and text styles are reordered by dragging them, with the arrow keys on their handle or from its menu, instead of with arrow buttons.
+
+  In a dialog with dropdowns or switches, only the content scrolls, so its title and buttons stay in view.
+
+## 0.2.0
+
+### Minor Changes
+
+- f66d1ff: Import a theme from a website: enter its address, and Studio reads the colors, type and corners the page is drawn with. Choose what replaces each part of your theme before it reaches the draft. Text, images and font files are not copied.
+
+### Patch Changes
+
+- Updated dependencies [f66d1ff]
+  - @texivora/kernel@0.40.0
+
+## 0.1.0
+
+### Minor Changes
+
+- cdcdb2d: Import a theme from a file: one exported from another project, design tokens in the W3C format, or a CSS file with custom properties, such as a shadcn or Tailwind theme. Choose what replaces each part of your theme before it reaches the draft. **Export** downloads the theme as a file.
+
+### Patch Changes
+
+- Updated dependencies [cdcdb2d]
+  - @texivora/kernel@0.39.0
+
+## 0.0.7
+
+### Patch Changes
+
+- Updated dependencies [f905e81]
+  - @texivora/kernel@0.38.0
+
+## 0.0.6
+
+### Patch Changes
+
+- Updated dependencies [11f5264]
+  - @texivora/kernel@0.37.0
+
+## 0.0.5
+
+### Patch Changes
+
+- Updated dependencies [9c33bef]
+  - @texivora/kernel@0.36.0
+
+## 0.0.4
+
+### Patch Changes
+
+- Updated dependencies [6405246]
+  - @texivora/kernel@0.35.0
+
+## 0.0.3
+
+### Patch Changes
+
+- Updated dependencies [eb60a33]
+  - @texivora/kernel@0.34.0
+
+## 0.0.2
+
+### Patch Changes
+
+- Updated dependencies [da664fd]
+  - @texivora/kernel@0.33.0
+
+## 0.0.1
+
+### Patch Changes
+
+- Updated dependencies [bbda2d8]
+  - @texivora/kernel@0.32.1

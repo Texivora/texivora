@@ -1,5 +1,260 @@
 [
   {
+    "version": "0.64.2",
+    "changes": ["Studio now uses layout library version 4.8."]
+  },
+  {
+    "version": "0.64.1",
+    "changes": [
+      "A link to a site's releases or domains now takes someone who cannot design to the project instead of an error."
+    ]
+  },
+  {
+    "version": "0.64.0",
+    "changes": [
+      "Plugin pages now link to a plugin's website and source code, each with an icon."
+    ]
+  },
+  {
+    "version": "0.63.0",
+    "changes": [
+      "`Publish` now opens a small popover instead of a long dialog.",
+      "Sites now have a dedicated page for domains next to releases.",
+      "`Unpublish` has moved to the new domains page."
+    ]
+  },
+  {
+    "version": "0.62.0",
+    "changes": [
+      "You can now connect a custom domain with one DNS record.",
+      "Studio names the provider's own fields and finds the record by itself."
+    ]
+  },
+  {
+    "version": "0.61.2",
+    "changes": [
+      "The Publish dialog now skips custom domain fields when they aren't configured.",
+      "The server logs which settings are missing when custom domains are not set up."
+    ]
+  },
+  {
+    "version": "0.61.1",
+    "changes": [
+      "A link to a collection that no longer exists now answers as not found, beside the other collections."
+    ]
+  },
+  {
+    "version": "0.61.0",
+    "changes": [
+      "Plugins now show their own icon or initials in the list and on their page.",
+      "Plugin pages now link to the source code they bring."
+    ]
+  },
+  {
+    "version": "0.60.3",
+    "changes": [
+      "Plugin pages now use the full width beside the list.",
+      "The Plugins screen no longer shows a header with only its name.",
+      "Links to plugins that do not exist now return a 404.",
+      "A plugin that is about to install keeps its progress when it is opened or the window is returned to."
+    ]
+  },
+  {
+    "version": "0.60.2",
+    "changes": [
+      "You can start development with plugins that use different versions of the plugin SDK."
+    ]
+  },
+  {
+    "version": "0.60.1",
+    "changes": [
+      "You can now route your own domains to your site's Worker.",
+      "You can also set the specific address those domains point to."
+    ]
+  },
+  {
+    "version": "0.60.0",
+    "changes": [
+      "From the Publish dialog you can now add your own domains to a site.",
+      "You can choose which DNS records to copy and set the propagation distance for each domain."
+    ]
+  },
+  {
+    "version": "0.59.0",
+    "changes": ["Studio does not offer Cloudflare domain connection yet."]
+  },
+  {
+    "version": "0.58.0",
+    "changes": [
+      "Plugins now show their own description and category, instead of a page made only for icon packs."
+    ]
+  },
+  {
+    "version": "0.57.0",
+    "changes": [
+      "Open a plugin to see its full details beside the list.",
+      "Search, filter, and sort your plugins.",
+      "Plugin installs now continue in the background.",
+      "Install progress appears on the plugin itself.",
+      "If you leave the Plugins screen, install progress is shown in your notifications."
+    ]
+  },
+  {
+    "version": "0.56.2",
+    "changes": [
+      "Requests now log only the error type that occurs (such as `DatabaseError` or `SQLITE_BUSY`), keeping messages and private details hidden."
+    ]
+  },
+  {
+    "version": "0.56.1",
+    "changes": [
+      "Theme tokens that only an element's states use are now counted.",
+      "Deleting such a token is now refused, and the pages that use it are shown.",
+      "The `Detach missing tokens` action also clears these tokens from states and size classes."
+    ]
+  },
+  {
+    "version": "0.56.0",
+    "changes": [
+      "You can now design hover states for elements from the inspector.",
+      "Change the fill, text color, opacity, or border when the pointer or keyboard reaches an element.",
+      "The canvas updates in real time to reflect your hover design while editing.",
+      "Preview and published pages show the hover state under the pointer or when navigating with keyboard.",
+      "Text color can inherit from surrounding elements, always or only on hover."
+    ]
+  },
+  {
+    "version": "0.55.0",
+    "changes": [
+      "You can now link words inside text while editing on the canvas.",
+      "Select the text, choose `Link`, and pick a web address, page, section, email, or phone number.",
+      "Clicking the linked text lets you change or remove the link."
+    ]
+  },
+  {
+    "version": "0.54.1",
+    "changes": [
+      "Studio now prevents removing an icon pack that is still used by pages or components and tells you which ones are using it."
+    ]
+  },
+  {
+    "version": "0.54.0",
+    "changes": [
+      "Icons are now placed on pages.",
+      "Canvas tools include an `Icon` button that searches the packs the project has installed.",
+      "Each icon gets its own size, color or theme color, link and label and is published as part of the page without a font or script.",
+      "The site now carries the licenses of the packs it uses."
+    ]
+  },
+  {
+    "version": "0.53.0",
+    "changes": [
+      "A new Plugins screen lets you install icon packs directly into a project.",
+      "When choosing a pack, you can select Lucide for interface icons or Simple Icons for logos."
+    ]
+  },
+  {
+    "version": "0.52.1",
+    "changes": [
+      "Local Studio installs now show a \"LOCAL\" ribbon on their browser icon, so the tabs stand out from the production version.",
+      "This visual cue lets users quickly identify which copy is local versus the online release."
+    ]
+  },
+  {
+    "version": "0.52.0",
+    "changes": [
+      "Import a theme from a file or website address in a new two-step dialog.",
+      "Choose which parts of your theme the import replaces.",
+      "Reorder colors, spacing, radii, and text styles by dragging them.",
+      "Use arrow keys on a handle or its menu to reorder items instead of arrow buttons.",
+      "In dialogs with dropdowns or switches, only the content scrolls while the title and buttons stay visible."
+    ]
+  },
+  {
+    "version": "0.51.0",
+    "changes": [
+      "You can now import a theme from a website by providing its location, and Studio reads the colors, type and corners the page uses.",
+      "Studio automatically extracts the visual details needed for the draft.",
+      "Before saving, you can choose which parts of the imported theme replace your existing design choices.",
+      "Text, image and font files from the source site are not copied into your project."
+    ]
+  },
+  {
+    "version": "0.50.0",
+    "changes": [
+      "You can import a theme from a file.",
+      "The file can be an export from another project, design tokens in the W3C format, or a CSS file with custom properties, such as a shadcn or Tailwind theme.",
+      "Before the draft, you can choose what replaces each part of your theme.",
+      "`Export` downloads the theme as a file."
+    ]
+  },
+  {
+    "version": "0.49.0",
+    "changes": [
+      "Headers and side columns can stay in view while the page scrolls.",
+      "Turn on `Stay in view` under Position and set how far from the top it stays.",
+      "On phones, a side column flows with the page again on its own."
+    ]
+  },
+  {
+    "version": "0.48.0",
+    "changes": [
+      "Before erasing a field's values, Studio lists the releases that use the field, marking the live one, so you can see which will appear empty."
+    ]
+  },
+  {
+    "version": "0.47.0",
+    "changes": [
+      "Pages now follow the visitor’s address and current time automatically.",
+      "Pages that include a search parameter display the correct content for each address.",
+      "Lists such as “from today on” stay up‑to‑date without republishing."
+    ]
+  },
+  {
+    "version": "0.46.0",
+    "changes": [
+      "Every web app now includes default Not found and Error pages listed under its pages.",
+      "Sites automatically show these pages for unknown addresses or failed loads, with a default design you can customize."
+    ]
+  },
+  {
+    "version": "0.45.0",
+    "changes": [
+      "You can now control how repeated copies are laid out in rows or columns.",
+      "Choose how many copies fit in each row or column, and how many rows or columns show.",
+      "Decide whether copies wrap, how many show when they wrap, and whether overflowing content shows, hides, or scrolls.",
+      "Published pages are now as tall as the window.",
+      "Pages scroll only when their content needs it, whatever the canvas frame height."
+    ]
+  },
+  {
+    "version": "0.44.0",
+    "changes": [
+      "Drag across a number field in the inspector to change its value.",
+      "Hold Shift to move ten steps at a time."
+    ]
+  },
+  {
+    "version": "0.43.0",
+    "changes": [
+      "Date fields in collections now fill in automatically when an item is created or first published.",
+      "The `Published on` field does this automatically in new Posts collections."
+    ]
+  },
+  {
+    "version": "0.42.2",
+    "changes": [
+      "You can now display an item’s creation or update date in the date format you choose on the canvas and published pages.",
+      "You can select the item’s dates and date filters from the same calendar used by the table, with month and year menus."
+    ]
+  },
+  {
+    "version": "0.42.1",
+    "changes": [
+      "Fixed a console error that occurred when a collection finished filling with sample items or when you left it while it was filling."
+    ]
+  },
+  {
     "version": "0.42.0",
     "changes": [
       "You can now publish a separate page for each collection item, each with its own address, and list items link to those pages.",

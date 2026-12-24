@@ -1,5 +1,107 @@
 # @texivora/kernel
 
+## 0.47.0
+
+### Minor Changes
+
+- f6a23ac: Connect a custom domain with one DNS record. Studio names the provider's own fields and finds the record by itself.
+
+## 0.46.0
+
+### Minor Changes
+
+- 11b13b7: Add your own domains to a site from the Publish dialog, with the DNS records to copy and how far each domain is.
+
+## 0.45.0
+
+### Minor Changes
+
+- 2ac68fd: Add the first part of custom domains: claim a domain for a site and prove it with a TXT record. Studio does not offer it yet.
+
+## 0.44.1
+
+### Patch Changes
+
+- 89450d3: Count the theme tokens that only an element's states use. Deleting such a token is now refused with the pages that use it, and **Detach missing tokens** also clears them from states and size classes.
+
+## 0.44.0
+
+### Minor Changes
+
+- 23210f7: Design how an element changes on hover. Choose **Hover** beside **Appearance** in the inspector and change its fill, text color, opacity or border. The canvas shows the hover design while you edit it, and Preview and published pages show it under the pointer or when the keyboard reaches the element. A text color can also be inherited from the element around it, always or only on hover.
+
+## 0.43.0
+
+### Minor Changes
+
+- 4c83c75: Link words inside a text. Select them while editing the text on the canvas and choose **Link** to open a web address, a page, a section, an email address or a telephone number. Clicking a link in a selected text changes or removes it.
+
+## 0.42.0
+
+### Minor Changes
+
+- 1e70cd1: Removing an icon pack is refused while pages or components show its icons, and Studio says which ones do.
+
+## 0.41.0
+
+### Minor Changes
+
+- a2424b3: Place icons on pages. The canvas tools have an **Icon** button that searches the packs the project has installed. An icon has its own size, color or theme color, link and label, and is published as part of the page, without a font or script. The site carries the licenses of the packs it uses.
+
+## 0.40.0
+
+### Minor Changes
+
+- f66d1ff: Import a theme from a website: enter its address, and Studio reads the colors, type and corners the page is drawn with. Choose what replaces each part of your theme before it reaches the draft. Text, images and font files are not copied.
+
+## 0.39.0
+
+### Minor Changes
+
+- cdcdb2d: Import a theme from a file: one exported from another project, design tokens in the W3C format, or a CSS file with custom properties, such as a shadcn or Tailwind theme. Choose what replaces each part of your theme before it reaches the draft. **Export** downloads the theme as a file.
+
+## 0.38.0
+
+### Minor Changes
+
+- f905e81: Headers and side columns can stay in view while the page scrolls. Turn on **Stay in view** under Position and set how far from the top it stays. On phones, a side column flows with the page again on its own.
+
+## 0.37.0
+
+### Minor Changes
+
+- 11f5264: Before you erase a removed field's values, Studio lists the releases that use the field, with the live one marked, since they will show it as empty.
+
+## 0.36.0
+
+### Minor Changes
+
+- 9c33bef: Published pages follow their address and the time. A page whose query reads a search parameter, as in `/events?type=music`, shows what a visitor's address asks for, and a list such as "from today on" stays right as days pass without publishing again.
+
+## 0.35.0
+
+### Minor Changes
+
+- 6405246: Every web app has a Not found and an Error page, listed under its pages. Sites show them for unknown addresses and for pages that fail to load, with a default design until you edit it.
+
+## 0.34.0
+
+### Minor Changes
+
+- eb60a33: Choose how repeated copies are laid out: how many go in each row or column, how many rows or columns show, whether they wrap, how many are in view when they do not, and whether what does not fit shows, hides or scrolls. Published pages are now as tall as the window and scroll only when their content needs it, whatever height their canvas frame has.
+
+## 0.33.0
+
+### Minor Changes
+
+- da664fd: Let a collection's date fields fill themselves in when an item is created or first published. Published on does this in new Posts collections.
+
+## 0.32.1
+
+### Patch Changes
+
+- bbda2d8: Show when an item was created or updated in the date format you choose, on the canvas and on published pages. Pick an item's dates and date filters from the same calendar the table uses, with menus for the month and year.
+
 ## 0.32.0
 
 ### Minor Changes

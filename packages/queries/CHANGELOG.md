@@ -1,5 +1,132 @@
 # @texivora/queries
 
+## 0.9.11
+
+### Patch Changes
+
+- Updated dependencies [f6a23ac]
+  - @texivora/kernel@0.47.0
+
+## 0.9.10
+
+### Patch Changes
+
+- Updated dependencies [11b13b7]
+  - @texivora/kernel@0.46.0
+
+## 0.9.9
+
+### Patch Changes
+
+- Updated dependencies [2ac68fd]
+  - @texivora/kernel@0.45.0
+
+## 0.9.8
+
+### Patch Changes
+
+- Updated dependencies [89450d3]
+  - @texivora/kernel@0.44.1
+
+## 0.9.7
+
+### Patch Changes
+
+- Updated dependencies [23210f7]
+  - @texivora/kernel@0.44.0
+
+## 0.9.6
+
+### Patch Changes
+
+- Updated dependencies [4c83c75]
+  - @texivora/kernel@0.43.0
+
+## 0.9.5
+
+### Patch Changes
+
+- Updated dependencies [1e70cd1]
+  - @texivora/kernel@0.42.0
+
+## 0.9.4
+
+### Patch Changes
+
+- Updated dependencies [a2424b3]
+  - @texivora/kernel@0.41.0
+
+## 0.9.3
+
+### Patch Changes
+
+- Updated dependencies [f66d1ff]
+  - @texivora/kernel@0.40.0
+
+## 0.9.2
+
+### Patch Changes
+
+- Updated dependencies [cdcdb2d]
+  - @texivora/kernel@0.39.0
+
+## 0.9.1
+
+### Patch Changes
+
+- Updated dependencies [f905e81]
+  - @texivora/kernel@0.38.0
+
+## 0.9.0
+
+### Minor Changes
+
+- 11f5264: Before you erase a removed field's values, Studio lists the releases that use the field, with the live one marked, since they will show it as empty.
+
+### Patch Changes
+
+- Updated dependencies [11f5264]
+  - @texivora/kernel@0.37.0
+
+## 0.8.0
+
+### Minor Changes
+
+- 9c33bef: Published pages follow their address and the time. A page whose query reads a search parameter, as in `/events?type=music`, shows what a visitor's address asks for, and a list such as "from today on" stays right as days pass without publishing again.
+
+### Patch Changes
+
+- Updated dependencies [9c33bef]
+  - @texivora/kernel@0.36.0
+
+## 0.7.4
+
+### Patch Changes
+
+- Updated dependencies [6405246]
+  - @texivora/kernel@0.35.0
+
+## 0.7.3
+
+### Patch Changes
+
+- Updated dependencies [eb60a33]
+  - @texivora/kernel@0.34.0
+
+## 0.7.2
+
+### Patch Changes
+
+- Updated dependencies [da664fd]
+  - @texivora/kernel@0.33.0
+
+## 0.7.1
+
+### Patch Changes
+
+- Updated dependencies [bbda2d8]
+  - @texivora/kernel@0.32.1
+
 ## 0.7.0
 
 ### Minor Changes

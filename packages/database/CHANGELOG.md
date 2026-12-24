@@ -1,5 +1,29 @@
 # @texivora/database
 
+## 0.27.0
+
+### Minor Changes
+
+- f6a23ac: Connect a custom domain with one DNS record. Studio names the provider's own fields and finds the record by itself.
+
+## 0.26.0
+
+### Minor Changes
+
+- 3b6ce28: Connect proven domains through Cloudflare, keep checking that they are still proven, and serve sites on them. Studio does not offer it yet.
+
+## 0.25.0
+
+### Minor Changes
+
+- 2ac68fd: Add the first part of custom domains: claim a domain for a site and prove it with a TXT record. Studio does not offer it yet.
+
+## 0.24.0
+
+### Minor Changes
+
+- d47c970: Open a plugin to see it in full beside the list, and search, filter and sort plugins. Installing goes on in the background with its progress on the plugin, and in the notifications once you leave the Plugins screen.
+
 ## 0.23.0
 
 ### Minor Changes

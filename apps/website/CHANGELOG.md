@@ -1,5 +1,41 @@
 # @texivora/website
 
+## 0.1.21
+
+### Patch Changes
+
+- Updated dependencies [11b13b7]
+  - @texivora/ui@0.10.0
+
+## 0.1.20
+
+### Patch Changes
+
+- Updated dependencies [d47c970]
+  - @texivora/ui@0.9.0
+
+## 0.1.19
+
+### Patch Changes
+
+- 38ae214: The browser icon of a local copy has a **LOCAL** ribbon, so its tabs stand out from production.
+- Updated dependencies [38ae214]
+  - @texivora/ui@0.8.7
+
+## 0.1.18
+
+### Patch Changes
+
+- Updated dependencies [a32c996]
+  - @texivora/ui@0.8.6
+
+## 0.1.17
+
+### Patch Changes
+
+- Updated dependencies [bbda2d8]
+  - @texivora/ui@0.8.5
+
 ## 0.1.16
 
 ### Patch Changes

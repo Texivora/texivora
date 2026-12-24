@@ -1,5 +1,37 @@
 # @texivora/ui
 
+## 0.10.0
+
+### Minor Changes
+
+- 11b13b7: Add your own domains to a site from the Publish dialog, with the DNS records to copy and how far each domain is.
+
+## 0.9.0
+
+### Minor Changes
+
+- d47c970: Open a plugin to see it in full beside the list, and search, filter and sort plugins. Installing goes on in the background with its progress on the plugin, and in the notifications once you leave the Plugins screen.
+
+## 0.8.7
+
+### Patch Changes
+
+- 38ae214: The browser icon of a local copy has a **LOCAL** ribbon, so its tabs stand out from production.
+
+## 0.8.6
+
+### Patch Changes
+
+- a32c996: **Import** in the theme editor opens one dialog with two steps: drop a file or enter a website address, then choose what replaces each part of your theme. Colors, spacing, radii and text styles are reordered by dragging them, with the arrow keys on their handle or from its menu, instead of with arrow buttons.
+
+  In a dialog with dropdowns or switches, only the content scrolls, so its title and buttons stay in view.
+
+## 0.8.5
+
+### Patch Changes
+
+- bbda2d8: Show when an item was created or updated in the date format you choose, on the canvas and on published pages. Pick an item's dates and date filters from the same calendar the table uses, with menus for the month and year.
+
 ## 0.8.4
 
 ### Patch Changes
