@@ -33,7 +33,7 @@ Each step is one or more stacked pull requests, each with tests, docs and a chan
 6. **Icon packs**, the first installable plugins.
 7. **Links inside text and hover designs.** Done.
 8. **Custom domains,** [below](#custom-domains).
-9. **Themes through an agent (MCP).**
+9. **Themes through an agent (MCP),** [below](#themes-through-an-agent-mcp).
 
 Step 3's page for each item uses step 2's fields. Steps 4 to 7 do not depend on each other. Step 9 uses step 5's import and validation. Building a static site does not need it, so it can move up without changing the rest.
 
@@ -150,14 +150,7 @@ Tests cover: refused names and suffixes; another project's code; two projects pr
 
 ## Themes through an agent (MCP)
 
-The long-term direction is a builder that someone's own agent can control fully, from outside or from a chat inside Studio, with their own model key. That is a later project. This step is the first part: an MCP server for themes only.
-
-- **Tools:** list the projects the person can design in, read a theme, check a theme, and propose one. A proposal opens as a draft in the theme editor, where the person sees it and saves it. Saving directly is a separate permission, off by default.
-- **Same operations.** The tools call the operations Studio uses, so permissions, revision checks, validation and audit are the same. Each call checks again that the person still has access.
-- **Sign-in:** OAuth with a consent screen that names the agent and what it may do, and a list in Settings to revoke it. Better Auth, which Texivora already uses, has an MCP plugin for this. Its way of recognizing clients needs a network transport written for Cloudflare Workers, so this step starts with a small trial of it.
-- **Audit** records which agent acted and for whom.
-
-Pages, components and collections can be added to the same server later.
+An MCP server lets someone's own agent read a theme and propose a new one, and the import wizard gets a **For your agent** source with a prompt to copy. A proposal opens as a draft that the person saves. This is step 1 of the [agents and chat plan](agents-and-chat.md), which has the design and what comes after it.
 
 ## Done when
 

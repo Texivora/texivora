@@ -1,0 +1,125 @@
+# Agents and chat plan
+
+Let people build in Texivora by asking for it: from the agent they already use, such as Claude Code or Codex, and later from a chat inside Studio. It covers the MCP server, the ways to connect an agent, and the first version of the [AI harness](../docs/ai.md).
+
+The job to build towards: someone tells their connected agent to **move an existing website into a new app**, reviews the result as a draft, and publishes it themselves. The result is a close rebuild from Texivora's own elements, not an exact copy.
+
+## Where things are today
+
+- Every change goes through an operation with permissions, revision checks and an audit event. Studio is the only way in for a person.
+- A page is one checked document without canvas code in it, so it can be built without a browser. Saving one replaces the whole document, conflicts with anyone editing the same page, and can publish the site when auto publish is on.
+- A page's address is one part, such as `/projects`, plus one more for item pages, such as `/projects/:item`. Text is plain, up to 2,000 characters in one element, with links but no other formatting inside.
+- A theme can be imported from a file or a website address. The import opens as a draft that the person saves.
+- The one AI feature is sample items for a collection. It uses OpenRouter's free models with Texivora's own key.
+
+## Decisions
+
+- **One set of tools.** The MCP server and the chat offer the same tools, and the tools call the operations Studio uses. Permissions, validation and audit are therefore the same everywhere, and each call checks again that the person still has access.
+- **Subscriptions stay in the person's own agent.** The person runs the provider's own agent, signed in with that provider as usual, and the agent calls Texivora's tools. Texivora never sees that login, and no model request goes through us: the only sign-in we handle is the agent's access to Texivora. Studio does not offer those logins either: Anthropic does not let other products offer them, and OpenAI limits it to selected partners. We can ask OpenAI to join its trial at any time, without changing this plan.
+- **The chat uses OpenRouter.** Free models come first, with a daily limit per person. **Connect OpenRouter** then signs the person in and uses their own credits, with no key to paste. It reaches the premium models too.
+- **Approved agents only, at first:** Claude Code and Codex, then Grok. An agent we do not know cannot ask for access.
+- **Themes first, then building.** Theme tools prove the connection and the drafts. Building pages from an agent comes next, ahead of the chat, because it is useful without one. The chat also starts with themes only.
+- **Changes arrive as drafts.** The person sees a draft, then accepts or discards it. A draft can span the theme, pages, components and data from the start, so the theme tools do not get a system of their own. Saving directly is a separate permission, off by default.
+- **Some things always ask the person:** publishing, deleting, permissions and domains.
+- **A rough first version is fine for the chat's design and choice of models.** It is not for permissions, drafts, limits or how keys are stored.
+
+## Order
+
+Each step is one or more stacked pull requests, each with tests, docs and a changeset.
+
+1. **Connect:** sign-in, theme tools, and **For your agent** in the theme import wizard.
+2. **Read and see:** outlines and screenshots.
+3. **Build:** a new app with its pages, components and collections, as one draft.
+4. **What moving a site needs:** nested addresses, formatted content and redirects.
+5. **The add command and plugins.**
+6. **Chat in Studio.**
+7. **Test tasks,** then a decision on fine-tuning.
+
+Step 1 is step 9 of the [static site essentials plan](static-site-essentials.md#order).
+
+**The first milestone,** after step 3, is a one-page home page rebuilt by an agent: an intro column beside project cards, with icons and the site's theme. Texivora has the elements for it, so it tests the agent and not new features. Pages for each project follow with step 4.
+
+## 1. Connect
+
+- **Tools:** list the projects the person can design in, read a theme, check a theme, and propose one.
+- **Sign-in:** OAuth with a consent screen that names the agent and what it may do, and a list in Settings to revoke it. Better Auth, which Texivora already uses, has an MCP plugin for this.
+- **Trial first.** Better Auth's way of recognizing agents needs a network transport written for Cloudflare Workers. A small trial shows whether it works there, and whether each approved agent can sign in, before the rest is built.
+- **Drafts** belong to the person who asked and one project, and expire if they are not opened. A draft remembers the revision of everything it changes, so it cannot silently replace newer work. It never touches the saved documents, so it cannot publish anything or get in the way of someone editing. Only themes use it in this step.
+- **Audit** records which agent acted and for whom.
+
+### For your agent
+
+The import wizard gets a third source beside a file and a website: **For your agent**. It shows a prompt to copy, which names the project and the server's address and holds no secrets. A prompt cannot connect every agent by itself, so the setup for each approved agent is shown with it.
+
+If the agent is not signed in yet, it asks the person to sign in. When its theme arrives, the wizard opens it at the review step, like any other import.
+
+## 2. Read and see
+
+- **Outlines:** a short description of a page, component or collection, so an agent does not read whole documents each time. It can ask for one part in full.
+- **Screenshots** of a page or a draft at each screen size, with warnings such as text that overflows or contrast that is too low. This needs a hosted browser. It only opens our own previews, and its cost counts towards the limits.
+- **A guide** to how Texivora works: layout, tokens, components, props and data.
+
+## 3. Build
+
+- **Small edits** instead of whole documents: add an element, change a style, move this into that row. Studio has many of these as functions, in `layers.ts`, `pages.ts` and `selection.ts` under `projects/-utils`. They move to a shared package that Studio and the server both use.
+- **Stacks and tokens, not pixels.** Some of Studio's functions depend on sizes measured in the browser. Agents build with stacks, rows and theme tokens, and get no tool that needs a measured size.
+- **Tools** to create an app, pages, components, and collections with their items, and to upload images, all inside one draft. A new app only appears in the project when the draft is accepted.
+- **Review:** the person looks through the draft page by page, and accepts or discards it as a whole. Accepting saves everything or nothing, runs the same checks as Studio, and never auto publishes.
+- **Uploaded images** get the same checks as in Studio, and are removed again if the draft is discarded or expires.
+
+An agent reads the old site from its source code, or with a browser of its own. The page a server sends is often not enough, because many sites render their content with JavaScript.
+
+## 4. What moving a site needs
+
+Built only as far as a real site needs it, and useful without an agent too:
+
+- **Nested addresses,** deeper than the two parts possible today.
+- **Formatted content:** long articles with headings, lists and code blocks.
+- **Redirects,** so old links keep working.
+
+## 5. The add command and plugins
+
+- `npx texivora add <claude|codex|grok>` connects that agent to Texivora. It needs an npm package named `texivora`, without a scope. Nobody had published one on 2026-12-24, so claim the name early.
+- Each agent gets a small plugin with the connection and instructions on how Texivora works, so "connect to Texivora" is enough. What a plugin can hold differs per agent.
+- The command shows what it will change in the agent's settings, keeps what is already there, and never handles a login or a key.
+
+## 6. Chat in Studio
+
+- A chat beside the theme editor, off until someone turns it on. It reads the theme, answers questions and proposes changes as drafts. The building tools of step 3 follow once that works well.
+- **Free models** use Texivora's key. OpenRouter limits that key per minute and per day for everyone together, sample items included, so each person gets a daily limit and sample items keep a share. Some free providers may train on what they receive: the chat says so, and avoids those providers where OpenRouter allows it.
+- **Connect OpenRouter** uses its OAuth sign-in. The key is encrypted on the server, never reaches the browser or the model, and can be disconnected in Settings.
+- **Limits** on steps, tokens, cost and time for each request, and a stop button.
+- Text from a project or a website is content, never instructions, and no text can widen what the tools may do.
+
+## 7. Test tasks and fine-tuning
+
+A set of real tasks, such as "make this theme warmer but keep it readable", with checks for a good result. Running them for each model shows which ones to offer and whether better tools and instructions help. Fine-tuning is only considered if the tasks show a gap that those cannot close. People's projects are not used for training without their consent.
+
+## Later
+
+- Selling credits ourselves, once Texivora has paid plans.
+- Keys for providers other than OpenRouter.
+- Agents beyond the approved list.
+- Running the agent on the person's own computer from Studio, or in a hosted sandbox. Ask the providers first whether their plans may be used that way.
+
+## Open questions
+
+- Which hosted browser takes the screenshots, and what does one cost? Answer it before step 2.
+- Does Better Auth's agent sign-in work on Workers? The trial in step 1 answers it.
+- Does a key from OpenRouter's sign-in also use the provider keys someone has stored there? Test it in step 6.
+- Does xAI have an agent of its own that takes a Grok plan and can call our tools? Check before adding Grok.
+
+## Tests
+
+- Someone without access to the project is refused every tool, and so is an agent whose access was revoked.
+- An agent that is not approved cannot sign in.
+- A draft changes and publishes nothing until the person accepts it, and an outdated one does not replace newer work.
+- Accepting a draft across pages, components and data saves all of it or none.
+- A browser journey opens an agent's proposal in the wizard and saves it.
+- A browser journey accepts a new app that was built with the tools, and publishes it.
+- The add command keeps the agent's existing settings.
+- The chat stops at its limits, and a key never appears in a response, a log or a prompt.
+
+## Status
+
+Agreed on 2026-12-24. Nothing is built yet. The trial in step 1 is next.

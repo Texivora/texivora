@@ -1,12 +1,14 @@
 # Opt-in AI harness
 
+The [agents and chat plan](../plans/agents-and-chat.md) says what is built first and in which order. This page holds the rules it follows.
+
 AI is a first-class optional interface; every core operation remains available without it. Use OpenRouter as proposed managed routing, support BYOK OpenRouter and later direct provider/custom compatible endpoints. API billing is distinct from consumer ChatGPT/Claude subscriptions. Encrypt credentials server-side, never expose raw keys to model or client. Configure provider/model/credentials/usage policies at platform, workspace, application and user/session levels with explicit precedence and budgets.
 
-Capability engine is the single source for typed queries/actions/events used by UI, API, SDK, workflows and AI. Tools expose only eligible capabilities within active scope and actor grants. Progressive discovery avoids huge tool lists; minimize context and sensitive data. Treat retrieved content as untrusted, defend against prompt injection, validate tool inputs and reauthorize at execution. Model cannot grant itself permissions or bypass approvals. External MCP exposure later via same contracts.
+Capability engine is the single source for typed queries/actions/events used by UI, API, SDK, workflows and AI. Tools expose only eligible capabilities within active scope and actor grants. Progressive discovery avoids huge tool lists; minimize context and sensitive data. Treat retrieved content as untrusted, defend against prompt injection, validate tool inputs and reauthorize at execution. Model cannot grant itself permissions or bypass approvals. External MCP uses the same contracts.
 
 Modes: Ask (read), Plan (propose), Assist (approval), Agent (bounded permitted autonomy). Operation policy independent of mode: draft changes may be automatic; publish, delete, refunds, permissions, external side effects and sensitive operations require appropriate approval. Changesets provide diff, validation, preview, approval, apply/publish and restore. Irreversible operations separate from configuration rollback. Persist execution/tool traces with redaction; user opt-in to AI and separate memory controls. Limit tokens, cost, steps, retries and tool timeouts. Cancel/stop and human escalation.
 
-MVP: opt-in chat, one managed provider or BYOK route, scoped discovery, read tools, propose and approve one settings mutation, audit and budget controls. No autonomous arbitrary code execution. Later AI plugin creation via declarative draft/test/publish workflow, advanced agents and external MCP. Vercel AI SDK is a candidate, not evaluated. Sensitive health data requires explicit policy/vendor review before use.
+MVP: theme tools over MCP for approved agents, then tools to build an app's pages, components and data, then an opt-in chat through OpenRouter. Every change is a draft the person accepts, with audit and budget controls. No autonomous arbitrary code execution. Later AI plugin creation via declarative draft/test/publish workflow, and advanced agents. Vercel AI SDK is a candidate, not evaluated. Sensitive health data requires explicit policy/vendor review before use.
 
 ## Development sample generation
 
