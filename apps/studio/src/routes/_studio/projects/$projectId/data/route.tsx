@@ -1,13 +1,11 @@
 import { createFileRoute } from '@tanstack/react-router';
 import { itemFilters } from '@texivora/kernel';
 import { z } from 'zod';
-import { applicationQueryOptions } from '../../../-utils/queries';
-import { collectionsQueryOptions } from '../../-utils/collections';
-import { backendPart } from '../../-utils/parts';
 import { querySearch } from '../../-utils/query-search';
 import { renderProjectPane } from '../-layout';
+import { loadCollections } from './-utils/load-collections';
 
-const renderData = renderProjectPane.forResource('data');
+export const renderData = renderProjectPane.forResource('data');
 
 /** How the shown collection's items are viewed; it is named by the path. */
 const dataSearch = z.object({
@@ -42,17 +40,7 @@ const dataSearch = z.object({
 export const Route = createFileRoute('/_studio/projects/$projectId/data')({
   validateSearch: dataSearch,
   loader: async ({ context, params }) => {
-    const projects = await context.queryClient.ensureQueryData(
-      applicationQueryOptions(),
-    );
-    const project = projects.find((item) => item.id === params.projectId);
-    const backend = project ? backendPart(project.parts) : undefined;
-
-    if (backend) {
-      await context.queryClient.ensureQueryData(
-        collectionsQueryOptions(params.projectId, backend.id),
-      );
-    }
+    await loadCollections(context.queryClient, params.projectId);
   },
   ...renderData({ component: '*' }),
 });

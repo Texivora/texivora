@@ -22,7 +22,7 @@ import {
   CollectionHeader,
   CollectionTitle,
   CollectionView,
-} from '../data/layout';
+} from '../collection-frame';
 import { QueryDockActions } from './dock-actions';
 import { QueryEditorProvider } from './editor';
 import {

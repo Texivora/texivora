@@ -35,11 +35,11 @@ export function useQueryDock() {
   const { queryDock, queryVariable } = useSearch({ strict: false });
   const navigate = useNavigate();
   const scratch = useMatch({
-    from: '/_studio/projects/$projectId/data/query',
+    from: '/_studio/projects/$projectId/data/_first/query',
     shouldThrow: false,
   });
   const variable = useMatch({
-    from: '/_studio/projects/$projectId/data/variables/$variableId',
+    from: '/_studio/projects/$projectId/data/_first/variables/$variableId',
     shouldThrow: false,
   });
   const open = Boolean(queryDock || scratch || variable || queryVariable);
