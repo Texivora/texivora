@@ -29,7 +29,7 @@ export function domainsQueryOptions(projectId: string, partId: string) {
         ({ status, checks }) =>
           status === 'connecting' ||
           status === 'failing' ||
-          (status === 'unproven' && checks === 'often'),
+          (status === 'unproven' && checks !== 'stopped'),
       )
         ? changingInterval
         : false,
