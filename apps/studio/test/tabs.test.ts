@@ -66,6 +66,10 @@ describe('Studio tab locations', () => {
       kind: 'assets',
       projectId: id,
     });
+    expect(tabResource(`/projects/${id}/plugins`)).toEqual({
+      kind: 'plugins',
+      projectId: id,
+    });
     expect(tabResource(`/workspaces/${id}`)).toEqual({
       kind: 'workspace',
       workspaceId: id,

@@ -19,6 +19,8 @@ function makeStorage(bucket: R2Bucket) {
       }),
     put: (key: string, bytes: Uint8Array, contentType: string) =>
       attempt(() => bucket.put(key, bytes, { httpMetadata: { contentType } })),
+    exists: (key: string) =>
+      attempt(async () => (await bucket.head(key)) !== null),
     remove: (key: string) => attempt(() => bucket.delete(key)),
   };
 }

@@ -68,7 +68,11 @@ export function browserWorkerConfig(
     compatibility_flags: built.compatibility_flags,
     rules: built.rules,
     no_bundle: true,
-    assets: { directory: path.resolve(directory, built.assets.directory) },
+    assets: {
+      // Studio reads its plugin files through this binding.
+      ...(built.assets.binding ? { binding: built.assets.binding } : {}),
+      directory: path.resolve(directory, built.assets.directory),
+    },
     observability: { enabled: false },
     ...(app === 'studio'
       ? {

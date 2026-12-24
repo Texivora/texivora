@@ -10,6 +10,7 @@
       "!yarn.lock",
       "!bun.lock",
       "!**/dist",
+      "!apps/studio/public/plugins",
       "!**/routeTree.gen.ts",
       "!**/worker-configuration.d.ts",
       "!**/.wrangler",

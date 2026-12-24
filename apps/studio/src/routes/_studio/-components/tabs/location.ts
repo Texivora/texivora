@@ -11,6 +11,7 @@ export type TabResource =
   | { kind: 'app'; projectId: string; partId: string }
   | { kind: 'theme'; projectId: string }
   | { kind: 'assets'; projectId: string }
+  | { kind: 'plugins'; projectId: string }
   | {
       kind: 'data';
       projectId: string;
@@ -24,7 +25,7 @@ export type TabResource =
   | { kind: 'projects' };
 
 const projectPath =
-  /^\/projects\/([0-9a-f-]{36})(?:\/apps\/([^/?#]+)(?:\/(?:pages\/([^/?#]+)|(releases)))?|\/(theme|assets|data)(?:\/([^/?#]+))?)?(?:[/?#]|$)/;
+  /^\/projects\/([0-9a-f-]{36})(?:\/apps\/([^/?#]+)(?:\/(?:pages\/([^/?#]+)|(releases)))?|\/(theme|assets|plugins|data)(?:\/([^/?#]+))?)?(?:[/?#]|$)/;
 const variablePath =
   /^\/projects\/([0-9a-f-]{36})\/data\/variables\/([0-9a-f-]{36})(?:[/?#]|$)/;
 const workspacePath = /^\/workspaces\/([0-9a-f-]{36})(?:[/?#]|$)/;
@@ -48,7 +49,7 @@ export function tabResource(href: string): TabResource {
       return { kind: 'data', projectId, collectionId };
     }
 
-    if (screen === 'theme' || screen === 'assets') {
+    if (screen === 'theme' || screen === 'assets' || screen === 'plugins') {
       return { kind: screen, projectId };
     }
 

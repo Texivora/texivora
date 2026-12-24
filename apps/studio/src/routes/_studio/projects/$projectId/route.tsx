@@ -293,7 +293,7 @@ function Project() {
   const contentOpen = useLocation({
     select: (location) =>
       location.pathname.includes('/apps/') ||
-      /\/(theme|assets|data)(\/|$)/.test(location.pathname),
+      /\/(theme|assets|plugins|data)(\/|$)/.test(location.pathname),
   });
   const query = useQuery({
     ...applicationQueryOptions(),

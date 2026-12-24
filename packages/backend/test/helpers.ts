@@ -12,6 +12,8 @@ import { Database } from '../src/services/database';
 import { Execution } from '../src/services/execution';
 import { Notes } from '../src/services/notes';
 import { Pages } from '../src/services/pages';
+import { PluginFiles } from '../src/services/plugin-files';
+import { Plugins } from '../src/services/plugins';
 import { Projects } from '../src/services/projects';
 import { PublishedQueries } from '../src/services/published-queries';
 import { Queries } from '../src/services/queries';
@@ -45,6 +47,7 @@ function servicesFor(
   executionId: string,
   sites?: R2Bucket,
   images?: R2Bucket,
+  pluginFiles: Record<string, unknown> = {},
 ) {
   const platform = Layer.mergeAll(
     Config.layer({
@@ -55,6 +58,13 @@ function servicesFor(
     Database.layer(db.$client),
     Storage.layer(images as R2Bucket),
     SiteStorage.layer(sites),
+    PluginFiles.layer({
+      fetch: async (input) => {
+        const file = pluginFiles[new URL(String(input)).pathname];
+
+        return file ? Response.json(file) : new Response(null, { status: 404 });
+      },
+    } as Pick<Fetcher, 'fetch'>),
     Layer.succeed(Execution, {
       id: executionId,
       headers: new Headers(),
@@ -70,6 +80,7 @@ function servicesFor(
     Pages.layer,
     Sites.layer,
     Assets.layer,
+    Plugins.layer,
   ).pipe(
     // Publishing and item changes render sites with their live data.
     Layer.provideMerge(SiteData.layer),
@@ -97,6 +108,7 @@ function promised<T extends object>(
   executionId: string,
   sites?: R2Bucket,
   images?: R2Bucket,
+  pluginFiles?: Record<string, unknown>,
 ) {
   return new Proxy({} as Promised<T>, {
     get:
@@ -112,7 +124,9 @@ function promised<T extends object>(
               return method(...args);
             }),
             Effect.provideService(Actor, { email: '', name: '', ...actor }),
-            Effect.provide(servicesFor(db, executionId, sites, images)),
+            Effect.provide(
+              servicesFor(db, executionId, sites, images, pluginFiles),
+            ),
           ),
         ),
   });
@@ -282,5 +296,23 @@ export function createCollections(
     db,
     { id: actorId },
     executionId,
+  );
+}
+
+/** `files` stands in for the plugin files Studio serves, by their path. */
+export function createPlugins(
+  db: DatabaseClient,
+  actorId: string,
+  images: R2Bucket,
+  files: Record<string, unknown>,
+) {
+  return promised(
+    Plugins.use(Effect.succeed),
+    db,
+    { id: actorId },
+    crypto.randomUUID(),
+    undefined,
+    images,
+    files,
   );
 }

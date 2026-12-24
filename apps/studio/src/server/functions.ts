@@ -28,6 +28,7 @@ import {
   getItemInput,
   getPageInput,
   getPartInput,
+  getPluginInput,
   getProjectInput,
   getQueryInput,
   getSiteInput,
@@ -125,6 +126,15 @@ export const listAssets = createServerFn({ method: 'GET' })
 export const deleteAsset = createServerFn({ method: 'POST' })
   .validator(getAssetInput('delete'))
   .handler(({ data }) => getOperations().assets.delete(data));
+export const listPlugins = createServerFn({ method: 'GET' })
+  .validator(getPluginInput('list'))
+  .handler(({ data }) => getOperations().plugins.list(data));
+export const installPlugin = createServerFn({ method: 'POST' })
+  .validator(getPluginInput('install'))
+  .handler(({ data }) => getOperations().plugins.install(data));
+export const removePlugin = createServerFn({ method: 'POST' })
+  .validator(getPluginInput('remove'))
+  .handler(({ data }) => getOperations().plugins.remove(data));
 export const listCollections = createServerFn({ method: 'GET' })
   .validator(getCollectionInput('list'))
   .handler(({ data }) => getOperations().collections.list(data));

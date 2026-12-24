@@ -303,6 +303,12 @@ const memberCalls = {
         query: 'SELECT 1',
       }),
   },
+  plugins: {
+    list: () => operations.plugins.list({ projectId: id }),
+    install: () => operations.plugins.install({ projectId: id, pluginId: id }),
+    remove: () =>
+      operations.plugins.remove({ projectId: id, installationId: id }),
+  },
   session: {},
   sites: {
     publish: () =>
