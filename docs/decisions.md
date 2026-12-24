@@ -4,7 +4,7 @@
 
 People can use Texivora by asking for it, from their own agent over MCP and later from a chat in Studio. Both get the same tools, themes first. The [agents and chat plan](../plans/agents-and-chat.md) has the steps.
 
-- **A Claude, ChatGPT or Grok plan is used from that agent,** connected to Texivora. Offering those logins inside Studio was rejected: Anthropic does not allow it, and OpenAI limits it to selected partners.
+- **A Claude, ChatGPT or Grok plan stays between the person and the provider's own agent,** which calls Texivora's tools. Texivora never sees that login or carries its model requests. Offering those logins inside Studio was rejected: Anthropic does not allow it, and OpenAI limits it to selected partners.
 - **The chat uses OpenRouter:** free models with a daily limit per person, then the person's own OpenRouter account.
 - **Only approved agents can connect at first,** Claude Code and Codex, then Grok. Letting any agent ask for access would make a convincing fake easier.
 - **Fine-tuning waits** for test tasks that show whether better tools and instructions are enough.

@@ -11,7 +11,7 @@ Let people build in Texivora by asking for it: from the agent they already use, 
 ## Decisions
 
 - **One set of tools.** The MCP server and the chat offer the same tools, and the tools call the operations Studio uses. Permissions, validation and audit are therefore the same everywhere, and each call checks again that the person still has access.
-- **Subscriptions stay in the person's own agent.** Someone with a Claude, ChatGPT or Grok plan uses it by connecting that agent to Texivora. Studio does not ask for those logins: Anthropic does not let other products offer them, and OpenAI limits it to selected partners. We can ask OpenAI to join its trial at any time, without changing this plan.
+- **Subscriptions stay in the person's own agent.** The person runs the provider's own agent, signed in with that provider as usual, and the agent calls Texivora's tools. Texivora never sees that login, and no model request goes through us: the only sign-in we handle is the agent's access to Texivora. Studio does not offer those logins either: Anthropic does not let other products offer them, and OpenAI limits it to selected partners. We can ask OpenAI to join its trial at any time, without changing this plan.
 - **The chat uses OpenRouter.** Free models come first, with a daily limit per person. **Connect OpenRouter** then signs the person in and uses their own credits, with no key to paste. It reaches the premium models too.
 - **Approved agents only, at first:** Claude Code and Codex, then Grok. An agent we do not know cannot ask for access.
 - **Themes only, at first,** for agents and for the chat. Drafts and review already exist there.
@@ -78,7 +78,7 @@ A set of real tasks, such as "make this theme warmer but keep it readable", with
 
 - Does Better Auth's agent sign-in work on Workers? The trial in step 1 answers it.
 - Does a key from OpenRouter's sign-in also use the provider keys someone has stored there? Test it in step 4.
-- May Grok plans be used by any agent, or only those xAI names? Check before adding Grok.
+- Does xAI have an agent of its own that takes a Grok plan and can call our tools? Check before adding Grok.
 
 ## Tests
 
