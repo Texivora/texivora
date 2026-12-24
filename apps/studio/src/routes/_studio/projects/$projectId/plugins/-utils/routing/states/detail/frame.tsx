@@ -44,12 +44,12 @@ export const detailFrame = createRenderState({
       badges: reactNode().optional(),
       description: reactNode().optional(),
       version: z.string().optional(),
-      source: z.string().optional(),
+      sources: reactNode().optional(),
       buttons: reactNode().optional(),
     },
   },
   render: function DetailFrameRender(
-    { children, icon, heading, badges, description, version, source, buttons },
+    { children, icon, heading, badges, description, version, sources, buttons },
     { composables },
   ) {
     return (
@@ -69,19 +69,12 @@ export const detailFrame = createRenderState({
               className='text-xs'
             >
               Version {version}
-              {source && (
-                <>
-                  {' · '}
-                  <a
-                    href={source}
-                    target='_blank'
-                    rel='noreferrer'
-                    className='underline underline-offset-2 hover:text-foreground'
-                  >
-                    Source code
-                  </a>
-                </>
-              )}
+            </composables.DetailDescription>
+            <composables.DetailDescription
+              renderIf={Boolean(sources)}
+              className='flex flex-wrap gap-x-4 gap-y-1 text-xs'
+            >
+              {sources}
             </composables.DetailDescription>
           </composables.DetailHeading>
           {buttons}

@@ -7,7 +7,18 @@ export const simpleIcons = definePlugin({
     description: 'Logos of companies, apps and social networks.',
     category: 'Icons',
     icon: './icon.svg',
-    source: 'https://github.com/simple-icons/simple-icons',
+    sources: {
+      website: {
+        label: 'Website',
+        url: 'https://simpleicons.org',
+        icon: './sources/website.svg',
+      },
+      github: {
+        label: 'GitHub',
+        url: 'https://github.com/simple-icons/simple-icons',
+        icon: './sources/github.svg',
+      },
+    },
     sections: [
       {
         type: 'gallery',

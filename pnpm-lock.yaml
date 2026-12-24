@@ -151,11 +151,11 @@ importers:
         specifier: workspace:*
         version: link:../../packages/page-renderer
       '@texivora/plugin-sdk':
-        specifier: 0.6.0
-        version: 0.6.0
+        specifier: 0.7.0
+        version: 0.7.0
       '@texivora/plugin-sdk-react':
-        specifier: 0.2.1
-        version: 0.2.1(react@19.3.1)
+        specifier: 0.3.0
+        version: 0.3.0(react@19.3.1)
       '@texivora/queries':
         specifier: workspace:*
         version: link:../../packages/queries
@@ -354,8 +354,8 @@ importers:
         specifier: workspace:*
         version: link:../page-renderer
       '@texivora/plugin-sdk':
-        specifier: 0.6.0
-        version: 0.6.0
+        specifier: 0.7.0
+        version: 0.7.0
       '@texivora/queries':
         specifier: workspace:*
         version: link:../queries
@@ -638,8 +638,8 @@ importers:
         specifier: 1.2.169
         version: 1.2.169
       '@texivora/plugin-sdk':
-        specifier: 0.6.0
-        version: 0.6.0
+        specifier: 0.7.0
+        version: 0.7.0
     devDependencies:
       typescript:
         specifier: ^6.0.3
@@ -667,8 +667,8 @@ importers:
         specifier: 1.2.107
         version: 1.2.107
       '@texivora/plugin-sdk':
-        specifier: 0.6.0
-        version: 0.6.0
+        specifier: 0.7.0
+        version: 0.7.0
     devDependencies:
       typescript:
         specifier: ^6.0.3
@@ -3800,16 +3800,16 @@ packages:
     peerDependencies:
       '@testing-library/dom': '>=7.21.4'
 
-  '@texivora/plugin-sdk-react@0.2.1':
-    resolution: {integrity: sha512-+IXnRQ29t9gX5iwiV4L8Wc3PBge3IZRzK6hRViDVLJqdtOgZKCuAmYL9e87jtZ+RW24gEZh9wFhJFRhKiTaVzQ==}
+  '@texivora/plugin-sdk-react@0.3.0':
+    resolution: {integrity: sha512-obh8FMMVC3Imyj3uxepg2t3CyjjQuMGMzYh/6vysYythZHtT2/hA043l2GzL0HRybeyhZSmPnVZ3428oFGPL+Q==}
     peerDependencies:
       react: ^19.0.0
 
   '@texivora/plugin-sdk@0.1.0':
     resolution: {integrity: sha512-WQQoeTtCp9U40AR2+SDymz1v33ZHyQwzS0X1hqXarSTZLDoBHxdnD3Pfk3k1kIQ56vgrc0nKDtTdOA9z1HZP+g==}
 
-  '@texivora/plugin-sdk@0.6.0':
-    resolution: {integrity: sha512-ptwyXxQ3lBhcyv+wFfL7CjxM0g72fJzsiLQS3gBJ1+uYann/+R2rKOnZDVLBpTX17J6nej18Da4qlViR1kbLFg==}
+  '@texivora/plugin-sdk@0.7.0':
+    resolution: {integrity: sha512-c422cs1aeVJcnU8Fjkcb6EzLyKgQWjGA20IwmjZG3CK5CvDRy4Zhi5RYr+dm6hk+ifyfOZiBW7LJrDOZWUmozw==}
 
   '@tsrs/darwin-arm64@7.1.0-beta.tsrs4':
     resolution: {integrity: sha512-Be1McQGyHipWIjnkvytZmh7Wi4YVATvTfiEuPX34kfk+W7QCtTdUUHnuLZ7bzwy8LgL9VDCmyvQtWiF3MENxBQ==}
@@ -9112,9 +9112,9 @@ snapshots:
     dependencies:
       '@testing-library/dom': 10.4.2
 
-  '@texivora/plugin-sdk-react@0.2.1(react@19.3.1)':
+  '@texivora/plugin-sdk-react@0.3.0(react@19.3.1)':
     dependencies:
-      '@texivora/plugin-sdk': 0.6.0
+      '@texivora/plugin-sdk': 0.7.0
       react: 19.3.1
 
   '@texivora/plugin-sdk@0.1.0':
@@ -9124,7 +9124,7 @@ snapshots:
       '@standard-schema/spec': 1.1.0
       zod: 4.6.7
 
-  '@texivora/plugin-sdk@0.6.0':
+  '@texivora/plugin-sdk@0.7.0':
     dependencies:
       '@jfdevelops/create-error': 0.2.3
       '@jfdevelops/multi-step-form-core': 1.0.0

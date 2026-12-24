@@ -212,7 +212,10 @@ const makePlugins = Effect.gen(function* () {
     });
 
     return catalog.map(
-      ({ id, version, plugin, licenseFile, iconFile }, index) => {
+      (
+        { id, version, plugin, licenseFile, iconFile, sourceIconFiles },
+        index,
+      ) => {
         const install = installs.find((item) => item.pluginId === id);
         const installation = installed.find((item) => item.pluginId === id);
 
@@ -220,6 +223,7 @@ const makePlugins = Effect.gen(function* () {
           ...describePlugin(plugin, {
             licenseUrl: licenseFile,
             ...(iconFile && { iconUrl: iconFile }),
+            sourceIconUrls: sourceIconFiles,
           }),
           id,
           version,
