@@ -268,6 +268,17 @@ test('rotates, colors and removes borders, and selects all with a shortcut', asy
   await inspector.getByLabel('Border width', { exact: true }).fill('4');
   // Computed widths follow the canvas zoom, so check the style itself.
   await expect(shape).toHaveAttribute('style', /border-width: 4px/);
+  // Dragging across a number changes it.
+  const width = inspector.getByLabel('Border width', { exact: true });
+  const field = (await width.boundingBox())!;
+  const start = { x: field.x + 20, y: field.y + field.height / 2 };
+  await page.mouse.move(start.x, start.y);
+  await page.mouse.down();
+  await page.mouse.move(start.x + 30, start.y, { steps: 6 });
+  await page.mouse.up();
+  await expect
+    .poll(async () => Number(await width.inputValue()))
+    .toBeGreaterThan(4);
   await inspector.getByRole('button', { name: 'Border color token' }).click();
   await page.getByRole('menuitem', { name: 'Remove border' }).click();
   await expect(shape).not.toHaveAttribute('style', /border-width/);

@@ -5,6 +5,7 @@ import {
   createAccount,
   createApplication,
   createWorkspace,
+  selectQueryStep,
   showProjectTools,
   waitForHydration,
   writeSql,
@@ -100,7 +101,7 @@ test('a query is built as a flow or written as SQL, over development data', asyn
   await expect(results).toContainText('Title 1');
   await expect(rows.last()).toBeInViewport();
   const sourceNode = chart.locator('.react-flow__node[data-id="source"]');
-  await sourceNode.click();
+  await selectQueryStep(chart, 'source');
   await expect(
     sourceNode.getByRole('complementary', { name: 'Source', exact: true }),
   ).toBeVisible();
@@ -155,14 +156,14 @@ test('a query is built as a flow or written as SQL, over development data', asyn
 
   // Selecting an earlier step shows the rows at that point.
   await chart.getByRole('button', { name: 'Collapse query node' }).click();
-  await chart.getByText('Source', { exact: true }).click();
+  await selectQueryStep(chart, 'source');
   await expect(results.getByRole('heading')).toHaveText('Rows after Source');
   await expect(rows).toHaveCount(4);
   await chart.getByRole('button', { name: 'Collapse query node' }).click();
-  await chart.locator('.react-flow__node[data-id="result"]').click();
+  await selectQueryStep(chart, 'result');
   await expect(results.getByRole('heading')).toHaveText('Results');
   await chart.getByRole('button', { name: 'Collapse query node' }).click();
-  await chart.getByText('Source', { exact: true }).click();
+  await selectQueryStep(chart, 'source');
   await expect(rows).toHaveCount(4);
 
   // The SQL tab writes the same query and shows all of its rows, whatever
