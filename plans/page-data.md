@@ -34,7 +34,7 @@ A builder creates a variable from a data source, shapes it with a query written 
 ## Out of scope
 
 - **Loading in the browser**, interactive state and user input. They need script on published sites, which the forms plan will bring. The loading model leaves room for a third mode, in the browser, and the Loading state is designed now for it.
-- **Interaction states** such as hover, focus and pressed. States take them later as another kind of condition.
+- **Interaction states** such as hover, focus and pressed. Hover became part of an element's appearance instead, as step 7 of static site essentials.
 - **External data sources** such as APIs and plugins. Variables take a source so they can be added without changing how variables, queries or links work, each with a development and a live configuration.
 - **Writes from published sites** and per-visitor data, which need end-user identity.
 - **Formulas** beyond display options, text with values and state conditions. Queries can compute values in SQL meanwhile.

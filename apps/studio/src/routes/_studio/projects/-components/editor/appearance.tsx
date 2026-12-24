@@ -1,11 +1,13 @@
 import {
   colorValue,
   type PageDocument,
+  type PageHover,
   type PageNode,
   pageAppearance,
   radiusValue,
   typography,
 } from '@texivora/kernel';
+import { hasHover, hoveredNode } from '@texivora/page-renderer';
 import { Alert, AlertDescription } from '@texivora/ui/components/alert';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -50,6 +52,8 @@ import {
   tokenStatus,
 } from '../../-utils/tokens';
 import { useCanvasTheme } from './canvas/theme';
+import { useComponentDesign } from './components/design';
+import { useHoverDesign } from './hover-design';
 import {
   InspectorRow,
   InspectorRowControl,
@@ -78,20 +82,24 @@ export function AppearanceInspector({
   onChange: (node: PageNode) => void;
 }) {
   const { theme, saved, scheme } = useCanvasTheme();
+  const design = useComponentDesign();
+  const { hovered, setHovered } = useHoverDesign();
+  const hovering = hovered === node.id;
+  // Fields the hover design leaves alone show the element's own values.
+  const look = hovering ? hoveredNode(node).appearance : node.appearance;
   const combined = node.type === 'rectangle' && node.operation !== undefined;
   // A bound color shows the value of the scheme the canvases show.
   const fill =
-    colorValue(node.appearance?.fill, theme, scheme) ??
+    colorValue(look?.fill, theme, scheme) ??
     (node.parentId === null ||
     node.type === 'text' ||
     node.type === 'image' ||
     node.type === 'icon'
       ? '#ffffff'
       : '#e2e8f0');
-  const color = colorValue(node.appearance?.color, theme, scheme) ?? '#0f172a';
+  const color = colorValue(look?.color, theme, scheme) ?? '#0f172a';
   const colorLabel = node.type === 'icon' ? 'Icon color' : 'Text color';
-  const borderColor =
-    colorValue(node.appearance?.borderColor, theme, scheme) ?? '#0f172a';
+  const borderColor = colorValue(look?.borderColor, theme, scheme) ?? '#0f172a';
   const radius = radiusValue(node.appearance?.radius, theme) ?? 0;
   const type = typography(node.appearance, theme);
   // Only once the theme has loaded, so nothing reads as missing before.
@@ -103,11 +111,31 @@ export function AppearanceInspector({
     onChange({ ...node, appearance: { ...node.appearance, ...value } });
   }
 
+  /** Changes the look being edited: the element's own or its hover design. */
+  function paint(value: PageHover) {
+    if (!hovering) {
+      appearance(value);
+
+      return;
+    }
+
+    // A color alone would show nothing on an element without a border.
+    const border = value.borderColor &&
+      !look?.borderWidth && { borderWidth: 1 };
+
+    appearance({ hover: { ...node.appearance?.hover, ...border, ...value } });
+  }
+
   function typeChange(change: Parameters<typeof changeTypography>[2]) {
     onChange({
       ...node,
       appearance: changeTypography(node.appearance, theme, change),
     });
+  }
+
+  function removeHover() {
+    const { hover: _hover, ...rest } = node.appearance ?? {};
+    onChange({ ...node, appearance: rest });
   }
 
   function colorSwatch(token: (typeof colorTokens)[number]) {
@@ -116,6 +144,12 @@ export function AppearanceInspector({
 
   /** Takes the border off entirely: its width and its color. */
   function removeBorder() {
+    if (hovering) {
+      paint({ borderWidth: 0 });
+
+      return;
+    }
+
     const {
       borderColor: _color,
       borderWidth: _width,
@@ -165,21 +199,43 @@ export function AppearanceInspector({
         <div className='flex items-center'>
           <InspectorSectionTitle>Appearance</InspectorSectionTitle>
           <OverrideMarker group='appearance' />
+          {/* A page is always under the pointer. */}
+          {(node.parentId !== null || design) && (
+            <SegmentedControl
+              aria-label='Look to edit'
+              className='ml-auto'
+              value={hovering ? 'hover' : 'normal'}
+              onValueChange={(value) =>
+                setHovered(value === 'hover' ? node.id : null)
+              }
+            >
+              <SegmentedControlItem
+                value='normal'
+                className='w-auto px-2 text-xs'
+              >
+                Normal
+              </SegmentedControlItem>
+              <SegmentedControlItem
+                value='hover'
+                className='w-auto px-2 text-xs'
+              >
+                Hover
+              </SegmentedControlItem>
+            </SegmentedControl>
+          )}
         </div>
         <InspectorRow>
           <InspectorRowLabel>Fill</InspectorRowLabel>
           <InspectorRowControl>
             <TokenField
               label='Fill'
-              value={node.appearance?.fill}
+              value={look?.fill}
               tokens={colorTokens}
               preview={colorSwatch}
-              onBind={(fill) => appearance({ fill })}
-              onDetach={() => appearance({ fill })}
+              onBind={(fill) => paint({ fill })}
+              onDetach={() => paint({ fill })}
               actions={
-                <TokenMenuItem
-                  onSelect={() => appearance({ fill: 'transparent' })}
-                >
+                <TokenMenuItem onSelect={() => paint({ fill: 'transparent' })}>
                   Remove fill
                 </TokenMenuItem>
               }
@@ -195,7 +251,7 @@ export function AppearanceInspector({
                   <ColorInputTitle>Fill color</ColorInputTitle>
                   <ColorPicker01
                     value={fill === 'transparent' ? '#ffffff' : fill}
-                    onChange={(fill) => appearance({ fill })}
+                    onChange={(fill) => paint({ fill })}
                   />
                 </ColorInputContent>
               </ColorInput>
@@ -208,11 +264,11 @@ export function AppearanceInspector({
             <InspectorRowControl>
               <TokenField
                 label={colorLabel}
-                value={node.appearance?.color}
+                value={look?.color}
                 tokens={colorTokens}
                 preview={colorSwatch}
-                onBind={(color) => appearance({ color })}
-                onDetach={() => appearance({ color })}
+                onBind={(color) => paint({ color })}
+                onDetach={() => paint({ color })}
               >
                 <ColorInput beside={inspectorPanel}>
                   <ColorInputTrigger aria-label={colorLabel}>
@@ -225,7 +281,7 @@ export function AppearanceInspector({
                     <ColorInputTitle>{colorLabel}</ColorInputTitle>
                     <ColorPicker01
                       value={color === 'transparent' ? '#ffffff' : color}
-                      onChange={(color) => appearance({ color })}
+                      onChange={(color) => paint({ color })}
                     />
                   </ColorInputContent>
                 </ColorInput>
@@ -233,7 +289,7 @@ export function AppearanceInspector({
             </InspectorRowControl>
           </InspectorRow>
         )}
-        {!combined && (
+        {!combined && !hovering && (
           <InspectorRow>
             <InspectorRowLabel>Corner radius</InspectorRowLabel>
             <InspectorRowControl>
@@ -270,13 +326,13 @@ export function AppearanceInspector({
           <InspectorRowControl>
             <NumberInput
               max={100}
-              value={Math.round((node.appearance?.opacity ?? 1) * 100)}
+              value={Math.round((look?.opacity ?? 1) * 100)}
               aria-label='Opacity'
               onChange={(event) => {
                 const value = inputNumber(event.currentTarget);
 
                 if (value !== undefined) {
-                  appearance({ opacity: value / 100 });
+                  paint({ opacity: value / 100 });
                 }
               }}
             />
@@ -287,13 +343,13 @@ export function AppearanceInspector({
           <InspectorRowControl>
             <NumberInput
               max={100}
-              value={node.appearance?.borderWidth ?? 0}
+              value={look?.borderWidth ?? 0}
               aria-label='Border width'
               onChange={(event) => {
                 const borderWidth = inputNumber(event.currentTarget);
 
                 if (borderWidth !== undefined) {
-                  appearance({ borderWidth });
+                  paint({ borderWidth });
                 }
               }}
             />
@@ -304,11 +360,11 @@ export function AppearanceInspector({
           <InspectorRowControl>
             <TokenField
               label='Border color'
-              value={node.appearance?.borderColor}
+              value={look?.borderColor}
               tokens={colorTokens}
               preview={colorSwatch}
-              onBind={(borderColor) => appearance({ borderColor })}
-              onDetach={() => appearance({ borderColor })}
+              onBind={(borderColor) => paint({ borderColor })}
+              onDetach={() => paint({ borderColor })}
               actions={
                 <TokenMenuItem onSelect={removeBorder}>
                   Remove border
@@ -328,13 +384,24 @@ export function AppearanceInspector({
                     value={
                       borderColor === 'transparent' ? '#ffffff' : borderColor
                     }
-                    onChange={(borderColor) => appearance({ borderColor })}
+                    onChange={(borderColor) => paint({ borderColor })}
                   />
                 </ColorInputContent>
               </ColorInput>
             </TokenField>
           </InspectorRowControl>
         </InspectorRow>
+        {hovering && hasHover(node) && (
+          <Button
+            type='button'
+            size='sm'
+            variant='outline'
+            className='w-full cursor-pointer'
+            onClick={removeHover}
+          >
+            Remove hover design
+          </Button>
+        )}
       </InspectorSection>
       {(node.type === 'text' ||
         node.type === 'component' ||

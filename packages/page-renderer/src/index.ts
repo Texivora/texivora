@@ -1,4 +1,13 @@
 export { sectionId } from '@texivora/kernel';
+export { declarations } from './css';
+export {
+  hasHover,
+  hoveredNode,
+  hoverPaint,
+  hoverQuery,
+  hoverSelectors,
+  hoverStyle,
+} from './hover';
 export {
   actionHref,
   adaptsToSize,

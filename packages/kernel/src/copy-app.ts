@@ -62,6 +62,7 @@ export const clearedAppearance: Partial<Record<AppearanceKey, unknown>> = {
   radius: 0,
   opacity: 1,
   letterSpacing: 0,
+  hover: {},
 };
 
 /** What a combined shape is painted with while its colors are unset. */

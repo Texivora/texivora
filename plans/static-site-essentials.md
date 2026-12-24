@@ -16,7 +16,7 @@ What Studio still needs before someone can build, publish and host a complete st
 | An existing brand's colors and type                | Tokens are entered one by one in the theme editor                             | 5    |
 | Icons                                              | Only the loading indicator has icons, and the asset library refuses SVG files | 6    |
 | A link inside a sentence                           | Words selected in a text can be a link                                        | Done |
-| Cards that change on hover                         | No hover design                                                               | 7    |
+| Cards that change on hover                         | An element has a hover design beside its normal look                          | Done |
 | The owner's own domain                             | Sites are served on `*.texivora.app`                                          | 8    |
 
 A light and dark switch and tooltips need script on published pages, which they do not run. They wait. Until then a theme can follow the visitor's setting, and icons get an accessible name.
@@ -31,7 +31,7 @@ Each step is one or more stacked pull requests, each with tests, docs and a chan
 4. **Sticky elements.**
 5. **Theme import** from a file and from a website address.
 6. **Icon packs**, the first installable plugins.
-7. **Links inside text and hover designs.**
+7. **Links inside text and hover designs.** Done.
 8. **Custom domains.**
 9. **Themes through an agent (MCP).**
 
@@ -120,8 +120,4 @@ Pages, components and collections can be added to the same server later.
 
 ## Status
 
-Steps 1 and 2 are done. PR #183 contains the component-first workflow, field mapping and scrolling frames. The editor has a canvas action bar panel for props, canvas-only row collapsing and container scrolling, and Preview fills the window as the published page does, with enough rows to fill a tall frame. Step 3 is done: a page can be published once for each item of a collection, and lists link to those pages. Each app has a Not found and an Error page, and lists of copies set how many share a line, how many lines show and what happens to the rest. Pages that read search parameters or the time load on each request. Erasing a removed field's values first lists the releases that use it. Step 4 is done: an element in a stack can stay in view. Step 5 is done: a theme can be exported, and imported from each kind of file or from a website address. Step 6 is in progress: the plugin SDK describes icon packs, a project can install and remove Lucide and Simple Icons, and their icons can be searched, placed on pages and published. A pack that pages or components use cannot be removed. Upgrades are what is left of it, and wait until a pack has a newer version. Step 7 is in progress: words of a text can be links. Hover designs are what is left of it.
-
-## Open questions
-
-- Whether hover is one of an element's states or part of its appearance.
+Steps 1 and 2 are done. PR #183 contains the component-first workflow, field mapping and scrolling frames. The editor has a canvas action bar panel for props, canvas-only row collapsing and container scrolling, and Preview fills the window as the published page does, with enough rows to fill a tall frame. Step 3 is done: a page can be published once for each item of a collection, and lists link to those pages. Each app has a Not found and an Error page, and lists of copies set how many share a line, how many lines show and what happens to the rest. Pages that read search parameters or the time load on each request. Erasing a removed field's values first lists the releases that use it. Step 4 is done: an element in a stack can stay in view. Step 5 is done: a theme can be exported, and imported from each kind of file or from a website address. Step 6 is in progress: the plugin SDK describes icon packs, a project can install and remove Lucide and Simple Icons, and their icons can be searched, placed on pages and published. A pack that pages or components use cannot be removed. Upgrades are what is left of it, and wait until a pack has a newer version. Step 7 is done: words of a text can be links, and an element can change on hover. Custom domains, step 8, are next.

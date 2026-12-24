@@ -222,6 +222,52 @@ describe('page renderer', () => {
     );
   });
 
+  it('changes an element on hover, with the card that opens something', () => {
+    const document = createPageDocument();
+    document.nodes.push(
+      {
+        id: 'card',
+        parentId: 'root',
+        type: 'rectangle',
+        text: '',
+        layout: emptyLayout,
+        width: { mode: 'hug' },
+        height: { mode: 'hug' },
+        action: { type: 'openUrl', url: 'https://example.com' },
+        appearance: {
+          borderWidth: 1,
+          hover: { borderColor: '#ff0000', borderWidth: 2 },
+        },
+        overrides: { compact: { appearance: { hover: {} } } },
+      },
+      {
+        id: 'title',
+        parentId: 'card',
+        type: 'text',
+        variant: 'heading',
+        text: 'Title',
+        width: { mode: 'hug' },
+        height: { mode: 'hug' },
+        appearance: { hover: { color: { token: 'tok_color_primary' } } },
+      },
+    );
+
+    const { css } = renderPage(document);
+
+    // The title changes with its card, which takes the pointer for it.
+    expect(css).toContain(
+      '@media (hover:hover){.e1:hover .e2{color:var(--tx-color-tok_color_primary)}',
+    );
+    expect(css).toContain(
+      '.e1:has(:focus-visible) .e2{color:var(--tx-color-tok_color_primary)}',
+    );
+    // Its border is drawn over it, and phones have none.
+    expect(css).toContain(
+      '@media (min-width:1024px){.e1:hover{border-color:transparent;outline:2px solid #ff0000;outline-offset:-2px}}',
+    );
+    expect(css).toContain('@media (max-width:599.98px){.e1:hover{}}');
+  });
+
   it('positions free children absolutely and stacks flow children', () => {
     const document = landingPage();
     const card = document.nodes.find((node) => node.id === 'card')!;

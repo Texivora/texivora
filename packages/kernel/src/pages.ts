@@ -412,10 +412,10 @@ export const pageNode = z.discriminatedUnion('type', [
 export const maximumPageNodes = 100;
 
 /** The page document version Studio saves and releases record. */
-export const pageDocumentVersion = 23;
+export const pageDocumentVersion = 24;
 
 /**
- * A version 23 page document, as Studio saves it. Version 5 added theme
+ * A version 24 page document, as Studio saves it. Version 5 added theme
  * token references, version 6 size-class overrides and hidden elements,
  * version 7 the switch that turns off adapting to other classes, version 8 a
  * container's content width, version 9 images, version 10 links to
@@ -428,9 +428,9 @@ export const pageDocumentVersion = 23;
  * come only from a prop. Version 19 adds
  * pages made for each item of a collection. Version 20 adds how a list's
  * copies share lines, how many show and hiding what overflows. Version 21
- * adds elements that stay in view, version 22 icons and version 23 links on
- * words of a text. Version 4 to 22 pages read unchanged apart from version
- * 13's lists and those bindings.
+ * adds elements that stay in view, version 22 icons, version 23 links on
+ * words of a text and version 24 hover designs. Version 4 to 23 pages read
+ * unchanged apart from version 13's lists and those bindings.
  */
 export const currentPageDocument = z
   .object({
@@ -1189,7 +1189,7 @@ function withPropText(node: unknown) {
   };
 }
 
-// Versions 4 to 22 lack only newer optional fields and element types, so
+// Versions 4 to 23 lack only newer optional fields and element types, so
 // apart from version 13's lists and texts bound to props, they need only
 // their version raised.
 const earlierPageDocument = z
@@ -1214,6 +1214,7 @@ const earlierPageDocument = z
       z.literal(20),
       z.literal(21),
       z.literal(22),
+      z.literal(23),
     ]),
     nodes: z.array(z.unknown()),
   })

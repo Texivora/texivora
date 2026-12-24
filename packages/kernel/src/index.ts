@@ -181,7 +181,7 @@ export {
   type ReadLink,
 } from './linked-nodes';
 export { mapActions, nodeActions } from './node-actions';
-export type { PageAppearance } from './page-appearance';
+export type { PageAppearance, PageHover } from './page-appearance';
 export {
   pageAppearance,
   pageColor,

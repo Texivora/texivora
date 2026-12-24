@@ -1,5 +1,17 @@
 # Decision register
 
+## 2026-12-23 — Hover is part of an element's appearance
+
+Choose **Hover** beside **Appearance** in the inspector to change an element's fill, text color, opacity and border while the pointer is on it (page document version 24, renderer version 19).
+
+- **Not one of its states.** A state follows data and only one shows at a time, chosen when the page is drawn. Hover happens in the browser and combines with any of them. As a part of the appearance it follows size classes, states and component copies like every other look. Each of them replaces the hover design as a whole.
+- **Only looks that move nothing.** Size, spacing, type and corners stay out, so a page never shifts under the pointer. A border of another width is drawn over the element's own instead of taking room.
+- **Inside something that opens, elements change with it.** A linked card takes the pointer for everything in it, so its title can change when the card is hovered.
+- **Plain CSS.** Published pages still run no script. Reaching an element with the keyboard shows the same design, and touch screens, which keep the last touched element hovered, leave it out.
+- **Web only.** Other targets have no pointer to follow and can ignore the field.
+- **A page has none,** since the pointer is always on it. A component's outermost element does.
+- **Links on words** keep the look of their text. A look for them alone is not part of this.
+
 ## 2026-12-23 — Words of a text can be links
 
 Select words while editing a text on the canvas and choose **Link**. They lead anywhere an element can: a web address, a page, a section, an email address or a telephone number (page document version 23, renderer version 18).
@@ -7,7 +19,7 @@ Select words while editing a text on the canvas and choose **Link**. They lead a
 - **A piece of the text, not a range over it.** A text already holds words, values and props as pieces in order, so a link is one more kind of piece, with its words and its action. Ranges would have to be moved on every edit and whenever a value changes length.
 - **Words only.** A link holds no values or props yet. A whole element can already lead where its data says.
 - **Every action is found in one place.** `nodeActions` and `mapActions` cover an element's own action and those of its words, so publishing, components and copied apps treat both the same. A link to a page that was not copied with its app becomes plain words.
-- **Underlined, in the color of its text.** A look of its own comes with hover designs.
+- **Underlined, in the color of its text.** It has no look of its own yet.
 
 ## 2026-12-23 — Pages name their icons, and releases keep the drawings
 

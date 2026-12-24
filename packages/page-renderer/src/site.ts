@@ -20,7 +20,7 @@ import { themeStylesheet } from './theme';
  * Bumped whenever output for the same document changes, so a release
  * records which renderer built it.
  */
-export const rendererVersion = 18;
+export const rendererVersion = 19;
 
 export type SitePage = {
   id: string;

@@ -139,12 +139,14 @@ describe('project theme', () => {
     root.appearance = {
       fill: { token: 'tok_color_background' },
       textStyle: { token: 'tok_text_body' },
+      hover: { fill: { token: 'tok_color_primary' } },
     };
     root.layout.gap = { token: 'tok_space_md' };
     root.layout.padding.left = { token: 'tok_gone' };
 
     expect([...tokenUses(document)].sort()).toEqual([
       'tok_color_background',
+      'tok_color_primary',
       'tok_gone',
       'tok_space_md',
       'tok_text_body',

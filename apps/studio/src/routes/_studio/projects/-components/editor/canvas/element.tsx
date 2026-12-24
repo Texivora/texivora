@@ -21,6 +21,9 @@ import {
   childrenStyle,
   fillWindowChildrenStyle,
   fillWindowStyle,
+  hasHover,
+  hoveredNode,
+  hoverPaint,
   nodeStyle,
   shapePaint,
   shapePath,
@@ -33,6 +36,7 @@ import type { CanvasTool } from '../../../-utils/layers';
 import { clickTarget } from '../../../-utils/shapes';
 import { CopyDesignContext } from '../components/copy-design';
 import { useComponentDesign } from '../components/design';
+import { useHoverDesign } from '../hover-design';
 import { ActionLink } from './action-link';
 import { useExpandedPage } from './copies';
 import {
@@ -49,6 +53,8 @@ import {
 import { useElementDrag } from './drag';
 import type { CanvasDraft } from './gestures';
 import { ResizeHandles } from './handles';
+import { HoverBorder } from './hover-border';
+import { HoverRules } from './hover-rules';
 import { CanvasIcon } from './icon';
 import { CanvasImage } from './image';
 import { LinkedWords } from './linked-words';
@@ -87,6 +93,8 @@ type CanvasElementProps = {
    * and left out of the elements the canvas measures and drops onto.
    */
   copy?: boolean;
+  /** In Preview, the closest element around it that opens something. */
+  linked?: string | undefined;
 };
 
 export function CanvasElement(props: CanvasElementProps) {
@@ -235,7 +243,10 @@ function CanvasShape({
     () => (combined && !part ? shapePath(model, node.id, theme) : ''),
     [combined, part, model, node.id, theme],
   );
-  const paint = shapePaint(node);
+  const { hovered } = useHoverDesign();
+  // Its hover design is being edited, so it is drawn as if under the pointer.
+  const hovering = !preview && !copy && hovered === node.id;
+  const paint = hovering ? hoverPaint(node) : shapePaint(node);
   const selected =
     !preview &&
     (props.selectedIds.includes(node.id) ||
@@ -274,12 +285,22 @@ function CanvasShape({
     node.type === 'text' && shown.type === 'image' && !named
       ? shown
       : undefined;
+  const base = pictured ?? stated;
+  const linkedBy = following && shown.action ? node.id : props.linked;
+  const hoverable = following && hasHover(base);
   const style: CSSProperties = {
-    ...nodeStyle(model, pictured ?? stated, {
+    ...nodeStyle(model, hovering ? hoveredNode(base) : base, {
       box,
       theme,
       window: previewed ? `${previewed.height}px` : null,
     }),
+    // Drawn over it instead, so its contents stay where they are.
+    ...(hovering &&
+      base.appearance?.hover?.borderWidth !== undefined && {
+        borderWidth: base.appearance.borderWidth,
+        borderStyle: base.appearance.borderWidth ? 'solid' : undefined,
+        borderColor: 'transparent',
+      }),
     ...(fills &&
       fillWindowStyle(model, stated, { height: `${fills.height}px`, theme })),
     ...(part && { background: 'transparent', border: 'none', opacity: 1 }),
@@ -412,9 +433,15 @@ function CanvasShape({
         over && 'ring-2 ring-primary',
         // Elements without an action let clicks reach an ancestor's action.
         following &&
-          (shown.action ? 'pointer-events-auto' : 'pointer-events-none'),
+          (shown.action || (hoverable && !linkedBy)
+            ? 'pointer-events-auto'
+            : 'pointer-events-none'),
       )}
     >
+      {hoverable && (
+        <HoverRules node={base} linked={shown.action ? undefined : linkedBy} />
+      )}
+      {hovering && !combined && <HoverBorder node={base} />}
       {dynamic && !hiddenPart && (
         <span
           className='pointer-events-none absolute top-0 left-0 z-10 flex -translate-y-full items-center gap-1 rounded-t bg-primary px-1.5 py-0.5 text-xs leading-tight whitespace-nowrap text-primary-foreground'
@@ -506,6 +533,7 @@ function CanvasShape({
                         {...props}
                         {...inside}
                         {...(row > 0 && { copy: true })}
+                        linked={linkedBy}
                         node={child}
                       />
                     ))}
@@ -516,6 +544,7 @@ function CanvasShape({
                     key={child.id}
                     {...props}
                     {...inside}
+                    linked={linkedBy}
                     node={child}
                   />
                 ))}
