@@ -18,7 +18,6 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
-import ts from 'typescript';
 import { coverage } from '../tests/e2e/coverage.mjs';
 
 const apps = ['studio', 'website'];
@@ -221,50 +220,6 @@ export function specApps(specs, suites) {
   );
 }
 
-function withoutProduction(text) {
-  const { config, error } = ts.parseConfigFileTextToJson(
-    'wrangler.jsonc',
-    text,
-  );
-
-  if (error || !config?.env?.production) {
-    throw new Error('Not a Worker config with a production environment.');
-  }
-
-  const {
-    env: { production: _production, ...env },
-    ...rest
-  } = config;
-
-  return { ...rest, env };
-}
-
-/**
- * The apps whose wrangler.jsonc changed only under `env.production`. Tests and
- * local builds never read that part, so only a deploy can go wrong. Anything
- * that cannot be compared counts as an ordinary change.
- */
-export function productionConfigApps(files, readBefore, readAfter) {
-  return (files ?? []).flatMap((file) => {
-    const app = /^apps\/([^/]+)\/wrangler\.jsonc$/.exec(file)?.[1];
-
-    if (!deployable.includes(app)) {
-      return [];
-    }
-
-    try {
-      return isDeepStrictEqual(
-        withoutProduction(readBefore(file)),
-        withoutProduction(readAfter(file)),
-      )
-        ? [app]
-        : [];
-    } catch {
-      return [];
-    }
-  });
-}
-
 /** The changed files that the usual checks are for. */
 export function withoutConfigs(files, configs) {
   return files?.filter(
@@ -458,7 +413,7 @@ function printPendingDeploys(from, to) {
   console.log(`pending_deploys=${JSON.stringify(pending)}`);
 }
 
-function main() {
+async function main() {
   if (process.argv[2] === 'pending') {
     printPendingDeploys(process.argv[3], process.argv[4]);
 
@@ -470,6 +425,8 @@ function main() {
   const separator = process.env.BASE_SHA ? '...' : '..';
   const files = readChangedFiles(base, separator);
   const validatedFiles = readChangedFiles(validatedRef, '..');
+  // Only here, because a job without installed packages imports this file too.
+  const { productionConfigApps } = await import('./worker-config.mjs');
   const compared = process.env.BASE_SHA ? readMergeBase(base) : base;
   const configs = compared
     ? productionConfigApps(
@@ -540,5 +497,5 @@ if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
-  main();
+  await main();
 }

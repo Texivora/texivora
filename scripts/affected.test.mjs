@@ -1,6 +1,6 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
@@ -9,7 +9,6 @@ import {
   announcedApps,
   isReleaseMetadataOnly,
   isStackedLayer,
-  productionConfigApps,
   resolveAffected,
   reusesTestedMerge,
   runsRelatedTests,
@@ -17,6 +16,7 @@ import {
   specApps,
   testedApps,
 } from './affected.mjs';
+import { productionConfigApps } from './worker-config.mjs';
 
 const workspace = [
   {
@@ -348,6 +348,31 @@ test('real Git baselines preserve validation and independent failed-deploy retri
       throw new Error('Unexpected temporary repository path.');
     }
 
+    rmSync(directory, { recursive: true, force: true });
+  }
+});
+
+test('the deploy announcement loads without installed packages', () => {
+  const directory = mkdtempSync(join(tmpdir(), 'texivora-bare-'));
+
+  try {
+    for (const file of ['scripts/affected.mjs', 'tests/e2e/coverage.mjs']) {
+      cpSync(
+        fileURLToPath(new URL(`../${file}`, import.meta.url)),
+        join(directory, file),
+      );
+    }
+
+    execFileSync(
+      process.execPath,
+      [
+        '--input-type=module',
+        '--eval',
+        "import { announcedApps } from './scripts/affected.mjs'; announcedApps([], []);",
+      ],
+      { cwd: directory, stdio: ['ignore', 'pipe', 'pipe'] },
+    );
+  } finally {
     rmSync(directory, { recursive: true, force: true });
   }
 });

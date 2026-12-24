@@ -1,7 +1,6 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import {
-  productionConfigApps,
   readGitFile,
   readSuites,
   readWorkspace,
@@ -12,6 +11,7 @@ import {
   withoutConfigs,
 } from './affected.mjs';
 import { readProjects } from './tag-releases.mjs';
+import { productionConfigApps } from './worker-config.mjs';
 
 /** Checks of the repository itself, before any package's. */
 export const policyCommands = [['test:scripts'], ['format:check']];
