@@ -6,6 +6,7 @@ import {
   type ValueLink,
 } from '@texivora/kernel';
 import { Fragment, useEffect, useEffectEvent, useRef, useState } from 'react';
+import { flushSync } from 'react-dom';
 import {
   editedTemplate,
   readProps,
@@ -35,7 +36,8 @@ type SelectedWords = {
  * Edits a text element where it sits on the canvas, with its own styles.
  * Linked values sit in it as chips that are moved and deleted whole. Plain
  * text starts selected, so typing replaces it; linked text starts with the
- * caret at its end. Selected words can be made a link. Leaving the field or pressing Escape finishes, and keys
+ * caret at its end. Selected words can be made a link, by
+ * pointer or with Tab. Leaving the field or pressing Escape finishes, and keys
  * never reach canvas shortcuts while editing.
  */
 export function TextEditor({
@@ -53,15 +55,8 @@ export function TextEditor({
   const linked = template.some((part) => typeof part !== 'string');
   const [selected, setSelected] = useState<SelectedWords | null>(null);
 
-  /** Offers a link for selected words that have no values among them. */
-  const select = useEffectEvent(() => {
-    const element = field.current;
-
-    // Focus in the link form leaves the words as they were chosen.
-    if (!element || document.activeElement !== element) {
-      return;
-    }
-
+  /** The words selected now, unless values are among them or no link fits. */
+  function selectedWords(element: HTMLElement): SelectedWords | null {
     const selection = window.getSelection();
     const range = selection?.rangeCount ? selection.getRangeAt(0) : undefined;
 
@@ -70,9 +65,7 @@ export function TextEditor({
       range.collapsed ||
       !element.contains(range.commonAncestorContainer)
     ) {
-      setSelected(null);
-
-      return;
+      return null;
     }
 
     const before = document.createRange();
@@ -90,13 +83,22 @@ export function TextEditor({
       after: withoutLastBreak(readParts(after.cloneContents(), template)),
       box: range.getBoundingClientRect(),
     };
-    const pieces = tidyTemplate([...next.before, ...next.after]).length;
+    const pieces = tidyTemplate([
+      ...next.before,
+      { words, action: { type: 'openUrl', url: '' } },
+      ...next.after,
+    ]).length;
 
-    setSelected(
-      words.trim() && !showsValues(parts) && pieces < templateParts
-        ? next
-        : null,
-    );
+    return words.trim() && !showsValues(parts) && pieces <= templateParts
+      ? next
+      : null;
+  }
+
+  const select = useEffectEvent(() => {
+    // Focus in the link form leaves the words as they were chosen.
+    if (field.current && document.activeElement === field.current) {
+      setSelected(selectedWords(field.current));
+    }
   });
 
   // React's own select event leaves out fields of only plain text.
@@ -190,6 +192,20 @@ export function TextEditor({
           if (event.key === 'Escape') {
             event.preventDefault();
             event.currentTarget.blur();
+          }
+
+          if (event.key === 'Tab' && !event.shiftKey) {
+            // The browser tells of a selection a moment after it is made.
+            const words = selectedWords(event.currentTarget);
+
+            if (words) {
+              event.preventDefault();
+              flushSync(() => setSelected(words));
+              // Drawn outside the canvas, where Tab would miss it.
+              document
+                .querySelector<HTMLElement>('[data-link-selection] button')
+                ?.focus();
+            }
           }
         }}
         onPointerDown={(event) => event.stopPropagation()}

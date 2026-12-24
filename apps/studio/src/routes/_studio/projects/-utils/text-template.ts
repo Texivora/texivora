@@ -9,6 +9,7 @@ import {
   type ValueLink,
   type WordLink,
 } from '@texivora/kernel';
+import diff from 'fast-diff';
 
 /** The most words and values one text holds. */
 export const templateParts = 40;
@@ -177,40 +178,48 @@ export function templateSource(
   return parts.map((part) => partSource(part, props)).join('');
 }
 
-/** How many characters two texts share at their start. */
-function sharedStart(left: string, right: string) {
-  let length = 0;
+/** The pieces of a text between two characters of its source. */
+function templateSlice(
+  parts: readonly TemplatePart[],
+  props: readonly ComponentProp[],
+  start: number,
+  end: number,
+): TemplatePart[] {
+  let from = 0;
 
-  while (length < left.length && left[length] === right[length]) {
-    length += 1;
+  return parts.map((part) => {
+    const source = partSource(part, props);
+    const words = source.slice(
+      Math.max(0, start - from),
+      Math.max(0, end - from),
+    );
+
+    from += source.length;
+
+    return isWordLink(part) ? { ...part, words } : words;
+  });
+}
+
+/** The link that holds the characters on both sides of a change, if one does. */
+function linkAround(
+  parts: readonly TemplatePart[],
+  props: readonly ComponentProp[],
+  start: number,
+  end: number,
+) {
+  let from = 0;
+
+  for (const part of parts) {
+    const to = from + partSource(part, props).length;
+
+    if (isWordLink(part) && from < start && end < to) {
+      return part;
+    }
+
+    from = to;
   }
 
-  return length;
-}
-
-function reversed(text: string) {
-  return text.split('').reverse().join('');
-}
-
-/**
- * Which part of a text changed, and what was typed there. Repeated letters
- * can make that ambiguous, as when deleting `the ` from `the then`, so an
- * edit that ends at the caret is chosen over others as short.
- */
-function changedPart(source: string, words: string, caret: number) {
-  const shared = sharedStart(reversed(source), reversed(words));
-  const [atCaret, shortest] = [
-    Math.min(shared, words.length - caret),
-    shared,
-  ].map((kept) => {
-    const end = source.length - kept;
-    const next = words.slice(0, words.length - kept);
-    const start = sharedStart(source.slice(0, end), next);
-
-    return { start, end, typed: next.slice(start) };
-  });
-
-  return atCaret!.typed.length <= shortest!.typed.length ? atCaret! : shortest!;
+  return undefined;
 }
 
 /**
@@ -224,37 +233,37 @@ export function retypeTemplate(
   caret: number,
   props: readonly ComponentProp[],
 ): TemplatePart[] {
-  const { start, end, typed } = changedPart(
-    templateSource(parts, props),
-    words,
-    caret,
-  );
-  const before: TemplatePart[] = [];
-  const after: TemplatePart[] = [];
-  let middle: TemplatePart = typed;
-  let from = 0;
+  const source = templateSource(parts, props);
+  // Where the caret was before settles which of two same letters changed.
+  const before = Math.max(0, caret + source.length - words.length);
+  const next: TemplatePart[] = [];
+  let start = 0;
+  let end = 0;
+  let typed = '';
 
-  for (const part of parts) {
-    const text = partSource(part, props);
-    const head = text.slice(0, Math.max(0, start - from));
-    const tail = text.slice(Math.max(0, end - from));
+  function putTyped() {
+    const link = linkAround(parts, props, start, end);
 
-    if (isWordLink(part)) {
-      before.push({ ...part, words: head });
-      after.push({ ...part, words: tail });
-
-      if (head && tail) {
-        middle = { ...part, words: typed };
-      }
-    } else {
-      before.push(head);
-      after.push(tail);
-    }
-
-    from += text.length;
+    next.push(link ? { ...link, words: typed } : typed);
+    typed = '';
   }
 
-  return tidyTemplate([...before, middle, ...after]).flatMap((part) =>
+  for (const [kind, text] of diff(source, words, before, true)) {
+    if (kind === diff.DELETE) {
+      end += text.length;
+    } else if (kind === diff.INSERT) {
+      typed += text;
+    } else {
+      putTyped();
+      next.push(...templateSlice(parts, props, end, end + text.length));
+      end += text.length;
+      start = end;
+    }
+  }
+
+  putTyped();
+
+  return tidyTemplate(next).flatMap((part) =>
     typeof part === 'string' ? readProps(part, props, parts) : [part],
   );
 }

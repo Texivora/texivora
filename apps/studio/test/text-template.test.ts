@@ -152,6 +152,13 @@ describe('links on words', () => {
       { ...link, words: 'the new docs' },
       ' today',
     ]);
+    // Changed on both sides at once.
+    const both = 'Open the docs tomorrow';
+    expect(retypeTemplate(parts, both, both.length, [])).toEqual([
+      'Open ',
+      link,
+      ' tomorrow',
+    ]);
     // Deleted whole, though `today` and the ends of the link share letters.
     expect(retypeTemplate(parts, 'Read today', 5, [])).toEqual(['Read today']);
     expect(retypeTemplate(['news', link], 'news', 4, [])).toEqual(['news']);

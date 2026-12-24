@@ -41,7 +41,12 @@ test('an owner links words in a sentence, edits around them and publishes', asyn
   }
 
   const form = page.getByRole('dialog', { name: 'Link words' });
-  await form.getByRole('button', { name: 'Link', exact: true }).click();
+  // The keyboard reaches the button from the selected words.
+  await page.keyboard.press('Tab');
+  await expect(
+    form.getByRole('button', { name: 'Link', exact: true }),
+  ).toBeFocused();
+  await page.keyboard.press('Enter');
   await form.getByLabel('Link URL').fill('https://example.com/guide');
   await page.keyboard.press('Enter');
   await expect(editor).toHaveCount(0);

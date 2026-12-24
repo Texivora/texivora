@@ -28,6 +28,16 @@ export function LinkSelection({
   const page = useCanvasPage();
   const form = useRef<HTMLDivElement>(null);
   const [open, setOpen] = useState(false);
+  // Until the focus is here, the text itself ends its editing.
+  const entered = useRef(false);
+
+  function leave(event: Event) {
+    event.preventDefault();
+
+    if (entered.current) {
+      onLeave();
+    }
+  }
 
   useEffect(() => {
     if (open) {
@@ -50,20 +60,11 @@ export function LinkSelection({
         // The text keeps the focus until the form is opened.
         onOpenAutoFocus={(event) => event.preventDefault()}
         onCloseAutoFocus={(event) => event.preventDefault()}
-        onInteractOutside={(event) => {
-          event.preventDefault();
-
-          if (open) {
-            onLeave();
-          }
+        onFocusCapture={() => {
+          entered.current = true;
         }}
-        onEscapeKeyDown={(event) => {
-          event.preventDefault();
-
-          if (open) {
-            onLeave();
-          }
-        }}
+        onInteractOutside={leave}
+        onEscapeKeyDown={leave}
         onKeyDown={(event) => event.stopPropagation()}
         onPointerDown={(event) => event.stopPropagation()}
         onClick={(event) => event.stopPropagation()}
