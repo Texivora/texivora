@@ -216,6 +216,18 @@ function text(
   };
 }
 
+/** `base`, or `base 2`, `base 3`… when a token already has that name. */
+export function uniqueTokenName(base: string, tokens: { name: string }[]) {
+  const names = new Set(tokens.map((token) => token.name.toLowerCase()));
+  let name = base;
+
+  for (let suffix = 2; names.has(name.toLowerCase()); suffix += 1) {
+    name = `${base} ${suffix}`;
+  }
+
+  return name;
+}
+
 /** The CSS custom property a color token is published as. */
 export function colorVariable(id: string) {
   return `--tx-color-${id}`;

@@ -11,6 +11,7 @@ import {
   pageFontWeight,
   projectTheme,
   randomizeTheme,
+  uniqueTokenName,
 } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
@@ -39,7 +40,6 @@ import { releasesKey } from '../../-utils/releases';
 import {
   newTokenId,
   themeQueryOptions,
-  uniqueTokenName,
   useProjectTheme,
 } from '../../-utils/theme';
 import { NumberInput } from '../editor/number-input';
@@ -59,7 +59,7 @@ export type ThemeFormApi = ReturnType<typeof useThemeForm>['form'];
 type ThemeFormState = ReturnType<typeof useThemeForm>;
 type ColorField = 'light' | 'dark';
 
-const colorSchemes = {
+export const colorSchemes = {
   light: 'Light',
   dark: 'Dark',
   system: "Match the visitor's device",
@@ -139,13 +139,17 @@ export function useThemeForm() {
     tabs.setThemeDraft(projectId, undefined);
   }
 
-  function randomize() {
-    const next = randomizeTheme(form.state.values);
+  /** Puts other values in the form, as the draft. */
+  function replace(next: ProjectTheme) {
     form.reset(next);
     keep(next);
   }
 
-  return { form, discard, randomize, saved, saving: save.isPending };
+  function randomize() {
+    replace(randomizeTheme(form.state.values));
+  }
+
+  return { form, discard, randomize, replace, saved, saving: save.isPending };
 }
 
 const ThemeFormContext = createContext<ThemeFormState | undefined>(undefined);

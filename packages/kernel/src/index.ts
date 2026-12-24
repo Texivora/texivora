@@ -381,6 +381,7 @@ export {
   textStyleRole,
   tokenUses,
   typography,
+  uniqueTokenName,
 } from './theme';
 export type { TokenRef } from './tokens';
 export { isTokenRef, tokenId, tokenRef } from './tokens';
