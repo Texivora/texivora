@@ -46,7 +46,7 @@ function packFiles(
     'utf8',
   );
   const preview = iconSubset(JSON.parse(icons), shownIcons(plugin));
-  const icon = plugin.about?.icon;
+  const { icon, sources = {} } = plugin.about ?? {};
 
   return [
     [`${name}-${version}.json`, icons],
@@ -64,12 +64,23 @@ function packFiles(
           ] satisfies [string, Buffer],
         ]
       : []),
+    ...Object.entries(sources).flatMap(([id, source]) =>
+      source.icon
+        ? [
+            [
+              `${name}-${version}.source-${id}${extname(source.icon)}`,
+              readFileSync(resolve(source.icon)),
+            ] satisfies [string, Buffer],
+          ]
+        : [],
+    ),
   ];
 }
 
 /**
  * Writes each icon pack's file, the few icons its page shows, the license they
- * have to come with, and the pack's own icon, to where Studio serves them.
+ * have to come with, and the pack's own icon and those of its links, to where
+ * Studio serves them.
  * The packs are too large to be part of the Worker's own code, except under the
  * dev server, whose asset binding only finds pages.
  */

@@ -18,10 +18,16 @@ export type CatalogEntry = {
   licenseFile: string;
   /** Where Studio serves the plugin's own icon, if it has one. */
   iconFile?: string;
+  /** Where Studio serves the icons of the places it links to, by their name. */
+  sourceIconFiles: Record<string, string>;
   /** Where Studio serves only the icons the plugin's page shows. */
   previewFile: string;
   plugin: Plugin<'assets'>;
 };
+
+function extensionOf(file: string) {
+  return file.slice(file.lastIndexOf('.'));
+}
 
 /** A plugin with the files Studio serves for it, named after its folder. */
 function entry(
@@ -31,7 +37,7 @@ function entry(
   plugin: Plugin<'assets'>,
 ): CatalogEntry {
   const path = `/plugins/${folder}-${version}`;
-  const icon = plugin.about?.icon;
+  const { icon, sources = {} } = plugin.about ?? {};
 
   return {
     id,
@@ -39,8 +45,15 @@ function entry(
     file: `${path}.json`,
     licenseFile: `${path}.license.txt`,
     ...(icon && {
-      iconFile: `${path}.icon${icon.slice(icon.lastIndexOf('.'))}`,
+      iconFile: `${path}.icon${extensionOf(icon)}`,
     }),
+    sourceIconFiles: Object.fromEntries(
+      Object.entries(sources).flatMap(([name, source]) =>
+        source.icon
+          ? [[name, `${path}.source-${name}${extensionOf(source.icon)}`]]
+          : [],
+      ),
+    ),
     previewFile: `${path}.preview.json`,
     plugin,
   };

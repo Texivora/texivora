@@ -7,7 +7,18 @@ export const lucide = definePlugin({
     description: 'Line icons for buttons, menus and headings.',
     category: 'Icons',
     icon: './icon.svg',
-    source: 'https://github.com/lucide-icons/lucide',
+    sources: {
+      website: {
+        label: 'Website',
+        url: 'https://lucide.dev',
+        icon: './sources/website.svg',
+      },
+      github: {
+        label: 'GitHub',
+        url: 'https://github.com/lucide-icons/lucide',
+        icon: './sources/github.svg',
+      },
+    },
     sections: [
       {
         type: 'gallery',

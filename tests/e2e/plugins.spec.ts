@@ -30,6 +30,9 @@ test('an owner installs an icon pack and removes it', async ({ page }) => {
   await expect(logos).toBeVisible();
   await page.getByLabel('Search plugins').fill('');
   await lucide.getByRole('link', { name: 'Lucide' }).click();
+  await expect(
+    page.getByRole('link', { name: 'Website', exact: true }),
+  ).toHaveAttribute('href', 'https://lucide.dev');
   await expect(page).toHaveURL(/\/plugins\/[0-9a-f-]{36}/);
 
   const detail = page.getByRole('article', { name: 'Lucide' });

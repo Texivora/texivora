@@ -13,7 +13,7 @@ import { PluginIcon } from '../../../../-components/icon';
 import { PluginInstallButton } from '../../../../-components/install-button';
 import { PluginInstallState } from '../../../../-components/install-state';
 import { PluginRemoveButton } from '../../../../-components/remove-button';
-import { PluginPage } from '../../../../-components/renderer';
+import { PluginPage, PluginSources } from '../../../../-components/renderer';
 import { useProjectPlugins } from '../../../../-hooks/project-plugins';
 import { detailFrame } from './frame';
 
@@ -35,7 +35,7 @@ export const detailState = detailFrame.createRenderState({
       throw notFound({ routeId: pluginRoute.id });
     }
 
-    const { name, description, category, version, source, installation } =
+    const { name, description, category, version, sources, installation } =
       plugin;
 
     return (
@@ -53,7 +53,7 @@ export const detailState = detailFrame.createRenderState({
         }
         description={description}
         version={installation?.version ?? version}
-        {...(source && { source })}
+        sources={sources.length > 0 && <PluginSources plugin={plugin} />}
         buttons={
           <>
             {canDesign && !installation && (
