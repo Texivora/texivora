@@ -1,13 +1,14 @@
-import {
-  applications,
-  retiredHostnames,
-  siteDomains,
-  systemEvents,
-} from '@texivora/database/schema';
-import { and, asc, eq, isNull, lte, ne, or, sql } from 'drizzle-orm';
+import { retiredHostnames, siteDomains } from '@texivora/database/schema';
+import { and, asc, eq, isNull, lte, ne, or, type SQL, sql } from 'drizzle-orm';
 import type { SQLiteUpdateSetSource } from 'drizzle-orm/sqlite-core';
 import { Context, Effect, Layer } from 'effect';
 import { Database } from './database';
+import {
+  type Claim,
+  claimIsOpen,
+  makeProveClaim,
+  statusEvent,
+} from './domain-claims';
 import { readDomainProof } from './domain-proof';
 import { Execution } from './execution';
 import { Hostnames } from './hostnames';
@@ -17,6 +18,8 @@ const hour = 60 * minute;
 const day = 24 * hour;
 /** How many of each kind one run takes. The next run is a minute later. */
 const perRun = 10;
+/** Looking for a record takes DNS only, so a run manages more of those. */
+const lookingPerRun = 30;
 /** How long a run has something to itself, and when a failed one is retried. */
 const lease = 5 * minute;
 /** How long a site keeps its domain without its code in DNS. */
@@ -24,7 +27,6 @@ export const grace = 3 * day;
 /** How long someone is likely to wait for a domain they just proved. */
 const settingUp = 10 * minute;
 
-type Claim = typeof siteDomains.$inferSelect;
 type Changes = SQLiteUpdateSetSource<typeof siteDomains>;
 type HostnameState = 'active' | 'pending' | 'gone';
 
@@ -93,7 +95,8 @@ function nextCheck(
 const makeDomainUpkeep = Effect.gen(function* () {
   const database = yield* Database;
   const execution = yield* Execution;
-  const { client } = yield* Hostnames;
+  const { client, target } = yield* Hostnames;
+  const proveClaim = yield* makeProveClaim;
   const { db } = database;
 
   /** Has a domain removed from Cloudflare before anyone connects it again. */
@@ -128,27 +131,12 @@ const makeDomainUpkeep = Effect.gen(function* () {
 
     const [, changed] = yield* database.query(() =>
       db.batch([
-        db.insert(systemEvents).select(
-          db
-            .select({
-              id: sql<string>`${crypto.randomUUID()}`.as('id'),
-              workspaceId: applications.workspaceId,
-              applicationId: applications.id,
-              operation: sql<string>`${`site_domain.${status}`}`.as(
-                'operation',
-              ),
-              reason: sql<string>`${changeReason(claim.status, status)}`.as(
-                'reason',
-              ),
-              executionId: sql<string>`${execution.id}`.as('execution_id'),
-              createdAt: sql<Date>`unixepoch() * 1000`.as('created_at'),
-            })
-            .from(siteDomains)
-            .innerJoin(
-              applications,
-              eq(applications.id, siteDomains.applicationId),
-            )
-            .where(unchanged),
+        statusEvent(
+          db,
+          execution.id,
+          unchanged,
+          status,
+          changeReason(claim.status, status),
         ),
         update,
       ]),
@@ -162,7 +150,7 @@ const makeDomainUpkeep = Effect.gen(function* () {
     claim: Claim,
   ) {
     const now = Date.now();
-    const proof = yield* readDomainProof(claim.domain, claim.code);
+    const proof = yield* readDomainProof(claim.domain, claim.code, target);
     const missingSince = {
       found: null,
       missing: claim.missingSince ?? new Date(now),
@@ -251,9 +239,53 @@ const makeDomainUpkeep = Effect.gen(function* () {
     );
   }
 
+  /** Does the work of the claims that are due, each in one run at a time. */
+  const takeDue = Effect.fnUntraced(function* <E, R>(
+    claims: SQL | undefined,
+    limit: number,
+    work: (claim: Claim) => Effect.Effect<void, E, R>,
+  ) {
+    const now = new Date();
+    const due = and(
+      claims,
+      lte(siteDomains.nextCheckAt, now),
+      or(isNull(siteDomains.busyUntil), lte(siteDomains.busyUntil, now)),
+    );
+    const waiting = yield* database.query(() =>
+      db
+        .select({ id: siteDomains.id })
+        .from(siteDomains)
+        .where(due)
+        .orderBy(asc(siteDomains.nextCheckAt))
+        .limit(limit),
+    );
+
+    yield* Effect.forEach(
+      waiting,
+      ({ id }) =>
+        onItsOwn(
+          Effect.gen(function* () {
+            const [claim] = yield* database.query(() =>
+              db
+                .update(siteDomains)
+                .set({ busyUntil: new Date(now.getTime() + lease) })
+                .where(and(eq(siteDomains.id, id), due))
+                .returning(),
+            );
+
+            if (claim) {
+              yield* work(claim);
+            }
+          }),
+        ),
+      { concurrency: 4, discard: true },
+    );
+  });
+
   /**
    * Removes the domains sites let go of from Cloudflare, connects the ones
-   * that were proven, and checks that the rest still are.
+   * that were proven, checks that the rest still are, and looks for the
+   * records of the ones that nobody proved yet.
    */
   const tendDomains = Effect.fnUntraced(function* () {
     if (!client) {
@@ -303,39 +335,14 @@ const makeDomainUpkeep = Effect.gen(function* () {
       { concurrency: 4, discard: true },
     );
 
-    const due = and(
-      ne(siteDomains.status, 'unproven'),
-      lte(siteDomains.nextCheckAt, now),
-      or(isNull(siteDomains.busyUntil), lte(siteDomains.busyUntil, now)),
+    yield* takeDue(ne(siteDomains.status, 'unproven'), perRun, (claim) =>
+      tend(client, claim),
     );
-    const waiting = yield* database.query(() =>
-      db
-        .select({ id: siteDomains.id })
-        .from(siteDomains)
-        .where(due)
-        .orderBy(asc(siteDomains.nextCheckAt))
-        .limit(perRun),
-    );
-
-    yield* Effect.forEach(
-      waiting,
-      ({ id }) =>
-        onItsOwn(
-          Effect.gen(function* () {
-            const [claim] = yield* database.query(() =>
-              db
-                .update(siteDomains)
-                .set({ busyUntil: until })
-                .where(and(eq(siteDomains.id, id), due))
-                .returning(),
-            );
-
-            if (claim) {
-              yield* tend(client, claim);
-            }
-          }),
-        ),
-      { concurrency: 4, discard: true },
+    // On their own, so that no number of them keeps the ones above waiting.
+    yield* takeDue(
+      and(eq(siteDomains.status, 'unproven'), claimIsOpen),
+      lookingPerRun,
+      proveClaim,
     );
   });
 

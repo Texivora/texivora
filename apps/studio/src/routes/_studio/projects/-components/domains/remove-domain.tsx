@@ -56,7 +56,7 @@ export function RemoveDomain({
           <AlertDialogTitle>Remove {domain.domain}?</AlertDialogTitle>
           <AlertDialogDescription>
             Your site stops opening at this domain. To use it again, you add it
-            as a new domain with a new TXT record.
+            as a new domain with a new record.
           </AlertDialogDescription>
         </AlertDialogHeader>
         <AlertDialogFooter>

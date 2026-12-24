@@ -13,7 +13,7 @@ export function domainsKey(projectId: string, partId: string) {
   return ['domains', projectId, partId];
 }
 
-/** A Web app's own domains, and the host they have to point at. */
+/** A Web app's own domains, and whether this Studio can connect any. */
 export function domainsQueryOptions(projectId: string, partId: string) {
   return queryOptions({
     queryKey: domainsKey(projectId, partId),
@@ -21,7 +21,10 @@ export function domainsQueryOptions(projectId: string, partId: string) {
     staleTime: 0,
     refetchInterval: ({ state }) =>
       state.data?.domains.some(
-        ({ status }) => status === 'connecting' || status === 'failing',
+        ({ status, checks }) =>
+          status === 'connecting' ||
+          status === 'failing' ||
+          (status === 'unproven' && checks === 'often'),
       )
         ? changingInterval
         : false,

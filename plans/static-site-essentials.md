@@ -108,12 +108,12 @@ A DNS record that points to us is not proof. People stop using a site and leave 
    - A public domain name. IP addresses, wildcards, ports, paths, local names and our own domains are refused.
    - Not a public suffix, such as `co.uk` or `github.io`, which nobody can own. `tldts` knows the list, including suffixes that services run.
    - Stored in lower case and in its ASCII form, so one domain cannot be added under two spellings.
-2. **Proven.** The owner adds a TXT record at `_texivora.<registered domain>` with a random code, for example `texivora-verify=<code>`.
+2. **Proven.** The owner adds one CNAME record, from the domain to `<code>.<our host>`, where the code is random and for this claim only. Domains without `www`, and providers that hide the CNAME, use a TXT record at `_texivora.<registered domain>` with `texivora-verify=<code>` as well.
    - The code belongs to one site's claim on one domain, so it proves nothing for another project.
    - The server looks the record up itself, over HTTPS, with two public resolvers that both have to find it. The browser never reports a result.
    - Until then nothing is served and Cloudflare is not asked for anything.
    - Entering a domain reserves nothing. Several projects can have an unproven claim, and the first to prove it gets the domain.
-3. **Connected.** The server registers the proven domain as a Cloudflare custom hostname on the sites zone. The owner points a CNAME at us, and Cloudflare issues and renews the certificate. The domain is live once Cloudflare reports both the hostname and its certificate as active.
+3. **Connected.** The server registers the proven domain as a Cloudflare custom hostname on the sites zone. The same CNAME already points at us, and Cloudflare issues and renews the certificate. The domain is live once Cloudflare reports both the hostname and its certificate as active.
 
 ### Keeping it true
 
@@ -131,7 +131,7 @@ Domains expire and are sold, so a live domain is checked again about once a day.
 - **Two adapters,** one for DNS lookups and one for Cloudflare's API, each with a stand-in for tests and local development.
 - **The scheduled job** that Studio already runs every minute takes the few domains that are due: often while one is being set up, daily once it is live. Removing a hostname is retried from there too, so none is left behind when Cloudflare cannot be reached.
 - **The sites Worker** looks for a live domain when the host is not one of ours, and serves its site. Unknown hosts still get Site not found. Version addresses stay on our own domain.
-- **Studio:** a **Domains** part of the Publish dialog with the records to add, each with a copy button and whether it was found, and what is still missing in plain words. The TXT record has to stay, and Studio says so.
+- **Studio:** a **Domains** part of the Publish dialog with the one record to add, in the words of the owner's DNS provider, and what is still missing in plain words. Studio looks for the record by itself. The record has to stay, and Studio says so.
 
 ### Limits
 
@@ -144,7 +144,7 @@ Domains expire and are sold, so a live domain is checked again about once a day.
 1. **Claim and prove** (done): the table, validation, DNS lookups, the service and its rules.
 2. **Connect and serve** (done): the Cloudflare adapter, the scheduled checks and the sites Worker.
 3. **Studio** (done): the Domains part of the Publish dialog.
-4. **Production,** by an operator, with the steps in [operations](../docs/operations.md#custom-domains). The route and the host that domains point at are in the configuration. What is left is to turn on custom hostnames for the sites zone, store its ID and an API token limited to it as Studio secrets, and try real domains, on Cloudflare and elsewhere. Until then Studio says custom domains are not available.
+4. **Production,** by an operator, with the steps in [operations](../docs/operations.md#custom-domains). The route and the host that domains point at are in the configuration. What is left is to turn on custom hostnames for the sites zone, store its ID and an API token limited to it as Studio secrets, and try real domains, on Cloudflare and elsewhere. Until then Studio leaves custom domains out.
 
 Tests cover: refused names and suffixes; another project's code; two projects proving at once; a failed lookup compared with a missing code; the grace period; a domain changing hands during the grace period, which stops the old site before the new one is live; someone without permission; and that an unproven or removed domain is never served.
 

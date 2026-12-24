@@ -79,10 +79,31 @@ export function isBareDomain(domain: string) {
   return suffixOf(domain).domain === domain;
 }
 
-/** The TXT record that proves a domain, for one site's claim on it. */
+/** The domain someone registered, such as `example.com` for its `www`. */
+export function registeredDomain(domain: string) {
+  return suffixOf(domain).domain ?? domain;
+}
+
+/**
+ * The CNAME record that points a domain at us. Its target is for one site's
+ * claim only, so the record also proves the domain. `host` is its name the way
+ * DNS providers ask for it, without the registered domain.
+ */
+export function domainPointer(domain: string, code: string, target: string) {
+  return {
+    host: isBareDomain(domain)
+      ? '@'
+      : domain.slice(0, -registeredDomain(domain).length - 1),
+    name: domain,
+    value: `${code}.${target}`,
+  };
+}
+
+/** The TXT record that proves a domain whose CNAME record can't be seen. */
 export function domainProof(domain: string, code: string) {
   return {
-    name: `_texivora.${suffixOf(domain).domain}`,
+    host: '_texivora',
+    name: `_texivora.${registeredDomain(domain)}`,
     value: `texivora-verify=${code}`,
   };
 }
