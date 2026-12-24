@@ -1,5 +1,4 @@
 import {
-  applications as applicationTable,
   auditEvents,
   partTargets,
   projectParts,
@@ -8,20 +7,22 @@ import {
 import { AccessDeniedError, SiteDomainError } from '@texivora/kernel';
 import {
   customDomain,
+  domainPointer,
   domainProof,
   isBareDomain,
 } from '@texivora/kernel/domains';
-import { and, asc, eq, isNull, ne, sql } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { Actor } from './actor';
 import { Applications } from './applications';
 import { Database } from './database';
-import { readDomainProof } from './domain-proof';
+import { describeProvider } from './dns-providers';
+import { type Claim, lookingPace, makeProveClaim } from './domain-claims';
+import { readDnsProvider } from './domain-proof';
 import { grace } from './domain-upkeep';
 import { Execution } from './execution';
 import { Hostnames } from './hostnames';
 import { hasProjectPermission } from './ownership';
-import { activeAppPart } from './parts';
 
 const hour = 60 * 60 * 1000;
 const domainsPerProject = 10;
@@ -45,13 +46,27 @@ function readDomain(input: unknown) {
   );
 }
 
-/** A claim as its project sees it, with the record that proves it. */
-function shown(claim: typeof siteDomains.$inferSelect) {
+/** How often a claim's record is looked for while nobody proved it. */
+function checksOf(claim: Claim) {
+  if (!claim.nextCheckAt) {
+    return 'stopped' as const;
+  }
+
+  return lookingPace(claim).often ? ('often' as const) : ('sometimes' as const);
+}
+
+/** A claim as its project sees it, with the records that prove it. */
+function shown(claim: Claim, target: string) {
   return {
     id: claim.id,
     domain: claim.domain,
     status: claim.status,
-    checkedAt: claim.checkedAt,
+    /** What the last look for its record found, if there was one. */
+    proof: claim.proof,
+    checks: checksOf(claim),
+    provider: describeProvider(claim.provider),
+    pointer: domainPointer(claim.domain, claim.code, target),
+    /** For a domain whose CNAME record can't be seen from outside. */
     record: domainProof(claim.domain, claim.code),
     bare: isBareDomain(claim.domain),
     /** When its site loses it, while its code is gone from DNS. */
@@ -65,14 +80,15 @@ const makeDomains = Effect.gen(function* () {
   const database = yield* Database;
   const applications = yield* Applications;
   const execution = yield* Execution;
-  const { target: pointsTo, missing } = yield* Hostnames;
+  const { target, missing } = yield* Hostnames;
+  const proveClaim = yield* makeProveClaim;
   const { db } = database;
 
   /** One audited step in a project, as a statement to commit. */
   function audit(
     actorId: string,
     project: { id: string; workspaceId: string },
-    operation: `site_domain.${'added' | 'checked' | 'proven' | 'removed'}`,
+    operation: `site_domain.${'added' | 'checked' | 'removed'}`,
   ) {
     return db.insert(auditEvents).values({
       id: crypto.randomUUID(),
@@ -124,9 +140,14 @@ const makeDomains = Effect.gen(function* () {
     return claim;
   });
 
+  /** The host that domains point at, without which there are none. */
+  const requireTarget = Effect.fnUntraced(function* () {
+    return target ?? (yield* Effect.fail(new AccessDeniedError(undefined)));
+  });
+
   /**
-   * The domains of one of the project's sites, oldest first, and the host they
-   * point at. Without one, this Studio can't connect domains.
+   * The domains of one of the project's sites, oldest first, and whether this
+   * Studio can connect any.
    */
   const listDomains = Effect.fnUntraced(function* (
     projectId: string,
@@ -148,11 +169,16 @@ const makeDomains = Effect.gen(function* () {
     );
 
     // Studio only leaves domains out, so the reason is for whoever runs it.
-    if (!pointsTo) {
+    if (!target) {
       execution.logger.domainsUnavailable(missing);
+
+      return { available: false, domains: [] };
     }
 
-    return { pointsTo, domains: claims.map(({ claim }) => shown(claim)) };
+    return {
+      available: true,
+      domains: claims.map(({ claim }) => shown(claim, target)),
+    };
   });
 
   /**
@@ -166,8 +192,9 @@ const makeDomains = Effect.gen(function* () {
   ) {
     const actor = yield* Actor;
     const project = yield* applications.requireApplication(projectId, 'manage');
+    const pointsTo = yield* requireTarget();
     const domain = yield* readDomain(input);
-    const [target] = yield* database.query(() =>
+    const [site] = yield* database.query(() =>
       db
         .select({ id: partTargets.id })
         .from(partTargets)
@@ -182,17 +209,18 @@ const makeDomains = Effect.gen(function* () {
         ),
     );
 
-    if (!target) {
+    if (!site) {
       return yield* Effect.fail(new AccessDeniedError(undefined));
     }
 
-    const current = yield* findClaim(target.id, domain);
+    const current = yield* findClaim(site.id, domain);
 
     if (current) {
-      return shown(current);
+      return shown(current, pointsTo);
     }
 
     const id = crypto.randomUUID();
+    const provider = yield* readDnsProvider(domain);
 
     return yield* database
       .commit(
@@ -201,9 +229,11 @@ const makeDomains = Effect.gen(function* () {
           db.insert(siteDomains).values({
             id,
             applicationId: projectId,
-            targetId: target.id,
+            targetId: site.id,
             domain,
             code: crypto.randomUUID().replaceAll('-', ''),
+            provider: provider ?? null,
+            nextCheckAt: new Date(),
           }),
           audit(actor.id, project, 'site_domain.added'),
         ],
@@ -213,7 +243,7 @@ const makeDomains = Effect.gen(function* () {
         Effect.catch((error) =>
           Effect.gen(function* () {
             // The same domain may have been added to this site meanwhile.
-            const added = yield* findClaim(target.id, domain);
+            const added = yield* findClaim(site.id, domain);
 
             if (added) {
               return added;
@@ -227,7 +257,7 @@ const makeDomains = Effect.gen(function* () {
             );
           }),
         ),
-        Effect.map(shown),
+        Effect.map((claim) => shown(claim, pointsTo)),
       );
   });
 
@@ -258,9 +288,8 @@ const makeDomains = Effect.gen(function* () {
   });
 
   /**
-   * Looks up a claim's record, and gives the domain to its site once it is
-   * there. A site that proved the domain before keeps it while its own code
-   * still stands; otherwise it stops holding the domain in the same write.
+   * Looks for a claim's record now instead of when it is due. The next
+   * scheduled run looks at a proven one, which it also asks Cloudflare about.
    */
   const checkDomain = Effect.fnUntraced(function* (
     projectId: string,
@@ -268,21 +297,17 @@ const makeDomains = Effect.gen(function* () {
   ) {
     const actor = yield* Actor;
     const project = yield* applications.requireApplication(projectId, 'manage');
+    const pointsTo = yield* requireTarget();
     const claim = yield* requireClaim(projectId, id);
-    const app = yield* requireActiveApp(projectId, claim.targetId);
-    const manages = hasProjectPermission(actor.id, projectId, 'manage');
+    yield* requireActiveApp(projectId, claim.targetId);
 
     yield* database
       .commit(
-        sql`${manages} AND (SELECT count(*) FROM audit_events WHERE workspace_id = ${project.workspaceId} AND application_id = ${projectId} AND created_at > ${Date.now() - hour} AND operation = 'site_domain.checked') < ${checksPerHour}`,
+        sql`${hasProjectPermission(actor.id, projectId, 'manage')} AND (SELECT count(*) FROM audit_events WHERE workspace_id = ${project.workspaceId} AND application_id = ${projectId} AND created_at > ${Date.now() - hour} AND operation = 'site_domain.checked') < ${checksPerHour}`,
         [
           db
             .update(siteDomains)
-            .set({
-              checkedAt: new Date(),
-              // A proven one is also looked at by the next scheduled run.
-              ...(claim.status !== 'unproven' && { nextCheckAt: new Date() }),
-            })
+            .set({ checkedAt: new Date(), nextCheckAt: new Date() })
             .where(eq(siteDomains.id, id)),
           audit(actor.id, project, 'site_domain.checked'),
         ],
@@ -295,88 +320,11 @@ const makeDomains = Effect.gen(function* () {
         ),
       );
 
-    const proof = yield* readDomainProof(claim.domain, claim.code);
-
-    if (proof !== 'found' || claim.status !== 'unproven') {
-      return { ...shown(yield* requireClaim(projectId, id)), proof };
+    if (claim.status === 'unproven') {
+      yield* proveClaim(claim);
     }
 
-    const [holder] = yield* database.query(() =>
-      db
-        .select()
-        .from(siteDomains)
-        .where(
-          and(
-            eq(siteDomains.domain, claim.domain),
-            ne(siteDomains.status, 'unproven'),
-            ne(siteDomains.id, id),
-          ),
-        ),
-    );
-
-    if (
-      holder &&
-      (yield* readDomainProof(holder.domain, holder.code)) !== 'missing'
-    ) {
-      return { ...shown(claim), proof: 'held' as const };
-    }
-
-    // Someone else may have proven it since, and then nothing changes here.
-    const taken = yield* database
-      .commit(
-        sql`${manages} AND ${activeAppPart(projectId, app.id)} AND EXISTS (SELECT 1 FROM site_domains WHERE id = ${id} AND status = 'unproven') AND NOT EXISTS (SELECT 1 FROM site_domains WHERE domain = ${claim.domain} AND status <> 'unproven' AND id <> ${holder?.id ?? id})`,
-        [
-          // Its previous project's history says when it lost the domain.
-          db.insert(auditEvents).select(
-            db
-              .select({
-                id: sql<string>`${crypto.randomUUID()}`.as('id'),
-                actorId: sql<string>`${actor.id}`.as('actor_id'),
-                workspaceId: applicationTable.workspaceId,
-                applicationId: applicationTable.id,
-                operation: sql<string>`'site_domain.released'`.as('operation'),
-                executionId: sql<string>`${execution.id}`.as('execution_id'),
-                createdAt: sql<Date>`unixepoch() * 1000`.as('created_at'),
-              })
-              .from(siteDomains)
-              .innerJoin(
-                applicationTable,
-                eq(applicationTable.id, siteDomains.applicationId),
-              )
-              .where(
-                and(
-                  eq(siteDomains.id, holder?.id ?? id),
-                  ne(siteDomains.status, 'unproven'),
-                ),
-              ),
-          ),
-          db
-            .update(siteDomains)
-            .set({ status: 'unproven' })
-            .where(eq(siteDomains.id, holder?.id ?? id)),
-          db
-            .update(siteDomains)
-            .set({
-              status: 'connecting',
-              provenAt: new Date(),
-              nextCheckAt: new Date(),
-            })
-            .where(eq(siteDomains.id, id)),
-          audit(actor.id, project, 'site_domain.proven'),
-        ],
-      )
-      .pipe(
-        Effect.as(false),
-        Effect.catchIf(
-          (error) => error instanceof AccessDeniedError,
-          () => Effect.succeed(true),
-        ),
-      );
-
-    return {
-      ...shown(yield* requireClaim(projectId, id)),
-      proof: taken ? ('held' as const) : proof,
-    };
+    return shown(yield* requireClaim(projectId, id), pointsTo);
   });
 
   const removeDomain = Effect.fnUntraced(function* (

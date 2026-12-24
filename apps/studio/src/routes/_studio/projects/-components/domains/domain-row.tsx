@@ -12,12 +12,10 @@ import { DomainStatus } from './domain-status';
 export function DomainRow({
   partId,
   domain,
-  pointsTo,
   published,
 }: {
   partId: string;
   domain: SiteDomain;
-  pointsTo: string;
   /** A domain shows its site only while the site is published. */
   published: boolean;
 }) {
@@ -31,12 +29,7 @@ export function DomainRow({
         <DomainStatus status={domain.status} published={published} />
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <DomainSetup
-          partId={partId}
-          domain={domain}
-          pointsTo={pointsTo}
-          published={published}
-        />
+        <DomainSetup partId={partId} domain={domain} published={published} />
       </CollapsibleContent>
     </Collapsible>
   );

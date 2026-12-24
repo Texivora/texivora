@@ -45,30 +45,29 @@ test('an owner adds a domain, follows it until it is live, and removes it', asyn
   await add.click();
   await expect(domains.getByText('Not connected')).toBeVisible();
 
-  const text = domains.getByRole('region', { name: 'TXT record' });
-  await expect(text).toContainText('Not checked yet');
-  await expect(text).toContainText(domain.replace('www.', '_texivora.'));
-  await expect(
-    domains.getByRole('region', { name: 'CNAME record' }),
-  ).toContainText('domains.example.test');
-  await text.getByRole('button', { name: 'Copy TXT value' }).click();
-  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
-    /^texivora-verify=[\da-f]{32}$/,
+  // One record, named the way providers ask for it, and nothing to press.
+  const record = domains.getByRole('region', { name: 'CNAME record' });
+  await expect(record.getByText('www', { exact: true })).toBeVisible();
+  await expect(domains.getByRole('region')).toHaveCount(1);
+  await expect(domains.getByRole('status')).toContainText('Looking for');
+  await expect(domains.getByRole('button', { name: 'Check now' })).toHaveCount(
+    0,
   );
-
-  // Nobody has this domain, so its record is not there.
-  await domains.getByRole('button', { name: 'Check now' }).click();
-  await expect(domains.getByRole('status')).toContainText('The TXT record', {
-    timeout: 15000,
-  });
-  await expect(domains.getByText('Not connected')).toBeVisible();
+  await record.getByRole('button', { name: 'Copy CNAME value' }).click();
+  expect(await page.evaluate(() => navigator.clipboard.readText())).toMatch(
+    /^[\da-f]{32}\.domains\.example\.test$/,
+  );
+  await domains.getByRole('button', { name: /isn’t found/ }).click();
+  await expect(
+    domains.getByRole('region', { name: 'TXT record' }),
+  ).toContainText('_texivora');
 
   // The scheduled checks take it from here.
   await browserDomain(domain, 'live');
   await page.reload();
   const row = domains.getByRole('button', { name: domain });
   await expect(row).toContainText('Live');
-  await expect(text).toHaveCount(0);
+  await expect(record).toHaveCount(0);
 
   // Unpublishing keeps the domain, but there is no site to open at it.
   await row.click();
@@ -81,7 +80,10 @@ test('an owner adds a domain, follows it until it is live, and removes it', asyn
   await browserDomain(domain, 'failing', Date.now());
   await page.reload();
   await expect(row).toContainText('Record missing');
-  await expect(domains.getByText(/Put the TXT record back by/)).toBeVisible();
+  await expect(domains.getByText(/Put the record back by/)).toBeVisible();
+  await expect(
+    domains.getByRole('button', { name: 'Check now' }),
+  ).toBeVisible();
 
   await domains.getByRole('button', { name: 'Remove', exact: true }).click();
   await page

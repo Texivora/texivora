@@ -57,10 +57,8 @@ export function SiteDomains({
     );
   }
 
-  const { pointsTo } = domains.data;
-
   // This Studio can't connect domains; the server logs why.
-  if (!pointsTo) {
+  if (!domains.data.available) {
     return null;
   }
 
@@ -73,7 +71,6 @@ export function SiteDomains({
               <DomainRow
                 partId={partId}
                 domain={domain}
-                pointsTo={pointsTo}
                 published={published}
               />
             </li>

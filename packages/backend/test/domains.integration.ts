@@ -36,7 +36,7 @@ const runtime = new Miniflare(
 const binding = await runtime.getD1Database('DB');
 const { db } = createDatabase(binding);
 
-/** The TXT records each resolver has, by name. `null` is a resolver down. */
+/** The records each resolver has, by type and name. `null` is one down. */
 let dns: Record<
   'cloudflare-dns.com' | 'dns.google',
   Record<string, string[]> | null
@@ -45,10 +45,17 @@ let dns: Record<
 /** Whether the resolvers' replies are missing a part. */
 let cutShort = false;
 
-function publish(record: { name: string; value: string }) {
+const recordTypes = { NS: 2, CNAME: 5, TXT: 16 };
+
+function publish(
+  record: { name: string; value: string },
+  type: keyof typeof recordTypes = 'TXT',
+) {
+  const key = `${type} ${record.name}`;
+
   for (const records of Object.values(dns)) {
     if (records) {
-      records[record.name] = [...(records[record.name] ?? []), record.value];
+      records[key] = [...(records[key] ?? []), record.value];
     }
   }
 }
@@ -140,6 +147,7 @@ async function answer(address: string, init: RequestInit) {
 
   const resolver = url.hostname as keyof typeof dns;
   const name = url.searchParams.get('name')!;
+  const type = url.searchParams.get('type') as keyof typeof recordTypes;
   const records = dns[resolver];
 
   if (!records) {
@@ -152,12 +160,17 @@ async function answer(address: string, init: RequestInit) {
 
   const quoted = resolver === 'cloudflare-dns.com';
 
+  const found = records[`${type} ${name}`];
+
   return Response.json({
-    Status: records[name] ? 0 : 3,
-    Answer: records[name]?.map((text) => ({
+    Status: found ? 0 : 3,
+    Answer: found?.map((data) => ({
       name: quoted ? name : `${name}.`,
-      type: 16,
-      data: quoted ? `"${text.slice(0, 5)}" "${text.slice(5)}"` : text,
+      type: recordTypes[type],
+      data:
+        quoted && type === 'TXT'
+          ? `"${data.slice(0, 5)}" "${data.slice(5)}"`
+          : data,
     })),
   });
 }
@@ -277,7 +290,7 @@ it('gives a domain to the site whose own code is in its DNS', async () => {
     proof: 'found',
   });
   expect(await owner.listDomains(project.id, project.id)).toMatchObject({
-    pointsTo: 'domains.example.test',
+    available: true,
     domains: [{ id: claim.id, status: 'connecting', keptUntil: null }],
   });
 });
@@ -336,12 +349,13 @@ it('moves a domain only once the code of the site that has it is gone', async ()
   ).toMatchObject({ status: 'unproven', proof: 'held' });
 
   // One resolver still has the old code, so it is not gone yet.
-  dns['dns.google'] = { [next.record.name]: [next.record.value] };
+  const moved = { [`TXT ${next.record.name}`]: [next.record.value] };
+  dns['dns.google'] = moved;
   expect(
     await second.owner.checkDomain(second.project.id, next.id),
   ).toMatchObject({ status: 'unproven', proof: 'held' });
 
-  dns['cloudflare-dns.com'] = { [next.record.name]: [next.record.value] };
+  dns['cloudflare-dns.com'] = moved;
   expect(
     await second.owner.checkDomain(second.project.id, next.id),
   ).toMatchObject({ status: 'connecting', proof: 'found' });
@@ -349,12 +363,13 @@ it('moves a domain only once the code of the site that has it is gone', async ()
     await first.owner.listDomains(first.project.id, first.project.id),
   ).toMatchObject({ domains: [{ status: 'unproven' }] });
   // Both projects' histories have the move.
-  expect(await domainEvents(first.project.id)).toContain(
-    'site_domain.released',
-  );
-  expect(await domainEvents(second.project.id)).not.toContain(
-    'site_domain.released',
-  );
+  expect(await systemChanges(first.project.id)).toEqual([
+    'site_domain.connecting: code_found',
+    'site_domain.unproven: proven_elsewhere',
+  ]);
+  expect(await systemChanges(second.project.id)).toEqual([
+    'site_domain.connecting: code_found',
+  ]);
 });
 
 it('frees the domains of an archived app and a deleted workspace', async () => {
@@ -596,6 +611,7 @@ it('connects a proven domain once Cloudflare has its certificate', async () => {
   // Looking again changes nothing, so it adds nothing.
   await tend(project.id);
   expect(await systemChanges(project.id)).toEqual([
+    'site_domain.connecting: code_found',
     'site_domain.live: connected',
   ]);
 
@@ -603,6 +619,59 @@ it('connects a proven domain once Cloudflare has its certificate', async () => {
   setHostname(domain, 'moved', 'active');
   await tend(project.id);
   expect(await statusOf(site)).toBe('connecting');
+});
+
+it('connects a domain from its one record, without anyone asking', async () => {
+  const site = await fixture();
+  const { owner, project } = site;
+  const domain = freshDomain();
+  publish({ name: domain.slice(4), value: 'NS01.domaincontrol.com.' }, 'NS');
+  const claim = await owner.addDomain(project.id, project.id, domain);
+
+  expect(claim).toMatchObject({
+    checks: 'often',
+    pointer: { host: 'www', name: domain },
+    provider: { name: 'GoDaddy' },
+  });
+
+  // Another claim's record, or our host alone, proves nothing for this one.
+  publish({ name: domain, value: 'domains.example.test' }, 'CNAME');
+  publish(
+    { name: domain, value: `${'0'.repeat(32)}.domains.example.test` },
+    'CNAME',
+  );
+  await tend(project.id);
+  expect(await owner.listDomains(project.id, project.id)).toMatchObject({
+    domains: [{ status: 'unproven', proof: 'missing', checks: 'often' }],
+  });
+
+  publish(claim.pointer, 'CNAME');
+  await tend(project.id);
+  expect(await statusOf(site)).toBe('connecting');
+  await tend(project.id);
+  setHostname(domain, 'active');
+  await tend(project.id);
+  expect(await statusOf(site)).toBe('live');
+});
+
+it('looks for a record less often over time, and then stops', async () => {
+  const { owner, project } = await fixture();
+  const claim = await owner.addDomain(project.id, project.id, freshDomain());
+  const hour = 60 * 60 * 1000;
+
+  for (const [age, checks] of [
+    [2 * hour, 'sometimes'],
+    [31 * 24 * hour, 'stopped'],
+  ] as const) {
+    await db
+      .update(siteDomains)
+      .set({ createdAt: new Date(Date.now() - age) })
+      .where(eq(siteDomains.id, claim.id));
+    await tend(project.id);
+    expect(await owner.listDomains(project.id, project.id)).toMatchObject({
+      domains: [{ status: 'unproven', checks }],
+    });
+  }
 });
 
 it('connects a domain too long for a certificate of its own', async () => {
@@ -647,6 +716,7 @@ it('keeps a domain for a few days after its code is gone', async () => {
   await tend(project.id);
   expect(hostnamesFor(domain)).toEqual([]);
   expect(await systemChanges(project.id)).toEqual([
+    'site_domain.connecting: code_found',
     'site_domain.live: connected',
     'site_domain.failing: code_missing',
     'site_domain.live: code_restored',

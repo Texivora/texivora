@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { customDomain, domainProof } from '../src/domains';
+import { customDomain, domainPointer, domainProof } from '../src/domains';
 
 describe('custom domains', () => {
   it.each([
@@ -44,8 +44,21 @@ describe('custom domains', () => {
 
   it('asks for the proof on the domain someone registered', () => {
     expect(domainProof('shop.example.co.uk', 'abc')).toEqual({
+      host: '_texivora',
       name: '_texivora.example.co.uk',
       value: 'texivora-verify=abc',
+    });
+  });
+
+  it.each([
+    ['www.example.com', 'www'],
+    ['shop.eu.example.co.uk', 'shop.eu'],
+    ['example.co.uk', '@'],
+  ])('names the record of %s the way a provider asks for it', (name, host) => {
+    expect(domainPointer(name, 'abc', 'domains.example.test')).toEqual({
+      host,
+      name,
+      value: 'abc.domains.example.test',
     });
   });
 });

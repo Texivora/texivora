@@ -351,11 +351,15 @@ export const siteDomains = sqliteTable(
       .notNull()
       .references(() => partTargets.id),
     domain: text().notNull(),
-    // What the domain's TXT record has to hold, for this claim only.
+    // What the domain's DNS has to hold, for this claim only.
     code: text().notNull(),
     status: text({ enum: ['unproven', 'connecting', 'live', 'failing'] })
       .notNull()
       .default('unproven'),
+    /** What the last look for the code found, until it was proven. */
+    proof: text({ enum: ['found', 'missing', 'unknown', 'held'] }),
+    /** Where its DNS is managed, when that is a provider we know. */
+    provider: text(),
     checkedAt: integer('checked_at', { mode: 'timestamp_ms' }),
     // Set while it is proven, and cleared by a trigger when it is let go.
     hostnameId: text('hostname_id'),
