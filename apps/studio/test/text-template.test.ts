@@ -3,6 +3,7 @@ import { describe, expect, it } from 'vite-plus/test';
 import {
   insertValue,
   readProps,
+  retypeTemplate,
   templateSource,
   tidyTemplate,
   unlinkTemplate,
@@ -107,5 +108,59 @@ describe('linked text', () => {
     expect(
       tidyTemplate(readProps('Hi {First Name}, {Other}', props, parts)),
     ).toEqual(['Hi ', shown, ', {Other}']);
+  });
+});
+
+describe('links on words', () => {
+  const link = {
+    words: 'the docs',
+    action: { type: 'openUrl' as const, url: 'https://example.com' },
+  };
+  const parts = ['Read ', link, ' today'];
+
+  it('keeps the text its own words, and goes back to them without a link', () => {
+    const linked = withTemplate(text('Read the docs today'), parts);
+
+    expect(linked).toMatchObject({
+      text: 'Read the docs today',
+      links: { text: parts },
+    });
+    expect(withTemplate(linked, ['Read ', link.words, ' today'])).toEqual(
+      text('Read the docs today'),
+    );
+  });
+
+  it('joins the halves of a link that was split', () => {
+    expect(
+      tidyTemplate([
+        { ...link, words: 'the ' },
+        '',
+        { ...link, words: 'docs' },
+      ]),
+    ).toEqual([link]);
+  });
+
+  it('keeps links while the words around and inside them are retyped', () => {
+    const all = 'Please read the docs today';
+    expect(retypeTemplate(parts, all, all.length, [])).toEqual([
+      'Please read ',
+      link,
+      ' today',
+    ]);
+    expect(retypeTemplate(parts, 'Read the new docs today', 12, [])).toEqual([
+      'Read ',
+      { ...link, words: 'the new docs' },
+      ' today',
+    ]);
+    // Changed on both sides at once.
+    const both = 'Open the docs tomorrow';
+    expect(retypeTemplate(parts, both, both.length, [])).toEqual([
+      'Open ',
+      link,
+      ' tomorrow',
+    ]);
+    // Deleted whole, though `today` and the ends of the link share letters.
+    expect(retypeTemplate(parts, 'Read today', 5, [])).toEqual(['Read today']);
+    expect(retypeTemplate(['news', link], 'news', 4, [])).toEqual(['news']);
   });
 });

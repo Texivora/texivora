@@ -1,6 +1,7 @@
 import { Link, useSearch } from '@tanstack/react-router';
 import {
   isPropLink,
+  isValueLink,
   nodeTemplate,
   type PageNode,
   repeatedVariable,
@@ -300,7 +301,7 @@ export function ElementActionBar({
             </TabsList>
             {worded &&
               !inner &&
-              nodeTemplate(node) &&
+              nodeTemplate(node)?.some(isValueLink) &&
               'links' in node &&
               textProps(node).length === 0 && (
                 <BarButton

@@ -188,6 +188,40 @@ describe('page renderer', () => {
     expect(html).toContain('href="tel:+1 555 0100"');
   });
 
+  it('links words inside a text, and leaves dead links as words', () => {
+    const document = createPageDocument();
+    document.nodes.push({
+      id: 'text',
+      parentId: 'root',
+      type: 'text',
+      variant: 'paragraph',
+      text: 'Read <this> & that',
+      width: { mode: 'hug' },
+      height: { mode: 'hug' },
+      links: {
+        text: [
+          'Read ',
+          {
+            words: '<this>',
+            action: { type: 'openUrl', url: 'https://example.com/?a=1&b="2"' },
+          },
+          ' & ',
+          {
+            words: 'that',
+            action: {
+              type: 'navigate',
+              pageId: '6f9619ff-8b86-4011-b42d-00c04fc964ff',
+            },
+          },
+        ],
+      },
+    });
+
+    expect(renderPage(document).html).toContain(
+      '<p class="text">Read <a class="link" href="https://example.com/?a=1&amp;b=&quot;2&quot;">&lt;this&gt;</a> &amp; that</p>',
+    );
+  });
+
   it('positions free children absolutely and stacks flow children', () => {
     const document = landingPage();
     const card = document.nodes.find((node) => node.id === 'card')!;

@@ -1,8 +1,8 @@
-import { isPropLink, type PageNode } from '@texivora/kernel';
+import { isValueLink, type PageNode } from '@texivora/kernel';
 import { Textarea } from '@texivora/ui/components/textarea';
 import {
   editedTemplate,
-  readProps,
+  retypeTemplate,
   templateSource,
   type WordedNode,
   withTemplate,
@@ -22,9 +22,7 @@ export function TextContent({
 }) {
   const { props } = useComponentProps();
   const template = editedTemplate(node);
-  const linked = template.some(
-    (part) => typeof part !== 'string' && !isPropLink(part),
-  );
+  const linked = template.some(isValueLink);
 
   return (
     <Textarea
@@ -38,7 +36,15 @@ export function TextContent({
         onChange(
           linked
             ? { ...node, text: words }
-            : withTemplate(node, readProps(words, props, template)),
+            : withTemplate(
+                node,
+                retypeTemplate(
+                  template,
+                  words,
+                  event.target.selectionEnd,
+                  props,
+                ),
+              ),
         );
       }}
     />

@@ -1,5 +1,13 @@
 import { z } from 'zod';
-import { isPropLink, type TextTemplate, type ValueLink } from './page-links';
+import {
+  isPropLink,
+  isWordLink,
+  joinedWords,
+  type TextTemplate,
+  textPieces,
+  type ValueLink,
+  type WordLink,
+} from './page-links';
 import {
   type FilledPart,
   filledValues,
@@ -31,19 +39,52 @@ export function linkedText(link: ValueLink, read: ReadLink) {
 }
 
 /**
- * A template's words, when every value in it can be shown. One with a prop
- * cannot: its copy, or the main design being edited, gives the value.
+ * A template's words and links with its values in place, when every value in
+ * it can be shown. One with a prop cannot: its copy, or the main design being
+ * edited, gives the value.
  */
-function templateWords(template: TextTemplate, read: ReadLink) {
-  const words = template.map((part) =>
-    typeof part === 'string'
-      ? part
-      : isPropLink(part)
-        ? undefined
-        : linkedText(part, read),
-  );
+function templatePieces(template: TextTemplate, read: ReadLink) {
+  const pieces: (string | WordLink)[] = [];
 
-  return words.includes(undefined) ? undefined : words.join('');
+  for (const part of template) {
+    if (isPropLink(part)) {
+      return undefined;
+    }
+
+    const shown =
+      typeof part === 'string' || isWordLink(part)
+        ? part
+        : linkedText(part, read);
+
+    if (shown === undefined) {
+      return undefined;
+    }
+
+    pieces.push(shown);
+  }
+
+  return joinedWords(pieces);
+}
+
+/** A worded element with the values of its text in place. */
+function withLinkedText(
+  node: Extract<PageNode, { type: 'text' | 'rectangle' }>,
+  read: ReadLink,
+): PageNode {
+  const pieces = node.links?.text && templatePieces(node.links.text, read);
+
+  if (!pieces) {
+    return node;
+  }
+
+  return {
+    ...node,
+    text: pieces
+      .map((piece) => (typeof piece === 'string' ? piece : piece.words))
+      .join(''),
+    // The links stay in place, for what draws the text.
+    ...(textPieces(pieces) && { links: { ...node.links, text: pieces } }),
+  };
 }
 
 /**
@@ -183,13 +224,8 @@ export function linkedNode(node: PageNode, read: ReadLink): PageNode {
       ...(linkedImage.success && { assetId: linkedImage.data }),
       ...(description !== undefined && { alt: description }),
     };
-  } else if (
-    (shown.type === 'text' || shown.type === 'rectangle') &&
-    shown.links?.text
-  ) {
-    const text = templateWords(shown.links.text, read);
-
-    shown = text === undefined ? shown : { ...shown, text };
+  } else if (shown.type === 'text' || shown.type === 'rectangle') {
+    shown = withLinkedText(shown, read);
   }
 
   const filled = filledValues(node);

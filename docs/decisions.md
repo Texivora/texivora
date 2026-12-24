@@ -1,5 +1,14 @@
 # Decision register
 
+## 2026-12-23 — Words of a text can be links
+
+Select words while editing a text on the canvas and choose **Link**. They lead anywhere an element can: a web address, a page, a section, an email address or a telephone number (page document version 23, renderer version 18).
+
+- **A piece of the text, not a range over it.** A text already holds words, values and props as pieces in order, so a link is one more kind of piece, with its words and its action. Ranges would have to be moved on every edit and whenever a value changes length.
+- **Words only.** A link holds no values or props yet. A whole element can already lead where its data says.
+- **Every action is found in one place.** `nodeActions` and `mapActions` cover an element's own action and those of its words, so publishing, components and copied apps treat both the same. A link to a page that was not copied with its app becomes plain words.
+- **Underlined, in the color of its text.** A look of its own comes with hover designs.
+
 ## 2026-12-23 — Pages name their icons, and releases keep the drawings
 
 An icon element stores its pack and name. Studio draws it from the installed pack, and publishing writes it into the page as SVG.

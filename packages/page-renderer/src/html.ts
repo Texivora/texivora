@@ -5,6 +5,7 @@ import {
   type BaseSizeClass,
   type IconDrawing,
   iconKey,
+  nodeActions,
   nodeText,
   type PageAction,
   type PageDocument,
@@ -17,6 +18,7 @@ import {
   sectionId,
   sizeClasses,
   sizeClassOrder,
+  textPieces,
   treeOrder,
   widens,
 } from '@texivora/kernel';
@@ -62,6 +64,8 @@ const baseCss = [
   '.path a{pointer-events:visiblePainted;cursor:pointer}',
   '.text{margin:0;font:inherit;white-space:pre-wrap;overflow-wrap:break-word}',
   '.label{white-space:pre-wrap}',
+  // Above the action of the element the words are in, which takes the rest.
+  '.link{position:relative;pointer-events:auto;color:inherit;text-decoration:underline}',
   '.action{position:absolute;inset:0;display:block}',
   // Inside an action, only nested actions take clicks, so the deepest one wins.
   '.through{pointer-events:none}',
@@ -198,11 +202,9 @@ export function sectionAnchors(document: PageDocument) {
     }
   }
 
-  for (const node of document.nodes) {
-    const action = node.action;
-
+  for (const action of document.nodes.flatMap(nodeActions)) {
     if (
-      action?.type !== 'scrollTo' ||
+      action.type !== 'scrollTo' ||
       anchors.has(action.nodeId) ||
       !document.nodes.some((item) => item.id === action.nodeId)
     ) {
@@ -384,6 +386,26 @@ export function renderPage(
     return '';
   }
 
+  /** An element's words, those that open something as links. */
+  function words(node: Extract<PageNode, { type: 'text' | 'rectangle' }>) {
+    const pieces = textPieces(node.links?.text) ?? [node.text];
+
+    return pieces
+      .map((piece) => {
+        if (typeof piece === 'string') {
+          return escapeHtml(piece);
+        }
+
+        const href = actionHref(piece.action, anchors, options.pageHref);
+        const text = escapeHtml(piece.words);
+
+        return href
+          ? `<a class="link" href="${escapeHtml(href)}">${text}</a>`
+          : text;
+      })
+      .join('');
+  }
+
   function render(node: PageNode, insideAction: boolean): string {
     const index = indexes.get(node)!;
     const isRoot = node.parentId === null;
@@ -455,12 +477,12 @@ export function renderPage(
         .join('');
 
       parts.push(
-        `<div class="c${index}${link ? ' through' : ''}"${node.layout.scroll ? ' tabindex="0"' : ''}>${node.text ? `<span class="label">${escapeHtml(node.text)}</span>` : ''}${contents}</div>`,
+        `<div class="c${index}${link ? ' through' : ''}"${node.layout.scroll ? ' tabindex="0"' : ''}>${node.text ? `<span class="label">${words(node)}</span>` : ''}${contents}</div>`,
       );
     } else if (node.type === 'text') {
       const tag = node.variant === 'heading' ? 'h2' : 'p';
 
-      parts.push(`<${tag} class="text">${escapeHtml(node.text)}</${tag}>`);
+      parts.push(`<${tag} class="text">${words(node)}</${tag}>`);
     } else if (node.type === 'image') {
       // A linked image without data shows nothing.
       const src = node.assetId && options.imageSrc?.(node.assetId);

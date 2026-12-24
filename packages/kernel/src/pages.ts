@@ -1,5 +1,6 @@
 import { z } from 'zod';
 import { iconRef } from './icons';
+import { nodeId, type PageAction, pageAction, webUrl } from './page-actions';
 import { pageAppearance } from './page-appearance';
 import {
   linkedVariables,
@@ -7,6 +8,7 @@ import {
   textTemplate,
   type ValueLink,
   valueLink,
+  type WordLink,
 } from './page-links';
 import {
   type PageLength,
@@ -19,7 +21,8 @@ import { stateCondition } from './state-condition';
 import { tokenRef } from './tokens';
 import { variableId } from './variables';
 
-const nodeId = z.string().regex(/^[a-zA-Z0-9_-]{1,64}$/);
+export { type PageAction, pageAction };
+
 const sizeLimit = z.number().finite().min(0).max(100000);
 const sizeLimits = { min: sizeLimit.optional(), max: sizeLimit.optional() };
 
@@ -122,60 +125,6 @@ export const pageLayout = z
     clip: z.boolean().optional(),
   })
   .strict();
-
-const emailAddress = z
-  .string()
-  .trim()
-  .max(320)
-  .regex(/^[^\s@<>"]+@[^\s@<>"]+$/, 'Enter an email address.');
-const phoneNumber = z
-  .string()
-  .trim()
-  .regex(/^\+?[0-9][0-9 ()*#.-]{0,39}$/, 'Enter a telephone number.');
-
-/** An https or http address. */
-const webUrl = z
-  .string()
-  .trim()
-  .min(1)
-  .max(2048)
-  .refine((value) => {
-    try {
-      return ['https:', 'http:'].includes(new URL(value).protocol);
-    } catch {
-      return false;
-    }
-  }, 'Use an https or http link.');
-
-/** What clicking an element does, as an intent each target translates. */
-export const pageAction = z.discriminatedUnion('type', [
-  z
-    .object({
-      type: z.literal('navigate'),
-      pageId: z.uuid(),
-      /**
-       * Which item's page, for a page made for each item. Data fills it in
-       * as the page is drawn, from the row the element shows.
-       */
-      item: z.string().min(1).max(64).optional(),
-    })
-    .strict(),
-  z
-    .object({
-      type: z.literal('openUrl'),
-      url: webUrl,
-    })
-    .strict(),
-  z
-    .object({
-      type: z.literal('email'),
-      address: emailAddress,
-      subject: z.string().max(200).optional(),
-    })
-    .strict(),
-  z.object({ type: z.literal('call'), phone: phoneNumber }).strict(),
-  z.object({ type: z.literal('scrollTo'), nodeId }).strict(),
-]);
 
 /**
  * How a combined shape joins its shapes, bottom shape first: union keeps the
@@ -463,10 +412,10 @@ export const pageNode = z.discriminatedUnion('type', [
 export const maximumPageNodes = 100;
 
 /** The page document version Studio saves and releases record. */
-export const pageDocumentVersion = 22;
+export const pageDocumentVersion = 23;
 
 /**
- * A version 22 page document, as Studio saves it. Version 5 added theme
+ * A version 23 page document, as Studio saves it. Version 5 added theme
  * token references, version 6 size-class overrides and hidden elements,
  * version 7 the switch that turns off adapting to other classes, version 8 a
  * container's content width, version 9 images, version 10 links to
@@ -479,7 +428,9 @@ export const pageDocumentVersion = 22;
  * come only from a prop. Version 19 adds
  * pages made for each item of a collection. Version 20 adds how a list's
  * copies share lines, how many show and hiding what overflows. Version 21
- * adds elements that stay in view and version 22 icons. Version 4 to 21 pages read unchanged apart from version 13's lists and those bindings.
+ * adds elements that stay in view, version 22 icons and version 23 links on
+ * words of a text. Version 4 to 22 pages read unchanged apart from version
+ * 13's lists and those bindings.
  */
 export const currentPageDocument = z
   .object({
@@ -724,7 +675,6 @@ export type PageNode = z.infer<typeof pageNode>;
 export type PageSize = z.infer<typeof pageSize>;
 export type PagePosition = z.infer<typeof pagePosition>;
 export type PageLayout = z.infer<typeof pageLayout>;
-export type PageAction = z.infer<typeof pageAction>;
 export type ShapeOperation = z.infer<typeof shapeOperation>;
 export type ImageFit = z.infer<typeof imageFit>;
 export type ImageNode = Extract<PageNode, { type: 'image' }>;
@@ -748,7 +698,7 @@ export type FilledProp = {
   sample?: string;
 };
 
-export type FilledPart = string | ValueLink | FilledProp;
+export type FilledPart = string | ValueLink | WordLink | FilledProp;
 
 /**
  * What filling a copy adds to the elements it is drawn as. It is worked out
@@ -1239,7 +1189,7 @@ function withPropText(node: unknown) {
   };
 }
 
-// Versions 4 to 21 lack only newer optional fields and element types, so
+// Versions 4 to 22 lack only newer optional fields and element types, so
 // apart from version 13's lists and texts bound to props, they need only
 // their version raised.
 const earlierPageDocument = z
@@ -1263,6 +1213,7 @@ const earlierPageDocument = z
       z.literal(19),
       z.literal(20),
       z.literal(21),
+      z.literal(22),
     ]),
     nodes: z.array(z.unknown()),
   })

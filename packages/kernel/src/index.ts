@@ -180,6 +180,7 @@ export {
   linkedText,
   type ReadLink,
 } from './linked-nodes';
+export { mapActions, nodeActions } from './node-actions';
 export type { PageAppearance } from './page-appearance';
 export {
   pageAppearance,
@@ -190,15 +191,20 @@ export {
 } from './page-appearance';
 export {
   isPropLink,
+  isValueLink,
+  isWordLink,
   type PropLink,
   propLink,
   type TextTemplate,
   templateText,
+  textPieces,
   textTemplate,
   type ValueDisplay,
   type ValueLink,
   valueDisplay,
   valueLink,
+  type WordLink,
+  wordLink,
 } from './page-links';
 export {
   type PageRole,
