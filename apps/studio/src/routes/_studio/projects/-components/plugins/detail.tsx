@@ -13,10 +13,10 @@ import {
   type ProjectPlugin,
   removePluginMutationOptions,
 } from '../../-utils/plugins';
-import { PluginIconPack } from './icon-pack';
 import { PluginInstallButton } from './install-button';
 import { PluginInstallState } from './install-state';
 import { PluginRemoveButton } from './remove-button';
+import { PluginPage } from './renderer';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
@@ -25,7 +25,7 @@ export function PluginDetail({ plugin }: { plugin: ProjectPlugin }) {
   const { projectId } = projectRoute.useParams();
   const canDesign = useProjectPermission('design');
   const remove = useMutation(removePluginMutationOptions(projectId));
-  const { name, description, version, iconPack, installation } = plugin;
+  const { name, description, category, version, installation } = plugin;
 
   return (
     <article
@@ -36,9 +36,13 @@ export function PluginDetail({ plugin }: { plugin: ProjectPlugin }) {
         <div className='min-w-0 flex-1 space-y-1'>
           <h2 className='flex items-center gap-2 text-xl font-semibold'>
             {name}
+            <Badge variant='outline'>{category}</Badge>
             {installation && <Badge variant='secondary'>Installed</Badge>}
           </h2>
           <p className='text-sm text-muted-foreground'>{description}</p>
+          <p className='text-xs text-muted-foreground'>
+            Version {installation?.version ?? version}
+          </p>
         </div>
         {canDesign && !installation && <PluginInstallButton plugin={plugin} />}
         {canDesign && installation && (
@@ -72,26 +76,7 @@ export function PluginDetail({ plugin }: { plugin: ProjectPlugin }) {
           <AlertDescription>{remove.error.message}</AlertDescription>
         </Alert>
       )}
-      {iconPack && <PluginIconPack pack={iconPack} />}
-      <dl className='grid grid-cols-[auto_1fr] gap-x-6 gap-y-2 border-t pt-6 text-sm'>
-        <dt className='text-muted-foreground'>Version</dt>
-        <dd>{installation?.version ?? version}</dd>
-        {iconPack && (
-          <>
-            <dt className='text-muted-foreground'>License</dt>
-            <dd>
-              <a
-                href={iconPack.license.url}
-                target='_blank'
-                rel='noreferrer'
-                className='underline underline-offset-2'
-              >
-                {iconPack.license.name}
-              </a>
-            </dd>
-          </>
-        )}
-      </dl>
+      <PluginPage plugin={plugin} />
     </article>
   );
 }

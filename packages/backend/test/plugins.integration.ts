@@ -11,8 +11,9 @@ import {
   pluginInstalls,
   user,
 } from '@texivora/database/schema';
-import { readIconPack } from '@texivora/icons';
+import { iconSubset, readIconPack } from '@texivora/icons';
 import { createPageDocument, releaseKey } from '@texivora/kernel';
+import { describePlugin, type Plugin } from '@texivora/plugin-sdk';
 import { eq } from 'drizzle-orm';
 import { strFromU8, unzipSync } from 'fflate';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
@@ -50,10 +51,25 @@ function licenseText(name: string) {
   );
 }
 
+/** The icons a plugin's page shows, as Studio's build takes them out. */
+function previewOf(
+  plugin: Plugin<'assets'>,
+  pack: Parameters<typeof iconSubset>[0],
+) {
+  return iconSubset(
+    pack,
+    describePlugin(plugin).sections.flatMap((section) =>
+      section.type === 'gallery' ? section.items.map(({ icon }) => icon) : [],
+    ),
+  );
+}
+
 const files: Record<string, unknown> = {
   [lines!.file]: lucide,
   [lines!.licenseFile]: await licenseText('lucide'),
+  [lines!.previewFile]: previewOf(lines!.plugin, lucide),
   [logos!.file]: brands,
+  [logos!.previewFile]: previewOf(logos!.plugin, brands),
   [logos!.licenseFile]: await licenseText('simple-icons'),
 };
 
@@ -122,14 +138,30 @@ async function install(
   return installation!;
 }
 
-it('shows samples that are in the packs', () => {
-  for (const { file, samples } of catalog) {
-    const { icons } = readIconPack(files[file]);
+it('lists what plugins say about themselves, with the icons they show', async () => {
+  const { ownerId, owner, project } = await fixture();
+  const [plugin] = await owner.listPlugins(project.id);
+  const { house } = readIconPack(lucide).icons;
 
-    for (const { name, ...icon } of samples) {
-      expect(icons[name]).toEqual(icon);
-    }
-  }
+  expect(plugin).toMatchObject({
+    name: 'Lucide',
+    category: 'Icons',
+    preview: { type: 'gallery' },
+    drawings: { house },
+  });
+  // Studio serves the license that has to come with them.
+  expect(plugin!.sections.at(-1)).toMatchObject({
+    items: [{ label: 'License', url: lines!.licenseFile }],
+  });
+
+  // Markup that does more than draw never reaches a browser.
+  const unsafe = createPlugins(db, ownerId, bucket, {
+    ...files,
+    [lines!.previewFile]: { icons: { house: { body: '<script/>' } } },
+  });
+  const [listed] = await unsafe.listPlugins(project.id);
+  expect(listed!.name).toBe('Lucide');
+  expect(listed!.drawings).toEqual({});
 });
 
 it('installs a pinned version once and removes it', async () => {

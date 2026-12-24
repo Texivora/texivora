@@ -3,6 +3,30 @@ import { definePlugin } from '@texivora/plugin-sdk';
 export const simpleIcons = definePlugin({
   type: 'assets',
   name: 'Simple Icons',
+  about: {
+    description: 'Logos of companies, apps and social networks.',
+    category: 'Icons',
+    sections: [
+      {
+        type: 'gallery',
+        title: 'Some of its icons',
+        items: [
+          { icon: 'github', label: 'GitHub' },
+          { icon: 'instagram', label: 'Instagram' },
+          { icon: 'youtube', label: 'YouTube' },
+          { icon: 'facebook', label: 'Facebook' },
+          { icon: 'tiktok', label: 'TikTok' },
+          { icon: 'x', label: 'X' },
+          { icon: 'whatsapp', label: 'WhatsApp' },
+          { icon: 'discord', label: 'Discord' },
+        ],
+      },
+      {
+        type: 'text',
+        text: 'Once installed, find them with the Icon tool in the page editor.',
+      },
+    ],
+  },
   icons: {
     file: '@iconify-json/simple-icons/icons.json',
     license: {

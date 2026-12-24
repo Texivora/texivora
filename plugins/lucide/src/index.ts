@@ -3,6 +3,30 @@ import { definePlugin } from '@texivora/plugin-sdk';
 export const lucide = definePlugin({
   type: 'assets',
   name: 'Lucide',
+  about: {
+    description: 'Line icons for buttons, menus and headings.',
+    category: 'Icons',
+    sections: [
+      {
+        type: 'gallery',
+        title: 'Some of its icons',
+        items: [
+          { icon: 'house' },
+          { icon: 'search' },
+          { icon: 'heart' },
+          { icon: 'calendar' },
+          { icon: 'mail' },
+          { icon: 'map-pin' },
+          { icon: 'star' },
+          { icon: 'shopping-cart' },
+        ],
+      },
+      {
+        type: 'text',
+        text: 'Once installed, find them with the Icon tool in the page editor.',
+      },
+    ],
+  },
   icons: {
     file: '@iconify-json/lucide/icons.json',
     license: {
