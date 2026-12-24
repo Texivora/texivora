@@ -1,5 +1,16 @@
 # Decision register
 
+## 2026-12-23 — Pages name their icons, and releases keep the drawings
+
+An icon element stores its pack and name. Studio draws it from the installed pack, and publishing writes it into the page as SVG.
+
+- **The page has no drawing of its own.** Markup in a saved page would have to be checked on every save; a name only has to be looked up in a pack that was checked when it was installed.
+- **A release keeps the icons it shows,** so it keeps working after a pack is removed or upgraded.
+- **Icons are inline, not a font or a sprite.** A page loads only what it shows, and an icon takes the element's color.
+- **Publishing refuses an icon it cannot find** and names the pages, as it does for images. Refusing to remove a pack that pages use follows.
+- **A site carries the licenses of its icons,** in one text file. Lucide's asks for its notice with every copy, and a published page is one.
+- **Without a label an icon is decoration.** A linked icon's label names the link.
+
 ## 2026-12-23 — Icon packs are installed per project and pinned by their contents
 
 A project can install Lucide and Simple Icons from a Plugins screen. The packs are plugins that only contain data, declared through the plugin SDK like anyone else's would be.

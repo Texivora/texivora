@@ -3,6 +3,7 @@ import {
   type CollectionField,
   type Component,
   emptyLayout,
+  type IconRef,
   isShape,
   type PageDocument,
   type PageLayout,
@@ -500,7 +501,12 @@ export function stretchChildren(
         };
       }
 
-      if (item.parentId !== id || item.position || item.type === 'circle') {
+      if (
+        item.parentId !== id ||
+        item.position ||
+        item.type === 'circle' ||
+        item.type === 'icon'
+      ) {
         return item;
       }
 
@@ -605,8 +611,11 @@ export function placeInFree(
   );
 }
 
-/** The elements the canvas tools draw. Images come from the library instead. */
-export type DrawnType = Exclude<PageNode['type'], 'image' | 'component'>;
+/** The elements the canvas tools draw. The others are picked from a list. */
+export type DrawnType = Exclude<
+  PageNode['type'],
+  'image' | 'icon' | 'component'
+>;
 
 /** What the canvas does with the pointer: select, or draw an element. */
 export type CanvasTool = 'select' | DrawnType;
@@ -624,8 +633,8 @@ const imageLimit = 480;
 
 /**
  * The sizes a new element takes in a stack: it fits across the stack, takes
- * its drawn length along it, and text hugs its content. Circles and images
- * keep their drawn size.
+ * its drawn length along it, and text hugs its content. Circles, images
+ * and icons keep their drawn size.
  */
 function stackSizes(
   type: PageNode['type'],
@@ -637,7 +646,12 @@ function stackSizes(
     value: Math.max(0.01, value),
   });
 
-  if (type === 'circle' || type === 'image' || type === 'component') {
+  if (
+    type === 'circle' ||
+    type === 'image' ||
+    type === 'icon' ||
+    type === 'component'
+  ) {
     return { width: fixed(box.width), height: fixed(box.height) };
   }
 
@@ -807,6 +821,34 @@ export function addImage(
   };
 
   return insertElement(document, created, { ...point, ...size }, index);
+}
+
+/** How wide and tall a new icon starts. */
+const iconSize = 48;
+
+/** Places an icon at a point of its parent. In a stack it flows instead. */
+export function addIcon(
+  document: PageDocument,
+  parentId: string,
+  icon: IconRef,
+  point: { x: number; y: number },
+) {
+  const size = { mode: 'fixed' as const, value: iconSize };
+  const created: PageNode = {
+    id: crypto.randomUUID(),
+    parentId,
+    type: 'icon',
+    icon,
+    label: '',
+    width: size,
+    height: size,
+  };
+
+  return insertElement(document, created, {
+    ...point,
+    width: iconSize,
+    height: iconSize,
+  });
 }
 
 /** Fields a new list's first item shows as words, at most two. */

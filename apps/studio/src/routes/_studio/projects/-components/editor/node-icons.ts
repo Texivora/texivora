@@ -5,6 +5,7 @@ import {
   Group,
   ImageIcon,
   type LucideIcon,
+  Smile,
   Square,
   SquaresExclude,
   SquaresIntersect,
@@ -33,6 +34,10 @@ export function nodeIcon(node: PageNode) {
 
   if (node.type === 'image') {
     return ImageIcon;
+  }
+
+  if (node.type === 'icon') {
+    return Smile;
   }
 
   if (node.type === 'component') {

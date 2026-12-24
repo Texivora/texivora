@@ -3,6 +3,9 @@ import {
   adaptTheme,
   applyStateOverrides,
   type BaseSizeClass,
+  type IconDrawing,
+  iconKey,
+  nodeText,
   type PageAction,
   type PageDocument,
   type PageNode,
@@ -53,6 +56,7 @@ const baseCss = [
   '.circle{border-radius:9999px}',
   // Images keep inside the element's rounded corners.
   '.image{overflow:hidden}',
+  '.icon{display:block;width:100%;height:100%}',
   '.path{position:absolute;inset:0;width:100%;height:100%;overflow:visible;pointer-events:none}',
   // A linked combined shape takes clicks on its outline only.
   '.path a{pointer-events:visiblePainted;cursor:pointer}',
@@ -261,6 +265,19 @@ function stated(
   };
 }
 
+/** The class an element's box takes its base look from, if it draws one. */
+function boxClass(node: PageNode) {
+  if (node.parentId === null) {
+    return 'page';
+  }
+
+  const bare =
+    ['text', 'image', 'icon'].includes(node.type) ||
+    (node.type === 'rectangle' && node.operation !== undefined);
+
+  return bare ? undefined : 'shape';
+}
+
 /**
  * Renders a page document to static markup and a stylesheet. Output is
  * deterministic for a given document, so a release can be rebuilt and
@@ -287,6 +304,8 @@ export function renderPage(
      * box and shows nothing.
      */
     imageSrc?: (assetId: string) => string | undefined;
+    /** What each icon draws, by its `iconKey`. One without shows nothing. */
+    icons?: ReadonlyMap<string, IconDrawing> | undefined;
     /**
      * The state each element is in, for a page drawn with its data. Without
      * them every element shows its Ready design.
@@ -375,11 +394,7 @@ export function renderPage(
     const combined = node.type === 'rectangle' && node.operation;
     const classes = [
       `e${index}`,
-      isRoot
-        ? 'page'
-        : node.type === 'text' || node.type === 'image' || combined
-          ? undefined
-          : 'shape',
+      boxClass(node),
       node.type === 'circle' ? 'circle' : undefined,
       node.type === 'image' ? 'image' : undefined,
       insideAction ? (link ? 'target' : 'through') : undefined,
@@ -407,13 +422,9 @@ export function renderPage(
     });
 
     // Each item's link is named by the item, not by the card they share.
-    const label =
-      (node.action?.type === 'navigate' &&
-        node.action.item &&
-        firstText(node)) ||
-      (node.name ??
-        ((node.type === 'image' ? node.alt : 'text' in node ? node.text : '') ||
-          'Open link'));
+    const itemText =
+      node.action?.type === 'navigate' && node.action.item && firstText(node);
+    const label = itemText || (node.name ?? (nodeText(node) || 'Open link'));
 
     // A combined shape links from its outline instead, inside its SVG.
     if (link && !combined) {
@@ -460,6 +471,21 @@ export function renderPage(
         );
         parts.push(
           `<img class="i${index}" src="${escapeHtml(src)}" alt="${escapeHtml(node.alt)}" loading="lazy" decoding="async">`,
+        );
+      }
+    } else if (node.type === 'icon') {
+      const drawing = options.icons?.get(iconKey(node.icon));
+
+      if (drawing) {
+        // A link says what the icon means already.
+        const described =
+          node.label && !link
+            ? `role="img" aria-label="${escapeHtml(node.label)}"`
+            : 'aria-hidden="true"';
+
+        // Its markup was checked when the pack was installed.
+        parts.push(
+          `<svg class="icon" viewBox="0 0 ${drawing.width} ${drawing.height}" ${described}>${drawing.body}</svg>`,
         );
       }
     }

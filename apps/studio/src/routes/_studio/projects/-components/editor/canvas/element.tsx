@@ -6,6 +6,7 @@ import {
   type LoaderIcon,
   nodeLoader,
   nodeTemplate,
+  nodeText,
   nodeVariables,
   type PageDocument,
   type PageNode,
@@ -46,6 +47,7 @@ import {
 import { useElementDrag } from './drag';
 import type { CanvasDraft } from './gestures';
 import { ResizeHandles } from './handles';
+import { CanvasIcon } from './icon';
 import { CanvasImage } from './image';
 import { LinkedWords } from './linked-words';
 import { loaderIcons } from './loader-icons';
@@ -323,6 +325,9 @@ function CanvasShape({
       editingId: null,
     };
 
+  const bare =
+    combined || part || ['text', 'image', 'icon'].includes(node.type);
+
   // Parts of a closed combined shape are not there to select.
   const hiddenPart = part && !entered && !selected;
 
@@ -382,14 +387,7 @@ function CanvasShape({
       }}
       className={cn(
         'box-border',
-        isRoot
-          ? fills
-            ? // What published pages start from, whatever Studio's theme is.
-              'bg-white font-[ui-sans-serif,system-ui,sans-serif] text-base leading-[normal] text-slate-900'
-            : 'bg-background shadow-sm'
-          : node.type === 'text' || node.type === 'image' || combined || part
-            ? 'bg-transparent'
-            : 'bg-slate-200',
+        background(isRoot, !!fills, bare),
         node.type === 'circle' && 'rounded-full',
         !preview && (tool === 'select' ? 'cursor-move' : 'cursor-crosshair'),
         !preview && 'outline outline-1 outline-border',
@@ -443,10 +441,7 @@ function CanvasShape({
                 );
               }
             }}
-            aria-label={
-              node.name ??
-              ((node.type === 'image' ? node.alt : text) || 'Open link')
-            }
+            aria-label={node.name ?? (nodeText(shown) || 'Open link')}
           />
         ) : (
           <Button
@@ -601,6 +596,7 @@ function CanvasShape({
           </p>
         ))
       )}
+      {node.type === 'icon' && <CanvasIcon node={node} />}
       {indicator && <LoadingIndicator icon={indicator} />}
       {missing && (
         <div
@@ -634,6 +630,20 @@ function CanvasShape({
         )}
     </div>
   );
+}
+
+/** The background an element has until it is given a fill. */
+function background(isRoot: boolean, fillsWindow: boolean, bare: boolean) {
+  if (isRoot && fillsWindow) {
+    // What published pages start from, whatever Studio's theme is.
+    return 'bg-white font-[ui-sans-serif,system-ui,sans-serif] text-base leading-[normal] text-slate-900';
+  }
+
+  if (isRoot) {
+    return 'bg-background shadow-sm';
+  }
+
+  return bare ? 'bg-transparent' : 'bg-slate-200';
 }
 
 /** A line of text that has not loaded yet, kept for its size when hidden. */

@@ -9,6 +9,7 @@ import { Actor } from './actor';
 import { Applications } from './applications';
 import { Database } from './database';
 import { Execution } from './execution';
+import { packKey } from './icons';
 import { hasProjectPermission } from './ownership';
 import { PluginFiles } from './plugin-files';
 import { Storage } from './storage';
@@ -55,33 +56,35 @@ const makePlugins = Effect.gen(function* () {
   });
 
   /**
-   * Checks a pack's icons and keeps them under the fingerprint of what was
+   * Checks a pack's icons and keeps them and their license under the fingerprint of what was
    * checked, so an installed version stays the same whatever the catalog
    * offers later. Projects with the same version share the files.
    */
   const keepIcons = Effect.fnUntraced(function* (entry: CatalogEntry) {
-    const input = yield* files.read(entry.file);
+    const [input, license] = yield* Effect.all(
+      [files.read(entry.file), files.read(entry.licenseFile)],
+      { concurrency: 2 },
+    );
     const pack = yield* Effect.try({
-      try: () => readIconPack(input),
+      try: () => readIconPack(JSON.parse(input)),
       catch: (cause) => new StorageError(undefined, { cause }),
     });
     const encoder = new TextEncoder();
     const digest = yield* Effect.promise(() =>
-      fingerprint(encoder.encode(JSON.stringify(pack))),
+      fingerprint(encoder.encode(JSON.stringify({ ...pack, license }))),
     );
-    const folder = `plugins/${digest}`;
     const icons = Object.entries(pack.icons);
 
     function put(name: string, content: unknown) {
       return storage.put(
-        `${folder}/${name}.json`,
+        packKey(digest, name),
         encoder.encode(JSON.stringify(content)),
         'application/json',
       );
     }
 
     // The index is written last, so having it means having every icon.
-    if (!(yield* storage.exists(`${folder}/index.json`))) {
+    if (!(yield* storage.exists(packKey(digest, 'index')))) {
       yield* Effect.forEach(
         Array.from(
           { length: Math.ceil(icons.length / iconsPerFile) },
@@ -100,6 +103,7 @@ const makePlugins = Effect.gen(function* () {
         iconsPerFile,
         names: icons.map(([name]) => name),
         aliases: pack.aliases,
+        license,
       });
     }
 

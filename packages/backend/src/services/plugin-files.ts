@@ -4,7 +4,7 @@ import { StorageError } from '../errors';
 /** Reads the files Studio serves for the plugins in its catalog. */
 export class PluginFiles extends Context.Service<
   PluginFiles,
-  { read: (path: string) => Effect.Effect<unknown, StorageError> }
+  { read: (path: string) => Effect.Effect<string, StorageError> }
 >()('@texivora/backend/PluginFiles') {
   static layer(assets: Pick<Fetcher, 'fetch'> | undefined) {
     return Layer.succeed(PluginFiles, {
@@ -18,7 +18,7 @@ export class PluginFiles extends Context.Service<
               throw new Error(`No plugin file at ${path}`);
             }
 
-            return response.json();
+            return response.text();
           },
           catch: (cause) => new StorageError(undefined, { cause }),
         }),

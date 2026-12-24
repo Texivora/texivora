@@ -5,20 +5,11 @@ import {
   PopoverTitle,
   PopoverTrigger,
 } from '@texivora/ui/components/popover';
-import {
-  ArrowDown,
-  ArrowUp,
-  Circle,
-  ImageIcon,
-  MousePointer2,
-  PanelRight,
-  Square,
-  Trash2,
-  Type,
-} from 'lucide-react';
+import { ArrowDown, ArrowUp, PanelRight, Trash2 } from 'lucide-react';
 import type { ComponentProps } from 'react';
 import type { SelectionAction } from './canvas/menu';
 import { ElementInspector } from './inspector';
+import { nodeIcon } from './node-icons';
 import { SelectionInspector } from './selection';
 
 export function InspectorWidget({
@@ -38,16 +29,7 @@ export function InspectorWidget({
   onOpenChange: (open: boolean) => void;
   onExpand: () => void;
 }) {
-  const Icon =
-    props.node.type === 'rectangle'
-      ? Square
-      : props.node.type === 'circle'
-        ? Circle
-        : props.node.type === 'text'
-          ? Type
-          : props.node.type === 'image'
-            ? ImageIcon
-            : MousePointer2;
+  const Icon = nodeIcon(props.node);
 
   return (
     <aside

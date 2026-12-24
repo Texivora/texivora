@@ -55,6 +55,7 @@ import { AlignmentBar } from './alignment';
 import { AppearanceInspector } from './appearance';
 import type { SelectionAction } from './canvas/menu';
 import { ListSection } from './collections/list-section';
+import { IconInspector } from './icon-inspector';
 import { ImageInspector } from './image-inspector';
 import {
   InspectorRow,
@@ -101,8 +102,7 @@ const verticalPins: [PagePosition['vertical'], string][] = [
 
 /**
  * The sizing modes that mean something for an element: fill only for
- * children flowing in a stack, and hug only for text and rectangles, which
- * have content to fit.
+ * children flowing in a stack, and hug only for elements with content to fit.
  */
 function sizeModes(node: PageNode, page: PageDocument): PageSize['mode'][] {
   const parent = page.nodes.find((item) => item.id === node.parentId);
@@ -115,7 +115,9 @@ function sizeModes(node: PageNode, page: PageDocument): PageSize['mode'][] {
     'fixed',
     'relative',
     ...(flowing ? (['fill'] as const) : []),
-    ...(node.type !== 'circle' ? (['hug'] as const) : []),
+    ...(node.type !== 'circle' && node.type !== 'icon'
+      ? (['hug'] as const)
+      : []),
   ];
 }
 
@@ -685,6 +687,13 @@ export function ElementInspector({
           )}
           {node.type === 'image' && (
             <ImageInspector
+              node={node}
+              disabled={disabled}
+              onChange={onChange}
+            />
+          )}
+          {node.type === 'icon' && (
+            <IconInspector
               node={node}
               disabled={disabled}
               onChange={onChange}

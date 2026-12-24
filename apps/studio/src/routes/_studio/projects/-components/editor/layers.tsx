@@ -9,7 +9,8 @@ import { cn } from '@texivora/ui/lib/utils';
 import { ChevronDown, ChevronRight, EyeOff, Layers } from 'lucide-react';
 import { useState } from 'react';
 import { useDrag, useDrop } from 'react-dnd';
-import { canCombine, shapeLabels } from '../../-utils/shapes';
+import { layerLabel } from '../../-utils/layer-label';
+import { canCombine } from '../../-utils/shapes';
 import { CanvasMenu, type SelectionAction } from './canvas/menu';
 import { nodeIcon } from './node-icons';
 
@@ -63,17 +64,7 @@ function LayerRow({
     .filter((item) => item.parentId === node.id)
     .toReversed();
   const Icon = nodeIcon(node);
-  const label =
-    node.name ??
-    (node.type === 'rectangle' && node.operation
-      ? shapeLabels[node.operation]
-      : node.type === 'rectangle' && node.isGroup
-        ? 'Group'
-        : node.type === 'text'
-          ? node.text.slice(0, 30) || 'Text'
-          : node.type === 'image'
-            ? node.alt.slice(0, 30) || 'Image'
-            : node.type);
+  const label = node.name ?? layerLabel(node);
   const [{ dragging }, drag] = useDrag(
     () => ({
       type: layerType,

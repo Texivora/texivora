@@ -9,8 +9,8 @@ import {
 } from '@texivora/ui/components/card';
 import { useProjectPermission } from '../../-hooks/project-access';
 import type { ProjectPlugin } from '../../-utils/plugins';
+import { PackIcon } from '../icons/drawing';
 import { PluginInstallButton } from './install-button';
-import { PackIcon } from './pack-icon';
 
 export function PluginCard({ plugin }: { plugin: ProjectPlugin }) {
   const canDesign = useProjectPermission('design');

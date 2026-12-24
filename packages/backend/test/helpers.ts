@@ -10,6 +10,7 @@ import { Collections } from '../src/services/collections';
 import { Components } from '../src/services/components';
 import { Database } from '../src/services/database';
 import { Execution } from '../src/services/execution';
+import { Icons } from '../src/services/icons';
 import { Notes } from '../src/services/notes';
 import { Pages } from '../src/services/pages';
 import { PluginFiles } from '../src/services/plugin-files';
@@ -62,7 +63,9 @@ function servicesFor(
       fetch: async (input) => {
         const file = pluginFiles[new URL(String(input)).pathname];
 
-        return file ? Response.json(file) : new Response(null, { status: 404 });
+        return file
+          ? new Response(typeof file === 'string' ? file : JSON.stringify(file))
+          : new Response(null, { status: 404 });
       },
     } as Pick<Fetcher, 'fetch'>),
     Layer.succeed(Execution, {
@@ -83,6 +86,7 @@ function servicesFor(
     Plugins.layer,
   ).pipe(
     // Publishing and item changes render sites with their live data.
+    Layer.provideMerge(Icons.layer),
     Layer.provideMerge(SiteData.layer),
     Layer.provideMerge(SitePages.layer),
     Layer.provideMerge(PublishedQueries.layer),
@@ -296,6 +300,21 @@ export function createCollections(
     db,
     { id: actorId },
     executionId,
+  );
+}
+
+export function createIcons(
+  db: DatabaseClient,
+  actorId: string,
+  images: R2Bucket,
+) {
+  return promised(
+    Icons.use(Effect.succeed),
+    db,
+    { id: actorId },
+    crypto.randomUUID(),
+    undefined,
+    images,
   );
 }
 

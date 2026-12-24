@@ -26,6 +26,16 @@ export const coverage = {
     'apps/studio/src/routes/_studio/projects/-utils/item-pages.ts',
   ],
   'page-images.spec.ts': [canvasContentDrop],
+  'page-icons.spec.ts': [
+    'packages/icons/**',
+    'packages/backend/src/services/icons.ts',
+    'apps/studio/src/routes/_studio/projects/-components/icons/**',
+    'apps/studio/src/routes/_studio/projects/-components/editor/icon-inspector.tsx',
+    'apps/studio/src/routes/_studio/projects/-components/editor/canvas/icon.tsx',
+    'apps/studio/src/routes/_studio/projects/-hooks/icon-drawing.ts',
+    'apps/studio/src/routes/_studio/projects/-utils/icons.ts',
+    'apps/studio/src/routes/_studio/projects/-utils/icon-names.ts',
+  ],
   'components.spec.ts': componentPropEditor,
   'plugins.spec.ts': [
     'plugins/lucide/**',

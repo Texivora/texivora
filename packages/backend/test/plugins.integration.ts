@@ -11,11 +11,20 @@ import {
   user,
 } from '@texivora/database/schema';
 import { readIconPack } from '@texivora/icons';
+import { createPageDocument, releaseKey } from '@texivora/kernel';
 import { eq } from 'drizzle-orm';
+import { strFromU8, unzipSync } from 'fflate';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
 import { catalog } from '../src/plugins/catalog';
-import { createManagement, createPlugins, createProjects } from './helpers';
+import {
+  createIcons,
+  createManagement,
+  createPages,
+  createPlugins,
+  createProjects,
+  createSites,
+} from './helpers';
 
 const runtime = new Miniflare(
   convertV4MiniflareOptions({
@@ -23,16 +32,27 @@ const runtime = new Miniflare(
     script: 'export default { fetch() { return new Response("test"); } }',
     compatibilityDate: '2026-11-30',
     d1Databases: ['DB'],
-    r2Buckets: ['IMAGES'],
+    r2Buckets: ['IMAGES', 'SITES'],
   }),
 );
 const binding = await runtime.getD1Database('DB');
 const bucket = (await runtime.getR2Bucket('IMAGES')) as unknown as R2Bucket;
+const sites = (await runtime.getR2Bucket('SITES')) as unknown as R2Bucket;
 const { db } = createDatabase(binding);
 const [lines, logos] = catalog;
+
+function licenseText(name: string) {
+  return readFile(
+    new URL(`../../../plugins/${name}/LICENSE`, import.meta.url),
+    'utf8',
+  );
+}
+
 const files: Record<string, unknown> = {
   [lines!.file]: lucide,
+  [lines!.licenseFile]: await licenseText('lucide'),
   [logos!.file]: brands,
+  [logos!.licenseFile]: await licenseText('simple-icons'),
 };
 
 beforeAll(async () => {
@@ -192,6 +212,7 @@ it('leaves plugins from outside the catalog alone', async () => {
 it('installs nothing when a pack does not pass its check', async () => {
   const { ownerId, project, owner } = await fixture();
   const unsafe = createPlugins(db, ownerId, bucket, {
+    ...files,
     [lines!.file]: { icons: { bad: { body: '<script/>' } } },
   });
 
@@ -199,4 +220,83 @@ it('installs nothing when a pack does not pass its check', async () => {
   expect(
     (await owner.listPlugins(project.id)).some((item) => item.installation),
   ).toBe(false);
+});
+
+it('reads only the icons of packs the project has', async () => {
+  const { ownerId, owner, project } = await fixture();
+  const other = await fixture();
+  const icons = createIcons(db, ownerId, bucket);
+  expect(await icons.listIcons(project.id)).toEqual([]);
+
+  const installed = await owner.installPlugin(project.id, lines!.id);
+  const [pack] = await icons.listIcons(project.id);
+  const at = pack!.names.indexOf('house');
+  const file = {
+    pack: pack!.id,
+    digest: pack!.digest,
+    file: Math.floor(at / pack!.iconsPerFile),
+  };
+  expect((await icons.readIcons(project.id, file))?.house).toEqual(
+    readIconPack(lucide).icons.house,
+  );
+  await expect(icons.listIcons(other.project.id)).rejects.toMatchObject({
+    code: 'access_denied',
+  });
+
+  // The files stay for other projects, but not for this one.
+  await owner.removePlugin(project.id, installed.id);
+  expect(await icons.readIcons(project.id, file)).toBeNull();
+});
+
+it('publishes the icons a page shows, and refuses ones without a pack', async () => {
+  const { ownerId, owner, project } = await fixture();
+  const site = createSites(db, ownerId, sites, crypto.randomUUID(), bucket);
+  const document = createPageDocument();
+  const size = { mode: 'fixed' as const, value: 24 };
+  document.nodes.push({
+    id: 'icon',
+    parentId: 'root',
+    type: 'icon',
+    icon: { pack: lines!.id, name: 'house' },
+    label: 'Home',
+    width: size,
+    height: size,
+  });
+  await createPages(db, ownerId).savePage(
+    project.id,
+    project.id,
+    project.id,
+    1,
+    { name: 'Home', document },
+  );
+  const publish = () =>
+    site.publish(project.id, project.id, {
+      siteSlug: `icons-${project.id.slice(0, 8)}`,
+    });
+
+  await expect(publish()).rejects.toMatchObject({ code: 'icon_missing' });
+
+  await owner.installPlugin(project.id, lines!.id);
+  const { release } = await publish();
+  const html = await (await sites.get(
+    releaseKey(project.id, release.id, 'index.html'),
+  ))!.text();
+  const { house } = readIconPack(lucide).icons;
+  expect(html).toContain(
+    `<svg class="icon" viewBox="0 0 24 24" role="img" aria-label="Home">${house!.body}</svg>`,
+  );
+  // The licenses of the packs it uses, and no others, come with it.
+  expect(html).toContain(
+    '<link rel="license" href="/_site/icon-licenses.txt">',
+  );
+  const { bytes } = await site.exportRelease(
+    project.id,
+    project.id,
+    release.id,
+  );
+  const exported = unzipSync(bytes);
+  const licenses = strFromU8(exported['_site/icon-licenses.txt']!);
+  expect(licenses).toContain('Cole Bemis');
+  expect(licenses).not.toContain('Simple Icons');
+  expect(strFromU8(exported['README.md']!)).toContain('icon-licenses.txt');
 });

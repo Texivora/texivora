@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { iconRef } from './icons';
 import { pageAppearance } from './page-appearance';
 import {
   linkedVariables,
@@ -434,6 +435,16 @@ export const pageNode = z.discriminatedUnion('type', [
   z
     .object({
       ...base,
+      /** An icon of a pack installed in the project, in its text color. */
+      type: z.literal('icon'),
+      icon: iconRef,
+      /** Describes the icon for people who cannot see it; empty if decorative. */
+      label: z.string().trim().max(200),
+    })
+    .strict(),
+  z
+    .object({
+      ...base,
       /**
        * A copy of a component: the component's main design with this
        * copy's prop values, at this copy's size and place.
@@ -452,10 +463,10 @@ export const pageNode = z.discriminatedUnion('type', [
 export const maximumPageNodes = 100;
 
 /** The page document version Studio saves and releases record. */
-export const pageDocumentVersion = 21;
+export const pageDocumentVersion = 22;
 
 /**
- * A version 21 page document, as Studio saves it. Version 5 added theme
+ * A version 22 page document, as Studio saves it. Version 5 added theme
  * token references, version 6 size-class overrides and hidden elements,
  * version 7 the switch that turns off adapting to other classes, version 8 a
  * container's content width, version 9 images, version 10 links to
@@ -468,7 +479,7 @@ export const pageDocumentVersion = 21;
  * come only from a prop. Version 19 adds
  * pages made for each item of a collection. Version 20 adds how a list's
  * copies share lines, how many show and hiding what overflows. Version 21
- * adds elements that stay in view. Version 4 to 20 pages read unchanged apart from version 13's lists and those bindings.
+ * adds elements that stay in view and version 22 icons. Version 4 to 21 pages read unchanged apart from version 13's lists and those bindings.
  */
 export const currentPageDocument = z
   .object({
@@ -717,6 +728,7 @@ export type PageAction = z.infer<typeof pageAction>;
 export type ShapeOperation = z.infer<typeof shapeOperation>;
 export type ImageFit = z.infer<typeof imageFit>;
 export type ImageNode = Extract<PageNode, { type: 'image' }>;
+export type IconNode = Extract<PageNode, { type: 'icon' }>;
 export type CopyNode = Extract<PageNode, { type: 'component' }>;
 export type LinkValue = z.infer<typeof linkValue>;
 export type PropValue = z.infer<typeof propValue>;
@@ -766,10 +778,7 @@ export function filledValues(node: PageNode) {
 /** The variables an element shows data from, each once. */
 export function nodeVariables(node: PageNode) {
   const filled = filledValues(node);
-  const links =
-    node.type === 'circle' || node.type === 'component'
-      ? undefined
-      : node.links;
+  const links = 'links' in node ? node.links : undefined;
   const others = [
     node.type === 'component' ? node.fill : undefined,
     node.type === 'rectangle' ? node.list : undefined,
@@ -863,6 +872,28 @@ export function pageAssetIds(document: Pick<PageDocument, 'nodes'>) {
       }),
     ),
   ];
+}
+
+/** What an element says: its own words, or those that describe what it draws. */
+export function nodeText(node: PageNode) {
+  switch (node.type) {
+    case 'text':
+    case 'rectangle':
+      return node.text;
+    case 'image':
+      return node.alt;
+    case 'icon':
+      return node.label;
+    default:
+      return '';
+  }
+}
+
+/** The icons a page shows. One it shows twice is listed twice. */
+export function pageIcons(document: Pick<PageDocument, 'nodes'>) {
+  return document.nodes.flatMap((node) =>
+    node.type === 'icon' ? [node.icon] : [],
+  );
 }
 
 /**
@@ -1208,7 +1239,7 @@ function withPropText(node: unknown) {
   };
 }
 
-// Versions 4 to 20 lack only newer optional fields and element types, so
+// Versions 4 to 21 lack only newer optional fields and element types, so
 // apart from version 13's lists and texts bound to props, they need only
 // their version raised.
 const earlierPageDocument = z
@@ -1231,6 +1262,7 @@ const earlierPageDocument = z
       z.literal(18),
       z.literal(19),
       z.literal(20),
+      z.literal(21),
     ]),
     nodes: z.array(z.unknown()),
   })
