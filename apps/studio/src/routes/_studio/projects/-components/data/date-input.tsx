@@ -16,6 +16,7 @@ export function DateInput({
   name,
   value,
   required = false,
+  placeholder = 'Pick a date',
   onChange,
   className,
   ...props
@@ -24,6 +25,7 @@ export function DateInput({
   name: string;
   value: string | undefined;
   required?: boolean;
+  placeholder?: string | undefined;
   onChange: (value: string | undefined) => void;
 }) {
   const [open, setOpen] = useState(false);
@@ -41,7 +43,7 @@ export function DateInput({
           )}
           {...props}
         >
-          {value ? dateLabel(value) : 'Pick a date'}
+          {value ? dateLabel(value) : placeholder}
           <CalendarIcon className='text-muted-foreground' />
         </Button>
       </PopoverTrigger>

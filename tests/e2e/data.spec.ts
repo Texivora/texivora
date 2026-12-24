@@ -232,7 +232,13 @@ test('an owner creates a collection, writes items and publishes one', async ({
   sheet = page.getByRole('complementary', { name: 'Hello world' });
   await expect(sheet.getByLabel('Featured')).toBeVisible();
 
-  // The form picks dates from the same calendar, by month and year too.
+  // Publishing filled in its date; the form can still pick another, by
+  // month and year too.
+  await expect(sheet.getByRole('button', { name: 'Published on' })).toHaveText(
+    await page.evaluate(() =>
+      new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' }).format(),
+    ),
+  );
   await sheet.getByRole('button', { name: 'Published on' }).click();
   await calendar.getByRole('combobox', { name: /year/i }).click();
   await page.getByRole('option', { name: '2024', exact: true }).click();

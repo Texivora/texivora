@@ -1,4 +1,8 @@
-import type { CollectionField, CollectionFieldType } from '@texivora/kernel';
+import type {
+  CollectionField,
+  CollectionFieldType,
+  DateAutofill,
+} from '@texivora/kernel';
 
 /** What a new collection starts with; Blank has only a name. */
 export const collectionPresets = {
@@ -14,7 +18,7 @@ export const collectionPresets = {
       { name: 'Title', type: 'text', required: true },
       { name: 'Summary', type: 'long-text' },
       { name: 'Cover', type: 'image' },
-      { name: 'Published on', type: 'date' },
+      { name: 'Published on', type: 'date', autofill: 'published' },
     ],
   },
   products: {
@@ -47,6 +51,7 @@ export const collectionPresets = {
       name: string;
       type: Exclude<CollectionFieldType, 'choice' | 'reference'>;
       required?: boolean;
+      autofill?: DateAutofill;
     }[];
   }
 >;

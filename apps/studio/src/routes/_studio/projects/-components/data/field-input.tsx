@@ -34,6 +34,8 @@ type FieldInputProps = {
   value: ItemValue | undefined;
   onChange: (value: ItemValue | undefined) => void;
   disabled: boolean;
+  /** What an empty date says instead of asking for one. */
+  dateHint?: string | undefined;
 };
 
 /** Edits one field's value with the control its type needs. */
@@ -43,6 +45,7 @@ export function FieldInput({
   value,
   onChange,
   disabled,
+  dateHint,
 }: FieldInputProps) {
   switch (field.type) {
     case 'text': {
@@ -64,6 +67,7 @@ export function FieldInput({
           name={field.name}
           value={typeof value === 'string' ? value : undefined}
           required={field.required}
+          placeholder={dateHint}
           disabled={disabled}
           onChange={onChange}
         />

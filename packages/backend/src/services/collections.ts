@@ -10,6 +10,7 @@ import {
 import {
   AccessDeniedError,
   type ApplicationPermission,
+  autofilledValues,
   CollectionConflictError,
   type CollectionField,
   type CollectionFields,
@@ -84,6 +85,12 @@ import { SampleRateLimit } from './sample-rate-limit';
 
 type CollectionInput = { name: unknown; slug?: unknown; fields: unknown };
 type ItemInput = { values: unknown; slug?: unknown };
+
+/** The date where the person is, or in UTC when it was not sent. */
+function dateOfToday(today: string | undefined) {
+  return today ?? new Date().toISOString().slice(0, 10);
+}
+
 type ItemSort = 'position' | 'slug' | 'createdAt' | 'updatedAt' | (string & {});
 export type ItemQuery = {
   search?: string | undefined;
@@ -1610,7 +1617,7 @@ const makeCollections = Effect.gen(function* () {
     partId: string,
     collectionId: string,
     environment: ItemEnvironment,
-    input: ItemInput,
+    { today, ...input }: ItemInput & { today?: string | undefined },
   ) {
     const { project, actor, collection, authorized } = yield* itemScope(
       projectId,
@@ -1620,12 +1627,24 @@ const makeCollections = Effect.gen(function* () {
       'content',
     );
     const id = crypto.randomUUID();
-    const { values, referencesValid } = yield* checkValues(
+    const { values: written, referencesValid } = yield* checkValues(
       projectId,
       environment,
       collection.fields,
       input.values,
     );
+    const values = autofilledValues(
+      collection.fields,
+      written,
+      'created',
+      dateOfToday(today),
+    );
+
+    // The dates filled in count too.
+    if (JSON.stringify(values).length > maximumItemValuesSize) {
+      return yield* Effect.fail(new PayloadTooLargeError(undefined));
+    }
+
     const slug = yield* itemAddress(
       collectionId,
       environment,
@@ -1759,7 +1778,9 @@ const makeCollections = Effect.gen(function* () {
   /**
    * Publishes a live item's current draft. Publishing keeps the revision, so
    * an item whose published revision is its revision has no unpublished
-   * changes. Development items are never published: no site shows them.
+   * changes. Dates that fill in when published are written to the draft too,
+   * which is a new revision. Development items are never published: no site
+   * shows them.
    */
   const publishItem = Effect.fnUntraced(function* (
     projectId: string,
@@ -1767,6 +1788,7 @@ const makeCollections = Effect.gen(function* () {
     collectionId: string,
     itemId: string,
     expectedRevision: number,
+    today?: string,
   ) {
     const { project, actor, collection, authorized } = yield* itemScope(
       projectId,
@@ -1781,7 +1803,27 @@ const makeCollections = Effect.gen(function* () {
       return yield* Effect.fail(new RevisionConflictError(undefined));
     }
 
-    const values = readItemValues(collection.fields, JSON.parse(current.draft));
+    const stored = JSON.parse(current.draft);
+    const written = readItemValues(collection.fields, stored);
+    // Only a first publish fills dates in: on a published item, an empty date
+    // is one that someone cleared.
+    const values =
+      current.published === null
+        ? autofilledValues(
+            collection.fields,
+            written,
+            'published',
+            dateOfToday(today),
+          )
+        : written;
+    const filled = values !== written;
+    const revision = filled ? expectedRevision + 1 : expectedRevision;
+    const draft = filled
+      ? JSON.stringify({
+          ...retiredValues(collection.retiredFields, stored),
+          ...values,
+        })
+      : current.draft;
     const missing = missingRequiredFields(collection.fields, values);
 
     if (missing.length > 0) {
@@ -1798,7 +1840,7 @@ const makeCollections = Effect.gen(function* () {
       ...values,
     });
 
-    if (published.length > maximumItemValuesSize) {
+    if (Math.max(published.length, draft.length) > maximumItemValuesSize) {
       return yield* Effect.fail(new PayloadTooLargeError(undefined));
     }
 
@@ -1814,8 +1856,10 @@ const makeCollections = Effect.gen(function* () {
           db
             .update(collectionItems)
             .set({
+              draft,
               published,
-              publishedRevision: expectedRevision,
+              revision,
+              publishedRevision: revision,
               publishedAt: sql`(unixepoch() * 1000)`,
               updatedAt: new Date(),
             })

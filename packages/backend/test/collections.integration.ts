@@ -875,6 +875,95 @@ describe('items', () => {
     });
   });
 
+  it('fills in dates when an item is created or first published, unless one was picked', async () => {
+    const { project, partId, posts, as } = await fixture();
+    const editor = as('editor');
+    const madeOn = crypto.randomUUID();
+    const publishedOn = crypto.randomUUID();
+    const announcedOn = crypto.randomUUID();
+    await as('owner').saveCollection(
+      project.id,
+      partId,
+      posts.id,
+      posts.revision,
+      {
+        name: 'Posts',
+        fields: [
+          ...postFields,
+          { id: madeOn, name: 'Made on', type: 'date', autofill: 'created' },
+          {
+            id: publishedOn,
+            name: 'Published on',
+            type: 'date',
+            // Publishing fills it in before it asks for required fields.
+            required: true,
+            autofill: 'published',
+          },
+          {
+            id: announcedOn,
+            name: 'Announced on',
+            type: 'date',
+            autofill: 'published',
+          },
+        ],
+      },
+    );
+    const item = await editor.createItem(project.id, partId, posts.id, 'live', {
+      values: { [titleField]: 'First' },
+      today: '2026-03-04',
+    });
+    expect(item.draft).toMatchObject({ [madeOn]: '2026-03-04' });
+    expect(item.draft).not.toHaveProperty(publishedOn);
+
+    const published = await editor.publishItem(
+      project.id,
+      partId,
+      posts.id,
+      item.id,
+      1,
+      '2026-03-05',
+    );
+    expect(published.published).toMatchObject({ [publishedOn]: '2026-03-05' });
+    expect(published.draft).toEqual(published.published);
+    expect(published.publishedRevision).toBe(published.revision);
+
+    // Later publishes keep the first date, and leave a cleared one empty.
+    expect(published.published).toMatchObject({ [announcedOn]: '2026-03-05' });
+    const cleared = await editor.saveItem(
+      project.id,
+      partId,
+      posts.id,
+      'live',
+      item.id,
+      published.revision,
+      {
+        values: { [titleField]: 'First', [publishedOn]: '2026-03-05' },
+      },
+    );
+    const again = await editor.publishItem(
+      project.id,
+      partId,
+      posts.id,
+      item.id,
+      cleared.revision,
+      '2026-04-01',
+    );
+    expect(again.published).toMatchObject({ [publishedOn]: '2026-03-05' });
+    expect(again.published).not.toHaveProperty(announcedOn);
+
+    const picked = await editor.createItem(
+      project.id,
+      partId,
+      posts.id,
+      'live',
+      {
+        values: { [titleField]: 'Second', [madeOn]: '2020-01-01' },
+        today: '2026-03-04',
+      },
+    );
+    expect(picked.draft).toMatchObject({ [madeOn]: '2020-01-01' });
+  });
+
   it('refuses stale revisions', async () => {
     const { project, partId, posts, as } = await fixture();
     const editor = as('editor');
