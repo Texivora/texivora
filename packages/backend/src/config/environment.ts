@@ -26,6 +26,13 @@ const environmentSchema = z
     EMAIL_FROM: z.email().optional(),
     SIGNUP_MODE: z.enum(['open', 'invited']).optional(),
     SIGNUP_OWNER_EMAIL: z.email().optional(),
+    // The zone published sites are on, and a token that can change only its
+    // custom hostnames. Without both, sites can't be on their owner's domain.
+    CUSTOM_HOSTNAMES_ZONE_ID: z
+      .string()
+      .regex(/^[\da-f]{32}$/)
+      .optional(),
+    CUSTOM_HOSTNAMES_API_TOKEN: z.string().min(1).optional(),
     FEEDBACK_GITHUB_REPOSITORY: z
       .string()
       .regex(/^[\w.-]+\/[\w.-]+$/)

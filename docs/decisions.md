@@ -14,11 +14,13 @@ Installs have their own table instead of using `background_jobs`, whose rows nee
 
 ## 2026-12-23 — A custom domain is proven before it is served
 
-The server can claim and prove domains. Serving a site on one, and Studio's part of it, are not built yet. The [custom domains design](../plans/static-site-essentials.md#custom-domains) has the details.
+The server claims, proves, connects and serves domains. Studio's part of it and the production setup are not done yet. The [custom domains design](../plans/static-site-essentials.md#custom-domains) has the details.
 
 - **DNS that points to us is not proof.** Records outlive the sites they were made for, and a stranger could take over such a domain by adding it to their own project. The owner proves a domain with a TXT record that holds a random code for that one site, before Cloudflare is asked for anything.
 - **The server looks the record up,** with two resolvers that have to agree. An unproven claim reserves nothing, and only one site can hold a proven domain.
 - **Proof has to last.** A live domain is checked daily. A lookup that fails changes nothing; a code that is gone ends in the domain no longer being served.
+- **Letting go is recorded by the database.** A trigger lists the domain for removal from Cloudflare whenever a site stops holding it, whichever way that happens, and nobody connects it again until it is removed. Cloudflare is asked by domain rather than by a stored ID, so a hostname that a stopped run left behind is found too.
+- **What Texivora does by itself has its own record.** `system_events` holds the scheduled changes and why they happened. Audit events always name the person who asked, and nobody asked for these. A separate table also leaves the append-only audit log as it is.
 - **Cloudflare custom hostnames** on the sites zone connect domains and issue their certificates, so the sites Worker keeps serving every site.
 
 ## 2026-12-23 — Hover is part of an element's appearance

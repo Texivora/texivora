@@ -8,7 +8,7 @@ import {
   starterTheme,
 } from '@texivora/kernel';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
-import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
+import { afterAll, beforeAll, expect, it, vi } from 'vite-plus/test';
 import { releasePath, siteFromHost } from '../src/paths';
 import { type SitesEnv, serveSite } from '../src/serve';
 
@@ -283,6 +283,67 @@ it("never serves another site's files", async () => {
   expect(
     (await get(`https://${first.slug}.texivora.app/secret.html`)).status,
   ).toBe(404);
+});
+
+it("serves a site on its owner's domain while it is connected", async () => {
+  const site = await publishedSite(siteFiles);
+  const domain = `www.${site.slug}.com`;
+  const id = crypto.randomUUID();
+  await db
+    .prepare(
+      "INSERT INTO site_domains (id, application_id, target_id, domain, code) VALUES (?, ?, ?, ?, 'code')",
+    )
+    .bind(id, site.projectId, site.projectId, domain)
+    .run();
+
+  for (const [status, served] of [
+    ['unproven', 404],
+    ['connecting', 404],
+    ['live', 200],
+    ['failing', 200],
+  ] as const) {
+    await db
+      .prepare('UPDATE site_domains SET status = ? WHERE id = ?')
+      .bind(status, id)
+      .run();
+
+    expect((await get(`https://${domain.toUpperCase()}/`)).status).toBe(served);
+  }
+
+  // Cloudflare answers for the certificate, from before the site is there.
+  vi.stubGlobal('fetch', async () => new Response('proof'));
+  const checks = ['acme-challenge', 'pki-validation'].map(
+    (name) => `/.well-known/${name}/token`,
+  );
+
+  for (const [status, answer] of [
+    ['connecting', 'proof'],
+    ['unproven', 'Site not found'],
+    ['live', 'proof'],
+  ] as const) {
+    await db
+      .prepare('UPDATE site_domains SET status = ? WHERE id = ?')
+      .bind(status, id)
+      .run();
+
+    for (const path of checks) {
+      const response = await get(`http://${domain}${path}`);
+      expect(await response.text()).toContain(answer);
+    }
+  }
+
+  vi.unstubAllGlobals();
+
+  const about = await get(`https://${domain}/about`);
+  expect(await about.text()).toBe('<h1>About</h1>');
+  expect((await get(`https://other.${domain}/`)).status).toBe(404);
+
+  // Unpublishing takes it down there too.
+  await db
+    .prepare('UPDATE part_targets SET live_release_id = NULL WHERE id = ?')
+    .bind(site.projectId)
+    .run();
+  expect((await get(`https://${domain}/`)).status).toBe(404);
 });
 
 it('stops serving a site whose workspace is deleted', async () => {

@@ -1,5 +1,6 @@
 import { PlatformError } from '@texivora/kernel';
 
+export { tendSiteDomains } from './domain-upkeep';
 export { resumePluginInstalls } from './plugin-installs';
 export {
   dispatchSampleJobs,

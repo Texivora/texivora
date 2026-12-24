@@ -12,7 +12,8 @@ type Diagnostic =
   | 'database.cleanup_failed'
   | 'plugin.install_failed'
   | 'site.auto_publish_failed'
-  | 'site.data_update_failed';
+  | 'site.data_update_failed'
+  | 'site_domain.check_failed';
 export type LogRecord = {
   timestamp: string;
   level: LogLevel;
@@ -33,6 +34,7 @@ const errorNames = new Set([
   'DatabaseError',
   'EmailDeliveryError',
   'GitHubError',
+  'HostnameError',
   'InvalidOperatorError',
   'StorageError',
   'AbortError',
