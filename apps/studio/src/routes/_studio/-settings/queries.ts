@@ -1,7 +1,15 @@
+import { queryOptions } from '@tanstack/react-query';
 import {
+  listAgents,
   searchApplicationSettings,
   searchWorkspaceSettings,
 } from '../../../server/functions';
+
+/** Read again on each visit: an agent connects outside this page. */
+export const agentsQueryOptions = queryOptions({
+  queryKey: ['agents'],
+  queryFn: () => listAgents(),
+});
 
 export function settingsWorkspaceQueryOptions(query: string) {
   return {

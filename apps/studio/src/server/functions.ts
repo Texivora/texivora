@@ -18,6 +18,7 @@ export const streamSampleProgress = createServerFn({ method: 'GET' }).handler(
 );
 
 import {
+  getAgentInput,
   getAppearanceInput,
   getApplicationAccessInput,
   getApplicationInput,
@@ -39,6 +40,15 @@ import {
   getWorkspaceInput,
 } from './input';
 
+export const listAgents = createServerFn({ method: 'GET' }).handler(() =>
+  getOperations().agents.list(),
+);
+export const describeAgent = createServerFn({ method: 'GET' })
+  .validator(getAgentInput('describe'))
+  .handler(({ data }) => getOperations().agents.describe(data));
+export const disconnectAgent = createServerFn({ method: 'POST' })
+  .validator(getAgentInput('disconnect'))
+  .handler(({ data }) => getOperations().agents.disconnect(data));
 export const getAppearance = createServerFn({ method: 'GET' }).handler(() =>
   getOperations().appearance.get(),
 );

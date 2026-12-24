@@ -1,5 +1,15 @@
 # Decision register
 
+## 2026-12-24 — A person connects an agent by signing in
+
+An agent gets access through OAuth: the browser opens Studio, the person signs in to their own Texivora account and chooses whether to allow the agent. It then acts as that person. Better Auth's MCP plugins do the sign-in, and [security](security.md#agents) has the rules.
+
+- **We keep copies of the approved agents' identity documents.** An agent names itself by the address of a document. Better Auth's way of reading it safely does not run on Workers, and one of the hosts turned a local Worker away. A copy needs no network, and nothing changes about an agent until we have looked at it. The cost is that we must update a copy when its agent changes.
+- **Studio asks every time,** also for an agent that was connected before. An approved agent's address is public, so any program on the person's computer can claim it. Better Auth would skip the question the second time and let such a program in silently. The question says to allow it only if they just started it themselves.
+- **Disconnecting works at once.** Better Auth's own access tokens stay valid until they expire, even without the consent. So each call checks that the person still allows the agent, and disconnecting removes its refresh tokens too.
+- **A password reset disconnects every agent,** since whoever knew the old password could have connected one.
+- **Better Auth's other OAuth routes are closed.** Some let any signed-in person register an agent, which would get around the approved list.
+
 ## 2026-12-24 — Subscriptions stay in people's own agents
 
 People can use Texivora by asking for it, from their own agent over MCP and later from a chat in Studio. Both use the same tools, themes first. The [agents and chat plan](../plans/agents-and-chat.md) has the steps.

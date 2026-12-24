@@ -58,6 +58,23 @@ Each service checks the permission when an operation starts and again inside its
 
 Collections follow the same rules. Fields and collections need `design`, and live items need `content`. Development items, which builders design with, need `design` to read as well as to write, so Editors and Viewers never see them; adding samples and copying live drafts into development data need `design` too. The environment is part of every item's scope, so an item is found, written or deleted only in the environment it belongs to, and only live items are published. Removing a field never deletes values: they stay until someone with `design` erases them with `collection.erase_field`, which removes them from every item of the collection, deleted ones too, and is audited. `project_releases.using_field` says first which of the project's releases use the field; it needs `design` too, and returns only app names and release numbers. A preview of a field change shows up to three of the live values it would empty to people with `design`, who already read live drafts. Anyone with `read` sees a collection's fields and its published items with their published values only: drafts and unpublished items are left out of the query itself, which checks `content` again, so a role lowered while reading still hides them. An item may point only at images and pages of its own project, and at items of its reference fields' collections in its own environment, checked when it is saved and again inside the write batch. A reference field may name only a collection of the same project, also checked in the batch. The titles of referenced items that come with a list are read with the reader's own rights: published values of published items for those without `content`. To choose a page to link to, `pages.targets` gives anyone with `content` the IDs, names and apps of the pages in the project's open apps, and nothing of their documents.
 
+## Agents
+
+Someone can let an approved agent, Claude Code or Codex, work in Texivora for them. The agent calls tools at `/mcp`, and each tool calls an operation Studio uses.
+
+- **Sign-in** is OAuth with PKCE, through Better Auth's `mcp` and `cimd` plugins in `packages/backend/src/auth/agent-auth.ts`. The person signs in to Studio and answers on `/connect-agent`, which other sites cannot frame. Studio asks each time.
+- **Approved agents** are in `packages/backend/src/agents/approved.ts`, each with our copy of its identity document. Any other agent is refused, agents cannot register themselves, and an agent can only be sent back to an address in its document. An approved agent's ID is not proof: another program on the person's computer can use it, which is why the page asks whether they just started this themselves.
+- **Closed routes.** Of Better Auth's OAuth routes, only authorize, consent, token and revoke answer. `packages/backend/src/auth/closed-paths.ts` closes the rest, including any that a later version adds.
+- **Each call** needs an access token for `/mcp`, valid for ten minutes. Studio then checks again that the agent is approved, that the person still allows it, and that the token is not older than that permission. The operation runs as that person, so their role is checked as in Studio. A Studio session does not open `/mcp`, and an agent's token does not open Studio.
+- **Permissions** are OAuth scopes. `projects:read` is the only one: list the projects the person can design in.
+- **Disconnecting** in Settings removes the consent and the refresh tokens in one batch, so the next call is refused. A password reset does it for every agent. Signing out of Studio does not.
+- **Audit:** `agent_events` records which person connected or disconnected which agent, and cannot be changed. If a connection cannot be recorded, the agent gets no access.
+- **Limits:** 120 calls a minute for each agent and person, besides the limits on the auth routes.
+
+The access keys are in the `jwks` table, with the private ones encrypted by the auth secret. Changing that secret means deleting those rows, after which each agent renews its access or signs in again.
+
+Agent sign-in was tried with both real agents against local Workers, not yet on Cloudflare's network.
+
 ## Queries
 
 A query is SQL that a designer writes over a project's collections, or builds as a flow that writes the same SQL. Nothing in it reaches the database as it was written:

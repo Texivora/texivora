@@ -3,6 +3,7 @@ import { Auth } from '../auth/auth';
 import { Config } from '../config/config';
 import { Mailer } from '../email/mailer';
 import { Feedback } from '../feedback/feedback';
+import { Agents } from '../services/agents';
 import { Applications } from '../services/applications';
 import { Assets } from '../services/assets';
 import { Collections } from '../services/collections';
@@ -59,6 +60,7 @@ export function createServices(
 
   return Layer.mergeAll(
     Jobs.layer(environment.SAMPLE_JOBS),
+    Agents.layer,
     Workspaces.layer,
     Sharing.layer,
     Feedback.layer,

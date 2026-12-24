@@ -41,6 +41,12 @@ type Calls<Category extends keyof OperationCalls> = Record<
 >;
 // A new operation must be listed here, or the types fail.
 const memberCalls = {
+  agents: {
+    list: () => operations.agents.list(),
+    describe: () =>
+      operations.agents.describe({ id: 'agent', scope: 'projects:read' }),
+    disconnect: () => operations.agents.disconnect({ id: 'agent' }),
+  },
   appearance: {
     get: () => operations.appearance.get(),
     save: () => operations.appearance.save({ iconShape: 'square' }),

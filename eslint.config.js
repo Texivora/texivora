@@ -1,6 +1,15 @@
 import stylistic from '@stylistic/eslint-plugin';
 import typescriptEslint from 'typescript-eslint';
 
+/** The parts of Studio that only run on the server. */
+const studioServerFiles = [
+  'apps/studio/src/server/**',
+  'apps/studio/src/routes/api/**',
+  // Agents look for these two at fixed addresses. The folder is `[.]well-known`.
+  'apps/studio/src/routes/mcp.ts',
+  'apps/studio/src/routes/*well-known/**',
+];
+
 export default [
   {
     ignores: [
@@ -60,7 +69,7 @@ export default [
   },
   {
     files: ['apps/studio/src/**/*.{ts,tsx}'],
-    ignores: ['apps/studio/src/server/**', 'apps/studio/src/routes/api/**'],
+    ignores: studioServerFiles,
     rules: {
       'no-restricted-syntax': [
         'error',
@@ -90,7 +99,7 @@ export default [
   },
   {
     // Studio reaches data only through the backend's private entry point.
-    files: ['apps/studio/src/server/**', 'apps/studio/src/routes/api/**'],
+    files: studioServerFiles,
     rules: {
       'no-restricted-imports': [
         'error',

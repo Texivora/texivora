@@ -105,7 +105,6 @@ A set of real tasks, such as "make this theme warmer but keep it readable", with
 ## Open questions
 
 - Which hosted browser takes the screenshots, and what does one cost? Answer it before step 2.
-- Does Better Auth's agent sign-in work on Workers? The trial in step 1 answers it.
 - Does a key from OpenRouter's sign-in also use the provider keys someone has stored there? Test it in step 6.
 - Does xAI have an agent of its own that takes a Grok plan and can call our tools? Check before adding Grok.
 
@@ -122,4 +121,10 @@ A set of real tasks, such as "make this theme warmer but keep it readable", with
 
 ## Status
 
-Agreed on 2026-12-24. Nothing is built yet. The trial in step 1 is next.
+Agreed on 2026-12-24.
+
+**Step 1** is under way:
+
+- **The trial is done.** Better Auth's agent sign-in works on local Workers, once it uses our own copies of the agents' identity documents. Claude Code and Codex both signed in and called a tool, and agents we do not know were refused. It still has to be checked on Cloudflare's network, starting with the alpha Studio.
+- **Sign-in is built:** the question, the list in Settings to disconnect an agent, and `list_projects` as the first tool. [Security](../docs/security.md#agents) has its rules.
+- **Next: the theme tools,** to read a theme, check one and propose one as a draft. Audit must then name the agent on each change it proposes. **For your agent** in the import wizard follows.

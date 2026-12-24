@@ -19,7 +19,13 @@ import { SettingsNavigation } from './navigation';
 import { useSettings } from './use-settings';
 
 const settingsLayout = defineResourceLayout.withLayout({
-  resources: ['workspaces', 'applications', 'appearance', 'keybindings'],
+  resources: [
+    'workspaces',
+    'applications',
+    'appearance',
+    'keybindings',
+    'agents',
+  ],
   options: { title: z.string(), description: z.string() },
   shell: {
     render: function SettingsOverlay(_props, { children }) {
@@ -177,6 +183,12 @@ export const AppearanceSettingsLayout = createSettingsLayout({
   resource: 'appearance',
   title: 'Appearance',
   description: 'Personalize how Studio looks.',
+});
+
+export const AgentsSettingsLayout = createSettingsLayout({
+  resource: 'agents',
+  title: 'Agents',
+  description: 'Let the agent you already use work in Texivora for you.',
 });
 
 export const KeybindingsSettingsLayout = createSettingsLayout({

@@ -1,6 +1,6 @@
 import * as schema from '@texivora/database/schema';
 import { AuthenticationRequiredError } from '@texivora/kernel';
-import { betterAuth } from 'better-auth';
+import { type BetterAuthOptions, betterAuth } from 'better-auth';
 import { drizzleAdapter } from 'better-auth/adapters/drizzle';
 import { Context, Effect, Layer } from 'effect';
 import { Config } from '../config/config';
@@ -8,11 +8,8 @@ import { createMailer } from '../email/transport';
 import { AuthProviderError } from '../errors';
 import { Database } from '../services/database';
 import { Execution } from '../services/execution';
-import {
-  closeResetCallback,
-  createPasswordReset,
-  createResetSessionCheck,
-} from './password-reset';
+import type { ConnectedAgent } from './agent-auth';
+import { createPasswordReset, createResetSessionCheck } from './password-reset';
 import { authRateLimitRules, createAuthPolicy } from './policy';
 import { createAuthRateLimitStorage } from './rate-limit';
 import { createSignupPolicy } from './signup-policy';
@@ -21,9 +18,10 @@ import { prepareAuthRequest, sessionRequestHeaders } from './transport';
 const makeAuth = Effect.gen(function* () {
   const config = yield* Config;
   const { db } = yield* Database;
-  const { headers, logger, waitUntil } = yield* Execution;
+  const { id, headers, agent, logger, waitUntil } = yield* Execution;
   const policy = createAuthPolicy(config.BETTER_AUTH_URL);
-  const auth = betterAuth({
+  const rateLimits = createAuthRateLimitStorage(db, config.BETTER_AUTH_SECRET);
+  const options = {
     secret: config.BETTER_AUTH_SECRET,
     ...policy,
     advanced: {
@@ -51,19 +49,19 @@ const makeAuth = Effect.gen(function* () {
           }
         },
         onReset: () => logger.diagnostic('auth.password_reset', 'info'),
+        executionId: id,
       }),
     },
     databaseHooks: {
       ...createSignupPolicy(db, config),
       session: { create: createResetSessionCheck(db) },
     },
-    hooks: { before: closeResetCallback },
     rateLimit: {
       enabled: true,
       window: 60,
       max: 120,
       customRules: authRateLimitRules,
-      customStorage: createAuthRateLimitStorage(db, config.BETTER_AUTH_SECRET),
+      customStorage: rateLimits,
     },
     logger: {
       level: 'warn',
@@ -74,7 +72,21 @@ const makeAuth = Effect.gen(function* () {
         );
       },
     },
-  });
+  } satisfies BetterAuthOptions;
+  const auth = betterAuth(options);
+
+  // Most requests only read a session. What agents need is loaded for the
+  // auth routes and for agents' own requests.
+  async function loadAgentAuth() {
+    const { createAgentAuth } = await import('./agent-auth');
+
+    return createAgentAuth(options, {
+      db,
+      origin: policy.baseURL,
+      executionId: id,
+      consume: rateLimits.consume,
+    });
+  }
 
   function attempt<A>(evaluate: () => Promise<A>) {
     return Effect.tryPromise({
@@ -83,7 +95,7 @@ const makeAuth = Effect.gen(function* () {
     });
   }
 
-  const currentUser = attempt(() =>
+  const sessionUser = attempt(() =>
     auth.api.getSession({ headers: sessionRequestHeaders(headers) }),
   ).pipe(
     Effect.map((session) =>
@@ -96,6 +108,7 @@ const makeAuth = Effect.gen(function* () {
         : null,
     ),
   );
+  const currentUser = agent ? Effect.succeed(agent.user) : sessionUser;
   const requireUser = currentUser.pipe(
     Effect.flatMap((user) =>
       user
@@ -108,10 +121,27 @@ const makeAuth = Effect.gen(function* () {
   const handle = Effect.fnUntraced(function* (request: Request) {
     const prepared = prepareAuthRequest(request, config);
 
-    return prepared ? yield* attempt(() => auth.handler(prepared)) : null;
+    return prepared
+      ? yield* attempt(async () => (await loadAgentAuth()).handle(prepared))
+      : null;
   });
 
-  return { currentUser, requireUser, handle };
+  // Has `answer` respond once the agent is verified, or refuses the agent.
+  // Null as for `handle`.
+  const handleAgent = Effect.fnUntraced(function* (
+    request: Request,
+    answer: (request: Request, agent: ConnectedAgent) => Promise<Response>,
+  ) {
+    const prepared = prepareAuthRequest(request, config);
+
+    return prepared
+      ? yield* attempt(async () =>
+          (await loadAgentAuth()).handleAgent(prepared, answer),
+        )
+      : null;
+  });
+
+  return { currentUser, requireUser, handle, handleAgent };
 });
 
 export class Auth extends Context.Service<Auth>()('@texivora/backend/Auth', {

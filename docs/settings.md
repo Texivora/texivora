@@ -16,6 +16,10 @@ The current Studio settings include an Appearance section at `/settings/appearan
 
 Appearance is an account preference, separate from workspace and application configuration. Server operations derive identity from the authenticated session and reject unknown shapes or supplied account IDs. Migration `0004` adds preference storage and append-only, execution-correlated audit events; each save and event commit atomically. Missing preferences resolve to the circular default. The remaining settings-engine contracts below describe future plugin configuration.
 
+## Agents
+
+The Agents section at `/settings/agents` lists the agents the person connected, each with a Disconnect button, a prompt that has an agent connect itself, and the commands to do it by hand. The list is read again on each visit, because an agent connects outside this page. [Security](security.md#agents) describes what an agent can do.
+
 ## Layers
 
 Immutable published definition → scoped installation configuration → resolved instance. Proposed inheritance: plugin defaults, workspace defaults, application overrides, authorized user display preferences. Declare allowed override scopes per field; security policies cannot be weakened by preferences. Decide merge semantics (arrays, null, deletion, reset), extension precedence and migration behavior explicitly. Preserve user overrides across releases; distinguish default changes from explicit values. Store configuration revisions and schema version; preview effective config and reset-to-default behavior.

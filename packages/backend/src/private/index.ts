@@ -12,12 +12,14 @@ export {
 } from './sample-jobs';
 
 import { Cause, Effect, Exit } from 'effect';
+import type { ConnectedAgent } from '../auth/agent-auth';
 import type { BackendError } from '../errors';
 import { createOperationLogger } from '../logging/logger';
 import type { Operation } from '../operations/schema';
 import { handleFeedback, handleFeedbackFile } from './feedback';
 import { handleFeedbackWebhook } from './feedback-webhook';
 import {
+  handleAgent,
   handleApplicationIcon,
   handleAssetRead,
   handleAssetUpload,
@@ -100,7 +102,11 @@ function publicMessage(error: unknown, revealErrors: boolean) {
   return `${genericMessage} ${details}${hint}`;
 }
 
-type OperationRequest = { executionId: string; headers: Headers };
+type OperationRequest = {
+  executionId: string;
+  headers: Headers;
+  agent?: ConnectedAgent;
+};
 
 export type PrivateBackendOptions = {
   /** Shows the cause of unexpected failures to callers. Only for local development. */
@@ -118,6 +124,7 @@ export function createPrivateBackend(
     execution: {
       id: string;
       headers: Headers;
+      agent?: ConnectedAgent | undefined;
       logger: ReturnType<typeof createOperationLogger>;
     },
   ) {
@@ -155,6 +162,7 @@ export function createPrivateBackend(
     const result = await run(definition.run(parsed.data as never), {
       id: request.executionId,
       headers: request.headers,
+      agent: request.agent,
       logger,
     });
 
@@ -220,10 +228,26 @@ export function createPrivateBackend(
         });
   }
 
+  function operations(request: OperationRequest) {
+    return createOperationCalls((definition, input) =>
+      call(definition, input, request),
+    );
+  }
+
   return {
-    operations: (request: OperationRequest) =>
-      createOperationCalls((definition, input) =>
-        call(definition, input, request),
+    operations,
+    // Only POST: anything else gets 405.
+    handleAgent: (request: Request) =>
+      respondByMethod(
+        { POST: 'agent.request' },
+        request,
+        handleAgent(request, (agent) =>
+          operations({
+            executionId: crypto.randomUUID(),
+            headers: new Headers(),
+            agent,
+          }),
+        ),
       ),
     handleAuth: (request: Request) =>
       respond('auth.request', request, handleAuth(request)),

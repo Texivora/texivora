@@ -11,6 +11,8 @@
 import { Route as rootRouteImport } from './routes/__root'
 import { Route as AuthRouteRouteImport } from './routes/_auth/route'
 import { Route as StudioRouteRouteImport } from './routes/_studio/route'
+import { Route as McpRouteImport } from './routes/mcp'
+import { Route as AuthConnectAgentRouteImport } from './routes/_auth/connect-agent'
 import { Route as AuthForgotPasswordRouteImport } from './routes/_auth/forgot-password'
 import { Route as AuthLoginRouteImport } from './routes/_auth/login'
 import { Route as AuthResetPasswordRouteImport } from './routes/_auth/reset-password'
@@ -21,6 +23,8 @@ import { Route as ApiFeedbackWebhookRouteImport } from './routes/api/feedback-we
 import { Route as ApiVersionRouteImport } from './routes/api/version'
 import { Route as InvitationsTokenRouteImport } from './routes/invitations/$token'
 import { Route as StudioSplatRouteImport } from './routes/studio/$'
+import { Route as DotwellKnownOauthAuthorizationServerSplatRouteImport } from './routes/[.]well-known/oauth-authorization-server/$'
+import { Route as DotwellKnownOauthProtectedResourceSplatRouteImport } from './routes/[.]well-known/oauth-protected-resource/$'
 import { Route as StudioApplicationsIndexRouteImport } from './routes/_studio/applications/index'
 import { Route as StudioApplicationsApplicationIdRouteImport } from './routes/_studio/applications/$applicationId'
 import { Route as StudioProjectsIndexRouteImport } from './routes/_studio/projects/index'
@@ -59,6 +63,16 @@ const AuthRouteRoute = AuthRouteRouteImport.update({
 const StudioRouteRoute = StudioRouteRouteImport.update({
   id: '/_studio',
   getParentRoute: () => rootRouteImport,
+} as any)
+const McpRoute = McpRouteImport.update({
+  id: '/mcp',
+  path: '/mcp',
+  getParentRoute: () => rootRouteImport,
+} as any)
+const AuthConnectAgentRoute = AuthConnectAgentRouteImport.update({
+  id: '/connect-agent',
+  path: '/connect-agent',
+  getParentRoute: () => AuthRouteRoute,
 } as any)
 const AuthForgotPasswordRoute = AuthForgotPasswordRouteImport.update({
   id: '/forgot-password',
@@ -110,6 +124,18 @@ const StudioSplatRoute = StudioSplatRouteImport.update({
   path: '/studio/$',
   getParentRoute: () => rootRouteImport,
 } as any)
+const DotwellKnownOauthAuthorizationServerSplatRoute =
+  DotwellKnownOauthAuthorizationServerSplatRouteImport.update({
+    id: '/.well-known/oauth-authorization-server/$',
+    path: '/.well-known/oauth-authorization-server/$',
+    getParentRoute: () => rootRouteImport,
+  } as any)
+const DotwellKnownOauthProtectedResourceSplatRoute =
+  DotwellKnownOauthProtectedResourceSplatRouteImport.update({
+    id: '/.well-known/oauth-protected-resource/$',
+    path: '/.well-known/oauth-protected-resource/$',
+    getParentRoute: () => rootRouteImport,
+  } as any)
 const StudioApplicationsIndexRoute = StudioApplicationsIndexRouteImport.update({
   id: '/applications/',
   path: '/applications/',
@@ -286,6 +312,8 @@ const ApiProjectsProjectIdAppsPartIdReleasesReleaseIdImagesFileRoute =
 
 export interface FileRoutesByFullPath {
   '/': typeof StudioIndexRoute
+  '/mcp': typeof McpRoute
+  '/connect-agent': typeof AuthConnectAgentRoute
   '/forgot-password': typeof AuthForgotPasswordRoute
   '/login': typeof AuthLoginRoute
   '/reset-password': typeof AuthResetPasswordRoute
@@ -297,6 +325,8 @@ export interface FileRoutesByFullPath {
   '/studio/$': typeof StudioSplatRoute
   '/projects/$projectId': typeof StudioProjectsProjectIdRouteRouteWithChildren
   '/workspaces/$workspaceId': typeof StudioWorkspacesWorkspaceIdRouteRoute
+  '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
+  '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
   '/applications/$applicationId': typeof StudioApplicationsApplicationIdRoute
   '/settings/$': typeof StudioSettingsSplatRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -327,6 +357,8 @@ export interface FileRoutesByFullPath {
 }
 export interface FileRoutesByTo {
   '/': typeof StudioIndexRoute
+  '/mcp': typeof McpRoute
+  '/connect-agent': typeof AuthConnectAgentRoute
   '/forgot-password': typeof AuthForgotPasswordRoute
   '/login': typeof AuthLoginRoute
   '/reset-password': typeof AuthResetPasswordRoute
@@ -338,6 +370,8 @@ export interface FileRoutesByTo {
   '/studio/$': typeof StudioSplatRoute
   '/projects/$projectId': typeof StudioProjectsProjectIdRouteRouteWithChildren
   '/workspaces/$workspaceId': typeof StudioWorkspacesWorkspaceIdRouteRoute
+  '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
+  '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
   '/applications/$applicationId': typeof StudioApplicationsApplicationIdRoute
   '/settings/$': typeof StudioSettingsSplatRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -369,6 +403,8 @@ export interface FileRoutesById {
   __root__: typeof rootRouteImport
   '/_auth': typeof AuthRouteRouteWithChildren
   '/_studio': typeof StudioRouteRouteWithChildren
+  '/mcp': typeof McpRoute
+  '/_auth/connect-agent': typeof AuthConnectAgentRoute
   '/_auth/forgot-password': typeof AuthForgotPasswordRoute
   '/_auth/login': typeof AuthLoginRoute
   '/_auth/reset-password': typeof AuthResetPasswordRoute
@@ -381,6 +417,8 @@ export interface FileRoutesById {
   '/_studio/': typeof StudioIndexRoute
   '/_studio/projects/$projectId': typeof StudioProjectsProjectIdRouteRouteWithChildren
   '/_studio/workspaces/$workspaceId': typeof StudioWorkspacesWorkspaceIdRouteRoute
+  '/.well-known/oauth-authorization-server/$': typeof DotwellKnownOauthAuthorizationServerSplatRoute
+  '/.well-known/oauth-protected-resource/$': typeof DotwellKnownOauthProtectedResourceSplatRoute
   '/_studio/applications/$applicationId': typeof StudioApplicationsApplicationIdRoute
   '/_studio/settings/$': typeof StudioSettingsSplatRoute
   '/api/auth/$': typeof ApiAuthSplatRoute
@@ -414,6 +452,8 @@ export interface FileRouteTypes {
   fileRoutesByFullPath: FileRoutesByFullPath
   fullPaths:
     | '/'
+    | '/mcp'
+    | '/connect-agent'
     | '/forgot-password'
     | '/login'
     | '/reset-password'
@@ -425,6 +465,8 @@ export interface FileRouteTypes {
     | '/studio/$'
     | '/projects/$projectId'
     | '/workspaces/$workspaceId'
+    | '/.well-known/oauth-authorization-server/$'
+    | '/.well-known/oauth-protected-resource/$'
     | '/applications/$applicationId'
     | '/settings/$'
     | '/api/auth/$'
@@ -455,6 +497,8 @@ export interface FileRouteTypes {
   fileRoutesByTo: FileRoutesByTo
   to:
     | '/'
+    | '/mcp'
+    | '/connect-agent'
     | '/forgot-password'
     | '/login'
     | '/reset-password'
@@ -466,6 +510,8 @@ export interface FileRouteTypes {
     | '/studio/$'
     | '/projects/$projectId'
     | '/workspaces/$workspaceId'
+    | '/.well-known/oauth-authorization-server/$'
+    | '/.well-known/oauth-protected-resource/$'
     | '/applications/$applicationId'
     | '/settings/$'
     | '/api/auth/$'
@@ -496,6 +542,8 @@ export interface FileRouteTypes {
     | '__root__'
     | '/_auth'
     | '/_studio'
+    | '/mcp'
+    | '/_auth/connect-agent'
     | '/_auth/forgot-password'
     | '/_auth/login'
     | '/_auth/reset-password'
@@ -508,6 +556,8 @@ export interface FileRouteTypes {
     | '/_studio/'
     | '/_studio/projects/$projectId'
     | '/_studio/workspaces/$workspaceId'
+    | '/.well-known/oauth-authorization-server/$'
+    | '/.well-known/oauth-protected-resource/$'
     | '/_studio/applications/$applicationId'
     | '/_studio/settings/$'
     | '/api/auth/$'
@@ -541,11 +591,14 @@ export interface FileRouteTypes {
 export interface RootRouteChildren {
   AuthRouteRoute: typeof AuthRouteRouteWithChildren
   StudioRouteRoute: typeof StudioRouteRouteWithChildren
+  McpRoute: typeof McpRoute
   ApiFeedbackRoute: typeof ApiFeedbackRoute
   ApiFeedbackWebhookRoute: typeof ApiFeedbackWebhookRoute
   ApiVersionRoute: typeof ApiVersionRoute
   InvitationsTokenRoute: typeof InvitationsTokenRoute
   StudioSplatRoute: typeof StudioSplatRoute
+  DotwellKnownOauthAuthorizationServerSplatRoute: typeof DotwellKnownOauthAuthorizationServerSplatRoute
+  DotwellKnownOauthProtectedResourceSplatRoute: typeof DotwellKnownOauthProtectedResourceSplatRoute
   ApiAuthSplatRoute: typeof ApiAuthSplatRoute
   ApiApplicationsApplicationIdIconRoute: typeof ApiApplicationsApplicationIdIconRoute
   ApiFeedbackFilesIdNameRoute: typeof ApiFeedbackFilesIdNameRoute
@@ -571,6 +624,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/'
       preLoaderRoute: typeof StudioRouteRouteImport
       parentRoute: typeof rootRouteImport
+    }
+    '/mcp': {
+      id: '/mcp'
+      path: '/mcp'
+      fullPath: '/mcp'
+      preLoaderRoute: typeof McpRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/_auth/connect-agent': {
+      id: '/_auth/connect-agent'
+      path: '/connect-agent'
+      fullPath: '/connect-agent'
+      preLoaderRoute: typeof AuthConnectAgentRouteImport
+      parentRoute: typeof AuthRouteRoute
     }
     '/_auth/forgot-password': {
       id: '/_auth/forgot-password'
@@ -640,6 +707,20 @@ declare module '@tanstack/react-router' {
       path: '/studio/$'
       fullPath: '/studio/$'
       preLoaderRoute: typeof StudioSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/oauth-authorization-server/$': {
+      id: '/.well-known/oauth-authorization-server/$'
+      path: '/.well-known/oauth-authorization-server/$'
+      fullPath: '/.well-known/oauth-authorization-server/$'
+      preLoaderRoute: typeof DotwellKnownOauthAuthorizationServerSplatRouteImport
+      parentRoute: typeof rootRouteImport
+    }
+    '/.well-known/oauth-protected-resource/$': {
+      id: '/.well-known/oauth-protected-resource/$'
+      path: '/.well-known/oauth-protected-resource/$'
+      fullPath: '/.well-known/oauth-protected-resource/$'
+      preLoaderRoute: typeof DotwellKnownOauthProtectedResourceSplatRouteImport
       parentRoute: typeof rootRouteImport
     }
     '/_studio/applications/': {
@@ -856,6 +937,7 @@ declare module '@tanstack/react-router' {
 }
 
 interface AuthRouteRouteChildren {
+  AuthConnectAgentRoute: typeof AuthConnectAgentRoute
   AuthForgotPasswordRoute: typeof AuthForgotPasswordRoute
   AuthLoginRoute: typeof AuthLoginRoute
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
@@ -863,6 +945,7 @@ interface AuthRouteRouteChildren {
 }
 
 const AuthRouteRouteChildren: AuthRouteRouteChildren = {
+  AuthConnectAgentRoute: AuthConnectAgentRoute,
   AuthForgotPasswordRoute: AuthForgotPasswordRoute,
   AuthLoginRoute: AuthLoginRoute,
   AuthResetPasswordRoute: AuthResetPasswordRoute,
@@ -994,11 +1077,16 @@ const StudioRouteRouteWithChildren = StudioRouteRoute._addFileChildren(
 const rootRouteChildren: RootRouteChildren = {
   AuthRouteRoute: AuthRouteRouteWithChildren,
   StudioRouteRoute: StudioRouteRouteWithChildren,
+  McpRoute: McpRoute,
   ApiFeedbackRoute: ApiFeedbackRoute,
   ApiFeedbackWebhookRoute: ApiFeedbackWebhookRoute,
   ApiVersionRoute: ApiVersionRoute,
   InvitationsTokenRoute: InvitationsTokenRoute,
   StudioSplatRoute: StudioSplatRoute,
+  DotwellKnownOauthAuthorizationServerSplatRoute:
+    DotwellKnownOauthAuthorizationServerSplatRoute,
+  DotwellKnownOauthProtectedResourceSplatRoute:
+    DotwellKnownOauthProtectedResourceSplatRoute,
   ApiAuthSplatRoute: ApiAuthSplatRoute,
   ApiApplicationsApplicationIdIconRoute: ApiApplicationsApplicationIdIconRoute,
   ApiFeedbackFilesIdNameRoute: ApiFeedbackFilesIdNameRoute,

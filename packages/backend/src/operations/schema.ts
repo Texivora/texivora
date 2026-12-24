@@ -67,6 +67,8 @@ export const operations = [
   ...registerOperations('appearance', 'read', 'save'),
   ...registerOperations('session', 'read'),
   ...registerOperations('auth', 'request'),
+  ...registerOperations('agents', 'list'),
+  ...registerOperations('agent', 'request', 'read', 'disconnect'),
   ...registerOperations('workspaces', 'list'),
   ...registerOperations(
     'workspace',

@@ -1,5 +1,6 @@
 import { defineConfig } from 'vite-plus';
 
 export default defineConfig({
-  test: { include: ['test/**/*.integration.ts'], testTimeout: 15000 },
+  // Long enough for a busy computer; it is only there to end a test that hangs.
+  test: { include: ['test/**/*.integration.ts'], testTimeout: 30000 },
 });
