@@ -39,20 +39,23 @@ export const detailFrame = createRenderState({
   }),
   props: {
     custom: {
+      icon: reactNode().optional(),
       heading: z.string().optional(),
       badges: reactNode().optional(),
       description: reactNode().optional(),
       version: z.string().optional(),
+      source: z.string().optional(),
       buttons: reactNode().optional(),
     },
   },
   render: function DetailFrameRender(
-    { children, heading, badges, description, version, buttons },
+    { children, icon, heading, badges, description, version, source, buttons },
     { composables },
   ) {
     return (
       <composables.Detail aria-label={heading ?? 'Plugin'}>
         <composables.DetailHeader>
+          {icon}
           <composables.DetailHeading>
             <composables.DetailTitle renderIf={Boolean(heading)}>
               {heading}
@@ -66,6 +69,19 @@ export const detailFrame = createRenderState({
               className='text-xs'
             >
               Version {version}
+              {source && (
+                <>
+                  {' · '}
+                  <a
+                    href={source}
+                    target='_blank'
+                    rel='noreferrer'
+                    className='underline underline-offset-2 hover:text-foreground'
+                  >
+                    Source code
+                  </a>
+                </>
+              )}
             </composables.DetailDescription>
           </composables.DetailHeading>
           {buttons}

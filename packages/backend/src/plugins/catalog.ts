@@ -16,6 +16,8 @@ export type CatalogEntry = {
   file: string;
   /** Where Studio serves the license text those icons have to come with. */
   licenseFile: string;
+  /** Where Studio serves the plugin's own icon. */
+  iconFile: string;
   /** Where Studio serves only the icons the plugin's page shows. */
   previewFile: string;
   plugin: Plugin<'assets'>;
@@ -28,6 +30,7 @@ export const catalog: CatalogEntry[] = [
     version: lucidePackage.version,
     file: `/plugins/lucide-${lucidePackage.version}.json`,
     licenseFile: `/plugins/lucide-${lucidePackage.version}.license.txt`,
+    iconFile: `/plugins/lucide-${lucidePackage.version}.icon.svg`,
     previewFile: `/plugins/lucide-${lucidePackage.version}.preview.json`,
     plugin: lucide,
   },
@@ -36,6 +39,7 @@ export const catalog: CatalogEntry[] = [
     version: simpleIconsPackage.version,
     file: `/plugins/simple-icons-${simpleIconsPackage.version}.json`,
     licenseFile: `/plugins/simple-icons-${simpleIconsPackage.version}.license.txt`,
+    iconFile: `/plugins/simple-icons-${simpleIconsPackage.version}.icon.svg`,
     previewFile: `/plugins/simple-icons-${simpleIconsPackage.version}.preview.json`,
     plugin: simpleIcons,
   },

@@ -4,6 +4,7 @@ import { cn } from '@texivora/ui/lib/utils';
 import { motion } from 'motion/react';
 import { useProjectPermission } from '../../../-hooks/project-access';
 import type { ProjectPlugin } from '../../../-utils/plugins';
+import { PluginIcon } from './icon';
 import { PluginInstallButton } from './install-button';
 import { PluginInstallState } from './install-state';
 import { PluginPreview } from './renderer';
@@ -35,6 +36,7 @@ export function PluginCard({ plugin }: { plugin: ProjectPlugin }) {
     >
       <motion.div layout='position' className='flex flex-col gap-3'>
         <div className='flex min-h-8 items-center gap-2'>
+          <PluginIcon plugin={plugin} />
           <Link
             from='/projects/$projectId/plugins'
             to='/projects/$projectId/plugins/$pluginId'
