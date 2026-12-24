@@ -1,4 +1,10 @@
-import { auditEvents, pluginInstallations } from '@texivora/database/schema';
+import {
+  auditEvents,
+  pluginInstallations,
+  pluginInstalls,
+  applications as projects,
+  workspaces,
+} from '@texivora/database/schema';
 import { readIconPack } from '@texivora/icons';
 import {
   AccessDeniedError,
@@ -6,9 +12,20 @@ import {
   PluginInUseError,
   pageIcons,
 } from '@texivora/kernel';
-import { and, eq, inArray, sql } from 'drizzle-orm';
+import {
+  and,
+  asc,
+  desc,
+  eq,
+  inArray,
+  isNull,
+  lt,
+  ne,
+  or,
+  sql,
+} from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
-import { StorageError } from '../errors';
+import { type DatabaseError, StorageError } from '../errors';
 import { type CatalogEntry, catalog } from '../plugins/catalog';
 import { Actor } from './actor';
 import { Applications } from './applications';
@@ -23,6 +40,25 @@ import { Storage } from './storage';
 
 /** How many icons are stored together, so a few can be read without the rest. */
 const iconsPerFile = 200;
+/** An install that has not moved for this long has lost its Worker. */
+const stalledAfter = 60 * 1000;
+/** One that nothing goes on with by then has failed, and can be tried again. */
+const lostAfter = 3 * 60 * 1000;
+/** An install that keeps stalling is given up after this long. */
+const abandonedAfter = 15 * 60 * 1000;
+
+/** An install as people see it: one nothing goes on with has failed. */
+function currentInstall<
+  Install extends Pick<
+    typeof pluginInstalls.$inferSelect,
+    'status' | 'updatedAt'
+  >,
+>({ updatedAt, ...install }: Install) {
+  const lost =
+    install.status === 'running' && updatedAt < Date.now() - lostAfter;
+
+  return { ...install, status: lost ? ('failed' as const) : install.status };
+}
 
 async function fingerprint(bytes: Uint8Array<ArrayBuffer>) {
   const hash = new Uint8Array(await crypto.subtle.digest('SHA-256', bytes));
@@ -72,7 +108,13 @@ const makePlugins = Effect.gen(function* () {
    * checked, so an installed version stays the same whatever the catalog
    * offers later. Projects with the same version share the files.
    */
-  const keepIcons = Effect.fnUntraced(function* (entry: CatalogEntry) {
+  const keepIcons = Effect.fnUntraced(function* (
+    entry: CatalogEntry,
+    progress: (
+      completed: number,
+      total: number,
+    ) => Effect.Effect<unknown, DatabaseError>,
+  ) {
     const [input, license] = yield* Effect.all(
       [files.read(entry.file), files.read(entry.licenseFile)],
       { concurrency: 2 },
@@ -86,6 +128,10 @@ const makePlugins = Effect.gen(function* () {
       fingerprint(encoder.encode(JSON.stringify({ ...pack, license }))),
     );
     const icons = Object.entries(pack.icons);
+    const fileCount = Math.ceil(icons.length / iconsPerFile);
+    // The index counts too, as the last file.
+    const total = fileCount + 1;
+    let stored = 0;
 
     function put(name: string, content: unknown) {
       return storage.put(
@@ -97,16 +143,22 @@ const makePlugins = Effect.gen(function* () {
 
     // The index is written last, so having it means having every icon.
     if (!(yield* storage.exists(packKey(digest, 'index')))) {
+      yield* progress(0, total);
       yield* Effect.forEach(
-        Array.from(
-          { length: Math.ceil(icons.length / iconsPerFile) },
-          (_, file) => file,
-        ),
+        Array.from({ length: fileCount }, (_, file) => file),
         (file) =>
           put(
             `icons-${file}`,
             Object.fromEntries(
               icons.slice(file * iconsPerFile, (file + 1) * iconsPerFile),
+            ),
+          ).pipe(
+            Effect.andThen(
+              Effect.suspend(() => {
+                stored += 1;
+
+                return progress(stored, total);
+              }),
             ),
           ),
         { concurrency: 4 },
@@ -119,15 +171,32 @@ const makePlugins = Effect.gen(function* () {
       });
     }
 
+    yield* progress(total, total);
+
     return `sha256:${digest}`;
   });
 
   /** What can be installed, and what the project has. */
   const listPlugins = Effect.fnUntraced(function* (projectId: string) {
     yield* applications.requireApplication(projectId, 'read');
+    // First, so that one completed by now has its installation below.
+    const installs = yield* database.query(() =>
+      db
+        .select({
+          id: pluginInstalls.id,
+          pluginId: pluginInstalls.pluginId,
+          status: pluginInstalls.status,
+          completed: pluginInstalls.completed,
+          total: pluginInstalls.total,
+          updatedAt: pluginInstalls.updatedAt,
+        })
+        .from(pluginInstalls)
+        .where(eq(pluginInstalls.projectId, projectId)),
+    );
     const installed = yield* installations(projectId);
 
     return catalog.map((entry) => {
+      const install = installs.find((item) => item.pluginId === entry.id);
       const { id, version, description, plugin, samples } = entry;
       const installation = installed.find((item) => item.pluginId === id);
 
@@ -148,59 +217,277 @@ const makePlugins = Effect.gen(function* () {
           id: installation.id,
           version: installation.version,
         },
+        /** The install under way, or how the last one ended. */
+        install: install && currentInstall(install),
       };
     });
   });
 
+  /** Does the work of an install, and records how it ends. */
+  const runInstall = Effect.fnUntraced(function* (
+    install: typeof pluginInstalls.$inferSelect,
+  ) {
+    const { actorId, id, pluginId, projectId, version } = install;
+
+    function change(values: Partial<typeof pluginInstalls.$inferInsert>) {
+      return db
+        .update(pluginInstalls)
+        .set({ ...values, updatedAt: Date.now() })
+        .where(
+          and(eq(pluginInstalls.id, id), eq(pluginInstalls.status, 'running')),
+        );
+    }
+
+    const finish = Effect.gen(function* () {
+      // A later version is not the one that was chosen.
+      const entry = catalog.find(
+        (item) => item.id === pluginId && item.version === version,
+      );
+
+      if (!entry) {
+        return yield* Effect.fail(new AccessDeniedError(undefined));
+      }
+
+      const artifactDigest = yield* keepIcons(entry, (completed, total) =>
+        database.query(() => change({ completed, total })),
+      );
+      const [project] = yield* database.query(() =>
+        db
+          .select({ workspaceId: projects.workspaceId })
+          .from(projects)
+          .where(eq(projects.id, projectId)),
+      );
+
+      if (!project) {
+        return yield* Effect.fail(new AccessDeniedError(undefined));
+      }
+
+      // Whoever started it can have lost access since.
+      yield* database.commit(
+        sql`${hasProjectPermission(actorId, projectId, 'design')} AND EXISTS (SELECT 1 FROM plugin_installs WHERE id = ${id} AND status = 'running') AND NOT EXISTS (SELECT 1 FROM plugin_installations WHERE application_id = ${projectId} AND plugin_id = ${pluginId})`,
+        [
+          db.insert(pluginInstallations).values({
+            id: crypto.randomUUID(),
+            applicationId: projectId,
+            pluginId,
+            releaseVersion: entry.version,
+            artifactDigest,
+          }),
+          change({ status: 'completed' }),
+          db.insert(auditEvents).values({
+            id: crypto.randomUUID(),
+            actorId,
+            workspaceId: project.workspaceId,
+            applicationId: projectId,
+            operation: 'plugin.installed',
+            executionId: execution.id,
+          }),
+        ],
+      );
+    });
+
+    yield* finish.pipe(
+      Effect.catch(() => {
+        execution.logger.diagnostic('plugin.install_failed', 'error');
+
+        // Leaves an install that another run finished as it is.
+        return database.query(() => change({ status: 'failed' }));
+      }),
+    );
+  });
+
   /**
-   * Installs the version the catalog has now, and pins it. Installing a
-   * plugin the project already has changes nothing.
+   * Starts installing the version the catalog has now, which goes on after
+   * the response. Installing a plugin the project already has, or is
+   * installing, changes nothing.
    */
   const installPlugin = Effect.fnUntraced(function* (
     projectId: string,
     pluginId: string,
   ) {
     const actor = yield* Actor;
-    const project = yield* applications.requireApplication(projectId, 'design');
+    yield* applications.requireApplication(projectId, 'design');
+
     const entry = catalog.find((item) => item.id === pluginId);
 
     if (!entry) {
       return yield* Effect.fail(new AccessDeniedError(undefined));
     }
 
-    const current = (yield* installations(projectId)).find(
-      (item) => item.pluginId === pluginId,
-    );
+    const id = crypto.randomUUID();
+    const now = Date.now();
+    const started = yield* database
+      .commit(
+        sql`${hasProjectPermission(actor.id, projectId, 'design')} AND NOT EXISTS (SELECT 1 FROM plugin_installations WHERE application_id = ${projectId} AND plugin_id = ${pluginId}) AND NOT EXISTS (SELECT 1 FROM plugin_installs WHERE project_id = ${projectId} AND plugin_id = ${pluginId} AND status = 'running' AND updated_at >= ${now - lostAfter})`,
+        [
+          db
+            .delete(pluginInstalls)
+            .where(
+              and(
+                eq(pluginInstalls.projectId, projectId),
+                eq(pluginInstalls.pluginId, pluginId),
+              ),
+            ),
+          db.insert(pluginInstalls).values({
+            id,
+            actorId: actor.id,
+            projectId,
+            pluginId,
+            version: entry.version,
+            createdAt: now,
+            updatedAt: now,
+          }),
+        ],
+      )
+      .pipe(
+        Effect.as(true),
+        Effect.catchIf(
+          (error) => error instanceof AccessDeniedError,
+          // Permission was checked above, so the project has it or is on it.
+          () => Effect.succeed(false),
+        ),
+      );
 
-    if (current) {
-      return { id: current.id, version: current.version };
+    if (!started) {
+      return;
     }
 
-    const id = crypto.randomUUID();
-    const artifactDigest = yield* keepIcons(entry);
-
-    yield* database.commit(
-      sql`${hasProjectPermission(actor.id, projectId, 'design')} AND NOT EXISTS (SELECT 1 FROM plugin_installations WHERE application_id = ${projectId} AND plugin_id = ${pluginId})`,
-      [
-        db.insert(pluginInstallations).values({
-          id,
-          applicationId: projectId,
-          pluginId,
-          releaseVersion: entry.version,
-          artifactDigest,
-        }),
-        db.insert(auditEvents).values({
-          id: crypto.randomUUID(),
-          actorId: actor.id,
-          workspaceId: project.workspaceId,
-          applicationId: projectId,
-          operation: 'plugin.installed',
-          executionId: execution.id,
-        }),
-      ],
+    const [install] = yield* database.query(() =>
+      db.select().from(pluginInstalls).where(eq(pluginInstalls.id, id)),
     );
 
-    return { id, version: entry.version };
+    if (!install) {
+      return;
+    }
+
+    const work = Effect.runPromise(runInstall(install)).catch(() =>
+      execution.logger.diagnostic('plugin.install_failed', 'error'),
+    );
+
+    if (execution.waitUntil) {
+      execution.waitUntil(work);
+
+      return;
+    }
+
+    yield* Effect.promise(() => work);
+  });
+
+  /**
+   * Goes on with installs whose Worker stopped before they were done, and
+   * gives up the ones that keep stopping. Files stored before stay.
+   */
+  const resumeInstalls = Effect.fnUntraced(function* () {
+    const now = Date.now();
+    const stalled = and(
+      eq(pluginInstalls.status, 'running'),
+      lt(pluginInstalls.updatedAt, now - stalledAfter),
+    );
+
+    yield* database.query(() =>
+      db
+        .update(pluginInstalls)
+        .set({ status: 'failed', updatedAt: now })
+        .where(
+          and(
+            eq(pluginInstalls.status, 'running'),
+            // One shown as failed stays that way: it may be dismissed by now.
+            or(
+              lt(pluginInstalls.updatedAt, now - lostAfter),
+              lt(pluginInstalls.createdAt, now - abandonedAfter),
+            ),
+          ),
+        ),
+    );
+
+    const waiting = yield* database.query(() =>
+      db
+        .select({ id: pluginInstalls.id })
+        .from(pluginInstalls)
+        .where(stalled)
+        .orderBy(asc(pluginInstalls.updatedAt))
+        .limit(3),
+    );
+
+    for (const { id } of waiting) {
+      // Only one run takes it, as each finds it stalled no longer.
+      const [install] = yield* database.query(() =>
+        db
+          .update(pluginInstalls)
+          .set({ updatedAt: Date.now() })
+          .where(and(eq(pluginInstalls.id, id), stalled))
+          .returning(),
+      );
+
+      if (install) {
+        yield* runInstall(install);
+      }
+    }
+  });
+
+  /** The installs someone started and has not dismissed, newest first. */
+  const listInstalls = Effect.fnUntraced(function* () {
+    const actor = yield* Actor;
+    const installs = yield* database.query(() =>
+      db
+        .select({
+          id: pluginInstalls.id,
+          workspaceId: projects.workspaceId,
+          workspace: workspaces.name,
+          projectId: pluginInstalls.projectId,
+          project: projects.name,
+          pluginId: pluginInstalls.pluginId,
+          status: pluginInstalls.status,
+          completed: pluginInstalls.completed,
+          total: pluginInstalls.total,
+          createdAt: pluginInstalls.createdAt,
+          updatedAt: pluginInstalls.updatedAt,
+        })
+        .from(pluginInstalls)
+        .innerJoin(projects, eq(projects.id, pluginInstalls.projectId))
+        .innerJoin(workspaces, eq(workspaces.id, projects.workspaceId))
+        .where(
+          and(
+            eq(pluginInstalls.actorId, actor.id),
+            isNull(pluginInstalls.dismissedAt),
+            hasProjectPermission(
+              actor.id,
+              sql`plugin_installs.project_id`,
+              'design',
+            ),
+          ),
+        )
+        .orderBy(desc(pluginInstalls.createdAt))
+        .limit(50),
+    );
+
+    return installs.map((install) => ({
+      ...currentInstall(install),
+      plugin:
+        catalog.find((entry) => entry.id === install.pluginId)?.plugin.name ??
+        'Plugin',
+    }));
+  });
+
+  /** Takes a finished install out of the notifications of who started it. */
+  const dismissInstall = Effect.fnUntraced(function* (id: string) {
+    const actor = yield* Actor;
+
+    yield* database.query(() =>
+      db
+        .update(pluginInstalls)
+        .set({ dismissedAt: Date.now() })
+        .where(
+          and(
+            eq(pluginInstalls.id, id),
+            eq(pluginInstalls.actorId, actor.id),
+            or(
+              ne(pluginInstalls.status, 'running'),
+              lt(pluginInstalls.updatedAt, Date.now() - lostAfter),
+            ),
+          ),
+        ),
+    );
   });
 
   /** The saved pages and components with icons of a pack in their own design. */
@@ -283,7 +570,14 @@ const makePlugins = Effect.gen(function* () {
     return { removed: true };
   });
 
-  return { listPlugins, installPlugin, removePlugin };
+  return {
+    dismissInstall,
+    installPlugin,
+    listInstalls,
+    listPlugins,
+    removePlugin,
+    resumeInstalls,
+  };
 });
 
 export class Plugins extends Context.Service<Plugins>()(

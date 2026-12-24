@@ -1,5 +1,6 @@
 import { PlatformError } from '@texivora/kernel';
 
+export { resumePluginInstalls } from './plugin-installs';
 export {
   dispatchSampleJobs,
   failSampleJob,

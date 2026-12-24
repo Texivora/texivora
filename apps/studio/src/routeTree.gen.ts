@@ -31,7 +31,7 @@ import { Route as StudioWorkspacesWorkspaceIdRouteRouteImport } from './routes/_
 import { Route as ApiAuthSplatRouteImport } from './routes/api/auth/$'
 import { Route as StudioProjectsProjectIdAssetsRouteImport } from './routes/_studio/projects/$projectId/assets'
 import { Route as StudioProjectsProjectIdDataRouteRouteImport } from './routes/_studio/projects/$projectId/data/route'
-import { Route as StudioProjectsProjectIdPluginsRouteImport } from './routes/_studio/projects/$projectId/plugins'
+import { Route as StudioProjectsProjectIdPluginsRouteRouteImport } from './routes/_studio/projects/$projectId/plugins/route'
 import { Route as StudioProjectsProjectIdThemeRouteImport } from './routes/_studio/projects/$projectId/theme'
 import { Route as ApiApplicationsApplicationIdIconRouteImport } from './routes/api/applications/$applicationId/icon'
 import { Route as ApiFeedbackFilesIdNameRouteImport } from './routes/api/feedback-files/$id/$name'
@@ -40,6 +40,8 @@ import { Route as StudioProjectsProjectIdDataIndexRouteImport } from './routes/_
 import { Route as StudioProjectsProjectIdDataCollectionIdRouteImport } from './routes/_studio/projects/$projectId/data/$collectionId'
 import { Route as StudioProjectsProjectIdDataQueryRouteImport } from './routes/_studio/projects/$projectId/data/query'
 import { Route as StudioProjectsProjectIdPagesPageIdRouteImport } from './routes/_studio/projects/$projectId/pages/$pageId'
+import { Route as StudioProjectsProjectIdPluginsIndexRouteImport } from './routes/_studio/projects/$projectId/plugins/index'
+import { Route as StudioProjectsProjectIdPluginsPluginIdRouteImport } from './routes/_studio/projects/$projectId/plugins/$pluginId'
 import { Route as ApiProjectsProjectIdAssetsIndexRouteImport } from './routes/api/projects/$projectId/assets/index'
 import { Route as ApiProjectsProjectIdAssetsAssetIdRouteImport } from './routes/api/projects/$projectId/assets/$assetId'
 import { Route as StudioProjectsProjectIdAppsPartIdIndexRouteImport } from './routes/_studio/projects/$projectId/apps/$partId/index'
@@ -162,8 +164,8 @@ const StudioProjectsProjectIdDataRouteRoute =
     path: '/data',
     getParentRoute: () => StudioProjectsProjectIdRouteRoute,
   } as any)
-const StudioProjectsProjectIdPluginsRoute =
-  StudioProjectsProjectIdPluginsRouteImport.update({
+const StudioProjectsProjectIdPluginsRouteRoute =
+  StudioProjectsProjectIdPluginsRouteRouteImport.update({
     id: '/plugins',
     path: '/plugins',
     getParentRoute: () => StudioProjectsProjectIdRouteRoute,
@@ -214,6 +216,18 @@ const StudioProjectsProjectIdPagesPageIdRoute =
     id: '/pages/$pageId',
     path: '/pages/$pageId',
     getParentRoute: () => StudioProjectsProjectIdRouteRoute,
+  } as any)
+const StudioProjectsProjectIdPluginsIndexRoute =
+  StudioProjectsProjectIdPluginsIndexRouteImport.update({
+    id: '/',
+    path: '/',
+    getParentRoute: () => StudioProjectsProjectIdPluginsRouteRoute,
+  } as any)
+const StudioProjectsProjectIdPluginsPluginIdRoute =
+  StudioProjectsProjectIdPluginsPluginIdRouteImport.update({
+    id: '/$pluginId',
+    path: '/$pluginId',
+    getParentRoute: () => StudioProjectsProjectIdPluginsRouteRoute,
   } as any)
 const ApiProjectsProjectIdAssetsIndexRoute =
   ApiProjectsProjectIdAssetsIndexRouteImport.update({
@@ -284,8 +298,8 @@ export interface FileRoutesByFullPath {
   '/projects/': typeof StudioProjectsIndexRoute
   '/workspaces/': typeof StudioWorkspacesIndexRoute
   '/projects/$projectId/data': typeof StudioProjectsProjectIdDataRouteRouteWithChildren
+  '/projects/$projectId/plugins': typeof StudioProjectsProjectIdPluginsRouteRouteWithChildren
   '/projects/$projectId/assets': typeof StudioProjectsProjectIdAssetsRoute
-  '/projects/$projectId/plugins': typeof StudioProjectsProjectIdPluginsRoute
   '/projects/$projectId/theme': typeof StudioProjectsProjectIdThemeRoute
   '/api/applications/$applicationId/icon': typeof ApiApplicationsApplicationIdIconRoute
   '/api/feedback-files/$id/$name': typeof ApiFeedbackFilesIdNameRoute
@@ -293,8 +307,10 @@ export interface FileRoutesByFullPath {
   '/projects/$projectId/data/$collectionId': typeof StudioProjectsProjectIdDataCollectionIdRoute
   '/projects/$projectId/data/query': typeof StudioProjectsProjectIdDataQueryRoute
   '/projects/$projectId/pages/$pageId': typeof StudioProjectsProjectIdPagesPageIdRoute
+  '/projects/$projectId/plugins/$pluginId': typeof StudioProjectsProjectIdPluginsPluginIdRoute
   '/api/projects/$projectId/assets/$assetId': typeof ApiProjectsProjectIdAssetsAssetIdRoute
   '/projects/$projectId/data/': typeof StudioProjectsProjectIdDataIndexRoute
+  '/projects/$projectId/plugins/': typeof StudioProjectsProjectIdPluginsIndexRoute
   '/api/projects/$projectId/assets/': typeof ApiProjectsProjectIdAssetsIndexRoute
   '/projects/$projectId/apps/$partId/releases': typeof StudioProjectsProjectIdAppsPartIdReleasesRoute
   '/projects/$projectId/data/variables/$variableId': typeof StudioProjectsProjectIdDataVariablesVariableIdRoute
@@ -323,7 +339,6 @@ export interface FileRoutesByTo {
   '/projects': typeof StudioProjectsIndexRoute
   '/workspaces': typeof StudioWorkspacesIndexRoute
   '/projects/$projectId/assets': typeof StudioProjectsProjectIdAssetsRoute
-  '/projects/$projectId/plugins': typeof StudioProjectsProjectIdPluginsRoute
   '/projects/$projectId/theme': typeof StudioProjectsProjectIdThemeRoute
   '/api/applications/$applicationId/icon': typeof ApiApplicationsApplicationIdIconRoute
   '/api/feedback-files/$id/$name': typeof ApiFeedbackFilesIdNameRoute
@@ -331,8 +346,10 @@ export interface FileRoutesByTo {
   '/projects/$projectId/data/$collectionId': typeof StudioProjectsProjectIdDataCollectionIdRoute
   '/projects/$projectId/data/query': typeof StudioProjectsProjectIdDataQueryRoute
   '/projects/$projectId/pages/$pageId': typeof StudioProjectsProjectIdPagesPageIdRoute
+  '/projects/$projectId/plugins/$pluginId': typeof StudioProjectsProjectIdPluginsPluginIdRoute
   '/api/projects/$projectId/assets/$assetId': typeof ApiProjectsProjectIdAssetsAssetIdRoute
   '/projects/$projectId/data': typeof StudioProjectsProjectIdDataIndexRoute
+  '/projects/$projectId/plugins': typeof StudioProjectsProjectIdPluginsIndexRoute
   '/api/projects/$projectId/assets': typeof ApiProjectsProjectIdAssetsIndexRoute
   '/projects/$projectId/apps/$partId/releases': typeof StudioProjectsProjectIdAppsPartIdReleasesRoute
   '/projects/$projectId/data/variables/$variableId': typeof StudioProjectsProjectIdDataVariablesVariableIdRoute
@@ -364,8 +381,8 @@ export interface FileRoutesById {
   '/_studio/projects/': typeof StudioProjectsIndexRoute
   '/_studio/workspaces/': typeof StudioWorkspacesIndexRoute
   '/_studio/projects/$projectId/data': typeof StudioProjectsProjectIdDataRouteRouteWithChildren
+  '/_studio/projects/$projectId/plugins': typeof StudioProjectsProjectIdPluginsRouteRouteWithChildren
   '/_studio/projects/$projectId/assets': typeof StudioProjectsProjectIdAssetsRoute
-  '/_studio/projects/$projectId/plugins': typeof StudioProjectsProjectIdPluginsRoute
   '/_studio/projects/$projectId/theme': typeof StudioProjectsProjectIdThemeRoute
   '/api/applications/$applicationId/icon': typeof ApiApplicationsApplicationIdIconRoute
   '/api/feedback-files/$id/$name': typeof ApiFeedbackFilesIdNameRoute
@@ -373,8 +390,10 @@ export interface FileRoutesById {
   '/_studio/projects/$projectId/data/$collectionId': typeof StudioProjectsProjectIdDataCollectionIdRoute
   '/_studio/projects/$projectId/data/query': typeof StudioProjectsProjectIdDataQueryRoute
   '/_studio/projects/$projectId/pages/$pageId': typeof StudioProjectsProjectIdPagesPageIdRoute
+  '/_studio/projects/$projectId/plugins/$pluginId': typeof StudioProjectsProjectIdPluginsPluginIdRoute
   '/api/projects/$projectId/assets/$assetId': typeof ApiProjectsProjectIdAssetsAssetIdRoute
   '/_studio/projects/$projectId/data/': typeof StudioProjectsProjectIdDataIndexRoute
+  '/_studio/projects/$projectId/plugins/': typeof StudioProjectsProjectIdPluginsIndexRoute
   '/api/projects/$projectId/assets/': typeof ApiProjectsProjectIdAssetsIndexRoute
   '/_studio/projects/$projectId/apps/$partId/releases': typeof StudioProjectsProjectIdAppsPartIdReleasesRoute
   '/_studio/projects/$projectId/data/variables/$variableId': typeof StudioProjectsProjectIdDataVariablesVariableIdRoute
@@ -405,8 +424,8 @@ export interface FileRouteTypes {
     | '/projects/'
     | '/workspaces/'
     | '/projects/$projectId/data'
-    | '/projects/$projectId/assets'
     | '/projects/$projectId/plugins'
+    | '/projects/$projectId/assets'
     | '/projects/$projectId/theme'
     | '/api/applications/$applicationId/icon'
     | '/api/feedback-files/$id/$name'
@@ -414,8 +433,10 @@ export interface FileRouteTypes {
     | '/projects/$projectId/data/$collectionId'
     | '/projects/$projectId/data/query'
     | '/projects/$projectId/pages/$pageId'
+    | '/projects/$projectId/plugins/$pluginId'
     | '/api/projects/$projectId/assets/$assetId'
     | '/projects/$projectId/data/'
+    | '/projects/$projectId/plugins/'
     | '/api/projects/$projectId/assets/'
     | '/projects/$projectId/apps/$partId/releases'
     | '/projects/$projectId/data/variables/$variableId'
@@ -444,7 +465,6 @@ export interface FileRouteTypes {
     | '/projects'
     | '/workspaces'
     | '/projects/$projectId/assets'
-    | '/projects/$projectId/plugins'
     | '/projects/$projectId/theme'
     | '/api/applications/$applicationId/icon'
     | '/api/feedback-files/$id/$name'
@@ -452,8 +472,10 @@ export interface FileRouteTypes {
     | '/projects/$projectId/data/$collectionId'
     | '/projects/$projectId/data/query'
     | '/projects/$projectId/pages/$pageId'
+    | '/projects/$projectId/plugins/$pluginId'
     | '/api/projects/$projectId/assets/$assetId'
     | '/projects/$projectId/data'
+    | '/projects/$projectId/plugins'
     | '/api/projects/$projectId/assets'
     | '/projects/$projectId/apps/$partId/releases'
     | '/projects/$projectId/data/variables/$variableId'
@@ -484,8 +506,8 @@ export interface FileRouteTypes {
     | '/_studio/projects/'
     | '/_studio/workspaces/'
     | '/_studio/projects/$projectId/data'
-    | '/_studio/projects/$projectId/assets'
     | '/_studio/projects/$projectId/plugins'
+    | '/_studio/projects/$projectId/assets'
     | '/_studio/projects/$projectId/theme'
     | '/api/applications/$applicationId/icon'
     | '/api/feedback-files/$id/$name'
@@ -493,8 +515,10 @@ export interface FileRouteTypes {
     | '/_studio/projects/$projectId/data/$collectionId'
     | '/_studio/projects/$projectId/data/query'
     | '/_studio/projects/$projectId/pages/$pageId'
+    | '/_studio/projects/$projectId/plugins/$pluginId'
     | '/api/projects/$projectId/assets/$assetId'
     | '/_studio/projects/$projectId/data/'
+    | '/_studio/projects/$projectId/plugins/'
     | '/api/projects/$projectId/assets/'
     | '/_studio/projects/$projectId/apps/$partId/releases'
     | '/_studio/projects/$projectId/data/variables/$variableId'
@@ -682,7 +706,7 @@ declare module '@tanstack/react-router' {
       id: '/_studio/projects/$projectId/plugins'
       path: '/plugins'
       fullPath: '/projects/$projectId/plugins'
-      preLoaderRoute: typeof StudioProjectsProjectIdPluginsRouteImport
+      preLoaderRoute: typeof StudioProjectsProjectIdPluginsRouteRouteImport
       parentRoute: typeof StudioProjectsProjectIdRouteRoute
     }
     '/_studio/projects/$projectId/theme': {
@@ -740,6 +764,20 @@ declare module '@tanstack/react-router' {
       fullPath: '/projects/$projectId/pages/$pageId'
       preLoaderRoute: typeof StudioProjectsProjectIdPagesPageIdRouteImport
       parentRoute: typeof StudioProjectsProjectIdRouteRoute
+    }
+    '/_studio/projects/$projectId/plugins/': {
+      id: '/_studio/projects/$projectId/plugins/'
+      path: '/'
+      fullPath: '/projects/$projectId/plugins/'
+      preLoaderRoute: typeof StudioProjectsProjectIdPluginsIndexRouteImport
+      parentRoute: typeof StudioProjectsProjectIdPluginsRouteRoute
+    }
+    '/_studio/projects/$projectId/plugins/$pluginId': {
+      id: '/_studio/projects/$projectId/plugins/$pluginId'
+      path: '/$pluginId'
+      fullPath: '/projects/$projectId/plugins/$pluginId'
+      preLoaderRoute: typeof StudioProjectsProjectIdPluginsPluginIdRouteImport
+      parentRoute: typeof StudioProjectsProjectIdPluginsRouteRoute
     }
     '/api/projects/$projectId/assets/': {
       id: '/api/projects/$projectId/assets/'
@@ -842,10 +880,28 @@ const StudioProjectsProjectIdDataRouteRouteWithChildren =
     StudioProjectsProjectIdDataRouteRouteChildren,
   )
 
+interface StudioProjectsProjectIdPluginsRouteRouteChildren {
+  StudioProjectsProjectIdPluginsPluginIdRoute: typeof StudioProjectsProjectIdPluginsPluginIdRoute
+  StudioProjectsProjectIdPluginsIndexRoute: typeof StudioProjectsProjectIdPluginsIndexRoute
+}
+
+const StudioProjectsProjectIdPluginsRouteRouteChildren: StudioProjectsProjectIdPluginsRouteRouteChildren =
+  {
+    StudioProjectsProjectIdPluginsPluginIdRoute:
+      StudioProjectsProjectIdPluginsPluginIdRoute,
+    StudioProjectsProjectIdPluginsIndexRoute:
+      StudioProjectsProjectIdPluginsIndexRoute,
+  }
+
+const StudioProjectsProjectIdPluginsRouteRouteWithChildren =
+  StudioProjectsProjectIdPluginsRouteRoute._addFileChildren(
+    StudioProjectsProjectIdPluginsRouteRouteChildren,
+  )
+
 interface StudioProjectsProjectIdRouteRouteChildren {
   StudioProjectsProjectIdDataRouteRoute: typeof StudioProjectsProjectIdDataRouteRouteWithChildren
+  StudioProjectsProjectIdPluginsRouteRoute: typeof StudioProjectsProjectIdPluginsRouteRouteWithChildren
   StudioProjectsProjectIdAssetsRoute: typeof StudioProjectsProjectIdAssetsRoute
-  StudioProjectsProjectIdPluginsRoute: typeof StudioProjectsProjectIdPluginsRoute
   StudioProjectsProjectIdThemeRoute: typeof StudioProjectsProjectIdThemeRoute
   StudioProjectsProjectIdPagesPageIdRoute: typeof StudioProjectsProjectIdPagesPageIdRoute
   StudioProjectsProjectIdAppsPartIdReleasesRoute: typeof StudioProjectsProjectIdAppsPartIdReleasesRoute
@@ -857,8 +913,9 @@ const StudioProjectsProjectIdRouteRouteChildren: StudioProjectsProjectIdRouteRou
   {
     StudioProjectsProjectIdDataRouteRoute:
       StudioProjectsProjectIdDataRouteRouteWithChildren,
+    StudioProjectsProjectIdPluginsRouteRoute:
+      StudioProjectsProjectIdPluginsRouteRouteWithChildren,
     StudioProjectsProjectIdAssetsRoute: StudioProjectsProjectIdAssetsRoute,
-    StudioProjectsProjectIdPluginsRoute: StudioProjectsProjectIdPluginsRoute,
     StudioProjectsProjectIdThemeRoute: StudioProjectsProjectIdThemeRoute,
     StudioProjectsProjectIdPagesPageIdRoute:
       StudioProjectsProjectIdPagesPageIdRoute,

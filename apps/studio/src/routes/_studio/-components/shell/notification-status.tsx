@@ -55,8 +55,8 @@ export const notificationStates = {
 export type NotificationState = keyof typeof notificationStates;
 
 export function notificationState(item: Notification): NotificationState {
-  if (item.status === 'completed') {
-    return 'completed';
+  if (item.kind === 'plugin' || item.status === 'completed') {
+    return item.status;
   }
 
   if (item.command === 'stopped') {

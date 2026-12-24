@@ -201,6 +201,7 @@ function makeJobs(workflow?: SampleWorkflow) {
             dismissedAt: backgroundJobs.dismissedAt,
             completed: backgroundJobs.completed,
             total: backgroundJobs.total,
+            createdAt: backgroundJobs.createdAt,
             updatedAt: backgroundJobs.updatedAt,
             states:
               sql<string>`(SELECT json_group_object(position, status) FROM background_job_items WHERE job_id = ${backgroundJobs.id})`.mapWith(

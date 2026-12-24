@@ -10,6 +10,7 @@ type Diagnostic =
   | 'auth.provider_diagnostic'
   | 'auth.password_reset'
   | 'database.cleanup_failed'
+  | 'plugin.install_failed'
   | 'site.auto_publish_failed'
   | 'site.data_update_failed';
 export type LogRecord = {

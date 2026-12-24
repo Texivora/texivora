@@ -8,6 +8,7 @@ import {
   applicationGrants,
   auditEvents,
   pluginInstallations,
+  pluginInstalls,
   user,
 } from '@texivora/database/schema';
 import { readIconPack } from '@texivora/icons';
@@ -107,6 +108,20 @@ async function fixture() {
   };
 }
 
+/** Installs the plugin and reads its installation, once it is done. */
+async function install(
+  plugins: ReturnType<typeof createPlugins>,
+  projectId: string,
+  pluginId: string,
+) {
+  await plugins.installPlugin(projectId, pluginId);
+  const { installation } = (await plugins.listPlugins(projectId)).find(
+    ({ id }) => id === pluginId,
+  )!;
+
+  return installation!;
+}
+
 it('shows samples that are in the packs', () => {
   for (const { file, samples } of catalog) {
     const { icons } = readIconPack(files[file]);
@@ -119,9 +134,9 @@ it('shows samples that are in the packs', () => {
 
 it('installs a pinned version once and removes it', async () => {
   const { owner, viewer, project } = await fixture();
-  const installed = await owner.installPlugin(project.id, lines!.id);
+  const installed = await install(owner, project.id, lines!.id);
 
-  expect(await owner.installPlugin(project.id, lines!.id)).toEqual(installed);
+  expect(await install(owner, project.id, lines!.id)).toEqual(installed);
   expect(
     (await viewer.listPlugins(project.id)).map(({ name, installation }) => [
       name,
@@ -168,7 +183,7 @@ it('installs a pinned version once and removes it', async () => {
 it('refuses people who cannot design the project', async () => {
   const { owner, viewer, stranger, project } = await fixture();
   const other = await fixture();
-  const installed = await owner.installPlugin(project.id, lines!.id);
+  const installed = await install(owner, project.id, lines!.id);
   const denied = { code: 'access_denied' };
 
   await expect(stranger.listPlugins(project.id)).rejects.toMatchObject(denied);
@@ -217,10 +232,131 @@ it('installs nothing when a pack does not pass its check', async () => {
     [lines!.file]: { icons: { bad: { body: '<script/>' } } },
   });
 
-  await expect(unsafe.installPlugin(project.id, lines!.id)).rejects.toThrow();
-  expect(
-    (await owner.listPlugins(project.id)).some((item) => item.installation),
-  ).toBe(false);
+  await unsafe.installPlugin(project.id, lines!.id);
+  const [failed] = await owner.listPlugins(project.id);
+  expect(failed).toMatchObject({ install: { status: 'failed' } });
+  expect(failed!.installation).toBeUndefined();
+
+  // It can be tried again.
+  await owner.installPlugin(project.id, lines!.id);
+  const [plugin] = await owner.listPlugins(project.id);
+  expect(plugin).toMatchObject({
+    install: { status: 'completed' },
+    installation: { version: lines!.version },
+  });
+  expect(plugin!.install!.completed).toBe(plugin!.install!.total);
+});
+
+it('goes on with an install that stopped, and lets it be tried again', async () => {
+  const { ownerId, owner, project } = await fixture();
+  const other = await fixture();
+  const minute = 60 * 1000;
+  const row = (projectId: string, actorId: string, age: number) => ({
+    id: crypto.randomUUID(),
+    actorId,
+    projectId,
+    pluginId: lines!.id,
+    version: lines!.version,
+    createdAt: Date.now() - age,
+    updatedAt: Date.now() - age,
+  });
+
+  // A fresh one is left to whoever is on it, and is not started twice.
+  await db.insert(pluginInstalls).values(row(project.id, ownerId, 0));
+  await owner.installPlugin(project.id, lines!.id);
+  await owner.resumeInstalls();
+  expect((await owner.listPlugins(project.id))[0]).toMatchObject({
+    install: { status: 'running' },
+    installation: undefined,
+  });
+
+  await db
+    .update(pluginInstalls)
+    .set({ updatedAt: Date.now() - 2 * minute })
+    .where(eq(pluginInstalls.projectId, project.id));
+  await owner.resumeInstalls();
+  expect((await owner.listPlugins(project.id))[0]).toMatchObject({
+    install: { status: 'completed' },
+    installation: { version: lines!.version },
+  });
+
+  // Nothing goes on with it, so it counts as failed.
+  await db
+    .insert(pluginInstalls)
+    .values(row(other.project.id, other.ownerId, 5 * minute));
+  expect((await other.owner.listPlugins(other.project.id))[0]).toMatchObject({
+    install: { status: 'failed' },
+  });
+  await owner.resumeInstalls();
+  expect((await other.owner.listPlugins(other.project.id))[0]).toMatchObject({
+    install: { status: 'failed' },
+    installation: undefined,
+  });
+  expect(await install(other.owner, other.project.id, lines!.id)).toMatchObject(
+    { version: lines!.version },
+  );
+});
+
+it('does not go on with a version the catalog no longer has', async () => {
+  const { ownerId, owner, project } = await fixture();
+  await db.insert(pluginInstalls).values({
+    id: crypto.randomUUID(),
+    actorId: ownerId,
+    projectId: project.id,
+    pluginId: lines!.id,
+    version: 'earlier',
+    createdAt: Date.now() - 2 * 60 * 1000,
+    updatedAt: Date.now() - 2 * 60 * 1000,
+  });
+
+  await owner.resumeInstalls();
+
+  expect((await owner.listPlugins(project.id))[0]).toMatchObject({
+    install: { status: 'failed' },
+    installation: undefined,
+  });
+});
+
+it('installs nothing for someone who lost access meanwhile', async () => {
+  const { viewer, owner, project } = await fixture();
+  const [grant] = await db
+    .select()
+    .from(applicationGrants)
+    .where(eq(applicationGrants.applicationId, project.id));
+  await db.insert(pluginInstalls).values({
+    id: crypto.randomUUID(),
+    actorId: grant!.userId,
+    projectId: project.id,
+    pluginId: lines!.id,
+    version: lines!.version,
+    createdAt: Date.now() - 2 * 60 * 1000,
+    updatedAt: Date.now() - 2 * 60 * 1000,
+  });
+
+  await owner.resumeInstalls();
+
+  expect((await viewer.listPlugins(project.id))[0]).toMatchObject({
+    install: { status: 'failed' },
+    installation: undefined,
+  });
+});
+
+it('notifies only the person who installed it, until they dismiss it', async () => {
+  const { viewer, owner, project } = await fixture();
+  await owner.installPlugin(project.id, lines!.id);
+
+  const [notification] = await owner.listInstalls();
+  expect(notification).toMatchObject({
+    projectId: project.id,
+    plugin: 'Lucide',
+    status: 'completed',
+  });
+  expect(await viewer.listInstalls()).toEqual([]);
+
+  await viewer.dismissInstall(notification!.id);
+  expect(await owner.listInstalls()).toHaveLength(1);
+  await owner.dismissInstall(notification!.id);
+  expect(await owner.listInstalls()).toEqual([]);
 });
 
 it('reads only the icons of packs the project has', async () => {
@@ -229,7 +365,7 @@ it('reads only the icons of packs the project has', async () => {
   const icons = createIcons(db, ownerId, bucket);
   expect(await icons.listIcons(project.id)).toEqual([]);
 
-  const installed = await owner.installPlugin(project.id, lines!.id);
+  const installed = await install(owner, project.id, lines!.id);
   const [pack] = await icons.listIcons(project.id);
   const at = pack!.names.indexOf('house');
   const file = {
@@ -306,8 +442,8 @@ it('keeps a pack while a page or component shows its icons', async () => {
   const { ownerId, owner, project } = await fixture();
   const pages = createPages(db, ownerId);
   const components = createComponents(db, ownerId);
-  const installed = await owner.installPlugin(project.id, lines!.id);
-  const other = await owner.installPlugin(project.id, logos!.id);
+  const installed = await install(owner, project.id, lines!.id);
+  const other = await install(owner, project.id, logos!.id);
   const document = createPageDocument();
   const size = { mode: 'fixed' as const, value: 24 };
   document.nodes.push({
@@ -369,7 +505,7 @@ it('keeps a pack while a page or component shows its icons', async () => {
 
 it('keeps a pack that a page or component starts to use while it is removed', async () => {
   const { ownerId, owner, project } = await fixture();
-  const installed = await owner.installPlugin(project.id, lines!.id);
+  const installed = await install(owner, project.id, lines!.id);
   const document = createPageDocument();
   const size = { mode: 'fixed' as const, value: 24 };
   document.nodes.push({

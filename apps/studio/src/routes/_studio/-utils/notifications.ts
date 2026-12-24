@@ -10,6 +10,7 @@ import {
   listNotifications,
   streamSampleProgress,
 } from '../../../server/functions';
+import { usePluginInstalls } from '../-hooks/plugin-installs';
 import { readJsonLines } from './json-lines';
 
 export function notificationsQueryOptions(userId: string) {
@@ -20,9 +21,51 @@ export function notificationsQueryOptions(userId: string) {
   });
 }
 
-type Notifications = Awaited<ReturnType<typeof listNotifications>>;
+export type Notifications = Awaited<ReturnType<typeof listNotifications>>;
+type SampleJob = Extract<Notifications[number], { kind: 'sample' }>;
 
 const empty: Notifications = [];
+
+/** Whether an item list on the collection's screen follows the job already. */
+function isWatched(job: Notifications[number], pathname: string) {
+  return (
+    job.kind === 'sample' &&
+    ['queued', 'running'].includes(job.status) &&
+    job.command === 'active' &&
+    pathname === `/projects/${job.projectId}/data/${job.collectionId}`
+  );
+}
+
+/** Where an item of a job is, by its place among the job's items. */
+function itemStatus(job: SampleJob, index: number) {
+  const status = job.states[String(index)];
+
+  if (status === 'completed') {
+    return 'added';
+  }
+
+  if (job.command === 'stopped' || job.command === 'paused') {
+    return job.command;
+  }
+
+  if (job.providerWaitUntil && status !== 'failed') {
+    return 'waiting';
+  }
+
+  if (status === 'running') {
+    return 'generating';
+  }
+
+  if (status === 'failed') {
+    return 'failed';
+  }
+
+  if (index < job.completed && Object.keys(job.states).length === 0) {
+    return 'added';
+  }
+
+  return job.status === 'failed' ? 'not added' : 'queued';
+}
 
 /** Streams observe the active collection; the server owns work and history. */
 export function useNotifications() {
@@ -38,13 +81,7 @@ export function useNotifications() {
   const result = useQuery({
     ...notificationsQuery,
     refetchInterval: (query) =>
-      query.state.data?.some(
-        (job) =>
-          ['queued', 'running'].includes(job.status) &&
-          job.command === 'active' &&
-          location.pathname ===
-            `/projects/${job.projectId}/data/${job.collectionId}`,
-      )
+      query.state.data?.some((job) => isWatched(job, location.pathname))
         ? false
         : 2000,
   });
@@ -52,13 +89,7 @@ export function useNotifications() {
 
   const streaming =
     /\/data\/[^/]+/.test(location.pathname) &&
-    rows.some(
-      (job) =>
-        ['queued', 'running'].includes(job.status) &&
-        job.command === 'active' &&
-        location.pathname ===
-          `/projects/${job.projectId}/data/${job.collectionId}`,
-    );
+    rows.some((job) => isWatched(job, location.pathname));
 
   useEffect(() => {
     if (!streaming) {
@@ -84,6 +115,7 @@ export function useNotifications() {
             if (
               !snapshot.some(
                 (job) =>
+                  job.kind === 'sample' &&
                   ['queued', 'running'].includes(job.status) &&
                   job.command === 'active',
               )
@@ -114,6 +146,10 @@ export function useNotifications() {
 
   useEffect(() => {
     for (const job of rows) {
+      if (job.kind !== 'sample') {
+        continue;
+      }
+
       const version = `${job.completed}:${job.status}:${job.command}:${JSON.stringify(job.states)}`;
 
       if (seen.current.get(job.id) === version) {
@@ -128,39 +164,22 @@ export function useNotifications() {
     }
   }, [rows, location.pathname, client]);
 
-  return useMemo(
-    () =>
-      rows.map((job) => ({
-        ...job,
-        message:
-          job.status === 'failed'
-            ? 'Generation stopped. Earlier items were kept; remaining items were not added.'
-            : undefined,
-        items: Array.from({ length: job.total }, (_, index) => {
-          const status = job.states[String(index)];
+  const installs = usePluginInstalls(rows);
 
-          return status === 'completed'
-            ? 'added'
-            : job.command === 'stopped'
-              ? 'stopped'
-              : job.command === 'paused'
-                ? 'paused'
-                : job.providerWaitUntil && status !== 'failed'
-                  ? 'waiting'
-                  : status === 'running'
-                    ? 'generating'
-                    : status === 'failed'
-                      ? 'failed'
-                      : index < job.completed &&
-                          Object.keys(job.states).length === 0
-                        ? 'added'
-                        : job.status === 'failed'
-                          ? 'not added'
-                          : 'queued';
-        }),
-      })),
-    [rows],
-  );
+  return useMemo(() => {
+    const jobs = rows
+      .filter((job) => job.kind === 'sample')
+      .map((job) => ({
+        ...job,
+        items: Array.from({ length: job.total }, (_, index) =>
+          itemStatus(job, index),
+        ),
+      }));
+
+    return [...jobs, ...installs].sort(
+      (first, second) => second.createdAt - first.createdAt,
+    );
+  }, [rows, installs]);
 }
 
 /** Completed development samples affect collection rows and mounted query previews. */
@@ -196,3 +215,20 @@ export function refreshSampleQueries(
 }
 
 export type Notification = ReturnType<typeof useNotifications>[number];
+export type SampleNotification = Extract<Notification, { kind: 'sample' }>;
+export type PluginNotification = Extract<Notification, { kind: 'plugin' }>;
+
+/** Whether its work is still to be done, even if it is paused. */
+export function isUnfinished(item: Notification) {
+  return (
+    ['queued', 'running'].includes(item.status) &&
+    (item.kind === 'plugin' || item.command !== 'stopped')
+  );
+}
+
+/** Whether its work is being done now. */
+export function isRunning(item: Notification) {
+  return (
+    isUnfinished(item) && (item.kind === 'plugin' || item.command === 'active')
+  );
+}

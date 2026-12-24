@@ -316,6 +316,7 @@ const memberCalls = {
   plugins: {
     list: () => operations.plugins.list({ projectId: id }),
     install: () => operations.plugins.install({ projectId: id, pluginId: id }),
+    dismiss: () => operations.plugins.dismiss({ installId: id }),
     remove: () =>
       operations.plugins.remove({ projectId: id, installationId: id }),
   },

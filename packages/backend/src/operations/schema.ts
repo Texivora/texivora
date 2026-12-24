@@ -21,7 +21,7 @@ export const operations = [
   ...registerOperations('project_theme', 'read', 'save', 'read_website'),
   ...registerOperations('project_plugins', 'list'),
   ...registerOperations('project_icons', 'list', 'read'),
-  ...registerOperations('project_plugin', 'install', 'remove'),
+  ...registerOperations('project_plugin', 'install', 'remove', 'dismiss'),
   ...registerOperations('project_variables', 'read', 'save'),
   ...registerOperations('project_components', 'read', 'save'),
   ...registerOperations('collections', 'list', 'activity'),

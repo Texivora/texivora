@@ -5,10 +5,11 @@ import {
   setResponseHeader,
 } from '@tanstack/react-start/server';
 import { createPrivateBackend } from '@texivora/backend/private';
+import { studioEnvironment } from './environment';
 
 export function getBackend() {
   // Only the local dev server shows why an unexpected request failed.
-  return createPrivateBackend(env, {
+  return createPrivateBackend(studioEnvironment(env), {
     revealErrors: import.meta.env.DEV,
     waitUntil,
   });
