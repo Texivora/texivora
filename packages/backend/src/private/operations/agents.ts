@@ -6,7 +6,7 @@ const describeInput = z.strictObject({
   id: z.string().max(500),
   scope: z.string().max(500),
 });
-const disconnectInput = z.strictObject({ id: z.string().max(500) });
+const disconnectInput = z.strictObject({ id: z.string().min(1).max(500) });
 
 export const agents = {
   list: define

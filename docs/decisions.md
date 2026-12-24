@@ -6,7 +6,7 @@ An agent gets access through OAuth: the browser opens Studio, the person signs i
 
 - **We keep copies of the approved agents' identity documents.** An agent names itself by the address of a document. Better Auth's way of reading it safely does not run on Workers, and one of the hosts turned a local Worker away. A copy needs no network, and nothing changes about an agent until we have looked at it. The cost is that we must update a copy when its agent changes.
 - **Studio asks every time,** also for an agent that was connected before. An approved agent's address is public, so any program on the person's computer can claim it. Better Auth would skip the question the second time and let such a program in silently. The question says to allow it only if they just started it themselves.
-- **Disconnecting works at once.** Better Auth's own access tokens stay valid until they expire, even without the consent. So each call checks that the person still allows the agent, and disconnecting removes its refresh tokens too.
+- **Disconnecting works at once.** Better Auth's own access tokens stay valid until they expire, even without the consent. So everything an agent holds names the connection it came from, and each call checks that the connection still exists. Comparing times instead let a code from before the disconnect work after connecting again.
 - **A password reset disconnects every agent,** since whoever knew the old password could have connected one.
 - **Better Auth's other OAuth routes are closed.** Some let any signed-in person register an agent, which would get around the approved list.
 

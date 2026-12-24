@@ -159,8 +159,8 @@ function requestIn(url: URL) {
   return url.searchParams.get('request') ?? '';
 }
 
-/** Goes through the whole sign-in as an agent and a person who allows it. */
-async function connect(cookie: string, agent = claudeCode) {
+/** Has a person allow an agent, up to the code that the agent gets. */
+async function allow(cookie: string, agent = claudeCode) {
   const verifier = randomBytes(32).toString('base64url');
   const { url } = await authorize({ agent, cookie, verifier });
   expect(url.pathname).toBe('/connect-agent');
@@ -169,14 +169,23 @@ async function connect(cookie: string, agent = claudeCode) {
     { accept: true, oauth_query: requestIn(url) },
     cookie,
   );
-  const finished: { url: string } = await answer.json();
-  const response = await token({
+  // A failed answer has no body, and so no code.
+  const finished: { url: string } = answer.ok
+    ? await answer.json()
+    : { url: callback };
+
+  return {
     grant_type: 'authorization_code',
     client_id: agent,
     redirect_uri: callback,
     code: new URL(finished.url).searchParams.get('code') ?? '',
     code_verifier: verifier,
-  });
+  };
+}
+
+/** Goes through the whole sign-in as an agent and a person who allows it. */
+async function connect(cookie: string, agent = claudeCode) {
+  const response = await token(await allow(cookie, agent));
   expect(response.status).toBe(200);
 
   return (await response.json()) as Tokens;
@@ -534,9 +543,6 @@ it('ends an agent’s access at once when it is disconnected', async () => {
   expect(await listedProjects(codexTokens)).toEqual([]);
   expect(await listedProjects(othersTokens)).toEqual([]);
 
-  // Token times are in whole seconds, so the new connection starts in a
-  // later one than the old token.
-  await new Promise((resolve) => setTimeout(resolve, 1100));
   const again = await connect(cookie);
   expect(await listedProjects(again)).toEqual([]);
   expect((await callTool(bearer(renewed))).status).toBe(401);
@@ -547,6 +553,100 @@ it('ends an agent’s access at once when it is disconnected', async () => {
     { agentId: claudeCode, event: 'disconnected' },
     { agentId: claudeCode, event: 'connected' },
   ]);
+});
+
+it('keeps what a disconnected agent had from working once it is connected again', async () => {
+  const { cookie } = await signUp();
+  const { agents } = operationsOf(cookie);
+  const tokens = await connect(cookie);
+  const pending = await allow(cookie);
+  await agents.disconnect({ id: claudeCode });
+
+  // Connected again at once, as from another installation.
+  const again = await connect(cookie);
+  expect((await token(pending)).status).toBe(400);
+  expect((await callTool(bearer(tokens))).status).toBe(401);
+  expect((await refresh(claudeCode, tokens)).status).toBe(400);
+  expect(await listedProjects(again)).toEqual([]);
+
+  // A second installation shares the connection, and leaves the first be.
+  const second = await connect(cookie);
+  expect(await listedProjects(again)).toEqual([]);
+  await agents.disconnect({ id: claudeCode });
+  expect((await callTool(bearer(again))).status).toBe(401);
+  expect((await callTool(bearer(second))).status).toBe(401);
+});
+
+it('takes an answer only from the account that was asked', async () => {
+  const asked = await signUp();
+  const other = await signUp();
+  const { url } = await authorize({ cookie: asked.cookie });
+  const answer = await post(
+    'oauth2/consent',
+    { accept: true, oauth_query: requestIn(url) },
+    other.cookie,
+  );
+  expect(answer.status).toBe(400);
+  expect((await operationsOf(other.cookie).agents.list()).connected).toEqual(
+    [],
+  );
+});
+
+it('has no connection that was not recorded, and keeps an earlier one', async () => {
+  const person = await signUp();
+  const { agents } = operationsOf(person.cookie);
+  const tokens = await connect(person.cookie);
+
+  await binding.exec(
+    "CREATE TRIGGER fail_events BEFORE INSERT ON agent_events BEGIN SELECT RAISE(ABORT, 'test'); END;",
+  );
+
+  try {
+    // The answer has no code when the record fails.
+    expect((await allow(person.cookie)).code).toBe('');
+    expect((await allow(person.cookie, codex)).code).toBe('');
+  } finally {
+    await binding.exec('DROP TRIGGER fail_events;');
+  }
+
+  expect(await listedProjects(tokens)).toEqual([]);
+  expect(await agents.list()).toMatchObject({
+    connected: [{ id: claudeCode }],
+  });
+  await connect(person.cookie, codex);
+  expect((await agents.list()).connected).toHaveLength(2);
+  expect(await events(person.id)).toEqual([
+    { agentId: claudeCode, event: 'connected' },
+    { agentId: codex, event: 'connected' },
+  ]);
+
+  // Only a password reset is about every agent.
+  await expect(agents.disconnect({ id: '' })).rejects.toThrow(
+    'Invalid request input.',
+  );
+  expect((await agents.list()).connected).toHaveLength(2);
+});
+
+it('logs a tool’s operation under the agent’s own request', async () => {
+  const { cookie } = await signUp();
+  const tokens = await connect(cookie);
+  const lines: string[] = [];
+  const spies = (['log', 'info'] as const).map((level) =>
+    vi
+      .spyOn(console, level)
+      .mockImplementation((line) => void lines.push(JSON.stringify(line))),
+  );
+  const response = await callTool(bearer(tokens));
+  await response.text();
+  spies.forEach((spy) => {
+    spy.mockRestore();
+  });
+
+  const id = response.headers.get('x-execution-id');
+  expect(id).toBeTruthy();
+  expect(
+    lines.some((line) => line.includes('projects.list') && line.includes(id!)),
+  ).toBe(true);
 });
 
 it('disconnects every agent when the password is reset', async () => {

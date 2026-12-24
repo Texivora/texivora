@@ -5,12 +5,25 @@ import {
   oauthConsent,
   oauthRefreshToken,
 } from '@texivora/database/schema';
-import { and, eq, sql } from 'drizzle-orm';
+import { and, eq, exists, sql } from 'drizzle-orm';
+
+/**
+ * Whether a consent is a connection. Its first record has the connection's own
+ * ID, so a consent that could not be recorded never counts as one.
+ */
+export function isRecorded(db: Database) {
+  return exists(
+    db
+      .select({ id: agentEvents.id })
+      .from(agentEvents)
+      .where(eq(agentEvents.id, oauthConsent.referenceId)),
+  );
+}
 
 /**
  * Ends what a person let an agent do, or every agent without `agentId`, and
- * records it. Removing the consent alone is not enough: the agent could still
- * renew its access, and use it again once the person connects it anew.
+ * records it. A code or token only works for the connection it came from, so
+ * this ends those that are still on their way too.
  */
 export function disconnectStatements(
   db: Database,
@@ -22,7 +35,7 @@ export function disconnectStatements(
 ) {
   const connections = and(
     eq(oauthConsent.userId, userId),
-    agentId ? eq(oauthConsent.clientId, agentId) : undefined,
+    agentId === undefined ? undefined : eq(oauthConsent.clientId, agentId),
   );
 
   return [
@@ -37,14 +50,16 @@ export function disconnectStatements(
           createdAt: sql<Date>`(unixepoch() * 1000)`.as('created_at'),
         })
         .from(oauthConsent)
-        .where(connections),
+        .where(and(connections, isRecorded(db))),
     ),
     db
       .delete(oauthAccessToken)
       .where(
         and(
           eq(oauthAccessToken.userId, userId),
-          agentId ? eq(oauthAccessToken.clientId, agentId) : undefined,
+          agentId === undefined
+            ? undefined
+            : eq(oauthAccessToken.clientId, agentId),
         ),
       ),
     db
@@ -52,7 +67,9 @@ export function disconnectStatements(
       .where(
         and(
           eq(oauthRefreshToken.userId, userId),
-          agentId ? eq(oauthRefreshToken.clientId, agentId) : undefined,
+          agentId === undefined
+            ? undefined
+            : eq(oauthRefreshToken.clientId, agentId),
         ),
       ),
     db.delete(oauthConsent).where(connections),

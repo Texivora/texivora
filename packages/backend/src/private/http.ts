@@ -15,6 +15,7 @@ import {
 import { Actor } from '../services/actor';
 import { Applications } from '../services/applications';
 import { Assets } from '../services/assets';
+import { Execution } from '../services/execution';
 import { Sites } from '../services/sites';
 import { StoredImages } from '../services/stored-images';
 import { Workspaces } from '../services/workspaces';
@@ -56,9 +57,10 @@ export const handleAuth = Effect.fnUntraced(function* (request: Request) {
 /** An agent's call to a tool, answered with `operationsFor` its person. */
 export const handleAgent = Effect.fnUntraced(function* (
   request: Request,
-  operationsFor: (agent: ConnectedAgent) => OperationCalls,
+  operationsFor: (agent: ConnectedAgent, executionId: string) => OperationCalls,
 ) {
   const { BETTER_AUTH_URL } = yield* Config;
+  const { id } = yield* Execution;
   const origin = request.headers.get('origin');
 
   // Agents are programs of their own. A page on another site has no business
@@ -74,7 +76,7 @@ export const handleAgent = Effect.fnUntraced(function* (
   const response = yield* auth.handleAgent(request, async (verified, agent) => {
     const { answerAgent } = await import('../agents/tools');
 
-    return answerAgent(verified, operationsFor(agent));
+    return answerAgent(verified, operationsFor(agent, id));
   });
 
   if (!response) {

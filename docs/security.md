@@ -62,13 +62,14 @@ Collections follow the same rules. Fields and collections need `design`, and liv
 
 Someone can let an approved agent, Claude Code or Codex, work in Texivora for them. The agent calls tools at `/mcp`, and each tool calls an operation Studio uses.
 
-- **Sign-in** is OAuth with PKCE, through Better Auth's `mcp` and `cimd` plugins in `packages/backend/src/auth/agent-auth.ts`. The person signs in to Studio and answers on `/connect-agent`, which other sites cannot frame. Studio asks each time.
+- **Sign-in** is OAuth with PKCE, through Better Auth's `mcp` and `cimd` plugins in `packages/backend/src/auth/agent-auth.ts`. The person signs in to Studio and answers on `/connect-agent`, which other sites cannot frame. Studio asks each time, and only takes the answer from the session it asked.
 - **Approved agents** are in `packages/backend/src/agents/approved.ts`, each with our copy of its identity document. Any other agent is refused, agents cannot register themselves, and an agent can only be sent back to an address in its document. An approved agent's ID is not proof: another program on the person's computer can use it, which is why the page asks whether they just started this themselves.
 - **Closed routes.** Of Better Auth's OAuth routes, only authorize, consent, token and revoke answer. `packages/backend/src/auth/closed-paths.ts` closes the rest, including any that a later version adds.
-- **Each call** needs an access token for `/mcp`, valid for ten minutes. Studio then checks again that the agent is approved, that the person still allows it, and that the token is not older than that permission. The operation runs as that person, so their role is checked as in Studio. A Studio session does not open `/mcp`, and an agent's token does not open Studio.
+- **Each call** needs an access token for `/mcp`, valid for ten minutes. Studio then checks again that the agent is approved, and that the connection the token came from still exists. The operation runs as that person, so their role is checked as in Studio. A Studio session does not open `/mcp`, and an agent's token does not open Studio.
 - **Permissions** are OAuth scopes. `projects:read` is the only one: list the projects the person can design in.
-- **Disconnecting** in Settings removes the consent and the refresh tokens in one batch, so the next call is refused. A password reset does it for every agent. Signing out of Studio does not.
-- **Audit:** `agent_events` records which person connected or disconnected which agent, and cannot be changed. If a connection cannot be recorded, the agent gets no access.
+- **Connections.** Each has an ID, which its codes, refresh tokens and access tokens carry. After disconnecting, none of them work again, also not once the person connects the same agent anew. Installations of one agent share a connection.
+- **Disconnecting** in Settings removes the connection and its refresh tokens in one batch, so the next call is refused. A password reset does it for every agent. Signing out of Studio does not.
+- **Audit:** `agent_events` records which person connected or disconnected which agent, and cannot be changed. A connection only counts once it is recorded, so an agent whose record failed gets no access and is not listed.
 - **Limits:** 120 calls a minute for each agent and person, besides the limits on the auth routes.
 
 The access keys are in the `jwks` table, with the private ones encrypted by the auth secret. Changing that secret means deleting those rows, after which each agent renews its access or signs in again.

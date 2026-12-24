@@ -241,9 +241,10 @@ export function createPrivateBackend(
       respondByMethod(
         { POST: 'agent.request' },
         request,
-        handleAgent(request, (agent) =>
+        // The tools' operations are logged under the agent's own request.
+        handleAgent(request, (agent, executionId) =>
           operations({
-            executionId: crypto.randomUUID(),
+            executionId,
             headers: new Headers(),
             agent,
           }),

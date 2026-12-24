@@ -1,6 +1,6 @@
 import { oauthConsent } from '@texivora/database/schema';
 import { AccessDeniedError } from '@texivora/kernel';
-import { asc, eq, sql } from 'drizzle-orm';
+import { and, asc, eq, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import {
   agentAddress,
@@ -8,7 +8,7 @@ import {
   agentSetups,
   findApprovedAgent,
 } from '../agents/approved';
-import { disconnectStatements } from '../agents/connections';
+import { disconnectStatements, isRecorded } from '../agents/connections';
 import { agentPermissions } from '../agents/permissions';
 import { Config } from '../config/config';
 import { Actor } from './actor';
@@ -43,7 +43,7 @@ const makeAgents = Effect.gen(function* () {
       db
         .select({ id: oauthConsent.clientId, since: oauthConsent.createdAt })
         .from(oauthConsent)
-        .where(eq(oauthConsent.userId, actor.id))
+        .where(and(eq(oauthConsent.userId, actor.id), isRecorded(db)))
         .orderBy(asc(oauthConsent.createdAt)),
     );
 
