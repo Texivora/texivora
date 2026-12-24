@@ -1,4 +1,6 @@
 import { getRouteApi } from '@tanstack/react-router';
+import { SiteTabs } from '../../-components/publish/site-tabs';
+import { UnpublishSite } from '../../-components/publish/unpublish-site';
 import { ReleasesView } from '../../-components/releases-view';
 import {
   defineResourceLayout,
@@ -38,6 +40,7 @@ export const ReleasesPane = createResourceLayout({
   hostedBy: 'projects',
   resource: 'releases',
   name: 'ReleasesPane',
-  title: 'Releases',
+  title: <SiteTabs />,
+  actions: <UnpublishSite />,
   subject: 'releases',
 });

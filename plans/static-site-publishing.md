@@ -131,4 +131,4 @@ Step 5 is implemented. Each release in the dialog has a Download button. `GET /a
 
 Step 6 is implemented. [Operations](../docs/operations.md#published-sites) has the production setup steps, retention, recovery and logs, and [security](../docs/security.md#published-sites) covers content isolation, the content security policy and export. Production publishing is on: those steps were done, and Studio's production configuration has the `SITES` binding and `SITES_URL`.
 
-Rollback followed as a small slice. Owners make any release live again (`project_release.restore`, which also turns auto publish off), every release is served at `<slug>-v<n>` while its site is published, and Studio has a releases page with a read-only, sandboxed preview of each release (`project_release.read`). The publish dialog now shows the five newest releases.
+Rollback followed as a small slice. Owners make any release live again (`project_release.restore`, which also turns auto publish off), every release is served at `<slug>-v<n>` while its site is published, and Studio has a releases page with a read-only, sandboxed preview of each release (`project_release.read`). Publish links to it.

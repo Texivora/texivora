@@ -8,6 +8,7 @@ export type TabResource =
       /** The release open in the list, if one was chosen. */
       releaseId?: string | undefined;
     }
+  | { kind: 'domains'; projectId: string; partId: string }
   | { kind: 'app'; projectId: string; partId: string }
   | { kind: 'theme'; projectId: string }
   | { kind: 'assets'; projectId: string }
@@ -25,7 +26,7 @@ export type TabResource =
   | { kind: 'projects' };
 
 const projectPath =
-  /^\/projects\/([0-9a-f-]{36})(?:\/apps\/([^/?#]+)(?:\/(?:pages\/([^/?#]+)|(releases)))?|\/(theme|assets|plugins|data)(?:\/([^/?#]+))?)?(?:[/?#]|$)/;
+  /^\/projects\/([0-9a-f-]{36})(?:\/apps\/([^/?#]+)(?:\/(?:pages\/([^/?#]+)|(releases|domains)))?|\/(theme|assets|plugins|data)(?:\/([^/?#]+))?)?(?:[/?#]|$)/;
 const variablePath =
   /^\/projects\/([0-9a-f-]{36})\/data\/variables\/([0-9a-f-]{36})(?:[/?#]|$)/;
 const workspacePath = /^\/workspaces\/([0-9a-f-]{36})(?:[/?#]|$)/;
@@ -42,7 +43,7 @@ export function tabResource(href: string): TabResource {
   const project = projectPath.exec(href);
 
   if (project) {
-    const [, projectId = '', partId, pageId, releases, screen, collectionId] =
+    const [, projectId = '', partId, pageId, site, screen, collectionId] =
       project;
 
     if (screen === 'data') {
@@ -57,7 +58,11 @@ export function tabResource(href: string): TabResource {
       return { kind: 'page', projectId, partId, pageId };
     }
 
-    if (partId && releases) {
+    if (partId && site === 'domains') {
+      return { kind: 'domains', projectId, partId };
+    }
+
+    if (partId && site) {
       const releaseId =
         new URL(href, 'https://studio.invalid').searchParams.get('release') ??
         undefined;

@@ -1,5 +1,11 @@
 # Decision register
 
+## 2026-12-24 — Publishing is a popover, and a site has its own pages
+
+The Publish dialog held three jobs: publishing, which happens often, connecting domains, which happens once, and going back to an older release. Publish now opens a small popover with only the first: where the site is, whether it is up to date, publishing it and auto publish. It links to **Domains** and **Releases**, two pages beside each other. Unpublish is on Releases, asks first, and makes an older release live there too.
+
+A settings screen with its own sidebar was considered and left out, as it would put a second navigation around two pages. The Domains page is only there for people who manage the project, in a Studio that can connect domains; anyone else who opens its link gets Releases.
+
 ## 2026-12-24 — A collection is its own route
 
 The Data screen follows the Plugins screen: the collections are its default state, and one collection is its Detail states, which the routes take from the same resource config. The loader of `data/$collectionId` answers a wrong link with a 404, after reading the collections again in case it is new.
@@ -26,7 +32,7 @@ Installs have their own table instead of using `background_jobs`, whose rows nee
 
 ## 2026-12-23 — A custom domain is proven before it is served
 
-The server claims, proves, connects and serves domains, and Studio offers them in the Publish dialog. The production setup is not done yet, so there Studio leaves them out. Someone publishing a site can do nothing about it, so the reason is in the logs: `site_domain.unavailable`, with the names of the missing settings. The [custom domains design](../plans/static-site-essentials.md#custom-domains) has the details.
+The server claims, proves, connects and serves domains, and Studio offers them on the site's Domains page. The production setup is not done yet, so there Studio leaves them out. Someone publishing a site can do nothing about it, so the reason is in the logs: `site_domain.unavailable`, with the names of the missing settings. The [custom domains design](../plans/static-site-essentials.md#custom-domains) has the details.
 
 - **DNS that points to us is not proof.** Records outlive the sites they were made for, and a stranger could take over such a domain by adding it to their own project. The owner proves a domain with a record that holds a random code for that one site, before Cloudflare is asked for anything.
 - **One record does both.** The code is part of the host the CNAME record points at, so pointing the domain at us also proves it, and an old record proves nothing for another site. A TXT record with the same code is only for domains without `www` and for providers that hide the CNAME.
@@ -200,7 +206,7 @@ A release that shows live data keeps what it was made from (pages, components, t
 - **Earlier releases are rendered again when they go live or are opened in Studio**, not on every change. Their version addresses send visitors to the live site, because they could otherwise keep showing an item that was deleted.
 - **What an item no longer shows is removed from the release**, images included, because its address would otherwise keep serving it. Images the design itself uses are also kept with the release's source, so they can return after the library image is deleted.
 - **Going live needs the release's collections.** Restoring a release whose collection was deleted is refused, naming it, instead of showing an empty list. A field whose type changed is read as the type the release was published with.
-- **A release records a hash of each variable it uses**, so the publish dialog says when a changed query or value is not live yet.
+- **A release records a hash of each variable it uses**, so Publish says when a changed query or value is not live yet.
 - **Publishing refuses** a page that uses a value its variable no longer returns, a query that fails or returns more than 1,000 rows, and a page whose lists draw more than 5,000 elements. Cutting lists short without saying so was rejected.
 - **Variables that read the page's address have no value yet.** Their elements keep their own content, as before, and their samples are never published. Pages with path parameters and loading on each request come next.
 
@@ -497,7 +503,7 @@ Static site publishing (plan steps 1 to 6) is implemented and documented. Produc
 
 ## 2026-12-09 — Auto publish on save
 
-Owners asked for saved pages to reach the live site without a separate step. A project can now publish automatically: while its site is live and auto publish is on, each page save publishes the saved pages again in the same request, after the save commits. Saving and publishing need the same owner permission, so the server can do this for every editor and a closed tab cannot skip it. A failed publish never fails the save; Studio shows the reason and the site keeps its previous release. Unpublishing turns auto publish off, so a later save cannot bring a site back. The first save of a never-published project opens the publish dialog, with auto publish switched on; Studio offers this once per project in each browser. Additive migration `0011` adds `applications.auto_publish`, off for existing projects. Enabling and disabling it is audited.
+Owners asked for saved pages to reach the live site without a separate step. A project can now publish automatically: while its site is live and auto publish is on, each page save publishes the saved pages again in the same request, after the save commits. Saving and publishing need the same owner permission, so the server can do this for every editor and a closed tab cannot skip it. A failed publish never fails the save; Studio shows the reason and the site keeps its previous release. Unpublishing turns auto publish off, so a later save cannot bring a site back. The first save of a never-published project opens Publish, with auto publish switched on; Studio offers this once per project in each browser. Additive migration `0011` adds `applications.auto_publish`, off for existing projects. Enabling and disabling it is audited.
 
 ## 2026-12-08 — Persisted application editor foundation
 

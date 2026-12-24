@@ -313,7 +313,9 @@ test('a designer edits pages but not sharing, until the owner makes them a viewe
   await expect(
     designer.getByRole('form', { name: 'Page editor', exact: true }),
   ).toBeVisible({ timeout: 20000 });
-  await expect(designer.getByRole('link', { name: /^Publish/ })).toBeVisible();
+  await expect(
+    designer.getByRole('button', { name: /^Publish/ }),
+  ).toBeVisible();
   await expect(
     designer.getByRole('button', { name: 'Project actions', exact: true }),
   ).toHaveCount(0);

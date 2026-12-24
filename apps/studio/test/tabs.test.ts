@@ -48,6 +48,11 @@ describe('Studio tab locations', () => {
     expect(tabResource(`/projects/${id}/apps/web/releases?release=r1`)).toEqual(
       { kind: 'releases', projectId: id, partId: 'web', releaseId: 'r1' },
     );
+    expect(tabResource(`/projects/${id}/apps/web/domains`)).toEqual({
+      kind: 'domains',
+      projectId: id,
+      partId: 'web',
+    });
     expect(tabResource(`/projects/${id}/apps/web`)).toEqual({
       kind: 'app',
       projectId: id,

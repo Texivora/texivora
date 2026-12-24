@@ -72,7 +72,7 @@ import {
 import { PageCreation } from '../-components/editor/page-creation';
 import { AddPart } from '../-components/parts/add-part';
 import { PartDialogs } from '../-components/parts/part-dialogs';
-import { PublishButton, PublishDialog } from '../-components/publish-dialog';
+import { PublishPopover } from '../-components/publish/publish-popover';
 import { SplitView } from '../-components/split/view';
 import { ProjectTools } from '../-components/tools';
 import {
@@ -425,7 +425,13 @@ function Project() {
                 <TooltipContent>New page in {app.name}</TooltipContent>
               </Tooltip>
             )}
-            {canDesign && web && <PublishButton partId={web.id} />}
+            {canDesign && web && (
+              <PublishPopover
+                projectName={project.name}
+                partId={web.id}
+                open={!settingsOpen && panel === 'publish'}
+              />
+            )}
             {project.externalUrl && (
               <Button variant='ghost' size='icon-sm' asChild>
                 <a
@@ -521,13 +527,6 @@ function Project() {
             <AddPart
               project={project}
               open={!settingsOpen && panel === 'add-part'}
-            />
-          )}
-          {canDesign && web && (
-            <PublishDialog
-              project={project}
-              partId={web.id}
-              open={!settingsOpen && panel === 'publish'}
             />
           )}
           {!contentOpen && <Outlet />}

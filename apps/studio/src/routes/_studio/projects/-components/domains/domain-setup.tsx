@@ -1,6 +1,6 @@
 import { Button } from '@texivora/ui/components/button';
 import { ExternalLink } from 'lucide-react';
-import type { SiteDomain } from '../../-utils/domains';
+import { isServed, type SiteDomain } from '../../-utils/domains';
 import { CheckDomain } from './check-domain';
 import { DomainProgress } from './domain-progress';
 import { DomainRecords } from './domain-records';
@@ -68,7 +68,7 @@ export function DomainSetup({
         {(status === 'failing' || (looking && checks !== 'often')) && (
           <CheckDomain partId={partId} domain={domain} />
         )}
-        {published && ['live', 'failing'].includes(status) && (
+        {published && isServed(domain) && (
           <Button size='sm' variant='outline' asChild>
             <a
               href={`https://${domain.domain}`}

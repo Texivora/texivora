@@ -6,6 +6,11 @@ export type SiteDomain = Awaited<
   ReturnType<typeof listDomains>
 >['domains'][number];
 
+/** Whether a site opens at a domain while it is published. */
+export function isServed({ status }: SiteDomain) {
+  return status === 'live' || status === 'failing';
+}
+
 /** How often to look again while the scheduled checks may change a domain. */
 const changingInterval = 15_000;
 
@@ -24,7 +29,7 @@ export function domainsQueryOptions(projectId: string, partId: string) {
         ({ status, checks }) =>
           status === 'connecting' ||
           status === 'failing' ||
-          (status === 'unproven' && checks === 'often'),
+          (status === 'unproven' && checks !== 'stopped'),
       )
         ? changingInterval
         : false,
