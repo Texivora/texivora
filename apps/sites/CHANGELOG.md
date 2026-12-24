@@ -1,5 +1,228 @@
 # @texivora/sites
 
+## 0.6.6
+
+### Patch Changes
+
+- Updated dependencies [80263f3]
+  - @texivora/backend@0.49.0
+
+## 0.6.5
+
+### Patch Changes
+
+- Updated dependencies [f6a23ac]
+  - @texivora/backend@0.48.0
+  - @texivora/kernel@0.47.0
+
+## 0.6.4
+
+### Patch Changes
+
+- Updated dependencies [ee2c2b7]
+  - @texivora/backend@0.47.1
+
+## 0.6.3
+
+### Patch Changes
+
+- Updated dependencies [920f89c]
+  - @texivora/backend@0.47.0
+
+## 0.6.2
+
+### Patch Changes
+
+- 25cc089: Route people's own domains to the sites Worker, and set the address they point at.
+
+## 0.6.1
+
+### Patch Changes
+
+- Updated dependencies [11b13b7]
+  - @texivora/backend@0.46.0
+  - @texivora/kernel@0.46.0
+
+## 0.6.0
+
+### Minor Changes
+
+- 3b6ce28: Connect proven domains through Cloudflare, keep checking that they are still proven, and serve sites on them. Studio does not offer it yet.
+
+### Patch Changes
+
+- Updated dependencies [3b6ce28]
+  - @texivora/backend@0.45.0
+
+## 0.5.16
+
+### Patch Changes
+
+- Updated dependencies [2ac68fd]
+  - @texivora/backend@0.44.0
+  - @texivora/kernel@0.45.0
+
+## 0.5.15
+
+### Patch Changes
+
+- Updated dependencies [9b61cda]
+  - @texivora/backend@0.43.0
+
+## 0.5.14
+
+### Patch Changes
+
+- Updated dependencies [d47c970]
+  - @texivora/backend@0.42.0
+
+## 0.5.13
+
+### Patch Changes
+
+- Updated dependencies [11cdd20]
+  - @texivora/backend@0.41.3
+
+## 0.5.12
+
+### Patch Changes
+
+- Updated dependencies [ef8e78d]
+  - @texivora/backend@0.41.2
+
+## 0.5.11
+
+### Patch Changes
+
+- Updated dependencies [89450d3]
+  - @texivora/backend@0.41.1
+  - @texivora/kernel@0.44.1
+
+## 0.5.10
+
+### Patch Changes
+
+- Updated dependencies [23210f7]
+  - @texivora/backend@0.41.0
+  - @texivora/kernel@0.44.0
+
+## 0.5.9
+
+### Patch Changes
+
+- Updated dependencies [4c83c75]
+  - @texivora/backend@0.40.0
+  - @texivora/kernel@0.43.0
+
+## 0.5.8
+
+### Patch Changes
+
+- Updated dependencies [1e70cd1]
+  - @texivora/backend@0.39.0
+  - @texivora/kernel@0.42.0
+
+## 0.5.7
+
+### Patch Changes
+
+- Updated dependencies [a2424b3]
+  - @texivora/backend@0.38.0
+  - @texivora/kernel@0.41.0
+
+## 0.5.6
+
+### Patch Changes
+
+- Updated dependencies [ca59b6c]
+  - @texivora/backend@0.37.0
+
+## 0.5.5
+
+### Patch Changes
+
+- @texivora/backend@0.36.1
+
+## 0.5.4
+
+### Patch Changes
+
+- Updated dependencies [f66d1ff]
+  - @texivora/backend@0.36.0
+  - @texivora/kernel@0.40.0
+
+## 0.5.3
+
+### Patch Changes
+
+- Updated dependencies [cdcdb2d]
+  - @texivora/kernel@0.39.0
+  - @texivora/backend@0.35.1
+
+## 0.5.2
+
+### Patch Changes
+
+- Updated dependencies [f905e81]
+  - @texivora/backend@0.35.0
+  - @texivora/kernel@0.38.0
+
+## 0.5.1
+
+### Patch Changes
+
+- Updated dependencies [11f5264]
+  - @texivora/backend@0.34.0
+  - @texivora/kernel@0.37.0
+
+## 0.5.0
+
+### Minor Changes
+
+- 9c33bef: Published pages follow their address and the time. A page whose query reads a search parameter, as in `/events?type=music`, shows what a visitor's address asks for, and a list such as "from today on" stays right as days pass without publishing again.
+
+### Patch Changes
+
+- Updated dependencies [9c33bef]
+  - @texivora/backend@0.33.0
+  - @texivora/kernel@0.36.0
+
+## 0.4.0
+
+### Minor Changes
+
+- 6405246: Every web app has a Not found and an Error page, listed under its pages. Sites show them for unknown addresses and for pages that fail to load, with a default design until you edit it.
+
+### Patch Changes
+
+- Updated dependencies [6405246]
+  - @texivora/backend@0.32.0
+  - @texivora/kernel@0.35.0
+
+## 0.3.9
+
+### Patch Changes
+
+- Updated dependencies [eb60a33]
+  - @texivora/kernel@0.34.0
+  - @texivora/backend@0.31.1
+
+## 0.3.8
+
+### Patch Changes
+
+- Updated dependencies [da664fd]
+  - @texivora/backend@0.31.0
+  - @texivora/kernel@0.33.0
+
+## 0.3.7
+
+### Patch Changes
+
+- Updated dependencies [bbda2d8]
+  - @texivora/kernel@0.32.1
+  - @texivora/backend@0.30.1
+
 ## 0.3.6
 
 ### Patch Changes

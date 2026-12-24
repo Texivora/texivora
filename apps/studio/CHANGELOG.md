@@ -1,5 +1,418 @@
 # @texivora/studio
 
+## 0.64.2
+
+### Patch Changes
+
+- ff138b2: Studio moves to version 4.8 of its layout library.
+
+## 0.64.1
+
+### Patch Changes
+
+- 9c37843: A link to a site's releases or domains takes someone who cannot design to the project instead of an error.
+
+## 0.64.0
+
+### Minor Changes
+
+- 80263f3: A plugin's page links to its website as well as its source code, each with an icon.
+
+### Patch Changes
+
+- Updated dependencies [80263f3]
+  - @texivora/backend@0.49.0
+
+## 0.63.0
+
+### Minor Changes
+
+- cfe6171: Publish opens a small popover instead of a long dialog. A site's domains have a page of their own next to its releases, where Unpublish is now.
+
+## 0.62.0
+
+### Minor Changes
+
+- f6a23ac: Connect a custom domain with one DNS record. Studio names the provider's own fields and finds the record by itself.
+
+### Patch Changes
+
+- Updated dependencies [f6a23ac]
+  - @texivora/backend@0.48.0
+  - @texivora/kernel@0.47.0
+  - @texivora/page-renderer@0.17.4
+  - @texivora/queries@0.9.11
+  - @texivora/theme-import@0.2.9
+
+## 0.61.2
+
+### Patch Changes
+
+- ee2c2b7: The Publish dialog leaves out custom domains where they are not set up, and the server logs which settings are missing.
+- Updated dependencies [ee2c2b7]
+  - @texivora/backend@0.47.1
+
+## 0.61.1
+
+### Patch Changes
+
+- 2bf96ff: A link to a collection that no longer exists answers as not found, beside the other collections.
+
+## 0.61.0
+
+### Minor Changes
+
+- 920f89c: Plugins show their own icon, or their initials, in the list and on their page, and their page links to the source code of what they bring.
+
+### Patch Changes
+
+- Updated dependencies [920f89c]
+  - @texivora/backend@0.47.0
+
+## 0.60.3
+
+### Patch Changes
+
+- 6385c40: The page of a plugin uses the full width beside the list, the Plugins screen no longer has a header with only its name, and a link to a plugin that does not exist answers with a 404.
+
+  A plugin that is about to install keeps its progress when it is opened or the window is returned to.
+
+## 0.60.2
+
+### Patch Changes
+
+- 83b0088: Start in development with plugins that are on different versions of the plugin SDK.
+
+## 0.60.1
+
+### Patch Changes
+
+- 25cc089: Route people's own domains to the sites Worker, and set the address they point at.
+
+## 0.60.0
+
+### Minor Changes
+
+- 11b13b7: Add your own domains to a site from the Publish dialog, with the DNS records to copy and how far each domain is.
+
+### Patch Changes
+
+- Updated dependencies [11b13b7]
+  - @texivora/backend@0.46.0
+  - @texivora/kernel@0.46.0
+  - @texivora/ui@0.10.0
+  - @texivora/page-renderer@0.17.3
+  - @texivora/queries@0.9.10
+  - @texivora/theme-import@0.2.8
+
+## 0.59.0
+
+### Minor Changes
+
+- 3b6ce28: Connect proven domains through Cloudflare, keep checking that they are still proven, and serve sites on them. Studio does not offer it yet.
+
+### Patch Changes
+
+- Updated dependencies [3b6ce28]
+  - @texivora/backend@0.45.0
+
+## 0.58.1
+
+### Patch Changes
+
+- Updated dependencies [2ac68fd]
+  - @texivora/backend@0.44.0
+  - @texivora/kernel@0.45.0
+  - @texivora/page-renderer@0.17.2
+  - @texivora/queries@0.9.9
+  - @texivora/theme-import@0.2.7
+
+## 0.58.0
+
+### Minor Changes
+
+- 9b61cda: Show what each plugin says about itself, with its category, instead of a page made for icon packs.
+
+### Patch Changes
+
+- Updated dependencies [9b61cda]
+  - @texivora/backend@0.43.0
+
+## 0.57.0
+
+### Minor Changes
+
+- d47c970: Open a plugin to see it in full beside the list, and search, filter and sort plugins. Installing goes on in the background with its progress on the plugin, and in the notifications once you leave the Plugins screen.
+
+### Patch Changes
+
+- Updated dependencies [d47c970]
+  - @texivora/backend@0.42.0
+  - @texivora/ui@0.9.0
+
+## 0.56.3
+
+### Patch Changes
+
+- Updated dependencies [11cdd20]
+  - @texivora/backend@0.41.3
+
+## 0.56.2
+
+### Patch Changes
+
+- ef8e78d: Log what kind of internal error a request failed with, such as `DatabaseError` or `SQLITE_BUSY`, and never its message or other private details.
+- Updated dependencies [ef8e78d]
+  - @texivora/backend@0.41.2
+
+## 0.56.1
+
+### Patch Changes
+
+- 89450d3: Count the theme tokens that only an element's states use. Deleting such a token is now refused with the pages that use it, and **Detach missing tokens** also clears them from states and size classes.
+- Updated dependencies [89450d3]
+  - @texivora/backend@0.41.1
+  - @texivora/kernel@0.44.1
+  - @texivora/page-renderer@0.17.1
+  - @texivora/queries@0.9.8
+  - @texivora/theme-import@0.2.6
+
+## 0.56.0
+
+### Minor Changes
+
+- 23210f7: Design how an element changes on hover. Choose **Hover** beside **Appearance** in the inspector and change its fill, text color, opacity or border. The canvas shows the hover design while you edit it, and Preview and published pages show it under the pointer or when the keyboard reaches the element. A text color can also be inherited from the element around it, always or only on hover.
+
+### Patch Changes
+
+- Updated dependencies [23210f7]
+  - @texivora/backend@0.41.0
+  - @texivora/kernel@0.44.0
+  - @texivora/page-renderer@0.17.0
+  - @texivora/queries@0.9.7
+  - @texivora/theme-import@0.2.5
+
+## 0.55.0
+
+### Minor Changes
+
+- 4c83c75: Link words inside a text. Select them while editing the text on the canvas and choose **Link** to open a web address, a page, a section, an email address or a telephone number. Clicking a link in a selected text changes or removes it.
+
+### Patch Changes
+
+- Updated dependencies [4c83c75]
+  - @texivora/backend@0.40.0
+  - @texivora/kernel@0.43.0
+  - @texivora/page-renderer@0.16.0
+  - @texivora/queries@0.9.6
+  - @texivora/theme-import@0.2.4
+
+## 0.54.1
+
+### Patch Changes
+
+- 1e70cd1: Removing an icon pack is refused while pages or components show its icons, and Studio says which ones do.
+- Updated dependencies [1e70cd1]
+  - @texivora/backend@0.39.0
+  - @texivora/kernel@0.42.0
+  - @texivora/page-renderer@0.15.1
+  - @texivora/queries@0.9.5
+  - @texivora/theme-import@0.2.3
+
+## 0.54.0
+
+### Minor Changes
+
+- a2424b3: Place icons on pages. The canvas tools have an **Icon** button that searches the packs the project has installed. An icon has its own size, color or theme color, link and label, and is published as part of the page, without a font or script. The site carries the licenses of the packs it uses.
+
+### Patch Changes
+
+- Updated dependencies [a2424b3]
+  - @texivora/backend@0.38.0
+  - @texivora/kernel@0.41.0
+  - @texivora/page-renderer@0.15.0
+  - @texivora/queries@0.9.4
+  - @texivora/theme-import@0.2.2
+
+## 0.53.0
+
+### Minor Changes
+
+- ca59b6c: Install icon packs in a project from its new **Plugins** screen: Lucide for interface icons and Simple Icons for logos. Placing icons on pages comes next.
+
+### Patch Changes
+
+- Updated dependencies [ca59b6c]
+  - @texivora/backend@0.37.0
+
+## 0.52.1
+
+### Patch Changes
+
+- 38ae214: The browser icon of a local copy has a **LOCAL** ribbon, so its tabs stand out from production.
+- Updated dependencies [38ae214]
+  - @texivora/ui@0.8.7
+
+## 0.52.0
+
+### Minor Changes
+
+- a32c996: **Import** in the theme editor opens one dialog with two steps: drop a file or enter a website address, then choose what replaces each part of your theme. Colors, spacing, radii and text styles are reordered by dragging them, with the arrow keys on their handle or from its menu, instead of with arrow buttons.
+
+  In a dialog with dropdowns or switches, only the content scrolls, so its title and buttons stay in view.
+
+### Patch Changes
+
+- Updated dependencies [a32c996]
+  - @texivora/theme-import@0.2.1
+  - @texivora/ui@0.8.6
+  - @texivora/backend@0.36.1
+
+## 0.51.0
+
+### Minor Changes
+
+- f66d1ff: Import a theme from a website: enter its address, and Studio reads the colors, type and corners the page is drawn with. Choose what replaces each part of your theme before it reaches the draft. Text, images and font files are not copied.
+
+### Patch Changes
+
+- Updated dependencies [f66d1ff]
+  - @texivora/backend@0.36.0
+  - @texivora/kernel@0.40.0
+  - @texivora/theme-import@0.2.0
+  - @texivora/page-renderer@0.14.2
+  - @texivora/queries@0.9.3
+
+## 0.50.0
+
+### Minor Changes
+
+- cdcdb2d: Import a theme from a file: one exported from another project, design tokens in the W3C format, or a CSS file with custom properties, such as a shadcn or Tailwind theme. Choose what replaces each part of your theme before it reaches the draft. **Export** downloads the theme as a file.
+
+### Patch Changes
+
+- Updated dependencies [cdcdb2d]
+  - @texivora/kernel@0.39.0
+  - @texivora/theme-import@0.1.0
+  - @texivora/backend@0.35.1
+  - @texivora/page-renderer@0.14.1
+  - @texivora/queries@0.9.2
+
+## 0.49.0
+
+### Minor Changes
+
+- f905e81: Headers and side columns can stay in view while the page scrolls. Turn on **Stay in view** under Position and set how far from the top it stays. On phones, a side column flows with the page again on its own.
+
+### Patch Changes
+
+- Updated dependencies [f905e81]
+  - @texivora/backend@0.35.0
+  - @texivora/kernel@0.38.0
+  - @texivora/page-renderer@0.14.0
+  - @texivora/queries@0.9.1
+  - @texivora/theme-import@0.0.7
+
+## 0.48.0
+
+### Minor Changes
+
+- 11f5264: Before you erase a removed field's values, Studio lists the releases that use the field, with the live one marked, since they will show it as empty.
+
+### Patch Changes
+
+- Updated dependencies [11f5264]
+  - @texivora/backend@0.34.0
+  - @texivora/kernel@0.37.0
+  - @texivora/queries@0.9.0
+  - @texivora/page-renderer@0.13.1
+  - @texivora/theme-import@0.0.6
+
+## 0.47.0
+
+### Minor Changes
+
+- 9c33bef: Published pages follow their address and the time. A page whose query reads a search parameter, as in `/events?type=music`, shows what a visitor's address asks for, and a list such as "from today on" stays right as days pass without publishing again.
+
+### Patch Changes
+
+- Updated dependencies [9c33bef]
+  - @texivora/backend@0.33.0
+  - @texivora/kernel@0.36.0
+  - @texivora/page-renderer@0.13.0
+  - @texivora/queries@0.8.0
+  - @texivora/theme-import@0.0.5
+
+## 0.46.0
+
+### Minor Changes
+
+- 6405246: Every web app has a Not found and an Error page, listed under its pages. Sites show them for unknown addresses and for pages that fail to load, with a default design until you edit it.
+
+### Patch Changes
+
+- Updated dependencies [6405246]
+  - @texivora/backend@0.32.0
+  - @texivora/kernel@0.35.0
+  - @texivora/page-renderer@0.12.0
+  - @texivora/queries@0.7.4
+  - @texivora/theme-import@0.0.4
+
+## 0.45.0
+
+### Minor Changes
+
+- eb60a33: Choose how repeated copies are laid out: how many go in each row or column, how many rows or columns show, whether they wrap, how many are in view when they do not, and whether what does not fit shows, hides or scrolls. Published pages are now as tall as the window and scroll only when their content needs it, whatever height their canvas frame has.
+
+### Patch Changes
+
+- Updated dependencies [eb60a33]
+  - @texivora/kernel@0.34.0
+  - @texivora/page-renderer@0.11.0
+  - @texivora/backend@0.31.1
+  - @texivora/queries@0.7.3
+  - @texivora/theme-import@0.0.3
+
+## 0.44.0
+
+### Minor Changes
+
+- 2f0b1e4: Drag across a number field in the inspector to change its value. Hold Shift to move ten steps at a time.
+
+## 0.43.0
+
+### Minor Changes
+
+- da664fd: Let a collection's date fields fill themselves in when an item is created or first published. Published on does this in new Posts collections.
+
+### Patch Changes
+
+- Updated dependencies [da664fd]
+  - @texivora/backend@0.31.0
+  - @texivora/kernel@0.33.0
+  - @texivora/page-renderer@0.10.2
+  - @texivora/queries@0.7.2
+  - @texivora/theme-import@0.0.2
+
+## 0.42.2
+
+### Patch Changes
+
+- bbda2d8: Show when an item was created or updated in the date format you choose, on the canvas and on published pages. Pick an item's dates and date filters from the same calendar the table uses, with menus for the month and year.
+- Updated dependencies [bbda2d8]
+  - @texivora/kernel@0.32.1
+  - @texivora/page-renderer@0.10.1
+  - @texivora/ui@0.8.5
+  - @texivora/backend@0.30.1
+  - @texivora/queries@0.7.1
+  - @texivora/theme-import@0.0.1
+
+## 0.42.1
+
+### Patch Changes
+
+- 11902ca: Stop the console error that appeared when a collection finished filling with sample items, or when you left it while it was filling.
+
 ## 0.42.0
 
 ### Minor Changes

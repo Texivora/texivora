@@ -1,5 +1,153 @@
 # @texivora/page-renderer
 
+## 0.17.4
+
+### Patch Changes
+
+- Updated dependencies [f6a23ac]
+  - @texivora/kernel@0.47.0
+
+## 0.17.3
+
+### Patch Changes
+
+- Updated dependencies [11b13b7]
+  - @texivora/kernel@0.46.0
+
+## 0.17.2
+
+### Patch Changes
+
+- Updated dependencies [2ac68fd]
+  - @texivora/kernel@0.45.0
+
+## 0.17.1
+
+### Patch Changes
+
+- Updated dependencies [89450d3]
+  - @texivora/kernel@0.44.1
+
+## 0.17.0
+
+### Minor Changes
+
+- 23210f7: Design how an element changes on hover. Choose **Hover** beside **Appearance** in the inspector and change its fill, text color, opacity or border. The canvas shows the hover design while you edit it, and Preview and published pages show it under the pointer or when the keyboard reaches the element. A text color can also be inherited from the element around it, always or only on hover.
+
+### Patch Changes
+
+- Updated dependencies [23210f7]
+  - @texivora/kernel@0.44.0
+
+## 0.16.0
+
+### Minor Changes
+
+- 4c83c75: Link words inside a text. Select them while editing the text on the canvas and choose **Link** to open a web address, a page, a section, an email address or a telephone number. Clicking a link in a selected text changes or removes it.
+
+### Patch Changes
+
+- Updated dependencies [4c83c75]
+  - @texivora/kernel@0.43.0
+
+## 0.15.1
+
+### Patch Changes
+
+- Updated dependencies [1e70cd1]
+  - @texivora/kernel@0.42.0
+
+## 0.15.0
+
+### Minor Changes
+
+- a2424b3: Place icons on pages. The canvas tools have an **Icon** button that searches the packs the project has installed. An icon has its own size, color or theme color, link and label, and is published as part of the page, without a font or script. The site carries the licenses of the packs it uses.
+
+### Patch Changes
+
+- Updated dependencies [a2424b3]
+  - @texivora/kernel@0.41.0
+
+## 0.14.2
+
+### Patch Changes
+
+- Updated dependencies [f66d1ff]
+  - @texivora/kernel@0.40.0
+
+## 0.14.1
+
+### Patch Changes
+
+- Updated dependencies [cdcdb2d]
+  - @texivora/kernel@0.39.0
+
+## 0.14.0
+
+### Minor Changes
+
+- f905e81: Headers and side columns can stay in view while the page scrolls. Turn on **Stay in view** under Position and set how far from the top it stays. On phones, a side column flows with the page again on its own.
+
+### Patch Changes
+
+- Updated dependencies [f905e81]
+  - @texivora/kernel@0.38.0
+
+## 0.13.1
+
+### Patch Changes
+
+- Updated dependencies [11f5264]
+  - @texivora/kernel@0.37.0
+
+## 0.13.0
+
+### Minor Changes
+
+- 9c33bef: Published pages follow their address and the time. A page whose query reads a search parameter, as in `/events?type=music`, shows what a visitor's address asks for, and a list such as "from today on" stays right as days pass without publishing again.
+
+### Patch Changes
+
+- Updated dependencies [9c33bef]
+  - @texivora/kernel@0.36.0
+
+## 0.12.0
+
+### Minor Changes
+
+- 6405246: Every web app has a Not found and an Error page, listed under its pages. Sites show them for unknown addresses and for pages that fail to load, with a default design until you edit it.
+
+### Patch Changes
+
+- Updated dependencies [6405246]
+  - @texivora/kernel@0.35.0
+
+## 0.11.0
+
+### Minor Changes
+
+- eb60a33: Choose how repeated copies are laid out: how many go in each row or column, how many rows or columns show, whether they wrap, how many are in view when they do not, and whether what does not fit shows, hides or scrolls. Published pages are now as tall as the window and scroll only when their content needs it, whatever height their canvas frame has.
+
+### Patch Changes
+
+- Updated dependencies [eb60a33]
+  - @texivora/kernel@0.34.0
+
+## 0.10.2
+
+### Patch Changes
+
+- Updated dependencies [da664fd]
+  - @texivora/kernel@0.33.0
+
+## 0.10.1
+
+### Patch Changes
+
+- bbda2d8: Show when an item was created or updated in the date format you choose, on the canvas and on published pages. Pick an item's dates and date filters from the same calendar the table uses, with menus for the month and year.
+- Updated dependencies [bbda2d8]
+  - @texivora/kernel@0.32.1
+
 ## 0.10.0
 
 ### Minor Changes
