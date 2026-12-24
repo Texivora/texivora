@@ -1,5 +1,9 @@
 # Decision register
 
+## 2026-12-24 — A plugin's page is its own route
+
+The Plugins screen and the page of one plugin are states of one React Layout, as the workspaces and a workspace are: the list is its default state, and the page is its Detail, DetailLoading, DetailError and DetailNotFound states. The routes take them from the project screens' resource config, so the router picks the state, and the loader of `plugins/$pluginId` answers a wrong link with a 404. The list stays in reach beside every one of them. The detail states share a frame with regions of its own, because a plugin's header differs from a screen's toolbar. The components live beside the route instead of in the project's shared folder. The screen has no toolbar, since its tab and the sidebar already name it.
+
 ## 2026-12-24 — Plugins describe themselves
 
 What a plugin's card and page show comes from the plugin, through the plugin SDK, and not from Studio. A description is content only: sections of text, facts and the plugin's own icons by name. The SDK adds what follows from the plugin's fields, such as its license, and its React package draws the sections with the host's components. A new kind of plugin therefore needs no screen of its own in Studio.

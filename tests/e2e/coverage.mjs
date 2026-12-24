@@ -37,6 +37,7 @@ export const coverage = {
     'packages/backend/src/services/plugins.ts',
     'apps/studio/src/routes/_studio/projects/-components/icons/**',
     'apps/studio/src/routes/_studio/projects/-components/editor/icon-inspector.tsx',
+    'apps/studio/src/routes/_studio/projects/$projectId/plugins/**',
     'apps/studio/src/routes/_studio/projects/-components/editor/canvas/icon.tsx',
     'apps/studio/src/routes/_studio/projects/-hooks/icon-drawing.ts',
     'apps/studio/src/routes/_studio/projects/-utils/icons.ts',
@@ -60,7 +61,7 @@ export const coverage = {
     'packages/icons/**',
     'packages/backend/src/plugins/**',
     'apps/studio/plugin-files.ts',
-    'apps/studio/src/routes/_studio/projects/-components/plugins/**',
+    'apps/studio/src/routes/_studio/projects/$projectId/plugins/**',
     'apps/studio/src/routes/_studio/-hooks/plugin-installs.ts',
   ],
   'published-data.spec.ts': [

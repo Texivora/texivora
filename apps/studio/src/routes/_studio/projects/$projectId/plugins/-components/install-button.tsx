@@ -4,7 +4,7 @@ import { Button } from '@texivora/ui/components/button';
 import {
   installPluginMutationOptions,
   type ProjectPlugin,
-} from '../../-utils/plugins';
+} from '../../../-utils/plugins';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 

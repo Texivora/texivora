@@ -1,5 +1,5 @@
 import { createPluginRenderer } from '@texivora/plugin-sdk-react';
-import type { ProjectPlugin } from '../../-utils/plugins';
+import type { ProjectPlugin } from '../../../-utils/plugins';
 import { PluginFacts } from './facts';
 import { PluginGallery } from './gallery';
 import { PluginText } from './text';

@@ -93,6 +93,17 @@ test('an install goes on in the notifications once its screen is left', async ({
   await expect(
     lucide.getByRole('progressbar', { name: 'Installing Lucide' }),
   ).toBeVisible();
+
+  // Opening it once its data is old does not lose the progress. The waits let
+  // the data age, and let a wrong read of it come back.
+  await page.waitForTimeout(1500);
+  await lucide.getByRole('link', { name: 'Lucide' }).click();
+  await page.waitForTimeout(1000);
+  await expect(
+    page
+      .getByRole('article', { name: 'Lucide' })
+      .getByRole('progressbar', { name: 'Installing Lucide' }),
+  ).toBeVisible();
   await page.getByRole('link', { name: 'Assets', exact: true }).click();
   await expect(page).toHaveURL(/\/assets$/);
   leave();

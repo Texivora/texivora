@@ -141,7 +141,7 @@ export const loadingState = paneState.createRenderState({
 });
 
 /** What a screen, or a pane beside it, shows while its data loads. */
-function PaneLoading({ subject }: { subject: string | undefined }) {
+export function PaneLoading({ subject }: { subject: string | undefined }) {
   return (
     <p
       role='status'
@@ -183,7 +183,7 @@ export function PaneRetry({ onRetry }: { onRetry?: () => void }) {
 }
 
 /** What a screen, or a pane beside it, shows when its data fails to load. */
-function PaneError({
+export function PaneError({
   subject,
   onRetry,
 }: {
@@ -279,7 +279,7 @@ const DataPane = defineResourceLayout.lazy({
 
 const PluginsPane = defineResourceLayout.lazy({
   resource: 'plugins',
-  load: () => import('./-panes/plugins'),
+  load: () => import('./plugins/-utils/routing/layout'),
 });
 
 const ThemePane = defineResourceLayout.lazy({
@@ -307,6 +307,12 @@ export const projectPaneConfig = createResourceConfig({
     component: <PluginsPane />,
     pendingComponent: <PluginsPane.Loading />,
     errorComponent: <PluginsPane.Error />,
+    detail: {
+      component: <PluginsPane.Detail />,
+      pendingComponent: <PluginsPane.DetailLoading />,
+      errorComponent: <PluginsPane.DetailError />,
+      notFoundComponent: <PluginsPane.DetailNotFound />,
+    },
   },
   theme: {
     component: <ThemePane />,

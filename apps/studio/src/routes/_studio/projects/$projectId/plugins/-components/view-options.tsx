@@ -6,8 +6,8 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@texivora/ui/components/select';
-import { useProjectPermission } from '../../-hooks/project-access';
-import type { PluginView } from '../../-utils/plugins';
+import { useProjectPermission } from '../../../-hooks/project-access';
+import type { PluginView } from '../../../-utils/plugins';
 
 const pluginsRoute = getRouteApi('/_studio/projects/$projectId/plugins');
 

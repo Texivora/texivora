@@ -1,0 +1,82 @@
+import { useMutation } from '@tanstack/react-query';
+import { getRouteApi, notFound } from '@tanstack/react-router';
+import {
+  Alert,
+  AlertDescription,
+  AlertTitle,
+} from '@texivora/ui/components/alert';
+import { Badge } from '@texivora/ui/components/badge';
+import { TriangleAlert } from 'lucide-react';
+import { useProjectPermission } from '../../../../../../-hooks/project-access';
+import { removePluginMutationOptions } from '../../../../../../-utils/plugins';
+import { PluginInstallButton } from '../../../../-components/install-button';
+import { PluginInstallState } from '../../../../-components/install-state';
+import { PluginRemoveButton } from '../../../../-components/remove-button';
+import { PluginPage } from '../../../../-components/renderer';
+import { useProjectPlugins } from '../../../../-hooks/project-plugins';
+import { detailFrame } from './frame';
+
+const pluginRoute = getRouteApi(
+  '/_studio/projects/$projectId/plugins/$pluginId',
+);
+
+/** Everything about one plugin, with the way to install or remove it. */
+export const detailState = detailFrame.createRenderState({
+  state: 'Detail',
+  render: function PluginDetailPage(props, { composables }) {
+    const { projectId, pluginId } = pluginRoute.useParams();
+    const canDesign = useProjectPermission('design');
+    const plugin = useProjectPlugins().find(({ id }) => id === pluginId);
+    const remove = useMutation(removePluginMutationOptions(projectId));
+
+    // The route's loader found it, so it has been removed since.
+    if (!plugin) {
+      throw notFound({ routeId: pluginRoute.id });
+    }
+
+    const { name, description, category, version, installation } = plugin;
+
+    return (
+      <composables.Ref
+        {...props}
+        heading={name}
+        badges={
+          <>
+            <Badge variant='outline'>{category}</Badge>
+            {installation && <Badge variant='secondary'>Installed</Badge>}
+          </>
+        }
+        description={description}
+        version={installation?.version ?? version}
+        buttons={
+          <>
+            {canDesign && !installation && (
+              <PluginInstallButton plugin={plugin} />
+            )}
+            {canDesign && installation && (
+              <PluginRemoveButton
+                name={name}
+                pending={remove.isPending}
+                onClick={() =>
+                  remove.mutate({
+                    data: { projectId, installationId: installation.id },
+                  })
+                }
+              />
+            )}
+          </>
+        }
+      >
+        <PluginInstallState plugin={plugin} />
+        {remove.isError && (
+          <Alert variant='destructive'>
+            <TriangleAlert />
+            <AlertTitle>{name} was not removed</AlertTitle>
+            <AlertDescription>{remove.error.message}</AlertDescription>
+          </Alert>
+        )}
+        <PluginPage plugin={plugin} />
+      </composables.Ref>
+    );
+  },
+});

@@ -26,17 +26,35 @@ export const pluginsSearch = z.object({
 
 export type PluginView = z.infer<typeof pluginsSearch>;
 
+/**
+ * Whether reading the plugins again is safe. An install without an ID has not
+ * been started by the server yet, which would answer that there is none. The
+ * plugins are invalidated once it has.
+ */
+function canRefetch({
+  state,
+}: {
+  state: { data?: ProjectPlugin[] | undefined; isInvalidated: boolean };
+}) {
+  return (
+    state.isInvalidated ||
+    !state.data?.some(
+      ({ install }) => install?.status === 'running' && !install.id,
+    )
+  );
+}
+
 /** The plugins, read often while one is being installed, for its progress. */
 export function pluginsQueryOptions(projectId: string) {
   return queryOptions({
     queryKey: ['plugins', projectId],
     queryFn: () => listPlugins({ data: { projectId } }),
-    refetchInterval: ({ state }) =>
-      // One without an ID has not been started by the server yet, which would
-      // answer that there is none.
-      state.data?.some(
-        ({ install }) => install?.status === 'running' && install.id,
-      )
+    refetchOnMount: canRefetch,
+    refetchOnWindowFocus: canRefetch,
+    refetchOnReconnect: canRefetch,
+    refetchInterval: (query) =>
+      canRefetch(query) &&
+      query.state.data?.some(({ install }) => install?.status === 'running')
         ? 700
         : false,
   });
@@ -48,6 +66,13 @@ export function installProgress({
   total,
 }: Pick<PluginInstall, 'completed' | 'total'>) {
   return total > 0 ? Math.round((completed / total) * 100) : null;
+}
+
+/** The catalog for designers; others see only what the project has. */
+export function offeredPlugins(plugins: ProjectPlugin[], canDesign: boolean) {
+  return canDesign
+    ? plugins
+    : plugins.filter(({ installation }) => installation !== undefined);
 }
 
 /** The plugins that match the search and filter, in the chosen order. */
