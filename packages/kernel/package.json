@@ -4,7 +4,8 @@
   "version": "0.32.0",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./domains": "./src/domains.ts"
   },
   "scripts": {
     "build": "tsc",
@@ -14,6 +15,7 @@
   "dependencies": {
     "@jfdevelops/create-error": "0.2.1",
     "culori": "^4.0.2",
+    "tldts": "^7.6.10",
     "zod": "^4.3.6"
   },
   "devDependencies": {

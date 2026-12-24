@@ -144,6 +144,7 @@ export {
   ReleaseCollectionMissingError,
   RevisionConflictError,
   SampleGenerationError,
+  SiteDomainError,
   SiteSlugTakenError,
   ThemeConflictError,
   ThemeTokenInUseError,

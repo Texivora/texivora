@@ -399,11 +399,23 @@ const memberCalls = {
     linkTarget: () =>
       operations.workspaces.linkTarget({ id, linkTarget: null }),
   },
+  domains: {
+    list: () => operations.domains.list({ projectId: id, partId: id }),
+    add: () =>
+      operations.domains.add({
+        projectId: id,
+        partId: id,
+        domain: 'www.example.com',
+      }),
+    check: () => operations.domains.check({ projectId: id, domainId: id }),
+    remove: () => operations.domains.remove({ projectId: id, domainId: id }),
+  },
 } satisfies {
   [Category in keyof OperationCalls]: Category extends
     | 'appearance'
     | 'collections'
     | 'components'
+    | 'domains'
     | 'items'
     | 'pages'
     | 'themes'

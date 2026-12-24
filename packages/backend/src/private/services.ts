@@ -8,6 +8,7 @@ import { Assets } from '../services/assets';
 import { Collections } from '../services/collections';
 import { Components } from '../services/components';
 import { Database } from '../services/database';
+import { Domains } from '../services/domains';
 import { Execution } from '../services/execution';
 import { Icons } from '../services/icons';
 import { Jobs, type SampleWorkflow } from '../services/jobs';
@@ -63,6 +64,7 @@ export function createServices(
     Projects.layer,
     Pages.layer,
     Sites.layer,
+    Domains.layer,
     Assets.layer,
     Plugins.layer,
   ).pipe(

@@ -9,6 +9,7 @@ import { Assets } from '../src/services/assets';
 import { Collections } from '../src/services/collections';
 import { Components } from '../src/services/components';
 import { Database } from '../src/services/database';
+import { Domains } from '../src/services/domains';
 import { Execution } from '../src/services/execution';
 import { Icons } from '../src/services/icons';
 import { Notes } from '../src/services/notes';
@@ -82,6 +83,7 @@ function servicesFor(
     Projects.layer,
     Pages.layer,
     Sites.layer,
+    Domains.layer,
     Assets.layer,
     Plugins.layer,
   ).pipe(
@@ -300,6 +302,15 @@ export function createCollections(
     db,
     { id: actorId },
     executionId,
+  );
+}
+
+export function createDomains(db: DatabaseClient, actorId: string) {
+  return promised(
+    Domains.use(Effect.succeed),
+    db,
+    { id: actorId },
+    crypto.randomUUID(),
   );
 }
 
