@@ -297,49 +297,25 @@ const DomainsPane = defineResourceLayout.lazy({
   load: () => import('./-panes/domains'),
 });
 
+// A pane's own states are unknown until its module loads, so they are named.
+const paneStates = ['Loading', 'Error'] as const;
+const detailPaneStates = [
+  ...paneStates,
+  'Detail',
+  'DetailLoading',
+  'DetailError',
+  'DetailNotFound',
+] as const;
+
 export const projectPaneConfig = createResourceConfig({
-  assets: {
-    component: <AssetsPane />,
-    pendingComponent: <AssetsPane.Loading />,
-    errorComponent: <AssetsPane.Error />,
-  },
-  data: {
-    component: <DataPane />,
-    pendingComponent: <DataPane.Loading />,
-    errorComponent: <DataPane.Error />,
-    detail: {
-      component: <DataPane.Detail />,
-      pendingComponent: <DataPane.DetailLoading />,
-      errorComponent: <DataPane.DetailError />,
-      notFoundComponent: <DataPane.DetailNotFound />,
-    },
-  },
-  plugins: {
-    component: <PluginsPane />,
-    pendingComponent: <PluginsPane.Loading />,
-    errorComponent: <PluginsPane.Error />,
-    detail: {
-      component: <PluginsPane.Detail />,
-      pendingComponent: <PluginsPane.DetailLoading />,
-      errorComponent: <PluginsPane.DetailError />,
-      notFoundComponent: <PluginsPane.DetailNotFound />,
-    },
-  },
-  theme: {
-    component: <ThemePane />,
-    pendingComponent: <ThemePane.Loading />,
-    errorComponent: <ThemePane.Error />,
-  },
-  releases: {
-    component: <ReleasesPane />,
-    pendingComponent: <ReleasesPane.Loading />,
-    errorComponent: <ReleasesPane.Error />,
-  },
-  domains: {
-    component: <DomainsPane />,
-    pendingComponent: <DomainsPane.Loading />,
-    errorComponent: <DomainsPane.Error />,
-  },
+  assets: createResourceConfig.fromPage(AssetsPane, { states: paneStates }),
+  data: createResourceConfig.fromPage(DataPane, { states: detailPaneStates }),
+  plugins: createResourceConfig.fromPage(PluginsPane, {
+    states: detailPaneStates,
+  }),
+  theme: createResourceConfig.fromPage(ThemePane, { states: paneStates }),
+  releases: createResourceConfig.fromPage(ReleasesPane, { states: paneStates }),
+  domains: createResourceConfig.fromPage(DomainsPane, { states: paneStates }),
 });
 
 export const renderProjectPane = projectPaneConfig.createRenderer({

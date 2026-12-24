@@ -5,8 +5,9 @@ const Page = defineResourceLayout.lazy({
   load: () => import('./layout'),
 });
 
-export const projectsConfig = createResourceConfig.forResource('projects', {
-  component: <Page />,
-  pendingComponent: <Page.Loading />,
-  errorComponent: <Page.Error />,
-});
+export const projectsConfig = createResourceConfig.forResource(
+  'projects',
+  createResourceConfig.fromPage(Page, {
+    states: ['Loading', 'Error'],
+  }),
+);
