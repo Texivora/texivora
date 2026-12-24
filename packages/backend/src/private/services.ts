@@ -13,9 +13,11 @@ import { Jobs, type SampleWorkflow } from '../services/jobs';
 import { Notes } from '../services/notes';
 import { Pages } from '../services/pages';
 import { Projects } from '../services/projects';
+import { PublishedQueries } from '../services/published-queries';
 import { Queries } from '../services/queries';
 import { Sharing } from '../services/sharing';
 import { SiteData } from '../services/site-data';
+import { SitePages } from '../services/site-pages';
 import { SiteStorage } from '../services/site-storage';
 import { Sites } from '../services/sites';
 import { Storage } from '../services/storage';
@@ -59,6 +61,8 @@ export function createServices(
   ).pipe(
     // Publishing and item changes render sites with their live data.
     Layer.provideMerge(SiteData.layer),
+    Layer.provideMerge(SitePages.layer),
+    Layer.provideMerge(PublishedQueries.layer),
     Layer.provideMerge(Queries.layer),
     // Pages and publishing read the components their copies name.
     Layer.provideMerge(Components.layer),

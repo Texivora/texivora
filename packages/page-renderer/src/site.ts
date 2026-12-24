@@ -52,12 +52,18 @@ const imageExtensions: Record<string, string> = {
   'image/gif': 'gif',
 };
 
+/** Where a release keeps the library images it shows. */
+export const siteImagesDirectory = '_site/images/';
+
 /**
  * Where a release serves a library image, from the site's root. Page slugs
  * never start with an underscore, so no page can take it.
  */
-export function siteImagePath(image: SiteImage) {
-  return `_site/images/${image.assetId}.${imageExtensions[image.contentType] ?? 'bin'}`;
+export function siteImagePath(
+  image: SiteImage,
+  directory = siteImagesDirectory,
+) {
+  return `${directory}${image.assetId}.${imageExtensions[image.contentType] ?? 'bin'}`;
 }
 
 function pagePath(slug: string) {
@@ -99,7 +105,9 @@ function viewportWidth(document: PageDocument) {
 function shell(options: {
   title: string;
   description: string;
-  stylesheet: string | undefined;
+  stylesheet: string;
+  /** The page's own rules, when no file holds them. */
+  style?: string | undefined;
   theme: boolean;
   /** The layout width phones use: a frame's width, or `device-width`. */
   width: number | 'device-width';
@@ -116,15 +124,101 @@ function shell(options: {
       ? `<meta name="description" content="${escapeHtml(options.description)}">`
       : '',
     options.theme ? `<link rel="stylesheet" href="/${themePath}">` : '',
-    options.stylesheet
+    options.style === undefined
       ? `<link rel="stylesheet" href="/${options.stylesheet}">`
-      : '',
+      : `<style>${options.style}</style>`,
     '</head>',
     `<body>${options.body}</body>`,
     '</html>',
   ]
     .filter(Boolean)
     .join('\n');
+}
+
+type SiteDetails = {
+  name: string;
+  description: string;
+  theme?: ProjectTheme | undefined;
+  /** The size class the pages' own values are for. Desktop by default. */
+  base?: BaseSizeClass | undefined;
+  /**
+   * The library images the pages show. The caller publishes their bytes at
+   * `siteImagePath`; images missing here are left out of the pages.
+   */
+  images?: SiteImage[] | undefined;
+};
+
+/** One page's markup, rules and the document around them. */
+function drawPage(
+  site: Omit<SiteDetails, 'images'>,
+  page: SitePage,
+  images: ReadonlyMap<string, string>,
+  slugOf: (pageId: string, item: string | undefined) => string | undefined,
+) {
+  const base = site.base ?? 'expanded';
+  const role = pageRoleOf(page.slug);
+  const { html, css } = renderPage(page.document, {
+    fillWindow: true,
+    theme: site.theme,
+    base,
+    states: page.states,
+    imageSrc: (assetId) => images.get(assetId),
+    pageHref: (pageId, item) => {
+      const slug = slugOf(pageId, item);
+
+      return slug === undefined ? undefined : pagePath(slug);
+    },
+  });
+  const stylesheet = stylesheetPath(page, css);
+
+  return {
+    css,
+    stylesheet,
+    body: (style?: string) =>
+      shell({
+        title:
+          page.title ||
+          (page.slug
+            ? `${role ? rolePages[role].heading : page.name} · ${site.name}`
+            : site.name),
+        description: page.description || site.description,
+        stylesheet,
+        style,
+        theme: site.theme !== undefined,
+        // Pages laid out for phones use the phone's own width.
+        width:
+          base === 'compact' || adaptsToSize(page.document, base)
+            ? 'device-width'
+            : viewportWidth(page.document),
+        body: html,
+      }),
+  };
+}
+
+function imagePaths(images: readonly SiteImage[] = []) {
+  return new Map(
+    images.map((image) => [image.assetId, `/${siteImagePath(image)}`]),
+  );
+}
+
+/**
+ * Renders one page of a site for a single visit. Its rules are in the markup,
+ * as no file of the release holds them, and are returned too, so a content
+ * security policy can allow exactly them. `slugOf` says where links lead.
+ */
+export function renderVisitedPage(
+  site: Omit<SiteDetails, 'images'> & {
+    page: SitePage;
+    /** Where each image it can show is served from, by its ID. */
+    images: ReadonlyMap<string, string>;
+    slugOf: (pageId: string, item: string | undefined) => string | undefined;
+  },
+) {
+  const { css, body } = drawPage(site, site.page, site.images, site.slugOf);
+  // Nothing in the rules may end the element they are in.
+  const style = css.replaceAll('</', '<\\/');
+
+  return { body: body(style), style };
 }
 
 /**
@@ -134,30 +228,14 @@ function shell(options: {
  * default one. With a theme, its colors are written once to
  * `_site/_theme.css`, which every page loads before its own stylesheet.
  */
-export function renderSite(site: {
-  name: string;
-  description: string;
-  pages: SitePage[];
-  theme?: ProjectTheme | undefined;
-  /** The size class the pages' own values are for. Desktop by default. */
-  base?: BaseSizeClass | undefined;
-  /**
-   * The library images the pages show. The caller publishes their bytes at
-   * `siteImagePath`; images missing here are left out of the pages.
-   */
-  images?: SiteImage[] | undefined;
-}): SiteFile[] {
+export function renderSite(
+  site: SiteDetails & { pages: SitePage[] },
+): SiteFile[] {
   const { theme } = site;
-  const base = site.base ?? 'expanded';
   const paths = new Map(
     site.pages.map((page) => [pageKey(page.id, page.item), page.slug]),
   );
-  const images = new Map(
-    (site.images ?? []).map((image) => [
-      image.assetId,
-      `/${siteImagePath(image)}`,
-    ]),
-  );
+  const images = imagePaths(site.images);
   const shown = site.pages.filter((page) => !page.missing);
   const home = site.pages.find((page) => page.slug === '');
   // A site always has something to show for an unknown address or a failure.
@@ -173,20 +251,9 @@ export function renderSite(site: {
     );
   const files = [...shown, ...defaults].flatMap((page) => {
     const role = pageRoleOf(page.slug);
-
-    const { html, css } = renderPage(page.document, {
-      fillWindow: true,
-      theme,
-      base,
-      states: page.states,
-      imageSrc: (assetId) => images.get(assetId),
-      pageHref: (pageId, item) => {
-        const slug = paths.get(pageKey(pageId, item));
-
-        return slug === undefined ? undefined : pagePath(slug);
-      },
-    });
-    const stylesheet = stylesheetPath(page, css);
+    const { css, stylesheet, body } = drawPage(site, page, images, (id, item) =>
+      paths.get(pageKey(id, item)),
+    );
 
     return [
       {
@@ -196,22 +263,7 @@ export function renderSite(site: {
             ? `${page.slug}/index.html`
             : 'index.html',
         contentType: 'text/html; charset=utf-8',
-        body: shell({
-          title:
-            page.title ||
-            (page.slug
-              ? `${role ? rolePages[role].heading : page.name} · ${site.name}`
-              : site.name),
-          description: page.description || site.description,
-          stylesheet,
-          theme: theme !== undefined,
-          // Pages laid out for phones use the phone's own width.
-          width:
-            base === 'compact' || adaptsToSize(page.document, base)
-              ? 'device-width'
-              : viewportWidth(page.document),
-          body: html,
-        }),
+        body: body(),
       },
       { path: stylesheet, contentType: 'text/css; charset=utf-8', body: css },
     ];

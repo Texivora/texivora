@@ -1,5 +1,12 @@
 import { readdir, readFile } from 'node:fs/promises';
-import { releaseKey } from '@texivora/kernel';
+import {
+  createPageDocument,
+  type RequestPages,
+  releaseKey,
+  releaseSourceKey,
+  requestPagesFile,
+  starterTheme,
+} from '@texivora/kernel';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
 import { releasePath, siteFromHost } from '../src/paths';
@@ -431,4 +438,151 @@ it('serves older addresses that only look like version addresses', async () => {
     .run();
 
   expect(await (await get('https://go-v1.texivora.app/')).text()).toBe('short');
+});
+
+it('renders a page for the parameters a visit gives it', async () => {
+  const site = await publishedSite(siteFiles);
+  const name = crypto.randomUUID();
+  const page = createPageDocument();
+  const source = {
+    version: 1,
+    name: 'Launch',
+    description: '',
+    backendId: null,
+    pages: [
+      {
+        id: 'home',
+        name: 'Home',
+        slug: '',
+        title: null,
+        description: null,
+        document: {
+          ...page,
+          nodes: [
+            ...page.nodes,
+            {
+              id: 'greeting',
+              parentId: 'root',
+              type: 'text',
+              variant: 'heading',
+              text: 'Hello',
+              width: { mode: 'hug' },
+              height: { mode: 'hug' },
+              links: { text: ['Hello ', { variable: name, column: 'value' }] },
+            },
+          ],
+        },
+      },
+    ],
+    components: { version: 1, components: [] },
+    theme: starterTheme(),
+    variables: {
+      version: 1,
+      variables: [
+        {
+          id: name,
+          name: 'Name',
+          source: {
+            type: 'parameter',
+            from: 'search',
+            name: 'name',
+            sample: 'Sample',
+          },
+          scope: { project: true, apps: [], pages: [] },
+          loading: 'automatic',
+        },
+      ],
+    },
+    collections: [],
+  };
+  const list: RequestPages = {
+    version: 1,
+    data: 'first',
+    pages: [
+      {
+        id: 'home',
+        slug: '',
+        items: false,
+        parameters: ['name'],
+        clock: false,
+      },
+    ],
+  };
+  const keep = (file: string | undefined, body: unknown) =>
+    bucket.put(
+      releaseSourceKey(site.projectId, site.releaseId, file),
+      JSON.stringify(body),
+    );
+  await keep(undefined, source);
+  await keep(requestPagesFile, list);
+  await db
+    .prepare("UPDATE project_releases SET collections = '[]' WHERE id = ?")
+    .bind(site.releaseId)
+    .run();
+
+  const kept = new Map<string, Response>();
+  const cache = {
+    match: async (key: string) => kept.get(key)?.clone(),
+    put: async (key: string, response: Response) => {
+      kept.set(key, response);
+    },
+    waitUntil: () => undefined,
+  };
+  const visit = (search: string, init?: RequestInit) =>
+    serveSite(
+      new Request(`https://${site.slug}.texivora.app/${search}`, init),
+      env,
+      cache,
+    );
+
+  // Without a parameter the page reads, its file is enough.
+  expect(await (await visit('')).text()).toBe('<h1>Home</h1>');
+  expect(await (await visit('?utm_source=mail')).text()).toBe('<h1>Home</h1>');
+  expect(kept.size).toBe(0);
+
+  const response = await visit('?name=<script>Ada');
+  const html = await response.text();
+  expect(response.status).toBe(200);
+  expect(html).toContain('Hello &lt;script&gt;Ada');
+  expect(html).not.toContain('<script');
+
+  // The policy allows exactly the styles in the page.
+  const style = /<style>([\s\S]*)<\/style>/.exec(html)![1]!;
+  const digest = await crypto.subtle.digest(
+    'SHA-256',
+    new TextEncoder().encode(style),
+  );
+  expect(response.headers.get('Content-Security-Policy')).toContain(
+    `style-src 'self' 'sha256-${Buffer.from(digest).toString('base64')}'`,
+  );
+  expect(
+    (
+      await visit('?name=<script>Ada', {
+        headers: { 'If-None-Match': response.headers.get('ETag')! },
+      })
+    ).status,
+  ).toBe(304);
+
+  // A visit is kept once, whatever else its address holds, until the data
+  // is named anew.
+  await visit('?utm_source=mail&name=<script>Ada');
+  expect(kept.size).toBe(1);
+  await keep(requestPagesFile, { ...list, data: 'second' });
+  await visit('?name=<script>Ada');
+  expect(kept.size).toBe(2);
+
+  // An image a visit to older data showed is not served any more.
+  for (const [data, status] of [
+    ['first', 404],
+    ['second', 200],
+  ] as const) {
+    const path = `_site/visits/${data}/photo.png`;
+    await bucket.put(releaseKey(site.projectId, site.releaseId, path), 'image');
+    expect((await visit(path)).status).toBe(status);
+  }
+
+  // A page that cannot be rendered is the site's own error, not kept.
+  await bucket.delete(releaseSourceKey(site.projectId, site.releaseId));
+  expect((await visit('?name=Grace')).status).toBe(500);
+  expect(kept.size).toBe(2);
 });

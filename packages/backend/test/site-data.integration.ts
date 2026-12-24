@@ -12,6 +12,9 @@ import {
   emptyLayout,
   type PageNode,
   releaseKey,
+  releaseSourceKey,
+  requestPages,
+  requestPagesFile,
   type Variable,
   type VariableInput,
 } from '@texivora/kernel';
@@ -19,6 +22,7 @@ import { parseQuery } from '@texivora/queries';
 import { and, eq, getTableColumns } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, describe, expect, it } from 'vite-plus/test';
+import { renderVisit } from '../src/sites';
 import {
   createAssets,
   createCollections,
@@ -574,6 +578,176 @@ describe('published pages with live data', () => {
         .from(partTargets)
         .where(eq(partTargets.id, site.project.id)),
     ).toEqual([{ live: release.id }]);
+  });
+
+  it('answer a visit with the rows its address asks for', async () => {
+    // Without a chosen source, a parameter reads the search by its own name.
+    const site = await fixture(
+      'SELECT title, photo FROM posts WHERE title = :title',
+    );
+    const release = await site.publish();
+    const visit = async (title: string) =>
+      renderVisit(
+        { DB: binding as unknown as D1Database, SITES: bucket },
+        { projectId: site.project.id, releaseId: release.id },
+        { pageId: site.project.id, search: new Map([['title', title]]) },
+        (await list()).data,
+      );
+    const list = async () =>
+      requestPages.parse(
+        await (await bucket.get(
+          releaseSourceKey(site.project.id, release.id, requestPagesFile),
+        ))!.json(),
+      );
+    const before = await list();
+
+    expect(before.pages).toMatchObject([
+      { id: site.project.id, slug: '', parameters: ['title'], clock: false },
+    ]);
+    expect(await visit('Hello world')).toMatchObject({
+      status: 'ready',
+      body: expect.stringContaining('>Hello world</h2>'),
+    });
+
+    // A draft, a sample and text written as SQL find nothing.
+    for (const title of ['Secret draft', 'Development sample', "' OR 1=1 --"]) {
+      expect(await visit(title)).toMatchObject({
+        status: 'ready',
+        body: expect.not.stringContaining('<h2'),
+      });
+    }
+
+    // A change names the data anew. A photo no page shows stays private.
+    const photo = await site.upload('photo.png');
+    await site.publishPost(await site.add('With photo', 'live', photo));
+    await site.follow();
+
+    expect((await list()).data).not.toBe(before.data);
+    expect(await visit('With photo')).toMatchObject({
+      body: expect.stringContaining('>With photo</h2>'),
+    });
+
+    const files = await bucket.list({
+      prefix: releaseKey(site.project.id, release.id, ''),
+    });
+    expect(files.objects.some(({ key }) => key.includes(photo))).toBe(false);
+  });
+
+  it('publish the images a visit shows, until the data changes', async () => {
+    const site = await fixture(
+      'SELECT title, photo FROM posts WHERE title = :title',
+    );
+    const [icon, photo, other] = await Promise.all(
+      ['icon.png', 'photo.png', 'other.png'].map(site.upload),
+    );
+    const components = createComponents(db, site.ownerId);
+    const { components: saved } = await components.getComponents(
+      site.project.id,
+    );
+    const [card] = saved.components;
+    // The card has a fixed icon, and a photo of its item.
+    await components.saveComponents(site.project.id, 1, {
+      ...saved,
+      components: [
+        {
+          ...card!,
+          props: [
+            ...card!.props,
+            { id: 'photo', name: 'Photo', default: null },
+          ],
+          design: {
+            ...card!.design,
+            nodes: [
+              ...card!.design.nodes,
+              {
+                id: 'icon',
+                parentId: 'card',
+                type: 'image',
+                assetId: icon!,
+                alt: '',
+                fit: 'cover',
+                width: { mode: 'fixed', value: 20 },
+                height: { mode: 'fixed', value: 20 },
+              },
+              // A placed prop becomes an image when its value is one.
+              {
+                id: 'photo',
+                parentId: 'card',
+                type: 'text',
+                variant: 'paragraph',
+                text: 'Photo',
+                ...hug,
+                links: { text: [{ prop: 'photo' }] },
+              },
+            ],
+          },
+        },
+      ],
+    });
+    await site.savePage(2, {
+      id: 'cards',
+      parentId: 'root',
+      type: 'component',
+      component: site.component,
+      ...hug,
+      fill: {
+        variable: site.variable.id,
+        props: {
+          title: { column: titleField },
+          photo: { column: photoField },
+        },
+        list: { direction: 'vertical', gap: 8 },
+      },
+    });
+    await site.publishPost(await site.add('With photo', 'live', photo));
+    await site.publishPost(await site.add('Other', 'live', other));
+    const release = await site.publish();
+    const held = async () =>
+      (
+        await bucket.list({
+          prefix: releaseKey(site.project.id, release.id, '_site/'),
+        })
+      ).objects
+        .map(({ key }) => key.split('_site/')[1]!)
+        .filter((path) => path.endsWith('.png'))
+        .toSorted();
+    const visit = (dataName: string) =>
+      renderVisit(
+        { DB: binding as unknown as D1Database, SITES: bucket },
+        { projectId: site.project.id, releaseId: release.id },
+        { pageId: site.project.id, search: new Map([['title', 'With photo']]) },
+        dataName,
+      );
+
+    expect(await held()).toEqual([]);
+    const page = await visit('first');
+    const shown = [icon!, photo!].map((id) => `visits/first/${id}.png`);
+    expect(await held()).toEqual(shown.toSorted());
+
+    for (const path of shown) {
+      expect(page).toMatchObject({
+        body: expect.stringContaining(`src="/_site/${path}"`),
+      });
+    }
+
+    await site.follow();
+    expect(await held()).toEqual([]);
+    await visit('second');
+    expect(await held()).toHaveLength(2);
+  });
+
+  it('say which pages read the time', async () => {
+    const site = await fixture(
+      "SELECT title FROM posts WHERE created_at <= datetime('now', '+1 day')",
+    );
+    const release = await site.publish();
+
+    expect(await site.titles(release.id)).toEqual(['Hello world']);
+    expect(
+      await (await bucket.get(
+        releaseSourceKey(site.project.id, release.id, requestPagesFile),
+      ))!.json(),
+    ).toMatchObject({ pages: [{ parameters: [], clock: true }] });
   });
 
   it('publish a page for each item, linked from its card, and follow them', async () => {

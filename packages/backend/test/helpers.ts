@@ -13,9 +13,11 @@ import { Execution } from '../src/services/execution';
 import { Notes } from '../src/services/notes';
 import { Pages } from '../src/services/pages';
 import { Projects } from '../src/services/projects';
+import { PublishedQueries } from '../src/services/published-queries';
 import { Queries } from '../src/services/queries';
 import { Sharing } from '../src/services/sharing';
 import { SiteData } from '../src/services/site-data';
+import { SitePages } from '../src/services/site-pages';
 import { SiteStorage } from '../src/services/site-storage';
 import { Sites } from '../src/services/sites';
 import { Storage } from '../src/services/storage';
@@ -71,6 +73,8 @@ function servicesFor(
   ).pipe(
     // Publishing and item changes render sites with their live data.
     Layer.provideMerge(SiteData.layer),
+    Layer.provideMerge(SitePages.layer),
+    Layer.provideMerge(PublishedQueries.layer),
     Layer.provideMerge(Queries.layer),
     Layer.provideMerge(Components.layer),
     Layer.provideMerge(Variables.layer),

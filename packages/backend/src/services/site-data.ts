@@ -1,240 +1,49 @@
 import { createHash } from 'node:crypto';
+import { partTargets, projectReleases } from '@texivora/database/schema';
 import {
-  partTargets,
-  projectAssets,
-  projectReleases,
-} from '@texivora/database/schema';
-import {
-  baseSizeClass,
-  collectionFields,
-  componentsDocument,
-  dataPage,
   expandCopies,
   hasBrokenData,
-  type ItemLinks,
-  type PageData,
   PageDataBrokenError,
-  PageDataLimitError,
   type PageDocument,
   PlatformError,
-  PublishedDataError,
-  pageAddressSlug,
   pageAssetIds,
   pageDataVariables,
-  pageDocument,
   pageVariables,
-  projectTheme,
   ReleaseCollectionMissingError,
-  type ResolvedStates,
+  type RequestPages,
   releaseKey,
   releaseSourceKey,
-  requiredVariable,
+  requestPagesFile,
   type Variable,
-  type VariableInput,
-  variablesDocument,
 } from '@texivora/kernel';
-import { renderSite, siteImagePath } from '@texivora/page-renderer';
+import { siteImagePath } from '@texivora/page-renderer';
 import {
   describeQuery,
-  itemAddressColumn,
   type QueryCollection,
-  queryCollections,
   readStoredQuery,
 } from '@texivora/queries';
-import { and, eq, inArray, isNotNull, sql } from 'drizzle-orm';
+import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
-import { z } from 'zod';
-import { StorageError } from '../errors';
 import { Database } from './database';
 import { Execution } from './execution';
-import { parseInput } from './input';
-import { maximumItemPages, Queries } from './queries';
+import {
+  type DataPage,
+  type DrawnPage,
+  dataKey,
+  pagedCollections,
+  type ReleaseSource,
+  SitePages,
+  type SiteVariables,
+  shownImages,
+  siteFiles,
+  visitedPages,
+} from './site-pages';
 import { SiteStorage } from './site-storage';
 import { Storage } from './storage';
 import { Variables } from './variables';
 
 /** How often a release is rendered again while its data keeps changing. */
 const maximumRenders = 3;
-
-/**
- * What a release that shows live data was made from, so it can be rendered
- * again with the same pages, queries, fields and theme when only its data
- * has changed. Pages hold their copies unexpanded, as they are saved.
- */
-const releaseSource = z
-  .object({
-    version: z.literal(1),
-    name: z.string(),
-    description: z.string(),
-    /** The Backend part whose collections its queries read. */
-    backendId: z.string(),
-    pages: z.array(
-      z
-        .object({
-          id: z.string(),
-          name: z.string(),
-          slug: z.string(),
-          title: z.string().nullable(),
-          description: z.string().nullable(),
-          document: pageDocument,
-        })
-        .strict(),
-    ),
-    components: componentsDocument,
-    theme: projectTheme,
-    variables: variablesDocument,
-    collections: z.array(
-      z
-        .object({
-          id: z.uuid(),
-          name: z.string(),
-          slug: z.string(),
-          fields: collectionFields,
-        })
-        .strict(),
-    ),
-  })
-  .strict();
-
-export type ReleaseSource = Omit<
-  z.infer<typeof releaseSource>,
-  'collections'
-> & { collections: QueryCollection[] };
-
-/**
- * The most all item pages of a site hold together. They are drawn and
- * rendered in one Worker, whose memory is limited.
- */
-const maximumItemElements = 40_000;
-const maximumItemCharacters = 20_000_000;
-
-/** A page about to be drawn, with its copies expanded. */
-type DataPage = { id: string; name: string; document: PageDocument };
-
-/** One published item of a collection, with what its own pages show. */
-export type SiteItem = {
-  slug: string;
-  title: string;
-  data: ReadonlyMap<string, PageData>;
-};
-
-/** What a site shows from live items now. */
-export type SiteContent = {
-  data: ReadonlyMap<string, PageData>;
-  /** The items that have pages of their own, by their collection. */
-  items: ReadonlyMap<string, readonly SiteItem[]>;
-};
-
-/**
- * A page as its data shows it, one for each item when it is made for them.
- * Static pages have no states.
- */
-export type DrawnPage = {
-  pageId: string;
-  item?: Pick<SiteItem, 'slug' | 'title'> | undefined;
-  document: PageDocument;
-  states: ResolvedStates | undefined;
-  /** It shows a required row that does not exist, so it is not served. */
-  missing: boolean;
-};
-
-type LibraryImage = { id: string; contentType: string };
-
-/** The variables and fields a site's pages show data with. */
-type SiteVariables = {
-  backendId: string | null;
-  variables: Variable[];
-  collections: QueryCollection[];
-};
-
-/** Whether a page's elements depend on data or on the time it is rendered. */
-function changesWithData(document: PageDocument) {
-  return (
-    pageDataVariables(document).length > 0 ||
-    document.nodes.some((node) =>
-      node.states?.some((state) => state.kind === 'custom'),
-    )
-  );
-}
-
-/**
- * A variable's query when its inputs are known before anyone visits the
- * page. One that reads the page's address is not: it has only samples yet,
- * which are for designing and never published.
- */
-function knownQuery({ source }: Variable) {
-  return source.type === 'query' &&
-    Object.values(source.inputs).every((input) => input.type === 'value')
-    ? source
-    : undefined;
-}
-
-/**
- * A variable's query when each item's own page knows its inputs: some read
- * the item's address from the path, as `:slug`, and the rest are fixed.
- */
-function itemQuery({ source }: Variable) {
-  if (source.type !== 'query') {
-    return undefined;
-  }
-
-  const inputs = Object.entries(source.inputs);
-  const addressed = new Set(
-    inputs.flatMap(([name, input]) =>
-      input.type === 'path' && input.name === 'slug' ? [name] : [],
-    ),
-  );
-
-  return addressed.size > 0 &&
-    inputs.every(
-      ([name, input]) => input.type === 'value' || addressed.has(name),
-    )
-    ? { ...source, addressed }
-    : undefined;
-}
-
-/** A query's fixed inputs, by name. */
-function fixedInputs(inputs: Record<string, VariableInput>) {
-  return Object.fromEntries(
-    Object.entries(inputs).flatMap(([name, input]) =>
-      input.type === 'value' ? [[name, String(input.value)]] : [],
-    ),
-  );
-}
-
-/** The collections these pages are made for each item of, each once. */
-function pagedCollections(pages: readonly { document: PageDocument }[]) {
-  return [
-    ...new Set(
-      pages.flatMap(({ document }) =>
-        document.itemsOf ? [document.itemsOf] : [],
-      ),
-    ),
-  ];
-}
-
-/** The collections whose live items these pages show, by ID. */
-export function liveCollections(
-  variables: readonly Variable[],
-  collections: readonly QueryCollection[],
-  pages: readonly { document: PageDocument }[],
-) {
-  const paged = pagedCollections(pages);
-
-  return [
-    ...new Set([
-      ...paged,
-      ...variables.flatMap((variable) => {
-        const source =
-          knownQuery(variable) ??
-          (paged.length > 0 ? itemQuery(variable) : undefined);
-        const query = readStoredQuery(source?.query ?? null, collections).query;
-
-        return query ? queryCollections(query) : [];
-      }),
-    ]),
-  ];
-}
 
 /**
  * What each variable is defined as, as a hash by its ID. A release records
@@ -262,17 +71,6 @@ export function variableHashes(variables: readonly Variable[]) {
   });
 }
 
-/** The images visitors can see, each once. A missing page shows none. */
-export function shownImages(pages: readonly DrawnPage[]) {
-  return [
-    ...new Set(
-      pages.flatMap((page) =>
-        page.missing ? [] : pageAssetIds(page.document),
-      ),
-    ),
-  ];
-}
-
 /** The columns a variable's links can read, or undefined if it is broken. */
 function variableColumns(
   variable: Variable,
@@ -290,40 +88,6 @@ function variableColumns(
   );
 }
 
-/** A release's files, from its pages as their data shows them. */
-export function siteFiles(
-  site: Pick<ReleaseSource, 'name' | 'description' | 'pages' | 'theme'>,
-  drawn: readonly DrawnPage[],
-  images: readonly LibraryImage[],
-) {
-  return renderSite({
-    name: site.name,
-    description: site.description,
-    pages: drawn.map(({ pageId, item, document, states, missing }) => {
-      const page = site.pages.find(({ id }) => id === pageId)!;
-
-      return {
-        ...page,
-        document,
-        states,
-        missing,
-        ...(item && {
-          item: item.slug,
-          slug: `${pageAddressSlug(page.slug)}/${item.slug}`,
-          title: `${item.title || item.slug} · ${page.title || site.name}`,
-        }),
-      };
-    }),
-    theme: site.theme,
-    // Sites publish web apps, which are designed desktop-first.
-    base: baseSizeClass('web'),
-    images: images.map((image) => ({
-      assetId: image.id,
-      contentType: image.contentType,
-    })),
-  });
-}
-
 /** A file's MD5, which storage reports for what it holds. */
 function md5(body: string) {
   return createHash('md5').update(body).digest('hex');
@@ -338,7 +102,7 @@ function stylesheets(html: string) {
 
 const makeSiteData = Effect.gen(function* () {
   const { db, query: run } = yield* Database;
-  const queries = yield* Queries;
+  const { readData, drawPages, libraryImages, readSource } = yield* SitePages;
   const variablesService = yield* Variables;
   const storage = yield* SiteStorage;
   const library = yield* Storage;
@@ -403,330 +167,82 @@ const makeSiteData = Effect.gen(function* () {
     } satisfies SiteVariables;
   });
 
-  /**
-   * The published items with pages of their own, and what the variables of
-   * those pages hold for each. A variable the page's address does not fill
-   * is left to `readData`.
-   */
-  const readItems = Effect.fnUntraced(function* (
+  /** Keeps library images with a release's source, where nobody can fetch them. */
+  const keepImages = Effect.fnUntraced(function* (
     projectId: string,
-    { backendId, variables, collections }: SiteVariables,
-    pages: readonly { document: PageDocument }[],
+    releaseId: string,
+    ids: readonly string[],
   ) {
-    const items = new Map<string, SiteItem[]>();
-
-    if (!backendId) {
-      return items;
+    if (ids.length === 0) {
+      return;
     }
 
-    for (const collectionId of pagedCollections(pages)) {
-      const collection = collections.find(({ id }) => id === collectionId);
+    const imageKey = (id: string) =>
+      releaseSourceKey(projectId, releaseId, `images/${id}`);
+    const [assets, held] = yield* Effect.all([
+      libraryImages(projectId, ids),
+      storage.list(imageKey('')),
+    ]);
 
-      if (!collection) {
-        continue;
-      }
-
-      const listed = yield* queries.publishedAddresses(
-        projectId,
-        backendId,
-        collection,
-      );
-
-      if (listed.length > maximumItemPages) {
-        return yield* Effect.fail(
-          new PublishedDataError({
-            variable: collection.name,
-            problem: 'A page for each item works for up to 1,000 items.',
-          }),
-        );
-      }
-
-      const data = new Map(
-        listed.map(({ slug }) => [slug, new Map<string, PageData>()]),
-      );
-      const used = new Set(
-        pages.flatMap(({ document }) =>
-          document.itemsOf === collectionId ? pageDataVariables(document) : [],
-        ),
-      );
-
-      for (const variable of variables.filter(({ id }) => used.has(id))) {
-        const { source } = variable;
-        const addressed = itemQuery(variable);
-
-        if (
-          source.type === 'parameter' &&
-          source.from === 'path' &&
-          source.name === 'slug'
-        ) {
-          for (const [slug, held] of data) {
-            held.set(variable.id, {
-              status: 'ready',
-              shape: 'one',
-              columns: [{ key: 'value', type: 'text' }],
-              rows: [[slug]],
-            });
-          }
-        }
-
-        if (!addressed || listed.length === 0) {
-          continue;
-        }
-
-        const { query, problem } = readStoredQuery(
-          addressed.query,
-          collections,
-        );
-        const result = query
-          ? yield* queries.publishedRowsForItems(
-              projectId,
-              backendId,
-              query,
-              collections,
-              fixedInputs(addressed.inputs),
-              addressed.addressed,
-              listed.map(({ slug }) => slug),
-            )
-          : { status: 'failed' as const, message: problem.message };
-
-        if (result.status === 'failed') {
-          return yield* Effect.fail(
-            new PublishedDataError({
-              variable: variable.name,
-              problem: result.message,
-            }),
-          );
-        }
-
-        const required = requiredVariable(variable, result.shape);
-
-        for (const [slug, held] of data) {
-          held.set(variable.id, {
-            status: 'ready',
-            shape: result.shape,
-            columns: result.columns,
-            rows: result.rows.get(slug) ?? [],
-            required,
-          });
-        }
-      }
-
-      items.set(
-        collectionId,
-        listed.map((item) => ({ ...item, data: data.get(item.slug)! })),
-      );
-    }
-
-    return items;
-  });
-
-  /**
-   * What the variables hold on a published site now. One whose inputs come
-   * from the page's address has nothing yet and is left out, except on the
-   * pages made for each item, whose addresses are known.
-   */
-  const readData = Effect.fnUntraced(function* (
-    projectId: string,
-    siteVariables: SiteVariables,
-    pages: readonly { document: PageDocument }[],
-  ) {
-    const { backendId, variables, collections } = siteVariables;
-    const data = new Map<string, PageData>();
-
-    for (const variable of variables) {
-      const { source } = variable;
-      const known = knownQuery(variable);
-
-      if (source.type === 'value') {
-        data.set(variable.id, {
-          status: 'ready',
-          shape: 'one',
-          columns: [
-            {
-              key: 'value',
-              type:
-                typeof source.value === 'string' ? 'text' : typeof source.value,
-            },
-          ],
-          rows: [[source.value]],
-        });
-      }
-
-      if (!known || !backendId) {
-        continue;
-      }
-
-      const { query, problem } = readStoredQuery(known.query, collections);
-      const result = query
-        ? yield* queries.publishedRows(
-            projectId,
-            backendId,
-            query,
-            collections,
-            fixedInputs(known.inputs),
-          )
-        : { status: 'failed' as const, message: problem.message };
-
-      if (result.status === 'failed') {
-        return yield* Effect.fail(
-          new PublishedDataError({
-            variable: variable.name,
-            problem: result.message,
-          }),
-        );
-      }
-
-      data.set(variable.id, {
-        ...result,
-        required: requiredVariable(variable, result.shape),
-      });
-    }
-
-    return {
-      data,
-      items: yield* readItems(projectId, siteVariables, pages),
-    } satisfies SiteContent;
-  });
-
-  /** Every page as the data shows it, those made for items once for each. */
-  const drawPages = Effect.fnUntraced(function* (
-    pages: readonly DataPage[],
-    { variables, collections }: SiteVariables,
-    { data, items }: SiteContent,
-  ) {
-    const links: ItemLinks = {
-      pages: new Map(
-        pages.flatMap(({ id, document }) =>
-          document.itemsOf ? [[id, document.itemsOf] as const] : [],
-        ),
+    yield* Effect.forEach(
+      assets.filter(
+        (asset) => !asset.deletedAt && !held.has(imageKey(asset.id)),
       ),
-      variables: new Map(
-        variables.flatMap(({ id, source }) => {
-          const query =
-            source.type === 'query'
-              ? readStoredQuery(source.query, collections).query
-              : null;
-          const address = query && itemAddressColumn(query, collections);
+      (asset) =>
+        Effect.gen(function* () {
+          const bytes = yield* library.bytes(asset.key);
 
-          return address ? [[id, address] as const] : [];
+          if (bytes) {
+            yield* storage.put(imageKey(asset.id), bytes, asset.contentType);
+          }
         }),
-      ),
-    };
-    // What item pages hold together, since they are all rendered at once.
-    let elements = 0;
-    let characters = 0;
-    const drawn = pages.flatMap(
-      ({ id: pageId, document }): (DrawnPage & { tooLarge: boolean })[] => {
-        const { itemsOf } = document;
-
-        if (itemsOf) {
-          const itemPages: (DrawnPage & { tooLarge: boolean })[] = [];
-
-          for (const item of items.get(itemsOf) ?? []) {
-            const page = dataPage(
-              document,
-              new Map([...data, ...item.data]),
-              undefined,
-              { ...links, item: { collection: itemsOf, slug: item.slug } },
-            );
-            elements += page.document.nodes.length;
-            characters += JSON.stringify(page.document).length;
-            const tooLarge =
-              page.tooLarge ||
-              elements > maximumItemElements ||
-              characters > maximumItemCharacters;
-            itemPages.push({ pageId, item, ...page, tooLarge });
-
-            // Publishing is refused, so the rest are not drawn.
-            if (tooLarge) {
-              break;
-            }
-          }
-
-          return itemPages;
-        }
-
-        return [
-          changesWithData(document)
-            ? { pageId, ...dataPage(document, data, undefined, links) }
-            : {
-                pageId,
-                document,
-                states: undefined,
-                missing: false,
-                tooLarge: false,
-              },
-        ];
-      },
+      { concurrency: 4 },
     );
-    const large = pages.filter(({ id }) =>
-      drawn.some((page) => page.pageId === id && page.tooLarge),
-    );
-
-    if (large.length > 0) {
-      return yield* Effect.fail(
-        new PageDataLimitError({ pages: large.map((page) => page.name) }),
-      );
-    }
-
-    return drawn satisfies DrawnPage[];
   });
-
-  const libraryImages = (projectId: string, ids: readonly string[]) =>
-    run(() =>
-      db
-        .select({
-          id: projectAssets.id,
-          key: projectAssets.key,
-          contentType: projectAssets.contentType,
-          deletedAt: projectAssets.deletedAt,
-        })
-        .from(projectAssets)
-        .where(
-          and(
-            eq(projectAssets.applicationId, projectId),
-            sql`${projectAssets.id} IN (SELECT value FROM json_each(${JSON.stringify(ids)}))`,
-          ),
-        ),
-    );
 
   /**
    * Keeps what a release was made from, to render it again later, with the
-   * images its own design uses. Those outlive the library, and one the data
-   * hides for now is not among the files visitors can fetch.
+   * images its own design uses and those a visit may show, `visited`. They
+   * outlive the library, and one no page shows for now is not among the files
+   * visitors can fetch.
    */
   const keepSource = Effect.fnUntraced(function* (
     projectId: string,
     releaseId: string,
     source: ReleaseSource,
     designs: readonly PageDocument[],
+    visited: readonly string[],
   ) {
-    const assets = yield* libraryImages(projectId, [
-      ...new Set(designs.flatMap(pageAssetIds)),
+    yield* keepImages(projectId, releaseId, [
+      ...new Set([...designs.flatMap(pageAssetIds), ...visited]),
     ]);
-
-    yield* Effect.forEach(
-      assets.filter((asset) => !asset.deletedAt),
-      (asset) =>
-        Effect.gen(function* () {
-          const bytes = yield* library.bytes(asset.key);
-
-          if (bytes) {
-            yield* storage.put(
-              releaseSourceKey(projectId, releaseId, `images/${asset.id}`),
-              bytes,
-              asset.contentType,
-            );
-          }
-        }),
-      { concurrency: 4 },
-    );
     yield* storage.put(
       releaseSourceKey(projectId, releaseId),
       JSON.stringify(source),
       'application/json',
     );
   });
+
+  /**
+   * Lists the pages that depend on the visit, under a new name for the data,
+   * so the sites Worker stops using what it rendered before.
+   */
+  const keepVisitedPages = (
+    projectId: string,
+    releaseId: string,
+    pages: RequestPages['pages'],
+  ) =>
+    pages.length > 0
+      ? storage.put(
+          releaseSourceKey(projectId, releaseId, requestPagesFile),
+          JSON.stringify({
+            version: 1,
+            data: crypto.randomUUID(),
+            pages,
+          } satisfies RequestPages),
+          'application/json',
+        )
+      : Effect.succeed(undefined);
 
   /**
    * The images pages show that the release can serve: those it has copied
@@ -737,9 +253,9 @@ const makeSiteData = Effect.gen(function* () {
     projectId: string,
     releaseId: string,
     keys: ReadonlyMap<string, string>,
-    pages: readonly DrawnPage[],
+    ids: readonly string[],
   ) {
-    const assets = yield* libraryImages(projectId, shownImages(pages));
+    const assets = yield* libraryImages(projectId, ids);
     const served = yield* Effect.forEach(
       assets,
       (asset) =>
@@ -787,10 +303,16 @@ const makeSiteData = Effect.gen(function* () {
     releaseId: string,
     source: ReleaseSource,
     drawn: readonly DrawnPage[],
+    visited: RequestPages['pages'],
   ) {
     const prefix = releaseKey(projectId, releaseId, '');
     const keys = yield* storage.list(prefix);
-    const images = yield* releaseImages(projectId, releaseId, keys, drawn);
+    const images = yield* releaseImages(
+      projectId,
+      releaseId,
+      keys,
+      shownImages(drawn),
+    );
     const files = siteFiles(source, drawn, images);
     const pages = files.filter((file) => file.path.endsWith('.html'));
     const rest = files.filter((file) => !file.path.endsWith('.html'));
@@ -831,26 +353,12 @@ const makeSiteData = Effect.gen(function* () {
         }),
       { concurrency: 4 },
     );
+    // From here on visits use the new data, so what older ones left can go.
+    yield* keepVisitedPages(projectId, releaseId, visited);
     // Nothing an item no longer shows stays where visitors could fetch it:
     // pages whose required row is gone, and images no page shows now. An
     // older stylesheet goes one render after the page that used it.
     yield* storage.remove([...keys.keys()].filter((key) => !kept.has(key)));
-  });
-
-  const readSource = Effect.fnUntraced(function* (
-    projectId: string,
-    releaseId: string,
-  ) {
-    const bytes = yield* storage.bytes(releaseSourceKey(projectId, releaseId));
-
-    if (!bytes) {
-      return yield* Effect.fail(new StorageError(undefined));
-    }
-
-    return yield* parseInput(
-      releaseSource,
-      JSON.parse(new TextDecoder().decode(bytes)),
-    );
   });
 
   /**
@@ -884,11 +392,13 @@ const makeSiteData = Effect.gen(function* () {
         return current;
       }
 
+      yield* keepImages(projectId, releaseId, content.images);
       yield* writePages(
         projectId,
         releaseId,
         source,
         yield* drawPages(pages, siteVariables, content),
+        visitedPages(pages, siteVariables),
       );
       written = current;
     }
@@ -984,22 +494,12 @@ const makeSiteData = Effect.gen(function* () {
     readData,
     drawPages,
     keepSource,
+    keepVisitedPages,
     renderRelease,
     requireCollections,
     renderAfterChange,
   };
 });
-
-/** Data as text, to tell whether pages show what it is now. */
-export function dataKey({ data, items }: SiteContent) {
-  return JSON.stringify([
-    [...data],
-    [...items].map(([collection, list]) => [
-      collection,
-      list.map((item) => [item.slug, item.title, [...item.data]]),
-    ]),
-  ]);
-}
 
 export class SiteData extends Context.Service<SiteData>()(
   '@texivora/backend/SiteData',
