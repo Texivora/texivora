@@ -10,14 +10,7 @@ import {
   appearanceQueryOptions,
   iconShapeClasses,
 } from '../../-utils/appearance';
-
-function monogram(name: string) {
-  const words = name.trim().split(/\s+/).filter(Boolean).slice(0, 2);
-
-  return (
-    words.map((word) => Array.from(word)[0]?.toUpperCase()).join('') || '?'
-  );
-}
+import { monogram } from '../../-utils/monogram';
 
 // Picks the text color with the higher contrast ratio.
 function readableOn(color: string) {

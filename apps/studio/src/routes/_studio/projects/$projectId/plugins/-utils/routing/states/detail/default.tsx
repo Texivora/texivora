@@ -42,7 +42,7 @@ export const detailState = detailFrame.createRenderState({
       <composables.Ref
         {...props}
         icon={
-          <PluginIcon plugin={plugin} className='size-14 rounded-xl p-2.5' />
+          <PluginIcon plugin={plugin} className='size-14 rounded-xl text-xl' />
         }
         heading={name}
         badges={

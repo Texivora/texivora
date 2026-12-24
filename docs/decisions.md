@@ -10,7 +10,7 @@ What a plugin's card and page show comes from the plugin, through the plugin SDK
 
 A description never holds markup, because Studio would have to trust it. Icons are named, and their drawings come from the pack through the same check as an install. Installing, its progress and removing stay in Studio, which owns the permissions and the data.
 
-A plugin's own icon is an image file in its package, which Studio serves and shows with an `<img>`, so nothing in an SVG can run or change the page. It sits on white in both themes, because a logo's colors are its owner's. The link to a plugin's source code comes from the plugin too.
+A plugin's own icon is an image file in its package, which Studio serves and shows with an `<img>`, so nothing in an SVG can run or change the page. It sits on white in both themes, because a logo's colors are its owner's. The icon is optional: a plugin without one shows its initials. The link to a plugin's source code comes from the plugin too.
 
 ## 2026-12-24 — Plugins install in the background
 

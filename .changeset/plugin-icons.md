@@ -5,4 +5,4 @@
 "@texivora/simple-icons-plugin": minor
 ---
 
-Plugins show their own icon in the list and on their page, and their page links to the source code of what they bring.
+Plugins show their own icon, or their initials, in the list and on their page, and their page links to the source code of what they bring.
