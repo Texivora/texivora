@@ -7,6 +7,7 @@ import {
   checkCommands,
   commitCommands,
   commitEnvironment,
+  configCommands,
   policyCommands,
   runCommands,
 } from './ci.mjs';
@@ -276,6 +277,7 @@ test('the commit hook runs the commands CI does for what it affects', () => {
     commitCommands(projects, {
       packages: names,
       e2e: ['studio', 'website'],
+      configs: [],
     }),
     [
       ...policyCommands,
@@ -298,6 +300,7 @@ test('the commit hook runs the commands CI does for what it affects', () => {
     packages: names,
     e2e: ['studio'],
     specs: ['editor.spec.ts'],
+    configs: [],
     related: true,
   });
   assert.deepEqual(related, [
@@ -323,9 +326,15 @@ test('the commit hook runs the commands CI does for what it affects', () => {
     ),
   );
   // Docs alone run only the repository's own checks.
-  assert.deepEqual(commitCommands(projects, { packages: [], e2e: [] }), [
-    ...policyCommands,
-  ]);
+  assert.deepEqual(
+    commitCommands(projects, { packages: [], e2e: [], configs: [] }),
+    policyCommands,
+  );
+  // A production config is tried out instead of tested.
+  assert.deepEqual(
+    commitCommands(projects, { packages: [], e2e: [], configs: ['sites'] }),
+    [...policyCommands, ...configCommands(['sites'])],
+  );
   // A check added to the workflow itself would be missing from the hook.
   assert.deepEqual(
     [...workflow.matchAll(/run: (pnpm (?!release:|exec ).*)/g)].map(
@@ -335,6 +344,7 @@ test('the commit hook runs the commands CI does for what it affects', () => {
       'pnpm ci:policy',
       'pnpm changeset:check',
       'pnpm ci:check',
+      'pnpm ci:config',
       'pnpm ci:browser',
     ],
   );

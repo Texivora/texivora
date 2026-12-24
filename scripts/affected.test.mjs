@@ -9,6 +9,7 @@ import {
   announcedApps,
   isReleaseMetadataOnly,
   isStackedLayer,
+  productionConfigApps,
   resolveAffected,
   reusesTestedMerge,
   runsRelatedTests,
@@ -272,6 +273,10 @@ test('real Git baselines preserve validation and independent failed-deploy retri
       'packages/backend/package.json',
       JSON.stringify({ name: '@texivora/backend', version: '0.1.0' }),
     );
+    write(
+      'apps/studio/wrangler.jsonc',
+      '{ "main": "a.ts", "env": { "production": {} } }',
+    );
     write('tests/e2e/editor.spec.ts', '');
     write('tests/e2e/website.spec.ts', '');
     commit('Initial validated runtime');
@@ -288,6 +293,7 @@ test('real Git baselines preserve validation and independent failed-deploy retri
     assert.deepEqual(plan(), {
       packages: [],
       e2e: [],
+      configs: [],
       deploy: ['studio'],
       specs: [],
       since: '',
@@ -297,6 +303,7 @@ test('real Git baselines preserve validation and independent failed-deploy retri
     assert.deepEqual(plan(), {
       packages: ['@texivora/studio'],
       e2e: ['studio'],
+      configs: [],
       deploy: ['studio'],
       specs: ['editor.spec.ts'],
       // The version change since validation is a manifest, so every test runs.
@@ -311,6 +318,22 @@ test('real Git baselines preserve validation and independent failed-deploy retri
     assert.deepEqual(plan(), {
       packages: [],
       e2e: [],
+      deploy: ['studio'],
+      specs: [],
+      since: git('rev-parse', 'validated/main'),
+      configs: [],
+    });
+    git('tag', '--force', 'deployed/studio');
+    write(
+      'apps/studio/wrangler.jsonc',
+      '{ "main": "a.ts", "env": { "production": { "routes": [] } } }',
+    );
+    commit('Production config');
+    // No test reads it, but it still has to be deployed.
+    assert.deepEqual(plan(), {
+      packages: [],
+      e2e: [],
+      configs: ['studio'],
       deploy: ['studio'],
       specs: [],
       since: git('rev-parse', 'validated/main'),
@@ -511,6 +534,42 @@ test('browser specs are chosen file by file', () => {
   // Unit tests and docs run no browser specs.
   assert.deepEqual(pick(['apps/studio/test/lists.test.ts', 'README.md']), []);
   assert.deepEqual(specApps(['lists.spec.ts'], suites), ['studio']);
+});
+
+test('only a change under env.production of a Worker config skips the tests', () => {
+  const file = 'apps/sites/wrangler.jsonc';
+  const before = `{
+    // The Worker.
+    "main": "src/index.ts",
+    "env": { "alpha": { "vars": {} }, "production": { "routes": [] } },
+  }`;
+  const apps = (after, files = [file]) =>
+    productionConfigApps(
+      files,
+      () => before,
+      () => after,
+    );
+
+  assert.deepEqual(
+    apps(before.replace('"routes": []', '"routes": [{ "pattern": "*/*" }]')),
+    ['sites'],
+  );
+  assert.deepEqual(apps(before.replace('index.ts', 'other.ts')), []);
+  assert.deepEqual(
+    apps(before.replace('"vars": {}', '"vars": { "A": 1 }')),
+    [],
+  );
+  assert.deepEqual(apps(before.replace('"production"', '"live"')), []);
+  assert.deepEqual(apps('{'), []);
+  assert.deepEqual(apps(before, ['apps/sites/src/index.ts']), []);
+  assert.deepEqual(
+    productionConfigApps(
+      undefined,
+      () => before,
+      () => before,
+    ),
+    [],
+  );
 });
 
 test('unit and integration tests are chosen by imports only for modules', () => {

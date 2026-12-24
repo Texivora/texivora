@@ -4,6 +4,8 @@
 //   specs     browser spec files to run, chosen file by file (see selectSpecs)
 //   since     the commit unit and integration tests compare with to run only
 //             the tests that import a changed file; empty runs them all
+//   configs   apps whose Worker config changed only for production, to try out
+//             with a dry run instead of the checks above
 //   deploy    apps to deploy
 // BASE_SHA scopes PR validation; otherwise validated/main is the baseline.
 // Browser tests run once per change: a PR stacked on another branch skips them
@@ -16,6 +18,7 @@ import { existsSync, readdirSync, readFileSync } from 'node:fs';
 import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
+import ts from 'typescript';
 import { coverage } from '../tests/e2e/coverage.mjs';
 
 const apps = ['studio', 'website'];
@@ -218,6 +221,57 @@ export function specApps(specs, suites) {
   );
 }
 
+function withoutProduction(text) {
+  const { config, error } = ts.parseConfigFileTextToJson(
+    'wrangler.jsonc',
+    text,
+  );
+
+  if (error || !config?.env?.production) {
+    throw new Error('Not a Worker config with a production environment.');
+  }
+
+  const {
+    env: { production: _production, ...env },
+    ...rest
+  } = config;
+
+  return { ...rest, env };
+}
+
+/**
+ * The apps whose wrangler.jsonc changed only under `env.production`. Tests and
+ * local builds never read that part, so only a deploy can go wrong. Anything
+ * that cannot be compared counts as an ordinary change.
+ */
+export function productionConfigApps(files, readBefore, readAfter) {
+  return (files ?? []).flatMap((file) => {
+    const app = /^apps\/([^/]+)\/wrangler\.jsonc$/.exec(file)?.[1];
+
+    if (!deployable.includes(app)) {
+      return [];
+    }
+
+    try {
+      return isDeepStrictEqual(
+        withoutProduction(readBefore(file)),
+        withoutProduction(readAfter(file)),
+      )
+        ? [app]
+        : [];
+    } catch {
+      return [];
+    }
+  });
+}
+
+/** The changed files that the usual checks are for. */
+export function withoutConfigs(files, configs) {
+  return files?.filter(
+    (file) => !configs.some((app) => file === `apps/${app}/wrangler.jsonc`),
+  );
+}
+
 /** A PR stacked on another PR runs browser tests once it targets main. */
 export function isStackedLayer(baseRef) {
   return Boolean(baseRef) && baseRef !== 'main';
@@ -306,7 +360,8 @@ export function isReleaseMetadataOnly(files, workspace, readBefore, readAfter) {
   }
 }
 
-function readGitFile(ref, file) {
+/** A file as it was at a commit, or as it is staged when `ref` is empty. */
+export function readGitFile(ref, file) {
   return execFileSync('git', ['show', `${ref}:${file}`], {
     encoding: 'utf8',
     stdio: ['ignore', 'pipe', 'ignore'],
@@ -415,11 +470,22 @@ function main() {
   const separator = process.env.BASE_SHA ? '...' : '..';
   const files = readChangedFiles(base, separator);
   const validatedFiles = readChangedFiles(validatedRef, '..');
-  const result = resolveAffected(files, workspace);
+  const compared = process.env.BASE_SHA ? readMergeBase(base) : base;
+  const configs = compared
+    ? productionConfigApps(
+        files,
+        (file) => readGitFile(compared, file),
+        (file) => readFileSync(file, 'utf8'),
+      )
+    : [];
+  const checked = withoutConfigs(files, configs);
+  const result = { ...resolveAffected(checked, workspace), configs };
   const suites = readSuites();
-  result.specs = selectSpecs(files, workspace, suites);
+  result.specs = selectSpecs(checked, workspace, suites);
   result.e2e = specApps(result.specs, suites);
-  result.since = runsRelatedTests(files, workspace) ? readMergeBase(base) : '';
+  result.since = runsRelatedTests(checked, workspace)
+    ? readMergeBase(base)
+    : '';
   const releaseOnly = isReleaseMetadataOnly(
     validatedFiles,
     workspace,

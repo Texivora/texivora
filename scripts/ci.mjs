@@ -1,12 +1,15 @@
 import { execFileSync, spawnSync } from 'node:child_process';
 import { pathToFileURL } from 'node:url';
 import {
+  productionConfigApps,
+  readGitFile,
   readSuites,
   readWorkspace,
   resolveAffected,
   runsRelatedTests,
   selectSpecs,
   specApps,
+  withoutConfigs,
 } from './affected.mjs';
 import { readProjects } from './tag-releases.mjs';
 
@@ -29,6 +32,8 @@ export function commitCommands(projects, affected) {
     ...(affected.e2e.length
       ? [browserCommand(affected.e2e, affected.specs)]
       : []),
+    // Last, because it replaces the builds the browser tests use.
+    ...configCommands(affected.configs),
   ];
 }
 
@@ -129,6 +134,24 @@ export function browserCommand(apps, specs = []) {
   ];
 }
 
+/** Builds and packs each app as its production deploy does, without deploying. */
+export function configCommands(apps) {
+  if (
+    !Array.isArray(apps) ||
+    apps.some((app) => !['studio', 'sites', 'website'].includes(app))
+  ) {
+    throw new Error('CONFIGS must contain only studio, sites and website.');
+  }
+
+  return apps.map((app) => [
+    'exec',
+    'node',
+    'scripts/deploy.mjs',
+    app,
+    '--dry-run',
+  ]);
+}
+
 export function runCommands(commands, run) {
   for (const command of commands) {
     const status = run(command);
@@ -142,13 +165,20 @@ export function runCommands(commands, run) {
 }
 
 function readCommitAffected() {
-  const files = readStagedFiles();
+  const staged = readStagedFiles();
+  const configs = productionConfigApps(
+    staged,
+    (file) => readGitFile('HEAD', file),
+    (file) => readGitFile('', file),
+  );
+  const files = withoutConfigs(staged, configs);
   const workspace = readWorkspace();
   const suites = readSuites();
   const specs = selectSpecs(files, workspace, suites);
 
   return {
     ...resolveAffected(files, workspace),
+    configs,
     e2e: specApps(specs, suites),
     specs,
     related: runsRelatedTests(files, workspace),
@@ -177,6 +207,7 @@ function main() {
         JSON.parse(process.env.SPECS ?? '[]'),
       ),
     ],
+    config: () => configCommands(JSON.parse(process.env.CONFIGS ?? '[]')),
     commit: () => commitCommands(readProjects(), readCommitAffected()),
   };
 
