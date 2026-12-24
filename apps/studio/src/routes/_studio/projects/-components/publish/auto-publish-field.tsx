@@ -13,8 +13,8 @@ export function AutoPublishField({
       <div>
         <FieldLabel htmlFor={id}>Auto publish</FieldLabel>
         <p id={describedBy} className='text-xs text-muted-foreground'>
-          Each time you save by hand, except while other pages have autosaved
-          edits
+          Each time you save by hand, except while autosaved changes wait to be
+          published
         </p>
       </div>
       <Switch id={id} aria-describedby={describedBy} {...props} />
