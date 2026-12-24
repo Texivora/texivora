@@ -1,6 +1,6 @@
 import { AccessDeniedError } from '@texivora/kernel';
 import { expect, it, vi } from 'vite-plus/test';
-import { InvalidOperatorError } from '../src/errors';
+import { DatabaseError, InvalidOperatorError } from '../src/errors';
 import { createOperationLogger, type LogRecord } from '../src/logging/logger';
 
 const executionId = '00000000-0000-4000-8000-000000000001';
@@ -46,6 +46,7 @@ it('correlates structured completion and safe domain failures without payloads',
   expect(Object.keys(records[2] ?? {}).sort()).toEqual([
     'code',
     'durationMs',
+    'errorKinds',
     'event',
     'executionId',
     'level',
@@ -53,6 +54,40 @@ it('correlates structured completion and safe domain failures without payloads',
     'status',
     'timestamp',
   ]);
+});
+it('names the kind of an internal error and its causes, and nothing else', () => {
+  const records: LogRecord[] = [];
+  const logger = createOperationLogger(executionId, 'workspace.save', {
+    sink: (record) => records.push(record),
+  });
+  const named = new Error('private-message');
+  named.name = 'private-name';
+  const endless = new Error('private-loop');
+  endless.cause = endless;
+
+  logger.fail(
+    new DatabaseError(undefined, {
+      cause: new Error(
+        'D1_ERROR: UNIQUE constraint failed: private.column: SQLITE_CONSTRAINT',
+        { cause: named },
+      ),
+    }),
+  );
+  logger.fail(endless);
+  logger.fail(new Error('Failed query, params: SQLITE_TYPED private-value'));
+  logger.fail(new Error('D1_ERROR: failed: SQLITE_PRIVATEVALUE'));
+  logger.fail('private-text');
+  logger.fail(new AccessDeniedError(undefined));
+
+  expect(records.map((record) => record.errorKinds)).toEqual([
+    ['DatabaseError', 'SQLITE_CONSTRAINT', 'unknown'],
+    ['Error', 'Error', 'Error', 'Error', 'Error'],
+    ['Error'],
+    ['Error'],
+    ['unknown'],
+    undefined,
+  ]);
+  expect(JSON.stringify(records)).not.toMatch(/private/i);
 });
 it('filters levels and emits a safe validation event', () => {
   const sink = vi.fn();

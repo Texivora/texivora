@@ -3,6 +3,7 @@ import { readFileSync } from 'node:fs';
 import { createRequire } from 'node:module';
 import os from 'node:os';
 import path from 'node:path';
+import { setTimeout } from 'node:timers/promises';
 import { pathToFileURL } from 'node:url';
 
 const require = createRequire(
@@ -47,40 +48,79 @@ function browserRuntime() {
   return { workerDirectory, configPath };
 }
 
-export async function browserAccount(email, name, { autosave = false } = {}) {
+// Studio's own server has the same database open in another process, so a write
+// can fail while that one is busy. A failed connection is not reused.
+const databaseAttempts = 3;
+
+/**
+ * Runs a write on the disposable database, and again if it fails. The write
+ * must leave the same rows however often it runs.
+ */
+async function writeDatabase(write) {
   const { workerDirectory, configPath } = browserRuntime();
   const { getPlatformProxy } = require('wrangler');
+
+  for (let attempt = 1; ; attempt += 1) {
+    const proxy = await getPlatformProxy({
+      configPath,
+      persist: { path: path.join(workerDirectory, 'state', 'studio', 'v3') },
+      remoteBindings: false,
+    });
+
+    try {
+      await write(proxy.env.DB);
+
+      return;
+    } catch (error) {
+      if (attempt === databaseAttempts) {
+        throw error;
+      }
+    } finally {
+      await proxy.dispose();
+    }
+
+    await setTimeout(attempt * 250);
+  }
+}
+
+export async function browserAccount(email, name, { autosave = false } = {}) {
+  const { workerDirectory } = browserRuntime();
   const { hashPassword } = await import(
     pathToFileURL(require.resolve('better-auth/crypto')).href
   );
-  const proxy = await getPlatformProxy({
-    configPath,
-    persist: { path: path.join(workerDirectory, 'state', 'studio', 'v3') },
-    remoteBindings: false,
-  });
   const id = randomUUID();
+  const accountId = randomUUID();
+  const sessionId = randomUUID();
   const token = randomUUID();
   const expires = Date.now() + 24 * 60 * 60 * 1000;
   const password = await hashPassword('Local-test-password-123!');
 
-  try {
-    await proxy.env.DB.batch([
-      proxy.env.DB.prepare(
-        'INSERT INTO users (id, name, email) VALUES (?, ?, ?)',
-      ).bind(id, name, email),
-      proxy.env.DB.prepare(
-        'INSERT INTO accounts (id, account_id, provider_id, user_id, password) VALUES (?, ?, ?, ?, ?)',
-      ).bind(randomUUID(), id, 'credential', id, password),
-      proxy.env.DB.prepare(
-        'INSERT INTO sessions (id, token, user_id, expires_at) VALUES (?, ?, ?, ?)',
-      ).bind(randomUUID(), token, id, expires),
-      proxy.env.DB.prepare(
-        'INSERT INTO user_appearance (user_id, autosave) VALUES (?, ?)',
-      ).bind(id, autosave ? 1 : 0),
-    ]);
-  } finally {
-    await proxy.dispose();
-  }
+  // Only this account's own rows can already be there, from an attempt that
+  // was saved but reported as failed. Another account's email still fails.
+  await writeDatabase((db) =>
+    db.batch([
+      db
+        .prepare(
+          'INSERT INTO users (id, name, email) VALUES (?, ?, ?) ON CONFLICT(id) DO NOTHING',
+        )
+        .bind(id, name, email),
+      db
+        .prepare(
+          'INSERT INTO accounts (id, account_id, provider_id, user_id, password) VALUES (?, ?, ?, ?, ?) ON CONFLICT(id) DO NOTHING',
+        )
+        .bind(accountId, id, 'credential', id, password),
+      db
+        .prepare(
+          'INSERT INTO sessions (id, token, user_id, expires_at) VALUES (?, ?, ?, ?) ON CONFLICT(id) DO NOTHING',
+        )
+        .bind(sessionId, token, id, expires),
+      db
+        .prepare(
+          'INSERT INTO user_appearance (user_id, autosave) VALUES (?, ?) ON CONFLICT(user_id) DO NOTHING',
+        )
+        .bind(id, autosave ? 1 : 0),
+    ]),
+  );
 
   const variables = readFileSync(
     path.join(workerDirectory, 'studio', '.dev.vars'),
@@ -96,22 +136,14 @@ export async function browserAccount(email, name, { autosave = false } = {}) {
 
 /** Seed only the disposable test runtime so the waiting UI can be verified. */
 export async function browserQuotaPause() {
-  const { workerDirectory, configPath } = browserRuntime();
-  const { getPlatformProxy } = require('wrangler');
-  const proxy = await getPlatformProxy({
-    configPath,
-    persist: { path: path.join(workerDirectory, 'state', 'studio', 'v3') },
-    remoteBindings: false,
-  });
   const now = Date.now();
 
-  try {
-    await proxy.env.DB.prepare(
-      "INSERT INTO provider_budgets (id, remaining, day, checked_at, observed_at) VALUES ('openrouter:free', 0, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET remaining = 0, day = excluded.day, checked_at = excluded.checked_at, observed_at = excluded.observed_at",
-    )
+  await writeDatabase((db) =>
+    db
+      .prepare(
+        "INSERT INTO provider_budgets (id, remaining, day, checked_at, observed_at) VALUES ('openrouter:free', 0, ?, ?, ?) ON CONFLICT(id) DO UPDATE SET remaining = 0, day = excluded.day, checked_at = excluded.checked_at, observed_at = excluded.observed_at",
+      )
       .bind(Math.floor(now / 86400000) * 86400000, now, now)
-      .run();
-  } finally {
-    await proxy.dispose();
-  }
+      .run(),
+  );
 }
