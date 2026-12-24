@@ -357,6 +357,11 @@ export const siteDomains = sqliteTable(
       .notNull()
       .default('unproven'),
     checkedAt: integer('checked_at', { mode: 'timestamp_ms' }),
+    // Set while it is proven, and cleared by a trigger when it is let go.
+    hostnameId: text('hostname_id'),
+    provenAt: integer('proven_at', { mode: 'timestamp_ms' }),
+    missingSince: integer('missing_since', { mode: 'timestamp_ms' }),
+    nextCheckAt: integer('next_check_at', { mode: 'timestamp_ms' }),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .default(sql`(unixepoch() * 1000)`),
@@ -367,12 +372,22 @@ export const siteDomains = sqliteTable(
       .on(table.domain)
       .where(sql`${table.status} <> 'unproven'`),
     index('site_domains_application_idx').on(table.applicationId),
+    index('site_domains_due_idx').on(table.nextCheckAt),
     check(
       'site_domain_status_valid',
       sql`${table.status} IN ('unproven', 'connecting', 'live', 'failing')`,
     ),
   ],
 );
+
+/**
+ * Domains to remove from Cloudflare. Triggers add one whenever a site lets go
+ * of a domain it proved, and nobody connects it again until it is removed.
+ */
+export const retiredHostnames = sqliteTable('retired_hostnames', {
+  domain: text().primaryKey(),
+  dueAt: integer('due_at', { mode: 'timestamp_ms' }).notNull().default(sql`0`),
+});
 
 export const projectPages = sqliteTable(
   'project_pages',

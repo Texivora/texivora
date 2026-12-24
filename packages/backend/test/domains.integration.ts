@@ -3,10 +3,11 @@ import { createDatabase } from '@texivora/database';
 import {
   applicationGrants,
   auditEvents,
+  retiredHostnames,
   siteDomains,
   user,
 } from '@texivora/database/schema';
-import { and, eq } from 'drizzle-orm';
+import { and, eq, inArray, notInArray } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import {
   afterAll,
@@ -16,7 +17,12 @@ import {
   it,
   vi,
 } from 'vite-plus/test';
-import { createDomains, createManagement, createProjects } from './helpers';
+import {
+  createDomains,
+  createDomainUpkeep,
+  createManagement,
+  createProjects,
+} from './helpers';
 
 const runtime = new Miniflare(
   convertV4MiniflareOptions({
@@ -46,9 +52,87 @@ function publish(record: { name: string; value: string }) {
   }
 }
 
+/** What Cloudflare has, by ID, and whether it can be reached. */
+const hostnames = new Map<
+  string,
+  { hostname: string; status: string; ssl: string }
+>();
+let cloudflareDown = false;
+
+function hostnameReply([id, { hostname, status, ssl }]: [
+  string,
+  { hostname: string; status: string; ssl: string },
+]) {
+  return { id, hostname, status, ssl: { status: ssl } };
+}
+
+/** Stands in for Cloudflare's custom hostnames. */
+function cloudflare(url: URL, init: RequestInit) {
+  if (cloudflareDown) {
+    return Response.json({ success: false }, { status: 503 });
+  }
+
+  const id = url.pathname.split('/custom_hostnames')[1]?.slice(1) ?? '';
+  const domain = url.searchParams.get('hostname');
+  const found = hostnames.get(id);
+
+  if (init.method === 'POST') {
+    const { hostname } = JSON.parse(String(init.body));
+
+    if ([...hostnames.values()].some((entry) => entry.hostname === hostname)) {
+      return Response.json({ errors: [{ code: 1406 }] }, { status: 409 });
+    }
+
+    const entry = { hostname, status: 'pending', ssl: 'initializing' };
+    const created = crypto.randomUUID();
+    hostnames.set(created, entry);
+
+    return Response.json(
+      { result: hostnameReply([created, entry]) },
+      { status: 201 },
+    );
+  }
+
+  if (domain) {
+    return Response.json({
+      result: [...hostnames]
+        .filter(([, entry]) => entry.hostname === domain)
+        .map(hostnameReply),
+    });
+  }
+
+  if (!found) {
+    return Response.json({ success: false }, { status: 404 });
+  }
+
+  if (init.method === 'DELETE') {
+    hostnames.delete(id);
+  }
+
+  return Response.json({ result: hostnameReply([id, found]) });
+}
+
+/** Changes how Cloudflare is doing with a domain. */
+function setHostname(domain: string, status: string, ssl = status) {
+  for (const entry of hostnames.values()) {
+    if (entry.hostname === domain) {
+      Object.assign(entry, { status, ssl });
+    }
+  }
+}
+
+function hostnamesFor(domain: string) {
+  return [...hostnames].filter(([, { hostname }]) => hostname === domain);
+}
+
 /** Stands in for both resolvers; Cloudflare quotes what it returns. */
-async function resolve(address: string) {
+async function answer(address: string, init: RequestInit) {
   const url = new URL(address);
+
+  if (url.hostname === 'api.cloudflare.com') {
+    return cloudflare(url, init);
+  }
+
   const resolver = url.hostname as keyof typeof dns;
   const name = url.searchParams.get('name')!;
   const records = dns[resolver];
@@ -92,7 +176,8 @@ beforeAll(async () => {
 beforeEach(() => {
   dns = { 'cloudflare-dns.com': {}, 'dns.google': {} };
   cutShort = false;
-  vi.stubGlobal('fetch', resolve);
+  cloudflareDown = false;
+  vi.stubGlobal('fetch', answer);
 });
 afterAll(async () => {
   vi.unstubAllGlobals();
@@ -399,4 +484,169 @@ it('limits how many domains a project has and how often it checks them', async (
         ),
       ),
   ).toEqual([{ checkedAt: null }]);
+});
+
+/** Runs the scheduled work once, with every domain of these projects due. */
+async function tend(...projectIds: string[]) {
+  // The tests share one database, and a run takes only so many.
+  await db
+    .update(siteDomains)
+    .set({ nextCheckAt: null })
+    .where(notInArray(siteDomains.applicationId, projectIds));
+  await db
+    .update(siteDomains)
+    .set({ nextCheckAt: new Date(0) })
+    .where(inArray(siteDomains.applicationId, projectIds));
+  await db.update(retiredHostnames).set({ dueAt: new Date(0) });
+  await createDomainUpkeep(db).tendDomains();
+}
+
+/** A project whose domain is proven and served. */
+async function connected(domain = freshDomain()) {
+  const site = await fixture();
+  const claim = await site.owner.addDomain(
+    site.project.id,
+    site.project.id,
+    domain,
+  );
+
+  publish(claim.record);
+  await site.owner.checkDomain(site.project.id, claim.id);
+  await tend(site.project.id);
+  setHostname(domain, 'active');
+  await tend(site.project.id);
+
+  return { ...site, claim, domain };
+}
+
+async function statusOf({
+  owner,
+  project,
+}: Awaited<ReturnType<typeof fixture>>) {
+  const [domain] = await owner.listDomains(project.id, project.id);
+
+  return domain?.status;
+}
+
+it('connects a proven domain once Cloudflare has its certificate', async () => {
+  const site = await fixture();
+  const { owner, project } = site;
+  const domain = freshDomain();
+  const claim = await owner.addDomain(project.id, project.id, domain);
+
+  // Cloudflare hears nothing of a domain that nobody proved.
+  await tend(project.id);
+  expect(hostnamesFor(domain)).toEqual([]);
+
+  publish(claim.record);
+  await owner.checkDomain(project.id, claim.id);
+  cloudflareDown = true;
+  await tend(project.id);
+  expect(await statusOf(site)).toBe('connecting');
+
+  cloudflareDown = false;
+  await tend(project.id);
+  expect(hostnamesFor(domain)).toHaveLength(1);
+  setHostname(domain, 'active', 'pending_validation');
+  await tend(project.id);
+  expect(await statusOf(site)).toBe('connecting');
+
+  setHostname(domain, 'active');
+  await tend(project.id);
+  expect(await statusOf(site)).toBe('live');
+  expect(hostnamesFor(domain)).toHaveLength(1);
+
+  // Its DNS points elsewhere now.
+  setHostname(domain, 'moved', 'active');
+  await tend(project.id);
+  expect(await statusOf(site)).toBe('connecting');
+});
+
+it('keeps a domain for a few days after its code is gone', async () => {
+  const site = await connected();
+  const { claim, domain, project } = site;
+  const records = dns;
+
+  // No answer is not a missing code.
+  dns = { 'cloudflare-dns.com': null, 'dns.google': null };
+  await tend(project.id);
+  expect(await statusOf(site)).toBe('live');
+
+  dns = { 'cloudflare-dns.com': {}, 'dns.google': {} };
+  await tend(project.id);
+  expect(await statusOf(site)).toBe('failing');
+
+  dns = records;
+  await tend(project.id);
+  expect(await statusOf(site)).toBe('live');
+
+  dns = { 'cloudflare-dns.com': {}, 'dns.google': {} };
+  await tend(project.id);
+  await db
+    .update(siteDomains)
+    .set({ missingSince: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000) })
+    .where(eq(siteDomains.id, claim.id));
+
+  // Its time is up, but it takes an answer to lose a domain.
+  dns = { 'cloudflare-dns.com': null, 'dns.google': null };
+  await tend(project.id);
+  expect(await statusOf(site)).toBe('failing');
+
+  dns = { 'cloudflare-dns.com': {}, 'dns.google': {} };
+  await tend(project.id);
+  expect(await statusOf(site)).toBe('unproven');
+  await tend(project.id);
+  expect(hostnamesFor(domain)).toEqual([]);
+});
+
+it('takes the old hostname away before it connects a new owner', async () => {
+  const old = await connected();
+  const { domain } = old;
+  const [[oldId]] = hostnamesFor(domain) as [[string, unknown]];
+  const next = await fixture();
+  const claim = await next.owner.addDomain(
+    next.project.id,
+    next.project.id,
+    domain,
+  );
+
+  dns = { 'cloudflare-dns.com': {}, 'dns.google': {} };
+  publish(claim.record);
+  await next.owner.checkDomain(next.project.id, claim.id);
+  // The old site is off the domain before the new one is on it.
+  expect(await statusOf(old)).toBe('unproven');
+  expect(await statusOf(next)).toBe('connecting');
+
+  cloudflareDown = true;
+  await tend(next.project.id);
+  expect(hostnamesFor(domain).map(([id]) => id)).toEqual([oldId]);
+
+  cloudflareDown = false;
+  await tend(next.project.id);
+  expect(hostnamesFor(domain)).toHaveLength(1);
+  expect(hostnamesFor(domain)[0]![0]).not.toBe(oldId);
+  expect(await statusOf(next)).toBe('connecting');
+});
+
+it('removes the hostname of a domain that was removed or left behind', async () => {
+  const { claim, domain, owner, project } = await connected();
+
+  await owner.removeDomain(project.id, claim.id);
+  await tend(project.id);
+  expect(hostnamesFor(domain)).toEqual([]);
+
+  // One that a run made but could not record is replaced.
+  const left = freshDomain();
+  const again = await owner.addDomain(project.id, project.id, left);
+  hostnames.set('left-behind', {
+    hostname: left,
+    status: 'active',
+    ssl: 'active',
+  });
+  publish(again.record);
+  await owner.checkDomain(project.id, again.id);
+  await tend(project.id);
+  await tend(project.id);
+  expect(hostnames.has('left-behind')).toBe(false);
+  expect(hostnamesFor(left)).toHaveLength(1);
 });

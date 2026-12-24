@@ -9,8 +9,10 @@ import { Assets } from '../src/services/assets';
 import { Collections } from '../src/services/collections';
 import { Components } from '../src/services/components';
 import { Database } from '../src/services/database';
+import { DomainUpkeep } from '../src/services/domain-upkeep';
 import { Domains } from '../src/services/domains';
 import { Execution } from '../src/services/execution';
+import { Hostnames } from '../src/services/hostnames';
 import { Icons } from '../src/services/icons';
 import { Notes } from '../src/services/notes';
 import { Pages } from '../src/services/pages';
@@ -56,6 +58,8 @@ function servicesFor(
       BETTER_AUTH_SECRET: 'test-secret-for-collection-generation',
       BETTER_AUTH_URL: 'http://localhost:3000',
       OPENROUTER_API_KEY: 'test-sample-key',
+      CUSTOM_HOSTNAMES_ZONE_ID: '0'.repeat(32),
+      CUSTOM_HOSTNAMES_API_TOKEN: 'test-hostnames-token',
     }),
     Database.layer(db.$client),
     Storage.layer(images as R2Bucket),
@@ -84,9 +88,11 @@ function servicesFor(
     Pages.layer,
     Sites.layer,
     Domains.layer,
+    DomainUpkeep.layer,
     Assets.layer,
     Plugins.layer,
   ).pipe(
+    Layer.provideMerge(Hostnames.layer),
     // Publishing and item changes render sites with their live data.
     Layer.provideMerge(Icons.layer),
     Layer.provideMerge(SiteData.layer),
@@ -310,6 +316,16 @@ export function createDomains(db: DatabaseClient, actorId: string) {
     Domains.use(Effect.succeed),
     db,
     { id: actorId },
+    crypto.randomUUID(),
+  );
+}
+
+export function createDomainUpkeep(db: DatabaseClient) {
+  return promised(
+    DomainUpkeep.use(Effect.succeed),
+    db,
+    // Nobody asks for it, so it has no user of its own.
+    { id: 'none' },
     crypto.randomUUID(),
   );
 }

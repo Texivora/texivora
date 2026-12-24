@@ -285,6 +285,43 @@ it("never serves another site's files", async () => {
   ).toBe(404);
 });
 
+it("serves a site on its owner's domain while it is connected", async () => {
+  const site = await publishedSite(siteFiles);
+  const domain = `www.${site.slug}.com`;
+  const id = crypto.randomUUID();
+  await db
+    .prepare(
+      "INSERT INTO site_domains (id, application_id, target_id, domain, code) VALUES (?, ?, ?, ?, 'code')",
+    )
+    .bind(id, site.projectId, site.projectId, domain)
+    .run();
+
+  for (const [status, served] of [
+    ['unproven', 404],
+    ['connecting', 404],
+    ['live', 200],
+    ['failing', 200],
+  ] as const) {
+    await db
+      .prepare('UPDATE site_domains SET status = ? WHERE id = ?')
+      .bind(status, id)
+      .run();
+
+    expect((await get(`https://${domain.toUpperCase()}/`)).status).toBe(served);
+  }
+
+  const about = await get(`https://${domain}/about`);
+  expect(await about.text()).toBe('<h1>About</h1>');
+  expect((await get(`https://other.${domain}/`)).status).toBe(404);
+
+  // Unpublishing takes it down there too.
+  await db
+    .prepare('UPDATE part_targets SET live_release_id = NULL WHERE id = ?')
+    .bind(site.projectId)
+    .run();
+  expect((await get(`https://${domain}/`)).status).toBe(404);
+});
+
 it('stops serving a site whose workspace is deleted', async () => {
   const site = await publishedSite(siteFiles);
 

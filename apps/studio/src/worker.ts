@@ -97,5 +97,8 @@ export default {
         resumePluginInstalls(studioEnvironment(environment)),
       ),
     );
+    context.waitUntil(
+      backend.then(({ tendSiteDomains }) => tendSiteDomains(environment)),
+    );
   },
 };

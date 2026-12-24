@@ -52,8 +52,7 @@ const sites = `part_targets
         AND project_parts.application_id = part_targets.application_id
        JOIN applications ON applications.id = part_targets.application_id
        JOIN workspaces ON workspaces.id = applications.workspace_id`;
-const publishedSite = `part_targets.site_slug = ?
-         AND part_targets.platform = 'site'
+const publishedSite = `part_targets.platform = 'site'
          AND part_targets.live_release_id IS NOT NULL
          AND project_parts.archived_at IS NULL
          AND workspaces.deleted_at IS NULL`;
@@ -78,7 +77,7 @@ function findRelease(
        JOIN project_releases
          ON project_releases.id = part_targets.live_release_id
         AND project_releases.target_id = part_targets.id
-       WHERE ${publishedSite}`,
+       WHERE part_targets.site_slug = ? AND ${publishedSite}`,
           )
           .bind(site.slug)
       : db
@@ -91,11 +90,34 @@ function findRelease(
        JOIN project_releases
          ON project_releases.target_id = part_targets.id
         AND project_releases.number = ?
-       WHERE ${publishedSite}`,
+       WHERE part_targets.site_slug = ? AND ${publishedSite}`,
           )
           .bind(site.releaseNumber, site.slug);
 
   return query.first<ServedRelease>();
+}
+
+/**
+ * The live release of the site that proved a domain and has it connected. One
+ * whose proof went missing is still served, until its grace period ends.
+ */
+function findDomainRelease(db: D1Database, domain: string) {
+  return db
+    .prepare(
+      `SELECT part_targets.application_id AS projectId,
+              project_releases.id AS releaseId, 1 AS live,
+              project_releases.collections IS NOT NULL AS liveData
+       FROM ${sites}
+       JOIN site_domains ON site_domains.target_id = part_targets.id
+       JOIN project_releases
+         ON project_releases.id = part_targets.live_release_id
+        AND project_releases.target_id = part_targets.id
+       WHERE site_domains.domain = ?
+         AND site_domains.status IN ('live', 'failing')
+         AND ${publishedSite}`,
+    )
+    .bind(domain)
+    .first<ServedRelease>();
 }
 
 function respond(
@@ -157,6 +179,21 @@ function failed(request: Request, body: BodyInit = platformError) {
   });
 }
 
+/** The live release at a site's own address, ours or its owner's. */
+async function findLiveRelease(
+  db: D1Database,
+  hostname: string,
+  site: ReturnType<typeof siteFromHost>,
+) {
+  if (!site) {
+    return findDomainRelease(db, hostname.replace(/\.$/, ''));
+  }
+
+  return site.slug
+    ? findRelease(db, { slug: site.slug, releaseNumber: undefined })
+    : null;
+}
+
 /**
  * Serves one request for a published site. Only releases of the site the
  * host names are readable: the live one, or the one a version address names.
@@ -174,17 +211,11 @@ export async function serveSite(
   const url = new URL(request.url);
   const site = siteFromHost(url.hostname, env.SITES_DOMAIN);
 
-  if (!site) {
-    return notFound(request);
-  }
-
   // A site published before version addresses existed may have a slug that
   // ends in -v<n>. Its own address wins; new slugs cannot end that way.
-  const exact = site.slug
-    ? await findRelease(env.DB, { slug: site.slug, releaseNumber: undefined })
-    : null;
+  const exact = await findLiveRelease(env.DB, url.hostname, site);
   const version =
-    !exact && site.release ? await findRelease(env.DB, site.release) : null;
+    !exact && site?.release ? await findRelease(env.DB, site.release) : null;
   const live = exact ?? version;
 
   if (!live) {
@@ -195,7 +226,7 @@ export async function serveSite(
   // sends visitors to the main one, until another release goes live. So does
   // an earlier release that shows live data: it is not rendered again when
   // an item is taken back, and must not keep showing it.
-  if (version && site.release && (live.live || live.liveData)) {
+  if (version && site?.release && (live.live || live.liveData)) {
     const main = new URL(url);
     main.hostname = `${site.release.slug}.${env.SITES_DOMAIN}`;
 

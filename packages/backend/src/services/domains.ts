@@ -242,7 +242,11 @@ const makeDomains = Effect.gen(function* () {
         [
           db
             .update(siteDomains)
-            .set({ checkedAt: new Date() })
+            .set({
+              checkedAt: new Date(),
+              // A proven one is also looked at by the next scheduled run.
+              ...(claim.status !== 'unproven' && { nextCheckAt: new Date() }),
+            })
             .where(eq(siteDomains.id, id)),
           audit(actor.id, project, 'site_domain.checked'),
         ],
@@ -316,7 +320,11 @@ const makeDomains = Effect.gen(function* () {
             .where(eq(siteDomains.id, holder?.id ?? id)),
           db
             .update(siteDomains)
-            .set({ status: 'connecting' })
+            .set({
+              status: 'connecting',
+              provenAt: new Date(),
+              nextCheckAt: new Date(),
+            })
             .where(eq(siteDomains.id, id)),
           audit(actor.id, project, 'site_domain.proven'),
         ],

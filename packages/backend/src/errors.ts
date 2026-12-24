@@ -74,6 +74,12 @@ export class GitHubError extends createBackendError({
   .defineContext(z.undefined())
   .implement(() => 'The GitHub request failed.') {}
 
+export class HostnameError extends createBackendError({
+  tag: 'HostnameError',
+})
+  .defineContext(z.undefined())
+  .implement(() => 'The custom hostname request failed.') {}
+
 export class AuthProviderError extends createBackendError({
   tag: 'AuthProviderError',
 })

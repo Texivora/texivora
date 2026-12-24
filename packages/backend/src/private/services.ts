@@ -8,8 +8,10 @@ import { Assets } from '../services/assets';
 import { Collections } from '../services/collections';
 import { Components } from '../services/components';
 import { Database } from '../services/database';
+import { DomainUpkeep } from '../services/domain-upkeep';
 import { Domains } from '../services/domains';
 import { Execution } from '../services/execution';
+import { Hostnames } from '../services/hostnames';
 import { Icons } from '../services/icons';
 import { Jobs, type SampleWorkflow } from '../services/jobs';
 import { Notes } from '../services/notes';
@@ -65,9 +67,11 @@ export function createServices(
     Pages.layer,
     Sites.layer,
     Domains.layer,
+    DomainUpkeep.layer,
     Assets.layer,
     Plugins.layer,
   ).pipe(
+    Layer.provideMerge(Hostnames.layer),
     // Publishing and item changes render sites with their live data.
     Layer.provideMerge(Icons.layer),
     Layer.provideMerge(SiteData.layer),
