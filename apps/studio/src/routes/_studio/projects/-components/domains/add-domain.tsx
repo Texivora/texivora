@@ -8,11 +8,13 @@ import { Spinner } from '@texivora/ui/components/spinner';
 import { addDomain } from '../../../../../server/functions';
 import { domainsKey } from '../../-utils/domains';
 
-const projectRoute = getRouteApi('/_studio/projects/$projectId');
+const domainsRoute = getRouteApi(
+  '/_studio/projects/$projectId/apps/$partId/domains',
+);
 
 /** Adds a domain to a site. The server says when it can't be one. */
-export function AddDomain({ partId }: { partId: string }) {
-  const { projectId } = projectRoute.useParams();
+export function AddDomain() {
+  const { projectId, partId } = domainsRoute.useParams();
   const queryClient = useQueryClient();
   const add = useMutation({
     mutationFn: (domain: string) =>

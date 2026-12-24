@@ -8,11 +8,13 @@ import { PaneEmpty } from '../../$projectId/-layout';
 import { AddDomain } from './add-domain';
 import { DomainRow } from './domain-row';
 
-const projectRoute = getRouteApi('/_studio/projects/$projectId');
+const domainsRoute = getRouteApi(
+  '/_studio/projects/$projectId/apps/$partId/domains',
+);
 
 /** The owner's own domains for a site. */
-export function DomainsView({ partId }: { partId: string }) {
-  const { projectId } = projectRoute.useParams();
+export function DomainsView() {
+  const { projectId, partId } = domainsRoute.useParams();
   const { domains } = useSuspenseQuery(
     domainsQueryOptions(projectId, partId),
   ).data;
@@ -48,16 +50,12 @@ export function DomainsView({ partId }: { partId: string }) {
         <p className='text-muted-foreground'>
           Open your site at a domain you own.
         </p>
-        <AddDomain partId={partId} />
+        <AddDomain />
         {domains.length > 0 && (
           <ul className='divide-y rounded-md border px-3'>
             {domains.map((domain) => (
               <li key={domain.id}>
-                <DomainRow
-                  partId={partId}
-                  domain={domain}
-                  published={!!liveReleaseId}
-                />
+                <DomainRow domain={domain} published={!!liveReleaseId} />
               </li>
             ))}
           </ul>

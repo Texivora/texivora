@@ -1,5 +1,7 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, redirect } from '@tanstack/react-router';
+import { roleAllows } from '@texivora/kernel';
 import { z } from 'zod';
+import { loadStudioData } from '../../../../-utils/queries';
 import { allReleases, releasesQueryOptions } from '../../../-utils/releases';
 import { renderProjectPane } from '../../-layout';
 
@@ -18,9 +20,23 @@ export const Route = createFileRoute(
   '/_studio/projects/$projectId/apps/$partId/releases',
 )({
   validateSearch: releasesSearch,
-  loader: ({ context, params }) =>
-    context.queryClient.ensureQueryData(
-      releasesQueryOptions(params.projectId, params.partId, allReleases),
-    ),
+  loader: async ({ context: { queryClient }, params }) => {
+    const { projectId, partId } = params;
+    const { applications } = await loadStudioData(queryClient);
+    const project = applications.find(({ id }) => id === projectId);
+
+    // Someone who cannot design never sees the releases, or that they exist.
+    if (project && !roleAllows(project.role, 'design')) {
+      throw redirect({
+        to: '/projects/$projectId',
+        params: { projectId },
+        replace: true,
+      });
+    }
+
+    await queryClient.ensureQueryData(
+      releasesQueryOptions(projectId, partId, allReleases),
+    );
+  },
   ...renderReleases({ component: '*' }),
 });

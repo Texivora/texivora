@@ -10,11 +10,9 @@ import { DomainStatus } from './domain-status';
 
 /** One domain. It opens by itself while there is still something to do. */
 export function DomainRow({
-  partId,
   domain,
   published,
 }: {
-  partId: string;
   domain: SiteDomain;
   /** A domain shows its site only while the site is published. */
   published: boolean;
@@ -29,7 +27,7 @@ export function DomainRow({
         <DomainStatus status={domain.status} published={published} />
       </CollapsibleTrigger>
       <CollapsibleContent>
-        <DomainSetup partId={partId} domain={domain} published={published} />
+        <DomainSetup domain={domain} published={published} />
       </CollapsibleContent>
     </Collapsible>
   );

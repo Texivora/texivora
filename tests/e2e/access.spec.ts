@@ -330,9 +330,17 @@ test('a designer edits pages but not sharing, until the owner makes them a viewe
   await page.getByRole('combobox', { name: `Role of ${email}` }).click();
   await page.getByRole('option', { name: /^Viewer/ }).click();
   await expect(page.getByRole('status')).toHaveText('Role changed.');
-  await designer.goto(pageUrl.split('/pages/')[0]!);
+  const appUrl = pageUrl.split('/pages/')[0]!;
+  await designer.goto(appUrl);
   await waitForHydration(designer);
   await expect(designer).not.toHaveURL(/\/apps\//);
+  // A shared link to the site's own pages leads to the project too.
+  await designer.goto(`${appUrl}/domains`);
+  await waitForHydration(designer);
+  await expect(designer).not.toHaveURL(/\/apps\//);
+  await expect(
+    designer.getByRole('heading', { name, exact: true, level: 1 }),
+  ).toBeVisible();
   await context.close();
 });
 

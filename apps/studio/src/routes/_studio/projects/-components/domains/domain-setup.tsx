@@ -35,11 +35,9 @@ function nextStep(
 
 /** The record a domain needs, how far it is, and what can be done with it. */
 export function DomainSetup({
-  partId,
   domain,
   published,
 }: {
-  partId: string;
   domain: SiteDomain;
   /** A domain shows its site only while the site is published. */
   published: boolean;
@@ -66,7 +64,7 @@ export function DomainSetup({
       {looking && <DomainProgress domain={domain} />}
       <div className='flex gap-2'>
         {(status === 'failing' || (looking && checks !== 'often')) && (
-          <CheckDomain partId={partId} domain={domain} />
+          <CheckDomain domain={domain} />
         )}
         {published && isServed(domain) && (
           <Button size='sm' variant='outline' asChild>
@@ -80,7 +78,7 @@ export function DomainSetup({
             </a>
           </Button>
         )}
-        <RemoveDomain partId={partId} domain={domain} />
+        <RemoveDomain domain={domain} />
       </div>
     </div>
   );
