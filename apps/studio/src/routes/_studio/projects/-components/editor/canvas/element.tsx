@@ -10,6 +10,7 @@ import {
   type PageDocument,
   type PageNode,
   repeatedVariable,
+  stickyTop,
 } from '@texivora/kernel';
 import {
   actionHref,
@@ -23,7 +24,7 @@ import {
 } from '@texivora/page-renderer';
 import { Button } from '@texivora/ui/components/button';
 import { cn } from '@texivora/ui/lib/utils';
-import { Database } from 'lucide-react';
+import { Database, Pin } from 'lucide-react';
 import { type CSSProperties, type MouseEvent, use, useMemo } from 'react';
 import { useComponents } from '../../../-hooks/components';
 import type { CanvasTool } from '../../../-utils/layers';
@@ -50,6 +51,7 @@ import { LinkedWords } from './linked-words';
 import { loaderIcons } from './loader-icons';
 import { RotateHandle } from './rotate-handle';
 import { CanvasScaleContext } from './scale';
+import { scrollToSection } from './section-scroll';
 import { SpacingOverlay } from './spacing-overlay';
 import { TextEditor } from './text-editor';
 import { useCanvasTheme } from './theme';
@@ -215,6 +217,10 @@ function CanvasShape({
     nodeVariables(interaction?.node ?? node).length > 0 &&
     (interaction?.node.type === 'component' || list || !insideList);
   const children = model.nodes.filter((item) => item.parentId === node.id);
+  const root = model.nodes.find((item) => item.parentId === null);
+  const sections = model.nodes
+    .filter((item) => item.parentId === root?.id)
+    .map((item) => item.id);
   const following = preview && props.interactive !== false;
   const box = draft?.id === node.id && !draft.creating ? draft.box : null;
   const combined = node.type === 'rectangle' && node.operation !== undefined;
@@ -268,7 +274,11 @@ function CanvasShape({
       ? shown
       : undefined;
   const style: CSSProperties = {
-    ...nodeStyle(model, pictured ?? stated, { box, theme }),
+    ...nodeStyle(model, pictured ?? stated, {
+      box,
+      theme,
+      window: previewed ? `${previewed.height}px` : null,
+    }),
     ...(fills &&
       fillWindowStyle(model, stated, { height: `${fills.height}px`, theme })),
     ...(part && { background: 'transparent', border: 'none', opacity: 1 }),
@@ -404,6 +414,15 @@ function CanvasShape({
           {list ? 'Repeating data' : 'Dynamic data'}
         </span>
       )}
+      {!preview && !copy && stickyTop(stated, parent) !== undefined && (
+        <span
+          title='Stays in view'
+          className='pointer-events-none absolute top-0 right-0 z-10 rounded-bl bg-primary p-0.5 text-primary-foreground'
+          style={{ zoom: 1 / scale }}
+        >
+          <Pin aria-label='Stays in view' className='size-3' />
+        </span>
+      )}
       {/* Painted beneath children so the deepest action under the pointer wins. */}
       {following &&
         shown.action &&
@@ -417,10 +436,11 @@ function CanvasShape({
               if (action?.type === 'scrollTo') {
                 // Section links scroll the canvas instead of changing the Studio URL.
                 event.preventDefault();
-                event.currentTarget
-                  .closest('[data-page-surface]')
-                  ?.querySelector(`[data-element-id="${action.nodeId}"]`)
-                  ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+                scrollToSection(
+                  event.currentTarget.closest('[data-page-surface]'),
+                  action.nodeId,
+                  sections,
+                );
               }
             }}
             aria-label={
@@ -482,7 +502,7 @@ function CanvasShape({
               stated.type === 'rectangle' ? stated : node,
               theme,
             ),
-            ...(fills && fillWindowChildrenStyle),
+            ...(fills && fillWindowChildrenStyle(stated)),
           }}
         >
           {(text || chips || hasProps) && (

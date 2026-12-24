@@ -4,7 +4,7 @@ Each plan describes one area of work: what it is for, the decisions behind it, t
 
 ## Continue here
 
-The active plan is [static site essentials](static-site-essentials.md). Continue at step 4 of its [order](static-site-essentials.md#order), [sticky elements](static-site-essentials.md#sticky-elements).
+The active plan is [static site essentials](static-site-essentials.md). Continue at step 5 of its [order](static-site-essentials.md#order), [theme import](static-site-essentials.md#theme-import).
 
 How to deliver each step is in [AGENTS.md](../AGENTS.md): one stacked pull request per part, with tests, docs, a changeset and screenshots, watched until its checks and review are done.
 
@@ -12,7 +12,7 @@ How to deliver each step is in [AGENTS.md](../AGENTS.md): one stacked pull reque
 
 | Plan                                                        | Stands                                                                                                                                                        |
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| [Static site essentials](static-site-essentials.md)         | **Active.** Steps 1 to 3 done; steps 4 to 9 left.                                                                                                             |
+| [Static site essentials](static-site-essentials.md)         | **Active.** Steps 1 to 4 done; steps 5 to 9 left.                                                                                                             |
 | [Page data](page-data.md)                                   | Steps 1 to 5 done. Step 6 done. Step 7 done, as step 3 of static site essentials.                                                                             |
 | [Components](components.md)                                 | Steps 1 to 5 done. Step 6, variants and slots, waits until static sites are done. Step 7's Not found and Error pages are done.                                |
 | [Static site publishing](static-site-publishing.md)         | Done. Deploying into an owner's own Cloudflare account is a later slice.                                                                                      |

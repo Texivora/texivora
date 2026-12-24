@@ -17,6 +17,7 @@ import {
   treeOrder,
   widens,
 } from '@texivora/kernel';
+import { headerHeight } from './header';
 import { shapePath } from './shapes';
 import {
   childrenStyle,
@@ -42,6 +43,7 @@ const unitless = new Set([
   'lineHeight',
   'flexShrink',
   'flexGrow',
+  'zIndex',
 ]);
 const baseCss = [
   '*,*::before,*::after{box-sizing:border-box}',
@@ -239,6 +241,9 @@ export function actionHref(
   }
 }
 
+/** The narrowest window a page is laid out for, in pixels. */
+const narrowestPhone = 320;
+
 /** A page in one size class with the overrides of the states it is in. */
 function stated(
   document: PageDocument,
@@ -431,7 +436,7 @@ export function renderPage(
     } else if (node.type === 'rectangle') {
       rule(`.c${index}`, index, (view, resolved) => ({
         ...childrenStyle(resolved as typeof node, view.theme),
-        ...(isRoot && options.fillWindow && fillWindowChildrenStyle),
+        ...(isRoot && options.fillWindow && fillWindowChildrenStyle(resolved)),
       }));
 
       const contents = (children.get(node.id) ?? [])
@@ -464,6 +469,22 @@ export function renderPage(
 
   const root = document.nodes.find((node) => node.parentId === null)!;
   const html = render(root, false);
+
+  if (
+    options.fillWindow &&
+    views.some((view) => view.document.nodes.some((node) => node.sticky))
+  ) {
+    // Links to a section stop below the header that stays above it.
+    rule('html', indexes.get(root)!, (view) => ({
+      scrollPaddingTop:
+        headerHeight(
+          view.document,
+          sizeClasses[view.size].min || narrowestPhone,
+          view.theme,
+        ) || undefined,
+    }));
+  }
+
   // The rows of a list mostly look the same, so they share their rules.
   const shared = states !== undefined;
   const queries = views.flatMap((view) => {

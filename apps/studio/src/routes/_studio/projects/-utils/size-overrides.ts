@@ -20,6 +20,7 @@ const wholeFields = [
   'width',
   'height',
   'position',
+  'sticky',
   'rotation',
   'hidden',
 ] as const satisfies (keyof NodeOverride)[];
@@ -38,7 +39,7 @@ export type OverrideGroup = 'size' | 'position' | 'layout' | 'appearance';
 /** Each group's fields. Visibility has its own action. */
 export const overrideGroups = {
   size: ['width', 'height'],
-  position: ['position', 'rotation'],
+  position: ['position', 'sticky', 'rotation'],
   layout: ['layout'],
   appearance: ['appearance'],
 } as const satisfies Record<OverrideGroup, OverridableField[]>;
@@ -54,6 +55,7 @@ const textStyleFields = new Set<AppearanceKey>([
 
 /** The value a whole field has when it is left out. */
 const wholeDefaults: Partial<Record<(typeof wholeFields)[number], unknown>> = {
+  sticky: false,
   rotation: 0,
   hidden: false,
 };

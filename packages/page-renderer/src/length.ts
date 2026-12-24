@@ -25,7 +25,7 @@ function baseHeight(size: PageSize, parentHeight: number) {
  * The height of a row's children: the tallest of them, or for a grid the
  * tallest of each line, with the gap between lines.
  */
-function gridHeight(
+export function gridHeight(
   heights: number[],
   columns: number | undefined,
   gap: number,
@@ -47,7 +47,7 @@ function gridHeight(
  * The height of a column's children, or of the columns it splits into: each
  * line is as tall as the tallest child on it in any column.
  */
-function columnHeight(
+export function columnHeight(
   heights: number[],
   rows: number | undefined,
   gap: number,

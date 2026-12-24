@@ -22,6 +22,7 @@ const fields = [
   'width',
   'height',
   'position',
+  'sticky',
   'rotation',
   'hidden',
   'layout',
@@ -33,6 +34,7 @@ const fieldDefaults = {
   width: undefined,
   height: undefined,
   position: undefined,
+  sticky: false,
   rotation: 0,
   hidden: false,
 } as const;
@@ -196,6 +198,7 @@ export function editInElementState(
       'width',
       'height',
       'position',
+      'sticky',
       'rotation',
       'hidden',
     ] as const) {

@@ -693,6 +693,7 @@ export function expandCopy(
     width: copy.width,
     height: copy.height,
     position: copy.position,
+    sticky: copy.sticky,
     rotation: copy.rotation,
     hidden: copy.hidden,
     appearance:
@@ -879,8 +880,8 @@ export function makeComponent(
         return [];
       }
 
-      const { width, height, position, rotation, hidden } = change;
-      const kept = { width, height, position, rotation, hidden };
+      const { width, height, position, sticky, rotation, hidden } = change;
+      const kept = { width, height, position, sticky, rotation, hidden };
 
       return Object.values(kept).some((value) => value !== undefined)
         ? [[size, JSON.parse(JSON.stringify(kept))]]
@@ -902,6 +903,7 @@ export function makeComponent(
   );
   const box = {
     position: undefined,
+    sticky: undefined,
     rotation: undefined,
     hidden: undefined,
     showIn: undefined,
@@ -946,6 +948,7 @@ export function makeComponent(
       width: node.width,
       height: node.height,
       ...(node.position && { position: node.position }),
+      ...(node.sticky && { sticky: node.sticky }),
       ...(node.rotation !== undefined && { rotation: node.rotation }),
       ...(node.hidden && { hidden: node.hidden }),
       ...(node.showIn && { showIn: node.showIn }),

@@ -11,6 +11,7 @@ import {
   radiusValue,
   shapePaintDefaults,
   spacingValue,
+  stickyTop,
   typography,
 } from '@texivora/kernel';
 import { contentHeight, contentReach } from './length';
@@ -116,19 +117,54 @@ const verticalAlign = {
 } as const;
 
 /**
+ * The height of the closest frame an element scrolls in, when it is set in
+ * pixels. The page itself scrolls with the window.
+ */
+function scrollingHeight(document: PageDocument, parent: PageNode | undefined) {
+  let frame = parent;
+
+  while (
+    frame &&
+    frame.parentId !== null &&
+    !(frame.type === 'rectangle' && frame.layout.scroll)
+  ) {
+    const { parentId } = frame;
+    frame = document.nodes.find((node) => node.id === parentId);
+  }
+
+  if (!frame || frame.parentId === null) {
+    return undefined;
+  }
+
+  const height =
+    frame.height.mode === 'fixed' ? frame.height.value : frame.height.max;
+
+  return height === undefined
+    ? undefined
+    : height - 2 * (frame.appearance?.borderWidth ?? 0);
+}
+
+/**
  * The CSS for one element, shared by Studio and published pages so both lay
  * out and style a document identically. Property names follow the DOM style
  * object, so React can use the result directly. A `box` overrides the
  * element's placement and size while Studio drags or resizes it. Theme
  * colors stay custom properties so the color scheme can change them; other
- * tokens resolve to their values in `theme`.
+ * tokens resolve to their values in `theme`. `window` is the height of the
+ * window the page scrolls in; null draws elements that stay in view where they
+ * are in the page, as while editing.
  */
 export function nodeStyle(
   document: PageDocument,
   node: PageNode,
-  options: { box?: Box | null; theme?: ProjectTheme | undefined } = {},
+  options: {
+    box?: Box | null;
+    theme?: ProjectTheme | undefined;
+    window?: string | null;
+  } = {},
 ) {
-  const { box, theme } = options;
+  // Leaves out what a phone's address bar covers.
+  const { box, theme, window = '100dvh' } = options;
   const isRoot = node.parentId === null;
   const parent = document.nodes.find((item) => item.id === node.parentId);
   const direction =
@@ -142,6 +178,15 @@ export function nodeStyle(
   const combined = node.type === 'rectangle' && node.operation !== undefined;
   const width = sizeStyle(node.width, 'width', direction, placed);
   const height = sizeStyle(node.height, 'height', direction, placed);
+  const top = stickyTop(node, parent);
+  const sticks = top !== undefined && window !== null;
+  // Taller than the window, its end would never come into view, so it scrolls.
+  const limited =
+    sticks &&
+    (node.type === 'text' || (node.type === 'rectangle' && !combined)) &&
+    node.height.mode !== 'fixed';
+  const frame = limited ? scrollingHeight(document, parent) : undefined;
+  const limit = `calc(${frame === undefined ? window : `min(${window}, ${frame}px)`} - ${top}px)`;
   const hugsPlaced =
     node.type === 'rectangle' &&
     node.height.mode === 'hug' &&
@@ -150,14 +195,27 @@ export function nodeStyle(
         document.nodes.some((child) => child.parentId === node.id)));
 
   return {
-    position: placed ? ('absolute' as const) : ('relative' as const),
+    position: placed
+      ? ('absolute' as const)
+      : sticks
+        ? ('sticky' as const)
+        : ('relative' as const),
+    // What scrolls past goes beneath it.
+    zIndex: sticks ? 1 : undefined,
+    overflow: limited ? ('auto' as const) : undefined,
     flexShrink: width.grow || height.grow ? 1 : 0,
     flexGrow: width.grow || height.grow ? 1 : undefined,
     flexBasis: width.grow || height.grow ? 0 : undefined,
-    alignSelf: width.stretch || height.stretch ? 'stretch' : undefined,
+    // As tall as its row, it would have no room to move.
+    alignSelf:
+      top !== undefined && direction === 'horizontal'
+        ? 'flex-start'
+        : width.stretch || height.stretch
+          ? 'stretch'
+          : undefined,
     left: offsets?.left,
     right: offsets?.right,
-    top: offsets?.top,
+    top: sticks ? top : offsets?.top,
     bottom: offsets?.bottom,
     transform:
       [offsets?.transform, node.rotation ? `rotate(${node.rotation}deg)` : '']
@@ -178,7 +236,13 @@ export function nodeStyle(
     minWidth: width.min,
     maxWidth: width.max,
     minHeight: hugsPlaced ? undefined : height.min,
-    maxHeight: hugsPlaced ? undefined : height.max,
+    maxHeight: limited
+      ? height.max === undefined
+        ? limit
+        : `min(${height.max}px, ${limit})`
+      : hugsPlaced
+        ? undefined
+        : height.max,
     backgroundColor: combined ? undefined : colorStyle(node.appearance?.fill),
     color: colorStyle(node.appearance?.color),
     borderColor: combined
@@ -234,8 +298,22 @@ export function fillWindowStyle(
   };
 }
 
-/** What the children's box of a page that fills its window changes. */
-export const fillWindowChildrenStyle = { height: undefined, flex: '1 0 auto' };
+/**
+ * What the children's box of a page that fills its window changes. The window
+ * scrolls the page, so its box does not, which would hold on to elements that
+ * stay in view.
+ */
+export function fillWindowChildrenStyle(root: PageNode) {
+  return {
+    height: undefined,
+    flex: '1 0 auto',
+    ...(root.type === 'rectangle' &&
+      root.layout.scroll && {
+        overflow: undefined,
+        overscrollBehavior: undefined,
+      }),
+  };
+}
 
 /**
  * The CSS for an image inside its element's box. It fills the box, or keeps
@@ -278,7 +356,8 @@ export function childrenStyle(
     overflow: layout.scroll
       ? ('auto' as const)
       : layout.clip
-        ? ('hidden' as const)
+        ? // Unlike `hidden`, it lets elements inside stay in view.
+          ('clip' as const)
         : undefined,
     overscrollBehavior: layout.scroll ? ('contain' as const) : undefined,
     display: lines ? 'grid' : stack ? 'flex' : undefined,
