@@ -9,6 +9,7 @@ import { Badge } from '@texivora/ui/components/badge';
 import { TriangleAlert } from 'lucide-react';
 import { useProjectPermission } from '../../../../../../-hooks/project-access';
 import { removePluginMutationOptions } from '../../../../../../-utils/plugins';
+import { PluginIcon } from '../../../../-components/icon';
 import { PluginInstallButton } from '../../../../-components/install-button';
 import { PluginInstallState } from '../../../../-components/install-state';
 import { PluginRemoveButton } from '../../../../-components/remove-button';
@@ -34,11 +35,15 @@ export const detailState = detailFrame.createRenderState({
       throw notFound({ routeId: pluginRoute.id });
     }
 
-    const { name, description, category, version, installation } = plugin;
+    const { name, description, category, version, source, installation } =
+      plugin;
 
     return (
       <composables.Ref
         {...props}
+        icon={
+          <PluginIcon plugin={plugin} className='size-14 rounded-xl text-xl' />
+        }
         heading={name}
         badges={
           <>
@@ -48,6 +53,7 @@ export const detailState = detailFrame.createRenderState({
         }
         description={description}
         version={installation?.version ?? version}
+        {...(source && { source })}
         buttons={
           <>
             {canDesign && !installation && (

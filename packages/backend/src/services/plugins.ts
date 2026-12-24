@@ -211,24 +211,29 @@ const makePlugins = Effect.gen(function* () {
       concurrency: 'unbounded',
     });
 
-    return catalog.map(({ id, version, plugin, licenseFile }, index) => {
-      const install = installs.find((item) => item.pluginId === id);
-      const installation = installed.find((item) => item.pluginId === id);
+    return catalog.map(
+      ({ id, version, plugin, licenseFile, iconFile }, index) => {
+        const install = installs.find((item) => item.pluginId === id);
+        const installation = installed.find((item) => item.pluginId === id);
 
-      return {
-        ...describePlugin(plugin, { licenseUrl: licenseFile }),
-        id,
-        version,
-        /** The icons its description names, by their name. */
-        drawings: drawings[index] ?? {},
-        installation: installation && {
-          id: installation.id,
-          version: installation.version,
-        },
-        /** The install under way, or how the last one ended. */
-        install: install && currentInstall(install),
-      };
-    });
+        return {
+          ...describePlugin(plugin, {
+            licenseUrl: licenseFile,
+            ...(iconFile && { iconUrl: iconFile }),
+          }),
+          id,
+          version,
+          /** The icons its description names, by their name. */
+          drawings: drawings[index] ?? {},
+          installation: installation && {
+            id: installation.id,
+            version: installation.version,
+          },
+          /** The install under way, or how the last one ended. */
+          install: install && currentInstall(install),
+        };
+      },
+    );
   });
 
   /** Does the work of an install, and records how it ends. */
