@@ -1,5 +1,13 @@
 # Decision register
 
+## 2026-12-23 — Every web app has a Not found and an Error page
+
+They are listed under the app's pages from the start, and a site always has both: until someone opens one, it shows a default design. Opening one makes the page with that design, and deleting it brings the default back, so there is nothing to set up and no migration.
+
+- **One of each, kept by the address.** They are stored with the slugs `_not-found` and `_error`, which no person can choose and which are unique in an app. Studio shows no address for them, links cannot lead to them, and neither can become Home.
+- **Not found** answers unknown addresses with a 404 status. That includes an item page whose item is gone.
+- **Error** answers with a 500 status when the sites Worker fails to read a page. Publishing already refuses a page whose data fails, so a published page has no failed query to show. If the Error page cannot be read either, or no release can be found, the platform's plain message shows.
+
 ## 2026-12-23 — Published pages scroll only when their content needs it
 
 A published page is as tall as the window and grows only for content that reaches further. The canvas frame's height used to count as content, so nearly every page scrolled, because a desktop frame is 1024 pixels tall and most windows are not. The frame is a place to design in; what sits below it still counts.

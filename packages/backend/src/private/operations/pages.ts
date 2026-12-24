@@ -2,6 +2,7 @@ import {
   pageDescription,
   pageDocument,
   pageName,
+  pageRole,
   pageSlug,
   pageTitle,
 } from '@texivora/kernel';
@@ -14,7 +15,11 @@ import { define } from './define';
 // Pages belong to an app part of the project.
 const partInput = z.object({ projectId: z.uuid(), partId: z.uuid() }).strict();
 const pageInput = partInput.extend({ pageId: z.uuid() });
-const createInput = partInput.extend({ name: pageName });
+const createInput = partInput.extend({
+  name: pageName,
+  // Makes the app's own Not found or Error page.
+  role: pageRole.optional(),
+});
 const saveInput = pageInput.extend({
   expectedRevision: z
     .number()
@@ -62,8 +67,8 @@ export const pages = {
   create: define
     .member('page.create')
     .input(createInput)
-    .run(({ projectId, partId, name }) =>
-      Pages.use((service) => service.createPage(projectId, partId, name)),
+    .run(({ projectId, partId, name, role }) =>
+      Pages.use((service) => service.createPage(projectId, partId, name, role)),
     ),
   save: define
     .member('page.save')

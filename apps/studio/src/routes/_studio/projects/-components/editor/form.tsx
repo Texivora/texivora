@@ -1753,15 +1753,20 @@ export function PageEditorForm({
     initialPage.id ===
     homePageId(pages ?? [{ id: initialPage.partId }], initialPage.partId);
   const itemCollection = collections.find(({ id }) => id === source.itemsOf);
+  const role = initialPage.document.role ?? 'page';
   const pageDetails =
     kind === 'component' ? (
       <ComponentDetails />
     ) : (
       <section aria-label='Page details' className='space-y-3 p-4'>
         <h3 className='text-xs font-semibold'>Search and sharing</h3>
-        {isHome ? (
+        {isHome || role !== 'page' ? (
           <p className='text-xs text-muted-foreground'>
-            The home page is published at your site's address.
+            {role === 'notFound'
+              ? 'Shown for addresses your site does not have.'
+              : role === 'error'
+                ? 'Shown when a page of your site fails to load.'
+                : "The home page is published at your site's address."}
           </p>
         ) : (
           <ItemPageControls
@@ -1775,7 +1780,7 @@ export function PageEditorForm({
             }}
           />
         )}
-        {!isHome && (
+        {!isHome && role === 'page' && (
           <form.Field name='slug'>
             {(field) => (
               <Field className='gap-1'>

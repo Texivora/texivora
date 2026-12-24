@@ -41,7 +41,7 @@ test('an owner publishes saved pages, auto publishes saves and unpublishes', asy
   page,
   context,
 }) => {
-  test.setTimeout(90000);
+  test.setTimeout(120000);
   await createAccount(
     page,
     `publish-${crypto.randomUUID()}@example.test`,
@@ -125,7 +125,11 @@ test('an owner publishes saved pages, auto publishes saves and unpublishes', asy
   await expect(site).toHaveURL(`${siteUrl}/team/`);
   await expect(site.getByText('Meet the team')).toBeVisible();
   await expect(site).toHaveTitle('About us · Publish test');
-  await site.goBack();
+  // An address the site does not have shows its Not found page.
+  expect((await site.goto(`${siteUrl}/nowhere`))?.status()).toBe(404);
+  await expect(site.getByText('Page not found', { exact: true })).toBeVisible();
+  await site.getByRole('link', { name: 'Go to the home page' }).click();
+  await expect(site.getByText('Hello visitors')).toBeVisible();
 
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
@@ -254,6 +258,27 @@ test('an owner publishes saved pages, auto publishes saves and unpublishes', asy
   await page.reload();
   await waitForHydration(page);
   await expect(preview.getByText('Meet the team')).toBeVisible();
+
+  // The app's own Not found page starts from the default and is edited like
+  // any other, until deleting it brings the default back.
+  await page.getByRole('button', { name: 'Not found', exact: true }).click();
+  await page
+    .getByRole('region', { name: 'Layers' })
+    .getByRole('button', { name: 'Page not found', exact: true })
+    .click();
+  await page.getByLabel('Text content').fill('You look lost');
+  await savePage(page);
+  dialog = await openPublish(page);
+  await dialog
+    .getByRole('button', { name: 'Publish changes', exact: true })
+    .click();
+  await expect(
+    dialog.getByText('The live site matches your saved pages.'),
+  ).toBeVisible();
+  await page.keyboard.press('Escape');
+  expect((await site.goto(`${siteUrl}/nowhere`))?.status()).toBe(404);
+  await expect(site.getByText('You look lost')).toBeVisible();
+  await site.goto(siteUrl);
 
   // The project sidebar links to the releases page.
   await page.getByRole('link', { name: 'Releases', exact: true }).click();

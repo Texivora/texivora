@@ -1,19 +1,18 @@
+import { pageRole, rolePages } from '@texivora/kernel';
+
+/** Home, then the site's pages, then its Not found and Error pages. */
+function pageOrder(path: string) {
+  return path === 'index.html'
+    ? 0
+    : 2 + pageRole.options.findIndex((role) => rolePages[role].file === path);
+}
+
 /** The pages of a release, home page first, by the path that serves them. */
 export function releasePages(files: { path: string }[]) {
   return files
     .map((file) => file.path)
     .filter((path) => path.endsWith('.html'))
-    .sort((a, b) => {
-      if (a === 'index.html' || b === '404.html') {
-        return -1;
-      }
-
-      if (b === 'index.html' || a === '404.html') {
-        return 1;
-      }
-
-      return a.localeCompare(b);
-    });
+    .sort((a, b) => pageOrder(a) - pageOrder(b) || a.localeCompare(b));
 }
 
 /**

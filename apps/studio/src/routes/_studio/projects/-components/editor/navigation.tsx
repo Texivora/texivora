@@ -5,6 +5,7 @@ import {
   useParams,
   useSearch,
 } from '@tanstack/react-router';
+import { pageRole, pageRoleOf, rolePages } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import {
   ContextMenu,
@@ -39,16 +40,25 @@ import {
 } from '../explorer';
 import { SplitLink } from '../split/split-link';
 import { PageDeletion } from './page-deletion';
+import { RolePageButton } from './role-page-button';
 
-type DeletingPage = { id: string; name: string; revision: number };
+type DeletingPage = {
+  id: string;
+  name: string;
+  revision: number;
+  slug: string | null;
+};
 
 export function PageNavigation({
   projectId,
   partId,
+  site,
   preview = false,
 }: {
   projectId: string;
   partId: string;
+  /** Whether the app publishes a site, which has Not found and Error pages. */
+  site: boolean;
   preview?: boolean;
 }) {
   const query = useExplorerSearch();
@@ -57,9 +67,26 @@ export function PageNavigation({
   const { component } = useSearch({ strict: false });
   const navigate = useNavigate();
   const [deleting, setDeleting] = useState<DeletingPage>();
-  // A project keeps at least one page, and the rail preview closes too
-  // readily to hold a confirmation.
-  const deletable = !preview && (pages.data?.length ?? 0) > 1;
+  const ordinary = pages.data?.filter((page) => !pageRoleOf(page.slug)) ?? [];
+  // Not found and Error pages nobody has opened yet, found by search too.
+  const unmade =
+    site && !preview && pages.data
+      ? pageRole.options.filter(
+          (role) =>
+            rolePages[role].name.toLocaleLowerCase().includes(query) &&
+            !pages.data.some((page) => pageRoleOf(page.slug) === role),
+        )
+      : [];
+
+  /**
+   * A project keeps at least one page, and the rail preview closes too
+   * readily to hold a confirmation.
+   */
+  function deletable(page: DeletingPage) {
+    return (
+      !preview && (ordinary.length > 1 || pageRoleOf(page.slug) !== undefined)
+    );
+  }
 
   function setCreating() {
     if (pageId && currentPartId === partId && !preview) {
@@ -158,7 +185,7 @@ export function PageNavigation({
                             <span className='truncate'>{page.name}</span>
                           </Link>
                         </Button>
-                        {deletable && (
+                        {deletable(page) && (
                           <Button
                             type='button'
                             variant='ghost'
@@ -209,7 +236,7 @@ export function PageNavigation({
                           Open in split view
                         </SplitLink>
                       </ContextMenuItem>
-                      {deletable && (
+                      {deletable(page) && (
                         <ContextMenuItem
                           className='cursor-pointer text-destructive'
                           onSelect={() => setDeleting(page)}
@@ -227,6 +254,14 @@ export function PageNavigation({
                   </ContextMenu>
                 ))
             )}
+            {unmade.map((role) => (
+              <RolePageButton
+                key={role}
+                projectId={projectId}
+                partId={partId}
+                role={role}
+              />
+            ))}
           </div>
         </ExplorerGroupContent>
       </ExplorerGroup>

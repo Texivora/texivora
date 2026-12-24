@@ -1,4 +1,5 @@
 import { getRouteApi } from '@tanstack/react-router';
+import { pageRoleOf } from '@texivora/kernel';
 import { Button } from '@texivora/ui/components/button';
 import { cn } from '@texivora/ui/lib/utils';
 import { GripHorizontal } from 'lucide-react';
@@ -28,7 +29,12 @@ export function OverviewCanvas({
 }: {
   partId: string;
   pageId: string;
-  pages: { id: string; name: string; revision: number }[];
+  pages: {
+    id: string;
+    name: string;
+    revision: number;
+    slug: string | null;
+  }[];
   tool: CanvasTool;
   onFocus: (id: string, node?: string) => void;
   children: ReactNode;
@@ -125,8 +131,10 @@ export function OverviewCanvas({
     ...Object.values(currentPositions).map((position) => position.y + 1100),
   );
 
+  const count = pages.filter((page) => !pageRoleOf(page.slug)).length;
+
   return (
-    <PageMenu partId={partId} count={pages.length} onDeleted={() => undefined}>
+    <PageMenu partId={partId} count={count} onDeleted={() => undefined}>
       <div
         role='group'
         aria-label='Overview boards'
@@ -138,7 +146,7 @@ export function OverviewCanvas({
             key={page.id}
             partId={partId}
             page={page}
-            count={pages.length}
+            count={count}
             onDeleted={(id, remaining) => {
               if (id === pageId) {
                 onFocus(remaining);

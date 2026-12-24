@@ -215,6 +215,27 @@ it("uses the release's 404 page for missing paths", async () => {
   expect(unsafe.status).toBe(404);
 });
 
+it("shows the release's Error page when a file cannot be read", async () => {
+  const { slug } = await publishedSite({
+    ...siteFiles,
+    '500.html': '<h1>Broken</h1>',
+  });
+  const failing = {
+    get: (key: string) =>
+      key.endsWith('500.html')
+        ? bucket.get(key)
+        : Promise.reject(new Error('Storage is down.')),
+  } as R2Bucket;
+  const response = await serveSite(
+    new Request(`https://${slug}.texivora.app/`),
+    { ...env, SITES: failing },
+  );
+
+  expect(response.status).toBe(500);
+  expect(response.headers.get('Cache-Control')).toBe('no-store');
+  expect(await response.text()).toBe('<h1>Broken</h1>');
+});
+
 it('does not serve unknown, unpublished or unsupported sites', async () => {
   const unknown = await get('https://nobody-here.texivora.app/');
 

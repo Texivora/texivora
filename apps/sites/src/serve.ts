@@ -1,4 +1,4 @@
-import { releaseKey } from '@texivora/kernel';
+import { releaseKey, rolePages } from '@texivora/kernel';
 import { releasePath, siteFromHost } from './paths';
 
 export type SitesEnv = {
@@ -26,6 +26,9 @@ const securityHeaders = {
 };
 const platformNotFound =
   '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Site not found</title></head><body><h1>Site not found</h1><p>No published site lives at this address.</p></body></html>';
+
+const platformError =
+  '<!doctype html><html lang="en"><head><meta charset="utf-8"><title>Something went wrong</title></head><body><h1>Something went wrong</h1><p>This site could not be loaded. Try again in a moment.</p></body></html>';
 
 // A site is a site target. It is published only while its app is not
 // archived, its workspace exists and it has a live release.
@@ -106,7 +109,7 @@ async function releaseNotFound(
   live: ServedRelease,
 ) {
   const page = await env.SITES.get(
-    releaseKey(live.projectId, live.releaseId, '404.html'),
+    releaseKey(live.projectId, live.releaseId, rolePages.notFound.file),
   );
 
   if (!page) {
@@ -114,6 +117,27 @@ async function releaseNotFound(
   }
 
   return respond(request, 404, page.body, {
+    'Content-Type': 'text/html; charset=utf-8',
+    'Cache-Control': 'no-store',
+  });
+}
+
+/** The release's Error page, for a request that failed in the platform. */
+async function releaseError(
+  request: Request,
+  env: SitesEnv,
+  live: ServedRelease,
+) {
+  // What failed may fail again, so the platform's own page is the last resort.
+  const page = await env.SITES.get(
+    releaseKey(live.projectId, live.releaseId, rolePages.error.file),
+  ).catch(() => null);
+
+  return failed(request, page?.body);
+}
+
+function failed(request: Request, body: BodyInit = platformError) {
+  return respond(request, 500, body, {
     'Content-Type': 'text/html; charset=utf-8',
     'Cache-Control': 'no-store',
   });
@@ -163,7 +187,24 @@ export async function serveSite(request: Request, env: SitesEnv) {
     });
   }
 
-  const path = releasePath(url.pathname);
+  try {
+    return await serveFile(request, env, live, url.pathname);
+  } catch (error) {
+    // Logged for us; the visitor gets the site's own page.
+    console.error(error);
+
+    return releaseError(request, env, live);
+  }
+}
+
+/** One file of a release, or its Not found page. */
+async function serveFile(
+  request: Request,
+  env: SitesEnv,
+  live: ServedRelease,
+  pathname: string,
+) {
+  const path = releasePath(pathname);
 
   if (!path) {
     return releaseNotFound(request, env, live);

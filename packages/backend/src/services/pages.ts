@@ -14,15 +14,20 @@ import {
   isAppPart,
   itemPageAddress,
   nodeVariables,
+  type PageDocument,
+  type PageRole,
   PageSlugTakenError,
   pageAddressSlug,
   pageDescription,
   pageDocument,
   pageName,
+  pageRoleOf,
   pageSlug,
   pageTitle,
   RevisionConflictError,
   readPageDocument,
+  rolePageDocument,
+  rolePages,
   variableReaches,
   withPageFrame,
 } from '@texivora/kernel';
@@ -39,6 +44,24 @@ import { parseInput } from './input';
 import { hasProjectPermission } from './ownership';
 import { activeAppPart } from './parts';
 import { Variables } from './variables';
+
+/** Sorts ordinary pages, 0, before Not found and Error pages, 1. */
+function pageOrder(slug: typeof projectPages.slug) {
+  return sql`coalesce(substr(${slug}, 1, 1) = '_', 0)`;
+}
+
+/** The document without a role, which only creating a page can give it. */
+function ordinary({ role: _, ...document }: PageDocument): PageDocument {
+  return document;
+}
+
+/** The document of a role's page, which is one page whatever it says. */
+function rolePage(
+  { itemsOf: _, ...document }: PageDocument,
+  role: NonNullable<PageDocument['role']>,
+): PageDocument {
+  return { ...document, role };
+}
 
 const makePages = Effect.gen(function* () {
   const database = yield* Database;
@@ -104,6 +127,7 @@ const makePages = Effect.gen(function* () {
           )
           .pipe(Effect.map((rows) => rows.length > 0));
 
+  /** An app's pages in the order they were made, then its role pages. */
   const listPages = Effect.fnUntraced(function* (
     projectId: string,
     partId: string,
@@ -122,7 +146,11 @@ const makePages = Effect.gen(function* () {
             authorized,
           ),
         )
-        .orderBy(asc(projectPages.createdAt), asc(projectPages.id)),
+        .orderBy(
+          pageOrder(projectPages.slug),
+          asc(projectPages.createdAt),
+          asc(projectPages.id),
+        ),
     );
   });
 
@@ -155,6 +183,7 @@ const makePages = Effect.gen(function* () {
             isNull(projectPages.deletedAt),
             inArray(projectParts.kind, [...appPartKinds]),
             isNull(projectParts.archivedAt),
+            sql`${pageOrder(projectPages.slug)} = 0`,
             hasProjectPermission(actor.id, projectId, 'content'),
           ),
         )
@@ -210,7 +239,11 @@ const makePages = Effect.gen(function* () {
 
     return {
       ...record.page,
-      slug: record.page.slug && pageAddressSlug(record.page.slug),
+      // A role page has no address of its own.
+      slug:
+        record.page.slug && !pageRoleOf(record.page.slug)
+          ? pageAddressSlug(record.page.slug)
+          : null,
       // The trigger requires the part, which the stored column cannot say.
       partId,
       document,
@@ -221,10 +254,15 @@ const makePages = Effect.gen(function* () {
     };
   });
 
+  /**
+   * Creates an empty page, or with `role`, the app's one page for it, which
+   * starts with the design sites show until then.
+   */
   const createPage = Effect.fnUntraced(function* (
     projectId: string,
     partId: string,
     input: unknown,
+    role?: PageRole | undefined,
   ) {
     const { project, actor, kind, authorized } = yield* scope(
       projectId,
@@ -233,11 +271,27 @@ const makePages = Effect.gen(function* () {
     const name = yield* parseInput(pageName, input);
     const id = crypto.randomUUID();
     // New pages start in their app's frame: desktop for web, phone for mobile.
-    const document = withPageFrame(createPageDocument(), appFrames[kind]);
+    const [home] = role ? yield* listPages(projectId, partId) : [];
+
+    // Only sites have addresses that name no page.
+    if (role && (kind !== 'web' || !home)) {
+      return yield* Effect.fail(new AccessDeniedError(undefined));
+    }
+
+    const slug = role ? rolePages[role].slug : null;
+    const document = withPageFrame(
+      role && home ? rolePageDocument(role, home.id) : createPageDocument(),
+      appFrames[kind],
+    );
+
+    if (yield* slugInUse(partId, id, slug)) {
+      return yield* Effect.fail(new PageSlugTakenError(undefined));
+    }
+
     const [, records] = yield* database.commit(authorized, [
       db
         .insert(projectPages)
-        .values({ id, applicationId: projectId, partId, name })
+        .values({ id, applicationId: projectId, partId, name, slug })
         .returning(),
       db.insert(pageRevisions).values({
         pageId: id,
@@ -258,7 +312,13 @@ const makePages = Effect.gen(function* () {
     ]);
 
     // New pages are created in the current format, so nothing was converted.
-    return { ...records[0]!, partId, document, conversionNotes: [] };
+    return {
+      ...records[0]!,
+      slug: null,
+      partId,
+      document,
+      conversionNotes: [],
+    };
   });
 
   const savePage = Effect.fnUntraced(function* (
@@ -280,7 +340,9 @@ const makePages = Effect.gen(function* () {
     const { project, actor, authorized } = yield* scope(projectId, partId);
     const current = yield* getPage(projectId, partId, pageId);
     const name = yield* parseInput(pageName, input.name);
-    const document = yield* parseInput(pageDocument, input.document);
+    const parsed = yield* parseInput(pageDocument, input.document);
+    const { role } = current.document;
+    const document = role ? rolePage(parsed, role) : ordinary(parsed);
     const savedVariables = yield* variablesService.currentVariables(projectId);
     const previousLinks = new Map(
       current.document.nodes.map((node) => [node.id, nodeVariables(node)]),
@@ -363,7 +425,13 @@ const makePages = Effect.gen(function* () {
         ? current.slug
         : (yield* parseInput(pageSlug.or(z.literal('')), input.slug)) || null;
     // A page made for each item is served under its slug, not at it.
-    const slug = own && document.itemsOf ? itemPageAddress(own) : own;
+    // A role page's slug says what it is for.
+    const slug =
+      role && role !== 'page'
+        ? rolePages[role].slug
+        : own && document.itemsOf
+          ? itemPageAddress(own)
+          : own;
     const title = yield* parseInput(pageTitle, input.title ?? current.title);
     const description = yield* parseInput(
       pageDescription,
@@ -384,7 +452,9 @@ const makePages = Effect.gen(function* () {
     // the error reveals nothing about them.
     const linksValid = listPages(projectId, partId).pipe(
       Effect.map((pages) =>
-        targets.every((id) => pages.some((page) => page.id === id)),
+        targets.every((id) =>
+          pages.some((page) => page.id === id && !pageRoleOf(page.slug)),
+        ),
       ),
     );
 
@@ -506,8 +576,16 @@ const makePages = Effect.gen(function* () {
       return yield* Effect.fail(new RevisionConflictError(undefined));
     }
 
+    // Without its own Not found or Error page, a site shows the default one.
+    // An app keeps at least one other page.
+    const role = current.document.role ?? 'page';
+    const rest =
+      role === 'page'
+        ? sql`(SELECT COUNT(*) FROM project_pages WHERE part_id = ${partId} AND ${pageOrder(projectPages.slug)} = 0 AND deleted_at IS NULL) > 1`
+        : sql`TRUE`;
+
     yield* database.commit(
-      sql`${authorized} AND EXISTS (SELECT 1 FROM project_pages WHERE id = ${pageId} AND application_id = ${projectId} AND part_id = ${partId} AND revision = ${expectedRevision} AND deleted_at IS NULL) AND (SELECT COUNT(*) FROM project_pages WHERE part_id = ${partId} AND deleted_at IS NULL) > 1`,
+      sql`${authorized} AND EXISTS (SELECT 1 FROM project_pages WHERE id = ${pageId} AND application_id = ${projectId} AND part_id = ${partId} AND revision = ${expectedRevision} AND deleted_at IS NULL) AND ${rest}`,
       [
         db
           .update(projectPages)

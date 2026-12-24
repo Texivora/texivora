@@ -102,6 +102,40 @@ it('creates a starter Home with the project and returns a validated document', a
   ).toEqual(createPageDocument());
 });
 
+it('gives an app one Not found page, which keeps its role and never becomes Home', async () => {
+  const { owner, project } = await fixture();
+  const page = await owner.createPage(
+    project.id,
+    project.id,
+    'Not found',
+    'notFound',
+  );
+  expect(page).toMatchObject({ slug: null, document: { role: 'notFound' } });
+  await expect(
+    owner.createPage(project.id, project.id, 'Another', 'notFound'),
+  ).rejects.toMatchObject({ code: 'page_slug_taken' });
+
+  // Saving cannot turn it into another page, or give it an address.
+  const { role: _, ...document } = page.document;
+  const saved = await owner.savePage(project.id, project.id, page.id, 1, {
+    name: 'Lost',
+    document,
+    slug: 'lost',
+  });
+  expect(saved.document.role).toBe('notFound');
+  expect(await owner.listPages(project.id, project.id)).toMatchObject([
+    { id: project.id },
+    { id: page.id, slug: '_not-found' },
+  ]);
+
+  // It does not count as the page an app has to keep.
+  await expect(
+    owner.deletePage(project.id, project.id, project.id, 1),
+  ).rejects.toThrow();
+  await owner.deletePage(project.id, project.id, page.id, 2);
+  await owner.createPage(project.id, project.id, 'Not found', 'notFound');
+});
+
 it('deletes pages with scope checks and an atomic audit while retaining revisions and the final page', async () => {
   const { owner, client, stranger, project, sibling, executionId } =
     await fixture();

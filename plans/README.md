@@ -4,7 +4,7 @@ Each plan describes one area of work: what it is for, the decisions behind it, t
 
 ## Continue here
 
-The active plan is [static site essentials](static-site-essentials.md). Continue at step 3 of its [order](static-site-essentials.md#order), publishing real data. A page for each item is done; next are each app's Not found and Error pages.
+The active plan is [static site essentials](static-site-essentials.md). Continue at step 3 of its [order](static-site-essentials.md#order), publishing real data. A page for each item and each app's Not found and Error pages are done; next is loading on each request, in the sites Worker, for variables that need it.
 
 How to deliver each step is in [AGENTS.md](../AGENTS.md): one stacked pull request per part, with tests, docs, a changeset and screenshots, watched until its checks and review are done.
 
@@ -13,8 +13,8 @@ How to deliver each step is in [AGENTS.md](../AGENTS.md): one stacked pull reque
 | Plan                                                        | Stands                                                                                                                                                        |
 | ----------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | [Static site essentials](static-site-essentials.md)         | **Active.** Steps 1 and 2 done; steps 3 to 9 left.                                                                                                            |
-| [Page data](page-data.md)                                   | Steps 1 to 5 done. Step 6 done apart from each app's Not found and Error pages. Step 7 partly done. What is left of both is step 3 of static site essentials. |
-| [Components](components.md)                                 | Steps 1 to 5 done. Step 6, variants and slots, waits until static sites are done. Step 7's Not found and Error pages are step 3 of static site essentials.    |
+| [Page data](page-data.md)                                   | Steps 1 to 5 done. Step 6 done. Step 7 partly done. What is left of it is step 3 of static site essentials.                                                   |
+| [Components](components.md)                                 | Steps 1 to 5 done. Step 6, variants and slots, waits until static sites are done. Step 7's Not found and Error pages are done.                                |
 | [Static site publishing](static-site-publishing.md)         | Done. Deploying into an owner's own Cloudflare account is a later slice.                                                                                      |
 | [Platform-neutral documents](platform-neutral-documents.md) | Slices 1 to 4 done. Slice 5, target capabilities, waits for a second build target.                                                                            |
 | [Auto-layout editing](auto-layout-editing.md)               | Done, apart from dragging padding and gaps on the canvas.                                                                                                     |

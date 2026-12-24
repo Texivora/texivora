@@ -7,6 +7,7 @@ import {
   type PageDocument,
   type PageNode,
   pageAppearance,
+  pageRoleOf,
   radiusValue,
   typography,
 } from '@texivora/kernel';
@@ -87,6 +88,8 @@ export function AppearanceInspector({
     ...pagesQueryOptions(projectId ?? '', partId ?? ''),
     enabled: !!projectId && !!partId,
   });
+  // Nobody goes to a Not found or Error page on purpose.
+  const linkable = pages.data?.filter((page) => !pageRoleOf(page.slug));
   const [actionType, setActionType] = useState(
     node.action?.type === 'navigate' ? 'page' : node.action ? 'url' : 'none',
   );
@@ -681,7 +684,7 @@ export function AppearanceInspector({
                     <SelectValue placeholder='Choose a page' />
                   </InspectorSelectTrigger>
                   <SelectContent className='z-100'>
-                    {pages.data?.map((page) => (
+                    {linkable?.map((page) => (
                       <SelectItem key={page.id} value={page.id}>
                         {page.name}
                       </SelectItem>
