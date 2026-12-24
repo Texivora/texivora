@@ -20,7 +20,7 @@ export function DomainProgress({
       return (
         <p role='status' className='flex items-center gap-2 text-xs'>
           <Spinner className='size-3' />
-          Looking for the record. You can close this.
+          Looking for the record. You don’t have to wait here.
         </p>
       );
     case 'sometimes':

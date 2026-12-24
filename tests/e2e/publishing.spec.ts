@@ -27,7 +27,7 @@ async function savePage(page: Page) {
 
 async function openPublish(page: Page) {
   await page
-    .getByRole('link', {
+    .getByRole('button', {
       name: /^Publish( \(auto publish is on\))?$/,
     })
     .click();
@@ -135,7 +135,7 @@ test('an owner publishes saved pages, auto publishes saves and unpublishes', asy
   await expect(dialog).toHaveCount(0);
   // While auto publish is on, the Publish button shows an icon with a tooltip.
   const indicator = page
-    .getByRole('link', { name: 'Publish (auto publish is on)' })
+    .getByRole('button', { name: 'Publish (auto publish is on)' })
     .getByTestId('auto-publish-indicator');
   await indicator.hover();
   await expect(page.getByRole('tooltip')).toContainText('Auto publish is on');
@@ -150,22 +150,6 @@ test('an owner publishes saved pages, auto publishes saves and unpublishes', asy
   await expect(
     dialog.getByText('The live site matches your saved pages.'),
   ).toBeVisible();
-  await expect(dialog.getByRole('listitem')).toHaveCount(2);
-  await expect(dialog.getByRole('listitem').first()).toContainText('#2');
-  await expect(dialog.getByRole('listitem').first()).toContainText(
-    'Site owner',
-  );
-  await expect(dialog.getByRole('listitem').first()).toContainText('2 pages');
-
-  // Any release downloads as a zip to host elsewhere.
-  const download = page.waitForEvent('download');
-  await dialog
-    .getByRole('link', { name: 'Download release #1', exact: true })
-    .click();
-  const zip = await download;
-  expect(zip.suggestedFilename()).toBe(`${slug}-release-1.zip`);
-  const bytes = await readFile((await zip.path())!);
-  expect(bytes.subarray(0, 2).toString()).toBe('PK');
   await site.reload();
   await expect(site.getByText('Hello again')).toBeVisible();
 
@@ -179,7 +163,7 @@ test('an owner publishes saved pages, auto publishes saves and unpublishes', asy
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(
-    page.getByRole('link', { name: 'Publish', exact: true }),
+    page.getByRole('button', { name: 'Publish', exact: true }),
   ).toBeVisible();
   await page.getByLabel('Text content').fill('Hello once more');
   await savePage(page);
@@ -193,14 +177,34 @@ test('an owner publishes saved pages, auto publishes saves and unpublishes', asy
   await expect(
     dialog.getByText('The live site matches your saved pages.'),
   ).toBeVisible();
-  await expect(dialog.getByRole('listitem').first()).toContainText('#3');
   await site.reload();
   await expect(site.getByText('Hello once more')).toBeVisible();
+
+  // Every release can be looked at, read-only, on the releases page.
+  await dialog.getByRole('link', { name: /^Releases/ }).click();
+  await expect(page).toHaveURL(/\/releases/);
+  await expect(dialog).toHaveCount(0);
+  const releases = page.getByRole('list', { name: 'Releases' });
+  await expect(releases.getByRole('link')).toHaveCount(3);
+  await expect(releases.getByRole('link').first()).toContainText('#3');
+  await expect(releases.getByRole('link').first()).toContainText('Site owner');
+  await expect(releases.getByRole('link').first()).toContainText('2 pages');
+  await releases.getByRole('link', { name: /Release #1/ }).click();
+
+  // Any release downloads as a zip to host elsewhere.
+  const download = page.waitForEvent('download');
+  await page
+    .getByRole('link', { name: 'Download release #1', exact: true })
+    .click();
+  const zip = await download;
+  expect(zip.suggestedFilename()).toBe(`${slug}-release-1.zip`);
+  const bytes = await readFile((await zip.path())!);
+  expect(bytes.subarray(0, 2).toString()).toBe('PK');
 
   // Each release keeps its own address.
   const firstUrl = `http://${slug}-v1.localhost:${new URL(sitesOrigin).port}`;
   await expect(
-    dialog.getByRole('link', { name: 'Open release #1', exact: true }),
+    page.getByRole('link', { name: 'Open release #1', exact: true }),
   ).toHaveAttribute('href', firstUrl);
   const first = await context.newPage();
   await first.goto(firstUrl);
@@ -209,31 +213,23 @@ test('an owner publishes saved pages, auto publishes saves and unpublishes', asy
 
   // Making an older release live rolls the site back and turns auto publish
   // off, so the next save does not replace it.
-  await dialog
+  await page
     .getByRole('button', { name: 'Make release #1 live', exact: true })
     .click();
   await expect(
     page.getByText('Release #1 is live', { exact: true }),
   ).toBeVisible();
-  await expect(
-    dialog.getByRole('listitem').filter({ hasText: '#1' }),
-  ).toContainText('Live');
+  dialog = await openPublish(page);
   await expect(
     dialog.getByText('Saved changes are not published yet.'),
   ).toBeVisible();
+  await page.keyboard.press('Escape');
   await site.reload();
   await expect(site.getByText('Hello visitors')).toBeVisible();
   // The live release has no version in its address.
   await expect(
-    dialog.getByRole('link', { name: 'Open release #1', exact: true }),
+    page.getByRole('link', { name: 'Open release #1', exact: true }),
   ).toHaveAttribute('href', siteUrl);
-
-  // Every release can be looked at, read-only, on the releases page.
-  await dialog.getByRole('link', { name: 'View all 3', exact: true }).click();
-  await expect(page).toHaveURL(/\/releases/);
-  await expect(dialog).toHaveCount(0);
-  const releases = page.getByRole('list', { name: 'Releases' });
-  await expect(releases.getByRole('link')).toHaveCount(3);
   await expect(
     page.getByRole('heading', { name: 'Release #1', exact: true }),
   ).toBeVisible();
@@ -283,9 +279,12 @@ test('an owner publishes saved pages, auto publishes saves and unpublishes', asy
   // The project sidebar links to the releases page.
   await page.getByRole('link', { name: 'Releases', exact: true }).click();
   await expect(page).toHaveURL(/\/releases$/);
+  await page.getByRole('button', { name: 'Unpublish', exact: true }).click();
+  await page.getByRole('button', { name: 'Unpublish site' }).click();
+  await expect(
+    page.getByText('Site unpublished', { exact: true }),
+  ).toBeVisible();
   dialog = await openPublish(page);
-
-  await dialog.getByRole('button', { name: 'Unpublish', exact: true }).click();
   await expect(
     dialog.getByText('Not published', { exact: true }),
   ).toBeVisible();

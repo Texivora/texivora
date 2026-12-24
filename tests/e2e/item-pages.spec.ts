@@ -128,7 +128,7 @@ test('a page made for each item is published for the live ones, linked from thei
 
   const slug = `blog-${crypto.randomUUID().slice(0, 8)}`;
   const siteUrl = `http://${slug}.localhost:${new URL(sitesOrigin).port}`;
-  await page.getByRole('link', { name: /^Publish/ }).click();
+  await page.getByRole('button', { name: /^Publish/ }).click();
   const publish = page.getByRole('dialog', { name: 'Publish' });
   await publish.getByLabel('Site address').fill(slug);
   await publish.getByRole('button', { name: 'Publish', exact: true }).click();

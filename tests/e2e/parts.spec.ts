@@ -41,7 +41,7 @@ test('a project gains, renames, archives and restores parts, and the header foll
   await expect(
     sidebar(page).getByRole('navigation', { name: 'Parts' }),
   ).toHaveCount(1);
-  await expect(header.getByRole('link', { name: 'Publish' })).toBeVisible();
+  await expect(header.getByRole('button', { name: 'Publish' })).toBeVisible();
 
   // Search reveals collapsed resources without changing the stored choice.
   const web = sidebar(page).getByRole('button', {
@@ -95,7 +95,7 @@ test('a project gains, renames, archives and restores parts, and the header foll
   await expect(
     page.getByRole('form', { name: 'Page editor', exact: true }),
   ).toBeVisible();
-  await expect(header.getByRole('link', { name: 'Publish' })).toHaveCount(0);
+  await expect(header.getByRole('button', { name: 'Publish' })).toHaveCount(0);
   const parts = sidebar(page).getByRole('navigation', { name: 'Parts' });
   await expect(
     parts.getByRole('button', { name: 'Web app', exact: true }),
@@ -126,7 +126,7 @@ test('a project gains, renames, archives and restores parts, and the header foll
   await expect(page).toHaveURL(
     new RegExp(`/projects/${projectId}/apps/${projectId}/pages/`),
   );
-  await expect(header.getByRole('link', { name: 'Publish' })).toBeVisible();
+  await expect(header.getByRole('button', { name: 'Publish' })).toBeVisible();
 
   await parts
     .locator(':scope > ul > li')

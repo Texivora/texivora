@@ -121,7 +121,7 @@ pnpm --filter @texivora/website deploy:production
 
 CI deploys the sites Worker (`apps/sites`) after Studio, applying pending migrations first. Setting it up the first time is described in [published sites](operations.md#published-sites).
 
-Locally, `pnpm dev` also starts it on port 3002 with Studio's local D1 and R2 state, so a site published in local Studio opens at `http://<slug>.localhost:3002`. Studio's `SITES_URL` variable is the public address pattern it shows owners, with `{slug}` for the site address: `http://{slug}.localhost:3002` locally and `https://{slug}.texivora.app` in production once publishing is set up. Alpha and production have none today, so its Publish dialog says publishing is unavailable. Browser tests run the sites Worker on port 3102 against the run's Studio D1 and sites bucket.
+Locally, `pnpm dev` also starts it on port 3002 with Studio's local D1 and R2 state, so a site published in local Studio opens at `http://<slug>.localhost:3002`. Studio's `SITES_URL` variable is the public address pattern it shows owners, with `{slug}` for the site address: `http://{slug}.localhost:3002` locally and `https://{slug}.texivora.app` in production once publishing is set up. Alpha and production have none today, so Publish says publishing is unavailable. Browser tests run the sites Worker on port 3102 against the run's Studio D1 and sites bucket.
 
 Alpha is a config only: its Worker was renamed to texivora-website. `deploy:alpha` would create it again. Before risky database work, run `wrangler d1 time-travel info DB --env production` and keep the bookmark; restore by bookmark, not timestamp.
 

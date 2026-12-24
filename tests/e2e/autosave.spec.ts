@@ -52,7 +52,7 @@ test('edits save on their own and go live only when published', async ({
   // Publishing with auto publish on saves what was just edited first.
   await page.locator('[data-element-type="text"]').click();
   await page.getByLabel('Text content').fill('Published words');
-  await page.getByRole('link', { name: 'Publish', exact: true }).click();
+  await page.getByRole('button', { name: 'Publish', exact: true }).click();
   const dialog = page.getByRole('dialog', { name: 'Publish' });
   const slug = `auto-${crypto.randomUUID().slice(0, 8)}`;
   await dialog.getByLabel('Site address').fill(slug);
@@ -71,12 +71,14 @@ test('edits save on their own and go live only when published', async ({
   await expect(status(page)).toHaveText('Saving…');
   await expect(status(page)).toHaveText('Saved');
   await page
-    .getByRole('link', { name: 'Publish (auto publish is on)' })
+    .getByRole('button', { name: 'Publish (auto publish is on)' })
     .click();
   await expect(
     dialog.getByText('Saved changes are not published yet.'),
   ).toBeVisible();
-  await expect(dialog.getByRole('listitem')).toHaveCount(1);
+  await expect(
+    dialog.getByRole('link', { name: 'Releases 1', exact: true }),
+  ).toBeVisible();
   await site.reload();
   await expect(site.getByText('Published words')).toBeVisible();
   await page.keyboard.press('Escape');

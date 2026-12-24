@@ -31,7 +31,7 @@ export const {
   createReusable,
   defineLazyDefaults,
 } = defineResourceSurface({
-  resources: ['assets', 'data', 'plugins', 'theme', 'releases'],
+  resources: ['assets', 'data', 'plugins', 'theme', 'releases', 'domains'],
   host: { resources: ['projects'] },
   options: {
     title: reactNode(),
@@ -292,6 +292,11 @@ const ReleasesPane = defineResourceLayout.lazy({
   load: () => import('./-panes/releases'),
 });
 
+const DomainsPane = defineResourceLayout.lazy({
+  resource: 'domains',
+  load: () => import('./-panes/domains'),
+});
+
 export const projectPaneConfig = createResourceConfig({
   assets: {
     component: <AssetsPane />,
@@ -329,6 +334,11 @@ export const projectPaneConfig = createResourceConfig({
     component: <ReleasesPane />,
     pendingComponent: <ReleasesPane.Loading />,
     errorComponent: <ReleasesPane.Error />,
+  },
+  domains: {
+    component: <DomainsPane />,
+    pendingComponent: <DomainsPane.Loading />,
+    errorComponent: <DomainsPane.Error />,
   },
 });
 

@@ -2,6 +2,7 @@ import { useQueries, useQuery } from '@tanstack/react-query';
 import { partNames } from '@texivora/kernel';
 import {
   Folder,
+  Globe,
   History,
   ImageIcon,
   Layers,
@@ -151,6 +152,14 @@ function getMetaData(options: {
         title: releaseTitle(release?.number),
         description: `${resource.releaseId ? 'Release' : 'Releases'} of ${appDescription}`,
         icon: <History className='size-3.5 shrink-0' />,
+      };
+    }
+
+    case 'domains': {
+      return {
+        title: 'Domains',
+        description: `Domains of ${appDescription}`,
+        icon: <Globe className='size-3.5 shrink-0' />,
       };
     }
 

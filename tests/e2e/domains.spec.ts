@@ -25,16 +25,19 @@ test('an owner adds a domain, follows it until it is live, and removes it', asyn
   await page.getByRole('button', { name: 'Save page', exact: true }).click();
   await dismissPublishOffer(page);
 
-  // A site gets its own domain once it has an address here.
+  // A site gets its own domains once it has an address here.
   await page.keyboard.press('Control+Alt+p');
   const dialog = page.getByRole('dialog', { name: 'Publish' });
   await dialog
     .getByLabel('Site address')
     .fill(`domains-${crypto.randomUUID().slice(0, 8)}`);
-  const domains = dialog.getByRole('region', { name: 'Domains' });
-  await expect(domains).toHaveCount(0);
+  const link = dialog.getByRole('link', { name: /^Domains/ });
+  await expect(link).toHaveCount(0);
   await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
+  await link.click();
+  await expect(dialog).toHaveCount(0);
 
+  const domains = page.getByRole('region', { name: 'Domains' });
   const add = domains.getByRole('button', { name: 'Add domain' });
   await domains.getByLabel('Domain', { exact: true }).fill('localhost');
   await add.click();
@@ -73,7 +76,15 @@ test('an owner adds a domain, follows it until it is live, and removes it', asyn
   await row.click();
   const open = domains.getByRole('link', { name: 'Open site' });
   await expect(open).toHaveAttribute('href', `https://${domain}`);
-  await dialog.getByRole('button', { name: 'Unpublish', exact: true }).click();
+  await page.keyboard.press('Control+Alt+p');
+  await expect(dialog.getByRole('link', { name: domain })).toBeVisible();
+  await dialog.getByRole('link', { name: /^Releases/ }).click();
+  await page.getByRole('button', { name: 'Unpublish', exact: true }).click();
+  await page.getByRole('button', { name: 'Unpublish site' }).click();
+  await page
+    .getByRole('heading', { level: 1 })
+    .getByRole('link', { name: 'Domains' })
+    .click();
   await expect(row).toContainText('Site not published');
   await expect(open).toHaveCount(0);
 
