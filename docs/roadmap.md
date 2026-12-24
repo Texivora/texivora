@@ -23,7 +23,7 @@ This is the current milestone. Make it possible to build, publish and host a com
 6. Icon packs, as the first installable plugins. In progress.
 7. Links inside text and hover designs.
 8. Custom domains.
-9. Let an agent create and edit themes over MCP.
+9. Let an agent create and edit themes over MCP, as the start of the [agents and chat plan](../plans/agents-and-chat.md).
 
 [Plans](../plans/README.md) lists every plan, where each stands, and where to continue.
 
@@ -65,7 +65,7 @@ Complete basic extension points, settings composition, dependency/lifecycle beha
 
 ## 5. Opt-in AI harness
 
-OpenRouter/BYOK, scoped discovery, read and approved write, audit, budgets. Acceptance: AI off leaves UI fully usable; agent cannot access sibling app, reveal key or bypass approval; approved config change uses same capability as UI. More autonomy later. The goal is a builder that a person's own agent can control fully, over MCP or from a chat in Studio with their own model key. The theme tools in the [static site essentials plan](../plans/static-site-essentials.md) are its first part.
+OpenRouter/BYOK, scoped discovery, read and approved write, audit, budgets. Acceptance: AI off leaves UI fully usable; agent cannot access sibling app, reveal key or bypass approval; approved config change uses same capability as UI. More autonomy later. The goal is a builder that a person's own agent can control fully, over MCP or from a chat in Studio with their own OpenRouter account. The [agents and chat plan](../plans/agents-and-chat.md) has the steps, and its theme tools come first.
 
 ## 6. CMS and connections
 
