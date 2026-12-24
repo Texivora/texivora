@@ -1,5 +1,11 @@
 # Decision register
 
+## 2026-12-24 — Plugins describe themselves
+
+What a plugin's card and page show comes from the plugin, through the plugin SDK, and not from Studio. A description is content only: sections of text, facts and the plugin's own icons by name. The SDK adds what follows from the plugin's fields, such as its license, and its React package draws the sections with the host's components. A new kind of plugin therefore needs no screen of its own in Studio.
+
+A description never holds markup, because Studio would have to trust it. Icons are named, and their drawings come from the pack through the same check as an install. Installing, its progress and removing stay in Studio, which owns the permissions and the data.
+
 ## 2026-12-24 — Plugins install in the background
 
 Installing a plugin starts work that goes on after the response, so a large one does not hold the screen. Progress and failures belong to one place at a time: the plugin itself while the project's Plugins screen is open, and the notifications otherwise. There are no toasts for either, or for removing.

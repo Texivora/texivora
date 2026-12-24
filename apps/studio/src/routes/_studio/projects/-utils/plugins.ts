@@ -57,7 +57,8 @@ export function viewPlugins(
 ) {
   const words = (q ?? '').toLocaleLowerCase().split(/\s+/).filter(Boolean);
   const matching = plugins.filter((plugin) => {
-    const text = `${plugin.name} ${plugin.description}`.toLocaleLowerCase();
+    const text =
+      `${plugin.name} ${plugin.description} ${plugin.category}`.toLocaleLowerCase();
     const installed = plugin.installation !== undefined;
 
     return (

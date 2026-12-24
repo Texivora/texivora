@@ -4,9 +4,9 @@ import { cn } from '@texivora/ui/lib/utils';
 import { motion } from 'motion/react';
 import { useProjectPermission } from '../../-hooks/project-access';
 import type { ProjectPlugin } from '../../-utils/plugins';
-import { PackIcon } from '../icons/drawing';
 import { PluginInstallButton } from './install-button';
 import { PluginInstallState } from './install-state';
+import { PluginPreview } from './renderer';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
@@ -18,7 +18,7 @@ export function PluginCard({ plugin }: { plugin: ProjectPlugin }) {
   const { projectId } = projectRoute.useParams();
   const { pluginId } = useParams({ strict: false });
   const canDesign = useProjectPermission('design');
-  const { id, name, description, iconPack, installation } = plugin;
+  const { id, name, description, category, installation } = plugin;
   const row = pluginId !== undefined;
 
   return (
@@ -45,6 +45,7 @@ export function PluginCard({ plugin }: { plugin: ProjectPlugin }) {
           >
             {name}
           </Link>
+          {!row && <Badge variant='outline'>{category}</Badge>}
           {installation && <Badge variant='secondary'>Installed</Badge>}
           {canDesign && !installation && !row && (
             <div className='ml-auto'>
@@ -53,13 +54,7 @@ export function PluginCard({ plugin }: { plugin: ProjectPlugin }) {
           )}
         </div>
         {!row && <p className='text-sm text-muted-foreground'>{description}</p>}
-        {!row && iconPack && (
-          <div className='flex flex-wrap gap-4'>
-            {iconPack.samples.map((icon) => (
-              <PackIcon key={icon.name} icon={icon} />
-            ))}
-          </div>
-        )}
+        {!row && <PluginPreview plugin={plugin} />}
         {/* An open plugin shows its own. */}
         {pluginId !== id && <PluginInstallState plugin={plugin} />}
       </motion.div>

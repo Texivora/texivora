@@ -6,12 +6,14 @@ import {
   workspaces,
 } from '@texivora/database/schema';
 import { readIconPack } from '@texivora/icons';
+import type { IconDrawing } from '@texivora/kernel';
 import {
   AccessDeniedError,
   type PageDocument,
   PluginInUseError,
   pageIcons,
 } from '@texivora/kernel';
+import { describePlugin } from '@texivora/plugin-sdk';
 import {
   and,
   asc,
@@ -176,6 +178,16 @@ const makePlugins = Effect.gen(function* () {
     return `sha256:${digest}`;
   });
 
+  /** A plugin is still listed when what it shows of itself can't be read. */
+  const previewDrawings = Effect.fnUntraced(
+    function* ({ previewFile }: CatalogEntry) {
+      const file = yield* files.read(previewFile);
+
+      return yield* Effect.try(() => readIconPack(JSON.parse(file)).icons);
+    },
+    Effect.catch(() => Effect.succeed<Record<string, IconDrawing>>({})),
+  );
+
   /** What can be installed, and what the project has. */
   const listPlugins = Effect.fnUntraced(function* (projectId: string) {
     yield* applications.requireApplication(projectId, 'read');
@@ -195,24 +207,20 @@ const makePlugins = Effect.gen(function* () {
     );
     const installed = yield* installations(projectId);
 
-    return catalog.map((entry) => {
-      const install = installs.find((item) => item.pluginId === entry.id);
-      const { id, version, description, plugin, samples } = entry;
+    const drawings = yield* Effect.forEach(catalog, previewDrawings, {
+      concurrency: 'unbounded',
+    });
+
+    return catalog.map(({ id, version, plugin, licenseFile }, index) => {
+      const install = installs.find((item) => item.pluginId === id);
       const installation = installed.find((item) => item.pluginId === id);
 
       return {
+        ...describePlugin(plugin, { licenseUrl: licenseFile }),
         id,
-        name: plugin.name,
-        description,
         version,
-        iconPack: plugin.icons && {
-          license: {
-            name: plugin.icons.license.name,
-            url: entry.licenseFile,
-          },
-          brands: plugin.icons.brands ?? false,
-          samples,
-        },
+        /** The icons its description names, by their name. */
+        drawings: drawings[index] ?? {},
         installation: installation && {
           id: installation.id,
           version: installation.version,
