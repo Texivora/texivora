@@ -14,6 +14,8 @@ const answered = [0, 3];
 
 const dnsReply = z.object({
   Status: z.number(),
+  /** The reply was cut short, so what it lacks may still be there. */
+  TC: z.boolean().default(false),
   Answer: z
     .array(z.object({ name: z.string(), type: z.number(), data: z.string() }))
     .default([]),
@@ -47,7 +49,7 @@ const lookUp = Effect.fnUntraced(function* (resolver: string, name: string) {
     );
     const reply = dnsReply.parse(await response.json());
 
-    if (!response.ok || !answered.includes(reply.Status)) {
+    if (!response.ok || reply.TC || !answered.includes(reply.Status)) {
       return undefined;
     }
 

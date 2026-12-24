@@ -35,6 +35,9 @@ let dns: Record<
   Record<string, string[]> | null
 >;
 
+/** Whether the resolvers' replies are missing a part. */
+let cutShort = false;
+
 function publish(record: { name: string; value: string }) {
   for (const records of Object.values(dns)) {
     if (records) {
@@ -52,6 +55,10 @@ async function resolve(address: string) {
 
   if (!records) {
     return Response.json({ Status: 2 });
+  }
+
+  if (cutShort) {
+    return Response.json({ Status: 0, TC: true });
   }
 
   const quoted = resolver === 'cloudflare-dns.com';
@@ -84,6 +91,7 @@ beforeAll(async () => {
 });
 beforeEach(() => {
   dns = { 'cloudflare-dns.com': {}, 'dns.google': {} };
+  cutShort = false;
   vi.stubGlobal('fetch', resolve);
 });
 afterAll(async () => {
@@ -123,6 +131,18 @@ async function fixture() {
   };
 }
 
+/** What a project's history says about its domains. */
+async function domainEvents(projectId: string) {
+  const events = await db
+    .select({ operation: auditEvents.operation })
+    .from(auditEvents)
+    .where(eq(auditEvents.applicationId, projectId));
+
+  return events
+    .map(({ operation }) => operation)
+    .filter((operation) => operation.startsWith('site_domain.'));
+}
+
 /** A domain of its own for each test, as they share one database. */
 function freshDomain() {
   return `www.${crypto.randomUUID()}.com`;
@@ -140,6 +160,15 @@ it('gives a domain to the site whose own code is in its DNS', async () => {
   expect(claim).toMatchObject({ domain, status: 'unproven' });
   expect(claim.record.name).toBe(`_texivora.${domain.slice(4)}`);
   expect(await owner.addDomain(project.id, project.id, domain)).toEqual(claim);
+
+  // Adding one twice at once gives both the same claim.
+  const other = freshDomain();
+  const [one, two] = await Promise.all(
+    [other, other].map((name) => owner.addDomain(project.id, project.id, name)),
+  );
+  expect(one).toEqual(two);
+  await owner.removeDomain(project.id, one!.id);
+
   expect(await owner.checkDomain(project.id, claim.id)).toMatchObject({
     status: 'unproven',
     proof: 'missing',
@@ -175,6 +204,12 @@ it('needs both resolvers, and takes silence for neither answer', async () => {
       proof: 'unknown',
     });
   }
+
+  dns['dns.google'] = {};
+  cutShort = true;
+  expect(await owner.checkDomain(project.id, claim.id)).toMatchObject({
+    proof: 'unknown',
+  });
 });
 
 it('moves a domain only once the code of the site that has it is gone', async () => {
@@ -211,6 +246,54 @@ it('moves a domain only once the code of the site that has it is gone', async ()
   expect(
     await first.owner.listDomains(first.project.id, first.project.id),
   ).toMatchObject([{ status: 'unproven' }]);
+  // Both projects' histories have the move.
+  expect(await domainEvents(first.project.id)).toContain(
+    'site_domain.released',
+  );
+  expect(await domainEvents(second.project.id)).not.toContain(
+    'site_domain.released',
+  );
+});
+
+it('frees the domains of an archived app and a deleted workspace', async () => {
+  const [first, second, third] = [
+    await fixture(),
+    await fixture(),
+    await fixture(),
+  ];
+  const domain = freshDomain();
+  const claims = [];
+
+  // Every code stays in DNS, so only letting go frees the domain.
+  for (const { owner, project } of [first, second, third]) {
+    const claim = await owner.addDomain(project.id, project.id, domain);
+    publish(claim.record);
+    claims.push(claim.id);
+  }
+
+  await first.owner.checkDomain(first.project.id, claims[0]!);
+  expect(
+    await second.owner.checkDomain(second.project.id, claims[1]!),
+  ).toMatchObject({ proof: 'held' });
+
+  await createProjects(db, first.ownerId).archivePart(
+    first.project.id,
+    first.project.id,
+    1,
+  );
+  await expect(
+    first.owner.checkDomain(first.project.id, claims[0]!),
+  ).rejects.toMatchObject({ code: 'access_denied' });
+  expect(
+    await second.owner.checkDomain(second.project.id, claims[1]!),
+  ).toMatchObject({ status: 'connecting' });
+
+  await createManagement(db, second.ownerId).deleteWorkspace(
+    second.workspace.id,
+  );
+  expect(
+    await third.owner.checkDomain(third.project.id, claims[2]!),
+  ).toMatchObject({ status: 'connecting' });
 });
 
 it('gives a domain to one site when two prove it at the same moment', async () => {
@@ -268,16 +351,10 @@ it('lets only people who manage the project change its domains', async () => {
 
   await owner.removeDomain(project.id, claim.id);
   expect(await owner.listDomains(project.id, project.id)).toEqual([]);
-  expect(
-    (
-      await db
-        .select({ operation: auditEvents.operation })
-        .from(auditEvents)
-        .where(eq(auditEvents.applicationId, project.id))
-    )
-      .map(({ operation }) => operation)
-      .filter((operation) => operation.startsWith('site_domain.')),
-  ).toEqual(['site_domain.added', 'site_domain.removed']);
+  expect(await domainEvents(project.id)).toEqual([
+    'site_domain.added',
+    'site_domain.removed',
+  ]);
 });
 
 it('limits how many domains a project has and how often it checks them', async () => {

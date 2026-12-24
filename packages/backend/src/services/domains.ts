@@ -1,4 +1,5 @@
 import {
+  applications as applicationTable,
   auditEvents,
   partTargets,
   projectParts,
@@ -15,6 +16,7 @@ import { readDomainProof } from './domain-proof';
 import { Execution } from './execution';
 import { parseInput } from './input';
 import { hasProjectPermission } from './ownership';
+import { activeAppPart } from './parts';
 
 const hour = 60 * 60 * 1000;
 const domainsPerProject = 10;
@@ -74,6 +76,26 @@ const makeDomains = Effect.gen(function* () {
     return claim;
   });
 
+  /** A site's own claim on a domain, if it has one. */
+  const findClaim = Effect.fnUntraced(function* (
+    targetId: string,
+    domain: string,
+  ) {
+    const [claim] = yield* database.query(() =>
+      db
+        .select()
+        .from(siteDomains)
+        .where(
+          and(
+            eq(siteDomains.targetId, targetId),
+            eq(siteDomains.domain, domain),
+          ),
+        ),
+    );
+
+    return claim;
+  });
+
   /** The domains of one of the project's sites, oldest first. */
   const listDomains = Effect.fnUntraced(function* (
     projectId: string,
@@ -128,17 +150,7 @@ const makeDomains = Effect.gen(function* () {
       return yield* Effect.fail(new AccessDeniedError(undefined));
     }
 
-    const [current] = yield* database.query(() =>
-      db
-        .select()
-        .from(siteDomains)
-        .where(
-          and(
-            eq(siteDomains.targetId, target.id),
-            eq(siteDomains.domain, domain),
-          ),
-        ),
-    );
+    const current = yield* findClaim(target.id, domain);
 
     if (current) {
       return shown(current);
@@ -146,7 +158,7 @@ const makeDomains = Effect.gen(function* () {
 
     const id = crypto.randomUUID();
 
-    yield* database
+    return yield* database
       .commit(
         sql`${hasProjectPermission(actor.id, projectId, 'manage')} AND (SELECT count(*) FROM site_domains WHERE application_id = ${projectId}) < ${domainsPerProject}`,
         [
@@ -161,14 +173,52 @@ const makeDomains = Effect.gen(function* () {
         ],
       )
       .pipe(
-        Effect.catchIf(
-          (error) => error instanceof AccessDeniedError,
-          // Permission was checked above, so the guard failed on the limit.
-          () => Effect.fail(new SiteDomainError({ reason: 'domains' })),
-        ),
-      );
+        Effect.andThen(requireClaim(projectId, id)),
+        Effect.catch((error) =>
+          Effect.gen(function* () {
+            // The same domain may have been added to this site meanwhile.
+            const added = yield* findClaim(target.id, domain);
 
-    return shown(yield* requireClaim(projectId, id));
+            if (added) {
+              return added;
+            }
+
+            // Permission was checked above, so the guard failed on the limit.
+            return yield* Effect.fail(
+              error instanceof AccessDeniedError
+                ? new SiteDomainError({ reason: 'domains' })
+                : error,
+            );
+          }),
+        ),
+        Effect.map(shown),
+      );
+  });
+
+  /** The app a claim is for, while it is not archived. */
+  const requireActiveApp = Effect.fnUntraced(function* (
+    projectId: string,
+    targetId: string,
+  ) {
+    const [app] = yield* database.query(() =>
+      db
+        .select({ id: projectParts.id })
+        .from(partTargets)
+        .innerJoin(projectParts, eq(projectParts.id, partTargets.partId))
+        .where(
+          and(
+            eq(partTargets.id, targetId),
+            eq(partTargets.applicationId, projectId),
+            isNull(projectParts.archivedAt),
+          ),
+        ),
+    );
+
+    if (!app) {
+      return yield* Effect.fail(new AccessDeniedError(undefined));
+    }
+
+    return app;
   });
 
   /**
@@ -183,6 +233,7 @@ const makeDomains = Effect.gen(function* () {
     const actor = yield* Actor;
     const project = yield* applications.requireApplication(projectId, 'manage');
     const claim = yield* requireClaim(projectId, id);
+    const app = yield* requireActiveApp(projectId, claim.targetId);
     const manages = hasProjectPermission(actor.id, projectId, 'manage');
 
     yield* database
@@ -233,8 +284,32 @@ const makeDomains = Effect.gen(function* () {
     // Someone else may have proven it since, and then nothing changes here.
     const taken = yield* database
       .commit(
-        sql`${manages} AND EXISTS (SELECT 1 FROM site_domains WHERE id = ${id} AND status = 'unproven') AND NOT EXISTS (SELECT 1 FROM site_domains WHERE domain = ${claim.domain} AND status <> 'unproven' AND id <> ${holder?.id ?? id})`,
+        sql`${manages} AND ${activeAppPart(projectId, app.id)} AND EXISTS (SELECT 1 FROM site_domains WHERE id = ${id} AND status = 'unproven') AND NOT EXISTS (SELECT 1 FROM site_domains WHERE domain = ${claim.domain} AND status <> 'unproven' AND id <> ${holder?.id ?? id})`,
         [
+          // Its previous project's history says when it lost the domain.
+          db.insert(auditEvents).select(
+            db
+              .select({
+                id: sql<string>`${crypto.randomUUID()}`.as('id'),
+                actorId: sql<string>`${actor.id}`.as('actor_id'),
+                workspaceId: applicationTable.workspaceId,
+                applicationId: applicationTable.id,
+                operation: sql<string>`'site_domain.released'`.as('operation'),
+                executionId: sql<string>`${execution.id}`.as('execution_id'),
+                createdAt: sql<Date>`unixepoch() * 1000`.as('created_at'),
+              })
+              .from(siteDomains)
+              .innerJoin(
+                applicationTable,
+                eq(applicationTable.id, siteDomains.applicationId),
+              )
+              .where(
+                and(
+                  eq(siteDomains.id, holder?.id ?? id),
+                  ne(siteDomains.status, 'unproven'),
+                ),
+              ),
+          ),
           db
             .update(siteDomains)
             .set({ status: 'unproven' })
