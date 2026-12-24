@@ -22,7 +22,18 @@ import {
   treeOrder,
   widens,
 } from '@texivora/kernel';
+import { declarations, type Style } from './css';
 import { headerHeight } from './header';
+import {
+  type HoverScope,
+  hasHover,
+  hoverPaint,
+  hoverQuery,
+  hoverScope,
+  hoverSelectors,
+  hoverStyle,
+  inheritsOnHover,
+} from './hover';
 import { shapePath } from './shapes';
 import {
   childrenStyle,
@@ -33,7 +44,6 @@ import {
   shapePaint,
 } from './style';
 
-type Style = Record<string, string | number | undefined>;
 /** A page as it is in one size class, with the theme it is drawn with there. */
 type SizeView = {
   size: SizeClass;
@@ -41,15 +51,6 @@ type SizeView = {
   theme: ProjectTheme | undefined;
 };
 
-// React treats these as unitless; every other number is a pixel length.
-const unitless = new Set([
-  'opacity',
-  'fontWeight',
-  'lineHeight',
-  'flexShrink',
-  'flexGrow',
-  'zIndex',
-]);
 const baseCss = [
   '*,*::before,*::after{box-sizing:border-box}',
   'body{margin:0;font-family:ui-sans-serif,system-ui,sans-serif;color:#0f172a;background:#f5f5f4}',
@@ -81,29 +82,15 @@ export function escapeHtml(value: string) {
     .replaceAll("'", '&#39;');
 }
 
-function declarations(style: Style) {
-  return Object.entries(style)
-    .filter(
-      (entry): entry is [string, string | number] =>
-        entry[1] !== undefined && !/[;{}<>]/.test(String(entry[1])),
-    )
-    .map(([property, value]) => {
-      const name = property.replace(
-        /[A-Z]/g,
-        (letter) => `-${letter.toLowerCase()}`,
-      );
-      const text =
-        typeof value === 'number' && !unitless.has(property)
-          ? `${value}px`
-          : String(value);
-
-      return `${name}:${text}`;
-    })
-    .join(';');
-}
-
 /** A selector of one element and its declarations. */
 type CssRule = [selector: string, declarations: string];
+
+/** Rules for every width, and those of single size classes. */
+type Sheet = { rules: CssRule[]; scoped: Map<SizeClass, CssRule[]> };
+
+function emptySheet(): Sheet {
+  return { rules: [], scoped: new Map() };
+}
 
 /**
  * Rules as CSS lines. `shared` writes the same declarations once for every
@@ -130,6 +117,16 @@ function ruleLines(rules: CssRule[], shared: boolean) {
   return [...selectors]
     .map(([text, matching]) => `${matching.join(',')}{${text}}`)
     .join('\n');
+}
+
+/** A sheet as CSS lines, each size class's rules in their media query. */
+function sheetLines({ rules, scoped }: Sheet, shared: boolean) {
+  const queries = [...scoped].map(
+    ([size, sizeRules]) =>
+      `${sizeQuery(size)}{${ruleLines(sizeRules, shared)}}`,
+  );
+
+  return [ruleLines(rules, shared), ...queries].filter(Boolean);
 }
 
 /** The window widths of one size class, as a media query. */
@@ -329,7 +326,11 @@ export function renderPage(
     children.get(node.parentId ?? '')?.push(node);
   }
 
-  const rules: CssRule[] = [];
+  const look = emptySheet();
+  // Under the pointer and under the keyboard, apart so a browser that does
+  // not know one selector keeps the other's rules.
+  const pointed = emptySheet();
+  const focused = emptySheet();
   const anchors = sectionAnchors(document);
   // Every size class when the page has overrides, so each rule can differ.
   const views: SizeView[] = (
@@ -340,9 +341,6 @@ export function renderPage(
     theme:
       theme && adapts(document, size, base) ? adaptTheme(theme, size) : theme,
   }));
-  const scoped = new Map<SizeClass, CssRule[]>(
-    views.map((view) => [view.size, []]),
-  );
 
   /**
    * Adds one element's rule. When every size class gives the same style,
@@ -353,20 +351,64 @@ export function renderPage(
     selector: string,
     index: number,
     styleOf: (view: SizeView, node: PageNode) => Style,
+    sheet = look,
   ) {
     const texts = views.map((view) =>
       declarations(styleOf(view, view.document.nodes[index]!)),
     );
 
     if (texts.every((text) => text === texts[0])) {
-      rules.push([selector, texts[0]!]);
+      sheet.rules.push([selector, texts[0]!]);
 
       return;
     }
 
     views.forEach((view, at) => {
-      scoped.get(view.size)!.push([selector, texts[at]!]);
+      const sized = sheet.scoped.get(view.size) ?? [];
+      sized.push([selector, texts[at]!]);
+      sheet.scoped.set(view.size, sized);
     });
+  }
+
+  /**
+   * Adds the hover design of an element, if it has one in any size class, and
+   * gives the scope of the elements inside it.
+   */
+  function hoverRules(
+    index: number,
+    opens: boolean,
+    around: HoverScope<number>,
+  ) {
+    const nodes = views.map((view) => view.document.nodes[index]!);
+    const hovers = nodes.some(hasHover);
+    const { trigger, inside } = hoverScope(
+      { id: index, opens, hovers, inherits: nodes.some(inheritsOnHover) },
+      around,
+    );
+
+    if (!hovers) {
+      return inside;
+    }
+
+    const { pointer, keyboard } = hoverSelectors(`.e${index}`, `.e${trigger}`);
+
+    for (const [selector, sheet] of [
+      [pointer, pointed],
+      [keyboard, focused],
+    ] as const) {
+      rule(selector, index, (_, resolved) => hoverStyle(resolved), sheet);
+
+      if (nodes.some((node) => node.type === 'rectangle' && node.operation)) {
+        rule(
+          `${selector} .p${index}`,
+          index,
+          (_, resolved) => hoverPaint(resolved),
+          sheet,
+        );
+      }
+    }
+
+    return inside;
   }
 
   /** The first words an element shows. */
@@ -406,7 +448,7 @@ export function renderPage(
       .join('');
   }
 
-  function render(node: PageNode, insideAction: boolean): string {
+  function render(node: PageNode, around: HoverScope<number> = {}): string {
     const index = indexes.get(node)!;
     const isRoot = node.parentId === null;
     const link = node.action
@@ -419,7 +461,8 @@ export function renderPage(
       boxClass(node),
       node.type === 'circle' ? 'circle' : undefined,
       node.type === 'image' ? 'image' : undefined,
-      insideAction ? (link ? 'target' : 'through') : undefined,
+      around.linked !== undefined && link ? 'target' : undefined,
+      around.linked !== undefined && !link ? 'through' : undefined,
     ].filter(Boolean);
     const parts: string[] = [];
 
@@ -442,6 +485,8 @@ export function renderPage(
       // Hidden elements take no space.
       return resolved.hidden ? { ...style, display: 'none' } : style;
     });
+
+    const inside = hoverRules(index, Boolean(link), around);
 
     // Each item's link is named by the item, not by the card they share.
     const itemText =
@@ -473,7 +518,7 @@ export function renderPage(
       }));
 
       const contents = (children.get(node.id) ?? [])
-        .map((child) => render(child, insideAction || Boolean(link)))
+        .map((child) => render(child, inside))
         .join('');
 
       parts.push(
@@ -516,7 +561,7 @@ export function renderPage(
   }
 
   const root = document.nodes.find((node) => node.parentId === null)!;
-  const html = render(root, false);
+  const html = render(root);
 
   if (
     options.fillWindow &&
@@ -535,16 +580,17 @@ export function renderPage(
 
   // The rows of a list mostly look the same, so they share their rules.
   const shared = states !== undefined;
-  const queries = views.flatMap((view) => {
-    const scopedRules = scoped.get(view.size)!;
-
-    return scopedRules.length > 0
-      ? [`${sizeQuery(view.size)}{${ruleLines(scopedRules, shared)}}`]
-      : [];
-  });
+  const pointedLines = sheetLines(pointed, shared);
 
   return {
     html,
-    css: [...baseCss, ruleLines(rules, shared), ...queries].join('\n'),
+    css: [
+      ...baseCss,
+      ...sheetLines(look, shared),
+      ...(pointedLines.length > 0
+        ? [`${hoverQuery}{${pointedLines.join('\n')}}`]
+        : []),
+      ...sheetLines(focused, shared),
+    ].join('\n'),
   };
 }

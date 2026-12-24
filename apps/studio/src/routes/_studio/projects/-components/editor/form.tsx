@@ -209,6 +209,7 @@ import { CopyPropsEditor } from './components/copy-props-editor';
 import { ComponentDesignContext } from './components/design';
 import { ComponentDetails } from './components/details';
 import { PropsEditor } from './components/props-editor';
+import { HoverDesignContext } from './hover-design';
 import { ElementInspector, type ElementVisibility } from './inspector';
 import { ItemPageControls } from './item-page';
 import { EditorLayers } from './layers';
@@ -869,6 +870,13 @@ export function PageEditorForm({
   const selected =
     document.nodes.find((node) => node.id === selectedId) ??
     document.nodes.find((node) => node.parentId === null)!;
+  const [hovered, setHovered] = useState<string | null>(null);
+
+  // Selecting something else goes back to its normal look.
+  if (hovered && (hovered !== selected.id || selectedIds.length > 1)) {
+    setHovered(null);
+  }
+
   const showProps =
     elementPanel === 'props' &&
     !preview &&
@@ -2308,181 +2316,189 @@ export function PageEditorForm({
                 <TokenViewContext
                   value={{ chosen: tokenViews, setChosen: setTokenViews }}
                 >
-                  <SidebarProvider
-                    ref={setLayout}
-                    keyboardShortcut={false}
-                    open={inspectorOpen}
-                    // Phones and tablets stack the inspector under the canvas; wide
-                    // screens animate it in as a side column.
-                    className={cn(
-                      'grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden pane-wide:grid-cols-[minmax(0,1fr)_var(--inspector-width)] pane-wide:transition-[grid-template-columns] pane-wide:duration-150 pane-wide:ease-out motion-reduce:transition-none',
-                      inspectorOpen &&
-                        !preview &&
-                        'pane-narrow:grid-rows-[minmax(0,1fr)_minmax(0,1fr)]',
-                    )}
-                    style={
-                      {
-                        '--inspector-width':
-                          inspectorOpen && !preview ? '17rem' : '0rem',
-                      } as CSSProperties
-                    }
-                  >
-                    {/* States and loaders change the saved page directly. */}
-                    <PageSourceContext value={pageSource}>
-                      <VariableQueryWorkbench docked={!tabbed}>
-                        <CanvasBoundary
-                          document={document}
-                          scope={formId}
-                          onChangeDocument={(next) => update(next)}
-                        >
-                          <EditorViews
-                            partId={initialPage.partId}
-                            pageId={initialPage.id}
-                            mode={canvasMode}
-                            zoom={zoom}
-                            previewSize={
-                              preview && kind === 'page'
-                                ? sizes.size
-                                : undefined
-                            }
-                            onFocusPage={onFocusPage}
-                            onMode={onCanvasMode}
-                            onZoom={onZoom}
-                            tool={tool}
+                  <HoverDesignContext value={{ hovered, setHovered }}>
+                    <SidebarProvider
+                      ref={setLayout}
+                      keyboardShortcut={false}
+                      open={inspectorOpen}
+                      // Phones and tablets stack the inspector under the canvas; wide
+                      // screens animate it in as a side column.
+                      className={cn(
+                        'grid min-h-0 flex-1 grid-rows-[minmax(0,1fr)] overflow-hidden pane-wide:grid-cols-[minmax(0,1fr)_var(--inspector-width)] pane-wide:transition-[grid-template-columns] pane-wide:duration-150 pane-wide:ease-out motion-reduce:transition-none',
+                        inspectorOpen &&
+                          !preview &&
+                          'pane-narrow:grid-rows-[minmax(0,1fr)_minmax(0,1fr)]',
+                      )}
+                      style={
+                        {
+                          '--inspector-width':
+                            inspectorOpen && !preview ? '17rem' : '0rem',
+                        } as CSSProperties
+                      }
+                    >
+                      {/* States and loaders change the saved page directly. */}
+                      <PageSourceContext value={pageSource}>
+                        <VariableQueryWorkbench docked={!tabbed}>
+                          <CanvasBoundary
+                            document={document}
+                            scope={formId}
+                            onChangeDocument={(next) => update(next)}
                           >
-                            <PageCanvas
-                              document={document}
-                              openCopy={open?.copy}
-                              elementPanel={elementPanel}
-                              onElementPanel={setElementPanel}
-                              propsEditor={
-                                kind === 'component' || selectedComponent
-                                  ? (propsEditor ?? <></>)
+                            <EditorViews
+                              partId={initialPage.partId}
+                              pageId={initialPage.id}
+                              mode={canvasMode}
+                              zoom={zoom}
+                              previewSize={
+                                preview && kind === 'page'
+                                  ? sizes.size
                                   : undefined
                               }
-                              contextMenu={canvasMode !== 'overview'}
-                              scope={formId}
-                              surfaceRef={surfaceRef}
-                              selectedId={selected.id}
-                              selectedIds={selection}
-                              onSelection={onSelection}
-                              onAction={action}
-                              onChangeDocument={(next) => update(next)}
-                              preview={preview || disabled}
+                              onFocusPage={onFocusPage}
+                              onMode={onCanvasMode}
+                              onZoom={onZoom}
                               tool={tool}
-                              onCreate={add}
-                              onDropImages={
-                                document.nodes.length < 100
-                                  ? (drop, images) =>
-                                      void dropImages(drop, images)
-                                  : undefined
-                              }
-                              onDropVariable={dropVariable}
-                              onDropCollection={
+                            >
+                              <PageCanvas
+                                document={document}
+                                openCopy={open?.copy}
+                                elementPanel={elementPanel}
+                                onElementPanel={setElementPanel}
+                                propsEditor={
+                                  kind === 'component' || selectedComponent
+                                    ? (propsEditor ?? <></>)
+                                    : undefined
+                                }
+                                contextMenu={canvasMode !== 'overview'}
+                                scope={formId}
+                                surfaceRef={surfaceRef}
+                                selectedId={selected.id}
+                                selectedIds={selection}
+                                onSelection={onSelection}
+                                onAction={action}
+                                onChangeDocument={(next) => update(next)}
+                                preview={preview || disabled}
+                                tool={tool}
+                                onCreate={add}
+                                onDropImages={
+                                  document.nodes.length < 100
+                                    ? (drop, images) =>
+                                        void dropImages(drop, images)
+                                    : undefined
+                                }
+                                onDropVariable={dropVariable}
+                                onDropCollection={
+                                  kind === 'component'
+                                    ? undefined
+                                    : (drop, id) => {
+                                        const collection = collections.find(
+                                          (item) => item.id === id,
+                                        );
+
+                                        if (collection) {
+                                          void placeCollection(
+                                            collection,
+                                            drop,
+                                          );
+                                        }
+                                      }
+                                }
+                                onChange={(node) => controls.onChange(node)}
+                                onSelect={disabled ? () => undefined : select}
+                                onFollow={(pageId) =>
+                                  void tabs.navigate(
+                                    router.buildLocation({
+                                      to: '/projects/$projectId/apps/$partId/pages/$pageId',
+                                      params: {
+                                        projectId: initialPage.applicationId,
+                                        partId: initialPage.partId,
+                                        pageId,
+                                      },
+                                      // The link opens in this pane, so a split stays.
+                                      search: (previous) => ({
+                                        ...splitSearch.parse(previous),
+                                        view: 'preview',
+                                      }),
+                                    }).href,
+                                  )
+                                }
+                              />
+                            </EditorViews>
+                            <EditorToolbar
+                              onImage={placeImage}
+                              onIcon={placeIcon}
+                              onComponent={placeComponent}
+                              onCollection={
                                 kind === 'component'
                                   ? undefined
-                                  : (drop, id) => {
-                                      const collection = collections.find(
-                                        (item) => item.id === id,
-                                      );
-
-                                      if (collection) {
-                                        void placeCollection(collection, drop);
-                                      }
-                                    }
+                                  : (collection) =>
+                                      void placeCollection(collection)
                               }
-                              onChange={(node) => controls.onChange(node)}
-                              onSelect={disabled ? () => undefined : select}
-                              onFollow={(pageId) =>
-                                void tabs.navigate(
-                                  router.buildLocation({
-                                    to: '/projects/$projectId/apps/$partId/pages/$pageId',
-                                    params: {
-                                      projectId: initialPage.applicationId,
-                                      partId: initialPage.partId,
-                                      pageId,
-                                    },
-                                    // The link opens in this pane, so a split stays.
-                                    search: (previous) => ({
-                                      ...splitSearch.parse(previous),
-                                      view: 'preview',
-                                    }),
-                                  }).href,
-                                )
-                              }
+                              disabled={disabled}
+                              full={document.nodes.length >= maximumPageNodes}
+                              preview={previewView}
+                              tool={tool}
+                              onTool={setTool}
+                              onPreview={onPreview}
+                              onInspector={toggleInspector}
                             />
-                          </EditorViews>
-                          <EditorToolbar
-                            onImage={placeImage}
-                            onIcon={placeIcon}
-                            onComponent={placeComponent}
-                            onCollection={
-                              kind === 'component'
-                                ? undefined
-                                : (collection) =>
-                                    void placeCollection(collection)
-                            }
-                            disabled={disabled}
-                            full={document.nodes.length >= maximumPageNodes}
-                            preview={previewView}
-                            tool={tool}
-                            onTool={setTool}
-                            onPreview={onPreview}
-                            onInspector={toggleInspector}
-                          />
-                          {!preview && !inspectorOpen && (
-                            <InspectorWidget
-                              {...controls}
-                              selectionCount={selection.length}
-                              combinable={canCombine(document, selection)}
-                              onAction={action}
-                              open={visibleInspector === 'floating'}
-                              onOpenChange={onQuickInspector}
-                              onExpand={toggleInspector}
-                            />
-                          )}
-                        </CanvasBoundary>
-                      </VariableQueryWorkbench>
-                    </PageSourceContext>
-                    <div
-                      aria-hidden={!inspectorOpen || preview}
-                      inert={!inspectorOpen || preview}
-                      className={cn(
-                        'relative min-h-0 overflow-hidden transition-opacity duration-150 motion-reduce:transition-none',
-                        (!inspectorOpen || preview) &&
-                          'opacity-0 pane-narrow:hidden',
-                      )}
-                    >
-                      {tabbed ? (
-                        <Tabs
-                          // Each opened query starts on its own tab.
-                          key={`${dockedVariable}:${showProps ? 'props' : 'query'}`}
-                          defaultValue={showProps ? 'inspector' : 'query'}
-                          className='flex h-full min-h-0 flex-col gap-0 bg-card'
-                        >
-                          <TabsList className='m-2 shrink-0 self-start'>
-                            <TabsTrigger value='query'>Query</TabsTrigger>
-                            <TabsTrigger value='inspector'>
-                              Inspector
-                            </TabsTrigger>
-                          </TabsList>
-                          <TabsContent value='query' className='min-h-0 flex-1'>
-                            <QueryWorkbenchSection tabbed>
-                              <VariableQueryView />
-                            </QueryWorkbenchSection>
-                          </TabsContent>
-                          <TabsContent
-                            value='inspector'
-                            className='min-h-0 flex-1'
+                            {!preview && !inspectorOpen && (
+                              <InspectorWidget
+                                {...controls}
+                                selectionCount={selection.length}
+                                combinable={canCombine(document, selection)}
+                                onAction={action}
+                                open={visibleInspector === 'floating'}
+                                onOpenChange={onQuickInspector}
+                                onExpand={toggleInspector}
+                              />
+                            )}
+                          </CanvasBoundary>
+                        </VariableQueryWorkbench>
+                      </PageSourceContext>
+                      <div
+                        aria-hidden={!inspectorOpen || preview}
+                        inert={!inspectorOpen || preview}
+                        className={cn(
+                          'relative min-h-0 overflow-hidden transition-opacity duration-150 motion-reduce:transition-none',
+                          (!inspectorOpen || preview) &&
+                            'opacity-0 pane-narrow:hidden',
+                        )}
+                      >
+                        {tabbed ? (
+                          <Tabs
+                            // Each opened query starts on its own tab.
+                            key={`${dockedVariable}:${showProps ? 'props' : 'query'}`}
+                            defaultValue={showProps ? 'inspector' : 'query'}
+                            className='flex h-full min-h-0 flex-col gap-0 bg-card'
                           >
-                            {inspectorColumn}
-                          </TabsContent>
-                        </Tabs>
-                      ) : (
-                        inspectorColumn
-                      )}
-                    </div>
-                  </SidebarProvider>
+                            <TabsList className='m-2 shrink-0 self-start'>
+                              <TabsTrigger value='query'>Query</TabsTrigger>
+                              <TabsTrigger value='inspector'>
+                                Inspector
+                              </TabsTrigger>
+                            </TabsList>
+                            <TabsContent
+                              value='query'
+                              className='min-h-0 flex-1'
+                            >
+                              <QueryWorkbenchSection tabbed>
+                                <VariableQueryView />
+                              </QueryWorkbenchSection>
+                            </TabsContent>
+                            <TabsContent
+                              value='inspector'
+                              className='min-h-0 flex-1'
+                            >
+                              {inspectorColumn}
+                            </TabsContent>
+                          </Tabs>
+                        ) : (
+                          inspectorColumn
+                        )}
+                      </div>
+                    </SidebarProvider>
+                  </HoverDesignContext>
                 </TokenViewContext>
               </CopyDesignContext>
             </ComponentDesignContext>

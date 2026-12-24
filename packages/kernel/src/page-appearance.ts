@@ -49,6 +49,23 @@ export const positionedPageAppearance = z
   .strict();
 
 const themeColor = z.union([pageColor, tokenRef]);
+/** A text color, or the color of the element around it. */
+const textColor = z.union([themeColor, z.literal('inherit')]);
+
+/**
+ * What an element changes while the pointer or the keyboard is on it. Only
+ * looks that leave everything where it is, so a page never moves under the
+ * pointer.
+ */
+export const pageHover = z
+  .object({
+    fill: themeColor.optional(),
+    color: textColor.optional(),
+    borderColor: themeColor.optional(),
+    borderWidth: z.number().min(0).max(100).optional(),
+    opacity: z.number().min(0).max(1).optional(),
+  })
+  .strict();
 
 /**
  * Appearance from version 5: colors and the radius can refer to theme
@@ -58,12 +75,15 @@ const themeColor = z.union([pageColor, tokenRef]);
 export const pageAppearance = positionedPageAppearance
   .extend({
     fill: themeColor.optional(),
-    color: themeColor.optional(),
+    color: textColor.optional(),
     borderColor: themeColor.optional(),
     radius: z.union([pageRadius, tokenRef]).optional(),
     letterSpacing: pageLetterSpacing.optional(),
     textStyle: tokenRef.optional(),
+    /** What changes on hover, replaced as a whole by a size class or state. */
+    hover: pageHover.optional(),
   })
   .strict();
 
+export type PageHover = z.infer<typeof pageHover>;
 export type PageAppearance = z.infer<typeof pageAppearance>;

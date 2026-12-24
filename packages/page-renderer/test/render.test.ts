@@ -7,7 +7,13 @@ import {
   positionedPageDocument,
 } from '@texivora/kernel';
 import { describe, expect, it } from 'vite-plus/test';
-import { contentHeight, nodeStyle, renderPage, sectionId } from '../src/index';
+import {
+  contentHeight,
+  hoverPaint,
+  nodeStyle,
+  renderPage,
+  sectionId,
+} from '../src/index';
 
 const rectangle = {
   type: 'rectangle' as const,
@@ -220,6 +226,101 @@ describe('page renderer', () => {
     expect(renderPage(document).html).toContain(
       '<p class="text">Read <a class="link" href="https://example.com/?a=1&amp;b=&quot;2&quot;">&lt;this&gt;</a> &amp; that</p>',
     );
+  });
+
+  it('changes an element on hover, with the card that opens something', () => {
+    const document = createPageDocument();
+    document.nodes.push(
+      {
+        id: 'card',
+        parentId: 'root',
+        type: 'rectangle',
+        text: '',
+        layout: emptyLayout,
+        width: { mode: 'hug' },
+        height: { mode: 'hug' },
+        action: { type: 'openUrl', url: 'https://example.com' },
+        appearance: {
+          borderWidth: 1,
+          hover: { borderColor: '#ff0000', borderWidth: 2 },
+        },
+        overrides: { compact: { appearance: { hover: {} } } },
+      },
+      {
+        id: 'title',
+        parentId: 'card',
+        type: 'text',
+        variant: 'heading',
+        text: 'Title',
+        width: { mode: 'hug' },
+        height: { mode: 'hug' },
+        appearance: { hover: { color: { token: 'tok_color_primary' } } },
+      },
+    );
+
+    const { css } = renderPage(document);
+
+    // The title changes with its card, which takes the pointer for it.
+    expect(css).toContain(
+      '@media (hover:hover){.e1:hover .e2{color:var(--tx-color-tok_color_primary)}',
+    );
+    expect(css).toContain(
+      '.e1:has(:focus-visible) .e2{color:var(--tx-color-tok_color_primary)}',
+    );
+    // Its border is drawn over it, and phones have none.
+    expect(css).toContain(
+      '@media (min-width:1024px){.e1:hover{border-color:transparent;outline:2px solid #ff0000;outline-offset:-2px}}',
+    );
+    expect(css).toContain('@media (max-width:599.98px){.e1:hover{}}');
+  });
+
+  it('gives a text its card’s color while the card is hovered', () => {
+    const document = createPageDocument();
+    document.nodes.push(
+      {
+        id: 'card',
+        parentId: 'root',
+        type: 'rectangle',
+        text: '',
+        layout: emptyLayout,
+        width: { mode: 'hug' },
+        height: { mode: 'hug' },
+        appearance: { hover: { color: '#ff0000' } },
+      },
+      {
+        id: 'title',
+        parentId: 'card',
+        type: 'text',
+        variant: 'heading',
+        text: 'Title',
+        width: { mode: 'hug' },
+        height: { mode: 'hug' },
+        appearance: { color: '#0000ff', hover: { color: 'inherit' } },
+      },
+    );
+
+    const { css } = renderPage(document);
+
+    // The card opens nothing, but its title still follows it.
+    expect(css).toContain('.e1:hover{color:#ff0000}');
+    expect(css).toContain('.e1:hover .e2{color:inherit}');
+    expect(css).toContain('.e1:has(:focus-visible) .e2{color:inherit}');
+  });
+
+  it('takes the border off a combined shape on hover', () => {
+    expect(
+      hoverPaint({
+        id: 'shape',
+        parentId: 'root',
+        type: 'rectangle',
+        operation: 'union',
+        text: '',
+        layout: emptyLayout,
+        width: { mode: 'fixed', value: 10 },
+        height: { mode: 'fixed', value: 10 },
+        appearance: { borderWidth: 4, hover: { borderWidth: 0 } },
+      }),
+    ).toMatchObject({ strokeWidth: 0 });
   });
 
   it('positions free children absolutely and stacks flow children', () => {

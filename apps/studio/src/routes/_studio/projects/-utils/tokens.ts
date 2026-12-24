@@ -86,13 +86,19 @@ export function changeTypography(
 export function detachTokens(node: PageNode, tokens: string[]): PageNode {
   const missing = (value: unknown) =>
     isTokenRef(value) && tokens.includes(value.token);
-  const appearance = Object.fromEntries(
-    Object.entries(node.appearance ?? {}).filter(
-      ([key, value]) =>
-        !(appearanceTokens as readonly string[]).includes(key) ||
-        !missing(value),
-    ),
-  ) as PageAppearance;
+  const kept = <Look extends object>(look: Look) =>
+    Object.fromEntries(
+      Object.entries(look).filter(
+        ([key, value]) =>
+          !(appearanceTokens as readonly string[]).includes(key) ||
+          !missing(value),
+      ),
+    ) as Look;
+  const { hover, ...look } = node.appearance ?? {};
+  const appearance: PageAppearance = {
+    ...kept(look),
+    ...(hover && { hover: kept(hover) }),
+  };
 
   if (node.type !== 'rectangle') {
     return { ...node, appearance };

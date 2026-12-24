@@ -21,18 +21,31 @@ import {
   childrenStyle,
   fillWindowChildrenStyle,
   fillWindowStyle,
+  type HoverScope,
+  hasHover,
+  hoveredNode,
+  hoverPaint,
+  hoverScope,
+  inheritsOnHover,
   nodeStyle,
   shapePaint,
   shapePath,
 } from '@texivora/page-renderer';
 import { cn } from '@texivora/ui/lib/utils';
 import { Database, Pin } from 'lucide-react';
-import { type CSSProperties, type MouseEvent, use, useMemo } from 'react';
+import {
+  type CSSProperties,
+  type MouseEvent,
+  use,
+  useId,
+  useMemo,
+} from 'react';
 import { useComponents } from '../../../-hooks/components';
 import type { CanvasTool } from '../../../-utils/layers';
 import { clickTarget } from '../../../-utils/shapes';
 import { CopyDesignContext } from '../components/copy-design';
 import { useComponentDesign } from '../components/design';
+import { showsHover, useHoverDesign } from '../hover-design';
 import { ActionLink } from './action-link';
 import { useExpandedPage } from './copies';
 import {
@@ -49,6 +62,8 @@ import {
 import { useElementDrag } from './drag';
 import type { CanvasDraft } from './gestures';
 import { ResizeHandles } from './handles';
+import { HoverBorder } from './hover-border';
+import { HoverRules } from './hover-rules';
 import { CanvasIcon } from './icon';
 import { CanvasImage } from './image';
 import { LinkedWords } from './linked-words';
@@ -87,6 +102,8 @@ type CanvasElementProps = {
    * and left out of the elements the canvas measures and drops onto.
    */
   copy?: boolean;
+  /** What the elements around it decide about its hover design in Preview. */
+  around?: HoverScope<string>;
 };
 
 export function CanvasElement(props: CanvasElementProps) {
@@ -235,7 +252,11 @@ function CanvasShape({
     () => (combined && !part ? shapePath(model, node.id, theme) : ''),
     [combined, part, model, node.id, theme],
   );
-  const paint = shapePaint(node);
+  const { hovered } = useHoverDesign();
+  // A hover design is being edited, so this is drawn as the pointer on that
+  // element would show it.
+  const hovering = !preview && showsHover(model, node.id, hovered);
+  const paint = hovering ? hoverPaint(node) : shapePaint(node);
   const selected =
     !preview &&
     (props.selectedIds.includes(node.id) ||
@@ -274,12 +295,31 @@ function CanvasShape({
     node.type === 'text' && shown.type === 'image' && !named
       ? shown
       : undefined;
+  const base = pictured ?? stated;
+  const hoverId = useId();
+  const hoverable = following && hasHover(base);
+  const { trigger, inside: hoverInside } = hoverScope(
+    {
+      id: hoverId,
+      opens: following && shown.action !== undefined,
+      hovers: hoverable,
+      inherits: inheritsOnHover(base),
+    },
+    props.around,
+  );
   const style: CSSProperties = {
-    ...nodeStyle(model, pictured ?? stated, {
+    ...nodeStyle(model, hovering ? hoveredNode(base) : base, {
       box,
       theme,
       window: previewed ? `${previewed.height}px` : null,
     }),
+    // Drawn over it instead, so its contents stay where they are.
+    ...(hovering &&
+      base.appearance?.hover?.borderWidth !== undefined && {
+        borderWidth: base.appearance.borderWidth,
+        borderStyle: base.appearance.borderWidth ? 'solid' : undefined,
+        borderColor: 'transparent',
+      }),
     ...(fills &&
       fillWindowStyle(model, stated, { height: `${fills.height}px`, theme })),
     ...(part && { background: 'transparent', border: 'none', opacity: 1 }),
@@ -348,6 +388,7 @@ function CanvasShape({
       ref={copy ? undefined : sourceRef}
       data-element-id={copy ? undefined : node.id}
       data-prop-target={node.id}
+      data-hover-id={following ? hoverId : undefined}
       data-row-copy={copy ? '' : undefined}
       inert={copy && props.interactive === false}
       data-hidden-part={hiddenPart ? '' : undefined}
@@ -412,9 +453,13 @@ function CanvasShape({
         over && 'ring-2 ring-primary',
         // Elements without an action let clicks reach an ancestor's action.
         following &&
-          (shown.action ? 'pointer-events-auto' : 'pointer-events-none'),
+          (shown.action || (hoverable && props.around?.linked === undefined)
+            ? 'pointer-events-auto'
+            : 'pointer-events-none'),
       )}
     >
+      {hoverable && <HoverRules id={hoverId} node={base} trigger={trigger} />}
+      {hovering && !combined && <HoverBorder node={base} />}
       {dynamic && !hiddenPart && (
         <span
           className='pointer-events-none absolute top-0 left-0 z-10 flex -translate-y-full items-center gap-1 rounded-t bg-primary px-1.5 py-0.5 text-xs leading-tight whitespace-nowrap text-primary-foreground'
@@ -506,6 +551,7 @@ function CanvasShape({
                         {...props}
                         {...inside}
                         {...(row > 0 && { copy: true })}
+                        around={hoverInside}
                         node={child}
                       />
                     ))}
@@ -516,6 +562,7 @@ function CanvasShape({
                     key={child.id}
                     {...props}
                     {...inside}
+                    around={hoverInside}
                     node={child}
                   />
                 ))}

@@ -57,11 +57,13 @@ const wholeDefaults: Partial<Record<(typeof wholeFields)[number], unknown>> = {
  */
 export const clearedAppearance: Partial<Record<AppearanceKey, unknown>> = {
   fill: 'transparent',
+  color: 'inherit',
   borderColor: 'transparent',
   borderWidth: 0,
   radius: 0,
   opacity: 1,
   letterSpacing: 0,
+  hover: {},
 };
 
 /** What a combined shape is painted with while its colors are unset. */

@@ -347,7 +347,7 @@ function tokenRefs(document: PageDocument) {
     for (const appearance of [
       node.appearance,
       ...overrides.map((override) => override?.appearance),
-    ]) {
+    ].flatMap((item) => [item, item?.hover])) {
       for (const [field, value] of Object.entries(appearance ?? {})) {
         add(appearanceTokenKinds[field as keyof PageAppearance], value);
       }

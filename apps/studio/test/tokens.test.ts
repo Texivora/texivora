@@ -41,6 +41,10 @@ describe('inspector tokens', () => {
       appearance: {
         fill: { token: 'tok_color_primary' },
         color: { token: 'tok_color_gone' },
+        hover: {
+          fill: { token: 'tok_color_gone' },
+          color: { token: 'tok_color_primary' },
+        },
       },
       layout: {
         ...root.layout,
@@ -62,7 +66,10 @@ describe('inspector tokens', () => {
     });
     expect(
       detachTokens(node, missingNodeTokens(document, node, theme)).appearance,
-    ).not.toHaveProperty('color');
+    ).toEqual({
+      fill: { token: 'tok_color_primary' },
+      hover: { color: { token: 'tok_color_primary' } },
+    });
   });
 
   it('tells tokens gone from both themes from ones only the draft changes', () => {

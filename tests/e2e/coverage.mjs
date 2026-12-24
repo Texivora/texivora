@@ -37,6 +37,12 @@ export const coverage = {
     'apps/studio/src/routes/_studio/projects/-utils/icons.ts',
     'apps/studio/src/routes/_studio/projects/-utils/icon-names.ts',
   ],
+  'hover-designs.spec.ts': [
+    'apps/studio/src/routes/_studio/projects/-components/editor/canvas/hover-border.tsx',
+    'apps/studio/src/routes/_studio/projects/-components/editor/canvas/hover-rules.tsx',
+    'apps/studio/src/routes/_studio/projects/-components/editor/hover-design.ts',
+    'packages/page-renderer/src/hover.ts',
+  ],
   'text-links.spec.ts': [
     'apps/studio/src/routes/_studio/projects/-components/editor/canvas/link-selection.tsx',
     'apps/studio/src/routes/_studio/projects/-components/editor/canvas/link-token.tsx',
