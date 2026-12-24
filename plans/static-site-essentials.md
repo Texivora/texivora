@@ -120,8 +120,8 @@ A DNS record that points to us is not proof. People stop using a site and leave 
 Domains expire and are sold, so a live domain is checked again about once a day.
 
 - **A lookup that fails is not a missing record.** Only an answer without the code counts, so an outage of a resolver takes no site down.
-- **A missing code** marks the domain as failing and warns the owner. After a grace period of a few days it stops being served, and its hostname and certificate are removed.
-- **A new owner** proves the domain with their own code. It moves to their project once the old code is gone from DNS, without waiting for the grace period.
+- **A missing code** marks the domain as failing and warns the owner. It is still served for a grace period of a few days, so an owner who removed the code by mistake has time to put it back. After that it stops being served, and its hostname and certificate are removed. The grace period ends at once when another project proves the domain.
+- **A new owner** proves the domain with their own code. It moves to their project once the old code is gone from DNS. Moving happens in this order, so the previous owner's site is never shown on the domain once someone else has proven it: one database write takes the domain from the old project, which stops serving it, and gives it to the new one as `connecting`; the old hostname is then removed from Cloudflare; and only after that is a new one asked for and served. Until it is live, the domain shows no site.
 - **Removing** a domain, or deleting its app, project or workspace, removes its hostname and certificate too. Unpublishing only stops serving it.
 
 ### Parts
@@ -146,7 +146,7 @@ Domains expire and are sold, so a live domain is checked again about once a day.
 3. **Studio:** the Domains part of the Publish dialog.
 4. **Production,** by an operator: turn on custom hostnames for the sites zone with an originless fallback record, route `*/*` to the sites Worker, and store an API token that is limited to that zone as a Studio secret. Without it, Studio says custom domains are unavailable.
 
-Tests cover: refused names and suffixes; another project's code; two projects proving at once; a failed lookup compared with a missing code; the grace period; a domain changing hands; someone without permission; and that an unproven or removed domain is never served.
+Tests cover: refused names and suffixes; another project's code; two projects proving at once; a failed lookup compared with a missing code; the grace period; a domain changing hands during the grace period, which stops the old site before the new one is live; someone without permission; and that an unproven or removed domain is never served.
 
 ## Themes through an agent (MCP)
 
