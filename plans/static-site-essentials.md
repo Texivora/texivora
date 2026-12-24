@@ -32,7 +32,7 @@ Each step is one or more stacked pull requests, each with tests, docs and a chan
 5. **Theme import** from a file and from a website address.
 6. **Icon packs**, the first installable plugins.
 7. **Links inside text and hover designs.** Done.
-8. **Custom domains.**
+8. **Custom domains,** [below](#custom-domains).
 9. **Themes through an agent (MCP).**
 
 Step 3's page for each item uses step 2's fields. Steps 4 to 7 do not depend on each other. Step 9 uses step 5's import and validation. Building a static site does not need it, so it can move up without changing the rest.
@@ -96,6 +96,58 @@ Icons bring back the plugin system, with the simplest useful kind of plugin: one
 
 Packs come from a catalog bundled with Texivora at first. Publishing plugins by other people, and plugins that run code, come later.
 
+## Custom domains
+
+An owner connects a domain they own to a published site, such as `www.example.com`. The domain has to be valid, proven and connected, in that order, before anything is served on it.
+
+A DNS record that points to us is not proof. People stop using a site and leave the record behind, and a stranger could then add that domain to their own project and take it over.
+
+### Checks
+
+1. **Valid.** Checked in the form and again on the server.
+   - A public domain name. IP addresses, wildcards, ports, paths, local names and our own domains are refused.
+   - Not a public suffix, such as `co.uk` or `github.io`, which nobody can own. `tldts` knows the list, including suffixes that services run.
+   - Stored in lower case and in its ASCII form, so one domain cannot be added under two spellings.
+2. **Proven.** The owner adds a TXT record at `_texivora.<registered domain>` with a random code, for example `texivora-verify=<code>`.
+   - The code belongs to one site's claim on one domain, so it proves nothing for another project.
+   - The server looks the record up itself, over HTTPS, with two public resolvers that both have to find it. The browser never reports a result.
+   - Until then nothing is served and Cloudflare is not asked for anything.
+   - Entering a domain reserves nothing. Several projects can have an unproven claim, and the first to prove it gets the domain.
+3. **Connected.** The server registers the proven domain as a Cloudflare custom hostname on the sites zone. The owner points a CNAME at us, and Cloudflare issues and renews the certificate. The domain is live once Cloudflare reports both the hostname and its certificate as active.
+
+### Keeping it true
+
+Domains expire and are sold, so a live domain is checked again about once a day.
+
+- **A lookup that fails is not a missing record.** Only an answer without the code counts, so an outage of a resolver takes no site down.
+- **A missing code** marks the domain as failing and warns the owner. After a grace period of a few days it stops being served, and its hostname and certificate are removed.
+- **A new owner** proves the domain with their own code. It moves to their project once the old code is gone from DNS, without waiting for the grace period.
+- **Removing** a domain, or deleting its app, project or workspace, removes its hostname and certificate too. Unpublishing only stops serving it.
+
+### Parts
+
+- **`site_domains` table:** the domain, its site, code, status (`unproven`, `connecting`, `live`, `failing`), Cloudflare hostname ID, and when it was last checked and is next due. A unique index over proven rows lets one project hold a domain, even when two prove it at the same moment.
+- **Backend service:** add, check, list and remove. Only someone who can manage the project may add, check or remove. Changes are audited, checks are rate limited, and a project can have a limited number of domains.
+- **Two adapters,** one for DNS lookups and one for Cloudflare's API, each with a stand-in for tests and local development.
+- **The scheduled job** that Studio already runs every minute takes the few domains that are due: often while one is being set up, daily once it is live. Removing a hostname is retried from there too, so none is left behind when Cloudflare cannot be reached.
+- **The sites Worker** looks for a live domain when the host is not one of ours, and serves its site. Unknown hosts still get Site not found. Version addresses stay on our own domain.
+- **Studio:** a **Domains** part of the Publish dialog with the records to add, each with a copy button and whether it was found, and what is still missing in plain words. The TXT record has to stay, and Studio says so.
+
+### Limits
+
+- `example.com` without `www` needs a DNS provider that flattens CNAME records or has ALIAS records. Cloudflare's own answer to this is for Enterprise plans. Studio suggests `www` and explains why.
+- Cloudflare includes a number of hostnames and charges $0.10 for each further one. Check the current plan before launch.
+- A domain whose DNS is already on Cloudflare behaves differently from others. Cloudflare recommends the `*/*` Worker route for it. Try one such domain before calling this done.
+
+### Delivery
+
+1. **Claim and prove:** the table, validation, DNS lookups, the service and its rules.
+2. **Connect and serve:** the Cloudflare adapter, the scheduled checks and the sites Worker.
+3. **Studio:** the Domains part of the Publish dialog.
+4. **Production,** by an operator: turn on custom hostnames for the sites zone with an originless fallback record, route `*/*` to the sites Worker, and store an API token that is limited to that zone as a Studio secret. Without it, Studio says custom domains are unavailable.
+
+Tests cover: refused names and suffixes; another project's code; two projects proving at once; a failed lookup compared with a missing code; the grace period; a domain changing hands; someone without permission; and that an unproven or removed domain is never served.
+
 ## Themes through an agent (MCP)
 
 The long-term direction is a builder that someone's own agent can control fully, from outside or from a chat inside Studio, with their own model key. That is a later project. This step is the first part: an MCP server for themes only.
@@ -115,9 +167,9 @@ Pages, components and collections can be added to the same server later.
 - The sticky column stays in view on a desktop and flows on a phone.
 - A theme imports from each kind of file and from a website address, and only a save changes the project.
 - An installed pack's icon shows on the published page, and still does after the pack is upgraded.
-- A site is served on a custom domain.
+- A site is served on a custom domain that its owner proved, and stops being served there once the proof is gone.
 - Someone without access to the project is refused every import, installation and agent tool.
 
 ## Status
 
-Steps 1 and 2 are done. PR #183 contains the component-first workflow, field mapping and scrolling frames. The editor has a canvas action bar panel for props, canvas-only row collapsing and container scrolling, and Preview fills the window as the published page does, with enough rows to fill a tall frame. Step 3 is done: a page can be published once for each item of a collection, and lists link to those pages. Each app has a Not found and an Error page, and lists of copies set how many share a line, how many lines show and what happens to the rest. Pages that read search parameters or the time load on each request. Erasing a removed field's values first lists the releases that use it. Step 4 is done: an element in a stack can stay in view. Step 5 is done: a theme can be exported, and imported from each kind of file or from a website address. Step 6 is in progress: the plugin SDK describes icon packs, a project can install and remove Lucide and Simple Icons, and their icons can be searched, placed on pages and published. A pack that pages or components use cannot be removed. Upgrades are what is left of it, and wait until a pack has a newer version. Step 7 is done: words of a text can be links, and an element can change on hover. Custom domains, step 8, are next.
+Steps 1 and 2 are done. PR #183 contains the component-first workflow, field mapping and scrolling frames. The editor has a canvas action bar panel for props, canvas-only row collapsing and container scrolling, and Preview fills the window as the published page does, with enough rows to fill a tall frame. Step 3 is done: a page can be published once for each item of a collection, and lists link to those pages. Each app has a Not found and an Error page, and lists of copies set how many share a line, how many lines show and what happens to the rest. Pages that read search parameters or the time load on each request. Erasing a removed field's values first lists the releases that use it. Step 4 is done: an element in a stack can stay in view. Step 5 is done: a theme can be exported, and imported from each kind of file or from a website address. Step 6 is in progress: the plugin SDK describes icon packs, a project can install and remove Lucide and Simple Icons, and their icons can be searched, placed on pages and published. A pack that pages or components use cannot be removed. Upgrades are what is left of it, and wait until a pack has a newer version. Step 7 is done: words of a text can be links, and an element can change on hover. Custom domains, step 8, are designed and next.

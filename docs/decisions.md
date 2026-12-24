@@ -1,5 +1,14 @@
 # Decision register
 
+## 2026-12-23 — A custom domain is proven before it is served
+
+Not built yet. The [custom domains design](../plans/static-site-essentials.md#custom-domains) has the details.
+
+- **DNS that points to us is not proof.** Records outlive the sites they were made for, and a stranger could take over such a domain by adding it to their own project. The owner proves a domain with a TXT record that holds a random code for that one site, before Cloudflare is asked for anything.
+- **The server looks the record up,** with two resolvers that have to agree. An unproven claim reserves nothing, and only one site can hold a proven domain.
+- **Proof has to last.** A live domain is checked daily. A lookup that fails changes nothing; a code that is gone ends in the domain no longer being served.
+- **Cloudflare custom hostnames** on the sites zone connect domains and issue their certificates, so the sites Worker keeps serving every site.
+
 ## 2026-12-23 — Hover is part of an element's appearance
 
 Choose **Hover** beside **Appearance** in the inspector to change an element's fill, text color, opacity and border while the pointer is on it (page document version 24, renderer version 19).
