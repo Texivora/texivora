@@ -1,7 +1,7 @@
 import { createServerFn } from '@tanstack/react-start';
-import { getRequest } from '@tanstack/react-start/server';
 import { getOperations, getSitesUrl } from './backend';
 import { getJobInput } from './input';
+import { sampleProgressResponse } from './sample-progress';
 
 export const controlSampleJob = createServerFn({ method: 'POST' })
   .validator(getJobInput('control'))
@@ -14,29 +14,7 @@ export const listNotifications = createServerFn({ method: 'GET' }).handler(() =>
 );
 
 export const streamSampleProgress = createServerFn({ method: 'GET' }).handler(
-  async function* () {
-    const operations = getOperations();
-    const signal = getRequest().signal;
-    let previous = '';
-
-    for (let tick = 0; tick < 120 && !signal.aborted; tick++) {
-      const rows = await operations.jobs.list();
-      const serialized = JSON.stringify(rows);
-
-      if (serialized !== previous) {
-        previous = serialized;
-        yield rows;
-      }
-
-      if (
-        !rows.some((job) => job.status === 'queued' || job.status === 'running')
-      ) {
-        return;
-      }
-
-      await new Promise((resolve) => setTimeout(resolve, 250));
-    }
-  },
+  () => sampleProgressResponse(),
 );
 
 import {

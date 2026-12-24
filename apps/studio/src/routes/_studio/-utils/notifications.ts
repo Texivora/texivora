@@ -10,6 +10,7 @@ import {
   listNotifications,
   streamSampleProgress,
 } from '../../../server/functions';
+import { readJsonLines } from './json-lines';
 
 export function notificationsQueryOptions(userId: string) {
   return queryOptions({
@@ -19,7 +20,9 @@ export function notificationsQueryOptions(userId: string) {
   });
 }
 
-const empty: Awaited<ReturnType<typeof listNotifications>> = [];
+type Notifications = Awaited<ReturnType<typeof listNotifications>>;
+
+const empty: Notifications = [];
 
 /** Streams observe the active collection; the server owns work and history. */
 export function useNotifications() {
@@ -71,7 +74,7 @@ export function useNotifications() {
             signal: controller.signal,
           });
 
-          for await (const snapshot of progress) {
+          for await (const snapshot of readJsonLines<Notifications>(progress)) {
             if (controller.signal.aborted) {
               return;
             }

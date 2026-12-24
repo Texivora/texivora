@@ -246,6 +246,12 @@ test('AI sample submission closes immediately and its notification survives navi
   page,
 }) => {
   test.setTimeout(240000);
+  const streamErrors: string[] = [];
+  page.on('console', (message) => {
+    if (message.type() === 'error' && message.text().includes('Stream')) {
+      streamErrors.push(message.text());
+    }
+  });
   await createAccount(
     page,
     `notifications-${crypto.randomUUID()}@example.test`,
@@ -275,6 +281,9 @@ test('AI sample submission closes immediately and its notification survives navi
     name: 'Add sample items',
     exact: true,
   });
+  const progress = page.waitForResponse((response) =>
+    (response.headers()['content-type'] ?? '').includes('ndjson'),
+  );
   await dialog.getByRole('button', { name: 'Add items', exact: true }).click();
   await expect(dialog).toHaveCount(0);
   await expect(
@@ -282,6 +291,7 @@ test('AI sample submission closes immediately and its notification survives navi
       .locator('[data-sonner-toast]')
       .filter({ hasText: 'Adding sample data' }),
   ).toBeVisible();
+  await progress;
   await page.getByRole('link', { name: 'All projects', exact: true }).click();
   await page
     .getByRole('button', { name: /^Notifications(?:, \d+ running)?$/ })
@@ -292,6 +302,8 @@ test('AI sample submission closes immediately and its notification survives navi
   });
   await expect(notifications).toContainText('Notifications project');
   await expect(notifications).toContainText('0 added');
+  // Leaving the collection ends its progress stream without an error.
+  expect(streamErrors).toEqual([]);
   await expect(notifications).not.toContainText(/OpenRouter|provider/i);
   await browserQuotaPause();
   await expect(
