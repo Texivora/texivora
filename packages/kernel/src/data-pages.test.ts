@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
+import { adaptDocument } from './adapt';
 import { type Component, expandCopies } from './components';
 import {
   dataPage,
@@ -7,12 +8,15 @@ import {
   type PageData,
 } from './data-pages';
 import {
+  type ComponentFill,
   createPageDocument,
   currentPageDocument,
   emptyLayout,
   type PageDocument,
   type PageNode,
 } from './pages';
+
+type ListFill = NonNullable<ComponentFill['list']>;
 
 const posts = '00000000-0000-4000-8000-000000000001';
 const site = '00000000-0000-4000-8000-000000000002';
@@ -68,7 +72,7 @@ const card: Component = {
   },
 };
 
-function cards(list = true) {
+function cards(list: false | Partial<ListFill> = {}) {
   return expandCopies(
     page(
       {
@@ -80,7 +84,7 @@ function cards(list = true) {
         fill: {
           variable: posts,
           props: { title: { column: 'title' }, new: { column: 'new' } },
-          ...(list && { list: { direction: 'vertical', gap: 8 } }),
+          ...(list && { list: { direction: 'vertical', gap: 8, ...list } }),
         },
       },
       text('after', 'root', 'After'),
@@ -129,6 +133,30 @@ describe('pages drawn with data', () => {
       drawn.document.nodes.length,
     );
     expect(currentPageDocument.safeParse(drawn.document).success).toBe(true);
+  });
+
+  it('shows no more rows than the list has room for', () => {
+    const drawn = dataPage(
+      cards({ direction: 'horizontal', columns: 2, limit: 2 }),
+      rows(['One', false], ['Two', false], ['Three', false]),
+    );
+
+    expect(words(drawn.document)).toEqual(['One', 'Up', 'Two', 'Up', 'After']);
+    expect(
+      drawn.document.nodes.find((node) => node.id === 'cards'),
+    ).toMatchObject({ layout: { direction: 'horizontal', columns: 2 } });
+  });
+
+  it('keeps a list that scrolls sideways on its line on phones', () => {
+    const drawn = dataPage(
+      cards({ direction: 'horizontal', wrap: false, scroll: true }),
+      rows(['One', false], ['Two', false]),
+    );
+    const phone = adaptDocument(drawn.document, 'compact', 'expanded');
+
+    expect(phone.nodes.find((node) => node.id === 'cards')).toMatchObject({
+      layout: { direction: 'horizontal', scroll: true },
+    });
   });
 
   it('repeats a list’s contents for each row, with several values in one text', () => {

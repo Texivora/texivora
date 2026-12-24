@@ -1,5 +1,13 @@
 # Decision register
 
+## 2026-12-23 — Published pages scroll only when their content needs it
+
+A published page is as tall as the window and grows only for content that reaches further. The canvas frame's height used to count as content, so nearly every page scrolled, because a desktop frame is 1024 pixels tall and most windows are not. The frame is a place to design in; what sits below it still counts.
+
+## 2026-12-23 — A list says how its copies share the space
+
+**Connect data** sets the direction, whether copies wrap, how many go in each row or column, how many rows or columns show, how many are in view when they do not wrap, and whether what does not fit shows, hides or scrolls (page document version 20). Rows times copies per row is stored as one limit on the list rather than in the query, so two lists can share a variable and show different amounts. A list set to scroll sideways keeps its line on phones; others stack. A Worker from before version 20 cannot read documents saved after it.
+
 ## 2026-12-23 — Date fields can fill themselves in
 
 A date field's settings say whether it is filled in by hand, when an item is created or when it is first published. **Published on** in the Posts starting point uses the last. The date is an ordinary value: it shows in the form, can be changed, and is not touched again once it is there, so publishing an edit keeps the first date. On a published item an empty date is one someone cleared, so it stays empty; an item taken off the site fills it in when it is published again. The browser sends the day where the person is, because the server's UTC day is already tomorrow on an American evening. Samples keep their made-up dates, and collections made before this keep their dates by hand until someone changes the field. A Worker from before this change cannot read a collection with the setting, so once one is saved, the release that added it is the oldest supported rollback target.

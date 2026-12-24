@@ -1,4 +1,4 @@
-import { createPageDocument } from '@texivora/kernel';
+import { createPageDocument, emptyLayout } from '@texivora/kernel';
 import { expect, it } from 'vite-plus/test';
 import { renderSite } from '../src/index';
 
@@ -70,8 +70,63 @@ it('fills the browser window with the page', () => {
   const root = css.split('\n').find((rule) => rule.startsWith('.e0{'))!;
 
   expect(root).toContain('width:100%');
-  expect(root).toContain('min-height:max(1024px, 100vh)');
+  // Its frame is 1024 pixels tall, but only its content can make it scroll.
+  expect(root).toMatch(/min-height:max\(\d{1,3}px, 100dvh\)/);
   expect(root).not.toMatch(/(^|[;{])height:/);
+});
+
+it('leaves out of the page’s height what scrolls inside an element', () => {
+  const page = createPageDocument();
+  const root = page.nodes[0]!;
+  page.nodes.push(
+    {
+      type: 'rectangle',
+      text: '',
+      width: { mode: 'fill' },
+      id: 'frame',
+      parentId: 'root',
+      height: { mode: 'fixed', value: 200 },
+      layout: { ...emptyLayout, scroll: true },
+    },
+    {
+      ...root,
+      id: 'long',
+      parentId: 'frame',
+      height: { mode: 'fixed', value: 1400 },
+    },
+  );
+  const css = renderSite({
+    name: 'Frame',
+    description: '',
+    pages: [{ id: 'home', name: 'Home', slug: '', document: page }],
+  }).find((file) => file.path === '_site/index.css')!.body;
+
+  expect(css).toContain('min-height:max(200px, 100dvh)');
+});
+
+it('grows a page past the window for what is placed below it', () => {
+  const page = createPageDocument();
+  page.nodes.push({
+    ...page.nodes[0]!,
+    id: 'footer',
+    parentId: 'root',
+    width: { mode: 'fixed', value: 200 },
+    height: { mode: 'fixed', value: 40 },
+    position: {
+      mode: 'absolute',
+      x: 0,
+      y: 1500,
+      horizontal: 'left',
+      vertical: 'top',
+    },
+  });
+  const css = renderSite({
+    name: 'Tall',
+    description: '',
+    pages: [{ id: 'home', name: 'Home', slug: '', document: page }],
+  }).find((file) => file.path === '_site/index.css')!.body;
+
+  expect(css).toContain('min-height:max(1540px, 100dvh)');
 });
 
 it('shows library images from their published paths, with their alt text', () => {

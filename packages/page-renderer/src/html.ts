@@ -390,7 +390,8 @@ export function renderPage(
         Object.assign(
           style,
           fillWindowStyle(view.document, node, {
-            height: '100vh',
+            // Leaves out what a phone's address bar covers.
+            height: '100dvh',
             theme: view.theme,
           }),
         );

@@ -169,6 +169,14 @@ test('a published site shows published items, never samples, and follows them', 
   await titleSource.click();
   await page.getByRole('option', { name: 'Title', exact: true }).click();
   await expect(canvas.getByText('Title 1', { exact: true })).toBeVisible();
+  // How many copies share a row, and how many rows show, is set here too.
+  await connection.getByRole('radio', { name: 'Across', exact: true }).click();
+  await connection.getByLabel('Per row', { exact: true }).fill('2');
+  await expect(canvas.getByText('Title 3', { exact: true })).toBeVisible();
+  await connection.getByLabel('Rows', { exact: true }).fill('1');
+  await expect(canvas.getByText('Title 2', { exact: true })).toBeVisible();
+  await expect(canvas.getByText('Title 3', { exact: true })).toHaveCount(0);
+  await connection.getByLabel('Rows', { exact: true }).fill('');
   await connection
     .getByRole('link', { name: 'Filter, sort, or edit query' })
     .click();
@@ -198,6 +206,12 @@ test('a published site shows published items, never samples, and follows them', 
   await site.goto(`http://${slug}.localhost:${new URL(sitesOrigin).port}`);
   await expect(site.locator('.page')).toBeVisible();
   await expect(site.getByText(/Title \d/)).toHaveCount(0);
+  // Little content does not scroll, however tall the canvas frame was.
+  expect(
+    await site.evaluate(
+      () => document.documentElement.scrollHeight <= window.innerHeight,
+    ),
+  ).toBe(true);
 
   // Publishing an item updates the site without publishing it again.
   await page.goto(dataUrl);

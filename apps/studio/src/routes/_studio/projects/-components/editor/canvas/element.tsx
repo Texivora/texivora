@@ -191,7 +191,7 @@ function CanvasShape({
     (state?.kind === 'empty' ||
       (state?.designed &&
         (state.kind === 'loading' || state.kind === 'error')));
-  const rows = useListRows(fallback ? undefined : list, node.id);
+  const rows = useListRows(fallback ? undefined : list, node);
   const copy = props.copy === true;
   const { sourceRef, targetRef, dragging, over, line } = useElementDrag({
     ...props,

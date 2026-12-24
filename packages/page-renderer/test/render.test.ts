@@ -131,8 +131,8 @@ describe('page renderer', () => {
     const { html, css } = renderPage(document);
 
     expect(html).toContain('tabindex="0"');
-    expect(css).toContain('overflow-y:auto');
-    expect(css).toContain('overscroll-behavior-y:contain');
+    expect(css).toContain('overflow:auto');
+    expect(css).toContain('overscroll-behavior:contain');
   });
 
   it('anchors sections once and drops page links without a destination', () => {
