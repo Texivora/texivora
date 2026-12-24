@@ -45,6 +45,36 @@ const errorNames = new Set([
   'ZodError',
 ]);
 
+/** SQLite's result codes for errors, from https://www.sqlite.org/rescode.html. */
+const sqliteCodes = new Set([
+  'SQLITE_ABORT',
+  'SQLITE_AUTH',
+  'SQLITE_BUSY',
+  'SQLITE_CANTOPEN',
+  'SQLITE_CONSTRAINT',
+  'SQLITE_CORRUPT',
+  'SQLITE_EMPTY',
+  'SQLITE_ERROR',
+  'SQLITE_FORMAT',
+  'SQLITE_FULL',
+  'SQLITE_INTERNAL',
+  'SQLITE_INTERRUPT',
+  'SQLITE_IOERR',
+  'SQLITE_LOCKED',
+  'SQLITE_MISMATCH',
+  'SQLITE_MISUSE',
+  'SQLITE_NOLFS',
+  'SQLITE_NOMEM',
+  'SQLITE_NOTADB',
+  'SQLITE_NOTFOUND',
+  'SQLITE_PERM',
+  'SQLITE_PROTOCOL',
+  'SQLITE_RANGE',
+  'SQLITE_READONLY',
+  'SQLITE_SCHEMA',
+  'SQLITE_TOOBIG',
+]);
+
 /** A cause that never ends, or refers to itself, stops here. */
 const maximumErrorKinds = 5;
 
@@ -59,7 +89,11 @@ const sqliteCode =
 function errorKind(error: Error) {
   const code = sqliteCode.exec(error.message)?.[1];
 
-  return code ?? (errorNames.has(error.name) ? error.name : 'unknown');
+  if (code && sqliteCodes.has(code)) {
+    return code;
+  }
+
+  return errorNames.has(error.name) ? error.name : 'unknown';
 }
 
 /**

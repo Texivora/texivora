@@ -75,6 +75,7 @@ it('names the kind of an internal error and its causes, and nothing else', () =>
   );
   logger.fail(endless);
   logger.fail(new Error('Failed query, params: SQLITE_TYPED private-value'));
+  logger.fail(new Error('D1_ERROR: failed: SQLITE_PRIVATEVALUE'));
   logger.fail('private-text');
   logger.fail(new AccessDeniedError(undefined));
 
@@ -82,10 +83,11 @@ it('names the kind of an internal error and its causes, and nothing else', () =>
     ['DatabaseError', 'SQLITE_CONSTRAINT', 'unknown'],
     ['Error', 'Error', 'Error', 'Error', 'Error'],
     ['Error'],
+    ['Error'],
     ['unknown'],
     undefined,
   ]);
-  expect(JSON.stringify(records)).not.toContain('private');
+  expect(JSON.stringify(records)).not.toMatch(/private/i);
 });
 it('filters levels and emits a safe validation event', () => {
   const sink = vi.fn();
