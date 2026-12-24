@@ -6,6 +6,7 @@ import {
   createWorkspace,
   dismissPublishOffer,
   placeElement,
+  waitForHydration,
 } from './helpers';
 
 test('an owner adds a domain, follows it until it is live, and removes it', async ({
@@ -68,6 +69,7 @@ test('an owner adds a domain, follows it until it is live, and removes it', asyn
   // The scheduled checks take it from here.
   await browserDomain(domain, 'live');
   await page.reload();
+  await waitForHydration(page);
   const row = domains.getByRole('button', { name: domain });
   await expect(row).toContainText('Live');
   await expect(record).toHaveCount(0);
@@ -90,6 +92,7 @@ test('an owner adds a domain, follows it until it is live, and removes it', asyn
 
   await browserDomain(domain, 'failing', Date.now());
   await page.reload();
+  await waitForHydration(page);
   await expect(row).toContainText('Record missing');
   await expect(domains.getByText(/Put the record back by/)).toBeVisible();
   await expect(

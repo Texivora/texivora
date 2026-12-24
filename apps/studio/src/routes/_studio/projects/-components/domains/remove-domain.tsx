@@ -16,17 +16,17 @@ import { removeDomain } from '../../../../../server/functions';
 import { notify } from '../../../-utils/notify';
 import { domainsKey, type SiteDomain } from '../../-utils/domains';
 
-const projectRoute = getRouteApi('/_studio/projects/$projectId');
+const domainsRoute = getRouteApi(
+  '/_studio/projects/$projectId/apps/$partId/domains',
+);
 
 /** Takes a domain off its site, after asking. */
 export function RemoveDomain({
-  partId,
   domain,
 }: {
-  partId: string;
   domain: Pick<SiteDomain, 'id' | 'domain'>;
 }) {
-  const { projectId } = projectRoute.useParams();
+  const { projectId, partId } = domainsRoute.useParams();
   const queryClient = useQueryClient();
   const remove = useMutation({
     mutationFn: () =>

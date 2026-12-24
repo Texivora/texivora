@@ -6,17 +6,13 @@ import { checkDomain } from '../../../../../server/functions';
 import { notify } from '../../../-utils/notify';
 import { domainsKey, type SiteDomain } from '../../-utils/domains';
 
-const projectRoute = getRouteApi('/_studio/projects/$projectId');
+const domainsRoute = getRouteApi(
+  '/_studio/projects/$projectId/apps/$partId/domains',
+);
 
 /** Looks for a domain's record now, for when that is not about to happen. */
-export function CheckDomain({
-  partId,
-  domain,
-}: {
-  partId: string;
-  domain: SiteDomain;
-}) {
-  const { projectId } = projectRoute.useParams();
+export function CheckDomain({ domain }: { domain: SiteDomain }) {
+  const { projectId, partId } = domainsRoute.useParams();
   const queryClient = useQueryClient();
   const check = useMutation({
     mutationFn: () => checkDomain({ data: { projectId, domainId: domain.id } }),

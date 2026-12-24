@@ -1,4 +1,3 @@
-import { getRouteApi } from '@tanstack/react-router';
 import { DomainsView } from '../../-components/domains/domains-view';
 import { SiteTabs } from '../../-components/publish/site-tabs';
 import {
@@ -8,18 +7,12 @@ import {
   paneState,
 } from '../-layout';
 
-const domainsRoute = getRouteApi(
-  '/_studio/projects/$projectId/apps/$partId/domains',
-);
-
 const domainsState = paneState.createRenderState({
   state: 'default',
   render: function DomainsPage(props, { composables }) {
-    const { partId } = domainsRoute.useParams();
-
     return (
       <composables.Ref {...props}>
-        <DomainsView partId={partId} />
+        <DomainsView />
       </composables.Ref>
     );
   },
