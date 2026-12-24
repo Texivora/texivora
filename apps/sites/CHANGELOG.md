@@ -1,5 +1,11 @@
 # @texivora/sites
 
+## 0.6.7
+
+### Patch Changes
+
+- fb049dc: The sites Worker deploys again. Its route for custom domains is now part of turning them on.
+
 ## 0.6.6
 
 ### Patch Changes
