@@ -13,8 +13,20 @@ const hostnameSchema = z.object({
   ssl: z.object({ status: z.string().nullish() }).nullish(),
 });
 
-/** The site's DNS record is checked over HTTP, so its owner adds only that. */
-const certificate = { method: 'http', type: 'dv' };
+/** The longest name a certificate can be made out to by itself. */
+const longestName = 64;
+
+/**
+ * The certificate to ask for. Cloudflare proves the domain over HTTP, so its
+ * owner adds no other DNS record. A long domain shares one in Cloudflare's name.
+ */
+function certificate(domain: string) {
+  return {
+    method: 'http',
+    type: 'dv',
+    ...(domain.length > longestName && { cloudflare_branding: true }),
+  };
+}
 
 /**
  * How far Cloudflare is with a domain. `gone` means that the domain no longer
@@ -89,7 +101,7 @@ function connectTo(zoneId: string, token: string) {
       attempt(async () => {
         const reply = await send('POST', '', {
           hostname: domain,
-          ssl: certificate,
+          ssl: certificate(domain),
         });
 
         if (reply.status === 409) {
@@ -118,9 +130,11 @@ function connectTo(zoneId: string, token: string) {
         return described(await reply.result());
       }),
     /** Has Cloudflare look at the domain's DNS again now. */
-    refresh: (id: string) =>
+    refresh: ({ id, domain }: { id: string; domain: string }) =>
       attempt(async () => {
-        const reply = await send('PATCH', `/${id}`, { ssl: certificate });
+        const reply = await send('PATCH', `/${id}`, {
+          ssl: certificate(domain),
+        });
 
         if (!reply.ok) {
           throw refused(reply.status);

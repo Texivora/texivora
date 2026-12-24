@@ -362,6 +362,8 @@ export const siteDomains = sqliteTable(
     provenAt: integer('proven_at', { mode: 'timestamp_ms' }),
     missingSince: integer('missing_since', { mode: 'timestamp_ms' }),
     nextCheckAt: integer('next_check_at', { mode: 'timestamp_ms' }),
+    /** Until when a scheduled run has it to itself. */
+    busyUntil: integer('busy_until', { mode: 'timestamp_ms' }),
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .default(sql`(unixepoch() * 1000)`),
@@ -857,6 +859,30 @@ export const auditEvents = sqliteTable(
       columns: [table.applicationId, table.workspaceId],
       foreignColumns: [applications.id, applications.workspaceId],
     }),
+  ],
+);
+
+/**
+ * What Texivora changed by itself, such as in a scheduled run. Changes someone
+ * asked for are audit events, which always name that person.
+ */
+export const systemEvents = sqliteTable(
+  'system_events',
+  {
+    id: text().primaryKey(),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    applicationId: text('application_id').references(() => applications.id),
+    operation: text().notNull(),
+    reason: text().notNull(),
+    executionId: text('execution_id').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [
+    index('system_events_workspace_idx').on(table.workspaceId, table.createdAt),
   ],
 );
 

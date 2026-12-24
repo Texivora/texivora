@@ -1,5 +1,11 @@
-import { retiredHostnames, siteDomains } from '@texivora/database/schema';
-import { and, asc, eq, lte, ne } from 'drizzle-orm';
+import {
+  applications,
+  retiredHostnames,
+  siteDomains,
+  systemEvents,
+} from '@texivora/database/schema';
+import { and, asc, eq, isNull, lte, ne, or, sql } from 'drizzle-orm';
+import type { SQLiteUpdateSetSource } from 'drizzle-orm/sqlite-core';
 import { Context, Effect, Layer } from 'effect';
 import { Database } from './database';
 import { readDomainProof } from './domain-proof';
@@ -19,24 +25,40 @@ const grace = 3 * day;
 const settingUp = 10 * minute;
 
 type Claim = typeof siteDomains.$inferSelect;
+type Changes = SQLiteUpdateSetSource<typeof siteDomains>;
 type HostnameState = 'active' | 'pending' | 'gone';
 
 /** What a proven domain is after a look at its DNS and at Cloudflare. */
 function nextStatus(
   claim: Claim,
   state: HostnameState,
+  proven: boolean,
   missingSince: Date | null,
 ) {
   if (state === 'gone') {
     return 'connecting' as const;
   }
 
-  // Going live takes the code too. Staying live has a grace period.
-  if (claim.status === 'connecting' && (state !== 'active' || missingSince)) {
+  // Going live takes seeing the code now. Staying live has a grace period.
+  if (claim.status === 'connecting' && (state !== 'active' || !proven)) {
     return 'connecting' as const;
   }
 
   return missingSince ? ('failing' as const) : ('live' as const);
+}
+
+/** Why a domain's status changed, for its project's history. */
+function changeReason(from: Claim['status'], to: Claim['status']) {
+  switch (to) {
+    case 'live':
+      return from === 'failing' ? 'code_restored' : 'connected';
+    case 'failing':
+      return 'code_missing';
+    case 'connecting':
+      return 'not_pointing_here';
+    case 'unproven':
+      return 'code_missing_too_long';
+  }
 }
 
 function sinceProven(claim: Claim, now: number) {
@@ -81,22 +103,55 @@ const makeDomainUpkeep = Effect.gen(function* () {
     );
   }
 
-  /** Changes a claim, unless it was let go or changed hands meanwhile. */
+  /**
+   * Changes a claim, unless it was let go or changed hands meanwhile. A new
+   * status is recorded in the same write.
+   */
   const change = Effect.fnUntraced(function* (
     claim: Claim,
-    values: Partial<typeof siteDomains.$inferInsert>,
+    status: Claim['status'],
+    values: Omit<Changes, 'status'>,
   ) {
-    const changed = yield* database.query(() =>
-      db
-        .update(siteDomains)
-        .set(values)
-        .where(
-          and(
-            eq(siteDomains.id, claim.id),
-            eq(siteDomains.status, claim.status),
-          ),
-        )
-        .returning({ id: siteDomains.id }),
+    const unchanged = and(
+      eq(siteDomains.id, claim.id),
+      eq(siteDomains.status, claim.status),
+    );
+    const update = db
+      .update(siteDomains)
+      .set({ ...values, status })
+      .where(unchanged)
+      .returning({ id: siteDomains.id });
+
+    if (status === claim.status) {
+      return (yield* database.query(() => update)).length > 0;
+    }
+
+    const [, changed] = yield* database.query(() =>
+      db.batch([
+        db.insert(systemEvents).select(
+          db
+            .select({
+              id: sql<string>`${crypto.randomUUID()}`.as('id'),
+              workspaceId: applications.workspaceId,
+              applicationId: applications.id,
+              operation: sql<string>`${`site_domain.${status}`}`.as(
+                'operation',
+              ),
+              reason: sql<string>`${changeReason(claim.status, status)}`.as(
+                'reason',
+              ),
+              executionId: sql<string>`${execution.id}`.as('execution_id'),
+              createdAt: sql<Date>`unixepoch() * 1000`.as('created_at'),
+            })
+            .from(siteDomains)
+            .innerJoin(
+              applications,
+              eq(applications.id, siteDomains.applicationId),
+            )
+            .where(unchanged),
+        ),
+        update,
+      ]),
     );
 
     return changed.length > 0;
@@ -119,9 +174,15 @@ const makeDomainUpkeep = Effect.gen(function* () {
       missingSince &&
       now - missingSince.getTime() > grace
     ) {
-      yield* change(claim, { status: 'unproven', checkedAt: new Date(now) });
+      yield* change(claim, 'unproven', { checkedAt: new Date(now) });
 
       return;
+    }
+
+    // Kept even if Cloudflare can't be reached, or a code that came back would
+    // not start the grace period over.
+    if (missingSince?.getTime() !== claim.missingSince?.getTime()) {
+      yield* change(claim, claim.status, { missingSince });
     }
 
     let { hostnameId } = claim;
@@ -139,7 +200,7 @@ const makeDomainUpkeep = Effect.gen(function* () {
         claim.status === 'connecting' &&
         sinceProven(claim, now) >= settingUp
       ) {
-        yield* cloudflare.refresh(hostname.id);
+        yield* cloudflare.refresh(hostname);
       }
     } else if (proof === 'found') {
       const [retired] = yield* database.query(() =>
@@ -163,15 +224,15 @@ const makeDomainUpkeep = Effect.gen(function* () {
       }
     }
 
-    const status = nextStatus(claim, state, missingSince);
-    const kept = yield* change(claim, {
-      status,
+    const status = nextStatus(claim, state, proof === 'found', missingSince);
+    const next = now + nextCheck(claim, status, proof !== 'unknown', now);
+    const kept = yield* change(claim, status, {
       hostnameId,
       missingSince,
       checkedAt: new Date(now),
-      nextCheckAt: new Date(
-        now + nextCheck(claim, status, proof !== 'unknown', now),
-      ),
+      busyUntil: null,
+      // Someone may have asked for another look since this one started.
+      nextCheckAt: sql`CASE WHEN ${siteDomains.nextCheckAt} IS ${claim.nextCheckAt?.getTime() ?? null} THEN ${next} ELSE ${siteDomains.nextCheckAt} END`,
     });
 
     if (!kept && hostnameId) {
@@ -245,6 +306,7 @@ const makeDomainUpkeep = Effect.gen(function* () {
     const due = and(
       ne(siteDomains.status, 'unproven'),
       lte(siteDomains.nextCheckAt, now),
+      or(isNull(siteDomains.busyUntil), lte(siteDomains.busyUntil, now)),
     );
     const waiting = yield* database.query(() =>
       db
@@ -263,7 +325,7 @@ const makeDomainUpkeep = Effect.gen(function* () {
             const [claim] = yield* database.query(() =>
               db
                 .update(siteDomains)
-                .set({ nextCheckAt: until })
+                .set({ busyUntil: until })
                 .where(and(eq(siteDomains.id, id), due))
                 .returning(),
             );

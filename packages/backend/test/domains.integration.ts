@@ -5,6 +5,7 @@ import {
   auditEvents,
   retiredHostnames,
   siteDomains,
+  systemEvents,
   user,
 } from '@texivora/database/schema';
 import { and, eq, inArray, notInArray } from 'drizzle-orm';
@@ -77,7 +78,11 @@ function cloudflare(url: URL, init: RequestInit) {
   const found = hostnames.get(id);
 
   if (init.method === 'POST') {
-    const { hostname } = JSON.parse(String(init.body));
+    const { hostname, ssl } = JSON.parse(String(init.body));
+
+    if (hostname.length > 64 && !ssl.cloudflare_branding) {
+      return Response.json({ errors: [{ code: 1469 }] }, { status: 400 });
+    }
 
     if ([...hostnames.values()].some((entry) => entry.hostname === hostname)) {
       return Response.json({ errors: [{ code: 1406 }] }, { status: 409 });
@@ -495,7 +500,7 @@ async function tend(...projectIds: string[]) {
     .where(notInArray(siteDomains.applicationId, projectIds));
   await db
     .update(siteDomains)
-    .set({ nextCheckAt: new Date(0) })
+    .set({ nextCheckAt: new Date(0), busyUntil: null })
     .where(inArray(siteDomains.applicationId, projectIds));
   await db.update(retiredHostnames).set({ dueAt: new Date(0) });
   await createDomainUpkeep(db).tendDomains();
@@ -517,6 +522,16 @@ async function connected(domain = freshDomain()) {
   await tend(site.project.id);
 
   return { ...site, claim, domain };
+}
+
+/** What Texivora changed about a project's domains by itself, and why. */
+async function systemChanges(projectId: string) {
+  const events = await db
+    .select({ operation: systemEvents.operation, reason: systemEvents.reason })
+    .from(systemEvents)
+    .where(eq(systemEvents.applicationId, projectId));
+
+  return events.map(({ operation, reason }) => `${operation}: ${reason}`);
 }
 
 async function statusOf({
@@ -552,14 +567,32 @@ it('connects a proven domain once Cloudflare has its certificate', async () => {
   expect(await statusOf(site)).toBe('connecting');
 
   setHostname(domain, 'active');
+  // Going live takes seeing the code, not just hearing nothing against it.
+  const records = dns;
+  dns = { 'cloudflare-dns.com': null, 'dns.google': null };
+  await tend(project.id);
+  expect(await statusOf(site)).toBe('connecting');
+
+  dns = records;
   await tend(project.id);
   expect(await statusOf(site)).toBe('live');
   expect(hostnamesFor(domain)).toHaveLength(1);
+  // Looking again changes nothing, so it adds nothing.
+  await tend(project.id);
+  expect(await systemChanges(project.id)).toEqual([
+    'site_domain.live: connected',
+  ]);
 
   // Its DNS points elsewhere now.
   setHostname(domain, 'moved', 'active');
   await tend(project.id);
   expect(await statusOf(site)).toBe('connecting');
+});
+
+it('connects a domain too long for a certificate of its own', async () => {
+  const domain = `a-rather-long-name-for-a-site.${freshDomain()}`;
+  expect(domain.length).toBeGreaterThan(64);
+  expect(await statusOf(await connected(domain))).toBe('live');
 });
 
 it('keeps a domain for a few days after its code is gone', async () => {
@@ -597,6 +630,72 @@ it('keeps a domain for a few days after its code is gone', async () => {
   expect(await statusOf(site)).toBe('unproven');
   await tend(project.id);
   expect(hostnamesFor(domain)).toEqual([]);
+  expect(await systemChanges(project.id)).toEqual([
+    'site_domain.live: connected',
+    'site_domain.failing: code_missing',
+    'site_domain.live: code_restored',
+    'site_domain.failing: code_missing',
+    'site_domain.unproven: code_missing_too_long',
+  ]);
+});
+
+it('starts the grace period over even while Cloudflare is down', async () => {
+  const site = await connected();
+  const { claim, project } = site;
+  const records = dns;
+  await db
+    .update(siteDomains)
+    .set({
+      status: 'failing',
+      missingSince: new Date(Date.now() - 4 * 24 * 60 * 60 * 1000),
+    })
+    .where(eq(siteDomains.id, claim.id));
+
+  cloudflareDown = true;
+  await tend(project.id);
+  cloudflareDown = false;
+  dns = { 'cloudflare-dns.com': {}, 'dns.google': {} };
+  await tend(project.id);
+  expect(await statusOf(site)).toBe('failing');
+  dns = records;
+});
+
+it('leaves a domain to the run that has it, and keeps a new request', async () => {
+  const site = await fixture();
+  const { owner, project } = site;
+  const domain = freshDomain();
+  const claim = await owner.addDomain(project.id, project.id, domain);
+  publish(claim.record);
+  await owner.checkDomain(project.id, claim.id);
+
+  // Someone asks for a check while Cloudflare is being asked, and another
+  // run starts.
+  const upkeep = createDomainUpkeep(db);
+  let asked = false;
+  vi.stubGlobal('fetch', async (address: string, init: RequestInit) => {
+    if (init.method === 'POST' && !asked) {
+      asked = true;
+      await owner.checkDomain(project.id, claim.id);
+      await upkeep.tendDomains();
+    }
+
+    return answer(address, init);
+  });
+  await upkeep.tendDomains();
+  expect(asked).toBe(true);
+  expect(hostnamesFor(domain)).toHaveLength(1);
+  expect(
+    await db
+      .select()
+      .from(retiredHostnames)
+      .where(eq(retiredHostnames.domain, domain)),
+  ).toEqual([]);
+  const [row] = await db
+    .select()
+    .from(siteDomains)
+    .where(eq(siteDomains.id, claim.id));
+  // The request stands, so the next run looks again.
+  expect(row!.nextCheckAt!.getTime()).toBeLessThanOrEqual(Date.now());
 });
 
 it('takes the old hostname away before it connects a new owner', async () => {

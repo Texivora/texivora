@@ -179,6 +179,31 @@ function failed(request: Request, body: BodyInit = platformError) {
   });
 }
 
+/** Where a certificate authority looks for proof of a domain. */
+const certificateChecks = [
+  '/.well-known/acme-challenge/',
+  '/.well-known/pki-validation/',
+];
+
+/**
+ * Whether Cloudflare has to answer a request, to get a certificate for a
+ * domain. It does so from the start, before a site is served there.
+ */
+async function isCertificateCheck(db: D1Database, url: URL) {
+  if (!certificateChecks.some((path) => url.pathname.startsWith(path))) {
+    return false;
+  }
+
+  const domain = await db
+    .prepare(
+      "SELECT 1 FROM site_domains WHERE domain = ? AND status <> 'unproven'",
+    )
+    .bind(url.hostname)
+    .first();
+
+  return domain !== null;
+}
+
 /** The live release at a site's own address, ours or its owner's. */
 async function findLiveRelease(
   db: D1Database,
@@ -210,6 +235,10 @@ export async function serveSite(
 
   const url = new URL(request.url);
   const site = siteFromHost(url.hostname, env.SITES_DOMAIN);
+
+  if (!site && (await isCertificateCheck(env.DB, url))) {
+    return fetch(request);
+  }
 
   // A site published before version addresses existed may have a slug that
   // ends in -v<n>. Its own address wins; new slugs cannot end that way.

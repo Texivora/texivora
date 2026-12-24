@@ -20,6 +20,7 @@ The server claims, proves, connects and serves domains. Studio's part of it and 
 - **The server looks the record up,** with two resolvers that have to agree. An unproven claim reserves nothing, and only one site can hold a proven domain.
 - **Proof has to last.** A live domain is checked daily. A lookup that fails changes nothing; a code that is gone ends in the domain no longer being served.
 - **Letting go is recorded by the database.** A trigger lists the domain for removal from Cloudflare whenever a site stops holding it, whichever way that happens, and nobody connects it again until it is removed. Cloudflare is asked by domain rather than by a stored ID, so a hostname that a stopped run left behind is found too.
+- **What Texivora does by itself has its own record.** `system_events` holds the scheduled changes and why they happened. Audit events always name the person who asked, and nobody asked for these. A separate table also leaves the append-only audit log as it is.
 - **Cloudflare custom hostnames** on the sites zone connect domains and issue their certificates, so the sites Worker keeps serving every site.
 
 ## 2026-12-23 — Hover is part of an element's appearance

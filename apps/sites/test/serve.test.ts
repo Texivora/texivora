@@ -8,7 +8,7 @@ import {
   starterTheme,
 } from '@texivora/kernel';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
-import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
+import { afterAll, beforeAll, expect, it, vi } from 'vite-plus/test';
 import { releasePath, siteFromHost } from '../src/paths';
 import { type SitesEnv, serveSite } from '../src/serve';
 
@@ -309,6 +309,30 @@ it("serves a site on its owner's domain while it is connected", async () => {
 
     expect((await get(`https://${domain.toUpperCase()}/`)).status).toBe(served);
   }
+
+  // Cloudflare answers for the certificate, from before the site is there.
+  vi.stubGlobal('fetch', async () => new Response('proof'));
+  const checks = ['acme-challenge', 'pki-validation'].map(
+    (name) => `/.well-known/${name}/token`,
+  );
+
+  for (const [status, answer] of [
+    ['connecting', 'proof'],
+    ['unproven', 'Site not found'],
+    ['live', 'proof'],
+  ] as const) {
+    await db
+      .prepare('UPDATE site_domains SET status = ? WHERE id = ?')
+      .bind(status, id)
+      .run();
+
+    for (const path of checks) {
+      const response = await get(`http://${domain}${path}`);
+      expect(await response.text()).toContain(answer);
+    }
+  }
+
+  vi.unstubAllGlobals();
 
   const about = await get(`https://${domain}/about`);
   expect(await about.text()).toBe('<h1>About</h1>');
