@@ -1,4 +1,6 @@
 import assert from 'node:assert/strict';
+import { once } from 'node:events';
+import { createServer } from 'node:net';
 import path from 'node:path';
 import { test } from 'node:test';
 import { browserAccount } from './browser-account.mjs';
@@ -11,6 +13,7 @@ import {
   studioOrigin,
   websiteOrigin,
 } from './browser-config.mjs';
+import { findBrowserPort } from './browser-ports.mjs';
 
 const built = {
   main: 'index.js',
@@ -99,6 +102,21 @@ test('each worker gets its own servers and Studio settings', () => {
     studio.vars.SITES_URL,
     `http://{slug}.localhost:${new URL(second.sites).port}`,
   );
+});
+
+test('a run skips ports that another server is using', async () => {
+  const other = createServer().listen(0, '127.0.0.1');
+  await once(other, 'listening');
+  const busy = other.address().port;
+  const free = await findBrowserPort(2);
+  const picks = [busy, busy - 10, free];
+
+  try {
+    assert.equal(await findBrowserPort(2, () => picks.shift()), free);
+    assert.equal(picks.length, 0);
+  } finally {
+    other.close();
+  }
 });
 
 test('the worker count is a small whole number', () => {

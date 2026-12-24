@@ -30,7 +30,7 @@ test('the website is separate from Studio and links to its sign-in', async ({
   await page.goto(website);
   await expect(
     page.getByRole('heading', {
-      name: 'Your applications. One connected workspace.',
+      name: 'Design your site and publish it from one place.',
     }),
   ).toBeVisible();
 
@@ -44,6 +44,17 @@ test('the website is separate from Studio and links to its sign-in', async ({
     await expect(link).toHaveAttribute('href', `${studio}/login`);
   }
 
+  // Sign-up is by invitation, so asking for access is an email.
+  const requests = page.getByRole('link', { name: 'Request access' });
+  await expect(requests).toHaveCount(3);
+
+  for (const link of await requests.all()) {
+    await expect(link).toHaveAttribute(
+      'href',
+      'mailto:hello@texivora.com?subject=Texivora%20access%20request',
+    );
+  }
+
   await page.setViewportSize({ width: 390, height: 844 });
   expect(
     await page.evaluate(
@@ -52,7 +63,7 @@ test('the website is separate from Studio and links to its sign-in', async ({
   ).toBe(true);
   await page
     .getByRole('navigation', { name: 'Account navigation' })
-    .getByRole('link', { name: 'Open Studio' })
+    .getByRole('link', { name: 'Sign in' })
     .click();
   await expect(page).toHaveURL(`${studio}/login`);
   await expect(
@@ -61,6 +72,44 @@ test('the website is separate from Studio and links to its sign-in', async ({
   await page.getByRole('link', { name: 'Texivora', exact: true }).click();
   await expect(page).toHaveURL(`${website}/`);
 });
+
+for (const reducedMotion of ['no-preference', 'reduce'] as const) {
+  test(`the demo's steps can be opened and tried with motion set to ${reducedMotion}`, async ({
+    page,
+  }) => {
+    // A short laptop screen leaves the demo's page the least room.
+    await page.setViewportSize({ width: 1366, height: 768 });
+    await page.emulateMedia({ reducedMotion });
+    await page.goto(website);
+    const demo = page.getByRole('region', {
+      name: 'From an empty page to a live site',
+    });
+    // The page is ready once a step answers.
+    await expect(async () => {
+      await demo.getByRole('button', { name: 'Give it your look' }).click();
+      await demo
+        .getByRole('radio', { name: 'Midnight' })
+        .click({ timeout: 2000 });
+    }).toPass();
+    await expect(demo.getByRole('radio', { name: 'Midnight' })).toBeChecked();
+
+    await demo
+      .getByRole('button', { name: 'Fill it with your content' })
+      .click();
+    await demo.getByLabel('Title of class 1').fill('Raku night');
+    // In view, not only visible: the canvas can clip the card being renamed.
+    await expect(demo.getByText('Raku night', { exact: true })).toBeInViewport({
+      ratio: 1,
+    });
+
+    await demo.getByRole('button', { name: 'Publish it' }).click();
+    const width = demo.getByRole('slider', { name: 'Page width' });
+    await demo.getByRole('radio', { name: 'Tablet' }).click();
+    await expect(width).toHaveAttribute('aria-valuenow', '65');
+    await width.press('ArrowRight');
+    await expect(width).toHaveAttribute('aria-valuenow', '70');
+  });
+}
 
 test('the website has no Studio routes or sessions', async ({ request }) => {
   for (const path of ['/login', '/applications', '/api/auth/get-session']) {

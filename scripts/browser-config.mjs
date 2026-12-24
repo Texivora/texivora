@@ -16,12 +16,26 @@ export function browserWorkers() {
 }
 
 /**
+ * The first server's port. pnpm test:e2e and the commit hook pick a free one
+ * and set BROWSER_PORT; CI builds the apps for the default beforehand.
+ */
+function browserPort() {
+  const port = Number(process.env.BROWSER_PORT ?? 3100);
+
+  if (!Number.isInteger(port) || port < 1024 || port > 65000) {
+    throw new Error('BROWSER_PORT must be a port from 1024 to 65000.');
+  }
+
+  return port;
+}
+
+/**
  * The servers for one worker, ten ports apart. Published test sites are
  * served from <slug>.localhost on the sites port. The apps are built with the
  * first worker's addresses, so links between Studio and the website point there.
  */
-export function browserOrigins(index = 0) {
-  const port = 3100 + index * 10;
+export function browserOrigins(index = 0, firstPort = browserPort()) {
+  const port = firstPort + index * 10;
 
   return {
     studio: `http://localhost:${port}`,

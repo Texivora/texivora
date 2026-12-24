@@ -14,11 +14,11 @@ export const Route = createRootRoute({
     meta: [
       { charSet: 'utf-8' },
       { name: 'viewport', content: 'width=device-width, initial-scale=1' },
-      { title: 'Texivora' },
+      { title: 'Texivora: design and publish your site' },
       {
         name: 'description',
         content:
-          'One place to organize your applications and share them with clients.',
+          'A visual site builder with a content database built in. Draw your pages, fill them with your own content and publish them.',
       },
     ],
     links: [
