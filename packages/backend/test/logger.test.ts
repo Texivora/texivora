@@ -105,6 +105,17 @@ it('filters levels and emits a safe validation event', () => {
     executionId,
   });
 });
+it('names the settings that custom domains lack', () => {
+  const sink = vi.fn();
+  createOperationLogger(executionId, 'site_domains.list', {
+    sink,
+  }).domainsUnavailable(['CUSTOM_HOSTNAMES_API_TOKEN']);
+  expect(sink.mock.calls[0]?.[0]).toMatchObject({
+    level: 'warn',
+    event: 'site_domain.unavailable',
+    missingSettings: ['CUSTOM_HOSTNAMES_API_TOKEN'],
+  });
+});
 it('writes JSON to the severity sink and omits arbitrary error properties', () => {
   const output = vi.spyOn(console, 'error').mockImplementation(() => {});
 

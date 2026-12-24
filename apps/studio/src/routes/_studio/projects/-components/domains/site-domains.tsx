@@ -59,14 +59,9 @@ export function SiteDomains({
 
   const { pointsTo } = domains.data;
 
+  // This Studio can't connect domains; the server logs why.
   if (!pointsTo) {
-    return (
-      <DomainsSection>
-        <p className='text-xs text-muted-foreground'>
-          Custom domains are not available in this Studio.
-        </p>
-      </DomainsSection>
-    );
+    return null;
   }
 
   return (

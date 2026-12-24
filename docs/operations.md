@@ -60,7 +60,7 @@ Alpha has no sites resources and stays without publishing.
 
 ### Custom domains
 
-People can connect their own domains once these steps are done. Until then Studio says that custom domains are not available. They need authorization, and this order:
+People can connect their own domains once these steps are done. Until then Studio leaves custom domains out of the Publish dialog, and logs `site_domain.unavailable` with the names of the missing settings when an owner opens it. They need authorization, and this order:
 
 1. Check that no site already has the address `domains`: `SELECT id FROM part_targets WHERE site_slug = 'domains'` in production D1. If one has, choose another name for the record below, set it as `CUSTOM_HOSTNAMES_TARGET` in `apps/studio/wrangler.jsonc`, and reserve it in `packages/kernel/src/sites.ts`.
 2. In the `texivora.app` zone, turn on Cloudflare for SaaS under **SSL/TLS** → **Custom Hostnames**. The first 100 domains are included and each further one costs $0.10; check the [current plan](https://developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/plans/).

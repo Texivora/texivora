@@ -2,6 +2,7 @@ import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
 import { Config } from '../config/config';
 import { HostnameError } from '../errors';
+import type { LoggedSetting } from '../logging/logger';
 
 const api = 'https://api.cloudflare.com/client/v4';
 const timeout = 10_000;
@@ -176,13 +177,25 @@ const makeHostnames = Effect.gen(function* () {
   const target = config.CUSTOM_HOSTNAMES_TARGET;
 
   if (!zoneId || !token || !target) {
-    return { client: undefined, target: null };
+    const settings: LoggedSetting[] = [
+      'CUSTOM_HOSTNAMES_ZONE_ID',
+      'CUSTOM_HOSTNAMES_API_TOKEN',
+      'CUSTOM_HOSTNAMES_TARGET',
+    ];
+
+    return {
+      client: undefined,
+      target: null,
+      missing: settings.filter((setting) => !config[setting]),
+    };
   }
 
   return {
     client: connectTo(zoneId, token),
     /** The host that people's domains point at. */
     target,
+    /** The settings that connecting domains needs and this Studio lacks. */
+    missing: [],
   };
 });
 

@@ -7,7 +7,10 @@ export class Execution extends Context.Service<
   {
     id: string;
     headers: Headers;
-    logger: Pick<ReturnType<typeof createOperationLogger>, 'diagnostic'>;
+    logger: Pick<
+      ReturnType<typeof createOperationLogger>,
+      'diagnostic' | 'domainsUnavailable'
+    >;
     /**
      * Keeps work running after the response is sent, such as sending an
      * email the response must not wait for. Without it, the work is awaited.
