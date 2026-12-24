@@ -13,7 +13,7 @@
   },
   "dependencies": {
     "@iconify-json/lucide": "1.2.169",
-    "@texivora/plugin-sdk": "0.3.0"
+    "@texivora/plugin-sdk": "0.4.0"
   },
   "devDependencies": {
     "typescript": "^6.0.3"
