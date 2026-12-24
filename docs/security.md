@@ -68,6 +68,7 @@ Someone can let an approved agent, Claude Code or Codex, work in Texivora for th
 - **Each call** needs an access token for `/mcp`, valid for ten minutes. Studio then checks again that the agent is approved, and that the connection the token came from still exists. The operation runs as that person, so their role is checked as in Studio. A Studio session does not open `/mcp`, and an agent's token does not open Studio.
 - **Permissions** are OAuth scopes, listed on the page that asks. `projects:read` lists the projects the person can design in, and reads the theme of any project they can open. `drafts:write` proposes changes; without it, an agent does not get the tools that do.
 - **Proposals** are drafts in `drafts` and `draft_changes`, apart from what is saved, so they change and publish nothing. Only the person the agent works for can open one, while they can still design in the project. A draft whose document was saved again since is refused, and so is one older than seven days.
+- **The prompt** Studio gives people to paste into an agent has the project's ID and the address of `/mcp`. It holds no secret, and nothing another member wrote, such as the project's name, because the agent takes it as the person's own words.
 - **Connections.** Each has an ID, which its codes, refresh tokens and access tokens carry. After disconnecting, none of them work again, also not once the person connects the same agent anew. Installations of one agent share a connection.
 - **Disconnecting** in Settings removes the connection and its refresh tokens in one batch, so the next call is refused. A password reset does it for every agent. Signing out of Studio does not.
 - **Audit:** `agent_events` records which person connected or disconnected which agent, and cannot be changed. A connection only counts once it is recorded, so an agent whose record failed gets no access and is not listed. What an agent proposes is an audit event of the project, with the person as the actor and the agent in `agent_id`.
@@ -75,7 +76,7 @@ Someone can let an approved agent, Claude Code or Codex, work in Texivora for th
 
 The access keys are in the `jwks` table, with the private ones encrypted by the auth secret. Changing that secret means deleting those rows, after which each agent renews its access or signs in again.
 
-Agent sign-in was tried with both real agents against local Workers, not yet on Cloudflare's network.
+Sign-in and the theme tools were tried with both real agents against local Workers, not yet on Cloudflare's network.
 
 ## Queries
 

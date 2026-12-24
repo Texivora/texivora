@@ -1,5 +1,13 @@
 # Decision register
 
+## 2026-12-24 — The import steps give people a prompt for their agent
+
+Choosing **For your agent** in the theme import shows a prompt to paste into Claude Code or Codex. The dialog then waits, and opens the theme at the review step once the agent proposes it.
+
+- **One prompt does everything,** also for someone who never connected an agent: it says how to connect, so it does not matter which agent they use or what it already has. The commands are there too, for people who would rather run them.
+- **The prompt has the project's ID, not its name.** Other members can change the name, and an agent that can run commands takes a pasted prompt as the person's own words.
+- **The dialog asks Studio for the newest proposal** every three seconds, only while it waits and its tab is visible. A lasting connection would be more to keep working, for something people do once in a while.
+
 ## 2026-12-24 — An agent proposes a theme, and a person saves it
 
 A connected agent can read a project's theme, check one and propose one. A proposal is a draft: it is kept apart from the saved theme, and opens in the import steps that files and websites already use.

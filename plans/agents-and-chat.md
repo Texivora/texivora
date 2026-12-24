@@ -123,9 +123,11 @@ A set of real tasks, such as "make this theme warmer but keep it readable", with
 
 Agreed on 2026-12-24.
 
-**Step 1** is under way:
+**Step 1** is built. What is left is trying it on Cloudflare's network, starting with the alpha Studio:
 
-- **The trial is done.** Better Auth's agent sign-in works on local Workers, once it uses our own copies of the agents' identity documents. Claude Code and Codex both signed in and called a tool, and agents we do not know were refused. It still has to be checked on Cloudflare's network, starting with the alpha Studio.
+- **The trial is done.** Better Auth's agent sign-in works on local Workers, once it uses our own copies of the agents' identity documents. Claude Code and Codex both signed in and called a tool, and agents we do not know were refused.
 - **Sign-in is built:** the question, the list in Settings to disconnect an agent, and `list_projects` as the first tool. [Security](../docs/security.md#agents) has its rules.
 - **The theme tools are built:** `read_theme`, `check_theme` and `propose_theme`. A proposal is a draft, and its address opens it at the review step of the import wizard. Audit names the agent.
-- **Next: For your agent** in the import wizard, with the prompt to copy.
+- **For your agent is built:** the import wizard shows the prompt and opens the theme that arrives. Claude Code and Codex each made a small sample site's theme from it.
+
+**Next: step 2,** outlines and screenshots.

@@ -180,7 +180,7 @@ test('an agent that is not approved never reaches the question', async ({
   await expect(page.getByRole('button', { name: 'Allow' })).toHaveCount(0);
 });
 
-test('someone reviews the theme their agent proposes, and saves it', async ({
+test('someone reviews the themes their agent proposes, and saves one', async ({
   page,
   request,
 }) => {
@@ -264,4 +264,30 @@ test('someone reviews the theme their agent proposes, and saves it', async ({
   await page.keyboard.press('Escape');
   await expect(dialog).toHaveCount(0);
   await expect(primary).toHaveValue('#0f766e');
+
+  // Asking the agent from the import steps opens its next one by itself, and
+  // taking it keeps an unsaved change it knows nothing about.
+  const primaryDark = page.getByLabel('Color 5 dark', { exact: true });
+  await primaryDark.fill('#5eead4');
+  await page.getByRole('button', { name: 'Import', exact: true }).click();
+  await dialog.getByRole('button', { name: 'Get the prompt' }).click();
+  await expect(dialog.getByText(`ID is ${projectId}`)).toContainText(
+    `${studioOrigin}/mcp`,
+  );
+  const saved = await toolAnswer(request, token, 'read_theme', { projectId });
+  await toolAnswer(request, token, 'propose_theme', {
+    projectId,
+    revision: saved.revision,
+    theme: {
+      ...saved.theme,
+      colors: saved.theme.colors.map((color: { role?: string }) =>
+        color.role === 'primary' ? { ...color, light: '#b45309' } : color,
+      ),
+    },
+  });
+  await expect(dialog).toContainText('from Claude Code', { timeout: 20000 });
+  await dialog.getByRole('button', { name: 'Apply to draft' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(primary).toHaveValue('#b45309');
+  await expect(primaryDark).toHaveValue('#5eead4');
 });

@@ -4,13 +4,13 @@ import {
   useSuspenseQuery,
 } from '@tanstack/react-query';
 import { Button } from '@texivora/ui/components/button';
-import { CopyButton } from '@texivora/ui/components/copy-button';
 import {
   SettingsGroup,
   SettingsSection,
   SettingsTitle,
 } from '@texivora/ui/components/settings';
 import { disconnectAgent } from '../../../server/functions';
+import { AgentCommand, AgentPrompt } from '../-components/agent-setup';
 import { AgentsSettingsLayout } from './layout';
 import { agentsQueryOptions } from './queries';
 
@@ -74,14 +74,8 @@ export function AgentsSettings() {
           browser then asks whether to allow it.
         </p>
         <SettingsGroup>
-          <div className='space-y-2 p-4 text-sm'>
-            <div className='flex items-center justify-between gap-4'>
-              <p className='font-medium'>Prompt</p>
-              <CopyButton value={data.prompt} aria-label='Copy the prompt' />
-            </div>
-            <p className='rounded-lg bg-muted p-3 text-xs break-words whitespace-pre-wrap'>
-              {data.prompt}
-            </p>
+          <div className='p-4'>
+            <AgentPrompt prompt={data.prompt} />
           </div>
         </SettingsGroup>
       </SettingsSection>
@@ -93,18 +87,9 @@ export function AgentsSettings() {
           Run these in your terminal instead.
         </p>
         <SettingsGroup>
-          {data.setups.map(({ name, command }) => (
-            <div key={name} className='space-y-2 p-4 text-sm'>
-              <div className='flex items-center justify-between gap-4'>
-                <p className='font-medium'>{name}</p>
-                <CopyButton
-                  value={command}
-                  aria-label={`Copy the commands for ${name}`}
-                />
-              </div>
-              <pre className='overflow-x-auto rounded-lg bg-muted p-3 font-mono text-xs'>
-                {command}
-              </pre>
+          {data.setups.map((setup) => (
+            <div key={setup.name} className='p-4'>
+              <AgentCommand {...setup} />
             </div>
           ))}
         </SettingsGroup>

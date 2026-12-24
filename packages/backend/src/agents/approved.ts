@@ -67,16 +67,13 @@ export function agentSetups(address: string) {
 }
 
 /**
- * What to tell an approved agent to have it connect itself. Claude Code only
- * signs in from a real terminal, which its own shell is not, so the person
- * does that part in `/mcp`.
+ * How an approved agent connects itself. Claude Code only signs in from a real
+ * terminal, which its own shell is not, so the person does that part in `/mcp`.
  */
-export function agentPrompt(address: string) {
+function connectSteps(address: string) {
   const { claudeCode, codex } = addCommands(address);
 
-  return `Connect yourself to Texivora, so that you can work in it for me.
-
-If you are Claude Code, run:
+  return `If you are Claude Code, run:
 
 ${claudeCode}
 
@@ -87,6 +84,34 @@ If you are Codex, run:
 ${codex}
 
 It opens my browser and waits while I sign in and choose whether to allow you, so give it ten minutes. Then tell me to start a new session.`;
+}
+
+/** What to tell an approved agent to have it connect itself. */
+export function agentPrompt(address: string) {
+  return `Connect yourself to Texivora, so that you can work in it for me.
+
+${connectSteps(address)}`;
+}
+
+/**
+ * What to tell an approved agent to have it propose a theme. It has the
+ * project's ID and not its name: someone else may have chosen the name, and an
+ * agent takes everything in here as the person's own words.
+ */
+export function themePrompt(address: string, projectId: string) {
+  return `Make the theme of my Texivora project match the design of the code in this folder. The project’s ID is ${projectId}.
+
+1. Find the colors this code uses, for light and dark, and its spacing, corner radii and text styles. If it has no design, ask me what the theme should look like.
+2. Read the project’s theme with read_theme and change its values to match. Only add a token for something it has none for.
+3. Look at the result with check_theme, then send it with propose_theme.
+
+I review it in Texivora, and nothing changes until I save it.
+
+These tools come from the Texivora MCP server at ${address}. If you don’t have them, connect yourself first.
+
+${connectSteps(address)}
+
+After connecting, also tell me to paste this prompt again in the new session.`;
 }
 
 /** Where Studio at `origin` answers agents. */

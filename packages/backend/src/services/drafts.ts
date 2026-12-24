@@ -7,7 +7,12 @@ import {
 import { checkProposal } from '@texivora/theme-import/proposal';
 import { and, desc, eq, gt, lte, notInArray, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
-import { findApprovedAgent } from '../agents/approved';
+import {
+  agentAddress,
+  agentSetups,
+  findApprovedAgent,
+  themePrompt,
+} from '../agents/approved';
 import { Config } from '../config/config';
 import { Actor } from './actor';
 import { Applications } from './applications';
@@ -33,6 +38,7 @@ const makeDrafts = Effect.gen(function* () {
   const themes = yield* Themes;
   const execution = yield* Execution;
   const { BETTER_AUTH_URL } = yield* Config;
+  const { origin } = new URL(BETTER_AUTH_URL);
 
   /** What an agent should know about a theme before it proposes it. */
   const checkTheme = Effect.fnUntraced(function* (
@@ -137,7 +143,7 @@ const makeDrafts = Effect.gen(function* () {
     );
 
     return {
-      reviewAt: `${new URL(BETTER_AUTH_URL).origin}/projects/${projectId}/theme?proposal=${id}`,
+      reviewAt: `${origin}/projects/${projectId}/theme?proposal=${id}`,
       expiresAt: expiresAt.toISOString(),
       warnings,
     };
@@ -193,7 +199,51 @@ const makeDrafts = Effect.gen(function* () {
     };
   });
 
-  return { checkTheme, proposeTheme, readTheme };
+  /** The newest theme proposed to the person in this project, by its ID. */
+  const latestTheme = Effect.fnUntraced(function* (projectId: string) {
+    const actor = yield* Actor;
+    yield* applications.requireApplication(projectId, 'design');
+    const [latest] = yield* query(() =>
+      db
+        .select({ id: drafts.id })
+        .from(drafts)
+        .innerJoin(
+          draftChanges,
+          and(
+            eq(draftChanges.draftId, drafts.id),
+            eq(draftChanges.kind, 'theme'),
+          ),
+        )
+        .where(
+          and(
+            eq(drafts.ownerId, actor.id),
+            eq(drafts.applicationId, projectId),
+            gt(drafts.expiresAt, new Date()),
+          ),
+        )
+        .orderBy(desc(drafts.createdAt), desc(sql`${drafts}.rowid`))
+        .limit(1),
+    );
+
+    return latest?.id ?? null;
+  });
+
+  /**
+   * What the person tells their agent to have it propose a theme, and how to
+   * connect it. A `latestTheme` other than this one is the answer.
+   */
+  const askForTheme = Effect.fnUntraced(function* (projectId: string) {
+    const latest = yield* latestTheme(projectId);
+    const address = agentAddress(origin);
+
+    return {
+      prompt: themePrompt(address, projectId),
+      setups: agentSetups(address),
+      latest,
+    };
+  });
+
+  return { checkTheme, proposeTheme, readTheme, latestTheme, askForTheme };
 });
 
 export class Drafts extends Context.Service<Drafts>()(

@@ -22,6 +22,18 @@ export const drafts = {
     .run(({ projectId, revision, theme }) =>
       Drafts.use((service) => service.proposeTheme(projectId, revision, theme)),
     ),
+  askForTheme: define
+    .member('theme_draft.prompt')
+    .input(projectInput)
+    .run(({ projectId }) =>
+      Drafts.use((service) => service.askForTheme(projectId)),
+    ),
+  latestTheme: define
+    .member('theme_draft.latest')
+    .input(projectInput)
+    .run(({ projectId }) =>
+      Drafts.use((service) => service.latestTheme(projectId)),
+    ),
   readTheme: define
     .member('theme_draft.read')
     .input(readInput)
