@@ -143,11 +143,23 @@ describe('project theme', () => {
     };
     root.layout.gap = { token: 'tok_space_md' };
     root.layout.padding.left = { token: 'tok_gone' };
+    root.stateOverrides = {
+      loading: {
+        appearance: {
+          color: { token: 'tok_color_mutedText' },
+          hover: { borderColor: { token: 'tok_color_border' } },
+        },
+        layout: { padding: { top: { token: 'tok_space_lg' } } },
+      },
+    };
 
     expect([...tokenUses(document)].sort()).toEqual([
       'tok_color_background',
+      'tok_color_border',
+      'tok_color_mutedText',
       'tok_color_primary',
       'tok_gone',
+      'tok_space_lg',
       'tok_space_md',
       'tok_text_body',
     ]);

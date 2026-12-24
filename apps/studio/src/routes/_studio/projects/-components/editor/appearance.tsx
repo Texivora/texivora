@@ -49,6 +49,7 @@ import { inputNumber } from '../../-utils/number-input';
 import {
   changeTypography,
   detachTokens,
+  type SavedElement,
   tokenStatus,
 } from '../../-utils/tokens';
 import { useCanvasTheme } from './canvas/theme';
@@ -101,10 +102,12 @@ function colorName(color: string, inherits: boolean) {
 export function AppearanceInspector({
   node,
   document,
+  savedElement,
   onChange,
 }: {
   node: PageNode;
   document: PageDocument;
+  savedElement: SavedElement;
   onChange: (node: PageNode) => void;
 }) {
   const { theme, saved, scheme } = useCanvasTheme();
@@ -134,8 +137,11 @@ export function AppearanceInspector({
   const radius = radiusValue(node.appearance?.radius, theme) ?? 0;
   const type = typography(node.appearance, theme);
   // Only once the theme has loaded, so nothing reads as missing before.
+  // Publishing checks every size class and state, not only the ones on show.
   const tokens =
-    saved && theme ? tokenStatus(document, node, saved, theme) : undefined;
+    saved && theme
+      ? tokenStatus(savedElement.document, savedElement.node, saved, theme)
+      : undefined;
   const colorTokens = theme?.colors ?? [];
 
   function appearance(value: NonNullable<PageNode['appearance']>) {
@@ -203,7 +209,11 @@ export function AppearanceInspector({
               size='sm'
               variant='outline'
               className='cursor-pointer'
-              onClick={() => onChange(detachTokens(node, tokens.gone))}
+              onClick={() =>
+                savedElement.onChange(
+                  detachTokens(savedElement.node, tokens.gone),
+                )
+              }
             >
               Detach missing tokens
             </Button>

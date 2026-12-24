@@ -144,6 +144,7 @@ import {
   ungroupLayers,
 } from '../../-utils/layers';
 import {
+  copyElementId,
   editOpenCopy,
   type OpenCopy,
   openCopy,
@@ -183,6 +184,7 @@ import {
   previewElementState,
 } from '../../-utils/state-overrides';
 import { insertValue } from '../../-utils/text-template';
+import type { SavedElement } from '../../-utils/tokens';
 import { allItemsSql, variableNameFrom } from '../../-utils/variables';
 import { useAssetUpload } from '../assets/library';
 import { VariableQueryView } from '../query/variable-query-view';
@@ -1939,9 +1941,42 @@ export function PageEditorForm({
         }
       : undefined;
 
+  /**
+   * The selected element as its page, or the component of the copy that is
+   * open, saves it, for changes to every size class and state at once.
+   */
+  function savedElement(): SavedElement {
+    const inside = open?.component.design.nodes.find(
+      (node) =>
+        copyElementId(open.copy, open.component.design, node.id) ===
+        selected.id,
+    );
+    const saved =
+      open && inside
+        ? {
+            document: open.component.design,
+            node: inside,
+            commit: copyDesign.commit,
+          }
+        : { document: source, node: sourceSelected ?? selected, commit };
+
+    return {
+      document: saved.document,
+      node: saved.node,
+      onChange: (changed) =>
+        saved.commit({
+          ...saved.document,
+          nodes: saved.document.nodes.map((node) =>
+            node.id === changed.id ? changed : node,
+          ),
+        }),
+    };
+  }
+
   const controls = {
     node: selected,
     document,
+    savedElement: savedElement(),
     disabled,
     pageDetails,
     arrangeable,

@@ -340,9 +340,12 @@ function tokenRefs(document: PageDocument) {
     }
   }
 
-  // An element's own values and every size class's changes to them.
+  // An element's own values, and what every size class and state changes.
   for (const node of document.nodes) {
-    const overrides = Object.values(node.overrides ?? {});
+    const overrides = [
+      ...Object.values(node.overrides ?? {}),
+      ...Object.values(node.stateOverrides ?? {}),
+    ];
 
     for (const appearance of [
       node.appearance,
