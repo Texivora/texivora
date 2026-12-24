@@ -100,8 +100,8 @@ importers:
         specifier: ^0.2.1
         version: 0.2.1
       '@jfdevelops/react-layout':
-        specifier: ^4.4.1
-        version: 4.4.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+        specifier: ^4.8.0
+        version: 4.8.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@jfdevelops/react-layout-adapter-zod':
         specifier: ^1.1.0
         version: 1.1.0(react@19.3.1)(zod@4.6.7)
@@ -1841,15 +1841,12 @@ packages:
     resolution: {integrity: sha512-kL8wsmaSo+86ShCfqtp1NfFXSfavygucsMHOpzyTWLxzGYdLMLAR82fJWhiCqMylPlSo7cAlJ/51Dd0jNaO4kQ==}
     engines: {node: '>=20.19.0'}
 
+  '@jfdevelops/create-error@0.3.0':
+    resolution: {integrity: sha512-0FSqcHGsxhIAAdupeU6JPkwtNMjejsIIFA3Zqr2n/dOaOE0h8pq/xJOyTrI/rpCP2fJBgN2CeMAq5FSIzQ33Nw==}
+    engines: {node: '>=20.19.0'}
+
   '@jfdevelops/multi-step-form-core@1.0.0':
     resolution: {integrity: sha512-ivVDdiLTbpOeEsLlkN+SkMAROpzdp1WQytU0x7UbuXNxyIzwRAUPyiI/y8cKWHv/ARWq5wQpw/q/cva9PWrZiA==}
-
-  '@jfdevelops/react-layout-adapter-arktype@1.1.0':
-    resolution: {integrity: sha512-Awdm4Hesqv6FBlTw8Gt1p0sRrKdzqmBEKNbOyRhyEtHD8dDVdK90n0j7K/lcXW+cUcrZ73sVC0rnxOHKUwWC2Q==}
-    engines: {node: ^20.19.0 || >=22.12.0}
-    peerDependencies:
-      arktype: ^2.2.8
-      react: '>=18'
 
   '@jfdevelops/react-layout-adapter-zod@1.1.0':
     resolution: {integrity: sha512-M99zfPuRHDwp/ADV4mx/ZCRq1+9AEZniLITpBj9MncbjVcQFeub2HdLdtB7wzqA99x6OI3uxF5O/6XcgaYJk0Q==}
@@ -1864,8 +1861,8 @@ packages:
     peerDependencies:
       react: '>=18'
 
-  '@jfdevelops/react-layout-composables@1.2.1':
-    resolution: {integrity: sha512-S0uu0f7DyZCbVeSr0aJj4NZlFooWe1OnIyPgHZQ7QnWJQr1I+FzK1rGgK3Mm0TYzRoAzZ8ZqE6uy0rx0SedzUw==}
+  '@jfdevelops/react-layout-composables@1.2.2':
+    resolution: {integrity: sha512-NN/Fq6OxwcroT2cZRyID6LiOeLH67gbaWL4r/l+9DIwA28T7+zbke8PG/R7wd91NHievq/p7XWKuzza7cKCKSA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     peerDependencies:
       react: '>=18'
@@ -1888,12 +1885,12 @@ packages:
     peerDependencies:
       vite: ^6.0.0 || ^7.0.0 || ^8.0.0
 
-  '@jfdevelops/react-layout-validator@1.2.0':
-    resolution: {integrity: sha512-l5m7dlrRoIHCwnKJmJFqNJyuDNt3rQMWvQVK3+07aqGsp5OHNtwE2KvrBhCZDfdGR4ZbNA9rLMicQF1RjoHbig==}
+  '@jfdevelops/react-layout-validator@1.2.1':
+    resolution: {integrity: sha512-RfPJq491PqpcEP9p8ZLNUAq9JX3+NWz6/TxDZYYQb5DtAHpbKbJcgIEV6zcpXAfXZdSRyh4gv5yqhFVLDIWZqg==}
     engines: {node: ^20.19.0 || >=22.12.0}
 
-  '@jfdevelops/react-layout@4.4.1':
-    resolution: {integrity: sha512-68+yK0koKheOR9K3CAMS+9yZJJZ/3h7/oqQfphhfJie/DTq3p5QHQbCjjqQ8O1Fig2RMTgIaAQIrt4Eq0bKIZw==}
+  '@jfdevelops/react-layout@4.8.0':
+    resolution: {integrity: sha512-dwqhrnNzNRLlrK6OhA14ZKgoqSpR7dnK6Vg4V5yX+McAtN0sWiw7QdpOJ/hcnwxs91FPVMfEEyaZcwZS3Uxhfw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     peerDependencies:
       react: '>=18'
@@ -7187,18 +7184,15 @@ snapshots:
     dependencies:
       '@standard-schema/spec': 1.1.0
 
+  '@jfdevelops/create-error@0.3.0':
+    dependencies:
+      '@standard-schema/spec': 1.1.0
+
   '@jfdevelops/multi-step-form-core@1.0.0':
     dependencies:
       '@jfdevelops/create-error': 0.2.1
       '@standard-schema/spec': 1.1.0
       arktype: 2.2.8
-
-  '@jfdevelops/react-layout-adapter-arktype@1.1.0(arktype@2.2.8)(react@19.3.1)':
-    dependencies:
-      '@jfdevelops/react-layout-adapters': 1.1.0(react@19.3.1)
-      '@standard-schema/spec': 1.1.0
-      arktype: 2.2.8
-      react: 19.3.1
 
   '@jfdevelops/react-layout-adapter-zod@1.1.0(react@19.3.1)(zod@4.6.7)':
     dependencies:
@@ -7211,10 +7205,10 @@ snapshots:
       '@standard-schema/spec': 1.1.0
       react: 19.3.1
 
-  '@jfdevelops/react-layout-composables@1.2.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@jfdevelops/react-layout-composables@1.2.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@jfdevelops/create-error': 0.2.1
-      '@jfdevelops/react-layout-validator': 1.2.0
+      '@jfdevelops/create-error': 0.3.0
+      '@jfdevelops/react-layout-validator': 1.2.1
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 
@@ -7231,19 +7225,18 @@ snapshots:
       typescript: 6.0.3
       vite: 8.4.1(@types/node@22.20.7)(esbuild@0.28.2)(jiti@2.7.0)(tsx@4.23.15)(yaml@2.9.1)
 
-  '@jfdevelops/react-layout-validator@1.2.0':
+  '@jfdevelops/react-layout-validator@1.2.1':
     dependencies:
-      '@jfdevelops/create-error': 0.2.1
+      '@jfdevelops/create-error': 0.3.0
       '@standard-schema/spec': 1.1.0
 
-  '@jfdevelops/react-layout@4.4.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
+  '@jfdevelops/react-layout@4.8.0(react-dom@19.3.1(react@19.3.1))(react@19.3.1)':
     dependencies:
-      '@jfdevelops/create-error': 0.2.1
-      '@jfdevelops/react-layout-adapter-arktype': 1.1.0(arktype@2.2.8)(react@19.3.1)
-      '@jfdevelops/react-layout-composables': 1.2.1(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      '@jfdevelops/create-error': 0.3.0
+      '@jfdevelops/react-layout-adapters': 1.1.0(react@19.3.1)
+      '@jfdevelops/react-layout-composables': 1.2.2(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
       '@jfdevelops/react-layout-devtools-core': 1.0.0
-      '@jfdevelops/react-layout-validator': 1.2.0
-      arktype: 2.2.8
+      '@jfdevelops/react-layout-validator': 1.2.1
       react: 19.3.1
       react-dom: 19.3.1(react@19.3.1)
 

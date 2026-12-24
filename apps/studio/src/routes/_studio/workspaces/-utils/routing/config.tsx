@@ -5,15 +5,17 @@ const Page = defineResourceLayout.lazy({
   load: () => import('./layout'),
 });
 
-export const workspacesConfig = createResourceConfig.forResource('workspaces', {
-  component: <Page />,
-  pendingComponent: <Page.Loading />,
-  errorComponent: <Page.Error />,
-  notFoundComponent: <Page.NotFound />,
-  detail: {
-    component: <Page.Detail />,
-    pendingComponent: <Page.DetailLoading />,
-    errorComponent: <Page.DetailError />,
-    notFoundComponent: <Page.DetailNotFound />,
-  },
-});
+export const workspacesConfig = createResourceConfig.forResource(
+  'workspaces',
+  createResourceConfig.fromPage(Page, {
+    states: [
+      'Loading',
+      'Error',
+      'NotFound',
+      'Detail',
+      'DetailLoading',
+      'DetailError',
+      'DetailNotFound',
+    ],
+  }),
+);
