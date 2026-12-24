@@ -1,0 +1,136 @@
+/*
+ * The landing page's scroll demo. Scrolling sets --design, --theme, --content
+ * and --publish on the stage, each from 0 to 1, and everything here follows
+ * them, so scrubbing never renders React.
+ */
+.demo-page {
+  --mix: calc(var(--theme) * 100%);
+  --page: color-mix(in oklab, var(--to-page) var(--mix), #ffffff);
+  --ink: color-mix(in oklab, var(--to-ink) var(--mix), #6b7789);
+  --soft-ink: color-mix(in oklab, var(--to-soft-ink) var(--mix), #7c889a);
+  --brand: color-mix(in oklab, var(--to-brand) var(--mix), #b9c3d1);
+  --on-brand: color-mix(in oklab, var(--to-on-brand) var(--mix), #ffffff);
+  --tint: color-mix(in oklab, var(--to-tint) var(--mix), #e3e8f0);
+  --line: color-mix(in oklab, var(--to-line) var(--mix), #d6dde8);
+  --corner: calc(var(--theme) * var(--to-corner));
+
+  container-type: inline-size;
+  width: calc(100% - var(--publish) * (100% - 19rem));
+  background: var(--page);
+  color: var(--ink);
+}
+
+/* On a small screen the page is a smaller copy of the same wide design. */
+@media (width < 40rem) {
+  .demo-page {
+    zoom: 0.56;
+  }
+}
+
+.demo-stage[data-step="0"] .demo-page {
+  font-family: var(--font-sans);
+}
+
+.demo-stage[data-look="kiln"] {
+  --to-page: #fbf7f1;
+  --to-ink: #2b2118;
+  --to-soft-ink: #6e5f52;
+  --to-brand: #a8481f;
+  --to-on-brand: #ffffff;
+  --to-tint: #ecd9c3;
+  --to-line: #e6dacb;
+  --to-corner: 0.75rem;
+  --to-font: Georgia, serif;
+}
+
+.demo-stage[data-look="lagoon"] {
+  --to-page: #f0f8f7;
+  --to-ink: #0f2e33;
+  --to-soft-ink: #47666a;
+  --to-brand: #0b7170;
+  --to-on-brand: #ffffff;
+  --to-tint: #c6e3df;
+  --to-line: #c9dfdc;
+  --to-corner: 1.75rem;
+  --to-font: "Trebuchet MS", sans-serif;
+}
+
+.demo-stage[data-look="midnight"] {
+  --to-page: #14131f;
+  --to-ink: #f4f1fa;
+  --to-soft-ink: #aca7c2;
+  --to-brand: #f2b84b;
+  --to-on-brand: #14131f;
+  --to-tint: #2e2b45;
+  --to-line: #38344f;
+  --to-corner: 0rem;
+  --to-font: ui-monospace, monospace;
+}
+
+.demo-heading {
+  font-family: var(--to-font);
+}
+
+.demo-stage[data-step="0"] .demo-heading {
+  font-family: inherit;
+}
+
+/* An element being drawn: a frame grows from its corner and uncovers it. */
+.demo-drawn {
+  --drawn: clamp(0, (var(--design) - var(--at)) / 0.16, 1);
+
+  position: relative;
+}
+
+.demo-drawn > [data-content] {
+  opacity: min(var(--drawn) * 30, 1);
+  clip-path: inset(
+    -0.5rem calc((1 - var(--drawn)) * 100% - 0.5rem)
+      calc((1 - var(--drawn)) * 100% - 0.5rem) -0.5rem
+  );
+}
+
+.demo-drawn > [data-frame] {
+  position: absolute;
+  top: 0;
+  left: 0;
+  width: calc(var(--drawn) * 100%);
+  height: calc(var(--drawn) * 100%);
+  opacity: min(var(--drawn) * 30, (1 - var(--drawn)) * 30);
+  pointer-events: none;
+}
+
+/* A card's value: its placeholder until its row reaches it. */
+.demo-value {
+  --filled: clamp(0, (var(--content) - var(--at)) / 0.2, 1);
+
+  display: grid;
+}
+
+.demo-value > * {
+  grid-area: 1 / 1;
+  min-width: 0;
+}
+
+.demo-value > [data-placeholder] {
+  opacity: calc(1 - var(--filled));
+}
+
+.demo-value > [data-filled] {
+  opacity: var(--filled);
+  transform: translateY(calc((1 - var(--filled)) * 1.25rem));
+}
+
+.demo-row {
+  --filled: clamp(0, (var(--content) - var(--at)) / 0.2, 1);
+
+  background: color-mix(
+    in oklab,
+    var(--accent) calc(min(var(--filled), 2 - 2 * var(--filled)) * 100%),
+    transparent
+  );
+}
+
+.demo-live {
+  opacity: clamp(0, (var(--publish) - 0.7) * 5, 1);
+}

@@ -287,13 +287,20 @@ test('the commit hook runs the commands CI does for what it affects', () => {
   );
   // A browser run reuses only builds this commit's checks made.
   assert.equal(
-    commitEnvironment({ packages: names, e2e: ['studio'] }).BROWSER_REUSE_BUILD,
+    commitEnvironment({ packages: names, e2e: ['studio'] }, 20000)
+      .BROWSER_REUSE_BUILD,
     'true',
   );
   assert.equal(
-    commitEnvironment({ packages: [], e2e: ['website'] }).BROWSER_REUSE_BUILD,
+    commitEnvironment({ packages: [], e2e: ['website'] }, 20000)
+      .BROWSER_REUSE_BUILD,
     'false',
   );
+  // The builds point at the servers the browser tests start.
+  const environment = commitEnvironment({ packages: names, e2e: [] }, 20000);
+  assert.equal(environment.BROWSER_PORT, '20000');
+  assert.equal(environment.VITE_STUDIO_URL, 'http://localhost:20000');
+  assert.equal(environment.VITE_WEBSITE_URL, 'http://localhost:20001');
   // Only modules changed: tests run when they import one, and the browser
   // runs the chosen specs by path.
   const related = commitCommands(projects, {

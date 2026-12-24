@@ -10,6 +10,8 @@ import {
   specApps,
   withoutConfigs,
 } from './affected.mjs';
+import { browserOrigins, browserWorkers } from './browser-config.mjs';
+import { findBrowserPort } from './browser-ports.mjs';
 import { readProjects } from './tag-releases.mjs';
 import { productionConfigApps } from './worker-config.mjs';
 
@@ -40,13 +42,22 @@ export function commitCommands(projects, affected) {
 /**
  * The hook's environment. A browser run reuses an app's build only when this
  * commit's checks built it; otherwise the build could be another branch's.
+ * The builds contain the test servers' addresses, so both share one port.
  */
-export function commitEnvironment(affected) {
+export function commitEnvironment(affected, port) {
   const built = affected.e2e.every((app) =>
     affected.packages.includes(`@texivora/${app}`),
   );
 
-  return { ...ciEnvironment, BROWSER_REUSE_BUILD: built ? 'true' : 'false' };
+  const origins = browserOrigins(0, port);
+
+  return {
+    CI: 'true',
+    BROWSER_REUSE_BUILD: built ? 'true' : 'false',
+    BROWSER_PORT: String(port),
+    VITE_STUDIO_URL: origins.studio,
+    VITE_WEBSITE_URL: origins.website,
+  };
 }
 
 /** Every path the commit adds, changes or removes, both sides of a rename. */
@@ -59,14 +70,6 @@ function readStagedFiles() {
     .split('\0')
     .filter(Boolean);
 }
-
-/** The environment CI's jobs set, so local runs behave the same. */
-const ciEnvironment = {
-  CI: 'true',
-  BROWSER_REUSE_BUILD: 'true',
-  VITE_STUDIO_URL: 'http://localhost:3100',
-  VITE_WEBSITE_URL: 'http://localhost:3101',
-};
 
 /**
  * Package checks. With `changed`, unit and integration tests run only when
@@ -185,7 +188,7 @@ function readCommitAffected() {
   };
 }
 
-function main() {
+async function main() {
   const pnpm = process.env.npm_execpath;
 
   if (!pnpm) {
@@ -218,7 +221,13 @@ function main() {
   const commands = modes[mode]();
   const env =
     mode === 'commit'
-      ? { ...process.env, ...commitEnvironment(readCommitAffected()) }
+      ? {
+          ...process.env,
+          ...commitEnvironment(
+            readCommitAffected(),
+            await findBrowserPort(browserWorkers()),
+          ),
+        }
       : process.env;
 
   process.exitCode = runCommands(
@@ -233,5 +242,5 @@ if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
-  main();
+  await main();
 }
