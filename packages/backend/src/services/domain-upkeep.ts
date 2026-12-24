@@ -20,7 +20,7 @@ const perRun = 10;
 /** How long a run has something to itself, and when a failed one is retried. */
 const lease = 5 * minute;
 /** How long a site keeps its domain without its code in DNS. */
-const grace = 3 * day;
+export const grace = 3 * day;
 /** How long someone is likely to wait for a domain they just proved. */
 const settingUp = 10 * minute;
 

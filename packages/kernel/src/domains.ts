@@ -65,6 +65,7 @@ export const customDomain = z
       context.addIssue({
         code: 'custom',
         message: 'This domain belongs to Texivora. Use one you own.',
+        params: { reason: 'ours' },
       });
 
       return z.NEVER;
@@ -72,6 +73,11 @@ export const customDomain = z
 
     return host;
   });
+
+/** Whether it is a whole domain, such as `example.com`, without `www`. */
+export function isBareDomain(domain: string) {
+  return suffixOf(domain).domain === domain;
+}
 
 /** The TXT record that proves a domain, for one site's claim on it. */
 export function domainProof(domain: string, code: string) {

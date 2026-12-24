@@ -173,8 +173,17 @@ const makeHostnames = Effect.gen(function* () {
   const config = yield* Config;
   const zoneId = config.CUSTOM_HOSTNAMES_ZONE_ID;
   const token = config.CUSTOM_HOSTNAMES_API_TOKEN;
+  const target = config.CUSTOM_HOSTNAMES_TARGET;
 
-  return { client: zoneId && token ? connectTo(zoneId, token) : undefined };
+  if (!zoneId || !token || !target) {
+    return { client: undefined, target: null };
+  }
+
+  return {
+    client: connectTo(zoneId, token),
+    /** The host that people's domains point at. */
+    target,
+  };
 });
 
 /**

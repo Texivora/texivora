@@ -60,6 +60,7 @@ function servicesFor(
       OPENROUTER_API_KEY: 'test-sample-key',
       CUSTOM_HOSTNAMES_ZONE_ID: '0'.repeat(32),
       CUSTOM_HOSTNAMES_API_TOKEN: 'test-hostnames-token',
+      CUSTOM_HOSTNAMES_TARGET: 'domains.example.test',
     }),
     Database.layer(db.$client),
     Storage.layer(images as R2Bucket),

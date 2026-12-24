@@ -159,10 +159,14 @@ export class SiteDomainError extends createPlatformError({
   code: 'site_domain_failed',
   status: 422,
 })
-  .defineContext(z.object({ reason: z.enum(['domains', 'checks']) }))
+  .defineContext(
+    z.object({ reason: z.enum(['invalid', 'ours', 'domains', 'checks']) }),
+  )
   .implement(
     ({ reason }) =>
       ({
+        invalid: 'Enter a domain you own, such as www.example.com.',
+        ours: 'This domain belongs to Texivora. Use one you own.',
         domains:
           'This project has as many domains as it can. Remove one to add another.',
         checks:

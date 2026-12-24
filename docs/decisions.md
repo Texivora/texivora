@@ -14,7 +14,7 @@ Installs have their own table instead of using `background_jobs`, whose rows nee
 
 ## 2026-12-23 — A custom domain is proven before it is served
 
-The server claims, proves, connects and serves domains. Studio's part of it and the production setup are not done yet. The [custom domains design](../plans/static-site-essentials.md#custom-domains) has the details.
+The server claims, proves, connects and serves domains, and Studio offers them in the Publish dialog. The production setup is not done yet, so there Studio says that custom domains are not available. The [custom domains design](../plans/static-site-essentials.md#custom-domains) has the details.
 
 - **DNS that points to us is not proof.** Records outlive the sites they were made for, and a stranger could take over such a domain by adding it to their own project. The owner proves a domain with a TXT record that holds a random code for that one site, before Cloudflare is asked for anything.
 - **The server looks the record up,** with two resolvers that have to agree. An unproven claim reserves nothing, and only one site can hold a proven domain.
