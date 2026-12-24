@@ -17,13 +17,19 @@ export function PluginSearch() {
       ? draft.value
       : (q ?? '');
   const sender = useDebouncer(
-    (next: string) => {
-      void navigate({
+    async (next: string) => {
+      const sent = next.trim() || undefined;
+
+      await navigate({
         to: '.',
         replace: true,
         resetScroll: false,
-        search: (previous) => ({ ...previous, q: next.trim() || undefined }),
+        search: (previous) => ({ ...previous, q: sent }),
       });
+      // The URL has it now, so going back from here shows the earlier search.
+      setDraft((current) =>
+        current.value === next ? { source: sent, value: next } : current,
+      );
     },
     { wait: 200 },
   );

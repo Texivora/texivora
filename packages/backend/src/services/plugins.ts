@@ -179,7 +179,7 @@ const makePlugins = Effect.gen(function* () {
   /** What can be installed, and what the project has. */
   const listPlugins = Effect.fnUntraced(function* (projectId: string) {
     yield* applications.requireApplication(projectId, 'read');
-    const installed = yield* installations(projectId);
+    // First, so that one completed by now has its installation below.
     const installs = yield* database.query(() =>
       db
         .select({
@@ -193,6 +193,7 @@ const makePlugins = Effect.gen(function* () {
         .from(pluginInstalls)
         .where(eq(pluginInstalls.projectId, projectId)),
     );
+    const installed = yield* installations(projectId);
 
     return catalog.map((entry) => {
       const install = installs.find((item) => item.pluginId === entry.id);
@@ -226,7 +227,7 @@ const makePlugins = Effect.gen(function* () {
   const runInstall = Effect.fnUntraced(function* (
     install: typeof pluginInstalls.$inferSelect,
   ) {
-    const { actorId, id, pluginId, projectId } = install;
+    const { actorId, id, pluginId, projectId, version } = install;
 
     function change(values: Partial<typeof pluginInstalls.$inferInsert>) {
       return db
@@ -238,7 +239,10 @@ const makePlugins = Effect.gen(function* () {
     }
 
     const finish = Effect.gen(function* () {
-      const entry = catalog.find((item) => item.id === pluginId);
+      // A later version is not the one that was chosen.
+      const entry = catalog.find(
+        (item) => item.id === pluginId && item.version === version,
+      );
 
       if (!entry) {
         return yield* Effect.fail(new AccessDeniedError(undefined));
@@ -304,7 +308,9 @@ const makePlugins = Effect.gen(function* () {
     const actor = yield* Actor;
     yield* applications.requireApplication(projectId, 'design');
 
-    if (!catalog.some((item) => item.id === pluginId)) {
+    const entry = catalog.find((item) => item.id === pluginId);
+
+    if (!entry) {
       return yield* Effect.fail(new AccessDeniedError(undefined));
     }
 
@@ -327,6 +333,7 @@ const makePlugins = Effect.gen(function* () {
             actorId: actor.id,
             projectId,
             pluginId,
+            version: entry.version,
             createdAt: now,
             updatedAt: now,
           }),
@@ -382,7 +389,14 @@ const makePlugins = Effect.gen(function* () {
         .update(pluginInstalls)
         .set({ status: 'failed', updatedAt: now })
         .where(
-          and(stalled, lt(pluginInstalls.createdAt, now - abandonedAfter)),
+          and(
+            eq(pluginInstalls.status, 'running'),
+            // One shown as failed stays that way: it may be dismissed by now.
+            or(
+              lt(pluginInstalls.updatedAt, now - lostAfter),
+              lt(pluginInstalls.createdAt, now - abandonedAfter),
+            ),
+          ),
         ),
     );
 

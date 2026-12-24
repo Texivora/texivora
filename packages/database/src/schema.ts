@@ -871,6 +871,8 @@ export const pluginInstalls = sqliteTable(
       .notNull()
       .references(() => applications.id),
     pluginId: text('plugin_id').notNull(),
+    /** The version the person chose to install. */
+    version: text().notNull().default(''),
     status: text({ enum: ['running', 'completed', 'failed'] })
       .notNull()
       .default('running'),

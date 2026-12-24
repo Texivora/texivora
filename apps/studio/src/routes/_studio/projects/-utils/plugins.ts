@@ -3,6 +3,7 @@ import {
   type QueryClient,
   queryOptions,
 } from '@tanstack/react-query';
+import { z } from 'zod';
 import {
   installPlugin,
   listPlugins,
@@ -14,12 +15,16 @@ export type ProjectPlugin = Awaited<ReturnType<typeof listPlugins>>[number];
 
 export type PluginInstall = NonNullable<ProjectPlugin['install']>;
 
-/** How plugins can be listed. Without a sort, they go from A to Z. */
-export type PluginView = {
-  q?: string | undefined;
-  show?: 'installed' | 'available' | undefined;
-  sort?: 'name-desc' | 'installed' | undefined;
-};
+/** How the plugins are listed; the one shown in full is named by the path. */
+export const pluginsSearch = z.object({
+  /** A search through the plugins' names and descriptions. */
+  q: z.string().max(200).optional().catch(undefined),
+  show: z.enum(['installed', 'available']).optional().catch(undefined),
+  /** By name from A to Z, unless it says otherwise. */
+  sort: z.enum(['name-desc', 'installed']).optional().catch(undefined),
+});
+
+export type PluginView = z.infer<typeof pluginsSearch>;
 
 /** The plugins, read often while one is being installed, for its progress. */
 export function pluginsQueryOptions(projectId: string) {

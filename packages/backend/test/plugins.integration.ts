@@ -256,6 +256,7 @@ it('goes on with an install that stopped, and lets it be tried again', async () 
     actorId,
     projectId,
     pluginId: lines!.id,
+    version: lines!.version,
     createdAt: Date.now() - age,
     updatedAt: Date.now() - age,
   });
@@ -286,9 +287,34 @@ it('goes on with an install that stopped, and lets it be tried again', async () 
   expect((await other.owner.listPlugins(other.project.id))[0]).toMatchObject({
     install: { status: 'failed' },
   });
+  await owner.resumeInstalls();
+  expect((await other.owner.listPlugins(other.project.id))[0]).toMatchObject({
+    install: { status: 'failed' },
+    installation: undefined,
+  });
   expect(await install(other.owner, other.project.id, lines!.id)).toMatchObject(
     { version: lines!.version },
   );
+});
+
+it('does not go on with a version the catalog no longer has', async () => {
+  const { ownerId, owner, project } = await fixture();
+  await db.insert(pluginInstalls).values({
+    id: crypto.randomUUID(),
+    actorId: ownerId,
+    projectId: project.id,
+    pluginId: lines!.id,
+    version: 'earlier',
+    createdAt: Date.now() - 2 * 60 * 1000,
+    updatedAt: Date.now() - 2 * 60 * 1000,
+  });
+
+  await owner.resumeInstalls();
+
+  expect((await owner.listPlugins(project.id))[0]).toMatchObject({
+    install: { status: 'failed' },
+    installation: undefined,
+  });
 });
 
 it('installs nothing for someone who lost access meanwhile', async () => {
@@ -302,6 +328,7 @@ it('installs nothing for someone who lost access meanwhile', async () => {
     actorId: grant!.userId,
     projectId: project.id,
     pluginId: lines!.id,
+    version: lines!.version,
     createdAt: Date.now() - 2 * 60 * 1000,
     updatedAt: Date.now() - 2 * 60 * 1000,
   });

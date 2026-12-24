@@ -45,6 +45,16 @@ test('an owner installs an icon pack and removes it', async ({ page }) => {
   // The others stay in reach beside it.
   await expect(logos).toBeVisible();
 
+  // Going back brings back the search the plugin was opened from.
+  const search = page.getByLabel('Search plugins');
+  await search.fill('logos');
+  await expect(page).toHaveURL(/q=logos/);
+  await page.goBack();
+  await expect(search).toHaveValue('');
+  await page.goForward();
+  await expect(search).toHaveValue('logos');
+  await expect(detail).toBeVisible();
+
   // It is the project's, not only this screen's.
   await page.reload();
   await waitForHydration(page);
