@@ -1,6 +1,31 @@
-import { createFileRoute } from '@tanstack/react-router';
+import { createFileRoute, notFound } from '@tanstack/react-router';
+import { loadCollections } from './-utils/load-collections';
+import { renderData } from './route';
 
-/** One collection on the Data screen, which the parent route renders. */
+const renderCollection = renderData.forResource('detail');
+
+/** One collection's items, beside the other collections. */
 export const Route = createFileRoute(
   '/_studio/projects/$projectId/data/$collectionId',
-)({});
+)({
+  loader: async ({
+    context: { queryClient },
+    params: { projectId, collectionId },
+  }) => {
+    const known = await loadCollections(queryClient, projectId);
+
+    if (!known || known.some(({ id }) => id === collectionId)) {
+      return;
+    }
+
+    // It can be newer than the collections read before.
+    const fresh = await loadCollections(queryClient, projectId, {
+      fresh: true,
+    });
+
+    if (!fresh?.some(({ id }) => id === collectionId)) {
+      throw notFound();
+    }
+  },
+  ...renderCollection({ component: '*' }),
+});

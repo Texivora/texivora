@@ -16,7 +16,6 @@ import { Spinner } from '@texivora/ui/components/spinner';
 import { type ReactNode, Suspense } from 'react';
 import { z } from 'zod';
 import { defineResourceSurface } from '../../-layout';
-import { DataPaneSkeleton } from '../-components/data/skeletons';
 import {
   ProjectPane,
   ProjectPaneActions,
@@ -24,6 +23,7 @@ import {
   ProjectPaneTitle,
   ProjectPaneToolbar,
 } from '../-components/pane';
+import { DataPaneSkeleton } from './data/-components/skeletons';
 
 export const {
   defineResourceLayout,
@@ -272,7 +272,7 @@ const AssetsPane = defineResourceLayout.lazy({
 
 const DataPane = defineResourceLayout.lazy({
   resource: 'data',
-  load: () => import('./-panes/data'),
+  load: () => import('./data/-utils/routing/layout'),
   // The screen's own shape, not a line of text, while its code loads.
   states: { Loading: DataPaneSkeleton },
 });
@@ -302,6 +302,12 @@ export const projectPaneConfig = createResourceConfig({
     component: <DataPane />,
     pendingComponent: <DataPane.Loading />,
     errorComponent: <DataPane.Error />,
+    detail: {
+      component: <DataPane.Detail />,
+      pendingComponent: <DataPane.DetailLoading />,
+      errorComponent: <DataPane.DetailError />,
+      notFoundComponent: <DataPane.DetailNotFound />,
+    },
   },
   plugins: {
     component: <PluginsPane />,

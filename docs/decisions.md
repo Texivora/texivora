@@ -1,5 +1,11 @@
 # Decision register
 
+## 2026-12-24 — A collection is its own route
+
+The Data screen follows the Plugins screen: the collections are its default state, and one collection is its Detail states, which the routes take from the same resource config. The loader of `data/$collectionId` answers a wrong link with a 404, after reading the collections again in case it is new.
+
+`data`, `data/query` and `data/variables/$variableId` name no collection and show the first. They share one pathless route, `_first`, because separate routes would remount the collection when a query opens or closes and lose the item being edited.
+
 ## 2026-12-24 — A plugin's page is its own route
 
 The Plugins screen and the page of one plugin are states of one React Layout, as the workspaces and a workspace are: the list is its default state, and the page is its Detail, DetailLoading, DetailError and DetailNotFound states. The routes take them from the project screens' resource config, so the router picks the state, and the loader of `plugins/$pluginId` answers a wrong link with a 404. The list stays in reach beside every one of them. The detail states share a frame with regions of its own, because a plugin's header differs from a screen's toolbar. The components live beside the route instead of in the project's shared folder. The screen has no toolbar, since its tab and the sidebar already name it.

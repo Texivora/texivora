@@ -3,7 +3,7 @@ import {
   dateLabel,
   parseDate,
   storedDate,
-} from '../src/routes/_studio/projects/-utils/dates';
+} from '../src/routes/_studio/projects/$projectId/data/-utils/dates';
 
 it('reads back the dates it stores, whatever the year', () => {
   for (const date of ['2026-12-15', '1900-01-01', '0050-02-03']) {

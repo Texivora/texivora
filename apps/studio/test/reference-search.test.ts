@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vite-plus/test';
-import { offeredItems } from '../src/routes/_studio/projects/-utils/reference-search';
+import { offeredItems } from '../src/routes/_studio/projects/$projectId/data/-utils/reference-search';
 
 const loaded = { data: { items: ['Ada'] }, isPlaceholderData: false };
 
