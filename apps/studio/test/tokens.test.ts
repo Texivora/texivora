@@ -79,6 +79,7 @@ describe('inspector tokens', () => {
       overrides: { compact: { appearance: { fill: gone, opacity: 0.5 } } },
       stateOverrides: {
         loading: { appearance: { hover: { color: gone } }, hidden: true },
+        error: { appearance: { hover: { color: gone }, opacity: 0.5 } },
         empty: { layout: { padding: { top: { token: 'tok_space_gone' } } } },
       },
     };
@@ -93,6 +94,10 @@ describe('inspector tokens', () => {
     });
     expect(detached.stateOverrides?.loading).toMatchObject({ hidden: true });
     expect(detached.stateOverrides).not.toHaveProperty('empty');
+    // An empty hover design would hide the one it falls back to.
+    expect(detached.stateOverrides?.error).toEqual({
+      appearance: { opacity: 0.5 },
+    });
   });
 
   it('tells tokens gone from both themes from ones only the draft changes', () => {

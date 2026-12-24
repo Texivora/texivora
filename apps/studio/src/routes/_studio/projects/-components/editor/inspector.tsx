@@ -51,6 +51,7 @@ import {
 } from '../../-utils/layers';
 import { inputNumber } from '../../-utils/number-input';
 import { shapeLabels } from '../../-utils/shapes';
+import type { SavedElement } from '../../-utils/tokens';
 import { AlignmentBar } from './alignment';
 import { AppearanceInspector } from './appearance';
 import type { SelectionAction } from './canvas/menu';
@@ -173,6 +174,7 @@ export type ElementVisibility = {
 export function ElementInspector({
   node,
   document: page,
+  savedElement,
   disabled,
   arrangeable = 0,
   onAction,
@@ -192,6 +194,7 @@ export function ElementInspector({
   node: PageNode;
   /** The page the element belongs to. */
   document: PageDocument;
+  savedElement: SavedElement;
   disabled: boolean;
   /** How many selected elements alignment can move. */
   arrangeable?: number;
@@ -746,6 +749,7 @@ export function ElementInspector({
             key={node.id}
             node={node}
             document={page}
+            savedElement={savedElement}
             onChange={onChange}
           />
         </fieldset>

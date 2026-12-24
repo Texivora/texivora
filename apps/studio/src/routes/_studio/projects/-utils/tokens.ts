@@ -10,6 +10,14 @@ import {
 } from '@texivora/kernel';
 import { compactOverride } from './size-overrides';
 
+/** An element as saved, with its size classes and states. */
+export type SavedElement = {
+  /** The page or component design the element is saved in. */
+  document: PageDocument;
+  node: PageNode;
+  onChange: (node: PageNode) => void;
+};
+
 type TypographyField =
   | 'fontFamily'
   | 'fontSize'
@@ -92,9 +100,12 @@ function detachAppearance(
   { hover, ...look }: PageAppearance,
   tokens: string[],
 ): PageAppearance {
+  const keptHover = withoutTokens(hover ?? {}, tokens);
+
+  // An empty hover design would still hide the one it falls back to.
   return {
     ...withoutTokens(look, tokens),
-    ...(hover && { hover: withoutTokens(hover, tokens) }),
+    ...(Object.keys(keptHover).length > 0 && { hover: keptHover }),
   };
 }
 

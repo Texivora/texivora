@@ -83,13 +83,41 @@ test('elements bound to theme tokens follow the theme until detached', async ({
   await expect(root).toHaveCSS('background-color', 'rgb(129, 140, 248)');
   await expect(content).toHaveCSS('padding-top', '24px');
 
+  // Redo can bring back a token that is gone. It detaches from every size
+  // class, whichever is on show.
+  await page.getByRole('button', { name: 'Save page', exact: true }).click();
+  await expect(page.getByText('Saved', { exact: true })).toBeVisible();
+  await page.getByRole('button', { name: 'Fill token' }).click();
+  await page.getByRole('menuitem', { name: 'Muted text' }).click();
+  await page.getByRole('button', { name: 'Undo', exact: true }).click();
+  await page.getByRole('link', { name: 'Theme', exact: true }).click();
+  await page.getByRole('button', { name: 'Delete Color 4' }).click();
+  await page.getByRole('button', { name: 'Save theme' }).click();
+  await expect(page.getByText('Theme saved', { exact: true })).toBeVisible();
+  await page
+    .getByRole('complementary', { name: 'Project tools', exact: true })
+    .getByRole('link', { name: 'Home', exact: true })
+    .click();
+  await page.getByRole('button', { name: 'Redo', exact: true }).click();
+  const sizes = page.getByRole('radiogroup', { name: 'Size class' });
+  await sizes.getByRole('radio', { name: 'Phone' }).click();
+  await expect(page.getByText('Editing the Phone layout.')).toBeVisible();
+  await page.getByRole('button', { name: 'Detach missing tokens' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Detach missing tokens' }),
+  ).toHaveCount(0);
+  await sizes.getByRole('radio', { name: '(designed for)' }).click();
+  await expect(
+    page.getByRole('button', { name: 'Detach missing tokens' }),
+  ).toHaveCount(0);
+
   // A token a saved page uses cannot be deleted from the theme.
   await page.getByRole('button', { name: 'Border color token' }).click();
   await page.getByRole('menuitem', { name: 'Border', exact: true }).click();
   await page.getByRole('button', { name: 'Save page', exact: true }).click();
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await page.getByRole('link', { name: 'Theme', exact: true }).click();
-  await page.getByRole('button', { name: 'Delete Color 7' }).click();
+  await page.getByRole('button', { name: 'Delete Color 6' }).click();
   await page.getByRole('button', { name: 'Save theme' }).click();
   await expect(
     page.getByText('Theme not saved', { exact: true }),
