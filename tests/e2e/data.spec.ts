@@ -232,6 +232,18 @@ test('an owner creates a collection, writes items and publishes one', async ({
   sheet = page.getByRole('complementary', { name: 'Hello world' });
   await expect(sheet.getByLabel('Featured')).toBeVisible();
 
+  // The form picks dates from the same calendar, by month and year too.
+  await sheet.getByRole('button', { name: 'Published on' }).click();
+  await calendar.getByRole('combobox', { name: /year/i }).click();
+  await page.getByRole('option', { name: '2024', exact: true }).click();
+  await calendar.getByRole('combobox', { name: /month/i }).click();
+  await page.getByRole('option', { name: /^Mar/ }).click();
+  await calendar.getByRole('button', { name: /March 4/ }).click();
+  await expect(calendar).toHaveCount(0);
+  await expect(sheet.getByRole('button', { name: 'Published on' })).toHaveText(
+    'Mar 4, 2024',
+  );
+
   // The data screen survives a reload with its collection and item open.
   await page.reload();
   await waitForHydration(page);

@@ -10,11 +10,20 @@ export type LinkedValue = string | number | boolean | null;
 const locale = 'en-US';
 const timeZone = 'UTC';
 const calendarDay = /^\d{4}-\d{2}-\d{2}$/;
+/** A moment as queries write it, always in UTC. */
+const writtenMoment =
+  /^(\d{4}-\d{2}-\d{2})(?:[T ](\d{2}:\d{2}(?::\d{2}(?:\.\d+)?)?)Z?)?$/;
 
 /** A date field's day, or a moment such as when an item was made. */
 function dateOf(value: LinkedValue, type: string) {
   if (type === 'datetime' && typeof value === 'number') {
     return new Date(value);
+  }
+
+  if (type === 'datetime' && typeof value === 'string') {
+    const [, day, time = '00:00'] = writtenMoment.exec(value) ?? [];
+
+    return day ? new Date(`${day}T${time}Z`) : null;
   }
 
   if (type === 'date' && typeof value === 'string' && calendarDay.test(value)) {

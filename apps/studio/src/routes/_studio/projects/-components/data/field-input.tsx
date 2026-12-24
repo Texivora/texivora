@@ -19,6 +19,7 @@ import { useProjectPermission } from '../../-hooks/project-access';
 import { assetUrl } from '../../-utils/asset-files';
 import { pageTargetsQueryOptions } from '../../-utils/pages';
 import { AssetPicker } from '../assets/picker';
+import { DateInput } from './date-input';
 import { ReferenceInput } from './reference-input';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
@@ -44,17 +45,27 @@ export function FieldInput({
   disabled,
 }: FieldInputProps) {
   switch (field.type) {
-    case 'text':
-
-    case 'date': {
+    case 'text': {
       return (
         <Input
           id={id}
-          type={field.type === 'date' ? 'date' : 'text'}
           maxLength={500}
           value={typeof value === 'string' ? value : ''}
           disabled={disabled}
           onChange={(event) => onChange(event.target.value || undefined)}
+        />
+      );
+    }
+
+    case 'date': {
+      return (
+        <DateInput
+          id={id}
+          name={field.name}
+          value={typeof value === 'string' ? value : undefined}
+          required={field.required}
+          disabled={disabled}
+          onChange={onChange}
         />
       );
     }

@@ -21,6 +21,13 @@ describe('formatValue', () => {
     const moment = Date.UTC(2026, 2, 4, 23, 30);
     expect(formatValue(moment, 'datetime')).toBe('Mar 4, 2026');
     expect(formatValue(moment, 'datetime', { date: 'iso' })).toBe('2026-03-04');
+    // Queries write moments as text.
+    const written = '2026-03-04T23:30:00.000Z';
+    expect(formatValue(written, 'datetime')).toBe('Mar 4, 2026');
+    expect(formatValue(written, 'datetime', { date: 'long' })).toBe(
+      'March 4, 2026',
+    );
+    expect(formatValue('2026-03-04 23:30:00', 'datetime')).toBe('Mar 4, 2026');
     // A date option leaves values that are not dates alone.
     expect(formatValue('soon', 'text', { date: 'long' })).toBe('soon');
   });

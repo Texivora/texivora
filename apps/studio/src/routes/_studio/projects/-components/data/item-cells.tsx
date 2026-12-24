@@ -1,8 +1,6 @@
 import { useMutation } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import type { CollectionField, ItemValue, PageAction } from '@texivora/kernel';
-import { Button } from '@texivora/ui/components/button';
-import { Calendar } from '@texivora/ui/components/calendar';
 import {
   HoverCard,
   HoverCardContent,
@@ -33,10 +31,11 @@ import {
   type CollectionItem,
   saveItemMutationOptions,
 } from '../../-utils/collections';
+import { dateLabel } from '../../-utils/dates';
+import { DateCalendar } from './date-calendar';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
-const dateFormat = new Intl.DateTimeFormat(undefined, { dateStyle: 'medium' });
 const numberFormat = new Intl.NumberFormat();
 
 type CellProps = { field: CollectionField; item: CollectionItem };
@@ -79,20 +78,6 @@ function linkLabel(value: PageAction) {
 
 function errorMessage(error: unknown) {
   return error instanceof Error ? error.message : 'Try again.';
-}
-
-/** A calendar date, `2026-12-15`, as a local date and back. */
-function parseDate(value: string) {
-  const [year, month, day] = value.split('-').map(Number);
-
-  return new Date(year ?? 0, (month ?? 1) - 1, day ?? 1);
-}
-
-function formatDate(date: Date) {
-  const month = String(date.getMonth() + 1).padStart(2, '0');
-  const day = String(date.getDate()).padStart(2, '0');
-
-  return `${date.getFullYear()}-${month}-${day}`;
 }
 
 /**
@@ -234,7 +219,7 @@ function DateCell(props: CellProps) {
   const { field } = props;
   const { value, save, saving } = useSaveValue(props);
   const [open, setOpen] = useState(false);
-  const date = typeof value === 'string' ? parseDate(value) : undefined;
+  const date = typeof value === 'string' && value ? value : undefined;
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -244,33 +229,22 @@ function DateCell(props: CellProps) {
           className={cn('cursor-pointer', saving && 'opacity-60')}
           onDoubleClick={() => setOpen(true)}
         >
-          {date ? dateFormat.format(date) : ''}
+          {date ? dateLabel(date) : ''}
         </CellContent>
       </PopoverAnchor>
       <PopoverContent align='start' className='w-auto gap-2 p-0'>
         <PopoverTitle className='sr-only'>{field.name}</PopoverTitle>
-        <Calendar
-          mode='single'
-          selected={date}
-          {...(date ? { defaultMonth: date } : {})}
-          onSelect={(next) => {
+        <DateCalendar
+          value={date}
+          required={field.required}
+          onPick={(next) => {
             setOpen(false);
-            save(next ? formatDate(next) : undefined);
+
+            if (next !== date) {
+              save(next);
+            }
           }}
         />
-        {date && !field.required && (
-          <Button
-            size='sm'
-            variant='ghost'
-            className='mx-3 mb-3'
-            onClick={() => {
-              setOpen(false);
-              save(undefined);
-            }}
-          >
-            Clear
-          </Button>
-        )}
       </PopoverContent>
     </Popover>
   );
@@ -368,7 +342,7 @@ function ReadOnlyCell({
   }
 
   if (field.type === 'date' && typeof value === 'string') {
-    return <CellContent>{dateFormat.format(parseDate(value))}</CellContent>;
+    return <CellContent>{dateLabel(value)}</CellContent>;
   }
 
   return <CellContent>{String(value)}</CellContent>;
