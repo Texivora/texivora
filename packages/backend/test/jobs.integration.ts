@@ -116,7 +116,10 @@ describe('durable notification controls', () => {
     const execution = {
       id: crypto.randomUUID(),
       headers: new Headers(),
-      logger: { diagnostic: () => undefined },
+      logger: {
+        diagnostic: () => undefined,
+        domainsUnavailable: () => undefined,
+      },
     };
 
     function jobs(actorId: string) {

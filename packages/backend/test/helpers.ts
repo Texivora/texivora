@@ -77,7 +77,10 @@ function servicesFor(
     Layer.succeed(Execution, {
       id: executionId,
       headers: new Headers(),
-      logger: { diagnostic: () => undefined },
+      logger: {
+        diagnostic: () => undefined,
+        domainsUnavailable: () => undefined,
+      },
     }),
   );
 

@@ -65,7 +65,7 @@ const makeDomains = Effect.gen(function* () {
   const database = yield* Database;
   const applications = yield* Applications;
   const execution = yield* Execution;
-  const { target: pointsTo } = yield* Hostnames;
+  const { target: pointsTo, missing } = yield* Hostnames;
   const { db } = database;
 
   /** One audited step in a project, as a statement to commit. */
@@ -146,6 +146,11 @@ const makeDomains = Effect.gen(function* () {
         )
         .orderBy(asc(siteDomains.createdAt), asc(siteDomains.id)),
     );
+
+    // Studio only leaves domains out, so the reason is for whoever runs it.
+    if (!pointsTo) {
+      execution.logger.domainsUnavailable(missing);
+    }
 
     return { pointsTo, domains: claims.map(({ claim }) => shown(claim)) };
   });

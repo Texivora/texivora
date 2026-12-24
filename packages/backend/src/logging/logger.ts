@@ -13,7 +13,13 @@ type Diagnostic =
   | 'plugin.install_failed'
   | 'site.auto_publish_failed'
   | 'site.data_update_failed'
-  | 'site_domain.check_failed';
+  | 'site_domain.check_failed'
+  | 'site_domain.unavailable';
+/** A setting whose name a log can give. Its value is never logged. */
+export type LoggedSetting =
+  | 'CUSTOM_HOSTNAMES_ZONE_ID'
+  | 'CUSTOM_HOSTNAMES_API_TOKEN'
+  | 'CUSTOM_HOSTNAMES_TARGET';
 export type LogRecord = {
   timestamp: string;
   level: LogLevel;
@@ -25,6 +31,8 @@ export type LogRecord = {
   code?: string;
   /** What kind of internal error it was, outermost first. */
   errorKinds?: string[];
+  /** The settings a feature needs and does not have. */
+  missingSettings?: LoggedSetting[];
 };
 
 /** Every kind of internal error a log can name. Anything else is `unknown`. */
@@ -143,9 +151,15 @@ export function createOperationLogger(
   function emit(
     level: LogLevel,
     event: LogRecord['event'],
-    status?: number,
-    code?: string,
-    kinds?: string[],
+    {
+      status,
+      code,
+      errorKinds: kinds,
+      missingSettings,
+    }: Pick<
+      LogRecord,
+      'status' | 'code' | 'errorKinds' | 'missingSettings'
+    > = {},
   ) {
     if (ranks[level] < ranks[minimum]) {
       return;
@@ -161,6 +175,7 @@ export function createOperationLogger(
       ...(status === undefined ? {} : { status }),
       ...(code === undefined ? {} : { code }),
       ...(kinds === undefined ? {} : { errorKinds: kinds }),
+      ...(missingSettings === undefined ? {} : { missingSettings }),
     };
 
     if (options.sink) {
@@ -172,38 +187,40 @@ export function createOperationLogger(
 
   return {
     invalidInput() {
-      emit('warn', 'operation.failed', 400, 'invalid_input');
+      emit('warn', 'operation.failed', {
+        status: 400,
+        code: 'invalid_input',
+      });
     },
     complete(status = 200) {
       emit(
         status >= 500 ? 'error' : status >= 400 ? 'warn' : 'info',
         status >= 400 ? 'operation.failed' : 'operation.completed',
-        status,
-        status >= 400 ? 'http_error' : undefined,
+        { status, ...(status >= 400 && { code: 'http_error' }) },
       );
     },
     fail(error: unknown) {
       if (error instanceof PlatformError) {
-        emit(
-          error.status >= 500 ? 'error' : 'warn',
-          'operation.failed',
-          error.status,
-          error.code,
-        );
+        emit(error.status >= 500 ? 'error' : 'warn', 'operation.failed', {
+          status: error.status,
+          code: error.code,
+        });
 
         return;
       }
 
-      emit(
-        'error',
-        'operation.failed',
-        500,
-        'internal_error',
-        errorKinds(error),
-      );
+      emit('error', 'operation.failed', {
+        status: 500,
+        code: 'internal_error',
+        errorKinds: errorKinds(error),
+      });
     },
     diagnostic(event: Diagnostic, level: LogLevel = 'warn') {
       emit(level, event);
+    },
+    /** Why custom domains are not offered, which people are not told. */
+    domainsUnavailable(missingSettings: LoggedSetting[]) {
+      emit('warn', 'site_domain.unavailable', { missingSettings });
     },
   };
 }
