@@ -13,14 +13,17 @@ const blue = 'rgb(0, 0, 255)';
 
 /** Checks that a card and its title change under the pointer and keyboard. */
 async function expectHover(card: Locator, title: Locator, link: Locator) {
+  const window = card.page().viewportSize()!;
+  const away = { x: window.width - 2, y: window.height - 2 };
+  // The card can be where the pointer already is when the page opens.
+  await card.page().mouse.move(away.x, away.y);
   await expect(card).not.toHaveCSS('outline-color', red);
   await expect(title).not.toHaveCSS('color', blue);
   await link.hover();
   await expect(card).toHaveCSS('outline-color', red);
   // The card takes the pointer for its title, which changes with it.
   await expect(title).toHaveCSS('color', blue);
-  const window = card.page().viewportSize()!;
-  await card.page().mouse.move(window.width - 2, window.height - 2);
+  await card.page().mouse.move(away.x, away.y);
   await expect(card).not.toHaveCSS('outline-color', red);
   await card.page().keyboard.press('Tab');
   await link.focus();

@@ -7,7 +7,13 @@ import {
   positionedPageDocument,
 } from '@texivora/kernel';
 import { describe, expect, it } from 'vite-plus/test';
-import { contentHeight, nodeStyle, renderPage, sectionId } from '../src/index';
+import {
+  contentHeight,
+  hoverPaint,
+  nodeStyle,
+  renderPage,
+  sectionId,
+} from '../src/index';
 
 const rectangle = {
   type: 'rectangle' as const,
@@ -266,6 +272,22 @@ describe('page renderer', () => {
       '@media (min-width:1024px){.e1:hover{border-color:transparent;outline:2px solid #ff0000;outline-offset:-2px}}',
     );
     expect(css).toContain('@media (max-width:599.98px){.e1:hover{}}');
+  });
+
+  it('takes the border off a combined shape on hover', () => {
+    expect(
+      hoverPaint({
+        id: 'shape',
+        parentId: 'root',
+        type: 'rectangle',
+        operation: 'union',
+        text: '',
+        layout: emptyLayout,
+        width: { mode: 'fixed', value: 10 },
+        height: { mode: 'fixed', value: 10 },
+        appearance: { borderWidth: 4, hover: { borderWidth: 0 } },
+      }),
+    ).toMatchObject({ strokeWidth: 0 });
   });
 
   it('positions free children absolutely and stacks flow children', () => {

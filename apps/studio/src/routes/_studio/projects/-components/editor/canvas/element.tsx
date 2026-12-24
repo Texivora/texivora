@@ -30,7 +30,13 @@ import {
 } from '@texivora/page-renderer';
 import { cn } from '@texivora/ui/lib/utils';
 import { Database, Pin } from 'lucide-react';
-import { type CSSProperties, type MouseEvent, use, useMemo } from 'react';
+import {
+  type CSSProperties,
+  type MouseEvent,
+  use,
+  useId,
+  useMemo,
+} from 'react';
 import { useComponents } from '../../../-hooks/components';
 import type { CanvasTool } from '../../../-utils/layers';
 import { clickTarget } from '../../../-utils/shapes';
@@ -93,7 +99,7 @@ type CanvasElementProps = {
    * and left out of the elements the canvas measures and drops onto.
    */
   copy?: boolean;
-  /** In Preview, the closest element around it that opens something. */
+  /** In Preview, the hover ID of the closest element that opens something. */
   linked?: string | undefined;
 };
 
@@ -286,7 +292,8 @@ function CanvasShape({
       ? shown
       : undefined;
   const base = pictured ?? stated;
-  const linkedBy = following && shown.action ? node.id : props.linked;
+  const hoverId = useId();
+  const linkedBy = following && shown.action ? hoverId : props.linked;
   const hoverable = following && hasHover(base);
   const style: CSSProperties = {
     ...nodeStyle(model, hovering ? hoveredNode(base) : base, {
@@ -369,6 +376,7 @@ function CanvasShape({
       ref={copy ? undefined : sourceRef}
       data-element-id={copy ? undefined : node.id}
       data-prop-target={node.id}
+      data-hover-id={following ? hoverId : undefined}
       data-row-copy={copy ? '' : undefined}
       inert={copy && props.interactive === false}
       data-hidden-part={hiddenPart ? '' : undefined}
@@ -439,7 +447,11 @@ function CanvasShape({
       )}
     >
       {hoverable && (
-        <HoverRules node={base} linked={shown.action ? undefined : linkedBy} />
+        <HoverRules
+          id={hoverId}
+          node={base}
+          linked={shown.action ? undefined : linkedBy}
+        />
       )}
       {hovering && !combined && <HoverBorder node={base} />}
       {dynamic && !hiddenPart && (

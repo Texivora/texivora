@@ -55,7 +55,12 @@ export function hoverStyle(node: PageNode) {
 
 /** What a combined shape's outline is painted with under the pointer. */
 export function hoverPaint(node: PageNode) {
-  return shapePaint(hoveredNode(node));
+  const paint = shapePaint(hoveredNode(node));
+
+  // Said outright, or the shape's own stroke would stay.
+  return node.appearance?.hover?.borderWidth === 0
+    ? { ...paint, strokeWidth: 0 }
+    : paint;
 }
 
 /**
