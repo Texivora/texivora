@@ -16,7 +16,7 @@ import { useShownCollection } from '../../../-hooks/shown-collection';
 /** The Backend's collections beside the chosen one. */
 function Collections() {
   const canDesign = useProjectPermission('design');
-  const { collections, shown } = useShownCollection();
+  const { collections, shown, named } = useShownCollection();
 
   return (
     <>
@@ -24,7 +24,7 @@ function Collections() {
       <StudioHeaderSlot name='heading'>
         <DataEnvironmentMenu />
       </StudioHeaderSlot>
-      {collections.length === 0 ? (
+      {collections.length === 0 && !named ? (
         <PaneEmpty
           icon={<Table2 />}
           title='No collections yet'

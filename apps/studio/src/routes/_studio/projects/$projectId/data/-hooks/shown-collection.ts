@@ -5,7 +5,10 @@ import { collectionsQueryOptions } from '../../../-utils/collections';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
-/** The Backend's collections, and the one the path names or else the first. */
+/**
+ * The Backend's collections, and the one the path names or else the first.
+ * `named` tells which, since a named one may not exist.
+ */
 export function useShownCollection() {
   const { projectId } = projectRoute.useParams();
   const { collectionId } = useParams({ strict: false });
@@ -18,5 +21,5 @@ export function useShownCollection() {
       ? collections[0]
       : collections.find(({ id }) => id === collectionId);
 
-  return { collections, shown };
+  return { collections, shown, named: collectionId !== undefined };
 }

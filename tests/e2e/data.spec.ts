@@ -29,6 +29,15 @@ test('an owner creates a collection, writes items and publishes one', async ({
     page.getByText('No collections yet', { exact: true }),
   ).toBeVisible();
 
+  // A wrong link says so, even with no collections to show beside it.
+  const dataUrl = page.url();
+  await page.goto(`${dataUrl}/${crypto.randomUUID()}`);
+  await waitForHydration(page);
+  await page.getByRole('link', { name: 'Show all collections' }).click();
+  await expect(
+    page.getByText('No collections yet', { exact: true }),
+  ).toBeVisible();
+
   // A new collection starts from the Posts preset.
   await page.getByRole('link', { name: 'New collection' }).click();
   const dialog = page.getByRole('dialog', { name: 'New collection' });
@@ -38,6 +47,32 @@ test('an owner creates a collection, writes items and publishes one', async ({
   await expect(dialog).toHaveCount(0);
   const posts = page.getByRole('region', { name: 'Posts' });
   await expect(posts.getByText('/posts', { exact: true })).toBeVisible();
+
+  // An unsaved item stays while a query closes and the fields are looked at,
+  // where the address does not name the collection.
+  await page.goto(`${dataUrl}/query?item=new`);
+  await waitForHydration(page);
+  const draft = page
+    .getByRole('complementary', { name: 'New Posts item' })
+    .getByLabel('Summary');
+  await draft.fill('Not saved yet');
+  const workbench = page.getByRole('region', { name: 'Query workbench' });
+  await workbench.getByRole('button', { name: 'Close query dock' }).click();
+  await expect(workbench).toHaveCount(0);
+  await page
+    .getByRole('navigation', { name: 'Collections' })
+    .getByRole('link', { name: 'Posts' })
+    .click({ button: 'right' });
+  await page.getByRole('menuitem', { name: 'Edit fields' }).click();
+  await expect(page.getByRole('dialog', { name: 'Edit Posts' })).toBeVisible();
+  await page.keyboard.press('Escape');
+  await expect(page.getByRole('dialog', { name: 'Edit Posts' })).toHaveCount(0);
+  await expect(draft).toHaveValue('Not saved yet');
+  await page
+    .getByRole('complementary', { name: 'New Posts item' })
+    .getByRole('button', { name: 'Close item' })
+    .click();
+
   await chooseDataEnvironment(page, 'Live');
   await expect(posts.getByText(/^No items yet/)).toBeVisible();
 

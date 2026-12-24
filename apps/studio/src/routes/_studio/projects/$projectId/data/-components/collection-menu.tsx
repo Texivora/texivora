@@ -199,19 +199,30 @@ function CollectionEntry({
               Rename
             </ContextMenuItem>
             <ContextMenuItem asChild className='cursor-pointer'>
-              <Link
-                from='/projects/$projectId/data'
-                to='/projects/$projectId/data/$collectionId'
-                params={{ projectId, collectionId: collection.id }}
-                search={(previous) => ({
-                  ...previous,
-                  ...(shown ? {} : freshView),
-                  fields: 'edit',
-                })}
-              >
-                <Settings2 />
-                Edit fields
-              </Link>
+              {shown ? (
+                // On the same route, which keeps the item being edited.
+                <Link
+                  to='.'
+                  search={(previous) => ({ ...previous, fields: 'edit' })}
+                >
+                  <Settings2 />
+                  Edit fields
+                </Link>
+              ) : (
+                <Link
+                  from='/projects/$projectId/data'
+                  to='/projects/$projectId/data/$collectionId'
+                  params={{ projectId, collectionId: collection.id }}
+                  search={(previous) => ({
+                    ...previous,
+                    ...freshView,
+                    fields: 'edit',
+                  })}
+                >
+                  <Settings2 />
+                  Edit fields
+                </Link>
+              )}
             </ContextMenuItem>
             <ContextMenuSeparator />
             <ContextMenuItem
