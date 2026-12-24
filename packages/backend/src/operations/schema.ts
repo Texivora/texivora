@@ -62,6 +62,8 @@ export const operations = [
     'read',
     'image',
   ),
+  ...registerOperations('site_domains', 'list'),
+  ...registerOperations('site_domain', 'add', 'check', 'remove'),
   ...registerOperations('appearance', 'read', 'save'),
   ...registerOperations('session', 'read'),
   ...registerOperations('auth', 'request'),

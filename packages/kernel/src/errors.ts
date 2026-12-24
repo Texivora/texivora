@@ -154,6 +154,22 @@ export class WebsiteThemeError extends createPlatformError({
       })[reason],
   ) {}
 
+/** A domain could not be added or looked up. */
+export class SiteDomainError extends createPlatformError({
+  code: 'site_domain_failed',
+  status: 422,
+})
+  .defineContext(z.object({ reason: z.enum(['domains', 'checks']) }))
+  .implement(
+    ({ reason }) =>
+      ({
+        domains:
+          'This project has as many domains as it can. Remove one to add another.',
+        checks:
+          'Domains were checked too often in the last hour. Try again later.',
+      })[reason],
+  ) {}
+
 /** The project's variables were saved by someone else since they were loaded. */
 export class VariablesConflictError extends createPlatformError({
   code: 'variables_conflict',

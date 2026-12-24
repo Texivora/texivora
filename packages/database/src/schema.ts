@@ -336,6 +336,44 @@ export const partTargets = sqliteTable(
   ],
 );
 
+/**
+ * A domain someone wants their site on. Anyone can claim one, which reserves
+ * nothing; it belongs to the site that proved it with its own code.
+ */
+export const siteDomains = sqliteTable(
+  'site_domains',
+  {
+    id: text().primaryKey(),
+    applicationId: text('application_id')
+      .notNull()
+      .references(() => applications.id),
+    targetId: text('target_id')
+      .notNull()
+      .references(() => partTargets.id),
+    domain: text().notNull(),
+    // What the domain's TXT record has to hold, for this claim only.
+    code: text().notNull(),
+    status: text({ enum: ['unproven', 'connecting', 'live', 'failing'] })
+      .notNull()
+      .default('unproven'),
+    checkedAt: integer('checked_at', { mode: 'timestamp_ms' }),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [
+    uniqueIndex('site_domains_target_unique').on(table.targetId, table.domain),
+    uniqueIndex('site_domains_proven_unique')
+      .on(table.domain)
+      .where(sql`${table.status} <> 'unproven'`),
+    index('site_domains_application_idx').on(table.applicationId),
+    check(
+      'site_domain_status_valid',
+      sql`${table.status} IN ('unproven', 'connecting', 'live', 'failing')`,
+    ),
+  ],
+);
+
 export const projectPages = sqliteTable(
   'project_pages',
   {

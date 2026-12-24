@@ -5,6 +5,7 @@ import {
   partTargets,
   projectPages,
   projectParts,
+  siteDomains,
 } from '@texivora/database/schema';
 import {
   AccessDeniedError,
@@ -311,7 +312,7 @@ const makeProjects = Effect.gen(function* () {
 
   /**
    * Archives a part and keeps its data. An archived Web app's site goes
-   * offline in the same change; its releases stay.
+   * offline and lets go of its domains in the same change; its releases stay.
    */
   const archivePart = Effect.fnUntraced(function* (
     projectId: string,
@@ -383,6 +384,18 @@ const makeProjects = Effect.gen(function* () {
             .update(partTargets)
             .set({ liveReleaseId: null, autoPublish: false })
             .where(eq(partTargets.partId, partId)),
+          db
+            .update(siteDomains)
+            .set({ status: 'unproven' })
+            .where(
+              inArray(
+                siteDomains.targetId,
+                db
+                  .select({ id: partTargets.id })
+                  .from(partTargets)
+                  .where(eq(partTargets.partId, partId)),
+              ),
+            ),
         ],
       )
       .pipe(Effect.catchIf(isAccessDenied, failConflict));

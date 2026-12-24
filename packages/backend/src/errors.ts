@@ -25,6 +25,7 @@ import type {
   ReleaseCollectionMissingError,
   RevisionConflictError,
   SampleGenerationError,
+  SiteDomainError,
   ThemeConflictError,
   ThemeTokenInUseError,
   ThemeTokenMissingError,
@@ -120,6 +121,7 @@ export type BackendError =
   | PayloadTooLargeError
   | PluginInUseError
   | RevisionConflictError
+  | SiteDomainError
   | ThemeConflictError
   | ThemeTokenInUseError
   | ThemeTokenMissingError

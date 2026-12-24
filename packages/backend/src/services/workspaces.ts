@@ -3,6 +3,7 @@ import {
   applications,
   auditEvents,
   invitations,
+  siteDomains,
   workspaces,
 } from '@texivora/database/schema';
 import {
@@ -211,6 +212,11 @@ const makeWorkspaces = Effect.gen(function* () {
       db
         .delete(applicationGrants)
         .where(inArray(applicationGrants.applicationId, applicationIds)),
+      // Frees the domains, which nobody could remove from here afterwards.
+      db
+        .update(siteDomains)
+        .set({ status: 'unproven' })
+        .where(inArray(siteDomains.applicationId, applicationIds)),
       db
         .update(workspaces)
         .set({ deletedAt: new Date() })
