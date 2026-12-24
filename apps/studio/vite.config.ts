@@ -65,7 +65,16 @@ export default defineConfig({
   // Vite 8.4 fails to pre-bundle the font URLs inside this package.
   optimizeDeps: { exclude: ['@tanstack/devtools'] },
   environments: {
-    ssr: { optimizeDeps: { exclude: ['@tanstack/devtools'] } },
+    ssr: {
+      optimizeDeps: {
+        exclude: [
+          '@tanstack/devtools',
+          // Plugins can be on different versions of it, and pre-bundling
+          // would give all of them Studio's.
+          '@texivora/plugin-sdk',
+        ],
+      },
+    },
   },
   plugins: [
     localMigrations(),
