@@ -58,6 +58,22 @@ Production publishing is on: Studio's production configuration has the `SITES` b
 
 Alpha has no sites resources and stays without publishing.
 
+### Custom domains
+
+People can connect their own domains once these steps are done. Until then Studio says that custom domains are not available. They need authorization, and this order:
+
+1. Check that no site already has the address `domains`: `SELECT id FROM part_targets WHERE site_slug = 'domains'` in production D1. If one has, choose another name for the record below, set it as `CUSTOM_HOSTNAMES_TARGET` in `apps/studio/wrangler.jsonc`, and reserve it in `packages/kernel/src/sites.ts`.
+2. In the `texivora.app` zone, turn on Cloudflare for SaaS under **SSL/TLS** → **Custom Hostnames**. The first 100 domains are included and each further one costs $0.10; check the [current plan](https://developers.cloudflare.com/cloudflare-for-platforms/cloudflare-for-saas/plans/).
+3. Add a proxied `AAAA` record named `domains` to `100::`. It needs no server, because the sites Worker's `*/*` route answers every request.
+4. On the **Custom Hostnames** page, set `domains.texivora.app` as the fallback origin and wait until it is **Active**.
+5. Create an API token with only the permission **SSL and Certificates: Edit**, for only the `texivora.app` zone.
+6. In `apps/studio`, store both values with `wrangler secret put CUSTOM_HOSTNAMES_ZONE_ID --env production` and `wrangler secret put CUSTOM_HOSTNAMES_API_TOKEN --env production`. Each asks for its value, so that it is not kept in the shell's history. Studio offers custom domains as soon as both are there.
+7. Check end to end with a domain you own whose DNS is not on Cloudflare: publish a test project, add the domain, create both records, and wait for it to say **Live**. This also proves that Cloudflare can answer its certificate checks through the Worker. If it stays at **Connecting**, look at the hostname's certificate status on the **Custom Hostnames** page, and in Studio's logs for `site_domain.check_failed`.
+8. Do the same with a domain whose DNS is on Cloudflare, once with the CNAME record proxied and once without. These take another way to the Worker.
+9. Remove the domain, and check that its hostname is gone from the **Custom Hostnames** page within a few minutes.
+
+To stop offering custom domains, delete the token's secret. Domains that are connected keep being served, but nothing checks them, connects new ones or removes old ones until it is back.
+
 Retention: a release is never changed after it is written. Publishing again adds a release and moves the live pointer, and unpublishing clears the pointer and turns auto publish off. Neither deletes release files, so every release stays stored and can still be downloaded by its owners. The publish dialog lists the five newest releases and the releases page the newest 500; an older release can still be exported through the authenticated export operation by its ID until the releases page pages through history. A publish that fails after uploading leaves unreferenced files behind. There is no cleanup job or lifecycle rule for the bucket yet; add one before storage grows, and never let it delete a release that D1 still references.
 
 Recovery: publishing again always renders the latest saved pages, so it cannot undo a bad edit; revert and save the affected pages first, or make an older release live. An owner rolls a site back by making an older release live from the publish dialog or the releases page. This moves the live pointer, turns auto publish off and is audited as `project.release_restored`; every earlier release also stays reachable at its version address, `<slug>-v<n>`, while the site is published; the live release's version address redirects to the main address. To take a site down quickly, its owner unpublishes it, which also takes down its version addresses. D1 bookmark recovery restores release rows and live pointers but not R2 objects, so check that the files of the restored live releases still exist.

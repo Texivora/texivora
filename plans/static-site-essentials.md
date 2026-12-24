@@ -144,7 +144,7 @@ Domains expire and are sold, so a live domain is checked again about once a day.
 1. **Claim and prove** (done): the table, validation, DNS lookups, the service and its rules.
 2. **Connect and serve** (done): the Cloudflare adapter, the scheduled checks and the sites Worker.
 3. **Studio** (done): the Domains part of the Publish dialog.
-4. **Production,** by an operator: turn on custom hostnames for the sites zone with an originless fallback record, route `*/*` to the sites Worker, check that a connecting domain gets its certificate through it, and store an API token that is limited to that zone as a Studio secret, with the zone ID and `CUSTOM_HOSTNAMES_TARGET`, the fallback record's name, such as `domains.texivora.app`. `domains` is a reserved site address; check first that no published site has it already. Without it, Studio says custom domains are unavailable.
+4. **Production,** by an operator, with the steps in [operations](../docs/operations.md#custom-domains). The route and the host that domains point at are in the configuration. What is left is to turn on custom hostnames for the sites zone, store its ID and an API token limited to it as Studio secrets, and try real domains, on Cloudflare and elsewhere. Until then Studio says custom domains are not available.
 
 Tests cover: refused names and suffixes; another project's code; two projects proving at once; a failed lookup compared with a missing code; the grace period; a domain changing hands during the grace period, which stops the old site before the new one is live; someone without permission; and that an unproven or removed domain is never served.
 
