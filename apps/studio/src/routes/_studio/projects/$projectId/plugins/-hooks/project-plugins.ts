@@ -1,7 +1,7 @@
 import { useSuspenseQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
-import { pluginsQueryOptions } from '../-utils/plugins';
-import { useProjectPermission } from './project-access';
+import { useProjectPermission } from '../../../-hooks/project-access';
+import { pluginsQueryOptions } from '../../../-utils/plugins';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 

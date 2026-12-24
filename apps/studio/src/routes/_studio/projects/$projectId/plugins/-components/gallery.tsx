@@ -1,6 +1,6 @@
 import type { PluginSectionProps } from '@texivora/plugin-sdk-react';
-import type { ProjectPlugin } from '../../-utils/plugins';
-import { PackIcon } from '../icons/drawing';
+import { PackIcon } from '../../../-components/icons/drawing';
+import type { ProjectPlugin } from '../../../-utils/plugins';
 import { PluginSection } from './section';
 
 /** Icons in a row on a card, and with their names on the plugin's page. */

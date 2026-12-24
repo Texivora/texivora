@@ -1,5 +1,5 @@
 import { Progress } from '@texivora/ui/components/progress';
-import { installProgress, type ProjectPlugin } from '../../-utils/plugins';
+import { installProgress, type ProjectPlugin } from '../../../-utils/plugins';
 
 /** How far the plugin's install is, or that it failed. */
 export function PluginInstallState({ plugin }: { plugin: ProjectPlugin }) {

@@ -1,5 +1,9 @@
 # Decision register
 
+## 2026-12-24 — A plugin's page is its own route
+
+The page at `plugins/$pluginId` renders in its route, inside the list's pane, and its components live beside the route instead of in the project's shared folder. It has a React Layout surface of its own, because its header differs from a screen's toolbar. The surface holds the Not found and Error states, so a plugin that cannot be shown leaves the list in reach. It has no Loading state: the list's loader already brings everything the page shows.
+
 ## 2026-12-24 — Plugins describe themselves
 
 What a plugin's card and page show comes from the plugin, through the plugin SDK, and not from Studio. A description is content only: sections of text, facts and the plugin's own icons by name. The SDK adds what follows from the plugin's fields, such as its license, and its React package draws the sections with the host's components. A new kind of plugin therefore needs no screen of its own in Studio.

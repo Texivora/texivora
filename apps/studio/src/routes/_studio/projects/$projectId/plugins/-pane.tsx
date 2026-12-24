@@ -1,34 +1,40 @@
-import { getRouteApi, Link, useParams } from '@tanstack/react-router';
-import { Button } from '@texivora/ui/components/button';
+import { getRouteApi, Outlet, useParams } from '@tanstack/react-router';
 import { cn } from '@texivora/ui/lib/utils';
-import { Puzzle, SearchX } from 'lucide-react';
-import { AnimatePresence, MotionConfig, motion } from 'motion/react';
+import { Puzzle } from 'lucide-react';
+import { MotionConfig, motion } from 'motion/react';
 import { useState } from 'react';
-import { useProjectPlugins } from '../../-hooks/project-plugins';
 import { viewPlugins } from '../../-utils/plugins';
-import { PaneEmpty } from '../../$projectId/-layout';
-import { PluginCard } from './card';
-import { PluginDetail } from './detail';
-import { PluginSearch } from './search';
-import { PluginViewOptions } from './view-options';
+import {
+  defineResourceLayout,
+  errorState,
+  loadingState,
+  PaneEmpty,
+  paneState,
+} from '../-layout';
+import { PluginCard } from './-components/card';
+import { PluginSearch } from './-components/search';
+import { PluginViewOptions } from './-components/view-options';
+import { useProjectPlugins } from './-hooks/project-plugins';
 
 const pluginsRoute = getRouteApi('/_studio/projects/$projectId/plugins');
 
 /**
- * The plugins in a grid. Opening one slides it in from the right over three
+ * The plugins in a grid. The page of one slides in from the right over three
  * quarters of the pane, while the grid becomes a list in the rest.
  */
-export function PluginBrowser() {
-  const { projectId } = pluginsRoute.useParams();
+function Plugins() {
   const view = pluginsRoute.useSearch();
   const { pluginId } = useParams({ strict: false });
   const plugins = useProjectPlugins();
   const shown = viewPlugins(plugins, view);
   const open = pluginId !== undefined;
-  const plugin = plugins.find(({ id }) => id === pluginId);
-  // The list keeps the whole width until the plugin is in place, so that
-  // cards are not cut off on their way.
+  // The list keeps the whole width until the page is in place, so that cards
+  // are not cut off on their way.
   const [settled, setSettled] = useState(open);
+
+  if (settled && !open) {
+    setSettled(false);
+  }
 
   if (plugins.length === 0) {
     return (
@@ -86,41 +92,44 @@ export function PluginBrowser() {
             )}
           </div>
         </motion.div>
-        <AnimatePresence
-          initial={false}
-          onExitComplete={() => setSettled(false)}
-        >
-          {open && (
-            <motion.div
-              key='detail'
-              initial={{ x: '100%' }}
-              animate={{ x: 0 }}
-              exit={{ x: '100%' }}
-              onAnimationComplete={() => setSettled(true)}
-              className='absolute inset-y-0 right-0 w-full overflow-y-auto border-l bg-background @3xl/plugins:w-3/4'
-            >
-              {plugin ? (
-                <PluginDetail key={plugin.id} plugin={plugin} />
-              ) : (
-                <PaneEmpty
-                  icon={<SearchX />}
-                  title='Plugin not found'
-                  description='It may have been removed, or the link is wrong.'
-                >
-                  <Button asChild size='sm' variant='outline'>
-                    <Link
-                      to='/projects/$projectId/plugins'
-                      params={{ projectId }}
-                    >
-                      Show all plugins
-                    </Link>
-                  </Button>
-                </PaneEmpty>
-              )}
-            </motion.div>
-          )}
-        </AnimatePresence>
+        {open && (
+          <motion.div
+            initial={settled ? false : { x: '100%' }}
+            animate={{ x: 0 }}
+            onAnimationComplete={() => setSettled(true)}
+            className='absolute inset-y-0 right-0 w-full overflow-y-auto border-l bg-background @3xl/plugins:w-3/4'
+          >
+            <Outlet />
+          </motion.div>
+        )}
       </div>
     </MotionConfig>
   );
 }
+
+const pluginsState = paneState.createRenderState({
+  state: 'default',
+  render: function PluginsPage(props, { composables }) {
+    return (
+      <composables.Ref {...props}>
+        <Plugins />
+      </composables.Ref>
+    );
+  },
+});
+
+const { createResourceLayout } = defineResourceLayout({
+  render: {
+    ...pluginsState,
+    ...loadingState,
+    ...errorState,
+  },
+});
+
+export const PluginsPane = createResourceLayout({
+  hostedBy: 'projects',
+  resource: 'plugins',
+  name: 'PluginsPane',
+  title: 'Plugins',
+  subject: 'the plugins',
+});
