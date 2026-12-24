@@ -30,7 +30,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@texivora/ui/components/select';
-import { ArrowDown, ArrowUp, Plus, Trash2 } from 'lucide-react';
+import { Plus } from 'lucide-react';
 import { createContext, type ReactNode, useContext } from 'react';
 import { saveTheme } from '../../../../../server/functions';
 import { useStudioTabs } from '../../../-components/tabs/state';
@@ -43,11 +43,9 @@ import {
   useProjectTheme,
 } from '../../-utils/theme';
 import { NumberInput } from '../editor/number-input';
+import { SortableTokenRow } from './sortable-row';
 import {
-  TokenAction,
-  TokenActions,
   TokenList,
-  TokenRow,
   TokenSection,
   TokenSectionHeader,
   TokenSectionTitle,
@@ -217,46 +215,6 @@ export function SiteScheme({ form }: { form: ThemeFormApi }) {
   );
 }
 
-/** Move up, move down and delete, for the token at `index`. */
-function RowActions({
-  label,
-  index,
-  count,
-  onMove,
-  onRemove,
-}: {
-  label: string;
-  index: number;
-  count: number;
-  onMove: (from: number, to: number) => void;
-  onRemove: (index: number) => void;
-}) {
-  return (
-    <TokenActions>
-      <TokenAction
-        aria-label={`Move ${label} up`}
-        disabled={index === 0}
-        onClick={() => onMove(index, index - 1)}
-      >
-        <ArrowUp />
-      </TokenAction>
-      <TokenAction
-        aria-label={`Move ${label} down`}
-        disabled={index === count - 1}
-        onClick={() => onMove(index, index + 1)}
-      >
-        <ArrowDown />
-      </TokenAction>
-      <TokenAction
-        aria-label={`Delete ${label}`}
-        onClick={() => onRemove(index)}
-      >
-        <Trash2 />
-      </TokenAction>
-    </TokenActions>
-  );
-}
-
 export function ColorTokens({ form }: { form: ThemeFormApi }) {
   return (
     <form.Field name='colors' mode='array'>
@@ -287,7 +245,15 @@ export function ColorTokens({ form }: { form: ThemeFormApi }) {
               const label = `Color ${index + 1}`;
 
               return (
-                <TokenRow key={token.id}>
+                <SortableTokenRow
+                  key={token.id}
+                  list='colors'
+                  label={label}
+                  index={index}
+                  count={list.state.value.length}
+                  onMove={list.moveValue}
+                  onRemove={list.removeValue}
+                >
                   <form.Field name={`colors[${index}].name`}>
                     {(field) => (
                       <Input
@@ -309,14 +275,7 @@ export function ColorTokens({ form }: { form: ThemeFormApi }) {
                       label={`${label} ${scheme}`}
                     />
                   ))}
-                  <RowActions
-                    label={label}
-                    index={index}
-                    count={list.state.value.length}
-                    onMove={list.moveValue}
-                    onRemove={list.removeValue}
-                  />
-                </TokenRow>
+                </SortableTokenRow>
               );
             })}
           </TokenList>
@@ -414,7 +373,15 @@ export function NumberTokens({
               const label = `${details.item} ${index + 1}`;
 
               return (
-                <TokenRow key={token.id}>
+                <SortableTokenRow
+                  key={token.id}
+                  list={kind}
+                  label={label}
+                  index={index}
+                  count={list.state.value.length}
+                  onMove={list.moveValue}
+                  onRemove={list.removeValue}
+                >
                   <form.Field name={`${kind}[${index}].name`}>
                     {(field) => (
                       <Input
@@ -444,14 +411,7 @@ export function NumberTokens({
                       />
                     )}
                   </form.Field>
-                  <RowActions
-                    label={label}
-                    index={index}
-                    count={list.state.value.length}
-                    onMove={list.moveValue}
-                    onRemove={list.removeValue}
-                  />
-                </TokenRow>
+                </SortableTokenRow>
               );
             })}
           </TokenList>
@@ -496,7 +456,15 @@ export function TextStyleTokens({ form }: { form: ThemeFormApi }) {
               const label = `Text style ${index + 1}`;
 
               return (
-                <TokenRow key={token.id}>
+                <SortableTokenRow
+                  key={token.id}
+                  list='textStyles'
+                  label={label}
+                  index={index}
+                  count={list.state.value.length}
+                  onMove={list.moveValue}
+                  onRemove={list.removeValue}
+                >
                   <form.Field name={`textStyles[${index}].name`}>
                     {(field) => (
                       <Input
@@ -621,14 +589,7 @@ export function TextStyleTokens({ form }: { form: ThemeFormApi }) {
                       />
                     )}
                   </form.Field>
-                  <RowActions
-                    label={label}
-                    index={index}
-                    count={list.state.value.length}
-                    onMove={list.moveValue}
-                    onRemove={list.removeValue}
-                  />
-                </TokenRow>
+                </SortableTokenRow>
               );
             })}
           </TokenList>

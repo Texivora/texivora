@@ -120,7 +120,9 @@ export function ResponsiveDialogBody({
     <div
       data-slot='responsive-dialog-body'
       className={cn(
-        'min-h-0 flex-1 overflow-y-auto',
+        // `relative` keeps the hidden inputs of selects and switches in here.
+        // Without it they make the dialog itself scroll too.
+        'relative min-h-0 flex-1 overflow-y-auto',
         // The drawer has no padding of its own; the dialog's content padding
         // moves inside the scroll area so focus rings aren't clipped.
         isMobile ? 'px-4' : '-mx-6 px-6',

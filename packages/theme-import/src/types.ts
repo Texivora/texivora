@@ -49,5 +49,5 @@ export type ImportedKind = Exclude<
   keyof ImportedTheme,
   'hasDark' | 'colorScheme' | 'leftOut'
 >;
-/** The imported value each token takes, by the token's ID. */
-export type ThemeMatches = Record<string, string | undefined>;
+/** The imported value each token takes, by the token's ID. Others stay. */
+export type ThemeMatches = Record<string, string>;
