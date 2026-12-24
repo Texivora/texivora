@@ -81,7 +81,10 @@
         "EMAIL_FROM": "invitations@texivora.com",
         // Published sites are served by the texivora-sites Worker, which must be
         // deployed before this binding (see docs/operations.md).
-        "SITES_URL": "https://{slug}.texivora.app"
+        "SITES_URL": "https://{slug}.texivora.app",
+        // Where people point their own domains. Studio offers them once the
+        // zone and its token are set as secrets (see docs/operations.md).
+        "CUSTOM_HOSTNAMES_TARGET": "domains.texivora.app"
       },
       "secrets": { "required": ["BETTER_AUTH_SECRET", "SIGNUP_OWNER_EMAIL"] },
       "send_email": [
