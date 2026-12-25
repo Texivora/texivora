@@ -1,4 +1,8 @@
 ---
+"@texivora/studio": patch
+"@texivora/backend": patch
+"@texivora/kernel": patch
+"@texivora/database": patch
 ---
 
-Keep apps that agents build in drafts on the server. Nothing uses them yet.
+Keep new apps that an agent builds in a draft on the server, until the person accepts them.
