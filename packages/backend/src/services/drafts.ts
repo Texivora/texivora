@@ -4,7 +4,7 @@ import {
   projectTheme,
   ThemeProposalError,
 } from '@texivora/kernel';
-import { checkProposal, readProposal } from '@texivora/theme-import/proposal';
+import { checkProposal } from '@texivora/theme-import/proposal';
 import { and, desc, eq, gt, lte, notInArray, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { findApprovedAgent } from '../agents/approved';
@@ -143,7 +143,7 @@ const makeDrafts = Effect.gen(function* () {
     };
   });
 
-  /** What a proposed theme changes, for the person it was proposed to. */
+  /** A proposed theme and the one it changes, for the person it is for. */
   const readTheme = Effect.fnUntraced(function* (
     projectId: string,
     draftId: string,
@@ -186,11 +186,10 @@ const makeDrafts = Effect.gen(function* () {
       return yield* Effect.fail(new ThemeProposalError({ reason: 'outdated' }));
     }
 
-    const theme = yield* parseInput(projectTheme, JSON.parse(draft.document));
-
     return {
       agent: findApprovedAgent(draft.agentId)?.name ?? draft.agentId,
-      theme: readProposal(theme, saved.theme),
+      proposed: yield* parseInput(projectTheme, JSON.parse(draft.document)),
+      saved: saved.theme,
     };
   });
 

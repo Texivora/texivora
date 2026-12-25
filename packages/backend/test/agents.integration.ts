@@ -780,10 +780,7 @@ it('reads, checks and proposes a theme, which changes nothing by itself', async 
   });
   expect(
     await operations.drafts.readTheme({ projectId, id: proposalIn(proposed) }),
-  ).toMatchObject({
-    agent: 'Codex',
-    theme: { colors: [{ role: 'primary', light: '#ffff00' }], spacing: [] },
-  });
+  ).toEqual({ agent: 'Codex', proposed: theme, saved: starterTheme() });
 
   // Only the proposal is recorded, with the agent and the person it was for.
   expect(

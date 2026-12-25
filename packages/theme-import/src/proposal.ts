@@ -4,9 +4,8 @@ import {
   type ProjectTheme,
 } from '@texivora/kernel';
 import { applyImport } from './apply';
-import { suggestMatches } from './match';
 import { readTheme } from './read-theme';
-import type { ImportedTheme } from './types';
+import type { ImportedTheme, ThemeMatches } from './types';
 
 type Token = { id: string; name: string; role?: string | undefined };
 
@@ -24,39 +23,86 @@ function counterpart<Item extends Token>(
   );
 }
 
-/** The tokens whose values differ from the saved one's, and new tokens. */
-function changed<Item extends Token>(
-  tokens: readonly Item[],
+/**
+ * What a proposal does to the tokens of one kind: the ones it changes, as they
+ * would be in `current`, and new ones. The first are noted in `matches`.
+ */
+function readTokens<Item extends Token>(
+  current: readonly Item[],
+  proposed: readonly Item[],
   saved: readonly Item[],
+  matches: ThemeMatches,
 ) {
-  return tokens.filter((token) => {
+  return proposed.flatMap((token) => {
     const before = counterpart(saved, token);
-    const { id, name, role } = before ?? token;
 
-    return (
-      !before ||
-      Object.entries({ ...token, id, name, role }).some(
+    if (!before) {
+      return [token];
+    }
+
+    const { id, name, role } = before;
+    const changes = Object.fromEntries(
+      Object.entries({ ...token, id, name, role }).filter(
         ([field, value]) => before[field as keyof Item] !== value,
-      )
+      ),
     );
+
+    if (Object.keys(changes).length === 0) {
+      return [];
+    }
+
+    const target = counterpart(current, before);
+
+    // It was deleted since, so taking it would add it again.
+    if (!target) {
+      return [token];
+    }
+
+    matches[target.id] = token.id;
+
+    return [{ ...target, ...changes, id: token.id }];
   });
 }
 
+/** A theme someone proposes, and the saved one it started from. */
+export type ThemeProposal = { proposed: ProjectTheme; saved: ProjectTheme };
+
 /**
- * A theme someone proposes, as an import with only what it changes. Values it
- * leaves alone would otherwise replace what the person changed since.
+ * A proposal as an import into `theme`, which may have unsaved changes. Only
+ * the fields it changes differ from `theme`, so accepting it keeps the rest.
+ * Its tokens are matched by role and ID: a new one with a name like another's
+ * is still a new one.
  */
 export function readProposal(
-  proposed: ProjectTheme,
-  saved: ProjectTheme,
-): ImportedTheme {
-  return readTheme({
-    ...proposed,
-    colors: changed(proposed.colors, saved.colors),
-    spacing: changed(proposed.spacing, saved.spacing),
-    radii: changed(proposed.radii, saved.radii),
-    textStyles: changed(proposed.textStyles, saved.textStyles),
-  });
+  theme: ProjectTheme,
+  { proposed, saved }: ThemeProposal,
+) {
+  const matches: ThemeMatches = {};
+  const imported: ImportedTheme = {
+    ...readTheme({
+      ...proposed,
+      colors: readTokens(theme.colors, proposed.colors, saved.colors, matches),
+      spacing: readTokens(
+        theme.spacing,
+        proposed.spacing,
+        saved.spacing,
+        matches,
+      ),
+      radii: readTokens(theme.radii, proposed.radii, saved.radii, matches),
+      textStyles: readTokens(
+        theme.textStyles,
+        proposed.textStyles,
+        saved.textStyles,
+        matches,
+      ),
+    }),
+    colorScheme:
+      proposed.colorScheme === saved.colorScheme
+        ? undefined
+        : proposed.colorScheme,
+  };
+
+  return { imported, matches };
 }
 
 function names(tokens: readonly Token[]) {
@@ -68,10 +114,10 @@ function names(tokens: readonly Token[]) {
  * proposes it should know first.
  */
 export function checkProposal(proposed: ProjectTheme, saved: ProjectTheme) {
-  const imported = readProposal(proposed, saved);
+  const { imported, matches } = readProposal(saved, { proposed, saved });
   let added = 0;
   const accepted = applyImport(saved, imported, {
-    matches: suggestMatches(saved, imported),
+    matches,
     addRest: true,
     useScheme: true,
     newId: (prefix) => {

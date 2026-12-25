@@ -1,6 +1,6 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
-import type { ImportedTheme } from '@texivora/theme-import';
+import type { ThemeProposal as Proposal } from '@texivora/theme-import/proposal';
 import { FieldError } from '@texivora/ui/components/field';
 import { ResponsiveDialogBody } from '@texivora/ui/components/responsive-dialog';
 import { Spinner } from '@texivora/ui/components/spinner';
@@ -15,8 +15,8 @@ export function ThemeProposal({
   onRead,
 }: {
   id: string;
-  /** Takes the theme that was read, and the name of the agent. */
-  onRead: (imported: ImportedTheme, agent: string) => void;
+  /** Takes what was proposed, and the name of the agent. */
+  onRead: (proposal: Proposal, agent: string) => void;
 }) {
   const { projectId } = projectRoute.useParams();
   const { data, error } = useQuery({
@@ -31,7 +31,7 @@ export function ThemeProposal({
 
   useEffect(() => {
     if (data) {
-      read(data.theme, data.agent);
+      read(data, data.agent);
     }
   }, [data]);
 

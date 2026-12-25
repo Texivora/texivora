@@ -1,5 +1,10 @@
 import { useSearch } from '@tanstack/react-router';
-import { type ImportedTheme, suggestMatches } from '@texivora/theme-import';
+import {
+  type ImportedTheme,
+  suggestMatches,
+  type ThemeMatches,
+} from '@texivora/theme-import';
+import { readProposal } from '@texivora/theme-import/proposal';
 import {
   ResponsiveDialogDescription,
   ResponsiveDialogHeader,
@@ -49,10 +54,14 @@ export function ThemeImportWizard({ onClose }: { onClose: () => void }) {
     heading.current?.focus();
   }
 
-  /** Answers the first step, and suggests a match for each token. */
+  /** Answers the first step, and starts the second with these matches. */
   function showMatches(
     theme: ImportedTheme,
-    { from, addRest }: { from: string; addRest: boolean },
+    {
+      from,
+      addRest,
+      matches,
+    }: { from: string; addRest: boolean; matches: ThemeMatches },
   ) {
     const { step1, step2 } = themeImport.stepSchema.value;
 
@@ -65,7 +74,7 @@ export function ThemeImportWizard({ onClose }: { onClose: () => void }) {
       fields: ['fields.matches.defaultValue'],
       // Which tokens have a match differs from one import to the next.
       strict: false,
-      updater: suggestMatches(themeForm.state.values, theme),
+      updater: matches,
     });
     step2.update({
       fields: ['fields.addRest.defaultValue'],
@@ -93,9 +102,13 @@ export function ThemeImportWizard({ onClose }: { onClose: () => void }) {
       return (
         <ThemeProposal
           id={proposal}
-          onRead={(theme, agent) =>
-            showMatches(theme, { from: agent, addRest: true })
-          }
+          onRead={(read, agent) => {
+            const { imported: theme, matches } = readProposal(
+              themeForm.state.values,
+              read,
+            );
+            showMatches(theme, { from: agent, addRest: true, matches });
+          }}
         />
       );
     }
@@ -107,6 +120,7 @@ export function ThemeImportWizard({ onClose }: { onClose: () => void }) {
             from: site ?? 'the file',
             // A website names plenty that is not part of its design.
             addRest: site === undefined,
+            matches: suggestMatches(themeForm.state.values, theme),
           })
         }
       />
