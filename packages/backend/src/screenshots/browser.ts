@@ -11,8 +11,11 @@ import {
 /** Cloudflare's hosted browser, as Studio is bound to it. */
 export type BrowserBinding = BrowserWorker;
 
-/** How long the pictures of one page can take in all, in milliseconds. */
-const mostTime = 45_000;
+/**
+ * How long each step can take, in milliseconds. They are less than the minute
+ * an agent waits, also together. Opening has the wait below in it.
+ */
+const mostTime = { open: 30_000, photograph: 20_000, close: 5_000 };
 /** The longest wait until Cloudflare allows another browser. */
 const longestWait = 20_000;
 /** How long a browser that we lost stays open: the least there is. */
@@ -35,12 +38,23 @@ function refusal(error: unknown) {
 
 /**
  * Opens a browser. Cloudflare's free plan allows one in 20 seconds, so this
- * waits once for the next.
+ * waits once for the next. When nobody waits for it any more, it opens none or
+ * closes it again.
  */
-async function openBrowser(binding: BrowserBinding) {
+async function openBrowser(binding: BrowserBinding, signal: AbortSignal) {
   // Few requests need it, and it is large.
   const { default: puppeteer } = await import('@cloudflare/puppeteer');
-  const open = () => puppeteer.launch(binding, { keep_alive: idleTime });
+
+  async function open() {
+    signal.throwIfAborted();
+    const browser = await puppeteer.launch(binding, { keep_alive: idleTime });
+
+    if (signal.aborted) {
+      await browser.close();
+    }
+
+    return browser;
+  }
 
   try {
     return await open();
@@ -57,6 +71,14 @@ async function openBrowser(binding: BrowserBinding) {
 
     return await open();
   }
+}
+
+/** Ends a step that takes too long, whatever it is doing. */
+function within(duration: number) {
+  return Effect.timeoutOrElse({
+    duration,
+    orElse: () => Effect.fail(refusal(undefined)),
+  });
 }
 
 async function photographIn(browser: Browser, document: PhotographedDocument) {
@@ -90,22 +112,20 @@ export class PageBrowser extends Context.Service<
 
         return yield* Effect.acquireUseRelease(
           Effect.tryPromise({
-            try: () => openBrowser(binding),
+            try: (signal) => openBrowser(binding, signal),
             catch: refusal,
-          }),
+          }).pipe(within(mostTime.open)),
           (browser) =>
             Effect.tryPromise({
               try: () => photographIn(browser, document),
               catch: refusal,
-            }),
+            }).pipe(within(mostTime.photograph)),
           // Its time counts until it is closed.
           (browser) =>
-            Effect.promise(() => browser.close().catch(() => undefined)),
+            Effect.promise(() => browser.close().catch(() => undefined)).pipe(
+              Effect.timeoutOption(mostTime.close),
+            ),
         ).pipe(
-          Effect.timeoutOrElse({
-            duration: mostTime,
-            orElse: () => Effect.fail(refusal(undefined)),
-          }),
           Effect.mapError(({ reason, status }) => {
             logger.diagnostic('screenshot.failed', 'warn', status);
 
