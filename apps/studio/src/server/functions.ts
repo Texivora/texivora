@@ -36,6 +36,7 @@ import {
   getPluginInput,
   getProjectInput,
   getQueryInput,
+  getRedirectInput,
   getSiteInput,
   getThemeInput,
   getVariablesInput,
@@ -137,6 +138,15 @@ export const checkDomain = createServerFn({ method: 'POST' })
 export const removeDomain = createServerFn({ method: 'POST' })
   .validator(getDomainInput('remove'))
   .handler(({ data }) => getOperations().domains.remove(data));
+export const listRedirects = createServerFn({ method: 'GET' })
+  .validator(getRedirectInput('list'))
+  .handler(({ data }) => getOperations().redirects.list(data));
+export const saveRedirect = createServerFn({ method: 'POST' })
+  .validator(getRedirectInput('save'))
+  .handler(({ data }) => getOperations().redirects.save(data));
+export const removeRedirect = createServerFn({ method: 'POST' })
+  .validator(getRedirectInput('remove'))
+  .handler(({ data }) => getOperations().redirects.remove(data));
 export const getTheme = createServerFn({ method: 'GET' })
   .validator(getThemeInput('get'))
   .handler(({ data }) => getOperations().themes.get(data));

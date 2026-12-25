@@ -34,6 +34,7 @@ export const getPartInput = createInput('parts');
 export const getPageInput = createInput('pages');
 export const getSiteInput = createInput('sites');
 export const getDomainInput = createInput('domains');
+export const getRedirectInput = createInput('redirects');
 export const getThemeInput = createInput('themes');
 export const getDraftInput = createInput('drafts');
 export const getAppDraftInput = createInput('appDrafts');

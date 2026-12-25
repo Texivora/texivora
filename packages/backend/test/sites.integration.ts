@@ -26,6 +26,7 @@ import {
   createManagement,
   createPages,
   createProjects,
+  createRedirects,
   createSites,
 } from './helpers';
 
@@ -89,6 +90,8 @@ async function fixture(start: StartingPoint = 'web-app-with-backend') {
     executionId,
     pages: createPages(db, ownerId),
     owner: createSites(db, ownerId, bucket, executionId, images),
+    redirects: createRedirects(db, ownerId),
+    clientRedirects: createRedirects(db, clientId),
     assets: createAssets(db, ownerId, images),
     client: createSites(db, clientId, bucket),
   };
@@ -101,6 +104,42 @@ function slug() {
 async function body(key: string) {
   return (await bucket.get(key))?.text();
 }
+
+it('keeps the redirects of a site, for people who can design it', async () => {
+  const { project, pages, redirects, clientRedirects } = await fixture();
+  const { redirects: stranger } = await fixture();
+  const { id } = project;
+
+  await redirects.saveRedirect(id, id, { source: '/a', target: '/b' });
+  await redirects.saveRedirect(id, id, { source: '/A/', target: '/c' });
+  expect(await redirects.listRedirects(id, id)).toEqual([
+    { source: '/a', target: '/c' },
+  ]);
+
+  // A page ends what would go around in a circle without it.
+  const back = { source: '/c', target: '/a' };
+  await expect(redirects.saveRedirect(id, id, back)).rejects.toMatchObject({
+    details: { reason: 'loop' },
+  });
+  const page = await pages.createPage(id, id, 'A');
+  await pages.savePage(id, id, page.id, 1, {
+    name: 'A',
+    slug: 'a',
+    document: createPageDocument(),
+  });
+  await redirects.saveRedirect(id, id, back);
+
+  for (const other of [clientRedirects, stranger]) {
+    await expect(other.listRedirects(id, id)).rejects.toThrow();
+    await expect(other.removeRedirect(id, id, '/a')).rejects.toThrow();
+    await expect(
+      other.saveRedirect(id, id, { source: '/x', target: '/y' }),
+    ).rejects.toThrow();
+  }
+
+  await redirects.removeRedirect(id, id, '/a');
+  expect(await redirects.listRedirects(id, id)).toEqual([back]);
+});
 
 it('publishes saved pages to the bucket and records the release', async () => {
   const { owner, pages, project, executionId } = await fixture();

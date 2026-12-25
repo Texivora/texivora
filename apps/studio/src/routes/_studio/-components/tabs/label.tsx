@@ -1,6 +1,7 @@
 import { useQueries, useQuery } from '@tanstack/react-query';
 import { partNames } from '@texivora/kernel';
 import {
+  CornerDownRight,
   Folder,
   Globe,
   History,
@@ -165,6 +166,14 @@ function getMetaData(options: {
         title: 'Domains',
         description: `Domains of ${appDescription}`,
         icon: <Globe className='size-3.5 shrink-0' />,
+      };
+    }
+
+    case 'redirects': {
+      return {
+        title: 'Redirects',
+        description: `Redirects of ${appDescription}`,
+        icon: <CornerDownRight className='size-3.5 shrink-0' />,
       };
     }
 

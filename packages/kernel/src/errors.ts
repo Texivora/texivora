@@ -317,6 +317,28 @@ export class SiteDomainError extends createPlatformError({
       })[reason],
   ) {}
 
+/** A redirect could not be saved. */
+export class SiteRedirectError extends createPlatformError({
+  code: 'site_redirect_failed',
+  status: 422,
+})
+  .defineContext(
+    z.union([
+      z.object({ reason: z.enum(['limit', 'loop']) }),
+      z.object({ reason: z.literal('invalid'), problem: z.string() }),
+    ]),
+  )
+  .implement((context) => {
+    switch (context.reason) {
+      case 'limit':
+        return 'This site has as many redirects as it can. Remove one to add another.';
+      case 'loop':
+        return 'This would send visitors around in circles. Choose another new address.';
+      case 'invalid':
+        return context.problem;
+    }
+  }) {}
+
 /** The project's variables were saved by someone else since they were loaded. */
 export class VariablesConflictError extends createPlatformError({
   code: 'variables_conflict',

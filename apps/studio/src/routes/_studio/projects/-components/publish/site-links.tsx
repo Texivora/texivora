@@ -36,6 +36,15 @@ export function SiteLinks({
         </Link>
       )}
       <Link
+        to='/projects/$projectId/apps/$partId/redirects'
+        params={params}
+        className={linkClass}
+      >
+        <span className='flex-1'>Redirects</span>
+        <span className='text-muted-foreground'>Keep old links working</span>
+        <ChevronRight className='size-4 text-muted-foreground' />
+      </Link>
+      <Link
         to='/projects/$projectId/apps/$partId/releases'
         params={params}
         className={linkClass}

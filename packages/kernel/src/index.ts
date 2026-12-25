@@ -150,6 +150,7 @@ export {
   SampleGenerationError,
   ScreenshotError,
   SiteDomainError,
+  SiteRedirectError,
   SiteSlugTakenError,
   ThemeConflictError,
   ThemeProposalError,
@@ -346,6 +347,14 @@ export type {
   PositionedPageNode,
 } from './positioned-pages';
 export { positionedPageDocument } from './positioned-pages';
+export {
+  maximumRedirects,
+  redirectLocation,
+  redirectLoops,
+  redirectSources,
+  type SiteRedirect,
+  siteRedirect,
+} from './redirects';
 export {
   maximumParameterLength,
   type PageVisit,

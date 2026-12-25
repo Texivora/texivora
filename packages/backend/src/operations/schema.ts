@@ -111,6 +111,8 @@ export const operations = [
   ),
   ...registerOperations('site_domains', 'list'),
   ...registerOperations('site_domain', 'add', 'check', 'remove'),
+  ...registerOperations('site_redirects', 'list'),
+  ...registerOperations('site_redirect', 'save', 'remove'),
   ...registerOperations('appearance', 'read', 'save'),
   ...registerOperations('session', 'read'),
   ...registerOperations('auth', 'request'),

@@ -18,6 +18,7 @@ import { parts } from './parts';
 import { plugins } from './plugins';
 import { projects } from './projects';
 import { queries } from './queries';
+import { redirects } from './redirects';
 import { session } from './session';
 import { sites } from './sites';
 import { themes } from './themes';
@@ -36,6 +37,7 @@ export const operations = {
   components,
   items,
   domains,
+  redirects,
   drafts,
   feedback,
   icons,
