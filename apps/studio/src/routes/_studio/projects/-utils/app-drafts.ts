@@ -8,7 +8,7 @@ import {
 import { applicationQueryOptions } from '../../-utils/queries';
 import { reloadCollections } from './collections';
 import { componentsQueryOptions } from './components';
-import { variablesQueryOptions } from './variables';
+import { variablesQueryOptions } from './saved-variables';
 
 /**
  * The apps an agent built for this person that they have not decided on. It is
