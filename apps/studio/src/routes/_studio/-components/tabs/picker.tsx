@@ -35,6 +35,7 @@ import {
   workspaceQueryOptions,
 } from '../../-utils/queries';
 import { projectIcon, selectedApp } from '../../projects/-utils/parts';
+import { appHref, projectHref } from '../../projects/-utils/project-href';
 import { useResourceLabel } from './label';
 import { useStudioTabs } from './state';
 
@@ -167,7 +168,7 @@ export function StudioCommand() {
                       });
                     } else {
                       openTab(
-                        `/projects/${project.id}/apps/${project.app.id}?panel=new-page`,
+                        `${appHref(project.id, project.app)}?panel=new-page`,
                       );
                     }
                   }}
@@ -212,7 +213,7 @@ export function StudioCommand() {
                   <CommandItem
                     key={project.id}
                     value={`${project.id} ${project.name} ${workspace?.name ?? ''}`}
-                    onSelect={() => openTab(`/projects/${project.id}`)}
+                    onSelect={() => openTab(projectHref(project))}
                   >
                     <Icon />
                     <span>{project.name}</span>

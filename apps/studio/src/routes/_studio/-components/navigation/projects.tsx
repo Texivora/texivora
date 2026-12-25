@@ -20,6 +20,7 @@ import { Plus } from 'lucide-react';
 import { useProjectSidebar } from '../../-hooks/project-sidebar';
 import { useWorkspace } from '../../-hooks/workspace';
 import { SettingsLink } from '../../-settings/link';
+import { projectHref } from '../../projects/-utils/project-href';
 import { NewProjectLink } from '../projects/creation/link';
 import { ApplicationIcon } from '../projects/icon';
 import { NewTabLink } from '../tabs/new-tab-link';
@@ -116,8 +117,7 @@ export function StudioNavigation() {
                         tooltip={applicationTooltip(application)}
                       >
                         <Link
-                          to='/projects/$projectId'
-                          params={{ projectId: application.id }}
+                          to={projectHref(application)}
                           aria-label={application.name}
                           onPointerEnter={() => {
                             if (previews) {
@@ -155,15 +155,10 @@ export function StudioNavigation() {
                     </ContextMenuTrigger>
                     <ContextMenuContent>
                       <ContextMenuItem asChild>
-                        <Link
-                          to='/projects/$projectId'
-                          params={{ projectId: application.id }}
-                        >
-                          Open project
-                        </Link>
+                        <Link to={projectHref(application)}>Open project</Link>
                       </ContextMenuItem>
                       <ContextMenuItem asChild>
-                        <NewTabLink href={`/projects/${application.id}`}>
+                        <NewTabLink href={projectHref(application)}>
                           Open in new tab
                         </NewTabLink>
                       </ContextMenuItem>

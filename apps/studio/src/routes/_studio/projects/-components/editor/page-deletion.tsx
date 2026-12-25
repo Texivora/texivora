@@ -12,6 +12,7 @@ import {
 } from '@texivora/ui/components/alert-dialog';
 import { deletePage } from '../../../../../server/functions';
 import { useStudioTabs } from '../../../-components/tabs/state';
+import { applicationQueryOptions } from '../../../-utils/queries';
 import { pageQueryOptions, pagesQueryOptions } from '../../-utils/pages';
 
 /** Confirms deleting a page, then reports the page to show instead. */
@@ -41,6 +42,10 @@ export function PageDeletion({
         tabs.setDraft(`${projectId}/${page.id}`, undefined);
         queryClient.removeQueries({
           queryKey: pageQueryOptions(projectId, partId, page.id).queryKey,
+        });
+        // The project list names the page each app opens at.
+        void queryClient.invalidateQueries({
+          queryKey: applicationQueryOptions().queryKey,
         });
         await queryClient.invalidateQueries({
           queryKey: pagesQueryOptions(projectId, partId).queryKey,

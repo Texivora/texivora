@@ -8,6 +8,7 @@ import type { listProjects } from '../../../../../server/functions';
 import { NewTabLink } from '../../../-components/tabs/new-tab-link';
 import { pagesQueryOptions } from '../../-utils/pages';
 import { openParts, partDetails, sortParts } from '../../-utils/parts';
+import { appHref } from '../../-utils/project-href';
 import {
   ExplorerGroup,
   ExplorerGroupContent,
@@ -61,9 +62,7 @@ export function PartTree({
                     <PartRowActions aria-label={`${part.name} actions`}>
                       {open && isAppPart(part.kind) && (
                         <DropdownMenuItem asChild className='cursor-pointer'>
-                          <NewTabLink
-                            href={`/projects/${project.id}/apps/${part.id}`}
-                          >
+                          <NewTabLink href={appHref(project.id, part)}>
                             <SquareArrowOutUpRight className='size-4' />
                             Open in new tab
                           </NewTabLink>

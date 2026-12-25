@@ -39,7 +39,12 @@ import {
   componentPage,
   componentsQueryOptions,
 } from '../../../../../-utils/components';
-import { loadPage, prefetchEditor } from '../../../../../-utils/open-app';
+import {
+  firstPageId,
+  isListedFirst,
+  loadPage,
+  prefetchEditor,
+} from '../../../../../-utils/open-app';
 import {
   pageQueryOptions,
   pagesQueryOptions,
@@ -147,12 +152,28 @@ export const Route = createFileRoute(
       const page = loadPage(context.queryClient, params, preload);
       prefetchEditor(context.queryClient, project, params.partId);
 
-      await Promise.all([
+      const [shown] = await Promise.all([
         page.catch(() => undefined),
         context.queryClient
           .ensureQueryData(appearanceQueryOptions)
           .catch(() => undefined),
       ]);
+
+      // Links to a project name the first page it had when they were drawn.
+      // When that one was deleted since, the app opens at its first page now.
+      const first =
+        !shown && isListedFirst(project, params)
+          ? await firstPageId(context.queryClient, project, params.partId)
+          : undefined;
+
+      if (first && first !== params.pageId) {
+        throw redirect({
+          to: '.',
+          params: { ...params, pageId: first },
+          search: true,
+          replace: true,
+        });
+      }
     }
   },
   // The project shows at once, with the page's shape until the page is there.
