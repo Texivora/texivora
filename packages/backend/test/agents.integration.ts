@@ -10,7 +10,12 @@ import {
   oauthRefreshToken,
   user,
 } from '@texivora/database/schema';
-import { type ProjectTheme, starterTheme } from '@texivora/kernel';
+import {
+  createPageDocument,
+  type ProjectTheme,
+  starterTheme,
+} from '@texivora/kernel';
+import { parseQuery } from '@texivora/queries';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it, vi } from 'vite-plus/test';
@@ -237,7 +242,7 @@ async function readMessage(response: Response) {
   return JSON.parse(/^data: (\{.*)$/m.exec(text)?.[1] ?? text);
 }
 
-/** What a tool answers, or the message of what went wrong. */
+/** What a tool answers, with any longer text, or what went wrong. */
 async function useTool(tokens: Tokens, name: string, input: object = {}) {
   const { result, error } = await readMessage(
     await callTool(bearer(tokens), name, input),
@@ -247,7 +252,9 @@ async function useTool(tokens: Tokens, name: string, input: object = {}) {
     return { error: String(error?.message ?? result.content[0].text) };
   }
 
-  return { value: JSON.parse(result.content[0].text) };
+  const [value, text] = result.content as { text: string }[];
+
+  return { value: JSON.parse(value!.text), text: text?.text };
 }
 
 function bearer({ access_token }: Tokens) {
@@ -680,6 +687,243 @@ it('has no connection that was not recorded, and keeps an earlier one', async ()
   expect((await agents.list()).connected).toHaveLength(2);
 });
 
+it('describes a project, and gives one part of it in full', async () => {
+  const person = await signUp();
+  const { id: projectId } = await project(person.id, 'Site');
+  const tokens = await connect(person.cookie);
+  const operations = operationsOf(person.cookie);
+  const [{ parts } = { parts: [] }] = await operations.projects.list();
+  const app = parts.find(({ kind }) => kind === 'web')!;
+  const backendPart = parts.find(({ kind }) => kind === 'backend')!;
+  const titleField = crypto.randomUUID();
+  const bodyField = crypto.randomUUID();
+  const content = { projectId, partId: backendPart.id };
+  const posts = await operations.collections.create({
+    ...content,
+    name: 'Posts',
+    fields: [
+      { id: titleField, name: 'Title', type: 'text', required: true },
+      { id: bodyField, name: 'Body', type: 'long-text' },
+    ],
+  });
+  const body = 'word '.repeat(50).trim();
+  const hello = await operations.items.create({
+    ...content,
+    collectionId: posts.id,
+    values: { [titleField]: 'Hello', [bodyField]: body },
+  });
+  const cardId = crypto.randomUUID();
+  const design = createPageDocument();
+  await operations.components.save({
+    projectId,
+    expectedRevision: 0,
+    components: {
+      version: 1,
+      components: [
+        {
+          id: cardId,
+          name: 'Card',
+          scope: { apps: [app.id] },
+          design,
+          props: [{ id: 'title', name: 'Title', kind: 'text', default: 'Hi' }],
+        },
+      ],
+    },
+  });
+  const inputs = {
+    slug: { type: 'path', name: 'slug', sample: 'hello' },
+  } as const;
+  await operations.variables.save({
+    projectId,
+    expectedRevision: 0,
+    variables: {
+      version: 1,
+      variables: [
+        {
+          id: crypto.randomUUID(),
+          name: 'This post',
+          source: {
+            type: 'query',
+            query: parseQuery('SELECT Title FROM posts WHERE slug = :slug', [
+              posts,
+            ]).query as never,
+            inputs,
+          },
+          scope: { project: true, apps: [], pages: [] },
+          loading: 'automatic',
+        },
+      ],
+    },
+  });
+  const [home] = await operations.pages.list({ projectId, partId: app.id });
+  const page = { projectId, partId: app.id, pageId: home!.id };
+  const size = { width: { mode: 'fill' }, height: { mode: 'hug' } } as const;
+  const element = {
+    id: 'card',
+    parentId: 'root',
+    type: 'component',
+    component: cardId,
+    props: { title: 'Welcome' },
+    ...size,
+  } as const;
+  const { revision } = await operations.pages.save({
+    ...page,
+    expectedRevision: home!.revision,
+    name: 'Home',
+    document: { ...design, nodes: [...design.nodes, element] },
+  });
+
+  const outline = await useTool(tokens, 'read_project', { projectId });
+  expect(outline.value).toMatchObject({
+    name: 'Site',
+    apps: [
+      {
+        id: app.id,
+        kind: 'web',
+        pages: [{ id: home!.id, name: 'Home', address: '/' }],
+      },
+    ],
+    collections: [
+      {
+        id: posts.id,
+        name: 'Posts',
+        address: 'posts',
+        fields: ['Title (text, required)', 'Body (long-text)'],
+      },
+    ],
+    components: [
+      { id: cardId, name: 'Card', apps: [app.id], props: ['Title (text)'] },
+    ],
+    variables: [{ name: 'This post', offeredOn: 'every page' }],
+  });
+
+  const pageInput = { projectId, appId: app.id, pageId: home!.id };
+  const read = await useTool(tokens, 'read_page', pageInput);
+  expect(read.value).toMatchObject({
+    id: home!.id,
+    name: 'Home',
+    revision,
+    variables: [
+      {
+        name: 'This post',
+        source: expect.stringContaining(':slug'),
+        inputs,
+      },
+    ],
+  });
+  expect(read.text?.split('\n')).toEqual([
+    expect.stringMatching(/^root stack: width 1440/),
+    '  card copy of "Card": width fill, height hug, Title = "Welcome"',
+  ]);
+  const full = await useTool(tokens, 'read_page', {
+    ...pageInput,
+    elementId: 'card',
+  });
+  expect(full.value.elements).toEqual([element]);
+  expect(
+    await useTool(tokens, 'read_page', { ...pageInput, elementId: 'none' }),
+  ).toEqual({ error: expect.stringContaining('no element with this ID') });
+
+  const component = await useTool(tokens, 'read_component', {
+    projectId,
+    componentId: cardId,
+  });
+  expect(component.value).toMatchObject({ name: 'Card', revision: 1 });
+  expect(component.text).toMatch(/^root stack: /);
+
+  const collection = { projectId, collectionId: posts.id };
+  const { value: listed } = await useTool(
+    tokens,
+    'read_collection',
+    collection,
+  );
+  expect(listed).toMatchObject({
+    name: 'Posts',
+    total: 1,
+    items: [
+      {
+        id: hello.id,
+        address: 'hello',
+        status: 'not published',
+        values: {
+          Title: 'Hello',
+          Body: expect.stringMatching(/… \(249 characters\)$/),
+        },
+      },
+    ],
+  });
+  const { value: item } = await useTool(tokens, 'read_collection', {
+    ...collection,
+    itemId: hello.id,
+  });
+  expect(item.values).toEqual({ Title: 'Hello', Body: body });
+
+  // Changing only the address of a published item is a change too.
+  const itemPlace = { ...content, collectionId: posts.id, itemId: hello.id };
+  const published = await operations.items.publish({
+    ...itemPlace,
+    expectedRevision: hello.revision,
+  });
+  const readItem = { ...collection, itemId: hello.id };
+  expect(
+    (await useTool(tokens, 'read_collection', readItem)).value.status,
+  ).toBe('published');
+  await operations.items.save({
+    ...itemPlace,
+    expectedRevision: published.revision,
+    values: { [titleField]: 'Hello', [bodyField]: body },
+    slug: 'hello-again',
+  });
+  const { value: edited } = await useTool(tokens, 'read_collection', readItem);
+  expect(edited).toMatchObject({
+    address: 'hello-again',
+    status: 'published, edited since',
+  });
+  expect(edited).not.toHaveProperty('publishedValues');
+});
+
+it('reads nothing in projects the person cannot design in', async () => {
+  const owner = await signUp();
+  const viewer = await signUp();
+  const { id: projectId } = await project(owner.id, 'Only seen');
+  await db
+    .insert(applicationGrants)
+    .values({ applicationId: projectId, userId: viewer.id, role: 'viewer' });
+  const tokens = await connect(viewer.cookie);
+  const refused = { error: expect.stringContaining('no project with this ID') };
+  const id = crypto.randomUUID();
+  const inputs = {
+    read_project: {},
+    read_page: { appId: id, pageId: id },
+    read_component: { componentId: id },
+    read_collection: { collectionId: id },
+  };
+
+  for (const [name, input] of Object.entries(inputs)) {
+    expect(await useTool(tokens, name, { projectId, ...input })).toEqual(
+      refused,
+    );
+  }
+});
+
+it('explains itself to an agent', async () => {
+  const { cookie } = await signUp();
+  const headers = bearer(await connect(cookie));
+  const { result: started } = await readMessage(
+    await message(headers, 'initialize', {
+      protocolVersion: '2025-06-18',
+      capabilities: {},
+      clientInfo: { name: 'agent', version: '1.0.0' },
+    }),
+  );
+  expect(started.instructions).toContain('read_guide');
+
+  const { result: guide } = await readMessage(
+    await callTool(headers, 'read_guide'),
+  );
+  expect(guide.content[0].text).toContain('# How Texivora works');
+});
+
 it('logs a tool’s operation under the agent’s own request', async () => {
   const { cookie } = await signUp();
   const tokens = await connect(cookie);
@@ -903,6 +1147,11 @@ it('proposes nothing without the permission for it', async () => {
   );
   expect(result.tools.map(({ name }: { name: string }) => name)).toEqual([
     'list_projects',
+    'read_guide',
+    'read_project',
+    'read_page',
+    'read_component',
+    'read_collection',
     'read_theme',
     'check_theme',
   ]);

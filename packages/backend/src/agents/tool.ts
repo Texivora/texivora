@@ -1,0 +1,23 @@
+import { z } from 'zod';
+
+export const projectInput = z.strictObject({
+  projectId: z.uuid().describe('The project’s ID, from list_projects.'),
+});
+
+/** Only reads what is in Texivora. */
+export const readOnly = { readOnlyHint: true, openWorldHint: false };
+
+/** A tool’s answer, which agents read as text: data, then any longer text. */
+export function answer(value: unknown, ...texts: string[]) {
+  return {
+    content: [JSON.stringify(value), ...texts].map((text) => ({
+      type: 'text' as const,
+      text,
+    })),
+  };
+}
+
+/** Says what is wrong with a call, so the agent can make a better one. */
+export function refuse(message: string) {
+  return { isError: true, content: [{ type: 'text' as const, text: message }] };
+}

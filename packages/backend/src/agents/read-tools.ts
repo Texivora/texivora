@@ -1,0 +1,529 @@
+import type { McpServer } from '@modelcontextprotocol/server';
+import {
+  type CollectionField,
+  type ComponentProp,
+  homePageId,
+  type ItemValue,
+  type ItemValues,
+  isAppPart,
+  itemEnvironment,
+  pageRoleOf,
+  pageVariables,
+  partId,
+  roleAllows,
+  type Variable,
+  type VariableScope,
+} from '@texivora/kernel';
+import type { QueryCollection } from '@texivora/queries';
+import { z } from 'zod';
+import type { OperationCalls } from '../private/operations/calls';
+import { agentGuide } from './guide';
+import { elementsWithin, outlineDocument, variableSource } from './outline';
+import { answer, projectInput, readOnly, refuse } from './tool';
+
+type Listed = Awaited<ReturnType<OperationCalls['projects']['list']>>[number];
+type Item = Awaited<ReturnType<OperationCalls['items']['get']>>;
+
+const elementId = z
+  .string()
+  .max(64)
+  .optional()
+  .describe(
+    'One element’s ID from the outline, to get it and everything inside it in full.',
+  );
+const pageInput = projectInput.extend({
+  appId: partId.describe('The ID of the page’s app, from read_project.'),
+  pageId: z.uuid().describe('The page’s ID, from read_project.'),
+  elementId,
+});
+const componentInput = projectInput.extend({
+  componentId: z.uuid().describe('The component’s ID, from read_project.'),
+  elementId,
+});
+const collectionInput = projectInput.extend({
+  collectionId: z.uuid().describe('The collection’s ID, from read_project.'),
+  environment: itemEnvironment
+    .default('live')
+    .describe(
+      'Which items to read: live ones are the real content, development ones are only for designing with.',
+    ),
+  search: z
+    .string()
+    .max(200)
+    .optional()
+    .describe('Only lists items with these words in their values.'),
+  page: z
+    .int()
+    .min(1)
+    .max(1000)
+    .default(1)
+    .describe('Which page of the list, from 1.'),
+  itemId: z
+    .uuid()
+    .optional()
+    .describe('One item’s ID from the list, to get all of its values in full.'),
+});
+
+/** How many items one answer lists. */
+const listedItems = 20;
+/** How much of a variable's query the outline of a project shows. */
+const shownQuery = 200;
+/** How much of an item's text the list shows. */
+const shownValueText = 120;
+
+const unknownProject = refuse(
+  'There is no project with this ID that this person can design in. list_projects has the ones there are.',
+);
+const unknownElement = refuse(
+  'There is no element with this ID here. Leave out elementId to see the ones there are.',
+);
+
+/** The projects the person can design in, the only ones an agent gets to see. */
+export async function designedProjects(operations: OperationCalls) {
+  const projects = await operations.projects.list();
+
+  return projects.filter(({ role }) => roleAllows(role, 'design'));
+}
+
+async function findProject(operations: OperationCalls, projectId: string) {
+  const projects = await designedProjects(operations);
+
+  return projects.find(({ id }) => id === projectId);
+}
+
+/** A project's collections, and the open backend that has them. */
+async function readCollections(
+  operations: OperationCalls,
+  { id: projectId, parts }: Listed,
+) {
+  const backend = parts.find(
+    ({ kind, archived }) => kind === 'backend' && !archived,
+  );
+
+  return backend
+    ? {
+        backend,
+        collections: await operations.collections.list({
+          projectId,
+          partId: backend.id,
+        }),
+      }
+    : { backend: undefined, collections: [] };
+}
+
+function fieldText(
+  field: CollectionField,
+  collections: readonly QueryCollection[],
+) {
+  const required = field.required ? ', required' : '';
+
+  switch (field.type) {
+    case 'choice':
+      return `${field.name} (choice of ${field.options.join(', ')}${required})`;
+
+    case 'reference': {
+      const target = collections.find(({ id }) => id === field.collectionId);
+
+      return `${field.name} (reference to ${target?.name ?? 'a deleted collection'}${required})`;
+    }
+
+    default:
+      return `${field.name} (${field.type}${required})`;
+  }
+}
+
+function propText({ name, kind }: ComponentProp) {
+  return kind ? `${name} (${kind})` : name;
+}
+
+function scopeText({ project, apps, pages }: VariableScope) {
+  return project ? 'every page' : { apps, pages };
+}
+
+function variableText(
+  item: Variable,
+  collections: readonly QueryCollection[],
+  most = Number.POSITIVE_INFINITY,
+) {
+  const source = variableSource(item, collections);
+
+  return {
+    id: item.id,
+    name: item.name,
+    source: source.length > most ? `${source.slice(0, most)}…` : source,
+  };
+}
+
+/** A variable in full, with where its query's parameters get their values. */
+function fullVariable(item: Variable, collections: readonly QueryCollection[]) {
+  const inputs = item.source.type === 'query' ? item.source.inputs : {};
+
+  return {
+    ...variableText(item, collections),
+    inputs: Object.keys(inputs).length > 0 ? inputs : undefined,
+  };
+}
+
+/** An app with its pages. Only websites have addresses. */
+async function readApp(
+  operations: OperationCalls,
+  projectId: string,
+  { id, name, kind }: Listed['parts'][number],
+) {
+  const pages = await operations.pages.list({ projectId, partId: id });
+  const home = homePageId(pages, id);
+
+  function address(page: (typeof pages)[number]) {
+    if (kind !== 'web' || pageRoleOf(page.slug)) {
+      return undefined;
+    }
+
+    if (page.id === home) {
+      return '/';
+    }
+
+    // One without an address gets it from its name when it is published.
+    return page.slug ? `/${page.slug}` : undefined;
+  }
+
+  return {
+    id,
+    name,
+    kind,
+    pages: pages.map((page) => ({
+      id: page.id,
+      name: page.name,
+      address: address(page),
+      role: pageRoleOf(page.slug),
+    })),
+  };
+}
+
+/** An item's values by the names of their fields. */
+function namedValues(
+  fields: readonly CollectionField[],
+  values: ItemValues | null,
+  show: (value: ItemValue, field: CollectionField) => unknown = (value) =>
+    value,
+) {
+  return Object.fromEntries(
+    fields.flatMap((field) => {
+      const value = values?.[field.id];
+
+      return value === undefined ? [] : [[field.name, show(value, field)]];
+    }),
+  );
+}
+
+/** Whether an item's values differ from its published ones. */
+function hasOtherValues({ draft, published }: Item) {
+  return (
+    draft !== null &&
+    published !== null &&
+    JSON.stringify(draft) !== JSON.stringify(published)
+  );
+}
+
+function itemStatus(item: Item) {
+  if (item.environment === 'development') {
+    return undefined;
+  }
+
+  if (item.publishedRevision === null) {
+    return 'not published';
+  }
+
+  // An edit can also change only the item's address.
+  return item.publishedRevision === item.revision
+    ? 'published'
+    : 'published, edited since';
+}
+
+/** A value as a list shows it: short, with the title of an item it names. */
+function shownValue(
+  value: ItemValue,
+  { type }: CollectionField,
+  titles: Readonly<Record<string, string>>,
+) {
+  if (typeof value !== 'string') {
+    return value;
+  }
+
+  if (type === 'reference') {
+    return { id: value, title: titles[value] };
+  }
+
+  return value.length > shownValueText
+    ? `${value.slice(0, shownValueText)}… (${value.length} characters)`
+    : value;
+}
+
+/** Tools that describe a project, so an agent reads only what it needs. */
+export function registerReadTools(
+  server: McpServer,
+  operations: OperationCalls,
+) {
+  server.registerTool(
+    'read_guide',
+    {
+      title: 'Read the guide',
+      description:
+        'Explains how Texivora works: pages and elements, layout, small screens, theme tokens, components and props, and data. Read it once before you describe or plan pages.',
+      inputSchema: z.strictObject({}),
+      annotations: readOnly,
+    },
+    () => ({ content: [{ type: 'text', text: agentGuide }] }),
+  );
+
+  server.registerTool(
+    'read_project',
+    {
+      title: 'Read a project',
+      description:
+        'Outlines what a project holds: its apps with their pages, its collections with their fields, its components with their props, and the variables pages get data from. It has the IDs that the other tools need. A page without an address gets one when the site is published.',
+      inputSchema: projectInput,
+      annotations: readOnly,
+    },
+    async ({ projectId }) => {
+      const project = await findProject(operations, projectId);
+
+      if (!project) {
+        return unknownProject;
+      }
+
+      const [apps, { collections }, { components }, { variables }] =
+        await Promise.all([
+          Promise.all(
+            project.parts
+              .filter(({ kind, archived }) => isAppPart(kind) && !archived)
+              .map((part) => readApp(operations, projectId, part)),
+          ),
+          readCollections(operations, project),
+          operations.components.get({ projectId }),
+          operations.variables.get({ projectId }),
+        ]);
+
+      return answer({
+        id: project.id,
+        name: project.name,
+        description: project.description,
+        apps,
+        collections: collections.map(({ id, name, slug, fields }) => ({
+          id,
+          name,
+          address: slug,
+          fields: fields.map((field) => fieldText(field, collections)),
+        })),
+        components: components.components.map(({ id, name, scope, props }) => ({
+          id,
+          name,
+          apps: scope.apps,
+          props: props.map(propText),
+        })),
+        variables: variables.variables.map((item) => ({
+          ...variableText(item, collections, shownQuery),
+          offeredOn: scopeText(item.scope),
+        })),
+      });
+    },
+  );
+
+  server.registerTool(
+    'read_page',
+    {
+      title: 'Read a page',
+      description:
+        'Outlines a saved page: its details, the variables it can use, and a line for each element. Give an elementId to get that element and everything inside it in full. read_guide explains the outline.',
+      inputSchema: pageInput,
+      annotations: readOnly,
+    },
+    async ({ projectId, appId, pageId, elementId }) => {
+      const project = await findProject(operations, projectId);
+
+      if (!project) {
+        return unknownProject;
+      }
+
+      const page = await operations.pages.get({
+        projectId,
+        partId: appId,
+        pageId,
+      });
+      const { id, name, revision, document } = page;
+
+      if (elementId) {
+        const elements = elementsWithin(document, elementId);
+
+        return elements.length > 0
+          ? answer({ id, name, revision, elements })
+          : unknownElement;
+      }
+
+      const [{ collections }, { components }, { variables }] =
+        await Promise.all([
+          readCollections(operations, project),
+          operations.components.get({ projectId }),
+          operations.variables.get({ projectId }),
+        ]);
+      const itemsOf = collections.find((item) => item.id === document.itemsOf);
+
+      return answer(
+        {
+          id,
+          name,
+          revision,
+          title: page.title || undefined,
+          description: page.description || undefined,
+          role: document.role,
+          itemsOf: itemsOf && { id: itemsOf.id, name: itemsOf.name },
+          adapt: document.adapt ?? true,
+          variables: pageVariables(variables, { id, partId: appId }).map(
+            (item) => fullVariable(item, collections),
+          ),
+        },
+        outlineDocument(document, {
+          components: components.components,
+          variables: variables.variables,
+          collections,
+        }),
+      );
+    },
+  );
+
+  server.registerTool(
+    'read_component',
+    {
+      title: 'Read a component',
+      description:
+        'Outlines a component: its props with their defaults, and a line for each element of its design. Give an elementId to get that element and everything inside it in full. read_guide explains the outline.',
+      inputSchema: componentInput,
+      annotations: readOnly,
+    },
+    async ({ projectId, componentId, elementId }) => {
+      const project = await findProject(operations, projectId);
+
+      if (!project) {
+        return unknownProject;
+      }
+
+      const { revision, components } = await operations.components.get({
+        projectId,
+      });
+      const component = components.components.find(
+        ({ id }) => id === componentId,
+      );
+
+      if (!component) {
+        return refuse(
+          'This project has no component with this ID. read_project has the ones there are.',
+        );
+      }
+
+      const { id, name, scope, props, design } = component;
+
+      if (elementId) {
+        const elements = elementsWithin(design, elementId);
+
+        return elements.length > 0
+          ? answer({ id, name, revision, elements })
+          : unknownElement;
+      }
+
+      const [{ collections }, { variables }] = await Promise.all([
+        readCollections(operations, project),
+        operations.variables.get({ projectId }),
+      ]);
+
+      return answer(
+        { id, name, revision, apps: scope.apps, props },
+        outlineDocument(design, {
+          components: components.components,
+          variables: variables.variables,
+          collections,
+          props,
+        }),
+      );
+    },
+  );
+
+  server.registerTool(
+    'read_collection',
+    {
+      title: 'Read a collection',
+      description:
+        'Reads a collection’s fields and lists its items, 20 at a time, with long texts cut. Give an itemId to get one item’s values in full.',
+      inputSchema: collectionInput,
+      annotations: readOnly,
+    },
+    async ({ projectId, collectionId, environment, search, page, itemId }) => {
+      const project = await findProject(operations, projectId);
+
+      if (!project) {
+        return unknownProject;
+      }
+
+      const { backend, collections } = await readCollections(
+        operations,
+        project,
+      );
+      const collection = collections.find(({ id }) => id === collectionId);
+
+      if (!backend || !collection) {
+        return refuse(
+          'This project has no collection with this ID. read_project has the ones there are.',
+        );
+      }
+
+      const { id, name, slug, revision, fields } = collection;
+      const place = {
+        projectId,
+        partId: backend.id,
+        collectionId,
+        environment,
+      };
+
+      if (itemId) {
+        const item = await operations.items.get({ ...place, itemId });
+
+        return answer({
+          id: item.id,
+          address: item.slug,
+          revision: item.revision,
+          status: itemStatus(item),
+          values: namedValues(fields, item.draft ?? item.published),
+          publishedValues: hasOtherValues(item)
+            ? namedValues(fields, item.published)
+            : undefined,
+        });
+      }
+
+      const listed = await operations.items.list({
+        ...place,
+        search,
+        page,
+        pageSize: listedItems,
+      });
+
+      return answer({
+        id,
+        name,
+        address: slug,
+        revision,
+        fields,
+        environment,
+        total: listed.total,
+        page,
+        items: listed.items.map((item) => ({
+          id: item.id,
+          address: item.slug,
+          status: itemStatus(item),
+          values: namedValues(
+            fields,
+            item.draft ?? item.published,
+            (value, field) => shownValue(value, field, listed.referenced),
+          ),
+        })),
+      });
+    },
+  );
+}
