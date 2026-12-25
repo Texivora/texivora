@@ -712,7 +712,8 @@ const makeAppDrafts = Effect.gen(function* () {
               name: sql<string>`json_extract(${draftChanges.document}, '$.name')`,
             })
             .from(draftChanges)
-            .where(using),
+            .where(using)
+            .orderBy(asc(sql`rowid`)),
         );
 
         if (users.length > 0) {
