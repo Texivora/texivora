@@ -1,13 +1,13 @@
 import { createMcpHandler, McpServer } from '@modelcontextprotocol/server';
-import { projectTheme, roleAllows } from '@texivora/kernel';
+import { projectTheme } from '@texivora/kernel';
 import { z } from 'zod';
 import type { OperationCalls } from '../private/operations/calls';
+import { agentInstructions } from './guide';
 import type { AgentPermission } from './permissions';
+import { designedProjects, registerReadTools } from './read-tools';
+import { answer, projectInput, readOnly } from './tool';
 
 const noInput = z.strictObject({});
-const projectInput = z.strictObject({
-  projectId: z.uuid().describe('The project’s ID, from list_projects.'),
-});
 const checkInput = projectInput.extend({
   theme: projectTheme.describe('The whole theme, as read_theme gives it.'),
 });
@@ -17,14 +17,6 @@ const proposeInput = checkInput.extend({
     .positive()
     .describe('The revision read_theme gave, which the changes start from.'),
 });
-
-/** Only reads what is in Texivora. */
-const readOnly = { readOnlyHint: true, openWorldHint: false };
-
-/** A tool's answer, which agents read as text. */
-function answer(value: unknown) {
-  return { content: [{ type: 'text' as const, text: JSON.stringify(value) }] };
-}
 
 /**
  * The tools an agent gets. Each calls the operations Studio uses, as the
@@ -36,7 +28,10 @@ function createAgentServer(
   operations: OperationCalls,
   permissions: AgentPermission[],
 ) {
-  const server = new McpServer({ name: 'texivora', version: '1.0.0' });
+  const server = new McpServer(
+    { name: 'texivora', version: '1.0.0' },
+    { instructions: agentInstructions },
+  );
 
   server.registerTool(
     'list_projects',
@@ -48,15 +43,19 @@ function createAgentServer(
       annotations: readOnly,
     },
     async () => {
-      const projects = await operations.projects.list();
+      const projects = await designedProjects(operations);
 
       return answer(
-        projects
-          .filter(({ role }) => roleAllows(role, 'design'))
-          .map(({ id, name, description }) => ({ id, name, description })),
+        projects.map(({ id, name, description }) => ({
+          id,
+          name,
+          description,
+        })),
       );
     },
   );
+
+  registerReadTools(server, operations);
 
   server.registerTool(
     'read_theme',

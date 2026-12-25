@@ -1,5 +1,14 @@
 # Decision register
 
+## 2026-12-24 — Agents read outlines, and one part in full
+
+An agent gets a page or a component as a line for each element, and asks for one element when it needs all of it. A tool also gives it a guide to how Texivora works.
+
+- **Text instead of JSON.** An outline of a small landing page is less than half as long as the page itself. It keeps the element IDs, and the names that elements store, so what an agent reads is what it later changes.
+- **Names stand beside IDs** for variables, columns, props and components. An ID alone would cost the agent another call to understand.
+- **The guide is a tool, not a resource.** Agents call tools on their own, while many never look at a server's resources. A few lines sent on connecting tell them that it is there.
+- **No permission of its own.** Reading pages and content belongs to seeing a project, and the question someone answers when they connect an agent says so.
+
 ## 2026-12-24 — The import steps give people a prompt for their agent
 
 Choosing **For your agent** in the theme import shows a prompt to paste into Claude Code or Codex. The dialog then waits, and opens the theme at the review step once the agent proposes it.
