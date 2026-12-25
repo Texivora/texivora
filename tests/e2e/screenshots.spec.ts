@@ -142,6 +142,15 @@ async function open(
   };
 }
 
+/** The size of a picture of the whole page, as the hosted browser takes it. */
+function shownSize(page: Page) {
+  return page.evaluate(() => {
+    const { scrollWidth, scrollHeight } = document.documentElement;
+
+    return { width: scrollWidth, height: scrollHeight };
+  });
+}
+
 test('a screenshot finds nothing wrong with a sound page', async ({ page }) => {
   const document = documentOf([
     box('header', 'root', {
@@ -165,6 +174,12 @@ test('a screenshot finds nothing wrong with a sound page', async ({ page }) => {
         color: { token: 'tok_color_onPrimary' },
       },
     }),
+    // Letters are taller than lines this tight.
+    text('headline', 'root', 'Two lines on any screen '.repeat(4).trim(), {
+      variant: 'heading',
+      appearance: { fontSize: 56, lineHeight: 1 },
+    }),
+    text('below', 'root', 'Right below it'),
     // White words on an image could be fine, so they are not a problem.
     box('hero', 'root', {
       layout: { ...layout, direction: 'free' },
@@ -202,6 +217,13 @@ test('a screenshot finds nothing wrong with a sound page', async ({ page }) => {
     ...Array.from({ length: 8 }, (_, index) =>
       text(`slide-${index}`, 'strip', sentence.trim()),
     ),
+    // Only the boxes of these overlap, and not their words.
+    box('labels', 'root', {
+      layout: { ...layout, direction: 'free' },
+      height: { mode: 'fixed', value: 80 },
+    }),
+    text('left', 'labels', 'Left', placed(20, 20)),
+    text('right', 'labels', 'Right', placed(120, 20)),
     box('footer', 'root', { appearance: { fill: '#0f172a' } }),
     text('small', 'footer', 'All rights reserved', {
       appearance: { color: '#ffffff' },
@@ -225,6 +247,7 @@ test('a screenshot says what is wrong with a page, and where', async ({
     [
       box('card', 'root', { height: { mode: 'fixed', value: 60 } }),
       text('long', 'card', long),
+      text('low', 'root', long, { height: { mode: 'fixed', value: 30 } }),
       box('window', 'root', {
         height: { mode: 'fixed', value: 60 },
         layout: { ...layout, clip: true },
@@ -248,12 +271,17 @@ test('a screenshot says what is wrong with a page, and where', async ({
     ],
     200,
   );
-  const { warnings } = await open(page, document, pageFrames.laptop);
+  const { warnings, height } = await open(page, document, pageFrames.laptop);
+  // All of it is shown, on a picture that is as wide as the screen.
+  expect(height).toBeLessThan(1600);
+  expect(await shownSize(page)).toEqual({ width: 1280, height });
 
   expect(warnings).toEqual([
     'The page is 2000 pixels wide on a screen of 1280, so it scrolls sideways. What sticks out: “Banner” (banner).',
     expect.stringMatching(/^Text is cut off: [^;]* \(hidden-part\)\.$/),
-    expect.stringMatching(/^Text runs out of its box: [^;]* \(long\)\.$/),
+    expect.stringMatching(
+      /^Text runs out of its box: [^;]* \(long\); [^;]* \(low\)\.$/,
+    ),
     'Text is on top of other text: "Placed by hand" (under) and "So was this one" (on-top).',
     'Text is hard to read on what is behind it: "Hard to read" (faint) has 1.57:1 and needs 4.5:1.',
   ]);
@@ -269,16 +297,14 @@ test('a screenshot has the part of the page that was asked for', async ({
   ]);
   const screen = pageFrames.phone;
   const middle = page.getByText('Halfway');
-  const shown = () =>
-    page.evaluate(() => document.documentElement.scrollHeight);
 
   const first = await open(page, document, screen);
   expect(first).toMatchObject({ from: 0, to: 1600 });
-  expect(await shown()).toBe(1600);
+  expect(await shownSize(page)).toEqual({ width: 393, height: 1600 });
 
   const second = await open(page, document, screen, first.to);
   expect(second).toMatchObject({ from: 1600, to: 3200, height: first.height });
-  expect(await shown()).toBe(1600);
+  expect(await shownSize(page)).toEqual({ width: 393, height: 1600 });
   expect((await middle.boundingBox())?.y).toBe(200);
 
   // The last part is never less than a screen, so it says where it starts.

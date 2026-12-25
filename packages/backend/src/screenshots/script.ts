@@ -109,6 +109,17 @@ export const screenshotScript = String.raw`(async () => {
         return 'cut';
       }
 
+      // Tall letters can stick out of a line a little, which is not another line.
+      const more = Number.parseFloat(styles.get(text).fontSize) / 2;
+
+      if (text.scrollHeight > text.clientHeight + more || text.scrollWidth > text.clientWidth + more) {
+        if (clips(styles.get(text))) {
+          return 'cut';
+        }
+
+        spills = !scrolls(styles.get(text));
+      }
+
       for (let around = text.parentElement; !around.matches('.page'); around = around.parentElement) {
         const style = styles.get(around);
         const outside = isOutside(box, boxes.get(around));
@@ -224,60 +235,76 @@ export const screenshotScript = String.raw`(async () => {
       }
     }
 
-    // The part of some text that the elements around it do not hide.
-    function visibleBox(text) {
-      let { left, top, right, bottom } = boxes.get(text);
+    // Where the words of some text are, line by line, without what is hidden.
+    function wordsOf(text) {
+      const range = document.createRange();
+      range.selectNodeContents(text);
+      const hiding = [text];
 
       for (let around = text.parentElement; around !== document.body; around = around.parentElement) {
-        const style = styles.get(around);
-
-        if (clips(style) || scrolls(style)) {
-          const box = boxes.get(around);
-          left = Math.max(left, box.left);
-          top = Math.max(top, box.top);
-          right = Math.min(right, box.right);
-          bottom = Math.min(bottom, box.bottom);
+        if (clips(styles.get(around)) || scrolls(styles.get(around))) {
+          hiding.push(around);
         }
       }
 
-      return { left, top, right, bottom, width: right - left, height: bottom - top };
+      const limits = hiding.map((element) => boxes.get(element));
+
+      return [...range.getClientRects()].slice(0, 100).flatMap((line) => {
+        const left = Math.max(line.left, ...limits.map((box) => box.left));
+        const top = Math.max(line.top, ...limits.map((box) => box.top));
+        const width = Math.min(line.right, ...limits.map((box) => box.right)) - left;
+        const height = Math.min(line.bottom, ...limits.map((box) => box.bottom)) - top;
+
+        return width > 0 && height > 0 ? [{ left, top, right: left + width, bottom: top + height, size: width * height }] : [];
+      });
     }
 
     // Text over other text.
-    const checked = texts.slice(0, 1000).map((text) => [text, visibleBox(text)]);
+    const checked = texts.slice(0, 1000).map((text) => [text, wordsOf(text)]);
 
-    checked.forEach(([text, one], index) => {
-      for (const [other, two] of checked.slice(index + 1)) {
+    function overlap([text, lines], [other, otherLines]) {
+      return lines.some((one) => otherLines.some((two) => {
         const left = Math.max(one.left, two.left);
         const top = Math.max(one.top, two.top);
         const across = Math.min(one.right, two.right) - left;
         const down = Math.min(one.bottom, two.bottom) - top;
 
-        if (across <= 4 || down <= 4 || across * down < 0.1 * Math.min(one.width * one.height, two.width * two.height)) {
-          continue;
+        if (across <= 4 || down <= 4 || across * down < 0.1 * Math.min(one.size, two.size)) {
+          return false;
         }
 
-        const covered = painted.some(({ box, order, alpha, picture }) =>
+        // Something between them can cover the one at the back.
+        return !painted.some(({ box, order, alpha, picture }) =>
           order > orders.get(text) && order < orders.get(other) && (picture || alpha > 0.99) &&
           holds(box, left + across / 2, top + down / 2));
+      }));
+    }
 
-        if (!covered) {
+    checked.forEach((one, index) => {
+      const [text] = one;
+      const box = boxes.get(text);
+
+      for (const two of checked.slice(index + 1)) {
+        const [other] = two;
+        const otherBox = boxes.get(other);
+        const apart = box.right <= otherBox.left || otherBox.right <= box.left ||
+          box.bottom <= otherBox.top || otherBox.bottom <= box.top;
+
+        if (!apart && overlap(one, two)) {
           add('overlap', { element: indexOf(text), other: indexOf(other) });
         }
       }
     });
 
-    // Only the part that was asked for.
+    // Only the part that was asked for, and no wider than the screen.
     const height = root.scrollHeight;
     const start = Math.min(from, Math.max(0, height - innerHeight));
     const end = Math.min(height, start + most);
 
-    if (start > 0 || end < height) {
-      root.style.overflow = 'hidden';
-      document.body.style.height = (end - start) + 'px';
-      document.body.style.overflow = 'hidden';
-      document.body.scrollTop = start;
-    }
+    root.style.overflow = 'hidden';
+    document.body.style.height = (end - start) + 'px';
+    document.body.style.overflow = 'hidden';
+    document.body.scrollTop = start;
 
     report({ width, fullWidth, height, from: start, to: end, problems });
   } catch {
