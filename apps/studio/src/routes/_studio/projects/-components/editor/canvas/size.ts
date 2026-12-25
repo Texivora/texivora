@@ -31,3 +31,5 @@ export function useSizePreview(projectId: string, partId: string) {
       previewDocument(document, shown, base, projectTheme),
   };
 }
+
+export type SizePreview = ReturnType<typeof useSizePreview>;
