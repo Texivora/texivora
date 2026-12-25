@@ -1,5 +1,15 @@
 # Decision register
 
+## 2026-12-25 — SVG files become an icon pack in the browser
+
+A pack that someone bought or drew is a folder of SVG files, which each tool writes in its own way.
+
+- **The browser reads the files,** and the server only checks the result, as for open packs. Cleaning thousands of files does not fit in one request.
+- **SVGO and Iconify's tools do the cleaning,** since they know what design tools write. Our own check of what an icon may have stays the last word.
+- **Icons with one color follow the text by default.** Most packs are drawn in black or a dark gray, which would not show on a dark page. The person sees the icons first and can keep the colors.
+- **The person says who made the icons and how they may be used.** We can't know that, and published sites have to come with it. A license file in the folder is kept with them.
+- **An uploaded pack stays in its workspace.** Its license can forbid passing it on, so offering plugins to others will have to leave these out unless the owner says they may be shared.
+
 ## 2026-12-25 — A workspace adds open icon packs itself
 
 Texivora came with two icon packs, and only a developer could add another. Iconify publishes more than 200 open packs in the format we already read.

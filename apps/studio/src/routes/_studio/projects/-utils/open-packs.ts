@@ -1,22 +1,10 @@
-import {
-  mutationOptions,
-  type QueryClient,
-  queryOptions,
-} from '@tanstack/react-query';
+import { mutationOptions, queryOptions } from '@tanstack/react-query';
 import { z } from 'zod';
-import {
-  finishIconPack,
-  startIconPack,
-  storeIcons,
-} from '../../../../server/functions';
-import { refreshPlugins } from './plugins';
+import { type OnProgress, refreshAddedPack, storePack } from './store-pack';
 
 /** Iconify collects open icon packs, and publishes each as an npm package. */
 const registry = 'https://api.iconify.design';
 const packages = 'https://cdn.jsdelivr.net/npm';
-/** How many files of icons are sent at the same time. */
-const parallel = 4;
-const maximumTries = 3;
 
 const webAddress = z.url({ protocol: /^https$/ }).optional();
 const listedPack = z.object({
@@ -120,27 +108,11 @@ async function licenseText({ name, author, license }: OpenPack) {
   ].join('\n\n');
 }
 
-async function retried<Result>(send: () => Promise<Result>) {
-  for (let attempt = 1; ; attempt += 1) {
-    try {
-      return await send();
-    } catch (cause) {
-      if (attempt === maximumTries) {
-        throw cause;
-      }
-    }
-  }
-}
-
-/**
- * Copies an open pack to the project's workspace and installs it here. The
- * browser reads the pack and sends its icons in parts, which the server checks
- * again, because one request could not check a large pack.
- */
+/** Copies an open pack to the project's workspace and installs it here. */
 async function addOpenPack(
   projectId: string,
   pack: OpenPack,
-  onProgress: (percent: number) => void,
+  onProgress: OnProgress,
 ) {
   const source = `@iconify-json/${pack.prefix}`;
   const { version } = z
@@ -155,71 +127,34 @@ async function addOpenPack(
     licenseText(pack),
     import('@texivora/icons'),
   ]);
-  const { pack: usable, refused } = readUsableIcons(set);
-  const icons = Object.entries(usable.icons);
-  const { pluginId, iconsPerFile } = await startIconPack({
-    data: {
-      projectId,
-      pack: {
-        name: pack.name,
-        version,
-        origin: pack.origin,
-        author: pack.author,
-        license: {
-          name: pack.license.title,
-          url:
-            pack.license.url ??
-            `https://spdx.org/licenses/${pack.license.spdx}.html`,
-        },
-        icons: icons.length,
-        samples: Object.fromEntries(
-          icons.filter(([name]) => pack.samples.includes(name)),
-        ),
+  const { pack: content, refused } = readUsableIcons(set);
+  const pluginId = await storePack(
+    projectId,
+    {
+      name: pack.name,
+      version,
+      origin: pack.origin,
+      author: pack.author,
+      license: {
+        name: pack.license.title,
+        url:
+          pack.license.url ??
+          `https://spdx.org/licenses/${pack.license.spdx}.html`,
       },
     },
-  });
-  const count = Math.ceil(icons.length / iconsPerFile);
-  const files = Array.from({ length: count }, (_, file) => file).values();
-  let stored = 0;
-
-  async function sendFiles() {
-    for (const file of files) {
-      const start = file * iconsPerFile;
-      const part = icons.slice(start, start + iconsPerFile);
-
-      await retried(() =>
-        storeIcons({
-          data: { projectId, pluginId, file, icons: Object.fromEntries(part) },
-        }),
-      );
-      stored += 1;
-      onProgress(Math.round((stored / count) * 100));
-    }
-  }
-
-  await Promise.all(Array.from({ length: parallel }, sendFiles));
-  await finishIconPack({
-    data: {
-      projectId,
-      pluginId,
-      contents: {
-        names: icons.map(([name]) => name),
-        aliases: usable.aliases,
-        license,
-      },
-    },
-  });
+    { content, samples: pack.samples, license },
+    onProgress,
+  );
 
   return { pluginId, leftOut: refused.length };
 }
 
 export function addOpenPackMutationOptions(
   projectId: string,
-  onProgress: (percent: number) => void,
+  onProgress: OnProgress,
 ) {
   return mutationOptions({
     mutationFn: (pack: OpenPack) => addOpenPack(projectId, pack, onProgress),
-    onSuccess: (_added, _pack, _result, { client }: { client: QueryClient }) =>
-      refreshPlugins(client, projectId),
+    onSuccess: refreshAddedPack(projectId),
   });
 }
