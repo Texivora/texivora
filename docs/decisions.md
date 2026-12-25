@@ -1,5 +1,17 @@
 # Decision register
 
+## 2026-12-24 — Agents see pages through Cloudflare's hosted browser
+
+An agent can take a screenshot of a saved page on a phone, a tablet or a laptop, and gets a list of what to look at with it.
+
+- **Cloudflare's own browser,** because Studio already runs there: it is one binding, with no key and no other company that sees people's pages. Its free plan has 10 minutes a day, and the paid one 10 hours a month and then $0.09 an hour. A screenshot takes a few seconds.
+- **Studio sends the page instead of an address.** The browser gets one document with everything in it, and can load nothing. So an unpublished page needs no secret address that could leak, and an agent cannot send the browser anywhere.
+- **The page is drawn as it would be published now,** with the same renderer and the published content, and not as the editor shows it. What an agent sees is what visitors would get.
+- **Warnings come with the picture.** Models miss small faults in one, and a measured fault has an element to change. A list that is often wrong would be ignored, so it only has what can be measured with certainty: words on an image are not judged.
+- **One screen and at most 1,600 pixels for each call.** Models shrink larger pictures until their text cannot be read.
+- **An agent can try a theme on a page** before proposing it, by giving the whole theme. Nothing is saved.
+- **60 an hour for each workspace owner,** so one agent in a loop cannot use up everyone's time.
+
 ## 2026-12-24 — People say what they want from their agent
 
 The prompt for an agent asked it to match the code in the folder it runs in, and nothing else. The dialog now asks what the theme should look like, and puts the answer in the prompt.

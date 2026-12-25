@@ -13,6 +13,7 @@ if (!process.env.BROWSER_TEST_RUN_DIR) {
 
 export default defineConfig({
   testDir: './tests/e2e',
+  tsconfig: './tests/tsconfig.json',
   // Built local Workers are owned by this run; never reuse development servers.
   // Each worker has its own servers, so a worker's tests run one at a time
   // against them, as they did with a single worker. Set BROWSER_WORKERS, not

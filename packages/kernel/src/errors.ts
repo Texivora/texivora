@@ -175,6 +175,40 @@ export class ThemeProposalError extends createPlatformError({
       })[reason],
   ) {}
 
+/** A picture of a page could not be taken. */
+export class ScreenshotError extends createPlatformError({
+  code: 'screenshot_failed',
+  status: 422,
+})
+  .defineContext(
+    z.object({
+      reason: z.enum([
+        'unavailable',
+        'busy',
+        'spent',
+        'limit',
+        'failed',
+        'item',
+        'missing',
+      ]),
+    }),
+  )
+  .implement(
+    ({ reason }) =>
+      ({
+        unavailable: 'Screenshots are not set up here.',
+        busy: 'The browser that takes screenshots is busy. Try again in 10 seconds.',
+        spent:
+          'The browser that takes screenshots has no time left today. Try again tomorrow.',
+        limit:
+          'Too many screenshots were taken in the last hour. Try again later.',
+        failed: 'The screenshot could not be taken. Try again.',
+        item: 'This page is made for each item of a collection, and no published item has this address.',
+        missing:
+          'This page shows an item that is not published, so visitors would not see the page either.',
+      })[reason],
+  ) {}
+
 /** A domain could not be added or looked up. */
 export class SiteDomainError extends createPlatformError({
   code: 'site_domain_failed',

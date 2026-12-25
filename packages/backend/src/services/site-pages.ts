@@ -827,6 +827,7 @@ const makeSitePages = Effect.gen(function* () {
           id: projectAssets.id,
           key: projectAssets.key,
           contentType: projectAssets.contentType,
+          size: projectAssets.size,
           deletedAt: projectAssets.deletedAt,
         })
         .from(projectAssets)

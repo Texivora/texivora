@@ -289,6 +289,13 @@ const memberCalls = {
       }),
     get: () => operations.pages.get({ projectId: id, partId: id, pageId: id }),
     list: () => operations.pages.list({ projectId: id, partId: id }),
+    photograph: () =>
+      operations.pages.photograph({
+        projectId: id,
+        partId: id,
+        pageId: id,
+        size: 'compact',
+      }),
     targets: () => operations.pages.targets({ projectId: id }),
     create: () =>
       operations.pages.create({ projectId: id, partId: id, name: 'Page' }),

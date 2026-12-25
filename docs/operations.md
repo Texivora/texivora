@@ -81,6 +81,21 @@ Recovery: publishing again always renders the latest saved pages, so it cannot u
 
 Logs: the sites Worker emits Workers logs with invocation logs off. It logs the error when a file cannot be read or a page cannot be rendered for a visit. Studio logs the publish, unpublish, auto publish and export operations through the structured logger, and a failed publish after a save emits the `site.auto_publish_failed` diagnostic without failing the save. A live site that could not follow a change to its data emits `site.data_update_failed`; publishing the item or the site again renders it. Publishing, unpublishing and changing auto publish are audited.
 
+## Screenshots for agents
+
+Studio takes them with [Browser Run](https://developers.cloudflare.com/browser-run/), Cloudflare's hosted browser, through the `BROWSER` binding in `apps/studio/wrangler.jsonc`. It needs no key and no setup in the dashboard. A Studio without the binding tells agents that screenshots are not set up.
+
+What it costs depends on the account's Workers plan. The limits below are Cloudflare's, as of December 2026:
+
+| Plan | Browser time                               | At most                      |
+| ---- | ------------------------------------------ | ---------------------------- |
+| Free | 10 minutes a day, then none until the next | One screenshot in 10 seconds |
+| Paid | 10 hours a month, then $0.09 an hour       | 30 screenshots a second      |
+
+A screenshot took one to four seconds locally, so 10 minutes are at least 150 of them. Studio's own limit is 60 an hour across a workspace owner's workspaces.
+
+A failed one is logged as `screenshot.failed`, with the browser's status when it answered. Status 429 is one of the limits above, and the agent is told which. Without a status, the browser did not answer in time or its answer was not a screenshot.
+
 ## Changesets and versioning
 
 Draft → validate → preview diff → approve → apply → publish/activate → history. Version application manifests, plugin installations, settings, permissions/config where appropriate; optimistic concurrency against base revision, reject stale changes. Restore creates a new audited revision. Separate configuration changesets from operational actions (payments, messages, refunds) and data migrations; compensation or forward fix may be required. Package release Changesets is separate tooling. Upgrade plans include dependency graph, grants, migrations, extension compatibility and rollback limitations. MVP: config revision history, diff, approval for sensitive changes, audit and correlation; advanced branching and staged rollout later.

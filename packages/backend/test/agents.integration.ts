@@ -20,7 +20,9 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it, vi } from 'vite-plus/test';
 import { createPrivateBackend } from '../src/private';
-import { createManagement, createProjects } from './helpers';
+import { screenshotHeight } from '../src/screenshots/page';
+import { reportId } from '../src/screenshots/script';
+import { createAssets, createManagement, createProjects } from './helpers';
 // The backend loads this on demand. Loading it here keeps that out of the first test.
 import '../src/auth/agent-auth';
 
@@ -36,14 +38,18 @@ const runtime = new Miniflare(
 const origin = 'https://studio.example.test';
 const binding = await runtime.getD1Database('DB');
 const { db } = createDatabase(binding);
+const images = (await runtime.getR2Bucket(
+  'WORKSPACE_IMAGES',
+)) as unknown as R2Bucket;
 const send = vi.fn();
+/** Cloudflare's hosted browser, which gets a page's whole markup. */
+const quickAction = vi.fn<(...sent: [string, SentPage]) => Promise<Response>>();
 const background: Promise<unknown>[] = [];
 const backend = createPrivateBackend(
   {
     DB: binding,
-    WORKSPACE_IMAGES: (await runtime.getR2Bucket(
-      'WORKSPACE_IMAGES',
-    )) as unknown as R2Bucket,
+    WORKSPACE_IMAGES: images,
+    BROWSER: { quickAction },
     BETTER_AUTH_SECRET: crypto.randomUUID(),
     BETTER_AUTH_URL: origin,
     AUTH_IP_SOURCE: 'cloudflare',
@@ -59,6 +65,7 @@ const codex = 'https://chatgpt.com/oauth/codex/client.json';
 const callback = 'http://localhost:6001/callback';
 const password = 'the-first-long-password';
 
+type SentPage = { html: string; viewport: object };
 type Tokens = { access_token: string; refresh_token: string };
 
 /** A request as Cloudflare delivers it, from its own client address. */
@@ -259,6 +266,29 @@ async function useTool(tokens: Tokens, name: string, input: object = {}) {
 
 function bearer({ access_token }: Tokens) {
   return { authorization: `Bearer ${access_token}` };
+}
+
+/** What the hosted browser answers for a page that is `height` high. */
+function photographed(height: number, problems: object[] = []) {
+  const report = {
+    width: 1280,
+    fullWidth: 1280,
+    height,
+    from: 0,
+    to: Math.min(height, screenshotHeight),
+    problems,
+  };
+  const content = `<body><script type="application/json" id="${reportId}">${JSON.stringify(report)}</script></body>`;
+
+  return Response.json({
+    success: true,
+    result: { content, screenshot: 'cGljdHVyZQ==' },
+  });
+}
+
+/** What the last page the browser got was. */
+function lastPage() {
+  return quickAction.mock.lastCall![1];
 }
 
 async function listedProjects(tokens: Tokens) {
@@ -897,6 +927,7 @@ it('reads nothing in projects the person cannot design in', async () => {
     read_page: { appId: id, pageId: id },
     read_component: { componentId: id },
     read_collection: { collectionId: id },
+    take_screenshot: { appId: id, pageId: id, size: 'compact' },
   };
 
   for (const [name, input] of Object.entries(inputs)) {
@@ -904,6 +935,239 @@ it('reads nothing in projects the person cannot design in', async () => {
       refused,
     );
   }
+});
+
+it('shows a page as it would be published, with what to look at', async () => {
+  const person = await signUp();
+  const { id: projectId } = await project(person.id, 'Mine');
+  const tokens = await connect(person.cookie, codex);
+  const operations = operationsOf(person.cookie);
+  const [{ parts } = { parts: [] }] = await operations.projects.list();
+  const app = parts.find(({ kind }) => kind === 'web')!;
+  const [home] = await operations.pages.list({ projectId, partId: app.id });
+  const photo = await createAssets(db, person.id, images).uploadAsset(
+    projectId,
+    {
+      name: 'Photo',
+      bytes: new TextEncoder().encode('photo bytes'),
+      contentType: 'image/png',
+      width: 12,
+      height: 8,
+    },
+  );
+  const design = createPageDocument();
+  const size = { width: { mode: 'fill' }, height: { mode: 'hug' } } as const;
+  await operations.pages.save({
+    projectId,
+    partId: app.id,
+    pageId: home!.id,
+    expectedRevision: home!.revision,
+    name: 'Home',
+    document: {
+      ...design,
+      nodes: [
+        ...design.nodes,
+        {
+          id: 'welcome',
+          parentId: 'root',
+          type: 'text',
+          variant: 'heading',
+          text: 'Welcome',
+          appearance: { color: { token: 'tok_color_primary' } },
+          ...size,
+        },
+        {
+          id: 'photo',
+          parentId: 'root',
+          type: 'image',
+          assetId: photo.id,
+          alt: '',
+          fit: 'cover',
+          ...size,
+        },
+      ],
+    },
+  });
+  const input = {
+    projectId,
+    appId: app.id,
+    pageId: home!.id,
+    size: 'expanded',
+  };
+  quickAction.mockResolvedValueOnce(
+    photographed(2400, [
+      { kind: 'contrast', element: 1, ratio: 2.5, needed: 3 },
+    ]),
+  );
+
+  const { result } = await readMessage(
+    await callTool(bearer(tokens), 'take_screenshot', input),
+  );
+  expect(JSON.parse(result.content[0].text)).toEqual({
+    size: 'expanded',
+    scheme: 'light',
+    width: 1280,
+    height: 2400,
+    from: 0,
+    to: 1600,
+    warnings: [
+      'Text is hard to read on what is behind it: "Welcome" (welcome) has 2.50:1 and needs 3:1.',
+    ],
+  });
+  expect(result.content[1]).toEqual({
+    type: 'image',
+    mimeType: 'image/webp',
+    data: 'cGljdHVyZQ==',
+  });
+
+  // Everything the page needs is in it, as the browser can load nothing.
+  expect(quickAction).toHaveBeenLastCalledWith(
+    'snapshot',
+    expect.objectContaining({
+      viewport: { width: 1280, height: 832, isMobile: false, hasTouch: false },
+      allowRequestPattern: ['^(blob|data):'],
+      cacheTTL: 0,
+    }),
+  );
+  const { html } = lastPage();
+  expect(html).toContain('Welcome');
+  expect(html).toContain('--tx-color-tok_color_primary:');
+  expect(html).toContain(btoa('photo bytes'));
+  expect(html).not.toMatch(/(?:src|href)="(?:https?:)?\/\//);
+
+  // A theme can be tried on it, and nothing is saved.
+  quickAction.mockResolvedValueOnce(photographed(900));
+  const tried = await useTool(tokens, 'take_screenshot', {
+    ...input,
+    size: 'compact',
+    theme: withPrimary('#123456'),
+  });
+  expect(tried.value.warnings).toEqual([]);
+  expect(lastPage().html).toContain('#123456');
+  expect(lastPage().viewport).toMatchObject({ width: 393, isMobile: true });
+  expect(await operations.themes.get({ projectId })).toMatchObject({
+    revision: 1,
+  });
+
+  expect(
+    await db
+      .select({ actorId: auditEvents.actorId, agentId: auditEvents.agentId })
+      .from(auditEvents)
+      .where(
+        and(
+          eq(auditEvents.applicationId, projectId),
+          eq(auditEvents.operation, 'page.photographed'),
+        ),
+      ),
+  ).toEqual([
+    { actorId: person.id, agentId: codex },
+    { actorId: person.id, agentId: codex },
+  ]);
+});
+
+it('shows a page made for each item with a published one', async () => {
+  const person = await signUp();
+  const { id: projectId } = await project(person.id, 'Mine');
+  const tokens = await connect(person.cookie);
+  const operations = operationsOf(person.cookie);
+  const [{ parts } = { parts: [] }] = await operations.projects.list();
+  const app = parts.find(({ kind }) => kind === 'web')!;
+  const backendPart = parts.find(({ kind }) => kind === 'backend')!;
+  const title = crypto.randomUUID();
+  const posts = await operations.collections.create({
+    projectId,
+    partId: backendPart.id,
+    name: 'Posts',
+    fields: [{ id: title, name: 'Title', type: 'text', required: true }],
+  });
+  const collection = {
+    projectId,
+    partId: backendPart.id,
+    collectionId: posts.id,
+  };
+  const [first, second] = await Promise.all(
+    ['First', 'Second'].map((name) =>
+      operations.items.create({ ...collection, values: { [title]: name } }),
+    ),
+  );
+  const page = await operations.pages.create({
+    projectId,
+    partId: app.id,
+    name: 'Post',
+  });
+  await operations.pages.save({
+    projectId,
+    partId: app.id,
+    pageId: page.id,
+    expectedRevision: page.revision,
+    name: 'Post',
+    slug: 'posts',
+    document: { ...createPageDocument(), itemsOf: posts.id },
+  });
+  const input = {
+    projectId,
+    appId: app.id,
+    pageId: page.id,
+    size: 'expanded',
+  };
+  const nothing = { error: expect.stringContaining('no published item') };
+  expect(await useTool(tokens, 'take_screenshot', input)).toEqual(nothing);
+
+  await operations.items.publish({
+    ...collection,
+    itemId: second!.id,
+    expectedRevision: second!.revision,
+  });
+  quickAction.mockImplementation(async () => photographed(900));
+  const { value } = await useTool(tokens, 'take_screenshot', input);
+  expect(value.item).toBe('second');
+  expect(
+    await useTool(tokens, 'take_screenshot', { ...input, item: first!.slug }),
+  ).toEqual(nothing);
+});
+
+it('says why there is no screenshot, and stops at the hourly limit', async () => {
+  const person = await signUp();
+  const { id: projectId, workspaceId } = await project(person.id, 'Mine');
+  const tokens = await connect(person.cookie);
+  const operations = operationsOf(person.cookie);
+  const [{ parts } = { parts: [] }] = await operations.projects.list();
+  const app = parts.find(({ kind }) => kind === 'web')!;
+  const [home] = await operations.pages.list({ projectId, partId: app.id });
+  const take = () =>
+    useTool(tokens, 'take_screenshot', {
+      projectId,
+      appId: app.id,
+      pageId: home!.id,
+      size: 'medium',
+    });
+  const refused = (status: number, message: string) =>
+    Response.json({ success: false, errors: [{ message }] }, { status });
+  const answers = [
+    [refused(429, 'Rate limit exceeded'), 'busy'],
+    [refused(429, 'Browser time limit exceeded for today'), 'no time left'],
+    [refused(500, 'Something broke'), 'could not be taken'],
+    [Response.json({ success: true, result: {} }), 'could not be taken'],
+  ] as const;
+
+  for (const [answer, reason] of answers) {
+    quickAction.mockResolvedValueOnce(answer);
+    expect(await take()).toEqual({ error: expect.stringContaining(reason) });
+  }
+
+  // Each of those counted, as the browser was asked for all of them.
+  quickAction.mockImplementation(async () => photographed(900));
+  await db.run(
+    sql`INSERT INTO audit_events (id, actor_id, workspace_id, application_id, operation, execution_id)
+      SELECT ${projectId} || value, ${person.id}, ${workspaceId}, ${projectId}, 'page.photographed', 'earlier'
+      FROM json_each(${JSON.stringify(Array.from({ length: 55 }, (_, index) => index))})`,
+  );
+  expect((await take()).value.size).toBe('medium');
+  const calls = quickAction.mock.calls.length;
+  expect(await take()).toEqual({
+    error: expect.stringContaining('Too many screenshots'),
+  });
+  expect(quickAction).toHaveBeenCalledTimes(calls);
 });
 
 it('explains itself to an agent', async () => {
@@ -1150,6 +1414,7 @@ it('proposes nothing without the permission for it', async () => {
     'read_guide',
     'read_project',
     'read_page',
+    'take_screenshot',
     'read_component',
     'read_collection',
     'read_theme',

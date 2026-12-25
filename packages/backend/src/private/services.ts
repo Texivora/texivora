@@ -3,6 +3,7 @@ import { Auth } from '../auth/auth';
 import { Config } from '../config/config';
 import { Mailer } from '../email/mailer';
 import { Feedback } from '../feedback/feedback';
+import { type BrowserBinding, PageBrowser } from '../screenshots/browser';
 import { Agents } from '../services/agents';
 import { Applications } from '../services/applications';
 import { Assets } from '../services/assets';
@@ -23,6 +24,7 @@ import { Plugins } from '../services/plugins';
 import { Projects } from '../services/projects';
 import { PublishedQueries } from '../services/published-queries';
 import { Queries } from '../services/queries';
+import { Screenshots } from '../services/screenshots';
 import { Sharing } from '../services/sharing';
 import { SiteData } from '../services/site-data';
 import { SitePages } from '../services/site-pages';
@@ -42,6 +44,8 @@ export type BackendEnvironment = {
   SITES?: R2Bucket | undefined;
   /** The files Studio serves, which include its plugins' icons. */
   ASSETS?: Pick<Fetcher, 'fetch'> | undefined;
+  /** Takes pictures of pages; without it, agents get none. */
+  BROWSER?: BrowserBinding | undefined;
   LOG_LEVEL?: 'debug' | 'info' | 'warn' | 'error' | undefined;
 };
 
@@ -56,6 +60,7 @@ export function createServices(
     Storage.layer(environment.WORKSPACE_IMAGES),
     SiteStorage.layer(environment.SITES),
     PluginFiles.layer(environment.ASSETS),
+    PageBrowser.layer(environment.BROWSER),
     Layer.succeed(Execution, execution),
   );
 
@@ -72,6 +77,7 @@ export function createServices(
     Domains.layer,
     DomainUpkeep.layer,
     Drafts.layer,
+    Screenshots.layer,
     Assets.layer,
     Plugins.layer,
   ).pipe(

@@ -5,6 +5,7 @@
 export const durations = {
   'access.spec.ts': 53,
   'adaptive-layouts.spec.ts': 30,
+  'agents.spec.ts': 32,
   'appearance.spec.ts': 0,
   'assets.spec.ts': 22,
   'auth-security.spec.ts': 7,
@@ -37,6 +38,7 @@ export const durations = {
   'publishing.spec.ts': 27,
   'queries.spec.ts': 28,
   'reference-fields.spec.ts': 14,
+  'screenshots.spec.ts': 4,
   'settings.spec.ts': 0,
   'shapes.spec.ts': 19,
   'size-classes.spec.ts': 16,

@@ -56,7 +56,7 @@ If the agent is not signed in yet, it asks the person to sign in. When its theme
 ## 2. Read and see
 
 - **Outlines:** a short description of a page, component or collection, so an agent does not read whole documents each time. It can ask for one part in full.
-- **Screenshots** of a page or a draft at each screen size, with warnings such as text that overflows or contrast that is too low. This needs a hosted browser. It only opens our own previews, and its cost counts towards the limits.
+- **Screenshots** of a page or a draft at each screen size, with warnings such as text that overflows or contrast that is too low. Cloudflare's hosted browser takes them. It only gets pages that Studio drew, and there is a limit for each hour.
 - **A guide** to how Texivora works: layout, tokens, components, props and data.
 
 ## 3. Build
@@ -104,7 +104,6 @@ A set of real tasks, such as "make this theme warmer but keep it readable", with
 
 ## Open questions
 
-- Which hosted browser takes the screenshots, and what does one cost? Answer it before step 2.
 - Does a key from OpenRouter's sign-in also use the provider keys someone has stored there? Test it in step 6.
 - Does xAI have an agent of its own that takes a Grok plan and can call our tools? Check before adding Grok.
 
@@ -130,7 +129,9 @@ Agreed on 2026-12-24.
 - **The theme tools are built:** `read_theme`, `read_website`, `check_theme` and `propose_theme`. A proposal is a draft, and its address opens it at the review step of the import wizard. Audit names the agent.
 - **For your agent is built:** the import wizard asks what the theme should look like, shows the prompt and opens the theme that arrives. Claude Code and Codex each made themes from a description, a website and code.
 
-**Step 2** is partly built:
+**Step 2** is built, and like step 1 not yet tried on Cloudflare's network:
 
 - **Outlines and the guide are built:** `read_project`, `read_page`, `read_component`, `read_collection` and `read_guide`. Claude Code and Codex each described a sample site from them, and got its layout, data and small-screen changes right.
-- **Screenshots are next.** Choose the hosted browser first, with its cost.
+- **Screenshots are built:** `take_screenshot` shows a saved page on a phone, a tablet or a laptop, with a proposed theme if the agent gives one. Drafts of pages come with step 3, which makes them. [Operations](../docs/operations.md#screenshots-for-agents) has the cost.
+
+**Step 3** is next.

@@ -17,6 +17,11 @@ export function answer(value: unknown, ...texts: string[]) {
   };
 }
 
+/** A picture as agents see it, after what `answer` says about it. */
+export function picture({ type, data }: { type: string; data: string }) {
+  return { type: 'image' as const, data, mimeType: type };
+}
+
 /** Says what is wrong with a call, so the agent can make a better one. */
 export function refuse(message: string) {
   return { isError: true, content: [{ type: 'text' as const, text: message }] };
