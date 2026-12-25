@@ -96,9 +96,10 @@ export const buildingGuide = `
 1. Read the theme with read_theme, and use its tokens. If the app needs other colors or text styles, propose the theme first with propose_theme: pages can only use its new tokens once the person has saved it.
 2. Start the app with create_app, and create its other pages with create_page. Pages link to each other by ID, so create all of them before the links.
 3. Make a component with create_component for what is on more than one page, such as the header and the footer, and for what repeats on a page, such as a card. Then pages hold copies of it.
-4. Build each page section by section with edit_page. Keep the edits of one section together in one call.
-5. Look at every page with take_screenshot, and fix what is wrong or looks bad. read_page shows what is on it.
-6. Give the person the address in reviewAt. They look through the app there and add it to the project, or not. They publish it themselves later. You can keep editing until they decide.
+4. Put content that there is more than one of and that people keep editing, such as posts, projects or team members, in a collection with create_collection and create_items. Make the variables that read it with create_variable. What is written once stays on its page.
+5. Build each page section by section with edit_page. Keep the edits of one section together in one call.
+6. Look at every page with take_screenshot, and fix what is wrong or looks bad. read_page shows what is on it.
+7. Give the person the address in reviewAt. They look through the app there and add it to the project, or not. They publish it themselves later. You can keep editing until they decide.
 
 To rebuild an existing website, get its content from its code or from a browser of your own. Rebuild it from these elements as closely as they allow, with its real words. Say what you left out.
 
@@ -129,6 +130,31 @@ What each type has of its own:
 - \`icon\`: \`icon\` as \`{"pack": "…", "name": "…"}\` from find_icons, and a \`label\` if it means something on its own. It takes its color from \`color\`, and is 24 pixels wide and high.
 - \`circle\`: a \`width\` and a \`height\`.
 - \`component\`: \`component\`, the ID of a component, and \`props\` with the values this copy gives it, by the ID of the prop, such as \`{"title": "Our work"}\`. A prop left out keeps its default.  An \`action\` on a copy makes all of it open something. A link prop takes \`{"type": "url", "url": "https://…"}\` or \`{"type": "asset", "assetId": "…"}\`.
+
+### Collections and their items
+
+The \`fields\` of create_collection each have a \`name\` and a \`type\`, and \`"required": true\` if every item needs it. A \`choice\` also has \`"options": ["Web", "Print"]\`, a \`reference\` the \`collectionId\` of the collection it points at, and a \`date\` can have \`"autofill": "published"\`. The first text field is the title of an item.
+
+create_items takes values by the names of the fields: text for text, long-text and choice, a number, true or false for boolean, \`"2026-03-04"\` for a date, an \`assetId\` for an image, an \`itemId\` for a reference, and an action such as \`{"type": "openUrl", "url": "https://…"}\` for a link. Create the items that others point at first.
+
+### Variables
+
+The \`source\` of create_variable is one of these:
+
+- \`{"type": "query", "sql": "SELECT title, summary, slug FROM posts ORDER BY date DESC LIMIT 6"}\` reads collections. It is one SQLite SELECT, with a collection as a table, by its address, and its fields as columns, by name, in double quotes if a name has a space. Every item also has \`id\`, \`slug\`, \`created_at\` and \`updated_at\`. A reference holds the \`id\` of an item, to join on. Name a calculated column with AS.
+- \`{"type": "query", "sql": "SELECT title, body FROM posts WHERE slug = :slug LIMIT 1", "inputs": {"slug": {"type": "path", "name": "slug", "sample": "hello-world"}}}\` reads the item that a page is made for. The \`sample\` is what Studio shows while someone designs.
+- \`{"type": "value", "value": "…"}\` is one fixed value, and its column is \`value\`.
+
+The answer lists its \`columns\`. Elements name a column by its \`key\`:
+
+- A text: \`"links": {"text": ["By ", {"variable": "…", "column": "…"}]}\`. A date can have \`"display": {"date": "long"}\`, and a number \`{"decimals": 2, "grouping": true}\`.
+- An image: \`"links": {"image": {"variable": "…", "column": "…"}}\` in place of an \`assetId\`, and \`alt\` in the same way.
+- A list: a rectangle with \`"list": {"variable": "…"}\` shows what it holds once for each row, in its own stack, row or grid.
+- A list of components: a copy with \`"fill": {"variable": "…", "props": {"title": {"column": "…"}}, "list": {"direction": "horizontal", "columns": 3, "gap": 24}}\` makes one copy for each row, with the props filled in from it. Prefer this for cards.
+
+### A page for each item
+
+Give create_page or edit_page \`itemsOf\` with the ID of a collection, and an address such as \`posts\` for \`/posts/hello-world\`. On it, use a variable that finds the item by \`:slug\`. In a list whose query has the \`slug\` of that collection, an action that opens this page opens the one of the row's own item. A page that lists the items can have the same address, \`posts\`, without \`itemsOf\`.
 
 ### A component
 

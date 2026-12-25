@@ -1,4 +1,6 @@
 import {
+  collectionName,
+  collectionSlug,
   componentName,
   pageDescription,
   pageEdits,
@@ -6,10 +8,19 @@ import {
   pageSlug,
   pageTitle,
   partName,
+  variableName,
 } from '@texivora/kernel';
 import { Effect } from 'effect';
 import { z } from 'zod';
 import { AppDrafts } from '../../services/app-drafts';
+import {
+  DraftData,
+  namedValues,
+  newFields,
+  newItems,
+  writtenSource,
+} from '../../services/draft-data';
+import { DraftStore } from '../../services/draft-store';
 import { Screenshots } from '../../services/screenshots';
 import { define } from './define';
 import { photographOptions } from './pages';
@@ -22,6 +33,7 @@ const pageDetails = z.strictObject({
   slug: pageSlug.or(z.literal('')).optional(),
   title: pageTitle.optional(),
   description: pageDescription.optional(),
+  itemsOf: z.uuid().or(z.literal('')).optional(),
   edits: pageEdits.optional(),
 });
 const addPageInput = draftInput.extend({
@@ -45,6 +57,32 @@ const componentInput = draftInput.extend({ componentId: z.uuid() });
 const changeComponentInput = componentInput.extend({
   name: componentName.optional(),
   ...componentDetails.shape,
+});
+const addCollectionInput = draftInput.extend({
+  name: collectionName,
+  slug: collectionSlug.optional(),
+  fields: newFields,
+});
+const collectionInput = draftInput.extend({ collectionId: z.uuid() });
+const changeCollectionInput = collectionInput.extend({
+  name: collectionName.optional(),
+  slug: collectionSlug.optional(),
+  fields: newFields.optional(),
+});
+const addItemsInput = collectionInput.extend({ items: newItems });
+const itemInput = draftInput.extend({ itemId: z.uuid() });
+const changeItemInput = itemInput.extend({
+  values: namedValues.optional(),
+  slug: collectionSlug.optional(),
+});
+const addVariableInput = draftInput.extend({
+  name: variableName,
+  source: writtenSource,
+});
+const variableInput = draftInput.extend({ variableId: z.uuid() });
+const changeVariableInput = variableInput.extend({
+  name: variableName.optional(),
+  source: writtenSource.optional(),
 });
 const photographInput = pageInput.extend(photographOptions.shape);
 const acceptInput = draftInput.extend({ version: z.string().max(4000) });
@@ -115,11 +153,89 @@ export const appDrafts = {
         service.removeComponent(projectId, draftId, componentId),
       ),
     ),
-  readComponents: define
-    .member('app_draft.read_components')
+  readContents: define
+    .member('app_draft.read_contents')
     .input(draftInput)
     .run(({ projectId, draftId }) =>
-      AppDrafts.use((service) => service.readComponents(projectId, draftId)),
+      AppDrafts.use((service) => service.readContents(projectId, draftId)),
+    ),
+  addCollection: define
+    .member('app_draft.add_collection')
+    .input(addCollectionInput)
+    .run(({ projectId, draftId, ...collection }) =>
+      DraftData.use((service) =>
+        service.addCollection(projectId, draftId, collection),
+      ),
+    ),
+  changeCollection: define
+    .member('app_draft.change_collection')
+    .input(changeCollectionInput)
+    .run(({ projectId, draftId, collectionId, ...changes }) =>
+      DraftData.use((service) =>
+        service.changeCollection(projectId, draftId, collectionId, changes),
+      ),
+    ),
+  removeCollection: define
+    .member('app_draft.remove_collection')
+    .input(collectionInput)
+    .run(({ projectId, draftId, collectionId }) =>
+      DraftStore.use((service) =>
+        service.removeChange(projectId, draftId, 'collection', collectionId),
+      ),
+    ),
+  readCollection: define
+    .member('app_draft.read_collection')
+    .input(collectionInput)
+    .run(({ projectId, draftId, collectionId }) =>
+      DraftData.use((service) =>
+        service.readCollection(projectId, draftId, collectionId),
+      ),
+    ),
+  addItems: define
+    .member('app_draft.add_items')
+    .input(addItemsInput)
+    .run(({ projectId, draftId, collectionId, items }) =>
+      DraftData.use((service) =>
+        service.addItems(projectId, draftId, collectionId, items),
+      ),
+    ),
+  changeItem: define
+    .member('app_draft.change_item')
+    .input(changeItemInput)
+    .run(({ projectId, draftId, itemId, ...changes }) =>
+      DraftData.use((service) =>
+        service.changeItem(projectId, draftId, itemId, changes),
+      ),
+    ),
+  removeItem: define
+    .member('app_draft.remove_item')
+    .input(itemInput)
+    .run(({ projectId, draftId, itemId }) =>
+      DraftStore.use((service) =>
+        service.removeChange(projectId, draftId, 'item', itemId),
+      ),
+    ),
+  addVariable: define
+    .member('app_draft.add_variable')
+    .input(addVariableInput)
+    .run(({ projectId, draftId, ...item }) =>
+      DraftData.use((service) => service.addVariable(projectId, draftId, item)),
+    ),
+  changeVariable: define
+    .member('app_draft.change_variable')
+    .input(changeVariableInput)
+    .run(({ projectId, draftId, variableId, ...changes }) =>
+      DraftData.use((service) =>
+        service.changeVariable(projectId, draftId, variableId, changes),
+      ),
+    ),
+  removeVariable: define
+    .member('app_draft.remove_variable')
+    .input(variableInput)
+    .run(({ projectId, draftId, variableId }) =>
+      DraftStore.use((service) =>
+        service.removeChange(projectId, draftId, 'variable', variableId),
+      ),
     ),
   photographPage: define
     .member('app_draft.photograph_page')

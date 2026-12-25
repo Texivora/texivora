@@ -98,8 +98,71 @@ const memberCalls = {
         draftId: id,
         componentId: id,
       }),
-    readComponents: () =>
-      operations.appDrafts.readComponents({ projectId: id, draftId: id }),
+    readContents: () =>
+      operations.appDrafts.readContents({ projectId: id, draftId: id }),
+    addCollection: () =>
+      operations.appDrafts.addCollection({
+        projectId: id,
+        draftId: id,
+        name: 'Posts',
+        fields: [{ name: 'Title', type: 'text' }],
+      }),
+    changeCollection: () =>
+      operations.appDrafts.changeCollection({
+        projectId: id,
+        draftId: id,
+        collectionId: id,
+      }),
+    removeCollection: () =>
+      operations.appDrafts.removeCollection({
+        projectId: id,
+        draftId: id,
+        collectionId: id,
+      }),
+    readCollection: () =>
+      operations.appDrafts.readCollection({
+        projectId: id,
+        draftId: id,
+        collectionId: id,
+      }),
+    addItems: () =>
+      operations.appDrafts.addItems({
+        projectId: id,
+        draftId: id,
+        collectionId: id,
+        items: [{ values: {} }],
+      }),
+    changeItem: () =>
+      operations.appDrafts.changeItem({
+        projectId: id,
+        draftId: id,
+        itemId: id,
+      }),
+    removeItem: () =>
+      operations.appDrafts.removeItem({
+        projectId: id,
+        draftId: id,
+        itemId: id,
+      }),
+    addVariable: () =>
+      operations.appDrafts.addVariable({
+        projectId: id,
+        draftId: id,
+        name: 'All posts',
+        source: { type: 'value', value: 1 },
+      }),
+    changeVariable: () =>
+      operations.appDrafts.changeVariable({
+        projectId: id,
+        draftId: id,
+        variableId: id,
+      }),
+    removeVariable: () =>
+      operations.appDrafts.removeVariable({
+        projectId: id,
+        draftId: id,
+        variableId: id,
+      }),
     preview: () => operations.appDrafts.preview({ projectId: id, draftId: id }),
     accept: () =>
       operations.appDrafts.accept({ projectId: id, draftId: id, version: '' }),

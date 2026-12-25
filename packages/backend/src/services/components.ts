@@ -5,7 +5,6 @@ import {
 } from '@texivora/database/schema';
 import {
   AccessDeniedError,
-  type Component,
   ComponentsConflictError,
   ComponentUnavailableError,
   componentReaches,
@@ -23,6 +22,7 @@ import { Actor } from './actor';
 import { Applications } from './applications';
 import { autosaveOf, componentsReleased } from './autosaves';
 import { Database } from './database';
+import type { Drafted } from './draft-records';
 import { Execution } from './execution';
 import { parseInput } from './input';
 import { hasProjectPermission } from './ownership';
@@ -208,10 +208,13 @@ const makeComponents = Effect.gen(function* () {
     projectId: string,
     partId: string,
     pages: readonly ChangedPage[],
-    drafted: readonly Component[] = [],
+    drafted?: Drafted,
   ) {
     const saved = yield* currentComponents(projectId);
-    const components = [...saved.components.components, ...drafted];
+    const components = [
+      ...saved.components.components,
+      ...(drafted?.components ?? []),
+    ];
     const valid = pages.every(({ document, previous }) => {
       // A copy the page already had, the same element of the same component,
       // stays; a new one, even of the same component, needs it in this app.

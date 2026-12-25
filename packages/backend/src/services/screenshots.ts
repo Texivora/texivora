@@ -4,7 +4,6 @@ import {
   AccessDeniedError,
   type AppPartKind,
   baseSizeClass,
-  type Component,
   expandCopies,
   IconMissingError,
   iconKey,
@@ -31,6 +30,7 @@ import { Actor } from './actor';
 import { Applications } from './applications';
 import { Components } from './components';
 import { Database } from './database';
+import type { Drafted } from './draft-records';
 import { Execution } from './execution';
 import { Icons } from './icons';
 import { hasProjectPermission } from './ownership';
@@ -66,8 +66,8 @@ export type PhotographedPage = {
   document: PageDocument;
   /** The kind of app it is in, for a page of an app that is only a draft. */
   kind?: AppPartKind | undefined;
-  /** The components that only this draft has. */
-  components?: readonly Component[] | undefined;
+  /** What only this draft has for the page to use. */
+  drafted?: Drafted | undefined;
 };
 
 export type ScreenshotOptions = {
@@ -131,7 +131,7 @@ const makeScreenshots = Effect.gen(function* () {
   const shownItem = Effect.fnUntraced(function* (
     projectId: string,
     { itemsOf }: PageDocument,
-    { backendId, collections }: SiteVariables,
+    { backendId, draftId, collections }: SiteVariables,
     wanted: string | undefined,
   ) {
     const collection = collections.find(({ id }) => id === itemsOf);
@@ -142,7 +142,10 @@ const makeScreenshots = Effect.gen(function* () {
 
     const published =
       collection && backendId
-        ? yield* queries.publishedAddresses(projectId, backendId, collection)
+        ? yield* queries.publishedAddresses(
+            { projectId, backendId, draftId },
+            collection,
+          )
         : [];
     const item = wanted
       ? published.find(({ slug }) => slug === wanted)
@@ -197,7 +200,7 @@ const makeScreenshots = Effect.gen(function* () {
     const saved = yield* components.currentComponents(projectId);
     const document = expandCopies(page.document, [
       ...saved.components.components,
-      ...(page.components ?? []),
+      ...(page.drafted?.components ?? []),
     ]);
 
     if (missingTokens(document, theme).length > 0) {
@@ -213,7 +216,12 @@ const makeScreenshots = Effect.gen(function* () {
     }
 
     const pages = [{ id, name, document }];
-    const variables = yield* siteData.pagesVariables(projectId, partId, pages);
+    const variables = yield* siteData.pagesVariables(
+      projectId,
+      partId,
+      pages,
+      page.drafted,
+    );
     const item = yield* shownItem(projectId, document, variables, wantedItem);
     const content = yield* siteData.readData(projectId, variables, pages, {
       item,

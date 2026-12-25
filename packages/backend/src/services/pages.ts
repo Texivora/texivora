@@ -8,7 +8,6 @@ import {
   AccessDeniedError,
   appFrames,
   appPartKinds,
-  type Component,
   conditionReferences,
   createPageDocument,
   InvalidPageLinkError,
@@ -41,6 +40,7 @@ import { Applications } from './applications';
 import { autosaveOf, pageReleased } from './autosaves';
 import { type ChangedPage, Components } from './components';
 import { Database } from './database';
+import type { Drafted } from './draft-records';
 import { Execution } from './execution';
 import { parseInput } from './input';
 import { hasProjectPermission } from './ownership';
@@ -333,10 +333,12 @@ const makePages = Effect.gen(function* () {
     projectId: string,
     partId: string,
     pages: readonly (ChangedPage & { id: string })[],
-    drafted?: readonly Component[],
+    drafted?: Drafted,
   ) {
-    const { revision, variables } =
-      yield* variablesService.currentVariables(projectId);
+    const { revision, variables } = yield* variablesService.currentVariables(
+      projectId,
+      drafted,
+    );
 
     for (const { id: pageId, document, previous } of pages) {
       const page = { id: pageId, partId };
@@ -356,7 +358,12 @@ const makePages = Effect.gen(function* () {
       const schemas = document.nodes.some((node) =>
         node.states?.some((state) => state.kind === 'custom'),
       )
-        ? yield* variablesService.conditionSchemas(projectId, variables, page)
+        ? yield* variablesService.conditionSchemas(
+            projectId,
+            variables,
+            page,
+            drafted,
+          )
         : [];
       const previousConditions = new Map(
         previous?.nodes.map((node) => [

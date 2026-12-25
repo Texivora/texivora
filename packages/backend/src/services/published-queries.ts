@@ -44,12 +44,31 @@ const yes = new Set(['true', '1', 'yes']);
 const no = new Set(['false', '0', 'no']);
 
 /**
+ * Whose items a query reads: those a project has published. Only to show the
+ * draft of an app does `draftId` add the items that nothing but it has.
+ */
+export type ItemSource = {
+  projectId: string;
+  backendId: string;
+  draftId?: string | undefined;
+};
+
+/** The items of a draft, as they would be published now. */
+function draftedItems(projectId: string, draftId: string) {
+  return sql`SELECT change.resource_id, change.document ->> '$.collectionId', change.document ->> '$.slug', draft.created_at + row_number() OVER (ORDER BY change.rowid), draft.created_at, change.document -> '$.values' FROM draft_changes AS change JOIN drafts AS draft ON draft.id = change.draft_id WHERE draft.id = ${draftId} AND draft.application_id = ${projectId} AND change.kind = 'item'`;
+}
+
+/**
  * Published values of this project's live items, and nothing else: no draft,
  * no development item and no item that was deleted or taken back. A draft
  * saved since does not change when an item says it was updated.
  */
-function publishedItems(projectId: string, partId: string) {
-  return sql`SELECT item.id, item.collection_id, item.slug, item.created_at, coalesce(item.published_at, item.updated_at) AS updated_at, item.published AS "values" FROM collection_items AS item WHERE item.application_id = ${projectId} AND item.environment = 'live' AND item.deleted_at IS NULL AND item.published IS NOT NULL AND EXISTS (SELECT 1 FROM project_collections AS collection WHERE collection.id = item.collection_id AND collection.application_id = ${projectId} AND collection.part_id = ${partId} AND collection.deleted_at IS NULL)`;
+function publishedItems({ projectId, backendId, draftId }: ItemSource) {
+  const drafted = draftId
+    ? sql` UNION ALL SELECT * FROM (${draftedItems(projectId, draftId)})`
+    : sql``;
+
+  return sql`SELECT item.id, item.collection_id, item.slug, item.created_at, coalesce(item.published_at, item.updated_at) AS updated_at, item.published AS "values" FROM collection_items AS item WHERE item.application_id = ${projectId} AND item.environment = 'live' AND item.deleted_at IS NULL AND item.published IS NOT NULL AND EXISTS (SELECT 1 FROM project_collections AS collection WHERE collection.id = item.collection_id AND collection.application_id = ${projectId} AND collection.part_id = ${backendId} AND collection.deleted_at IS NULL)${drafted}`;
 }
 
 export function statement(
@@ -164,8 +183,7 @@ const makePublishedQueries = Effect.gen(function* () {
    * release belongs to.
    */
   const publishedRows = Effect.fnUntraced(function* (
-    projectId: string,
-    partId: string,
+    from: ItemSource,
     query: Query,
     schema: readonly QueryCollection[],
     inputs: Readonly<Record<string, string>>,
@@ -192,7 +210,7 @@ const makePublishedQueries = Effect.gen(function* () {
     const result = yield* rowsOf(
       statement(
         compiled,
-        publishedItems(projectId, partId),
+        publishedItems(from),
         compiled.parameters.map((name) =>
           parameterValue(inputs[name], types.get(name) ?? 'text'),
         ),
@@ -235,13 +253,12 @@ const makePublishedQueries = Effect.gen(function* () {
 
   /** The published live items of a collection that get their own pages. */
   const publishedAddresses = Effect.fnUntraced(function* (
-    projectId: string,
-    partId: string,
+    from: ItemSource,
     collection: QueryCollection,
   ) {
     const rows = yield* run(() =>
       db.all<{ slug: string; values: string }>(
-        sql`WITH "items" AS (${publishedItems(projectId, partId)}) SELECT "slug", "values" FROM "items" WHERE "collection_id" = ${collection.id} ORDER BY "slug" LIMIT ${maximumItemPages + 1}`,
+        sql`WITH "items" AS (${publishedItems(from)}) SELECT "slug", "values" FROM "items" WHERE "collection_id" = ${collection.id} ORDER BY "slug" LIMIT ${maximumItemPages + 1}`,
       ),
     );
 
@@ -258,8 +275,7 @@ const makePublishedQueries = Effect.gen(function* () {
    * permission.
    */
   const publishedRowsForItems = Effect.fnUntraced(function* (
-    projectId: string,
-    partId: string,
+    from: ItemSource,
     query: Query,
     schema: readonly QueryCollection[],
     inputs: Readonly<Record<string, string>>,
@@ -297,7 +313,7 @@ const makePublishedQueries = Effect.gen(function* () {
       const result = yield* rowsOf(
         statement(
           compiled,
-          publishedItems(projectId, partId),
+          publishedItems(from),
           values,
           (body) =>
             sql`SELECT "address"."value" AS "slug", (SELECT json_group_array(json_array(${cells})) FROM (${body})) AS "rows" FROM json_each(${chunk}) AS "address"`,
@@ -365,8 +381,7 @@ const makePublishedQueries = Effect.gen(function* () {
 
   /** The images a project's published live items hold in these fields. */
   const publishedImages = Effect.fnUntraced(function* (
-    projectId: string,
-    partId: string,
+    from: ItemSource,
     fieldIds: readonly string[],
   ) {
     if (fieldIds.length === 0) {
@@ -375,7 +390,7 @@ const makePublishedQueries = Effect.gen(function* () {
 
     const rows = yield* run(() =>
       db.all<{ id: string }>(
-        sql`WITH "items" AS (${publishedItems(projectId, partId)}) SELECT DISTINCT "field"."value" AS "id" FROM "items", json_each("items"."values") AS "field" WHERE "field"."key" IN (SELECT "value" FROM json_each(${JSON.stringify(fieldIds)})) AND "field"."type" = 'text' ORDER BY "id"`,
+        sql`WITH "items" AS (${publishedItems(from)}) SELECT DISTINCT "field"."value" AS "id" FROM "items", json_each("items"."values") AS "field" WHERE "field"."key" IN (SELECT "value" FROM json_each(${JSON.stringify(fieldIds)})) AND "field"."type" = 'text' ORDER BY "id"`,
       ),
     );
 

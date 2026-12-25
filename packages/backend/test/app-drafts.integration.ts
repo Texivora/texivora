@@ -3,6 +3,7 @@ import { createDatabase } from '@texivora/database';
 import {
   applicationGrants,
   auditEvents,
+  collectionItems,
   draftChanges,
   drafts,
   pageRevisions,
@@ -17,9 +18,14 @@ import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
 import {
   createAppDrafts,
+  createCollections,
   createComponents,
+  createDraftData,
+  createDraftStore,
   createManagement,
   createProjects,
+  createPublishedQueries,
+  createVariables,
 } from './helpers';
 
 const runtime = new Miniflare(
@@ -60,14 +66,14 @@ async function person() {
 }
 
 /** A project, its owner, and an agent of theirs. */
-async function setUp() {
+async function setUp(start: 'website' | 'web-app-with-backend' = 'website') {
   const ownerId = await person();
   const workspace = await createManagement(db, ownerId).saveWorkspace({
     name: 'Workspace',
   });
   const project = await createProjects(db, ownerId).createProject(
     workspace.id,
-    { name: 'Acme', description: '', start: 'website' },
+    { name: 'Acme', description: '', start },
   );
 
   return {
@@ -75,6 +81,8 @@ async function setUp() {
     projectId: project.id,
     owner: createAppDrafts(db, ownerId),
     agent: createAppDrafts(db, ownerId, agentId),
+    data: createDraftData(db, ownerId, agentId),
+    store: createDraftStore(db, ownerId, agentId),
   };
 }
 
@@ -356,6 +364,286 @@ it('builds components with the app, which copies follow', async () => {
   ]);
 });
 
+/** A project with a Backend, and a draft with authors, posts and their pages. */
+async function setUpPosts() {
+  const project = await setUp('web-app-with-backend');
+  const { projectId, ownerId, agent, data } = project;
+  const [backend] = await db
+    .select({ id: projectParts.id })
+    .from(projectParts)
+    .where(
+      and(
+        eq(projectParts.applicationId, projectId),
+        eq(projectParts.kind, 'backend'),
+      ),
+    );
+  const { draftId, homePageId } = await agent.startDraft(projectId, 'Site');
+  const authors = await data.addCollection(projectId, draftId, {
+    name: 'Authors',
+    fields: [{ name: 'Name', type: 'text', required: true }],
+  });
+  const posts = await data.addCollection(projectId, draftId, {
+    name: 'Posts',
+    fields: [
+      { name: 'Title', type: 'text', required: true },
+      { name: 'Author', type: 'reference', collectionId: authors.id },
+    ],
+  });
+  const [sam] = await data.addItems(projectId, draftId, authors.id, [
+    { values: { Name: 'Sam' } },
+  ]);
+  const items = await data.addItems(projectId, draftId, posts.id, [
+    { values: { title: 'Hello', Author: sam!.id } },
+    { values: { Title: 'Hello' } },
+  ]);
+  const all = await data.addVariable(projectId, draftId, {
+    name: 'All posts',
+    source: {
+      type: 'query',
+      sql: 'SELECT posts.title, posts.slug, authors.name AS author FROM posts LEFT JOIN authors ON authors.id = posts.author',
+      inputs: {},
+    },
+  });
+  const one = await data.addVariable(projectId, draftId, {
+    name: 'Post',
+    source: {
+      type: 'query',
+      sql: 'SELECT title FROM posts WHERE slug = :slug LIMIT 1',
+      inputs: { slug: { type: 'path', name: 'slug', sample: 'hello' } },
+    },
+  });
+  const value = (item: typeof all, column: string) => ({
+    variable: item.id,
+    column: item.columns.find(({ name }) => name.toLowerCase() === column)!.key,
+  });
+  const post = await agent.addPage(projectId, draftId, {
+    name: 'Post',
+    slug: 'posts',
+    itemsOf: posts.id,
+    edits: [text('title', 'Title', { links: { text: [value(one, 'title')] } })],
+  });
+  await agent.changePage(projectId, draftId, homePageId, {
+    edits: [
+      {
+        do: 'add',
+        elements: [
+          {
+            id: 'list',
+            parentId: 'root',
+            type: 'rectangle',
+            list: { variable: all.id },
+          },
+          {
+            id: 'line',
+            parentId: 'list',
+            type: 'text',
+            text: 'Post',
+            links: {
+              text: [value(all, 'title'), ' by ', value(all, 'author')],
+            },
+            action: { type: 'navigate', pageId: post.id },
+          },
+        ],
+      },
+    ],
+  });
+
+  return {
+    ...project,
+    backendId: backend!.id,
+    draftId,
+    homePageId,
+    authors,
+    posts,
+    items,
+    sam: sam!,
+    all,
+    one,
+    post,
+    collections: createCollections(db, ownerId),
+    variables: createVariables(db, ownerId),
+  };
+}
+
+it('adds the collections, items and variables an app shows along with it', async () => {
+  const { projectId, backendId, draftId, owner, ...made } = await setUpPosts();
+  const { posts, authors, items, sam, collections, variables } = made;
+  expect(items.map(({ slug }) => slug)).toEqual(['hello', 'hello-2']);
+
+  const { files, version } = await owner.previewDraft(projectId, draftId);
+  const pageAt = (path: string) =>
+    files.find((file) => file.path === path)?.body;
+  expect(pageAt('index.html')).toContain('Hello by Sam');
+  expect(pageAt('index.html')).toContain('href="/posts/hello-2/"');
+  expect(pageAt('posts/hello/index.html')).toContain('Hello');
+
+  // Until then the project has none of it, and neither do its sites.
+  expect(await collections.listCollections(projectId, backendId)).toEqual([]);
+  const other = await setUp();
+  const queries = createPublishedQueries(db);
+
+  for (const from of [
+    { projectId, backendId },
+    { projectId: other.projectId, backendId, draftId },
+  ]) {
+    expect(await queries.publishedAddresses(from, posts)).toEqual([]);
+  }
+
+  // Meanwhile the project gets a variable of the same name.
+  await variables.saveVariables(projectId, 0, {
+    version: 1,
+    variables: [
+      {
+        id: crypto.randomUUID(),
+        name: 'All posts',
+        source: { type: 'value', value: 1 },
+        scope: { project: true, apps: [], pages: [] },
+        loading: 'automatic',
+      },
+    ],
+  });
+  const app = await owner.acceptDraft(projectId, draftId, version);
+  expect(await collections.listCollections(projectId, backendId)).toMatchObject(
+    [
+      { id: authors.id, slug: 'authors' },
+      { id: posts.id, slug: 'posts', fields: posts.fields },
+    ],
+  );
+  const saved = await variables.getVariables(projectId);
+  expect(saved.revision).toBe(2);
+  expect(saved.variables.variables).toMatchObject([
+    { name: 'All posts' },
+    { id: made.all.id, name: 'All posts 2', scope: { apps: [app.id] } },
+    { id: made.one.id, name: 'Post', scope: { apps: [app.id] } },
+  ]);
+
+  // Its items are published, and there to design with.
+  const [published] = await queries.publishedAddresses(
+    { projectId, backendId },
+    authors,
+  );
+  expect(published).toEqual({ slug: 'sam', title: 'Sam' });
+
+  for (const environment of ['live', 'development'] as const) {
+    expect(
+      await db
+        .select({
+          id: collectionItems.id,
+          position: collectionItems.position,
+          draft: collectionItems.draft,
+          publishedRevision: collectionItems.publishedRevision,
+        })
+        .from(collectionItems)
+        .where(
+          and(
+            eq(collectionItems.collectionId, posts.id),
+            eq(collectionItems.environment, environment),
+          ),
+        )
+        .orderBy(asc(collectionItems.position)),
+    ).toEqual(
+      items.map(({ id }, position) => ({
+        id,
+        position,
+        draft:
+          position === 0 ? expect.stringContaining(sam.id) : expect.any(String),
+        publishedRevision: environment === 'live' ? 1 : null,
+      })),
+    );
+  }
+
+  // The page for each item has the address that Studio gives one.
+  expect(
+    await db
+      .select({ slug: projectPages.slug })
+      .from(projectPages)
+      .where(eq(projectPages.id, made.post.id)),
+  ).toEqual([{ slug: 'posts/:slug' }]);
+});
+
+it('adds nothing when the project has the address of a collection by then', async () => {
+  const { projectId, backendId, draftId, owner, data, ...made } =
+    await setUpPosts();
+  const { version } = await owner.previewDraft(projectId, draftId);
+  await made.collections.createCollection(projectId, backendId, {
+    name: 'Posts',
+    fields: [
+      { id: crypto.randomUUID(), name: 'Title', type: 'text', required: false },
+    ],
+  });
+  const before = await appsOf(projectId);
+  await expect(owner.acceptDraft(projectId, draftId, version)).rejects.toThrow(
+    'posts',
+  );
+  expect(await appsOf(projectId)).toEqual(before);
+
+  await data.changeCollection(projectId, draftId, made.posts.id, {
+    slug: 'news',
+  });
+  const next = await owner.previewDraft(projectId, draftId);
+  await owner.acceptDraft(projectId, draftId, next.version);
+  expect(
+    await made.collections.listCollections(projectId, backendId),
+  ).toMatchObject([{ slug: 'posts' }, { slug: 'authors' }, { slug: 'news' }]);
+});
+
+it('says what is wrong with the data of an app', async () => {
+  const { projectId, draftId, homePageId, agent, data, store, ...made } =
+    await setUpPosts();
+  const { posts, authors, sam, all } = made;
+  const add = (values: Record<string, unknown>) =>
+    data.addItems(projectId, draftId, posts.id, [
+      { values: { Title: 'Fine' } },
+      { values },
+    ]);
+
+  await expect(add({ Titel: 'Hi' })).rejects.toThrow('Title, Author');
+  await expect(add({})).rejects.toThrow('Fill in Title');
+  await expect(add({ Title: 'Hi', Author: posts.id })).rejects.toThrow(
+    posts.id,
+  );
+  const read = await data.readCollection(projectId, draftId, posts.id);
+  expect(read.items).toHaveLength(2);
+
+  await expect(
+    data.changeVariable(projectId, draftId, all.id, {
+      source: { type: 'query', sql: 'SELECT nothing FROM posts', inputs: {} },
+    }),
+  ).rejects.toThrow('nothing');
+  await expect(
+    data.changeCollection(projectId, draftId, posts.id, {
+      fields: [{ name: 'Date', type: 'date', required: true }],
+    }),
+  ).rejects.toThrow('Date');
+  await expect(
+    agent.changePage(projectId, draftId, homePageId, {
+      edits: [
+        text('wrong', 'W', {
+          links: { text: [{ variable: all.id, column: 'gone' }] },
+        }),
+      ],
+    }),
+  ).rejects.toThrow('Home: shows a column');
+
+  // What something else uses stays, but a collection goes with its items.
+  const remove = (kind: 'item' | 'collection' | 'variable', id: string) =>
+    store.removeChange(projectId, draftId, kind, id);
+  await expect(remove('item', sam.id)).rejects.toThrow('hello');
+  await expect(remove('collection', authors.id)).rejects.toThrow(
+    'Posts, All posts',
+  );
+  await expect(remove('variable', all.id)).rejects.toThrow('Home');
+  const spare = await data.addCollection(projectId, draftId, {
+    name: 'Spare',
+    fields: [{ name: 'Title', type: 'text' }],
+  });
+  await data.addItems(projectId, draftId, spare.id, [
+    { values: { Title: 'One' } },
+  ]);
+  await remove('collection', spare.id);
+  expect((await store.readDraft(projectId, draftId)).items).toHaveLength(3);
+});
+
 it('says what is wrong with a component', async () => {
   const { projectId, agent } = await setUp();
   const { draftId } = await agent.startDraft(projectId, 'Site');
@@ -432,6 +720,12 @@ it('lets agents only build, and each person only see their own drafts', async ()
   await expect(
     other.agent.changePage(other.projectId, draftId, homePageId, {
       name: 'Mine',
+    }),
+  ).rejects.toMatchObject({ details: { reason: 'missing' } });
+  await expect(
+    other.data.addVariable(other.projectId, draftId, {
+      name: 'Mine',
+      source: { type: 'value', value: 1 },
     }),
   ).rejects.toMatchObject({ details: { reason: 'missing' } });
 });

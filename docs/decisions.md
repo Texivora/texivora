@@ -13,7 +13,12 @@ An agent can build an app and its pages in a draft on the server. The person the
 - **The draft is a working site,** shown as a release is, with links that work. A person judges a site by using it, and a list of changes says little about a new one.
 - **Accepting never publishes,** and an agent can neither accept nor discard.
 - **A draft has components of its own.** They are offered only in the new app, and join the project's when it is accepted. If the project has one of the same name by then, the new one gets a number. The project's own components stay as they are, since other apps use them.
-- **Up to 20 pages and 30 components.** Accepting copies the pages inside the database, so it takes the same few queries for one page as for twenty.
+- **A draft has collections, items and variables of its own too.** Its variables can also read the project's collections, but the draft never changes those. All of it joins the project along with the app, or none does.
+- **Accepting publishes the items.** The person has seen them on the pages, and an app whose lists are empty until someone publishes 50 items one by one is of no use. The app itself still waits for the person to publish it, and no other site can show a new collection. The items are also copied to the development data, so Studio shows the same pages.
+- **An agent writes values by the names of fields, and queries as SQL.** It never sees field IDs before it needs one to show a column. The query is parsed and checked as Studio does it.
+- **A collection that lost its address is not renamed.** If the project got one at the same address, the person is told, because the addresses of pages depend on it. The agent can give it another.
+- **A project without a Backend gets no collections.** The agent is told so. Adding a Backend stays the owner's choice.
+- **Up to 20 pages, 30 components, 10 collections, 200 items and 20 variables.** Accepting copies pages and items inside the database, so it takes the same few queries for one as for all of them.
 
 ## 2026-12-25 — Claude on the web can connect too
 

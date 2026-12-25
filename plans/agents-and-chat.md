@@ -140,4 +140,5 @@ Agreed on 2026-12-24.
 - **Drafts of new apps are built:** pages, small edits, the checks, a preview, and accepting or discarding.
 - **The first building tools are built:** `create_app`, `create_page`, `edit_page`, `remove_page`, `find_icons` and `list_images`. Studio shows the draft as a site that works, and adds it to the project or discards it. Claude Code built a site of three pages from one sentence, and moved a small website from its code, each in under three minutes. Codex has not tried these tools yet.
 - **Components are built:** `create_component`, `edit_component` and `remove_component`. The app gets its components when it is accepted.
-- **Next** are collections with their items, then uploading images.
+- **Collections are built:** an app comes with collections, their items, and the variables its pages read them with. Accepting adds and publishes the items, and leaves the app for the person to publish. Claude Code built a site with articles, authors and walks from one description in under two minutes, without a refused edit.
+- **Next** is uploading images.

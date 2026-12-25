@@ -4,8 +4,20 @@ export const projectInput = z.strictObject({
   projectId: z.uuid().describe('The project’s ID, from list_projects.'),
 });
 
+export const draftInput = projectInput.extend({
+  draftId: z.uuid().describe('The draft’s ID, from create_app.'),
+});
+
 /** Only reads what is in Texivora. */
 export const readOnly = { readOnlyHint: true, openWorldHint: false };
+
+/** Writes only what the person has to accept first. */
+export const writes = {
+  readOnlyHint: false,
+  destructiveHint: false,
+  idempotentHint: false,
+  openWorldHint: false,
+};
 
 /** A tool’s answer, which agents read as text: data, then any longer text. */
 export function answer(value: unknown, ...texts: string[]) {

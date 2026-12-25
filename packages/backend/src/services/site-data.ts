@@ -25,6 +25,7 @@ import {
 import { and, eq, isNotNull, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { Database } from './database';
+import type { Drafted } from './draft-records';
 import { Execution } from './execution';
 import {
   type DataPage,
@@ -111,12 +112,14 @@ const makeSiteData = Effect.gen(function* () {
   /**
    * The variables a site's pages use, with the fields their queries read.
    * Refuses pages that use a value which is gone, so a broken query, link or
-   * condition never reaches a release.
+   * condition never reaches a release. `drafted` is what only a draft has,
+   * for its own pages.
    */
   const pagesVariables = Effect.fnUntraced(function* (
     projectId: string,
     partId: string,
     pages: readonly DataPage[],
+    drafted?: Drafted,
   ) {
     const used = new Set(
       pages.flatMap((page) => pageDataVariables(page.document)),
@@ -130,10 +133,12 @@ const makeSiteData = Effect.gen(function* () {
       } satisfies SiteVariables;
     }
 
-    const { variables: document } =
-      yield* variablesService.currentVariables(projectId);
+    const { variables: document } = yield* variablesService.currentVariables(
+      projectId,
+      drafted,
+    );
     const { backendId, collections } =
-      yield* variablesService.backendCollections(projectId);
+      yield* variablesService.backendCollections(projectId, drafted);
     const broken = pages.filter((page) => {
       const columns = new Map(
         pageVariables(document, { id: page.id, partId }).flatMap((variable) => {
@@ -162,6 +167,7 @@ const makeSiteData = Effect.gen(function* () {
 
     return {
       backendId,
+      draftId: drafted?.draftId,
       variables: document.variables.filter((item) => used.has(item.id)),
       collections,
     } satisfies SiteVariables;

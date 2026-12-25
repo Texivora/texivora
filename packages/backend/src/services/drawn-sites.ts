@@ -1,6 +1,5 @@
 import {
   AccessDeniedError,
-  type Component,
   expandCopies,
   homePageId,
   IconMissingError,
@@ -17,6 +16,7 @@ import {
 } from '@texivora/kernel';
 import { Context, Effect, Layer } from 'effect';
 import { Components } from './components';
+import type { Drafted } from './draft-records';
 import { Icons } from './icons';
 import { SiteData } from './site-data';
 import { Themes } from './themes';
@@ -83,14 +83,14 @@ const makeDrawnSites = Effect.gen(function* () {
   /**
    * An app's pages as its site shows them now, with the project's saved
    * theme, components and live items. `rows` are all of its pages, in the
-   * order they were made, and `drafted` the components only a draft of it
-   * has. It writes nothing.
+   * order they were made, and `drafted` what only a draft of it has for them
+   * to use. It writes nothing.
    */
   const drawSite = Effect.fnUntraced(function* (
     project: { id: string; name: string; description: string },
     partId: string,
     rows: readonly UndrawnPage[],
-    drafted: readonly Component[] = [],
+    drafted?: Drafted,
   ) {
     const homeId = homePageId(
       rows.filter((row) => !pageRoleOf(row.slug)),
@@ -108,7 +108,8 @@ const makeDrawnSites = Effect.gen(function* () {
       return id === homeId ? single : document;
     });
     const itemCollections = savedDocuments.some(({ itemsOf }) => itemsOf)
-      ? (yield* variablesService.backendCollections(project.id)).collections
+      ? (yield* variablesService.backendCollections(project.id, drafted))
+          .collections
       : [];
     const pages = assignSlugs(
       rows.map((row, index) => {
@@ -126,7 +127,10 @@ const makeDrawnSites = Effect.gen(function* () {
     );
     // Copies publish as their components' main designs, as saved now.
     const saved = yield* componentsService.currentComponents(project.id);
-    const components = [...saved.components.components, ...drafted];
+    const components = [
+      ...saved.components.components,
+      ...(drafted?.components ?? []),
+    ];
     const documents = savedDocuments.map((document) =>
       expandCopies(document, components),
     );
@@ -183,6 +187,7 @@ const makeDrawnSites = Effect.gen(function* () {
       project.id,
       partId,
       dataPages,
+      drafted,
     );
     const content = yield* siteData.readData(
       project.id,
