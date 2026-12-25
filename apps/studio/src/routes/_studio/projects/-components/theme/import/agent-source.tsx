@@ -23,9 +23,12 @@ const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
 /** What to tell an agent, shown until the theme it proposes is here. */
 export function ThemeAgentSource({
+  answered,
   onBack,
   onPropose,
 }: {
+  /** The proposal that was opened before, when this waits for another one. */
+  answered: string | undefined;
   onBack: () => void;
   /** Takes the ID of the proposal. */
   onPropose: (id: string) => void;
@@ -50,10 +53,10 @@ export function ThemeAgentSource({
   const propose = useEffectEvent(onPropose);
 
   useEffect(() => {
-    if (ask && latest && latest !== ask.latest) {
+    if (ask && latest && latest !== (answered ?? ask.latest)) {
       propose(latest);
     }
-  }, [ask, latest]);
+  }, [answered, ask, latest]);
 
   return (
     <>

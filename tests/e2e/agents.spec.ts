@@ -274,17 +274,47 @@ test('someone reviews the themes their agent proposes, and saves one', async ({
   await expect(dialog.getByText(`ID is ${projectId}`)).toContainText(
     `${studioOrigin}/mcp`,
   );
-  const saved = await toolAnswer(request, token, 'read_theme', { projectId });
-  await toolAnswer(request, token, 'propose_theme', {
-    projectId,
-    revision: saved.revision,
-    theme: {
-      ...saved.theme,
-      colors: saved.theme.colors.map((color: { role?: string }) =>
-        color.role === 'primary' ? { ...color, light: '#b45309' } : color,
-      ),
-    },
+
+  const proposePrimary = async (light: string) => {
+    const current = await toolAnswer(request, token, 'read_theme', {
+      projectId,
+    });
+    await toolAnswer(request, token, 'propose_theme', {
+      projectId,
+      revision: current.revision,
+      theme: {
+        ...current.theme,
+        colors: current.theme.colors.map((color: { role?: string }) =>
+          color.role === 'primary' ? { ...color, light } : color,
+        ),
+      },
+    });
+  };
+
+  await proposePrimary('#be123c');
+  await expect(dialog).toContainText('from Claude Code', { timeout: 20000 });
+
+  // Another one comes in during the review, and is outdated by a save.
+  await proposePrimary('#1d4ed8');
+  const other = await page.context().newPage();
+  await other.goto(`/projects/${projectId}/theme`, {
+    waitUntil: 'domcontentloaded',
   });
+  await waitForHydration(other);
+  await other.getByLabel('Color 8 light', { exact: true }).fill('#eab308');
+  await other.getByRole('button', { name: 'Save theme' }).click();
+  await expect(other.getByText('Theme saved', { exact: true })).toBeVisible();
+  await other.close();
+  const back = dialog.getByRole('button', { name: 'Back', exact: true });
+  await back.click();
+  await expect(dialog.getByRole('alert')).toContainText(
+    'The theme changed after this was proposed.',
+    { timeout: 20000 },
+  );
+  await back.click();
+  await expect(dialog.getByText('Waiting for your agent')).toBeVisible();
+
+  await proposePrimary('#b45309');
   await expect(dialog).toContainText('from Claude Code', { timeout: 20000 });
   await dialog.getByRole('button', { name: 'Apply to draft' }).click();
   await expect(dialog).toHaveCount(0);

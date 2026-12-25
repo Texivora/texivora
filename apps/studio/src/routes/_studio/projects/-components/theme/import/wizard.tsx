@@ -34,10 +34,10 @@ export function ThemeImportWizard({ onClose }: { onClose: () => void }) {
     select: (search) => search.proposal,
   });
   // Kept, because closing takes it out of the address while this still shows.
-  const [opened] = useState(linked);
+  const [proposal, setProposal] = useState(linked);
   const [asking, setAsking] = useState(false);
-  const [arrived, setArrived] = useState<string>();
-  const proposal = opened ?? arrived;
+  // The last proposal the agent answered with, so only a newer one opens.
+  const [answered, setAnswered] = useState<string>();
   const [step, setStep] = useState<ThemeImportStep>('step1');
   const [imported, setImported] = useState<ImportedTheme>();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -64,9 +64,13 @@ export function ThemeImportWizard({ onClose }: { onClose: () => void }) {
     heading.current?.focus();
   }
 
+  function openAnswer(id: string) {
+    setAnswered(id);
+    setProposal(id);
+  }
+
   function goBack() {
-    // The agent can propose another one.
-    setArrived(undefined);
+    setProposal(undefined);
     show('step1');
   }
 
@@ -104,13 +108,12 @@ export function ThemeImportWizard({ onClose }: { onClose: () => void }) {
   }
 
   function renderStep() {
+    // Only an address someone opened leaves nothing to go back to.
+    const back = proposal && !asking ? undefined : goBack;
+
     if (step === 'step2' && imported) {
       return (
-        <ThemeMatchStep
-          imported={imported}
-          onBack={opened ? undefined : goBack}
-          onApply={onClose}
-        />
+        <ThemeMatchStep imported={imported} onBack={back} onApply={onClose} />
       );
     }
 
@@ -118,6 +121,7 @@ export function ThemeImportWizard({ onClose }: { onClose: () => void }) {
       return (
         <ThemeProposal
           id={proposal}
+          onBack={back}
           onRead={(read, agent) => {
             const { imported: theme, matches } = readProposal(
               themeForm.state.values,
@@ -131,7 +135,11 @@ export function ThemeImportWizard({ onClose }: { onClose: () => void }) {
 
     if (asking) {
       return (
-        <ThemeAgentSource onBack={() => ask(false)} onPropose={setArrived} />
+        <ThemeAgentSource
+          answered={answered}
+          onBack={() => ask(false)}
+          onPropose={openAnswer}
+        />
       );
     }
 
