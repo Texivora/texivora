@@ -278,27 +278,29 @@ export function isStackedLayer(baseRef) {
 
 /**
  * The apps whose browser tests passed, which each check names. A machine runs
- * only part of the specs, so its check counts once every other part passed.
+ * only part of the specs, so its check counts once every other part of the
+ * same workflow run (GitHub's check suite) passed.
  */
 export function testedApps(checks) {
   const runs = new Map();
 
-  for (const { name, conclusion } of checks) {
+  for (const { name, conclusion, suite } of checks) {
     const [, apps, part, count] =
       /^Browser tests \((.+)\) (\d+) of (\d+)$/.exec(name) ?? [];
 
     if (apps && conclusion === 'success') {
-      const parts = runs.get(count) ?? new Map();
-      runs.set(count, parts.set(part, apps.split(', ')));
+      const run = runs.get(suite) ?? { count, parts: new Map() };
+      run.parts.set(part, apps.split(', '));
+      runs.set(suite, run);
     }
   }
 
-  const complete = [...runs].filter(
-    ([count, parts]) => parts.size === Number(count),
+  const complete = [...runs.values()].filter(
+    ({ count, parts }) => parts.size === Number(count),
   );
 
   return [
-    ...new Set(complete.flatMap(([, parts]) => [...parts.values()].flat())),
+    ...new Set(complete.flatMap(({ parts }) => [...parts.values()].flat())),
   ];
 }
 
@@ -419,7 +421,7 @@ function mergeAlreadyTested(needed) {
             'api',
             `repos/${process.env.GITHUB_REPOSITORY}/commits/${parents[1]}/check-runs?per_page=100`,
             '--jq',
-            '[.check_runs[] | {name, conclusion}]',
+            '[.check_runs[] | {name, conclusion, suite: .check_suite.id}]',
           ],
           { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
         ),

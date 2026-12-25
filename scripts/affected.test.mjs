@@ -570,6 +570,17 @@ test('only successful browser checks count, for the apps they name', () => {
     );
   }
 
+  // Two runs of one commit can choose different specs, so their parts do not
+  // add up to a whole run.
+  const first = {
+    name: 'Browser tests (studio) 1 of 2',
+    conclusion: 'success',
+    suite: 1,
+  };
+  const second = { ...first, name: 'Browser tests (studio) 2 of 2' };
+  assert.deepEqual(testedApps([first, { ...second, suite: 2 }]), []);
+  assert.deepEqual(testedApps([first, second]), ['studio']);
+
   // A check that does not name its apps proves nothing.
   assert.deepEqual(
     testedApps([
