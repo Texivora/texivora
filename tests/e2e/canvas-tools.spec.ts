@@ -9,6 +9,7 @@ import {
   placeElement,
   waitForHydration,
 } from './helpers';
+import { pressKeybinding, studioKeys } from './keybindings';
 
 async function center(locator: Locator) {
   const box = (await locator.boundingBox())!;
@@ -28,7 +29,7 @@ test('adds and edits text in place, aligns, pins and switches frames', async ({
   const workspace = await createWorkspace(page, 'Canvas tools workspace');
   await createApplication(page, workspace, 'Canvas tools');
   await freePage(page);
-  await page.keyboard.press('Control+b');
+  await pressKeybinding(page, studioKeys.sidebar);
   const canvas = page.getByLabel('Page canvas', { exact: true });
   const root = canvas.locator('[data-element-id="root"]');
   const inspector = page.getByRole('complementary', {
@@ -69,7 +70,8 @@ test('adds and edits text in place, aligns, pins and switches frames', async ({
 
   // Resizing straight from the text editor keeps what was typed.
   await text.dblclick();
-  await page.keyboard.press('End');
+  // Moves past the selected text on every system; End only scrolls on a Mac.
+  await page.keyboard.press('ArrowRight');
   await page.keyboard.type(' there');
   const handle = text.locator('[data-resize="se"]');
   const corner = (await handle.boundingBox())!;
@@ -145,7 +147,7 @@ test('adds and edits text in place, aligns, pins and switches frames', async ({
     inspector.getByRole('combobox', { name: 'Pin horizontally' }),
   ).toHaveText('Center');
   await canvas.focus();
-  await page.keyboard.press('Alt+w');
+  await pressKeybinding(page, studioKeys.alignTop);
   await expect(inspector.getByLabel('Position Y', { exact: true })).toHaveValue(
     '0',
   );
@@ -178,7 +180,7 @@ test('distributes three or more elements evenly', async ({ page }) => {
   );
   const workspace = await createWorkspace(page, 'Distribute workspace');
   await createApplication(page, workspace, 'Distribute');
-  await page.keyboard.press('Control+b');
+  await pressKeybinding(page, studioKeys.sidebar);
   const canvas = page.getByLabel('Page canvas', { exact: true });
   const root = canvas.locator('[data-element-id="root"]');
   const rootBox = (await root.boundingBox())!;
@@ -197,7 +199,7 @@ test('distributes three or more elements evenly', async ({ page }) => {
   await expect(
     page.getByRole('heading', { name: '3 elements selected' }),
   ).toBeVisible();
-  await page.keyboard.press('Alt+Shift+h');
+  await pressKeybinding(page, studioKeys.distributeHorizontal);
   // Gaps between the elements, in page pixels. Positions snap to half
   // pixels, so equal gaps can differ by up to one pixel.
   const gaps = await texts.evaluateAll((elements) => {
@@ -224,7 +226,7 @@ test('rotates, colors and removes borders, and selects all with a shortcut', asy
   const workspace = await createWorkspace(page, 'Canvas style workspace');
   await createApplication(page, workspace, 'Canvas style');
   await freePage(page);
-  await page.keyboard.press('Control+b');
+  await pressKeybinding(page, studioKeys.sidebar);
   const canvas = page.getByLabel('Page canvas', { exact: true });
   const inspector = page.getByRole('complementary', {
     name: 'Element inspector',
@@ -286,7 +288,7 @@ test('rotates, colors and removes borders, and selects all with a shortcut', asy
   // Select all takes every element on the page.
   await placeElement(page, 'Circle', 500, 100, 100, 100);
   await canvas.focus();
-  await page.keyboard.press('Control+a');
+  await pressKeybinding(page, studioKeys.selectAll);
   await expect(
     page.getByRole('heading', { name: '2 elements selected' }),
   ).toBeVisible();

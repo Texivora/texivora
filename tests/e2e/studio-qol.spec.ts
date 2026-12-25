@@ -9,9 +9,10 @@ import {
   showProjectTools,
   waitForHydration,
 } from './helpers';
+import { pressKeybinding, studioKeys } from './keybindings';
 
 async function command(page: Page, name: string) {
-  await page.keyboard.press('Control+k');
+  await pressKeybinding(page, studioKeys.search);
   const dialog = page.getByRole('dialog', {
     name: 'Search Studio',
     exact: true,
@@ -46,7 +47,7 @@ test('empty tabs, middle close and global creation commands share one Studio hea
   ).toBeVisible();
   await expect(page.getByRole('tablist')).toHaveCount(0);
   await expect(page.locator('main header')).toHaveCount(0);
-  await page.keyboard.press('Control+,');
+  await pressKeybinding(page, studioKeys.settings);
   await expect(
     page.getByRole('dialog', { name: 'Settings', exact: true }),
   ).toBeVisible();
@@ -141,20 +142,20 @@ test('project shortcuts, page commands, contextual settings and direct profile s
   await expect(page.getByLabel('Page name', { exact: true })).toHaveValue(
     'Home',
   );
-  await page.keyboard.press('Control+b');
+  await pressKeybinding(page, studioKeys.sidebar);
   await expect(
     page.getByRole('complementary', { name: 'Project tools', exact: true }),
   ).toHaveCount(0);
-  await page.keyboard.press('Control+b');
+  await pressKeybinding(page, studioKeys.sidebar);
   await expect(
     page.getByRole('complementary', { name: 'Project tools', exact: true }),
   ).toBeVisible();
   await placeElement(page, 'Text');
   await page.getByLabel('Text content').fill('Saved by shortcut');
-  await page.keyboard.press('Control+s');
+  await pressKeybinding(page, studioKeys.save);
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await dismissPublishOffer(page);
-  await page.keyboard.press('Control+Shift+s');
+  await pressKeybinding(page, studioKeys.share);
   await expect(page.getByRole('dialog')).toBeVisible();
   await page.keyboard.press('Escape');
   const viewport = page.getByRole('region', {
@@ -162,17 +163,17 @@ test('project shortcuts, page commands, contextual settings and direct profile s
     exact: true,
   });
   const before = Number(await viewport.getAttribute('data-zoom'));
-  await page.keyboard.press('Control+=');
+  await pressKeybinding(page, studioKeys.zoomIn);
   await expect
     .poll(async () => Number(await viewport.getAttribute('data-zoom')))
     .toBeGreaterThan(before);
-  await page.keyboard.press('Control+-');
+  await pressKeybinding(page, studioKeys.zoomOut);
   await expect
     .poll(async () =>
       Math.abs(Number(await viewport.getAttribute('data-zoom')) - before),
     )
     .toBeLessThan(0.001);
-  await page.keyboard.press('Control+,');
+  await pressKeybinding(page, studioKeys.settings);
   const settings = page.getByRole('dialog', { name: 'Settings', exact: true });
   await expect(settings.getByLabel('Project name')).toHaveValue(
     'Shortcut project',
@@ -251,11 +252,11 @@ test('canvas bounds constrain dragging and Overview keeps page positions when fo
     ),
   ).toHaveCount(1);
   expect(Math.abs((await circle.boundingBox())!.x - root!.x)).toBeLessThan(2);
-  await page.keyboard.press('Control+s');
+  await pressKeybinding(page, studioKeys.save);
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await dismissPublishOffer(page);
   await page.getByLabel('Page name', { exact: true }).fill('Mobile Home');
-  await page.keyboard.press('Control+s');
+  await pressKeybinding(page, studioKeys.save);
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await newPage(page, 'About');
   await page.getByRole('button', { name: 'Switch page', exact: true }).click();
@@ -266,7 +267,7 @@ test('canvas bounds constrain dragging and Overview keeps page positions when fo
     'Mobile Home',
   );
   await page.getByLabel('Page name', { exact: true }).fill('Home');
-  await page.keyboard.press('Control+s');
+  await pressKeybinding(page, studioKeys.save);
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await page.getByRole('button', { name: 'Switch page', exact: true }).click();
   await page.getByRole('menuitem', { name: 'About', exact: true }).click();

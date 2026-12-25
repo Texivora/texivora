@@ -16,8 +16,8 @@ export function browserWorkers() {
 }
 
 /**
- * The first server's port. pnpm test:e2e and the commit hook pick a free one
- * and set BROWSER_PORT; CI builds the apps for the default beforehand.
+ * The first server's port. pnpm test:e2e, also in CI, and the commit hook pick
+ * a free one and set BROWSER_PORT.
  */
 function browserPort() {
   const port = Number(process.env.BROWSER_PORT ?? 3100);

@@ -9,6 +9,7 @@ import {
   pageWidth,
   placeElement,
 } from './helpers';
+import { pressKeybinding, studioKeys } from './keybindings';
 
 /** How far an element's center is from its page's center, in logical pixels. */
 async function offCenter(element: Locator) {
@@ -68,7 +69,7 @@ test('an element placed in the center stays centered at every width', async ({
   await page.getByRole('button', { name: 'Save page', exact: true }).click();
   await dismissPublishOffer(page);
   const slug = `pins-${crypto.randomUUID().slice(0, 8)}`;
-  await page.keyboard.press('Control+Alt+p');
+  await pressKeybinding(page, studioKeys.publish);
   const dialog = page.getByRole('dialog', { name: 'Publish' });
   await dialog.getByLabel('Site address').fill(slug);
   await dialog.getByRole('button', { name: 'Publish', exact: true }).click();

@@ -10,6 +10,7 @@ import {
   showProjectTools,
   waitForHydration,
 } from './helpers';
+import { pressKeybinding, studioKeys } from './keybindings';
 
 async function addPage(page: Page, name: string) {
   await showProjectTools(page);
@@ -81,7 +82,7 @@ test('fit and wheel zoom, hover navigation, native keycaps and multi-selection a
   await expect(
     page.getByRole('complementary', { name: 'Project preview navigation' }),
   ).toHaveCount(0);
-  await page.keyboard.press('Control+b');
+  await pressKeybinding(page, studioKeys.sidebar);
   await page.mouse.move(800, 120);
   await page.getByRole('link', { name: 'Canvas tools', exact: true }).hover();
   await expect(
@@ -686,7 +687,7 @@ test('links open in a new tab when the account, workspace or project says so', a
   await expect(allTabs).toHaveCount(start + 1);
   // Search Studio follows the setting too.
   await homeTab.click();
-  await page.keyboard.press('Control+k');
+  await pressKeybinding(page, studioKeys.search);
   const search = page.getByRole('dialog', {
     name: 'Search Studio',
     exact: true,

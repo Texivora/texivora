@@ -8,6 +8,7 @@ import {
   placeElement,
   waitForHydration,
 } from './helpers';
+import { pressKeybinding } from './keybindings';
 
 test('a component’s main design reaches every copy, and each copy keeps its props', async ({
   page,
@@ -130,7 +131,7 @@ test('a component’s main design reaches every copy, and each copy keeps its pr
   await copies.first().click();
   await bar.getByRole('link', { name: 'Edit component', exact: true }).click();
   await canvas.locator('[data-element-type="text"]').click();
-  await page.keyboard.press('ControlOrMeta+d');
+  await pressKeybinding(page, 'Mod+D');
   await expect(canvas.getByText('Hello', { exact: true })).toHaveCount(2);
   await page
     .getByRole('button', { name: 'Save component', exact: true })

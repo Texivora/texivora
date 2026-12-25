@@ -85,7 +85,7 @@ test('a page made for each item is published for the live ones, linked from thei
   const canvas = page.getByLabel('Page canvas', { exact: true });
   await placeElement(page, 'Text', 60, 60, 400, 70);
   await canvas.locator('[data-element-type="text"]').dblclick();
-  await page.keyboard.press('Control+a');
+  await page.keyboard.press('ControlOrMeta+a');
   await page
     .getByRole('toolbar', { name: 'Element actions', exact: true })
     .getByRole('tab', { name: 'Insert value', exact: true })

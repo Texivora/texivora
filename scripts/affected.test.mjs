@@ -1,11 +1,21 @@
 import './clear-git-environment.mjs';
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
-import { cpSync, mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { basename, dirname, join, resolve } from 'node:path';
 import { test } from 'node:test';
 import { fileURLToPath } from 'node:url';
+import ts from 'typescript';
+import { durations } from '../tests/e2e/durations.mjs';
 import {
   announcedApps,
   isReleaseMetadataOnly,
@@ -14,10 +24,11 @@ import {
   reusesTestedMerge,
   runsRelatedTests,
   selectSpecs,
+  shardSpecs,
   specApps,
   testedApps,
 } from './affected.mjs';
-import { productionConfigApps } from './worker-config.mjs';
+import { parseJsonc, productionConfigApps } from './worker-config.mjs';
 
 const workspace = [
   {
@@ -297,6 +308,7 @@ test('real Git baselines preserve validation and independent failed-deploy retri
       configs: [],
       deploy: ['studio'],
       specs: [],
+      shards: [],
       since: '',
     });
     write('apps/studio/src/runtime.ts', 'export const changed = true;');
@@ -307,6 +319,7 @@ test('real Git baselines preserve validation and independent failed-deploy retri
       configs: [],
       deploy: ['studio'],
       specs: ['editor.spec.ts'],
+      shards: [{ apps: ['studio'], part: '1 of 1', specs: ['editor.spec.ts'] }],
       // The version change since validation is a manifest, so every test runs.
       since: '',
     });
@@ -321,6 +334,7 @@ test('real Git baselines preserve validation and independent failed-deploy retri
       e2e: [],
       deploy: ['studio'],
       specs: [],
+      shards: [],
       since: git('rev-parse', 'validated/main'),
       configs: [],
     });
@@ -337,6 +351,7 @@ test('real Git baselines preserve validation and independent failed-deploy retri
       configs: ['studio'],
       deploy: ['studio'],
       specs: [],
+      shards: [],
       since: git('rev-parse', 'validated/main'),
     });
     git('tag', '--delete', 'validated/main');
@@ -353,17 +368,25 @@ test('real Git baselines preserve validation and independent failed-deploy retri
   }
 });
 
-test('the deploy announcement loads without installed packages', () => {
+test('checks are chosen and deploys announced without installed packages', () => {
   const directory = mkdtempSync(join(tmpdir(), 'texivora-bare-'));
 
   try {
-    for (const file of ['scripts/affected.mjs', 'tests/e2e/coverage.mjs']) {
+    for (const file of [
+      'scripts/affected.mjs',
+      'scripts/worker-config.mjs',
+      'tests/e2e/coverage.mjs',
+      'tests/e2e/durations.mjs',
+      'tests/e2e/website.spec.ts',
+    ]) {
       cpSync(
         fileURLToPath(new URL(`../${file}`, import.meta.url)),
         join(directory, file),
       );
     }
 
+    const options = { cwd: directory, stdio: ['ignore', 'pipe', 'pipe'] };
+    execFileSync(process.execPath, ['scripts/affected.mjs'], options);
     execFileSync(
       process.execPath,
       [
@@ -371,11 +394,33 @@ test('the deploy announcement loads without installed packages', () => {
         '--eval',
         "import { announcedApps } from './scripts/affected.mjs'; announcedApps([], []);",
       ],
-      { cwd: directory, stdio: ['ignore', 'pipe', 'pipe'] },
+      options,
     );
   } finally {
     rmSync(directory, { recursive: true, force: true });
   }
+});
+
+test('Worker configs are read as TypeScript reads them', () => {
+  for (const app of ['studio', 'sites', 'website']) {
+    const text = readFileSync(
+      new URL(`../apps/${app}/wrangler.jsonc`, import.meta.url),
+      'utf8',
+    );
+    assert.deepEqual(
+      parseJsonc(text),
+      ts.parseConfigFileTextToJson('wrangler.jsonc', text).config,
+    );
+  }
+
+  // Comment marks and commas inside strings are text.
+  assert.deepEqual(
+    parseJsonc(
+      '{ /* a */ "url": "https://a.test/*", // b\n "list": ["\\",]", 1,], }',
+    ),
+    { url: 'https://a.test/*', list: ['",]', 1] },
+  );
+  assert.throws(() => parseJsonc('{ "main": }'));
 });
 
 test('deploys are announced now unless the pending version PR redeploys them', () => {
@@ -499,24 +544,49 @@ test('a merge reuses browser tests only for the exact tested PR head', () => {
 test('only successful browser checks count, for the apps they name', () => {
   assert.deepEqual(
     testedApps([
-      { name: 'Browser tests (studio)', conclusion: 'failure' },
-      { name: 'Browser tests (studio)', conclusion: 'success' },
-      { name: 'Browser tests (website)', conclusion: 'skipped' },
+      { name: 'Browser tests (studio) 1 of 1', conclusion: 'failure' },
+      { name: 'Browser tests (studio) 1 of 1', conclusion: 'success' },
+      { name: 'Browser tests (website) 1 of 1', conclusion: 'skipped' },
       { name: 'CI passed', conclusion: 'success' },
     ]),
     ['studio'],
   );
   assert.deepEqual(
     testedApps([
-      { name: 'Browser tests (studio, website)', conclusion: 'success' },
+      { name: 'Browser tests (studio) 1 of 2', conclusion: 'success' },
+      { name: 'Browser tests (studio, website) 2 of 2', conclusion: 'success' },
     ]),
     ['studio', 'website'],
   );
+
+  // One machine's part proves nothing until every other part passed too.
+  for (const conclusion of ['failure', 'cancelled', null]) {
+    assert.deepEqual(
+      testedApps([
+        { name: 'Browser tests (studio) 1 of 2', conclusion: 'success' },
+        { name: 'Browser tests (studio, website) 2 of 2', conclusion },
+      ]),
+      [],
+    );
+  }
+
+  // Two runs of one commit can choose different specs, so their parts do not
+  // add up to a whole run.
+  const first = {
+    name: 'Browser tests (studio) 1 of 2',
+    conclusion: 'success',
+    suite: 1,
+  };
+  const second = { ...first, name: 'Browser tests (studio) 2 of 2' };
+  assert.deepEqual(testedApps([first, { ...second, suite: 2 }]), []);
+  assert.deepEqual(testedApps([first, second]), ['studio']);
+
   // A check that does not name its apps proves nothing.
   assert.deepEqual(
     testedApps([
       { name: 'Browser tests', conclusion: 'success' },
-      { name: 'Browser tests ()', conclusion: 'success' },
+      { name: 'Browser tests () 1 of 1', conclusion: 'success' },
+      { name: 'Browser tests (studio)', conclusion: 'success' },
     ]),
     [],
   );
@@ -530,6 +600,58 @@ const claims = {
   'lists.spec.ts': ['apps/studio/src/lists/**'],
   'website.spec.ts': ['apps/studio/src/login.tsx'],
 };
+
+test('browser specs are shared evenly between as few machines as needed', () => {
+  const split = (seconds) =>
+    shardSpecs([...suites.studio, 'website.spec.ts'], suites, seconds);
+
+  assert.deepEqual(shardSpecs([], suites), []);
+  // A few short specs are not worth a second machine's setup.
+  assert.deepEqual(shardSpecs(['lists.spec.ts'], suites, {}), [
+    { apps: ['studio'], part: '1 of 1', specs: ['lists.spec.ts'] },
+  ]);
+  assert.deepEqual(shardSpecs(['a', 'b'], suites, { a: 0, b: 0 }).length, 1);
+  // Longest first, each to the machine with the least to do.
+  assert.deepEqual(
+    split({
+      'editor.spec.ts': 200,
+      'lists.spec.ts': 110,
+      'website.spec.ts': 100,
+      'workspace-editor.spec.ts': 10,
+    }),
+    [
+      {
+        apps: ['studio'],
+        part: '1 of 2',
+        specs: ['editor.spec.ts', 'workspace-editor.spec.ts'],
+      },
+      {
+        apps: ['studio', 'website'],
+        part: '2 of 2',
+        specs: ['lists.spec.ts', 'website.spec.ts'],
+      },
+    ],
+  );
+});
+
+test('every browser spec runs on exactly one machine', () => {
+  const specs = readdirSync(new URL('../tests/e2e/', import.meta.url))
+    .filter((file) => file.endsWith('.spec.ts'))
+    .sort();
+  const all = { studio: specs };
+
+  assert.deepEqual(
+    shardSpecs(specs, all)
+      .flatMap((shard) => shard.specs)
+      .sort(),
+    specs,
+  );
+  // A renamed or deleted spec leaves its number behind.
+  assert.deepEqual(
+    Object.keys(durations).filter((spec) => !specs.includes(spec)),
+    [],
+  );
+});
 
 test('browser specs are chosen file by file', () => {
   const pick = (files) => selectSpecs(files, workspace, suites, claims);

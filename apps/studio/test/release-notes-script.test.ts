@@ -1,6 +1,7 @@
 import { describe, expect, it, vi } from 'vite-plus/test';
 import {
   fallbackChange,
+  limitSummaries,
   openRouterSummary,
   pendingVersions,
   readChangelog,
@@ -115,4 +116,35 @@ it('tries a failed summary once more', async () => {
   expect(await summarize({ version: '0.2.0', entries: ['Sharing'] })).toEqual([
     'Added sharing',
   ]);
+});
+
+it('stops asking once its time is up', async () => {
+  const ask = vi.fn(async () => ['Added sharing']);
+  const version = { version: '0.2.0', entries: ['Sharing'] };
+
+  expect(await limitSummaries(ask, 60_000)(version)).toEqual(['Added sharing']);
+  expect(await limitSummaries(ask, 0)(version)).toBeUndefined();
+  expect(ask).toHaveBeenCalledTimes(1);
+});
+
+it('ends a retry that would outlast its time', async () => {
+  const version = { version: '0.2.0', entries: ['Sharing'] };
+  // Answers only when it is ended, like a model that hangs.
+  const hang = vi.fn(
+    (_: typeof version, signal?: AbortSignal) =>
+      new Promise<undefined>((resolve) =>
+        signal?.addEventListener('abort', () => resolve(undefined)),
+      ),
+  );
+  const fail = vi.fn(async () => undefined);
+
+  // The time runs out during the request, then during the wait after one.
+  expect(
+    await limitSummaries(retrySummary(hang, 0), 20)(version),
+  ).toBeUndefined();
+  expect(
+    await limitSummaries(retrySummary(fail, 60_000), 20)(version),
+  ).toBeUndefined();
+  expect(hang).toHaveBeenCalledTimes(1);
+  expect(fail).toHaveBeenCalledTimes(1);
 });

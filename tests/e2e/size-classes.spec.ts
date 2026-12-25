@@ -9,6 +9,7 @@ import {
   pageWidth,
   placeElement,
 } from './helpers';
+import { pressKeybinding, studioKeys } from './keybindings';
 
 /** An element's rendered width, rounded to whole pixels. */
 async function renderedWidth(element: Locator) {
@@ -175,7 +176,7 @@ test('an owner adapts a page for phones and publishes it', async ({
   await page.getByRole('button', { name: 'Save page', exact: true }).click();
   await dismissPublishOffer(page);
   const slug = `adapt-${crypto.randomUUID().slice(0, 8)}`;
-  await page.keyboard.press('Control+Alt+p');
+  await pressKeybinding(page, studioKeys.publish);
   const dialog = page.getByRole('dialog', { name: 'Publish' });
   await dialog.getByLabel('Site address').fill(slug);
   await dialog.getByRole('button', { name: 'Publish', exact: true }).click();

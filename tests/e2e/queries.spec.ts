@@ -10,6 +10,7 @@ import {
   waitForHydration,
   writeSql,
 } from './helpers';
+import { pressKeybinding, studioKeys } from './keybindings';
 
 /** Opens a new project's data, with a Posts collection. */
 async function createPosts(page: Page) {
@@ -48,7 +49,7 @@ test('a query is built as a flow or written as SQL, over development data', asyn
   await expect(
     queryButton.locator('[data-slot="query-panel-open"]'),
   ).toBeVisible();
-  await page.keyboard.press('ControlOrMeta+j');
+  await pressKeybinding(page, studioKeys.queryPanel);
   await expect(
     queryButton.locator('[data-slot="query-panel-close"]'),
   ).toBeVisible();
@@ -204,9 +205,9 @@ test('a query is built as a flow or written as SQL, over development data', asyn
   await waitForHydration(page);
   await expect(sql).toContainText('SELECT DISTINCT Title FROM posts');
   await sql.click();
-  await page.keyboard.press('ControlOrMeta+j');
+  await pressKeybinding(page, studioKeys.queryPanel);
   await expect(workbench).toHaveCount(0);
-  await page.keyboard.press('ControlOrMeta+j');
+  await pressKeybinding(page, studioKeys.queryPanel);
   await expect(sql).toContainText('SELECT DISTINCT Title FROM posts');
   await page.getByRole('button', { name: 'Maximize query dock' }).click();
   await query.getByRole('tab', { name: 'Visual' }).click();

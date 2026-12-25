@@ -11,6 +11,7 @@ import {
   waitForHydration,
   writeSql,
 } from './helpers';
+import { pressKeybinding } from './keybindings';
 
 test('a published site shows published items, never samples, and follows them', async ({
   page,
@@ -371,7 +372,7 @@ test('a prop mapped to an image field shows its image, in that copy only', async
     .locator('[data-element-id="root"]')
     .click({ position: { x: 10, y: 380 } });
   await copy.click({ position: { x: 5, y: 5 } });
-  await page.keyboard.press('ControlOrMeta+d');
+  await pressKeybinding(page, 'Mod+D');
   await expect(image).toHaveCount(2);
   await actions.getByRole('tab', { name: 'Connect data', exact: true }).click();
   await source.click();

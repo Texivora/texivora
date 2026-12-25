@@ -11,6 +11,7 @@ import {
   selectedNodeId,
   showProjectTools,
 } from './helpers';
+import { pressKeybinding, studioKeys } from './keybindings';
 
 test('a spread out row adapts to phones on its own and on the published site', async ({
   page,
@@ -84,7 +85,7 @@ test('a spread out row adapts to phones on its own and on the published site', a
   await page.getByRole('button', { name: 'Save page', exact: true }).click();
   await dismissPublishOffer(page);
   const slug = `adaptive-${crypto.randomUUID().slice(0, 8)}`;
-  await page.keyboard.press('Control+Alt+p');
+  await pressKeybinding(page, studioKeys.publish);
   const dialog = page.getByRole('dialog', { name: 'Publish' });
   await dialog.getByLabel('Site address').fill(slug);
   await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
@@ -165,7 +166,7 @@ test('theme text styles shrink on phones in Studio and on the published site', a
   await page.getByRole('button', { name: 'Save page', exact: true }).click();
   await dismissPublishOffer(page);
   const slug = `adaptive-type-${crypto.randomUUID().slice(0, 8)}`;
-  await page.keyboard.press('Control+Alt+p');
+  await pressKeybinding(page, studioKeys.publish);
   const dialog = page.getByRole('dialog', { name: 'Publish' });
   await dialog.getByLabel('Site address').fill(slug);
   await dialog.getByRole('button', { name: 'Publish', exact: true }).click();

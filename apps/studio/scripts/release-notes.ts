@@ -12,10 +12,15 @@ import {
 
 /** A version's entries in Studio's developer changelog. */
 export type ChangelogVersion = { version: string; entries: string[] };
-type Summarize = (version: ChangelogVersion) => Promise<string[] | undefined>;
+/** Notes for one version, or nothing when it failed or `signal` ended it. */
+type Summarize = (
+  version: ChangelogVersion,
+  signal?: AbortSignal,
+) => Promise<string[] | undefined>;
 
 export const fallbackChange = 'Fixes and improvements';
 const defaultModel = 'openrouter/free';
+const requestTimeout = 60_000;
 const modelOutput = z.object({ changes: releaseNote.shape.changes });
 const completion = z.object({
   choices: z
@@ -93,7 +98,7 @@ export function openRouterSummary({
   model?: string | undefined;
   request?: typeof fetch;
 }): Summarize {
-  return async (version) => {
+  return async (version, signal) => {
     if (!apiKey) {
       return undefined;
     }
@@ -103,6 +108,10 @@ export function openRouterSummary({
         'https://openrouter.ai/api/v1/chat/completions',
         {
           method: 'POST',
+          signal: AbortSignal.any([
+            AbortSignal.timeout(requestTimeout),
+            ...(signal ? [signal] : []),
+          ]),
           headers: {
             authorization: `Bearer ${apiKey}`,
             'content-type': 'application/json',
@@ -177,16 +186,39 @@ export async function updateReleaseNotes({
 
 /** Tries a failed summary once more, after a wait that outlasts rate limits. */
 export function retrySummary(summarize: Summarize, wait = 30_000): Summarize {
-  return async (version) => {
-    const changes = await summarize(version);
+  return async (version, signal) => {
+    const changes = await summarize(version, signal);
 
     if (changes) {
       return changes;
     }
 
-    await setTimeout(wait);
+    try {
+      await setTimeout(wait, undefined, { signal });
+    } catch {
+      // Out of time.
+      return undefined;
+    }
 
-    return summarize(version);
+    return summarize(version, signal);
+  };
+}
+
+/**
+ * Stops asking after a while, so a model that is down or slow cannot hold up
+ * the release and the CI runs behind it. A request or wait still running then
+ * is ended too. The newest versions are asked first.
+ */
+export function limitSummaries(
+  summarize: Summarize,
+  budget = 120_000,
+): Summarize {
+  const deadline = Date.now() + budget;
+
+  return async (version) => {
+    const left = deadline - Date.now();
+
+    return left > 0 ? summarize(version, AbortSignal.timeout(left)) : undefined;
   };
 }
 
@@ -201,7 +233,7 @@ async function main() {
   const next = await updateReleaseNotes({
     changelog: readFileSync(new URL('CHANGELOG.md', root), 'utf8'),
     notes: releaseNotes.parse(JSON.parse(readFileSync(notesFile, 'utf8'))),
-    summarize: apiKey ? retrySummary(summarize) : summarize,
+    summarize: apiKey ? limitSummaries(retrySummary(summarize)) : summarize,
     // A GitHub Actions annotation, shown on the release run.
     warn: (message) => console.log(`::warning::${message}`),
   });

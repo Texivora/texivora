@@ -1,7 +1,8 @@
 // Prints, as GitHub Actions outputs, what a change affects:
 //   packages  packages to check (changed ones and the packages that depend on them)
-//   e2e       browser projects to run together on one machine
+//   e2e       browser projects to run
 //   specs     browser spec files to run, chosen file by file (see selectSpecs)
+//   shards    those spec files, shared between machines (see shardSpecs)
 //   since     the commit unit and integration tests compare with to run only
 //             the tests that import a changed file; empty runs them all
 //   configs   apps whose Worker config changed only for production, to try out
@@ -19,6 +20,8 @@ import path from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { coverage } from '../tests/e2e/coverage.mjs';
+import { durations } from '../tests/e2e/durations.mjs';
+import { productionConfigApps } from './worker-config.mjs';
 
 const apps = ['studio', 'website'];
 // Deployed in this order: Studio applies migrations first, and the website
@@ -220,6 +223,47 @@ export function specApps(specs, suites) {
   );
 }
 
+// Test seconds for one machine. Its two workers share them, so they take about
+// half as long, after a minute or so of setup that every machine repeats.
+const shardSeconds = 250;
+const maxShards = 6;
+const unknownSeconds = 20;
+
+/**
+ * Splits the chosen specs between as few machines as finish in time, each spec
+ * going to the machine with the least to do, longest first.
+ */
+export function shardSpecs(specs, suites, seconds = durations) {
+  const secondsOf = (spec) => seconds[spec] ?? unknownSeconds;
+  const total = specs.reduce((sum, spec) => sum + secondsOf(spec), 0);
+  const count = Math.min(
+    specs.length,
+    maxShards,
+    Math.max(1, Math.ceil(total / shardSeconds)),
+  );
+  const shards = Array.from({ length: count }, () => ({
+    specs: [],
+    seconds: 0,
+  }));
+
+  for (const spec of specs.toSorted(
+    (left, right) => secondsOf(right) - secondsOf(left),
+  )) {
+    const lightest = shards.reduce((least, shard) =>
+      shard.seconds < least.seconds ? shard : least,
+    );
+    lightest.specs.push(spec);
+    lightest.seconds += secondsOf(spec);
+  }
+
+  return shards.map((shard, index) => ({
+    apps: specApps(shard.specs, suites),
+    // Part of the check's name, which testedApps reads.
+    part: `${index + 1} of ${count}`,
+    specs: shard.specs,
+  }));
+}
+
 /** The changed files that the usual checks are for. */
 export function withoutConfigs(files, configs) {
   return files?.filter(
@@ -232,14 +276,32 @@ export function isStackedLayer(baseRef) {
   return Boolean(baseRef) && baseRef !== 'main';
 }
 
-/** The apps whose browser tests passed, which each check names. */
+/**
+ * The apps whose browser tests passed, which each check names. A machine runs
+ * only part of the specs, so its check counts once every other part of the
+ * same workflow run (GitHub's check suite) passed.
+ */
 export function testedApps(checks) {
-  return checks
-    .filter(({ conclusion }) => conclusion === 'success')
-    .flatMap(
-      ({ name }) =>
-        name.match(/^Browser tests \((.+)\)$/)?.[1].split(', ') ?? [],
-    );
+  const runs = new Map();
+
+  for (const { name, conclusion, suite } of checks) {
+    const [, apps, part, count] =
+      /^Browser tests \((.+)\) (\d+) of (\d+)$/.exec(name) ?? [];
+
+    if (apps && conclusion === 'success') {
+      const run = runs.get(suite) ?? { count, parts: new Map() };
+      run.parts.set(part, apps.split(', '));
+      runs.set(suite, run);
+    }
+  }
+
+  const complete = [...runs.values()].filter(
+    ({ count, parts }) => parts.size === Number(count),
+  );
+
+  return [
+    ...new Set(complete.flatMap(({ parts }) => [...parts.values()].flat())),
+  ];
 }
 
 /**
@@ -359,7 +421,7 @@ function mergeAlreadyTested(needed) {
             'api',
             `repos/${process.env.GITHUB_REPOSITORY}/commits/${parents[1]}/check-runs?per_page=100`,
             '--jq',
-            '[.check_runs[] | {name, conclusion}]',
+            '[.check_runs[] | {name, conclusion, suite: .check_suite.id}]',
           ],
           { encoding: 'utf8', stdio: ['ignore', 'pipe', 'ignore'] },
         ),
@@ -413,7 +475,7 @@ function printPendingDeploys(from, to) {
   console.log(`pending_deploys=${JSON.stringify(pending)}`);
 }
 
-async function main() {
+function main() {
   if (process.argv[2] === 'pending') {
     printPendingDeploys(process.argv[3], process.argv[4]);
 
@@ -425,8 +487,6 @@ async function main() {
   const separator = process.env.BASE_SHA ? '...' : '..';
   const files = readChangedFiles(base, separator);
   const validatedFiles = readChangedFiles(validatedRef, '..');
-  // Only here, because a job without installed packages imports this file too.
-  const { productionConfigApps } = await import('./worker-config.mjs');
   const compared = process.env.BASE_SHA ? readMergeBase(base) : base;
   const configs = compared
     ? productionConfigApps(
@@ -480,6 +540,8 @@ async function main() {
     result.specs = [];
   }
 
+  result.shards = shardSpecs(result.specs, suites);
+
   // Deployment retries use their own baselines, independently of validation.
   result.deploy = deployable.filter((app) =>
     resolveAffected(
@@ -497,5 +559,5 @@ if (
   process.argv[1] &&
   import.meta.url === pathToFileURL(process.argv[1]).href
 ) {
-  await main();
+  main();
 }

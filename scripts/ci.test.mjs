@@ -11,6 +11,7 @@ import {
   policyCommands,
   runCommands,
 } from './ci.mjs';
+import { readProjects } from './tag-releases.mjs';
 
 const workflow = readFileSync(
   new URL('../.github/workflows/ci.yml', import.meta.url),
@@ -199,10 +200,28 @@ test('checks selected packages together and omits only identical duplicate build
     'build',
   ]);
   assert.deepEqual(checkCommands([], projects), []);
+  assert.deepEqual(
+    checkCommands(['@texivora/backend'], projects, 'abc123', [
+      'test:integration',
+    ]),
+    [
+      [
+        '--filter',
+        '@texivora/backend',
+        '-r',
+        'run',
+        '--if-present',
+        'test:integration',
+        '--changed',
+        'abc123',
+        '--passWithNoTests',
+      ],
+    ],
+  );
   assert.throws(() => checkCommands(['--all'], projects));
 });
 
-test('runs all selected browser projects once without cross-machine sharding', () => {
+test('runs all selected browser projects once', () => {
   assert.deepEqual(browserCommand(['studio', 'website', 'studio']), [
     'test:e2e',
     '--grep-invert',
@@ -365,7 +384,29 @@ test('the commit hook runs the commands CI does for what it affects', () => {
       'pnpm changeset:check',
       'pnpm ci:check',
       'pnpm ci:config',
+      'pnpm ci:integration',
       'pnpm ci:browser',
     ],
+  );
+});
+
+test('CI waits for every job that checks something', () => {
+  const passed = workflow.split('\n  passed:\n')[1].split(/\n  [\w-]+:\n/)[0];
+  assert.match(passed, /needs: \[affected, checks, integration, e2e\]/);
+});
+
+test('integration tests run whenever a package that has them is affected', () => {
+  const guarded = [
+    ...workflow
+      .split('\n  integration:\n')[1]
+      .split(/\n  [\w-]+:\n/)[0]
+      .matchAll(/'(@texivora\/[\w-]+)'/g),
+  ].map(([, name]) => name);
+
+  assert.deepEqual(
+    readProjects()
+      .filter((project) => project.scripts?.['test:integration'])
+      .map(({ name }) => name),
+    guarded,
   );
 });

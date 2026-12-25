@@ -8,6 +8,7 @@ import {
   placeElement,
   waitForHydration,
 } from './helpers';
+import { pressKeybinding, studioKeys } from './keybindings';
 
 async function addPage(page: Page, name: string) {
   await page.getByRole('button', { name: 'Switch page', exact: true }).click();
@@ -95,7 +96,7 @@ test('an owner publishes saved pages, auto publishes saves and unpublishes', asy
   const slug = `site-${crypto.randomUUID().slice(0, 8)}`;
   const siteUrl = `http://${slug}.localhost:${new URL(sitesOrigin).port}`;
   // The publishing keybinding opens the dialog.
-  await page.keyboard.press('Control+Alt+p');
+  await pressKeybinding(page, studioKeys.publish);
   await expect(dialog).toBeVisible();
   await expect(dialog.getByLabel('Site address')).toHaveValue('publish-test');
   await dialog.getByLabel('Site address').fill('www');
