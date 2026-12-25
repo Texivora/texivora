@@ -32,6 +32,7 @@ import { Components } from './components';
 import { Database } from './database';
 import type { Drafted } from './draft-records';
 import { Execution } from './execution';
+import { underHourlyLimit } from './hourly-limit';
 import { Icons } from './icons';
 import { hasProjectPermission } from './ownership';
 import { PublishedQueries } from './published-queries';
@@ -40,7 +41,6 @@ import { SitePages, type SiteVariables } from './site-pages';
 import { Storage } from './storage';
 import { Themes } from './themes';
 
-const hour = 60 * 60 * 1000;
 /** How often pages can be photographed in an hour, in all workspaces of an owner. */
 const screenshotsPerHour = 60;
 /**
@@ -103,10 +103,9 @@ const makeScreenshots = Effect.gen(function* () {
   ) {
     const actor = yield* Actor;
     const operation = 'page.photographed';
-    const workspaces = sql`SELECT w.id FROM workspaces w WHERE w.owner_id = (SELECT owner_id FROM workspaces WHERE id = ${workspaceId})`;
 
     yield* commit(
-      sql`${hasProjectPermission(actor.id, projectId, 'design')} AND (SELECT count(*) FROM audit_events e WHERE e.workspace_id IN (${workspaces}) AND e.created_at > ${Date.now() - hour} AND e.operation = ${operation}) < ${screenshotsPerHour}`,
+      sql`${hasProjectPermission(actor.id, projectId, 'design')} AND ${underHourlyLimit(workspaceId, operation, screenshotsPerHour)}`,
       [
         db.insert(auditEvents).values({
           id: crypto.randomUUID(),
@@ -165,10 +164,13 @@ const makeScreenshots = Effect.gen(function* () {
   const readImages = Effect.fnUntraced(function* (
     projectId: string,
     document: PageDocument,
+    draftId: string | undefined,
   ) {
-    const assets = yield* sitePages.libraryImages(projectId, [
-      ...new Set(pageAssetIds(document)),
-    ]);
+    const assets = yield* sitePages.libraryImages(
+      projectId,
+      [...new Set(pageAssetIds(document))],
+      draftId,
+    );
     const kept = assets
       .filter(({ deletedAt }) => !deletedAt)
       .sort((one, other) => one.size - other.size);
@@ -285,7 +287,11 @@ const makeScreenshots = Effect.gen(function* () {
 
     yield* count(projectId, project.workspaceId);
 
-    const images = yield* readImages(projectId, drawn.document);
+    const images = yield* readImages(
+      projectId,
+      drawn.document,
+      page.drafted?.draftId,
+    );
     const shown = [...new Set(sizes)];
     const taken = yield* browser.photograph({
       html: renderPageAlone({

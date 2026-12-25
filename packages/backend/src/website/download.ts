@@ -1,3 +1,4 @@
+import { maximumAssetBytes, readLimited } from '../media/image-validation';
 import { isPublicName, isWebAddress, type Send } from './address';
 
 const maximumRedirects = 5;
@@ -5,7 +6,7 @@ const maximumPage = 2_000_000;
 const maximumStylesheet = 1_000_000;
 const maximumStyles = 3_000_000;
 const maximumStylesheets = 12;
-/** For the page and all its stylesheets together. */
+/** For an image, or a page and all its stylesheets together. */
 const timeLimit = 15_000;
 
 type Kind = keyof typeof kinds;
@@ -59,17 +60,12 @@ async function readText(
 }
 
 /**
- * Downloads a page and its stylesheets from the public internet, as text.
- * Every address is checked, including those a site redirects to.
+ * Opens addresses on the public internet, all within one time limit. Every
+ * address is checked, including those a site redirects to.
  */
-export function createDownloader(send: Send) {
+function createOpener(send: Send) {
   const signal = AbortSignal.timeout(timeLimit);
   const names = new Map<string, Promise<boolean>>();
-  const allowed = {
-    page: { left: maximumPage },
-    stylesheet: { left: maximumStyles },
-  };
-  let stylesheetsLeft = maximumStylesheets;
 
   function isPublic(address: URL) {
     const known =
@@ -80,8 +76,7 @@ export function createDownloader(send: Send) {
     return known;
   }
 
-  async function download(from: string, kind: Kind) {
-    const { accept, size } = kinds[kind];
+  return async function open(from: string, headers: Record<string, string>) {
     let address = new URL(from);
 
     for (let step = 0; step <= maximumRedirects; step += 1) {
@@ -92,10 +87,7 @@ export function createDownloader(send: Send) {
       const response = await send(address.href, {
         redirect: 'manual',
         signal,
-        headers: {
-          accept,
-          'user-agent': 'Mozilla/5.0 (compatible; TexivoraThemeImport/1.0)',
-        },
+        headers,
       });
       const next = response.headers.get('location');
 
@@ -105,19 +97,63 @@ export function createDownloader(send: Send) {
         continue;
       }
 
-      if (
-        !response.ok ||
-        !response.headers.get('content-type')?.toLowerCase().includes(accept)
-      ) {
-        await response.body?.cancel();
-
-        throw new Error('This address has something else.');
-      }
-
-      return { address, text: await readText(response, size, allowed[kind]) };
+      return { address, response };
     }
 
     throw new Error('This address redirects too often.');
+  };
+}
+
+/**
+ * Downloads what should be an image from the public internet, or nothing when
+ * it is larger than the library takes. What it is, only its bytes can say.
+ */
+export async function downloadImage(send: Send, from: string) {
+  const { response } = await createOpener(send)(from, {
+    accept: 'image/png,image/jpeg,image/webp,image/gif',
+    'user-agent': 'Mozilla/5.0 (compatible; TexivoraImages/1.0)',
+  });
+
+  if (!response.ok) {
+    await response.body?.cancel();
+
+    throw new Error('This address has no image.');
+  }
+
+  const { bytes, isTruncated } = await readLimited(
+    response.body,
+    maximumAssetBytes,
+  );
+
+  return isTruncated ? undefined : bytes;
+}
+
+/** Downloads a page and its stylesheets from the public internet, as text. */
+export function createDownloader(send: Send) {
+  const open = createOpener(send);
+  const allowed = {
+    page: { left: maximumPage },
+    stylesheet: { left: maximumStyles },
+  };
+  let stylesheetsLeft = maximumStylesheets;
+
+  async function download(from: string, kind: Kind) {
+    const { accept, size } = kinds[kind];
+    const { address, response } = await open(from, {
+      accept,
+      'user-agent': 'Mozilla/5.0 (compatible; TexivoraThemeImport/1.0)',
+    });
+
+    if (
+      !response.ok ||
+      !response.headers.get('content-type')?.toLowerCase().includes(accept)
+    ) {
+      await response.body?.cancel();
+
+      throw new Error('This address has something else.');
+    }
+
+    return { address, text: await readText(response, size, allowed[kind]) };
   }
 
   /** A stylesheet, or nothing when it cannot be read or is one too many. */

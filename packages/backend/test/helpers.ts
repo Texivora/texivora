@@ -13,6 +13,7 @@ import { Database } from '../src/services/database';
 import { DomainUpkeep } from '../src/services/domain-upkeep';
 import { Domains } from '../src/services/domains';
 import { DraftData } from '../src/services/draft-data';
+import { DraftImages } from '../src/services/draft-images';
 import { DraftStore } from '../src/services/draft-store';
 import { DrawnSites } from '../src/services/drawn-sites';
 import { Execution } from '../src/services/execution';
@@ -113,6 +114,7 @@ function servicesFor(
     Layer.provideMerge(Queries.layer),
     Layer.provideMerge(Components.layer),
     Layer.provideMerge(DraftData.layer),
+    Layer.provideMerge(DraftImages.layer),
     Layer.provideMerge(DraftStore.layer),
     Layer.provideMerge(Variables.layer),
     Layer.provideMerge(Collections.layer),

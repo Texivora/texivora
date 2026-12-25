@@ -97,11 +97,12 @@ export const buildingGuide = `
 2. Start the app with create_app, and create its other pages with create_page. Pages link to each other by ID, so create all of them before the links.
 3. Make a component with create_component for what is on more than one page, such as the header and the footer, and for what repeats on a page, such as a card. Then pages hold copies of it.
 4. Put content that there is more than one of and that people keep editing, such as posts, projects or team members, in a collection with create_collection and create_items. Make the variables that read it with create_variable. What is written once stays on its page.
-5. Build each page section by section with edit_page. Keep the edits of one section together in one call.
-6. Look at every page with take_screenshot, and fix what is wrong or looks bad. read_page shows what is on it.
-7. Give the person the address in reviewAt. They look through the app there and add it to the project, or not. They publish it themselves later. You can keep editing until they decide.
+5. Add the images the app needs that list_images does not have, with download_image or prepare_image_upload. They join the library together with the app.
+6. Build each page section by section with edit_page. Keep the edits of one section together in one call.
+7. Look at every page with take_screenshot, and fix what is wrong or looks bad. read_page shows what is on it.
+8. Give the person the address in reviewAt. They look through the app there and add it to the project, or not. They publish it themselves later. You can keep editing until they decide.
 
-To rebuild an existing website, get its content from its code or from a browser of your own. Rebuild it from these elements as closely as they allow, with its real words. Say what you left out.
+To rebuild an existing website, get its content from its code or from a browser of your own. Rebuild it from these elements as closely as they allow, with its real words and images. Say what you left out.
 
 ### Edits
 
@@ -126,7 +127,7 @@ What each type has of its own:
 
 - \`rectangle\`: \`layout\` with \`direction\` (vertical if left out), \`gap\` and each side of \`padding\` as a token or pixels, \`align\` (start, center, end or stretch, which is usual), \`justify\` (start, center, end or space-between), \`wrap\`, \`contentWidth\`, \`columns\`, \`oneLine\`, \`rows\`, \`scroll\` and \`clip\`. A button also has \`text\`, and holds nothing else.
 - \`text\`: \`text\`, and \`variant\`, which is \`heading\` or \`paragraph\`. For links on some of its words, also give \`"links": {"text": ["See ", {"words": "our work", "action": {…}}, "."]}\`.
-- \`image\`: \`assetId\` from list_images, \`alt\`, \`fit\` (cover, contain or fill) and a \`height\`.
+- \`image\`: \`assetId\` from list_images, download_image or an upload, \`alt\`, \`fit\` (cover, contain or fill) and a \`height\`.
 - \`icon\`: \`icon\` as \`{"pack": "…", "name": "…"}\` from find_icons, and a \`label\` if it means something on its own. It takes its color from \`color\`, and is 24 pixels wide and high.
 - \`circle\`: a \`width\` and a \`height\`.
 - \`component\`: \`component\`, the ID of a component, and \`props\` with the values this copy gives it, by the ID of the prop, such as \`{"title": "Our work"}\`. A prop left out keeps its default.  An \`action\` on a copy makes all of it open something. A link prop takes \`{"type": "url", "url": "https://…"}\` or \`{"type": "asset", "assetId": "…"}\`.
@@ -161,7 +162,7 @@ Give create_page or edit_page \`itemsOf\` with the ID of a collection, and an ad
 Its design is a tree like a page's: \`root\` is the component's own box, and edit_component changes both. The \`width\` of \`root\` is only the one people design it at, 320 at first, so give a header or a footer the page's 1440. A copy says how wide it is on its page. Each of its \`props\` has an \`id\` that you choose, a \`name\`, a \`kind\` and a \`default\`:
 
 - \`{"id": "title", "name": "Title", "kind": "text", "default": "Title"}\` is shown by a text with \`"links": {"text": [{"prop": "title"}]}\`. Words can stand around it, as in \`["By ", {"prop": "author"}]\`. The text's own \`text\` is what shows while a value is missing.
-- \`{"id": "photo", "name": "Photo", "kind": "link", "default": null}\` is the image of an image element, or the address an action opens, with \`"bind": {"link": "photo"}\`. An action that opens a page of the app is the same in every copy.
+- \`{"id": "photo", "name": "Photo", "kind": "link", "default": null}\` is the image of an image element, or the address an action opens, with \`"bind": {"link": "photo"}\`. An action that opens a page of the app is the same in every copy. So is the \`alt\` of an image: no prop can set it. Where each image needs its own, use a list instead of copies.
 - \`{"id": "badge", "name": "Badge", "kind": "visibility", "default": false}\` shows or hides an element with \`"bind": {"visible": "badge"}\`.
 
 For example, a section with a heading, two cards beside each other and a button:

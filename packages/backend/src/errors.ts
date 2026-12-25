@@ -11,6 +11,7 @@ import type {
   CollectionSlugTakenError,
   ComponentsConflictError,
   ComponentUnavailableError,
+  DraftImageError,
   FieldCollectionMissingError,
   IconMissingError,
   ImageMissingError,
@@ -144,4 +145,5 @@ export type BackendError =
   | WebsiteThemeError
   | ComponentsConflictError
   | ComponentUnavailableError
+  | DraftImageError
   | StorageError;

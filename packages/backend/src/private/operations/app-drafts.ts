@@ -20,6 +20,7 @@ import {
   newItems,
   writtenSource,
 } from '../../services/draft-data';
+import { DraftImages } from '../../services/draft-images';
 import { DraftStore } from '../../services/draft-store';
 import { Screenshots } from '../../services/screenshots';
 import { define } from './define';
@@ -84,6 +85,11 @@ const changeVariableInput = variableInput.extend({
   name: variableName.optional(),
   source: writtenSource.optional(),
 });
+const downloadImageInput = draftInput.extend({
+  address: z.string().trim().min(1).max(2048),
+  name: z.string().trim().min(1).max(120).optional(),
+});
+const imageInput = draftInput.extend({ assetId: z.uuid() });
 const photographInput = pageInput.extend(photographOptions.shape);
 const acceptInput = draftInput.extend({ version: z.string().max(4000) });
 
@@ -235,6 +241,34 @@ export const appDrafts = {
     .run(({ projectId, draftId, variableId }) =>
       DraftStore.use((service) =>
         service.removeChange(projectId, draftId, 'variable', variableId),
+      ),
+    ),
+  downloadImage: define
+    .member('app_draft.download_image')
+    .input(downloadImageInput)
+    .run(({ projectId, draftId, address, name }) =>
+      DraftImages.use((service) =>
+        service.downloadToDraft(projectId, draftId, address, name),
+      ),
+    ),
+  prepareUpload: define
+    .member('app_draft.prepare_upload')
+    .input(draftInput)
+    .run(({ projectId, draftId }) =>
+      DraftImages.use((service) => service.prepareUpload(projectId, draftId)),
+    ),
+  listImages: define
+    .member('app_draft.list_images')
+    .input(draftInput)
+    .run(({ projectId, draftId }) =>
+      DraftImages.use((service) => service.listImages(projectId, draftId)),
+    ),
+  removeImage: define
+    .member('app_draft.remove_image')
+    .input(imageInput)
+    .run(({ projectId, draftId, assetId }) =>
+      DraftStore.use((service) =>
+        service.removeChange(projectId, draftId, 'image', assetId),
       ),
     ),
   photographPage: define

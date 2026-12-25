@@ -1,25 +1,28 @@
-import { PayloadTooLargeError } from '@texivora/kernel';
+import { DraftImageError, PayloadTooLargeError } from '@texivora/kernel';
 import { Effect } from 'effect';
 import type { ConnectedAgent } from '../auth/agent-auth';
 import { Auth } from '../auth/auth';
 import { Config } from '../config/config';
-import { StorageError } from '../errors';
+import { type ConfigurationError, StorageError } from '../errors';
 import { applicationIcon } from '../media/application-icon';
 import { fetchFavicon } from '../media/favicon';
 import {
+  assetName,
+  describeImage,
   imageContentType,
-  imageDimensions,
-  maximumAssetBytes,
+  readAsset,
   readImage,
 } from '../media/image-validation';
 import { Actor } from '../services/actor';
 import { Applications } from '../services/applications';
 import { Assets } from '../services/assets';
+import { DraftImages } from '../services/draft-images';
 import { Execution } from '../services/execution';
 import { Sites } from '../services/sites';
 import { StoredImages } from '../services/stored-images';
 import { Workspaces } from '../services/workspaces';
 import type { OperationCalls } from './operations/calls';
+import type { BackendServices } from './services';
 
 function authUnavailable() {
   return Response.json(
@@ -207,17 +210,6 @@ function notFound() {
   });
 }
 
-/** The file name without its extension, trimmed to fit, or a default. */
-export function assetName(fileName: string | null) {
-  const name = (fileName ?? '')
-    .replace(/\.[^.]*$/, '')
-    .replace(/\p{Cc}/gu, '')
-    .trim()
-    .slice(0, 120);
-
-  return name || 'Image';
-}
-
 /**
  * Adds an image to a project's library: the request body is the file and
  * `?name=` its file name. Only the project's owners can upload.
@@ -238,17 +230,10 @@ export const handleAssetUpload = Effect.fnUntraced(function* (
 
   const auth = yield* Auth;
   const actor = yield* auth.requireUser;
-  const bytes = yield* Effect.tryPromise({
-    try: () => readImage(request, maximumAssetBytes),
-    catch: (cause) =>
-      cause instanceof PayloadTooLargeError
-        ? cause
-        : new StorageError(undefined, { cause }),
-  });
-  const contentType = imageContentType(bytes, 'asset');
-  const dimensions = contentType ? imageDimensions(bytes) : null;
+  const bytes = yield* readAsset(request);
+  const image = describeImage(bytes);
 
-  if (!contentType || !dimensions) {
+  if (!image) {
     return Response.json(
       { message: 'Choose a PNG, JPEG, WebP or GIF image up to 10 MB.' },
       { status: 400 },
@@ -259,12 +244,56 @@ export const handleAssetUpload = Effect.fnUntraced(function* (
     assets.uploadAsset(projectId, {
       name: assetName(new URL(request.url).searchParams.get('name')),
       bytes,
-      contentType,
-      ...dimensions,
+      ...image,
     }),
   ).pipe(Effect.provideService(Actor, actor));
 
   return Response.json(asset, { status: 201 });
+});
+
+/**
+ * Adds an image to a draft: the request body is the file and `?name=` its file
+ * name. It has no session. The upload pass it brings says which agent it is
+ * from, and `asAgent` runs the rest as that agent.
+ */
+export const handleDraftImage = Effect.fnUntraced(function* (
+  request: Request,
+  projectId: string,
+  draftId: string,
+  asAgent: <A, E>(
+    agent: ConnectedAgent,
+    effect: Effect.Effect<A, E, BackendServices>,
+  ) => Effect.Effect<A, E | ConfigurationError, BackendServices>,
+) {
+  const pass = /^Bearer (.+)$/i.exec(
+    request.headers.get('authorization') ?? '',
+  )?.[1];
+  const agent = yield* DraftImages.use((images) =>
+    images.readPass(projectId, draftId, pass ?? ''),
+  );
+
+  if (!agent) {
+    return Response.json(
+      { message: new DraftImageError({ reason: 'expired' }).message },
+      { status: 401, headers: { 'cache-control': 'private, no-store' } },
+    );
+  }
+
+  const bytes = yield* readAsset(request);
+  const image = yield* asAgent(
+    agent,
+    DraftImages.use((images) =>
+      images.addImage(projectId, draftId, {
+        name: assetName(new URL(request.url).searchParams.get('name')),
+        bytes,
+      }),
+    ).pipe(Effect.provideService(Actor, agent.user)),
+  );
+
+  return Response.json(image, {
+    status: 201,
+    headers: { 'cache-control': 'private, no-store' },
+  });
 });
 
 /** An image from a project's library, for anyone who can read the project. */

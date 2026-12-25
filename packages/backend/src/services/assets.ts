@@ -1,4 +1,9 @@
-import { auditEvents, projectAssets } from '@texivora/database/schema';
+import {
+  auditEvents,
+  draftFiles,
+  drafts,
+  projectAssets,
+} from '@texivora/database/schema';
 import {
   AccessDeniedError,
   AssetInUseError,
@@ -11,11 +16,12 @@ import { Context, Effect, Layer } from 'effect';
 import { Actor } from './actor';
 import { Applications } from './applications';
 import { Database } from './database';
+import { openDrafts } from './draft-records';
 import { Execution } from './execution';
 import { hasProjectPermission } from './ownership';
 import { savedComponents } from './saved-components';
 import { mentions, pageNames, savedPages } from './saved-pages';
-import { Storage } from './storage';
+import { assetKey, Storage } from './storage';
 
 /** The most images one project keeps in its library. */
 export const maximumAssets = 500;
@@ -152,17 +158,30 @@ const makeAssets = Effect.gen(function* () {
     }));
   });
 
-  /** An image's stored bytes, for anyone who can read the project. */
+  /**
+   * An image's stored bytes, for anyone who can read the project. One in a
+   * draft is only for the person the draft is for.
+   */
   const readAsset = Effect.fnUntraced(function* (
     projectId: string,
     assetId: string,
   ) {
+    const actor = yield* Actor;
     yield* applications.requireApplication(projectId, 'read');
     const [asset] = yield* database.query(() =>
       db
         .select({ key: projectAssets.key })
         .from(projectAssets)
-        .where(activeAsset(projectId, assetId)),
+        .where(activeAsset(projectId, assetId))
+        .unionAll(
+          db
+            .select({ key: draftFiles.key })
+            .from(draftFiles)
+            .innerJoin(drafts, eq(drafts.id, draftFiles.draftId))
+            .where(
+              and(eq(draftFiles.id, assetId), openDrafts(actor.id, projectId)),
+            ),
+        ),
     );
 
     return asset ? yield* storage.get(asset.key) : null;
@@ -184,7 +203,7 @@ const makeAssets = Effect.gen(function* () {
     }
 
     const id = crypto.randomUUID();
-    const key = `projects/${projectId}/assets/${id}`;
+    const key = assetKey(projectId, id);
     const record = {
       id,
       applicationId: projectId,

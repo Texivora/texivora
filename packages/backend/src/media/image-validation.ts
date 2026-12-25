@@ -1,5 +1,7 @@
 import { PayloadTooLargeError } from '@texivora/kernel';
+import { Effect } from 'effect';
 import { imageSize } from 'image-size';
+import { StorageError } from '../errors';
 
 export const maximumImageBytes = 1024 * 1024;
 /** Images in a project's asset library are larger than icons. */
@@ -65,6 +67,36 @@ export function imageDimensions(bytes: Uint8Array) {
     return null;
   }
 }
+
+/** What a library image is, or null for a file the library does not take. */
+export function describeImage(bytes: Uint8Array) {
+  const contentType = imageContentType(bytes, 'asset');
+  const dimensions = contentType ? imageDimensions(bytes) : null;
+
+  return contentType && dimensions ? { contentType, ...dimensions } : null;
+}
+
+/** The file name without its extension, trimmed to fit, or a default. */
+export function assetName(fileName: string | null) {
+  const name = (fileName ?? '')
+    .replace(/\.[^.]*$/, '')
+    .replace(/\p{Cc}/gu, '')
+    .trim()
+    .slice(0, 120);
+
+  return name || 'Image';
+}
+
+/** The bytes of an image that a request uploads to a library. */
+export const readAsset = Effect.fnUntraced(function* (request: Request) {
+  return yield* Effect.tryPromise({
+    try: () => readImage(request, maximumAssetBytes),
+    catch: (cause) =>
+      cause instanceof PayloadTooLargeError
+        ? cause
+        : new StorageError(undefined, { cause }),
+  });
+});
 
 // Sites also publish icon formats that uploads do not accept.
 function faviconContentType(bytes: Uint8Array) {

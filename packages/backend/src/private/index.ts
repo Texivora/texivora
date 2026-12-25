@@ -1,6 +1,7 @@
 import { PlatformError } from '@texivora/kernel';
 
 export { tendSiteDomains } from './domain-upkeep';
+export { clearDrafts } from './draft-upkeep';
 export { resumePluginInstalls } from './plugin-installs';
 export {
   dispatchSampleJobs,
@@ -16,6 +17,7 @@ import type { ConnectedAgent } from '../auth/agent-auth';
 import type { BackendError } from '../errors';
 import { createOperationLogger } from '../logging/logger';
 import type { Operation } from '../operations/schema';
+import { Execution } from '../services/execution';
 import { handleFeedback, handleFeedbackFile } from './feedback';
 import { handleFeedbackWebhook } from './feedback-webhook';
 import {
@@ -24,6 +26,7 @@ import {
   handleAssetRead,
   handleAssetUpload,
   handleAuth,
+  handleDraftImage,
   handleReleaseExport,
   handleReleaseImage,
   handleWorkspaceImage,
@@ -298,6 +301,24 @@ export function createPrivateBackend(
         { POST: 'project_asset.upload' },
         request,
         handleAssetUpload(request, projectId),
+      ),
+    handleDraftImage: (request: Request, projectId: string, draftId: string) =>
+      respondByMethod(
+        { POST: 'app_draft.upload_image' },
+        request,
+        handleDraftImage(request, projectId, draftId, (agent, effect) =>
+          Effect.gen(function* () {
+            const execution = yield* Execution;
+
+            return yield* effect.pipe(
+              // Services keep who asks, so the agent gets its own.
+              Effect.provide(
+                createServices(environment, { ...execution, agent }),
+                { local: true },
+              ),
+            );
+          }),
+        ),
       ),
     // Only GET: anything else gets 405.
     handleAssetRead: (request: Request, projectId: string, assetId: string) =>

@@ -189,12 +189,14 @@ export class AppDraftError extends createPlatformError({
         'collection',
         'item',
         'variable',
+        'image',
         'backend',
         'limit',
         'components',
         'collections',
         'items',
         'variables',
+        'images',
         'last',
         'changed',
         'busy',
@@ -212,6 +214,7 @@ export class AppDraftError extends createPlatformError({
           'This collection is not in the draft. A draft can only change its own.',
         item: 'This item is not in the draft.',
         variable: 'This variable is not in the draft.',
+        image: 'This image is not in the draft.',
         backend:
           'This project has no Backend, which is what holds collections. Its owner can add one in Studio.',
         limit: 'A draft holds up to 20 pages.',
@@ -219,10 +222,36 @@ export class AppDraftError extends createPlatformError({
         collections: 'A draft holds up to 10 collections.',
         items: 'A draft holds up to 200 items.',
         variables: 'A draft holds up to 20 variables.',
+        images: 'A draft holds up to 40 images.',
         last: 'An app needs a page, so the last one stays.',
         changed:
           'The draft changed while you looked at it. Look at it again before you accept it.',
         busy: 'Another change to this was saved at the same time. Try again.',
+      })[reason],
+  ) {}
+
+/** An image could not be put in a draft. */
+export class DraftImageError extends createPlatformError({
+  code: 'draft_image_failed',
+  status: 422,
+})
+  .defineContext(
+    z.object({
+      reason: z.enum(['address', 'unreachable', 'type', 'limit', 'expired']),
+    }),
+  )
+  .implement(
+    ({ reason }) =>
+      ({
+        address:
+          'This is not the address of a public file, such as https://acme.com/team.jpg.',
+        unreachable:
+          'This image could not be downloaded. Check the address, or upload the file with prepare_image_upload.',
+        type: 'This is not a PNG, JPEG, WebP or GIF image of up to 10 MB.',
+        limit:
+          'Too many images were downloaded in the last hour. Try again later.',
+        expired:
+          'This upload is no longer allowed. Call prepare_image_upload for a new one.',
       })[reason],
   ) {}
 

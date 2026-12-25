@@ -1,6 +1,11 @@
 import { Context, Effect, Layer } from 'effect';
 import { StorageError } from '../errors';
 
+/** Where a library image is stored. One in a draft is already there. */
+export function assetKey(projectId: string, assetId: string) {
+  return `projects/${projectId}/assets/${assetId}`;
+}
+
 function makeStorage(bucket: R2Bucket) {
   function attempt<A>(evaluate: () => Promise<A>) {
     return Effect.tryPromise({

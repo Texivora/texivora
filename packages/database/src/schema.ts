@@ -1352,6 +1352,7 @@ export const draftChanges = sqliteTable(
         'collection',
         'item',
         'variable',
+        'image',
       ],
     }).notNull(),
     /**
@@ -1372,4 +1373,24 @@ export const draftChanges = sqliteTable(
     check('draft_change_revision_positive', sql`${table.revision} > 0`),
     check('draft_change_document_json', sql`json_valid(${table.document})`),
   ],
+);
+
+/**
+ * The stored file of each image in a draft. The row outlives the draft without
+ * its `draftId`, which says that the file can be deleted.
+ */
+export const draftFiles = sqliteTable(
+  'draft_files',
+  {
+    /** The image's ID, in the draft and later in the library. */
+    id: text().primaryKey(),
+    draftId: text('draft_id').references(() => drafts.id, {
+      onDelete: 'set null',
+    }),
+    key: text().notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [index('draft_files_draft_idx').on(table.draftId)],
 );

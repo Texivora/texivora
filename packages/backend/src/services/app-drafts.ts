@@ -36,6 +36,7 @@ import { findApprovedAgent } from '../agents/approved';
 import { Config } from '../config/config';
 import { Database } from './database';
 import { DraftData } from './draft-data';
+import { DraftImages } from './draft-images';
 import {
   type Drafted,
   draftExpiry,
@@ -195,6 +196,7 @@ const makeAppDrafts = Effect.gen(function* () {
   const store = yield* DraftStore;
   const { scope, readDraft, readPages, readDrafted, retried } = store;
   const draftData = yield* DraftData;
+  const draftImages = yield* DraftImages;
   const themes = yield* Themes;
   const icons = yield* Icons;
   const sitePages = yield* SitePages;
@@ -260,7 +262,7 @@ const makeAppDrafts = Effect.gen(function* () {
     const assets = pageAssetIds(shown);
     const library =
       assets.length > 0
-        ? yield* sitePages.libraryImages(projectId, assets)
+        ? yield* sitePages.libraryImages(projectId, assets, drafted.draftId)
         : [];
     const problems = [
       {
@@ -272,7 +274,7 @@ const makeAppDrafts = Effect.gen(function* () {
         ids: used.map(iconKey).filter((key) => !drawings.icons.has(key)),
       },
       {
-        text: 'The project has no image with this ID',
+        text: 'Neither the library nor the draft has an image with this ID',
         ids: assets.filter(
           (id) => !library.some((asset) => asset.id === id && !asset.deletedAt),
         ),
@@ -687,6 +689,7 @@ const makeAppDrafts = Effect.gen(function* () {
     const images = yield* sitePages.libraryImages(
       projectId,
       shownImages(drawn),
+      draftId,
     );
 
     return {
@@ -728,6 +731,11 @@ const makeAppDrafts = Effect.gen(function* () {
       new Date(now),
       actor.id,
     );
+    const images = yield* draftImages.acceptance(projectId, draftId, {
+      count: draft.images.length,
+      now: new Date(now),
+      actorId: actor.id,
+    });
     const valid = yield* checkPages(
       projectId,
       app.id,
@@ -748,7 +756,7 @@ const makeAppDrafts = Effect.gen(function* () {
     );
     // Copied inside the database, however many pages there are.
     const [, records] = yield* commit(
-      sql`${authorized} AND EXISTS (SELECT 1 FROM ${drafts} WHERE id = ${draftId} AND ${openDrafts(actor.id, projectId)}) AND ${unchanged} AND ${valid} AND ${data.guard}`,
+      sql`${authorized} AND EXISTS (SELECT 1 FROM ${drafts} WHERE id = ${draftId} AND ${openDrafts(actor.id, projectId)}) AND ${unchanged} AND ${valid} AND ${data.guard} AND ${images.guard}`,
       [
         ...insertApp(db, {
           id: app.id,
@@ -795,6 +803,7 @@ const makeAppDrafts = Effect.gen(function* () {
             .where(ofPages),
         ),
         ...data.statements,
+        ...images.statements,
         ...(drafted.components.length > 0
           ? writeComponents(db, {
               projectId,

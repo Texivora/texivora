@@ -157,6 +157,22 @@ const memberCalls = {
         draftId: id,
         variableId: id,
       }),
+    downloadImage: () =>
+      operations.appDrafts.downloadImage({
+        projectId: id,
+        draftId: id,
+        address: 'acme.com/team.jpg',
+      }),
+    prepareUpload: () =>
+      operations.appDrafts.prepareUpload({ projectId: id, draftId: id }),
+    listImages: () =>
+      operations.appDrafts.listImages({ projectId: id, draftId: id }),
+    removeImage: () =>
+      operations.appDrafts.removeImage({
+        projectId: id,
+        draftId: id,
+        assetId: id,
+      }),
     removeVariable: () =>
       operations.appDrafts.removeVariable({
         projectId: id,
