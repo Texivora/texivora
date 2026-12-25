@@ -357,18 +357,30 @@ export function themeDraftKey(projectId: string) {
   return `${projectId}/theme`;
 }
 
-export function useProjectSession(projectId: string | undefined) {
+/**
+ * One thing this browser tab remembers about a project. A component hears of
+ * changes to that alone, as drafts are written with every key pressed.
+ */
+export function useProjectSession<Key extends keyof ProjectSession>(
+  projectId: string | undefined,
+  key: Key,
+): ProjectSession[Key] | undefined {
   return useSyncExternalStore(
     subscribe,
-    () => (projectId ? readProjectSession(projectId) : emptyProject),
-    () => emptyProject,
+    () => (projectId ? readProjectSession(projectId)[key] : undefined),
+    () => undefined,
   );
 }
 
-export function usePageSession(projectId: string, pageId: string) {
+/** One thing this browser tab remembers about a page, as for a project. */
+export function usePageSession<Key extends keyof PageSession>(
+  projectId: string,
+  pageId: string,
+  key: Key,
+): PageSession[Key] | undefined {
   return useSyncExternalStore(
     subscribe,
-    () => readPageSession(projectId, pageId),
-    () => emptyPage,
+    () => readPageSession(projectId, pageId)[key],
+    () => undefined,
   );
 }

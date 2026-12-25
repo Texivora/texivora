@@ -1,4 +1,5 @@
 import { useQuery } from '@tanstack/react-query';
+import { useSelector } from '@tanstack/react-store';
 import {
   homePageId,
   type PageDocument,
@@ -31,9 +32,10 @@ function fixedAddress(role: PageDocument['role'], isHome: boolean) {
 export function PageDetails() {
   const {
     initialPage,
-    state: { form, formId, values },
+    state: { form, formId },
     edits: { source, latest },
   } = useEditor();
+  const name = useSelector(form.store, ({ values }) => values.name);
   const collections = useCollections();
   const { data: pages } = useQuery(
     pagesQueryOptions(initialPage.applicationId, initialPage.partId),
@@ -75,7 +77,7 @@ export function PageDetails() {
                     value={field.state.value}
                     placeholder={
                       initialPage.slug ??
-                      slugFromName(itemCollection?.slug ?? values.name)
+                      slugFromName(itemCollection?.slug ?? name)
                     }
                     onChange={(event) => field.handleChange(event.target.value)}
                     onBlur={() => {
@@ -112,7 +114,7 @@ export function PageDetails() {
               id={`${formId}-title`}
               value={field.state.value}
               maxLength={100}
-              placeholder={values.name}
+              placeholder={name}
               onChange={(event) => field.handleChange(event.target.value)}
               onBlur={field.handleBlur}
             />

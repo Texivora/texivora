@@ -30,7 +30,7 @@ function initialVisible() {
 export function useProjectSidebar() {
   const { projectId } = useParams({ strict: false });
 
-  return useProjectSession(projectId).sidebar ?? initialVisible();
+  return useProjectSession(projectId, 'sidebar') ?? initialVisible();
 }
 
 /** Whether the sidebar should animate, which it does once someone toggles it. */

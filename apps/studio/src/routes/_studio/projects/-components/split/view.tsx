@@ -427,7 +427,7 @@ function PagePane({
   const { projectId } = projectRoute.useParams();
   const pages = useQuery(pagesQueryOptions(projectId, partId));
   const name = pages.data?.find((page) => page.id === pageId)?.name ?? 'Page';
-  const paneZoom = useProjectSession(projectId).paneZoom?.[zoomId];
+  const paneZoom = useProjectSession(projectId, 'paneZoom')?.[zoomId];
 
   return (
     <CanvasViewport

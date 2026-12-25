@@ -18,7 +18,7 @@ export function themeQueryOptions(projectId: string) {
  */
 export function useProjectTheme(projectId: string) {
   const saved = useQuery(themeQueryOptions(projectId));
-  const draft = useProjectSession(projectId).theme;
+  const draft = useProjectSession(projectId, 'theme');
 
   return { saved, draft, theme: draft?.values ?? saved.data?.theme };
 }

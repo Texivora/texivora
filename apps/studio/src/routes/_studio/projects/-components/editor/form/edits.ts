@@ -40,14 +40,13 @@ export function useEdits({
   selectedIds: string[];
   onSelection: (ids: string[]) => void;
 }) {
-  // The page as saved in the form, with every size class's overrides.
-  const source = state.values.document;
+  const { source } = state;
   /** What elements added inside the open copy are called on the page. */
   const addedIds = useRef<ReadonlyMap<string, string>>(new Map());
 
   /** The page being edited, with a component's props, as it is now. */
   function version(): PageVersion {
-    return { document: source, props: state.valuesNow().props };
+    return { document: source, props: state.design.get().props };
   }
 
   /**

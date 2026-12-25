@@ -60,7 +60,7 @@ export function useCopyDesign({
 }) {
   const client = useQueryClient();
   const tabs = useStudioTabs();
-  const drafts = useProjectSession(projectId).components ?? noDrafts;
+  const drafts = useProjectSession(projectId, 'components') ?? noDrafts;
   const saved = components.find((item) => item.id === componentId);
   const held = saved && drafts[saved.id];
   const component = held?.current ?? saved;

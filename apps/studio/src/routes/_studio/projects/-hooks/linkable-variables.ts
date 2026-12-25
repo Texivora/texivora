@@ -18,7 +18,7 @@ export function useLinkableVariables(): LinkableVariable[] {
   const page = useEditedPage();
   const variables = useVariables();
   const collections = useCollections();
-  const drafts = useProjectSession(projectId).variables;
+  const drafts = useProjectSession(projectId, 'variables');
 
   return pageVariables(variables.document, page).map((variable) => ({
     variable,

@@ -27,9 +27,9 @@ export function ExplorerGroup({
   ...props
 }: ComponentProps<typeof Collapsible> & { groupId: string }) {
   const projectId = use(ExplorerProjectContext);
-  const session = useProjectSession(projectId);
+  const groups = useProjectSession(projectId, 'explorer');
   const query = useExplorerSearch();
-  const open = !!query || (session.explorer?.[groupId] ?? defaultOpen);
+  const open = !!query || (groups?.[groupId] ?? defaultOpen);
 
   return (
     <Collapsible

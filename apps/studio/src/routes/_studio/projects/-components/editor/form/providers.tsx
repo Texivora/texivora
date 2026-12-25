@@ -1,3 +1,4 @@
+import { useSelector } from '@tanstack/react-store';
 import type { ReactNode } from 'react';
 import { TokenViewContext } from '../canvas/token-view';
 import { CopyDesignContext } from '../components/copy-design';
@@ -15,10 +16,9 @@ export function EditorProviders({ children }: { children: ReactNode }) {
   const { kind, state, copy, edits, selection } = editor;
   const tokenViews = useChosenTokenViews();
   const hover = useHovered(selection.selected.id, selection.ids.length);
+  const props = useSelector(state.design, (design) => design.props);
   const component =
-    kind === 'component'
-      ? { props: state.values.props, setProps: edits.setProps }
-      : null;
+    kind === 'component' ? { props, setProps: edits.setProps } : null;
 
   return (
     <InspectorSizeClassProvider value={inspectedSizeClass(editor)}>
