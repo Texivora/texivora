@@ -30,6 +30,7 @@ import {
   usePageSession,
   useProjectSession,
 } from '../../../../../../-utils/studio-session';
+import { AfterPaint } from '../../../../../-components/after-paint';
 import { DesktopOnly } from '../../../../../-components/editor/desktop-only';
 import { PageEditorForm } from '../../../../../-components/editor/form';
 import { EditorSkeleton } from '../../../../../-components/editor/skeleton';
@@ -338,87 +339,89 @@ function PageEditorContent() {
     // Unsaved drafts live in session storage, which the server cannot read,
     // so the editor renders after hydration.
     <ClientOnly fallback={<div aria-busy='true' className='flex-1' />}>
-      <PageEditorForm
-        key={editing.id}
-        kind={designed ? 'component' : 'page'}
-        initialPage={editing}
-        preview={view === 'preview'}
-        inspector={inspector ?? 'open'}
-        // A main design is edited alone.
-        canvasMode={designed ? 'page' : canvasView}
-        zoom={shownZoom}
-        onFocusPage={(id, targetNode) => {
-          // The page being opened keeps its own selection unless a node
-          // is named. The overview keeps its zoom as focus moves.
-          updatePageSession(projectId, id, {
-            ...(canvasView === 'overview' && { zoom }),
-            ...(targetNode && { selection: [targetNode] }),
-          });
+      <AfterPaint fallback={<EditorSkeleton />}>
+        <PageEditorForm
+          key={editing.id}
+          kind={designed ? 'component' : 'page'}
+          initialPage={editing}
+          preview={view === 'preview'}
+          inspector={inspector ?? 'open'}
+          // A main design is edited alone.
+          canvasMode={designed ? 'page' : canvasView}
+          zoom={shownZoom}
+          onFocusPage={(id, targetNode) => {
+            // The page being opened keeps its own selection unless a node
+            // is named. The overview keeps its zoom as focus moves.
+            updatePageSession(projectId, id, {
+              ...(canvasView === 'overview' && { zoom }),
+              ...(targetNode && { selection: [targetNode] }),
+            });
 
-          // The page opens in the focused pane, so a split stays.
-          void tabs.navigate(
-            router.buildLocation({
-              to: '/projects/$projectId/apps/$partId/pages/$pageId',
-              params: { projectId, partId, pageId: id },
-              search: { ...split, canvas, inspector },
-            }).href,
-          );
-        }}
-        onCanvasMode={(next) => {
-          // Each view starts fitted, and choosing one ends a split.
-          updatePageSession(projectId, pageId, { zoom: undefined });
-          void navigate({
-            resetScroll: false,
-            search: (previous) => ({
-              ...previous,
-              ...noSplit,
-              canvas: next,
-            }),
-          });
-        }}
-        onZoom={(next) =>
-          zoomId
-            ? updatePaneZoom(projectId, zoomId, next)
-            : updatePageSession(projectId, pageId, { zoom: next })
-        }
-        onSelection={(selection) =>
-          updatePageSession(projectId, editing.id, { selection })
-        }
-        onSelect={(id) =>
-          updatePageSession(projectId, editing.id, { selection: [id] })
-        }
-        onPreview={() =>
-          void navigate({
-            resetScroll: false,
-            search: (previous) => ({
-              ...previous,
-              view: view === 'preview' ? 'edit' : 'preview',
-            }),
-          })
-        }
-        onQuickInspector={(open) =>
-          void navigate({
-            resetScroll: false,
-            search: (previous) => ({
-              ...previous,
-              inspector: open ? 'floating' : 'closed',
-            }),
-          })
-        }
-        onInspector={(next) =>
-          navigate({
-            resetScroll: false,
-            search: (previous) => ({
-              ...previous,
-              inspector:
-                next ??
-                (inspector === undefined || inspector === 'open'
-                  ? 'closed'
-                  : 'open'),
-            }),
-          })
-        }
-      />
+            // The page opens in the focused pane, so a split stays.
+            void tabs.navigate(
+              router.buildLocation({
+                to: '/projects/$projectId/apps/$partId/pages/$pageId',
+                params: { projectId, partId, pageId: id },
+                search: { ...split, canvas, inspector },
+              }).href,
+            );
+          }}
+          onCanvasMode={(next) => {
+            // Each view starts fitted, and choosing one ends a split.
+            updatePageSession(projectId, pageId, { zoom: undefined });
+            void navigate({
+              resetScroll: false,
+              search: (previous) => ({
+                ...previous,
+                ...noSplit,
+                canvas: next,
+              }),
+            });
+          }}
+          onZoom={(next) =>
+            zoomId
+              ? updatePaneZoom(projectId, zoomId, next)
+              : updatePageSession(projectId, pageId, { zoom: next })
+          }
+          onSelection={(selection) =>
+            updatePageSession(projectId, editing.id, { selection })
+          }
+          onSelect={(id) =>
+            updatePageSession(projectId, editing.id, { selection: [id] })
+          }
+          onPreview={() =>
+            void navigate({
+              resetScroll: false,
+              search: (previous) => ({
+                ...previous,
+                view: view === 'preview' ? 'edit' : 'preview',
+              }),
+            })
+          }
+          onQuickInspector={(open) =>
+            void navigate({
+              resetScroll: false,
+              search: (previous) => ({
+                ...previous,
+                inspector: open ? 'floating' : 'closed',
+              }),
+            })
+          }
+          onInspector={(next) =>
+            navigate({
+              resetScroll: false,
+              search: (previous) => ({
+                ...previous,
+                inspector:
+                  next ??
+                  (inspector === undefined || inspector === 'open'
+                    ? 'closed'
+                    : 'open'),
+              }),
+            })
+          }
+        />
+      </AfterPaint>
     </ClientOnly>
   );
 }
