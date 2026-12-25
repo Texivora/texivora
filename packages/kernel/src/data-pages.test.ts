@@ -7,6 +7,7 @@ import {
   maximumDataNodes,
   type PageData,
 } from './data-pages';
+import { nodeArticle } from './linked-nodes';
 import {
   type ComponentFill,
   createPageDocument,
@@ -198,6 +199,44 @@ describe('pages drawn with data', () => {
       'After',
     ]);
     expect(currentPageDocument.safeParse(drawn.document).success).toBe(true);
+  });
+
+  it('shows a formatted value as an article, and only its words when cut short', () => {
+    const link = { variable: posts, column: 'title' };
+    const article = '## Intro\n\nSome **bold** words';
+    const { document } = dataPage(
+      page(
+        {
+          ...text('body', 'root', 'Body'),
+          links: { text: [link] },
+        } as PageNode,
+        {
+          ...text('excerpt', 'root', 'Body'),
+          links: { text: [{ ...link, display: { truncate: 15 } }] },
+        } as PageNode,
+      ),
+      new Map([
+        [
+          posts,
+          {
+            status: 'ready',
+            shape: 'one',
+            columns: [{ key: 'title', type: 'formatted' }],
+            rows: [[article]],
+          },
+        ],
+      ]),
+    );
+    const [body, excerpt] = document.nodes.filter(
+      (node) => node.type === 'text',
+    );
+
+    expect(nodeArticle(body!)).toBe(article);
+    expect(nodeArticle(excerpt!)).toBeUndefined();
+    expect(words(document)).toEqual([
+      'Intro Some bold words',
+      'Intro Some bold…',
+    ]);
   });
 
   it('leads from each row of a list to the page of its item', () => {

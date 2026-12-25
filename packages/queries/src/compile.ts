@@ -212,6 +212,7 @@ function fieldValue(field: CollectionField) {
   > = {
     text,
     'long-text': text,
+    formatted: text,
     number: {
       integer: value,
       real: value,

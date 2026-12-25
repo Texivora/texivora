@@ -3,6 +3,7 @@
   "private": true,
   "version": "0.47.0",
   "type": "module",
+  "sideEffects": false,
   "exports": {
     ".": "./src/index.ts",
     "./domains": "./src/domains.ts"
@@ -15,6 +16,7 @@
   "dependencies": {
     "@jfdevelops/create-error": "0.2.1",
     "culori": "^4.0.2",
+    "markdown-it": "15.2.1",
     "tldts": "^7.6.10",
     "zod": "^4.3.6"
   },

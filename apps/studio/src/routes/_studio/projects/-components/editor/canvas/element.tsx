@@ -6,6 +6,7 @@ import {
   isValueLink,
   isWordLink,
   type LoaderIcon,
+  nodeArticle,
   nodeLoader,
   nodeTemplate,
   nodeText,
@@ -43,6 +44,7 @@ import {
 import { useComponents } from '../../../-hooks/components';
 import type { CanvasTool } from '../../../-utils/layers';
 import { clickTarget } from '../../../-utils/shapes';
+import { Article } from '../../article';
 import { CopyDesignContext } from '../components/copy-design';
 import { useComponentDesign } from '../components/design';
 import { showsHover, useHoverDesign } from '../hover-design';
@@ -295,6 +297,8 @@ function CanvasShape({
     node.type === 'text' && shown.type === 'image' && !named
       ? shown
       : undefined;
+  // So does a formatted value, whose settings are in the action bar.
+  const article = named ? undefined : nodeArticle(shown);
   const base = pictured ?? stated;
   const hoverId = useId();
   const hoverable = following && hasHover(base);
@@ -610,6 +614,8 @@ function CanvasShape({
         <SkeletonText hidden={indicator !== undefined} />
       ) : pictured ? (
         <CanvasImage node={pictured} />
+      ) : article !== undefined ? (
+        <Article text={article} inert />
       ) : (
         node.type === 'text' &&
         (node.variant === 'heading' ? (

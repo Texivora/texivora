@@ -169,6 +169,7 @@ function convertedCandidate(value: unknown, field: CollectionField) {
   switch (field.type) {
     case 'text':
     case 'long-text':
+    case 'formatted':
       return text;
     case 'number':
       if (typeof value === 'boolean') {

@@ -52,6 +52,7 @@ export {
   maximumCollectionFields,
   maximumCollectionItems,
   maximumCollections,
+  maximumFormattedText,
   maximumItemFilters,
   maximumItemValuesSize,
   missingRequiredFields,
@@ -170,6 +171,7 @@ export {
   retiredValues,
   retireFields,
 } from './field-changes';
+export { formattedWords } from './formatted-text';
 export {
   type IconDrawing,
   type IconRef,
@@ -184,6 +186,7 @@ export {
   type LinkedCell,
   linkedNode,
   linkedText,
+  nodeArticle,
   type ReadLink,
 } from './linked-nodes';
 export { mapActions, nodeActions } from './node-actions';

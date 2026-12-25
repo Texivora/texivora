@@ -20,6 +20,7 @@ import { useProjectPermission } from '../../../-hooks/project-access';
 import { assetUrl } from '../../../-utils/asset-files';
 import { pageTargetsQueryOptions } from '../../../-utils/pages';
 import { DateInput } from './date-input';
+import { FormattedInput } from './formatted-input';
 import { ReferenceInput } from './reference-input';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
@@ -83,6 +84,17 @@ export function FieldInput({
           value={typeof value === 'string' ? value : ''}
           disabled={disabled}
           onChange={(event) => onChange(event.target.value || undefined)}
+        />
+      );
+    }
+
+    case 'formatted': {
+      return (
+        <FormattedInput
+          id={id}
+          value={typeof value === 'string' ? value : ''}
+          disabled={disabled}
+          onChange={(next) => onChange(next || undefined)}
         />
       );
     }

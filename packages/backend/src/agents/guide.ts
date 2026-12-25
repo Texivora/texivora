@@ -1,4 +1,4 @@
-import { pageFontFamily } from '@texivora/kernel';
+import { maximumFormattedText, pageFontFamily } from '@texivora/kernel';
 
 /** What an agent is told when it connects, before it calls any tool. */
 export const agentInstructions = [
@@ -58,11 +58,12 @@ Its props are what each copy can set. In the design, a text shows a prop as a pi
 
 ## Data
 
-A collection has up to 30 typed fields, and up to 1,000 items. The types are text, long-text, number, boolean, date, image, link, choice and reference, which points at an item of a collection. There are two sets of items: \`live\` ones are the real content, which sites show once an item is published, and \`development\` ones are only for designing with.
+A collection has up to 30 typed fields, and up to 1,000 items. The types are text, long-text, formatted, number, boolean, date, image, link, choice and reference, which points at an item of a collection. There are two sets of items: \`live\` ones are the real content, which sites show once an item is published, and \`development\` ones are only for designing with.
 
 Pages do not read collections themselves. A variable does, for the whole project, some apps or some pages: it holds the rows of an SQL query over collections, one fixed value, or a part of the page's address. On a site, a query only finds published live items. While someone designs, it reads the development ones. Its \`inputs\` say where each \`:parameter\` in it gets its value: a fixed value, or the \`path\` or \`search\` part of the address. One without an input reads the search parameter of its own name.
 
 - A text shows a value as a piece that names a variable and a column.
+- A text whose only piece is a formatted value shows it as an article, with its headings, lists, quotes, tables, code and links.
 - A rectangle with \`list\` repeats what it holds for each row. A copy with \`fill\` takes its props from a row, and with \`fill.list\` there is one copy for each row.
 - Inside a list, values come from their own row. Outside one, they come from the first row.
 - A page with \`itemsOf\` is made once for each item of a collection, at an address such as \`/posts/hello-world\`. There, the path parameter \`slug\` is the item's own address.
@@ -136,7 +137,9 @@ What each type has of its own:
 
 The \`fields\` of create_collection each have a \`name\` and a \`type\`, and \`"required": true\` if every item needs it. A \`choice\` also has \`"options": ["Web", "Print"]\`, a \`reference\` the \`collectionId\` of the collection it points at, and a \`date\` can have \`"autofill": "published"\`. The first text field is the title of an item.
 
-create_items takes values by the names of the fields: text for text, long-text and choice, a number, true or false for boolean, \`"2026-03-04"\` for a date, an \`assetId\` for an image, an \`itemId\` for a reference, and an action such as \`{"type": "openUrl", "url": "https://…"}\` for a link. Create the items that others point at first.
+create_items takes values by the names of the fields: text for text, long-text and choice, Markdown of up to ${maximumFormattedText.toLocaleString('en-US')} characters for formatted, a number, true or false for boolean, \`"2026-03-04"\` for a date, an \`assetId\` for an image, an \`itemId\` for a reference, and an action such as \`{"type": "openUrl", "url": "https://…"}\` for a link. Create the items that others point at first.
+
+Use \`formatted\` for articles and other long content with headings, lists or code. Its Markdown has no HTML and shows no images: put those in image fields. The page shows the title, so start the headings inside it at \`##\`.
 
 ### Variables
 

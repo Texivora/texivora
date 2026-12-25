@@ -15,6 +15,7 @@ const dateTypes = new Set<ColumnType>(['date', 'datetime']);
 const wordTypes = new Set<ColumnType>([
   'text',
   'long-text',
+  'formatted',
   'choice',
   'link',
   'id',
@@ -114,36 +115,38 @@ export function ValueDisplayInput({
       )}
       {type && wordTypes.has(type) && (
         <>
-          <Label className='grid gap-1 text-xs font-normal'>
-            Letter case
-            <Select
-              value={value.case ?? 'stored'}
-              onValueChange={(next) =>
-                onChange({
-                  ...value,
-                  case:
-                    next === 'stored'
-                      ? undefined
-                      : (next as ValueDisplay['case']),
-                })
-              }
-            >
-              <SelectTrigger
-                size='sm'
-                aria-label='Letter case'
-                className='h-7 w-full text-xs'
+          {type !== 'formatted' && (
+            <Label className='grid gap-1 text-xs font-normal'>
+              Letter case
+              <Select
+                value={value.case ?? 'stored'}
+                onValueChange={(next) =>
+                  onChange({
+                    ...value,
+                    case:
+                      next === 'stored'
+                        ? undefined
+                        : (next as ValueDisplay['case']),
+                  })
+                }
               >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                <SelectItem value='stored'>As stored</SelectItem>
-                <SelectItem value='upper'>UPPERCASE</SelectItem>
-                <SelectItem value='lower'>lowercase</SelectItem>
-                <SelectItem value='title'>Title Case</SelectItem>
-                <SelectItem value='sentence'>Sentence case</SelectItem>
-              </SelectContent>
-            </Select>
-          </Label>
+                <SelectTrigger
+                  size='sm'
+                  aria-label='Letter case'
+                  className='h-7 w-full text-xs'
+                >
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value='stored'>As stored</SelectItem>
+                  <SelectItem value='upper'>UPPERCASE</SelectItem>
+                  <SelectItem value='lower'>lowercase</SelectItem>
+                  <SelectItem value='title'>Title Case</SelectItem>
+                  <SelectItem value='sentence'>Sentence case</SelectItem>
+                </SelectContent>
+              </Select>
+            </Label>
+          )}
           <Label className='grid gap-1 text-xs font-normal'>
             Maximum characters
             <Input
@@ -167,6 +170,11 @@ export function ValueDisplayInput({
                 }
               }}
             />
+            {type === 'formatted' && (
+              <span className='text-muted-foreground'>
+                Shows the first words without formatting
+              </span>
+            )}
           </Label>
         </>
       )}

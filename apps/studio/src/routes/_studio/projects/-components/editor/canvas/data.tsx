@@ -464,9 +464,14 @@ export function useListRows(variable: string | undefined, node: PageNode) {
  * One linked value as the canvas shows it: its words, when they can be
  * shown, and the column it reads, when the variable still returns it.
  */
-export function useLinkedValue(link: ValueLink) {
+export function useLinkedValue(link: ValueLink | undefined) {
   const data = use(CanvasDataContext);
   const rows = use(CanvasRowsContext);
+
+  if (!link) {
+    return { column: undefined, text: undefined };
+  }
+
   const column = data.variables
     .get(link.variable)
     ?.columns.find((item) => item.key === link.column);

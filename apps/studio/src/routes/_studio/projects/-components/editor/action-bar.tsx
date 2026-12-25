@@ -123,6 +123,8 @@ export function ElementActionBar({
     },
   };
   const words = useValueWords();
+  const value = textValue(node);
+  const { column } = useLinkedValue(value);
   const stated = usePageSource() !== null;
   const root = node.parentId === null;
   const written = inner ?? node;
@@ -171,6 +173,28 @@ export function ElementActionBar({
               );
             }
           }}
+        />
+      ),
+    });
+  }
+
+  // An article shows as it is, without a piece in it to click.
+  if (value && node.type === 'text' && column?.type === 'formatted') {
+    tabs.push({
+      value: 'valueFormat',
+      label: 'Format value',
+      icon: <SlidersHorizontal />,
+      className: 'gap-2 p-3',
+      content: (
+        <ValueDisplayInput
+          value={value.display}
+          type={column.type}
+          onChange={(display) =>
+            onChange({
+              ...node,
+              links: { ...node.links, text: [{ ...value, display }] },
+            })
+          }
         />
       ),
     });
@@ -413,6 +437,14 @@ export function ElementActionBar({
       </Tabs>
     </ElementBarContext>
   );
+}
+
+/** The one value a text shows, with no words beside it. */
+function textValue(node: PageNode) {
+  const parts = node.type === 'text' ? node.links?.text : undefined;
+  const [part] = parts ?? [];
+
+  return parts?.length === 1 && isValueLink(part) ? part : undefined;
 }
 
 /** How a linked image description shows, with the choices its type fits. */

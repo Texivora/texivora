@@ -1,6 +1,11 @@
 import { useMutation } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
-import type { CollectionField, ItemValue, PageAction } from '@texivora/kernel';
+import {
+  type CollectionField,
+  formattedWords,
+  type ItemValue,
+  type PageAction,
+} from '@texivora/kernel';
 import {
   HoverCard,
   HoverCardContent,
@@ -343,6 +348,12 @@ function ReadOnlyCell({
 
   if (field.type === 'date' && typeof value === 'string') {
     return <CellContent>{dateLabel(value)}</CellContent>;
+  }
+
+  if (field.type === 'formatted') {
+    return (
+      <CellContent>{formattedWords(String(value)).slice(0, 200)}</CellContent>
+    );
   }
 
   return <CellContent>{String(value)}</CellContent>;

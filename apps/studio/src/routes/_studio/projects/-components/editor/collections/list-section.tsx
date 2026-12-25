@@ -38,6 +38,7 @@ import {
   AlignLeft,
   Calendar,
   Columns3,
+  FileText,
   Hash,
   ImageIcon,
   LayoutGrid,
@@ -71,6 +72,7 @@ type Arrangement = 'stack' | 'row' | 'grid';
 const fieldIcons: Partial<Record<CollectionField['type'], LucideIcon>> = {
   text: Type,
   'long-text': AlignLeft,
+  formatted: FileText,
   number: Hash,
   date: Calendar,
   choice: List,

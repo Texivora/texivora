@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { formattedWords } from './formatted-text';
 import {
   isPropLink,
   isWordLink,
@@ -34,6 +35,10 @@ const assetId = z.uuid();
 /** A linked value's words with its display options. */
 export function linkedText(link: ValueLink, read: ReadLink) {
   const cell = read(link);
+
+  if (cell?.type === 'formatted' && typeof cell.value === 'string') {
+    return formatValue(formattedWords(cell.value), 'text', link.display);
+  }
 
   return cell && formatValue(cell.value, cell.type, link.display);
 }
@@ -207,12 +212,41 @@ function presentedNode(node: PageNode, read: ReadLink): PageNode {
 }
 
 /**
+ * The formatted text an element shows in full. Beside other words, cut short
+ * or in another letter case, only its words are shown.
+ */
+function shownArticle(node: PageNode, read: ReadLink) {
+  const sole = soleLink(node);
+
+  if (!sole || sole.display?.truncate !== undefined || sole.display?.case) {
+    return undefined;
+  }
+
+  const cell = read(sole);
+
+  return cell?.type === 'formatted' && typeof cell.value === 'string'
+    ? cell.value || undefined
+    : undefined;
+}
+
+/** An element as it is drawn, with the formatted text it shows, as Markdown. */
+type ArticleNode = PageNode & { article?: string };
+
+/**
+ * The formatted text an element is drawn with, if it shows one. Only drawing
+ * with data gives it, so no saved page has it.
+ */
+export function nodeArticle(node: PageNode) {
+  return (node as ArticleNode).article;
+}
+
+/**
  * An element as its data shows it: linked text, image and description, and
  * in a filled copy, where it goes and whether it shows. Anything whose data
  * cannot be read keeps the element's own value.
  */
 export function linkedNode(node: PageNode, read: ReadLink): PageNode {
-  let shown = presentedNode(node, read);
+  let shown: ArticleNode = presentedNode(node, read);
 
   if (shown.type === 'image' && shown.links) {
     const { image, alt } = shown.links;
@@ -225,7 +259,12 @@ export function linkedNode(node: PageNode, read: ReadLink): PageNode {
       ...(description !== undefined && { alt: description }),
     };
   } else if (shown.type === 'text' || shown.type === 'rectangle') {
-    shown = withLinkedText(shown, read);
+    const article = shownArticle(shown, read);
+
+    shown = {
+      ...withLinkedText(shown, read),
+      ...(article !== undefined && { article }),
+    };
   }
 
   const filled = filledValues(node);
