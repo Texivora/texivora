@@ -5,6 +5,7 @@ import {
   applicationQueryOptions,
   loadStudioData,
 } from '../../../../-utils/queries';
+import { EditorSkeleton } from '../../../-components/editor/skeleton';
 import { PausedPages } from '../../../-components/paused-pages';
 import { firstPageId, prefetchEditor } from '../../../-utils/open-app';
 import { isOpenApp } from '../../../-utils/parts';
@@ -32,13 +33,10 @@ export const Route = createFileRoute(
       return;
     }
 
+    // The page itself is asked for first, before what surrounds it.
+    const opening = firstPageId(context.queryClient, project, params.partId);
     prefetchEditor(context.queryClient, project, params.partId);
-
-    const first = await firstPageId(
-      context.queryClient,
-      project,
-      params.partId,
-    );
+    const first = await opening;
 
     if (first) {
       throw redirect({
@@ -49,6 +47,10 @@ export const Route = createFileRoute(
       });
     }
   },
+  // The project shows at once, with the page's shape until the page is there.
+  pendingComponent: EditorSkeleton,
+  pendingMs: 50,
+  pendingMinMs: 0,
   component: App,
 });
 
