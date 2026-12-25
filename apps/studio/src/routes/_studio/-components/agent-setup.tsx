@@ -15,25 +15,25 @@ export function AgentPrompt({ prompt }: { prompt: string }) {
   );
 }
 
-/** The commands that connect one agent, to copy. */
-export function AgentCommand({
+/** How to connect one agent, with what that needs to copy. */
+export function AgentSetup({
   name,
-  command,
+  how,
+  copy,
 }: {
   name: string;
-  command: string;
+  how: string;
+  copy: string;
 }) {
   return (
     <div className='space-y-2 text-sm'>
       <div className='flex items-center justify-between gap-4'>
         <p className='font-medium'>{name}</p>
-        <CopyButton
-          value={command}
-          aria-label={`Copy the commands for ${name}`}
-        />
+        <CopyButton value={copy} aria-label={`Copy this for ${name}`} />
       </div>
+      <p className='text-muted-foreground'>{how}</p>
       <pre className='overflow-x-auto rounded-lg bg-muted p-3 font-mono text-xs'>
-        {command}
+        {copy}
       </pre>
     </div>
   );

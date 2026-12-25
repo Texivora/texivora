@@ -1,5 +1,16 @@
 # Decision register
 
+## 2026-12-25 — Claude on the web can connect too
+
+People can add Texivora to Claude as a connector, on claude.ai and in its apps. It is the third approved agent, after Claude Code and Codex.
+
+- **Approved like the others,** with our copy of its identity document. It is a different document from Claude Code's, so someone can connect both and disconnect one of them.
+- **Its access lies with Anthropic,** because Claude calls Texivora from Anthropic's servers and not from the person's computer. What it can do is the same as for any other agent.
+- **An agent we do not know gets a page** that names the ones that work. Before, the person saw an error in JSON. Letting any agent ask for access is still rejected.
+- **Everyone on claude.ai shares Anthropic's addresses.** Tokens can be requested 20 times a minute from one address, which is enough for now and has to be raised once many people use it.
+
+This adds to "Only approved agents can connect at first" below.
+
 ## 2026-12-25 — Fewer tests, for what breaks
 
 The browser suite took 11 minutes locally. Many tests checked that something rendered, how it looked, or a rule that another test already covered, so they cost time on every change and rarely found a fault. 28 test files and dozens of single tests are gone, and the longest browser tests are shorter. 44 browser tests remain, and take 5 minutes.

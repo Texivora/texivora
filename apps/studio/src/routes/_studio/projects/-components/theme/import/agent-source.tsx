@@ -17,7 +17,7 @@ import {
   askForTheme,
   getLatestThemeProposal,
 } from '../../../../../../server/functions';
-import { AgentCommand, AgentPrompt } from '../../../../-components/agent-setup';
+import { AgentPrompt, AgentSetup } from '../../../../-components/agent-setup';
 import { useOpenProject } from '../../../-hooks/project-access';
 import { themePrompt } from './agent-prompt';
 import { themeImport } from './form';
@@ -77,9 +77,9 @@ export function ThemeAgentSource({
         {ask && (
           <>
             <p className='text-sm text-muted-foreground'>
-              Paste the prompt into Claude Code or Codex, in your code’s folder
-              if you want to use that. Keep this open, and the theme shows up
-              here to review.
+              Paste the prompt into Claude, Claude Code or Codex. If it should
+              go by your code, do that in the code’s folder. Keep this open, and
+              the theme shows up here to review.
             </p>
             <AgentPrompt
               prompt={themePrompt({
@@ -104,7 +104,7 @@ export function ThemeAgentSource({
               </CollapsibleTrigger>
               <CollapsibleContent className='space-y-3'>
                 {ask.setups.map((setup) => (
-                  <AgentCommand key={setup.name} {...setup} />
+                  <AgentSetup key={setup.name} {...setup} />
                 ))}
               </CollapsibleContent>
             </Collapsible>

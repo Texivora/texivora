@@ -10,7 +10,7 @@ import {
   SettingsTitle,
 } from '@texivora/ui/components/settings';
 import { disconnectAgent } from '../../../server/functions';
-import { AgentCommand, AgentPrompt } from '../-components/agent-setup';
+import { AgentPrompt, AgentSetup } from '../-components/agent-setup';
 import { AgentsSettingsLayout } from './layout';
 import { agentsQueryOptions } from './queries';
 
@@ -83,13 +83,10 @@ export function AgentsSettings() {
         <SettingsTitle id='connect-agent-title'>
           Or connect it yourself
         </SettingsTitle>
-        <p className='px-4 text-sm text-muted-foreground'>
-          Run these in your terminal instead.
-        </p>
         <SettingsGroup>
           {data.setups.map((setup) => (
             <div key={setup.name} className='p-4'>
-              <AgentCommand {...setup} />
+              <AgentSetup {...setup} />
             </div>
           ))}
         </SettingsGroup>

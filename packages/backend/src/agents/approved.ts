@@ -8,6 +8,20 @@
  */
 const documents = [
   {
+    // Claude on the web and in its apps, where people add it as a connector.
+    client_id: 'https://claude.ai/oauth/mcp-oauth-client-metadata',
+    client_name: 'Claude',
+    client_uri: 'https://claude.ai',
+    redirect_uris: ['https://claude.ai/api/mcp/auth_callback'],
+    grant_types: [
+      'authorization_code',
+      'refresh_token',
+      'urn:ietf:params:oauth:grant-type:jwt-bearer',
+    ],
+    response_types: ['code'],
+    token_endpoint_auth_method: 'none',
+  },
+  {
     client_id: 'https://claude.ai/oauth/claude-code-client-metadata',
     client_name: 'Claude Code',
     client_uri: 'https://claude.ai',
@@ -42,7 +56,7 @@ export function findApprovedAgent(id: string) {
   );
 }
 
-/** What adds the MCP server at `address` to each approved agent. */
+/** What adds the MCP server at `address` to each agent with a terminal. */
 function addCommands(address: string) {
   return {
     claudeCode: `claude mcp add --scope user --transport http texivora ${address}`,
@@ -59,16 +73,23 @@ export function agentSetups(address: string) {
 
   return [
     {
-      name: 'Claude Code',
-      command: `${claudeCode}\nclaude mcp login texivora`,
+      name: 'Claude',
+      how: 'In Claude, go to Customize → Connectors, add a custom connector and give it this address.',
+      copy: address,
     },
-    { name: 'Codex', command: codex },
+    {
+      name: 'Claude Code',
+      how: 'Run these in your terminal.',
+      copy: `${claudeCode}\nclaude mcp login texivora`,
+    },
+    { name: 'Codex', how: 'Run this in your terminal.', copy: codex },
   ];
 }
 
 /**
  * How an approved agent connects itself. Claude Code only signs in from a real
  * terminal, which its own shell is not, so the person does that part in `/mcp`.
+ * Claude cannot add a connector at all.
  */
 export function connectSteps(address: string) {
   const { claudeCode, codex } = addCommands(address);
@@ -83,7 +104,9 @@ If you are Codex, run:
 
 ${codex}
 
-It opens my browser and waits while I sign in and choose whether to allow you, so give it ten minutes. Then tell me to start a new session.`;
+It opens my browser and waits while I sign in and choose whether to allow you, so give it ten minutes. Then tell me to start a new session.
+
+If you are Claude in a chat, you can’t add it yourself. Tell me to go to Customize → Connectors, add a custom connector with the address ${address} and sign in.`;
 }
 
 /** What to tell an approved agent to have it connect itself. */

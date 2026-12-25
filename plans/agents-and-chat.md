@@ -17,7 +17,7 @@ The job to build towards: someone tells their connected agent to **move an exist
 - **One set of tools.** The MCP server and the chat offer the same tools, and the tools call the operations Studio uses. Permissions, validation and audit are therefore the same everywhere, and each call checks again that the person still has access.
 - **Subscriptions stay in the person's own agent.** The person runs the provider's own agent, signed in with that provider as usual, and the agent calls Texivora's tools. Texivora never sees that login, and no model request goes through us: the only sign-in we handle is the agent's access to Texivora. Studio does not offer those logins either: Anthropic does not let other products offer them, and OpenAI limits it to selected partners. We can ask OpenAI to join its trial at any time, without changing this plan.
 - **The chat uses OpenRouter.** Free models come first, with a daily limit per person. **Connect OpenRouter** then signs the person in and uses their own credits, with no key to paste. It reaches the premium models too.
-- **Approved agents only, at first:** Claude Code and Codex, then Grok. An agent we do not know cannot ask for access.
+- **Approved agents only, at first:** Claude Code, Codex and Claude on the web, then Grok. An agent we do not know cannot ask for access.
 - **Themes first, then building.** Theme tools prove the connection and the drafts. Building pages from an agent comes next, ahead of the chat, because it is useful without one. The chat also starts with themes only.
 - **Changes arrive as drafts.** The person sees a draft, then accepts or discards it. A draft can span the theme, pages, components and data from the start, so the theme tools do not get a system of their own. Saving directly is a separate permission, off by default.
 - **Some things always ask the person:** publishing, deleting, permissions and domains.
@@ -127,6 +127,7 @@ Agreed on 2026-12-24.
 - **The trial is done.** Better Auth's agent sign-in works on local Workers, once it uses our own copies of the agents' identity documents. Claude Code and Codex both signed in and called a tool, and agents we do not know were refused.
 - **Sign-in is built:** the question, the list in Settings to disconnect an agent, and `list_projects` as the first tool. [Security](../docs/security.md#agents) has its rules.
 - **The theme tools are built:** `read_theme`, `read_website`, `check_theme` and `propose_theme`. A proposal is a draft, and its address opens it at the review step of the import wizard. Audit names the agent.
+- **Claude can connect too,** as a connector on claude.ai and in its apps. Its sign-in is tested with its identity document, but Claude itself only reaches a public address, so it has to be tried on the production Studio.
 - **For your agent is built:** the import wizard asks what the theme should look like, shows the prompt and opens the theme that arrives. Claude Code and Codex each made themes from a description, a website and code.
 
 **Step 2** is built, and like step 1 not yet tried on Cloudflare's network:

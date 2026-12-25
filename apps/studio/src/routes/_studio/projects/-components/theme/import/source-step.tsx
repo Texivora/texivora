@@ -124,8 +124,8 @@ export const ThemeSourceStep = themeImport.createComponent({
             <FieldContent>
               <FieldTitle>For your agent</FieldTitle>
               <FieldDescription className='text-xs'>
-                Claude Code or Codex makes the theme you ask for, from a
-                description, a website or your code.
+                Claude or Codex makes the theme you ask for, from a description,
+                a website or your code.
               </FieldDescription>
             </FieldContent>
             <Button
