@@ -1548,6 +1548,44 @@ it('builds an app in a draft, which the project only gets once it is accepted', 
   );
 });
 
+it('gives the site of an accepted app the redirects of its draft', async () => {
+  const person = await signUp();
+  const { id: projectId } = await project(person.id, 'Mine');
+  const tokens = await connect(person.cookie);
+  const { value: started } = await useTool(tokens, 'create_app', {
+    projectId,
+    name: 'Moved',
+  });
+  const draft = { projectId, draftId: started.draftId };
+  const edit = (input: object) =>
+    useTool(tokens, 'edit_redirects', { ...draft, ...input });
+
+  await edit({
+    redirects: [
+      { from: '/Blog/*', to: '/posts/*' },
+      { from: '/old', to: '/a' },
+    ],
+  });
+  const wrong = await edit({ redirects: [{ from: '/', to: '/a' }] });
+  expect(wrong.error).toContain('/ to /a: The home page');
+  const circle = await edit({ redirects: [{ from: '/a', to: '/old' }] });
+  expect(circle.error).toContain('circles');
+  const redirects = [
+    { from: '/blog/*', to: '/posts/*' },
+    { from: '/new', to: 'https://example.com/' },
+  ];
+  await edit({ redirects: redirects.slice(1), remove: ['/old/'] });
+  expect((await edit({})).value).toEqual({ redirects });
+
+  const operations = operationsOf(person.cookie);
+  const { version, ...preview } = await operations.appDrafts.preview(draft);
+  expect(preview.redirects).toBe(2);
+  const app = await operations.appDrafts.accept({ ...draft, version });
+  expect(
+    await operations.redirects.list({ projectId, partId: app.id }),
+  ).toEqual(redirects.map(({ from, to }) => ({ source: from, target: to })));
+});
+
 it('gives an app in a draft content of its own', async () => {
   const person = await signUp();
   const { id: projectId } = await project(person.id, 'Mine');

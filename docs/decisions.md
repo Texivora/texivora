@@ -9,6 +9,7 @@ A site that moves to Texivora has old links in search results and on other sites
 - **One kind of pattern:** `/*` at the end, for everything below an address. That covers a blog that moved, and people can still see which redirect applies.
 - **They are permanent (301),** so search engines pass on what an old address had. Browsers are told to ask again each time, so a mistake can still be corrected.
 - **Anyone who can design the project can change them.** They decide what visitors see, like publishing does, while a domain also decides who owns an address.
+- **An agent's redirects wait in its draft.** They start working with the app they belong to, once a person accepts and publishes it. An agent cannot change those of a site that is already there.
 
 ## 2026-12-25 — Articles are Markdown in a collection field
 

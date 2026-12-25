@@ -43,6 +43,7 @@ import {
   insertDraft,
   openDrafts,
 } from './draft-records';
+import { DraftRedirects } from './draft-redirects';
 import {
   type DraftComponent,
   type DraftContents,
@@ -197,6 +198,7 @@ const makeAppDrafts = Effect.gen(function* () {
   const { scope, readDraft, readPages, readDrafted, retried } = store;
   const draftData = yield* DraftData;
   const draftImages = yield* DraftImages;
+  const draftRedirects = yield* DraftRedirects;
   const themes = yield* Themes;
   const icons = yield* Icons;
   const sitePages = yield* SitePages;
@@ -699,6 +701,8 @@ const makeAppDrafts = Effect.gen(function* () {
       version,
       pages: site.pages.map(({ id, name, slug }) => ({ id, name, slug })),
       collections: collections.map(({ name }) => name),
+      redirects: (yield* draftRedirects.readRedirects(draftId)).redirects
+        .length,
       files: siteFiles(site, drawn, images),
     };
   });
@@ -804,6 +808,12 @@ const makeAppDrafts = Effect.gen(function* () {
         ),
         ...data.statements,
         ...images.statements,
+        ...draftRedirects.acceptance(
+          draftId,
+          app.id,
+          draft.redirects,
+          new Date(now),
+        ),
         ...(drafted.components.length > 0
           ? writeComponents(db, {
               projectId,

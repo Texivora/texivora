@@ -167,6 +167,8 @@ const memberCalls = {
       operations.appDrafts.prepareUpload({ projectId: id, draftId: id }),
     listImages: () =>
       operations.appDrafts.listImages({ projectId: id, draftId: id }),
+    changeRedirects: () =>
+      operations.appDrafts.changeRedirects({ projectId: id, draftId: id }),
     removeImage: () =>
       operations.appDrafts.removeImage({
         projectId: id,

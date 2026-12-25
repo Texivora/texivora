@@ -67,7 +67,9 @@ export type DraftKind =
   | 'collection'
   | 'item'
   | 'variable'
-  | 'image';
+  | 'image'
+  // All of them at once, since they have no ID of their own.
+  | 'redirects';
 export type DraftPage = z.infer<typeof pageChange> & Revised;
 export type DraftComponent = Component & Revised;
 export type DraftCollection = z.infer<typeof collectionChange> &
@@ -215,6 +217,7 @@ const makeDraftStore = Effect.gen(function* () {
       items: ofKind('item'),
       variables: ofKind('variable'),
       images: ofKind('image'),
+      redirects: ofKind('redirects')[0],
       changes,
       version: versionOf(changes),
     };
@@ -399,7 +402,7 @@ const makeDraftStore = Effect.gen(function* () {
   const removeChange = Effect.fnUntraced(function* (
     projectId: string,
     draftId: string,
-    kind: DraftKind,
+    kind: Exclude<DraftKind, 'redirects'>,
     resourceId: string,
   ) {
     yield* requireAgent;

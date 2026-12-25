@@ -348,9 +348,10 @@ export type {
 } from './positioned-pages';
 export { positionedPageDocument } from './positioned-pages';
 export {
+  loopingRedirect,
   maximumRedirects,
   redirectLocation,
-  redirectLoops,
+  redirectSource,
   redirectSources,
   type SiteRedirect,
   siteRedirect,

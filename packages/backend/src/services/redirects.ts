@@ -7,8 +7,8 @@ import {
 } from '@texivora/database/schema';
 import {
   AccessDeniedError,
+  loopingRedirect,
   maximumRedirects,
-  redirectLoops,
   SiteRedirectError,
   siteRedirect,
 } from '@texivora/kernel';
@@ -137,15 +137,9 @@ const makeRedirects = Effect.gen(function* () {
       return yield* Effect.fail(new SiteRedirectError({ reason: 'limit' }));
     }
 
-    const addresses = new Set(pages.map(({ slug }) => `/${slug}`));
+    const slugs = pages.map(({ slug }) => slug);
 
-    // An item has its page one part below the page made for each item.
-    const isPage = (path: string) =>
-      path === '/' ||
-      addresses.has(path) ||
-      addresses.has(path.slice(0, path.lastIndexOf('/')));
-
-    if (redirectLoops(redirect, others, isPage)) {
+    if (loopingRedirect([...others, redirect], slugs, [redirect])) {
       return yield* Effect.fail(new SiteRedirectError({ reason: 'loop' }));
     }
 

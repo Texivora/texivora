@@ -1,4 +1,5 @@
 import { z } from 'zod';
+import { itemPageAddress } from './sites';
 
 /** The most redirects one site has. */
 export const maximumRedirects = 500;
@@ -149,41 +150,62 @@ export function redirectLocation({ source, target }: SiteRedirect, url: URL) {
     : location.toString();
 }
 
-/**
- * Whether a redirect would send visitors around in circles through the
- * site's other redirects. `isPage` says which paths a page answers, where
- * every circle ends.
- */
-export function redirectLoops(
-  redirect: SiteRedirect,
-  others: readonly SiteRedirect[],
-  isPage: (path: string) => boolean,
-) {
-  const all = new Map(
-    [...others, redirect].map((item) => [item.source, item] as const),
+/** Whether a page answers a path, by the slugs that a site's pages have. */
+function pageAnswers(path: string, slugs: ReadonlySet<string>) {
+  const slug = path.slice(1);
+
+  return (
+    slug === '' ||
+    slugs.has(slug) ||
+    // An item's page is one part below the slug of the page made for each.
+    slugs.has(
+      itemPageAddress(slug.slice(0, Math.max(slug.lastIndexOf('/'), 0))),
+    )
   );
+}
+
+/**
+ * The first of `checked` that would send visitors around in circles through a
+ * site's redirects, if there is one. A circle ends where a page answers, so it
+ * takes the slugs of the site's pages.
+ */
+export function loopingRedirect(
+  redirects: readonly SiteRedirect[],
+  pageSlugs: readonly (string | null)[],
+  checked = redirects,
+) {
+  const all = new Map(redirects.map((item) => [item.source, item] as const));
+  const slugs = new Set(pageSlugs.filter((slug) => slug !== null));
   const site = 'https://site.invalid';
-  let url = new URL(`${site}${redirect.source.replace('*', 'example')}`);
 
-  for (let step = 0; step <= all.size; step += 1) {
-    const next = redirectSources(url.pathname).find((item) => all.has(item));
+  function loops({ source }: SiteRedirect) {
+    let url = new URL(`${site}${source.replace('*', 'example')}`);
 
-    if (!next) {
-      return false;
+    for (let step = 0; step <= all.size; step += 1) {
+      const next = redirectSources(url.pathname).find((item) => all.has(item));
+
+      if (!next) {
+        return false;
+      }
+
+      const location = redirectLocation(all.get(next)!, url);
+
+      if (!location) {
+        return true;
+      }
+
+      url = new URL(location);
+
+      if (
+        url.origin !== site ||
+        pageAnswers(comparable(decoded(url.pathname) ?? url.pathname), slugs)
+      ) {
+        return false;
+      }
     }
 
-    const location = redirectLocation(all.get(next)!, url);
-
-    if (!location) {
-      return true;
-    }
-
-    url = new URL(location);
-
-    if (url.origin !== site || isPage(comparable(url.pathname))) {
-      return false;
-    }
+    return true;
   }
 
-  return true;
+  return checked.find(loops);
 }

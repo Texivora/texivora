@@ -1,6 +1,7 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import {
   componentName,
+  maximumRedirects,
   pageAddress,
   pageDescription,
   pageEdits,
@@ -99,6 +100,33 @@ const downloadInput = draftInput.extend({
     .max(120)
     .optional()
     .describe('What to call it. Left out, it is the name of the file.'),
+});
+const redirectsInput = draftInput.extend({
+  redirects: z
+    .array(
+      z.strictObject({
+        from: z
+          .string()
+          .describe(
+            'The old address, such as /blog/hello, or /blog/* for everything below /blog.',
+          ),
+        to: z
+          .string()
+          .describe(
+            'The new one, such as /posts/hello, /posts/* for the same rest, or a whole address on another site.',
+          ),
+      }),
+    )
+    .max(maximumRedirects)
+    .optional()
+    .describe(
+      'Redirects to add. One from the same old address replaces the one before.',
+    ),
+  remove: z
+    .array(z.string())
+    .max(maximumRedirects)
+    .optional()
+    .describe('The old addresses of redirects to take out.'),
 });
 const iconInput = projectInput.extend({
   search: z
@@ -238,6 +266,33 @@ export function registerBuildTools(
       await operations.appDrafts.removeComponent(input);
 
       return answer({ removed: input.componentId });
+    },
+  );
+
+  server.registerTool(
+    'edit_redirects',
+    {
+      title: 'Edit the redirects of a draft',
+      description:
+        'Sends old addresses of a website to new ones, so links that people have keep working once the app takes its place. A page always comes before a redirect, so only addresses that change need one. It answers with all redirects of the draft, also when you change none.',
+      inputSchema: redirectsInput,
+      annotations: writes,
+    },
+    async ({ redirects, ...input }) => {
+      const all = await operations.appDrafts.changeRedirects({
+        ...input,
+        redirects: redirects?.map(({ from, to }) => ({
+          source: from,
+          target: to,
+        })),
+      });
+
+      return answer({
+        redirects: all.map(({ source, target }) => ({
+          from: source,
+          to: target,
+        })),
+      });
     },
   );
 
