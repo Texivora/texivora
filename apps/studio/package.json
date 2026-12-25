@@ -9,7 +9,7 @@
     "build": "vp build",
     "deploy:alpha": "node ../../scripts/deploy.mjs studio alpha",
     "deploy:production": "node ../../scripts/deploy.mjs studio",
-    "typecheck": "tsc",
+    "typecheck": "node --max-old-space-size=4096 node_modules/typescript/bin/tsc",
     "test": "vp test run --config vitest.config.ts",
     "cf:typegen": "wrangler types"
   },
