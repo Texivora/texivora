@@ -1,5 +1,15 @@
 # Decision register
 
+## 2026-12-25 — One browser takes the screenshots of every size
+
+An agent gets a page on a phone, a tablet and a laptop from one call. Before, each size was a call of its own.
+
+- **Cloudflare's free plan allows few browsers.** It allowed one screenshot in 10 seconds, so three sizes took at least 20. Now one browser opens the page once and is set to each screen in turn, which adds a fraction of a second for each. The next call may have to wait 20 seconds for another browser, and Studio waits for the agent.
+- **`@cloudflare/puppeteer` drives it,** which is Cloudflare's own library for this. The simpler single requests cannot take pictures of several screens, and Cloudflare's way to send a script does not work on a developer's computer. The Worker only loads the library for a screenshot.
+- **No pool of open browsers.** A browser costs time for as long as it is open, and 10 minutes a day are too few to leave one waiting.
+
+This replaces "one screen for each call" below.
+
 ## 2026-12-24 — Agents see pages through Cloudflare's hosted browser
 
 An agent can take a screenshot of a saved page on a phone, a tablet or a laptop, and gets a list of what to look at with it.
@@ -8,7 +18,7 @@ An agent can take a screenshot of a saved page on a phone, a tablet or a laptop,
 - **Studio sends the page instead of an address.** The browser gets one document with everything in it, and can load nothing. So an unpublished page needs no secret address that could leak, and an agent cannot send the browser anywhere.
 - **The page is drawn as it would be published now,** with the same renderer and the published content, and not as the editor shows it. What an agent sees is what visitors would get.
 - **Warnings come with the picture.** Models miss small faults in one, and a measured fault has an element to change. A list that is often wrong would be ignored, so it only has what can be measured with certainty: words on an image are not judged.
-- **One screen and at most 1,600 pixels for each call.** Models shrink larger pictures until their text cannot be read.
+- **One screen for each call, and at most 1,600 pixels.** Models shrink larger pictures until their text cannot be read.
 - **An agent can try a theme on a page** before proposing it, by giving the whole theme. Nothing is saved.
 - **60 an hour for each workspace owner,** so one agent in a loop cannot use up everyone's time.
 

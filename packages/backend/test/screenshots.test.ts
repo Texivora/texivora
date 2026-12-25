@@ -9,10 +9,8 @@ import { expect, it, vi } from 'vite-plus/test';
 import { PageBrowser } from '../src/screenshots/browser';
 import {
   describeProblems,
-  readReport,
   type ScreenshotReport,
 } from '../src/screenshots/report';
-import { reportId } from '../src/screenshots/script';
 import { Execution } from '../src/services/execution';
 
 const card = '30000000-0000-4000-8000-000000000001';
@@ -42,18 +40,6 @@ function pageWith(...nodes: PageDocument['nodes']) {
 
   return { ...page, nodes: [...page.nodes, ...nodes] };
 }
-
-function markup(report: string) {
-  return `<body><p>"${reportId}"</p><script type="application/json" id="${reportId}">${report}</script></body>`;
-}
-
-it('reads what a page reports about itself', () => {
-  expect(readReport(markup(JSON.stringify(sound)))).toEqual(sound);
-  // The page could not check itself, or something else is in its place.
-  expect(readReport(markup('null'))).toBeUndefined();
-  expect(readReport(markup('{"width":"wide"}'))).toBeUndefined();
-  expect(readReport('<body></body>')).toBeUndefined();
-});
 
 it('names a problem in a copy by the copy that the saved page has', () => {
   const saved = pageWith(
@@ -120,7 +106,7 @@ it('names only the first of many problems', () => {
 it('takes no screenshot without a hosted browser', async () => {
   const diagnostic = vi.fn();
   const error = await PageBrowser.use((browser) =>
-    browser.photograph('<p>', { width: 1, height: 1, mobile: false }),
+    browser.photograph({ html: '<p>', images: [], screens: [], from: 0 }),
   ).pipe(
     Effect.provide(
       Layer.mergeAll(

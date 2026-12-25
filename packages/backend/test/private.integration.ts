@@ -294,7 +294,6 @@ const memberCalls = {
         projectId: id,
         partId: id,
         pageId: id,
-        size: 'compact',
       }),
     targets: () => operations.pages.targets({ projectId: id }),
     create: () =>

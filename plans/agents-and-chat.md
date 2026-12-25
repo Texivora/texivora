@@ -132,6 +132,6 @@ Agreed on 2026-12-24.
 **Step 2** is built, and like step 1 not yet tried on Cloudflare's network:
 
 - **Outlines and the guide are built:** `read_project`, `read_page`, `read_component`, `read_collection` and `read_guide`. Claude Code and Codex each described a sample site from them, and got its layout, data and small-screen changes right.
-- **Screenshots are built:** `take_screenshot` shows a saved page on a phone, a tablet or a laptop, with a proposed theme if the agent gives one. Drafts of pages come with step 3, which makes them. [Operations](../docs/operations.md#screenshots-for-agents) has the cost.
+- **Screenshots are built:** `take_screenshot` shows a saved page on a phone, a tablet and a laptop, all from one browser, with a proposed theme if the agent gives one. Drafts of pages come with step 3, which makes them. [Operations](../docs/operations.md#screenshots-for-agents) has the cost.
 
 **Step 3** is next.

@@ -39,7 +39,7 @@ const saveInput = pageInput.extend({
   autosave: z.boolean().optional(),
 });
 const photographInput = pageInput.extend({
-  size: sizeClass,
+  sizes: z.array(sizeClass).min(1).max(3).optional(),
   scheme: z.enum(['light', 'dark']).optional(),
   from: z.number().int().min(0).max(1_000_000).optional(),
   item: pageSlug.optional(),
@@ -84,7 +84,7 @@ export const pages = {
         );
 
         return yield* Screenshots.use((service) =>
-          service.takeScreenshot(projectId, page, options),
+          service.takeScreenshots(projectId, page, options),
         );
       }),
     ),

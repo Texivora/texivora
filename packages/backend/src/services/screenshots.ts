@@ -16,13 +16,14 @@ import {
   type ResolvedStates,
   ScreenshotError,
   type SizeClass,
+  sizeClass,
   type ThemeScheme,
   ThemeTokenMissingError,
 } from '@texivora/kernel';
+import { renderPageAlone } from '@texivora/page-renderer';
 import { and, eq, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { PageBrowser } from '../screenshots/browser';
-import { type ScreenshotImage, screenshotPage } from '../screenshots/page';
 import { describeProblems } from '../screenshots/report';
 import { Actor } from './actor';
 import { Applications } from './applications';
@@ -38,7 +39,7 @@ import { Storage } from './storage';
 import { Themes } from './themes';
 
 const hour = 60 * 60 * 1000;
-/** How many screenshots can be taken in an hour, in all workspaces of an owner. */
+/** How often pages can be photographed in an hour, in all workspaces of an owner. */
 const screenshotsPerHour = 60;
 /**
  * The most a page's images hold together. They are in memory several times
@@ -64,10 +65,11 @@ export type PhotographedPage = {
 };
 
 export type ScreenshotOptions = {
-  size: SizeClass;
+  /** The screens to show it on, which are all of them without this. */
+  sizes?: readonly SizeClass[] | undefined;
   /** Which colors to use, for a theme that follows the visitor's device. */
   scheme?: ThemeScheme | undefined;
-  /** Where the screenshot starts, in pixels from the top of the page. */
+  /** Where each screenshot starts, in pixels from the top of the page. */
   from?: number | undefined;
   /** The address of the item to show, for a page made for each item. */
   item?: string | undefined;
@@ -88,7 +90,7 @@ const makeScreenshots = Effect.gen(function* () {
   const storage = yield* Storage;
   const browser = yield* PageBrowser;
 
-  /** Counts a screenshot, which is what the limit reads. */
+  /** Counts one use of the browser, which is what the limit reads. */
   const count = Effect.fnUntraced(function* (
     projectId: string,
     workspaceId: string,
@@ -171,13 +173,9 @@ const makeScreenshots = Effect.gen(function* () {
 
         return {
           id,
-          file: bytes
-            ? {
-                type: contentType,
-                data: Buffer.from(bytes).toString('base64'),
-              }
-            : undefined,
-        } satisfies ScreenshotImage;
+          type: contentType,
+          data: bytes ? Buffer.from(bytes).toString('base64') : undefined,
+        };
       }),
     );
   });
@@ -227,13 +225,19 @@ const makeScreenshots = Effect.gen(function* () {
   });
 
   /**
-   * Takes a picture of a saved page as it would be published now, on one of
-   * the screens Studio previews, and says what to look at in it.
+   * Takes pictures of a saved page as it would be published now, on the
+   * screens Studio previews, and says what to look at in each.
    */
-  const takeScreenshot = Effect.fnUntraced(function* (
+  const takeScreenshots = Effect.fnUntraced(function* (
     projectId: string,
     page: PhotographedPage,
-    { size, scheme = 'light', from = 0, item, theme: tried }: ScreenshotOptions,
+    {
+      sizes = sizeClass.options,
+      scheme = 'light',
+      from = 0,
+      item,
+      theme: tried,
+    }: ScreenshotOptions,
   ) {
     const project = yield* applications.requireApplication(projectId, 'design');
     const [part] = yield* query(() =>
@@ -263,8 +267,9 @@ const makeScreenshots = Effect.gen(function* () {
     yield* count(projectId, project.workspaceId);
 
     const images = yield* readImages(projectId, drawn.document);
-    const { image, report } = yield* browser.photograph(
-      screenshotPage({
+    const shown = [...new Set(sizes)];
+    const taken = yield* browser.photograph({
+      html: renderPageAlone({
         name: project.name,
         description: '',
         theme,
@@ -278,34 +283,36 @@ const makeScreenshots = Effect.gen(function* () {
           document: drawn.document,
           states: drawn.states,
         },
-        images,
-        from,
+        images: new Map(images.map(({ id }) => [id, `#${id}`])),
       }),
-      screens[size],
-    );
-    const omitted = images.filter(({ file }) => !file).length;
+      images: images.flatMap(({ data, ...image }) =>
+        data === undefined ? [] : [{ ...image, data }],
+      ),
+      screens: shown.map((size) => screens[size]),
+      from,
+    });
+    const omitted = images.filter(({ data }) => data === undefined).length;
 
     return {
-      size,
       scheme: theme.colorScheme,
       item: drawn.item,
-      width: report.width,
-      height: report.height,
-      from: report.from,
-      to: report.to,
-      warnings: [
-        ...describeProblems(report, drawn.document, page.document),
-        ...(omitted > 0
-          ? [
-              `${omitted} of the page’s images are gray boxes here, because its images are too large together for a screenshot. They are fine on the site.`,
-            ]
-          : []),
-      ],
-      image,
+      note:
+        omitted > 0
+          ? `${omitted} of the page’s images are gray boxes here, because its images are too large together for a screenshot. They are fine on the site.`
+          : undefined,
+      screenshots: taken.map(({ data, report }, index) => ({
+        size: shown[index],
+        width: report.width,
+        height: report.height,
+        from: report.from,
+        to: report.to,
+        warnings: describeProblems(report, drawn.document, page.document),
+        image: { type: 'image/webp', data },
+      })),
     };
   });
 
-  return { takeScreenshot };
+  return { takeScreenshots };
 });
 
 export class Screenshots extends Context.Service<Screenshots>()(

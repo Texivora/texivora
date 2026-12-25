@@ -87,14 +87,14 @@ Studio takes them with [Browser Run](https://developers.cloudflare.com/browser-r
 
 What it costs depends on the account's Workers plan. The limits below are Cloudflare's, as of December 2026:
 
-| Plan | Browser time                               | At most                      |
-| ---- | ------------------------------------------ | ---------------------------- |
-| Free | 10 minutes a day, then none until the next | One screenshot in 10 seconds |
-| Paid | 10 hours a month, then $0.09 an hour       | 30 screenshots a second      |
+| Plan | Browser time                               | New browsers      | Open at once                                                  |
+| ---- | ------------------------------------------ | ----------------- | ------------------------------------------------------------- |
+| Free | 10 minutes a day, then none until the next | One in 20 seconds | 3                                                             |
+| Paid | 10 hours a month, then $0.09 an hour       | 3 a second        | 200, with a monthly average over 10 at $2 for each one beyond |
 
-A screenshot took one to four seconds locally, so 10 minutes are at least 150 of them. Studio's own limit is 60 an hour across a workspace owner's workspaces.
+One call opens one browser for all the sizes it asks for, and closes it when it has them. Its time counts from opening to closing. That took two to four seconds locally, so 10 minutes are at least 150 calls. When Cloudflare does not allow another browser yet, Studio waits once until it does, for at most 20 seconds. Studio's own limit is 60 calls an hour across a workspace owner's workspaces.
 
-A failed one is logged as `screenshot.failed`, with the browser's status when it answered. Status 429 is one of the limits above, and the agent is told which. Without a status, the browser did not answer in time or its answer was not a screenshot.
+A failed one is logged as `screenshot.failed`, with the browser's status when it answered. Status 429 is one of the limits above, and the agent is told which. Without a status, the browser opened but did not finish in time, or the page failed in it.
 
 ## Changesets and versioning
 

@@ -40,9 +40,14 @@ const onePage = projectInput.extend({
 });
 const pageInput = onePage.extend({ elementId });
 const screenshotInput = onePage.extend({
-  size: sizeClass.describe(
-    'The screen: a phone of 393 pixels wide (compact), a tablet of 834 (medium) or a laptop of 1280 (expanded).',
-  ),
+  sizes: z
+    .array(sizeClass)
+    .min(1)
+    .max(3)
+    .optional()
+    .describe(
+      'The screens: a phone of 393 pixels wide (compact), a tablet of 834 (medium) and a laptop of 1280 (expanded). You get all three if you leave it out.',
+    ),
   scheme: z
     .enum(['light', 'dark'])
     .optional()
@@ -55,7 +60,7 @@ const screenshotInput = onePage.extend({
     .max(1_000_000)
     .optional()
     .describe(
-      'Where to start, in pixels from the top. A long page takes more than one screenshot: use the last one’s `to`.',
+      'Where to start, in pixels from the top. Only a long page needs it: where `to` is less than `height`, call again with that `to` and only those sizes.',
     ),
   item: pageSlug
     .optional()
@@ -425,9 +430,9 @@ export function registerReadTools(
   server.registerTool(
     'take_screenshot',
     {
-      title: 'Take a screenshot',
+      title: 'Take screenshots',
       description:
-        'Shows a saved page on one screen, with its published content, as visitors would see it if the site were published now. It also lists what to look at: a page that scrolls sideways, text that is cut off, runs out of its box or is on top of other text, and text that is hard to read. The IDs in it are those of read_page. Look at each size a change can affect. A person can only have so many screenshots in an hour.',
+        'Shows a saved page on a phone, a tablet and a laptop, with its published content, as visitors would see it if the site were published now. For each, it also lists what to look at: a page that scrolls sideways, text that is cut off, runs out of its box or is on top of other text, and text that is hard to read. The IDs in it are those of read_page. Ask for every size you need in one call, because calls are limited: a second one can take 20 seconds longer, and a person only has so many in an hour.',
       inputSchema: screenshotInput,
       annotations: readOnly,
     },
@@ -436,15 +441,22 @@ export function registerReadTools(
         return unknownProject;
       }
 
-      const { image, ...details } = await operations.pages.photograph({
+      const { screenshots, ...page } = await operations.pages.photograph({
         projectId,
         partId: appId,
         pageId,
         ...options,
       });
-      const { content } = answer(details);
 
-      return { content: [...content, picture(image)] };
+      return {
+        content: [
+          ...answer(page).content,
+          ...screenshots.flatMap(({ image, ...details }) => [
+            ...answer(details).content,
+            picture(image),
+          ]),
+        ],
+      };
     },
   );
 

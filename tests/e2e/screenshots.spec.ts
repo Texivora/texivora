@@ -1,19 +1,18 @@
 import { expect, type Page, test } from '@playwright/test';
-import { screenshotPage } from '../../packages/backend/src/screenshots/page';
-import {
-  describeProblems,
-  readReport,
-} from '../../packages/backend/src/screenshots/report';
-import { reportId } from '../../packages/backend/src/screenshots/script';
+import { photograph } from '../../packages/backend/src/screenshots/photograph';
+import { describeProblems } from '../../packages/backend/src/screenshots/report';
 import {
   type PageDocument,
   pageDocument,
   pageFrames,
   starterTheme,
 } from '../../packages/kernel/src/index';
+import { renderPageAlone } from '../../packages/page-renderer/src/index';
 
 const photo = '10000000-0000-4000-8000-000000000001';
-const screens = [pageFrames.phone, pageFrames.tablet, pageFrames.laptop];
+const phone = { ...pageFrames.phone, mobile: true };
+const tablet = { ...pageFrames.tablet, mobile: true };
+const laptop = { ...pageFrames.laptop, mobile: false };
 const none = { top: 0, right: 0, bottom: 0, left: 0 };
 const around = (value: number) => ({
   top: value,
@@ -100,55 +99,58 @@ function documentOf(nodes: object[], gap = 0) {
   });
 }
 
-/** Opens a page as the hosted browser does, and reads what it reports. */
-async function open(
+/** Takes pictures of a page as the hosted browser does, with their sizes. */
+async function take(
   page: Page,
   document: PageDocument,
-  screen: { width: number; height: number },
+  screens: Parameters<typeof photograph>[2]['screens'],
   from = 0,
 ) {
-  await page.setViewportSize(screen);
-  await page.setContent(
-    screenshotPage({
-      name: 'Acme',
-      description: '',
-      theme: { ...starterTheme(), colorScheme: 'light' },
-      base: 'expanded',
-      page: { id: 'home', name: 'Home', slug: '', document },
+  await page.context().setOffline(true);
+  const taken = await photograph(
+    page,
+    await page.context().newCDPSession(page),
+    {
+      html: renderPageAlone({
+        name: 'Acme',
+        description: '',
+        theme: { ...starterTheme(), colorScheme: 'light' },
+        base: 'expanded',
+        page: { id: 'home', name: 'Home', slug: '', document },
+        images: new Map([[photo, `#${photo}`]]),
+      }),
       images: [
         {
           id: photo,
-          file: {
-            type: 'image/svg+xml',
-            data: btoa(
-              '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="30"/>',
-            ),
-          },
+          type: 'image/svg+xml',
+          data: btoa(
+            '<svg xmlns="http://www.w3.org/2000/svg" width="60" height="30"/>',
+          ),
         },
       ],
+      screens,
       from,
-    }),
+    },
   );
-  await page.locator(`#${reportId}`).waitFor({ state: 'attached' });
-  const report = readReport(await page.content());
+  const sizes = await page.evaluate(
+    (pictures) =>
+      Promise.all(
+        pictures.map(async (data) => {
+          const image = new Image();
+          image.src = `data:image/webp;base64,${data}`;
+          await image.decode();
 
-  if (!report) {
-    throw new Error('The page did not report.');
-  }
+          return { width: image.naturalWidth, height: image.naturalHeight };
+        }),
+      ),
+    taken.map(({ data }) => data),
+  );
 
-  return {
+  return taken.map(({ report }, index) => ({
     ...report,
+    picture: sizes[index],
     warnings: describeProblems(report, document, document),
-  };
-}
-
-/** The size of a picture of the whole page, as the hosted browser takes it. */
-function shownSize(page: Page) {
-  return page.evaluate(() => {
-    const { scrollWidth, scrollHeight } = document.documentElement;
-
-    return { width: scrollWidth, height: scrollHeight };
-  });
+  }));
 }
 
 test('a screenshot finds nothing wrong with a sound page', async ({ page }) => {
@@ -230,13 +232,14 @@ test('a screenshot finds nothing wrong with a sound page', async ({ page }) => {
     }),
   ]);
 
-  for (const screen of screens) {
-    expect(await open(page, document, screen)).toMatchObject({
-      width: screen.width,
-      fullWidth: screen.width,
+  expect(await take(page, document, [phone, tablet, laptop])).toMatchObject(
+    [phone, tablet, laptop].map(({ width }) => ({
+      width,
+      fullWidth: width,
+      picture: { width },
       warnings: [],
-    });
-  }
+    })),
+  );
 });
 
 test('a screenshot says what is wrong with a page, and where', async ({
@@ -271,12 +274,19 @@ test('a screenshot says what is wrong with a page, and where', async ({
     ],
     200,
   );
-  const { warnings, height } = await open(page, document, pageFrames.laptop);
+  const [first, small, again] = await take(page, document, [
+    laptop,
+    phone,
+    laptop,
+  ]);
   // All of it is shown, on a picture that is as wide as the screen.
-  expect(height).toBeLessThan(1600);
-  expect(await shownSize(page)).toEqual({ width: 1280, height });
+  expect(first!.height).toBeLessThan(1600);
+  expect(first!.picture).toEqual({ width: 1280, height: first!.height });
+  // What was seen on one screen does not change another.
+  expect([small]).toEqual(await take(page, document, [phone]));
+  expect(again).toEqual(first);
 
-  expect(warnings).toEqual([
+  expect(first!.warnings).toEqual([
     'The page is 2000 pixels wide on a screen of 1280, so it scrolls sideways. What sticks out: “Banner” (banner).',
     expect.stringMatching(/^Text is cut off: [^;]* \(hidden-part\)\.$/),
     expect.stringMatching(
@@ -295,23 +305,27 @@ test('a screenshot has the part of the page that was asked for', async ({
     text('middle', 'root', 'Halfway'),
     image('bottom', 'root', 1800),
   ]);
-  const screen = pageFrames.phone;
-  const middle = page.getByText('Halfway');
+  const [first] = await take(page, document, [phone]);
+  expect(first).toMatchObject({
+    from: 0,
+    to: 1600,
+    picture: { width: 393, height: 1600 },
+  });
 
-  const first = await open(page, document, screen);
-  expect(first).toMatchObject({ from: 0, to: 1600 });
-  expect(await shownSize(page)).toEqual({ width: 393, height: 1600 });
-
-  const second = await open(page, document, screen, first.to);
-  expect(second).toMatchObject({ from: 1600, to: 3200, height: first.height });
-  expect(await shownSize(page)).toEqual({ width: 393, height: 1600 });
-  expect((await middle.boundingBox())?.y).toBe(200);
+  const [second] = await take(page, document, [phone], first!.to);
+  expect(second).toMatchObject({
+    from: 1600,
+    to: 3200,
+    height: first!.height,
+    picture: { width: 393, height: 1600 },
+  });
+  expect((await page.getByText('Halfway').boundingBox())?.y).toBe(200);
 
   // The last part is never less than a screen, so it says where it starts.
-  const last = await open(page, document, screen, 100_000);
+  const [last] = await take(page, document, [phone], 100_000);
   expect(last).toMatchObject({
-    from: first.height - screen.height,
-    to: first.height,
+    from: first!.height - phone.height,
+    to: first!.height,
   });
 
   // The images are inside the page, as it can load nothing.

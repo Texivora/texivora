@@ -67,7 +67,7 @@ Pages do not read collections themselves. A variable does, for the whole project
 
 ## Looking at a page
 
-take_screenshot shows a saved page on a phone, a tablet or a laptop, as visitors would see it if the site were published now. Pages adapt to the screen, so look at each size that matters: what is right on a laptop can be cut off on a phone. Its warnings are what can be measured, such as text that runs out of its box. Whether a page looks good is for you to see in the picture.
+take_screenshot shows a saved page on a phone, a tablet and a laptop, as visitors would see it if the site were published now. Pages adapt to the screen, so look at all three: what is right on a laptop can be cut off on a phone. Its warnings are what can be measured, such as text that runs out of its box. Whether a page looks good is for you to see in the picture.
 
 ## Reading an outline
 

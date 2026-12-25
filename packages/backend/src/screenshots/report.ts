@@ -1,7 +1,6 @@
 import type { PageDocument, PageNode } from '@texivora/kernel';
 import { z } from 'zod';
 import { quoted } from '../agents/outline';
-import { reportId } from './script';
 
 const place = z.int().min(0);
 const problem = z.discriminatedUnion('kind', [
@@ -35,25 +34,6 @@ export type ScreenshotReport = z.infer<typeof screenshotReport>;
 const namedElements = 8;
 /** How much of an element's words a warning shows. */
 const shownWords = 40;
-
-const reportStart = `<script type="application/json" id="${reportId}">`;
-
-/** The report in a page's markup, which is its last one. */
-export function readReport(html: string): ScreenshotReport | undefined {
-  const start = html.lastIndexOf(reportStart);
-
-  if (start < 0) {
-    return undefined;
-  }
-
-  const text = html.slice(
-    start + reportStart.length,
-    html.indexOf('</script>', start),
-  );
-  const report = screenshotReport.safeParse(JSON.parse(text));
-
-  return report.success ? report.data : undefined;
-}
 
 /**
  * The saved element a drawn one comes from. What copies and lists draw has the

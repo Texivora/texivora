@@ -74,13 +74,11 @@ it('renders a page that needs nothing from anywhere else', () => {
     theme: starterTheme(),
     page: { id: 'home', name: 'Home', slug: '', document },
     images: new Map([['10000000-0000-4000-8000-000000000001', '#photo']]),
-    end: '<script>report()</script>',
   });
 
   expect(html).not.toContain('<link');
   expect(html).toContain('--tx-color-tok_color_primary:');
   expect(html).toContain('src="#photo"');
-  expect(html).toContain('<script>report()</script></body>');
 });
 
 it('serves an app’s own Not found page, or the default when it is missing', () => {
