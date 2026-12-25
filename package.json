@@ -17,6 +17,7 @@
     "test:integration": "node scripts/test-integration.mjs",
     "ci:policy": "node scripts/ci.mjs policy",
     "ci:check": "node scripts/ci.mjs check",
+    "ci:integration": "node scripts/ci.mjs integration",
     "ci:browser": "node scripts/ci.mjs browser",
     "ci:config": "node scripts/ci.mjs config",
     "test:e2e": "node scripts/browser.mjs",

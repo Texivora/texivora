@@ -11,6 +11,15 @@ People can use Texivora by asking for it, from their own agent over MCP and late
 - **Agent work has a draft of its own,** which can span the theme, pages, components and data. Saving into the real pages was rejected: it can auto publish the site and conflicts with anyone editing.
 - **Fine-tuning waits** for test tasks that show whether better tools and instructions are enough.
 
+## 2026-12-24 — CI runs its checks side by side
+
+A full run took 15 to 17 minutes: about 5 minutes of checks, then about 9 of browser tests on one machine. The target is now under five minutes. Choosing the checks is a job of its own that installs nothing, and package checks, integration tests and browser tests start together after it. Browser specs are split between up to six machines by how long each takes, so a small change still uses one. This replaces the single browser job, and reverses the choice of one machine over several.
+
+- **It uses more minutes for less waiting.** Each machine repeats about a minute of setup, so a full browser run costs roughly 16 Blacksmith minutes instead of 10, from the free 3,000 a month. Browser tests also no longer wait for formatting and types, so a run that fails those has already started them.
+- **Each browser machine builds the apps itself.** A build takes about 15 seconds; waiting for another job to share one takes longer.
+- **Integration tests run two files at a time.** Vitest leaves one core free, so on a two-core machine it ran them one by one.
+- **AI release notes have a time limit.** One request takes at most a minute, and after two minutes the versions left say "Fixes and improvements". A model that did not answer once held up a release, and the runs behind it, for 18 minutes.
+
 ## 2026-12-24 — Publishing is a popover, and a site has its own pages
 
 The Publish dialog held three jobs: publishing, which happens often, connecting domains, which happens once, and going back to an older release. Publish now opens a small popover with only the first: where the site is, whether it is up to date, publishing it and auto publish. It links to **Domains** and **Releases**, two pages beside each other. Unpublish is on Releases, asks first, and makes an older release live there too.

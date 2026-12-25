@@ -16,6 +16,7 @@ type Summarize = (version: ChangelogVersion) => Promise<string[] | undefined>;
 
 export const fallbackChange = 'Fixes and improvements';
 const defaultModel = 'openrouter/free';
+const requestTimeout = 60_000;
 const modelOutput = z.object({ changes: releaseNote.shape.changes });
 const completion = z.object({
   choices: z
@@ -103,6 +104,7 @@ export function openRouterSummary({
         'https://openrouter.ai/api/v1/chat/completions',
         {
           method: 'POST',
+          signal: AbortSignal.timeout(requestTimeout),
           headers: {
             authorization: `Bearer ${apiKey}`,
             'content-type': 'application/json',
@@ -190,6 +192,20 @@ export function retrySummary(summarize: Summarize, wait = 30_000): Summarize {
   };
 }
 
+/**
+ * Stops asking after a while, so a model that is down or slow cannot hold up
+ * the release and the CI runs behind it. The newest versions are asked first.
+ */
+export function limitSummaries(
+  summarize: Summarize,
+  budget = 120_000,
+): Summarize {
+  const deadline = Date.now() + budget;
+
+  return async (version) =>
+    Date.now() < deadline ? summarize(version) : undefined;
+}
+
 async function main() {
   const root = new URL('../', import.meta.url);
   const notesFile = fileURLToPath(new URL('release-notes.json', root));
@@ -201,7 +217,7 @@ async function main() {
   const next = await updateReleaseNotes({
     changelog: readFileSync(new URL('CHANGELOG.md', root), 'utf8'),
     notes: releaseNotes.parse(JSON.parse(readFileSync(notesFile, 'utf8'))),
-    summarize: apiKey ? retrySummary(summarize) : summarize,
+    summarize: apiKey ? limitSummaries(retrySummary(summarize)) : summarize,
     // A GitHub Actions annotation, shown on the release run.
     warn: (message) => console.log(`::warning::${message}`),
   });

@@ -1,13 +1,23 @@
 import { isDeepStrictEqual } from 'node:util';
-import ts from 'typescript';
+
+/**
+ * JSON with comments and trailing commas. No package reads it, because the job
+ * that chooses CI's checks runs before any is installed.
+ */
+export function parseJsonc(text) {
+  const keepStrings = (_match, string) => string ?? '';
+
+  return JSON.parse(
+    text
+      .replace(/("(?:\\.|[^"\\])*")|\/\/[^\n]*|\/\*[\s\S]*?\*\//g, keepStrings)
+      .replace(/("(?:\\.|[^"\\])*")|,(?=\s*[}\]])/g, keepStrings),
+  );
+}
 
 function withoutProduction(text) {
-  const { config, error } = ts.parseConfigFileTextToJson(
-    'wrangler.jsonc',
-    text,
-  );
+  const config = parseJsonc(text);
 
-  if (error || !config?.env?.production) {
+  if (!config?.env?.production) {
     throw new Error('Not a Worker config with a production environment.');
   }
 

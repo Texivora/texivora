@@ -71,12 +71,21 @@ function readStagedFiles() {
     .filter(Boolean);
 }
 
+const integrationScripts = ['test:integration'];
+const packageScripts = ['typecheck', 'test', 'build'];
+
 /**
  * Package checks. With `changed`, unit and integration tests run only when
  * they import a changed file: 'staged' compares with the index, as the commit
  * hook does, and a commit compares with where the branch left it, as CI does.
+ * CI runs `scripts` in two parts, on a machine each.
  */
-export function checkCommands(names, projects, changed) {
+export function checkCommands(
+  names,
+  projects,
+  changed,
+  scripts = ['typecheck', 'test', 'test:integration', 'build'],
+) {
   if (
     !Array.isArray(names) ||
     names.some((name) => !projects.some((project) => project.name === name))
@@ -86,7 +95,7 @@ export function checkCommands(names, projects, changed) {
 
   const commands = [];
 
-  for (const script of ['typecheck', 'test', 'test:integration', 'build']) {
+  for (const script of scripts) {
     const selected = projects.filter(
       (project) =>
         names.includes(project.name) &&
@@ -196,14 +205,17 @@ async function main() {
   }
 
   const mode = process.argv[2];
+  const packageCommands = (scripts) =>
+    checkCommands(
+      JSON.parse(process.env.PACKAGES ?? '[]'),
+      readProjects(),
+      process.env.CHANGED_SINCE || undefined,
+      scripts,
+    );
   const modes = {
     policy: () => policyCommands,
-    check: () =>
-      checkCommands(
-        JSON.parse(process.env.PACKAGES ?? '[]'),
-        readProjects(),
-        process.env.CHANGED_SINCE || undefined,
-      ),
+    check: () => packageCommands(packageScripts),
+    integration: () => packageCommands(integrationScripts),
     browser: () => [
       browserCommand(
         JSON.parse(process.env.APPS ?? '[]'),

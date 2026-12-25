@@ -12,7 +12,7 @@
     "build": "tsc",
     "typecheck": "tsc",
     "test": "vp test run --config vitest.config.ts",
-    "test:integration": "vp test run --config vitest.integration.config.ts"
+    "test:integration": "vp test run --config vitest.integration.config.ts --maxWorkers 2"
   },
   "dependencies": {
     "@jfdevelops/create-error": "0.2.1",
