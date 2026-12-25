@@ -1167,6 +1167,58 @@ it('proposes nothing without the permission for it', async () => {
   ).toEqual([]);
 });
 
+it('reads the design of a website, and records which agent asked', async () => {
+  const person = await signUp();
+  const { id: projectId } = await project(person.id, 'Mine');
+  const tokens = await connect(person.cookie);
+  // Many sites name far more colors than their pages use.
+  const names = Array.from(
+    { length: 50 },
+    (_, index) => `--color-${index}: #0000${index + 10};`,
+  ).join(' ');
+  const network = vi
+    .spyOn(globalThis, 'fetch')
+    .mockImplementation(async (address) =>
+      String(address).includes('dns-query')
+        ? Response.json({ Answer: [{ type: 1, data: '93.184.215.14' }] })
+        : new Response(
+            `<style>:root { ${names} } body { background: #fffaf0 }</style><p>Hi</p>`,
+            { headers: { 'content-type': 'text/html' } },
+          ),
+    );
+
+  try {
+    const read = (address: string) =>
+      useTool(tokens, 'read_website', { projectId, address });
+
+    const { value } = await read('acme.com');
+    expect(value).toMatchObject({ site: 'acme.com', hasDark: false });
+    // What the page is drawn with comes first, without a dark color it lacks.
+    expect(value.colors[0]).toEqual({
+      name: 'Page background',
+      role: 'background',
+      light: '#fffaf0',
+    });
+    expect(value.colors).toHaveLength(20);
+    // Only public addresses, as in Studio.
+    expect((await read('localhost')).error).toContain('address');
+  } finally {
+    network.mockRestore();
+  }
+
+  expect(
+    await db
+      .select({ actorId: auditEvents.actorId, agentId: auditEvents.agentId })
+      .from(auditEvents)
+      .where(
+        and(
+          eq(auditEvents.applicationId, projectId),
+          eq(auditEvents.operation, 'project_theme.website_read'),
+        ),
+      ),
+  ).toEqual([{ actorId: person.id, agentId: claudeCode }]);
+});
+
 it('forgets proposals that are old, or too many', async () => {
   const person = await signUp();
   const { id: projectId } = await project(person.id, 'Mine');
@@ -1230,11 +1282,9 @@ it('says what to tell an agent, and when its theme is there', async () => {
   const { drafts: other } = operationsOf(colleague.cookie);
   const ask = await own.askForTheme({ projectId });
   expect(ask.latest).toBeNull();
-  expect(ask.prompt).toContain(projectId);
-  expect(ask.prompt).toContain(`${origin}/mcp`);
+  expect(ask.address).toBe(`${origin}/mcp`);
+  expect(ask.connect).toContain(ask.address);
   expect(ask.setups.map(({ name }) => name)).toEqual(['Claude Code', 'Codex']);
-  // Someone else may have chosen the name, and an agent follows what it reads.
-  expect(ask.prompt).not.toContain('Mine');
 
   const tokens = await connect(person.cookie);
   const propose = async (color: string) =>

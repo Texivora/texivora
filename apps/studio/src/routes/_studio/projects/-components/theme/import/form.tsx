@@ -14,6 +14,12 @@ const createThemeImport = defineMultiStepForm({
           label: 'Website address',
           placeholder: 'acme.com',
         },
+        /** What someone asks their agent for, in their own words. */
+        wish: {
+          defaultValue: '',
+          label: 'What should it look like?',
+          placeholder: 'Like acme.com, but warmer and with rounder corners',
+        },
         /** What was read, in words: the file, or a site's address. */
         readFrom: { defaultValue: '' },
       },

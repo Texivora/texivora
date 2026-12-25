@@ -271,9 +271,13 @@ test('someone reviews the themes their agent proposes, and saves one', async ({
   await primaryDark.fill('#5eead4');
   await page.getByRole('button', { name: 'Import', exact: true }).click();
   await dialog.getByRole('button', { name: 'Get the prompt' }).click();
-  await expect(dialog.getByText(`ID is ${projectId}`)).toContainText(
-    `${studioOrigin}/mcp`,
-  );
+  const prompt = dialog.getByText('my Texivora project “Agent project”');
+  await expect(prompt).toContainText(`${studioOrigin}/mcp`);
+  await expect(prompt).toContainText('Ask me before you start');
+  await dialog
+    .getByLabel('What should it look like?')
+    .fill('Like acme.com, but warmer');
+  await expect(prompt).toContainText('What I want: Like acme.com, but warmer');
 
   const proposePrimary = async (light: string) => {
     const current = await toolAnswer(request, token, 'read_theme', {

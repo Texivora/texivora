@@ -1,5 +1,13 @@
 # Decision register
 
+## 2026-12-24 — People say what they want from their agent
+
+The prompt for an agent asked it to match the code in the folder it runs in, and nothing else. The dialog now asks what the theme should look like, and puts the answer in the prompt.
+
+- **One field instead of a choice of sources.** Someone can describe a look, name a website, point to their code, or mix them, as they would in a chat. Left empty, the prompt has the agent ask.
+- **Agents read a website through Texivora,** with the `read_website` tool. Agents that opened a site themselves got its text without its styles, and filled in the colors from what they remembered. The tool uses the reader of the website import, with the same limits. It answers with what the page is drawn with and the first values its stylesheets name, because some name hundreds.
+- **The prompt names the project instead of giving its ID,** as a person would, and the agent finds it with `list_projects`. The name is only there for the workspace's owner, who chose it: an agent takes the prompt as the person's own words, and nobody else's belong in it. For someone who was invited, the prompt says that it is one of their projects, and the agent asks when there are several.
+
 ## 2026-12-24 — Agents read outlines, and one part in full
 
 An agent gets a page or a component as a line for each element, and asks for one element when it needs all of it. A tool also gives it a guide to how Texivora works.
@@ -14,7 +22,6 @@ An agent gets a page or a component as a line for each element, and asks for one
 Choosing **For your agent** in the theme import shows a prompt to paste into Claude Code or Codex. The dialog then waits, and opens the theme at the review step once the agent proposes it.
 
 - **One prompt does everything,** also for someone who never connected an agent: it says how to connect, so it does not matter which agent they use or what it already has. The commands are there too, for people who would rather run them.
-- **The prompt has the project's ID, not its name.** Other members can change the name, and an agent that can run commands takes a pasted prompt as the person's own words.
 - **The dialog asks Studio for the newest proposal** every three seconds, only while it waits and its tab is visible. A lasting connection would be more to keep working, for something people do once in a while.
 
 ## 2026-12-24 — An agent proposes a theme, and a person saves it
