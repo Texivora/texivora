@@ -11,29 +11,17 @@ import {
 import {
   AccessDeniedError,
   AutosavesPendingError,
-  expandCopies,
-  homePageId,
-  IconMissingError,
   ImageMissingError,
-  InvalidPageLinkError,
-  iconKey,
-  itemPageAddress,
-  missingTokens,
-  nodeActions,
-  type PageDocument,
   PlatformError,
   PublishConflictError,
   pageAssetIds,
   pageDocument,
   pageDocumentVersion,
-  pageIcons,
-  pageRoleOf,
   releaseKey,
   SiteSlugTakenError,
   siteSlug,
   slugFromName,
   ThemeConflictError,
-  ThemeTokenMissingError,
   variablesDocumentVersion,
 } from '@texivora/kernel';
 import {
@@ -48,10 +36,9 @@ import { StorageError } from '../errors';
 import { Actor } from './actor';
 import { Applications } from './applications';
 import { autosavesPending } from './autosaves';
-import { Components } from './components';
 import { Database } from './database';
+import { DrawnSites } from './drawn-sites';
 import { Execution } from './execution';
-import { Icons } from './icons';
 import { parseInput } from './input';
 import { hasProjectPermission } from './ownership';
 import { SiteData, variableHashes } from './site-data';
@@ -70,47 +57,6 @@ import { Storage } from './storage';
 import { Themes } from './themes';
 import { Variables } from './variables';
 
-// Gives each page without a pinned slug a unique one derived from its name.
-function assignSlugs<
-  Page extends {
-    id: string;
-    name: string;
-    slug: string | null;
-    /** For a page made for each item, what its address is made from. */
-    itemsName: string | undefined;
-  },
->(pages: Page[], homeId: string) {
-  const used = new Set(pages.flatMap((page) => (page.slug ? [page.slug] : [])));
-
-  return pages.map((page) => {
-    // Home is served at `/`. A page that takes over as Home after the first
-    // one was deleted gives up the path it had, in the same release.
-    if (page.id === homeId) {
-      return { ...page, assigned: '', isNew: false, unpin: !!page.slug };
-    }
-
-    if (page.slug) {
-      return { ...page, assigned: page.slug, isNew: false, unpin: false };
-    }
-
-    const base = slugFromName(page.itemsName ?? page.name);
-
-    function address(slug: string) {
-      return page.itemsName === undefined ? slug : itemPageAddress(slug);
-    }
-
-    let candidate = address(base);
-
-    for (let suffix = 2; used.has(candidate); suffix += 1) {
-      candidate = address(`${base.slice(0, 60).replace(/-+$/, '')}-${suffix}`);
-    }
-
-    used.add(candidate);
-
-    return { ...page, assigned: candidate, isNew: true, unpin: false };
-  });
-}
-
 /** How many releases are read to tell which use a field. */
 const maximumCheckedReleases = 100;
 
@@ -121,8 +67,7 @@ const makeSites = Effect.gen(function* () {
   const storage = yield* SiteStorage;
   const images = yield* Storage;
   const themes = yield* Themes;
-  const iconsService = yield* Icons;
-  const componentsService = yield* Components;
+  const drawnSites = yield* DrawnSites;
   const siteData = yield* SiteData;
   const sitePages = yield* SitePages;
   const variablesService = yield* Variables;
@@ -290,106 +235,25 @@ const makeSites = Effect.gen(function* () {
         )
         .orderBy(asc(projectPages.createdAt), asc(projectPages.id)),
     );
-    const homeId = homePageId(
-      rows.filter((row) => !pageRoleOf(row.slug)),
-      target.partId,
-    );
-
-    if (!homeId) {
-      return yield* Effect.fail(new AccessDeniedError(undefined));
-    }
-
-    const parsed = yield* Effect.forEach(rows, (row) =>
-      parseInput(pageDocument, JSON.parse(row.document)),
-    );
-    // Home is served at the site's own address, so it is one page.
-    const savedDocuments = parsed.map((document, index): PageDocument => {
-      const { itemsOf: _, ...single } = document;
-
-      return rows[index]!.id === homeId ? single : document;
-    });
-    const itemCollections = savedDocuments.some(({ itemsOf }) => itemsOf)
-      ? (yield* variablesService.backendCollections(projectId)).collections
-      : [];
-    const pages = assignSlugs(
-      rows.map((row, index) => {
-        const { itemsOf } = savedDocuments[index]!;
-
-        return {
-          ...row,
-          itemsName:
-            itemsOf &&
-            (itemCollections.find(({ id }) => id === itemsOf)?.slug ??
-              row.name),
-        };
-      }),
-      homeId,
-    );
-    // Copies publish as their components' main designs, as saved now.
-    const saved = yield* componentsService.currentComponents(projectId);
-    const documents = savedDocuments.map((document) =>
-      expandCopies(document, saved.components.components),
-    );
-    const ids = new Set(pages.map((page) => page.id));
-    const deadLink = documents.some((document) =>
-      document.nodes
-        .flatMap(nodeActions)
-        .some(
-          (action) => action.type === 'navigate' && !ids.has(action.pageId),
-        ),
-    );
-
-    if (deadLink) {
-      return yield* Effect.fail(new InvalidPageLinkError(undefined));
-    }
-
-    // The saved theme, never a draft. Deleting a used token is refused, so a
-    // missing one comes from a page saved while the theme changed.
-    const theme = yield* themes.currentTheme(projectId);
-
-    const unresolved = pages.filter(
-      (_, index) => missingTokens(documents[index]!, theme.theme).length > 0,
-    );
-
-    if (unresolved.length > 0) {
-      return yield* Effect.fail(
-        new ThemeTokenMissingError({
-          pages: unresolved.map((page) => page.name),
-        }),
-      );
-    }
-
-    const { icons, licenses } = yield* iconsService.drawings(
-      projectId,
-      documents.flatMap(pageIcons),
-    );
-    const iconless = pages.filter((_, index) =>
-      pageIcons(documents[index]!).some((icon) => !icons.has(iconKey(icon))),
-    );
-
-    if (iconless.length > 0) {
-      return yield* Effect.fail(
-        new IconMissingError({ pages: iconless.map((page) => page.name) }),
-      );
-    }
-
-    // What the pages show from the project's published live items now.
-    const dataPages = pages.map((page, index) => ({
-      id: page.id,
-      name: page.name,
-      document: documents[index]!,
-    }));
-    const siteVariables = yield* siteData.pagesVariables(
-      projectId,
-      target.partId,
+    const {
+      site,
+      drawn,
+      pages,
+      documents,
       dataPages,
-    );
-    const content = yield* siteData.readData(
-      projectId,
       siteVariables,
-      dataPages,
+      content,
+      components,
+      themeRevision,
+    } = yield* drawnSites.drawSite(
+      project,
+      target.partId,
+      yield* Effect.forEach(rows, (row) =>
+        parseInput(pageDocument, JSON.parse(row.document)).pipe(
+          Effect.map((document) => ({ ...row, document })),
+        ),
+      ),
     );
-    const drawn = yield* siteData.drawPages(dataPages, siteVariables, content);
 
     // The library images the pages show. A page can still show one deleted
     // while it was open, and publishing names it instead of dropping it.
@@ -433,23 +297,6 @@ const makeSites = Effect.gen(function* () {
       );
     }
 
-    const site = {
-      name: project.name,
-      description: project.description,
-      pages: pages.map((page, index) => ({
-        id: page.id,
-        name: page.name,
-        slug: page.assigned,
-        document: savedDocuments[index]!,
-        title: page.title,
-        description: page.description,
-      })),
-      theme: theme.theme,
-      ...(icons.size > 0 && {
-        icons: Object.fromEntries(icons),
-        iconLicenses: licenses,
-      }),
-    };
     const siteImages = shown.filter((asset) => published.has(asset.id));
     const files = siteFiles(site, drawn, siteImages);
     const collections = liveCollections(
@@ -470,7 +317,7 @@ const makeSites = Effect.gen(function* () {
             version: 1,
             ...site,
             backendId: siteVariables.backendId,
-            components: saved.components,
+            components: components.components,
             variables: {
               version: variablesDocumentVersion,
               variables: siteVariables.variables,
@@ -527,15 +374,15 @@ const makeSites = Effect.gen(function* () {
     }
 
     const contents = JSON.stringify(
-      pages.map((page) => ({
+      pages.map((page, index) => ({
         pageId: page.id,
-        revision: page.revision,
+        revision: rows[index]!.revision,
         slug: page.assigned,
       })),
     );
     // An autosave while this was uploading may have replaced a revision
     // this was built from.
-    const revisionsExist = sql`(NOT EXISTS (SELECT 1 FROM json_each(${contents}) page WHERE NOT EXISTS (SELECT 1 FROM page_revisions WHERE page_id = json_extract(page.value, '$.pageId') AND revision = json_extract(page.value, '$.revision'))) AND (${saved.revision} = 0 OR EXISTS (SELECT 1 FROM component_revisions WHERE application_id = ${projectId} AND revision = ${saved.revision})))`;
+    const revisionsExist = sql`(NOT EXISTS (SELECT 1 FROM json_each(${contents}) page WHERE NOT EXISTS (SELECT 1 FROM page_revisions WHERE page_id = json_extract(page.value, '$.pageId') AND revision = json_extract(page.value, '$.revision'))) AND (${components.revision} = 0 OR EXISTS (SELECT 1 FROM component_revisions WHERE application_id = ${projectId} AND revision = ${components.revision})))`;
     const pinned = pages.filter((page) => page.isNew);
     const unpinned = pages.filter((page) => page.unpin);
     const [, release] = yield* database
@@ -549,7 +396,7 @@ const makeSites = Effect.gen(function* () {
         }${
           // A theme saved while this was uploading would otherwise be
           // replaced by the older one this rendered.
-          sql` AND EXISTS (SELECT 1 FROM project_themes WHERE application_id = ${projectId} AND revision = ${theme.revision})`
+          sql` AND EXISTS (SELECT 1 FROM project_themes WHERE application_id = ${projectId} AND revision = ${themeRevision})`
         } AND ${revisionsExist}`,
         [
           db
@@ -563,8 +410,8 @@ const makeSites = Effect.gen(function* () {
               rendererVersion,
               documentVersion: pageDocumentVersion,
               pages: contents,
-              themeRevision: theme.revision,
-              componentRevision: saved.revision,
+              themeRevision,
+              componentRevision: components.revision,
               collections: source && JSON.stringify(collections),
               variables:
                 siteVariables.variables.length > 0
@@ -632,7 +479,7 @@ const makeSites = Effect.gen(function* () {
 
               const now = yield* themes.currentTheme(projectId);
 
-              if (now.revision !== theme.revision) {
+              if (now.revision !== themeRevision) {
                 return yield* Effect.fail(new ThemeConflictError(undefined));
               }
 

@@ -5,6 +5,7 @@ import { Mailer } from '../email/mailer';
 import { Feedback } from '../feedback/feedback';
 import { type BrowserBinding, PageBrowser } from '../screenshots/browser';
 import { Agents } from '../services/agents';
+import { AppDrafts } from '../services/app-drafts';
 import { Applications } from '../services/applications';
 import { Assets } from '../services/assets';
 import { Collections } from '../services/collections';
@@ -13,6 +14,7 @@ import { Database } from '../services/database';
 import { DomainUpkeep } from '../services/domain-upkeep';
 import { Domains } from '../services/domains';
 import { Drafts } from '../services/drafts';
+import { DrawnSites } from '../services/drawn-sites';
 import { Execution } from '../services/execution';
 import { Hostnames } from '../services/hostnames';
 import { Icons } from '../services/icons';
@@ -72,7 +74,7 @@ export function createServices(
     Feedback.layer,
     Notes.layer,
     Projects.layer,
-    Pages.layer,
+    AppDrafts.layer,
     Sites.layer,
     Domains.layer,
     DomainUpkeep.layer,
@@ -82,6 +84,9 @@ export function createServices(
     Plugins.layer,
   ).pipe(
     Layer.provideMerge(Hostnames.layer),
+    // Drafts of apps are checked and drawn as saved ones are.
+    Layer.provideMerge(Pages.layer),
+    Layer.provideMerge(DrawnSites.layer),
     // Publishing and item changes render sites with their live data.
     Layer.provideMerge(Icons.layer),
     Layer.provideMerge(SiteData.layer),

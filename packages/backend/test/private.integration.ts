@@ -51,6 +51,40 @@ const memberCalls = {
     get: () => operations.appearance.get(),
     save: () => operations.appearance.save({ iconShape: 'square' }),
   },
+  appDrafts: {
+    list: () => operations.appDrafts.list({ projectId: id }),
+    start: () => operations.appDrafts.start({ projectId: id, name: 'App' }),
+    addPage: () =>
+      operations.appDrafts.addPage({
+        projectId: id,
+        draftId: id,
+        name: 'About',
+      }),
+    changePage: () =>
+      operations.appDrafts.changePage({
+        projectId: id,
+        draftId: id,
+        pageId: id,
+      }),
+    removePage: () =>
+      operations.appDrafts.removePage({
+        projectId: id,
+        draftId: id,
+        pageId: id,
+      }),
+    readPage: () =>
+      operations.appDrafts.readPage({ projectId: id, draftId: id, pageId: id }),
+    photographPage: () =>
+      operations.appDrafts.photographPage({
+        projectId: id,
+        draftId: id,
+        pageId: id,
+      }),
+    preview: () => operations.appDrafts.preview({ projectId: id, draftId: id }),
+    accept: () =>
+      operations.appDrafts.accept({ projectId: id, draftId: id, version: '' }),
+    discard: () => operations.appDrafts.discard({ projectId: id, draftId: id }),
+  },
   drafts: {
     checkTheme: () =>
       operations.drafts.checkTheme({ projectId: id, theme: starterTheme() }),

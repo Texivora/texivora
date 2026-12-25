@@ -11,6 +11,7 @@ import {
   pageNode,
   pagePosition,
   shapeOperation,
+  withoutPosition,
   withPageFrame,
 } from '@texivora/kernel';
 import type { Query } from '@texivora/queries';
@@ -43,12 +44,7 @@ import {
   Trash2,
 } from 'lucide-react';
 import type { ReactNode } from 'react';
-import {
-  displayNumber,
-  placeInFree,
-  snappedBox,
-  withoutPosition,
-} from '../../-utils/layers';
+import { displayNumber, placeInFree, snappedBox } from '../../-utils/layers';
 import { inputNumber } from '../../-utils/number-input';
 import { shapeLabels } from '../../-utils/shapes';
 import type { SavedElement } from '../../-utils/tokens';

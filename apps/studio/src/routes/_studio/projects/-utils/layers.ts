@@ -10,6 +10,7 @@ import {
   type PageNode,
   type PagePosition,
   placedGeometry,
+  withoutPosition,
 } from '@texivora/kernel';
 import type { QueryCollection } from '@texivora/queries';
 import { selectionRoots } from './selection';
@@ -31,14 +32,6 @@ export function snappedBox(box: LayerBox): LayerBox {
     width: snap(box.width),
     height: snap(box.height),
   };
-}
-
-/** A node without an absolute position, so it flows in a stack. */
-export function withoutPosition(node: PageNode): PageNode {
-  const flowing = { ...node };
-  delete flowing.position;
-
-  return flowing;
 }
 
 /** Whether a node lays its children out freely rather than as a stack. */

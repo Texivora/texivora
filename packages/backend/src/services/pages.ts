@@ -38,7 +38,7 @@ import { z } from 'zod';
 import { Actor } from './actor';
 import { Applications } from './applications';
 import { autosaveOf, pageReleased } from './autosaves';
-import { Components } from './components';
+import { type ChangedPage, Components } from './components';
 import { Database } from './database';
 import { Execution } from './execution';
 import { parseInput } from './input';
@@ -322,6 +322,96 @@ const makePages = Effect.gen(function* () {
     };
   });
 
+  /**
+   * Checks that pages of an app only show data and components they can reach.
+   * What a page already had stays, even if it could not be chosen now. The
+   * guard holds for as long as that is still so, and `expanded` are the pages
+   * with their copies drawn.
+   */
+  const checkContents = Effect.fnUntraced(function* (
+    projectId: string,
+    partId: string,
+    pages: readonly (ChangedPage & { id: string })[],
+  ) {
+    const { revision, variables } =
+      yield* variablesService.currentVariables(projectId);
+
+    for (const { id: pageId, document, previous } of pages) {
+      const page = { id: pageId, partId };
+      const previousLinks = new Map(
+        previous?.nodes.map((node) => [node.id, nodeVariables(node)]),
+      );
+      const variablesValid = document.nodes.every((node) =>
+        nodeVariables(node).every(
+          (id) =>
+            previousLinks.get(node.id)?.includes(id) ||
+            variables.variables.some(
+              (variable) =>
+                variable.id === id && variableReaches(variable, page),
+            ),
+        ),
+      );
+      const schemas = document.nodes.some((node) =>
+        node.states?.some((state) => state.kind === 'custom'),
+      )
+        ? yield* variablesService.conditionSchemas(projectId, variables, page)
+        : [];
+      const previousConditions = new Map(
+        previous?.nodes.map((node) => [
+          node.id,
+          new Set(
+            (node.states ?? []).flatMap((state) =>
+              state.kind === 'custom'
+                ? conditionReferences(state.condition).map((reference) =>
+                    JSON.stringify(reference),
+                  )
+                : [],
+            ),
+          ),
+        ]),
+      );
+      const conditionsValid = document.nodes.every((node) =>
+        (node.states ?? []).every(
+          (state) =>
+            state.kind !== 'custom' ||
+            conditionReferences(state.condition).every(
+              (reference) =>
+                previousConditions
+                  .get(node.id)
+                  ?.has(JSON.stringify(reference)) ||
+                schemas.some(
+                  (variable) =>
+                    variable.id === reference.variable &&
+                    variable.fields.some(
+                      (column) => column.id === reference.column,
+                    ),
+                ),
+            ),
+        ),
+      );
+
+      if (!variablesValid || !conditionsValid) {
+        return yield* Effect.fail(new InvalidPageLinkError(undefined));
+      }
+    }
+
+    // Copies use only components offered in this app.
+    const copies = yield* componentsService.checkCopies(
+      projectId,
+      partId,
+      pages,
+    );
+    const validVariables =
+      revision === 0
+        ? sql`NOT EXISTS (SELECT 1 FROM project_variables WHERE application_id = ${projectId})`
+        : sql`EXISTS (SELECT 1 FROM project_variables WHERE application_id = ${projectId} AND revision = ${revision})`;
+
+    return {
+      guard: sql`${validVariables} AND ${copies.guard}`,
+      expanded: copies.expanded,
+    };
+  });
+
   const savePage = Effect.fnUntraced(function* (
     projectId: string,
     partId: string,
@@ -344,82 +434,9 @@ const makePages = Effect.gen(function* () {
     const parsed = yield* parseInput(pageDocument, input.document);
     const { role } = current.document;
     const document = role ? rolePage(parsed, role) : ordinary(parsed);
-    const savedVariables = yield* variablesService.currentVariables(projectId);
-    const previousLinks = new Map(
-      current.document.nodes.map((node) => [node.id, nodeVariables(node)]),
-    );
-    const variablesValid = document.nodes.every((node) =>
-      nodeVariables(node).every(
-        (id) =>
-          previousLinks.get(node.id)?.includes(id) ||
-          savedVariables.variables.variables.some(
-            (variable) =>
-              variable.id === id &&
-              variableReaches(variable, { id: pageId, partId }),
-          ),
-      ),
-    );
-
-    if (!variablesValid) {
-      return yield* Effect.fail(new InvalidPageLinkError(undefined));
-    }
-
-    const schemas = document.nodes.some((node) =>
-      node.states?.some((state) => state.kind === 'custom'),
-    )
-      ? yield* variablesService.conditionSchemas(
-          projectId,
-          savedVariables.variables,
-          { id: pageId, partId },
-        )
-      : [];
-    const previousConditions = new Map(
-      current.document.nodes.map((node) => [
-        node.id,
-        new Set(
-          (node.states ?? []).flatMap((state) =>
-            state.kind === 'custom'
-              ? conditionReferences(state.condition).map((reference) =>
-                  JSON.stringify(reference),
-                )
-              : [],
-          ),
-        ),
-      ]),
-    );
-    const conditionsValid = document.nodes.every((node) =>
-      (node.states ?? []).every(
-        (state) =>
-          state.kind !== 'custom' ||
-          conditionReferences(state.condition).every(
-            (reference) =>
-              previousConditions.get(node.id)?.has(JSON.stringify(reference)) ||
-              schemas.some(
-                (variable) =>
-                  variable.id === reference.variable &&
-                  variable.fields.some(
-                    (column) => column.id === reference.column,
-                  ),
-              ),
-          ),
-      ),
-    );
-
-    if (!conditionsValid) {
-      return yield* Effect.fail(new InvalidPageLinkError(undefined));
-    }
-
-    // Copies use only components offered in this app.
-    const copies = yield* componentsService.checkCopies(
-      projectId,
-      partId,
-      document,
-      current.document,
-    );
-    const validVariables =
-      savedVariables.revision === 0
-        ? sql`NOT EXISTS (SELECT 1 FROM project_variables WHERE application_id = ${projectId})`
-        : sql`EXISTS (SELECT 1 FROM project_variables WHERE application_id = ${projectId} AND revision = ${savedVariables.revision})`;
+    const checked = yield* checkContents(projectId, partId, [
+      { id: pageId, document, previous: current.document },
+    ]);
     // An empty slug clears it, so publishing derives one from the name again.
     const own =
       input.slug === undefined
@@ -445,7 +462,8 @@ const makePages = Effect.gen(function* () {
     }
 
     // Links inside copies stay inside the app too.
-    const targets = copies.expanded.nodes
+    const targets = checked.expanded
+      .flatMap(({ nodes }) => nodes)
       .flatMap(nodeActions)
       .flatMap((action) => (action.type === 'navigate' ? [action.pageId] : []));
     const validTargets = sql`NOT EXISTS (SELECT 1 FROM json_each(${JSON.stringify(targets)}) target WHERE NOT EXISTS (SELECT 1 FROM project_pages WHERE id = target.value AND application_id = ${projectId} AND part_id = ${partId} AND deleted_at IS NULL))`;
@@ -487,7 +505,7 @@ const makePages = Effect.gen(function* () {
     const revision = expectedRevision + 1;
     const [, records] = yield* database
       .commit(
-        sql`${authorized} AND ${validVariables} AND ${copies.guard} AND ${validTargets} AND EXISTS (SELECT 1 FROM project_pages WHERE id = ${pageId} AND application_id = ${projectId} AND part_id = ${partId} AND revision = ${expectedRevision} AND deleted_at IS NULL) AND NOT EXISTS (SELECT 1 FROM project_pages WHERE part_id = ${partId} AND slug = ${slug} AND id <> ${pageId} AND deleted_at IS NULL)`,
+        sql`${authorized} AND ${checked.guard} AND ${validTargets} AND EXISTS (SELECT 1 FROM project_pages WHERE id = ${pageId} AND application_id = ${projectId} AND part_id = ${partId} AND revision = ${expectedRevision} AND deleted_at IS NULL) AND NOT EXISTS (SELECT 1 FROM project_pages WHERE part_id = ${partId} AND slug = ${slug} AND id <> ${pageId} AND deleted_at IS NULL)`,
         [
           db
             .update(projectPages)
@@ -615,6 +633,7 @@ const makePages = Effect.gen(function* () {
     listLinkTargets,
     getPage,
     createPage,
+    checkContents,
     savePage,
     deletePage,
   };

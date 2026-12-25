@@ -31,6 +31,7 @@ import {
   pageName,
   pageSlug,
   pageTitle,
+  removeElement,
   slugFromName,
   type VariableSource,
 } from '@texivora/kernel';
@@ -155,7 +156,6 @@ import {
   pageFormValues,
   pageQueryOptions,
   pagesQueryOptions,
-  removeElement,
 } from '../../-utils/pages';
 import { offerPublishing, releasesQueryOptions } from '../../-utils/releases';
 import { duplicateSelection, selectionRoots } from '../../-utils/selection';

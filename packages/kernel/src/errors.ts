@@ -175,6 +175,38 @@ export class ThemeProposalError extends createPlatformError({
       })[reason],
   ) {}
 
+/** An app that an agent drafts could not be changed, opened or accepted. */
+export class AppDraftError extends createPlatformError({
+  code: 'app_draft_failed',
+  status: 422,
+})
+  .defineContext(
+    z.object({
+      reason: z.enum(['missing', 'page', 'limit', 'last', 'changed', 'busy']),
+    }),
+  )
+  .implement(
+    ({ reason }) =>
+      ({
+        missing:
+          'This draft is no longer there. It was accepted or discarded, or nobody changed it for seven days.',
+        page: 'This page is not in the draft.',
+        limit: 'A draft holds up to 20 pages.',
+        last: 'An app needs a page, so the last one stays.',
+        changed:
+          'The draft changed while you looked at it. Look at it again before you accept it.',
+        busy: 'Another change to this page was saved at the same time. Try again.',
+      })[reason],
+  ) {}
+
+/** An edit to a page cannot be made. The problem is for whoever wrote it. */
+export class PageEditError extends createPlatformError({
+  code: 'page_edit_failed',
+  status: 422,
+})
+  .defineContext(z.object({ problem: z.string() }))
+  .implement(({ problem }) => problem) {}
+
 /** A picture of a page could not be taken. */
 export class ScreenshotError extends createPlatformError({
   code: 'screenshot_failed',

@@ -1,5 +1,17 @@
 # Decision register
 
+## 2026-12-25 — An agent builds a new app inside a draft
+
+An agent can build an app and its pages in a draft on the server. The person then looks at all of it, and accepts or discards it. The tools for it and the review screen come next.
+
+- **Only new Web apps for now.** A new app conflicts with nobody, so there is nothing to merge. Changing saved pages through a draft comes later.
+- **Small edits instead of whole pages.** An agent adds, changes, moves and removes elements by ID. Edits made together either all work or none do, and a refusal names the element. The format is the stored one without what has a usual value, so what an agent writes is what it reads.
+- **Two edits at the same time are both kept.** Agents call several tools at once. An edit names elements and not a revision, so the later one is made again on the page the earlier one left.
+- **The draft is checked as it is built,** so an agent learns of a missing color, icon, image or page when it can still fix it, and not when the person accepts.
+- **People accept what they saw.** If the agent changed the draft after they opened it, they are asked to look again.
+- **Accepting never publishes,** and an agent can neither accept nor discard.
+- **Up to 20 pages.** Accepting copies them inside the database, so it takes the same few queries for one page as for twenty.
+
 ## 2026-12-25 — Claude on the web can connect too
 
 People can add Texivora to Claude as a connector, on claude.ai and in its apps. It is the third approved agent, after Claude Code and Codex.
@@ -71,7 +83,7 @@ Choosing **For your agent** in the theme import shows a prompt to paste into Cla
 
 A connected agent can read a project's theme, check one and propose one. A proposal is a draft: it is kept apart from the saved theme, and opens in the import steps that files and websites already use.
 
-- **Drafts are general, though only themes use them now.** A draft holds one row for each document it changes, with the revision it started from, so pages, components and data can join later without a second system.
+- **Drafts are general, though only themes used them at first.** A draft holds one row for each document it changes, with the revision it started from, so pages, components and data can join later without a second system.
 - **The review shows only what the agent changed.** An agent sends the whole theme back, because that is simpler to get right than a list of edits. Taking all of it would also put back values the person has changed but not saved, so even a color that changed only for light keeps its unsaved dark value.
 - **An outdated proposal is refused, not merged.** Once the theme is saved again, the proposal no longer opens and the agent has to start from the new one. Merging would have to guess whose value wins.
 - **Tokens are never renamed or removed,** as with any import, because pages use them. The agent is told when its theme does either.

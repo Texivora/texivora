@@ -38,13 +38,15 @@ const saveInput = pageInput.extend({
   // Saved by Studio on its own rather than by hand; never publishes.
   autosave: z.boolean().optional(),
 });
-const photographInput = pageInput.extend({
+/** How to take pictures of a page, saved or in a draft. */
+export const photographOptions = z.strictObject({
   sizes: z.array(sizeClass).min(1).max(3).optional(),
   scheme: z.enum(['light', 'dark']).optional(),
   from: z.number().int().min(0).max(1_000_000).optional(),
   item: pageSlug.optional(),
   theme: projectTheme.optional(),
 });
+const photographInput = pageInput.extend(photographOptions.shape);
 
 export const pages = {
   delete: define
