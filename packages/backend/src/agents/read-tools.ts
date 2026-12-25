@@ -154,6 +154,16 @@ function variableText(
   };
 }
 
+/** A variable in full, with where its query's parameters get their values. */
+function fullVariable(item: Variable, collections: readonly QueryCollection[]) {
+  const inputs = item.source.type === 'query' ? item.source.inputs : {};
+
+  return {
+    ...variableText(item, collections),
+    inputs: Object.keys(inputs).length > 0 ? inputs : undefined,
+  };
+}
+
 /** An app with its pages. Only websites have addresses. */
 async function readApp(
   operations: OperationCalls,
@@ -205,8 +215,8 @@ function namedValues(
   );
 }
 
-/** Whether an item was edited since it was published. */
-function hasChanges({ draft, published }: Item) {
+/** Whether an item's values differ from its published ones. */
+function hasOtherValues({ draft, published }: Item) {
   return (
     draft !== null &&
     published !== null &&
@@ -219,11 +229,14 @@ function itemStatus(item: Item) {
     return undefined;
   }
 
-  if (item.published === null) {
+  if (item.publishedRevision === null) {
     return 'not published';
   }
 
-  return hasChanges(item) ? 'published, edited since' : 'published';
+  // An edit can also change only the item's address.
+  return item.publishedRevision === item.revision
+    ? 'published'
+    : 'published, edited since';
 }
 
 /** A value as a list shows it: short, with the title of an item it names. */
@@ -365,7 +378,7 @@ export function registerReadTools(
           itemsOf: itemsOf && { id: itemsOf.id, name: itemsOf.name },
           adapt: document.adapt ?? true,
           variables: pageVariables(variables, { id, partId: appId }).map(
-            (item) => variableText(item, collections),
+            (item) => fullVariable(item, collections),
           ),
         },
         outlineDocument(document, {
@@ -478,7 +491,7 @@ export function registerReadTools(
           revision: item.revision,
           status: itemStatus(item),
           values: namedValues(fields, item.draft ?? item.published),
-          publishedValues: hasChanges(item)
+          publishedValues: hasOtherValues(item)
             ? namedValues(fields, item.published)
             : undefined,
         });

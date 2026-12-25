@@ -244,11 +244,16 @@ function createDescriber(document: PageDocument, names: OutlineNames) {
       return [`filled from ${variable}`, ...given];
     }
 
-    const { limit } = fill.list;
+    const { gap, limit, rows, wrap, scroll, clip } = fill.list;
 
     return [
       `one copy for each row of ${variable} in a ${directionText(fill.list)}`,
       limit ? `at most ${limit}` : '',
+      amount(gap) === '0' ? '' : `gap ${amount(gap)}`,
+      rows ? `rows ${rows}` : '',
+      wrap === false ? 'wrap false' : '',
+      scroll ? 'scroll' : '',
+      clip ? 'clip' : '',
       ...given,
     ];
   }

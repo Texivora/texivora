@@ -253,7 +253,14 @@ it('names states, and the props of a component', () => {
           fill: {
             variable: allPosts,
             props: {},
-            list: { direction: 'horizontal', gap: 0, columns: 3, limit: 6 },
+            list: {
+              direction: 'horizontal',
+              gap: 24,
+              columns: 3,
+              limit: 6,
+              wrap: false,
+              scroll: true,
+            },
           },
           states: [{ id: state, kind: 'empty', name: 'No posts' }],
           ...row,
@@ -268,7 +275,7 @@ it('names states, and the props of a component', () => {
       ),
     ),
   ).toEqual([
-    '  list copy of "Post card": width fill, height hug, one copy for each row of "All posts" in a grid of 3, at most 6, Title = "Hello", On sale = false, has states "No posts"',
+    '  list copy of "Post card": width fill, height hug, one copy for each row of "All posts" in a grid of 3, at most 6, gap 24, wrap false, scroll, Title = "Hello", On sale = false, has states "No posts"',
     '  gone copy of "a deleted component": width fill, height hug',
   ]);
   expect(linesIn(postCard.design, { props: postCard.props })).toEqual([

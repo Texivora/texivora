@@ -42,7 +42,7 @@ A width or height is \`fixed\` in pixels, \`fill\` for the room that is left, \`
 
 There are three size classes: \`compact\` below 600 pixels, \`medium\` below 1024, and \`expanded\`. An element's own values are for the class its app is designed in: \`expanded\` for a web app, \`compact\` for a mobile app or an extension. \`overrides\` changes its size, place, layout, look or visibility for another class, but never its type, text or order.
 
-Web pages adapt on their own unless \`adapt\` is false. On phones, rows and grids become stacks and large spacing and text shrink. On tablets, rows wrap and grids have at most two columns. So an override is only for what should differ from that.
+Web pages adapt on their own unless \`adapt\` is false. On phones, rows and grids become stacks and large spacing and text shrink. On tablets, rows wrap and grids have at most two columns. What scrolls sideways is the exception: a row on one line with \`scroll\`, or a stack with \`rows\` and \`scroll\`, keeps its lines, with at most two columns in view on tablets and one on phones. So an override is only for what should differ from that.
 
 ## Theme
 
@@ -58,12 +58,12 @@ Its props are what each copy can set. In the design, a text shows a prop as a pi
 
 A collection has up to 30 typed fields, and up to 1,000 items. The types are text, long-text, number, boolean, date, image, link, choice and reference, which points at an item of a collection. There are two sets of items: \`live\` ones are the real content, which sites show once an item is published, and \`development\` ones are only for designing with.
 
-Pages do not read collections themselves. A variable does, for the whole project, some apps or some pages: it holds the rows of an SQL query over collections, one fixed value, or a part of the page's address. On a site, a query only finds published live items. While someone designs, it reads the development ones.
+Pages do not read collections themselves. A variable does, for the whole project, some apps or some pages: it holds the rows of an SQL query over collections, one fixed value, or a part of the page's address. On a site, a query only finds published live items. While someone designs, it reads the development ones. Its \`inputs\` say where each \`:parameter\` in it gets its value: a fixed value, or the \`path\` or \`search\` part of the address. One without an input reads the search parameter of its own name.
 
 - A text shows a value as a piece that names a variable and a column.
 - A rectangle with \`list\` repeats what it holds for each row. A copy with \`fill\` takes its props from a row, and with \`fill.list\` there is one copy for each row.
 - Inside a list, values come from their own row. Outside one, they come from the first row.
-- A page with \`itemsOf\` is made once for each item of a collection, at an address such as \`/posts/hello-world\`.
+- A page with \`itemsOf\` is made once for each item of a collection, at an address such as \`/posts/hello-world\`. There, the path parameter \`slug\` is the item's own address.
 
 ## Reading an outline
 

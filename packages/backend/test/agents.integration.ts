@@ -15,6 +15,7 @@ import {
   type ProjectTheme,
   starterTheme,
 } from '@texivora/kernel';
+import { parseQuery } from '@texivora/queries';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it, vi } from 'vite-plus/test';
@@ -729,6 +730,31 @@ it('describes a project, and gives one part of it in full', async () => {
       ],
     },
   });
+  const inputs = {
+    slug: { type: 'path', name: 'slug', sample: 'hello' },
+  } as const;
+  await operations.variables.save({
+    projectId,
+    expectedRevision: 0,
+    variables: {
+      version: 1,
+      variables: [
+        {
+          id: crypto.randomUUID(),
+          name: 'This post',
+          source: {
+            type: 'query',
+            query: parseQuery('SELECT Title FROM posts WHERE slug = :slug', [
+              posts,
+            ]).query as never,
+            inputs,
+          },
+          scope: { project: true, apps: [], pages: [] },
+          loading: 'automatic',
+        },
+      ],
+    },
+  });
   const [home] = await operations.pages.list({ projectId, partId: app.id });
   const page = { projectId, partId: app.id, pageId: home!.id };
   const size = { width: { mode: 'fill' }, height: { mode: 'hug' } } as const;
@@ -768,12 +794,23 @@ it('describes a project, and gives one part of it in full', async () => {
     components: [
       { id: cardId, name: 'Card', apps: [app.id], props: ['Title (text)'] },
     ],
-    variables: [],
+    variables: [{ name: 'This post', offeredOn: 'every page' }],
   });
 
   const pageInput = { projectId, appId: app.id, pageId: home!.id };
   const read = await useTool(tokens, 'read_page', pageInput);
-  expect(read.value).toMatchObject({ id: home!.id, name: 'Home', revision });
+  expect(read.value).toMatchObject({
+    id: home!.id,
+    name: 'Home',
+    revision,
+    variables: [
+      {
+        name: 'This post',
+        source: expect.stringContaining(':slug'),
+        inputs,
+      },
+    ],
+  });
   expect(read.text?.split('\n')).toEqual([
     expect.stringMatching(/^root stack: width 1440/),
     '  card copy of "Card": width fill, height hug, Title = "Welcome"',
@@ -820,6 +857,29 @@ it('describes a project, and gives one part of it in full', async () => {
     itemId: hello.id,
   });
   expect(item.values).toEqual({ Title: 'Hello', Body: body });
+
+  // Changing only the address of a published item is a change too.
+  const itemPlace = { ...content, collectionId: posts.id, itemId: hello.id };
+  const published = await operations.items.publish({
+    ...itemPlace,
+    expectedRevision: hello.revision,
+  });
+  const readItem = { ...collection, itemId: hello.id };
+  expect(
+    (await useTool(tokens, 'read_collection', readItem)).value.status,
+  ).toBe('published');
+  await operations.items.save({
+    ...itemPlace,
+    expectedRevision: published.revision,
+    values: { [titleField]: 'Hello', [bodyField]: body },
+    slug: 'hello-again',
+  });
+  const { value: edited } = await useTool(tokens, 'read_collection', readItem);
+  expect(edited).toMatchObject({
+    address: 'hello-again',
+    status: 'published, edited since',
+  });
+  expect(edited).not.toHaveProperty('publishedValues');
 });
 
 it('reads nothing in projects the person cannot design in', async () => {
