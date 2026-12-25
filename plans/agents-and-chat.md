@@ -137,5 +137,6 @@ Agreed on 2026-12-24.
 
 **Step 3** is being built, in parts that each have a pull request:
 
-- **Drafts of new apps are built** on the server: pages, small edits, the checks, a preview, and accepting or discarding. Nothing uses them yet.
-- **Next** are the tools for agents and the screen to review a draft, then components, then collections with their items, then uploading images.
+- **Drafts of new apps are built:** pages, small edits, the checks, a preview, and accepting or discarding.
+- **The first building tools are built:** `create_app`, `create_page`, `edit_page`, `remove_page`, `find_icons` and `list_images`. Studio shows the draft as a site that works, and adds it to the project or discards it. Claude Code built a site of three pages from one sentence, and moved a small website from its code, each in under three minutes. Codex has not tried these tools yet.
+- **Next** are components, then collections with their items, then uploading images.

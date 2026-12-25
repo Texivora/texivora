@@ -19,6 +19,7 @@ import {
 import type { listProjects } from '../../../../server/functions';
 import { ApplicationIcon } from '../../-components/projects/icon';
 import { NewTabLink } from '../../-components/tabs/new-tab-link';
+import { DraftLinks } from './drafts/links';
 import {
   ExplorerGroup,
   ExplorerGroupContent,
@@ -98,6 +99,7 @@ export function ProjectTools({
                 <AppResources project={project} app={part} preview={preview} />
               )}
             </PartTree>
+            {canManage && !preview && <DraftLinks projectId={project.id} />}
             <ExplorerGroup groupId='resources'>
               <ExplorerGroupHeading>
                 <ExplorerGroupTrigger>Resources</ExplorerGroupTrigger>

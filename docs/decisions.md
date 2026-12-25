@@ -2,13 +2,15 @@
 
 ## 2026-12-25 — An agent builds a new app inside a draft
 
-An agent can build an app and its pages in a draft on the server. The person then looks at all of it, and accepts or discards it. The tools for it and the review screen come next.
+An agent can build an app and its pages in a draft on the server. The person then looks at all of it, and accepts or discards it.
 
 - **Only new Web apps for now.** A new app conflicts with nobody, so there is nothing to merge. Changing saved pages through a draft comes later.
 - **Small edits instead of whole pages.** An agent adds, changes, moves and removes elements by ID. Edits made together either all work or none do, and a refusal names the element. The format is the stored one without what has a usual value, so what an agent writes is what it reads.
+- **A box from an agent has no color until it gets one.** Studio draws shapes without a fill in gray, which suits drawing by hand. In the first trial it put gray behind every stack.
 - **Two edits at the same time are both kept.** Agents call several tools at once. An edit names elements and not a revision, so the later one is made again on the page the earlier one left.
 - **The draft is checked as it is built,** so an agent learns of a missing color, icon, image or page when it can still fix it, and not when the person accepts.
 - **People accept what they saw.** If the agent changed the draft after they opened it, they are asked to look again.
+- **The draft is a working site,** shown as a release is, with links that work. A person judges a site by using it, and a list of changes says little about a new one.
 - **Accepting never publishes,** and an agent can neither accept nor discard.
 - **Up to 20 pages.** Accepting copies them inside the database, so it takes the same few queries for one page as for twenty.
 

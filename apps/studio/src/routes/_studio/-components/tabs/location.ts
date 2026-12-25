@@ -10,6 +10,8 @@ export type TabResource =
     }
   | { kind: 'domains'; projectId: string; partId: string }
   | { kind: 'app'; projectId: string; partId: string }
+  /** An app an agent built, before it is added. */
+  | { kind: 'draft'; projectId: string; draftId: string }
   | { kind: 'theme'; projectId: string }
   | { kind: 'assets'; projectId: string }
   | { kind: 'plugins'; projectId: string }
@@ -29,6 +31,8 @@ const projectPath =
   /^\/projects\/([0-9a-f-]{36})(?:\/apps\/([^/?#]+)(?:\/(?:pages\/([^/?#]+)|(releases|domains)))?|\/(theme|assets|plugins|data)(?:\/([^/?#]+))?)?(?:[/?#]|$)/;
 const variablePath =
   /^\/projects\/([0-9a-f-]{36})\/data\/variables\/([0-9a-f-]{36})(?:[/?#]|$)/;
+const draftPath =
+  /^\/projects\/([0-9a-f-]{36})\/drafts\/([0-9a-f-]{36})(?:[/?#]|$)/;
 const workspacePath = /^\/workspaces\/([0-9a-f-]{36})(?:[/?#]|$)/;
 
 export function tabResource(href: string): TabResource {
@@ -38,6 +42,14 @@ export function tabResource(href: string): TabResource {
     const [, projectId = '', variableId = ''] = variable;
 
     return { kind: 'variable', projectId, variableId };
+  }
+
+  const draft = draftPath.exec(href);
+
+  if (draft) {
+    const [, projectId = '', draftId = ''] = draft;
+
+    return { kind: 'draft', projectId, draftId };
   }
 
   const project = projectPath.exec(href);

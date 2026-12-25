@@ -19,6 +19,7 @@ export const streamSampleProgress = createServerFn({ method: 'GET' }).handler(
 
 import {
   getAgentInput,
+  getAppDraftInput,
   getAppearanceInput,
   getApplicationAccessInput,
   getApplicationInput,
@@ -154,6 +155,18 @@ export const getLatestThemeProposal = createServerFn({ method: 'GET' })
 export const readThemeProposal = createServerFn({ method: 'GET' })
   .validator(getDraftInput('readTheme'))
   .handler(({ data }) => getOperations().drafts.readTheme(data));
+export const listAppDrafts = createServerFn({ method: 'GET' })
+  .validator(getAppDraftInput('list'))
+  .handler(({ data }) => getOperations().appDrafts.list(data));
+export const previewAppDraft = createServerFn({ method: 'GET' })
+  .validator(getAppDraftInput('preview'))
+  .handler(({ data }) => getOperations().appDrafts.preview(data));
+export const acceptAppDraft = createServerFn({ method: 'POST' })
+  .validator(getAppDraftInput('accept'))
+  .handler(({ data }) => getOperations().appDrafts.accept(data));
+export const discardAppDraft = createServerFn({ method: 'POST' })
+  .validator(getAppDraftInput('discard'))
+  .handler(({ data }) => getOperations().appDrafts.discard(data));
 export const listAssets = createServerFn({ method: 'GET' })
   .validator(getAssetInput('list'))
   .handler(({ data }) => getOperations().assets.list(data));

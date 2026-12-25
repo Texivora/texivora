@@ -102,6 +102,18 @@ async function agentAccess(
   return token as string;
 }
 
+/** Connects the agent to the account that is signed in. */
+async function connectAgent(page: Page, request: APIRequestContext) {
+  await answerAsAgent(page);
+  const { url, verifier } = agentSignIn();
+  await page.goto(url, { waitUntil: 'domcontentloaded' });
+  await waitForHydration(page);
+  await page.getByRole('button', { name: 'Allow', exact: true }).click();
+  await expect(page.getByText('Back in the agent')).toBeVisible();
+
+  return agentAccess(request, page.url(), verifier);
+}
+
 test('someone signs in to connect an agent, and disconnects it in Settings', async ({
   page,
   request,
@@ -168,13 +180,7 @@ test('someone reviews the themes their agent proposes, and saves one', async ({
   );
   const workspace = await createWorkspace(page, 'Agent workspace');
   await createApplication(page, workspace, 'Agent project');
-  await answerAsAgent(page);
-  const { url, verifier } = agentSignIn();
-  await page.goto(url, { waitUntil: 'domcontentloaded' });
-  await waitForHydration(page);
-  await page.getByRole('button', { name: 'Allow', exact: true }).click();
-  await expect(page.getByText('Back in the agent')).toBeVisible();
-  const token = await agentAccess(request, page.url(), verifier);
+  const token = await connectAgent(page, request);
 
   const [{ id: projectId }] = await toolAnswer(
     request,
@@ -305,4 +311,90 @@ test('someone reviews the themes their agent proposes, and saves one', async ({
   await expect(dialog).toHaveCount(0);
   await expect(primary).toHaveValue('#b45309');
   await expect(primaryDark).toHaveValue('#5eead4');
+});
+
+test('someone looks through the app their agent built, and adds it', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120000);
+  await createAccount(
+    page,
+    `agent-${crypto.randomUUID().slice(0, 8)}@example.test`,
+    'Agent tester',
+  );
+  const workspace = await createWorkspace(page, 'Agent workspace');
+  await createApplication(page, workspace, 'Agent project');
+  const token = await connectAgent(page, request);
+  const [{ id: projectId }] = await toolAnswer(
+    request,
+    token,
+    'list_projects',
+    {},
+  );
+  const { draftId, homePageId, reviewAt } = await toolAnswer(
+    request,
+    token,
+    'create_app',
+    { projectId, name: 'Portfolio' },
+  );
+  const draft = { projectId, draftId };
+  const about = await toolAnswer(request, token, 'create_page', {
+    ...draft,
+    name: 'About',
+    edits: [
+      {
+        do: 'add',
+        elements: [
+          { id: 'us', parentId: 'root', type: 'text', text: 'Who we are' },
+        ],
+      },
+    ],
+  });
+  await toolAnswer(request, token, 'edit_page', {
+    ...draft,
+    pageId: homePageId,
+    edits: [
+      {
+        do: 'add',
+        elements: [
+          {
+            id: 'more',
+            parentId: 'root',
+            type: 'text',
+            text: 'More about us',
+            action: { type: 'navigate', pageId: about.pageId },
+          },
+        ],
+      },
+    ],
+  });
+
+  // The address the agent passes on shows a site that works.
+  await page.goto(reviewAt, { waitUntil: 'domcontentloaded' });
+  const frame = page.locator('iframe[title="Portfolio preview"]');
+  await expect(frame).toHaveAttribute('aria-busy', 'false', { timeout: 20000 });
+  await expect(frame).toBeInViewport({ ratio: 1 });
+  await frame
+    .contentFrame()
+    .getByRole('link', { name: 'More about us' })
+    .click();
+  await expect(frame.contentFrame().getByText('Who we are')).toBeVisible();
+
+  // What the agent changed since has to be looked at first.
+  await toolAnswer(request, token, 'edit_page', {
+    ...draft,
+    pageId: about.pageId,
+    edits: [{ do: 'change', id: 'us', set: { text: 'Who we really are' } }],
+  });
+  const add = page.getByRole('button', { name: 'Add to project' });
+  await add.click();
+  await expect(page.getByRole('alert')).toContainText('The draft changed');
+  await expect(
+    frame.contentFrame().getByText('Who we really are'),
+  ).toBeVisible();
+  await add.click();
+  await expect(page).toHaveURL(/\/apps\//);
+  await expect(page.getByText('Added Portfolio')).toBeVisible();
+  await expect(page.getByRole('navigation', { name: 'Drafts' })).toHaveCount(0);
 });

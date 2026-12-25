@@ -1,52 +1,18 @@
 import { useQuery } from '@tanstack/react-query';
-import { getRouteApi, useNavigate } from '@tanstack/react-router';
-import { pageRole, rolePages } from '@texivora/kernel';
+import { getRouteApi } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@texivora/ui/components/select';
 import { Spinner } from '@texivora/ui/components/spinner';
-import { cn } from '@texivora/ui/lib/utils';
-import { useState } from 'react';
-import {
-  releaseLink,
-  releasePages,
-  releasePreview,
-} from '../-utils/release-preview';
 import {
   type ReleaseSummary,
   releaseFilesQueryOptions,
 } from '../-utils/releases';
 import { LiveDot } from './live-dot';
 import { ReleaseActions } from './release-actions';
+import { SitePagePicker, SitePreview } from './site-preview';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
-/** The page a release serves at a path, named for the page picker. */
-function pageLabel(path: string) {
-  if (path === 'index.html') {
-    return 'Home';
-  }
-
-  const role = pageRole.options.find((role) => rolePages[role].file === path);
-
-  if (role) {
-    return rolePages[role].name;
-  }
-
-  return `/${path.replace(/\/index\.html$/, '')}`;
-}
-
-/**
- * One release, working as it was published: its links open its other pages,
- * scroll to sections and open outside addresses in a new tab. Pages render
- * in a sandboxed frame without scripts. The frame shares Studio's origin only
- * so Studio can follow its links; with scripts off, the markup cannot use it.
- */
+/** One release, working as it was published. */
 export function ReleasePreview({
   partId,
   release,
@@ -65,58 +31,7 @@ export function ReleasePreview({
   page: string | undefined;
 }) {
   const { projectId } = projectRoute.useParams();
-  const navigate = useNavigate();
-  // The page whose links Studio follows, once the frame has loaded it.
-  const [followed, setFollowed] = useState<string>();
   const files = useQuery(releaseFilesQueryOptions(projectId, partId, release));
-  const pages = files.data ? releasePages(files.data.files) : [];
-  const current = page && pages.includes(page) ? page : pages[0];
-  const html =
-    files.data && current
-      ? releasePreview(
-          files.data.files,
-          current,
-          // The release's own copy, which outlives the library image.
-          (file) =>
-            `/api/projects/${projectId}/apps/${partId}/releases/${release.id}/images/${file}`,
-        )
-      : '';
-
-  function openPage(path: string) {
-    void navigate({
-      to: '.',
-      search: (previous) => ({ ...previous, page: path }),
-    });
-  }
-
-  /** Follows links inside the frame, which cannot navigate on its own. */
-  function followLinks(frame: HTMLIFrameElement) {
-    const content = frame.contentDocument;
-
-    content?.addEventListener('click', (event) => {
-      const anchor =
-        event.target instanceof content.defaultView!.Element
-          ? event.target.closest('a[href]')
-          : null;
-
-      if (!anchor) {
-        return;
-      }
-
-      event.preventDefault();
-      const link = releaseLink(anchor.getAttribute('href') ?? '', pages);
-
-      if (link?.type === 'page') {
-        openPage(link.path);
-      } else if (link?.type === 'section') {
-        content
-          .getElementById(link.id)
-          ?.scrollIntoView({ behavior: 'smooth', block: 'start' });
-      } else if (link?.type === 'external') {
-        window.open(link.href, '_blank', 'noopener,noreferrer');
-      }
-    });
-  }
 
   return (
     <section
@@ -129,23 +44,12 @@ export function ReleasePreview({
         </h2>
         {live && <LiveDot>This release is live</LiveDot>}
         <div className='ml-auto flex items-center gap-2'>
-          {pages.length > 1 && current && (
-            <Select value={current} onValueChange={openPage}>
-              <SelectTrigger
-                aria-label='Release page'
-                size='sm'
-                className='w-40'
-              >
-                <SelectValue />
-              </SelectTrigger>
-              <SelectContent>
-                {pages.map((path) => (
-                  <SelectItem key={path} value={path}>
-                    {pageLabel(path)}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+          {files.data && (
+            <SitePagePicker
+              label='Release page'
+              files={files.data.files}
+              page={page}
+            />
           )}
           <ReleaseActions
             partId={partId}
@@ -172,21 +76,14 @@ export function ReleasePreview({
           </div>
         )}
         {files.data && (
-          <iframe
+          <SitePreview
             title={`Release #${release.number} preview`}
-            sandbox='allow-same-origin'
-            srcDoc={html}
-            onLoad={(event) => {
-              followLinks(event.currentTarget);
-              setFollowed(html);
-            }}
-            // A page shows before it has loaded. Until then a click on a link
-            // would be lost, so the frame takes none.
-            aria-busy={followed !== html}
-            className={cn(
-              'size-full rounded-md border bg-white',
-              followed !== html && 'pointer-events-none',
-            )}
+            files={files.data.files}
+            page={page}
+            // The release's own copy, which outlives the library image.
+            imageSrc={(file) =>
+              `/api/projects/${projectId}/apps/${partId}/releases/${release.id}/images/${file}`
+            }
           />
         )}
       </div>

@@ -20,8 +20,9 @@ import {
 import type { QueryCollection } from '@texivora/queries';
 import { z } from 'zod';
 import type { OperationCalls } from '../private/operations/calls';
-import { agentGuide } from './guide';
+import { agentGuide, buildingGuide } from './guide';
 import { elementsWithin, outlineDocument, variableSource } from './outline';
+import type { AgentPermission } from './permissions';
 import { answer, picture, projectInput, readOnly, refuse } from './tool';
 
 type Listed = Awaited<ReturnType<OperationCalls['projects']['list']>>[number];
@@ -35,7 +36,13 @@ const elementId = z
     'One element’s ID from the outline, to get it and everything inside it in full.',
   );
 const onePage = projectInput.extend({
-  appId: partId.describe('The ID of the page’s app, from read_project.'),
+  appId: partId
+    .optional()
+    .describe('The ID of the page’s app, from read_project.'),
+  draftId: z
+    .uuid()
+    .optional()
+    .describe('For a page in a draft: the draft’s ID, instead of appId.'),
   pageId: z.uuid().describe('The page’s ID, from read_project.'),
 });
 const pageInput = onePage.extend({ elementId });
@@ -113,6 +120,10 @@ const unknownProject = refuse(
 );
 const unknownElement = refuse(
   'There is no element with this ID here. Leave out elementId to see the ones there are.',
+);
+
+const noPlace = refuse(
+  'Say where the page is: give its appId, or its draftId if it is in a draft.',
 );
 
 /** The projects the person can design in, the only ones an agent gets to see. */
@@ -236,6 +247,33 @@ async function readApp(
   };
 }
 
+/** Where a page is: in an app of the project, or in a draft of a new one. */
+type PagePlace = {
+  projectId: string;
+  pageId: string;
+  appId: string | undefined;
+  draftId: string | undefined;
+};
+
+function readPage(
+  { appDrafts, pages }: OperationCalls,
+  { projectId, pageId, appId = '', draftId }: PagePlace,
+) {
+  return draftId
+    ? appDrafts.readPage({ projectId, draftId, pageId })
+    : pages.get({ projectId, partId: appId, pageId });
+}
+
+function photographPage(
+  { appDrafts, pages }: OperationCalls,
+  { projectId, pageId, appId = '', draftId }: PagePlace,
+  options: Omit<z.infer<typeof screenshotInput>, keyof PagePlace>,
+) {
+  return draftId
+    ? appDrafts.photographPage({ projectId, draftId, pageId, ...options })
+    : pages.photograph({ projectId, partId: appId, pageId, ...options });
+}
+
 /** An item's values by the names of their fields. */
 function namedValues(
   fields: readonly CollectionField[],
@@ -299,17 +337,27 @@ function shownValue(
 export function registerReadTools(
   server: McpServer,
   operations: OperationCalls,
+  permissions: AgentPermission[],
 ) {
+  const builds = permissions.includes('drafts:write');
+
   server.registerTool(
     'read_guide',
     {
       title: 'Read the guide',
       description:
-        'Explains how Texivora works: pages and elements, layout, small screens, theme tokens, components and props, and data. Read it once before you describe or plan pages.',
+        'Explains how Texivora works: pages and elements, layout, small screens, theme tokens, components and props, data, and how to build an app. Read it once before you describe, plan or build pages.',
       inputSchema: z.strictObject({}),
       annotations: readOnly,
     },
-    () => ({ content: [{ type: 'text', text: agentGuide }] }),
+    () => ({
+      content: [
+        {
+          type: 'text',
+          text: builds ? agentGuide + buildingGuide : agentGuide,
+        },
+      ],
+    }),
   );
 
   server.registerTool(
@@ -317,7 +365,7 @@ export function registerReadTools(
     {
       title: 'Read a project',
       description:
-        'Outlines what a project holds: its apps with their pages, its collections with their fields, its components with their props, and the variables pages get data from. It has the IDs that the other tools need. A page without an address gets one when the site is published.',
+        'Outlines what a project holds: its apps with their pages, its collections with their fields, its components with their props, the variables pages get data from, and the drafts of new apps this person has not decided on. It has the IDs that the other tools need. A page without an address gets one when the site is published.',
       inputSchema: projectInput,
       annotations: readOnly,
     },
@@ -328,7 +376,7 @@ export function registerReadTools(
         return unknownProject;
       }
 
-      const [apps, { collections }, { components }, { variables }] =
+      const [apps, { collections }, { components }, { variables }, drafts] =
         await Promise.all([
           Promise.all(
             project.parts
@@ -338,6 +386,10 @@ export function registerReadTools(
           readCollections(operations, project),
           operations.components.get({ projectId }),
           operations.variables.get({ projectId }),
+          // Only someone who can add an app has drafts of one.
+          roleAllows(project.role, 'manage')
+            ? operations.appDrafts.list({ projectId })
+            : [],
         ]);
 
       return answer({
@@ -361,6 +413,7 @@ export function registerReadTools(
           ...variableText(item, collections, shownQuery),
           offeredOn: scopeText(item.scope),
         })),
+        drafts,
       });
     },
   );
@@ -370,20 +423,25 @@ export function registerReadTools(
     {
       title: 'Read a page',
       description:
-        'Outlines a saved page: its details, the variables it can use, and a line for each element. Give an elementId to get that element and everything inside it in full. read_guide explains the outline.',
+        'Outlines a saved page, or one in a draft: its details, the variables it can use, and a line for each element. Give an elementId to get that element and everything inside it in full. read_guide explains the outline.',
       inputSchema: pageInput,
       annotations: readOnly,
     },
-    async ({ projectId, appId, pageId, elementId }) => {
+    async ({ projectId, appId, draftId, pageId, elementId }) => {
       const project = await findProject(operations, projectId);
 
       if (!project) {
         return unknownProject;
       }
 
-      const page = await operations.pages.get({
+      if (!appId && !draftId) {
+        return noPlace;
+      }
+
+      const page = await readPage(operations, {
         projectId,
-        partId: appId,
+        appId,
+        draftId,
         pageId,
       });
       const { id, name, revision, document } = page;
@@ -414,7 +472,7 @@ export function registerReadTools(
           role: document.role,
           itemsOf: itemsOf && { id: itemsOf.id, name: itemsOf.name },
           adapt: document.adapt ?? true,
-          variables: pageVariables(variables, { id, partId: appId }).map(
+          variables: pageVariables(variables, { id, partId: page.partId }).map(
             (item) => fullVariable(item, collections),
           ),
         },
@@ -432,21 +490,24 @@ export function registerReadTools(
     {
       title: 'Take screenshots',
       description:
-        'Shows a saved page on a phone, a tablet and a laptop, with its published content, as visitors would see it if the site were published now. For each, it also lists what to look at: a page that scrolls sideways, text that is cut off, runs out of its box or is on top of other text, and text that is hard to read. The IDs in it are those of read_page. Ask for every size you need in one call, because calls are limited: a second one can take 20 seconds longer, and a person only has so many in an hour.',
+        'Shows a saved page, or one in a draft, on a phone, a tablet and a laptop, with its published content, as visitors would see it if the site were published now. For each, it also lists what to look at: a page that scrolls sideways, text that is cut off, runs out of its box or is on top of other text, and text that is hard to read. The IDs in it are those of read_page. Ask for every size you need in one call, because calls are limited: a second one can take 20 seconds longer, and a person only has so many in an hour.',
       inputSchema: screenshotInput,
       annotations: readOnly,
     },
-    async ({ projectId, appId, pageId, ...options }) => {
+    async ({ projectId, appId, draftId, pageId, ...options }) => {
       if (!(await findProject(operations, projectId))) {
         return unknownProject;
       }
 
-      const { screenshots, ...page } = await operations.pages.photograph({
-        projectId,
-        partId: appId,
-        pageId,
-        ...options,
-      });
+      if (!appId && !draftId) {
+        return noPlace;
+      }
+
+      const { screenshots, ...page } = await photographPage(
+        operations,
+        { projectId, appId, draftId, pageId },
+        options,
+      );
 
       return {
         content: [

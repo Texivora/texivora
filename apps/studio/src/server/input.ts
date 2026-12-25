@@ -36,6 +36,7 @@ export const getSiteInput = createInput('sites');
 export const getDomainInput = createInput('domains');
 export const getThemeInput = createInput('themes');
 export const getDraftInput = createInput('drafts');
+export const getAppDraftInput = createInput('appDrafts');
 export const getAssetInput = createInput('assets');
 export const getPluginInput = createInput('plugins');
 export const getIconInput = createInput('icons');
