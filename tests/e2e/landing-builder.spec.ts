@@ -11,6 +11,7 @@ import {
   showProjectTools,
   waitForHydration,
 } from './helpers';
+import { pressKeybinding, studioKeys } from './keybindings';
 
 // The sidebar adds pages in every canvas view.
 async function addPage(page: Page, name: string) {
@@ -92,7 +93,7 @@ test('builds and saves a scrollable landing page with layers, groups, typography
   await expect(
     page.getByText('2 elements selected', { exact: true }),
   ).toBeVisible();
-  await page.keyboard.press('Control+g');
+  await pressKeybinding(page, 'Mod+G');
   await expect(canvas.locator('[data-element-group]')).toHaveCount(1);
   await expect(
     canvas.locator(
@@ -104,7 +105,7 @@ test('builds and saves a scrollable landing page with layers, groups, typography
   await expect(
     tree.getByRole('treeitem', { name: 'Group', exact: true }),
   ).toBeVisible();
-  await page.keyboard.press('Control+Shift+g');
+  await pressKeybinding(page, 'Mod+Shift+G');
   await expect(canvas.locator('[data-element-group]')).toHaveCount(0);
   await page
     .getByRole('button', { name: 'Toggle project sidebar', exact: true })
@@ -135,7 +136,7 @@ test('builds and saves a scrollable landing page with layers, groups, typography
           ),
     )
     .toBeGreaterThanOrEqual(2480);
-  await page.keyboard.press('Control+s');
+  await pressKeybinding(page, studioKeys.save);
   await expect(page.getByText('Saved', { exact: true })).toBeVisible();
   await dismissPublishOffer(page);
   await page.reload();
@@ -341,7 +342,7 @@ test('preview follows the deepest action and Overview groups the edited page @po
   await expect(
     page.getByText('2 elements selected', { exact: true }),
   ).toBeVisible();
-  await page.keyboard.press('Control+g');
+  await pressKeybinding(page, 'Mod+G');
   await expect(canvas.locator('[data-element-group]')).toHaveCount(1);
 });
 
@@ -441,7 +442,7 @@ test('clicks select groups, double-clicks step in and dragging moves the group',
   await expect(
     page.getByText('2 elements selected', { exact: true }),
   ).toBeVisible();
-  await page.keyboard.press('Control+g');
+  await pressKeybinding(page, 'Mod+G');
   const group = canvas.locator('[data-element-group]');
   await expect(group).toHaveCount(1);
   const groupId = (await group.getAttribute('data-element-id'))!;

@@ -7,6 +7,7 @@ import {
   placeElement,
   selectedNodeId,
 } from './helpers';
+import { pressKeybinding, studioKeys } from './keybindings';
 
 /** The IDs of a container's children, in the order they are drawn. */
 async function childOrder(canvas: Locator, id: string) {
@@ -44,7 +45,7 @@ test('drags elements into and within a stack without freeing it', async ({
       .getByRole('radio', { name: 'Vertical', exact: true }),
   ).toBeChecked();
   await freePage(page);
-  await page.keyboard.press('Control+b');
+  await pressKeybinding(page, studioKeys.sidebar);
   const canvas = page.getByLabel('Page canvas', { exact: true });
   const inspector = page.getByRole('complementary', {
     name: 'Element inspector',
@@ -138,7 +139,7 @@ test('lays out a stack from the inspector and keeps fill while resizing', async 
   const workspace = await createWorkspace(page, 'Stack inspector workspace');
   await createApplication(page, workspace, 'Stack inspector');
   await freePage(page);
-  await page.keyboard.press('Control+b');
+  await pressKeybinding(page, studioKeys.sidebar);
   const canvas = page.getByLabel('Page canvas', { exact: true });
   const inspector = page.getByRole('complementary', {
     name: 'Element inspector',
@@ -236,7 +237,7 @@ test('takes a stack child out of flow and pins it to a corner', async ({
   const workspace = await createWorkspace(page, 'Stack absolute workspace');
   await createApplication(page, workspace, 'Stack absolute');
   await freePage(page);
-  await page.keyboard.press('Control+b');
+  await pressKeybinding(page, studioKeys.sidebar);
   const canvas = page.getByLabel('Page canvas', { exact: true });
   const inspector = page.getByRole('complementary', {
     name: 'Element inspector',
@@ -317,7 +318,7 @@ test('stacks a free container in page order and draws into the gap', async ({
   const workspace = await createWorkspace(page, 'Stack order workspace');
   await createApplication(page, workspace, 'Stack order');
   await freePage(page);
-  await page.keyboard.press('Control+b');
+  await pressKeybinding(page, studioKeys.sidebar);
   const canvas = page.getByLabel('Page canvas', { exact: true });
   const inspector = page.getByRole('complementary', {
     name: 'Element inspector',

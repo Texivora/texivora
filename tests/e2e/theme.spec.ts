@@ -6,6 +6,7 @@ import {
   showProjectTools,
   waitForHydration,
 } from './helpers';
+import { pressKeybinding, studioKeys } from './keybindings';
 
 test('an owner edits, keeps, saves and publishes the project theme', async ({
   page,
@@ -20,7 +21,7 @@ test('an owner edits, keeps, saves and publishes the project theme', async ({
   await createApplication(page, workspace, 'Theme test');
 
   // Publish first, so a saved theme counts as a change to publish.
-  await page.keyboard.press('Control+Alt+p');
+  await pressKeybinding(page, studioKeys.publish);
   const dialog = page.getByRole('dialog', { name: 'Publish' });
   await expect(dialog).toBeVisible();
   await dialog
@@ -98,7 +99,7 @@ test('an owner edits, keeps, saves and publishes the project theme', async ({
   ).toBeVisible();
 
   // The saved theme is newer than the live release.
-  await page.keyboard.press('Control+Alt+p');
+  await pressKeybinding(page, studioKeys.publish);
   await expect(dialog).toBeVisible();
   await expect(
     dialog.getByText('Saved changes are not published yet.'),

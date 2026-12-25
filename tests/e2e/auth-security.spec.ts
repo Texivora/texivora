@@ -16,6 +16,10 @@ test('a forgotten password is reset through an emailed one-time link', async ({
   await page.goto('/login', { waitUntil: 'domcontentloaded' });
   await waitForHydration(page);
   await page.getByRole('link', { name: 'Forgot password?' }).click();
+  // The address changes first, and sign-in has an email field too.
+  await expect(
+    page.getByRole('heading', { name: 'Reset your password.' }),
+  ).toBeVisible();
   await expect(page).toHaveURL(/\/forgot-password$/);
   await waitForHydration(page);
   await page.getByLabel('Email address').fill(email);

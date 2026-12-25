@@ -8,6 +8,7 @@ import {
   placeElement,
   waitForHydration,
 } from './helpers';
+import { pressKeybinding, studioKeys } from './keybindings';
 
 test('an owner adds a domain, follows it until it is live, and removes it', async ({
   page,
@@ -27,7 +28,7 @@ test('an owner adds a domain, follows it until it is live, and removes it', asyn
   await dismissPublishOffer(page);
 
   // A site gets its own domains once it has an address here.
-  await page.keyboard.press('Control+Alt+p');
+  await pressKeybinding(page, studioKeys.publish);
   const dialog = page.getByRole('dialog', { name: 'Publish' });
   await dialog
     .getByLabel('Site address')
@@ -78,7 +79,7 @@ test('an owner adds a domain, follows it until it is live, and removes it', asyn
   await row.click();
   const open = domains.getByRole('link', { name: 'Open site' });
   await expect(open).toHaveAttribute('href', `https://${domain}`);
-  await page.keyboard.press('Control+Alt+p');
+  await pressKeybinding(page, studioKeys.publish);
   await expect(dialog.getByRole('link', { name: domain })).toBeVisible();
   await dialog.getByRole('link', { name: /^Releases/ }).click();
   await page.getByRole('button', { name: 'Unpublish', exact: true }).click();

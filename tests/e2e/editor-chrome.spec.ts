@@ -10,6 +10,7 @@ import {
   selectedNodeId,
   waitForHydration,
 } from './helpers';
+import { pressKeybinding, studioKeys } from './keybindings';
 
 test('draw, drag and resize positioned shapes with units, hotkeys and quick properties @polish', async ({
   page,
@@ -24,7 +25,7 @@ test('draw, drag and resize positioned shapes with units, hotkeys and quick prop
   await createApplication(page, workspace, 'Canvas project');
   await freePage(page);
   // Measured with the full canvas width, as the project sidebar is not tested here.
-  await page.keyboard.press('Control+b');
+  await pressKeybinding(page, studioKeys.sidebar);
   await page
     .getByRole('combobox', { name: 'Canvas zoom', exact: true })
     .click();
@@ -92,7 +93,7 @@ test('draw, drag and resize positioned shapes with units, hotkeys and quick prop
   ).toHaveAttribute('aria-pressed', 'false');
   await page.getByLabel('Shape text').fill('Custom shape');
   await page.getByLabel('Shape text').blur();
-  await page.keyboard.press('Control+Alt+b');
+  await pressKeybinding(page, studioKeys.inspector);
   await expect(inspector).toHaveCount(0);
   await page
     .getByRole('button', { name: 'Quick properties', exact: true })
@@ -100,7 +101,7 @@ test('draw, drag and resize positioned shapes with units, hotkeys and quick prop
   const floating = page.getByRole('dialog', { name: 'Element properties' });
   await floating.getByLabel('Padding', { exact: true }).fill('11');
   await page.keyboard.press('Escape');
-  await page.keyboard.press('Control+Alt+b');
+  await pressKeybinding(page, studioKeys.inspector);
   await expect(inspector).toBeVisible();
   // Back to free placement, so a dropped circle keeps where it lands.
   await page.getByRole('radio', { name: 'Free position', exact: true }).click();
@@ -198,7 +199,7 @@ test('draw, drag and resize positioned shapes with units, hotkeys and quick prop
     page.getByRole('complementary', { name: 'Studio tools' }),
   ).toHaveCount(0);
   await expect(page.getByRole('form', { name: 'Page editor' })).toHaveCount(0);
-  await page.keyboard.press('Control+k');
+  await pressKeybinding(page, studioKeys.search);
   await expect(page.getByRole('dialog')).toHaveCount(0);
   await page.reload();
   await waitForHydration(page);

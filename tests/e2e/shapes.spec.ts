@@ -10,6 +10,7 @@ import {
   showProjectTools,
   waitForHydration,
 } from './helpers';
+import { pressKeybinding, studioKeys } from './keybindings';
 
 test('combines shapes into one outline and splits them again', async ({
   page,
@@ -23,7 +24,7 @@ test('combines shapes into one outline and splits them again', async ({
   const workspace = await createWorkspace(page, 'Shapes workspace');
   await createApplication(page, workspace, 'Shapes');
   await freePage(page);
-  await page.keyboard.press('Control+b');
+  await pressKeybinding(page, studioKeys.sidebar);
   const canvas = page.getByLabel('Page canvas', { exact: true });
   const root = canvas.locator('[data-element-id="root"]');
   const inspector = page.getByRole('complementary', {
@@ -132,9 +133,9 @@ test('combines shapes into one outline and splits them again', async ({
   ).toBe(partBefore);
 
   // Undo puts it back, and redo moves it again.
-  await page.keyboard.press('Control+z');
+  await pressKeybinding(page, studioKeys.undo);
   await expect.poll(left).toBe(before);
-  await page.keyboard.press('Control+Shift+z');
+  await pressKeybinding(page, studioKeys.redo);
   await expect.poll(left).toBe(moved);
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
   await page.getByRole('button', { name: 'Undo', exact: true }).click();
@@ -218,7 +219,7 @@ test('combines shapes into one outline and splits them again', async ({
     .getByRole('treeitem', { name: 'Union', exact: true })
     .getByRole('button', { name: 'Union', exact: true })
     .click();
-  await page.keyboard.press('Control+Shift+g');
+  await pressKeybinding(page, 'Mod+Shift+G');
   await expect(canvas.locator('[data-element-shape]')).toHaveCount(0);
   await expect(canvas.locator('[data-element-type="circle"]')).toHaveCount(1);
 });
@@ -233,7 +234,7 @@ test('combines combined shapes into one outline', async ({ page }) => {
   const workspace = await createWorkspace(page, 'Nested shapes workspace');
   await createApplication(page, workspace, 'Nested shapes');
   await freePage(page);
-  await page.keyboard.press('Control+b');
+  await pressKeybinding(page, studioKeys.sidebar);
   const canvas = page.getByLabel('Page canvas', { exact: true });
 
   // Each drawing starts on empty page, so all four land on the page.

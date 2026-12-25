@@ -6,6 +6,7 @@ import {
   showProjectTools,
   waitForHydration,
 } from './helpers';
+import { pressKeybinding, studioKeys } from './keybindings';
 
 function sidebar(page: Page) {
   return page.getByRole('complementary', {
@@ -150,7 +151,7 @@ test('a project gains, renames, archives and restores parts, and the header foll
   ).toHaveCount(1);
 
   // The command menu opens Add to project, where archived parts come back.
-  await page.keyboard.press('Control+k');
+  await pressKeybinding(page, studioKeys.search);
   const search = page.getByRole('dialog', { name: 'Search Studio' });
   await search
     .getByRole('combobox', { name: 'Search Studio' })

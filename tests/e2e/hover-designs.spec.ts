@@ -49,8 +49,11 @@ test('an owner designs how a linked card changes on hover and publishes it', asy
   async function hoverColor(field: string, hex: string) {
     await inspector.getByRole('radio', { name: 'Hover' }).click();
     await inspector.getByRole('button', { name: field, exact: true }).click();
-    await page.getByLabel('Hex value', { exact: true }).fill(hex);
+    const value = page.getByLabel('Hex value', { exact: true });
+    await value.fill(hex);
     await page.keyboard.press('Escape');
+    // The picker fades out, and the next one can open before it is gone.
+    await expect(value).toHaveCount(0);
   }
 
   await placeElement(page, 'Rectangle', 80, 80, 320, 200);

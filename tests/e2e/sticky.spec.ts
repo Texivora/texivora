@@ -8,6 +8,7 @@ import {
   placeElement,
   selectedNodeId,
 } from './helpers';
+import { pressKeybinding, studioKeys } from './keybindings';
 
 /** How far an element is below the top of the page canvas or the window. */
 async function top(element: Locator) {
@@ -106,7 +107,7 @@ test('a header stays in view in Preview and on the site, except on phones', asyn
   await page.keyboard.press('Escape');
 
   const slug = `sticky-${crypto.randomUUID().slice(0, 8)}`;
-  await page.keyboard.press('Control+Alt+p');
+  await pressKeybinding(page, studioKeys.publish);
   const dialog = page.getByRole('dialog', { name: 'Publish' });
   await dialog.getByLabel('Site address').fill(slug);
   await dialog.getByRole('button', { name: 'Publish', exact: true }).click();
