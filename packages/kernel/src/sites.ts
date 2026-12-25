@@ -88,13 +88,28 @@ export function parseSiteLabel(label: string) {
   };
 }
 
-/** One page's path segment on its published site. Home has no slug. */
+const addressPart = '[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?';
+
+/** One part of an address on a site, such as an item's own. */
 export const pageSlug = z
   .string()
   .trim()
   .regex(
-    /^[a-z0-9](?:[a-z0-9-]{0,62}[a-z0-9])?$/,
+    new RegExp(`^${addressPart}$`),
     'Use up to 64 lowercase letters, numbers or hyphens, starting and ending with a letter or number.',
+  );
+
+/**
+ * A page's address on its published site, as in `about` or `work/notes`.
+ * Home has none. People often write the slashes around it, which it drops.
+ */
+export const pageAddress = z
+  .string()
+  .trim()
+  .overwrite((address) => address.replace(/^\/+|\/+$/g, ''))
+  .regex(
+    new RegExp(`^${addressPart}(?:/${addressPart}){0,4}$`),
+    'Use up to 5 parts with a slash between them. Each has up to 64 lowercase letters, numbers or hyphens, and starts and ends with a letter or number.',
   );
 
 // What follows the slug of a page made for each item, where the item's own

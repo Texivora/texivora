@@ -928,13 +928,13 @@ describe('published pages with live data', () => {
       project.id,
       post.id,
       saved.revision,
-      { name: 'Post', slug: 'blog', document: saved.document },
+      { name: 'Post', slug: '/news/blog/', document: saved.document },
     );
-    expect(renamed.slug).toBe('blog');
+    expect(renamed.slug).toBe('news/blog');
     const moved = await site.publish();
     expect(
       await bucket.head(
-        releaseKey(project.id, moved.id, 'blog/secret-draft/index.html'),
+        releaseKey(project.id, moved.id, 'news/blog/secret-draft/index.html'),
       ),
     ).not.toBeNull();
   });

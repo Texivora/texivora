@@ -1,4 +1,5 @@
 import {
+  pageAddress,
   pageDescription,
   pageDocument,
   pageName,
@@ -32,7 +33,7 @@ const saveInput = pageInput.extend({
   name: pageName,
   document: pageDocument,
   // Omitted details keep their current values; an empty slug clears it.
-  slug: pageSlug.or(z.literal('')).optional(),
+  slug: pageAddress.or(z.literal('')).optional(),
   title: pageTitle.optional(),
   description: pageDescription.optional(),
   // Saved by Studio on its own rather than by hand; never publishes.

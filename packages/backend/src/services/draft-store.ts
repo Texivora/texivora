@@ -14,11 +14,11 @@ import {
   collectionSlug,
   component,
   PageEditError,
+  pageAddress,
   pageAddressSlug,
   pageDescription,
   pageDocument,
   pageName,
-  pageSlug,
   pageTitle,
   type Variable,
   variable,
@@ -44,7 +44,7 @@ const pageChange = z.strictObject({
   // As it is saved, which for a page made for each item says so.
   slug: z
     .string()
-    .refine((slug) => pageSlug.safeParse(pageAddressSlug(slug)).success)
+    .refine((slug) => pageAddress.safeParse(pageAddressSlug(slug)).success)
     .nullable(),
   title: pageTitle,
   description: pageDescription,

@@ -26,10 +26,10 @@ import {
   type PageDocument,
   type PageNode,
   type PropValue,
+  pageAddress,
   pageDescription,
   pageDocument,
   pageName,
-  pageSlug,
   pageTitle,
   removeElement,
   slugFromName,
@@ -285,7 +285,7 @@ function currentValues<T extends { document: unknown }>(values: T): T {
 const formSchema = z.object({
   name: pageName,
   document: currentPageDocument,
-  slug: pageSlug.or(z.literal('')),
+  slug: pageAddress.or(z.literal('')),
   title: pageTitle,
   description: pageDescription,
   /** A component's props, edited with its main design. */
@@ -1817,13 +1817,21 @@ export function PageEditorForm({
                     form={formId}
                     id={`${formId}-slug`}
                     value={field.state.value}
-                    maxLength={64}
                     placeholder={
                       initialPage.slug ??
                       slugFromName(itemCollection?.slug ?? values.name)
                     }
                     onChange={(event) => field.handleChange(event.target.value)}
-                    onBlur={field.handleBlur}
+                    onBlur={() => {
+                      const address = pageAddress.safeParse(field.state.value);
+
+                      // Shows it as it is saved, without slashes around it.
+                      if (address.success) {
+                        field.handleChange(address.data);
+                      }
+
+                      field.handleBlur();
+                    }}
                   />
                   {source.itemsOf && (
                     <span className='shrink-0 text-muted-foreground'>

@@ -155,7 +155,7 @@ The answer lists its \`columns\`. Elements name a column by its \`key\`:
 
 ### A page for each item
 
-Give create_page or edit_page \`itemsOf\` with the ID of a collection, and an address such as \`posts\` for \`/posts/hello-world\`. On it, use a variable that finds the item by \`:slug\`. In a list whose query has the \`slug\` of that collection, an action that opens this page opens the one of the row's own item. A page that lists the items can have the same address, \`posts\`, without \`itemsOf\`.
+Give create_page or edit_page \`itemsOf\` with the ID of a collection, and an address such as \`posts\` for \`/posts/hello-world\`. On it, use a variable that finds the item by \`:slug\`. In a list whose query has the \`slug\` of that collection, an action that opens this page opens the one of the row's own item. A page that lists the items can have the same address, \`posts\`, without \`itemsOf\`. A page with an address below it, such as \`posts/archive\`, comes before an item with the same one.
 
 ### A component
 

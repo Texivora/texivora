@@ -2,10 +2,10 @@ import {
   collectionName,
   collectionSlug,
   componentName,
+  pageAddress,
   pageDescription,
   pageEdits,
   pageName,
-  pageSlug,
   pageTitle,
   partName,
   variableName,
@@ -31,7 +31,7 @@ const startInput = projectInput.extend({ name: partName });
 const draftInput = projectInput.extend({ draftId: z.uuid() });
 const pageInput = draftInput.extend({ pageId: z.uuid() });
 const pageDetails = z.strictObject({
-  slug: pageSlug.or(z.literal('')).optional(),
+  slug: pageAddress.or(z.literal('')).optional(),
   title: pageTitle.optional(),
   description: pageDescription.optional(),
   itemsOf: z.uuid().or(z.literal('')).optional(),

@@ -1,5 +1,13 @@
 # Decision register
 
+## 2026-12-25 — Pages can have addresses of several parts
+
+A page's address could only be one part, such as `/about`. A site that moves to Texivora often has pages such as `/work/notes`, and has to keep those addresses.
+
+- **An address is still one text.** It has up to five parts with slashes between them. Pages have no parent page, so nothing has to be made for `/work` first, and moving one page never moves another.
+- **A page comes before an item.** If a page has the address `posts/archive` and an item of `posts` is called `archive`, the page is shown. An item can get its address long after the page was made, and must not replace it.
+- **Studio drops the slashes around an address,** since people paste them along.
+
 ## 2026-12-25 — Studio loads a screen when you point at its link
 
 Opening a project took a second on an ordinary connection: its code, its list of pages and its page were loaded one after the other, and only after the click. Now the click finds them loaded.
