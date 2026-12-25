@@ -301,8 +301,13 @@ test('someone reviews the themes their agent proposes, and saves one', async ({
     waitUntil: 'domcontentloaded',
   });
   await waitForHydration(other);
-  await other.getByLabel('Color 8 light', { exact: true }).fill('#eab308');
-  await other.getByRole('button', { name: 'Save theme' }).click();
+  const save = other.getByRole('button', { name: 'Save theme' });
+  // The theme comes to life after the page around it, and drops what is typed before that.
+  await expect(async () => {
+    await other.getByLabel('Color 8 light', { exact: true }).fill('#eab308');
+    await expect(save).toBeEnabled({ timeout: 1000 });
+  }).toPass({ timeout: 20000 });
+  await save.click();
   await expect(other.getByText('Theme saved', { exact: true })).toBeVisible();
   await other.close();
   const back = dialog.getByRole('button', { name: 'Back', exact: true });
