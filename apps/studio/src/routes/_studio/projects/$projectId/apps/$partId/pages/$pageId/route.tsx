@@ -38,6 +38,7 @@ import {
   componentPage,
   componentsQueryOptions,
 } from '../../../../../-utils/components';
+import { loadPage, prefetchEditor } from '../../../../../-utils/open-app';
 import {
   pageQueryOptions,
   pagesQueryOptions,
@@ -121,7 +122,7 @@ export const Route = createFileRoute(
       });
     }
   },
-  loader: async ({ context, params }) => {
+  loader: async ({ context, params, preload }) => {
     const data = await loadStudioData(context.queryClient);
     const project = data.applications.find(
       (item) => item.id === params.projectId,
@@ -141,12 +142,10 @@ export const Route = createFileRoute(
       isOpenApp(project.parts, params.partId) &&
       roleAllows(project.role, 'design')
     ) {
+      prefetchEditor(context.queryClient, project, params.partId);
+
       await Promise.all([
-        context.queryClient
-          .ensureQueryData(
-            pageQueryOptions(params.projectId, params.partId, params.pageId),
-          )
-          .catch(() => undefined),
+        loadPage(context.queryClient, params, preload).catch(() => undefined),
         context.queryClient
           .ensureQueryData(appearanceQueryOptions)
           .catch(() => undefined),

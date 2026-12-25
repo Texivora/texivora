@@ -13,6 +13,7 @@ import {
   monogramColor,
   type PartKind,
   type ProjectAccessRole,
+  roleAllows,
 } from '@texivora/kernel';
 import { and, asc, eq, exists, isNull, or, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
@@ -31,10 +32,18 @@ type PresentedPart = {
   name: string;
   revision: number;
   archived: boolean;
+  /** The page the app opens at; null without one, or for who cannot design. */
+  firstPageId: string | null;
 };
 
+// The page an app opens at, in the order that Pages lists them, so opening a
+// project needs no list of its pages first.
+const firstPageId = sql.raw(
+  `(SELECT id FROM project_pages WHERE application_id = parts.application_id AND part_id = parts.id AND deleted_at IS NULL ORDER BY coalesce(substr(slug, 1, 1) = '_', 0), created_at, id LIMIT 1)`,
+);
+
 // A project's parts as JSON, oldest first, read alongside the project.
-const projectParts = sql<string>`(SELECT json_group_array(json_object('id', id, 'kind', kind, 'name', name, 'revision', revision, 'archived', json(CASE WHEN archived_at IS NULL THEN 'false' ELSE 'true' END))) FROM (SELECT * FROM project_parts WHERE application_id = ${applications.id} ORDER BY created_at, id))`;
+const projectParts = sql<string>`(SELECT json_group_array(json_object('id', id, 'kind', kind, 'name', name, 'revision', revision, 'archived', json(CASE WHEN archived_at IS NULL THEN 'false' ELSE 'true' END), 'firstPageId', ${firstPageId})) FROM (SELECT * FROM project_parts WHERE application_id = ${applications.id} ORDER BY created_at, id) AS parts)`;
 
 // The actor's role in each listed project: its workspace owner, else their
 // grant's role.
@@ -62,7 +71,10 @@ function presentApplication(
     // inherit without seeing the workspace itself.
     workspaceLinkTarget,
     icon: applicationIcon(application).present(),
-    parts: JSON.parse(parts) as PresentedPart[],
+    parts: (JSON.parse(parts) as PresentedPart[]).map((part) => ({
+      ...part,
+      firstPageId: roleAllows(role, 'design') ? part.firstPageId : null,
+    })),
     // What the viewer may do in the project. The server checks every
     // operation again; this only decides what Studio offers.
     role,
