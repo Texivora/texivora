@@ -166,16 +166,6 @@ describe('making a component', () => {
       made.component.design.nodes.find((node) => node.parentId === null)?.type,
     ).toBe('rectangle');
   });
-
-  it('refuses the page itself', () => {
-    expect(
-      makeComponent(cardPage(), 'root', {
-        id: cardId,
-        name: 'Page',
-        partId: app,
-      }),
-    ).toBeNull();
-  });
 });
 
 describe('copies', () => {

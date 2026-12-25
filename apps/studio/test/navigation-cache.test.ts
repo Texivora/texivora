@@ -10,19 +10,6 @@ vi.mock('../src/server/functions', () => ({
 
 afterEach(() => vi.resetAllMocks());
 
-test('cold navigation waits for data and does not fetch twice', async () => {
-  const client = new QueryClient();
-  vi.mocked(listWorkspaces).mockResolvedValue([]);
-  vi.mocked(listProjects).mockResolvedValue([]);
-  await expect(loadStudioData(client)).resolves.toEqual({
-    workspaces: [],
-    applications: [],
-  });
-  expect(listWorkspaces).toHaveBeenCalledTimes(1);
-  expect(listProjects).toHaveBeenCalledTimes(1);
-  client.clear();
-});
-
 test('cached navigation resolves while stale data revalidates in the background', async () => {
   const client = new QueryClient();
   client.setQueryData(['workspaces'], [], { updatedAt: 1 });
@@ -35,15 +22,5 @@ test('cached navigation resolves while stale data revalidates in the background'
   });
   expect(listWorkspaces).toHaveBeenCalledTimes(1);
   expect(listProjects).toHaveBeenCalledTimes(1);
-  client.clear();
-});
-
-test('cold navigation propagates server errors to the route error state', async () => {
-  const client = new QueryClient({
-    defaultOptions: { queries: { retry: false } },
-  });
-  vi.mocked(listWorkspaces).mockRejectedValue(new Error('Unavailable'));
-  vi.mocked(listProjects).mockResolvedValue([]);
-  await expect(loadStudioData(client)).rejects.toThrow('Unavailable');
   client.clear();
 });

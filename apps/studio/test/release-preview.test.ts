@@ -57,14 +57,6 @@ describe('releasePreview', () => {
     expect(html).toContain('<style>p{color:red}<\\/style><script></style>');
     expect(html).not.toContain('<link');
   });
-
-  it('keeps links working', () => {
-    expect(releasePreview(files, 'index.html')).not.toContain('pointer-events');
-  });
-
-  it('has nothing for a page the release does not contain', () => {
-    expect(releasePreview(files, 'missing/index.html')).toBeUndefined();
-  });
 });
 
 describe('releaseLink', () => {

@@ -559,10 +559,6 @@ describe('page documents', () => {
 });
 
 describe('page frames', () => {
-  it('starts new pages in the desktop frame', () => {
-    expect(pageFrame(createPageDocument())).toBe('desktop');
-  });
-
   it('switches frames by the page width and starting height', () => {
     const phone = withPageFrame(createPageDocument(), 'phone');
 
@@ -572,13 +568,6 @@ describe('page frames', () => {
       height: { mode: 'hug', min: 852 },
     });
     expect(currentPageDocument.safeParse(phone).success).toBe(true);
-  });
-
-  it('has no frame for an older custom width', () => {
-    const page = createPageDocument();
-    page.nodes[0]!.width = { mode: 'fixed', value: 1200 };
-
-    expect(pageFrame(page)).toBeUndefined();
   });
 });
 

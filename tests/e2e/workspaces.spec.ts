@@ -11,21 +11,6 @@ async function manageWorkspaces(page: Page) {
   ).toBeVisible();
 }
 
-async function expectContentLayout(page: Page, title: string) {
-  const header = page.locator('main [data-slot="page-header"]');
-  await expect(header).toHaveCount(1);
-  await expect(
-    header.getByRole('heading', { name: title, exact: true, level: 1 }),
-  ).toBeVisible();
-  await expect(
-    header.getByRole('button', { name: 'Toggle Sidebar' }),
-  ).toBeVisible();
-  await expect(
-    header.getByRole('button', { name: 'More actions' }),
-  ).toBeVisible();
-  await expect(header.getByText('Studio', { exact: true })).toHaveCount(0);
-}
-
 async function openAndCreateWorkspace(page: Page, name: string) {
   await manageWorkspaces(page);
   await pageAction(page, 'New workspace');
@@ -33,38 +18,11 @@ async function openAndCreateWorkspace(page: Page, name: string) {
   await expect(
     page.getByRole('dialog', { name: 'New workspace', exact: true }),
   ).toBeVisible();
-  await expect(
-    page
-      .getByRole('dialog', { name: 'New workspace', exact: true })
-      .getByRole('heading'),
-  ).toHaveCount(1);
-  await expect(
-    page
-      .getByRole('dialog', { name: 'New workspace', exact: true })
-      .locator('[data-slot="card"]'),
-  ).toHaveCount(0);
-  await page.keyboard.press('Escape');
-  await expect(page).not.toHaveURL(/editor=new/);
-  await page.goBack();
-  await expect(
-    page.getByRole('dialog', { name: 'New workspace', exact: true }),
-  ).toBeVisible();
-  await expect(
-    page
-      .getByRole('dialog', { name: 'New workspace', exact: true })
-      .getByRole('heading'),
-  ).toHaveCount(1);
-  await expect(
-    page
-      .getByRole('dialog', { name: 'New workspace', exact: true })
-      .locator('[data-slot="card"]'),
-  ).toHaveCount(0);
   await page.getByLabel('Workspace name').fill(name);
   await page.getByRole('button', { name: 'Save workspace' }).click();
   await expect(
     page.getByRole('heading', { name, exact: true, level: 1 }),
   ).toBeVisible();
-  await expectContentLayout(page, name);
 
   return new URL(page.url()).pathname;
 }

@@ -51,7 +51,6 @@ Documentation-only changes retain formatting and release-policy checks. A `wrang
 Browser tests check that something works: an action has its result, data is kept, access is denied, a control can be reached. Do not test animations, where Studio's own controls sit or how they are styled. Positions and styles are worth checking only when they are the result, such as dragging an element or publishing a page.
 
 Browser tests run once per change:
-- CI skips tests whose title ends in `@polish`. They cover interface details rather than security, saved data or account isolation. `pnpm test:e2e` still runs them, so run the full suite locally before opening a PR that touches Studio's interface.
 - A PR stacked on another branch skips browser tests until it targets `main`. To run them earlier, start CI on its branch with `gh workflow run ci.yml --ref <branch>`.
 - A merge to `main` skips them when the merged tree is exactly the PR head, and every part of that head's `Browser tests (…)` checks passed, naming every app `main` still needs tested. This holds after a failed `main` run too. Anything else, such as a squash merge or a PR that was behind `main`, runs them again.
 
