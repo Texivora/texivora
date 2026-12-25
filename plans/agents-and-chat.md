@@ -41,7 +41,7 @@ Step 1 is step 9 of the [static site essentials plan](static-site-essentials.md#
 
 ## 1. Connect
 
-- **Tools:** list the projects the person can design in, read a theme, check a theme, and propose one.
+- **Tools:** list the projects the person can design in, read a theme, read the design of a website, check a theme, and propose one.
 - **Sign-in:** OAuth with a consent screen that names the agent and what it may do, and a list in Settings to revoke it. Better Auth, which Texivora already uses, has an MCP plugin for this.
 - **Trial first.** Better Auth's way of recognizing agents needs a network transport written for Cloudflare Workers. A small trial shows whether it works there, and whether each approved agent can sign in, before the rest is built.
 - **Drafts** belong to the person who asked and one project, and expire after seven days. A draft remembers the revision of everything it changes, so it cannot silently replace newer work. It never touches the saved documents, so it cannot publish anything or get in the way of someone editing. Only themes use it in this step.
@@ -49,7 +49,7 @@ Step 1 is step 9 of the [static site essentials plan](static-site-essentials.md#
 
 ### For your agent
 
-The import wizard gets a third source beside a file and a website: **For your agent**. It shows a prompt to copy, which names the project and the server's address and holds no secrets. A prompt cannot connect every agent by itself, so the setup for each approved agent is shown with it.
+The import wizard gets a third source beside a file and a website: **For your agent**. The person says what the theme should look like: a description, a website, their code, or a mix. The wizard shows a prompt to copy with that in it, which names the project and the server's address and holds no secrets. A prompt cannot connect every agent by itself, so the setup for each approved agent is shown with it.
 
 If the agent is not signed in yet, it asks the person to sign in. When its theme arrives, the wizard opens it at the review step, like any other import.
 
@@ -127,8 +127,8 @@ Agreed on 2026-12-24.
 
 - **The trial is done.** Better Auth's agent sign-in works on local Workers, once it uses our own copies of the agents' identity documents. Claude Code and Codex both signed in and called a tool, and agents we do not know were refused.
 - **Sign-in is built:** the question, the list in Settings to disconnect an agent, and `list_projects` as the first tool. [Security](../docs/security.md#agents) has its rules.
-- **The theme tools are built:** `read_theme`, `check_theme` and `propose_theme`. A proposal is a draft, and its address opens it at the review step of the import wizard. Audit names the agent.
-- **For your agent is built:** the import wizard shows the prompt and opens the theme that arrives. Claude Code and Codex each made a small sample site's theme from it.
+- **The theme tools are built:** `read_theme`, `read_website`, `check_theme` and `propose_theme`. A proposal is a draft, and its address opens it at the review step of the import wizard. Audit names the agent.
+- **For your agent is built:** the import wizard asks what the theme should look like, shows the prompt and opens the theme that arrives. Claude Code and Codex each made themes from a description, a website and code.
 
 **Step 2** is partly built:
 

@@ -18,10 +18,18 @@ import {
   getLatestThemeProposal,
 } from '../../../../../../server/functions';
 import { AgentCommand, AgentPrompt } from '../../../../-components/agent-setup';
+import { useOpenProject } from '../../../-hooks/project-access';
+import { themePrompt } from './agent-prompt';
+import { themeImport } from './form';
+import { ThemeWish } from './wish';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
+const { useMultiStepFormData } = themeImport.context;
 
-/** What to tell an agent, shown until the theme it proposes is here. */
+/**
+ * What someone wants from their agent, and the prompt that asks for it, shown
+ * until the theme it proposes is here.
+ */
 export function ThemeAgentSource({
   answered,
   onBack,
@@ -34,6 +42,10 @@ export function ThemeAgentSource({
   onPropose: (id: string) => void;
 }) {
   const { projectId } = projectRoute.useParams();
+  const project = useOpenProject();
+  const wish = useMultiStepFormData(
+    ({ stepSchema }) => stepSchema.value.step1.fields.wish.defaultValue,
+  );
   const { data: ask, error: askError } = useQuery({
     queryKey: ['theme-prompt', projectId],
     queryFn: () => askForTheme({ data: { projectId } }),
@@ -61,13 +73,22 @@ export function ThemeAgentSource({
   return (
     <>
       <ResponsiveDialogBody className='space-y-4 pb-1'>
-        <p className='text-sm text-muted-foreground'>
-          Paste this into Claude Code or Codex, in the folder with your code.
-          Keep this open, and the theme shows up here to review.
-        </p>
+        <ThemeWish />
         {ask && (
           <>
-            <AgentPrompt prompt={ask.prompt} />
+            <p className='text-sm text-muted-foreground'>
+              Paste the prompt into Claude Code or Codex, in your code’s folder
+              if you want to use that. Keep this open, and the theme shows up
+              here to review.
+            </p>
+            <AgentPrompt
+              prompt={themePrompt({
+                wish,
+                projectName: project?.name ?? '',
+                address: ask.address,
+                connect: ask.connect,
+              })}
+            />
             <Collapsible className='space-y-3'>
               <CollapsibleTrigger asChild>
                 <Button

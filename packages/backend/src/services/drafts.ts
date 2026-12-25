@@ -10,8 +10,8 @@ import { Context, Effect, Layer } from 'effect';
 import {
   agentAddress,
   agentSetups,
+  connectSteps,
   findApprovedAgent,
-  themePrompt,
 } from '../agents/approved';
 import { Config } from '../config/config';
 import { Actor } from './actor';
@@ -229,15 +229,16 @@ const makeDrafts = Effect.gen(function* () {
   });
 
   /**
-   * What the person tells their agent to have it propose a theme, and how to
-   * connect it. A `latestTheme` other than this one is the answer.
+   * How an agent connects, for the prompt that has it propose a theme. A
+   * `latestTheme` other than this one is the answer.
    */
   const askForTheme = Effect.fnUntraced(function* (projectId: string) {
     const latest = yield* latestTheme(projectId);
     const address = agentAddress(origin);
 
     return {
-      prompt: themePrompt(address, projectId),
+      address,
+      connect: connectSteps(address),
       setups: agentSetups(address),
       latest,
     };
