@@ -70,6 +70,13 @@ export const operations = [
   ...registerOperations('project_plugins', 'list'),
   ...registerOperations('project_icons', 'list', 'read'),
   ...registerOperations('project_plugin', 'install', 'remove', 'dismiss'),
+  ...registerOperations(
+    'workspace_plugin',
+    'start_pack',
+    'store_icons',
+    'finish_pack',
+    'delete',
+  ),
   ...registerOperations('project_variables', 'read', 'save'),
   ...registerOperations('project_components', 'read', 'save'),
   ...registerOperations('collections', 'list', 'activity'),

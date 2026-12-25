@@ -12,6 +12,8 @@ export type CatalogEntry = {
   /** Identifies the plugin in every project; its name can change. */
   id: string;
   version: string;
+  /** Where its content comes from, so it is not added to a workspace too. */
+  origin: string;
   /** Where Studio serves the file with its icons. */
   file: string;
   /** Where Studio serves the license text those icons have to come with. */
@@ -42,6 +44,7 @@ function entry(
   return {
     id,
     version,
+    origin: `iconify:${folder}`,
     file: `${path}.json`,
     licenseFile: `${path}.license.txt`,
     ...(icon && {

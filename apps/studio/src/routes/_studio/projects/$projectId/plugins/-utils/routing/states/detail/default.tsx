@@ -9,6 +9,7 @@ import { Badge } from '@texivora/ui/components/badge';
 import { TriangleAlert } from 'lucide-react';
 import { useProjectPermission } from '../../../../../../-hooks/project-access';
 import { removePluginMutationOptions } from '../../../../../../-utils/plugins';
+import { PluginDeleteButton } from '../../../../-components/delete-button';
 import { PluginIcon } from '../../../../-components/icon';
 import { PluginInstallButton } from '../../../../-components/install-button';
 import { PluginInstallState } from '../../../../-components/install-state';
@@ -27,6 +28,7 @@ export const detailState = detailFrame.createRenderState({
   render: function PluginDetailPage(props, { composables }) {
     const { projectId, pluginId } = pluginRoute.useParams();
     const canDesign = useProjectPermission('design');
+    const canManage = useProjectPermission('manage');
     const plugin = useProjectPlugins().find(({ id }) => id === pluginId);
     const remove = useMutation(removePluginMutationOptions(projectId));
 
@@ -58,6 +60,9 @@ export const detailState = detailFrame.createRenderState({
           <>
             {canDesign && !installation && (
               <PluginInstallButton plugin={plugin} />
+            )}
+            {canManage && plugin.own && !installation && (
+              <PluginDeleteButton plugin={plugin} />
             )}
             {canDesign && installation && (
               <PluginRemoveButton

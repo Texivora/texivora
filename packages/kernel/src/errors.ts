@@ -449,6 +449,32 @@ export class PluginInUseError extends createPlatformError({
     return `Its icons are still used: ${uses.join(', ')}. Change them there first, then remove it.`;
   }) {}
 
+/** A plugin could not be added to a workspace or taken out of it. */
+export class WorkspacePluginError extends createPlatformError({
+  code: 'workspace_plugin_failed',
+  status: 422,
+})
+  .defineContext(
+    z.discriminatedUnion('reason', [
+      z.object({ reason: z.enum(['added', 'limit', 'icons', 'incomplete']) }),
+      z.object({ reason: z.literal('used'), projects: z.array(z.string()) }),
+    ]),
+  )
+  .implement((context) => {
+    switch (context.reason) {
+      case 'added':
+        return 'This workspace already has this plugin.';
+      case 'limit':
+        return 'A workspace can have up to 50 plugins of its own.';
+      case 'icons':
+        return 'Some of these icons have more than a drawing in them, or a name that cannot be used.';
+      case 'incomplete':
+        return 'Some of its icons are missing. Add it again.';
+      case 'used':
+        return `Projects still have it: ${context.projects.join(', ')}. Remove it there first.`;
+    }
+  }) {}
+
 /** A page shows an icon that no pack installed in the project has. */
 export class IconMissingError extends createPlatformError({
   code: 'icon_missing',

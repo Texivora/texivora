@@ -26,7 +26,10 @@ function makeStorage(bucket: R2Bucket) {
       attempt(() => bucket.put(key, bytes, { httpMetadata: { contentType } })),
     exists: (key: string) =>
       attempt(async () => (await bucket.head(key)) !== null),
-    remove: (key: string) => attempt(() => bucket.delete(key)),
+    /** How many files have a key that starts with `prefix`, up to 1,000. */
+    count: (prefix: string) =>
+      attempt(async () => (await bucket.list({ prefix })).objects.length),
+    remove: (key: string | string[]) => attempt(() => bucket.delete(key)),
   };
 }
 

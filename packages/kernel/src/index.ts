@@ -159,6 +159,7 @@ export {
   VariableQueryError,
   VariablesConflictError,
   WebsiteThemeError,
+  WorkspacePluginError,
 } from './errors';
 export {
   changedFields,

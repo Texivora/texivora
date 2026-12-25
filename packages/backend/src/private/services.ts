@@ -41,6 +41,7 @@ import { Storage } from '../services/storage';
 import { StoredImages } from '../services/stored-images';
 import { Themes } from '../services/themes';
 import { Variables } from '../services/variables';
+import { WorkspacePlugins } from '../services/workspace-plugins';
 import { Workspaces } from '../services/workspaces';
 
 export type BackendEnvironment = {
@@ -89,6 +90,7 @@ export function createServices(
     Assets.layer,
     Plugins.layer,
   ).pipe(
+    Layer.provideMerge(WorkspacePlugins.layer),
     Layer.provideMerge(Hostnames.layer),
     // Drafts of apps are checked and drawn as saved ones are.
     Layer.provideMerge(Pages.layer),

@@ -39,6 +39,7 @@ import { PluginFiles } from './plugin-files';
 import { savedComponents } from './saved-components';
 import { mentions, pageNames, savedPages } from './saved-pages';
 import { Storage } from './storage';
+import { insertInstallation, WorkspacePlugins } from './workspace-plugins';
 
 /** How many icons are stored together, so a few can be read without the rest. */
 const iconsPerFile = 200;
@@ -81,10 +82,14 @@ const makePlugins = Effect.gen(function* () {
   const execution = yield* Execution;
   const files = yield* PluginFiles;
   const storage = yield* Storage;
+  const workspacePlugins = yield* WorkspacePlugins;
   const { db } = database;
 
-  // The catalog's plugins only; others, such as Notes, are not managed here.
-  const installations = Effect.fnUntraced(function* (projectId: string) {
+  // Of the plugins offered here; others, such as Notes, are not managed here.
+  const installations = Effect.fnUntraced(function* (
+    projectId: string,
+    offered: readonly { id: string }[],
+  ) {
     return yield* database.query(() =>
       db
         .select({
@@ -98,7 +103,7 @@ const makePlugins = Effect.gen(function* () {
             eq(pluginInstallations.applicationId, projectId),
             inArray(
               pluginInstallations.pluginId,
-              catalog.map((entry) => entry.id),
+              [...catalog, ...offered].map(({ id }) => id),
             ),
           ),
         ),
@@ -190,7 +195,11 @@ const makePlugins = Effect.gen(function* () {
 
   /** What can be installed, and what the project has. */
   const listPlugins = Effect.fnUntraced(function* (projectId: string) {
-    yield* applications.requireApplication(projectId, 'read');
+    const { workspaceId } = yield* applications.requireApplication(
+      projectId,
+      'read',
+    );
+    const own = yield* workspacePlugins.listReady(workspaceId);
     // First, so that one completed by now has its installation below.
     const installs = yield* database.query(() =>
       db
@@ -205,15 +214,15 @@ const makePlugins = Effect.gen(function* () {
         .from(pluginInstalls)
         .where(eq(pluginInstalls.projectId, projectId)),
     );
-    const installed = yield* installations(projectId);
+    const installed = yield* installations(projectId, own);
 
     const drawings = yield* Effect.forEach(catalog, previewDrawings, {
       concurrency: 'unbounded',
     });
 
-    return catalog.map(
+    const included = catalog.map(
       (
-        { id, version, plugin, licenseFile, iconFile, sourceIconFiles },
+        { id, version, origin, plugin, licenseFile, iconFile, sourceIconFiles },
         index,
       ) => {
         const install = installs.find((item) => item.pluginId === id);
@@ -227,6 +236,10 @@ const makePlugins = Effect.gen(function* () {
           }),
           id,
           version,
+          /** Where its content comes from, if it was copied from somewhere. */
+          origin: origin as string | null,
+          /** Whether the project's workspace added it. */
+          own: false,
           /** The icons its description names, by their name. */
           drawings: drawings[index] ?? {},
           installation: installation && {
@@ -238,6 +251,28 @@ const makePlugins = Effect.gen(function* () {
         };
       },
     );
+
+    return [
+      ...included,
+      ...own.map(({ id, version, origin, plugin, drawings: shown }) => {
+        const installation = installed.find((item) => item.pluginId === id);
+
+        return {
+          ...describePlugin(plugin),
+          id,
+          version,
+          origin,
+          own: true,
+          drawings: shown,
+          installation: installation && {
+            id: installation.id,
+            version: installation.version,
+          },
+          // Its files are there already, so installing one takes no time.
+          install: undefined,
+        };
+      }),
+    ];
   });
 
   /** Does the work of an install, and records how it ends. */
@@ -283,8 +318,7 @@ const makePlugins = Effect.gen(function* () {
       yield* database.commit(
         sql`${hasProjectPermission(actorId, projectId, 'design')} AND EXISTS (SELECT 1 FROM plugin_installs WHERE id = ${id} AND status = 'running') AND NOT EXISTS (SELECT 1 FROM plugin_installations WHERE application_id = ${projectId} AND plugin_id = ${pluginId})`,
         [
-          db.insert(pluginInstallations).values({
-            id: crypto.randomUUID(),
+          insertInstallation(db, {
             applicationId: projectId,
             pluginId,
             releaseVersion: entry.version,
@@ -313,6 +347,50 @@ const makePlugins = Effect.gen(function* () {
     );
   });
 
+  /** Installs a plugin that the project's workspace added. */
+  const installOwn = Effect.fnUntraced(function* (
+    projectId: string,
+    workspaceId: string,
+    pluginId: string,
+  ) {
+    const actor = yield* Actor;
+    const plugin = (yield* workspacePlugins.listReady(workspaceId)).find(
+      ({ id }) => id === pluginId,
+    );
+
+    if (!plugin) {
+      return yield* Effect.fail(new AccessDeniedError(undefined));
+    }
+
+    if (
+      (yield* installations(projectId, [plugin])).some(
+        (item) => item.pluginId === pluginId,
+      )
+    ) {
+      return;
+    }
+
+    yield* database.commit(
+      sql`${hasProjectPermission(actor.id, projectId, 'design')} AND EXISTS (SELECT 1 FROM workspace_plugins WHERE id = ${pluginId} AND status = 'ready') AND NOT EXISTS (SELECT 1 FROM plugin_installations WHERE application_id = ${projectId} AND plugin_id = ${pluginId})`,
+      [
+        insertInstallation(db, {
+          applicationId: projectId,
+          pluginId,
+          releaseVersion: plugin.version,
+          artifactDigest: plugin.digest,
+        }),
+        db.insert(auditEvents).values({
+          id: crypto.randomUUID(),
+          actorId: actor.id,
+          workspaceId,
+          applicationId: projectId,
+          operation: 'plugin.installed',
+          executionId: execution.id,
+        }),
+      ],
+    );
+  });
+
   /**
    * Starts installing the version the catalog has now, which goes on after
    * the response. Installing a plugin the project already has, or is
@@ -323,12 +401,14 @@ const makePlugins = Effect.gen(function* () {
     pluginId: string,
   ) {
     const actor = yield* Actor;
-    yield* applications.requireApplication(projectId, 'design');
-
+    const { workspaceId } = yield* applications.requireApplication(
+      projectId,
+      'design',
+    );
     const entry = catalog.find((item) => item.id === pluginId);
 
     if (!entry) {
-      return yield* Effect.fail(new AccessDeniedError(undefined));
+      return yield* installOwn(projectId, workspaceId, pluginId);
     }
 
     const id = crypto.randomUUID();
@@ -537,7 +617,10 @@ const makePlugins = Effect.gen(function* () {
   ) {
     const actor = yield* Actor;
     const project = yield* applications.requireApplication(projectId, 'design');
-    const installed = yield* installations(projectId);
+    const installed = yield* installations(
+      projectId,
+      yield* workspacePlugins.listReady(project.workspaceId),
+    );
     const installation = installed.find((item) => item.id === installationId);
 
     if (!installation) {

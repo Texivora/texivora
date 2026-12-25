@@ -1,4 +1,7 @@
-import { pluginInstallations } from '@texivora/database/schema';
+import {
+  pluginInstallations,
+  workspacePlugins,
+} from '@texivora/database/schema';
 import {
   type IconDrawing,
   type IconRef,
@@ -6,7 +9,7 @@ import {
   iconKey,
   type PackLicense,
 } from '@texivora/kernel';
-import { and, eq, inArray } from 'drizzle-orm';
+import { and, eq, inArray, isNotNull, or, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import { z } from 'zod';
 import { StorageError } from '../errors';
@@ -30,33 +33,44 @@ export function packKey(digest: string, name: string) {
   return `plugins/${digest.replace('sha256:', '')}/${name}.json`;
 }
 
-function packName(id: string) {
-  return catalog.find((entry) => entry.id === id)!.plugin.name;
-}
-
 const makeIcons = Effect.gen(function* () {
   const { db, query } = yield* Database;
   const applications = yield* Applications;
   const storage = yield* Storage;
 
   const installedPacks = Effect.fnUntraced(function* (projectId: string) {
-    return yield* query(() =>
+    const packs = yield* query(() =>
       db
         .select({
           id: pluginInstallations.pluginId,
           digest: pluginInstallations.artifactDigest,
+          name: sql<
+            string | null
+          >`json_extract(${workspacePlugins.definition}, '$.name')`,
         })
         .from(pluginInstallations)
+        .leftJoin(
+          workspacePlugins,
+          eq(workspacePlugins.id, pluginInstallations.pluginId),
+        )
         .where(
           and(
             eq(pluginInstallations.applicationId, projectId),
-            inArray(
-              pluginInstallations.pluginId,
-              catalog.map((entry) => entry.id),
+            or(
+              inArray(
+                pluginInstallations.pluginId,
+                catalog.map((entry) => entry.id),
+              ),
+              isNotNull(workspacePlugins.id),
             ),
           ),
         ),
     );
+
+    return packs.map(({ name, ...pack }) => ({
+      ...pack,
+      name: name ?? catalog.find((entry) => entry.id === pack.id)!.plugin.name,
+    }));
   });
 
   const read = Effect.fnUntraced(function* <Content>(
@@ -81,12 +95,12 @@ const makeIcons = Effect.gen(function* () {
 
     return yield* Effect.forEach(
       yield* installedPacks(projectId),
-      ({ id, digest }) =>
+      ({ id, digest, name }) =>
         read(packKey(digest, 'index'), packIndex).pipe(
           Effect.map(({ iconsPerFile, names, aliases }) => ({
             id,
             digest,
-            name: packName(id),
+            name,
             iconsPerFile,
             names,
             aliases,
@@ -128,7 +142,7 @@ const makeIcons = Effect.gen(function* () {
       return { icons: found, licenses };
     }
 
-    for (const { id, digest } of yield* installedPacks(projectId)) {
+    for (const { id, digest, name } of yield* installedPacks(projectId)) {
       const wanted = icons.filter(({ pack }) => pack === id);
 
       if (wanted.length === 0) {
@@ -139,10 +153,10 @@ const makeIcons = Effect.gen(function* () {
         packKey(digest, 'index'),
         packIndex,
       );
-      licenses.push({ pack: packName(id), text: license });
+      licenses.push({ pack: name, text: license });
       const files = new Set(
-        wanted.flatMap(({ name }) => {
-          const at = names.indexOf(name);
+        wanted.flatMap((icon) => {
+          const at = names.indexOf(icon.name);
 
           return at < 0 ? [] : [Math.floor(at / iconsPerFile)];
         }),

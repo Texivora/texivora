@@ -1,5 +1,14 @@
 # Decision register
 
+## 2026-12-25 — A workspace adds open icon packs itself
+
+Texivora came with two icon packs, and only a developer could add another. Iconify publishes more than 200 open packs in the format we already read.
+
+- **The browser copies the pack,** and sends it in parts. Checking 200 icons takes a millisecond or two on the server, while a pack of 15,000 would not fit in one request. The server checks every part, so nothing depends on what the browser says.
+- **A few bad icons do not refuse a pack.** Large packs often have some that use masks or references. Those are left out, and the person is told. The packs that come with Texivora are still refused as a whole, because we choose them.
+- **Only the owner of a workspace adds and deletes plugins.** They change what all of its projects are offered. Designers install them in their projects.
+- **The license is shown before adding,** and its text is kept with the icons, since published sites have to come with it.
+
 ## 2026-12-25 — Redirects work at once, and never replace a page
 
 A site that moves to Texivora has old links in search results and on other sites. A redirect sends such an address to a new one.
