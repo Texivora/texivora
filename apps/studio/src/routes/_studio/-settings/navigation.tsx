@@ -1,5 +1,12 @@
 import { cn } from '@texivora/ui/lib/utils';
-import { Boxes, ChevronRight, Keyboard, Layers, Palette } from 'lucide-react';
+import {
+  Bot,
+  Boxes,
+  ChevronRight,
+  Keyboard,
+  Layers,
+  Palette,
+} from 'lucide-react';
 import type { ComponentProps } from 'react';
 import { SettingsLink } from './link';
 import { useSettings } from './use-settings';
@@ -77,6 +84,13 @@ export function SettingsNavigation() {
           Appearance
         </SettingsNavigationLink>
         <SettingsNavigationLink
+          path='agents'
+          aria-current={section === 'agents' ? 'page' : undefined}
+        >
+          <Bot className='size-4' />
+          Agents
+        </SettingsNavigationLink>
+        <SettingsNavigationLink
           path='workspaces'
           aria-current={section === 'workspaces' ? 'page' : undefined}
         >
@@ -114,6 +128,14 @@ export function SettingsHub() {
         <SettingsHubLink path='appearance'>
           <Palette className='size-4 text-muted-foreground' />
           <span className='flex-1'>Appearance</span>
+          <ChevronRight
+            aria-hidden='true'
+            className='size-4 text-muted-foreground'
+          />
+        </SettingsHubLink>
+        <SettingsHubLink path='agents'>
+          <Bot className='size-4 text-muted-foreground' />
+          <span className='flex-1'>Agents</span>
           <ChevronRight
             aria-hidden='true'
             className='size-4 text-muted-foreground'

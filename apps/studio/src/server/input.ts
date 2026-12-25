@@ -23,6 +23,7 @@ function createInput<Category extends OperationCategory>(category: Category) {
 }
 
 // Created here, not in functions.ts, so that they never reach the browser.
+export const getAgentInput = createInput('agents');
 export const getWorkspaceInput = createInput('workspaces');
 export const getAppearanceInput = createInput('appearance');
 export const getApplicationInput = createInput('applications');

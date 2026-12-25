@@ -15,7 +15,11 @@
     "test:integration": "vp test run --config vitest.integration.config.ts --maxWorkers 2"
   },
   "dependencies": {
+    "@better-auth/cimd": "^1.7.32",
+    "@better-auth/mcp": "^1.7.32",
+    "@better-auth/oauth-provider": "^1.7.32",
     "@jfdevelops/create-error": "0.2.1",
+    "@modelcontextprotocol/server": "^2.3.1",
     "@tanstack/ai": "^1.15.0",
     "@tanstack/ai-openrouter": "^1.4.0",
     "@texivora/database": "workspace:*",
@@ -28,7 +32,7 @@
     "@texivora/queries": "workspace:*",
     "@texivora/simple-icons-plugin": "workspace:*",
     "@texivora/theme-import": "workspace:*",
-    "better-auth": "^1.7.29",
+    "better-auth": "^1.7.32",
     "drizzle-orm": "^0.45.4",
     "effect": "^4.2.0",
     "fflate": "^0.8.3",

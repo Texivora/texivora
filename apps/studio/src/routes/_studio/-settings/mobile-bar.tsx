@@ -1,6 +1,7 @@
 import { Button } from '@texivora/ui/components/button';
 import { ChevronLeft, X } from 'lucide-react';
 import { SettingsLink } from './link';
+import { sectionLabels } from './section-labels';
 import { useSettings } from './use-settings';
 
 export function SettingsMobileBar() {
@@ -16,15 +17,7 @@ export function SettingsMobileBar() {
   } = useSettings();
   const list = section === 'workspaces' ? 'workspaces' : 'applications';
   const resource = section === 'workspaces' ? selected : application;
-  let title = section === 'workspaces' ? 'Workspaces' : 'Projects';
-
-  if (section === 'appearance') {
-    title = 'Appearance';
-  }
-
-  if (section === 'keybindings') {
-    title = 'Keyboard shortcuts';
-  }
+  let title: string = sectionLabels[section];
 
   if (isHub) {
     title = 'Settings';

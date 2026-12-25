@@ -14,9 +14,14 @@ import { Input } from '@texivora/ui/components/input';
 import { useEffect, useState } from 'react';
 import { z } from 'zod';
 import { authClient } from '../../lib/auth-client';
+import {
+  AgentRequestNote,
+  agentRequestExpired,
+  withAgentRequest,
+} from './-components/agent-request';
 import { SilentUpdate } from './-components/silent-update';
-import { invitationSearchSchema } from './-invitation-search';
 import { createAuthLayout } from './-layout';
+import { signInSearchSchema } from './-sign-in-search';
 
 const SignupLayout = createAuthLayout({
   resource: 'signup',
@@ -33,13 +38,13 @@ const SignupLayout = createAuthLayout({
 });
 
 export const Route = createFileRoute('/_auth/signup')({
-  validateSearch: invitationSearchSchema,
+  validateSearch: signInSearchSchema,
   component: SignupPage,
 });
 
 function SignupPage() {
   const navigate = useNavigate();
-  const token = Route.useSearch({ select: ({ invitation }) => invitation });
+  const { invitation: token, request: agentRequest } = Route.useSearch();
   const [error, setError] = useState('');
   const [isHydrated, setIsHydrated] = useState(false);
   useEffect(() => setIsHydrated(true), []);
@@ -57,13 +62,22 @@ function SignupPage() {
 
       try {
         const result = await authClient.signUp.email(
-          value,
+          { ...value, ...withAgentRequest(agentRequest) },
           token ? { headers: { 'x-invitation-token': token } } : undefined,
         );
 
         if (result.error) {
-          setError(result.error.message ?? 'Unable to create account.');
+          setError(
+            agentRequest && result.error.status === 400
+              ? agentRequestExpired
+              : (result.error.message ?? 'Unable to create account.'),
+          );
 
+          return;
+        }
+
+        // The client is already on its way to the page that asks about the agent.
+        if (agentRequest) {
           return;
         }
 
@@ -88,6 +102,7 @@ function SignupPage() {
       >
         <FieldSet disabled={!isHydrated}>
           <FieldGroup>
+            {agentRequest ? <AgentRequestNote /> : null}
             <form.Field name='name'>
               {(field) => (
                 <Field data-invalid={field.state.meta.errors.length > 0}>

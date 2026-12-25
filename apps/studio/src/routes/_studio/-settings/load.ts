@@ -1,6 +1,7 @@
 import type { QueryClient } from '@tanstack/react-query';
 import { loadStudioData } from '../-utils/queries';
 import { settingsLocation } from './location';
+import { agentsQueryOptions } from './queries';
 
 /**
  * What the settings overlay shows, from the `settings` search param: its
@@ -21,6 +22,10 @@ export async function loadSettings(
 
   if (!scope) {
     return { scope, available: false };
+  }
+
+  if (scope.section === 'agents') {
+    await queryClient.ensureQueryData(agentsQueryOptions);
   }
 
   const { workspaces, applications } = await loadStudioData(queryClient);

@@ -21,7 +21,13 @@ export const settingsSearchSchema = settingsViewSearchSchema.extend({
 });
 
 const scopeSchema = z.object({
-  section: z.enum(['appearance', 'workspaces', 'applications', 'keybindings']),
+  section: z.enum([
+    'agents',
+    'appearance',
+    'workspaces',
+    'applications',
+    'keybindings',
+  ]),
   workspaceId: z.uuid().optional(),
   applicationId: z.uuid().optional(),
   isNew: z.boolean(),
@@ -56,7 +62,7 @@ export function settingsLocation(pathname: string) {
     scope:
       scope.success &&
       !extra &&
-      !((section === 'appearance' || section === 'keybindings') && id)
+      !(['agents', 'appearance', 'keybindings'].includes(section) && id)
         ? scope.data
         : undefined,
   };

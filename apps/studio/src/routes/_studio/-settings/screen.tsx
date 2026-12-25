@@ -1,5 +1,6 @@
 import { CatchNotFound } from '@tanstack/react-router';
 import { useIsMobile } from '@texivora/ui/hooks/use-mobile';
+import { AgentsSettings } from './agents';
 import { AppearanceSettings } from './appearance';
 import {
   ApplicationDetailSettings,
@@ -43,6 +44,10 @@ function SettingsSection() {
 
   if (scope?.section === 'keybindings') {
     return <KeybindingsSettings />;
+  }
+
+  if (scope?.section === 'agents') {
+    return <AgentsSettings />;
   }
 
   if (scope?.section === 'appearance') {

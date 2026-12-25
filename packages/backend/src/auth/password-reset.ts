@@ -1,8 +1,9 @@
 import type { Database } from '@texivora/database';
 import { account, session } from '@texivora/database/schema';
 import type { BetterAuthOptions, GenericEndpointContext } from 'better-auth';
-import { APIError, createAuthMiddleware } from 'better-auth/api';
+import { APIError } from 'better-auth/api';
 import { and, eq } from 'drizzle-orm';
+import { disconnectStatements } from '../agents/connections';
 
 /** How long a password reset link works, in seconds. */
 export const passwordResetLifetime = 60 * 60;
@@ -46,7 +47,8 @@ function revokeSessions(db: Database, userId: string) {
 /**
  * Password reset for email accounts. The link is emailed to the account's
  * address, works once within its lifetime, and signs the account out
- * everywhere when it is used.
+ * everywhere when it is used. It disconnects the account's agents too, since
+ * whoever knew the old password could have connected one.
  */
 export function createPasswordReset({
   db,
@@ -54,6 +56,7 @@ export function createPasswordReset({
   send,
   onSent,
   onReset,
+  executionId,
 }: {
   db: Database;
   /** Studio's origin, where the reset page is. */
@@ -62,6 +65,8 @@ export function createPasswordReset({
   /** Told whether an email left; failures are not shown to the requester. */
   onSent: (sent: boolean) => void;
   onReset: () => void;
+  /** Links the reset to the records of what it disconnected. */
+  executionId: string;
 }) {
   return {
     resetPasswordTokenExpiresIn: passwordResetLifetime,
@@ -80,21 +85,13 @@ export function createPasswordReset({
       // Better Auth revokes sessions before it changes the password, so a
       // sign-in can save one in between; this ends those too.
       await revokeSessions(db, user.id);
+      await db.batch(
+        disconnectStatements(db, { userId: user.id, executionId }),
+      );
       onReset();
     },
   } satisfies Partial<NonNullable<BetterAuthOptions['emailAndPassword']>>;
 }
-
-/**
- * Better Auth's own reset link opens `/reset-password/:token`, which puts the
- * token in a query string. Studio's links go straight to its page instead,
- * so that route is closed.
- */
-export const closeResetCallback = createAuthMiddleware(async (context) => {
-  if (context.path === '/reset-password/:token') {
-    throw new APIError('NOT_FOUND');
-  }
-});
 
 /**
  * A sign-in that checked the old password just before a reset can save its

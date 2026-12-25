@@ -1,5 +1,6 @@
 import { PayloadTooLargeError } from '@texivora/kernel';
 import { Effect } from 'effect';
+import type { ConnectedAgent } from '../auth/agent-auth';
 import { Auth } from '../auth/auth';
 import { Config } from '../config/config';
 import { StorageError } from '../errors';
@@ -14,19 +15,25 @@ import {
 import { Actor } from '../services/actor';
 import { Applications } from '../services/applications';
 import { Assets } from '../services/assets';
+import { Execution } from '../services/execution';
 import { Sites } from '../services/sites';
 import { StoredImages } from '../services/stored-images';
 import { Workspaces } from '../services/workspaces';
+import type { OperationCalls } from './operations/calls';
+
+function authUnavailable() {
+  return Response.json(
+    { message: 'Authentication is temporarily unavailable.' },
+    { status: 503, headers: { 'cache-control': 'private, no-store' } },
+  );
+}
 
 export const handleAuth = Effect.fnUntraced(function* (request: Request) {
   const auth = yield* Auth;
   const response = yield* auth.handle(request);
 
   if (!response) {
-    return Response.json(
-      { message: 'Authentication is temporarily unavailable.' },
-      { status: 503, headers: { 'cache-control': 'private, no-store' } },
-    );
+    return authUnavailable();
   }
 
   const headers = new Headers(response.headers);
@@ -45,6 +52,41 @@ export const handleAuth = Effect.fnUntraced(function* (request: Request) {
     statusText: response.statusText,
     headers,
   });
+});
+
+/** An agent's call to a tool, answered with `operationsFor` its person. */
+export const handleAgent = Effect.fnUntraced(function* (
+  request: Request,
+  operationsFor: (agent: ConnectedAgent, executionId: string) => OperationCalls,
+) {
+  const { BETTER_AUTH_URL } = yield* Config;
+  const { id } = yield* Execution;
+  const origin = request.headers.get('origin');
+
+  // Agents are programs of their own. A page on another site has no business
+  // here, even with a token.
+  if (origin && origin !== new URL(BETTER_AUTH_URL).origin) {
+    return Response.json(
+      { message: 'Request origin is not allowed.' },
+      { status: 403 },
+    );
+  }
+
+  const auth = yield* Auth;
+  const response = yield* auth.handleAgent(request, async (verified, agent) => {
+    const { answerAgent } = await import('../agents/tools');
+
+    return answerAgent(verified, operationsFor(agent, id));
+  });
+
+  if (!response) {
+    return authUnavailable();
+  }
+
+  const headers = new Headers(response.headers);
+  headers.set('cache-control', 'private, no-store');
+
+  return new Response(response.body, { status: response.status, headers });
 });
 
 export const rejectForeignOrigin = Effect.fnUntraced(function* (

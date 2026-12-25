@@ -1050,3 +1050,253 @@ export const providerReservations = sqliteTable(
     index('provider_reservations_time').on(table.budgetId, table.createdAt),
   ],
 );
+
+// Agent sign-in. Better Auth reads and writes these by its own field names.
+
+/** The keys that sign agents’ access tokens. Private keys are encrypted. */
+export const jwks = sqliteTable('jwks', {
+  id: text().primaryKey(),
+  publicKey: text('public_key').notNull(),
+  privateKey: text('private_key').notNull(),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+  expiresAt: integer('expires_at', { mode: 'timestamp_ms' }),
+  alg: text(),
+  crv: text(),
+});
+
+/** The agents Better Auth has read an identity document for. */
+export const oauthClient = sqliteTable(
+  'oauth_client',
+  {
+    id: text().primaryKey(),
+    clientId: text('client_id').notNull().unique(),
+    clientSecret: text('client_secret'),
+    clientDiscoveryId: text('client_discovery_id'),
+    disabled: integer({ mode: 'boolean' }),
+    skipConsent: integer('skip_consent', { mode: 'boolean' }),
+    enableEndSession: integer('enable_end_session', { mode: 'boolean' }),
+    subjectType: text('subject_type'),
+    scopes: text({ mode: 'json' }),
+    clientCredentialsScopes: text('client_credentials_scopes', {
+      mode: 'json',
+    }),
+    userId: text('user_id').references(() => user.id, { onDelete: 'cascade' }),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' }),
+    name: text(),
+    uri: text(),
+    icon: text(),
+    contacts: text({ mode: 'json' }),
+    tos: text(),
+    policy: text(),
+    softwareId: text('software_id'),
+    softwareVersion: text('software_version'),
+    softwareStatement: text('software_statement'),
+    redirectUris: text('redirect_uris', { mode: 'json' }).notNull(),
+    postLogoutRedirectUris: text('post_logout_redirect_uris', { mode: 'json' }),
+    backchannelLogoutUri: text('backchannel_logout_uri'),
+    backchannelLogoutSessionRequired: integer(
+      'backchannel_logout_session_required',
+      { mode: 'boolean' },
+    ),
+    tokenEndpointAuthMethod: text('token_endpoint_auth_method'),
+    applicationType: text('application_type'),
+    jwks: text(),
+    jwksUri: text('jwks_uri'),
+    grantTypes: text('grant_types', { mode: 'json' }),
+    responseTypes: text('response_types', { mode: 'json' }),
+    requirePKCE: integer('require_p_k_c_e', { mode: 'boolean' }),
+    dpopBoundAccessTokens: integer('dpop_bound_access_tokens', {
+      mode: 'boolean',
+    }),
+    referenceId: text('reference_id'),
+    metadata: text({ mode: 'json' }),
+  },
+  (table) => [index('oauth_client_user_id_idx').on(table.userId)],
+);
+
+/** What an agent can ask access to: the MCP server. */
+export const oauthResource = sqliteTable('oauth_resource', {
+  id: text().primaryKey(),
+  identifier: text().notNull().unique(),
+  name: text().notNull(),
+  accessTokenTtl: integer('access_token_ttl'),
+  refreshTokenTtl: integer('refresh_token_ttl'),
+  signingAlgorithm: text('signing_algorithm'),
+  signingKeyId: text('signing_key_id'),
+  allowedScopes: text('allowed_scopes', { mode: 'json' }),
+  customClaims: text('custom_claims', { mode: 'json' }),
+  dpopBoundAccessTokensRequired: integer('dpop_bound_access_tokens_required', {
+    mode: 'boolean',
+  }),
+  disabled: integer({ mode: 'boolean' }),
+  createdAt: integer('created_at', { mode: 'timestamp_ms' }),
+  updatedAt: integer('updated_at', { mode: 'timestamp_ms' }),
+  policyVersion: integer('policy_version'),
+  metadata: text({ mode: 'json' }),
+});
+
+/** Which agents may ask access to which resource. */
+export const oauthClientResource = sqliteTable(
+  'oauth_client_resource',
+  {
+    id: text().primaryKey(),
+    clientId: text('client_id')
+      .notNull()
+      .references(() => oauthClient.clientId, { onDelete: 'cascade' }),
+    resourceId: text('resource_id')
+      .notNull()
+      .references(() => oauthResource.identifier, { onDelete: 'cascade' }),
+    metadata: text({ mode: 'json' }),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }),
+  },
+  (table) => [
+    index('oauth_client_resource_resource_id_idx').on(table.resourceId),
+    uniqueIndex('oauth_client_resource_pair_idx').on(
+      table.clientId,
+      table.resourceId,
+    ),
+  ],
+);
+
+/** What an agent renews its access with. Only a hash of each token is kept. */
+export const oauthRefreshToken = sqliteTable(
+  'oauth_refresh_token',
+  {
+    id: text().primaryKey(),
+    token: text().notNull().unique(),
+    clientId: text('client_id')
+      .notNull()
+      .references(() => oauthClient.clientId, { onDelete: 'cascade' }),
+    sessionId: text('session_id').references(() => session.id, {
+      onDelete: 'set null',
+    }),
+    userId: text('user_id')
+      .notNull()
+      .references(() => user.id, { onDelete: 'cascade' }),
+    referenceId: text('reference_id'),
+    authorizationCodeId: text('authorization_code_id'),
+    resources: text({ mode: 'json' }),
+    requestedUserInfoClaims: text('requested_user_info_claims', {
+      mode: 'json',
+    }),
+    expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    revoked: integer({ mode: 'timestamp_ms' }),
+    rotatedAt: integer('rotated_at', { mode: 'timestamp_ms' }),
+    rotationReplayResponse: text('rotation_replay_response'),
+    rotationReplayExpiresAt: integer('rotation_replay_expires_at', {
+      mode: 'timestamp_ms',
+    }),
+    authTime: integer('auth_time', { mode: 'timestamp_ms' }),
+    confirmation: text({ mode: 'json' }),
+    scopes: text({ mode: 'json' }).notNull(),
+  },
+  (table) => [
+    index('oauth_refresh_token_client_id_idx').on(table.clientId),
+    index('oauth_refresh_token_session_id_idx').on(table.sessionId),
+    index('oauth_refresh_token_user_id_idx').on(table.userId),
+    index('oauth_refresh_token_authorization_code_id_idx').on(
+      table.authorizationCodeId,
+    ),
+  ],
+);
+
+/** Tokens that are not signed ones. Better Auth needs it; agents get signed ones. */
+export const oauthAccessToken = sqliteTable(
+  'oauth_access_token',
+  {
+    id: text().primaryKey(),
+    token: text().notNull().unique(),
+    clientId: text('client_id')
+      .notNull()
+      .references(() => oauthClient.clientId, { onDelete: 'cascade' }),
+    sessionId: text('session_id').references(() => session.id, {
+      onDelete: 'set null',
+    }),
+    userId: text('user_id').references(() => user.id, { onDelete: 'cascade' }),
+    referenceId: text('reference_id'),
+    authorizationCodeId: text('authorization_code_id'),
+    resources: text({ mode: 'json' }),
+    requestedUserInfoClaims: text('requested_user_info_claims', {
+      mode: 'json',
+    }),
+    refreshId: text('refresh_id').references(() => oauthRefreshToken.id, {
+      onDelete: 'cascade',
+    }),
+    expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    revoked: integer({ mode: 'timestamp_ms' }),
+    confirmation: text({ mode: 'json' }),
+    scopes: text({ mode: 'json' }).notNull(),
+  },
+  (table) => [
+    index('oauth_access_token_client_id_idx').on(table.clientId),
+    index('oauth_access_token_session_id_idx').on(table.sessionId),
+    index('oauth_access_token_user_id_idx').on(table.userId),
+    index('oauth_access_token_authorization_code_id_idx').on(
+      table.authorizationCodeId,
+    ),
+    index('oauth_access_token_refresh_id_idx').on(table.refreshId),
+  ],
+);
+
+/**
+ * Which person lets which agent act for them. Without a row, an agent’s calls
+ * are refused.
+ */
+export const oauthConsent = sqliteTable(
+  'oauth_consent',
+  {
+    id: text().primaryKey(),
+    clientId: text('client_id')
+      .notNull()
+      .references(() => oauthClient.clientId, { onDelete: 'cascade' }),
+    userId: text('user_id').references(() => user.id, { onDelete: 'cascade' }),
+    referenceId: text('reference_id'),
+    resources: text({ mode: 'json' }),
+    requestedUserInfoClaims: text('requested_user_info_claims', {
+      mode: 'json',
+    }),
+    scopes: text({ mode: 'json' }).notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' }).notNull(),
+    updatedAt: integer('updated_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [
+    index('oauth_consent_client_id_idx').on(table.clientId),
+    uniqueIndex('oauth_consent_user_client_idx').on(
+      table.userId,
+      table.clientId,
+    ),
+  ],
+);
+
+/** Better Auth’s record of used sign-in assertions; approved agents send none. */
+export const oauthClientAssertion = sqliteTable('oauth_client_assertion', {
+  id: text().primaryKey(),
+  expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
+});
+
+/** When a person let an agent act for them, and when that ended. Append-only. */
+export const agentEvents = sqliteTable(
+  'agent_events',
+  {
+    id: text().primaryKey(),
+    actorId: text('actor_id')
+      .notNull()
+      .references(() => user.id),
+    agentId: text('agent_id').notNull(),
+    event: text({ enum: ['connected', 'disconnected'] }).notNull(),
+    executionId: text('execution_id').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [
+    index('agent_events_actor_idx').on(table.actorId, table.createdAt),
+    check(
+      'agent_events_event',
+      sql`${table.event} in ('connected', 'disconnected')`,
+    ),
+  ],
+);
