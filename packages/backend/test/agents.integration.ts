@@ -1153,7 +1153,6 @@ it('proposes nothing without the permission for it', async () => {
     'read_component',
     'read_collection',
     'read_theme',
-    'read_website',
     'check_theme',
   ]);
 

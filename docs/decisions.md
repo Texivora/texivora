@@ -6,7 +6,7 @@ The prompt for an agent asked it to match the code in the folder it runs in, and
 
 - **One field instead of a choice of sources.** Someone can describe a look, name a website, point to their code, or mix them, as they would in a chat. Left empty, the prompt has the agent ask.
 - **Agents read a website through Texivora,** with the `read_website` tool. Agents that opened a site themselves got its text without its styles, and filled in the colors from what they remembered. The tool uses the reader of the website import, with the same limits. It answers with what the page is drawn with and the first values its stylesheets name, because some name hundreds.
-- **The prompt names the project instead of giving its ID,** as a person would, and the agent finds it with `list_projects`. This replaces the rule from earlier today that left the name out. Only the owner of a workspace can name its projects, and the prompt keeps just the letters, digits and plain punctuation of a name, so it cannot end its quotes, or hold a full address or shell syntax.
+- **The prompt names the project instead of giving its ID,** as a person would, and the agent finds it with `list_projects`. The name is only there for the workspace's owner, who chose it: an agent takes the prompt as the person's own words, and nobody else's belong in it. For someone who was invited, the prompt says that it is one of their projects, and the agent asks when there are several.
 
 ## 2026-12-24 — Agents read outlines, and one part in full
 

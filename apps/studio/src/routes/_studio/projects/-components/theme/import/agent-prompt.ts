@@ -2,20 +2,9 @@ const undecided =
   'I haven’t decided yet. Ask me before you start: I can describe a look, name a website I like or point you to code.';
 
 /**
- * A project's name with only letters, digits and plain punctuation. Whoever
- * owns the workspace chose it, and an agent takes the prompt as the person's
- * own words, so it can't end its quotes or hold a full address or shell syntax.
- */
-function plainName(name: string) {
-  return name
-    .replaceAll(/[^\p{L}\p{M}\p{N}&'’.,() -]+/gu, ' ')
-    .replaceAll(/ +/g, ' ')
-    .trim();
-}
-
-/**
  * What to tell an approved agent to have it propose a theme. `wish` is what
- * the person wants, in their own words.
+ * the person wants, in their own words. An agent takes all of this as the
+ * person's own words, so `projectName` is only there when they chose it.
  */
 export function themePrompt({
   wish,
@@ -24,13 +13,11 @@ export function themePrompt({
   connect,
 }: {
   wish: string;
-  projectName: string;
+  projectName?: string | undefined;
   address: string;
   connect: string;
 }) {
-  const name = plainName(projectName);
-
-  return `Make a theme for ${name ? `my Texivora project “${name}”` : 'one of my Texivora projects'}.
+  return `Make a theme for ${projectName ? `my Texivora project “${projectName}”` : 'one of my Texivora projects'}.
 
 What I want: ${wish.trim() || undecided}
 
