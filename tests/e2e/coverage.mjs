@@ -25,7 +25,9 @@ export const coverage = {
     'apps/studio/src/routes/*well-known/**',
     'apps/studio/src/routes/_auth/connect-agent.tsx',
     'apps/studio/src/routes/_auth/-components/agent-request.tsx',
+    'apps/studio/src/routes/_studio/-components/agent-setup.tsx',
     'apps/studio/src/routes/_studio/-settings/agents.tsx',
+    'apps/studio/src/routes/_studio/projects/-components/theme/import/agent-source.tsx',
     'apps/studio/src/routes/_studio/projects/-components/theme/import/proposal.tsx',
   ],
   'collection-lists.spec.ts': [

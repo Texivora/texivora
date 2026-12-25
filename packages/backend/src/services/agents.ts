@@ -44,7 +44,8 @@ const makeAgents = Effect.gen(function* () {
         .select({ id: oauthConsent.clientId, since: oauthConsent.createdAt })
         .from(oauthConsent)
         .where(and(eq(oauthConsent.userId, actor.id), isRecorded(db)))
-        .orderBy(asc(oauthConsent.createdAt)),
+        // Its time is in whole seconds, so two can have the same one.
+        .orderBy(asc(oauthConsent.createdAt), asc(sql`${oauthConsent}.rowid`)),
     );
 
     const address = agentAddress(new URL(BETTER_AUTH_URL).origin);

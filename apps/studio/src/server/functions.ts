@@ -145,6 +145,12 @@ export const saveTheme = createServerFn({ method: 'POST' })
 export const readWebsiteTheme = createServerFn({ method: 'POST' })
   .validator(getThemeInput('readWebsite'))
   .handler(({ data }) => getOperations().themes.readWebsite(data));
+export const askForTheme = createServerFn({ method: 'GET' })
+  .validator(getDraftInput('askForTheme'))
+  .handler(({ data }) => getOperations().drafts.askForTheme(data));
+export const getLatestThemeProposal = createServerFn({ method: 'GET' })
+  .validator(getDraftInput('latestTheme'))
+  .handler(({ data }) => getOperations().drafts.latestTheme(data));
 export const readThemeProposal = createServerFn({ method: 'GET' })
   .validator(getDraftInput('readTheme'))
   .handler(({ data }) => getOperations().drafts.readTheme(data));

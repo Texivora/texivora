@@ -3,11 +3,13 @@ import { getRouteApi } from '@tanstack/react-router';
 import type { ImportedTheme } from '@texivora/theme-import';
 import { Button } from '@texivora/ui/components/button';
 import {
+  FieldContent,
   FieldDescription,
   FieldError,
   FieldLabel,
   Field as FieldLayout,
   FieldSeparator,
+  FieldTitle,
 } from '@texivora/ui/components/field';
 import { Input } from '@texivora/ui/components/input';
 import { ResponsiveDialogBody } from '@texivora/ui/components/responsive-dialog';
@@ -20,7 +22,7 @@ import { readFile } from './read-file';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
-/** The first step: a theme file, or the address of a website. */
+/** The first step: a theme file, the address of a website, or an agent. */
 export const ThemeSourceStep = themeImport.createComponent({
   stepData: ['step1'],
   // Without this, the types expect a form library and give no input. The
@@ -29,8 +31,10 @@ export const ThemeSourceStep = themeImport.createComponent({
   render: function ThemeSourceStep(
     { Form, Field },
     {
+      onAskAgent,
       onRead,
     }: {
+      onAskAgent: () => void;
       /** Takes the theme that was read, and its site unless it is a file. */
       onRead: (imported: ImportedTheme, site?: string) => void;
     },
@@ -115,6 +119,24 @@ export const ThemeSourceStep = themeImport.createComponent({
               </FieldLayout>
             )}
           </Field>
+          <FieldSeparator className='my-0'>or</FieldSeparator>
+          <FieldLayout orientation='horizontal'>
+            <FieldContent>
+              <FieldTitle>For your agent</FieldTitle>
+              <FieldDescription className='text-xs'>
+                Claude Code or Codex makes the theme from your code.
+              </FieldDescription>
+            </FieldContent>
+            <Button
+              type='button'
+              variant='outline'
+              disabled={pending}
+              className='cursor-pointer'
+              onClick={onAskAgent}
+            >
+              Get the prompt
+            </Button>
+          </FieldLayout>
         </ResponsiveDialogBody>
       </Form>
     );

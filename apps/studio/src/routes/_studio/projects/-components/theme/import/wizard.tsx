@@ -12,6 +12,7 @@ import {
 } from '@texivora/ui/components/responsive-dialog';
 import { useRef, useState } from 'react';
 import { useThemeFormContext } from '../editor';
+import { ThemeAgentSource } from './agent-source';
 import { type ThemeImportStep, themeImport } from './form';
 import { ThemeMatchStep } from './match-step';
 import { ThemeProposal } from './proposal';
@@ -22,8 +23,9 @@ const { useCurrentStepData, useMultiStepFormData, useProgress } =
 
 /**
  * The two steps of an import, inside its dialog: where the theme comes from,
- * then what it replaces. An agent's proposal starts at the second. The form keeps the answers, and this keeps what was
- * read and which step is shown.
+ * then what it replaces. The address of an agent's proposal starts at the
+ * second. The form keeps the answers, and this keeps what was read and which
+ * step is shown.
  */
 export function ThemeImportWizard({ onClose }: { onClose: () => void }) {
   const { form: themeForm } = useThemeFormContext();
@@ -32,7 +34,10 @@ export function ThemeImportWizard({ onClose }: { onClose: () => void }) {
     select: (search) => search.proposal,
   });
   // Kept, because closing takes it out of the address while this still shows.
-  const [proposal] = useState(linked);
+  const [proposal, setProposal] = useState(linked);
+  const [asking, setAsking] = useState(false);
+  // The last proposal the agent answered with, so only a newer one opens.
+  const [answered, setAnswered] = useState<string>();
   const [step, setStep] = useState<ThemeImportStep>('step1');
   const [imported, setImported] = useState<ImportedTheme>();
   const heading = useRef<HTMLHeadingElement>(null);
@@ -52,6 +57,21 @@ export function ThemeImportWizard({ onClose }: { onClose: () => void }) {
   function show(next: ThemeImportStep) {
     setStep(next);
     heading.current?.focus();
+  }
+
+  function ask(next: boolean) {
+    setAsking(next);
+    heading.current?.focus();
+  }
+
+  function openAnswer(id: string) {
+    setAnswered(id);
+    setProposal(id);
+  }
+
+  function goBack() {
+    setProposal(undefined);
+    show('step1');
   }
 
   /** Answers the first step, and starts the second with these matches. */
@@ -88,13 +108,12 @@ export function ThemeImportWizard({ onClose }: { onClose: () => void }) {
   }
 
   function renderStep() {
+    // Only an address someone opened leaves nothing to go back to.
+    const back = proposal && !asking ? undefined : goBack;
+
     if (step === 'step2' && imported) {
       return (
-        <ThemeMatchStep
-          imported={imported}
-          onBack={proposal ? undefined : () => show('step1')}
-          onApply={onClose}
-        />
+        <ThemeMatchStep imported={imported} onBack={back} onApply={onClose} />
       );
     }
 
@@ -102,6 +121,7 @@ export function ThemeImportWizard({ onClose }: { onClose: () => void }) {
       return (
         <ThemeProposal
           id={proposal}
+          onBack={back}
           onRead={(read, agent) => {
             const { imported: theme, matches } = readProposal(
               themeForm.state.values,
@@ -113,8 +133,19 @@ export function ThemeImportWizard({ onClose }: { onClose: () => void }) {
       );
     }
 
+    if (asking) {
+      return (
+        <ThemeAgentSource
+          answered={answered}
+          onBack={() => ask(false)}
+          onPropose={openAnswer}
+        />
+      );
+    }
+
     return (
       <ThemeSourceStep
+        onAskAgent={() => ask(true)}
         onRead={(theme, site) =>
           showMatches(theme, {
             from: site ?? 'the file',

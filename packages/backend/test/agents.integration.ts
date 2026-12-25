@@ -967,3 +967,57 @@ it('forgets proposals that are old, or too many', async () => {
   expect(await kept()).toContain(last);
   expect(await kept()).not.toContain(first);
 });
+
+it('says what to tell an agent, and when its theme is there', async () => {
+  const person = await signUp();
+  const colleague = await signUp();
+  const { id: projectId } = await project(person.id, 'Mine');
+  await db.insert(applicationGrants).values({
+    applicationId: projectId,
+    userId: colleague.id,
+    role: 'designer',
+  });
+  const { drafts: own } = operationsOf(person.cookie);
+  const { drafts: other } = operationsOf(colleague.cookie);
+  const ask = await own.askForTheme({ projectId });
+  expect(ask.latest).toBeNull();
+  expect(ask.prompt).toContain(projectId);
+  expect(ask.prompt).toContain(`${origin}/mcp`);
+  expect(ask.setups.map(({ name }) => name)).toEqual(['Claude Code', 'Codex']);
+  // Someone else may have chosen the name, and an agent follows what it reads.
+  expect(ask.prompt).not.toContain('Mine');
+
+  const tokens = await connect(person.cookie);
+  const propose = async (color: string) =>
+    proposalIn(
+      await useTool(tokens, 'propose_theme', {
+        projectId,
+        revision: 1,
+        theme: withPrimary(color),
+      }),
+    );
+  const first = await propose('#0f766e');
+  expect(await own.latestTheme({ projectId })).toBe(first);
+  expect((await own.askForTheme({ projectId })).latest).toBe(first);
+
+  const second = await propose('#b45309');
+  expect(await own.latestTheme({ projectId })).toBe(second);
+  // It is for the person whose agent it was, and nobody else.
+  expect(await other.latestTheme({ projectId })).toBeNull();
+
+  await db
+    .update(drafts)
+    .set({ expiresAt: new Date(Date.now() - 1) })
+    .where(eq(drafts.ownerId, person.id));
+  expect(await own.latestTheme({ projectId })).toBeNull();
+  await db
+    .update(applicationGrants)
+    .set({ role: 'viewer' })
+    .where(eq(applicationGrants.userId, colleague.id));
+  await expect(other.askForTheme({ projectId })).rejects.toThrow(
+    'You do not have access',
+  );
+  await expect(other.latestTheme({ projectId })).rejects.toThrow(
+    'You do not have access',
+  );
+});
