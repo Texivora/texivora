@@ -27,6 +27,7 @@ import type {
   SampleGenerationError,
   SiteDomainError,
   ThemeConflictError,
+  ThemeProposalError,
   ThemeTokenInUseError,
   ThemeTokenMissingError,
   VariableQueryError,
@@ -129,6 +130,7 @@ export type BackendError =
   | RevisionConflictError
   | SiteDomainError
   | ThemeConflictError
+  | ThemeProposalError
   | ThemeTokenInUseError
   | ThemeTokenMissingError
   | VariableQueryError

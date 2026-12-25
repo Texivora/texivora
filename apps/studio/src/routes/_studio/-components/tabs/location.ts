@@ -129,6 +129,7 @@ export function tabHref(href: string) {
     'panel',
     'start',
     'editor',
+    'proposal',
   ]) {
     url.searchParams.delete(key);
   }

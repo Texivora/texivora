@@ -855,6 +855,8 @@ export const auditEvents = sqliteTable(
     createdAt: integer('created_at', { mode: 'timestamp_ms' })
       .notNull()
       .default(sql`(unixepoch() * 1000)`),
+    /** The agent that did it for the actor, when one did. */
+    agentId: text('agent_id'),
   },
   (table) => [
     index('audit_workspace_idx').on(table.workspaceId, table.createdAt),
@@ -1298,5 +1300,59 @@ export const agentEvents = sqliteTable(
       'agent_events_event',
       sql`${table.event} in ('connected', 'disconnected')`,
     ),
+  ],
+);
+
+/**
+ * Work an agent proposes for one person to look at. It is kept apart from what
+ * is saved, so it changes nothing until that person accepts it.
+ */
+export const drafts = sqliteTable(
+  'drafts',
+  {
+    id: text().primaryKey(),
+    applicationId: text('application_id')
+      .notNull()
+      .references(() => applications.id),
+    /** The person it is for, the only one who can open it. */
+    ownerId: text('owner_id')
+      .notNull()
+      .references(() => user.id),
+    agentId: text('agent_id').notNull(),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+    expiresAt: integer('expires_at', { mode: 'timestamp_ms' }).notNull(),
+  },
+  (table) => [
+    index('drafts_owner_idx').on(
+      table.ownerId,
+      table.applicationId,
+      table.createdAt,
+    ),
+    index('drafts_expires_idx').on(table.expiresAt),
+  ],
+);
+
+/** Each document a draft changes, as the draft would save it. */
+export const draftChanges = sqliteTable(
+  'draft_changes',
+  {
+    draftId: text('draft_id')
+      .notNull()
+      .references(() => drafts.id, { onDelete: 'cascade' }),
+    // Not checked by the database, which can't take on another kind later
+    // without rebuilding the table.
+    kind: text({ enum: ['theme'] }).notNull(),
+    /** What it changes. A project has one theme, so that is the project. */
+    resourceId: text('resource_id').notNull(),
+    /** The saved revision it started from. */
+    revision: integer().notNull(),
+    document: text().notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.draftId, table.kind, table.resourceId] }),
+    check('draft_change_revision_positive', sql`${table.revision} > 0`),
+    check('draft_change_document_json', sql`json_valid(${table.document})`),
   ],
 );

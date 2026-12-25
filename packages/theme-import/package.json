@@ -6,6 +6,7 @@
   "exports": {
     ".": "./src/index.ts",
     "./file": "./src/file.ts",
+    "./proposal": "./src/proposal.ts",
     "./website": "./src/website.ts"
   },
   "scripts": {

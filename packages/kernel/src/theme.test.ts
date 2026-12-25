@@ -4,6 +4,7 @@ import { createPageDocument } from './pages';
 import {
   colorStyle,
   colorValue,
+  lowContrast,
   minimumContrast,
   missingTokens,
   type ProjectTheme,
@@ -196,6 +197,39 @@ describe('project theme', () => {
     expect(withDark('#abcdeff')).toBe(false);
     expect(withDark('#abcd')).toBe(true);
     expect(withDark('#aabbccdd')).toBe(true);
+  });
+});
+
+describe('low contrast', () => {
+  function withColor(role: string, values: { light?: string; dark?: string }) {
+    const theme = starterTheme();
+
+    return {
+      ...theme,
+      colors: theme.colors.map((token) =>
+        token.role === role ? { ...token, ...values } : token,
+      ),
+    };
+  }
+
+  it('finds text that is hard to read, in each scheme by itself', () => {
+    expect(lowContrast(starterTheme())).toEqual([]);
+    expect(
+      lowContrast(withColor('primary', { light: '#ffff00' })),
+    ).toMatchObject([
+      { scheme: 'light', text: 'On primary', behind: 'Primary' },
+    ]);
+    expect(
+      lowContrast(withColor('mutedText', { dark: '#111827' })).map(
+        ({ scheme, behind }) => `${scheme} ${behind}`,
+      ),
+    ).toEqual(['dark Background', 'dark Surface']);
+  });
+
+  it('says nothing about colors that something shows through', () => {
+    for (const light of ['transparent', '#ffff0080']) {
+      expect(lowContrast(withColor('primary', { light }))).toEqual([]);
+    }
   });
 });
 

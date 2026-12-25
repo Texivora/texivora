@@ -18,12 +18,20 @@ import {
   readAgentDocument,
 } from '../agents/approved';
 import { isRecorded } from '../agents/connections';
-import { agentPermission } from '../agents/permissions';
+import {
+  type AgentPermission,
+  agentPermission,
+  agentPermissions,
+} from '../agents/permissions';
 import type { Actor } from '../services/actor';
 import { isClosedPath } from './closed-paths';
 
-/** A verified agent and the person it acts for. */
-export type ConnectedAgent = { id: string; user: Actor['Service'] };
+/** A verified agent, the person it acts for and what they let it do. */
+export type ConnectedAgent = {
+  id: string;
+  user: Actor['Service'];
+  permissions: AgentPermission[];
+};
 
 /** How long an agent has access before it renews it, in seconds. */
 const accessLifetime = 10 * 60;
@@ -41,6 +49,7 @@ const claimsSchema = z.object({
   client_id: z.string(),
   sub: z.string(),
   connection: z.string(),
+  scope: z.string(),
 });
 
 /** A person's connection to an agent, and whether it was recorded yet. */
@@ -259,7 +268,7 @@ export function createAgentAuth(
       return null;
     }
 
-    const { client_id: id, sub, connection } = parsed.data;
+    const { client_id: id, sub, connection, scope } = parsed.data;
     const found = await findPerson(sub, connection);
 
     if (found?.agentId !== id) {
@@ -268,7 +277,7 @@ export function createAgentAuth(
 
     const { agentId: _, ...person } = found;
 
-    return { id, user: person };
+    return { id, user: person, permissions: agentPermissions(scope) };
   }
 
   /** Has `answer` respond to an agent's request, once it is allowed to. */
@@ -299,7 +308,12 @@ export function createAgentAuth(
 
         return answer(verified, agent);
       },
-      { resource, requiredScopes: ['projects:read'] },
+      {
+        resource,
+        requiredScopes: ['projects:read'],
+        // Agents ask for what the challenge names, so it names everything.
+        challengeScopes: agentPermission.options,
+      },
     )(request);
   }
 
@@ -366,7 +380,7 @@ function refuseToken(resource: string, request: Request) {
       error_description: 'This agent is no longer connected.',
     }),
     resource,
-    { request },
+    { request, challengeScopes: agentPermission.options },
   );
 
   return new Response(null, {

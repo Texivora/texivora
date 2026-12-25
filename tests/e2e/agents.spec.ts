@@ -1,7 +1,17 @@
 import { createHash, randomBytes } from 'node:crypto';
-import { type APIRequestContext, expect, test } from '@playwright/test';
+import {
+  type APIRequestContext,
+  expect,
+  type Page,
+  test,
+} from '@playwright/test';
 import { studioOrigin } from '../../scripts/browser-config.mjs';
-import { createAccount, waitForHydration } from './helpers';
+import {
+  createAccount,
+  createApplication,
+  createWorkspace,
+  waitForHydration,
+} from './helpers';
 
 const agent = 'https://claude.ai/oauth/claude-code-client-metadata';
 const callback = 'http://localhost:6001/callback';
@@ -14,7 +24,7 @@ function agentSignIn() {
     response_type: 'code',
     client_id: agent,
     redirect_uri: callback,
-    scope: 'projects:read offline_access',
+    scope: 'projects:read drafts:write offline_access',
     // Studio must hand this back unchanged, whatever it looks like.
     state: '1234567890123456789012',
     code_challenge: createHash('sha256').update(verifier).digest('base64url'),
@@ -25,7 +35,12 @@ function agentSignIn() {
   return { url: url.href, verifier };
 }
 
-function listProjects(request: APIRequestContext, token: string) {
+function callTool(
+  request: APIRequestContext,
+  token: string,
+  name: string,
+  input: object = {},
+) {
   return request.post('/mcp', {
     headers: {
       authorization: `Bearer ${token}`,
@@ -36,9 +51,55 @@ function listProjects(request: APIRequestContext, token: string) {
       jsonrpc: '2.0',
       id: 1,
       method: 'tools/call',
-      params: { name: 'list_projects', arguments: {} },
+      params: { name, arguments: input },
     },
   });
+}
+
+function listProjects(request: APIRequestContext, token: string) {
+  return callTool(request, token, 'list_projects');
+}
+
+/** What a tool answers, once it worked. */
+async function toolAnswer(
+  request: APIRequestContext,
+  token: string,
+  name: string,
+  input: object,
+) {
+  const text = await (await callTool(request, token, name, input)).text();
+  const { result } = JSON.parse(/^data: (\{.*)$/m.exec(text)?.[1] ?? text);
+  expect(result.isError, text).toBeFalsy();
+
+  return JSON.parse(result.content[0].text);
+}
+
+/** Has the browser show a page of its own where the agent waits. */
+function answerAsAgent(page: Page) {
+  return page.route(`${callback}**`, (route) =>
+    route.fulfill({ contentType: 'text/html', body: 'Back in the agent' }),
+  );
+}
+
+/** Trades the code in the agent's address for its access. */
+async function agentAccess(
+  request: APIRequestContext,
+  address: string,
+  verifier: string,
+) {
+  const granted = await request.post('/api/auth/oauth2/token', {
+    form: {
+      grant_type: 'authorization_code',
+      client_id: agent,
+      redirect_uri: callback,
+      code: new URL(address).searchParams.get('code') ?? '',
+      code_verifier: verifier,
+      resource: `${studioOrigin}/mcp`,
+    },
+  });
+  const { access_token: token } = await granted.json();
+
+  return token as string;
 }
 
 test('someone signs in to connect an agent, and disconnects it in Settings', async ({
@@ -49,9 +110,7 @@ test('someone signs in to connect an agent, and disconnects it in Settings', asy
   const email = `agent-${crypto.randomUUID().slice(0, 8)}@example.test`;
   await createAccount(page, email, 'Agent tester');
   await page.context().clearCookies();
-  await page.route(`${callback}**`, (route) =>
-    route.fulfill({ contentType: 'text/html', body: 'Back in the agent' }),
-  );
+  await answerAsAgent(page);
 
   // Signed out, so the person signs in first.
   const { url, verifier } = agentSignIn();
@@ -75,17 +134,7 @@ test('someone signs in to connect an agent, and disconnects it in Settings', asy
 
   const answer = new URL(page.url()).searchParams;
   expect(answer.get('state')).toBe('1234567890123456789012');
-  const granted = await request.post('/api/auth/oauth2/token', {
-    form: {
-      grant_type: 'authorization_code',
-      client_id: agent,
-      redirect_uri: callback,
-      code: answer.get('code') ?? '',
-      code_verifier: verifier,
-      resource: `${studioOrigin}/mcp`,
-    },
-  });
-  const { access_token: token } = await granted.json();
+  const token = await agentAccess(request, page.url(), verifier);
   expect((await listProjects(request, token)).status()).toBe(200);
 
   // Connecting again asks again, and the person can say no.
@@ -129,4 +178,90 @@ test('an agent that is not approved never reaches the question', async ({
     'Texivora can’t connect this agent.',
   );
   await expect(page.getByRole('button', { name: 'Allow' })).toHaveCount(0);
+});
+
+test('someone reviews the theme their agent proposes, and saves it', async ({
+  page,
+  request,
+}) => {
+  test.setTimeout(120000);
+  await createAccount(
+    page,
+    `agent-${crypto.randomUUID().slice(0, 8)}@example.test`,
+    'Agent tester',
+  );
+  const workspace = await createWorkspace(page, 'Agent workspace');
+  await createApplication(page, workspace, 'Agent project');
+  await answerAsAgent(page);
+  const { url, verifier } = agentSignIn();
+  await page.goto(url, { waitUntil: 'domcontentloaded' });
+  await waitForHydration(page);
+  await page.getByRole('button', { name: 'Allow', exact: true }).click();
+  await expect(page.getByText('Back in the agent')).toBeVisible();
+  const token = await agentAccess(request, page.url(), verifier);
+
+  const [{ id: projectId }] = await toolAnswer(
+    request,
+    token,
+    'list_projects',
+    {},
+  );
+  const { revision, theme } = await toolAnswer(request, token, 'read_theme', {
+    projectId,
+  });
+  const proposed = {
+    ...theme,
+    colors: [
+      ...theme.colors.map((color: { role?: string }) =>
+        color.role === 'primary' ? { ...color, light: '#0f766e' } : color,
+      ),
+      {
+        id: 'tok_color_gold',
+        name: 'Gold',
+        light: '#d4a017',
+        dark: '#d4a017',
+      },
+    ],
+  };
+  const { reviewAt } = await toolAnswer(request, token, 'propose_theme', {
+    projectId,
+    revision,
+    theme: proposed,
+  });
+
+  // The address opens at the review, with only what the agent changes.
+  await page.goto(reviewAt, { waitUntil: 'domcontentloaded' });
+  const dialog = page.getByRole('dialog', { name: 'Import theme' });
+  await expect(dialog).toContainText('from Claude Code', { timeout: 20000 });
+  await expect(
+    dialog.getByRole('combobox', { name: 'Primary becomes', exact: true }),
+  ).toContainText('Primary');
+  await expect(
+    dialog.getByRole('combobox', { name: 'Surface becomes', exact: true }),
+  ).toContainText('Keep as it is');
+  await dialog.getByRole('button', { name: 'Apply to draft' }).click();
+  await expect(dialog).toHaveCount(0);
+  await expect(page).not.toHaveURL(/proposal=/);
+  const primary = page.getByLabel('Color 5 light', { exact: true });
+  await expect(primary).toHaveValue('#0f766e');
+  await expect(page.getByLabel('Color 8 name', { exact: true })).toHaveValue(
+    'Gold',
+  );
+
+  // Until it is saved, the project keeps its own theme.
+  expect(await toolAnswer(request, token, 'read_theme', { projectId })).toEqual(
+    { revision, theme },
+  );
+  await page.getByRole('button', { name: 'Save theme' }).click();
+  await expect(page.getByText('Theme saved', { exact: true })).toBeVisible();
+
+  // The theme moved on, so the same proposal no longer opens.
+  await page.goto(reviewAt, { waitUntil: 'domcontentloaded' });
+  await expect(dialog.getByRole('alert')).toContainText(
+    'The theme changed after this was proposed.',
+    { timeout: 20000 },
+  );
+  await page.keyboard.press('Escape');
+  await expect(dialog).toHaveCount(0);
+  await expect(primary).toHaveValue('#0f766e');
 });

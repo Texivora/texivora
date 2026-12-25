@@ -52,7 +52,8 @@ export const Route = createFileRoute('/_auth/connect-agent')({
 });
 
 const permissionLabels = {
-  'projects:read': 'See the projects you can design in',
+  'projects:read': 'See your projects and their themes',
+  'drafts:write': 'Propose changes, which you review before they are saved',
 } satisfies Record<
   NonNullable<Awaited<ReturnType<typeof describeAgent>>>['permissions'][number],
   string

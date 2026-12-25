@@ -26,6 +26,7 @@ import {
   getCollectionInput,
   getComponentsInput,
   getDomainInput,
+  getDraftInput,
   getIconInput,
   getInvitationInput,
   getItemInput,
@@ -144,6 +145,9 @@ export const saveTheme = createServerFn({ method: 'POST' })
 export const readWebsiteTheme = createServerFn({ method: 'POST' })
   .validator(getThemeInput('readWebsite'))
   .handler(({ data }) => getOperations().themes.readWebsite(data));
+export const readThemeProposal = createServerFn({ method: 'GET' })
+  .validator(getDraftInput('readTheme'))
+  .handler(({ data }) => getOperations().drafts.readTheme(data));
 export const listAssets = createServerFn({ method: 'GET' })
   .validator(getAssetInput('list'))
   .handler(({ data }) => getOperations().assets.list(data));

@@ -40,7 +40,12 @@ export const ThemeMatchStep = themeImport.createComponent({
       imported,
       onBack,
       onApply,
-    }: { imported: ImportedTheme; onBack: () => void; onApply: () => void },
+    }: {
+      imported: ImportedTheme;
+      /** Goes back to choosing a source, when there was one to choose. */
+      onBack: (() => void) | undefined;
+      onApply: () => void;
+    },
   ) {
     const { form: themeForm, replace } = useThemeFormContext();
     const theme = themeForm.state.values;
@@ -142,14 +147,16 @@ export const ThemeMatchStep = themeImport.createComponent({
           )}
         </ResponsiveDialogBody>
         <ResponsiveDialogFooter>
-          <Button
-            type='button'
-            variant='outline'
-            className='cursor-pointer'
-            onClick={onBack}
-          >
-            Back
-          </Button>
+          {onBack && (
+            <Button
+              type='button'
+              variant='outline'
+              className='cursor-pointer'
+              onClick={onBack}
+            >
+              Back
+            </Button>
+          )}
           <Button type='submit' className='cursor-pointer'>
             Apply to draft
           </Button>

@@ -19,6 +19,7 @@ export const operations = [
   ),
   ...registerOperations('part', 'add', 'copy', 'archive', 'restore', 'rename'),
   ...registerOperations('project_theme', 'read', 'save', 'read_website'),
+  ...registerOperations('theme_draft', 'check', 'propose', 'read'),
   ...registerOperations('project_plugins', 'list'),
   ...registerOperations('project_icons', 'list', 'read'),
   ...registerOperations('project_plugin', 'install', 'remove', 'dismiss'),

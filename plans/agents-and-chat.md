@@ -44,7 +44,7 @@ Step 1 is step 9 of the [static site essentials plan](static-site-essentials.md#
 - **Tools:** list the projects the person can design in, read a theme, check a theme, and propose one.
 - **Sign-in:** OAuth with a consent screen that names the agent and what it may do, and a list in Settings to revoke it. Better Auth, which Texivora already uses, has an MCP plugin for this.
 - **Trial first.** Better Auth's way of recognizing agents needs a network transport written for Cloudflare Workers. A small trial shows whether it works there, and whether each approved agent can sign in, before the rest is built.
-- **Drafts** belong to the person who asked and one project, and expire if they are not opened. A draft remembers the revision of everything it changes, so it cannot silently replace newer work. It never touches the saved documents, so it cannot publish anything or get in the way of someone editing. Only themes use it in this step.
+- **Drafts** belong to the person who asked and one project, and expire after seven days. A draft remembers the revision of everything it changes, so it cannot silently replace newer work. It never touches the saved documents, so it cannot publish anything or get in the way of someone editing. Only themes use it in this step.
 - **Audit** records which agent acted and for whom.
 
 ### For your agent
@@ -127,4 +127,5 @@ Agreed on 2026-12-24.
 
 - **The trial is done.** Better Auth's agent sign-in works on local Workers, once it uses our own copies of the agents' identity documents. Claude Code and Codex both signed in and called a tool, and agents we do not know were refused. It still has to be checked on Cloudflare's network, starting with the alpha Studio.
 - **Sign-in is built:** the question, the list in Settings to disconnect an agent, and `list_projects` as the first tool. [Security](../docs/security.md#agents) has its rules.
-- **Next: the theme tools,** to read a theme, check one and propose one as a draft. Audit must then name the agent on each change it proposes. **For your agent** in the import wizard follows.
+- **The theme tools are built:** `read_theme`, `check_theme` and `propose_theme`. A proposal is a draft, and its address opens it at the review step of the import wizard. Audit names the agent.
+- **Next: For your agent** in the import wizard, with the prompt to copy.

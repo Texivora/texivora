@@ -11,6 +11,7 @@ import { Components } from '../services/components';
 import { Database } from '../services/database';
 import { DomainUpkeep } from '../services/domain-upkeep';
 import { Domains } from '../services/domains';
+import { Drafts } from '../services/drafts';
 import { Execution } from '../services/execution';
 import { Hostnames } from '../services/hostnames';
 import { Icons } from '../services/icons';
@@ -70,6 +71,7 @@ export function createServices(
     Sites.layer,
     Domains.layer,
     DomainUpkeep.layer,
+    Drafts.layer,
     Assets.layer,
     Plugins.layer,
   ).pipe(

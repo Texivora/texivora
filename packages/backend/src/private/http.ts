@@ -76,7 +76,7 @@ export const handleAgent = Effect.fnUntraced(function* (
   const response = yield* auth.handleAgent(request, async (verified, agent) => {
     const { answerAgent } = await import('../agents/tools');
 
-    return answerAgent(verified, operationsFor(agent, id));
+    return answerAgent(verified, operationsFor(agent, id), agent.permissions);
   });
 
   if (!response) {

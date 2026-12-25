@@ -19,12 +19,14 @@ export const coverage = {
   'agents.spec.ts': [
     'packages/backend/src/agents/**',
     'packages/backend/src/services/agents.ts',
+    'packages/backend/src/services/drafts.ts',
     'apps/studio/src/routes/mcp.ts',
     // The folder is `[.]well-known`, and brackets mean something in a pattern.
     'apps/studio/src/routes/*well-known/**',
     'apps/studio/src/routes/_auth/connect-agent.tsx',
     'apps/studio/src/routes/_auth/-components/agent-request.tsx',
     'apps/studio/src/routes/_studio/-settings/agents.tsx',
+    'apps/studio/src/routes/_studio/projects/-components/theme/import/proposal.tsx',
   ],
   'collection-lists.spec.ts': [
     'apps/studio/src/routes/_studio/projects/-components/editor/collections/**',
