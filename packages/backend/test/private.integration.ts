@@ -80,6 +80,26 @@ const memberCalls = {
         draftId: id,
         pageId: id,
       }),
+    addComponent: () =>
+      operations.appDrafts.addComponent({
+        projectId: id,
+        draftId: id,
+        name: 'Card',
+      }),
+    changeComponent: () =>
+      operations.appDrafts.changeComponent({
+        projectId: id,
+        draftId: id,
+        componentId: id,
+      }),
+    removeComponent: () =>
+      operations.appDrafts.removeComponent({
+        projectId: id,
+        draftId: id,
+        componentId: id,
+      }),
+    readComponents: () =>
+      operations.appDrafts.readComponents({ projectId: id, draftId: id }),
     preview: () => operations.appDrafts.preview({ projectId: id, draftId: id }),
     accept: () =>
       operations.appDrafts.accept({ projectId: id, draftId: id, version: '' }),

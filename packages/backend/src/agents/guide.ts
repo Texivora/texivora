@@ -1,3 +1,5 @@
+import { pageFontFamily } from '@texivora/kernel';
+
 /** What an agent is told when it connects, before it calls any tool. */
 export const agentInstructions = [
   'Texivora is a visual builder for websites and apps. You work for the person who connected you, and see what they can.',
@@ -93,9 +95,10 @@ export const buildingGuide = `
 
 1. Read the theme with read_theme, and use its tokens. If the app needs other colors or text styles, propose the theme first with propose_theme: pages can only use its new tokens once the person has saved it.
 2. Start the app with create_app, and create its other pages with create_page. Pages link to each other by ID, so create all of them before the links.
-3. Build each page section by section with edit_page. Keep the edits of one section together in one call.
-4. Look at every page with take_screenshot, and fix what is wrong or looks bad. read_page shows what is on it.
-5. Give the person the address in reviewAt. They look through the app there and add it to the project, or not. They publish it themselves later. You can keep editing until they decide.
+3. Make a component with create_component for what is on more than one page, such as the header and the footer, and for what repeats on a page, such as a card. Then pages hold copies of it.
+4. Build each page section by section with edit_page. Keep the edits of one section together in one call.
+5. Look at every page with take_screenshot, and fix what is wrong or looks bad. read_page shows what is on it.
+6. Give the person the address in reviewAt. They look through the app there and add it to the project, or not. They publish it themselves later. You can keep editing until they decide.
 
 To rebuild an existing website, get its content from its code or from a browser of your own. Rebuild it from these elements as closely as they allow, with its real words. Say what you left out.
 
@@ -112,7 +115,7 @@ Every element has an \`id\` of up to 64 letters, digits, \`-\` and \`_\`, which 
 
 - \`name\`: what people see in the list of layers.
 - \`width\` and \`height\`: \`{"mode": "fixed", "value": 320}\`, \`{"mode": "fill"}\`, \`{"mode": "hug"}\` or \`{"mode": "relative", "percent": 50}\`, each with a \`min\` and \`max\` if you like. Left out, an element is as wide as the stack or the grid column it is in, hugs its content in a row, and hugs it in height.
-- \`appearance\`: \`fill\`, \`color\` and \`borderColor\` as \`{"token": "tok_…"}\` or \`"#1a2b3c"\`; \`borderWidth\`; \`radius\` as a token or pixels; \`opacity\` from 0 to 1; \`textStyle\` as a token; or without a text style \`fontSize\`, \`fontWeight\` from \`"300"\` to \`"900"\`, \`lineHeight\` such as 1.5 and \`letterSpacing\`; \`textAlign\`: left, center, right or justify; \`verticalAlign\`: top, middle or bottom. \`hover\` has the \`fill\`, \`color\`, \`borderColor\`, \`borderWidth\` or \`opacity\` while the pointer is on it. Text without a color takes the color of what it is in, and a rectangle without a \`fill\` shows what is behind it. The background of the whole page is the \`fill\` of \`root\`.
+- \`appearance\`: \`fill\`, \`color\` and \`borderColor\` as \`{"token": "tok_…"}\` or \`"#1a2b3c"\`; \`borderWidth\`; \`radius\` as a token or pixels; \`opacity\` from 0 to 1; \`textStyle\` as a token; or without a text style \`fontFamily\` (${pageFontFamily.options.join(', ')}), \`fontSize\`, \`fontWeight\` from \`"300"\` to \`"900"\`, \`lineHeight\` such as 1.5 and \`letterSpacing\`; \`textAlign\`: left, center, right or justify; \`verticalAlign\`: top, middle or bottom. \`hover\` has the \`fill\`, \`color\`, \`borderColor\`, \`borderWidth\` or \`opacity\` while the pointer is on it. Text without a color takes the color of what it is in, and a rectangle without a \`fill\` shows what is behind it. The background of the whole page is the \`fill\` of \`root\`.
 - \`action\`: \`{"type": "navigate", "pageId": "…"}\`, \`{"type": "openUrl", "url": "https://…"}\`, \`{"type": "email", "address": "…"}\`, \`{"type": "call", "phone": "…"}\` or \`{"type": "scrollTo", "nodeId": "…"}\`.
 - \`sticky\`: \`{"top": 0}\` keeps it in view while the page scrolls.
 - \`hidden\`: \`true\` hides it, mostly in an override.
@@ -125,6 +128,15 @@ What each type has of its own:
 - \`image\`: \`assetId\` from list_images, \`alt\`, \`fit\` (cover, contain or fill) and a \`height\`.
 - \`icon\`: \`icon\` as \`{"pack": "…", "name": "…"}\` from find_icons, and a \`label\` if it means something on its own. It takes its color from \`color\`, and is 24 pixels wide and high.
 - \`circle\`: a \`width\` and a \`height\`.
+- \`component\`: \`component\`, the ID of a component, and \`props\` with the values this copy gives it, by the ID of the prop, such as \`{"title": "Our work"}\`. A prop left out keeps its default.  An \`action\` on a copy makes all of it open something. A link prop takes \`{"type": "url", "url": "https://…"}\` or \`{"type": "asset", "assetId": "…"}\`.
+
+### A component
+
+Its design is a tree like a page's: \`root\` is the component's own box, and edit_component changes both. The \`width\` of \`root\` is only the one people design it at, 320 at first, so give a header or a footer the page's 1440. A copy says how wide it is on its page. Each of its \`props\` has an \`id\` that you choose, a \`name\`, a \`kind\` and a \`default\`:
+
+- \`{"id": "title", "name": "Title", "kind": "text", "default": "Title"}\` is shown by a text with \`"links": {"text": [{"prop": "title"}]}\`. Words can stand around it, as in \`["By ", {"prop": "author"}]\`. The text's own \`text\` is what shows while a value is missing.
+- \`{"id": "photo", "name": "Photo", "kind": "link", "default": null}\` is the image of an image element, or the address an action opens, with \`"bind": {"link": "photo"}\`. An action that opens a page of the app is the same in every copy.
+- \`{"id": "badge", "name": "Badge", "kind": "visibility", "default": false}\` shows or hides an element with \`"bind": {"visible": "badge"}\`.
 
 For example, a section with a heading, two cards beside each other and a button:
 

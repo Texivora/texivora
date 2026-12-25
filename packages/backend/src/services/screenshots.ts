@@ -4,6 +4,7 @@ import {
   AccessDeniedError,
   type AppPartKind,
   baseSizeClass,
+  type Component,
   expandCopies,
   IconMissingError,
   iconKey,
@@ -65,6 +66,8 @@ export type PhotographedPage = {
   document: PageDocument;
   /** The kind of app it is in, for a page of an app that is only a draft. */
   kind?: AppPartKind | undefined;
+  /** The components that only this draft has. */
+  components?: readonly Component[] | undefined;
 };
 
 export type ScreenshotOptions = {
@@ -192,7 +195,10 @@ const makeScreenshots = Effect.gen(function* () {
   ) {
     const { id, name, partId } = page;
     const saved = yield* components.currentComponents(projectId);
-    const document = expandCopies(page.document, saved.components.components);
+    const document = expandCopies(page.document, [
+      ...saved.components.components,
+      ...(page.components ?? []),
+    ]);
 
     if (missingTokens(document, theme).length > 0) {
       return yield* Effect.fail(new ThemeTokenMissingError({ pages: [name] }));
