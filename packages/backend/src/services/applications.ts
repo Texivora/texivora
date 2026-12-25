@@ -2,6 +2,8 @@ import {
   applicationGrants,
   applications,
   auditEvents,
+  projectPages,
+  projectParts,
   workspaces,
 } from '@texivora/database/schema';
 import {
@@ -16,6 +18,7 @@ import {
   roleAllows,
 } from '@texivora/kernel';
 import { and, asc, eq, exists, isNull, or, sql } from 'drizzle-orm';
+import { QueryBuilder } from 'drizzle-orm/sqlite-core';
 import { Context, Effect, Layer } from 'effect';
 import { applicationIcon } from '../media/application-icon';
 import { Actor } from './actor';
@@ -23,6 +26,7 @@ import { Database } from './database';
 import { Execution } from './execution';
 import { parseInput } from './input';
 import { grantRole, ownsWorkspace } from './ownership';
+import { listedPageOrder } from './page-order';
 
 type Application = typeof applications.$inferSelect;
 /** A part as project lists show it. */
@@ -36,14 +40,44 @@ type PresentedPart = {
   firstPageId: string | null;
 };
 
-// The page an app opens at, in the order that Pages lists them, so opening a
-// project needs no list of its pages first.
-const firstPageId = sql.raw(
-  `(SELECT id FROM project_pages WHERE application_id = parts.application_id AND part_id = parts.id AND deleted_at IS NULL ORDER BY coalesce(substr(slug, 1, 1) = '_', 0), created_at, id LIMIT 1)`,
-);
+const builder = new QueryBuilder();
+
+// The first page Pages lists for an app, so opening a project needs no list
+// of its pages first.
+const firstPage = builder
+  .select({ id: projectPages.id })
+  .from(projectPages)
+  .where(
+    and(
+      eq(projectPages.applicationId, projectParts.applicationId),
+      eq(projectPages.partId, projectParts.id),
+      isNull(projectPages.deletedAt),
+    ),
+  )
+  .orderBy(...listedPageOrder)
+  .limit(1);
+
+const listedParts = builder
+  .select({
+    id: projectParts.id,
+    kind: projectParts.kind,
+    name: projectParts.name,
+    revision: projectParts.revision,
+    archivedAt: projectParts.archivedAt,
+    firstPageId: sql<string | null>`(${firstPage})`.as('first_page_id'),
+  })
+  .from(projectParts)
+  .where(eq(projectParts.applicationId, applications.id))
+  .orderBy(asc(projectParts.createdAt), asc(projectParts.id))
+  .as('parts');
 
 // A project's parts as JSON, oldest first, read alongside the project.
-const projectParts = sql<string>`(SELECT json_group_array(json_object('id', id, 'kind', kind, 'name', name, 'revision', revision, 'archived', json(CASE WHEN archived_at IS NULL THEN 'false' ELSE 'true' END), 'firstPageId', ${firstPageId})) FROM (SELECT * FROM project_parts WHERE application_id = ${applications.id} ORDER BY created_at, id) AS parts)`;
+// Drizzle has no helpers for SQLite's JSON functions.
+const partsJson = sql<string>`(${builder
+  .select({
+    parts: sql`json_group_array(json_object('id', ${listedParts.id}, 'kind', ${listedParts.kind}, 'name', ${listedParts.name}, 'revision', ${listedParts.revision}, 'archived', json(iif(${isNull(listedParts.archivedAt)}, 'false', 'true')), 'firstPageId', ${listedParts.firstPageId}))`,
+  })
+  .from(listedParts)})`;
 
 // The actor's role in each listed project: its workspace owner, else their
 // grant's role.
@@ -137,7 +171,7 @@ const makeApplications = Effect.gen(function* () {
       db
         .select({
           application: applications,
-          parts: projectParts,
+          parts: partsJson,
           workspaceLinkTarget: workspaces.linkTarget,
           role: actorRole(actorId),
         })
@@ -178,7 +212,7 @@ const makeApplications = Effect.gen(function* () {
       db
         .select({
           application: applications,
-          parts: projectParts,
+          parts: partsJson,
           workspaceLinkTarget: workspaces.linkTarget,
           role: actorRole(actorId),
         })
