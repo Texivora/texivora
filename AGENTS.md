@@ -46,12 +46,23 @@ Read README.md, docs/roadmap.md, docs/decisions.md and the relevant subsystem do
 - Treat config rollback separately from data migrations and external side effects. Use idempotency and transactional outbox where appropriate.
 - Do not execute arbitrary customer code in the trusted runtime. Do not claim isolation, compliance or compatibility without tests.
 
+## Testing
+
+Many tests are a sign that something is wrong. Each one costs time on every change, so it has to protect something worth that.
+
+- Add a test only for real logic, or for something that breaks easily or has broken before. A change that has neither needs no new test.
+- Always keep tests for permissions and keeping customers apart, saving and conflicts, publishing, and database changes.
+- Do not test that something merely renders, how it looks or moves, or what a library or the type checker already guarantees.
+- Test each rule once, at the cheapest level that catches it: a unit test for logic, an integration test for access and saved data. Browser tests are only for a few key journeys that cross the screen, the server and a reload.
+- Extend or replace an existing test before adding one beside it, and keep a browser test to the steps its title names.
+- When a change makes a test pointless, delete it in the same pull request, with the helpers only it used.
+
 ## Workflow
 
 Lay route files out in nested folders, one folder per path segment, never flat dot-separated names: `_studio/projects/$projectId/apps/$partId/index.tsx`, not `_studio/projects/$projectId.apps.$partId.index.tsx`. A route with children keeps its own file as `route.tsx` in its folder, such as `_studio/projects/$projectId/route.tsx`. Keep each route's primary page component inline in its route file; do not extract it behind a thin route wrapper or a redundant `page.tsx` folder. The one exception is a page rendered through a React Layout resource config: the config needs the page as its default state, so it lives in a lazily loaded module beside the route's layout, such as `$projectId/-panes/assets.tsx` or `workspaces/-utils/routing/`, and the route file only spreads the renderer. Colocate shared layouts with their route family, such as `src/routes/_auth/-layout.tsx` beside `login.tsx` and `signup.tsx`. Reserve `-components/` and `-utils/` for actual supporting components and utilities at the nearest owning route; their prefix excludes them from TanStack Router discovery. Keep genuinely shared UI in `packages/ui` and cross-route server services at their shared scope. Follow `jf-coding-conventions` for this distinction.
 
-1. Start from **Continue here** in plans/README.md, which names the active plan and its next pull request. Without one, select the smallest unfinished milestone from docs/roadmap.md. Identify acceptance tests and affected decisions.
-2. Implement a vertical slice with migrations, authorization, UI/API and tests as applicable. Avoid speculative abstractions and unnecessary packages.
+1. Start from **Continue here** in plans/README.md, which names the active plan and its next pull request. Without one, select the smallest unfinished milestone from docs/roadmap.md. Identify how to tell that it works, and affected decisions.
+2. Implement a vertical slice with migrations, authorization, UI/API, and the tests that [Testing](#testing) asks for. Avoid speculative abstractions and unnecessary packages.
 3. Run repository lint, typecheck, unit/integration tests and relevant browser tests. Record failures and what was not run; never claim unverified success. A new browser spec for a feature with its own files claims them in `tests/e2e/coverage.mjs`, for every spec that exercises them, so changes to them run only those specs.
 4. Update relevant docs and decision register, including compatibility and migration implications. Update the plan's Status section and plans/README.md, moving **Continue here** to the next pull request, so the next agent can continue without other context. Use release changesets for published packages.
 5. Report changed files, test results, blockers and next slice. Do not deploy, publish, migrate production or change client repositories without authorization.
