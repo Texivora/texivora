@@ -31,9 +31,10 @@ Each step is one or more stacked pull requests, each with tests, docs and a chan
 2. **Read and see:** outlines and screenshots.
 3. **Build:** a new app with its pages, components and collections, as one draft.
 4. **What moving a site needs:** nested addresses, formatted content and redirects.
-5. **The add command and plugins.**
-6. **Chat in Studio.**
-7. **Test tasks,** then a decision on fine-tuning.
+5. **Icon packs and plugins from Studio.**
+6. **The add command and plugins for agents.**
+7. **Chat in Studio.**
+8. **Test tasks,** then a decision on fine-tuning.
 
 Step 1 is step 9 of the [static site essentials plan](static-site-essentials.md#order).
 
@@ -77,13 +78,25 @@ Built only as far as a real site needs it, and useful without an agent too:
 - **Formatted content:** long articles with headings, lists and code blocks.
 - **Redirects,** so old links keep working.
 
-## 5. The add command and plugins
+## 5. Icon packs and plugins from Studio
+
+Today the plugins are two icon packs that are listed in the code. People should be able to add any pack, and to make a plugin, without a developer. A plugin here is still only data, as [icon packs as plugins](static-site-essentials.md#icon-packs-as-plugins) describes.
+
+- **Add any icon pack:** search the open packs that Iconify publishes, or upload SVG files. Both get the checks that packs have today.
+- **Make a plugin in Studio:** its name, its contents and its license. It is private to its workspace, and its maker chooses who in the workspace can use it.
+- **A license on every pack** says whether it may be shared. Many paid packs may be used on sites but not passed on, so a pack like that can never be offered to others.
+- **Styles in one pack,** such as outline and solid, with a switch in the icon picker instead of every icon twice.
+- **A first marketplace:** only Texivora's own administrator can offer a plugin to everyone. There is no such role yet, so it comes with this step. Others can offer theirs once there is a way to review them.
+
+Plugins with code of their own are not part of this step.
+
+## 6. The add command and plugins for agents
 
 - `npx texivora add <claude|codex|grok>` connects that agent to Texivora. It needs an npm package named `texivora`, without a scope. Nobody had published one on 2026-12-24, so claim the name early.
 - Each agent gets a small plugin with the connection and instructions on how Texivora works, so "connect to Texivora" is enough. What a plugin can hold differs per agent.
 - The command shows what it will change in the agent's settings, keeps what is already there, and never handles a login or a key.
 
-## 6. Chat in Studio
+## 7. Chat in Studio
 
 - A chat beside the theme editor, off until someone turns it on. It reads the theme, answers questions and proposes changes as drafts. The building tools of step 3 follow once that works well.
 - **Free models** use Texivora's key. OpenRouter limits that key per minute and per day for everyone together, sample items included, so each person gets a daily limit and sample items keep a share. Some free providers may train on what they receive: the chat says so, and avoids those providers where OpenRouter allows it.
@@ -91,7 +104,7 @@ Built only as far as a real site needs it, and useful without an agent too:
 - **Limits** on steps, tokens, cost and time for each request, and a stop button.
 - Text from a project or a website is content, never instructions, and no text can widen what the tools may do.
 
-## 7. Test tasks and fine-tuning
+## 8. Test tasks and fine-tuning
 
 A set of real tasks, such as "make this theme warmer but keep it readable", with checks for a good result. Running them for each model shows which ones to offer and whether better tools and instructions help. Fine-tuning is only considered if the tasks show a gap that those cannot close. People's projects are not used for training without their consent.
 
@@ -104,7 +117,7 @@ A set of real tasks, such as "make this theme warmer but keep it readable", with
 
 ## Open questions
 
-- Does a key from OpenRouter's sign-in also use the provider keys someone has stored there? Test it in step 6.
+- Does a key from OpenRouter's sign-in also use the provider keys someone has stored there? Test it in step 7.
 - Does xAI have an agent of its own that takes a Grok plan and can call our tools? Check before adding Grok.
 
 ## Tests
@@ -146,3 +159,4 @@ Agreed on 2026-12-24.
 **Step 4** is being built:
 
 - **Nested addresses are built:** a page's address has up to five parts, such as `work/notes`, and so has the part before the items of a collection.
+- **Formatted content is built:** a collection field can hold Markdown, which a page shows as an article. Pictures inside an article are left out so far, and so is a toolbar for people who do not write Markdown.

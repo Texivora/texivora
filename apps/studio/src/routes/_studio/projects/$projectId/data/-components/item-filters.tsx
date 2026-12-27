@@ -188,7 +188,7 @@ function describeFilter(field: CollectionField, filter: ItemFilter) {
     return `${words} ${filter.value === 'true' ? 'Yes' : 'No'}`;
   }
 
-  if (field.type === 'text' || field.type === 'long-text') {
+  if (['text', 'long-text', 'formatted'].includes(field.type)) {
     return `${words} “${filter.value}”`;
   }
 

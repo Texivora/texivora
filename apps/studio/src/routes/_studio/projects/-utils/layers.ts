@@ -943,6 +943,7 @@ export function addCollectionList(
 export const listFieldKinds = {
   text: 'text',
   'long-text': 'text',
+  formatted: 'text',
   number: 'text',
   date: 'text',
   choice: 'text',

@@ -38,6 +38,7 @@ import {
   itemValues,
   maximumCollectionItems,
   maximumCollections,
+  maximumFormattedText,
   maximumItemValuesSize,
   missingRequiredFields,
   newlyRequiredFields,
@@ -343,6 +344,7 @@ const defaultPageSize = 25;
 const searchableTypes = new Set([
   'text',
   'long-text',
+  'formatted',
   'number',
   'date',
   'choice',
@@ -356,7 +358,7 @@ const searchableTypes = new Set([
  * apart from empty.
  */
 function readsAs(field: SQL) {
-  return sql`CASE json_extract(${field}, '$.type') WHEN 'text' THEN entry.type = 'text' AND length(entry.value) <= 500 WHEN 'long-text' THEN entry.type = 'text' AND length(entry.value) <= 10000 WHEN 'number' THEN entry.type IN ('integer', 'real') WHEN 'boolean' THEN entry.type IN ('true', 'false') WHEN 'date' THEN entry.type = 'text' AND entry.value GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' WHEN 'choice' THEN entry.type = 'text' AND entry.value IN (SELECT value FROM json_each(${field}, '$.options')) WHEN 'image' THEN entry.type = 'text' WHEN 'reference' THEN entry.type = 'text' WHEN 'link' THEN entry.type = 'object' ELSE 0 END`;
+  return sql`CASE json_extract(${field}, '$.type') WHEN 'text' THEN entry.type = 'text' AND length(entry.value) <= 500 WHEN 'long-text' THEN entry.type = 'text' AND length(entry.value) <= 10000 WHEN 'formatted' THEN entry.type = 'text' AND length(entry.value) <= ${sql.raw(String(maximumFormattedText))} WHEN 'number' THEN entry.type IN ('integer', 'real') WHEN 'boolean' THEN entry.type IN ('true', 'false') WHEN 'date' THEN entry.type = 'text' AND entry.value GLOB '[0-9][0-9][0-9][0-9]-[0-9][0-9]-[0-9][0-9]' WHEN 'choice' THEN entry.type = 'text' AND entry.value IN (SELECT value FROM json_each(${field}, '$.options')) WHEN 'image' THEN entry.type = 'text' WHEN 'reference' THEN entry.type = 'text' WHEN 'link' THEN entry.type = 'object' ELSE 0 END`;
 }
 
 /** A field's value of an item, empty when it does not read as the field. */

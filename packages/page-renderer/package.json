@@ -4,7 +4,8 @@
   "version": "0.17.4",
   "type": "module",
   "exports": {
-    ".": "./src/index.ts"
+    ".": "./src/index.ts",
+    "./article": "./src/article.ts"
   },
   "scripts": {
     "build": "tsc",
@@ -14,6 +15,7 @@
   "dependencies": {
     "@noble/hashes": "2.4.0",
     "@texivora/kernel": "workspace:*",
+    "markdown-it": "15.2.1",
     "paper": "0.17.0"
   },
   "devDependencies": {

@@ -6,6 +6,7 @@ import {
   type IconDrawing,
   iconKey,
   nodeActions,
+  nodeArticle,
   nodeText,
   type PageAction,
   type PageDocument,
@@ -22,6 +23,7 @@ import {
   treeOrder,
   widens,
 } from '@texivora/kernel';
+import { articleCss, articleHtml, headingAnchors } from './article';
 import { declarations, type Style } from './css';
 import { headerHeight } from './header';
 import {
@@ -332,6 +334,7 @@ export function renderPage(
   const pointed = emptySheet();
   const focused = emptySheet();
   const anchors = sectionAnchors(document);
+  const anchor = headingAnchors(new Set(anchors.values()));
   // Every size class when the page has overrides, so each rule can differ.
   const views: SizeView[] = (
     adaptsToSize(document, base) ? sizeClassOrder(base) : [base]
@@ -525,9 +528,14 @@ export function renderPage(
         `<div class="c${index}${link ? ' through' : ''}"${node.layout.scroll ? ' tabindex="0"' : ''}>${node.text ? `<span class="label">${words(node)}</span>` : ''}${contents}</div>`,
       );
     } else if (node.type === 'text') {
+      const article = nodeArticle(node);
       const tag = node.variant === 'heading' ? 'h2' : 'p';
 
-      parts.push(`<${tag} class="text">${words(node)}</${tag}>`);
+      parts.push(
+        article === undefined
+          ? `<${tag} class="text">${words(node)}</${tag}>`
+          : `<div class="article">${articleHtml(article, { anchor })}</div>`,
+      );
     } else if (node.type === 'image') {
       // A linked image without data shows nothing.
       const src = node.assetId && options.imageSrc?.(node.assetId);
@@ -586,6 +594,9 @@ export function renderPage(
     html,
     css: [
       ...baseCss,
+      ...(document.nodes.some((node) => nodeArticle(node) !== undefined)
+        ? articleCss
+        : []),
       ...sheetLines(look, shared),
       ...(pointedLines.length > 0
         ? [`${hoverQuery}{${pointedLines.join('\n')}}`]

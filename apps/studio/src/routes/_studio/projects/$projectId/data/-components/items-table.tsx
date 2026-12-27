@@ -161,6 +161,7 @@ const fixedColumns = new Set([selectColumn, openColumn]);
 const itemColumns = new Set(['slug', 'updatedAt']);
 // Fields whose values have no useful order.
 const unsortedTypes = new Set<CollectionFieldType>([
+  'formatted',
   'image',
   'link',
   'reference',

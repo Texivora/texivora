@@ -61,6 +61,7 @@ export type CollectionPreset = keyof typeof collectionPresets;
 export const fieldTypeLabels = {
   text: 'Text',
   'long-text': 'Long text',
+  formatted: 'Formatted text',
   number: 'Number',
   boolean: 'Yes or no',
   date: 'Date',

@@ -10,6 +10,8 @@ export const maximumCollections = 50;
 export const maximumCollectionItems = 1000;
 /** The most bytes one item's values take as JSON. */
 export const maximumItemValuesSize = 64 * 1024;
+/** The most characters one formatted text has. */
+export const maximumFormattedText = 40_000;
 /** How many made-up items a new collection's development data starts with. */
 export const sampleItemCount = 3;
 export const sampleItemAmount = z
@@ -29,6 +31,8 @@ export const itemEnvironment = z.enum(['development', 'live']);
 export const collectionFieldType = z.enum([
   'text',
   'long-text',
+  // Markdown, shown with its headings, lists and code.
+  'formatted',
   'number',
   'boolean',
   'date',
@@ -78,6 +82,7 @@ export const dateAutofill = z.enum(['created', 'published']);
 export const collectionField = z.discriminatedUnion('type', [
   z.object({ ...fieldBase, type: z.literal('text') }).strict(),
   z.object({ ...fieldBase, type: z.literal('long-text') }).strict(),
+  z.object({ ...fieldBase, type: z.literal('formatted') }).strict(),
   z.object({ ...fieldBase, type: z.literal('number') }).strict(),
   z.object({ ...fieldBase, type: z.literal('boolean') }).strict(),
   z
@@ -174,6 +179,7 @@ export type ItemValues = Record<string, ItemValue>;
 const valueSchemas = {
   text: z.string().trim().max(500),
   'long-text': z.string().trim().max(10_000),
+  formatted: z.string().trim().max(maximumFormattedText),
   number: z.number().finite(),
   boolean: z.boolean(),
   date: z.iso.date(),
@@ -280,6 +286,8 @@ function sampleValue(
       return `${field.name} ${number}`;
     case 'long-text':
       return `Sample ${field.name.toLowerCase()} for item ${number}.`;
+    case 'formatted':
+      return `## ${field.name} ${number}\n\nSome **bold** words and a list:\n\n- One\n- Two`;
     case 'number':
       return number * 10;
     case 'boolean':
@@ -454,6 +462,7 @@ export const itemFilterOperators: Record<
 > = {
   text: ['contains', 'is', 'isNot', 'empty', 'notEmpty'],
   'long-text': ['contains', 'is', 'isNot', 'empty', 'notEmpty'],
+  formatted: ['contains', 'empty', 'notEmpty'],
   number: ['is', 'isNot', 'less', 'greater', 'empty', 'notEmpty'],
   boolean: ['is', 'empty', 'notEmpty'],
   date: ['is', 'less', 'greater', 'empty', 'notEmpty'],

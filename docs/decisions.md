@@ -1,5 +1,24 @@
 # Decision register
 
+## 2026-12-25 — Articles are Markdown in a collection field
+
+Text on a page was plain, so a site with long articles could not move to Texivora. A collection field can now be **Formatted text**, with headings, lists, quotes, tables, code and links.
+
+- **Markdown is what is stored.** People who move a site mostly have it already, agents write it well, and it stays readable if we ever draw it another way. HTML was rejected, because it would have to be cleaned on every change and could still break a page. A format of our own would need its own editor before anyone could use it.
+- **A field, and not an element.** Articles belong to content that people keep editing, and a page made for each item shows them. The text element that shows the value draws the article, so there is nothing new to learn or place.
+- **An article takes its font, size and color from its element,** and everything in it is measured from those. One element styles all articles.
+- **HTML in it is shown as words,** and links can only open what a page's own links can. An item is written by people who may not design pages, so it must not be able to change them.
+- **Pictures are left out for now.** They would have to come from the project's library, so publishing knows which it needs and nobody deletes one that is in use.
+- **`markdown-it` reads it.** It is maintained, safe unless told otherwise, and fast enough to run for each visit.
+
+## 2026-12-25 — Icon packs and plugins can be made in Studio, after redirects
+
+People should be able to use any icon pack and make plugins without a developer. It comes after what moving a site needs, as step 5 of the [agents and chat plan](../plans/agents-and-chat.md).
+
+- **Private first.** A plugin belongs to its workspace, and only Texivora's administrator can offer one to everyone, until there is a way to review what others make.
+- **A license decides what may be shared.** Paid packs often allow use on sites but forbid passing on the files.
+- **Only plugins without code.** Running other people's code needs isolation, which is a project of its own.
+
 ## 2026-12-25 — Pages can have addresses of several parts
 
 A page's address could only be one part, such as `/about`. A site that moves to Texivora often has pages such as `/work/notes`, and has to keep those addresses.
