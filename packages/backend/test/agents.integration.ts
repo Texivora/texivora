@@ -9,6 +9,7 @@ import {
   drafts,
   oauthClient,
   oauthRefreshToken,
+  projectPages,
   user,
 } from '@texivora/database/schema';
 import {
@@ -1680,6 +1681,14 @@ async function draftOfChanges(names: string[]) {
 
   for (const name of names) {
     ids.push((await pages.create({ ...app, name })).id);
+  }
+
+  // An app lists its pages in the order they were made, down to the second.
+  for (const [index, id] of ids.entries()) {
+    await db
+      .update(projectPages)
+      .set({ createdAt: new Date(index * 1000) })
+      .where(eq(projectPages.id, id));
   }
 
   const { value } = await useTool(tokens, 'edit_app', {
