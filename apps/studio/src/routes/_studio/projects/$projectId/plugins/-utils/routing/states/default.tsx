@@ -7,7 +7,7 @@ import { viewPlugins } from '../../../../../-utils/plugins';
 import { PaneEmpty, paneState } from '../../../../-layout';
 import { AddIconPack } from '../../../-components/add-icon-pack';
 import { PluginCard } from '../../../-components/card';
-import { PluginSearch } from '../../../-components/search';
+import { PluginSearch, pluginListId } from '../../../-components/search';
 import { PluginViewOptions } from '../../../-components/view-options';
 import { useProjectPlugins } from '../../../-hooks/project-plugins';
 
@@ -69,6 +69,7 @@ function Plugins() {
             className={cn('flex flex-col gap-4 p-4', open && 'w-[25cqw] gap-3')}
           >
             <ul
+              id={pluginListId}
               aria-label='Plugins'
               className={
                 open

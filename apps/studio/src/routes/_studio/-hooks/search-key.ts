@@ -17,7 +17,8 @@ export function useSearchKey() {
       input.current.focus();
       input.current.select();
     },
-    { ignoreInputs: false },
+    // The browser keeps its own find where there is nothing to focus.
+    { ignoreInputs: false, preventDefault: false },
   );
 
   return input;
