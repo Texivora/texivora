@@ -12,7 +12,8 @@ An agent can build an app and its pages in a draft on the server. The person the
 - **People accept what they saw.** If the agent changed the draft after they opened it, they are asked to look again.
 - **The draft is a working site,** shown as a release is, with links that work. A person judges a site by using it, and a list of changes says little about a new one.
 - **Accepting never publishes,** and an agent can neither accept nor discard.
-- **Up to 20 pages.** Accepting copies them inside the database, so it takes the same few queries for one page as for twenty.
+- **A draft has components of its own.** They are offered only in the new app, and join the project's when it is accepted. If the project has one of the same name by then, the new one gets a number. The project's own components stay as they are, since other apps use them.
+- **Up to 20 pages and 30 components.** Accepting copies the pages inside the database, so it takes the same few queries for one page as for twenty.
 
 ## 2026-12-25 — Claude on the web can connect too
 

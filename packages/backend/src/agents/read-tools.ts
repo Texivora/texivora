@@ -82,6 +82,10 @@ const screenshotInput = onePage.extend({
 });
 const componentInput = projectInput.extend({
   componentId: z.uuid().describe('The component’s ID, from read_project.'),
+  draftId: z
+    .uuid()
+    .optional()
+    .describe('For a component of a draft: the draft’s ID.'),
   elementId,
 });
 const collectionInput = projectInput.extend({
@@ -255,13 +259,18 @@ type PagePlace = {
   draftId: string | undefined;
 };
 
-function readPage(
+async function readPage(
   { appDrafts, pages }: OperationCalls,
   { projectId, pageId, appId = '', draftId }: PagePlace,
 ) {
-  return draftId
-    ? appDrafts.readPage({ projectId, draftId, pageId })
-    : pages.get({ projectId, partId: appId, pageId });
+  if (draftId) {
+    return appDrafts.readPage({ projectId, draftId, pageId });
+  }
+
+  const page = await pages.get({ projectId, partId: appId, pageId });
+
+  // Only a draft has components of its own.
+  return { ...page, components: [] };
 }
 
 function photographPage(
@@ -477,7 +486,7 @@ export function registerReadTools(
           ),
         },
         outlineDocument(document, {
-          components: components.components,
+          components: [...components.components, ...page.components],
           variables: variables.variables,
           collections,
         }),
@@ -530,19 +539,28 @@ export function registerReadTools(
       inputSchema: componentInput,
       annotations: readOnly,
     },
-    async ({ projectId, componentId, elementId }) => {
+    async ({ projectId, componentId, draftId, elementId }) => {
       const project = await findProject(operations, projectId);
 
       if (!project) {
         return unknownProject;
       }
 
-      const { revision, components } = await operations.components.get({
-        projectId,
-      });
-      const component = components.components.find(
-        ({ id }) => id === componentId,
-      );
+      const [saved, drafted] = await Promise.all([
+        operations.components.get({ projectId }),
+        draftId
+          ? operations.appDrafts.readComponents({ projectId, draftId })
+          : [],
+      ]);
+      const components = [
+        // The project's components share one revision.
+        ...saved.components.components.map((item) => ({
+          ...item,
+          revision: saved.revision,
+        })),
+        ...drafted,
+      ];
+      const component = components.find(({ id }) => id === componentId);
 
       if (!component) {
         return refuse(
@@ -550,7 +568,7 @@ export function registerReadTools(
         );
       }
 
-      const { id, name, scope, props, design } = component;
+      const { id, name, revision, scope, props, design } = component;
 
       if (elementId) {
         const elements = elementsWithin(design, elementId);
@@ -568,7 +586,7 @@ export function registerReadTools(
       return answer(
         { id, name, revision, apps: scope.apps, props },
         outlineDocument(design, {
-          components: components.components,
+          components,
           variables: variables.variables,
           collections,
           props,

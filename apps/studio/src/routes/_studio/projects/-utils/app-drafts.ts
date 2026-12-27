@@ -6,6 +6,7 @@ import {
   previewAppDraft,
 } from '../../../../server/functions';
 import { applicationQueryOptions } from '../../-utils/queries';
+import { componentsQueryOptions } from './components';
 
 /**
  * The apps an agent built for this person that they have not decided on. It is
@@ -34,11 +35,16 @@ export function acceptAppDraftMutationOptions(draftId: string) {
   return mutationOptions({
     mutationKey: ['accept-app-draft', draftId],
     mutationFn: acceptAppDraft,
-    // The project list must have the app before Studio opens it.
-    onSuccess: (_app, _variables, _result, { client }) =>
-      client.invalidateQueries({
-        queryKey: applicationQueryOptions().queryKey,
-      }),
+    // Studio must know the app and its components before it opens them.
+    onSuccess: (_app, { data: { projectId } }, _result, { client }) =>
+      Promise.all([
+        client.invalidateQueries({
+          queryKey: applicationQueryOptions().queryKey,
+        }),
+        client.invalidateQueries({
+          queryKey: componentsQueryOptions(projectId).queryKey,
+        }),
+      ]),
   });
 }
 

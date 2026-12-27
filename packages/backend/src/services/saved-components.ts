@@ -1,8 +1,13 @@
+import type { Database as Db } from '@texivora/database';
 import {
   componentRevisions,
   projectComponents,
 } from '@texivora/database/schema';
-import { componentsDocument, createComponentsDocument } from '@texivora/kernel';
+import {
+  type ComponentsDocument,
+  componentsDocument,
+  createComponentsDocument,
+} from '@texivora/kernel';
 import { and, eq } from 'drizzle-orm';
 import { Effect } from 'effect';
 import { Database } from './database';
@@ -52,3 +57,40 @@ export const savedComponents = Effect.fnUntraced(function* (projectId: string) {
     components,
   };
 });
+
+/** The statements that save a revision of a project's components. */
+export function writeComponents(
+  db: Db,
+  {
+    projectId,
+    revision,
+    components,
+    actorId,
+    updatedAt,
+    autosaveStartedAt = null,
+  }: {
+    projectId: string;
+    revision: number;
+    components: ComponentsDocument;
+    actorId: string;
+    updatedAt: Date;
+    autosaveStartedAt?: Date | null;
+  },
+) {
+  return [
+    db
+      .insert(projectComponents)
+      .values({ applicationId: projectId, revision, updatedAt })
+      .onConflictDoUpdate({
+        target: projectComponents.applicationId,
+        set: { revision, updatedAt },
+      }),
+    db.insert(componentRevisions).values({
+      applicationId: projectId,
+      revision,
+      document: JSON.stringify(components),
+      actorId,
+      autosaveStartedAt,
+    }),
+  ] as const;
+}

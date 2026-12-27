@@ -182,7 +182,16 @@ export class AppDraftError extends createPlatformError({
 })
   .defineContext(
     z.object({
-      reason: z.enum(['missing', 'page', 'limit', 'last', 'changed', 'busy']),
+      reason: z.enum([
+        'missing',
+        'page',
+        'component',
+        'limit',
+        'components',
+        'last',
+        'changed',
+        'busy',
+      ]),
     }),
   )
   .implement(
@@ -191,11 +200,13 @@ export class AppDraftError extends createPlatformError({
         missing:
           'This draft is no longer there. It was accepted or discarded, or nobody changed it for seven days.',
         page: 'This page is not in the draft.',
+        component: 'This component is not in the draft.',
         limit: 'A draft holds up to 20 pages.',
+        components: 'A draft holds up to 30 components.',
         last: 'An app needs a page, so the last one stays.',
         changed:
           'The draft changed while you looked at it. Look at it again before you accept it.',
-        busy: 'Another change to this page was saved at the same time. Try again.',
+        busy: 'Another change to this was saved at the same time. Try again.',
       })[reason],
   ) {}
 

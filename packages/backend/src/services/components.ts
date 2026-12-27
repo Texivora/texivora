@@ -1,11 +1,11 @@
 import {
   auditEvents,
   componentRevisions,
-  projectComponents,
   projectParts,
 } from '@texivora/database/schema';
 import {
   AccessDeniedError,
+  type Component,
   ComponentsConflictError,
   ComponentUnavailableError,
   componentReaches,
@@ -26,7 +26,7 @@ import { Database } from './database';
 import { Execution } from './execution';
 import { parseInput } from './input';
 import { hasProjectPermission } from './ownership';
-import { savedComponents } from './saved-components';
+import { savedComponents, writeComponents } from './saved-components';
 import { Variables } from './variables';
 
 /** The kinds of part that have pages, which a scope can name. */
@@ -155,18 +155,12 @@ const makeComponents = Effect.gen(function* () {
       .commit(
         sql`${hasProjectPermission(actor.id, projectId, 'design')} AND coalesce((SELECT revision FROM project_components WHERE application_id = ${projectId}), 0) = ${expectedRevision}`,
         [
-          db
-            .insert(projectComponents)
-            .values({ applicationId: projectId, revision, updatedAt })
-            .onConflictDoUpdate({
-              target: projectComponents.applicationId,
-              set: { revision, updatedAt },
-            }),
-          db.insert(componentRevisions).values({
-            applicationId: projectId,
+          ...writeComponents(db, {
+            projectId,
             revision,
-            document: JSON.stringify(components),
+            components,
             actorId: actor.id,
+            updatedAt,
             autosaveStartedAt: run.startedAt,
           }),
           // A run of autosaves keeps one revision and one audit event.
@@ -206,16 +200,18 @@ const makeComponents = Effect.gen(function* () {
   /**
    * Checks that every copy on an app's pages names a component offered in
    * the app. Copies a page already had stay valid, so a component taken out
-   * of an app does not stop its pages saving. Returns the guard that the
-   * components did not change before the pages are written.
+   * of an app does not stop its pages saving. A draft's pages also use the
+   * components `drafted` in it. Returns the guard that the project's own did
+   * not change before the pages are written.
    */
   const checkCopies = Effect.fnUntraced(function* (
     projectId: string,
     partId: string,
     pages: readonly ChangedPage[],
+    drafted: readonly Component[] = [],
   ) {
     const saved = yield* currentComponents(projectId);
-    const { components } = saved.components;
+    const components = [...saved.components.components, ...drafted];
     const valid = pages.every(({ document, previous }) => {
       // A copy the page already had, the same element of the same component,
       // stays; a new one, even of the same component, needs it in this app.

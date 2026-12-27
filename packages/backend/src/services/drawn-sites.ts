@@ -1,5 +1,6 @@
 import {
   AccessDeniedError,
+  type Component,
   expandCopies,
   homePageId,
   IconMissingError,
@@ -82,12 +83,14 @@ const makeDrawnSites = Effect.gen(function* () {
   /**
    * An app's pages as its site shows them now, with the project's saved
    * theme, components and live items. `rows` are all of its pages, in the
-   * order they were made. It writes nothing.
+   * order they were made, and `drafted` the components only a draft of it
+   * has. It writes nothing.
    */
   const drawSite = Effect.fnUntraced(function* (
     project: { id: string; name: string; description: string },
     partId: string,
     rows: readonly UndrawnPage[],
+    drafted: readonly Component[] = [],
   ) {
     const homeId = homePageId(
       rows.filter((row) => !pageRoleOf(row.slug)),
@@ -123,8 +126,9 @@ const makeDrawnSites = Effect.gen(function* () {
     );
     // Copies publish as their components' main designs, as saved now.
     const saved = yield* componentsService.currentComponents(project.id);
+    const components = [...saved.components.components, ...drafted];
     const documents = savedDocuments.map((document) =>
-      expandCopies(document, saved.components.components),
+      expandCopies(document, components),
     );
     const ids = new Set(pages.map((page) => page.id));
     const deadLink = documents.some((document) =>

@@ -8,6 +8,7 @@ import {
   AccessDeniedError,
   appFrames,
   appPartKinds,
+  type Component,
   conditionReferences,
   createPageDocument,
   InvalidPageLinkError,
@@ -332,6 +333,7 @@ const makePages = Effect.gen(function* () {
     projectId: string,
     partId: string,
     pages: readonly (ChangedPage & { id: string })[],
+    drafted?: readonly Component[],
   ) {
     const { revision, variables } =
       yield* variablesService.currentVariables(projectId);
@@ -400,6 +402,7 @@ const makePages = Effect.gen(function* () {
       projectId,
       partId,
       pages,
+      drafted,
     );
     const validVariables =
       revision === 0

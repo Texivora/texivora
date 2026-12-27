@@ -1,5 +1,6 @@
 import type { McpServer } from '@modelcontextprotocol/server';
 import {
+  componentName,
   pageDescription,
   pageEdits,
   pageName,
@@ -49,6 +50,31 @@ const editInput = pageInput.extend({
   name: pageName.optional().describe('A new name for the page.'),
   ...pageDetails.shape,
 });
+const componentDetails = z.strictObject({
+  props: z
+    .array(z.looseObject({ id: z.string(), name: z.string() }))
+    .max(40)
+    .optional()
+    .describe(
+      'All of its props, which replace the ones it has. read_guide has their format.',
+    ),
+  edits: pageEdits
+    .optional()
+    .describe('What to change in its design, in order, as in edit_page.'),
+});
+const newComponentInput = draftInput.extend({
+  name: componentName.describe('What to call it, such as “Header”.'),
+  ...componentDetails.shape,
+});
+const componentInput = draftInput.extend({
+  componentId: z
+    .uuid()
+    .describe('The component’s ID, from create_component or read_project.'),
+});
+const componentEditInput = componentInput.extend({
+  name: componentName.optional().describe('A new name for it.'),
+  ...componentDetails.shape,
+});
 const iconInput = projectInput.extend({
   search: z
     .string()
@@ -77,6 +103,20 @@ function savedPage({ id, name, slug, revision, document }: SavedPage) {
     address: slug ?? undefined,
     revision,
     elements: document.nodes.length,
+  });
+}
+
+type SavedComponent = Awaited<
+  ReturnType<OperationCalls['appDrafts']['addComponent']>
+>;
+
+function savedComponent({ id, name, revision, design, props }: SavedComponent) {
+  return answer({
+    componentId: id,
+    name,
+    revision,
+    elements: design.nodes.length,
+    props: props.map((prop) => prop.id),
   });
 }
 
@@ -138,6 +178,48 @@ export function registerBuildTools(
       await operations.appDrafts.removePage(input);
 
       return answer({ removed: input.pageId });
+    },
+  );
+
+  server.registerTool(
+    'create_component',
+    {
+      title: 'Add a component to a draft',
+      description:
+        'Adds a component to a draft of an app: a design that its pages place copies of, such as a header, a footer or a card. Make one for whatever is on more than one page, or more than once on a page.',
+      inputSchema: newComponentInput,
+      annotations: writes,
+    },
+    async (input) =>
+      savedComponent(await operations.appDrafts.addComponent(input)),
+  );
+
+  server.registerTool(
+    'edit_component',
+    {
+      title: 'Edit a component of a draft',
+      description:
+        'Changes a component of a draft, and with it every copy. Its edits are those of edit_page. The project’s own components cannot be changed yet, only used.',
+      inputSchema: componentEditInput,
+      annotations: writes,
+    },
+    async (input) =>
+      savedComponent(await operations.appDrafts.changeComponent(input)),
+  );
+
+  server.registerTool(
+    'remove_component',
+    {
+      title: 'Remove a component from a draft',
+      description:
+        'Removes a component from a draft of an app, once nothing in the draft has a copy of it.',
+      inputSchema: componentInput,
+      annotations: { ...writes, destructiveHint: true },
+    },
+    async (input) => {
+      await operations.appDrafts.removeComponent(input);
+
+      return answer({ removed: input.componentId });
     },
   );
 

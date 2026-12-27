@@ -11,11 +11,16 @@ import {
   projectParts,
   user,
 } from '@texivora/database/schema';
-import type { PageEdit } from '@texivora/kernel';
+import { createPageDocument, type PageEdit } from '@texivora/kernel';
 import { and, asc, eq, sql } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it } from 'vite-plus/test';
-import { createAppDrafts, createManagement, createProjects } from './helpers';
+import {
+  createAppDrafts,
+  createComponents,
+  createManagement,
+  createProjects,
+} from './helpers';
 
 const runtime = new Miniflare(
   convertV4MiniflareOptions({
@@ -271,6 +276,119 @@ it('refuses pages that would not work in the project', async () => {
   await expect(
     agent.removePage(projectId, draftId, homePageId),
   ).rejects.toMatchObject({ details: { reason: 'last' } });
+});
+
+it('builds components with the app, which copies follow', async () => {
+  const { projectId, ownerId, owner, agent } = await setUp();
+  const [existing] = await appsOf(projectId);
+  const own = {
+    id: crypto.randomUUID(),
+    name: 'Site header',
+    scope: { apps: [existing!.id] },
+    design: createPageDocument(),
+    props: [],
+  };
+  const { draftId, homePageId } = await agent.startDraft(projectId, 'Site');
+  const about = await agent.addPage(projectId, draftId, { name: 'About' });
+  const header = await agent.addComponent(projectId, draftId, {
+    name: 'Site header',
+    props: [{ id: 'title', name: 'Title', kind: 'text', default: 'Acme' }],
+    edits: [
+      text('words', 'Title', {
+        links: { text: [{ prop: 'title' }] },
+        action: { type: 'navigate', pageId: about.id },
+      }),
+    ],
+  });
+  const copy = (props: object): PageEdit => ({
+    do: 'add',
+    elements: [
+      {
+        id: 'header',
+        parentId: 'root',
+        type: 'component',
+        component: header.id,
+        props,
+      },
+    ],
+  });
+  await agent.changePage(projectId, draftId, homePageId, {
+    edits: [copy({})],
+  });
+  await agent.changePage(projectId, draftId, about.id, {
+    edits: [copy({ title: 'About Acme' })],
+  });
+  await agent.changeComponent(projectId, draftId, header.id, {
+    edits: [
+      {
+        do: 'change',
+        id: 'words',
+        set: { links: { text: ['* ', { prop: 'title' }] } },
+      },
+    ],
+  });
+
+  // What something else needs stays, wherever that is.
+  await expect(
+    agent.removeComponent(projectId, draftId, header.id),
+  ).rejects.toThrow('Home, About');
+  await expect(agent.removePage(projectId, draftId, about.id)).rejects.toThrow(
+    'Site header',
+  );
+
+  // Meanwhile the project gets a component of the same name.
+  await createComponents(db, ownerId).saveComponents(projectId, 0, {
+    version: 1,
+    components: [own],
+  });
+  const { files, version } = await owner.previewDraft(projectId, draftId);
+  const pageAt = (path: string) =>
+    files.find((file) => file.path === path)?.body;
+  expect(pageAt('index.html')).toContain('* Acme');
+  expect(pageAt('about/index.html')).toContain('* About Acme');
+
+  const app = await owner.acceptDraft(projectId, draftId, version);
+  const saved = await createComponents(db, ownerId).getComponents(projectId);
+  expect(saved.revision).toBe(2);
+  expect(saved.components.components).toMatchObject([
+    own,
+    { id: header.id, name: 'Site header 2', scope: { apps: [app.id] } },
+  ]);
+});
+
+it('says what is wrong with a component', async () => {
+  const { projectId, agent } = await setUp();
+  const { draftId } = await agent.startDraft(projectId, 'Site');
+  const card = { name: 'Card', props: [] };
+  const { id } = await agent.addComponent(projectId, draftId, card);
+
+  await expect(agent.addComponent(projectId, draftId, card)).rejects.toThrow(
+    'Two components are called Card',
+  );
+  await expect(
+    agent.changeComponent(projectId, draftId, id, {
+      edits: [text('title', 'T', { links: { text: [{ prop: 'none' }] } })],
+    }),
+  ).rejects.toThrow('valid prop');
+  await expect(
+    agent.changeComponent(projectId, draftId, id, {
+      edits: [
+        {
+          do: 'add',
+          elements: [
+            { id: 'self', parentId: 'root', type: 'component', component: id },
+          ],
+        },
+      ],
+    }),
+  ).rejects.toThrow('cannot contain itself');
+  await expect(
+    agent.changeComponent(projectId, draftId, id, {
+      edits: [
+        text('title', 'T', { appearance: { color: { token: 'tok_x' } } }),
+      ],
+    }),
+  ).rejects.toThrow('tok_x');
 });
 
 it('lets agents only build, and each person only see their own drafts', async () => {
