@@ -446,7 +446,7 @@ it('adds a pack to a workspace, whose projects can install it', async () => {
   expect(added).toMatchObject({
     id: pluginId,
     name: 'Shapes',
-    own: true,
+    editable: undefined,
     installation: { version: '1.0.0' },
   });
   await expect(own.startPack(project.id, newPack(1))).rejects.toMatchObject({
@@ -484,6 +484,147 @@ it('adds a pack to a workspace, whose projects can install it', async () => {
   await owner.removePlugin(second.id, installed.id);
   await own.deletePlugin(project.id, pluginId);
   expect(await owner.listPlugins(project.id)).toHaveLength(2);
+});
+
+it('changes what a plugin says and which projects can use it', async () => {
+  const { ownerId, owner, viewer, project } = await fixture();
+  const other = await fixture();
+  const own = createWorkspacePlugins(db, ownerId, bucket);
+  const { origin: _origin, ...pack } = newPack(1);
+  const { pluginId } = await own.startPack(project.id, pack);
+  await own.storeIcons(project.id, pluginId, {
+    file: 0,
+    icons: drawnIcons(1),
+  });
+  await own.finishPack(project.id, pluginId, {
+    names: ['icon-0'],
+    aliases: {},
+    license: 'All rights reserved.',
+  });
+  const second = await createProjects(db, ownerId).createProject(
+    project.workspaceId,
+    { name: 'Second', description: '', start: 'website' },
+  );
+  await db
+    .update(applicationGrants)
+    .set({ role: 'designer' })
+    .where(eq(applicationGrants.applicationId, project.id));
+  const [grant] = await db
+    .select()
+    .from(applicationGrants)
+    .where(eq(applicationGrants.applicationId, project.id));
+  await db
+    .insert(applicationGrants)
+    .values({ ...grant!, applicationId: second.id });
+  const changes = {
+    name: 'Brand',
+    description: '',
+    credits: {
+      author: 'Studio North',
+      license: { name: 'Bought', url: 'https://example.com/terms' },
+    },
+    projects: [project.id],
+  };
+  const change = (more: Partial<typeof changes>, projectId = project.id) =>
+    own.changePlugin(projectId, pluginId, { ...changes, ...more });
+  const find = async (plugins: typeof owner, projectId: string) =>
+    (await plugins.listPlugins(projectId)).find(({ id }) => id === pluginId);
+
+  await change({});
+  expect(await find(owner, project.id)).toMatchObject({
+    name: 'Brand',
+    description: '1 icon by Studio North.',
+    offered: true,
+    editable: {
+      description: '',
+      credits: changes.credits,
+      projects: [project.id],
+    },
+  });
+  // What a site publishes names whoever made them, as it says now.
+  const { licenses } = await createIcons(db, ownerId, bucket).drawings(
+    project.id,
+    [{ pack: pluginId, name: 'icon-0' }],
+  );
+  expect(licenses).toEqual([
+    {
+      pack: 'Brand',
+      text: 'Brand by Studio North\nLicense: Bought (https://example.com/terms)\n\nAll rights reserved.',
+    },
+  ]);
+
+  // Only its owner hears of it in a project that cannot use it.
+  expect((await find(viewer, project.id))?.editable).toBeUndefined();
+  expect(await find(viewer, second.id)).toBeUndefined();
+  expect(await find(owner, second.id)).toMatchObject({ offered: false });
+
+  for (const person of [owner, viewer]) {
+    await expect(
+      person.installPlugin(second.id, pluginId),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+  }
+
+  // A project that has it cannot be left out, nor one of others let in.
+  await expect(change({ projects: [second.id] })).rejects.toThrow(
+    'Projects still have it: Site.',
+  );
+  await expect(
+    change({ projects: [project.id, other.project.id] }),
+  ).rejects.toMatchObject({ code: 'access_denied' });
+
+  for (const [personId, projectId] of [
+    [grant!.userId, project.id],
+    [other.ownerId, project.id],
+    [other.ownerId, other.project.id],
+  ] as const) {
+    await expect(
+      createWorkspacePlugins(db, personId, bucket).changePlugin(
+        projectId,
+        pluginId,
+        changes,
+      ),
+    ).rejects.toMatchObject({ code: 'access_denied' });
+  }
+
+  await change({ projects: [project.id, second.id] }, second.id);
+  await viewer.installPlugin(second.id, pluginId);
+  expect((await find(viewer, second.id))?.installation).toBeDefined();
+});
+
+it('keeps an open pack crediting who made it', async () => {
+  const { ownerId, owner, project } = await fixture();
+  const own = createWorkspacePlugins(db, ownerId, bucket);
+  const { pluginId } = await own.startPack(project.id, newPack(1));
+  await own.storeIcons(project.id, pluginId, {
+    file: 0,
+    icons: drawnIcons(1),
+  });
+  await own.finishPack(project.id, pluginId, {
+    names: ['icon-0'],
+    aliases: {},
+    license: 'Shapes by Someone',
+  });
+  const changes = { name: 'Ours', description: 'For buttons', projects: null };
+  const { license } = newPack(1);
+
+  await expect(
+    own.changePlugin(project.id, pluginId, {
+      ...changes,
+      credits: { author: 'Us', license },
+    }),
+  ).rejects.toMatchObject({ code: 'access_denied' });
+  await own.changePlugin(project.id, pluginId, changes);
+  expect((await owner.listPlugins(project.id)).at(-1)).toMatchObject({
+    name: 'Ours',
+    description: 'For buttons',
+  });
+  expect(
+    (
+      await createIcons(db, ownerId, bucket).drawings(project.id, [
+        { pack: pluginId, name: 'icon-0' },
+      ])
+    ).licenses,
+  ).toEqual([{ pack: 'Ours', text: 'Shapes by Someone' }]);
 });
 
 it('lets only the owner of a workspace add and delete its plugins', async () => {

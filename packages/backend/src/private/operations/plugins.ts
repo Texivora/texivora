@@ -5,6 +5,7 @@ import {
   iconsPerFile,
   newPack,
   packContents,
+  pluginChanges,
   WorkspacePlugins,
 } from '../../services/workspace-plugins';
 import { define } from './define';
@@ -21,6 +22,7 @@ const storeIconsInput = pluginInput.extend({
     .record(z.string(), iconDrawing)
     .refine((icons) => Object.keys(icons).length <= iconsPerFile),
 });
+const changeInput = pluginInput.extend({ changes: pluginChanges });
 const finishPackInput = pluginInput.extend({ contents: packContents });
 
 export const plugins = {
@@ -62,6 +64,14 @@ export const plugins = {
     .run(({ projectId, pluginId, contents }) =>
       WorkspacePlugins.use((service) =>
         service.finishPack(projectId, pluginId, contents),
+      ),
+    ),
+  change: define
+    .member('workspace_plugin.change')
+    .input(changeInput)
+    .run(({ projectId, pluginId, changes }) =>
+      WorkspacePlugins.use((service) =>
+        service.changePlugin(projectId, pluginId, changes),
       ),
     ),
   delete: define

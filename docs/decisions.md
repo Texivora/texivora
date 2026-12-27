@@ -1,5 +1,14 @@
 # Decision register
 
+## 2026-12-26 — The owner of a workspace edits its plugins and chooses their projects
+
+A plugin was fixed once it was added, and every project of the workspace could install it.
+
+- **Access is given to projects, not to people.** A plugin is installed in a project, and sharing already says who designs it. A second list of people would have to agree with that one.
+- **A project that has a plugin cannot be left out.** Its pages could lose their icons, so it has to be removed there first, as for deleting.
+- **An open pack keeps its credits.** Many licenses ask to name who made the icons. Its name in Studio can change, but not who made it or its license.
+- **Changes show everywhere at once,** without a new version, because they do not change the icons. Published sites keep the license text they were published with until the next time.
+
 ## 2026-12-25 — SVG files become an icon pack in the browser
 
 A pack that someone bought or drew is a folder of SVG files, which each tool writes in its own way.

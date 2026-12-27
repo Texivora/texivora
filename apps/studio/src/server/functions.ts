@@ -204,6 +204,9 @@ export const storeIcons = createServerFn({ method: 'POST' })
 export const finishIconPack = createServerFn({ method: 'POST' })
   .validator(getPluginInput('finishPack'))
   .handler(({ data }) => getOperations().plugins.finishPack(data));
+export const changePlugin = createServerFn({ method: 'POST' })
+  .validator(getPluginInput('change'))
+  .handler(({ data }) => getOperations().plugins.change(data));
 export const deletePlugin = createServerFn({ method: 'POST' })
   .validator(getPluginInput('delete'))
   .handler(({ data }) => getOperations().plugins.delete(data));

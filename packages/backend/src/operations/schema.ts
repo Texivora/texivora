@@ -75,6 +75,7 @@ export const operations = [
     'start_pack',
     'store_icons',
     'finish_pack',
+    'change',
     'delete',
   ),
   ...registerOperations('project_variables', 'read', 'save'),

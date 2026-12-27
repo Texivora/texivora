@@ -10,6 +10,7 @@ import { TriangleAlert } from 'lucide-react';
 import { useProjectPermission } from '../../../../../../-hooks/project-access';
 import { removePluginMutationOptions } from '../../../../../../-utils/plugins';
 import { PluginDeleteButton } from '../../../../-components/delete-button';
+import { EditPlugin } from '../../../../-components/edit-plugin';
 import { PluginIcon } from '../../../../-components/icon';
 import { PluginInstallButton } from '../../../../-components/install-button';
 import { PluginInstallState } from '../../../../-components/install-state';
@@ -28,7 +29,6 @@ export const detailState = detailFrame.createRenderState({
   render: function PluginDetailPage(props, { composables }) {
     const { projectId, pluginId } = pluginRoute.useParams();
     const canDesign = useProjectPermission('design');
-    const canManage = useProjectPermission('manage');
     const plugin = useProjectPlugins().find(({ id }) => id === pluginId);
     const remove = useMutation(removePluginMutationOptions(projectId));
 
@@ -37,8 +37,16 @@ export const detailState = detailFrame.createRenderState({
       throw notFound({ routeId: pluginRoute.id });
     }
 
-    const { name, description, category, version, sources, installation } =
-      plugin;
+    const {
+      name,
+      description,
+      category,
+      version,
+      sources,
+      installation,
+      offered,
+      editable,
+    } = plugin;
 
     return (
       <composables.Ref
@@ -51,6 +59,7 @@ export const detailState = detailFrame.createRenderState({
           <>
             <Badge variant='outline'>{category}</Badge>
             {installation && <Badge variant='secondary'>Installed</Badge>}
+            {!offered && <Badge variant='outline'>Other projects only</Badge>}
           </>
         }
         description={description}
@@ -58,10 +67,11 @@ export const detailState = detailFrame.createRenderState({
         sources={sources.length > 0 && <PluginSources plugin={plugin} />}
         buttons={
           <>
-            {canDesign && !installation && (
+            <EditPlugin plugin={plugin} />
+            {canDesign && offered && !installation && (
               <PluginInstallButton plugin={plugin} />
             )}
-            {canManage && plugin.own && !installation && (
+            {editable && !installation && (
               <PluginDeleteButton plugin={plugin} />
             )}
             {canDesign && installation && (

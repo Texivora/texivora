@@ -165,4 +165,5 @@ Agreed on 2026-12-24.
 **Step 5** is being built:
 
 - **Open icon packs are built:** the owner of a workspace searches the packs that Iconify publishes and adds one, which all projects of the workspace can install.
-- **Uploading SVG files is built:** the owner drops a folder of icons they bought or drew, sees how they will look, says who made them and under which license, and gets a pack like any other. Making and editing plugins in Studio, and choosing who can use them, is next.
+- **Uploading SVG files is built:** the owner drops a folder of icons they bought or drew, sees how they will look, says who made them and under which license, and gets a pack like any other.
+- **Editing a plugin is built:** the owner changes its name, description and license, and chooses which projects can use it. Changing the icons of a pack, with several styles in one, is next.

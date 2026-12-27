@@ -3,13 +3,7 @@ import { useMutation } from '@tanstack/react-query';
 import { getRouteApi, useNavigate } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import { Checkbox } from '@texivora/ui/components/checkbox';
-import {
-  Field,
-  FieldDescription,
-  FieldError,
-  FieldLabel,
-} from '@texivora/ui/components/field';
-import { Input } from '@texivora/ui/components/input';
+import { Field, FieldLabel } from '@texivora/ui/components/field';
 import { useState } from 'react';
 import { notify } from '../../../../-utils/notify';
 import {
@@ -18,28 +12,12 @@ import {
   uploadedPack,
   uploadPackMutationOptions,
 } from '../../../-utils/svg-files';
+import { creditFields, PackField } from './pack-field';
 import { PackProgress } from './pack-progress';
 import { SvgDrop } from './svg-drop';
 import { LeftOutFiles, SvgPackPreview } from './svg-pack-preview';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
-
-const facts = [
-  { name: 'name', label: 'Name', placeholder: 'Brand icons', hint: undefined },
-  { name: 'author', label: 'Made by', placeholder: '', hint: undefined },
-  {
-    name: 'license',
-    label: 'License',
-    placeholder: 'Our own icons',
-    hint: 'How you may use them, such as the license you bought.',
-  },
-  {
-    name: 'website',
-    label: 'Website',
-    placeholder: 'https://',
-    hint: 'Where their license is, or your own site if you drew them.',
-  },
-] as const;
 
 /** Turns someone's SVG files into an icon pack for their workspace. */
 export function UploadPack({
@@ -156,26 +134,14 @@ function PackForm({
         </form.Field>
       )}
       <div className='grid gap-4 sm:grid-cols-2'>
-        {facts.map(({ name, label, placeholder, hint }) => (
+        <form.Field name='name'>
+          {(field) => (
+            <PackField field={field} label='Name' placeholder='Brand icons' />
+          )}
+        </form.Field>
+        {creditFields.map(({ name, ...texts }) => (
           <form.Field key={name} name={name}>
-            {(field) => (
-              <Field
-                className='gap-1.5'
-                data-invalid={!field.state.meta.isValid}
-              >
-                <FieldLabel htmlFor={`pack-${name}`}>{label}</FieldLabel>
-                <Input
-                  id={`pack-${name}`}
-                  placeholder={placeholder}
-                  autoComplete='off'
-                  aria-invalid={!field.state.meta.isValid}
-                  value={field.state.value}
-                  onChange={(event) => field.handleChange(event.target.value)}
-                />
-                {hint && <FieldDescription>{hint}</FieldDescription>}
-                <FieldError errors={field.state.meta.errors} />
-              </Field>
-            )}
+            {(field) => <PackField field={field} {...texts} />}
           </form.Field>
         ))}
       </div>

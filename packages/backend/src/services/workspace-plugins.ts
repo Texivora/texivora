@@ -33,6 +33,8 @@ export const iconsPerFile = 200;
 /** A plugin that is still being added after this long was given up. */
 const abandonedAfter = 24 * 60 * 60 * 1000;
 
+type Row = typeof workspacePlugins.$inferSelect;
+
 const drawnIcons = z.record(iconName, iconDrawing);
 /** An address that people can open to read more. */
 const reference = z.url({ protocol: /^https$/ }).max(500);
@@ -63,11 +65,36 @@ export const newPack = z.strictObject({
 export const packContents = z.strictObject({
   names: z.array(iconName).min(1).max(maximumWorkspaceIcons),
   aliases: z.record(iconName, iconName),
-  /** The text its icons have to come with wherever they are copied. */
-  license: z.string().trim().min(1).max(100_000),
+  /**
+   * The text its icons have to come with wherever they are copied. For icons
+   * that the owner brought, it follows who made them and under which license.
+   */
+  license: z.string().trim().max(100_000),
+});
+
+/** What the owner of a workspace can change about a plugin of theirs. */
+export const pluginChanges = z.strictObject({
+  name: newPack.shape.name,
+  /** Left empty, it says how many icons it has and who made them. */
+  description: z.string().trim().max(300),
+  /** Who made it, for one the owner brought. An open pack keeps its own. */
+  credits: z
+    .strictObject({
+      author: newPack.shape.author.shape.name,
+      license: newPack.shape.license,
+    })
+    .optional(),
+  /** The projects that can use it, or null for all of the workspace. */
+  projects: z.array(z.uuid()).min(1).max(1000).nullable(),
 });
 
 type NewPack = z.infer<typeof newPack>;
+
+function describeIcons(icons: number, author: string | null) {
+  const count = `${icons.toLocaleString('en-US')} ${icons === 1 ? 'icon' : 'icons'}`;
+
+  return author ? `${count} by ${author}.` : `${count}.`;
+}
 
 /** The pack as a plugin, like the ones that come with Texivora. */
 function definePack({ name, author, license, icons, samples }: NewPack) {
@@ -75,7 +102,7 @@ function definePack({ name, author, license, icons, samples }: NewPack) {
     type: 'assets',
     name,
     about: {
-      description: `${icons.toLocaleString('en-US')} icons by ${author.name}.`,
+      description: describeIcons(icons, author.name),
       category: 'Icons',
       ...(author.url && {
         sources: { website: { label: 'Website', url: author.url } },
@@ -102,6 +129,17 @@ export function readDefinition(definition: string) {
   return pluginSchema.parse(JSON.parse(definition)) as Plugin<'assets'>;
 }
 
+const projectIds = z.array(z.string()).nullable();
+
+function readProjects(projects: string | null) {
+  return projectIds.parse(projects && JSON.parse(projects));
+}
+
+/** Whether a plugin is there for a project, within a write batch. */
+export function offersPlugin(pluginId: string, projectId: string) {
+  return sql`EXISTS (SELECT 1 FROM workspace_plugins WHERE id = ${pluginId} AND status = 'ready' AND (projects IS NULL OR EXISTS (SELECT 1 FROM json_each(projects) WHERE value = ${projectId})))`;
+}
+
 /** Icons that were sent to be stored, once they are known to only draw. */
 function checkDrawings(icons: Record<string, IconDrawing>) {
   const { pack, refused } = readUsableIcons({ icons });
@@ -109,6 +147,16 @@ function checkDrawings(icons: Record<string, IconDrawing>) {
   return refused.length > 0
     ? Effect.fail(new WorkspacePluginError({ reason: 'icons' }))
     : Effect.succeed(pack.icons);
+}
+
+/** What its owner wrote about a plugin, or nothing if that was left to us. */
+function ownDescription(
+  { author, icons }: Pick<Row, 'author' | 'icons'>,
+  { about }: Plugin<'assets'>,
+) {
+  const description = about?.description ?? '';
+
+  return description === describeIcons(icons, author) ? '' : description;
 }
 
 /** The keys of all files that a pack has in storage. */
@@ -154,7 +202,9 @@ const makeWorkspacePlugins = Effect.gen(function* () {
       workspaceId,
       actor,
       authorized: ownsWorkspace(actor.id, workspaceId),
-      audit: (operation: `workspace_plugin.${'added' | 'deleted'}`) =>
+      audit: (
+        operation: `workspace_plugin.${'added' | 'changed' | 'deleted'}`,
+      ) =>
         db.insert(auditEvents).values({
           id: crypto.randomUUID(),
           actorId: actor.id,
@@ -269,6 +319,7 @@ const makeWorkspacePlugins = Effect.gen(function* () {
           actorId: actor.id,
           origin,
           version,
+          author: pack.author.name,
           definition: JSON.stringify(pluginSchema.parse(definePack(pack))),
           drawings: JSON.stringify(pack.samples),
           digest,
@@ -351,6 +402,90 @@ const makeWorkspacePlugins = Effect.gen(function* () {
     );
   });
 
+  /** Refuses when projects have it installed, other than the `allowed` ones. */
+  const refuseUsed = Effect.fnUntraced(function* (
+    pluginId: string,
+    allowed: readonly string[] = [],
+  ) {
+    const used = yield* query(() =>
+      db
+        .select({ id: projects.id, name: projects.name })
+        .from(pluginInstallations)
+        .innerJoin(projects, eq(projects.id, pluginInstallations.applicationId))
+        .where(eq(pluginInstallations.pluginId, pluginId)),
+    );
+    const refused = used.filter(({ id }) => !allowed.includes(id));
+
+    if (refused.length > 0) {
+      return yield* Effect.fail(
+        new WorkspacePluginError({
+          reason: 'used',
+          projects: refused.map(({ name }) => name),
+        }),
+      );
+    }
+  });
+
+  /**
+   * Changes what a plugin says about itself and which projects can use it.
+   * One that has it installed cannot be left out.
+   */
+  const changePlugin = Effect.fnUntraced(function* (
+    projectId: string,
+    pluginId: string,
+    changes: z.infer<typeof pluginChanges>,
+  ) {
+    const { audit, authorized, workspaceId } = yield* scope(projectId);
+    const plugin = yield* requirePlugin(workspaceId, pluginId, 'ready');
+    const { name, description, credits } = changes;
+
+    // Whoever made an open pack has to stay named the way they ask.
+    if (credits && plugin.origin) {
+      return yield* Effect.fail(new AccessDeniedError(undefined));
+    }
+
+    const definition = readDefinition(plugin.definition);
+    const author = credits?.author ?? plugin.author;
+    const changed = pluginSchema.parse({
+      ...definition,
+      name,
+      about: {
+        ...definition.about,
+        description: description || describeIcons(plugin.icons, author),
+      },
+      icons: {
+        ...definition.icons,
+        ...(credits && { license: credits.license }),
+      },
+    });
+    const allowed = changes.projects && JSON.stringify(changes.projects);
+    const refuseLeftOut = changes.projects
+      ? refuseUsed(pluginId, changes.projects)
+      : Effect.void;
+
+    yield* refuseLeftOut;
+    yield* commit(
+      sql`${authorized} AND (${allowed} IS NULL OR (NOT EXISTS (SELECT 1 FROM json_each(${allowed}) WHERE value NOT IN (SELECT id FROM applications WHERE workspace_id = ${workspaceId})) AND NOT EXISTS (SELECT 1 FROM plugin_installations WHERE plugin_id = ${pluginId} AND application_id NOT IN (SELECT value FROM json_each(${allowed})))))`,
+      [
+        db
+          .update(workspacePlugins)
+          .set({
+            author,
+            definition: JSON.stringify(changed),
+            projects: allowed,
+          })
+          .where(eq(workspacePlugins.id, pluginId)),
+        audit('workspace_plugin.changed'),
+      ],
+    ).pipe(
+      Effect.catchIf(
+        (error) => error instanceof AccessDeniedError,
+        // A project can have installed it since the check above.
+        (denied) => refuseLeftOut.pipe(Effect.andThen(Effect.fail(denied))),
+      ),
+    );
+  });
+
   /** Deletes a plugin of the workspace that no project has installed. */
   const deletePlugin = Effect.fnUntraced(function* (
     projectId: string,
@@ -358,29 +493,8 @@ const makeWorkspacePlugins = Effect.gen(function* () {
   ) {
     const { audit, authorized, workspaceId } = yield* scope(projectId);
     const plugin = yield* requirePlugin(workspaceId, pluginId, 'ready');
-    const refuseUsed = Effect.gen(function* () {
-      const used = yield* query(() =>
-        db
-          .select({ name: projects.name })
-          .from(pluginInstallations)
-          .innerJoin(
-            projects,
-            eq(projects.id, pluginInstallations.applicationId),
-          )
-          .where(eq(pluginInstallations.pluginId, pluginId)),
-      );
 
-      if (used.length > 0) {
-        return yield* Effect.fail(
-          new WorkspacePluginError({
-            reason: 'used',
-            projects: used.map(({ name }) => name),
-          }),
-        );
-      }
-    });
-
-    yield* refuseUsed;
+    yield* refuseUsed(pluginId);
     yield* commit(
       sql`${authorized} AND NOT EXISTS (SELECT 1 FROM plugin_installations WHERE plugin_id = ${pluginId})`,
       [
@@ -398,17 +512,25 @@ const makeWorkspacePlugins = Effect.gen(function* () {
       Effect.catchIf(
         (error) => error instanceof AccessDeniedError,
         // A project can have installed it since the check above.
-        (denied) => refuseUsed.pipe(Effect.andThen(Effect.fail(denied))),
+        (denied) =>
+          refuseUsed(pluginId).pipe(Effect.andThen(Effect.fail(denied))),
       ),
     );
     yield* removeFiles([plugin]);
   });
 
-  /** The plugins that a workspace added and that its projects can install. */
-  const listReady = Effect.fnUntraced(function* (workspaceId: string) {
+  /** The plugins a workspace has, and which of them a project can install. */
+  const listReady = Effect.fnUntraced(function* (
+    workspaceId: string,
+    projectId: string,
+  ) {
+    const actor = yield* Actor;
     const rows = yield* query(() =>
       db
-        .select()
+        .select({
+          row: workspacePlugins,
+          owned: sql<number>`${ownsWorkspace(actor.id, workspaceId)}`,
+        })
         .from(workspacePlugins)
         .where(
           and(
@@ -418,18 +540,44 @@ const makeWorkspacePlugins = Effect.gen(function* () {
         ),
     );
 
-    return yield* Effect.forEach(rows, (row) =>
+    return yield* Effect.forEach(rows, ({ row, owned }) =>
       parseInput(drawnIcons, JSON.parse(row.drawings)).pipe(
-        Effect.map((drawings) => ({
-          ...row,
-          drawings,
-          plugin: readDefinition(row.definition),
-        })),
+        Effect.map((drawings) => {
+          const plugin = readDefinition(row.definition);
+          const allowed = readProjects(row.projects);
+
+          return {
+            ...row,
+            drawings,
+            plugin,
+            offered: allowed === null || allowed.includes(projectId),
+            /** What its owner can change, as it is now. */
+            editable: owned
+              ? {
+                  description: ownDescription(row, plugin),
+                  credits: row.origin
+                    ? null
+                    : {
+                        author: row.author ?? '',
+                        license: plugin.icons!.license,
+                      },
+                  projects: allowed,
+                }
+              : undefined,
+          };
+        }),
       ),
     );
   });
 
-  return { deletePlugin, finishPack, listReady, startPack, storeIcons };
+  return {
+    changePlugin,
+    deletePlugin,
+    finishPack,
+    listReady,
+    startPack,
+    storeIcons,
+  };
 });
 
 export class WorkspacePlugins extends Context.Service<WorkspacePlugins>()(

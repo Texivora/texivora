@@ -39,7 +39,11 @@ import { PluginFiles } from './plugin-files';
 import { savedComponents } from './saved-components';
 import { mentions, pageNames, savedPages } from './saved-pages';
 import { Storage } from './storage';
-import { insertInstallation, WorkspacePlugins } from './workspace-plugins';
+import {
+  insertInstallation,
+  offersPlugin,
+  WorkspacePlugins,
+} from './workspace-plugins';
 
 /** How many icons are stored together, so a few can be read without the rest. */
 const iconsPerFile = 200;
@@ -199,7 +203,7 @@ const makePlugins = Effect.gen(function* () {
       projectId,
       'read',
     );
-    const own = yield* workspacePlugins.listReady(workspaceId);
+    const own = yield* workspacePlugins.listReady(workspaceId, projectId);
     // First, so that one completed by now has its installation below.
     const installs = yield* database.query(() =>
       db
@@ -238,8 +242,10 @@ const makePlugins = Effect.gen(function* () {
           version,
           /** Where its content comes from, if it was copied from somewhere. */
           origin: origin as string | null,
-          /** Whether the project's workspace added it. */
-          own: false,
+          /** Whether this project can install it. */
+          offered: true,
+          /** What the person can change about it, for one they own. */
+          editable: undefined as (typeof own)[number]['editable'],
           /** The icons its description names, by their name. */
           drawings: drawings[index] ?? {},
           installation: installation && {
@@ -254,24 +260,31 @@ const makePlugins = Effect.gen(function* () {
 
     return [
       ...included,
-      ...own.map(({ id, version, origin, plugin, drawings: shown }) => {
-        const installation = installed.find((item) => item.pluginId === id);
+      ...own
+        // Only its owner hears of one that is for other projects.
+        .filter(({ offered, editable }) => offered || editable)
+        .map((item) => {
+          const { id, version, origin, offered, editable, drawings } = item;
+          const installation = installed.find(
+            ({ pluginId }) => pluginId === id,
+          );
 
-        return {
-          ...describePlugin(plugin),
-          id,
-          version,
-          origin,
-          own: true,
-          drawings: shown,
-          installation: installation && {
-            id: installation.id,
-            version: installation.version,
-          },
-          // Its files are there already, so installing one takes no time.
-          install: undefined,
-        };
-      }),
+          return {
+            ...describePlugin(item.plugin),
+            id,
+            version,
+            origin,
+            offered,
+            editable,
+            drawings,
+            installation: installation && {
+              id: installation.id,
+              version: installation.version,
+            },
+            // Its files are there already, so installing one takes no time.
+            install: undefined,
+          };
+        }),
     ];
   });
 
@@ -354,9 +367,8 @@ const makePlugins = Effect.gen(function* () {
     pluginId: string,
   ) {
     const actor = yield* Actor;
-    const plugin = (yield* workspacePlugins.listReady(workspaceId)).find(
-      ({ id }) => id === pluginId,
-    );
+    const own = yield* workspacePlugins.listReady(workspaceId, projectId);
+    const plugin = own.find(({ id, offered }) => id === pluginId && offered);
 
     if (!plugin) {
       return yield* Effect.fail(new AccessDeniedError(undefined));
@@ -371,7 +383,7 @@ const makePlugins = Effect.gen(function* () {
     }
 
     yield* database.commit(
-      sql`${hasProjectPermission(actor.id, projectId, 'design')} AND EXISTS (SELECT 1 FROM workspace_plugins WHERE id = ${pluginId} AND status = 'ready') AND NOT EXISTS (SELECT 1 FROM plugin_installations WHERE application_id = ${projectId} AND plugin_id = ${pluginId})`,
+      sql`${hasProjectPermission(actor.id, projectId, 'design')} AND ${offersPlugin(pluginId, projectId)} AND NOT EXISTS (SELECT 1 FROM plugin_installations WHERE application_id = ${projectId} AND plugin_id = ${pluginId})`,
       [
         insertInstallation(db, {
           applicationId: projectId,
@@ -619,7 +631,7 @@ const makePlugins = Effect.gen(function* () {
     const project = yield* applications.requireApplication(projectId, 'design');
     const installed = yield* installations(
       projectId,
-      yield* workspacePlugins.listReady(project.workspaceId),
+      yield* workspacePlugins.listReady(project.workspaceId, projectId),
     );
     const installation = installed.find((item) => item.id === installationId);
 

@@ -23,13 +23,18 @@ export type SvgPack = {
 };
 
 /** What a person says about icons they bring. */
-export const uploadedPack = z.object({
-  name: z.string().trim().min(1, 'Name the pack.').max(80),
+export const packCredits = z.object({
   author: z.string().trim().min(1, 'Say who made the icons.').max(200),
   license: z.string().trim().min(1, 'Say how you may use them.').max(100),
   website: z
     .url({ protocol: /^https$/, error: 'Enter an address with https://.' })
     .max(500),
+});
+
+export const packName = z.string().trim().min(1, 'Name the pack.').max(80);
+
+export const uploadedPack = packCredits.extend({
+  name: packName,
   /** Whether icons with one color take the color of the text around them. */
   textColor: z.boolean(),
 });
@@ -180,11 +185,7 @@ export function uploadPackMutationOptions(
         {
           content: { icons: packDrawings(pack, textColor), aliases: {} },
           samples: sampleNames(pack),
-          license: [
-            `${name} by ${author}`,
-            `License: ${license} (${website})`,
-            ...(pack.license ? ['', pack.license] : []),
-          ].join('\n'),
+          license: pack.license ?? '',
         },
         onProgress,
       ),
