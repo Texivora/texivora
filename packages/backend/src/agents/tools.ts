@@ -156,7 +156,7 @@ function createAgentServer(
       {
         title: 'Propose a theme',
         description:
-          'Proposes a theme for this person to review. It changes nothing by itself: they choose in Texivora what to take, and save it. Start from read_theme and send the whole theme with your changes. Tokens keep their ID, name and role and are never removed, because pages use them. A new token needs a name and ID of its own, such as tok_color_gold, and no role. Then give the person the address in reviewAt, which only they can open.',
+          'Proposes a theme for this person to review. It changes nothing by itself: they choose in Texivora what to take, and save it. Start from read_theme and send the whole theme with your changes. Tokens keep their ID, name and role and are never removed, because pages use them. A new token needs a name and ID of its own, such as tok_color_gold, and no role. If the project has pages, look at one with your theme first, with take_screenshot. Then give the person the address in reviewAt, which only they can open.',
         inputSchema: proposeInput,
         annotations: {
           readOnlyHint: false,

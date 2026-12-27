@@ -16,6 +16,9 @@
   "compatibility_flags": ["nodejs_compat", "global_fetch_strictly_public"],
   // Lets the backend read the plugin files that Studio serves.
   "assets": { "binding": "ASSETS" },
+  // Takes the screenshots that agents ask for. Locally that is a Chrome of
+  // Wrangler's own, which it downloads the first time.
+  "browser": { "binding": "BROWSER" },
   "vars": {
     "LOG_LEVEL": "info",
     // Without portless; under it, vite.config.ts uses portless's address.
@@ -69,6 +72,7 @@
         }
       ],
       "triggers": { "crons": ["* * * * *"] },
+      "browser": { "binding": "BROWSER" },
       "workers_dev": false,
       "preview_urls": false,
       "routes": [{ "pattern": "studio.texivora.com", "custom_domain": true }],
@@ -125,6 +129,7 @@
         }
       ],
       "triggers": { "crons": ["* * * * *"] },
+      "browser": { "binding": "BROWSER" },
       "workers_dev": true,
       "preview_urls": false,
       "vars": {

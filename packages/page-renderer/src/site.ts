@@ -114,12 +114,15 @@ function shell(options: {
   stylesheet: string;
   /** The page's own rules, when no file holds them. */
   style?: string | undefined;
+  /** Whether a file has the theme's colors. */
   theme: boolean;
   /** Whether it says where its icons' licenses are. */
   licensed: boolean;
   /** The layout width phones use: a frame's width, or `device-width`. */
   width: number | 'device-width';
   body: string;
+  /** Markup after the page's own. */
+  end?: string | undefined;
 }) {
   return [
     '<!doctype html>',
@@ -137,7 +140,7 @@ function shell(options: {
       : `<style>${options.style}</style>`,
     options.licensed ? `<link rel="license" href="/${iconLicensesPath}">` : '',
     '</head>',
-    `<body>${options.body}</body>`,
+    `<body>${options.body}${options.end ?? ''}</body>`,
     '</html>',
   ]
     .filter(Boolean)
@@ -188,7 +191,7 @@ function drawPage(
   return {
     css,
     stylesheet,
-    body: (style?: string) =>
+    body: (style?: string, alone?: { end: string }) =>
       shell({
         title:
           page.title ||
@@ -198,17 +201,25 @@ function drawPage(
         description: page.description || site.description,
         stylesheet,
         style,
-        theme: site.theme !== undefined,
+        theme: site.theme !== undefined && !alone,
         licensed:
-          !!site.iconLicenses?.length && pageIcons(page.document).length > 0,
+          !alone &&
+          !!site.iconLicenses?.length &&
+          pageIcons(page.document).length > 0,
         // Pages laid out for phones use the phone's own width.
         width:
           base === 'compact' || adaptsToSize(page.document, base)
             ? 'device-width'
             : viewportWidth(page.document),
         body: html,
+        end: alone?.end,
       }),
   };
+}
+
+/** Rules as they can be in a `<style>`: nothing in them ends the element. */
+function inlineStyle(css: string) {
+  return css.replaceAll('</', '<\\/');
 }
 
 function imagePaths(images: readonly SiteImage[] = []) {
@@ -231,10 +242,31 @@ export function renderVisitedPage(
   },
 ) {
   const { css, body } = drawPage(site, site.page, site.images, site.slugOf);
-  // Nothing in the rules may end the element they are in.
-  const style = css.replaceAll('</', '<\\/');
+  const style = inlineStyle(css);
 
   return { body: body(style), style };
+}
+
+/**
+ * Renders one page for a browser that can fetch nothing: the theme and the
+ * page's rules are in its markup. `images` says what each image's `src` is,
+ * and `end` is markup of the caller's, after the page.
+ */
+export function renderPageAlone({
+  page,
+  images,
+  end,
+  ...site
+}: Omit<SiteDetails, 'images'> & {
+  page: SitePage;
+  images: ReadonlyMap<string, string>;
+  end: string;
+}) {
+  // Links lead nowhere, but words with one still look like links.
+  const { css, body } = drawPage(site, page, images, () => '');
+  const theme = site.theme ? `${themeStylesheet(site.theme)}\n` : '';
+
+  return body(inlineStyle(`${theme}${css}`), { end });
 }
 
 /**

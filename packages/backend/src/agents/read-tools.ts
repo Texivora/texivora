@@ -8,9 +8,12 @@ import {
   isAppPart,
   itemEnvironment,
   pageRoleOf,
+  pageSlug,
   pageVariables,
   partId,
+  projectTheme,
   roleAllows,
+  sizeClass,
   type Variable,
   type VariableScope,
 } from '@texivora/kernel';
@@ -19,7 +22,7 @@ import { z } from 'zod';
 import type { OperationCalls } from '../private/operations/calls';
 import { agentGuide } from './guide';
 import { elementsWithin, outlineDocument, variableSource } from './outline';
-import { answer, projectInput, readOnly, refuse } from './tool';
+import { answer, picture, projectInput, readOnly, refuse } from './tool';
 
 type Listed = Awaited<ReturnType<OperationCalls['projects']['list']>>[number];
 type Item = Awaited<ReturnType<OperationCalls['items']['get']>>;
@@ -31,10 +34,39 @@ const elementId = z
   .describe(
     'One element’s ID from the outline, to get it and everything inside it in full.',
   );
-const pageInput = projectInput.extend({
+const onePage = projectInput.extend({
   appId: partId.describe('The ID of the page’s app, from read_project.'),
   pageId: z.uuid().describe('The page’s ID, from read_project.'),
-  elementId,
+});
+const pageInput = onePage.extend({ elementId });
+const screenshotInput = onePage.extend({
+  size: sizeClass.describe(
+    'The screen: a phone of 393 pixels wide (compact), a tablet of 834 (medium) or a laptop of 1280 (expanded).',
+  ),
+  scheme: z
+    .enum(['light', 'dark'])
+    .optional()
+    .describe(
+      'Which colors to show, light if you leave it out. Only a theme whose colorScheme is system has both.',
+    ),
+  from: z
+    .int()
+    .min(0)
+    .max(1_000_000)
+    .optional()
+    .describe(
+      'Where to start, in pixels from the top. A long page takes more than one screenshot: use the last one’s `to`.',
+    ),
+  item: pageSlug
+    .optional()
+    .describe(
+      'For a page made for each item of a collection: the address of the item to show. Without it, you get the first one.',
+    ),
+  theme: projectTheme
+    .optional()
+    .describe(
+      'A whole theme to see the page with, such as one you are about to propose. It is not kept.',
+    ),
 });
 const componentInput = projectInput.extend({
   componentId: z.uuid().describe('The component’s ID, from read_project.'),
@@ -387,6 +419,32 @@ export function registerReadTools(
           collections,
         }),
       );
+    },
+  );
+
+  server.registerTool(
+    'take_screenshot',
+    {
+      title: 'Take a screenshot',
+      description:
+        'Shows a saved page on one screen, with its published content, as visitors would see it if the site were published now. It also lists what to look at: a page that scrolls sideways, text that is cut off, runs out of its box or is on top of other text, and text that is hard to read. The IDs in it are those of read_page. Look at each size a change can affect. A person can only have so many screenshots in an hour.',
+      inputSchema: screenshotInput,
+      annotations: readOnly,
+    },
+    async ({ projectId, appId, pageId, ...options }) => {
+      if (!(await findProject(operations, projectId))) {
+        return unknownProject;
+      }
+
+      const { image, ...details } = await operations.pages.photograph({
+        projectId,
+        partId: appId,
+        pageId,
+        ...options,
+      });
+      const { content } = answer(details);
+
+      return { content: [...content, picture(image)] };
     },
   );
 

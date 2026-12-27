@@ -23,6 +23,7 @@ export { shapeBounds, shapeBox, shapePath } from './shapes';
 export {
   iconLicensesPath,
   rendererVersion,
+  renderPageAlone,
   renderSite,
   renderVisitedPage,
   type SiteFile,

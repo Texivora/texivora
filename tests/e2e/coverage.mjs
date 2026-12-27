@@ -82,6 +82,11 @@ export const coverage = {
     ...componentPropEditor,
     'apps/studio/src/routes/_studio/projects/-components/editor/components/copy-props-editor.tsx',
   ],
+  // Only agents take screenshots, so no other spec comes near these.
+  'screenshots.spec.ts': [
+    'packages/backend/src/screenshots/**',
+    'packages/backend/src/services/screenshots.ts',
+  ],
   'sticky.spec.ts': [
     'apps/studio/src/routes/_studio/projects/-components/editor/sticky-room.ts',
     'apps/studio/src/routes/_studio/projects/-components/editor/sticky-rows.tsx',

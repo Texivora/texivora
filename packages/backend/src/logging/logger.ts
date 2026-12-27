@@ -11,6 +11,7 @@ type Diagnostic =
   | 'auth.password_reset'
   | 'database.cleanup_failed'
   | 'plugin.install_failed'
+  | 'screenshot.failed'
   | 'site.auto_publish_failed'
   | 'site.data_update_failed'
   | 'site_domain.check_failed'
@@ -156,10 +157,11 @@ export function createOperationLogger(
       code,
       errorKinds: kinds,
       missingSettings,
-    }: Pick<
-      LogRecord,
-      'status' | 'code' | 'errorKinds' | 'missingSettings'
-    > = {},
+    }: {
+      [Detail in 'status' | 'code' | 'errorKinds' | 'missingSettings']?:
+        | LogRecord[Detail]
+        | undefined;
+    } = {},
   ) {
     if (ranks[level] < ranks[minimum]) {
       return;
@@ -215,8 +217,8 @@ export function createOperationLogger(
         errorKinds: errorKinds(error),
       });
     },
-    diagnostic(event: Diagnostic, level: LogLevel = 'warn') {
-      emit(level, event);
+    diagnostic(event: Diagnostic, level: LogLevel = 'warn', status?: number) {
+      emit(level, event, { status });
     },
     /** Why custom domains are not offered, which people are not told. */
     domainsUnavailable(missingSettings: LoggedSetting[]) {

@@ -6,6 +6,7 @@ interface __BaseEnv_Env {
 	SITES?: R2Bucket;
 	DB: D1Database;
 	EMAIL?: SendEmail;
+	BROWSER: BrowserRun;
 	ASSETS: Fetcher;
 	LOG_LEVEL: "info";
 	BETTER_AUTH_URL: "https://studio.texivora.com" | "https://texivora-studio-alpha.joey-finkel.workers.dev" | "http://localhost:3000";
@@ -28,6 +29,7 @@ declare namespace Cloudflare {
 		SITES: R2Bucket;
 		DB: D1Database;
 		EMAIL: SendEmail;
+		BROWSER: BrowserRun;
 		ASSETS: Fetcher;
 		LOG_LEVEL: "info";
 		BETTER_AUTH_URL: "https://studio.texivora.com";
@@ -44,6 +46,7 @@ declare namespace Cloudflare {
 	interface AlphaEnv {
 		WORKSPACE_IMAGES: R2Bucket;
 		DB: D1Database;
+		BROWSER: BrowserRun;
 		ASSETS: Fetcher;
 		LOG_LEVEL: "info";
 		BETTER_AUTH_URL: "https://texivora-studio-alpha.joey-finkel.workers.dev";

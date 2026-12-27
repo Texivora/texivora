@@ -6,7 +6,14 @@ export const operations = [
   ...registerOperations('sample_job', 'create', 'control'),
   ...registerOperations('notifications', 'list'),
   ...registerOperations('pages', 'list', 'targets'),
-  ...registerOperations('page', 'read', 'create', 'save', 'delete'),
+  ...registerOperations(
+    'page',
+    'read',
+    'create',
+    'save',
+    'delete',
+    'photograph',
+  ),
   ...registerOperations('projects', 'list'),
   ...registerOperations(
     'project',

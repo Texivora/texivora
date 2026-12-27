@@ -5,10 +5,13 @@ import {
   pageRole,
   pageSlug,
   pageTitle,
+  projectTheme,
+  sizeClass,
 } from '@texivora/kernel';
 import { Effect } from 'effect';
 import { z } from 'zod';
 import { Pages } from '../../services/pages';
+import { Screenshots } from '../../services/screenshots';
 import { Sites } from '../../services/sites';
 import { define } from './define';
 
@@ -34,6 +37,13 @@ const saveInput = pageInput.extend({
   description: pageDescription.optional(),
   // Saved by Studio on its own rather than by hand; never publishes.
   autosave: z.boolean().optional(),
+});
+const photographInput = pageInput.extend({
+  size: sizeClass,
+  scheme: z.enum(['light', 'dark']).optional(),
+  from: z.number().int().min(0).max(1_000_000).optional(),
+  item: pageSlug.optional(),
+  theme: projectTheme.optional(),
 });
 
 export const pages = {
@@ -63,6 +73,20 @@ export const pages = {
     .input(pageInput)
     .run(({ projectId, partId, pageId }) =>
       Pages.use((service) => service.getPage(projectId, partId, pageId)),
+    ),
+  photograph: define
+    .member('page.photograph')
+    .input(photographInput)
+    .run(({ projectId, partId, pageId, ...options }) =>
+      Effect.gen(function* () {
+        const page = yield* Pages.use((service) =>
+          service.getPage(projectId, partId, pageId),
+        );
+
+        return yield* Screenshots.use((service) =>
+          service.takeScreenshot(projectId, page, options),
+        );
+      }),
     ),
   create: define
     .member('page.create')

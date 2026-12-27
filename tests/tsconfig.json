@@ -1,0 +1,12 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "paths": {
+      // Its types only have the name without an extension, which a bundler
+      // finds and Playwright's own loader does not.
+      "paper/dist/paper-core": [
+        "../packages/page-renderer/node_modules/paper/dist/paper-core.js"
+      ]
+    }
+  }
+}
