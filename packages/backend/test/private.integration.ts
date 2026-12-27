@@ -550,6 +550,8 @@ const memberCalls = {
         partId: id,
         autoPublish: true,
       }),
+    publishSaved: () =>
+      operations.sites.publishSaved({ projectId: id, partId: id }),
     releases: () => operations.sites.releases({ projectId: id, partId: id }),
     usingField: () =>
       operations.sites.usingField({

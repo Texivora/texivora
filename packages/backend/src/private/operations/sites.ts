@@ -32,6 +32,14 @@ export const sites = {
         service.setAutoPublish(projectId, partId, autoPublish),
       ),
     ),
+  // For a save that reads a lot itself. A Worker can only make so many queries
+  // in one request, so its site is published in the next one.
+  publishSaved: define
+    .member('project.publish_saved')
+    .input(appInput)
+    .run(({ projectId, partId }) =>
+      Sites.use((service) => service.publishAfterSave(projectId, partId)),
+    ),
   unpublish: define
     .member('project.unpublish')
     .input(appInput)

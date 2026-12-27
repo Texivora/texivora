@@ -676,6 +676,50 @@ const makeCollections = Effect.gen(function* () {
     return { collections, authorized };
   });
 
+  /**
+   * The project's Backend, if it has one, with its collections for designing.
+   * Sites and drafts read it several times a request, so it is one query.
+   */
+  const backendCollections = Effect.fnUntraced(function* (projectId: string) {
+    const rows = yield* database.query(() =>
+      db
+        .select({ backendId: projectParts.id, collection: projectCollections })
+        .from(projectParts)
+        .leftJoin(
+          projectCollections,
+          and(
+            eq(projectCollections.applicationId, projectParts.applicationId),
+            eq(projectCollections.partId, projectParts.id),
+            isNull(projectCollections.deletedAt),
+          ),
+        )
+        .where(
+          and(
+            eq(projectParts.applicationId, projectId),
+            eq(projectParts.kind, 'backend'),
+            isNull(projectParts.archivedAt),
+          ),
+        )
+        .orderBy(asc(projectCollections.createdAt), asc(projectCollections.id)),
+    );
+    const [first] = rows;
+
+    if (!first) {
+      return { backendId: null, collections: [] };
+    }
+
+    yield* applicationsService.requireApplication(projectId, 'design');
+
+    return {
+      backendId: first.backendId,
+      collections: rows.flatMap(({ backendId, collection }) =>
+        collection && backendId === first.backendId
+          ? [presentCollection(collection)]
+          : [],
+      ),
+    };
+  });
+
   const getCollection = Effect.fnUntraced(function* (
     projectId: string,
     partId: string,
@@ -2332,6 +2376,7 @@ const makeCollections = Effect.gen(function* () {
     listCollections,
     environmentActivity,
     queryableCollections,
+    backendCollections,
     getCollection,
     createCollection,
     saveCollection,
