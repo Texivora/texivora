@@ -38,6 +38,7 @@ import type {
   VariableQueryError,
   VariablesConflictError,
   WebsiteThemeError,
+  WorkspacePluginError,
 } from '@texivora/kernel';
 import { z } from 'zod';
 
@@ -145,6 +146,7 @@ export type BackendError =
   | VariableQueryError
   | VariablesConflictError
   | WebsiteThemeError
+  | WorkspacePluginError
   | ComponentsConflictError
   | ComponentUnavailableError
   | DraftImageError

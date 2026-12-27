@@ -475,6 +475,32 @@ const memberCalls = {
   },
   plugins: {
     list: () => operations.plugins.list({ projectId: id }),
+    startPack: () =>
+      operations.plugins.startPack({
+        projectId: id,
+        pack: {
+          name: 'Shapes',
+          version: '1',
+          author: { name: 'Someone' },
+          license: { name: 'MIT', url: 'https://example.com/license' },
+          icons: 1,
+          samples: {},
+        },
+      }),
+    storeIcons: () =>
+      operations.plugins.storeIcons({
+        projectId: id,
+        pluginId: id,
+        file: 0,
+        icons: {},
+      }),
+    finishPack: () =>
+      operations.plugins.finishPack({
+        projectId: id,
+        pluginId: id,
+        contents: { names: ['dot'], aliases: {}, license: 'MIT' },
+      }),
+    delete: () => operations.plugins.delete({ projectId: id, pluginId: id }),
     install: () => operations.plugins.install({ projectId: id, pluginId: id }),
     dismiss: () => operations.plugins.dismiss({ installId: id }),
     remove: () =>

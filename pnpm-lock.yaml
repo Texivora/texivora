@@ -144,6 +144,9 @@ importers:
       '@texivora/backend':
         specifier: workspace:*
         version: link:../../packages/backend
+      '@texivora/icons':
+        specifier: workspace:*
+        version: link:../../packages/icons
       '@texivora/kernel':
         specifier: workspace:*
         version: link:../../packages/kernel

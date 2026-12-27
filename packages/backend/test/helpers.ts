@@ -36,6 +36,7 @@ import { Sites } from '../src/services/sites';
 import { Storage } from '../src/services/storage';
 import { Themes } from '../src/services/themes';
 import { Variables } from '../src/services/variables';
+import { WorkspacePlugins } from '../src/services/workspace-plugins';
 import { Workspaces } from '../src/services/workspaces';
 
 export {
@@ -106,6 +107,7 @@ function servicesFor(
     Assets.layer,
     Plugins.layer,
   ).pipe(
+    Layer.provideMerge(WorkspacePlugins.layer),
     Layer.provideMerge(Hostnames.layer),
     Layer.provideMerge(Pages.layer),
     Layer.provideMerge(DrawnSites.layer),
@@ -425,6 +427,21 @@ export function createIcons(
 }
 
 /** `files` stands in for the plugin files Studio serves, by their path. */
+export function createWorkspacePlugins(
+  db: DatabaseClient,
+  actorId: string,
+  images: R2Bucket,
+) {
+  return promised(
+    WorkspacePlugins.use(Effect.succeed),
+    db,
+    { id: actorId },
+    crypto.randomUUID(),
+    undefined,
+    images,
+  );
+}
+
 export function createPlugins(
   db: DatabaseClient,
   actorId: string,

@@ -27,6 +27,7 @@ import {
   createPlugins,
   createProjects,
   createSites,
+  createWorkspacePlugins,
 } from './helpers';
 
 const runtime = new Miniflare(
@@ -389,6 +390,152 @@ it('notifies only the person who installed it, until they dismiss it', async () 
   expect(await owner.listInstalls()).toHaveLength(1);
   await owner.dismissInstall(notification!.id);
   expect(await owner.listInstalls()).toEqual([]);
+});
+
+/** Icons that can be told apart, as a browser sends them. */
+function drawnIcons(count: number, from = 0) {
+  return Object.fromEntries(
+    Array.from({ length: count }, (_, index) => [
+      `icon-${from + index}`,
+      { body: `<path d="M0 ${from + index}"/>`, width: 24, height: 24 },
+    ]),
+  );
+}
+
+function newPack(icons: number) {
+  return {
+    name: 'Shapes',
+    version: '1.0.0',
+    origin: 'iconify:shapes',
+    author: { name: 'Someone' },
+    license: { name: 'MIT', url: 'https://example.com/license' },
+    icons,
+    samples: drawnIcons(2),
+  };
+}
+
+it('adds a pack to a workspace, whose projects can install it', async () => {
+  const { ownerId, owner, viewer, project } = await fixture();
+  const other = await fixture();
+  const own = createWorkspacePlugins(db, ownerId, bucket);
+  const contents = {
+    names: Object.keys(drawnIcons(250)),
+    aliases: { first: 'icon-0' },
+    license: 'Free to use, with this text.',
+  };
+  const { pluginId } = await own.startPack(project.id, newPack(250));
+  const store = (file: number, icons: ReturnType<typeof drawnIcons>) =>
+    own.storeIcons(project.id, pluginId, { file, icons });
+
+  await store(0, drawnIcons(200));
+  // It is not there for anyone before all of its icons are.
+  await expect(
+    own.finishPack(project.id, pluginId, contents),
+  ).rejects.toMatchObject({ details: { reason: 'incomplete' } });
+  await expect(
+    store(1, {
+      ...drawnIcons(49, 200),
+      bad: { body: '<script/>', width: 24, height: 24 },
+    }),
+  ).rejects.toMatchObject({ details: { reason: 'icons' } });
+  expect(await owner.listPlugins(project.id)).toHaveLength(2);
+
+  await store(1, drawnIcons(50, 200));
+  await own.finishPack(project.id, pluginId, contents);
+  const added = (await viewer.listPlugins(project.id)).at(-1)!;
+  expect(added).toMatchObject({
+    id: pluginId,
+    name: 'Shapes',
+    own: true,
+    installation: { version: '1.0.0' },
+  });
+  await expect(own.startPack(project.id, newPack(1))).rejects.toMatchObject({
+    details: { reason: 'added' },
+  });
+
+  // Its icons are used like those of any pack.
+  const icons = createIcons(db, ownerId, bucket);
+  expect(await icons.listIcons(project.id)).toMatchObject([
+    { id: pluginId, name: 'Shapes', aliases: contents.aliases },
+  ]);
+  const { icons: found, licenses } = await icons.drawings(project.id, [
+    { pack: pluginId, name: 'icon-249' },
+  ]);
+  expect([...found.values()]).toEqual(Object.values(drawnIcons(1, 249)));
+  expect(licenses).toEqual([{ pack: 'Shapes', text: contents.license }]);
+
+  // Another project of the workspace can install it, and nobody else.
+  const second = await createProjects(db, ownerId).createProject(
+    project.workspaceId,
+    { name: 'Second', description: '', start: 'website' },
+  );
+  await expect(
+    other.owner.installPlugin(other.project.id, pluginId),
+  ).rejects.toMatchObject({ code: 'access_denied' });
+  expect(await other.owner.listPlugins(other.project.id)).toHaveLength(2);
+  const installed = await install(owner, second.id, pluginId);
+  expect(await install(owner, second.id, pluginId)).toEqual(installed);
+
+  // It can be deleted once no project has it.
+  await owner.removePlugin(project.id, added.installation!.id);
+  await expect(own.deletePlugin(project.id, pluginId)).rejects.toThrow(
+    'Second',
+  );
+  await owner.removePlugin(second.id, installed.id);
+  await own.deletePlugin(project.id, pluginId);
+  expect(await owner.listPlugins(project.id)).toHaveLength(2);
+});
+
+it('lets only the owner of a workspace add and delete its plugins', async () => {
+  const { ownerId, project } = await fixture();
+  const other = await fixture();
+  const own = createWorkspacePlugins(db, ownerId, bucket);
+  const { pluginId } = await own.startPack(project.id, newPack(1));
+  const designerId = crypto.randomUUID();
+  await db.insert(user).values({
+    id: designerId,
+    email: `${designerId}@example.test`,
+    name: 'Designer',
+  });
+  await db.insert(applicationGrants).values({
+    applicationId: project.id,
+    userId: designerId,
+    role: 'designer',
+  });
+  const denied = { code: 'access_denied' };
+
+  for (const [personId, projectId] of [
+    [designerId, project.id],
+    [other.ownerId, project.id],
+    // Its own project does not give access to another workspace's plugin.
+    [other.ownerId, other.project.id],
+  ] as const) {
+    const person = createWorkspacePlugins(db, personId, bucket);
+
+    await expect(
+      person.storeIcons(projectId, pluginId, {
+        file: 0,
+        icons: drawnIcons(1),
+      }),
+    ).rejects.toMatchObject(denied);
+    await expect(
+      person.finishPack(projectId, pluginId, {
+        names: ['icon-0'],
+        aliases: {},
+        license: 'MIT',
+      }),
+    ).rejects.toMatchObject(denied);
+    await expect(
+      person.deletePlugin(projectId, pluginId),
+    ).rejects.toMatchObject(denied);
+  }
+
+  await expect(
+    createWorkspacePlugins(db, designerId, bucket).startPack(
+      project.id,
+      newPack(1),
+    ),
+  ).rejects.toMatchObject(denied);
 });
 
 it('reads only the icons of packs the project has', async () => {

@@ -22,6 +22,8 @@ export const pluginsSearch = z.object({
   show: z.enum(['installed', 'available']).optional().catch(undefined),
   /** By name from A to Z, unless it says otherwise. */
   sort: z.enum(['name-desc', 'installed']).optional().catch(undefined),
+  /** What is being added to the workspace. */
+  add: z.enum(['icons']).optional().catch(undefined),
 });
 
 export type PluginView = z.infer<typeof pluginsSearch>;

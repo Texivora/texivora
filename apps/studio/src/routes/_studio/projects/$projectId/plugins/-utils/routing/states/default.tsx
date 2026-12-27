@@ -5,6 +5,7 @@ import { MotionConfig, motion } from 'motion/react';
 import { useState } from 'react';
 import { viewPlugins } from '../../../../../-utils/plugins';
 import { PaneEmpty, paneState } from '../../../../-layout';
+import { AddIconPack } from '../../../-components/add-icon-pack';
 import { PluginCard } from '../../../-components/card';
 import { PluginSearch } from '../../../-components/search';
 import { PluginViewOptions } from '../../../-components/view-options';
@@ -63,6 +64,7 @@ function Plugins() {
             >
               <PluginSearch />
               <PluginViewOptions />
+              {!open && <AddIconPack />}
             </motion.div>
             <ul
               aria-label='Plugins'

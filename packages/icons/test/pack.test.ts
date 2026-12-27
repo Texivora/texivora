@@ -3,7 +3,12 @@ import brands from '@iconify-json/simple-icons/icons.json' with {
   type: 'json',
 };
 import { expect, it } from 'vite-plus/test';
-import { IconPackError, iconSubset, readIconPack } from '../src/index';
+import {
+  IconPackError,
+  iconSubset,
+  readIconPack,
+  readUsableIcons,
+} from '../src/index';
 
 function pack(body: string) {
   return { icons: { test: { body } }, width: 24, height: 24 };
@@ -24,6 +29,23 @@ it('keeps the named icons of a pack, by any plain name', () => {
 
   expect(subset.icons).toEqual({ home: icons.house, search: icons.search });
   expect(() => iconSubset(lucide, ['no-such-icon'])).toThrow('no-such-icon');
+});
+
+it('leaves out the icons of an open pack that do more than draw', () => {
+  const { pack: usable, refused } = readUsableIcons({
+    icons: {
+      good: { body: '<path d="M0 0"/>' },
+      linked: { body: '<use href="#a"/>' },
+      'Bad Name': { body: '<path d="M0 0"/>' },
+    },
+    aliases: { fine: { parent: 'good' }, gone: { parent: 'linked' } },
+    width: 24,
+    height: 24,
+  });
+
+  expect(Object.keys(usable.icons)).toEqual(['good']);
+  expect(usable.aliases).toEqual({ fine: 'good' });
+  expect(refused.map(({ icon }) => icon)).toEqual(['linked', 'Bad Name']);
 });
 
 it('keeps a drawing', () => {

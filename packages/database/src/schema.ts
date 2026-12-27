@@ -1002,6 +1002,56 @@ export const pluginInstalls = sqliteTable(
   ],
 );
 
+/** A plugin that a workspace has of its own, for all of its projects. */
+export const workspacePlugins = sqliteTable(
+  'workspace_plugins',
+  {
+    id: text().primaryKey(),
+    workspaceId: text('workspace_id')
+      .notNull()
+      .references(() => workspaces.id),
+    actorId: text('actor_id')
+      .notNull()
+      .references(() => user.id),
+    /** Where it was copied from, such as `iconify:ph`, so it is added once. */
+    origin: text(),
+    version: text().notNull(),
+    /** What the plugin says about itself, as the plugin SDK defines it. */
+    definition: text().notNull(),
+    /** The drawings of the icons its page shows, by name. */
+    drawings: text().notNull(),
+    /** Names its files in storage, which never change once it is ready. */
+    digest: text().notNull(),
+    /** How many icons it has. */
+    icons: integer().notNull(),
+    /** Its files are still being stored until it is ready. */
+    status: text({ enum: ['adding', 'ready'] })
+      .notNull()
+      .default('adding'),
+    createdAt: integer('created_at', { mode: 'timestamp_ms' })
+      .notNull()
+      .default(sql`(unixepoch() * 1000)`),
+  },
+  (table) => [
+    uniqueIndex('workspace_plugins_origin_unique').on(
+      table.workspaceId,
+      table.origin,
+    ),
+    check(
+      'workspace_plugins_status',
+      sql`${table.status} IN ('adding', 'ready')`,
+    ),
+    check(
+      'workspace_plugins_definition_json',
+      sql`json_valid(${table.definition})`,
+    ),
+    check(
+      'workspace_plugins_drawings_json',
+      sql`json_valid(${table.drawings})`,
+    ),
+  ],
+);
+
 export const notes = sqliteTable(
   'notes',
   {
