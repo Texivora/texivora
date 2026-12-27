@@ -31,12 +31,9 @@ const { useMultiStepFormData } = themeImport.context;
  * until the theme it proposes is here.
  */
 export function ThemeAgentSource({
-  answered,
   onBack,
   onPropose,
 }: {
-  /** The proposal that was opened before, when this waits for another one. */
-  answered: string | undefined;
   onBack: () => void;
   /** Takes the ID of the proposal. */
   onPropose: (id: string) => void;
@@ -65,10 +62,10 @@ export function ThemeAgentSource({
   const propose = useEffectEvent(onPropose);
 
   useEffect(() => {
-    if (ask && latest && latest !== (answered ?? ask.latest)) {
+    if (ask && latest && latest !== ask.latest) {
       propose(latest);
     }
-  }, [answered, ask, latest]);
+  }, [ask, latest]);
 
   return (
     <>
@@ -79,7 +76,7 @@ export function ThemeAgentSource({
             <p className='text-sm text-muted-foreground'>
               Paste the prompt into Claude, Claude Code or Codex. If it should
               go by your code, do that in the code’s folder. Keep this open, and
-              the theme shows up here to review.
+              what it proposes opens for you to review.
             </p>
             <AgentPrompt
               prompt={themePrompt({

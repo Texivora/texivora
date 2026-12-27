@@ -147,7 +147,16 @@ export function useThemeForm() {
     replace(randomizeTheme(form.state.values));
   }
 
-  return { form, discard, randomize, replace, saved, saving: save.isPending };
+  return {
+    form,
+    discard,
+    randomize,
+    replace,
+    saved,
+    saving: save.isPending,
+    /** Whether the form has changes that are not saved yet. */
+    unsaved: draft !== undefined,
+  };
 }
 
 const ThemeFormContext = createContext<ThemeFormState | undefined>(undefined);

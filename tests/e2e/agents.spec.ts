@@ -211,44 +211,45 @@ test('someone reviews the themes their agent proposes, and saves one', async ({
     theme: proposed,
   });
 
-  // The address opens at the review, with only what the agent changes.
+  // The address opens the review, with only what the agent changes.
   await page.goto(reviewAt, { waitUntil: 'domcontentloaded' });
-  const dialog = page.getByRole('dialog', { name: 'Import theme' });
-  await expect(dialog).toContainText('from Claude Code', { timeout: 20000 });
-  await expect(
-    dialog.getByRole('combobox', { name: 'Primary becomes', exact: true }),
-  ).toContainText('Primary');
-  await expect(
-    dialog.getByRole('combobox', { name: 'Surface becomes', exact: true }),
-  ).toContainText('Keep as it is');
-  await dialog.getByRole('button', { name: 'Apply to draft' }).click();
-  await expect(dialog).toHaveCount(0);
+  const review = page.getByRole('dialog', { name: 'Review theme changes' });
+  await expect(review).toContainText('Claude Code proposed', {
+    timeout: 20000,
+  });
+  await expect(review.getByRole('listitem')).toHaveCount(2);
+
+  // Until it is accepted, the project keeps its own theme.
+  expect(await toolAnswer(request, token, 'read_theme', { projectId })).toEqual(
+    { revision, theme },
+  );
+
+  // Only the new color is taken, and the theme is saved with it.
+  await review.getByRole('checkbox', { name: 'Primary', exact: true }).click();
+  await review.getByRole('button', { name: 'Accept 1 of 2' }).click();
+  await expect(review).toHaveCount(0);
+  await expect(page.getByText('Theme saved', { exact: true })).toBeVisible();
   await expect(page).not.toHaveURL(/proposal=/);
   const primary = page.getByLabel('Color 5 light', { exact: true });
-  await expect(primary).toHaveValue('#0f766e');
+  const before = theme.colors[4].light;
+  await expect(primary).toHaveValue(before);
   await expect(page.getByLabel('Color 8 name', { exact: true })).toHaveValue(
     'Gold',
   );
 
-  // Until it is saved, the project keeps its own theme.
-  expect(await toolAnswer(request, token, 'read_theme', { projectId })).toEqual(
-    { revision, theme },
-  );
-  await page.getByRole('button', { name: 'Save theme' }).click();
-  await expect(page.getByText('Theme saved', { exact: true })).toBeVisible();
-
   // The theme moved on, so the same proposal no longer opens.
   await page.goto(reviewAt, { waitUntil: 'domcontentloaded' });
-  await expect(dialog.getByRole('alert')).toContainText(
+  await expect(review.getByRole('alert')).toContainText(
     'The theme changed after this was proposed.',
     { timeout: 20000 },
   );
   await page.keyboard.press('Escape');
-  await expect(dialog).toHaveCount(0);
-  await expect(primary).toHaveValue('#0f766e');
+  await expect(review).toHaveCount(0);
+  await expect(primary).toHaveValue(before);
 
-  // Asking the agent from the import steps opens its next one by itself, and
-  // taking it keeps an unsaved change it knows nothing about.
+  // Asking the agent from the import steps opens what it proposes by itself,
+  // and accepting that keeps an unsaved change it knows nothing about.
+  const dialog = page.getByRole('dialog', { name: 'Import theme' });
   const primaryDark = page.getByLabel('Color 5 dark', { exact: true });
   await primaryDark.fill('#5eead4');
   await page.getByRole('button', { name: 'Import', exact: true }).click();
@@ -277,40 +278,14 @@ test('someone reviews the themes their agent proposes, and saves one', async ({
     });
   };
 
-  await proposePrimary('#be123c');
-  await expect(dialog).toContainText('from Claude Code', { timeout: 20000 });
-
-  // Another one comes in during the review, and is outdated by a save.
-  await proposePrimary('#1d4ed8');
-  const other = await page.context().newPage();
-  await other.goto(`/projects/${projectId}/theme`, {
-    waitUntil: 'domcontentloaded',
-  });
-  await waitForHydration(other);
-  const save = other.getByRole('button', { name: 'Save theme' });
-  // The theme comes to life after the page around it, and drops what is typed before that.
-  await expect(async () => {
-    await other.getByLabel('Color 8 light', { exact: true }).fill('#eab308');
-    await expect(save).toBeEnabled({ timeout: 1000 });
-  }).toPass({ timeout: 20000 });
-  await save.click();
-  await expect(other.getByText('Theme saved', { exact: true })).toBeVisible();
-  await other.close();
-  const back = dialog.getByRole('button', { name: 'Back', exact: true });
-  await back.click();
-  await expect(dialog.getByRole('alert')).toContainText(
-    'The theme changed after this was proposed.',
-    { timeout: 20000 },
-  );
-  await back.click();
-  await expect(dialog.getByText('Waiting for your agent')).toBeVisible();
-
   await proposePrimary('#b45309');
-  await expect(dialog).toContainText('from Claude Code', { timeout: 20000 });
-  await dialog.getByRole('button', { name: 'Apply to draft' }).click();
-  await expect(dialog).toHaveCount(0);
+  await expect(dialog).toHaveCount(0, { timeout: 20000 });
+  await review.getByRole('button', { name: 'Accept all' }).click();
+  await expect(review).toHaveCount(0);
   await expect(primary).toHaveValue('#b45309');
   await expect(primaryDark).toHaveValue('#5eead4');
+  // Nothing was saved, because that would save the person's own edit too.
+  await expect(page.getByRole('button', { name: 'Save theme' })).toBeEnabled();
 });
 
 test('someone looks through the app their agent built, and adds it', async ({

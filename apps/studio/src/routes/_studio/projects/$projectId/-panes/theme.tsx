@@ -20,6 +20,7 @@ import {
   ThemeTokens,
 } from '../../-components/theme/layout';
 import { ThemePreview } from '../../-components/theme/preview';
+import { ThemeReview } from '../../-components/theme/review/dialog';
 import { ThemeSkeleton } from '../../-components/theme/skeleton';
 import { useProjectPermission } from '../../-hooks/project-access';
 import { themeQueryOptions } from '../../-utils/theme';
@@ -40,6 +41,7 @@ function ThemeActions() {
   return (
     <>
       <ThemeImportButton />
+      <ThemeReview />
       <ThemeExportButton />
       <Button
         type='button'

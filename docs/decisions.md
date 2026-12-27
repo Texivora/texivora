@@ -1,5 +1,15 @@
 # Decision register
 
+## 2026-12-27 — An agent's theme opens in a review of its own
+
+A proposed theme opened in the steps that import a theme. They match tokens of an unknown file, so every token of the theme was listed with a menu, and nothing showed what the agent changed.
+
+- **The review lists only what changes,** each field before and after, beside a page drawn with both themes.
+- **People accept all of it or single changes.** What they leave out goes, since the proposal is outdated once the theme is saved.
+- **Accepting saves the theme.** The review is where someone decides, so a second step to save only hid that nothing had happened yet. Auto publish follows as for any save.
+- **With unsaved edits, accepting adds to them instead.** Saving would save those edits as well, which nobody asked for.
+- **A new token keeps the ID it was proposed with,** so a page the agent builds next can use it.
+
 ## 2026-12-27 — Studio says when an agent made something
 
 An agent's draft was a line in the sidebar, or an address in the agent's own chat, so people missed it.
