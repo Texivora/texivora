@@ -113,6 +113,7 @@ export {
 export {
   AccessDeniedError,
   AlreadySharedError,
+  AppDraftError,
   AssetInUseError,
   AssetLimitError,
   AuthenticationRequiredError,
@@ -134,6 +135,7 @@ export {
   LastPartError,
   PageDataBrokenError,
   PageDataLimitError,
+  PageEditError,
   PageSlugTakenError,
   PartConflictError,
   PayloadTooLargeError,
@@ -192,6 +194,15 @@ export {
   pageFontWeight,
   positionedPageAppearance,
 } from './page-appearance';
+export {
+  editPage,
+  type NewElement,
+  type PageEdit,
+  pageEdit,
+  pageEdits,
+  removeElement,
+  withoutPosition,
+} from './page-edits';
 export {
   isPropLink,
   isValueLink,

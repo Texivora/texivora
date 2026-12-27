@@ -2,6 +2,7 @@ import { Buffer } from 'node:buffer';
 import { auditEvents, projectParts } from '@texivora/database/schema';
 import {
   AccessDeniedError,
+  type AppPartKind,
   baseSizeClass,
   expandCopies,
   IconMissingError,
@@ -54,7 +55,7 @@ const screens = {
   expanded: { ...pageFrames.laptop, mobile: false },
 } as const satisfies Record<SizeClass, unknown>;
 
-/** A saved page, as its designer can read it. */
+/** A page, as its designer can read it. */
 export type PhotographedPage = {
   id: string;
   partId: string;
@@ -62,6 +63,8 @@ export type PhotographedPage = {
   title: string;
   description: string;
   document: PageDocument;
+  /** The kind of app it is in, for a page of an app that is only a draft. */
+  kind?: AppPartKind | undefined;
 };
 
 export type ScreenshotOptions = {
@@ -240,19 +243,21 @@ const makeScreenshots = Effect.gen(function* () {
     }: ScreenshotOptions,
   ) {
     const project = yield* applications.requireApplication(projectId, 'design');
-    const [part] = yield* query(() =>
-      db
-        .select({ kind: projectParts.kind })
-        .from(projectParts)
-        .where(
-          and(
-            eq(projectParts.id, page.partId),
-            eq(projectParts.applicationId, projectId),
-          ),
-        ),
-    );
+    const [part] = page.kind
+      ? [page]
+      : yield* query(() =>
+          db
+            .select({ kind: projectParts.kind })
+            .from(projectParts)
+            .where(
+              and(
+                eq(projectParts.id, page.partId),
+                eq(projectParts.applicationId, projectId),
+              ),
+            ),
+        );
 
-    if (!part || !isAppPart(part.kind)) {
+    if (!part?.kind || !isAppPart(part.kind)) {
       return yield* Effect.fail(new AccessDeniedError(undefined));
     }
 

@@ -5,7 +5,7 @@ import {
   ThemeProposalError,
 } from '@texivora/kernel';
 import { checkProposal } from '@texivora/theme-import/proposal';
-import { and, desc, eq, gt, lte, notInArray, sql } from 'drizzle-orm';
+import { and, desc, eq, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import {
   agentAddress,
@@ -17,20 +17,16 @@ import { Config } from '../config/config';
 import { Actor } from './actor';
 import { Applications } from './applications';
 import { Database } from './database';
+import { draftExpiry, insertDraft, openDrafts } from './draft-records';
 import { Execution } from './execution';
 import { parseInput } from './input';
 import { hasProjectPermission } from './ownership';
 import { Themes } from './themes';
 
-/** How long a draft waits for the person it is for. */
-const lifetime = 7 * 24 * 60 * 60 * 1000;
-/** How many drafts one person keeps in a project. The oldest go first. */
-const maximumDrafts = 20;
-
 /**
- * Work an agent proposes. A draft is apart from what is saved and remembers the
- * revision it started from, so it changes nothing by itself and never replaces
- * newer work.
+ * Themes an agent proposes. A draft is apart from what is saved and remembers
+ * the revision it started from, so it changes nothing by itself and never
+ * replaces newer work.
  */
 const makeDrafts = Effect.gen(function* () {
   const { db, query, commit } = yield* Database;
@@ -82,47 +78,22 @@ const makeDrafts = Effect.gen(function* () {
 
     const id = crypto.randomUUID();
     const now = new Date();
-    const expiresAt = new Date(now.getTime() + lifetime);
-    const own = and(
-      eq(drafts.ownerId, actor.id),
-      eq(drafts.applicationId, projectId),
-    );
 
     yield* commit(
       sql`${hasProjectPermission(actor.id, projectId, 'design')} AND EXISTS (SELECT 1 FROM project_themes WHERE application_id = ${projectId} AND revision = ${revision})`,
       [
-        db.delete(drafts).where(lte(drafts.expiresAt, now)),
-        db.insert(drafts).values({
-          id,
-          applicationId: projectId,
-          ownerId: actor.id,
-          agentId: agent.id,
-          createdAt: now,
-          expiresAt,
-        }),
-        db.insert(draftChanges).values({
-          draftId: id,
-          kind: 'theme',
-          resourceId: projectId,
-          revision,
-          document: JSON.stringify(theme),
-        }),
-        db
-          .delete(drafts)
-          .where(
-            and(
-              own,
-              notInArray(
-                drafts.id,
-                db
-                  .select({ id: drafts.id })
-                  .from(drafts)
-                  .where(own)
-                  .orderBy(desc(drafts.createdAt), desc(sql`rowid`))
-                  .limit(maximumDrafts),
-              ),
-            ),
-          ),
+        ...insertDraft(
+          db,
+          { id, projectId, ownerId: actor.id, agentId: agent.id, now },
+          [
+            {
+              kind: 'theme',
+              resourceId: projectId,
+              revision,
+              document: JSON.stringify(theme),
+            },
+          ],
+        ),
         db.insert(auditEvents).values({
           id: crypto.randomUUID(),
           actorId: actor.id,
@@ -144,7 +115,7 @@ const makeDrafts = Effect.gen(function* () {
 
     return {
       reviewAt: `${origin}/projects/${projectId}/theme?proposal=${id}`,
-      expiresAt: expiresAt.toISOString(),
+      expiresAt: draftExpiry(now).toISOString(),
       warnings,
     };
   });
@@ -172,14 +143,7 @@ const makeDrafts = Effect.gen(function* () {
             eq(draftChanges.resourceId, projectId),
           ),
         )
-        .where(
-          and(
-            eq(drafts.id, draftId),
-            eq(drafts.ownerId, actor.id),
-            eq(drafts.applicationId, projectId),
-            gt(drafts.expiresAt, new Date()),
-          ),
-        ),
+        .where(and(eq(drafts.id, draftId), openDrafts(actor.id, projectId))),
     );
 
     if (!draft) {
@@ -214,13 +178,7 @@ const makeDrafts = Effect.gen(function* () {
             eq(draftChanges.kind, 'theme'),
           ),
         )
-        .where(
-          and(
-            eq(drafts.ownerId, actor.id),
-            eq(drafts.applicationId, projectId),
-            gt(drafts.expiresAt, new Date()),
-          ),
-        )
+        .where(openDrafts(actor.id, projectId))
         .orderBy(desc(drafts.createdAt), desc(sql`${drafts}.rowid`))
         .limit(1),
     );

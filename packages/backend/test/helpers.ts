@@ -4,6 +4,7 @@ import type { BatchItem } from 'drizzle-orm/batch';
 import { Effect, Layer } from 'effect';
 import { Config } from '../src/config/config';
 import { Actor } from '../src/services/actor';
+import { AppDrafts } from '../src/services/app-drafts';
 import { Applications } from '../src/services/applications';
 import { Assets } from '../src/services/assets';
 import { Collections } from '../src/services/collections';
@@ -11,6 +12,7 @@ import { Components } from '../src/services/components';
 import { Database } from '../src/services/database';
 import { DomainUpkeep } from '../src/services/domain-upkeep';
 import { Domains } from '../src/services/domains';
+import { DrawnSites } from '../src/services/drawn-sites';
 import { Execution } from '../src/services/execution';
 import { Hostnames } from '../src/services/hostnames';
 import { Icons } from '../src/services/icons';
@@ -52,6 +54,7 @@ function servicesFor(
   sites?: R2Bucket,
   images?: R2Bucket,
   pluginFiles: Record<string, unknown> = {},
+  agent?: Execution['Service']['agent'],
 ) {
   const platform = Layer.mergeAll(
     Config.layer({
@@ -77,6 +80,7 @@ function servicesFor(
     Layer.succeed(Execution, {
       id: executionId,
       headers: new Headers(),
+      agent,
       logger: {
         diagnostic: () => undefined,
         domainsUnavailable: () => undefined,
@@ -89,7 +93,7 @@ function servicesFor(
     Sharing.layer,
     Notes.layer,
     Projects.layer,
-    Pages.layer,
+    AppDrafts.layer,
     Sites.layer,
     Domains.layer,
     DomainUpkeep.layer,
@@ -97,6 +101,8 @@ function servicesFor(
     Plugins.layer,
   ).pipe(
     Layer.provideMerge(Hostnames.layer),
+    Layer.provideMerge(Pages.layer),
+    Layer.provideMerge(DrawnSites.layer),
     // Publishing and item changes render sites with their live data.
     Layer.provideMerge(Icons.layer),
     Layer.provideMerge(SiteData.layer),
@@ -125,6 +131,7 @@ function promised<T extends object>(
   sites?: R2Bucket,
   images?: R2Bucket,
   pluginFiles?: Record<string, unknown>,
+  agent?: Execution['Service']['agent'],
 ) {
   return new Proxy({} as Promised<T>, {
     get:
@@ -141,7 +148,7 @@ function promised<T extends object>(
             }),
             Effect.provideService(Actor, { email: '', name: '', ...actor }),
             Effect.provide(
-              servicesFor(db, executionId, sites, images, pluginFiles),
+              servicesFor(db, executionId, sites, images, pluginFiles, agent),
             ),
           ),
         ),
@@ -194,6 +201,26 @@ export function createPages(
   executionId = crypto.randomUUID(),
 ) {
   return promised(Pages.use(Effect.succeed), db, { id: actorId }, executionId);
+}
+
+/** Drafts of apps, for a person or for an agent that works for them. */
+export function createAppDrafts(
+  db: DatabaseClient,
+  actorId: string,
+  agentId?: string,
+) {
+  const actor = { id: actorId, email: '', name: '' };
+
+  return promised(
+    AppDrafts.use(Effect.succeed),
+    db,
+    actor,
+    crypto.randomUUID(),
+    undefined,
+    undefined,
+    undefined,
+    agentId ? { id: agentId, user: actor, permissions: [] } : undefined,
+  );
 }
 
 export function createSites(

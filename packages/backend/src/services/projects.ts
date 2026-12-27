@@ -36,7 +36,7 @@ import { Database } from './database';
 import { Execution } from './execution';
 import { parseInput } from './input';
 import { ownsWorkspace } from './ownership';
-import { activeAppPart } from './parts';
+import { activeAppPart, insertApp } from './parts';
 import { Themes } from './themes';
 
 type PartInput = { kind?: unknown; name?: unknown };
@@ -83,20 +83,7 @@ const makeProjects = Effect.gen(function* () {
     const document = withPageFrame(createPageDocument(), appFrames[kind]);
 
     return [
-      db
-        .insert(projectParts)
-        .values({ id: partId, applicationId: projectId, kind, name })
-        .returning(),
-      ...(kind === 'web'
-        ? [
-            db.insert(partTargets).values({
-              id: crypto.randomUUID(),
-              partId,
-              applicationId: projectId,
-              platform: 'site',
-            }),
-          ]
-        : []),
+      ...insertApp(db, { id: partId, applicationId: projectId, kind, name }),
       db
         .insert(projectPages)
         .values({ id: pageId, applicationId: projectId, partId, name: 'Home' }),
@@ -526,20 +513,7 @@ const makeProjects = Effect.gen(function* () {
     const [, records] = yield* database.commit(
       sql`${ownsWorkspace(actor.id, project.workspaceId)} AND ${activeAppPart(projectId, source.id)}`,
       [
-        db
-          .insert(projectParts)
-          .values({ id: partId, applicationId: projectId, kind, name })
-          .returning(),
-        ...(kind === 'web'
-          ? [
-              db.insert(partTargets).values({
-                id: crypto.randomUUID(),
-                partId,
-                applicationId: projectId,
-                platform: 'site',
-              }),
-            ]
-          : []),
+        ...insertApp(db, { id: partId, applicationId: projectId, kind, name }),
         ...pages.flatMap((record, index) => {
           const copy = copies[index]!;
 

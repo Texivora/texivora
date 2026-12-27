@@ -1,4 +1,5 @@
 import { agents } from './agents';
+import { appDrafts } from './app-drafts';
 import { appearance } from './appearance';
 import { applicationAccess } from './application-access';
 import { applications } from './applications';
@@ -26,6 +27,7 @@ import { workspaces } from './workspaces';
 export const operations = {
   jobs,
   agents,
+  appDrafts,
   appearance,
   applicationAccess,
   applications,

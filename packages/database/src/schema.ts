@@ -1343,10 +1343,16 @@ export const draftChanges = sqliteTable(
       .references(() => drafts.id, { onDelete: 'cascade' }),
     // Not checked by the database, which can't take on another kind later
     // without rebuilding the table.
-    kind: text({ enum: ['theme'] }).notNull(),
-    /** What it changes. A project has one theme, so that is the project. */
+    kind: text({ enum: ['theme', 'app', 'page'] }).notNull(),
+    /**
+     * What it changes. A project has one theme, so that is the project. An app
+     * and pages only the draft has get the ID they will be saved with.
+     */
     resourceId: text('resource_id').notNull(),
-    /** The saved revision it started from. */
+    /**
+     * The saved revision it started from. What only the draft has counts its
+     * own from 1.
+     */
     revision: integer().notNull(),
     document: text().notNull(),
   },

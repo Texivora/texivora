@@ -5,6 +5,7 @@ import {
   agentEvents,
   applicationGrants,
   auditEvents,
+  draftChanges,
   drafts,
   oauthClient,
   oauthRefreshToken,
@@ -1584,13 +1585,21 @@ it('forgets proposals that are old, or too many', async () => {
 
   // Nineteen more, so the first has to make room for the last.
   for (let index = 0; index < 19; index += 1) {
+    const id = crypto.randomUUID();
     await db.insert(drafts).values({
-      id: crypto.randomUUID(),
+      id,
       applicationId: projectId,
       ownerId: person.id,
       agentId: claudeCode,
       createdAt: new Date(),
       expiresAt: new Date(Date.now() + 60_000),
+    });
+    await db.insert(draftChanges).values({
+      draftId: id,
+      kind: 'theme',
+      resourceId: projectId,
+      revision: 1,
+      document: '{}',
     });
   }
 

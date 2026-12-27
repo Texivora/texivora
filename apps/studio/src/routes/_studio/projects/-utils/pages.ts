@@ -69,31 +69,6 @@ export function pageQueryOptions(
   };
 }
 
-export function removeElement(document: PageDocument, id: string) {
-  const removed = new Set([id]);
-  let changed = true;
-
-  while (changed) {
-    changed = false;
-
-    for (const node of document.nodes) {
-      if (
-        node.parentId &&
-        removed.has(node.parentId) &&
-        !removed.has(node.id)
-      ) {
-        removed.add(node.id);
-        changed = true;
-      }
-    }
-  }
-
-  return {
-    ...document,
-    nodes: document.nodes.filter((node) => !removed.has(node.id)),
-  };
-}
-
 export function moveElement(
   document: PageDocument,
   node: PageNode,

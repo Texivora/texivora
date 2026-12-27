@@ -32,6 +32,12 @@ import { Variables } from './variables';
 /** The kinds of part that have pages, which a scope can name. */
 const appKinds = new Set(['web', 'mobile', 'extension']);
 
+/** A page about to be saved, and what it was before if it already existed. */
+export type ChangedPage = {
+  document: PageDocument;
+  previous?: PageDocument | undefined;
+};
+
 /** The variables a main design's links and conditions name, each once. */
 function designVariables(document: PageDocument) {
   return new Set(
@@ -198,38 +204,39 @@ const makeComponents = Effect.gen(function* () {
   });
 
   /**
-   * Checks that every copy on a page names a component offered in the
-   * page's app. Copies the page already had stay valid, so a component
-   * taken out of an app does not stop its pages saving. Returns the guard
-   * that the components did not change before the page is written.
+   * Checks that every copy on an app's pages names a component offered in
+   * the app. Copies a page already had stay valid, so a component taken out
+   * of an app does not stop its pages saving. Returns the guard that the
+   * components did not change before the pages are written.
    */
   const checkCopies = Effect.fnUntraced(function* (
     projectId: string,
     partId: string,
-    document: PageDocument,
-    previous: PageDocument,
+    pages: readonly ChangedPage[],
   ) {
     const saved = yield* currentComponents(projectId);
-    // A copy the page already had, the same element of the same component,
-    // stays; a new one, even of the same component, needs it in this app.
-    const had = new Set(
-      previous.nodes.flatMap((node) =>
-        node.type === 'component' ? [`${node.id}/${node.component}`] : [],
-      ),
-    );
-    const valid = document.nodes.every((node) => {
-      if (
-        node.type !== 'component' ||
-        had.has(`${node.id}/${node.component}`)
-      ) {
-        return true;
-      }
-
-      const item = saved.components.components.find(
-        (candidate) => candidate.id === node.component,
+    const { components } = saved.components;
+    const valid = pages.every(({ document, previous }) => {
+      // A copy the page already had, the same element of the same component,
+      // stays; a new one, even of the same component, needs it in this app.
+      const had = new Set(
+        previous?.nodes.flatMap((node) =>
+          node.type === 'component' ? [`${node.id}/${node.component}`] : [],
+        ),
       );
 
-      return item !== undefined && componentReaches(item, partId);
+      return document.nodes.every((node) => {
+        if (
+          node.type !== 'component' ||
+          had.has(`${node.id}/${node.component}`)
+        ) {
+          return true;
+        }
+
+        const item = components.find(({ id }) => id === node.component);
+
+        return item !== undefined && componentReaches(item, partId);
+      });
     });
 
     if (!valid) {
@@ -241,11 +248,11 @@ const makeComponents = Effect.gen(function* () {
         ? sql`NOT EXISTS (SELECT 1 FROM project_components WHERE application_id = ${projectId})`
         : sql`EXISTS (SELECT 1 FROM project_components WHERE application_id = ${projectId} AND revision = ${saved.revision})`;
 
-    // What the page shows, with each copy drawn as its main design, so its
+    // What each page shows, with each copy drawn as its main design, so its
     // links are checked as the page's own.
     return {
       guard,
-      expanded: expandCopies(document, saved.components.components),
+      expanded: pages.map(({ document }) => expandCopies(document, components)),
     };
   });
 
