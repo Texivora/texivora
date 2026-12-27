@@ -32,6 +32,7 @@ import {
 } from '../../../../../../-utils/studio-session';
 import { DesktopOnly } from '../../../../../-components/editor/desktop-only';
 import { PageEditorForm } from '../../../../../-components/editor/form';
+import { EditorSkeleton } from '../../../../../-components/editor/skeleton';
 import { PausedPages } from '../../../../../-components/paused-pages';
 import { paneZoomId } from '../../../../../-components/split/state';
 import {
@@ -142,16 +143,22 @@ export const Route = createFileRoute(
       isOpenApp(project.parts, params.partId) &&
       roleAllows(project.role, 'design')
     ) {
+      // The page itself is asked for first, before what surrounds it.
+      const page = loadPage(context.queryClient, params, preload);
       prefetchEditor(context.queryClient, project, params.partId);
 
       await Promise.all([
-        loadPage(context.queryClient, params, preload).catch(() => undefined),
+        page.catch(() => undefined),
         context.queryClient
           .ensureQueryData(appearanceQueryOptions)
           .catch(() => undefined),
       ]);
     }
   },
+  // The project shows at once, with the page's shape until the page is there.
+  pendingComponent: EditorSkeleton,
+  pendingMs: 50,
+  pendingMinMs: 0,
   component: PageEditor,
 });
 
@@ -261,11 +268,7 @@ function PageEditorContent() {
   }
 
   if (page.isPending) {
-    return (
-      <p className='p-8' role='status'>
-        Loading page…
-      </p>
-    );
+    return <EditorSkeleton />;
   }
 
   if (page.isError) {
