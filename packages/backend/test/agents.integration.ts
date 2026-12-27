@@ -1886,6 +1886,22 @@ it('changes components of a project in a draft, and saves those the person accep
   await change(footer, { text: 'New footer' }, { name: 'Bottom' });
   // The other app does not have the page.
   expect((await change(footer, link)).error).toContain('other apps too');
+  const { value: open } = await use('create_variable', {
+    name: 'Open',
+    source: { type: 'value', value: true },
+  });
+  const state = {
+    id: 'open',
+    kind: 'custom',
+    name: 'Open',
+    condition: {
+      nodes: [{ type: 'column', source: open.variableId, column: 'value' }],
+      root: 0,
+    },
+  };
+  expect((await change(footer, { states: [state] })).error).toContain(
+    'the variable Open',
+  );
   expect((await use('read_component', { componentId: header })).text).toContain(
     'New header',
   );

@@ -64,21 +64,26 @@ export function componentVersion({ name, props, design }: Component) {
 
 /**
  * A page with only a copy of a component, to look at the component by itself.
- * It has the width and the values of the first copy on `pages`, so it shows
- * what people see there.
+ * It has the width, the values and the data of the first copy on `pages`, so
+ * it shows what people see there.
  */
 export function componentPage(
   { id, name, props, design }: Component,
-  pages: readonly { document: PageDocument }[],
+  pages: readonly { id: string; document: PageDocument }[],
 ) {
   const document = createPageDocument();
   const root = design.nodes.find(({ parentId }) => parentId === null)!;
-  const copy = pages
-    .flatMap(({ document: { nodes } }) => nodes)
-    .find(
-      (node): node is CopyNode =>
-        node.type === 'component' && node.component === id,
-    );
+  const [first] = pages.flatMap((page) =>
+    page.document.nodes
+      .filter(
+        (node): node is CopyNode =>
+          node.type === 'component' && node.component === id,
+      )
+      .map((copy) => ({ copy, page })),
+  );
+  const { copy, page } = first ?? {};
+  // A page made for each item has no item here to read data for.
+  const fill = page?.document.itemsOf ? undefined : copy?.fill;
   const samples = props.flatMap(({ id: prop, sample }) =>
     sample === undefined ? [] : [[prop, sample] as const],
   );
@@ -90,6 +95,7 @@ export function componentPage(
     slug: id,
     title: '',
     description: '',
+    dataOf: page?.id,
     document: {
       ...document,
       nodes: [
@@ -102,6 +108,7 @@ export function componentPage(
           width: copy?.width ?? root.width,
           height: copy?.height ?? root.height,
           props: { ...Object.fromEntries(samples), ...copy?.props },
+          ...(fill && { fill }),
         },
       ],
     } satisfies PageDocument,

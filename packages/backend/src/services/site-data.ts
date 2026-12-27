@@ -141,13 +141,15 @@ const makeSiteData = Effect.gen(function* () {
       yield* variablesService.backendCollections(projectId, drafted);
     const broken = pages.filter((page) => {
       const columns = new Map(
-        pageVariables(document, { id: page.id, partId }).flatMap((variable) => {
-          const keys = used.has(variable.id)
-            ? variableColumns(variable, collections)
-            : null;
+        pageVariables(document, { id: page.dataOf ?? page.id, partId }).flatMap(
+          (variable) => {
+            const keys = used.has(variable.id)
+              ? variableColumns(variable, collections)
+              : null;
 
-          return keys ? [[variable.id, keys] as const] : [];
-        }),
+            return keys ? [[variable.id, keys] as const] : [];
+          },
+        ),
       );
 
       const { itemsOf } = page.document;

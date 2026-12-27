@@ -31,6 +31,8 @@ export type UndrawnPage = {
   title: string | null;
   description: string | null;
   document: PageDocument;
+  /** The page whose variables it can show, if that is another one. */
+  dataOf?: string | undefined;
 };
 
 // Gives each page without a pinned slug a unique one derived from its name.
@@ -183,6 +185,7 @@ const makeDrawnSites = Effect.gen(function* () {
       id: page.id,
       name: page.name,
       document: documents[index]!,
+      dataOf: page.dataOf,
     }));
     const siteVariables = yield* siteData.pagesVariables(
       project.id,

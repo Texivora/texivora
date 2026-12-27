@@ -212,9 +212,12 @@ const makeAppEdits = Effect.gen(function* () {
     const saved = yield* appPages(projectId, draft.app.id).pipe(
       Effect.provideService(Database, database),
     );
-    const { components } = (yield* savedComponents(projectId).pipe(
+    const {
+      revision: componentsRevision,
+      components: { components },
+    } = yield* savedComponents(projectId).pipe(
       Effect.provideService(Database, database),
-    )).components;
+    );
     const pages = yield* store.readPages(draftId);
     const drafted = yield* store.readDrafted(draftId, draft.app.id);
 
@@ -223,6 +226,7 @@ const makeAppEdits = Effect.gen(function* () {
       name,
       saved,
       components,
+      componentsRevision,
       // As the app lists them, with the new ones last. Someone can delete a
       // page while an agent changes it, and that is final.
       pages: [
@@ -442,6 +446,7 @@ const makeAppEdits = Effect.gen(function* () {
       saved,
       pages,
       drafted: contained,
+      componentsRevision,
       version: current,
     } = yield* open(projectId, draftId);
     const partId = draft.app.id;
@@ -506,10 +511,12 @@ const makeAppEdits = Effect.gen(function* () {
       saved.map(({ id, revision, slug }) => ({ id, revision, slug })),
     );
     const savedUnchanged = sql`(SELECT count(*) FROM project_pages WHERE application_id = ${projectId} AND part_id = ${partId} AND deleted_at IS NULL) = ${saved.length} AND NOT EXISTS (SELECT 1 FROM json_each(${revisions}) seen WHERE NOT EXISTS (SELECT 1 FROM project_pages WHERE id = json_extract(seen.value, '$.id') AND revision = json_extract(seen.value, '$.revision') AND slug IS json_extract(seen.value, '$.slug') AND deleted_at IS NULL))`;
+    // The version covers them as they were read first, and no later save.
+    const componentsUnchanged = sql`coalesce((SELECT revision FROM project_components WHERE application_id = ${projectId}), 0) = ${componentsRevision}`;
     const kept = JSON.stringify(left.map(({ id }) => id));
 
     yield* commit(
-      sql`${authorized} AND ${activeAppPart(projectId, partId)} AND EXISTS (SELECT 1 FROM ${drafts} WHERE id = ${draftId} AND ${openAppDrafts(actor.id, projectId)}) AND ${savedUnchanged} AND ${contents.guard}`,
+      sql`${authorized} AND ${activeAppPart(projectId, partId)} AND EXISTS (SELECT 1 FROM ${drafts} WHERE id = ${draftId} AND ${openAppDrafts(actor.id, projectId)}) AND ${savedUnchanged} AND ${componentsUnchanged} AND ${contents.guard}`,
       [
         ...changePages(
           db,

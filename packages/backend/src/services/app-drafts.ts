@@ -8,12 +8,12 @@ import {
   componentsDocumentVersion,
   createPageDocument,
   editPage,
+  expandCopies,
   InvalidPageLinkError,
   iconKey,
   itemPageAddress,
   missingTokens,
   nodeActions,
-  nodeVariables,
   PageDataBrokenError,
   type PageDocument,
   type PageEdit,
@@ -21,6 +21,7 @@ import {
   PageSlugTakenError,
   pageAddressSlug,
   pageAssetIds,
+  pageDataVariables,
   pageIcons,
   pageRoleOf,
   partName,
@@ -619,50 +620,54 @@ const makeAppDrafts = Effect.gen(function* () {
   }
 
   /**
-   * Whether a component can have its changes in the other apps that offer it.
-   * Those have neither this app's pages nor its variables.
+   * Whether what changed also works in the other apps that offer a component,
+   * by itself or inside one of theirs. Those have neither this app's pages nor
+   * its variables.
    */
   const checkElsewhere = Effect.fnUntraced(function* (
     projectId: string,
     partId: string,
-    before: Component,
-    after: Component,
+    saved: readonly Component[],
     drafted: DraftContents,
   ) {
-    const others = before.scope.apps.filter((app) => app !== partId);
-
-    if (others.length === 0) {
-      return;
-    }
-
-    function used({ nodes }: PageDocument) {
-      return nodes.flatMap(nodeVariables);
-    }
-
-    const links = linkedIds(after.design).filter(
-      (id) => !linkedIds(before.design).includes(id),
-    );
-    const values = used(after.design).filter(
-      (id) => !used(before.design).includes(id),
-    );
+    const components = joinedComponents(saved, drafted.components);
     const { variables } = yield* variablesService.currentVariables(
       projectId,
       drafted,
     );
-    const missing = variables.variables.filter(
-      (item) =>
-        values.includes(item.id) &&
-        !others.every((app) =>
-          variableReaches(item, { id: before.id, partId: app }),
-        ),
-    );
 
-    if (links.length > 0 || missing.length > 0) {
-      return yield* Effect.fail(
-        new PageEditError({
-          problem: `${before.name} is offered in other apps too, which do not have ${links.length > 0 ? 'the page it would link to' : `the variable ${missing[0]!.name}`}. Give it a prop for that, which each copy fills in.`,
-        }),
+    for (const before of saved) {
+      const others = before.scope.apps.filter((app) => app !== partId);
+      const after = components.find(({ id }) => id === before.id)!;
+
+      if (others.length === 0) {
+        continue;
+      }
+
+      // With what the components inside it use.
+      const old = expandCopies(before.design, saved);
+      const current = expandCopies(after.design, components);
+      const links = linkedIds(current).filter(
+        (id) => !linkedIds(old).includes(id),
       );
+      const values = pageDataVariables(current).filter(
+        (id) => !pageDataVariables(old).includes(id),
+      );
+      const missing = variables.variables.find(
+        (item) =>
+          values.includes(item.id) &&
+          !others.every((app) =>
+            variableReaches(item, { id: before.id, partId: app }),
+          ),
+      );
+
+      if (links.length > 0 || missing) {
+        return yield* Effect.fail(
+          new PageEditError({
+            problem: `${before.name} is offered in other apps too, which do not have ${missing ? `the variable ${missing.name}` : 'the page it would link to'}. Give it a prop for that, which each copy fills in.`,
+          }),
+        );
+      }
     }
   });
 
@@ -693,9 +698,10 @@ const makeAppDrafts = Effect.gen(function* () {
       ),
     );
 
-    if (before) {
-      yield* checkElsewhere(projectId, partId, before, item, drafted);
-    }
+    yield* checkElsewhere(projectId, partId, components.components, {
+      ...drafted,
+      components: [...others, item],
+    });
 
     yield* checkPages(
       projectId,
