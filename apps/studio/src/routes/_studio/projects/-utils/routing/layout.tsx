@@ -20,6 +20,7 @@ import {
   loadingRenderState,
 } from '../../../-layout';
 import { applicationQueryOptions } from '../../../-utils/queries';
+import { projectHref } from '../project-href';
 
 /** Your projects as cards, or where to start while there are none. */
 function ProjectGrid() {
@@ -66,10 +67,7 @@ function ProjectGrid() {
           </CardContent>
           <CardFooter className='mt-auto border-t pt-4'>
             <Button variant='ghost' className='w-full justify-between' asChild>
-              <Link
-                to='/projects/$projectId'
-                params={{ projectId: project.id }}
-              >
+              <Link to={projectHref(project)}>
                 Open project
                 <ArrowUpRight className='size-4' />
               </Link>

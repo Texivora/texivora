@@ -26,6 +26,7 @@ import {
   applicationQueryOptions,
   workspaceQueryOptions,
 } from '../../../../../-utils/queries';
+import { projectHref } from '../../../../../projects/-utils/project-href';
 import { DeleteWorkspace } from '../../../../-components/delete';
 import { WorkspaceEditorDialog } from '../../../../-components/editor-dialog';
 
@@ -144,10 +145,7 @@ export const detailState = createRenderState({
                     className='w-full justify-between'
                     asChild
                   >
-                    <Link
-                      to='/projects/$projectId'
-                      params={{ projectId: application.id }}
-                    >
+                    <Link to={projectHref(application)}>
                       Open project
                       <ArrowUpRight className='size-4' />
                     </Link>

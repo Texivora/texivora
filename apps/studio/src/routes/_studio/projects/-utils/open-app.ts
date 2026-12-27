@@ -32,6 +32,16 @@ export function loadPage(
     : queryClient.ensureQueryData(options);
 }
 
+/** Whether the project list names this page as the one its app opens at. */
+export function isListedFirst(
+  project: Project,
+  { partId, pageId }: Pick<PageParams, 'partId' | 'pageId'>,
+) {
+  return project.parts.some(
+    (part) => part.id === partId && part.firstPageId === pageId,
+  );
+}
+
 /** The page an app opens at, or undefined while it has none. */
 export async function firstPageId(
   queryClient: QueryClient,
