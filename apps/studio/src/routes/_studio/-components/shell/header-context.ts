@@ -3,6 +3,7 @@ import { createContext } from 'react';
 export type HeaderSlot =
   | 'sidebar'
   | 'heading'
+  | 'page'
   | 'views'
   | 'save'
   | 'actions'

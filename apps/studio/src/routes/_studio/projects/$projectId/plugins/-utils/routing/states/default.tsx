@@ -13,6 +13,17 @@ import { useProjectPlugins } from '../../../-hooks/project-plugins';
 
 const pluginsRoute = getRouteApi('/_studio/projects/$projectId/plugins');
 
+/** In the project bar: what finds and adds plugins. */
+function PluginActions() {
+  return (
+    <>
+      <PluginSearch />
+      <PluginViewOptions />
+      <AddIconPack />
+    </>
+  );
+}
+
 /**
  * The plugins in a grid. The page of one slides in from the right over three
  * quarters of the pane, while the grid becomes a list in the rest.
@@ -57,15 +68,6 @@ function Plugins() {
           <div
             className={cn('flex flex-col gap-4 p-4', open && 'w-[25cqw] gap-3')}
           >
-            <motion.div
-              layout='position'
-              role='search'
-              className='flex flex-wrap items-center gap-2'
-            >
-              <PluginSearch />
-              <PluginViewOptions />
-              {!open && <AddIconPack />}
-            </motion.div>
             <ul
               aria-label='Plugins'
               className={
@@ -107,7 +109,7 @@ export const defaultState = paneState.createRenderState({
   state: 'default',
   render: function PluginsPage(props, { composables }) {
     return (
-      <composables.Ref {...props}>
+      <composables.Ref {...props} actions={<PluginActions />}>
         <Plugins />
       </composables.Ref>
     );

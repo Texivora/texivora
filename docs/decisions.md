@@ -16,6 +16,14 @@ December used about 7,170 GitHub minutes, $43 against the $18 a month that the p
 - **One run can check a whole stack,** started by hand on its top branch.
 - **All checks run on Blacksmith,** which has 3,000 free minutes a month and had about 730 used. They need no deploy credentials. Deploys, releases and reviews stay on GitHub.
 
+## 2026-12-26 — The project bar shows what the open screen can do
+
+The bar below the tabs had the canvas's buttons on every screen, and most screens had a third bar of their own below it.
+
+- **A screen's title and actions go into the project bar,** instead of a bar of their own. One place is easier to find, and the content gets the room.
+- **Colors, sizes and New page show with the canvas,** and Publish where something is made that it publishes. The sidebar toggle and the project actions menu stay on every screen.
+- **Mod+F focuses the screen's own search,** on Plugins and in a collection. A browser's search only finds what is drawn, while ours also finds the rest. On other screens the browser keeps the key.
+
 ## 2026-12-26 — A pack's new icons reach every project at once
 
 The owner of a workspace can add, replace and remove icons of a pack they brought.
@@ -1060,13 +1068,11 @@ Browser acceptance runs built local Workers on dedicated ports with a new per-ru
 
 Release generation formats existing project changelogs with the repository's Biome configuration immediately after Changesets versioning, before the release action commits its output. Multi-paragraph notes can introduce whitespace-only lines even when source changesets pass formatting; generated artifacts must satisfy the same formatter without disabling Markdown checks. Commit hooks also format Markdown, covering the extra blank lines emitted by `changeset --empty`. Empty changesets remain supported for changes that do not require a project release. No version, release-note content, storage or runtime contract changes are introduced by these formatting steps.
 
-
 ## 2026-12-08 — Positioned shapes and canvas views
 
 The editor now uses rectangle, circle and text tools with pointer-defined placement and dimensions. A button is a shape with optional future functionality rather than a dedicated element kind. Rectangles support free or horizontal/vertical layout; geometry, gap and padding are numeric and unit-aware instead of preset categories. React DnD handles moving/dropping with HTML5 and touch backends; pointer gestures handle drawing/resizing. The canvas directory separates the surface, elements, drag/drop, preview, handles, gesture hook and geometry. These interactions use measured canvas scaling, commit a single validated draft change and preserve the existing immutable-save and authorization boundary. Page, Overview and Split view are URL-owned presentations over the same pages; companion boards show saved documents and focus through dedicated page routes with draft protection.
 
 Document version 2 carries bounded geometry and whitelisted units. Its 128 KiB limit leaves room for geometry when converting a valid 64 KiB version 1 document. The reader validates and converts version 1 without changing stored revisions: containers become rectangles, button labels become rectangle text, and old spacing maps to its numeric pixel value. New saves append version 2. No D1 migration or history rewrite is required. Old code cannot read version 2 documents; rollback must retain the new reader or explicitly restore compatible revisions as a separate operation. Publishing and shape actions remain unimplemented. Toolbar hotkeys use the installed TanStack adapter, including Mod+Alt+B for the inspector, and presentation reads the validated current URL immediately instead of waiting for matched-route loading to finish. Session checks are retained.
-
 
 ## 2026-12-08 — Studio tabs and canvas workspace
 
@@ -1079,7 +1085,6 @@ Page view centers and fits its board, and each viewport handles Ctrl/Cmd-wheel z
 The Studio shell owns one composable header across resource and canvas routes. Routes contribute portal-based controls, preserving form identity and the existing URL-owned view state. Global search and creation share one authorized Command picker. Closing the last tab opens the Studio start route without a replacement tab; middle-click and close-all retain dirty-draft confirmation. Recent project history and Overview board positions are scoped to the mounted Studio session. Overview activation preserves stable board positions instead of moving the active page to the first slot. No browser storage, database migration or document-version change is introduced.
 
 Save, share, settings, navigation and canvas zoom use contextual TanStack shortcuts, with a shared shortcut reference in Settings. Page creation is a project-level dialog so sidebar preview, the page selector and commands use one form. Direct resume buttons on paused pages express explicit profile-change intent and reuse the existing revision/authorization/audit operation without an additional dialog. Element drags clamp as a group to the canvas and Escape cancels them. These presentation changes do not grant draft access or bypass save revision checks.
-
 
 ## 2026-12-08 — Masked Studio settings
 
@@ -1207,7 +1212,6 @@ Props are explicit definitions with editable defaults, optional bindings to seve
 
 AI sample generation is a source option on the existing collection sample capability, using TanStack AI and its OpenRouter adapter with a pinned free model, explicitly free fallbacks and a server-only key. It sends schema descriptions and an optional brief rather than existing rows. Generated field IDs, types, choices and requested count are checked before the existing transactional development-only write; authorization, collection revision, address uniqueness, capacity and audit checks remain authoritative. Images, links and references remain empty. The development-only AI devtools plugin joins the existing Studio devtools and connects to the Vite server event bus. Provider or validation failures store nothing and offer retry or basic samples, with no silent fallback. Collection creation retains basic samples without calling a provider. No migration, production configuration change or deployment is performed by this work.
 
-
 ## 2026-12-18 — Durable samples, notifications and project explorer
 
 AI sample requests belong to the server. Submitting closes the dialog and shows a toast; the global header bell lists statuses and added/remaining counts with collection and project names. Workspace names and filtering appear when multiple workspaces are available. The authenticated enqueue operation saves an actor-scoped D1 background job before dispatching a stable-ID Cloudflare Workflow. A scheduled outbox dispatcher retries queued requests independently of Studio. Each Workflow step adds at most five development rows and commits progress with those rows, so replay skips committed batches. Each batch rechecks authorization and the collection revision; later failures preserve prior batches and persist a generic failure status without provider details. Notifications remain visible across reloads and devices for the initiating actor while that actor retains design access. Polling observes progress, with active collection queries refreshed and inactive ones marked stale; browser lifetime does not own execution.
@@ -1216,11 +1220,9 @@ Migration `0030_background_jobs.sql` introduces persistent jobs and notification
 
 The project sidebar is an explorer with independently collapsible app, Backend and Resources groups. Apps expose Pages, Components and Releases; Backend exposes Data and collections; Resources contains Theme and Assets. Local search expands matching groups temporarily, while user collapse choices persist per project through navigation and reloads. Page-specific Layers and Variables remain nested under their owning page. Add to project stays at the bottom. This sidebar change needs no database migration.
 
-
 ## 2026-12-18 — Individual sample completion and parallel generation
 
 The sample Workflow now runs four deterministic lanes with an independently retried step per item. Completed items commit immediately, including when earlier requests are still running. A failed item is recorded separately and does not cancel remaining work. The Workflow marks an incomplete job failed only after all lanes settle. Item markers and the aggregate count commit with the row, so out-of-order completion and replay cannot duplicate data or lose increments. Stable per-job item addresses avoid concurrent slug collisions. Migration `0031_background_job_items.sql` adds the item ledger and backfills prior completed positions. Active collection pages consume a typed server-function stream of changed progress snapshots; navigation aborts observation without affecting generation. Notifications on other pages retain metadata polling. This is completion streaming, not partial JSON rendering from the model. The explorer width is 320px on desktop and 288px on smaller screens, with the hover explorer also 320px.
-
 
 ## 2026-12-18 — Adaptive sample concurrency
 
@@ -1228,11 +1230,9 @@ The fixed four-lane scheduler is replaced by a per-job adaptive pool. It starts 
 
 The pool runs plain asynchronous requests within a durable Workflow scheduling step. After five minutes it stops admitting work, drains in-flight requests and checkpoints pending indices, retry counts, concurrency and cooldown time. Another named step resumes the checkpoint. D1 item markers remain the authority for completed work when a step replays. The scheduling step has a ten-minute timeout and bounded infrastructure retries. No additional schema migration is needed beyond migration 0031.
 
-
 ## 2026-12-18 — Immediate parallel admission
 
 New sample jobs start by filling the smaller of their pending item count and the configured concurrency ceiling, without waiting for a first item to finish. The prior single-request warm-up delayed parallel work. Checkpoints retain the reduced concurrency and cooldown reached through provider feedback; the initial admission rule does not reset backoff on every checkpoint. Completed items still save and stream independently, without waiting for a group to finish. Regression tests hold every initial provider response open and require multiple requests to be in flight before releasing any result.
-
 
 ## 2026-12-18 — Shared provider admission budget
 
@@ -1240,13 +1240,11 @@ The per-job adaptive concurrency ceiling is removed. Every AI sample request mus
 
 Metadata refresh is leased, cached for one minute, and reconciled conservatively with local reservations, including requests not yet reflected by the provider. Missing or malformed metadata fails closed. UTC rollover refreshes daily quota while preserving the rolling-minute window. Long quota waits checkpoint pending work and sleep durably until the provider reset; quota denials do not spend item retry attempts. Other clients using the account are outside the reservation mechanism and can only be reconciled through metadata refresh or provider feedback. No production migration or deployment has been performed.
 
-
 ## 2026-12-18 — Notification presentation and durable controls
 
 Notifications use a compact divided list with inline workspace/project identity primitives, accessible status icons and restrained status color. Waiting uses an amber icon, progress indicator and short retry time, without colored cards or callout boxes. The filter button exposes workspace and project filters backed by validated URL search. Provider names and provider configuration details stay outside end-user copy, including generation dialogs, errors and unreleased release notes.
 
 Migration 0033 adds durable pause, stop and dismissal state. The initiating actor alone can control a job while retaining project design access. Pausing closes admission atomically with the shared quota reservation; requests already admitted can finish. Stop also blocks later row commits and terminates the Workflow. Resume sends a durable control event; failed delivery is retried by the scheduled dispatcher. Only completed, failed or stopped jobs can be dismissed; unfinished jobs retain their controls. Dismissal never stops work or deletes generated data. Previously dismissed unfinished jobs remain visible until they finish or are stopped. Clear finished acts on the displayed scope. Paused workflows wait for a resume event, with periodic durable-state rechecks after an event timeout. Existing jobs default to active and visible.
-
 
 ## 2026-12-18 — Bound sample steps and reconcile unfinished work
 
@@ -1256,11 +1254,9 @@ The scheduled dispatcher inspects unfinished Workflow instances in bounded group
 
 Sample progress invalidates affected project development query previews as well as collection rows; Live previews stay untouched. The explorer offers collection creation only to designers of its displayed project, including flyouts. Explorer filters use validated per-project URL search state retained during Studio navigation, with refresh and Back/Forward support. These changes require no new migration beyond 0033 and do not alter stored collection data or published pages.
 
-
 ## 2026-12-18 - Full stack browser verification
 
 The complete browser suite runs when the stack reaches main; passing checks on a child branch do not establish that this suite passed. Notification data is loaded into the authenticated Studio query cache before hydration. The project header uses its own available width for compact controls and wraps groups at narrow sizes. Its heading can grow or wrap independently so a long state label does not squeeze away the page name. Notification preloading is best-effort; failed reads stay in the notification query cache and do not reject Studio navigation. Component prop popovers track a moving canvas anchor continuously. Canvas geometry tests set exact shape operands after drawing, since zoom changes the logical snapping tolerance, and centering assertions treat positive and negative zero equivalently. Explorer tests scope component insertion to the canvas and identify the active page rather than treating collapsible app groups as navigation links. No database migration or stored document change is required.
-
 
 ## 2026-12-18 - Commit validation and settings tab restoration
 

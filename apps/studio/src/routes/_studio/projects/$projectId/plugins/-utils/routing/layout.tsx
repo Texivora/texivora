@@ -25,8 +25,7 @@ export const PluginsPane = createResourceLayout({
   hostedBy: 'projects',
   resource: 'plugins',
   name: 'PluginsPane',
-  title: 'Plugins',
+  // Its tab and the sidebar already name it to those who see them.
+  title: <span className='sr-only'>Plugins</span>,
   subject: 'the plugins',
-  // Its tab and the sidebar already name it, and it has no actions of its own.
-  toolbar: false,
 });

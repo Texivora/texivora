@@ -14,6 +14,7 @@ import { Notifications } from './notifications';
 export function StudioHeaderProvider({ children }: { children: ReactNode }) {
   const [sidebar, setSidebar] = useState<HTMLElement | null>(null);
   const [heading, setHeading] = useState<HTMLElement | null>(null);
+  const [page, setPage] = useState<HTMLElement | null>(null);
   const [views, setViews] = useState<HTMLElement | null>(null);
   const [save, setSave] = useState<HTMLElement | null>(null);
   const [actions, setActions] = useState<HTMLElement | null>(null);
@@ -24,7 +25,7 @@ export function StudioHeaderProvider({ children }: { children: ReactNode }) {
   return (
     <HeaderContext
       value={{
-        slots: { sidebar, heading, views, save, actions, layers },
+        slots: { sidebar, heading, page, views, save, actions, layers },
         setLayers,
       }}
     >
@@ -72,7 +73,7 @@ export function StudioHeaderProvider({ children }: { children: ReactNode }) {
               />
             )}
           </div>
-          {/* The open project's own controls, in a second bar. */}
+          {/* What the open page of a project can do, in a second bar. */}
           {applicationId && (
             <div
               role='toolbar'
@@ -84,7 +85,11 @@ export function StudioHeaderProvider({ children }: { children: ReactNode }) {
                 ref={setHeading}
                 className='flex min-w-0 max-w-full shrink-0 flex-wrap items-center empty:hidden'
               />
-              <div className='min-w-0 flex-1' />
+              {/* Its own search and buttons; on a line below when it is narrow. */}
+              <div
+                ref={setPage}
+                className='order-last flex min-w-0 flex-1 items-center not-empty:basis-72 @2xl/studio-header:order-none'
+              />
               <div
                 ref={setViews}
                 className='flex shrink-0 items-center gap-1 empty:hidden'
@@ -95,7 +100,7 @@ export function StudioHeaderProvider({ children }: { children: ReactNode }) {
               />
               <div
                 ref={setActions}
-                className='flex shrink-0 items-center gap-1 empty:hidden'
+                className='ml-auto flex shrink-0 items-center gap-1 empty:hidden'
               />
             </div>
           )}

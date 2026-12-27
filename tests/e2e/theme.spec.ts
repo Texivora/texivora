@@ -90,14 +90,6 @@ test('an owner edits, keeps, saves and publishes the project theme', async ({
   await page.getByRole('button', { name: 'Discard' }).click();
   await expect(page.getByLabel('Color 5 name')).toHaveValue('Primary');
 
-  // The canvases show dark colors from the header, and the choice is kept
-  // in the address.
-  await page.getByRole('link', { name: 'Show dark colors' }).click();
-  await expect(page).toHaveURL(/scheme=dark/);
-  await expect(
-    page.getByRole('link', { name: 'Show light colors' }),
-  ).toBeVisible();
-
   // The saved theme is newer than the live release.
   await pressKeybinding(page, studioKeys.publish);
   await expect(dialog).toBeVisible();
@@ -119,6 +111,15 @@ test('an owner edits, keeps, saves and publishes the project theme', async ({
     .getByRole('link', { name: 'Home', exact: true })
     .click();
   await expect(page).toHaveURL(/\/pages\//);
+
+  // The canvases show dark colors from the header, and the choice is kept
+  // in the address.
+  await page.getByRole('link', { name: 'Show dark colors' }).click();
+  await expect(page).toHaveURL(/scheme=dark/);
+  await expect(
+    page.getByRole('link', { name: 'Show light colors' }),
+  ).toBeVisible();
+
   await page
     .getByRole('link', { name: 'Theme', exact: true })
     .click({ button: 'right' });

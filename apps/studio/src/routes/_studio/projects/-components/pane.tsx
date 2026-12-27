@@ -1,26 +1,30 @@
 import { withRenderIf } from '@texivora/ui/lib/render-if';
 import { cn } from '@texivora/ui/lib/utils';
 import type { ComponentProps } from 'react';
+import { StudioHeaderSlot } from '../../-components/shell/header';
 
-/** A screen in a project's content area: a toolbar above its content. */
+/** A screen in a project's content area. */
 export function ProjectPane({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div className={cn('flex h-full min-h-0 flex-col', className)} {...props} />
   );
 }
 
+/** The screen's title and actions, which the project bar shows. */
 export function ProjectPaneToolbar({
   className,
   ...props
 }: ComponentProps<'div'>) {
   return (
-    <div
-      className={cn(
-        'flex min-h-12 shrink-0 flex-wrap items-center gap-2 border-b px-4 py-2',
-        className,
-      )}
-      {...props}
-    />
+    <StudioHeaderSlot name='page'>
+      <div
+        className={cn(
+          'flex min-w-0 flex-1 flex-wrap items-center gap-2 pl-1',
+          className,
+        )}
+        {...props}
+      />
+    </StudioHeaderSlot>
   );
 }
 
@@ -28,9 +32,7 @@ export function ProjectPaneTitle({
   className,
   ...props
 }: ComponentProps<'h1'>) {
-  return (
-    <h1 className={cn('mr-auto text-sm font-semibold', className)} {...props} />
-  );
+  return <h1 className={cn('text-sm font-semibold', className)} {...props} />;
 }
 
 export const ProjectPaneActions = withRenderIf(function ProjectPaneActions({
@@ -39,7 +41,10 @@ export const ProjectPaneActions = withRenderIf(function ProjectPaneActions({
 }: ComponentProps<'div'>) {
   return (
     <div
-      className={cn('flex flex-wrap items-center gap-2', className)}
+      className={cn(
+        'flex min-w-0 flex-1 flex-wrap items-center justify-end gap-2',
+        className,
+      )}
       {...props}
     />
   );

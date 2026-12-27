@@ -73,6 +73,7 @@ import { PageCreation } from '../-components/editor/page-creation';
 import { AddPart } from '../-components/parts/add-part';
 import { PartDialogs } from '../-components/parts/part-dialogs';
 import { PublishPopover } from '../-components/publish/publish-popover';
+import { useSplit } from '../-components/split/state';
 import { SplitView } from '../-components/split/view';
 import { ProjectTools } from '../-components/tools';
 import {
@@ -81,6 +82,7 @@ import {
   selectedApp,
   selectedWebApp,
 } from '../-utils/parts';
+import { projectScreen } from '../-utils/screens';
 import { sizeClassLabels } from '../-utils/size-preview';
 import { decodePane, noSplit, splitKeys, splitSearch } from '../-utils/split';
 
@@ -287,14 +289,24 @@ function Project() {
   const settingsOpen = useLocation({
     select: (location) => location.search.settings !== undefined,
   });
-  // An app's pages and releases, the theme, the assets, the drafts and the
-  // data, with a collection or the query editor, fill the project's content area
-  // themselves.
-  const contentOpen = useLocation({
-    select: (location) =>
-      location.pathname.includes('/apps/') ||
-      /\/(theme|assets|plugins|data|drafts)(\/|$)/.test(location.pathname),
+  const screen = useLocation({
+    select: (location) => projectScreen(location.pathname),
   });
+  // Every screen fills the project's content area itself, except its overview
+  // and those that open over it.
+  const contentOpen =
+    screen !== undefined &&
+    ['canvas', 'app', 'theme', 'assets', 'plugins', 'data', 'drafts'].includes(
+      screen,
+    );
+  const { zones } = useSplit(projectId);
+  // The bar has only what the screen can use. Pages and the theme beside
+  // another screen are drawn as the canvas is.
+  const showsCanvas =
+    screen === 'canvas' ||
+    !!zones?.some((zone) => zone?.kind === 'page' || zone?.kind === 'theme');
+  const showsPublished =
+    screen !== undefined && ['canvas', 'app', 'theme', 'data'].includes(screen);
   const query = useQuery({
     ...applicationQueryOptions(),
     initialData: initialData.applications,
@@ -401,11 +413,11 @@ function Project() {
             </Button>
           </StudioHeaderSlot>
           <StudioHeaderSlot name='actions'>
-            {partId && app && isAppPart(app.kind) && (
+            {showsCanvas && partId && app && isAppPart(app.kind) && (
               <CanvasSizeSwitcher base={baseSizeClass(app.kind)} />
             )}
-            {contentOpen && <CanvasSchemeToggle />}
-            {canDesign && app && (
+            {showsCanvas && <CanvasSchemeToggle />}
+            {screen === 'canvas' && canDesign && app && (
               <Tooltip>
                 <TooltipTrigger asChild>
                   <Button variant='ghost' size='icon-sm' asChild>
@@ -425,14 +437,15 @@ function Project() {
                 <TooltipContent>New page in {app.name}</TooltipContent>
               </Tooltip>
             )}
-            {canDesign && web && (
+            {/* Its key opens it from every screen. */}
+            {canDesign && web && (showsPublished || panel === 'publish') && (
               <PublishPopover
                 projectName={project.name}
                 partId={web.id}
                 open={!settingsOpen && panel === 'publish'}
               />
             )}
-            {project.externalUrl && (
+            {project.externalUrl && (showsPublished || !contentOpen) && (
               <Button variant='ghost' size='icon-sm' asChild>
                 <a
                   href={project.externalUrl}

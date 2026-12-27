@@ -97,7 +97,7 @@ export const PaneEmpty = createReusable({
   },
 });
 
-/** A pane's toolbar and content; each state fills only the content. */
+/** A pane's title and actions, in the project bar, and the content below. */
 export const paneState = createRenderState({
   state: 'Pane',
   props: {
