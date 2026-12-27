@@ -127,7 +127,11 @@ function CompanionEditor({
   const key = `${initialPage.applicationId}/${initialPage.id}`;
   // The page's draft is read as it changes, so this board follows edits
   // made to the same page in another pane.
-  const { draft } = usePageSession(initialPage.applicationId, initialPage.id);
+  const draft = usePageSession(
+    initialPage.applicationId,
+    initialPage.id,
+    'draft',
+  );
   const saved = pageFormValues(initialPage);
   // Drafts from before page details existed lack them.
   const baseline = { ...saved, ...draft?.baseline };

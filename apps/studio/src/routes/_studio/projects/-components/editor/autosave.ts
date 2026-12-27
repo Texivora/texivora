@@ -1,3 +1,4 @@
+import type { ReadonlyStore } from '@tanstack/react-store';
 import { RevisionConflictError } from '@texivora/kernel';
 import { useEffect, useEffectEvent, useRef, useState } from 'react';
 import { type AutosaveFailure, autosaveDelay } from '../../-utils/autosave';
@@ -75,16 +76,16 @@ export function onFlushAutosave(flush: () => Promise<unknown>) {
  */
 export function useAutosave<Values>({
   enabled,
+  changed,
   values,
-  getValues,
   isChanged,
   save,
 }: {
   enabled: boolean;
-  /** The values as last rendered. */
-  values: Values;
-  /** The values now. */
-  getValues: () => Values;
+  /** Whether anything is unsaved, as last rendered. */
+  changed: boolean;
+  /** What is edited, followed here so an edit alone renders nothing. */
+  values: ReadonlyStore<Values>;
   /** Whether values hold anything that is not saved. */
   isChanged: (values: Values) => boolean;
   save: (values: Values) => Promise<void>;
@@ -93,10 +94,9 @@ export function useAutosave<Values>({
   const [failure, setFailure] = useState<Failure | null>(null);
   const running = useRef<Promise<boolean>>(undefined);
   const waitingSince = useRef<number>(undefined);
-  const changed = isChanged(values);
 
   async function attempt() {
-    const submitted = getValues();
+    const submitted = values.get();
     waitingSince.current = undefined;
     setSaving(true);
 
@@ -138,7 +138,7 @@ export function useAutosave<Values>({
     // undone meanwhile has to be saved over it.
     await running.current;
 
-    while (isChanged(getValues())) {
+    while (isChanged(values.get())) {
       if (!(await saveOnce())) {
         return false;
       }
@@ -159,21 +159,31 @@ export function useAutosave<Values>({
       return;
     }
 
-    const now = Date.now();
-    waitingSince.current ??= now;
-    const delay = autosaveDelay(
-      failure,
-      failure?.values === values,
-      now - waitingSince.current,
-    );
+    let timer: ReturnType<typeof setTimeout> | undefined;
 
-    if (delay === undefined) {
-      return;
+    /** Starts waiting for edits to pause, over again with each edit. */
+    function wait() {
+      clearTimeout(timer);
+      const now = Date.now();
+      waitingSince.current ??= now;
+      const delay = autosaveDelay(
+        failure,
+        failure?.values === values.get(),
+        now - waitingSince.current,
+      );
+
+      if (delay !== undefined) {
+        timer = setTimeout(() => saveNow(), delay);
+      }
     }
 
-    const timer = setTimeout(() => saveNow(), delay);
+    wait();
+    const { unsubscribe } = values.subscribe(wait);
 
-    return () => clearTimeout(timer);
+    return () => {
+      unsubscribe();
+      clearTimeout(timer);
+    };
   }, [enabled, changed, saving, failure, values]);
 
   useEffect(() => {

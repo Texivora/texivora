@@ -26,6 +26,8 @@ import { useShownPage } from './shown-page';
 import { usePageStorage } from './storage';
 import type { EditedKind } from './values';
 
+const noSelection: string[] = [];
+
 type EditorOptions = {
   initialPage: EditorPage;
   kind: EditedKind;
@@ -42,10 +44,9 @@ export function usePageEditor({
   onSelect,
   onSelection,
 }: EditorOptions) {
-  const { selection: selectedIds = [] } = usePageSession(
-    initialPage.applicationId,
-    initialPage.id,
-  );
+  const selectedIds =
+    usePageSession(initialPage.applicationId, initialPage.id, 'selection') ??
+    noSelection;
   // This editor's own canvas; other boards on screen have theirs.
   const surfaceRef = useRef<HTMLDivElement>(null);
   const [tool, setTool] = useState<CanvasTool>('select');
@@ -56,7 +57,7 @@ export function usePageEditor({
   const storage = usePageStorage({ initialPage, kind, beforePageSave });
   const state = usePageState({ initialPage, kind, storage, selectedIds });
   const history = useEditHistory(state.key);
-  const shown = useShownPage(state.values.document, sizes);
+  const shown = useShownPage(state.source, sizes);
   const copy = useSelectedCopy({
     projectId: initialPage.applicationId,
     page: shown.page,
@@ -106,8 +107,8 @@ export function usePageEditor({
   });
   const autosave = useAutosave({
     enabled: autosaves && !state.disabled,
+    changed: state.dirty,
     values: state.values,
-    getValues: state.valuesNow,
     isChanged: state.hasUnsaved,
     save: state.saveQuietly,
   });

@@ -138,7 +138,7 @@ export function CanvasDataProvider({
   };
   const backend = useBackendPart();
   const collections = useCollections();
-  const drafts = useProjectSession(projectId).variables;
+  const drafts = useProjectSession(projectId, 'variables');
   const linked = useMemo(
     () => [...new Set(document.nodes.flatMap(canvasVariables))],
     [document],

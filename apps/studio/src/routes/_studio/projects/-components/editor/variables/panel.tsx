@@ -45,7 +45,7 @@ function VariableRow({ variable }: { variable: Variable }) {
   const { projectId } = projectRoute.useParams();
   const page = useEditedPage();
   const unsaved =
-    useProjectSession(projectId).variables?.[variable.id] !== undefined;
+    useProjectSession(projectId, 'variables')?.[variable.id] !== undefined;
   const Icon = sourceIcons[variable.source.type];
 
   return (

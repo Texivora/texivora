@@ -176,7 +176,7 @@ function PageEditorContent() {
   const { projectId, partId, pageId } = Route.useParams();
   const search = useLocation({ select: (location) => location.search });
   const { view, inspector, canvas, component } = editorSearch.parse(search);
-  const { zoom } = usePageSession(projectId, pageId);
+  const zoom = usePageSession(projectId, pageId, 'zoom');
   const navigate = Route.useNavigate();
   const router = useRouter();
   const tabs = useStudioTabs();
@@ -205,7 +205,7 @@ function PageEditorContent() {
   const zoomId = layout
     ? paneZoomId(tabs.currentId, split.slot ?? 0)
     : undefined;
-  const paneZoom = useProjectSession(projectId).paneZoom;
+  const paneZoom = useProjectSession(projectId, 'paneZoom');
   const shownZoom = zoomId ? paneZoom?.[zoomId] : zoom;
   // Split view as the chosen default opens a split around the page.
   const opensSplit = !canvas && !layout && defaultView === 'split';

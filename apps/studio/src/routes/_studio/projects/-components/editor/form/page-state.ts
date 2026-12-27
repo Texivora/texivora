@@ -1,4 +1,5 @@
-import { useForm, useStore } from '@tanstack/react-form';
+import { useForm } from '@tanstack/react-form';
+import { createStore, useSelector } from '@tanstack/react-store';
 import type { ComponentProp, PageDocument } from '@texivora/kernel';
 import { useRef, useState } from 'react';
 import { useStudioTabs } from '../../../../-components/tabs/state';
@@ -8,11 +9,15 @@ import { useAfterSave } from './after-save';
 import type { PageStorage } from './storage';
 import {
   currentValues,
+  detailsOf,
+  detailsSchema,
   type EditedKind,
   type EditorValues,
   editorSchema,
   editorValues,
   isUnsaved,
+  joinValues,
+  type PageDesign,
   type SavedPage,
   savedPage,
 } from './values';
@@ -45,21 +50,30 @@ export function usePageState({
   );
   // Saves can follow one another before a render shows the first.
   const latestSaved = useRef(saved);
-  const [initialValues, setInitialValues] = useState(() =>
+  const [initial] = useState(() =>
     currentValues({ ...editorValues(initialPage), ...draft?.values }),
+  );
+  const [initialDetails, setInitialDetails] = useState(() =>
+    detailsOf(initial),
+  );
+  const [design] = useState(() =>
+    createStore<PageDesign>({
+      document: initial.document,
+      props: initial.props,
+    }),
   );
   const [error, setError] = useState('');
   const [reloading, setReloading] = useState(false);
   const form = useForm({
-    defaultValues: initialValues,
-    listeners: { onChange: ({ formApi }) => keepDraft(formApi.state.values) },
-    validators: { onSubmit: editorSchema },
-    onSubmit: async ({ value }) => {
+    defaultValues: initialDetails,
+    listeners: { onChange: () => keepDraft() },
+    validators: { onSubmit: detailsSchema },
+    onSubmit: async () => {
       setError('');
 
       try {
         const { page, autoPublish } = await storage.persist(
-          value,
+          values.get(),
           latestSaved.current,
           false,
         );
@@ -77,13 +91,20 @@ export function usePageState({
       }
     },
   });
-  const values = useStore(form.store, (state) => state.values);
-  const submitting = useStore(form.store, (state) => state.isSubmitting);
+  // The details and the design together, as they are drafted and saved.
+  const [values] = useState(() => {
+    const details = createStore(() => form.store.get().values);
+
+    return createStore(() => joinValues(details.get(), design.get()));
+  });
+  const source = useSelector(design, (state) => state.document);
+  const dirty = useSelector(values, (edited) => isUnsaved(edited, saved));
+  const submitting = useSelector(form.store, (state) => state.isSubmitting);
 
   /** Keeps unsaved values as the tab's draft. */
-  function keepDraft(unsaved: EditorValues) {
+  function keepDraft() {
     tabs.setDraft(key, {
-      values: unsaved,
+      values: values.get(),
       baseline: latestSaved.current.baseline,
       revision: latestSaved.current.revision,
       selection: selectedIds,
@@ -96,8 +117,10 @@ export function usePageState({
   }
 
   function replace(next: EditorValues) {
-    setInitialValues(next);
-    form.reset(next);
+    const details = detailsOf(next);
+    setInitialDetails(details);
+    form.reset(details);
+    design.setState(() => ({ document: next.document, props: next.props }));
     tabs.setDraft(key, undefined);
   }
 
@@ -108,7 +131,7 @@ export function usePageState({
     replace(next);
   }
 
-  /** Saves without touching the form, which may be edited meanwhile. */
+  /** Saves without touching what is edited, which may change meanwhile. */
   async function saveQuietly(submitted: EditorValues) {
     const parsed = editorSchema.safeParse(submitted);
 
@@ -126,14 +149,14 @@ export function usePageState({
     markSaved(savedPage(editorValues(page), page.revision, submitted));
 
     if (hasUnsaved()) {
-      keepDraft(form.state.values);
+      keepDraft();
     } else {
       tabs.setDraft(key, undefined);
     }
   }
 
   /** Whether values, or the ones being edited now, are not saved. */
-  function hasUnsaved(edited: EditorValues = form.state.values) {
+  function hasUnsaved(edited = values.get()) {
     return isUnsaved(edited, latestSaved.current);
   }
 
@@ -159,8 +182,13 @@ export function usePageState({
   /** Shows a version of the page and keeps it as the tab's draft. */
   function setDocument(document: PageDocument) {
     setError('');
-    form.setFieldValue('document', document);
-    keepDraft({ ...form.state.values, document });
+    design.setState((current) => ({ ...current, document }));
+    keepDraft();
+  }
+
+  function setProps(props: ComponentProp[]) {
+    design.setState((current) => ({ ...current, props }));
+    keepDraft();
   }
 
   return {
@@ -168,20 +196,22 @@ export function usePageState({
     key,
     form,
     formId: `page-editor-${initialPage.id}`,
-    /** The values as last rendered. */
+    /** The page as saved, with every size class's overrides. */
+    source,
+    /** What is drawn: the page, and a component's props. */
+    design,
+    /** Everything edited, for reading or following without a render. */
     values,
-    /** The values now. */
-    valuesNow: () => form.state.values,
     error,
     setError,
-    dirty: isUnsaved(values, saved),
+    dirty,
     submitting,
     disabled: submitting || reloading,
     hasUnsaved,
     saveQuietly,
     reload,
     setDocument,
-    setProps: (props: ComponentProp[]) => form.setFieldValue('props', props),
+    setProps,
     /** Goes back to the page as last saved. */
     discard: () => replace(saved.baseline),
   };

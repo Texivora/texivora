@@ -30,7 +30,7 @@ export function useVariableDraft(variableId: string | undefined) {
     enabled: backend !== undefined,
   });
   const tabs = useStudioTabs();
-  const draft = useProjectSession(projectId).variables?.[variableId ?? ''];
+  const draft = useProjectSession(projectId, 'variables')?.[variableId ?? ''];
   const variable = variables.document.variables.find(
     (item) => item.id === variableId,
   );
