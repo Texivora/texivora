@@ -77,6 +77,24 @@ export function themeChanges({ proposed, saved }: ThemeProposal) {
       ];
 }
 
+/**
+ * What a change would replace in a theme, which may have edits the proposal
+ * knows nothing about. Undefined when it would add a token.
+ */
+export function replacedBy(
+  theme: ProjectTheme,
+  change: ThemeChange,
+): ThemeChange['before'] {
+  if (change.kind === 'colorScheme') {
+    return theme.colorScheme;
+  }
+
+  return counterpart<ProjectTheme[typeof change.kind][number]>(
+    theme[change.kind],
+    change.before ?? change.after,
+  );
+}
+
 function acceptChange(theme: ProjectTheme, change: ThemeChange): ProjectTheme {
   if (change.kind === 'colorScheme') {
     return { ...theme, colorScheme: change.after };

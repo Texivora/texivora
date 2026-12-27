@@ -1,9 +1,49 @@
 import type { ProjectTheme, ThemeScheme } from '@texivora/kernel';
+import type { ThemeChange } from '@texivora/theme-import/proposal';
 import { cn } from '@texivora/ui/lib/utils';
 import type { ComponentProps, CSSProperties } from 'react';
 import { tokenFor } from '../../-utils/theme';
 
 type TextStyle = ProjectTheme['textStyles'][number];
+
+/** What the sample page below shows, by role. */
+const shownRoles = new Set([
+  'background',
+  'surface',
+  'border',
+  'text',
+  'mutedText',
+  'primary',
+  'onPrimary',
+  'heading1',
+  'heading3',
+  'body',
+  'small',
+  'button',
+  'medium',
+]);
+
+/** The space around the sample page and its card. */
+function previewSpace({ spacing }: ProjectTheme) {
+  return spacing[Math.min(4, spacing.length - 1)];
+}
+
+/** Whether the sample page has an example of what a change is about. */
+export function isInPreview(
+  theme: ProjectTheme,
+  { kind, id, before }: ThemeChange,
+) {
+  if (kind === 'spacing') {
+    return previewSpace(theme)?.id === id;
+  }
+
+  return (
+    typeof before === 'object' &&
+    'role' in before &&
+    before.role !== undefined &&
+    shownRoles.has(before.role)
+  );
+}
 
 function textStyle(token: TextStyle | undefined): CSSProperties {
   return token
@@ -29,7 +69,7 @@ export function ThemePreview({
 }: ComponentProps<'figure'> & { theme: ProjectTheme; scheme: ThemeScheme }) {
   const color = (role: string) => tokenFor(theme.colors, role)?.[scheme];
   const radius = tokenFor(theme.radii, 'medium')?.value ?? 0;
-  const space = theme.spacing[Math.min(4, theme.spacing.length - 1)]?.value;
+  const space = previewSpace(theme)?.value;
 
   return (
     <figure

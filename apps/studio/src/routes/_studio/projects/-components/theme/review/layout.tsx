@@ -32,10 +32,13 @@ export function ThemeReviewLayout({
 export function ThemeComparison({
   before,
   after,
+  unseen = [],
 }: {
   before: ProjectTheme;
   /** Undefined while the changes load. */
   after: ProjectTheme | undefined;
+  /** The names of chosen changes that the page has no example of. */
+  unseen?: string[];
 }) {
   const [scheme, setScheme] = useState<ThemeScheme>('light');
 
@@ -73,6 +76,11 @@ export function ThemeComparison({
             className={`invisible ${previewSize}`}
           />
         </Skeleton>
+      )}
+      {unseen.length > 0 && (
+        <p className='text-xs text-muted-foreground'>
+          Not on this page: {unseen.join(', ')}
+        </p>
       )}
     </aside>
   );

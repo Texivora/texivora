@@ -26,12 +26,16 @@ function written(field: string, value: unknown) {
   return pixels.has(field) ? `${value}px` : String(value);
 }
 
-function changedFields(change: ThemeChange): FieldChange[] {
+function changedFields(
+  change: ThemeChange,
+  replaced: ThemeChange['before'],
+): FieldChange[] {
   if (change.kind === 'colorScheme') {
     return [
       {
         field: 'Shown',
-        before: change.before && colorSchemes[change.before],
+        before:
+          typeof replaced === 'string' ? colorSchemes[replaced] : undefined,
         after: colorSchemes[change.after],
       },
     ];
@@ -39,23 +43,32 @@ function changedFields(change: ThemeChange): FieldChange[] {
 
   const before: Record<string, unknown> | undefined = change.before;
   const after: Record<string, unknown> = change.after;
+  const current: Record<string, unknown> | undefined =
+    typeof replaced === 'object' ? replaced : undefined;
 
   return Object.entries(fieldNames)
     .filter(([field]) => field in after && before?.[field] !== after[field])
     .map(([field, name]) => ({
       field: name,
-      before: before && written(field, before[field]),
+      before: current && written(field, current[field]),
       after: written(field, after[field]),
     }));
 }
 
 /** Each field that a change sets, as it is and as it would be. */
-export function ThemeChangeDetails({ change }: { change: ThemeChange }) {
+export function ThemeChangeDetails({
+  change,
+  replaced,
+}: {
+  change: ThemeChange;
+  /** What it replaces, which can be an unsaved edit. */
+  replaced: ThemeChange['before'];
+}) {
   const color = change.kind === 'colors';
 
   return (
     <dl className='grid grid-cols-[auto_minmax(0,1fr)] gap-x-3 gap-y-1 text-xs'>
-      {changedFields(change).map(({ field, before, after }) => (
+      {changedFields(change, replaced).map(({ field, before, after }) => (
         <div key={field} className='col-span-2 grid grid-cols-subgrid'>
           <dt className='text-muted-foreground'>{field}</dt>
           <dd className='flex min-w-0 flex-wrap items-center gap-1.5'>

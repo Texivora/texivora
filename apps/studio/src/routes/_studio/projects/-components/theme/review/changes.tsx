@@ -2,6 +2,7 @@ import { useForm } from '@tanstack/react-form';
 import type { ThemeProposal } from '@texivora/theme-import/proposal';
 import {
   acceptChanges,
+  replacedBy,
   type ThemeChange,
   themeChanges,
 } from '@texivora/theme-import/proposal';
@@ -17,6 +18,7 @@ import { useId } from 'react';
 import { DiscardDraft } from '../../../../-components/agent-drafts/discard';
 import type { DiscardedDraft } from '../../../../-utils/agent-drafts';
 import { useThemeFormContext } from '../editor';
+import { isInPreview } from '../preview';
 import {
   TokenList,
   TokenRow,
@@ -136,7 +138,10 @@ export function ThemeChanges({
                                   )}
                                 </ChangeToggle>
                                 <div className='pl-6'>
-                                  <ThemeChangeDetails change={change} />
+                                  <ThemeChangeDetails
+                                    change={change}
+                                    replaced={replacedBy(theme, change)}
+                                  />
                                 </div>
                               </TokenRow>
                             );
@@ -151,7 +156,17 @@ export function ThemeChanges({
           </form.Field>
           <form.Subscribe selector={(state) => state.values.chosen}>
             {(chosen) => (
-              <ThemeComparison before={theme} after={accepted(chosen)} />
+              <ThemeComparison
+                before={theme}
+                after={accepted(chosen)}
+                unseen={changes
+                  .filter(
+                    (change) =>
+                      chosen.includes(keyOf(change)) &&
+                      !isInPreview(theme, change),
+                  )
+                  .map(({ name }) => name)}
+              />
             )}
           </form.Subscribe>
         </ThemeReviewLayout>

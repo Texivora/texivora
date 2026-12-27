@@ -1,6 +1,11 @@
 import { type ProjectTheme, starterTheme } from '@texivora/kernel';
 import { expect, it } from 'vite-plus/test';
-import { acceptChanges, checkProposal, themeChanges } from '../src/proposal';
+import {
+  acceptChanges,
+  checkProposal,
+  replacedBy,
+  themeChanges,
+} from '../src/proposal';
 
 const saved = starterTheme();
 
@@ -77,6 +82,18 @@ it('keeps unsaved changes to whatever a proposal leaves alone', () => {
       token.role === 'body' ? { ...token, lineHeight: 2 } : token,
     ),
   );
+});
+
+it('says what a change replaces in a theme with unsaved edits', () => {
+  const [change] = themeChanges({
+    proposed: recolored('primary', { light: '#0f766e' }),
+    saved,
+  });
+  const draft = recolored('primary', { light: '#cc22aa' });
+
+  expect(change && replacedBy(draft, change)).toMatchObject({
+    light: '#cc22aa',
+  });
 });
 
 it('takes one change and leaves the others', () => {
