@@ -1,5 +1,16 @@
 # Decision register
 
+## 2026-12-27 — Studio says when an agent made something
+
+An agent's draft was a line in the sidebar, or an address in the agent's own chat, so people missed it.
+
+- **A pop-up says it as it happens,** and stays until the person closes it, opens the notifications or opens the draft. One pop-up follows a draft while the agent builds on it. What was already there when Studio opened is only in the notifications.
+- **It shows what changes,** such as each color before and after, because that is what decides whether to look now.
+- **Drafts stay in the notifications until they are accepted or discarded.** Clearing the list leaves them, and the bell counts them.
+- **A theme draft leaves the list once the theme was saved after it,** since it can no longer be accepted as it is.
+- **The list asks every two seconds, as it did for other notifications.** That needs no connection that stays open. Watching an agent work will need one.
+- **Only the person whose agent it is sees a draft,** and only while they can design the project.
+
 ## 2026-12-27 — Four colors say what a notice means
 
 Notices and labels were gray or navy, so what needed attention looked like everything else.
@@ -16,7 +27,7 @@ The sidebar listed everything a project has at once, so its pages sat between li
 - **Each item keeps its right-click menu,** which opens it in a new tab or in split view.
 - **The sidebar's search covers what the sidebar shows,** so it no longer finds those four.
 - **Pointing at an app says its type.** Its icon alone did not tell a Web app from a Mobile app.
-- **Only the app that is open is expanded,** or the Backend while its data is open. Screens of the whole project, such as Theme, keep the last one expanded, so the sidebar does not jump between tabs. What someone opens or closes by hand is remembered.
+- **Only the app that is open is expanded,** or the Backend while its data is open. Screens of the whole project, such as Theme, keep the last one expanded, so the sidebar does not jump between tabs. What someone opens or closes by hand holds until they go to another app.
 - **The Backend lists its collections directly.** Its Data link led to the first of them, and the other data tools are on that screen.
 - **Not found and Error are system pages,** in a closed group below the others, because few people edit them.
 

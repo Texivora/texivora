@@ -1,11 +1,18 @@
-import { auditEvents, draftChanges, drafts } from '@texivora/database/schema';
+import {
+  applications,
+  auditEvents,
+  draftChanges,
+  drafts,
+  projectThemes,
+  workspaces,
+} from '@texivora/database/schema';
 import {
   AccessDeniedError,
   projectTheme,
   ThemeProposalError,
 } from '@texivora/kernel';
 import { checkProposal } from '@texivora/theme-import/proposal';
-import { and, desc, eq, sql } from 'drizzle-orm';
+import { and, desc, eq, gt, inArray, or, sql } from 'drizzle-orm';
 import { Context, Effect, Layer } from 'effect';
 import {
   agentAddress,
@@ -17,11 +24,19 @@ import { Config } from '../config/config';
 import { Actor } from './actor';
 import { Applications } from './applications';
 import { Database } from './database';
-import { draftExpiry, insertDraft, openDrafts } from './draft-records';
+import {
+  draftChangedAt,
+  draftExpiry,
+  insertDraft,
+  openDrafts,
+} from './draft-records';
 import { Execution } from './execution';
 import { parseInput } from './input';
 import { hasProjectPermission } from './ownership';
 import { Themes } from './themes';
+
+/** How long after its last change an agent is taken to still be at work. */
+const workingFor = 60_000;
 
 /**
  * Themes an agent proposes. A draft is apart from what is saved and remembers
@@ -30,7 +45,7 @@ import { Themes } from './themes';
  */
 const makeDrafts = Effect.gen(function* () {
   const { db, query, commit } = yield* Database;
-  const applications = yield* Applications;
+  const applicationsService = yield* Applications;
   const themes = yield* Themes;
   const execution = yield* Execution;
   const { BETTER_AUTH_URL } = yield* Config;
@@ -41,7 +56,7 @@ const makeDrafts = Effect.gen(function* () {
     projectId: string,
     input: unknown,
   ) {
-    yield* applications.requireApplication(projectId, 'design');
+    yield* applicationsService.requireApplication(projectId, 'design');
     const theme = yield* parseInput(projectTheme, input);
     const saved = yield* themes.currentTheme(projectId);
 
@@ -62,7 +77,10 @@ const makeDrafts = Effect.gen(function* () {
       return yield* Effect.fail(new AccessDeniedError(undefined));
     }
 
-    const project = yield* applications.requireApplication(projectId, 'design');
+    const project = yield* applicationsService.requireApplication(
+      projectId,
+      'design',
+    );
     const theme = yield* parseInput(projectTheme, input);
     const saved = yield* themes.currentTheme(projectId);
 
@@ -126,7 +144,7 @@ const makeDrafts = Effect.gen(function* () {
     draftId: string,
   ) {
     const actor = yield* Actor;
-    yield* applications.requireApplication(projectId, 'design');
+    yield* applicationsService.requireApplication(projectId, 'design');
     const [draft] = yield* query(() =>
       db
         .select({
@@ -166,7 +184,7 @@ const makeDrafts = Effect.gen(function* () {
   /** The newest theme proposed to the person in this project, by its ID. */
   const latestTheme = Effect.fnUntraced(function* (projectId: string) {
     const actor = yield* Actor;
-    yield* applications.requireApplication(projectId, 'design');
+    yield* applicationsService.requireApplication(projectId, 'design');
     const [latest] = yield* query(() =>
       db
         .select({ id: drafts.id })
@@ -202,7 +220,120 @@ const makeDrafts = Effect.gen(function* () {
     };
   });
 
-  return { checkTheme, proposeTheme, readTheme, latestTheme, askForTheme };
+  /**
+   * What agents made for the person in any project, the newest first, without
+   * themes that were outdated since. Studio asks for it all the time, so it
+   * says nothing of what is in a draft.
+   */
+  const listWaiting = Effect.fnUntraced(function* () {
+    const actor = yield* Actor;
+    const now = Date.now();
+    const rows = yield* query(() =>
+      db
+        .select({
+          id: drafts.id,
+          change: draftChanges.kind,
+          name: sql<
+            string | null
+          >`json_extract(${draftChanges.document}, '$.name')`,
+          agentId: drafts.agentId,
+          projectId: applications.id,
+          project: applications.name,
+          workspaceId: workspaces.id,
+          workspace: workspaces.name,
+          createdAt: drafts.createdAt,
+          expiresAt: drafts.expiresAt,
+        })
+        .from(drafts)
+        .innerJoin(applications, eq(applications.id, drafts.applicationId))
+        .innerJoin(workspaces, eq(workspaces.id, applications.workspaceId))
+        .innerJoin(
+          draftChanges,
+          and(
+            eq(draftChanges.draftId, drafts.id),
+            // Both kinds first, so the index skips an app's pages and items.
+            inArray(draftChanges.kind, ['app', 'theme']),
+            or(
+              eq(draftChanges.kind, 'app'),
+              sql`EXISTS (SELECT 1 FROM ${projectThemes} WHERE ${projectThemes.applicationId} = ${drafts.applicationId} AND ${projectThemes.revision} = ${draftChanges.revision})`,
+            ),
+          ),
+        )
+        .where(
+          and(
+            eq(drafts.ownerId, actor.id),
+            gt(drafts.expiresAt, new Date(now)),
+            hasProjectPermission(actor.id, sql`${applications.id}`, 'design'),
+          ),
+        )
+        .orderBy(desc(drafts.createdAt), desc(sql`${drafts}.rowid`)),
+    );
+
+    return rows.map(({ agentId, createdAt, expiresAt, change, ...row }) => {
+      const updatedAt = draftChangedAt(expiresAt).getTime();
+
+      return {
+        ...row,
+        change: change === 'theme' ? ('theme' as const) : ('app' as const),
+        agent: findApprovedAgent(agentId)?.name ?? agentId,
+        createdAt: createdAt.getTime(),
+        updatedAt,
+        // A theme is proposed in one go, and an app is built bit by bit.
+        working: change === 'app' && now - updatedAt < workingFor,
+      };
+    });
+  });
+
+  /** Deletes a proposed theme that the person does not want. */
+  const discardTheme = Effect.fnUntraced(function* (
+    projectId: string,
+    draftId: string,
+  ) {
+    const actor = yield* Actor;
+
+    if (execution.agent) {
+      return yield* Effect.fail(new AccessDeniedError(undefined));
+    }
+
+    const project = yield* applicationsService.requireApplication(
+      projectId,
+      'design',
+    );
+    const theme = and(
+      eq(drafts.id, draftId),
+      openDrafts(actor.id, projectId),
+      sql`EXISTS (SELECT 1 FROM ${draftChanges} WHERE ${draftChanges.draftId} = ${drafts.id} AND ${draftChanges.kind} = 'theme')`,
+    );
+    const [draft] = yield* query(() =>
+      db.select({ id: drafts.id }).from(drafts).where(theme),
+    );
+
+    if (!draft) {
+      return yield* Effect.fail(new ThemeProposalError({ reason: 'missing' }));
+    }
+
+    yield* commit(hasProjectPermission(actor.id, projectId, 'design'), [
+      db.delete(drafts).where(theme),
+      db.insert(auditEvents).values({
+        id: crypto.randomUUID(),
+        actorId: actor.id,
+        workspaceId: project.workspaceId,
+        applicationId: projectId,
+        operation: 'project_theme.proposal_discarded',
+        executionId: execution.id,
+      }),
+    ]);
+  });
+
+  return {
+    checkTheme,
+    proposeTheme,
+    readTheme,
+    latestTheme,
+    askForTheme,
+    listWaiting,
+    discardTheme,
+  };
 });
 
 export class Drafts extends Context.Service<Drafts>()(

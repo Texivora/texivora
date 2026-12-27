@@ -40,4 +40,10 @@ export const drafts = {
     .run(({ projectId, id }) =>
       Drafts.use((service) => service.readTheme(projectId, id)),
     ),
+  discardTheme: define
+    .member('theme_draft.discard')
+    .input(readInput)
+    .run(({ projectId, id }) =>
+      Drafts.use((service) => service.discardTheme(projectId, id)),
+    ),
 };

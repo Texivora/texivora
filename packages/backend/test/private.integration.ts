@@ -198,6 +198,7 @@ const memberCalls = {
     askForTheme: () => operations.drafts.askForTheme({ projectId: id }),
     latestTheme: () => operations.drafts.latestTheme({ projectId: id }),
     readTheme: () => operations.drafts.readTheme({ projectId: id, id }),
+    discardTheme: () => operations.drafts.discardTheme({ projectId: id, id }),
   },
   applicationAccess: {
     list: () => operations.applicationAccess.list({ applicationId: id }),

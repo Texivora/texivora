@@ -1,4 +1,5 @@
 import { Effect } from 'effect';
+import { Drafts } from '../../services/drafts';
 import {
   Jobs,
   sampleJobControlInput,
@@ -18,10 +19,17 @@ export const jobs = {
   list: define
     .member('notifications.list')
     .run(() =>
-      Jobs.use((service) => service.list()).pipe(
-        Effect.map((samples) =>
-          samples.map((job) => ({ ...job, kind: 'sample' as const })),
-        ),
+      Effect.all(
+        [
+          Jobs.use((service) => service.list()),
+          Drafts.use((service) => service.listWaiting()),
+        ],
+        { concurrency: 'unbounded' },
+      ).pipe(
+        Effect.map(([samples, drafts]) => [
+          ...samples.map((job) => ({ ...job, kind: 'sample' as const })),
+          ...drafts.map((draft) => ({ ...draft, kind: 'draft' as const })),
+        ]),
       ),
     ),
 };

@@ -22,6 +22,11 @@ export function draftExpiry(now: Date) {
   return new Date(now.getTime() + lifetime);
 }
 
+/** When a draft that stops waiting then was last changed. */
+export function draftChangedAt(expiresAt: Date) {
+  return new Date(expiresAt.getTime() - lifetime);
+}
+
 /** The drafts a person can open in a project. Nobody else sees them. */
 export function openDrafts(ownerId: string, projectId: string): SQL {
   return sql`${and(

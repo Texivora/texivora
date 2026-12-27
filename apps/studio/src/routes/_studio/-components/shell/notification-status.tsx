@@ -13,7 +13,10 @@ import {
   Clock3,
   LoaderCircle,
 } from 'lucide-react';
-import type { Notification } from '../../-utils/notifications';
+import type {
+  DraftNotification,
+  Notification,
+} from '../../-utils/notifications';
 
 export const notificationStates = {
   completed: {
@@ -54,7 +57,9 @@ export const notificationStates = {
 };
 export type NotificationState = keyof typeof notificationStates;
 
-export function notificationState(item: Notification): NotificationState {
+export function notificationState(
+  item: Exclude<Notification, DraftNotification>,
+): NotificationState {
   if (item.kind === 'plugin' || item.status === 'completed') {
     return item.status;
   }

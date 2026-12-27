@@ -105,6 +105,59 @@ export function readProposal(
   return { imported, matches };
 }
 
+type Change<Kind, Value> = {
+  kind: Kind;
+  /** The token’s ID, in the theme it changes or else in the proposed one. */
+  id: string;
+  name: string;
+  /** Undefined for a new token. */
+  before: Value | undefined;
+  after: Value;
+};
+export type ThemeChange =
+  | Change<'colorScheme', ProjectTheme['colorScheme']>
+  | {
+      [Kind in (typeof kinds)[number]]: Change<
+        Kind,
+        ProjectTheme[Kind][number]
+      >;
+    }[(typeof kinds)[number]];
+
+/** What a proposal changes about the theme it started from, one by one. */
+export function themeChanges({ proposed, saved }: ThemeProposal) {
+  const tokens = kinds.flatMap((kind) =>
+    (proposed[kind] as Token[]).flatMap((token) => {
+      const before = counterpart<Token>(saved[kind], token);
+      // Its ID, name and role stay as they are.
+      const after = before
+        ? { ...token, id: before.id, name: before.name, role: before.role }
+        : token;
+      const same =
+        before &&
+        Object.entries(after).every(
+          ([field, value]) => before[field as keyof Token] === value,
+        );
+
+      return same
+        ? []
+        : [{ kind, id: after.id, name: after.name, before, after }];
+    }),
+  ) as ThemeChange[];
+
+  return proposed.colorScheme === saved.colorScheme
+    ? tokens
+    : [
+        ...tokens,
+        {
+          kind: 'colorScheme',
+          id: 'colorScheme',
+          name: 'Published colors',
+          before: saved.colorScheme,
+          after: proposed.colorScheme,
+        } satisfies ThemeChange,
+      ];
+}
+
 function names(tokens: readonly Token[]) {
   return tokens.map((token) => token.name).join(', ');
 }

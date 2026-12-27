@@ -165,6 +165,9 @@ export const getLatestThemeProposal = createServerFn({ method: 'GET' })
 export const readThemeProposal = createServerFn({ method: 'GET' })
   .validator(getDraftInput('readTheme'))
   .handler(({ data }) => getOperations().drafts.readTheme(data));
+export const discardThemeProposal = createServerFn({ method: 'POST' })
+  .validator(getDraftInput('discardTheme'))
+  .handler(({ data }) => getOperations().drafts.discardTheme(data));
 export const listAppDrafts = createServerFn({ method: 'GET' })
   .validator(getAppDraftInput('list'))
   .handler(({ data }) => getOperations().appDrafts.list(data));
