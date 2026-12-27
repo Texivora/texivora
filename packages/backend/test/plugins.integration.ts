@@ -934,6 +934,7 @@ it('lets packs from before plugins could be edited be edited like new ones', asy
   const { ownerId, owner, project } = await fixture();
   const open = await addPack(ownerId, project.id);
   const brought = await addPack(ownerId, project.id, 'Brand');
+  const late = await addPack(ownerId, project.id, 'Late');
 
   const store = (
     pluginId: string,
@@ -953,10 +954,15 @@ it('lets packs from before plugins could be edited be edited like new ones', asy
     );
   };
 
+  // Their author had a column of its own, which is gone by now.
+  await db.run(sql`ALTER TABLE workspace_plugins ADD author text`);
   // The first ones only named their author in the description made for them.
   await store(open.pluginId, 'iconify:before', null, '1,200 icons by Someone.');
   await store(brought.pluginId, null, 'Us', 'For buttons');
   await migrate('0050_plugin_editing.sql');
+  // One that the Studio before it added while it was still live.
+  await store(late.pluginId, null, 'Late', '1,200 icons by Late.');
+  await migrate('0051_unused_plugin_records.sql');
 
   const plugins = await owner.listPlugins(project.id);
 
@@ -981,4 +987,10 @@ it('lets packs from before plugins could be edited be edited like new ones', asy
     author: { name: 'Us' },
     editable: ['name', 'description', 'author', 'license'],
   });
+  expect(find(late.pluginId)).toMatchObject({
+    description: '1,200 icons by Late.',
+    author: { name: 'Late' },
+    editable: ['name', 'description', 'author', 'license'],
+  });
+  expect(find(late.pluginId).about.description).toBeUndefined();
 });
