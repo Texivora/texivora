@@ -2,10 +2,11 @@ import { queryOptions } from '@tanstack/react-query';
 import { releaseSiteLabel } from '@texivora/kernel';
 import { listReleases, readRelease } from '../../../../server/functions';
 
+/** An app's releases, with how its site is published. */
+export type SiteReleases = Awaited<ReturnType<typeof listReleases>>;
+
 /** One release as the release lists show it. */
-export type ReleaseSummary = Awaited<
-  ReturnType<typeof listReleases>
->['releases'][number];
+export type ReleaseSummary = SiteReleases['releases'][number];
 
 /** As many releases as the server lists at once, as the releases list shows. */
 export const allReleases = 500;

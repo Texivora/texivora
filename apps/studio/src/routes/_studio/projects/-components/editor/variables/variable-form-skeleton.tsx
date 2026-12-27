@@ -6,11 +6,7 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@texivora/ui/components/dialog';
-import {
-  Field,
-  FieldDescription,
-  FieldLabel,
-} from '@texivora/ui/components/field';
+import { Field, FieldLabel } from '@texivora/ui/components/field';
 import { Skeleton } from '@texivora/ui/components/skeleton';
 import { Trash2 } from 'lucide-react';
 
@@ -35,9 +31,9 @@ export function VariableFormSkeleton() {
         <Field className='gap-1'>
           <FieldLabel>Name</FieldLabel>
           <Skeleton className='h-9' />
-          <FieldDescription className='flex h-5 items-center'>
+          <div className='flex h-5 items-center'>
             <Skeleton className='h-3.5 w-52' />
-          </FieldDescription>
+          </div>
         </Field>
         <Field className='gap-1'>
           <FieldLabel>Offered on</FieldLabel>

@@ -2,20 +2,13 @@ import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { Button } from '@texivora/ui/components/button';
 import { useProjectPermission } from '../../-hooks/project-access';
-import { usePublishSite } from '../../-hooks/publish-site';
 import { domainsQueryOptions, isServed } from '../../-utils/domains';
 import { pagesQueryOptions } from '../../-utils/pages';
-import {
-  hasUnpublishedChanges,
-  releasesQueryOptions,
-  siteUrl,
-} from '../../-utils/releases';
+import { releasesQueryOptions } from '../../-utils/releases';
 import { themeQueryOptions } from '../../-utils/theme';
-import { PublishChanges } from './publish-changes';
-import { PublishForm } from './publish-form';
-import { PublishPanelSkeleton } from './publish-panel-skeleton';
-import { SiteAddress } from './site-address';
 import { SiteLinks } from './site-links';
+import { SitePublishing } from './site-publishing';
+import { SitePublishingSkeleton } from './site-publishing-skeleton';
 
 const projectRoute = getRouteApi('/_studio/projects/$projectId');
 
@@ -29,7 +22,6 @@ export function PublishPanel({
 }) {
   const { projectId } = projectRoute.useParams();
   const canManage = useProjectPermission('manage');
-  const publish = usePublishSite(partId);
   const releases = useQuery(releasesQueryOptions(projectId, partId));
   // Fresh revisions, so a page saved a moment ago counts as a change.
   const pages = useQuery({
@@ -43,16 +35,13 @@ export function PublishPanel({
     enabled: canManage,
   });
 
-  if (
+  const loading =
     releases.isPending ||
     pages.isPending ||
     theme.isPending ||
-    domains.isLoading
-  ) {
-    return <PublishPanelSkeleton partId={partId} />;
-  }
+    domains.isLoading;
 
-  if (releases.isError || pages.isError || theme.isError) {
+  if (!loading && (releases.isError || pages.isError || theme.isError)) {
     return (
       <div role='alert' className='space-y-2 text-sm'>
         <p>Unable to load publishing for this project.</p>
@@ -72,17 +61,7 @@ export function PublishPanel({
     );
   }
 
-  const {
-    autoPublish,
-    live,
-    liveReleaseId,
-    siteSlug: address,
-    sitesUrl,
-    total,
-    variablesChanged,
-  } = releases.data;
-
-  if (!sitesUrl) {
+  if (!loading && !releases.data?.sitesUrl) {
     return (
       <p className='text-sm text-muted-foreground'>
         Publishing is not available in this Studio.
@@ -91,42 +70,25 @@ export function PublishPanel({
   }
 
   const connected = domains.data?.domains.filter(isServed) ?? [];
-  const [own] = connected;
-  const changed =
-    !live ||
-    variablesChanged ||
-    hasUnpublishedChanges(
-      { pages: pages.data, themeRevision: theme.data.revision },
-      live,
-    );
 
   return (
     <div className='min-w-0 space-y-4'>
-      {address && (
-        <SiteAddress
-          url={own ? `https://${own.domain}` : siteUrl(sitesUrl, address)}
-          live={!!liveReleaseId}
-        />
-      )}
-      {liveReleaseId ? (
-        <PublishChanges
+      {!loading && releases.data && pages.data && theme.data ? (
+        <SitePublishing
+          projectName={projectName}
           partId={partId}
-          changed={changed}
-          autoPublish={autoPublish}
+          site={releases.data}
+          saved={{ pages: pages.data, themeRevision: theme.data.revision }}
+          domain={connected[0]?.domain}
         />
       ) : (
-        <PublishForm
-          projectName={projectName}
-          address={address}
-          sitesUrl={sitesUrl}
-          pending={publish.isPending}
-          onPublish={publish.mutateAsync}
-        />
+        <SitePublishingSkeleton />
       )}
-      {address && (
+      {/* The same links while it loads, so that one in focus stays so. */}
+      {(loading || releases.data?.siteSlug) && (
         <SiteLinks
           partId={partId}
-          releases={total}
+          releases={releases.data?.total}
           domains={domains.data?.available ? connected.length : undefined}
         />
       )}

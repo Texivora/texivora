@@ -1,10 +1,9 @@
 import { Button } from '@texivora/ui/components/button';
 import { Skeleton } from '@texivora/ui/components/skeleton';
 import { AutoPublishField } from './auto-publish-field';
-import { SiteLinks } from './site-links';
 
 /** Publishing a site that is live, which most are, while it loads. */
-export function PublishPanelSkeleton({ partId }: { partId: string }) {
+export function SitePublishingSkeleton() {
   return (
     <div
       role='status'
@@ -22,7 +21,6 @@ export function PublishPanelSkeleton({ partId }: { partId: string }) {
         Publish changes
       </Button>
       <AutoPublishField disabled checked={false} />
-      <SiteLinks partId={partId} releases={undefined} domains={undefined} />
     </div>
   );
 }
