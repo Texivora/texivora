@@ -18,7 +18,7 @@ export function ReleaseHistory({ className, ...props }: ComponentProps<'nav'>) {
   return (
     <nav
       className={cn(
-        'min-h-0 overflow-y-auto border-b p-2 [scrollbar-gutter:stable] @max-xl/pane:max-h-48 @xl/pane:border-r @xl/pane:border-b-0',
+        'min-h-0 overflow-y-auto border-b p-2 [scrollbar-gutter:stable] @max-xl/pane:h-48 @xl/pane:border-r @xl/pane:border-b-0',
         className,
       )}
       {...props}

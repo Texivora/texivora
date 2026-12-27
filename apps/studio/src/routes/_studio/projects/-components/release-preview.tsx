@@ -51,9 +51,8 @@ export function ReleasePreview({
         </h2>
         {live && <LiveDot>This release is live</LiveDot>}
         <ReleaseDetailActions>
-          {files.isPending && release.pageCount > 1 && (
-            <Skeleton className='h-8 w-40' />
-          )}
+          {/* Every site has error pages too, so there is always a choice. */}
+          {files.isPending && <Skeleton className='h-8 w-40' />}
           {files.data && (
             <SitePagePicker
               label='Release page'
