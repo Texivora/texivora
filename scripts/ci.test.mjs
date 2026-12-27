@@ -37,6 +37,20 @@ function jobRuns(job, { github, needs, cancelled = false, skipped = false }) {
   });
 }
 
+test('a stacked PR is neither checked nor reported as passed', () => {
+  for (const job of ['checks', 'passed']) {
+    for (const [stacked, runs] of [
+      ['true', false],
+      ['false', true],
+      // Without an answer, a failed choice of checks is reported.
+      ['', true],
+    ]) {
+      const needs = { affected: { outputs: { stacked } } };
+      assert.equal(jobRuns(job, { needs }), runs, `${job}: ${stacked}`);
+    }
+  }
+});
+
 test('release jobs proceed after passing CI with skipped browser tests', () => {
   for (const [job, event, ref] of [
     ['release', 'push', 'main'],

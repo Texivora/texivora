@@ -9,9 +9,10 @@
 //             with a dry run instead of the checks above
 //   deploy    apps to deploy
 // BASE_SHA scopes PR validation; otherwise validated/main is the baseline.
-// Browser tests run once per change: a PR stacked on another branch skips them
-// until it targets main, and a merge to main reuses its PR's browser run when
-// the merged tree is exactly the tested PR head, even after a failed main run.
+//   stacked   whether the PR is on top of another one, which runs nothing until
+//             it targets main
+// Browser tests run once per change: a merge to main reuses its PR's browser run
+// when the merged tree is exactly the tested PR head, even after a failed main run.
 // Deployments independently compare each app with its deployed/<app> tag.
 // `affected.mjs pending <from> <to>` prints the apps a version PR will redeploy.
 import { execFileSync } from 'node:child_process';
@@ -271,7 +272,7 @@ export function withoutConfigs(files, configs) {
   );
 }
 
-/** A PR stacked on another PR runs browser tests once it targets main. */
+/** A PR stacked on another PR runs checks once it targets main. */
 export function isStackedLayer(baseRef) {
   return Boolean(baseRef) && baseRef !== 'main';
 }
@@ -526,8 +527,12 @@ function main() {
     result.specs = [];
   }
 
-  if (isStackedLayer(process.env.PR_BASE_REF)) {
-    console.error('Stacked PR: browser tests run once it targets main.');
+  result.stacked = isStackedLayer(process.env.PR_BASE_REF);
+
+  if (result.stacked) {
+    console.error('Stacked PR: checks run once it targets main.');
+    result.packages = [];
+    result.configs = [];
     result.e2e = [];
     result.specs = [];
   } else if (

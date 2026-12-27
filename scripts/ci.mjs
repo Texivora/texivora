@@ -21,7 +21,7 @@ export const policyCommands = [['test:scripts'], ['format:check']];
 /**
  * What the commit hook runs: the commands CI runs for what the commit
  * affects, chosen by the same rules. Browser tests run here even for a
- * stacked PR, whose CI run skips them until it targets main.
+ * stacked PR, which CI does not check until it targets main.
  */
 export function commitCommands(projects, affected) {
   return [

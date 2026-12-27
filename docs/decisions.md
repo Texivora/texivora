@@ -1,5 +1,13 @@
 # Decision register
 
+## 2026-12-27 — Stacked pull requests no longer run checks in CI
+
+December used about 7,170 GitHub minutes, $43 against the $18 a month that the plan includes. Checks on pull requests were 4,000 of them, reviews and what runs after a merge 1,600 each. 232 pull requests ran their checks 570 times.
+
+- **A stacked pull request starts no run.** Each push to a stack ran the checks of several pull requests. The commit hook runs the same commands first, a stack is merged in one go, and `main` runs everything again before it deploys. The catch is that a fault which only shows in CI is found later.
+- **One run can check a whole stack,** started by hand on its top branch.
+- **All checks run on Blacksmith,** which has 3,000 free minutes a month and had about 730 used. They need no deploy credentials. Deploys, releases and reviews stay on GitHub.
+
 ## 2026-12-26 — A pack's new icons reach every project at once
 
 The owner of a workspace can add, replace and remove icons of a pack they brought.
