@@ -20,6 +20,7 @@ import {
 import type { QueryCollection } from '@texivora/queries';
 import { z } from 'zod';
 import type { OperationCalls } from '../private/operations/calls';
+import { variableColumns } from '../services/draft-data';
 import { agentGuide, buildingGuide } from './guide';
 import { elementsWithin, outlineDocument, variableSource } from './outline';
 import type { AgentPermission } from './permissions';
@@ -90,6 +91,10 @@ const componentInput = projectInput.extend({
 });
 const collectionInput = projectInput.extend({
   collectionId: z.uuid().describe('The collection’s ID, from read_project.'),
+  draftId: z
+    .uuid()
+    .optional()
+    .describe('For a collection of a draft: the draft’s ID.'),
   environment: itemEnvironment
     .default('live')
     .describe(
@@ -206,13 +211,14 @@ function variableText(
   };
 }
 
-/** A variable in full, with where its query's parameters get their values. */
+/** A variable in full, with its columns and what fills in its query. */
 function fullVariable(item: Variable, collections: readonly QueryCollection[]) {
   const inputs = item.source.type === 'query' ? item.source.inputs : {};
 
   return {
     ...variableText(item, collections),
     inputs: Object.keys(inputs).length > 0 ? inputs : undefined,
+    columns: variableColumns(item, collections),
   };
 }
 
@@ -259,6 +265,9 @@ type PagePlace = {
   draftId: string | undefined;
 };
 
+/** What a saved page finds in a draft. */
+const noContents = { components: [], collections: [], variables: [] };
+
 async function readPage(
   { appDrafts, pages }: OperationCalls,
   { projectId, pageId, appId = '', draftId }: PagePlace,
@@ -269,8 +278,7 @@ async function readPage(
 
   const page = await pages.get({ projectId, partId: appId, pageId });
 
-  // Only a draft has components of its own.
-  return { ...page, components: [] };
+  return { ...page, drafted: noContents };
 }
 
 function photographPage(
@@ -340,6 +348,61 @@ function shownValue(
   return value.length > shownValueText
     ? `${value.slice(0, shownValueText)}… (${value.length} characters)`
     : value;
+}
+
+/** A collection that only a draft has, which gives all of its items at once. */
+function draftedCollection(
+  {
+    id,
+    name,
+    slug,
+    revision,
+    fields,
+    items,
+  }: Awaited<ReturnType<OperationCalls['appDrafts']['readCollection']>>,
+  {
+    search = '',
+    page,
+    itemId,
+  }: Pick<z.infer<typeof collectionInput>, 'search' | 'page' | 'itemId'>,
+) {
+  if (itemId) {
+    const item = items.find((one) => one.id === itemId);
+
+    return item
+      ? answer({
+          id: item.id,
+          address: item.slug,
+          revision: item.revision,
+          values: namedValues(fields, item.values),
+        })
+      : refuse('This collection has no item with this ID.');
+  }
+
+  const found = items.filter(({ slug: address, values }) =>
+    `${address} ${JSON.stringify(values)}`
+      .toLowerCase()
+      .includes(search.toLowerCase()),
+  );
+
+  return answer({
+    id,
+    name,
+    address: slug,
+    revision,
+    fields,
+    total: found.length,
+    page,
+    items: found
+      .slice((page - 1) * listedItems, page * listedItems)
+      .map((item) => ({
+        id: item.id,
+        address: item.slug,
+        values: namedValues(fields, item.values, (value, field) =>
+          shownValue(value, field, {}),
+        ),
+      })),
+  });
 }
 
 /** Tools that describe a project, so an agent reads only what it needs. */
@@ -463,12 +526,17 @@ export function registerReadTools(
           : unknownElement;
       }
 
-      const [{ collections }, { components }, { variables }] =
-        await Promise.all([
-          readCollections(operations, project),
-          operations.components.get({ projectId }),
-          operations.variables.get({ projectId }),
-        ]);
+      const { drafted } = page;
+      const [saved, { components }, { variables }] = await Promise.all([
+        readCollections(operations, project),
+        operations.components.get({ projectId }),
+        operations.variables.get({ projectId }),
+      ]);
+      const collections = [...saved.collections, ...drafted.collections];
+      const joined = {
+        ...variables,
+        variables: [...variables.variables, ...drafted.variables],
+      };
       const itemsOf = collections.find((item) => item.id === document.itemsOf);
 
       return answer(
@@ -481,13 +549,13 @@ export function registerReadTools(
           role: document.role,
           itemsOf: itemsOf && { id: itemsOf.id, name: itemsOf.name },
           adapt: document.adapt ?? true,
-          variables: pageVariables(variables, { id, partId: page.partId }).map(
+          variables: pageVariables(joined, { id, partId: page.partId }).map(
             (item) => fullVariable(item, collections),
           ),
         },
         outlineDocument(document, {
-          components: [...components.components, ...page.components],
-          variables: variables.variables,
+          components: [...components.components, ...drafted.components],
+          variables: joined.variables,
           collections,
         }),
       );
@@ -549,8 +617,8 @@ export function registerReadTools(
       const [saved, drafted] = await Promise.all([
         operations.components.get({ projectId }),
         draftId
-          ? operations.appDrafts.readComponents({ projectId, draftId })
-          : [],
+          ? operations.appDrafts.readContents({ projectId, draftId })
+          : noContents,
       ]);
       const components = [
         // The project's components share one revision.
@@ -558,7 +626,7 @@ export function registerReadTools(
           ...item,
           revision: saved.revision,
         })),
-        ...drafted,
+        ...drafted.components,
       ];
       const component = components.find(({ id }) => id === componentId);
 
@@ -587,8 +655,8 @@ export function registerReadTools(
         { id, name, revision, apps: scope.apps, props },
         outlineDocument(design, {
           components,
-          variables: variables.variables,
-          collections,
+          variables: [...variables.variables, ...drafted.variables],
+          collections: [...collections, ...drafted.collections],
           props,
         }),
       );
@@ -604,11 +672,25 @@ export function registerReadTools(
       inputSchema: collectionInput,
       annotations: readOnly,
     },
-    async ({ projectId, collectionId, environment, search, page, itemId }) => {
+    async ({ draftId, ...input }) => {
+      const { projectId, collectionId, environment, search, page, itemId } =
+        input;
+
       const project = await findProject(operations, projectId);
 
       if (!project) {
         return unknownProject;
+      }
+
+      if (draftId) {
+        return draftedCollection(
+          await operations.appDrafts.readCollection({
+            projectId,
+            draftId,
+            collectionId,
+          }),
+          input,
+        );
       }
 
       const { backend, collections } = await readCollections(

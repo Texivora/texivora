@@ -12,6 +12,8 @@ import { Components } from '../src/services/components';
 import { Database } from '../src/services/database';
 import { DomainUpkeep } from '../src/services/domain-upkeep';
 import { Domains } from '../src/services/domains';
+import { DraftData } from '../src/services/draft-data';
+import { DraftStore } from '../src/services/draft-store';
 import { DrawnSites } from '../src/services/drawn-sites';
 import { Execution } from '../src/services/execution';
 import { Hostnames } from '../src/services/hostnames';
@@ -110,6 +112,8 @@ function servicesFor(
     Layer.provideMerge(PublishedQueries.layer),
     Layer.provideMerge(Queries.layer),
     Layer.provideMerge(Components.layer),
+    Layer.provideMerge(DraftData.layer),
+    Layer.provideMerge(DraftStore.layer),
     Layer.provideMerge(Variables.layer),
     Layer.provideMerge(Collections.layer),
     Layer.provideMerge(Themes.layer),
@@ -203,8 +207,9 @@ export function createPages(
   return promised(Pages.use(Effect.succeed), db, { id: actorId }, executionId);
 }
 
-/** Drafts of apps, for a person or for an agent that works for them. */
-export function createAppDrafts(
+/** A service, for a person or for an agent that works for them. */
+function forAgent<Service extends object>(
+  tag: Parameters<typeof promised<Service>>[0],
   db: DatabaseClient,
   actorId: string,
   agentId?: string,
@@ -212,7 +217,7 @@ export function createAppDrafts(
   const actor = { id: actorId, email: '', name: '' };
 
   return promised(
-    AppDrafts.use(Effect.succeed),
+    tag,
     db,
     actor,
     crypto.randomUUID(),
@@ -221,6 +226,34 @@ export function createAppDrafts(
     undefined,
     agentId ? { id: agentId, user: actor, permissions: [] } : undefined,
   );
+}
+
+export function createAppDrafts(
+  db: DatabaseClient,
+  actorId: string,
+  agentId?: string,
+) {
+  return forAgent(AppDrafts.use(Effect.succeed), db, actorId, agentId);
+}
+
+export function createDraftData(
+  db: DatabaseClient,
+  actorId: string,
+  agentId?: string,
+) {
+  return forAgent(DraftData.use(Effect.succeed), db, actorId, agentId);
+}
+
+export function createDraftStore(
+  db: DatabaseClient,
+  actorId: string,
+  agentId?: string,
+) {
+  return forAgent(DraftStore.use(Effect.succeed), db, actorId, agentId);
+}
+
+export function createPublishedQueries(db: DatabaseClient) {
+  return forAgent(PublishedQueries.use(Effect.succeed), db, '');
 }
 
 export function createSites(

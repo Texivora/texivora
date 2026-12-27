@@ -1,11 +1,21 @@
 import type { Database } from '@texivora/database';
 import { draftChanges, drafts } from '@texivora/database/schema';
+import type { Component, Variable } from '@texivora/kernel';
+import type { QueryCollection } from '@texivora/queries';
 import { and, desc, eq, gt, lte, notInArray, type SQL, sql } from 'drizzle-orm';
 
 /** How long a draft waits for the person it is for. */
 const lifetime = 7 * 24 * 60 * 60 * 1000;
 /** How many drafts of a kind one person keeps in a project. */
 const maximumDrafts = 20;
+
+/** What only a draft has, for the pages of its app to use. */
+export type Drafted = {
+  draftId: string;
+  components: readonly Component[];
+  collections: readonly QueryCollection[];
+  variables: readonly Variable[];
+};
 
 /** When a draft that changes now stops waiting. */
 export function draftExpiry(now: Date) {

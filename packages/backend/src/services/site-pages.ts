@@ -156,6 +156,8 @@ export type LibraryImage = { id: string; contentType: string };
 /** The variables and fields a site's pages show data with. */
 export type SiteVariables = {
   backendId: string | null;
+  /** Adds the items of a draft, to show the app that is in it. */
+  draftId?: string | undefined;
   variables: Variable[];
   collections: QueryCollection[];
 };
@@ -480,7 +482,7 @@ const makeSitePages = Effect.gen(function* () {
    */
   const readItems = Effect.fnUntraced(function* (
     projectId: string,
-    { backendId, variables, collections }: SiteVariables,
+    { backendId, draftId, variables, collections }: SiteVariables,
     pages: readonly { document: PageDocument }[],
     { item, search }: Visit,
   ) {
@@ -490,6 +492,8 @@ const makeSitePages = Effect.gen(function* () {
       return items;
     }
 
+    const from = { projectId, backendId, draftId };
+
     for (const collectionId of pagedCollections(pages)) {
       const collection = collections.find(({ id }) => id === collectionId);
 
@@ -497,11 +501,7 @@ const makeSitePages = Effect.gen(function* () {
         continue;
       }
 
-      const published = yield* queries.publishedAddresses(
-        projectId,
-        backendId,
-        collection,
-      );
+      const published = yield* queries.publishedAddresses(from, collection);
 
       if (published.length > maximumItemPages) {
         return yield* Effect.fail(
@@ -554,8 +554,7 @@ const makeSitePages = Effect.gen(function* () {
         );
         const result = query
           ? yield* queries.publishedRowsForItems(
-              projectId,
-              backendId,
+              from,
               query,
               collections,
               inputValues(
@@ -604,7 +603,7 @@ const makeSitePages = Effect.gen(function* () {
    */
   const visitedImages = Effect.fnUntraced(function* (
     projectId: string,
-    { backendId, variables, collections }: SiteVariables,
+    { backendId, draftId, variables, collections }: SiteVariables,
   ) {
     if (!backendId) {
       return [];
@@ -625,8 +624,7 @@ const makeSitePages = Effect.gen(function* () {
     );
 
     return yield* queries.publishedImages(
-      projectId,
-      backendId,
+      { projectId, backendId, draftId },
       collections.flatMap(({ id, fields }) =>
         read.has(id)
           ? fields.flatMap((field) => (field.type === 'image' ? field.id : []))
@@ -648,7 +646,7 @@ const makeSitePages = Effect.gen(function* () {
     visit?: Visit,
   ) {
     const search = visit?.search ?? noParameters;
-    const { backendId, variables, collections } = siteVariables;
+    const { backendId, draftId, variables, collections } = siteVariables;
     const data = new Map<string, PageData>();
 
     for (const variable of variables) {
@@ -686,8 +684,7 @@ const makeSitePages = Effect.gen(function* () {
       const { query, problem } = readStoredQuery(known.query, collections);
       const result = query
         ? yield* queries.publishedRows(
-            projectId,
-            backendId,
+            { projectId, backendId, draftId },
             query,
             collections,
             inputValues(queryInputs(known.inputs, query, collections), search),

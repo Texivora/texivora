@@ -1548,6 +1548,72 @@ it('builds an app in a draft, which the project only gets once it is accepted', 
   );
 });
 
+it('gives an app in a draft content of its own', async () => {
+  const person = await signUp();
+  const { id: projectId } = await project(person.id, 'Mine');
+  const tokens = await connect(person.cookie);
+  const { value: started } = await useTool(tokens, 'create_app', {
+    projectId,
+    name: 'Blog',
+  });
+  const draft = { projectId, draftId: started.draftId };
+  const use = async (tool: string, input: object) =>
+    (await useTool(tokens, tool, { ...draft, ...input })).value;
+  const { collectionId } = await use('create_collection', {
+    name: 'Posts',
+    fields: [
+      { name: 'Title', type: 'text', required: true },
+      { name: 'Body', type: 'long-text' },
+    ],
+  });
+  const { items } = await use('create_items', {
+    collectionId,
+    items: [{ values: { Title: 'Hello', Body: 'First words' } }],
+  });
+  expect(items).toMatchObject([{ address: 'hello' }]);
+  const { itemId } = items[0];
+  await use('edit_item', { itemId, values: { Body: 'Better words' } });
+  expect(await use('read_collection', { collectionId, itemId })).toMatchObject({
+    values: { Title: 'Hello', Body: 'Better words' },
+  });
+
+  const { variableId, columns } = await use('create_variable', {
+    name: 'Post',
+    source: {
+      type: 'query',
+      sql: 'SELECT title, body FROM posts WHERE slug = :slug LIMIT 1',
+      inputs: { slug: { type: 'path', name: 'slug', sample: 'hello' } },
+    },
+  });
+  const { pageId } = await use('create_page', {
+    name: 'Post',
+    itemsOf: collectionId,
+    edits: [
+      {
+        do: 'add',
+        elements: [
+          {
+            id: 'body',
+            parentId: 'root',
+            type: 'text',
+            text: 'Body',
+            links: { text: [{ variable: variableId, column: columns[1].key }] },
+          },
+        ],
+      },
+    ],
+  });
+  const read = await useTool(tokens, 'read_page', { ...draft, pageId });
+  expect(read.value).toMatchObject({
+    itemsOf: { id: collectionId, name: 'Posts' },
+    variables: [{ id: variableId, columns }],
+  });
+  expect(read.text).toContain('{Post.Body}');
+  nextBrowser();
+  const shown = await useTool(tokens, 'take_screenshot', { ...draft, pageId });
+  expect(shown.value).toMatchObject({ item: 'hello' });
+});
+
 it('proposes nothing without the permission for it', async () => {
   const person = await signUp();
   const { id: projectId } = await project(person.id, 'Mine');

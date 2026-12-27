@@ -4,6 +4,7 @@ import type { ImportedTheme } from '@texivora/theme-import';
 import { z } from 'zod';
 import type { OperationCalls } from '../private/operations/calls';
 import { registerBuildTools } from './build-tools';
+import { registerDataTools } from './data-tools';
 import { agentInstructions } from './guide';
 import type { AgentPermission } from './permissions';
 import { designedProjects, registerReadTools } from './read-tools';
@@ -136,6 +137,7 @@ function createAgentServer(
 
   if (permissions.includes('drafts:write')) {
     registerBuildTools(server, operations);
+    registerDataTools(server, operations);
 
     server.registerTool(
       'read_website',

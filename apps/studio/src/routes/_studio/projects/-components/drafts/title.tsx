@@ -4,7 +4,10 @@ import { appDraftQueryOptions } from '../../-utils/app-drafts';
 
 const draftRoute = getRouteApi('/_studio/projects/$projectId/drafts/$draftId');
 
-/** What the app is called, and which agent built it. */
+/**
+ * What the app is called, which agent built it, and the collections it comes
+ * with, which its pages might not show.
+ */
 export function DraftTitle() {
   const { projectId, draftId } = draftRoute.useParams();
   const { data } = useQuery(appDraftQueryOptions(projectId, draftId));
@@ -14,6 +17,8 @@ export function DraftTitle() {
       {data.name}{' '}
       <span className='font-normal text-muted-foreground'>
         Draft by {data.agent}
+        {data.collections.length > 0 &&
+          `, with new collections: ${data.collections.join(', ')}`}
       </span>
     </>
   ) : (

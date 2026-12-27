@@ -10,13 +10,10 @@ import {
 } from '@texivora/kernel';
 import { z } from 'zod';
 import type { OperationCalls } from '../private/operations/calls';
-import { answer, projectInput, readOnly } from './tool';
+import { answer, draftInput, projectInput, readOnly, writes } from './tool';
 
 const appInput = projectInput.extend({
   name: partName.describe('What to call the app, such as “Website”.'),
-});
-const draftInput = projectInput.extend({
-  draftId: z.uuid().describe('The draft’s ID, from create_app.'),
 });
 const pageInput = draftInput.extend({
   pageId: z
@@ -36,6 +33,13 @@ const pageDetails = z.strictObject({
   description: pageDescription
     .optional()
     .describe('A sentence for search results.'),
+  itemsOf: z
+    .uuid()
+    .or(z.literal(''))
+    .optional()
+    .describe(
+      'The ID of a collection, to make the page once for each of its items, at an address such as /posts/hello-world. Empty makes it one page again.',
+    ),
   edits: pageEdits
     .optional()
     .describe(
@@ -84,13 +88,6 @@ const iconInput = projectInput.extend({
     .describe('A word for what the icon shows, such as mail or arrow.'),
 });
 
-/** Writes only what the person has to accept first. */
-const writes = {
-  readOnlyHint: false,
-  destructiveHint: false,
-  idempotentHint: false,
-  openWorldHint: false,
-};
 /** How many icons of a pack one search finds. */
 const foundIcons = 30;
 

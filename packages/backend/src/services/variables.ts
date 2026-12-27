@@ -1,3 +1,4 @@
+import type { Database as Db } from '@texivora/database';
 import {
   auditEvents,
   projectPages,
@@ -32,6 +33,7 @@ import { Actor } from './actor';
 import { Applications } from './applications';
 import { Collections } from './collections';
 import { Database } from './database';
+import type { Drafted } from './draft-records';
 import { Execution } from './execution';
 import { parseInput } from './input';
 import { hasProjectPermission } from './ownership';
@@ -46,6 +48,40 @@ function queryKey(item: Variable | undefined) {
     : null;
 }
 
+/** The statements that save a revision of a project's variables. */
+export function writeVariables(
+  db: Db,
+  {
+    projectId,
+    revision,
+    variables,
+    actorId,
+    updatedAt,
+  }: {
+    projectId: string;
+    revision: number;
+    variables: VariablesDocument;
+    actorId: string;
+    updatedAt: Date;
+  },
+) {
+  return [
+    db
+      .insert(projectVariables)
+      .values({ applicationId: projectId, revision, updatedAt })
+      .onConflictDoUpdate({
+        target: projectVariables.applicationId,
+        set: { revision, updatedAt },
+      }),
+    db.insert(variableRevisions).values({
+      applicationId: projectId,
+      revision,
+      document: JSON.stringify(variables),
+      actorId,
+    }),
+  ] as const;
+}
+
 const makeVariables = Effect.gen(function* () {
   const database = yield* Database;
   const applicationsService = yield* Applications;
@@ -55,7 +91,7 @@ const makeVariables = Effect.gen(function* () {
 
   // The current revision, without checking who asks. A project that never
   // saved variables has none, at revision 0.
-  const currentVariables = Effect.fnUntraced(function* (projectId: string) {
+  const savedVariables = Effect.fnUntraced(function* (projectId: string) {
     const [record] = yield* database.query(() =>
       db
         .select({
@@ -94,6 +130,25 @@ const makeVariables = Effect.gen(function* () {
     };
   });
 
+  /** The current revision, with the variables that only a draft has. */
+  const currentVariables = Effect.fnUntraced(function* (
+    projectId: string,
+    drafted?: Drafted,
+  ) {
+    const saved = yield* savedVariables(projectId);
+
+    return {
+      ...saved,
+      variables: {
+        ...saved.variables,
+        variables: [
+          ...saved.variables.variables,
+          ...(drafted?.variables ?? []),
+        ],
+      },
+    };
+  });
+
   /** The project's variables, for anyone who can read the project. */
   const getVariables = Effect.fnUntraced(function* (projectId: string) {
     yield* applicationsService.requireApplication(projectId, 'read');
@@ -129,8 +184,12 @@ const makeVariables = Effect.gen(function* () {
     };
   });
 
-  // The collections the project's Backend holds, which queries read.
-  const backendCollections = Effect.fnUntraced(function* (projectId: string) {
+  // The collections the project's Backend holds, which queries read, and
+  // those only a draft has.
+  const backendCollections = Effect.fnUntraced(function* (
+    projectId: string,
+    drafted?: Drafted,
+  ) {
     const [backend] = yield* database.query(() =>
       db
         .select({ id: projectParts.id })
@@ -153,7 +212,7 @@ const makeVariables = Effect.gen(function* () {
       backend.id,
     );
 
-    const schema = collections.map(
+    const schema = [...collections, ...(drafted?.collections ?? [])].map(
       (collection): QueryCollection => ({
         id: collection.id,
         name: collection.name,
@@ -224,18 +283,12 @@ const makeVariables = Effect.gen(function* () {
       .commit(
         sql`${hasProjectPermission(actor.id, projectId, 'design')} AND coalesce((SELECT revision FROM project_variables WHERE application_id = ${projectId}), 0) = ${expectedRevision}`,
         [
-          db
-            .insert(projectVariables)
-            .values({ applicationId: projectId, revision, updatedAt })
-            .onConflictDoUpdate({
-              target: projectVariables.applicationId,
-              set: { revision, updatedAt },
-            }),
-          db.insert(variableRevisions).values({
-            applicationId: projectId,
+          ...writeVariables(db, {
+            projectId,
             revision,
-            document: JSON.stringify(variables),
+            variables,
             actorId: actor.id,
+            updatedAt,
           }),
           db.insert(auditEvents).values({
             id: crypto.randomUUID(),
@@ -264,8 +317,9 @@ const makeVariables = Effect.gen(function* () {
     projectId: string,
     document: VariablesDocument,
     page: ScopedPage,
+    drafted?: Drafted,
   ) {
-    const { collections } = yield* backendCollections(projectId);
+    const { collections } = yield* backendCollections(projectId, drafted);
 
     return stateConditionVariables(
       pageVariables(document, page).map((variable) => {

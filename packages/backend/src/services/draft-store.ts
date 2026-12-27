@@ -1,0 +1,474 @@
+import { createHash } from 'node:crypto';
+import { auditEvents, draftChanges, drafts } from '@texivora/database/schema';
+import {
+  AccessDeniedError,
+  AppDraftError,
+  type Component,
+  collectionFields,
+  collectionName,
+  collectionSlug,
+  component,
+  PageEditError,
+  pageAddressSlug,
+  pageDescription,
+  pageDocument,
+  pageName,
+  pageSlug,
+  pageTitle,
+  type Variable,
+  variable,
+} from '@texivora/kernel';
+import type { QueryCollection } from '@texivora/queries';
+import { and, asc, eq, inArray, or, type SQL, sql } from 'drizzle-orm';
+import type { BatchItem } from 'drizzle-orm/batch';
+import { Context, Effect, Layer } from 'effect';
+import { z } from 'zod';
+import { Actor } from './actor';
+import { Applications } from './applications';
+import { Database } from './database';
+import { type Drafted, draftExpiry, openDrafts } from './draft-records';
+import { Execution } from './execution';
+import { parseInput } from './input';
+import { ownsWorkspace } from './ownership';
+
+/** How often a change is made again when another one was saved first. */
+const maximumTries = 3;
+
+const pageChange = z.strictObject({
+  name: pageName,
+  // As it is saved, which for a page made for each item says so.
+  slug: z
+    .string()
+    .refine((slug) => pageSlug.safeParse(pageAddressSlug(slug)).success)
+    .nullable(),
+  title: pageTitle,
+  description: pageDescription,
+  document: pageDocument,
+});
+const collectionChange = z.strictObject({
+  name: collectionName,
+  slug: collectionSlug,
+  fields: collectionFields,
+});
+/** These are offered only in the draft's app, so their scope is not kept. */
+const componentChange = component.omit({ id: true, scope: true });
+const variableChange = variable.omit({ id: true, scope: true });
+
+type Revised = { id: string; revision: number };
+/** What a draft can hold besides the app itself. */
+export type DraftKind =
+  | 'page'
+  | 'component'
+  | 'collection'
+  | 'item'
+  | 'variable';
+export type DraftPage = z.infer<typeof pageChange> & Revised;
+export type DraftComponent = Component & Revised;
+export type DraftCollection = z.infer<typeof collectionChange> &
+  QueryCollection &
+  Revised;
+export type DraftVariable = Variable & Revised;
+/** What only a draft has for its pages to use, with the revision of each. */
+export type DraftContents = Pick<Drafted, 'draftId'> & {
+  components: DraftComponent[];
+  collections: DraftCollection[];
+  variables: DraftVariable[];
+};
+
+/**
+ * What a draft holds, by the revision of each thing in it. A person accepts
+ * the version they looked at.
+ */
+function versionOf(changes: readonly Revised[]) {
+  return createHash('sha256')
+    .update(changes.map(({ id, revision }) => `${id}:${revision}`).join(' '))
+    .digest('hex');
+}
+
+/** One change of a draft. */
+export function changeOf(draftId: string, kind: DraftKind, id: string) {
+  return and(
+    eq(draftChanges.draftId, draftId),
+    eq(draftChanges.kind, kind),
+    eq(draftChanges.resourceId, id),
+  )!;
+}
+
+/** Whether a change of a draft is still the one that was read. */
+export function changeUnchanged(
+  draftId: string,
+  kind: DraftKind,
+  { id, revision }: Revised,
+) {
+  return sql`EXISTS (SELECT 1 FROM ${draftChanges} WHERE ${changeOf(draftId, kind, id)} AND revision = ${revision})`;
+}
+
+/** Whether a draft has room for `count` more of a kind. */
+export function roomInDraft(
+  draftId: string,
+  kind: DraftKind,
+  limit: number,
+  count = 1,
+) {
+  return sql`(SELECT count(*) FROM ${draftChanges} WHERE draft_id = ${draftId} AND kind = ${kind}) <= ${limit - count}`;
+}
+
+/** Why something other parts of a draft use cannot be taken out of it. */
+function stillUsed(kind: DraftKind, names: string) {
+  switch (kind) {
+    case 'page':
+      return `Others link to this page. Change their links first: ${names}.`;
+    case 'component':
+      return `Others have copies of this component. Remove those first: ${names}.`;
+    default:
+      return `Others use this ${kind}. Change them first: ${names}.`;
+  }
+}
+
+/**
+ * Reads and writes the drafts of apps. Everything in one has the ID it will be
+ * saved with, so what is in it can already refer to the rest.
+ */
+const makeDraftStore = Effect.gen(function* () {
+  const { db, query, commit } = yield* Database;
+  const applications = yield* Applications;
+  const execution = yield* Execution;
+
+  /** Who asks, for a project they can add an app to. */
+  const scope = Effect.fnUntraced(function* (projectId: string) {
+    const actor = yield* Actor;
+    const project = yield* applications.requireApplication(projectId, 'manage');
+    const audit = (operation: string) =>
+      db.insert(auditEvents).values({
+        id: crypto.randomUUID(),
+        actorId: actor.id,
+        workspaceId: project.workspaceId,
+        applicationId: projectId,
+        operation,
+        executionId: execution.id,
+        agentId: execution.agent?.id,
+      });
+
+    return {
+      actor,
+      project,
+      audit,
+      authorized: ownsWorkspace(actor.id, project.workspaceId),
+    };
+  });
+
+  /** An agent writes drafts, and only a person decides what becomes of one. */
+  const requireAgent = Effect.suspend(() =>
+    execution.agent
+      ? Effect.succeed(execution.agent)
+      : Effect.fail(new AccessDeniedError(undefined)),
+  );
+  const requirePerson = Effect.suspend(() =>
+    execution.agent
+      ? Effect.fail(new AccessDeniedError(undefined))
+      : Effect.void,
+  );
+
+  /** What a draft holds, without the documents themselves. */
+  const readDraft = Effect.fnUntraced(function* (
+    projectId: string,
+    draftId: string,
+  ) {
+    const actor = yield* Actor;
+    const changes = yield* query(() =>
+      db
+        .select({
+          kind: draftChanges.kind,
+          id: draftChanges.resourceId,
+          revision: draftChanges.revision,
+          name: sql<string>`json_extract(${draftChanges.document}, '$.name')`,
+          agentId: drafts.agentId,
+          expiresAt: drafts.expiresAt,
+        })
+        .from(draftChanges)
+        .innerJoin(drafts, eq(drafts.id, draftChanges.draftId))
+        .where(and(eq(drafts.id, draftId), openDrafts(actor.id, projectId)))
+        .orderBy(asc(sql`${draftChanges}.rowid`)),
+    );
+    const app = changes.find(({ kind }) => kind === 'app');
+
+    if (!app) {
+      return yield* Effect.fail(new AppDraftError({ reason: 'missing' }));
+    }
+
+    function ofKind(wanted: DraftKind) {
+      return changes.filter(({ kind }) => kind === wanted);
+    }
+
+    return {
+      id: draftId,
+      app,
+      pages: ofKind('page'),
+      components: ofKind('component'),
+      collections: ofKind('collection'),
+      items: ofKind('item'),
+      variables: ofKind('variable'),
+      changes,
+      version: versionOf(changes),
+    };
+  });
+
+  /** The draft's documents of some kinds in the order they were made. */
+  function readDocuments(
+    draftId: string,
+    kinds: DraftKind[],
+    resourceId?: string,
+  ) {
+    return query(() =>
+      db
+        .select({
+          kind: draftChanges.kind,
+          id: draftChanges.resourceId,
+          revision: draftChanges.revision,
+          document: draftChanges.document,
+        })
+        .from(draftChanges)
+        .where(
+          and(
+            eq(draftChanges.draftId, draftId),
+            inArray(draftChanges.kind, kinds),
+            resourceId ? eq(draftChanges.resourceId, resourceId) : undefined,
+          ),
+        )
+        .orderBy(asc(sql`rowid`)),
+    );
+  }
+
+  const readPages = Effect.fnUntraced(function* (
+    draftId: string,
+    pageId?: string,
+  ) {
+    const rows = yield* readDocuments(draftId, ['page'], pageId);
+
+    return yield* Effect.forEach(rows, ({ id, revision, document }) =>
+      parseInput(pageChange, JSON.parse(document)).pipe(
+        Effect.map((page): DraftPage => ({ ...page, id, revision })),
+      ),
+    );
+  });
+
+  /** What only this draft has for its pages to use. */
+  const readDrafted = Effect.fnUntraced(function* (
+    draftId: string,
+    partId: string,
+  ) {
+    const rows = yield* readDocuments(draftId, [
+      'component',
+      'collection',
+      'variable',
+    ]);
+    const components: DraftComponent[] = [];
+    const collections: DraftCollection[] = [];
+    const variables: DraftVariable[] = [];
+
+    for (const { kind, id, revision, document } of rows) {
+      const stored = JSON.parse(document);
+
+      if (kind === 'component') {
+        components.push({
+          ...(yield* parseInput(componentChange, stored)),
+          id,
+          revision,
+          scope: { apps: [partId] },
+        });
+      }
+
+      if (kind === 'collection') {
+        collections.push({
+          ...(yield* parseInput(collectionChange, stored)),
+          id,
+          revision,
+        });
+      }
+
+      if (kind === 'variable') {
+        variables.push({
+          ...(yield* parseInput(variableChange, stored)),
+          id,
+          revision,
+          scope: { project: false, apps: [partId], pages: [] },
+        });
+      }
+    }
+
+    return {
+      draftId,
+      components,
+      collections,
+      variables,
+    } satisfies DraftContents;
+  });
+
+  /**
+   * Writes a change to a draft. The guard is what the change depends on, and
+   * fails when another one was saved since it was read.
+   */
+  const writeDraft = Effect.fnUntraced(function* (
+    projectId: string,
+    draftId: string,
+    guard: SQL,
+    statements: readonly BatchItem<'sqlite'>[],
+  ) {
+    const { actor, audit, authorized } = yield* scope(projectId);
+    const expiresAt = draftExpiry(new Date());
+
+    yield* commit(
+      sql`${authorized} AND EXISTS (SELECT 1 FROM ${drafts} WHERE id = ${draftId} AND ${openDrafts(actor.id, projectId)}) AND ${guard}`,
+      [
+        db.update(drafts).set({ expiresAt }).where(eq(drafts.id, draftId)),
+        ...statements,
+        audit('app_draft.changed'),
+      ],
+    );
+  });
+
+  /** Adds something new to a draft, while the draft has room for it. */
+  function insertChange(
+    projectId: string,
+    draftId: string,
+    { kind, id, document }: { kind: DraftKind; id: string; document: object },
+    guard: SQL,
+  ) {
+    return writeDraft(projectId, draftId, guard, [
+      db.insert(draftChanges).values({
+        draftId,
+        kind,
+        resourceId: id,
+        revision: 1,
+        document: JSON.stringify(document),
+      }),
+    ]);
+  }
+
+  /** Replaces something in a draft, if it still is what was read. */
+  const updateChange = Effect.fnUntraced(function* (
+    projectId: string,
+    draftId: string,
+    kind: DraftKind,
+    saved: Revised,
+    document: object,
+    guard: SQL = sql`TRUE`,
+  ) {
+    const revision = saved.revision + 1;
+
+    yield* writeDraft(
+      projectId,
+      draftId,
+      sql`${changeUnchanged(draftId, kind, saved)} AND ${guard}`,
+      [
+        db
+          .update(draftChanges)
+          .set({ revision, document: JSON.stringify(document) })
+          .where(changeOf(draftId, kind, saved.id)),
+      ],
+    );
+
+    return revision;
+  });
+
+  /** Tries again when another change was saved while this one was made. */
+  function retried<A, E, R>(change: Effect.Effect<A, E, R>) {
+    return change.pipe(
+      Effect.retry({
+        times: maximumTries - 1,
+        while: (error) => error instanceof AccessDeniedError,
+      }),
+      Effect.catchIf(
+        (error) => error instanceof AccessDeniedError,
+        () => Effect.fail(new AppDraftError({ reason: 'busy' })),
+      ),
+    );
+  }
+
+  /**
+   * Takes something out of a draft, unless something else in it still needs
+   * it. A collection goes with its items.
+   */
+  const removeChange = Effect.fnUntraced(function* (
+    projectId: string,
+    draftId: string,
+    kind: DraftKind,
+    resourceId: string,
+  ) {
+    yield* requireAgent;
+    yield* scope(projectId);
+
+    yield* retried(
+      Effect.gen(function* () {
+        const { changes, pages } = yield* readDraft(projectId, draftId);
+
+        if (
+          !changes.some((item) => item.kind === kind && item.id === resourceId)
+        ) {
+          return yield* Effect.fail(new AppDraftError({ reason: kind }));
+        }
+
+        if (kind === 'page' && pages.length === 1) {
+          return yield* Effect.fail(new AppDraftError({ reason: 'last' }));
+        }
+
+        const itsItems = sql`${draftChanges.draftId} = ${draftId} AND ${draftChanges.kind} = 'item' AND ${draftChanges.document} ->> '$.collectionId' = ${resourceId}`;
+        const using = sql`${draftChanges.draftId} = ${draftId} AND ${draftChanges.resourceId} <> ${resourceId} AND instr(${draftChanges.document}, ${resourceId}) > 0 AND NOT (${itsItems})`;
+        const users = yield* query(() =>
+          db
+            .select({
+              // An item has an address instead of a name.
+              name: sql<string>`coalesce(${draftChanges.document} ->> '$.name', ${draftChanges.document} ->> '$.slug')`,
+            })
+            .from(draftChanges)
+            .where(using)
+            .orderBy(asc(sql`rowid`)),
+        );
+
+        if (users.length > 0) {
+          return yield* Effect.fail(
+            new PageEditError({
+              problem: stillUsed(
+                kind,
+                users.map(({ name }) => name).join(', '),
+              ),
+            }),
+          );
+        }
+
+        yield* writeDraft(
+          projectId,
+          draftId,
+          sql`NOT EXISTS (SELECT 1 FROM ${draftChanges} WHERE ${using}) AND (${kind} <> 'page' OR (SELECT count(*) FROM ${draftChanges} WHERE draft_id = ${draftId} AND kind = 'page') > 1)`,
+          [
+            db
+              .delete(draftChanges)
+              .where(or(changeOf(draftId, kind, resourceId), itsItems)),
+          ],
+        );
+      }),
+    );
+  });
+
+  return {
+    scope,
+    requireAgent,
+    requirePerson,
+    readDraft,
+    readDocuments,
+    readPages,
+    readDrafted,
+    writeDraft,
+    insertChange,
+    updateChange,
+    retried,
+    removeChange,
+  };
+});
+
+export class DraftStore extends Context.Service<DraftStore>()(
+  '@texivora/backend/DraftStore',
+  { make: makeDraftStore },
+) {
+  static layer = Layer.effect(DraftStore, DraftStore.make);
+}
