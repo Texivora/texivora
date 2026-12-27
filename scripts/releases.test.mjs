@@ -20,6 +20,7 @@ import {
   readNotesSince,
   readProjects,
   readReleaseNotes,
+  retryPush,
 } from './tag-releases.mjs';
 import { orderChangesets, versionPackages } from './version-packages.mjs';
 
@@ -116,6 +117,33 @@ test('plans independent, immutable tags and refuses public publishing', () => {
     () => planReleaseTags([{ ...projects[0], private: false }], []),
     /private projects only/,
   );
+});
+
+test('a push that GitHub refuses is tried again, and fails in the end', async () => {
+  let attempts = 0;
+  const waits = [];
+
+  function pushAfter(failures) {
+    attempts = 0;
+
+    return () => {
+      attempts += 1;
+
+      if (attempts <= failures) {
+        throw new Error('remote rejected');
+      }
+    };
+  }
+
+  await retryPush(pushAfter(2), (time) => waits.push(time));
+  assert.equal(attempts, 3);
+  assert.equal(waits.length, 2);
+
+  await assert.rejects(
+    retryPush(pushAfter(Infinity), () => {}),
+    /remote rejected/,
+  );
+  assert.equal(attempts, 5);
 });
 
 test('release notes hold one version only', () => {

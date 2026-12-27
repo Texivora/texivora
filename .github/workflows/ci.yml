@@ -200,8 +200,10 @@ jobs:
 
   deploy:
     name: Deploy ${{ matrix.app }}
-    needs: [affected, passed]
-    if: ${{ !cancelled() && needs.passed.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.affected.outputs.deploy != '[]' }}
+    # After the release job, so nothing goes live from a run that failed to
+    # release. A run that stops there is deployed by a rerun or the next run.
+    needs: [affected, passed, release]
+    if: ${{ !cancelled() && needs.passed.result == 'success' && needs.release.result == 'success' && github.event_name != 'pull_request' && github.ref == 'refs/heads/main' && needs.affected.outputs.deploy != '[]' }}
     runs-on: ubuntu-latest
     timeout-minutes: 15
     permissions:

@@ -84,6 +84,37 @@ test('release jobs proceed after passing CI with skipped browser tests', () => {
   }
 });
 
+test('nothing is deployed unless CI and the release job passed', () => {
+  const context = {
+    github: { event_name: 'push', ref: 'refs/heads/main' },
+    needs: {
+      affected: { outputs: { deploy: '["studio"]' } },
+      passed: { result: 'success' },
+      release: { result: 'success' },
+    },
+    skipped: true,
+  };
+
+  assert.match(
+    workflow,
+    /\n {2}deploy:\n(?: {4}.*\n)*? {4}needs: \[.*\brelease\b.*\]/,
+  );
+  assert.equal(jobRuns('deploy', context), true);
+
+  for (const job of ['passed', 'release']) {
+    for (const result of ['failure', 'cancelled', 'skipped']) {
+      assert.equal(
+        jobRuns('deploy', {
+          ...context,
+          needs: { ...context.needs, [job]: { result } },
+        }),
+        false,
+        `${job}: ${result}`,
+      );
+    }
+  }
+});
+
 test('Discord announces successful deploys and reports failed release preparation', () => {
   const context = {
     needs: {

@@ -103,6 +103,21 @@ export function readNotesSince({ name, version, changelog }, previous) {
   return notes.join('\n\n');
 }
 
+// GitHub sometimes refuses a push because of an error on its own side, and
+// accepts the same push moments later.
+export async function retryPush(push, wait = setTimeout) {
+  for (const seconds of [5, 15, 45, 90]) {
+    try {
+      return push();
+    } catch {
+      console.warn(`The push failed. Trying again in ${seconds} seconds.`);
+      await wait(seconds * 1000);
+    }
+  }
+
+  return push();
+}
+
 // Runs apart from tagging, so a release that failed is retried by the next run.
 async function publishReleases(projects) {
   const published = execFileSync(
@@ -169,10 +184,17 @@ async function main() {
 
   if (tags.length > 0) {
     // All or none, so a version is never skipped by a later run.
-    execFileSync(
-      'git',
-      ['push', '--atomic', 'origin', ...tags.map((tag) => `refs/tags/${tag}`)],
-      { stdio: 'inherit' },
+    await retryPush(() =>
+      execFileSync(
+        'git',
+        [
+          'push',
+          '--atomic',
+          'origin',
+          ...tags.map((tag) => `refs/tags/${tag}`),
+        ],
+        { stdio: 'inherit' },
+      ),
     );
   }
 
