@@ -197,7 +197,7 @@ export class ScreenshotError extends createPlatformError({
     ({ reason }) =>
       ({
         unavailable: 'Screenshots are not set up here.',
-        busy: 'The browser that takes screenshots is busy. Try again in 10 seconds.',
+        busy: 'The browser that takes screenshots is busy. Try again in 20 seconds.',
         spent:
           'The browser that takes screenshots has no time left today. Try again tomorrow.',
         limit:

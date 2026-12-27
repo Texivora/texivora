@@ -121,8 +121,6 @@ function shell(options: {
   /** The layout width phones use: a frame's width, or `device-width`. */
   width: number | 'device-width';
   body: string;
-  /** Markup after the page's own. */
-  end?: string | undefined;
 }) {
   return [
     '<!doctype html>',
@@ -140,7 +138,7 @@ function shell(options: {
       : `<style>${options.style}</style>`,
     options.licensed ? `<link rel="license" href="/${iconLicensesPath}">` : '',
     '</head>',
-    `<body>${options.body}${options.end ?? ''}</body>`,
+    `<body>${options.body}</body>`,
     '</html>',
   ]
     .filter(Boolean)
@@ -191,7 +189,7 @@ function drawPage(
   return {
     css,
     stylesheet,
-    body: (style?: string, alone?: { end: string }) =>
+    body: (style?: string, alone = false) =>
       shell({
         title:
           page.title ||
@@ -212,7 +210,6 @@ function drawPage(
             ? 'device-width'
             : viewportWidth(page.document),
         body: html,
-        end: alone?.end,
       }),
   };
 }
@@ -249,24 +246,21 @@ export function renderVisitedPage(
 
 /**
  * Renders one page for a browser that can fetch nothing: the theme and the
- * page's rules are in its markup. `images` says what each image's `src` is,
- * and `end` is markup of the caller's, after the page.
+ * page's rules are in its markup. `images` says what each image's `src` is.
  */
 export function renderPageAlone({
   page,
   images,
-  end,
   ...site
 }: Omit<SiteDetails, 'images'> & {
   page: SitePage;
   images: ReadonlyMap<string, string>;
-  end: string;
 }) {
   // Links lead nowhere, but words with one still look like links.
   const { css, body } = drawPage(site, page, images, () => '');
   const theme = site.theme ? `${themeStylesheet(site.theme)}\n` : '';
 
-  return body(inlineStyle(`${theme}${css}`), { end });
+  return body(inlineStyle(`${theme}${css}`), true);
 }
 
 /**

@@ -6,14 +6,15 @@ import {
 } from '@texivora/kernel';
 import { Effect, Layer } from 'effect';
 import { expect, it, vi } from 'vite-plus/test';
-import { PageBrowser } from '../src/screenshots/browser';
+import { type BrowserBinding, PageBrowser } from '../src/screenshots/browser';
 import {
   describeProblems,
-  readReport,
   type ScreenshotReport,
 } from '../src/screenshots/report';
-import { reportId } from '../src/screenshots/script';
 import { Execution } from '../src/services/execution';
+
+const { launch } = vi.hoisted(() => ({ launch: vi.fn() }));
+vi.mock('@cloudflare/puppeteer', () => ({ default: { launch } }));
 
 const card = '30000000-0000-4000-8000-000000000001';
 const hug = { width: { mode: 'hug' }, height: { mode: 'hug' } } as const;
@@ -42,18 +43,6 @@ function pageWith(...nodes: PageDocument['nodes']) {
 
   return { ...page, nodes: [...page.nodes, ...nodes] };
 }
-
-function markup(report: string) {
-  return `<body><p>"${reportId}"</p><script type="application/json" id="${reportId}">${report}</script></body>`;
-}
-
-it('reads what a page reports about itself', () => {
-  expect(readReport(markup(JSON.stringify(sound)))).toEqual(sound);
-  // The page could not check itself, or something else is in its place.
-  expect(readReport(markup('null'))).toBeUndefined();
-  expect(readReport(markup('{"width":"wide"}'))).toBeUndefined();
-  expect(readReport('<body></body>')).toBeUndefined();
-});
 
 it('names a problem in a copy by the copy that the saved page has', () => {
   const saved = pageWith(
@@ -117,14 +106,14 @@ it('names only the first of many problems', () => {
   expect(warning).not.toContain('t8');
 });
 
-it('takes no screenshot without a hosted browser', async () => {
-  const diagnostic = vi.fn();
-  const error = await PageBrowser.use((browser) =>
-    browser.photograph('<p>', { width: 1, height: 1, mobile: false }),
+/** Asks for pictures, and gives the reason when there are none. */
+function photograph(binding: BrowserBinding | undefined, diagnostic = vi.fn()) {
+  return PageBrowser.use((browser) =>
+    browser.photograph({ html: '<p>', images: [], screens: [], from: 0 }),
   ).pipe(
     Effect.provide(
       Layer.mergeAll(
-        PageBrowser.layer(undefined),
+        PageBrowser.layer(binding),
         Layer.succeed(Execution, {
           id: 'test',
           headers: new Headers(),
@@ -132,11 +121,50 @@ it('takes no screenshot without a hosted browser', async () => {
         }),
       ),
     ),
-    Effect.flip,
+    Effect.match({
+      onFailure: ({ message }) => message,
+      onSuccess: (all) => all,
+    }),
     Effect.runPromise,
   );
-  expect(error).toMatchObject({ code: 'screenshot_failed' });
-  expect(error.message).toContain('not set up');
+}
+
+it('takes no screenshot without a hosted browser', async () => {
+  const diagnostic = vi.fn();
+  expect(await photograph(undefined, diagnostic)).toContain('not set up');
   // Nothing failed, so there is nothing to look into.
   expect(diagnostic).not.toHaveBeenCalled();
+});
+
+it('does not wait for a browser that hangs, and closes it once it is there', async () => {
+  vi.useFakeTimers({ toFake: ['setTimeout', 'clearTimeout'] });
+  const never = new Promise<never>(() => {});
+  const page = {
+    setOfflineMode: vi.fn(),
+    setContent: vi.fn(),
+    evaluate: vi.fn(),
+    createCDPSession: vi.fn(),
+  };
+  const browser = { pages: async () => [page], close: vi.fn(() => never) };
+
+  let open = (_opened: typeof browser) => {};
+
+  launch.mockReturnValueOnce(
+    new Promise((resolve) => {
+      open = resolve;
+    }),
+  );
+  const late = photograph({ fetch: vi.fn() });
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(await late).toContain('could not be taken');
+  open(browser);
+  await vi.advanceTimersByTimeAsync(0);
+  expect(browser.close).toHaveBeenCalledOnce();
+
+  // Pictures that are taken are not lost to a browser that does not close.
+  launch.mockResolvedValueOnce(browser);
+  const taken = photograph({ fetch: vi.fn() });
+  await vi.advanceTimersByTimeAsync(60_000);
+  expect(await taken).toEqual([]);
+  vi.useRealTimers();
 });

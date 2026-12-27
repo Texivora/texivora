@@ -1,113 +1,137 @@
+import type { Browser, BrowserWorker } from '@cloudflare/puppeteer';
 import { ScreenshotError } from '@texivora/kernel';
 import { Context, Effect, Layer } from 'effect';
-import { z } from 'zod';
 import { Execution } from '../services/execution';
-import { readReport } from './report';
-import { reportId } from './script';
+import {
+  type Photograph,
+  type PhotographedDocument,
+  photograph,
+} from './photograph';
 
-/** The part of Cloudflare's browser binding that screenshots use. */
-export type BrowserBinding = Pick<BrowserRun, 'quickAction'>;
+/** Cloudflare's hosted browser, as Studio is bound to it. */
+export type BrowserBinding = BrowserWorker;
 
-type Screen = { width: number; height: number; mobile: boolean };
+/**
+ * How long each step can take, in milliseconds. They are less than the minute
+ * an agent waits, also together. Opening has the wait below in it.
+ */
+const mostTime = { open: 30_000, photograph: 20_000, close: 5_000 };
+/** The longest wait until Cloudflare allows another browser. */
+const longestWait = 20_000;
+/** How long a browser that we lost stays open: the least there is. */
+const idleTime = 10_000;
 
-/** How long the browser gets for each step, in milliseconds. */
-const stepTime = 20_000;
+/** Why there is no browser, from what the library says about the answer. */
+function refusal(error: unknown) {
+  const message = error instanceof Error ? error.message : '';
+  const status = Number(/code: (\d{3})/.exec(message)?.[1]) || undefined;
 
-const answer = z.object({
-  result: z.object({ screenshot: z.string().min(1), content: z.string() }),
-});
-
-/** Why the browser refused, from its answer. */
-function refusal(status: number, text: string) {
   if (status !== 429) {
-    return 'failed';
+    return { reason: 'failed', status } as const;
   }
 
-  return text.includes('time limit') ? 'spent' : 'busy';
+  return {
+    reason: message.includes('time limit') ? 'spent' : 'busy',
+    status,
+  } as const;
 }
 
-/** Opens markup of ours in a hosted browser that can fetch nothing. */
+/**
+ * Opens a browser. Cloudflare's free plan allows one in 20 seconds, so this
+ * waits once for the next. When nobody waits for it any more, it opens none or
+ * closes it again.
+ */
+async function openBrowser(binding: BrowserBinding, signal: AbortSignal) {
+  // Few requests need it, and it is large.
+  const { default: puppeteer } = await import('@cloudflare/puppeteer');
+
+  async function open() {
+    signal.throwIfAborted();
+    const browser = await puppeteer.launch(binding, { keep_alive: idleTime });
+
+    if (signal.aborted) {
+      await browser.close();
+    }
+
+    return browser;
+  }
+
+  try {
+    return await open();
+  } catch (error) {
+    if (refusal(error).reason !== 'busy') {
+      throw error;
+    }
+
+    const { timeUntilNextAllowedBrowserAcquisition: wait } =
+      await puppeteer.limits(binding);
+    await new Promise((resolve) =>
+      setTimeout(resolve, Math.min(wait, longestWait)),
+    );
+
+    return await open();
+  }
+}
+
+/** Ends a step that takes too long, whatever it is doing. */
+function within(duration: number) {
+  return Effect.timeoutOrElse({
+    duration,
+    orElse: () => Effect.fail(refusal(undefined)),
+  });
+}
+
+async function photographIn(browser: Browser, document: PhotographedDocument) {
+  const [page = await browser.newPage()] = await browser.pages();
+  // Nothing in the page has an address, and nothing may get one.
+  await page.setOfflineMode(true);
+
+  return photograph(page, await page.createCDPSession(), document);
+}
+
+/** Opens markup of ours in a hosted browser that can load nothing. */
 export class PageBrowser extends Context.Service<
   PageBrowser,
   {
+    /** One picture for each screen, in their order. */
     photograph: (
-      html: string,
-      screen: Screen,
-    ) => Effect.Effect<
-      {
-        image: { type: 'image/webp'; data: string };
-        report: NonNullable<ReturnType<typeof readReport>>;
-      },
-      ScreenshotError,
-      Execution
-    >;
+      document: PhotographedDocument,
+    ) => Effect.Effect<Photograph[], ScreenshotError, Execution>;
   }
 >()('@texivora/backend/PageBrowser') {
-  static layer(browser: BrowserBinding | undefined) {
+  static layer(binding: BrowserBinding | undefined) {
     return Layer.succeed(PageBrowser, {
-      photograph: Effect.fnUntraced(function* (
-        html,
-        { width, height, mobile },
-      ) {
+      photograph: Effect.fnUntraced(function* (document) {
         const { logger } = yield* Execution;
 
-        if (!browser) {
+        if (!binding) {
           return yield* Effect.fail(
             new ScreenshotError({ reason: 'unavailable' }),
           );
         }
 
-        const taken = yield* Effect.tryPromise({
-          try: async () => {
-            const response = await browser.quickAction('snapshot', {
-              html,
-              viewport: {
-                width,
-                height,
-                isMobile: mobile,
-                hasTouch: mobile,
-              },
-              // Nothing in the page has an address, and nothing may get one.
-              allowRequestPattern: ['^(blob|data):'],
-              waitForSelector: { selector: `#${reportId}`, timeout: stepTime },
-              actionTimeout: stepTime,
-              cacheTTL: 0,
-              screenshotOptions: { type: 'webp', quality: 80, fullPage: true },
-            });
+        return yield* Effect.acquireUseRelease(
+          Effect.tryPromise({
+            try: (signal) => openBrowser(binding, signal),
+            catch: refusal,
+          }).pipe(within(mostTime.open)),
+          (browser) =>
+            Effect.tryPromise({
+              try: () => photographIn(browser, document),
+              catch: refusal,
+            }).pipe(within(mostTime.photograph)),
+          // Its time counts until it is closed.
+          (browser) =>
+            Effect.promise(() => browser.close().catch(() => undefined)).pipe(
+              Effect.timeoutOption(mostTime.close),
+            ),
+        ).pipe(
+          Effect.mapError(({ reason, status }) => {
+            logger.diagnostic('screenshot.failed', 'warn', status);
 
-            if (!response.ok) {
-              return {
-                status: response.status,
-                reason: refusal(response.status, await response.text()),
-              } as const;
-            }
-
-            const { result } = answer.parse(await response.json());
-            const report = readReport(result.content);
-
-            return report
-              ? { data: result.screenshot, report }
-              : ({ status: response.status, reason: 'failed' } as const);
-          },
-          catch: (cause) => cause,
-        }).pipe(
-          Effect.catch(() =>
-            Effect.succeed({ status: undefined, reason: 'failed' } as const),
-          ),
+            return new ScreenshotError({ reason });
+          }),
         );
-
-        if ('reason' in taken) {
-          logger.diagnostic('screenshot.failed', 'warn', taken.status);
-
-          return yield* Effect.fail(
-            new ScreenshotError({ reason: taken.reason }),
-          );
-        }
-
-        return {
-          image: { type: 'image/webp' as const, data: taken.data },
-          report: taken.report,
-        };
       }),
     });
   }

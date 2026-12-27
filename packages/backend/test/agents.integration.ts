@@ -20,8 +20,7 @@ import { and, asc, eq, sql } from 'drizzle-orm';
 import { convertV4MiniflareOptions, Miniflare } from 'miniflare';
 import { afterAll, beforeAll, expect, it, vi } from 'vite-plus/test';
 import { createPrivateBackend } from '../src/private';
-import { screenshotHeight } from '../src/screenshots/page';
-import { reportId } from '../src/screenshots/script';
+import { screenshotHeight } from '../src/screenshots/photograph';
 import { createAssets, createManagement, createProjects } from './helpers';
 // The backend loads this on demand. Loading it here keeps that out of the first test.
 import '../src/auth/agent-auth';
@@ -42,14 +41,18 @@ const images = (await runtime.getR2Bucket(
   'WORKSPACE_IMAGES',
 )) as unknown as R2Bucket;
 const send = vi.fn();
-/** Cloudflare's hosted browser, which gets a page's whole markup. */
-const quickAction = vi.fn<(...sent: [string, SentPage]) => Promise<Response>>();
+/** Cloudflare's hosted browser, through the library that opens it. */
+const { launch, limits } = vi.hoisted(() => ({
+  launch: vi.fn<() => Promise<ReturnType<typeof fakeBrowser>>>(),
+  limits: vi.fn(async () => ({ timeUntilNextAllowedBrowserAcquisition: 5 })),
+}));
+vi.mock('@cloudflare/puppeteer', () => ({ default: { launch, limits } }));
 const background: Promise<unknown>[] = [];
 const backend = createPrivateBackend(
   {
     DB: binding,
     WORKSPACE_IMAGES: images,
-    BROWSER: { quickAction },
+    BROWSER: { fetch: vi.fn() },
     BETTER_AUTH_SECRET: crypto.randomUUID(),
     BETTER_AUTH_URL: origin,
     AUTH_IP_SOURCE: 'cloudflare',
@@ -65,7 +68,6 @@ const codex = 'https://chatgpt.com/oauth/codex/client.json';
 const callback = 'http://localhost:6001/callback';
 const password = 'the-first-long-password';
 
-type SentPage = { html: string; viewport: object };
 type Tokens = { access_token: string; refresh_token: string };
 
 /** A request as Cloudflare delivers it, from its own client address. */
@@ -268,27 +270,51 @@ function bearer({ access_token }: Tokens) {
   return { authorization: `Bearer ${access_token}` };
 }
 
-/** What the hosted browser answers for a page that is `height` high. */
-function photographed(height: number, problems: object[] = []) {
-  const report = {
-    width: 1280,
-    fullWidth: 1280,
-    height,
-    from: 0,
-    to: Math.min(height, screenshotHeight),
-    problems,
-  };
-  const content = `<body><script type="application/json" id="${reportId}">${JSON.stringify(report)}</script></body>`;
+/** A browser whose pages are `height` high and all have these problems. */
+function fakeBrowser(height = 900, problems: object[] = []) {
+  let screen = { width: 0, height: 0, mobile: false };
+  const session = {
+    send: vi.fn(async (method: string, options: object) => {
+      if (method === 'Emulation.setDeviceMetricsOverride') {
+        screen = options as typeof screen;
 
-  return Response.json({
-    success: true,
-    result: { content, screenshot: 'cGljdHVyZQ==' },
-  });
+        return {};
+      }
+
+      return { data: btoa(`picture of ${screen.width}`) };
+    }),
+  };
+  const page = {
+    setOfflineMode: vi.fn(),
+    setContent: vi.fn(async (_html: string) => undefined),
+    createCDPSession: async () => session,
+    evaluate: vi.fn(async (expression: string) =>
+      expression.startsWith('screenshots.prepare(')
+        ? {
+            width: screen.width,
+            fullWidth: screen.width,
+            height,
+            from: 0,
+            to: Math.min(height, screenshotHeight),
+            problems,
+          }
+        : undefined,
+    ),
+  };
+
+  return {
+    page,
+    pages: async () => [page],
+    close: vi.fn(async () => undefined),
+  };
 }
 
-/** What the last page the browser got was. */
-function lastPage() {
-  return quickAction.mock.lastCall![1];
+/** The browser the next screenshots are taken with. */
+function nextBrowser(...page: Parameters<typeof fakeBrowser>) {
+  const browser = fakeBrowser(...page);
+  launch.mockResolvedValueOnce(browser);
+
+  return browser;
 }
 
 async function listedProjects(tokens: Tokens) {
@@ -927,7 +953,7 @@ it('reads nothing in projects the person cannot design in', async () => {
     read_page: { appId: id, pageId: id },
     read_component: { componentId: id },
     read_collection: { collectionId: id },
-    take_screenshot: { appId: id, pageId: id, size: 'compact' },
+    take_screenshot: { appId: id, pageId: id },
   };
 
   for (const [name, input] of Object.entries(inputs)) {
@@ -988,63 +1014,75 @@ it('shows a page as it would be published, with what to look at', async () => {
       ],
     },
   });
-  const input = {
-    projectId,
-    appId: app.id,
-    pageId: home!.id,
-    size: 'expanded',
-  };
-  quickAction.mockResolvedValueOnce(
-    photographed(2400, [
-      { kind: 'contrast', element: 1, ratio: 2.5, needed: 3 },
-    ]),
-  );
+  const input = { projectId, appId: app.id, pageId: home!.id };
+  const browser = nextBrowser(2400, [
+    { kind: 'contrast', element: 1, ratio: 2.5, needed: 3 },
+  ]);
 
   const { result } = await readMessage(
     await callTool(bearer(tokens), 'take_screenshot', input),
   );
-  expect(JSON.parse(result.content[0].text)).toEqual({
-    size: 'expanded',
-    scheme: 'light',
-    width: 1280,
-    height: 2400,
-    from: 0,
-    to: 1600,
-    warnings: [
-      'Text is hard to read on what is behind it: "Welcome" (welcome) has 2.50:1 and needs 3:1.',
-    ],
-  });
-  expect(result.content[1]).toEqual({
-    type: 'image',
-    mimeType: 'image/webp',
-    data: 'cGljdHVyZQ==',
-  });
+  const [about, ...shown] = result.content as Record<string, string>[];
+  expect(JSON.parse(about!.text!)).toEqual({ scheme: 'light' });
+  // One browser took all of them.
+  expect(
+    shown.map(({ type, text, data }) =>
+      type === 'text' ? JSON.parse(text!) : atob(data!),
+    ),
+  ).toEqual(
+    [
+      ['compact', 393],
+      ['medium', 834],
+      ['expanded', 1280],
+    ].flatMap(([size, width]) => [
+      {
+        size,
+        width,
+        height: 2400,
+        from: 0,
+        to: 1600,
+        warnings: [
+          'Text is hard to read on what is behind it: "Welcome" (welcome) has 2.50:1 and needs 3:1.',
+        ],
+      },
+      `picture of ${width}`,
+    ]),
+  );
+  expect(shown.at(-1)).toMatchObject({ type: 'image', mimeType: 'image/webp' });
+  expect(browser.close).toHaveBeenCalledOnce();
 
   // Everything the page needs is in it, as the browser can load nothing.
-  expect(quickAction).toHaveBeenLastCalledWith(
-    'snapshot',
-    expect.objectContaining({
-      viewport: { width: 1280, height: 832, isMobile: false, hasTouch: false },
-      allowRequestPattern: ['^(blob|data):'],
-      cacheTTL: 0,
-    }),
+  const { setOfflineMode, setContent, evaluate } = browser.page;
+  expect(setOfflineMode).toHaveBeenCalledWith(true);
+  expect(setOfflineMode.mock.invocationCallOrder[0]).toBeLessThan(
+    setContent.mock.invocationCallOrder[0]!,
   );
-  const { html } = lastPage();
+  const html = setContent.mock.lastCall![0];
   expect(html).toContain('Welcome');
   expect(html).toContain('--tx-color-tok_color_primary:');
-  expect(html).toContain(btoa('photo bytes'));
   expect(html).not.toMatch(/(?:src|href)="(?:https?:)?\/\//);
+  expect(evaluate).toHaveBeenCalledWith(
+    expect.stringContaining(btoa('photo bytes')),
+  );
 
   // A theme can be tried on it, and nothing is saved.
-  quickAction.mockResolvedValueOnce(photographed(900));
+  const another = nextBrowser();
   const tried = await useTool(tokens, 'take_screenshot', {
     ...input,
-    size: 'compact',
+    sizes: ['compact', 'compact'],
     theme: withPrimary('#123456'),
   });
-  expect(tried.value.warnings).toEqual([]);
-  expect(lastPage().html).toContain('#123456');
-  expect(lastPage().viewport).toMatchObject({ width: 393, isMobile: true });
+  expect(JSON.parse(tried.text!)).toMatchObject({
+    size: 'compact',
+    warnings: [],
+  });
+  expect(another.page.setContent.mock.lastCall![0]).toContain('#123456');
+  // Each size is shown once.
+  expect(
+    another.page.evaluate.mock.calls.filter(([expression]) =>
+      expression.startsWith('screenshots.prepare('),
+    ),
+  ).toHaveLength(1);
   expect(await operations.themes.get({ projectId })).toMatchObject({
     revision: 1,
   });
@@ -1108,7 +1146,6 @@ it('shows a page made for each item with a published one', async () => {
     projectId,
     appId: app.id,
     pageId: page.id,
-    size: 'expanded',
   };
   const nothing = { error: expect.stringContaining('no published item') };
   expect(await useTool(tokens, 'take_screenshot', input)).toEqual(nothing);
@@ -1118,7 +1155,7 @@ it('shows a page made for each item with a published one', async () => {
     itemId: second!.id,
     expectedRevision: second!.revision,
   });
-  quickAction.mockImplementation(async () => photographed(900));
+  nextBrowser();
   const { value } = await useTool(tokens, 'take_screenshot', input);
   expect(value.item).toBe('second');
   expect(
@@ -1139,35 +1176,55 @@ it('says why there is no screenshot, and stops at the hourly limit', async () =>
       projectId,
       appId: app.id,
       pageId: home!.id,
-      size: 'medium',
     });
   const refused = (status: number, message: string) =>
-    Response.json({ success: false, errors: [{ message }] }, { status });
-  const answers = [
-    [refused(429, 'Rate limit exceeded'), 'busy'],
-    [refused(429, 'Browser time limit exceeded for today'), 'no time left'],
-    [refused(500, 'Something broke'), 'could not be taken'],
-    [Response.json({ success: true, result: {} }), 'could not be taken'],
-  ] as const;
+    new Error(
+      `Unable to create new browser: code: ${status}: message: ${message}`,
+    );
 
-  for (const [answer, reason] of answers) {
-    quickAction.mockResolvedValueOnce(answer);
-    expect(await take()).toEqual({ error: expect.stringContaining(reason) });
-  }
+  // The next browser is allowed soon, so the agent does not have to ask again.
+  launch.mockRejectedValueOnce(refused(429, 'Rate limit exceeded'));
+  nextBrowser();
+  expect((await take()).value).toMatchObject({ scheme: 'light' });
+
+  launch
+    .mockRejectedValueOnce(refused(429, 'Rate limit exceeded'))
+    .mockRejectedValueOnce(refused(429, 'Rate limit exceeded'));
+  expect(await take()).toEqual({ error: expect.stringContaining('busy') });
+
+  launch.mockRejectedValueOnce(
+    refused(429, 'Browser time limit exceeded for today'),
+  );
+  expect(await take()).toEqual({
+    error: expect.stringContaining('no time left'),
+  });
+
+  launch.mockRejectedValueOnce(refused(500, 'Something broke'));
+  expect(await take()).toEqual({
+    error: expect.stringContaining('could not be taken'),
+  });
+
+  // Its time counts until it is closed, so a page that fails closes it too.
+  const broken = nextBrowser();
+  broken.page.evaluate.mockRejectedValue(new Error('The page is gone'));
+  expect(await take()).toEqual({
+    error: expect.stringContaining('could not be taken'),
+  });
+  expect(broken.close).toHaveBeenCalledOnce();
 
   // Each of those counted, as the browser was asked for all of them.
-  quickAction.mockImplementation(async () => photographed(900));
   await db.run(
     sql`INSERT INTO audit_events (id, actor_id, workspace_id, application_id, operation, execution_id)
       SELECT ${projectId} || value, ${person.id}, ${workspaceId}, ${projectId}, 'page.photographed', 'earlier'
-      FROM json_each(${JSON.stringify(Array.from({ length: 55 }, (_, index) => index))})`,
+      FROM json_each(${JSON.stringify(Array.from({ length: 54 }, (_, index) => index))})`,
   );
-  expect((await take()).value.size).toBe('medium');
-  const calls = quickAction.mock.calls.length;
+  nextBrowser();
+  expect(await take()).not.toHaveProperty('error');
+  const calls = launch.mock.calls.length;
   expect(await take()).toEqual({
     error: expect.stringContaining('Too many screenshots'),
   });
-  expect(quickAction).toHaveBeenCalledTimes(calls);
+  expect(launch).toHaveBeenCalledTimes(calls);
 });
 
 it('explains itself to an agent', async () => {

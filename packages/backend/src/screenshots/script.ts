@@ -1,39 +1,29 @@
-/** The IDs of what a page gets from us and gives back, in its markup. */
-export const settingsId = 'screenshot-settings';
-export const reportId = 'screenshot-report';
-
 /**
- * Runs in the page that is photographed, which has no other script. It fills in
- * the images, looks for problems, leaves only the part that was asked for, and
- * then adds its report, which the screenshot waits for. The report has numbers
- * and no text of the page. It is a string because the bundler would change a
- * function in ways that only work inside our own code.
+ * Gives a page that is photographed the functions of `screenshots`. It has no
+ * other script. This is a string because the bundler would change a function
+ * in ways that only work inside our own code.
  */
-export const screenshotScript = String.raw`(async () => {
+export const pageScript = String.raw`(() => {
   const mostProblems = 200;
   // Rounding and thin overhangs nobody sees.
   const slack = 2;
-  const problems = [];
+  const root = document.documentElement;
+  const sources = new Map();
+  const gray = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1' preserveAspectRatio='none'%3E%3Crect width='1' height='1' fill='%23cbd5e1'/%3E%3C/svg%3E";
 
-  function report(value) {
-    const element = document.createElement('script');
-    element.type = 'application/json';
-    element.id = '${reportId}';
-    element.textContent = JSON.stringify(value);
-    document.body.append(element);
+  // Another screen changes the page at once, so nothing is halfway there.
+  document.head.append(Object.assign(document.createElement('style'), {
+    textContent: '*, ::before, ::after { transition: none !important; animation: none !important; }',
+  }));
+
+  /** Keeps an image for every place that shows it. */
+  function addImage({ id, type, data }) {
+    const bytes = Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0));
+    sources.set(id, URL.createObjectURL(new Blob([bytes], { type })));
   }
 
-  try {
-    const stored = document.getElementById('${settingsId}');
-    const { images, from, most, needs, needsLarge } = JSON.parse(stored.textContent);
-    stored.remove();
-
-    const sources = new Map(Object.entries(images).map(([id, { type, data }]) => [
-      id,
-      URL.createObjectURL(new Blob([Uint8Array.from(atob(data), (letter) => letter.charCodeAt(0))], { type })),
-    ]));
-    const gray = "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 1 1' preserveAspectRatio='none'%3E%3Crect width='1' height='1' fill='%23cbd5e1'/%3E%3C/svg%3E";
-
+  /** Shows the images, with a gray box for each that was not added. */
+  async function showImages() {
     await Promise.all([...document.images].map((image) => {
       image.loading = 'eager';
       image.src = sources.get(image.getAttribute('src').slice(1)) ?? gray;
@@ -41,8 +31,11 @@ export const screenshotScript = String.raw`(async () => {
       return image.decode().catch(() => {});
     }));
     await document.fonts.ready;
+  }
 
-    const root = document.documentElement;
+  /** Looks for problems on this screen, and says so in numbers, not text. */
+  function findProblems({ needs, needsLarge }) {
+    const problems = [];
     const all = [...document.body.querySelectorAll('*')];
     const orders = new Map(all.map((element, order) => [element, order]));
     const styles = new Map(all.map((element) => [element, getComputedStyle(element)]));
@@ -296,18 +289,37 @@ export const screenshotScript = String.raw`(async () => {
       }
     });
 
-    // Only the part that was asked for, and no wider than the screen.
+    return { width, fullWidth, problems };
+  }
+
+  /** Leaves only the part that was asked for, no wider than the screen. */
+  function showPart({ from, most }) {
     const height = root.scrollHeight;
     const start = Math.min(from, Math.max(0, height - innerHeight));
     const end = Math.min(height, start + most);
-
     root.style.overflow = 'hidden';
     document.body.style.height = (end - start) + 'px';
     document.body.style.overflow = 'hidden';
     document.body.scrollTop = start;
 
-    report({ width, fullWidth, height, from: start, to: end, problems });
-  } catch {
-    report(null);
+    return { height, from: start, to: end };
   }
+
+  /** Has the whole page back, for the next screen. */
+  function showAll() {
+    document.body.scrollTop = 0;
+    document.body.style.removeProperty('height');
+    document.body.style.removeProperty('overflow');
+    root.style.removeProperty('overflow');
+  }
+
+  /** Gets the page ready for a picture on this screen, and reports on it. */
+  function prepare(options) {
+    showAll();
+    const found = findProblems(options);
+
+    return { ...found, ...showPart(options) };
+  }
+
+  globalThis.screenshots = { addImage, showImages, prepare };
 })()`;
