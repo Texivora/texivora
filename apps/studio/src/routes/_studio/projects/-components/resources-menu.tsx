@@ -1,5 +1,6 @@
-import { Link } from '@tanstack/react-router';
+import { Link, useParams } from '@tanstack/react-router';
 import { roleAllows } from '@texivora/kernel';
+import { Badge } from '@texivora/ui/components/badge';
 import { Button } from '@texivora/ui/components/button';
 import {
   ContextMenu,
@@ -40,6 +41,7 @@ export function ResourcesMenu({ project }: { project: Project }) {
   const apps = roleAllows(project.role, 'design')
     ? openWebApps(project.parts)
     : [];
+  const { partId } = useParams({ strict: false });
   const [open, setOpen] = useState(false);
 
   // An item's own menu is a menu apart, so choosing there leaves this one open.
@@ -149,6 +151,11 @@ export function ResourcesMenu({ project }: { project: Project }) {
                         <span className='truncate'>
                           {apps.length > 1 ? app.name : 'Releases'}
                         </span>
+                        {apps.length > 1 && app.id === partId && (
+                          <Badge variant='secondary' className='ml-auto'>
+                            Current
+                          </Badge>
+                        )}
                       </Link>
                     </DropdownMenuItem>
                   </ContextMenuTrigger>
