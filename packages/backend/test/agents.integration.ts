@@ -63,6 +63,7 @@ const backend = createPrivateBackend(
   } as Parameters<typeof createPrivateBackend>[0],
   { waitUntil: (promise) => background.push(promise) },
 );
+const claude = 'https://claude.ai/oauth/mcp-oauth-client-metadata';
 const claudeCode = 'https://claude.ai/oauth/claude-code-client-metadata';
 const codex = 'https://chatgpt.com/oauth/codex/client.json';
 const callback = 'http://localhost:6001/callback';
@@ -91,6 +92,13 @@ function post(path: string, body: unknown, cookie = '') {
       headers: { 'content-type': 'application/json', origin, cookie },
     }),
   );
+}
+
+/** Where an agent waits for the person's answer. */
+function callbackOf(agent: string) {
+  return agent === claude
+    ? 'https://claude.ai/api/mcp/auth_callback'
+    : callback;
 }
 
 function cookieOf(response: Response) {
@@ -134,7 +142,7 @@ async function authorize({
   const query = new URLSearchParams({
     response_type: 'code',
     client_id: agent,
-    redirect_uri: callback,
+    redirect_uri: callbackOf(agent),
     scope: 'projects:read drafts:write offline_access',
     state: 'agent-state',
     code_challenge: createHash('sha256').update(verifier).digest('base64url'),
@@ -193,12 +201,12 @@ async function allow(
   // A failed answer has no body, and so no code.
   const finished: { url: string } = answer.ok
     ? await answer.json()
-    : { url: callback };
+    : { url: callbackOf(agent) };
 
   return {
     grant_type: 'authorization_code',
     client_id: agent,
-    redirect_uri: callback,
+    redirect_uri: callbackOf(agent),
     code: new URL(finished.url).searchParams.get('code') ?? '',
     code_verifier: verifier,
   };
@@ -406,6 +414,7 @@ it('tells an agent where to sign in', async () => {
     issuer: `${origin}/api/auth`,
     grant_types_supported: ['authorization_code', 'refresh_token'],
     client_id_metadata_document_supported: true,
+    token_endpoint_auth_methods_supported: ['none'],
   });
   expect(metadata).not.toHaveProperty('registration_endpoint');
 });
@@ -414,7 +423,7 @@ it('connects an approved agent after the person signs in and allows it', async (
   const person = await signUp();
   await project(person.id, 'Mine');
 
-  for (const agent of [claudeCode, codex]) {
+  for (const agent of [claude, claudeCode, codex]) {
     const verifier = randomBytes(32).toString('base64url');
     const signIn = await authorize({ agent, verifier });
     expect(signIn.url.pathname).toBe('/login');
@@ -434,13 +443,13 @@ it('connects an approved agent after the person signs in and allows it', async (
       cookieOf(signedIn),
     );
     const finished = new URL(((await answer.json()) as { url: string }).url);
-    expect(finished.origin + finished.pathname).toBe(callback);
+    expect(finished.origin + finished.pathname).toBe(callbackOf(agent));
     expect(finished.searchParams.get('state')).toBe('agent-state');
 
     const exchange = {
       grant_type: 'authorization_code',
       client_id: agent,
-      redirect_uri: callback,
+      redirect_uri: callbackOf(agent),
       code: finished.searchParams.get('code') ?? '',
       code_verifier: verifier,
     };
@@ -454,11 +463,13 @@ it('connects an approved agent after the person signs in and allows it', async (
   }
 
   expect(await events(person.id)).toEqual([
+    { agentId: claude, event: 'connected' },
     { agentId: claudeCode, event: 'connected' },
     { agentId: codex, event: 'connected' },
   ]);
   expect(await operationsOf(person.cookie).agents.list()).toMatchObject({
     connected: [
+      { id: claude, name: 'Claude' },
       { id: claudeCode, name: 'Claude Code' },
       { id: codex, name: 'Codex' },
     ],
@@ -466,11 +477,9 @@ it('connects an approved agent after the person signs in and allows it', async (
       `codex mcp add texivora --url ${origin}/mcp`,
     ),
     setups: [
-      {
-        name: 'Claude Code',
-        command: expect.stringContaining(`${origin}/mcp`),
-      },
-      { name: 'Codex', command: expect.stringContaining(`${origin}/mcp`) },
+      { name: 'Claude', copy: `${origin}/mcp` },
+      { name: 'Claude Code', copy: expect.stringContaining(`${origin}/mcp`) },
+      { name: 'Codex', copy: expect.stringContaining(`${origin}/mcp`) },
     ],
   });
 });
@@ -487,13 +496,14 @@ it('refuses agents that are not approved, and ways around it', async () => {
     'some-agent',
   ]) {
     const { url } = await authorize({ agent, cookie });
-    expect(url.pathname, agent).not.toBe('/connect-agent');
-    expect(url.searchParams.get('code'), agent).toBeNull();
+    expect(url.href, agent).toBe(`${origin}/unknown-agent`);
   }
 
   for (const changes of [
     { redirect_uri: 'https://attacker.example.test/callback' },
     { redirect_uri: 'http://localhost:6001/elsewhere' },
+    { redirect_uri: callbackOf(claude) },
+    { agent: claude, redirect_uri: callback },
     { resource: 'https://other.example.test/mcp' },
     { scope: 'projects:write' },
   ]) {
@@ -537,9 +547,8 @@ it('refuses agents that are not approved, and ways around it', async () => {
   const clients = await db
     .select({ id: oauthClient.clientId })
     .from(oauthClient);
-  expect(clients.every(({ id }) => id === claudeCode || id === codex)).toBe(
-    true,
-  );
+  const approved = [claude, claudeCode, codex];
+  expect(clients.every(({ id }) => approved.includes(id))).toBe(true);
 });
 
 it('asks each time, and gives nothing when the person refuses', async () => {
@@ -1606,7 +1615,11 @@ it('says what to tell an agent, and when its theme is there', async () => {
   expect(ask.latest).toBeNull();
   expect(ask.address).toBe(`${origin}/mcp`);
   expect(ask.connect).toContain(ask.address);
-  expect(ask.setups.map(({ name }) => name)).toEqual(['Claude Code', 'Codex']);
+  expect(ask.setups.map(({ name }) => name)).toEqual([
+    'Claude',
+    'Claude Code',
+    'Codex',
+  ]);
 
   const tokens = await connect(person.cookie);
   const propose = async (color: string) =>

@@ -17,6 +17,7 @@ import { Route as AuthForgotPasswordRouteImport } from './routes/_auth/forgot-pa
 import { Route as AuthLoginRouteImport } from './routes/_auth/login'
 import { Route as AuthResetPasswordRouteImport } from './routes/_auth/reset-password'
 import { Route as AuthSignupRouteImport } from './routes/_auth/signup'
+import { Route as AuthUnknownAgentRouteImport } from './routes/_auth/unknown-agent'
 import { Route as StudioIndexRouteImport } from './routes/_studio/index'
 import { Route as ApiFeedbackRouteImport } from './routes/api/feedback'
 import { Route as ApiFeedbackWebhookRouteImport } from './routes/api/feedback-webhook'
@@ -92,6 +93,11 @@ const AuthResetPasswordRoute = AuthResetPasswordRouteImport.update({
 const AuthSignupRoute = AuthSignupRouteImport.update({
   id: '/signup',
   path: '/signup',
+  getParentRoute: () => AuthRouteRoute,
+} as any)
+const AuthUnknownAgentRoute = AuthUnknownAgentRouteImport.update({
+  id: '/unknown-agent',
+  path: '/unknown-agent',
   getParentRoute: () => AuthRouteRoute,
 } as any)
 const StudioIndexRoute = StudioIndexRouteImport.update({
@@ -318,6 +324,7 @@ export interface FileRoutesByFullPath {
   '/login': typeof AuthLoginRoute
   '/reset-password': typeof AuthResetPasswordRoute
   '/signup': typeof AuthSignupRoute
+  '/unknown-agent': typeof AuthUnknownAgentRoute
   '/api/feedback': typeof ApiFeedbackRoute
   '/api/feedback-webhook': typeof ApiFeedbackWebhookRoute
   '/api/version': typeof ApiVersionRoute
@@ -363,6 +370,7 @@ export interface FileRoutesByTo {
   '/login': typeof AuthLoginRoute
   '/reset-password': typeof AuthResetPasswordRoute
   '/signup': typeof AuthSignupRoute
+  '/unknown-agent': typeof AuthUnknownAgentRoute
   '/api/feedback': typeof ApiFeedbackRoute
   '/api/feedback-webhook': typeof ApiFeedbackWebhookRoute
   '/api/version': typeof ApiVersionRoute
@@ -409,6 +417,7 @@ export interface FileRoutesById {
   '/_auth/login': typeof AuthLoginRoute
   '/_auth/reset-password': typeof AuthResetPasswordRoute
   '/_auth/signup': typeof AuthSignupRoute
+  '/_auth/unknown-agent': typeof AuthUnknownAgentRoute
   '/api/feedback': typeof ApiFeedbackRoute
   '/api/feedback-webhook': typeof ApiFeedbackWebhookRoute
   '/api/version': typeof ApiVersionRoute
@@ -458,6 +467,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset-password'
     | '/signup'
+    | '/unknown-agent'
     | '/api/feedback'
     | '/api/feedback-webhook'
     | '/api/version'
@@ -503,6 +513,7 @@ export interface FileRouteTypes {
     | '/login'
     | '/reset-password'
     | '/signup'
+    | '/unknown-agent'
     | '/api/feedback'
     | '/api/feedback-webhook'
     | '/api/version'
@@ -548,6 +559,7 @@ export interface FileRouteTypes {
     | '/_auth/login'
     | '/_auth/reset-password'
     | '/_auth/signup'
+    | '/_auth/unknown-agent'
     | '/api/feedback'
     | '/api/feedback-webhook'
     | '/api/version'
@@ -665,6 +677,13 @@ declare module '@tanstack/react-router' {
       path: '/signup'
       fullPath: '/signup'
       preLoaderRoute: typeof AuthSignupRouteImport
+      parentRoute: typeof AuthRouteRoute
+    }
+    '/_auth/unknown-agent': {
+      id: '/_auth/unknown-agent'
+      path: '/unknown-agent'
+      fullPath: '/unknown-agent'
+      preLoaderRoute: typeof AuthUnknownAgentRouteImport
       parentRoute: typeof AuthRouteRoute
     }
     '/_studio/': {
@@ -942,6 +961,7 @@ interface AuthRouteRouteChildren {
   AuthLoginRoute: typeof AuthLoginRoute
   AuthResetPasswordRoute: typeof AuthResetPasswordRoute
   AuthSignupRoute: typeof AuthSignupRoute
+  AuthUnknownAgentRoute: typeof AuthUnknownAgentRoute
 }
 
 const AuthRouteRouteChildren: AuthRouteRouteChildren = {
@@ -950,6 +970,7 @@ const AuthRouteRouteChildren: AuthRouteRouteChildren = {
   AuthLoginRoute: AuthLoginRoute,
   AuthResetPasswordRoute: AuthResetPasswordRoute,
   AuthSignupRoute: AuthSignupRoute,
+  AuthUnknownAgentRoute: AuthUnknownAgentRoute,
 }
 
 const AuthRouteRouteWithChildren = AuthRouteRoute._addFileChildren(

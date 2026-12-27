@@ -20,6 +20,7 @@ export const authLayouts = defineResourceLayout.withLayout({
     'forgotPassword',
     'resetPassword',
     'connectAgent',
+    'unknownAgent',
   ],
   options: {
     title: z.string(),

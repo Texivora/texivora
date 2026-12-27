@@ -120,8 +120,8 @@ function ConnectAgentPage() {
         <Alert>
           <AlertTitle>Did you just start this yourself?</AlertTitle>
           <AlertDescription>
-            Only allow it if you did. Another program can say that it is{' '}
-            {agent.name}, and Texivora can’t tell the difference.
+            Only allow it if you did. Otherwise, someone else may be trying to
+            get into your projects.
           </AlertDescription>
         </Alert>
         {answer.isError ? (

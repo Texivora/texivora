@@ -64,6 +64,9 @@ const consentAnswer = z.object({ url: z.url() });
 /** Studio's pages that an agent's sign-in goes through. */
 const pages = { login: '/login', consent: '/connect-agent' };
 
+/** Studio's page for someone whose agent is not an approved one. */
+const unknownAgentPage = '/unknown-agent';
+
 /** An answer that has the browser go somewhere, as Better Auth's client reads it. */
 const redirectAnswer = z.looseObject({
   redirect: z.literal(true),
@@ -148,6 +151,13 @@ export function createAgentAuth(
         }
 
         if (context.path === '/oauth2/authorize' && !isAnswer) {
+          const { client_id: agentId } = { ...context.body, ...context.query };
+
+          // The agent opened this in the person's browser, so they get a page.
+          if (!findApprovedAgent(agentId)) {
+            throw context.redirect(unknownAgentPage);
+          }
+
           const prompt = 'consent';
 
           return {
@@ -225,6 +235,9 @@ export function createAgentAuth(
         resource,
         scopes: ['offline_access', ...agentPermission.options],
         grantTypes: ['authorization_code', 'refresh_token'],
+        // No approved agent has a secret or a key. Claude would come as an
+        // agent of another name if this said that it could use one.
+        advertisedMetadata: { token_endpoint_auth_methods_supported: ['none'] },
         accessTokenExpiresIn: accessLifetime,
         codeExpiresIn: codeLifetime,
         signedQueryExpiresIn: signInLifetime,
