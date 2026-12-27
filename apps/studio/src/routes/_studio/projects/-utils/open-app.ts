@@ -1,0 +1,91 @@
+import type { QueryClient } from '@tanstack/react-query';
+import type { listProjects } from '../../../../server/functions';
+import { collectionsQueryOptions } from './collections';
+import { componentsQueryOptions } from './components';
+import { pageQueryOptions, pagesQueryOptions } from './pages';
+import { backendPart } from './parts';
+import { releasesQueryOptions } from './releases';
+import { themeQueryOptions } from './theme';
+import { variablesQueryOptions } from './variables';
+
+type Project = Awaited<ReturnType<typeof listProjects>>[number];
+type PageParams = { projectId: string; partId: string; pageId: string };
+
+/**
+ * Loads a page, or uses the one loaded before. Pointing at a link to a page
+ * loads it again once it is old, so the click after it opens the latest. A
+ * page that is open keeps what it shows.
+ */
+export function loadPage(
+  queryClient: QueryClient,
+  { projectId, partId, pageId }: PageParams,
+  preload: boolean,
+) {
+  const options = pageQueryOptions(projectId, partId, pageId);
+  const open = queryClient
+    .getQueryCache()
+    .find({ queryKey: options.queryKey })
+    ?.isActive();
+
+  return preload && !open
+    ? queryClient.fetchQuery(options)
+    : queryClient.ensureQueryData(options);
+}
+
+/** The page an app opens at, or undefined while it has none. */
+export async function firstPageId(
+  queryClient: QueryClient,
+  project: Project,
+  partId: string,
+) {
+  const options = pagesQueryOptions(project.id, partId);
+  const listed = queryClient.getQueryData<{ id: string }[]>(options.queryKey);
+
+  if (listed) {
+    return listed.at(0)?.id;
+  }
+
+  // The project list names the page, so it loads at once. Someone else may
+  // have deleted it since, and then the app's pages say which is first now.
+  const pageId = project.parts.find((part) => part.id === partId)?.firstPageId;
+  const page =
+    pageId &&
+    (await queryClient
+      .ensureQueryData(pageQueryOptions(project.id, partId, pageId))
+      .catch(() => undefined));
+
+  if (page) {
+    return page.id;
+  }
+
+  const pages = await queryClient.ensureQueryData(options).catch(() => []);
+
+  return pages.at(0)?.id;
+}
+
+/**
+ * Starts loading what the editor shows around a page, all at once. What was
+ * loaded before stays, since the editor refreshes it when it opens.
+ */
+export function prefetchEditor(
+  queryClient: QueryClient,
+  project: Project,
+  partId: string,
+) {
+  const backend = backendPart(project.parts);
+
+  for (const loading of [
+    queryClient.ensureQueryData(pagesQueryOptions(project.id, partId)),
+    queryClient.ensureQueryData(componentsQueryOptions(project.id)),
+    queryClient.ensureQueryData(themeQueryOptions(project.id)),
+    queryClient.ensureQueryData(variablesQueryOptions(project.id)),
+    queryClient.ensureQueryData(releasesQueryOptions(project.id, partId)),
+    backend &&
+      queryClient.ensureQueryData(
+        collectionsQueryOptions(project.id, backend.id),
+      ),
+  ]) {
+    // The editor loads it again and shows what failed.
+    loading?.catch(() => undefined);
+  }
+}

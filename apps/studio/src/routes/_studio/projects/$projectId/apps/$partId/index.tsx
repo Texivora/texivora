@@ -6,7 +6,7 @@ import {
   loadStudioData,
 } from '../../../../-utils/queries';
 import { PausedPages } from '../../../-components/paused-pages';
-import { pagesQueryOptions } from '../../../-utils/pages';
+import { firstPageId, prefetchEditor } from '../../../-utils/open-app';
 import { isOpenApp } from '../../../-utils/parts';
 
 /** Opens an app at its first page, the page it was created with. */
@@ -28,24 +28,22 @@ export const Route = createFileRoute(
       });
     }
 
-    // Only owners and designers list and edit an app's pages.
-    if (
-      !project ||
-      !roleAllows(project.role, 'design') ||
-      !isOpenApp(project.parts, params.partId)
-    ) {
+    if (!project || !isOpenApp(project.parts, params.partId)) {
       return;
     }
 
-    const pages = await context.queryClient
-      .ensureQueryData(pagesQueryOptions(params.projectId, params.partId))
-      .catch(() => []);
-    const first = pages.at(0);
+    prefetchEditor(context.queryClient, project, params.partId);
+
+    const first = await firstPageId(
+      context.queryClient,
+      project,
+      params.partId,
+    );
 
     if (first) {
       throw redirect({
         to: '/projects/$projectId/apps/$partId/pages/$pageId',
-        params: { ...params, pageId: first.id },
+        params: { ...params, pageId: first },
         search: true,
         replace: true,
       });

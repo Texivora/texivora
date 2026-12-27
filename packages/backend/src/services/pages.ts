@@ -44,13 +44,9 @@ import type { Drafted } from './draft-records';
 import { Execution } from './execution';
 import { parseInput } from './input';
 import { hasProjectPermission } from './ownership';
+import { listedPageOrder, pageOrder } from './page-order';
 import { activeAppPart } from './parts';
 import { Variables } from './variables';
-
-/** Sorts ordinary pages, 0, before Not found and Error pages, 1. */
-function pageOrder(slug: typeof projectPages.slug) {
-  return sql`coalesce(substr(${slug}, 1, 1) = '_', 0)`;
-}
 
 /** The document without a role, which only creating a page can give it. */
 function ordinary({ role: _, ...document }: PageDocument): PageDocument {
@@ -148,11 +144,7 @@ const makePages = Effect.gen(function* () {
             authorized,
           ),
         )
-        .orderBy(
-          pageOrder(projectPages.slug),
-          asc(projectPages.createdAt),
-          asc(projectPages.id),
-        ),
+        .orderBy(...listedPageOrder),
     );
   });
 
@@ -185,7 +177,7 @@ const makePages = Effect.gen(function* () {
             isNull(projectPages.deletedAt),
             inArray(projectParts.kind, [...appPartKinds]),
             isNull(projectParts.archivedAt),
-            sql`${pageOrder(projectPages.slug)} = 0`,
+            sql`${pageOrder} = 0`,
             hasProjectPermission(actor.id, projectId, 'content'),
           ),
         )
@@ -610,7 +602,7 @@ const makePages = Effect.gen(function* () {
     const role = current.document.role ?? 'page';
     const rest =
       role === 'page'
-        ? sql`(SELECT COUNT(*) FROM project_pages WHERE part_id = ${partId} AND ${pageOrder(projectPages.slug)} = 0 AND deleted_at IS NULL) > 1`
+        ? sql`(SELECT COUNT(*) FROM project_pages WHERE part_id = ${partId} AND ${pageOrder} = 0 AND deleted_at IS NULL) > 1`
         : sql`TRUE`;
 
     yield* database.commit(

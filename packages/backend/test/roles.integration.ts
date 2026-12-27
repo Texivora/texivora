@@ -81,12 +81,22 @@ async function fixture() {
 }
 
 describe('project roles', () => {
-  it('lists each person their own role in the project', async () => {
+  it('lists each person their own role, and the first page to who can design', async () => {
     const { ids, project } = await fixture();
+    const [first] = await createPages(db, ids.owner).listPages(
+      project.id,
+      project.id,
+    );
+    expect(first).toBeDefined();
 
     for (const role of ['owner', 'designer', 'editor', 'viewer'] as const) {
       const [listed] = await createManagement(db, ids[role]).listApplications();
+      const app = listed?.parts.find((part) => part.id === project.id);
       expect(listed).toMatchObject({ id: project.id, role });
+      // Only those who can open the editor learn which page it opens at.
+      expect(app?.firstPageId).toBe(
+        role === 'owner' || role === 'designer' ? first?.id : null,
+      );
     }
   });
 

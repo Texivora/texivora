@@ -1,5 +1,15 @@
 # Decision register
 
+## 2026-12-25 — Studio loads a screen when you point at its link
+
+Opening a project took a second on an ordinary connection: its code, its list of pages and its page were loaded one after the other, and only after the click. Now the click finds them loaded.
+
+- **Pointing at a link loads its screen,** for every link in Studio. Loaders only read, so a link that is never clicked costs a few small requests.
+- **The editor's code loads while Studio is idle,** except on phones, which cannot edit.
+- **The project list names each app's first page,** so the page loads without its list first. Only people who can design get it.
+- **Moving around Studio does not wait for the session check.** It runs beside the navigation, and Studio reloads if someone else is signed in or nobody is. The server still checks every request, so this never decides what someone can read.
+- **Browsers keep built files for a year.** Their names change with their content.
+
 ## 2026-12-25 — An agent builds a new app inside a draft
 
 An agent can build an app and its pages in a draft on the server. The person then looks at all of it, and accepts or discards it.

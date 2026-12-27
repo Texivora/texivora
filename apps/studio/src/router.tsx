@@ -18,6 +18,9 @@ export function getRouter() {
     context: { queryClient, projectCreation },
     scrollRestoration: true,
     rewrite: { input: rewriteSettingsUrl },
+    // Pointing at a link loads its screen, so a click finds it ready. Loaders
+    // keep their data in the query cache, so running again costs nothing.
+    defaultPreload: 'intent',
     defaultPreloadStaleTime: 0,
     defaultPendingMs: 150,
     defaultPendingMinMs: 150,

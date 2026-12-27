@@ -1,4 +1,4 @@
-import { queryOptions } from '@tanstack/react-query';
+import { type QueryClient, queryOptions } from '@tanstack/react-query';
 import {
   createFileRoute,
   Outlet,
@@ -13,6 +13,7 @@ import { getSession } from '../../server/functions';
 import { ProjectDialog } from './-components/projects/creation/dialog';
 import { Feedback } from './-feedback/feedback';
 import { feedbackQueryOptions } from './-feedback/query';
+import { useEditorCode } from './-hooks/editor-code';
 import { useMobileBuilder } from './-hooks/mobile-builder';
 import { StudioShell } from './-layout';
 import { loadSettings } from './-settings/load';
@@ -38,6 +39,19 @@ const sessionQueryOptions = queryOptions({
   staleTime: 30_000,
 });
 
+/**
+ * Checks again who is signed in without holding up the screen. The server
+ * checks every request itself, so this only stops showing an account that is
+ * no longer signed in. A full page load then clears it from memory.
+ */
+async function recheckSession(queryClient: QueryClient, userId: string) {
+  const user = await queryClient.fetchQuery(sessionQueryOptions);
+
+  if (user?.id !== userId) {
+    window.location.reload();
+  }
+}
+
 export const Route = createFileRoute('/_studio')({
   validateSearch: searchSchema,
   // The panel stays open while moving between pages.
@@ -52,8 +66,12 @@ export const Route = createFileRoute('/_studio')({
     ],
   },
   head: () => ({ meta: [{ title: 'Texivora Studio' }] }),
-  beforeLoad: async ({ context, location }) => {
-    const user = await context.queryClient.query(sessionQueryOptions);
+  beforeLoad: async ({ context, location, preload }) => {
+    const known = context.queryClient.getQueryData(
+      sessionQueryOptions.queryKey,
+    );
+    const user =
+      known ?? (await context.queryClient.query(sessionQueryOptions));
 
     if (!user) {
       // A full page load, so no account data stays in memory.
@@ -64,8 +82,17 @@ export const Route = createFileRoute('/_studio')({
       throw redirect({ href: location.href, reloadDocument: true });
     }
 
+    if (known && !preload) {
+      // A failed check changes nothing; the next navigation tries again.
+      recheckSession(context.queryClient, known.id).catch(() => undefined);
+    }
+
+    const notifications = notificationsQueryOptions(user.id);
+
     await Promise.all([
-      context.queryClient.prefetchQuery(notificationsQueryOptions(user.id)),
+      // Studio refreshes the ones it has by itself.
+      context.queryClient.getQueryData(notifications.queryKey) ??
+        context.queryClient.prefetchQuery(notifications),
       context.queryClient.ensureQueryData(feedbackQueryOptions()),
       context.queryClient.ensureQueryData(appearanceQueryOptions),
     ]);
@@ -84,6 +111,7 @@ export const Route = createFileRoute('/_studio')({
 function Studio() {
   const { user, queryClient } = Route.useRouteContext();
   const mobileBuilder = useMobileBuilder();
+  useEditorCode();
 
   // Before the feedback tools read their notes.
   useLayoutEffect(
