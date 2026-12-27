@@ -10,7 +10,6 @@ import {
   AccessDeniedError,
   AppDraftError,
   type ApplicationPermission,
-  type Component,
   collectionFields,
   collectionName,
   collectionSlug,
@@ -33,7 +32,12 @@ import { z } from 'zod';
 import { Actor } from './actor';
 import { Applications } from './applications';
 import { Database } from './database';
-import { type Drafted, draftExpiry, openAppDrafts } from './draft-records';
+import {
+  type Drafted,
+  type DraftedComponent,
+  draftExpiry,
+  openAppDrafts,
+} from './draft-records';
 import { Execution } from './execution';
 import { parseInput } from './input';
 import { hasProjectPermission } from './ownership';
@@ -59,8 +63,14 @@ const collectionChange = z.strictObject({
   slug: collectionSlug,
   fields: collectionFields,
 });
-/** These are offered only in the draft's app, so their scope is not kept. */
-const componentChange = component.omit({ id: true, scope: true });
+/**
+ * A new one is offered only in the draft's app and a changed one where it is
+ * already, so their scope is not kept.
+ */
+const componentChange = component.omit({ id: true, scope: true }).extend({
+  // What the project had when it was changed. A new one has none.
+  base: z.string().max(100).optional(),
+});
 const variableChange = variable.omit({ id: true, scope: true });
 
 type Revised = { id: string; revision: number };
@@ -75,7 +85,7 @@ export type DraftKind =
   // All of them at once, since they have no ID of their own.
   | 'redirects';
 export type DraftPage = z.infer<typeof pageChange> & Revised;
-export type DraftComponent = Component & Revised;
+export type DraftComponent = DraftedComponent & Revised;
 export type DraftCollection = z.infer<typeof collectionChange> &
   QueryCollection &
   Revised;
@@ -228,9 +238,10 @@ const makeDraftStore = Effect.gen(function* () {
           id: draftChanges.resourceId,
           revision: draftChanges.revision,
           name: sql<string>`json_extract(${draftChanges.document}, '$.name')`,
-          base: sql<
-            number | null
-          >`json_extract(${draftChanges.document}, '$.base')`,
+          isNew:
+            sql<boolean>`json_extract(${draftChanges.document}, '$.base') IS NULL`.mapWith(
+              Boolean,
+            ),
           agentId: drafts.agentId,
           expiresAt: drafts.expiresAt,
         })
@@ -441,7 +452,7 @@ const makeDraftStore = Effect.gen(function* () {
 
   /**
    * Takes something out of a draft, unless something else in it still needs
-   * it. A collection goes with its items. A page the app has already only
+   * it. A collection goes with its items. What the project has already only
    * loses its changes.
    */
   const removeChange = Effect.fnUntraced(function* (
@@ -469,7 +480,7 @@ const makeDraftStore = Effect.gen(function* () {
         }
 
         const itsItems = sql`${draftChanges.draftId} = ${draftId} AND ${draftChanges.kind} = 'item' AND ${draftChanges.document} ->> '$.collectionId' = ${resourceId}`;
-        const stays = removed.base !== null;
+        const stays = !removed.isNew;
         const using = sql`${!stays} AND ${draftChanges.draftId} = ${draftId} AND ${draftChanges.resourceId} <> ${resourceId} AND instr(${draftChanges.document}, ${resourceId}) > 0 AND NOT (${itsItems})`;
         const users = yield* query(() =>
           db

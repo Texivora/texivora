@@ -11,12 +11,12 @@ const draftSearch = z.object({
     .regex(/^[a-z0-9/_.-]{1,200}$/)
     .optional()
     .catch(undefined),
-  /** The changed page to look at, unless a link led to another one. */
+  /** The changed page or component to look at, unless a link led elsewhere. */
   change: z.uuid().optional().catch(undefined),
   /** Shows the app without the changes. */
   version: z.literal('before').optional().catch(undefined),
-  /** The changed pages that are not accepted. */
-  without: z.array(z.uuid()).max(20).optional().catch(undefined),
+  /** The changes that are not accepted. */
+  without: z.array(z.uuid()).max(100).optional().catch(undefined),
 });
 
 const renderDraft = renderProjectPane.forResource('drafts');

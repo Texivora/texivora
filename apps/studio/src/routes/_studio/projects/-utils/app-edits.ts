@@ -10,6 +10,14 @@ import { variablesQueryOptions } from './saved-variables';
 
 export type AppEdits = Awaited<ReturnType<typeof reviewAppEdits>>;
 export type EditedPage = AppEdits['pages'][number];
+export type EditedComponent = AppEdits['components'][number];
+/** A page or a component that a draft changes. */
+export type AppEdit = EditedPage | EditedComponent;
+
+/** Everything a person decides on by itself. */
+export function editsOf({ pages, components }: AppEdits): AppEdit[] {
+  return [...pages, ...components];
+}
 
 /** The pages a draft changes in an app, and the app's site with them. */
 export function appEditsQueryOptions(projectId: string, draftId: string) {
@@ -31,7 +39,7 @@ export function savedAppQueryOptions(projectId: string, draftId: string) {
   });
 }
 
-/** Its key lets the review say why pages were not accepted. */
+/** Its key lets the review say why changes were not accepted. */
 export function acceptAppEditsMutationOptions(draftId: string) {
   return mutationOptions({
     mutationKey: ['accept-app-edits', draftId],

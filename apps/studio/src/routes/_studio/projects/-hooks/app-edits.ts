@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 import { getRouteApi } from '@tanstack/react-router';
 import { appDraftsQueryOptions } from '../-utils/app-drafts';
-import { appEditsQueryOptions } from '../-utils/app-edits';
+import { appEditsQueryOptions, editsOf } from '../-utils/app-edits';
 
 const draftRoute = getRouteApi('/_studio/projects/$projectId/drafts/$draftId');
 
@@ -20,10 +20,10 @@ export function useAppEdits() {
   const { projectId, draftId } = draftRoute.useParams();
   const { without = [] } = draftRoute.useSearch();
   const review = useQuery(appEditsQueryOptions(projectId, draftId));
-  const pages = review.data?.pages ?? [];
+  const edits = review.data ? editsOf(review.data) : [];
 
   return {
     review,
-    chosen: pages.map(({ id }) => id).filter((id) => !without.includes(id)),
+    chosen: edits.map(({ id }) => id).filter((id) => !without.includes(id)),
   };
 }

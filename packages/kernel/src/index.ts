@@ -202,6 +202,7 @@ export {
 } from './page-appearance';
 export {
   type ChangedElement,
+  componentChanges,
   type PageChanges,
   pageChanges,
 } from './page-changes';

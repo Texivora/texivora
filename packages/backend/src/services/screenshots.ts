@@ -30,6 +30,7 @@ import { Actor } from './actor';
 import { Applications } from './applications';
 import { Components } from './components';
 import { Database } from './database';
+import { joinedComponents } from './draft-components';
 import type { Drafted } from './draft-records';
 import { Execution } from './execution';
 import { underHourlyLimit } from './hourly-limit';
@@ -200,10 +201,10 @@ const makeScreenshots = Effect.gen(function* () {
   ) {
     const { id, name, partId } = page;
     const saved = yield* components.currentComponents(projectId);
-    const document = expandCopies(page.document, [
-      ...saved.components.components,
-      ...(page.drafted?.components ?? []),
-    ]);
+    const document = expandCopies(
+      page.document,
+      joinedComponents(saved.components.components, page.drafted?.components),
+    );
 
     if (missingTokens(document, theme).length > 0) {
       return yield* Effect.fail(new ThemeTokenMissingError({ pages: [name] }));

@@ -191,7 +191,7 @@ export function registerBuildTools(
     {
       title: 'Start changing an app',
       description:
-        'Starts a draft of changes to a web app that the project has already. edit_page then takes any page of the app, by its ID, into the draft, and create_page adds one. The app itself stays as it is: the person compares each page before and after at the address in reviewAt, which only they can open, and accepts all of them or some. Keep everything they asked for at once in one draft. To change a draft you started before, use its ID, from read_project.',
+        'Starts a draft of changes to a web app that the project has already. edit_page then takes any page of the app, by its ID, into the draft, edit_component any component it offers, and create_page adds a page. The app itself stays as it is: the person compares each of them before and after at the address in reviewAt, which only they can open, and accepts all of them or some. Keep everything they asked for at once in one draft. To change a draft you started before, use its ID, from read_project.',
       inputSchema: changedAppInput,
       annotations: writes,
     },
@@ -263,7 +263,7 @@ export function registerBuildTools(
     {
       title: 'Edit a component of a draft',
       description:
-        'Changes a component of a draft, and with it every copy. Its edits are those of edit_page. The project’s own components cannot be changed yet, only used.',
+        'Changes a component, and with it every copy. Its edits are those of edit_page. In a draft from edit_app, that is any component the app offers: the draft has it from its first edit on. Its copies in other apps of the project change too, once the person accepts.',
       inputSchema: componentEditInput,
       annotations: writes,
     },
@@ -276,7 +276,7 @@ export function registerBuildTools(
     {
       title: 'Remove a component from a draft',
       description:
-        'Removes a component from a draft of an app, once nothing in the draft has a copy of it.',
+        'Removes a component from a draft of an app, once nothing in the draft has a copy of it. In a draft from edit_app, it takes back your changes to a component, and never deletes one that the project has.',
       inputSchema: componentInput,
       annotations: { ...writes, destructiveHint: true },
     },

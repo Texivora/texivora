@@ -1,3 +1,4 @@
+import type { Component, ComponentProp } from './components';
 import type { PageDocument, PageNode } from './pages';
 
 export type ChangedElement = {
@@ -25,7 +26,13 @@ function textOf(node: PageNode) {
 
 /** What people see an element called. */
 function elementName(node: PageNode) {
-  return node.name || textOf(node) || node.type;
+  if (node.name || textOf(node)) {
+    return node.name || textOf(node);
+  }
+
+  return node.parentId === null
+    ? 'Frame'
+    : `${node.type[0]!.toUpperCase()}${node.type.slice(1)}`;
 }
 
 function named(nodes: readonly PageNode[]) {
@@ -120,5 +127,48 @@ export function pageChanges(
         : [{ id, name: elementName(node) }];
     }),
     removed: missingFrom(before.nodes, current),
+  };
+}
+
+function namedProp({ id, name }: ComponentProp) {
+  // An element can have the same ID.
+  return { id: `prop-${id}`, name: `${name} (prop)` };
+}
+
+/**
+ * What differs between two versions of a component, in its design and in the
+ * props that copies fill in.
+ */
+export function componentChanges(
+  before: Pick<Component, 'design' | 'props'>,
+  after: Pick<Component, 'design' | 'props'>,
+): PageChanges {
+  const { added, changed, removed } = pageChanges(before.design, after.design);
+
+  function previous(prop: ComponentProp) {
+    return before.props.find(({ id }) => id === prop.id);
+  }
+
+  return {
+    added: [
+      ...added,
+      ...after.props.filter((prop) => !previous(prop)).map(namedProp),
+    ],
+    changed: [
+      ...changed,
+      ...after.props
+        .filter((prop) => {
+          const old = previous(prop);
+
+          return old && JSON.stringify(old) !== JSON.stringify(prop);
+        })
+        .map(namedProp),
+    ],
+    removed: [
+      ...removed,
+      ...before.props
+        .filter(({ id }) => !after.props.some((prop) => prop.id === id))
+        .map(namedProp),
+    ],
   };
 }

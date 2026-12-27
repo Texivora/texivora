@@ -52,19 +52,19 @@ function AppSummary({ draft }: { draft: DraftNotification }) {
     return null;
   }
 
-  const pages = apps.pages.filter(({ isNew }) => isNew);
+  const { pages, components } = apps;
   const parts = [
-    counted(pages.length, 'page'),
-    counted(apps.components.length, 'component'),
+    counted(pages.filter(({ isNew }) => isNew).length, 'page'),
+    counted(components.filter(({ isNew }) => isNew).length, 'component'),
     counted(apps.collections.length, 'collection'),
   ].filter((part) => part !== undefined);
 
-  const changed = apps.pages.filter(({ isNew }) => !isNew);
+  const changed = [...pages, ...components].filter(({ isNew }) => !isNew);
 
   return (
     <div className='grid gap-1.5'>
       {changed.length > 0 && (
-        <ul aria-label='Changed pages' className='flex flex-wrap gap-1.5'>
+        <ul aria-label='Changes' className='flex flex-wrap gap-1.5'>
           {changed.slice(0, shownChanges).map(({ id, name }) => (
             <li key={id}>
               <Badge variant='info'>{name}</Badge>

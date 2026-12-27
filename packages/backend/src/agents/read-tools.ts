@@ -20,6 +20,7 @@ import {
 import type { QueryCollection } from '@texivora/queries';
 import { z } from 'zod';
 import type { OperationCalls } from '../private/operations/calls';
+import { joinedComponents } from '../services/draft-components';
 import { variableColumns } from '../services/draft-data';
 import { agentGuide, buildingGuide } from './guide';
 import { elementsWithin, outlineDocument, variableSource } from './outline';
@@ -88,7 +89,9 @@ const componentInput = projectInput.extend({
   draftId: z
     .uuid()
     .optional()
-    .describe('For a component of a draft: the draft’s ID.'),
+    .describe(
+      'For a component of a draft, or one that the draft changes: the draft’s ID.',
+    ),
   elementId,
 });
 const collectionInput = projectInput.extend({
@@ -553,7 +556,10 @@ export function registerReadTools(
           ),
         },
         outlineDocument(document, {
-          components: [...components.components, ...drafted.components],
+          components: joinedComponents(
+            components.components,
+            drafted.components,
+          ),
           variables: joined.variables,
           collections,
         }),
@@ -619,14 +625,10 @@ export function registerReadTools(
           ? operations.appDrafts.readContents({ projectId, draftId })
           : noContents,
       ]);
-      const components = [
-        // The project's components share one revision.
-        ...saved.components.components.map((item) => ({
-          ...item,
-          revision: saved.revision,
-        })),
-        ...drafted.components,
-      ];
+      const components = joinedComponents(
+        saved.components.components,
+        drafted.components,
+      );
       const component = components.find(({ id }) => id === componentId);
 
       if (!component) {
@@ -635,7 +637,11 @@ export function registerReadTools(
         );
       }
 
-      const { id, name, revision, scope, props, design } = component;
+      const { id, name, scope, props, design } = component;
+      const revision =
+        drafted.components.find((item) => item.id === id)?.revision ??
+        // The project's components share one revision.
+        saved.revision;
 
       if (elementId) {
         const elements = elementsWithin(design, elementId);

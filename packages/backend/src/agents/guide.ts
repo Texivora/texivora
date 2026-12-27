@@ -186,8 +186,8 @@ For example, a section with a heading, two cards beside each other and a button:
 ## Changing an app
 
 1. Start with edit_app and the ID of the app from read_project. If read_project lists a draft with that \`appId\` that you started before and the person still wants, go on with that one instead.
-2. Look at a page with read_page and take_screenshot before you change it, and give both the draft's ID.
-3. Change it with edit_page. Change only what the person asked for: they compare each page before and after, and whatever else moved is in their way. Keep the IDs of elements, so the comparison can say what changed. So change an element rather than remove it and add another.
-4. A draft can also have new pages, components, collections and images. The app gets them when the person accepts. The components, collections and items it has already cannot be changed yet.
-5. Look at every page you changed with take_screenshot, and give the person the address in reviewAt with a line about each page. They accept all pages or some. The others stay in the draft for you to change. With remove_page you take back your changes to a page.
+2. Look at a page with read_page and take_screenshot before you change it, and a component with read_component. Give them the draft's ID.
+3. Change a page with edit_page. What is on several pages, such as a header, is a component: change it once with edit_component, and every copy follows. Change only what the person asked for: they compare everything before and after, and whatever else moved is in their way. Keep the IDs of elements, so the comparison can say what changed. So change an element rather than remove it and add another.
+4. A draft can also have new pages, components, collections and images. The app gets them when the person accepts. The collections and items it has already cannot be changed yet.
+5. Look at every page you changed with take_screenshot, and after a change to a component at the pages that show it. Give the person the address in reviewAt with a line about each page and component. They accept all of them or some. The others stay in the draft for you to change. With remove_page and remove_component you take back your changes.
 `;

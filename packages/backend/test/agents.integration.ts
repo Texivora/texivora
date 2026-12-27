@@ -1707,10 +1707,11 @@ async function draftOfChanges(names: string[]) {
     read: (pageId: string) => pages.get({ ...app, pageId }),
     use: (tool: string, input: object = {}) =>
       useTool(tokens, tool, { ...draft, ...input }),
-    accept: async (pageIds: string[]) => {
+    components: operationsOf(designer.cookie).components,
+    accept: async (ids: string[]) => {
       const { version } = await appDrafts.reviewEdits(draft);
 
-      return appDrafts.acceptEdits({ ...draft, version, pageIds });
+      return appDrafts.acceptEdits({ ...draft, version, ids });
     },
   };
 }
@@ -1759,7 +1760,7 @@ it('changes pages of an app in a draft, and saves those the person accepts', asy
     person.appDrafts.acceptEdits({
       ...draft,
       version: review.version,
-      pageIds: [about],
+      ids: [about],
     }),
   ).rejects.toThrow('changed while you looked at it');
   await use('edit_page', { pageId: about, title: 'About us' });
@@ -1778,7 +1779,7 @@ it('changes pages of an app in a draft, and saves those the person accepts', asy
     person.appDrafts.acceptEdits({
       ...draft,
       version: review.version,
-      pageIds: [about],
+      ids: [about],
     }),
   ).rejects.toThrow('changed while you looked at it');
 
@@ -1811,6 +1812,131 @@ it('changes pages of an app in a draft, and saves those the person accepts', asy
   expect(await accept([about])).toMatchObject({ left: 0 });
   expect(await read(about)).toMatchObject({ title: 'About us', revision: 3 });
   expect(await person.appDrafts.list({ projectId })).toEqual([]);
+});
+
+it('changes components of a project in a draft, and saves those the person accepts', async () => {
+  const { owner, draft, ids, pages, components, use, accept, appDrafts } =
+    await draftOfChanges(['About']);
+  const [home, about] = ids as [string, string];
+  const { projectId } = draft;
+  const mobile = await operationsOf(owner.cookie).parts.add({
+    projectId,
+    kind: 'mobile',
+  });
+  const [header, footer] = [crypto.randomUUID(), crypto.randomUUID()];
+  const design = createPageDocument();
+  const words = (text: string) => ({
+    ...design,
+    nodes: [
+      ...design.nodes,
+      {
+        id: 'words',
+        parentId: 'root',
+        type: 'text' as const,
+        variant: 'paragraph' as const,
+        width: { mode: 'hug' as const },
+        height: { mode: 'hug' as const },
+        text,
+      },
+    ],
+  });
+  const list = [
+    { id: header, name: 'Header', scope: { apps: [projectId] } },
+    { id: footer, name: 'Footer', scope: { apps: [projectId, mobile.id] } },
+  ].map((item) => ({ ...item, design: words(item.name), props: [] }));
+  await components.save({
+    projectId,
+    expectedRevision: 0,
+    components: { version: 1, components: list },
+  });
+  const app = { projectId, partId: projectId };
+  await pages.save({
+    ...app,
+    pageId: home,
+    expectedRevision: 1,
+    name: 'Home',
+    document: {
+      ...design,
+      nodes: [
+        ...design.nodes,
+        {
+          id: 'top',
+          parentId: 'root',
+          type: 'component',
+          component: header,
+          width: { mode: 'fill' },
+          height: { mode: 'hug' },
+        },
+      ],
+    },
+  });
+  const change = (componentId: string, set: object, input: object = {}) =>
+    use('edit_component', {
+      componentId,
+      edits: [{ do: 'change', id: 'words', set }],
+      ...input,
+    });
+  const link = { action: { type: 'navigate', pageId: about } };
+  const names = async () =>
+    (await components.get({ projectId })).components.components.map(
+      ({ name, design: { nodes } }) => [name, nodes.at(-1)],
+    );
+
+  await change(header, { text: 'New header', ...link });
+  await change(footer, { text: 'New footer' }, { name: 'Bottom' });
+  // The other app does not have the page.
+  expect((await change(footer, link)).error).toContain('other apps too');
+  expect((await use('read_component', { componentId: header })).text).toContain(
+    'New header',
+  );
+  expect(await names()).toMatchObject([
+    ['Header', { text: 'Header' }],
+    ['Footer', { text: 'Footer' }],
+  ]);
+
+  const review = await appDrafts.reviewEdits(draft);
+  expect(review.components).toMatchObject([
+    {
+      name: 'Header',
+      before: { name: 'Header', changedSince: false },
+      elements: { changed: [{ name: 'New header', before: 'Header' }] },
+      usedOn: ['Home'],
+      elsewhere: false,
+    },
+    { name: 'Bottom', before: { name: 'Footer' }, usedOn: [], elsewhere: true },
+  ]);
+  expect(review.added.components).toEqual([]);
+  // The review shows each by itself, before and after.
+  const before = await appDrafts.previewSaved(draft);
+  expect(
+    [review.components, before.pages].map(
+      (shown) => shown.find(({ id }) => id === header)?.file,
+    ),
+  ).toEqual([expect.stringContaining(header), expect.stringContaining(header)]);
+
+  // Saving one of them does not hide that the person changed the other.
+  expect(await accept([header])).toMatchObject({ left: 1 });
+  const { revision } = await components.get({ projectId });
+  const [saved] = (await components.get({ projectId })).components.components;
+  await components.save({
+    projectId,
+    expectedRevision: revision,
+    components: {
+      version: 1,
+      components: [saved!, { ...list[1]!, design: words('By hand') }],
+    },
+  });
+  expect((await appDrafts.reviewEdits(draft)).components).toMatchObject([
+    { id: footer, before: { changedSince: true } },
+  ]);
+  expect(await accept([footer])).toMatchObject({ left: 0 });
+  expect(await names()).toMatchObject([
+    ['Header', { text: 'New header' }],
+    ['Bottom', { text: 'New footer' }],
+  ]);
+  expect(
+    (await components.get({ projectId })).components.components[1]!.scope.apps,
+  ).toEqual([projectId, mobile.id]);
 });
 
 it('keeps the addresses of an app apart in a draft of changes', async () => {

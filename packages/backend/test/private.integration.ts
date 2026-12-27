@@ -65,7 +65,7 @@ const memberCalls = {
         projectId: id,
         draftId: id,
         version: '',
-        pageIds: [],
+        ids: [],
       }),
     addPage: () =>
       operations.appDrafts.addPage({

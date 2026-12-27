@@ -1,8 +1,8 @@
 import { Badge } from '@texivora/ui/components/badge';
 import { cn } from '@texivora/ui/lib/utils';
-import type { ComponentProps } from 'react';
+import { type ComponentProps, type ReactNode, useId } from 'react';
 
-/** The changed pages beside the one being looked at, or above it on phones. */
+/** The changes beside the one being looked at, or above it on phones. */
 export function EditsLayout({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
@@ -27,12 +27,32 @@ export function EditsList({ className, ...props }: ComponentProps<'div'>) {
   );
 }
 
-export function EditedPages({ className, ...props }: ComponentProps<'ul'>) {
+function EditItems({ className, ...props }: ComponentProps<'ul'>) {
   return <ul className={cn('space-y-2', className)} {...props} />;
 }
 
-/** One changed page. The one that shows stands out. */
-export function EditedPageItem({ className, ...props }: ComponentProps<'li'>) {
+/** The changes of one kind under its name. */
+export function EditGroup({
+  title,
+  children,
+}: {
+  title: string;
+  children: ReactNode;
+}) {
+  const id = useId();
+
+  return (
+    <section aria-labelledby={id} className='space-y-2'>
+      <h2 id={id} className='text-xs font-medium text-muted-foreground'>
+        {title}
+      </h2>
+      <EditItems>{children}</EditItems>
+    </section>
+  );
+}
+
+/** One changed page or component. The one that shows stands out. */
+export function EditItem({ className, ...props }: ComponentProps<'li'>) {
   return (
     <li
       className={cn(
@@ -44,7 +64,7 @@ export function EditedPageItem({ className, ...props }: ComponentProps<'li'>) {
   );
 }
 
-export function EditedPageBadge({ isNew }: { isNew: boolean }) {
+export function EditBadge({ isNew }: { isNew: boolean }) {
   return (
     <Badge variant={isNew ? 'success' : 'info'}>
       {isNew ? 'New' : 'Changed'}
@@ -52,11 +72,8 @@ export function EditedPageBadge({ isNew }: { isNew: boolean }) {
   );
 }
 
-/** A page before or after, under the switch between them. */
-export function EditedPagePreview({
-  className,
-  ...props
-}: ComponentProps<'div'>) {
+/** One of them before or after, under the switch between those. */
+export function EditPreview({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       className={cn(
@@ -68,7 +85,7 @@ export function EditedPagePreview({
   );
 }
 
-export function EditedPageBar({ className, ...props }: ComponentProps<'div'>) {
+export function EditBar({ className, ...props }: ComponentProps<'div'>) {
   return (
     <div
       className={cn('flex items-center justify-between gap-2', className)}
